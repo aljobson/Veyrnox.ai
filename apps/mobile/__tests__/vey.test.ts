@@ -44,11 +44,9 @@ describe('Vey placement (mirrors the web: left by default, versioned, nothing el
 describe('where Vey shows (N8)', () => {
     const read = (...p: string[]) => fs.readFileSync(path.join(__dirname, '..', 'src', ...p), 'utf8');
 
-    test('Vey stays clear of the Editor and Publish work surfaces', () => {
+    test('the floating Vey prompt is not mounted over app tabs', () => {
         const layout = read('app', '(app)', '(tabs)', '_layout.tsx');
-        expect(layout).toContain('<VeyMascot');
-        expect(layout).toMatch(/route\.name === 'editor'/);
-        expect(layout).toMatch(/route\.name === 'publish'/);
+        expect(layout).not.toContain('VeyMascot');
     });
 
     test('the mascot is hidden by default, can be summoned and dismissed, then opens chat', () => {
@@ -62,8 +60,7 @@ describe('where Vey shows (N8)', () => {
         expect(mascot).toContain('Keyboard.addListener');
     });
 
-    // The launchpad keeps one explicit LLM Chat choice alongside Create and Film Studio,
-    // while Vey still opens the same conversation from every tab.
+    // The launchpad keeps one explicit LLM Chat choice alongside Create and Film Studio.
     test('the home has one LLM Chat choice in the primary launchpad', () => {
         const home = read('app', '(app)', '(tabs)', 'index.tsx');
         expect(home.split('href="/chat"').length - 1).toBe(1);

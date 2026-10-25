@@ -131,9 +131,9 @@ describe('the Explore screen', () => {
         expect(screen()).toContain('router.push(presetHref(p))');
     });
 
-    test('nothing the old Home linked to became unreachable: the tabs, the chip and avatar, Vey, and the More row cover it', () => {
+    test('nothing the old Home linked to became unreachable: the tabs, chip, avatar, launchpad, and More row cover it', () => {
         const text = screen();
-        // Quick edit and Projects have no tab yet, so they stay one tap from the home. Chat is Vey, on every tab (N8).
+        // Quick edit, Projects and Chat have no tab, so they stay one tap from the home.
         for (const href of ['/create', '/chat', '/film', '/edit', '/projects', '/create/presets']) expect(text).toContain(`href="${href}"`);
     });
 
