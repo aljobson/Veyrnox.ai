@@ -7,7 +7,7 @@ import { MOTIONS, buildStudioPrompt, characterTraits, oddlingIdentity, type Pick
 
 // The model the web hands a portrait to.
 export const PORTRAIT_MODEL_ID = 'flux-2-pro';
-const SHORT_FALLBACK_MAX = 2000;
+const SHORT_FALLBACK_MAX = 30000;
 const LOOK_TRAITS = 6;
 
 const open = (models: readonly CatalogModel[]) => models.filter((m) => !m.gated && isSupported(m));

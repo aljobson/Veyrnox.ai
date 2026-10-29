@@ -1,10 +1,11 @@
 import { estimateCredits, kindOf, promptRequired, textInput, type CatalogModel, type Kind } from './media';
+import { GENERATION_PROMPT_MAX } from './promptLimits';
 
 // Making an image, video or sound from inside a chat (ADR-0180). A compact version of Create: choose the kind, a model and
 // the words, see the price, and the creation starts. Models that need a file (editors, image-to-video) stay in Create, where
 // the file is chosen; so do batches, camera and character controls.
 export const MEDIA_KINDS: readonly Kind[] = ['image', 'video', 'audio'];
-export const MAX_MEDIA_PROMPT = 2000;
+export const MAX_MEDIA_PROMPT = GENERATION_PROMPT_MAX;
 
 // A model the compact composer can buy directly: open, a kind it can show, words only (no required file), and a plain prompt.
 export function chatMediaModels(models: readonly CatalogModel[], kind: Kind): CatalogModel[] {
@@ -31,7 +32,7 @@ export function supportedDuration(model: CatalogModel, wanted: number | null): n
 // refuses a different number (credit_confirmation_mismatch), so this can never overcharge.
 export const makePrice = (model: CatalogModel, duration: number | null): number => estimateCredits(model, supportedDuration(model, duration));
 
-export const cleanMediaPrompt = (raw: string): string => raw.trim().slice(0, MAX_MEDIA_PROMPT);
+export const cleanMediaPrompt = (raw: string, max = MAX_MEDIA_PROMPT): string => raw.trim().slice(0, max);
 
 // The same request keeps its key, so a retry after a dropped connection is charged once; a different request gets a new one.
 export interface PendingMake {

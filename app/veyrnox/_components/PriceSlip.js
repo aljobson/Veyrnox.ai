@@ -8,6 +8,7 @@ import { affordableStarterModel } from '../_lib/starterModels';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { creditLabel, sourceDurationLimit } from '../_lib/modelPricing';
 import { useI18n } from '../../../components/I18nProvider';
+import { GENERATION_PROMPT_MAX } from '../../../lib/promptLimits.js';
 
 // The landing hero's working form: pick a model and a length, and the slip
 // prints what the button will charge. Pressing Generate opens the studio on
@@ -22,9 +23,6 @@ import { useI18n } from '../../../components/I18nProvider';
 // one select away.
 const FEATURED = ['wan-2.5-kie', 'kling-2.6-pro-kie', 'seedance-2.0-fast', 'flux-2-pro'];
 const SIGNUP_CREDITS = 10;
-
-// The gateway refuses longer prompts (app/api/v1/generations/route.js).
-const PROMPT_MAX = 2000;
 
 const KIND_KEY = { video: 'home.models.video', image: 'home.models.image', audio: 'home.models.audio' };
 
@@ -51,6 +49,9 @@ export function PriceSlip({ models }) {
   const [prompt, setPrompt] = useState('');
 
   const model = models.find((m) => m.id === modelId) || null;
+  const promptLimit = model?.promptMax || model?.capabilities?.inputs?.prompt?.max || GENERATION_PROMPT_MAX;
+  const promptWasShortened = prompt.length > promptLimit;
+  const visiblePrompt = promptWasShortened ? prompt.slice(0, promptLimit) : prompt;
   const lengths = model && model.kind === 'video' && model.durations?.length ? model.durations : [5];
   // A 10 s pick must not outlive a switch to a model that only sells 5 s.
   const seconds = lengths.includes(wanted) ? wanted : lengths[0];
@@ -67,7 +68,7 @@ export function PriceSlip({ models }) {
   function onSubmit(e) {
     e.preventDefault();
     try {
-      writeStudioDraft(window.sessionStorage, { prompt: prompt.trim(), model: model.id });
+      writeStudioDraft(window.sessionStorage, { prompt: visiblePrompt.trim(), model: model.id });
     } catch {
       // Private mode or storage off: the studio opens with its own sample prompt.
     }
@@ -89,12 +90,17 @@ export function PriceSlip({ models }) {
         <textarea
           id="slip-prompt"
           rows={3}
-          maxLength={PROMPT_MAX}
-          value={prompt}
+          maxLength={promptLimit}
+          value={visiblePrompt}
           onChange={(e) => setPrompt(e.target.value)}
           placeholder={t('slip.placeholder')}
           className="mt-2 w-full resize-none rounded-lg border border-vx-field bg-vx-base px-3 py-2.5 text-[15px] leading-snug text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-hidden"
         />
+        {promptWasShortened && (
+          <p role="status" className="mt-2 text-xs text-vx-danger">
+            This model takes up to {promptLimit} characters. Your prompt was shortened to fit.
+          </p>
+        )}
 
         <fieldset className="mt-4 min-w-0">
           <legend className="text-[13px] font-bold text-vx-fg">{t('slip.model')}</legend>

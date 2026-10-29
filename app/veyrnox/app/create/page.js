@@ -215,7 +215,10 @@ export default function CreateStudio() {
   const hasJobs = jobs.length > 0;
   const catalogStatus = catalogLoading ? 'loading' : catalogLive ? 'live' : 'unavailable';
   const activeTemplate = templateStartId(presetParam, modelId) ? templateById(presetParam) : null;
-  const prompt = promptText(typed, model); // a starter shot until then, on picture and clip models only (see promptBox)
+  const promptLimit = model?.takesTopic ? 200 : model?.promptMax;
+  const unboundedPrompt = promptText(typed, model); // a starter shot until then, on picture and clip models only (see promptBox)
+  const promptWasShortened = Number.isInteger(promptLimit) && promptLimit > 0 && unboundedPrompt.length > promptLimit;
+  const prompt = promptWasShortened ? unboundedPrompt.slice(0, promptLimit) : unboundedPrompt;
   // The picked model stays listed even when the tier filter would hide it.
   const goalModels = modelsForGoal(models, goal);
   const listed = filterByTier(goalModels, tier);
@@ -347,11 +350,11 @@ export default function CreateStudio() {
   }, [loadBalance]);
 
   // Character traits go first, the camera description last; each keeps the
-  // result under the gateway's 2000-character limit by cutting the user text.
+  // result under this model's advertised prompt limit by cutting the user text.
   function finalPrompt() {
     let text = prompt.trim();
-    if (model.kind === 'image' && characterOn) text = buildCharacterPrompt(text, character);
-    if (takesCamera && cinemaOn) text = buildCinemaPrompt(text, cinema);
+    if (model.kind === 'image' && characterOn) text = buildCharacterPrompt(text, character, promptLimit);
+    if (takesCamera && cinemaOn) text = buildCinemaPrompt(text, cinema, promptLimit);
     return text;
   }
 
@@ -517,11 +520,16 @@ export default function CreateStudio() {
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             aria-label={isShort ? t("app.create.topic") : t("mobile.prompt")}
-            maxLength={isShort ? 200 : undefined}
+            maxLength={promptLimit}
             rows={3}
             className="scroll-mt-24 mt-3 w-full bg-vx-panel border border-vx-field rounded-lg p-3.5 text-sm text-vx-fg placeholder:text-vx-fg-faint resize-none focus:outline-hidden focus:border-vx-accent"
             placeholder={helperCopy(t, locale, promptPlaceholder(model))}
           />
+          {promptWasShortened && (
+            <p role="status" className="mt-2 text-xs text-vx-danger">
+              This model takes up to {number(promptLimit)} characters. The restored prompt was shortened to fit.
+            </p>
+          )}
           {(draftRecovery.restoring || draftRecovery.status) && <div role="status" data-testid="create-draft-recovery" data-restoring={draftRecovery.restoring} className="mt-2 rounded-lg border border-vx-border bg-vx-panel px-3 py-2 text-xs text-vx-fg-muted">
             {draftRecovery.restoring ? t("app.create.restoring") : draftRecovery.status}
             {draftRecovery.failed && <button type="button" onClick={draftRecovery.retry} className="ms-2 min-h-8 underline text-vx-accent">{t("app.create.retryDraft")}</button>}

@@ -30,7 +30,7 @@ export function TemplateRecipe({ preset, generatedPreview = false }) {
   return (
     <>
       <h2 className="mt-8 font-vx-mono text-[11px] tracking-[0.12em] text-vx-fg-muted">{t("public.TemplateRecipe.prompt")}</h2>
-      <textarea aria-label={t("public.TemplateRecipe.templatePrompt")} value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={2000} rows={8}
+      <textarea aria-label={t("public.TemplateRecipe.templatePrompt")} value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={30000} rows={8}
         className="mt-2 w-full rounded-xl border border-vx-border bg-vx-panel px-4 py-3 text-[15px] leading-[1.55] text-vx-fg-body focus:outline-hidden focus:border-vx-accent" />
       <CopyPrompt text={prompt} label={t("public.TemplateRecipe.copyPrompt")} />
       <p className="mt-3 text-[13px] text-vx-fg-muted">{generatedPreview ? t("public.TemplateRecipe.thePreviewWasGeneratedUsingThis") : preset.inspired ? t("public.TemplateRecipe.adaptedForTheModelBelowTo") : t("public.TemplateRecipe.editItHereOrInThe")}</p>

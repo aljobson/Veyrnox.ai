@@ -14,7 +14,7 @@ import { SourcePicker } from '../../../components/SourcePicker';
 import { TemplateBanner } from '../../../components/TemplateBanner';
 import { DEFAULT_CINEMA, buildCinemaPrompt, sanitizeCinema, type Cinema } from '../../../lib/cinemaCamera';
 import { clearDraft, loadDraft, saveDraft } from '../../../lib/createDraftStore';
-import { SAVED_DRAFT_VERSION, type CreateDraft, audioLengthInvalid, batchCost, freeLeftFor, hasAnyOption, imageCount, optionsFor, resolveAudio, resolveResolution, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
+import { SAVED_DRAFT_VERSION, type CreateDraft, audioLengthInvalid, batchCost, freeLeftFor, hasAnyOption, imageCount, limitPrompt, optionsFor, resolveAudio, resolveResolution, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
 import { loadVibe } from '../../../lib/creatorProfileStore';
 import { defaultAspect } from '../../../lib/creatorTaste';
 import { nearestAspect, readTemplate } from '../../../lib/templateHandoff';
@@ -31,6 +31,7 @@ import { SLOT_ORDER, missingRequired, slotsFor, toSourceKeys, type SlotName } fr
 import { MENU_ICONS } from '../../../lib/menuIcons';
 import { colors, fonts, radius } from '../../../theme';
 import { plural, t } from '../../../lib/i18n';
+import { GENERATION_PROMPT_MAX } from '../../../lib/promptLimits';
 
 const PLACEHOLDER: Record<string, string> = { topic: 'form.topicPlaceholder' };
 
@@ -51,7 +52,7 @@ export default function CreateWithModel() {
     const router = useRouter();
     const [model, setModel] = useState<CatalogModel | null>(null);
     // A template (ADR-0120) opens this form with its prompt and length filled in; both stay editable.
-    const [prompt, setPrompt] = useState(typeof presetPrompt === 'string' ? presetPrompt.slice(0, 4000) : '');
+    const [prompt, setPrompt] = useState(typeof presetPrompt === 'string' ? limitPrompt(presetPrompt).prompt : '');
     const [duration, setDuration] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
     // Storage keys of the files already uploaded, by slot, and the slots still uploading.
@@ -90,6 +91,12 @@ export default function CreateWithModel() {
                 }
                 if (!found) setError(t('form.modelGone'));
                 if (!found) return;
+                const applyPromptLimit = (value: string) => {
+                    const max = textInput(found)?.max ?? GENERATION_PROMPT_MAX;
+                    const bounded = limitPrompt(value, max);
+                    setPrompt(bounded.prompt);
+                    if (bounded.truncated) setNote(`This model takes up to ${max} characters. The prompt was shortened to fit.`);
+                };
                 const o = optionsFor(found);
                 // Where the person said the result will land (the vibe check) picks the opening ratio; no answer keeps 16:9.
                 const vibe = await loadVibe();
@@ -98,13 +105,14 @@ export default function CreateWithModel() {
                 const base: OptionValues = { aspect, count: 1, seed: '', negative: '', voice: '', audioSeconds: '' };
                 // A template brings its own words; only a form opened bare gets the unsent draft back.
                 if (typeof presetPrompt === 'string') {
+                    applyPromptLimit(presetPrompt);
                     setOpts(base);
                     draftReady.current = true;
                     return;
                 }
                 loadDraft(found.id).then((d) => {
                     if (d) {
-                        setPrompt(d.prompt);
+                        applyPromptLimit(d.prompt);
                         if (d.duration !== null && found.durations.includes(d.duration)) setDuration(d.duration);
                         setOpts({ aspect: d.aspect && o.aspects.includes(d.aspect) ? d.aspect : base.aspect, count: imageCount(found, d.count), seed: d.seed, negative: d.negative, voice: d.voice ?? '', audioSeconds: d.audioSeconds ?? '' });
                         setCameraOn(d.cinemaOn === true);
@@ -177,17 +185,17 @@ export default function CreateWithModel() {
     // The first `freeLeft` images of a batch are free today; the server decides, this words the button.
     const price = batchCost(unit, n, freeLeft);
     // The camera words go into the prompt for image and video models; the price and the model do not change.
-    const takesCharacter = kindOf(model.modality) === 'image' && textInput(model)?.key === 'prompt';
-    const takesCamera = (kindOf(model.modality) === 'image' || isVideo) && textInput(model)?.key === 'prompt';
+    const text_ = textInput(model);
+    const takesCharacter = kindOf(model.modality) === 'image' && text_?.key === 'prompt';
+    const takesCamera = (kindOf(model.modality) === 'image' || isVideo) && text_?.key === 'prompt';
     // Character first, then the camera, as on the web. Both only rewrite the prompt.
-    const withCharacter = takesCharacter && characterOn ? buildCharacterPrompt(prompt, character) : prompt.trim();
-    const text = takesCamera && cameraOn ? buildCinemaPrompt(withCharacter, cinema) : withCharacter;
+    const withCharacter = takesCharacter && characterOn ? buildCharacterPrompt(prompt, character, text_?.max) : prompt.trim();
+    const text = takesCamera && cameraOn ? buildCinemaPrompt(withCharacter, cinema, text_?.max) : withCharacter;
     const slots = slotsFor(model);
     const sources = toSourceKeys(uploaded);
     const assets = toSourceAssets(fromLibrary, SLOT_ORDER);
     const waiting = Object.values(sending).some(Boolean);
     const ready = !waiting && missingRequired(slots, { ...uploaded, ...fromLibrary }).length === 0 && (!promptRequired(model) || !!text) && !seedIsInvalid(opts.seed) && !voiceIsMissing(options, opts.voice) && !audioLengthInvalid(options, opts.audioSeconds);
-    const text_ = textInput(model);
     const hasReference = sources.length > 0 || assets.length > 0 || !!startFile;
     const stageLine = template
         ? t('create.workspace.stageTemplate', { name: template.title })

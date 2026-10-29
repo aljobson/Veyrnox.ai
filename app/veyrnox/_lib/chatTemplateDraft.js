@@ -1,5 +1,5 @@
 const KEY = 'veyrnox_chat_template_draft_v1';
-const MAX_PROMPT = 2000;
+const MAX_PROMPT = 30000;
 const MAX_AGE_MS = 10 * 60 * 1000;
 
 function clean(value, max) {

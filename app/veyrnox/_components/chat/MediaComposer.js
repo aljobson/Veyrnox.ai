@@ -10,6 +10,7 @@ import { mediaPromptIsMissing, outputDurationLabel, resolutionLabel, videoAudioL
 import { sourceDurationLimit } from '../../_lib/modelPricing';
 import { SourcePickers } from '../SourcePickers';
 import { LibraryPicker } from '../LibraryPicker';
+import { GENERATION_PROMPT_MAX } from '../../../../lib/promptLimits';
 
 const control = 'relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-vx-border bg-vx-base px-3 text-xs font-semibold text-vx-fg-muted transition-colors hover:border-vx-accent hover:text-vx-fg focus-within:border-vx-accent focus-within:outline-solid focus-within:outline-2 focus-within:outline-vx-accent disabled:opacity-50';
 function credits(t, locale, number) { return t(pluralKey(t, locale, 'app.chat.settings.credits', number), { count: locale === 'en' ? String(number) : number.toLocaleString(localeTag(locale)) }); }
@@ -142,7 +143,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
 
         <div className="flex items-end gap-2 px-2 pb-2">
           <label className="sr-only" htmlFor="chat-media-prompt">{t("app.editor.generation.prompt")}</label>
-          <textarea id="chat-media-prompt" rows={1} value={prompt} maxLength={model?.promptMax || 2000} placeholder={placeholder}
+          <textarea id="chat-media-prompt" rows={1} value={prompt} maxLength={model?.promptMax || GENERATION_PROMPT_MAX} placeholder={placeholder}
             onChange={(event) => onPrompt(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (canGenerate) generate(prompt); } }}
             className="max-h-48 min-h-14 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-[15px] text-vx-fg outline-hidden placeholder:text-vx-fg-faint" />

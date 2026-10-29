@@ -8,7 +8,7 @@ import { ApiError } from '../../lib/api';
 import { MIN_TARGET } from '../../lib/a11y';
 import { byPrice, chatMediaModels, cleanMediaPrompt, makeKeyFor, makePrice, MAX_MEDIA_PROMPT, MEDIA_KINDS, supportedDuration, type PendingMake } from '../../lib/chatMedia';
 import { plural, t } from '../../lib/i18n';
-import { fetchCatalog, kindOf, mediaApi, type CatalogModel, type Kind } from '../../lib/media';
+import { fetchCatalog, kindOf, mediaApi, textInput, type CatalogModel, type Kind } from '../../lib/media';
 import { OFFLINE_PAID_MESSAGE, OfflineError } from '../../lib/network';
 import { colors } from '../../theme';
 
@@ -47,7 +47,8 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const model = models.find((m) => m.id === modelId) ?? models[0] ?? null;
     const length = model ? supportedDuration(model, duration) : null;
     const price = model ? makePrice(model, length) : null;
-    const text = cleanMediaPrompt(prompt);
+    const promptMax = model ? textInput(model)?.max ?? MAX_MEDIA_PROMPT : MAX_MEDIA_PROMPT;
+    const text = cleanMediaPrompt(prompt, promptMax);
     const ready = !!model && !!text && !busy;
 
     async function make() {
@@ -96,7 +97,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
                         ))}
                     </View>
                 ) : null}
-                <TextInput style={styles.input} value={prompt} onChangeText={setPrompt} multiline maxLength={MAX_MEDIA_PROMPT} placeholder={t('chat.make.placeholder')} accessibilityLabel={t('chat.make.promptLabel')} placeholderTextColor={colors.muted} />
+                <TextInput style={styles.input} value={prompt} onChangeText={setPrompt} multiline maxLength={promptMax} placeholder={t('chat.make.placeholder')} accessibilityLabel={t('chat.make.promptLabel')} placeholderTextColor={colors.muted} />
                 <Text style={styles.note}>{t('chat.make.more')}</Text>
                 {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
                 <Pressable accessibilityRole="button" accessibilityLabel={price !== null ? plural('chat.make.buttonLabel', price) : t('chat.make.button')} disabled={!ready} style={[styles.go, !ready && styles.off]} onPress={make}>
