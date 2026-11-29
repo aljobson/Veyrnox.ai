@@ -2844,6 +2844,12 @@
     "ratio": 1.74
   },
   {
+    "id": "tryCreate.title",
+    "english": "Create",
+    "translation": "क्रिएट करें",
+    "ratio": 1.83
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "जोड़ें",

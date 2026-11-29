@@ -1,4 +1,5 @@
-import { appStorage } from './appCache';
+import { Directory, Paths } from 'expo-file-system';
+import { createFileStorage } from './appCache';
 import type { CacheStorage } from './cache';
 import { GENERATION_PROMPT_MAX } from './promptLimits';
 
@@ -7,7 +8,26 @@ import { GENERATION_PROMPT_MAX } from './promptLimits';
 // Kept for 24 hours, taken once by the first account that signs in (signupClaim.ts), removed on sign-out.
 // Kept light on purpose: AuthProvider imports this to forget the record.
 
-// Outside the cache prefix on purpose: signing in clears that prefix for a new account.
+// Separate from both reclaimable cache and account documents swept on sign-in.
+export const signupDraftDirectory = () => new Directory(Paths.document, 'veyrnox-signup-draft');
+const storage = (): CacheStorage => createFileStorage(signupDraftDirectory, { synchronousWrites: true });
+
+// Sign-out invalidates queued work and deletes immediately. Native writes are synchronous so
+// no in-flight native commit can recreate the record after deletion.
+let revision = 0;
+export const captureSignupDraftRevision = (): (() => boolean) => {
+    const started = revision;
+    return () => started === revision;
+};
+// Ordinary operations stay ordered; even injected asynchronous stores finish stale-write cleanup
+// before a newer write can run.
+let tail: Promise<unknown> = Promise.resolve();
+function serial<T>(work: (valid: () => boolean) => Promise<T>): Promise<T> {
+    const valid = captureSignupDraftRevision();
+    const run = tail.then(() => work(valid));
+    tail = run.catch(() => undefined);
+    return run;
+}
 export const SIGNUP_DRAFT_SLOT = 'veyrnox.signupDraft.v1';
 export const SIGNUP_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/;
@@ -30,36 +50,100 @@ function usable(value: Partial<Record<keyof SignupDraft, unknown>>): SignupDraft
     return { kind, modelId, prompt };
 }
 
-function parse(raw: string, now: number): SignupDraft | null {
+type RecordValue = SignupDraft & { version: 1; at: number; owner?: string };
+
+function parse(raw: string, now: number): RecordValue | null {
     try {
         const value = JSON.parse(raw) as Record<string, unknown> | null;
         if (!value || Array.isArray(value) || value.version !== 1) return null;
         const at = value.at;
         if (typeof at !== 'number' || !(now - at <= SIGNUP_DRAFT_TTL_MS) || !(at <= now + SIGNUP_DRAFT_TTL_MS)) return null;
-        return usable(value);
+        if (value.owner !== undefined && (typeof value.owner !== 'string' || !value.owner)) return null;
+        const draft = usable(value);
+        return draft ? { version: 1, ...draft, at, ...(typeof value.owner === 'string' ? { owner: value.owner } : {}) } : null;
     } catch {
         return null;
     }
 }
 
-export async function writeSignupDraft(draft: SignupDraft, store: CacheStorage = appStorage, now = Date.now()): Promise<boolean> {
-    const kept = usable(draft);
-    if (!kept) return false;
-    try {
-        await store.set(SIGNUP_DRAFT_SLOT, JSON.stringify({ version: 1, ...kept, at: now }));
-        return true;
-    } catch {
-        return false;
-    }
+async function readRecord(store: CacheStorage, now: number, current: () => boolean): Promise<RecordValue | null> {
+    const raw = await store.get(SIGNUP_DRAFT_SLOT).catch(() => null);
+    if (!raw || !current()) return null;
+    const record = parse(raw, now);
+    if (!record) await store.remove(SIGNUP_DRAFT_SLOT).catch(() => undefined);
+    return record;
 }
 
-// Left in place, for the signed-out screen to show the words again. An expired or unreadable record is removed.
-export async function readSignupDraft(store: CacheStorage = appStorage, now = Date.now()): Promise<SignupDraft | null> {
-    const raw = await store.get(SIGNUP_DRAFT_SLOT).catch(() => null);
-    if (!raw) return null;
-    const draft = parse(raw, now);
-    if (!draft) await store.remove(SIGNUP_DRAFT_SLOT).catch(() => undefined);
-    return draft;
+export async function writeSignupDraft(draft: SignupDraft, store?: CacheStorage, now = Date.now()): Promise<boolean> {
+    const kept = usable(draft);
+    if (!kept) return false;
+    return serial(async valid => {
+        try {
+            if (!valid()) return false;
+            const target = store ?? storage();
+            const raw = JSON.stringify({ version: 1, ...kept, at: now });
+            await target.set(SIGNUP_DRAFT_SLOT, raw);
+            if (!valid()) { await target.remove(SIGNUP_DRAFT_SLOT); return false; }
+            return await target.get(SIGNUP_DRAFT_SLOT) === raw && valid();
+        } catch { return false; }
+    });
+}
+
+// Signed-out screens never reveal a claimed record.
+export async function readSignupDraft(store?: CacheStorage, now = Date.now()): Promise<SignupDraft | null> {
+    return serial(async valid => {
+        if (!valid()) return null;
+        const record = await readRecord(store ?? storage(), now, valid);
+        return record && valid() && !record.owner ? { kind: record.kind, modelId: record.modelId, prompt: record.prompt } : null;
+    }).catch(() => null);
+}
+
+export async function claimSignupRecord(userId: string, current: () => boolean, store?: CacheStorage, now = Date.now()): Promise<SignupDraft | null> {
+    return serial(async valid => {
+        const active = () => valid() && current();
+        if (!active()) return null;
+        const target = store ?? storage();
+        const record = await readRecord(target, now, active);
+        if (!record || !active()) return null;
+        if (record.owner && record.owner !== userId) {
+            await target.remove(SIGNUP_DRAFT_SLOT);
+            return null;
+        }
+        if (!record.owner) {
+            const raw = JSON.stringify({ ...record, owner: userId });
+            await target.set(SIGNUP_DRAFT_SLOT, raw);
+            // A sign-out may interrupt an injected asynchronous store; newer writes are still queued.
+            if (!valid()) { await target.remove(SIGNUP_DRAFT_SLOT); return null; }
+            if (await target.get(SIGNUP_DRAFT_SLOT) !== raw) return null;
+        }
+        return active() ? { kind: record.kind, modelId: record.modelId, prompt: record.prompt } : null;
+    }).catch(() => null);
+}
+
+export async function pendingSignupDraft(userId: string, modelId: string, current: () => boolean, store?: CacheStorage): Promise<SignupDraft | null> {
+    if (!firstRunEnabled()) return null;
+    return serial(async valid => {
+        const active = () => valid() && current();
+        if (!active()) return null;
+        const record = await readRecord(store ?? storage(), Date.now(), active);
+        return record?.owner === userId && record.modelId === modelId && active()
+            ? { kind: record.kind, modelId: record.modelId, prompt: record.prompt } : null;
+    }).catch(() => null);
+}
+
+// A durable edit, discard or successful send supersedes any arrival, even for another model.
+export async function retireSignupDraft(userId: string, current: () => boolean, store?: CacheStorage): Promise<void> {
+    if (!firstRunEnabled()) return;
+    return serial(async valid => {
+        const active = () => valid() && current();
+        if (!active()) return;
+        const target = store ?? storage();
+        const record = await readRecord(target, Date.now(), active);
+        if (record?.owner === userId && active()) {
+            await target.remove(SIGNUP_DRAFT_SLOT);
+            if (active()) markSignupArrivalOpened(userId);
+        }
+    }).catch(() => undefined);
 }
 
 // What this launch owes the account that took the words: open Create once, and keep the first-run questions off it.
@@ -69,7 +153,7 @@ export const signupArrival = (userId: string): { modelId: string } | null =>
     arrival && arrival.userId === userId && !arrival.opened ? { modelId: arrival.modelId } : null;
 export const signupArrived = (userId: string): boolean => arrival?.userId === userId;
 export function setSignupArrival(userId: string, modelId: string): void {
-    arrival = { userId, modelId, opened: false };
+    if (arrival?.userId !== userId || arrival.modelId !== modelId) arrival = { userId, modelId, opened: false };
 }
 export function markSignupArrivalOpened(userId: string): void {
     if (arrival?.userId === userId) arrival = { ...arrival, opened: true };
@@ -79,11 +163,13 @@ export function resetSignupArrival(): void {
     arrival = null;
 }
 
-export async function forgetSignupDraft(store: CacheStorage = appStorage): Promise<void> {
-    arrival = null;
-    try {
-        await store.remove(SIGNUP_DRAFT_SLOT);
-    } catch {
-        // Storage blocked: the 24-hour limit still applies.
-    }
+export async function forgetSignupDraft(store?: CacheStorage, current: () => boolean = () => true): Promise<void> {
+    if (!current()) return;
+    revision++;
+    resetSignupArrival();
+    // Start deletion outside the serial tail: a hung read must not retain signed-out words.
+    const removal = (async () => { await (store ?? storage()).remove(SIGNUP_DRAFT_SLOT); })().catch(() => undefined);
+    // Future writes must wait for this deletion as well as any stale operation's cleanup.
+    tail = Promise.all([tail, removal]).catch(() => undefined);
+    await removal;
 }

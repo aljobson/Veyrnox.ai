@@ -1,7 +1,9 @@
 import type { ApiClient } from './api';
+import { captureHandoffOwner } from './accountHandoffStore';
+import { firstRunEnabled, pendingSignupDraft, retireSignupDraft } from './signupDraft';
 import { appCache, getCacheUser } from './appCache';
 import { POLICIES, type Cache } from './cache';
-import { draftIsEmpty, parseDraft, type CreateDraft } from './createOptions';
+import { SAVED_DRAFT_VERSION, draftIsEmpty, parseDraft, type CreateDraft } from './createOptions';
 import { clearRemoteDraft, fetchLibrarySync, fromSharedDraft, pushDraft, toSharedDraft } from './librarySync';
 
 // ADR-0153: one unsent Create draft per account, so a closed app or a call does not lose a prompt. It sits under the
@@ -29,17 +31,40 @@ export async function loadDraft(modelId: string, cache: Cache = appCache, userId
     return !draft || (account.draftUpdatedAt ?? 0) > (saved?.meta.savedAt ?? 0) ? theirs : draft;
 }
 
-// An empty form clears the draft instead of saving one.
-export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester): Promise<void> {
+// The signup arrival is newer intent regardless of the account's timestamp or this phone's clock.
+// A failed cache write still displays the words, but leaves the durable arrival available after a restart.
+export async function restoreSignupDraft(modelId: string, userId: string | undefined, current: () => boolean, cache: Cache = appCache): Promise<CreateDraft | null> {
+    if (!userId || !current()) return null;
+    const arrival = await pendingSignupDraft(userId, modelId, current);
+    if (!arrival || !current()) return null;
+    const draft: CreateDraft = { v: SAVED_DRAFT_VERSION, modelId, prompt: arrival.prompt, duration: null, aspect: null, count: 1, seed: '', negative: '' };
+    await saveDraft(draft, cache, userId, undefined, current).catch(() => undefined);
+    return current() ? draft : null;
+}
+
+// An empty form clears its normal draft. Only a form that displayed the arrival may retire it by emptying it.
+export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = captureHandoffOwner(), arrivalShown = false): Promise<void> {
     if (!userId) return;
-    if (draftIsEmpty(draft)) return clearDraft(cache, userId, api);
+    if (draftIsEmpty(draft)) {
+        if (arrivalShown) await retireSignupDraft(userId, current);
+        return clearStoredDraft(cache, userId, api);
+    }
     await cache.write(POLICIES.createDraft, draft, userId);
+    if (firstRunEnabled()) {
+        const saved = await cache.read<CreateDraft>(POLICIES.createDraft, userId).catch(() => null);
+        if (saved && JSON.stringify(saved.value) === JSON.stringify(draft) && current()) await retireSignupDraft(userId, current);
+    }
     const shared = toSharedDraft(draft);
     if (api && shared && remoteFor(userId)) await pushDraft(api, shared);
 }
 
-export async function clearDraft(cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester): Promise<void> {
+export async function clearDraft(cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = captureHandoffOwner()): Promise<void> {
     if (!userId) return;
+    await retireSignupDraft(userId, current);
+    await clearStoredDraft(cache, userId, api);
+}
+
+async function clearStoredDraft(cache: Cache, userId: string, api?: Requester): Promise<void> {
     // The cache has no single-key delete; an empty value is read back as no draft.
     await cache.write(POLICIES.createDraft, null, userId);
     if (api && remoteFor(userId)) await clearRemoteDraft(api);

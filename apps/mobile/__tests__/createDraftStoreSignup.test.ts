@@ -1,0 +1,80 @@
+import { appCache, bindCacheUser, resetCacheUser } from '../src/lib/appCache';
+import { POLICIES } from '../src/lib/cache';
+import { clearDraft, loadDraft, restoreSignupDraft, saveDraft } from '../src/lib/createDraftStore';
+import { claimSignupDraft } from '../src/lib/signupClaim';
+import { forgetSignupDraft, pendingSignupDraft, resetSignupArrival, retireSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
+import { fetchLibrarySync } from '../src/lib/librarySync';
+
+jest.mock('../src/lib/librarySync', () => ({ ...jest.requireActual('../src/lib/librarySync'), fetchLibrarySync: jest.fn() }));
+const words = { kind: 'image', modelId: 'flux-schnell', prompt: 'Arrival words' } as const;
+const current = () => true;
+const api = { request: jest.fn() };
+const previous = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
+beforeEach(async () => {
+    process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
+    resetCacheUser(); await bindCacheUser('A'); await appCache.clear(); await forgetSignupDraft();
+    await writeSignupDraft(words); await claimSignupDraft('A', current);
+});
+afterEach(() => jest.restoreAllMocks());
+afterAll(() => { process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; });
+
+test.each(['throw', 'unconfirmed'] as const)('%s restore write keeps the record and displays the words', async failure => {
+    const write = jest.spyOn(appCache, 'write');
+    if (failure === 'throw') write.mockRejectedValue(new Error('disk')); else write.mockResolvedValue();
+    expect((await restoreSignupDraft(words.modelId, 'A', current))?.prompt).toBe(words.prompt);
+    resetSignupArrival(); await claimSignupDraft('A', current);
+    expect(await pendingSignupDraft('A', words.modelId, current)).toEqual(words);
+});
+
+test('arrival wins even when the account draft timestamp is later than the phone clock', async () => {
+    const old = { v: 1, modelId: words.modelId, prompt: 'Old account words', duration: null, aspect: null, count: 1, seed: '', negative: '' };
+    await appCache.write(POLICIES.createDraft, old, 'A');
+    jest.mocked(fetchLibrarySync).mockResolvedValue({ kind: 'ok', draft: { ...old, kind: 'image' }, draftUpdatedAt: Date.now() + 86400000 } as never);
+    const arrival = await restoreSignupDraft(words.modelId, 'A', current);
+    const shown = arrival ?? await loadDraft(words.modelId, undefined, 'A', api as never);
+    expect(shown?.prompt).toBe(words.prompt);
+    expect(fetchLibrarySync).not.toHaveBeenCalled();
+    expect((await loadDraft(words.modelId, undefined, 'A'))?.prompt).toBe(words.prompt);
+    expect(await pendingSignupDraft('A', words.modelId, current)).toBeNull();
+});
+
+test.each(['edit', 'discard', 'submission'] as const)('after a failed restore, %s prevents resurrection on restart', async intent => {
+    const write = jest.spyOn(appCache, 'write').mockResolvedValueOnce();
+    const draft = (await restoreSignupDraft(words.modelId, 'A', current))!;
+    expect(await pendingSignupDraft('A', words.modelId, current)).toEqual(words);
+    if (intent === 'edit') await saveDraft({ ...draft, prompt: 'New words' }, undefined, 'A', undefined, current);
+    else if (intent === 'submission') await retireSignupDraft('A', current);
+    else {
+        // Discard retires the arrival even when the ordinary draft cannot be cleared.
+        write.mockRejectedValueOnce(new Error('disk full'));
+        await clearDraft(undefined, 'A', undefined, current).catch(() => undefined);
+    }
+    resetSignupArrival(); await claimSignupDraft('A', current);
+    expect(await restoreSignupDraft(words.modelId, 'A', current)).toBeNull();
+    if (intent === 'edit') expect((await loadDraft(words.modelId, undefined, 'A'))?.prompt).toBe('New words');
+});
+
+test('a stale save or clear cannot retire the new session arrival', async () => {
+    const draft = { v: 1 as const, modelId: words.modelId, prompt: 'Old task words', duration: null, aspect: null, count: 1, seed: '', negative: '' };
+    await saveDraft(draft, undefined, 'A', undefined, () => false);
+    await clearDraft(undefined, 'A', undefined, () => false);
+    expect(await pendingSignupDraft('A', words.modelId, current)).toEqual(words);
+});
+
+test('an empty autosave of a form that never showed the arrival preserves the kept words', async () => {
+    const empty = { v: 1 as const, modelId: words.modelId, prompt: '', duration: null, aspect: null, count: 1, seed: '', negative: '' };
+    await saveDraft(empty, undefined, 'A', undefined, current);
+    resetSignupArrival(); await claimSignupDraft('A', current);
+    expect(await pendingSignupDraft('A', words.modelId, current)).toEqual(words);
+    expect(await loadDraft(words.modelId, undefined, 'A')).toBeNull();
+});
+
+test('emptying a displayed arrival after a failed restore retires it, but merely reading it does not', async () => {
+    jest.spyOn(appCache, 'write').mockResolvedValueOnce();
+    const draft = (await restoreSignupDraft(words.modelId, 'A', current))!;
+    await saveDraft({ ...draft, prompt: '' }, undefined, 'A', undefined, current);
+    expect(await pendingSignupDraft('A', words.modelId, current)).toEqual(words);
+    await saveDraft({ ...draft, prompt: '' }, undefined, 'A', undefined, current, true);
+    resetSignupArrival(); await claimSignupDraft('A', current);
+    expect(await pendingSignupDraft('A', words.modelId, current)).toBeNull();
+});

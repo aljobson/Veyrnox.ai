@@ -160,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (reason === 'signout') await wipeCache(undefined, undefined, reason).catch(() => undefined);
             return;
         }
+        const hadSession = sessionRef.current !== null;
         generationRef.current += 1; setGeneration(generationRef.current);
         const gen = generationRef.current;
         dropped.current = true;
@@ -170,6 +171,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         transientFailure.current = false;
         cinemaProgressIdentity.setUser(null);
         forgetMfaCleared();
+        // A stalled draft file must not hold credential cleanup; queued cleanup still belongs to this generation.
+        if (hadSession) void forgetSignupDraft(undefined, () => generationRef.current === gen).catch(() => undefined);
+        if (generationRef.current !== gen) return;
         await aiConsent.forget();
         if (generationRef.current !== gen) return;
         await wipeCache(undefined, undefined, reason).catch(() => undefined);
@@ -434,7 +438,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (expected !== undefined && expected !== generationRef.current) return;
         const token = sessionRef.current?.accessToken;
         forgetPendingLink(); // a destination kept from a link never outlives a sign-out
-        void forgetSignupDraft(); // nor do words kept before a sign-up (ADR-0380)
         await drop('signout');
         if (token) await revokeSession(token);
     }, [drop]);

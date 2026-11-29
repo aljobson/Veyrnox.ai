@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { firstRunDestination, isFirstRunPending, useFirstRunUser } from '../lib/firstRunPending';
 import { loadFirstOnboarding } from '../lib/firstProfileStore';
-import { markWelcomeSeen } from '../lib/markWelcomeSeen';
+import { markWelcomeSeen, persistWelcomeSeen } from '../lib/markWelcomeSeen';
 import { applyPendingPreAuthOnboarding } from '../lib/preAuthOnboarding';
 import { claimSignupDraft } from '../lib/signupClaim';
 import { markSignupArrivalOpened, signupArrival, signupArrived } from '../lib/signupDraft';
@@ -30,14 +30,16 @@ export function FirstRunGate() {
         void (async () => {
             // ADR-0380: words kept before sign-up go to this account. It skips the welcome, never consent.
             await claimSignupDraft(user, task.current);
-            if (signupArrival(user)) await markWelcomeSeen();
+            if (signupArrival(user) && task.current()) await persistWelcomeSeen();
             if (!alive || !task.current()) return;
             if (await applyPendingPreAuthOnboarding(api, task)) {
                 if (!alive || !task.current()) return;
-                await markWelcomeSeen();
+                if (signupArrival(user)) await persistWelcomeSeen();
+                else await markWelcomeSeen();
                 const consentDestination = await firstRunDestination();
-                if (alive && task.current()) router.replace(consentDestination ?? '/');
-                return;
+                if (!alive || !task.current()) return;
+                if (consentDestination) { router.replace(consentDestination); return; }
+                if (!signupArrival(user)) { router.replace('/'); return; }
             }
             const destination = await firstRunDestination();
             if (!alive || !task.current()) return;

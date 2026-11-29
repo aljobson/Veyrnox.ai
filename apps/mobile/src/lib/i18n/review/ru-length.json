@@ -5214,6 +5214,30 @@
     "ratio": 1.62
   },
   {
+    "id": "tryCreate.open",
+    "english": "Try Create",
+    "translation": "Попробовать «Создать»",
+    "ratio": 2.1
+  },
+  {
+    "id": "tryCreate.kind.image",
+    "english": "Image",
+    "translation": "Изображение",
+    "ratio": 2.2
+  },
+  {
+    "id": "tryCreate.generate",
+    "english": "Generate",
+    "translation": "Сгенерировать",
+    "ratio": 1.63
+  },
+  {
+    "id": "tryCreate.signUpTitle",
+    "english": "Sign up to generate",
+    "translation": "Зарегистрируйтесь, чтобы сгенерировать",
+    "ratio": 2
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Добавить",

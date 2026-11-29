@@ -1,8 +1,11 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
+import { OfflineBanner } from '../components/OfflineBanner';
+import { GENERATION_PROMPT_MAX } from '../lib/promptLimits';
+import { useAnnouncement } from '../lib/useAnnouncement';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { costLine } from '../components/create/CreateStatusNotes';
 import { Button, Card, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../components/ui';
@@ -33,6 +36,7 @@ function SignedOutCreate() {
     const [failed, setFailed] = useState(false);
     const [saveFailed, setSaveFailed] = useState(false);
     const leaving = useRef(false);
+    const [saving, setSaving] = useState(false);
 
     const load = useCallback(() => {
         setFailed(false);
@@ -51,25 +55,30 @@ function SignedOutCreate() {
         return () => { alive = false; };
     }, []);
 
-    const model = models ? models.find(m => m.id === keptModel && starterModel([m], kind)) ?? starterModel(models, kind) : null;
+    const model = models ? keptModel ? models.find(m => m.id === keptModel && starterModel([m], kind)) ?? null : starterModel(models, kind) : null;
     const prompt = typed[kind] ?? (kind === 'video' ? t('create.firstGoal.example.video') : t('create.firstGoal.example.image'));
-    const max = model ? textInput(model)?.max : undefined;
+    const max = Math.min(model ? textInput(model)?.max ?? GENERATION_PROMPT_MAX : GENERATION_PROMPT_MAX, GENERATION_PROMPT_MAX);
     // The same figure the signed-in form opens with: the catalog price at the model's first length.
     const price = model ? estimateCredits(model, model.durations[0] ?? null) : null;
-    const ready = !!model && !!prompt.trim() && (max === undefined || prompt.length <= max);
+    const ready = !!model && price !== null && !!prompt.trim() && prompt.length <= max;
+
+    useAnnouncement(saveFailed ? t('tryCreate.saveFailed') : failed ? t('tryCreate.error') : models && !model ? t('tryCreate.unavailable') : model ? costLine(price ?? 0, 1, 0, price ?? 0) : null);
 
     const generate = async () => {
         if (!model || !ready || leaving.current) return;
         leaving.current = true;
+        setSaving(true);
         setSaveFailed(false);
         const saved = await writeSignupDraft({ kind, modelId: model.id, prompt });
         leaving.current = false;
+        setSaving(false);
         if (saved) router.push({ pathname: '/sign-in', params: { from: 'create' } });
         else setSaveFailed(true);
     };
 
     return (
         <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <OfflineBanner />
             <ScrollView
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={[styles.body, { paddingLeft: insets.left + ds.space.gutter, paddingRight: insets.right + ds.space.gutter, paddingBottom: insets.bottom + ds.space.xxl }]}
@@ -85,7 +94,7 @@ function SignedOutCreate() {
                 <Card style={styles.receipt}>
                     {failed ? (
                         <>
-                            <Text tone="danger" accessibilityRole="alert">{t('tryCreate.error')}</Text>
+                            <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{t('tryCreate.error')}</Text>
                             <Button variant="secondary" label={t('tryCreate.retry')} onPress={load} />
                         </>
                     ) : !models ? (
@@ -100,7 +109,7 @@ function SignedOutCreate() {
                         </>
                     )}
                 </Card>
-                <Button label={t('tryCreate.generate')} disabled={!ready} onPress={() => void generate()} />
+                <Button label={t('tryCreate.generate')} disabled={!ready} loading={saving} onPress={() => void generate()} />
                 <Text variant="footnote" tone="secondary">{t('tryCreate.next')}</Text>
                 {saveFailed ? <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{t('tryCreate.saveFailed')}</Text> : null}
             </ScrollView>

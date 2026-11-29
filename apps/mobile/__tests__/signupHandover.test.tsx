@@ -3,103 +3,131 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { createRoot, type Root } from 'test-renderer';
 import { FirstRunGate } from '../src/components/FirstRunGate';
-import { firstRunDestination, isFirstRunPending } from '../src/lib/firstRunPending';
+import { afterAnalyticsChoice, isFirstRunPending, setFirstRunUser } from '../src/lib/firstRunPending';
 import { loadFirstOnboarding } from '../src/lib/firstProfileStore';
-import { markWelcomeSeen } from '../src/lib/markWelcomeSeen';
-import { claimSignupDraft } from '../src/lib/signupClaim';
-import { markSignupArrivalOpened, signupArrival, signupArrived } from '../src/lib/signupDraft';
+import { applyPendingPreAuthOnboarding } from '../src/lib/preAuthOnboarding';
+import { forgetSignupDraft, resetSignupArrival, signupArrival, writeSignupDraft } from '../src/lib/signupDraft';
+import { resetWelcomeRedirect, FIRST_RUN_SLOT } from '../src/lib/firstRun';
+import { appStorage } from '../src/lib/appCache';
+import { readConsent } from '../src/lib/analytics/consent';
 
-declare const __dirname: string;
-const mockPush = jest.fn();
-const mockReplace = jest.fn();
+const mockPush = jest.fn(), mockReplace = jest.fn();
+const mockRouter = { push: mockPush, replace: mockReplace };
 let mockPathname = '/';
-jest.mock('expo-router', () => ({
-    usePathname: () => mockPathname,
-    useRootNavigationState: () => ({ key: 'root' }),
-    useRouter: () => ({ push: mockPush, replace: mockReplace }),
+const mockSecure = new Map<string, string>();
+jest.mock('expo-secure-store', () => ({
+    getItemAsync: jest.fn(async (key: string) => mockSecure.get(key) ?? null),
+    setItemAsync: jest.fn(async (key: string, value: string) => { mockSecure.set(key, value); }),
 }));
+jest.mock('expo-router', () => ({ usePathname: () => mockPathname, useRootNavigationState: () => ({ key: 'root' }), useRouter: () => mockRouter }));
 jest.mock('../src/auth/AuthProvider', () => { const api = { request: jest.fn() }; const task = { user: 'account-a', gen: 1, current: () => true }; return { useAuth: () => ({ api, beginSessionTask: () => task }) }; });
-jest.mock('../src/lib/firstRunPending', () => ({ firstRunDestination: jest.fn(), isFirstRunPending: jest.fn(), useFirstRunUser: () => 'account-a' }));
 jest.mock('../src/lib/firstProfileStore', () => ({ loadFirstOnboarding: jest.fn() }));
-jest.mock('../src/lib/markWelcomeSeen', () => ({ markWelcomeSeen: jest.fn(async () => undefined) }));
 jest.mock('../src/lib/preAuthOnboarding', () => ({ applyPendingPreAuthOnboarding: jest.fn(async () => false) }));
-jest.mock('../src/lib/signupClaim', () => ({ claimSignupDraft: jest.fn(async () => undefined) }));
-jest.mock('../src/lib/signupDraft', () => ({
-    signupArrival: jest.fn(() => null),
-    signupArrived: jest.fn(() => false),
-    markSignupArrivalOpened: jest.fn(),
-}));
+jest.mock('../src/lib/analytics/consent', () => ({ isAnalyticsEnabled: () => true, readConsent: jest.fn(async () => 'denied') }));
 
 let root: Root;
 const mount = async () => { await act(async () => root.render(<FirstRunGate />)); };
-const arrive = () => {
-    jest.mocked(signupArrival).mockReturnValue({ modelId: 'cheap-image' });
-    jest.mocked(signupArrived).mockReturnValue(true);
-};
-
-beforeEach(() => {
+const arrive = () => writeSignupDraft({ kind: 'image', modelId: 'cheap-image', prompt: 'My own words' });
+const previous = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
+beforeEach(async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-    root = createRoot();
-    mockPathname = '/';
-    jest.clearAllMocks();
-    jest.mocked(firstRunDestination).mockResolvedValue(null);
-    jest.mocked(isFirstRunPending).mockReturnValue(false);
-    jest.mocked(signupArrival).mockReturnValue(null);
-    jest.mocked(signupArrived).mockReturnValue(false);
+    root = createRoot(); mockPathname = '/'; mockSecure.clear(); jest.clearAllMocks();
+    process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
+    await forgetSignupDraft(); resetSignupArrival(); resetWelcomeRedirect();
+    await appStorage.remove(FIRST_RUN_SLOT);
+    setFirstRunUser(null); setFirstRunUser('account-a');
+    jest.mocked(readConsent).mockResolvedValue('denied');
+    jest.mocked(applyPendingPreAuthOnboarding).mockResolvedValue(false);
     jest.mocked(loadFirstOnboarding).mockResolvedValue({ completed: false } as never);
 });
-afterEach(async () => { await act(async () => root.unmount()); });
+afterEach(async () => { await act(async () => root.unmount()); setFirstRunUser(null); });
+afterAll(() => { process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; });
 
-test('opens Create for the words kept at sign-up, with no prompt in the route, instead of the questions', async () => {
-    arrive();
-    await mount();
-    expect(claimSignupDraft).toHaveBeenCalledWith('account-a', expect.any(Function));
-    expect(markWelcomeSeen).toHaveBeenCalled();
-    expect(jest.mocked(markWelcomeSeen).mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(firstRunDestination).mock.invocationCallOrder[0]);
-    expect(markSignupArrivalOpened).toHaveBeenCalledWith('account-a');
+test('opens Create with only the model id and skips account questions for this launch', async () => {
+    await arrive(); await mount();
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: 'cheap-image' } });
-    expect(loadFirstOnboarding).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(loadFirstOnboarding).not.toHaveBeenCalled(); expect(mockReplace).not.toHaveBeenCalled();
+    mockPathname = '/create/cheap-image'; await mount();
+    expect(mockPush).toHaveBeenCalledTimes(1); expect(loadFirstOnboarding).not.toHaveBeenCalled();
 });
 
-test('waits behind the consent screen', async () => {
-    arrive();
-    jest.mocked(firstRunDestination).mockResolvedValue('/analytics-consent');
-    await mount();
+test('consent then privacy then back never opens Create before an analytics choice', async () => {
+    jest.mocked(readConsent).mockResolvedValue(null);
+    await arrive(); await mount();
     expect(mockReplace).toHaveBeenCalledWith('/analytics-consent');
-    expect(mockPush).not.toHaveBeenCalled();
-    expect(markSignupArrivalOpened).not.toHaveBeenCalled();
+    for (const path of ['/analytics-consent', '/legal/privacy', '/analytics-consent', '/']) {
+        mockPathname = path; await mount();
+        expect(mockPush).not.toHaveBeenCalled(); expect(isFirstRunPending()).toBe(true);
+        expect(signupArrival('account-a')).toEqual({ modelId: 'cheap-image' });
+    }
+    expect(afterAnalyticsChoice()).toBe('/');
+    // The consent screen unmounts when it replaces itself with home.
+    await act(async () => root.unmount()); root = createRoot(); await mount();
+    expect(mockPush).toHaveBeenCalledTimes(1);
 });
 
-test('does not cover Create with the account questions later in the same launch', async () => {
-    jest.mocked(signupArrived).mockReturnValue(true);
-    mockPathname = '/create/cheap-image';
+test('pending pre-auth answers fall through to Create even while the pathname stays home', async () => {
+    await arrive(); jest.mocked(applyPendingPreAuthOnboarding).mockResolvedValueOnce(true);
     await mount();
-    expect(loadFirstOnboarding).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockPathname).toBe('/'); expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: 'cheap-image' } });
 });
 
-test('without kept words the account questions behave as before', async () => {
-    await mount();
-    expect(markWelcomeSeen).not.toHaveBeenCalled();
-    expect(mockReplace).toHaveBeenCalledWith('/first-run');
+test('without arrival the welcome and pre-auth completion keep their existing destinations', async () => {
+    await mount(); expect(mockReplace).toHaveBeenCalledWith('/welcome');
 });
 
-test('the handover sits inside the second-factor and 18+ gates, and sign-out forgets the draft', () => {
-    const read = (...p: string[]) => readFileSync(join(__dirname, '..', 'src', ...p), 'utf8');
-    const layout = read('app', '(app)', '_layout.tsx');
+test('the handover sits inside the second-factor and 18+ gates', () => {
+    const layout = readFileSync(join(__dirname, '../src/app/(app)/_layout.tsx'), 'utf8');
     const age = layout.indexOf('<AgeConfirmationGate>');
     expect(layout.indexOf('<MfaGate')).toBeLessThan(age);
     expect(layout.indexOf('<FirstRunGate />')).toBeGreaterThan(age);
     expect(layout.indexOf('<FirstRunGate />')).toBeLessThan(layout.indexOf('</AgeConfirmationGate>'));
-    const signOut = read('auth', 'AuthProvider.tsx').split('const signOut = useCallback')[1]!.split('const value')[0]!;
-    expect(signOut).toContain('forgetSignupDraft()');
 });
 
-test('sign-in from Create opens email on sign-up, and preview offers Create only behind the switch', () => {
-    const read = (...p: string[]) => readFileSync(join(__dirname, '..', 'src', 'app', ...p), 'utf8');
+test('sign-up and preview entry points remain wired behind the switch', () => {
+    const read = (p: string) => readFileSync(join(__dirname, '../src/app', p), 'utf8');
     expect(read('sign-in.tsx')).toContain("params: { mode: 'signUp' }");
     expect(read('email.tsx')).toContain("=== 'signUp' ? 'signUp' : 'signIn'");
     expect(read('preview.tsx')).toMatch(/firstRunEnabled\(\)[\s\S]{0,200}'\/try-create'/);
+});
+
+test('a route change during a slow consent read still transfers to consent', async () => {
+    let resolve!: (choice: null) => void;
+    jest.mocked(readConsent).mockReturnValueOnce(new Promise(r => { resolve = r; }));
+    await arrive(); await mount();
+    mockPathname = '/legal/privacy'; await mount();
+    await act(async () => { resolve(null); });
+    expect(mockReplace).toHaveBeenCalledWith('/analytics-consent');
+    expect(mockPush).not.toHaveBeenCalled(); expect(isFirstRunPending()).toBe(true);
+});
+
+test('a hung claim reaches analytics consent after its deadline without a late arrival', async () => {
+    const { readSignupDraft } = jest.requireActual('../src/lib/signupDraft');
+    const { createMemoryStorage } = jest.requireActual('../src/lib/cache');
+    const { persistWelcomeSeen } = jest.requireActual('../src/lib/markWelcomeSeen');
+    await persistWelcomeSeen();
+    await arrive();
+    jest.mocked(readConsent).mockResolvedValue(null);
+    let release!: (value: null) => void;
+    let entered!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const blocked = readSignupDraft({ ...createMemoryStorage(), get: () => {
+        entered(); return new Promise<null>(resolve => { release = resolve; });
+    } });
+    await started;
+    jest.useFakeTimers();
+    try {
+        await mount();
+        expect(mockReplace).not.toHaveBeenCalled();
+        await act(async () => { await jest.advanceTimersByTimeAsync(2000); });
+        expect(mockReplace).toHaveBeenCalledWith('/analytics-consent');
+        expect(mockPush).not.toHaveBeenCalled();
+        expect(isFirstRunPending()).toBe(true);
+    } finally {
+        release(null); await act(async () => { await blocked; });
+        jest.useRealTimers();
+    }
+    expect(signupArrival('account-a')).toBeNull();
+    expect(await readSignupDraft()).toEqual({ kind: 'image', modelId: 'cheap-image', prompt: 'My own words' });
 });

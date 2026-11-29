@@ -132,3 +132,22 @@ test.each([['with the switch off', false, 'signedOut'], ['when signed in', true,
     expect(mockRedirect).toHaveBeenCalledWith('/');
     expect(fetchCatalog).not.toHaveBeenCalled();
 });
+
+test('a kept model that is no longer available is not silently replaced', async () => {
+    jest.mocked(readSignupDraft).mockResolvedValue({ kind: 'image', modelId: 'removed-model', prompt: 'Keep these words' });
+    await mount();
+    expect(field().props.value).toBe('Keep these words');
+    expect(hasText(t('tryCreate.unavailable'))).toBe(true);
+    const button = all().find(n => n.props.accessibilityLabel === t('tryCreate.generate'))!;
+    expect(button.props.accessibilityState.disabled).toBe(true);
+});
+
+test('errors are announced on iOS and the error text is a live alert', async () => {
+    const rn = require('react-native');
+    const announce = jest.spyOn(rn.AccessibilityInfo, 'announceForAccessibility');
+    jest.mocked(writeSignupDraft).mockResolvedValue(false);
+    await mount(); await press(t('tryCreate.generate'));
+    expect(all().some(n => n.props.accessibilityRole === 'alert' && n.props.accessibilityLiveRegion === 'polite')).toBe(true);
+    if (rn.Platform.OS === 'ios') expect(announce).toHaveBeenCalledWith(t('tryCreate.saveFailed'));
+    announce.mockRestore();
+});

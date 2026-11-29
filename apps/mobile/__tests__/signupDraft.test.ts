@@ -1,5 +1,3 @@
-import { appCache } from '../src/lib/appCache';
-import { saveDraft } from '../src/lib/createDraftStore';
 import {
     SIGNUP_DRAFT_SLOT,
     SIGNUP_DRAFT_TTL_MS,
@@ -15,27 +13,21 @@ import {
 import { claimSignupDraft } from '../src/lib/signupClaim';
 import { GENERATION_PROMPT_MAX } from '../src/lib/promptLimits';
 
-const mockDisk = new Map<string, string>();
-jest.mock('../src/lib/appCache', () => ({
-    appCache: {},
-    subscribeCacheUser: jest.fn(() => () => undefined),
-    getCacheUser: jest.fn(),
-    appStorage: {
-        get: jest.fn(async (key: string) => mockDisk.get(key) ?? null),
-        set: jest.fn(async (key: string, value: string) => { mockDisk.set(key, value); }),
-        remove: jest.fn(async (key: string) => { mockDisk.delete(key); }),
-        keys: jest.fn(async () => [...mockDisk.keys()]),
-    },
-}));
-jest.mock('../src/lib/createDraftStore', () => ({ saveDraft: jest.fn(async () => undefined) }));
-const { appStorage } = jest.requireMock('../src/lib/appCache') as { appStorage: { remove: jest.Mock } };
+import * as cacheModule from '../src/lib/appCache';
+import { retireSignupDraft } from '../src/lib/signupDraft';
+import { createMemoryStorage } from '../src/lib/cache';
+import { bindCacheUser, createFileStorage, resetCacheUser, wipeCache } from '../src/lib/appCache';
+import { claimSignupRecord, pendingSignupDraft, signupDraftDirectory } from '../src/lib/signupDraft';
+import { Paths } from 'expo-file-system';
+const store = createFileStorage(signupDraftDirectory);
 
 const draft = { kind: 'image', modelId: 'flux-schnell', prompt: 'A red kite over the sea' } as const;
 const current = () => true;
 const previous = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
 
-beforeEach(() => {
-    mockDisk.clear();
+beforeEach(async () => {
+    await forgetSignupDraft();
+    resetCacheUser();
     jest.clearAllMocks();
     resetSignupArrival();
     process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
@@ -51,7 +43,7 @@ test('the switch is off unless it is exactly "true"', () => {
 
 test('keeps only the kind, model id, prompt and the time it was written', async () => {
     await expect(writeSignupDraft({ ...draft, seed: '7', sources: ['key'] } as never, undefined, 1000)).resolves.toBe(true);
-    expect(JSON.parse(mockDisk.get(SIGNUP_DRAFT_SLOT)!)).toEqual({ version: 1, ...draft, at: 1000 });
+    expect(JSON.parse((await store.get(SIGNUP_DRAFT_SLOT))!)).toEqual({ version: 1, ...draft, at: 1000 });
     await expect(readSignupDraft(undefined, 1000)).resolves.toEqual(draft);
 });
 
@@ -67,13 +59,13 @@ test.each([
     { ...draft, prompt: 'x'.repeat(GENERATION_PROMPT_MAX + 1) },
 ])('refuses to write an unusable draft', async (bad) => {
     await expect(writeSignupDraft(bad as never)).resolves.toBe(false);
-    expect(mockDisk.size).toBe(0);
+    expect(await store.get(SIGNUP_DRAFT_SLOT)).toBeNull();
 });
 
 test.each(['{bad', '[]', 'null', '{"version":2}', JSON.stringify({ version: 1, ...draft }), JSON.stringify({ version: 1, ...draft, prompt: 'x'.repeat(GENERATION_PROMPT_MAX + 1), at: 0 })])('removes a malformed record: %s', async (raw) => {
-    mockDisk.set(SIGNUP_DRAFT_SLOT, raw);
+    await store.set(SIGNUP_DRAFT_SLOT, raw);
     await expect(readSignupDraft(undefined, 0)).resolves.toBeNull();
-    expect(mockDisk.size).toBe(0);
+    expect(await store.get(SIGNUP_DRAFT_SLOT)).toBeNull();
 });
 
 test('expires after 24 hours', async () => {
@@ -81,68 +73,123 @@ test('expires after 24 hours', async () => {
     await writeSignupDraft(draft, undefined, 1000);
     await expect(readSignupDraft(undefined, 1000 + SIGNUP_DRAFT_TTL_MS)).resolves.toEqual(draft);
     await expect(readSignupDraft(undefined, 1001 + SIGNUP_DRAFT_TTL_MS)).resolves.toBeNull();
-    expect(mockDisk.size).toBe(0);
+    expect(await store.get(SIGNUP_DRAFT_SLOT)).toBeNull();
 });
 
-test('the first account takes it into its own Create draft; a second account gets nothing', async () => {
+test('claim survives restart for its owner only and never exposes owned words signed out', async () => {
     await writeSignupDraft(draft);
     await claimSignupDraft('account-a', current);
-    expect(mockDisk.size).toBe(0);
-    expect(saveDraft).toHaveBeenCalledTimes(1);
-    expect(saveDraft).toHaveBeenCalledWith(
-        { v: expect.any(Number), modelId: draft.modelId, prompt: draft.prompt, duration: null, aspect: null, count: 1, seed: '', negative: '' },
-        appCache,
-        'account-a',
-    );
+    expect(JSON.parse((await store.get(SIGNUP_DRAFT_SLOT))!).owner).toBe('account-a');
+    expect(await readSignupDraft()).toBeNull();
+    resetSignupArrival();
+    await claimSignupDraft('account-a', current);
     expect(signupArrival('account-a')).toEqual({ modelId: draft.modelId });
-    expect(signupArrived('account-a')).toBe(true);
-
+    expect(await pendingSignupDraft('account-a', draft.modelId, current)).toEqual(draft);
+    expect(await pendingSignupDraft('account-b', draft.modelId, current)).toBeNull();
     await claimSignupDraft('account-b', current);
-    expect(saveDraft).toHaveBeenCalledTimes(1);
+    expect(await store.get(SIGNUP_DRAFT_SLOT)).toBeNull();
     expect(signupArrival('account-b')).toBeNull();
-    expect(signupArrived('account-b')).toBe(false);
 });
 
-test('two claims at once hand it over once, and the screen is opened once', async () => {
+test('concurrent claims and route re-renders do not reopen an arrival', async () => {
     await writeSignupDraft(draft);
     await Promise.all([claimSignupDraft('account-a', current), claimSignupDraft('account-a', current)]);
-    expect(saveDraft).toHaveBeenCalledTimes(1);
     markSignupArrivalOpened('account-a');
+    await claimSignupDraft('account-a', current);
     expect(signupArrival('account-a')).toBeNull();
-    // The account still counts as having arrived with words, so first-run questions do not cover Create this launch.
     expect(signupArrived('account-a')).toBe(true);
 });
 
-test('nothing is handed over when the draft cannot be removed first', async () => {
+test('failed or unconfirmed claim writes do not hand over', async () => {
+    const memory = createMemoryStorage();
+    await writeSignupDraft(draft, memory);
+    jest.spyOn(memory, 'set').mockResolvedValue();
+    expect(await claimSignupRecord('account-a', current, memory)).toBeNull();
+    jest.spyOn(memory, 'set').mockRejectedValue(new Error('disk'));
+    expect(await claimSignupRecord('account-a', current, memory)).toBeNull();
+});
+
+test('stale session neither claims nor deletes words', async () => {
     await writeSignupDraft(draft);
-    appStorage.remove.mockRejectedValueOnce(new Error('disk'));
-    await claimSignupDraft('account-a', current);
-    expect(saveDraft).not.toHaveBeenCalled();
+    await claimSignupDraft('account-a', () => false);
+    expect(await readSignupDraft()).toEqual(draft);
     expect(signupArrival('account-a')).toBeNull();
 });
 
-test('a session that changed while reading writes nothing', async () => {
-    await writeSignupDraft(draft);
-    await claimSignupDraft('account-a', () => false);
-    expect(saveDraft).not.toHaveBeenCalled();
-    expect(mockDisk.size).toBe(0);
-});
-
-test('with the switch off nothing is read or handed over', async () => {
+test('with the switch off no claim occurs', async () => {
     await writeSignupDraft(draft);
     process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'false';
     await claimSignupDraft('account-a', current);
-    expect(saveDraft).not.toHaveBeenCalled();
+    expect(await readSignupDraft()).toEqual(draft);
     expect(signupArrival('account-a')).toBeNull();
 });
 
-test('forgetting removes the draft and the pending arrival, and never throws', async () => {
+test('record lives in documents and survives new-account binding and cache wipes', async () => {
+    expect(signupDraftDirectory().uri).toBe(`${Paths.document.uri}veyrnox-signup-draft`);
     await writeSignupDraft(draft);
-    await claimSignupDraft('account-a', current);
+    await bindCacheUser('new-account');
+    await wipeCache();
+    expect(await readSignupDraft()).toEqual(draft);
+});
+
+test('stale cleanup cannot erase a newer session record', async () => {
     await writeSignupDraft(draft);
+    await claimSignupDraft('account-b', current);
+    await forgetSignupDraft(undefined, () => false);
+    expect(await pendingSignupDraft('account-b', draft.modelId, current)).toEqual(draft);
     await forgetSignupDraft();
-    expect(mockDisk.size).toBe(0);
-    expect(signupArrived('account-a')).toBe(false);
-    appStorage.remove.mockRejectedValueOnce(new Error('disk'));
-    await expect(forgetSignupDraft()).resolves.toBeUndefined();
+    expect(await store.get(SIGNUP_DRAFT_SLOT)).toBeNull();
+    expect(signupArrived('account-b')).toBe(false);
+});
+
+test('all signup store operations fail safely when constructing storage throws', async () => {
+    const factory = jest.spyOn(cacheModule, 'createFileStorage').mockImplementation(() => { throw new Error('storage unavailable'); });
+    try {
+        await expect(readSignupDraft()).resolves.toBeNull();
+        await expect(pendingSignupDraft('account-a', draft.modelId, current)).resolves.toBeNull();
+        await expect(claimSignupRecord('account-a', current)).resolves.toBeNull();
+        await expect(claimSignupDraft('account-a', current)).resolves.toBeUndefined();
+        await expect(retireSignupDraft('account-a', current)).resolves.toBeUndefined();
+        await expect(forgetSignupDraft()).resolves.toBeUndefined();
+        await expect(writeSignupDraft(draft)).resolves.toBe(false);
+    } finally { factory.mockRestore(); }
+});
+
+test('sign-out deletes immediately while an earlier claim read is stalled, and late claim cannot resurrect it', async () => {
+    const memory = createMemoryStorage();
+    await writeSignupDraft(draft, memory);
+    const raw = await memory.get(SIGNUP_DRAFT_SLOT);
+    let release!: (value: string | null) => void;
+    let entered!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const slow = { ...memory, get: jest.fn(memory.get).mockImplementationOnce(() => { entered(); return new Promise<string | null>(resolve => { release = resolve; }); }) };
+    const claim = claimSignupDraft('A', current, { store: slow });
+    await started;
+    const removal = forgetSignupDraft(memory);
+    try {
+        expect(await memory.get(SIGNUP_DRAFT_SLOT)).toBeNull();
+    } finally { release(raw); await claim; await removal; }
+    expect(await memory.get(SIGNUP_DRAFT_SLOT)).toBeNull();
+    expect(signupArrival('A')).toBeNull();
+    await writeSignupDraft({ ...draft, prompt: 'New session words' }, memory);
+    expect((await readSignupDraft(memory))?.prompt).toBe('New session words');
+});
+
+test('a delayed injected claim write is cleaned before a newer signup write can run', async () => {
+    const memory = createMemoryStorage();
+    await writeSignupDraft(draft, memory);
+    let release!: () => void;
+    let entered!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const slow = { ...memory, set: async (key: string, value: string) => {
+        entered(); await new Promise<void>(resolve => { release = resolve; }); await memory.set(key, value);
+    } };
+    const claim = claimSignupDraft('A', current, { store: slow });
+    await started;
+    const removal = forgetSignupDraft(memory);
+    const next = writeSignupDraft({ ...draft, prompt: 'New session words' }, memory);
+    try { expect(await memory.get(SIGNUP_DRAFT_SLOT)).toBeNull(); }
+    finally { release(); await claim; await removal; await next; }
+    expect(signupArrival('A')).toBeNull();
+    expect((await readSignupDraft(memory))?.prompt).toBe('New session words');
 });
