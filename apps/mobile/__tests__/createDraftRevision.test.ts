@@ -14,18 +14,20 @@ function account(prompt: string | null = null, rev: string | null = null) {
     let n = 0;
     const state = {
         draft: prompt === null ? null : (shared(prompt) as Record<string, unknown> | null), rev, loseNext: false,
-        sent: [] as Record<string, unknown>[], options: [] as unknown[],
+        sent: [] as Record<string, unknown>[], options: [] as unknown[], reads: [] as unknown[],
         elsewhere(next: string) { state.draft = shared(next); state.rev = `other-${++n}`; },
         request: async (_path: string, init?: RequestInit, options?: unknown) => {
-            if (!init) return { favourites: [], draft: state.draft, draft_updated_at: state.rev };
+            if (!init) { state.reads.push(options); return { favourites: [], draft: state.draft, draft_updated_at: state.rev }; }
             const body = init.body ? JSON.parse(String(init.body)) : {};
             state.sent.push(body);
             state.options.push(options);
             // As the server does, an aspect it does not know is stored as none.
             const next = body.draft ? { ...body.draft, aspect: body.draft.aspect === '4:3' ? null : body.draft.aspect } : null;
-            const same = next?.prompt === state.draft?.prompt;
+            const had = state.draft !== null;
+            const same = next ? next.prompt === state.draft?.prompt : state.draft === null;
             if ('base' in body && !same && state.rev !== null && body.base !== state.rev) throw new ApiError(409, 'draft_conflict');
-            if (!same) { state.draft = next; state.rev = next ? `rev-${++n}` : null; }
+            // A delete keeps a revision for the empty account, as 0628 does.
+            if (!same) { state.draft = next; state.rev = next || had ? `rev-${++n}` : null; }
             if (state.loseNext) { state.loseNext = false; throw new ApiError(0, 'network'); }
             return { ok: true, draft_updated_at: state.rev };
         },
@@ -98,4 +100,27 @@ test('a lost answer is recognised even when the server dropped the aspect', asyn
     await saveDraft({ ...draft('one'), aspect: '4:3' }, cache, 'u1', a);
     await saveDraft(draft('two'), cache, 'u1', a);
     expect(a.draft?.prompt).toBe('two');
+});
+
+test('a draft from elsewhere without a duration is not taken for our own lost save', async () => {
+    const cache = fresh(), a = account();
+    await loadDraft('veo-3', cache, 'u1', a);
+    a.loseNext = true;
+    await saveDraft(draft('one'), cache, 'u1', a);
+    a.elsewhere('one');
+    a.draft = { ...a.draft, duration: null };
+    await saveDraft(draft('two'), cache, 'u1', a);
+    expect(a.draft?.duration).toBeNull();
+    expect(a.draft?.prompt).toBe('one');
+});
+
+test('a delete whose answer was lost does not stop later saves; the recovery read is limited in time', async () => {
+    const cache = fresh(), a = account();
+    await loadDraft('veo-3', cache, 'u1', a);
+    await saveDraft(draft('one'), cache, 'u1', a);
+    a.loseNext = true;
+    await clearDraft(cache, 'u1', a);
+    await saveDraft(draft('two'), cache, 'u1', a);
+    expect(a.draft?.prompt).toBe('two');
+    expect(a.reads.at(-1)).toEqual({ owner: 'u1', timeoutMs: 10_000 });
 });

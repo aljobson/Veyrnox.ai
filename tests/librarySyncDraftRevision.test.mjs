@@ -100,12 +100,13 @@ const conflict = () => Object.assign(new Error('draft_conflict'), { status: 409,
 function account(draft = null, rev = null) {
     const state = { draft, rev, n: 0, sent: [], loseNext: false };
     state.fetcher = async (path, init) => {
-        if (!init) return { favourites: [], draft: state.draft, draft_updated_at: state.rev };
+        if (!init?.method) return { favourites: [], draft: state.draft, draft_updated_at: state.rev };
         const body = init.body ? JSON.parse(init.body) : {};
         state.sent.push({ method: init.method, ...body });
         const same = JSON.stringify(body.draft ?? null) === JSON.stringify(state.draft);
+        const had = state.draft !== null;
         if ('base' in body && !same && state.rev !== null && body.base !== state.rev) throw conflict();
-        if (!same) { state.draft = body.draft ?? null; state.rev = body.draft ? `rev-${++state.n}` : null; }
+        if (!same) { state.draft = body.draft ?? null; state.rev = body.draft || had ? `rev-${++state.n}` : null; }
         if (state.loseNext) { state.loseNext = false; throw new Error('network'); }
         return { ok: true, draft_updated_at: state.rev };
     };
@@ -170,7 +171,7 @@ test('no revision is borrowed from another account, and none is sent when the se
 // A second reader of GET /library-sync that skips the revision would send stale or no revisions from then on.
 test('the web client reads GET /library-sync in one place only', () => {
     const source = readFileSync(new URL('../app/veyrnox/_lib/librarySync.js', import.meta.url), 'utf8');
-    assert.equal(source.split("fetcher('/library-sync')").length - 1, 1);
+    assert.equal(source.match(/fetcher\('\/library-sync'[,)]/g).length, 1);
 });
 
 test('a queued write is dropped when the account changes before it runs', async () => {
@@ -189,4 +190,21 @@ test('a draft write carries a time limit, so a hung one cannot block the next re
     let signal;
     await pushDraft(good, async (path, init) => { signal = init.signal; return { ok: true }; }, session('u1'));
     assert.ok(signal instanceof AbortSignal);
+});
+
+test('a delete whose answer was lost does not stop later saves', async () => {
+    const a = account(good, R1);
+    await fetchLibrarySync(a.fetcher, session('u1'));
+    a.loseNext = true;
+    assert.equal(await clearRemoteDraft(a.fetcher, session('u1')), false);
+    assert.equal(await pushDraft(other, a.fetcher, session('u1')), true);
+    assert.equal(a.draft.prompt, 'a blue fox');
+});
+
+test('an empty marker left by a delete reads as no draft, with its revision', async () => {
+    const { GET } = await import('../app/api/v1/library-sync/route.js');
+    stub(() => Response.json({ ok: true, favourites: [], draft: {}, draft_updated_at: R2 }));
+    const body = await (await GET(req('GET'))).json();
+    assert.equal(body.draft, null);
+    assert.equal(body.draft_updated_at, R2);
 });

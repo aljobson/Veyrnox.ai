@@ -14,14 +14,14 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 // the write when another device has saved since, so the newer account draft is kept. A refused write leaves the
 // revision as it is: later writes are refused too, until the draft is read again.
 let seen = null; // { owner, revision: string | null }
-let lost = []; // words of saves whose answer never arrived: the account may hold them
+let lost = []; // saves (words) and deletes (null) whose answer never arrived: the account may hold them
 let writes = Promise.resolve(); // one write at a time, so each states the revision the one before it returned
 const owner = session => session()?.user?.id ?? null;
 // A hung write would otherwise hold back every later write and the next read.
 const WRITE_TIMEOUT_MS = 10000;
 
 // The only call to GET /library-sync. Every reader goes through readAccount, so none can skip the revision.
-const getAccount = fetcher => fetcher('/library-sync');
+const getAccount = (fetcher, init) => fetcher('/library-sync', init);
 async function readAccount(fetcher, session) {
   await writes;
   const id = owner(session);
@@ -43,22 +43,22 @@ async function writeDraft(method, draft, fetcher, session, id, retried = false) 
     const reply = await fetcher('/library-sync/draft', { method, signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
       ...(Object.keys(body).length ? { headers: JSON_HEADERS, body: JSON.stringify(body) } : {}) });
     if (known && seen === known) {
-      const at = draft ? reply?.draft_updated_at : null;
+      const at = draft ? reply?.draft_updated_at : reply?.draft_updated_at ?? null;
       seen = typeof at === 'string' || at === null ? { owner: id, revision: at } : null;
     }
     lost = [];
     return true;
   } catch (error) {
     if (error?.status !== 409 || error?.code !== 'draft_conflict') {
-      if (draft) lost.push(draft);
+      lost.push(draft);
       return false;
     }
     if (retried || !known || !lost.length) return false;
     // Refused, but an earlier save of ours may be what the account holds. Adopt its revision only if so.
     try {
-      const account = await getAccount(fetcher);
+      const account = await getAccount(fetcher, { signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) });
       const held = readSyncBody(account).draft;
-      if (!held || !lost.some(sent => sameWords(held, sent))) return false;
+      if (!lost.some(sent => (sent ? !!held && sameWords(held, sent) : !held))) return false;
       seen = { owner: id, revision: account.draft_updated_at };
     } catch { return false; }
     return writeDraft(method, draft, fetcher, session, id, true);

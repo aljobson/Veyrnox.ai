@@ -6,8 +6,12 @@
 --   clear_create_draft_if(auth_id, base)
 --
 -- Refused with draft_conflict only when a live draft (under 24 hours, as get_library_sync reads it) exists, its
--- updated_at is not `base`, and, for a save, its words differ from the ones being saved. So replaying a save or a
--- delete is a no-op, and a draft that is gone or expired never blocks: there is nothing newer to lose.
+-- updated_at is not `base`, and, for a save, its words differ from the ones being saved. A draft that is gone or
+-- expired never blocks: there is nothing newer to lose.
+--
+-- Replay is a no-op without a separate key: the revision is the key. A conditional delete therefore keeps an empty
+-- marker ('{}', no words) with a new revision instead of removing the row, so the save that made the deleted draft,
+-- sent again, states an old revision and is refused. The marker reads as no draft and expires like one.
 --
 -- The 0500 functions are unchanged: clients that send no revision, and a rolled back Worker, behave as before.
 -- Both new functions lock the account row first, as put_create_draft does, so the check and the write are one step.
@@ -60,18 +64,28 @@ SET search_path = ''
 AS $$
 DECLARE
     v_user_id UUID;
+    v_row     public.create_drafts%ROWTYPE;
     v_at      TIMESTAMPTZ;
 BEGIN
     SELECT id INTO v_user_id FROM public.users WHERE auth_id = p_auth_id AND deleted_at IS NULL FOR UPDATE;
     IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'account_not_found'); END IF;
 
-    SELECT updated_at INTO v_at FROM public.create_drafts
+    SELECT * INTO v_row FROM public.create_drafts
      WHERE user_id = v_user_id AND updated_at > now() - interval '24 hours' FOR UPDATE;
-    IF FOUND AND v_at IS DISTINCT FROM p_base THEN
+    IF NOT FOUND THEN
+        DELETE FROM public.create_drafts WHERE user_id = v_user_id;
+        RETURN jsonb_build_object('ok', true, 'draft_updated_at', NULL);
+    END IF;
+    -- Already cleared: a replay changes nothing.
+    IF v_row.draft = '{}'::jsonb THEN
+        RETURN jsonb_build_object('ok', true, 'draft_updated_at', v_row.updated_at);
+    END IF;
+    IF v_row.updated_at IS DISTINCT FROM p_base THEN
         RETURN jsonb_build_object('ok', false, 'error', 'draft_conflict');
     END IF;
-    DELETE FROM public.create_drafts WHERE user_id = v_user_id;
-    RETURN jsonb_build_object('ok', true);
+    UPDATE public.create_drafts SET draft = '{}'::jsonb, updated_at = clock_timestamp() WHERE user_id = v_user_id
+        RETURNING updated_at INTO v_at;
+    RETURN jsonb_build_object('ok', true, 'draft_updated_at', v_at);
 END $$;
 REVOKE ALL ON FUNCTION public.clear_create_draft_if(TEXT, TIMESTAMPTZ) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.clear_create_draft_if(TEXT, TIMESTAMPTZ) TO service_role;

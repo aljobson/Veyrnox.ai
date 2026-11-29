@@ -37,9 +37,10 @@ Two small per-account stores, reached only through SECURITY DEFINER functions th
 **Decision.** `PUT` and `DELETE /api/v1/library-sync/draft` take an optional `base`: the `draft_updated_at` the client last read, or `null` when it saw no draft. It travels in the body. `put_create_draft_if` and `clear_create_draft_if` lock the account row and compare:
 
 - Refused with **409 `draft_conflict`** when a live draft exists whose `updated_at` is not `base` (for a save, only if the words also differ). The newer draft is kept and its revision is not returned.
-- Replaying a save or delete that already landed changes nothing and succeeds.
+- Replaying a save or delete that already landed changes nothing and succeeds. The revision is the idempotency key.
+- A conditional delete keeps an empty marker (`{}`, no words) with a new revision, so a save replayed after it is refused. `GET` reports it as no draft with that revision, and it expires after 24 hours.
 - A draft that is gone or older than 24 hours never blocks: there is nothing newer to lose.
-- A save answers the new `draft_updated_at`. A malformed `base` is 400 `body_invalid`.
+- A save or delete answers the new `draft_updated_at`. A malformed `base` is 400 `body_invalid`.
 
 **Older clients** send no `base` and behave as before, through the unchanged 0500 functions. Their writes still move the revision, so newer clients see them as changes.
 
@@ -48,6 +49,7 @@ Two small per-account stores, reached only through SECURITY DEFINER functions th
 **Clients.** Web and mobile remember the revision they loaded, send it with every write, and send one write at a time. After a refusal they keep their own copy on the device and do not adopt the newer revision, so later writes are refused too, until a Create screen on that device loads the draft again. If an earlier save's answer was lost and the account holds exactly those words, the client adopts that revision and retries once. On the phone, reading favourites does not move the draft's revision. A write is limited to 10 s and is only ever sent for the account that asked for it.
 
 **What this does not cover.**
+- A delete by an older client removes the row and its marker, so an earlier save replayed after it is accepted.
 - A client that loads the newer draft and still shows its own copy (the web tab's saved draft, a newer phone copy) replaces it on its next change. That is the "own copy first" rule above, unchanged.
 - Between a deploy and the migration, and for older mobile builds, writes remain last write wins. A tab or screen that saved in that window stays unconditional until it loads the draft again.
 - The phone keeps one revision for all Create screens: a second screen loading a newer draft lets an earlier, still open screen replace it.

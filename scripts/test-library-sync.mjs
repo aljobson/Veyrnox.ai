@@ -122,21 +122,26 @@ try {
     assert.deepEqual(await put(carol.authId, draft({ prompt: 'from an old app' })), { ok: true });
     assert.deepEqual(await putIf('stale', second.draft_updated_at), conflict);
 
-    // Delete with the current revision, then again: the replay is a no-op.
+    // Delete with the current revision, then again: the replay is a no-op. An empty marker keeps the new revision.
     const current = (await read()).draft_updated_at;
-    assert.deepEqual(await clearIf(current), { ok: true });
-    assert.deepEqual(await clearIf(current), { ok: true });
-    assert.equal((await read()).draft, null);
-    // Nothing newer to lose once the row is gone.
-    const third = await putIf('three', current);
-    assert.equal(third.ok, true);
+    const cleared = await clearIf(current);
+    assert.equal(cleared.ok, true);
+    assert.notEqual(cleared.draft_updated_at, current);
+    assert.deepEqual(await clearIf(current), cleared);
+    assert.deepEqual((await read()).draft, {});
+    assert.equal((await read()).draft_updated_at, cleared.draft_updated_at);
+    // A save sent before the delete and replayed after it does not bring the words back.
+    assert.deepEqual(await putIf('two', null), conflict);
+    assert.deepEqual(await putIf('from an old app', current), conflict);
+    // A save made from the cleared state lands.
+    assert.equal((await putIf('three', cleared.draft_updated_at)).ok, true);
 
     // A draft past its 24 hours reads as none, so it neither blocks a save nor stays expired after one.
     await c.query(`UPDATE public.create_drafts SET updated_at = now() - interval '25 hours' WHERE user_id = $1`, [carol.userId]);
     assert.equal((await putIf('three', null)).ok, true);
     assert.equal((await read()).draft.prompt, 'three');
     await c.query(`UPDATE public.create_drafts SET updated_at = now() - interval '25 hours' WHERE user_id = $1`, [carol.userId]);
-    assert.deepEqual(await clearIf(null), { ok: true });
+    assert.deepEqual(await clearIf(null), { ok: true, draft_updated_at: null });
 
     assert.deepEqual(await call('put_create_draft_if', carol.authId, JSON.stringify(draft({ v: 2 })), null), { ok: false, error: 'invalid_draft' });
     assert.deepEqual(await call('put_create_draft_if', randomUUID(), JSON.stringify(draft()), null), { ok: false, error: 'account_not_found' });

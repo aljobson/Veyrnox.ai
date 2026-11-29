@@ -4,7 +4,7 @@
  * DELETE /api/v1/library-sync/draft — body { base }, or none: remove it.
  *
  * `base` is the draft_updated_at the client last read (null: it saw no draft). With it, a save or delete is refused with
- * 409 draft_conflict when the account holds a different draft; a save answers the new draft_updated_at. Without it the
+ * 409 draft_conflict when the account holds a different draft; a save or delete answers the new draft_updated_at. Without it the
  * write is unconditional, as older clients expect.
  * Errors: 400 body_invalid, 401, 404 not_found (flag off), 409 draft_conflict, 502 library_sync_unavailable, 503.
  */
@@ -52,5 +52,6 @@ export async function DELETE(req) {
         : await unconditional();
     if (result?.error === 'draft_conflict') return fail('draft_conflict', 409);
     if (result?.ok !== true) return refused(result);
-    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+    const at = result.draft_updated_at;
+    return NextResponse.json(typeof at === 'string' ? { ok: true, draft_updated_at: at } : { ok: true }, { headers: NO_STORE });
 }

@@ -16,8 +16,8 @@ import { clearRemoteDraft, fetchLibrarySync, fromSharedDraft, pushDraft, sameSha
 // never overwritten. Only loadDraft moves that revision: reading favourites does not.
 
 type Requester = Pick<ApiClient, 'request'>;
-// revision: the server's draft_updated_at. lost: saves whose answer never arrived, which the account may hold.
-interface Remote { readonly userId: string; readonly ok: boolean; revision?: string | null; lost: SharedDraft[] }
+// revision: the server's draft_updated_at. lost: saves and deletes (null) whose answer never arrived.
+interface Remote { readonly userId: string; readonly ok: boolean; revision?: string | null; lost: (SharedDraft | null)[] }
 let remote: Remote | null = null;
 let writes: Promise<void> = Promise.resolve(); // one at a time, so each states the revision the one before returned
 const WRITE_TIMEOUT_MS = 10_000;
@@ -32,11 +32,11 @@ async function send(api: Requester, userId: string, draft: SharedDraft | null, r
         state.revision = result.revision;
         state.lost = [];
     } else if (result.kind === 'failed') {
-        if (draft) state.lost.push(draft);
+        state.lost.push(draft);
     } else if (!retried && state.lost.length) {
         // Refused, but an earlier save of ours may be what the account holds. Adopt its revision only if so.
-        const account = await fetchLibrarySync(api);
-        if (account.kind !== 'ok' || !state.lost.some((sent) => sameShared(account.draft, sent))) return;
+        const account = await fetchLibrarySync(api, options);
+        if (account.kind !== 'ok' || !state.lost.some((sent) => (sent ? sameShared(account.draft, sent) : account.draft === null))) return;
         state.revision = account.draftRevision;
         await send(api, userId, draft, true);
     }
