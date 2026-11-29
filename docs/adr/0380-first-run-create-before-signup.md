@@ -1,7 +1,7 @@
 # ADR-0380 — First run: see Create and the price before signing up
 
-**Status:** Proposed 2026-11-29. The owner accepted the four product decisions below the same day; the design of the
-draft handover still needs review. No code change yet. Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
+**Status:** Accepted 2026-11-29 (owner): the four product decisions and the draft handover design.
+No code change yet. Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
 
 ## Context
 
