@@ -8,6 +8,7 @@ import { useCatalog } from '../../_lib/useCatalog';
 
 // The Audio pillar. Each card opens a studio that already exists; the hub owns no generation logic.
 export const AUDIO_STUDIOS = [
+  { id: 'music', href: '/app/music/create', modelIds: ['ace-step', 'ace-step-1.5'] },
   { id: 'sounds', href: '/app/music/sounds', modelIds: ['suno-sounds'] },
   { id: 'speech', href: '/app/text-to-speech', modelIds: ['qwen3-tts'] },
   { id: 'dub', href: '/app/lip-sync', modelIds: ['kling-avatar-v2', 'sync-lipsync-v3', 'latentsync', 'sync-lipsync-1.9-long'] },
