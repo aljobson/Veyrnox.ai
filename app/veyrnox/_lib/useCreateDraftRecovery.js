@@ -5,7 +5,7 @@ import { cleanCreateDraft, fromSharedDraft, readCreateDraft, reopenDraftSources,
 import { clearRemoteDraft, fetchLibrarySync, pushDraft } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
-import { clearFirstRunHandover, readFirstRunHandover } from '../../../lib/firstRunHandover.js';
+import { clearFirstRunHandover, deviceStorage, readFirstRunHandover } from '../../../lib/firstRunHandover.js';
 import { useFirstRunEnabled } from '../_components/FirstRunFlag';
 
 const actorSnapshot = () => getStoredUserId() || 'signed-out';
@@ -49,14 +49,14 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         if (!saved && !wanted && remote.kind === 'ok') saved = fromSharedDraft(remote.draft);
       }
       // ADR-0380: words written before sign-up are the newer intent, so they replace this tab's and the account's draft.
-      const handover = firstRun && !incoming.current ? readFirstRunHandover(localStorage, actor) : null;
+      const handover = firstRun && !incoming.current ? readFirstRunHandover(deviceStorage(), actor) : null;
       if (handover) saved = cleanCreateDraft({ modelId: handover.modelId, goal: handover.kind, prompt: handover.prompt });
       if (!saved) { if (!cancelled) { setStatus(''); setLoaded(actor); } return; }
       setStatus('Restoring this tab’s draft…');
       const { restored, failed } = await reopenDraftSources(saved.sources, gatewayFetch);
       if (cancelled || actorSnapshot() !== actor) return;
       latest.current.apply(restoringRetry ? { ...saved, ...latest.current.draft } : saved, restored);
-      if (handover) clearFirstRunHandover(localStorage); // Read once: gone only after the form holds it.
+      if (handover) clearFirstRunHandover(deviceStorage()); // Read once: gone only after the form holds it.
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);
       setStatus(failed.length ? 'Some saved Library sources could not reopen. Retry recovery or choose them again; nothing was generated.'

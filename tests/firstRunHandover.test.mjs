@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FIRST_RUN_HANDOVER_STORAGE, claimFirstRunHandover, clearFirstRunHandover, readFirstRunHandover, writeFirstRunHandover,
+  FIRST_RUN_HANDOVER_STORAGE, claimFirstRunHandover, clearFirstRunHandover, deviceStorage, readFirstRunHandover, writeFirstRunHandover,
 } from '../lib/firstRunHandover.js';
 import { GENERATION_PROMPT_MAX } from '../lib/generationPromptLimits.js';
 
@@ -78,9 +78,9 @@ const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 
 test('recovery reads it only with the switch on, clears it after applying, and it beats the saved drafts', () => {
   const hook = source('app/veyrnox/_lib/useCreateDraftRecovery.js');
-  assert.match(hook, /firstRun && !incoming\.current \? readFirstRunHandover\(localStorage, actor\)/);
+  assert.match(hook, /firstRun && !incoming\.current \? readFirstRunHandover\(deviceStorage\(\), actor\)/);
   assert.match(hook, /if \(handover\) saved = cleanCreateDraft/);
-  assert.match(hook, /latest\.current\.apply\([\s\S]*?if \(handover\) clearFirstRunHandover\(localStorage\)/);
+  assert.match(hook, /latest\.current\.apply\([\s\S]*?if \(handover\) clearFirstRunHandover\(deviceStorage\(\)\)/);
   assert.doesNotMatch(hook, /onSubmit|\/generations/);
   assert.match(hook, /const firstRun = useFirstRunEnabled\(\)/);
 });
@@ -92,4 +92,21 @@ test('the switch is the firstRun runtime key, provided by the Create layout', ()
 
 test('the handover module never logs and never touches a URL', () => {
   assert.doesNotMatch(source('lib/firstRunHandover.js'), /console\.|location|URL|fetch\(/);
+});
+
+test('a browser that refuses even the localStorage property gives no storage instead of throwing', () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+  try {
+    assert.equal(deviceStorage(), null);
+    assert.equal(readFirstRunHandover(deviceStorage(), 'alice', NOW), null);
+    clearFirstRunHandover(deviceStorage());
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before);
+    else delete globalThis.localStorage;
+  }
+});
+
+test('recovery never reads the localStorage property outside the guard', () => {
+  assert.doesNotMatch(source('app/veyrnox/_lib/useCreateDraftRecovery.js'), /\(localStorage\b/);
 });
