@@ -86,6 +86,7 @@ The owner chose “Protect drafts”. A signed-out prompt never replaces an exis
 mobile. This supersedes the rule that the handover replaces the account's saved draft because Generate is newer.
 The 24-hour expiry and the one-account and sign-out rules are unchanged. The web behaviour is built in the phase 2
 change (pull request 2783), not in the handover change alone, which writes no handover.
+Until the dialog ships, the handover is applied only when there is no tab or account draft and the account read succeeded; otherwise it waits.
 
 ## Not decided here
 
