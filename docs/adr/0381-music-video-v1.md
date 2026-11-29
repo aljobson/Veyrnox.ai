@@ -1,6 +1,6 @@
 # ADR-0381: Music video version 1, one quote and one press, each shot refunds on its own
 
-Status: Proposed. Not approved to build. Nothing here is implemented.
+Status: Accepted by the owner on 2026-11-29: design approved to build, off by default. Nothing here is implemented. Not approved: switching it on, or paid test calls. Open items are listed at the end.
 Date: 2026-11-29
 Related: ADR-0029 (composite jobs), ADR-0261 (server render), ADR-0374 (paid request retries), ADR-0376 (Crun Suno), ADR-0379 (one track per quote), [design brief](../design/video-music-plan.md).
 
@@ -132,15 +132,22 @@ Needed before build, none verified: a render with four muted 8 second clips and 
 | Debit the join after the shots | A second charge after one press, and the balance may be gone |
 | Start image per shot | Roughly three to five times the price; not needed to prove the flow |
 
-## Open owner decisions
+## Owner decisions (2026-11-29, all recommendations accepted)
 
-1. **Rights: answered 2026-11-29** (Crun is OK for Suno, owner). Still to do: file Crun's written answer with the activation record, and read the fal standby route's own model licence.
-2. Shot model: Veo 3.1 Lite at 20 / 30 Credits (recommended), after seeing samples.
-3. A failed shot: stop and offer a redo (recommended), or assemble anyway by lengthening the other shots.
-4. A user who gets clips but no video: shots stay charged (recommended, they were delivered).
-5. Veo Lite standby route: no failover (recommended), or accept the thinner margin.
-6. Text screening provider and the privacy wording for it.
-7. Videos no scan has seen can be posted through Publish: accept it, as for other generated video (recommended), block music video Assets at publish admission, or add frame scanning first.
-8. Join on the server at 10 Credits (recommended), and whether Concat's licence question must be closed first.
+1. Rights: Crun is OK for Suno (owner).
+2. Shot model: Veo 3.1 Lite at 20 / 30 Credits. Samples are still to be seen before activation.
+3. A failed shot: stop and offer a redo.
+4. A user who gets clips but no video: shots stay charged.
+5. Veo Lite standby route: no failover.
+6. Text screening: OpenAI's moderation endpoint, failing closed.
+7. Videos no scan has seen can be posted through Publish, as for other generated video.
+8. Join on the server at 10 Credits.
 
-Accepting this ADR approves the design. It does not turn anything on or approve paid test calls.
+## Still open
+
+- File Crun's written answer with the activation record, and read the fal standby route's own model licence.
+- Check the privacy page wording for sending prompt text to the screening provider.
+- Whether Concat's licence question must be closed first. No recommendation was recorded, so it was not part of the acceptance.
+- Paid sample calls need the owner's separate approval.
+
+Accepting this ADR approved the design. It does not turn anything on or approve paid test calls.
