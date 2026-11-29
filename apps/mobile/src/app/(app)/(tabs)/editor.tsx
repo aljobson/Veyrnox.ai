@@ -1,6 +1,7 @@
 import { rawText } from '../../../lib/i18n/translate';
 import { directionalStyle } from '../../../lib/rtl';
 import { Button, Card, Text, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
+import { SwipeToDelete } from '../../../components/SwipeToDelete';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 import { Image } from 'expo-image';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -191,11 +192,13 @@ export default function EditorHome() {
                     </View>
                 ) : undefined}
                 renderItem={({ item }) => (
-                    <View style={styles.projectRow}>
+                    <SwipeToDelete label={t('projects.delete')} name={item.name} disabled={deletingId !== null} busy={deletingId === item.id} onDelete={() => confirmDelete(item)}>
                         <Card
                             accessibilityRole="button"
                             accessibilityLabel={rawText(t('editor.home.openProject', { name: item.name }))}
                             accessibilityHint={t('editor.home.openHint')}
+                            accessibilityActions={[{ name: 'delete', label: t('projects.delete') }]}
+                            onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'delete') confirmDelete(item); }}
                             style={[styles.project]}
                             onPress={() => router.push({ pathname: '/editor/[projectId]', params: { projectId: item.id } })}
                         >
@@ -206,11 +209,7 @@ export default function EditorHome() {
                             </View>
                             <Image source={MENU_ICONS.caretRight} style={[styles.caret, directionalStyle()]} tintColor={styles.mutedInk.color} contentFit="contain" alt="" accessibilityElementsHidden />
                         </Card>
-                        <Button label={t('projects.delete')} variant="tertiary" accessibilityRole="button" accessibilityLabel={rawText(`${t('projects.delete')} ${item.name}`)}
-                            disabled={deletingId !== null} onPress={() => confirmDelete(item)}>
-                            <Text variant="bodyStrong" style={styles.error}>{deletingId === item.id ? '…' : t('projects.delete')}</Text>
-                        </Button>
-                    </View>
+                    </SwipeToDelete>
                 )}
             />
             {EDITOR_ENABLED && workspaceId && projects ? <SmartCutBatchSheet visible={batchOpen} workspaceId={workspaceId} projects={projects} router={router} onClose={() => setBatchOpen(false)} /> : null}
@@ -243,8 +242,7 @@ const sheets = themedStyles((p) => ({
     sectionActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     sectionTitle: { color: p.textSecondary },
     allProjects: { color: p.accent },
-    projectRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs },
-    project: { flex: 1, minWidth: 0, minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: ds.radius.md, backgroundColor: p.surface, borderColor: p.borderSubtle, borderWidth: 1 },
+    project: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: ds.radius.md, backgroundColor: p.surface, borderColor: p.borderSubtle, borderWidth: 1 },
     projectIconBox: { width: 42, height: 42, borderRadius: ds.radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSubtle },
     projectIcon: { width: 22, height: 22 },
     projectCopy: { flex: 1, gap: ds.space.xs },

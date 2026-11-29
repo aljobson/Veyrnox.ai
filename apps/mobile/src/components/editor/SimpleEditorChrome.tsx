@@ -63,7 +63,7 @@ export function SimpleEditorSheet({ title, rows, onClose, describe = false, onDe
 // ByeCut-style editor dock. Each tab reuses a real Veyrnox editor panel; the dock stays visible
 // while a panel is open so switching tools never requires closing and reopening the sheet.
 export function SimpleEditorBar({ active, trayOpen = false, onOpen }: {
-    active: SimpleDockTab;
+    active: SimpleDockTab | null;
     trayOpen?: boolean;
     onOpen(sheet: SimpleSheetName): void;
 }) {
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     fallbackIcon: { color: '#f1f1f2', fontSize: 22, lineHeight: 26, fontWeight: '800', textAlign: 'center' },
     tray: { flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#2b2b2e', backgroundColor: '#1a1a1c' },
     trayContent: { minWidth: '100%', paddingHorizontal: 8, paddingTop: 6, gap: 4 },
-    trayButton: { width: 66, minHeight: 48, alignItems: 'center', justifyContent: 'flex-start', gap: 3, paddingHorizontal: 3 },
+    trayButton: { width: 80, minHeight: 48, alignItems: 'center', justifyContent: 'flex-start', gap: 3, paddingHorizontal: 3 },
     trayIcon: { height: 22, alignItems: 'center', justifyContent: 'center' },
     trayLabel: { color: '#f1f1f2', fontSize: 12, lineHeight: 15, fontWeight: '600', textAlign: 'center' },
 });

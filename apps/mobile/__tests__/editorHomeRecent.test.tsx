@@ -136,3 +136,15 @@ test('a delete that fails keeps the row and says so', async () => {
     expect(lines).toContain('KEPT');
     expect(lines.some(l => /busy|try again/i.test(l))).toBe(true);
 });
+
+test('each edit swipes to Delete and offers the same action to VoiceOver', async () => {
+    projects = [row('a', 'SWIPE ME')];
+    await act(async () => root.render(<EditorHome />));
+    const swipe = root.container.queryAll(n => n.props.testID === 'swipe-row')[0];
+    expect(swipe?.props.snapToOffsets).toEqual([0, 88]);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const card = root.container.queryAll(n => typeof n.props.onAccessibilityAction === 'function')[0];
+    await act(async () => { card.props.onAccessibilityAction({ nativeEvent: { actionName: 'delete' } }); });
+    expect(alert).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+});

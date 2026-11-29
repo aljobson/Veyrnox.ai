@@ -24,7 +24,7 @@ test('editor time coordinates stay LTR and the playhead uses the LTR logical sta
     expect(styles.playheadHead.start).toBe(-3);
     expect(styles.transportIcon.writingDirection).toBe('ltr');
     const source = require('fs').readFileSync(require('path').join(__dirname, '../src/components/editor/EditorTimeline.tsx'), 'utf8');
-    expect(source).toContain("paddingLeft: centred ? viewport / 2 : 0, direction: 'ltr'");
+    expect(source).toContain("flexDirection: 'row', direction: 'ltr' }}");
     expect(source).toContain('local.playhead, { left: frame * ppf');
 });
 test('real I18nManager adapters only run for a direction change', async () => {

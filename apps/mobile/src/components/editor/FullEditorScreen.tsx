@@ -503,7 +503,7 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
     const openWorkflow = async (path: string) => { const saved = await save(); if (saved) router.push(path as never); };
     const openSimpleEditorTool = (next: SimpleSheetName) => {
         setTargetTrackId(null);
-        if (next !== 'ai') { setSheet(next); return; }
+        if (next !== 'ai') { setSheet(current => current === next ? null : next); return; }
         setPlaying(false);
         setSheet(null);
         bestCut.launch();
@@ -654,11 +654,12 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
         { id: 'video', icon: 'video', label: t('editorSimple.video'), disabled: libraryPending || replacing, onPress: () => setLibraryKind('video') },
         { id: 'all-layers', icon: 'squares', label: t('editorSimple.allLayers'), onPress: () => showPanel('media') },
     ];
-    const simpleDockTab: SimpleDockTab = sheet === 'ai' ? 'ai' : sheet === 'cut' ? 'cut'
+    const simpleDockTab: SimpleDockTab | null = sheet === 'ai' ? 'ai' : sheet === 'cut' ? 'cut'
         : sheet === 'sound' ? 'audio' : sheet === 'text' ? 'text' : sheet === 'layers' ? 'media'
-        : panelOpen && (tool === 'audio' || tool === 'text' || tool === 'media') ? tool : 'cut';
+        : panelOpen && (tool === 'audio' || tool === 'text' || tool === 'media') ? tool : selection ? 'cut' : null;
     const simpleTrayRows = sheet === 'add' ? addRows : sheet === 'sound' ? soundRows : sheet === 'text' ? textRows : sheet === 'layers' ? layerRows
-        : sheet === 'cut' || sheet === null ? selection ? selectedCutRows : cutRows : null;
+        // The tool row waits for a tab tap; a selected clip shows its own tools straight away.
+        : sheet === 'cut' ? selection ? selectedCutRows : cutRows : sheet === null && selection ? selectedCutRows : null;
     const openVoiceover = () => { setPlaying(false); setVoiceoverAt(clampFrame(frameStore.get())); setVoiceoverMessage(null); };
     const addFromTimeline = (kind: TrackKind, trackId: string) => {
         setPlaying(false);
@@ -830,7 +831,7 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
             </ScrollView> : <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb}
                 onGestureActive={(active: boolean) => { setTimelineTouch(active); returns.gestureActive(active); }} timeline={timeline} selections={selections} ppf={zoom} total={total}
                 frameStore={frameStore} playing={playing} snap={snap} ripple={advanced ? ripple : 'lane'} analysisMarks={tool === 'scenes' ? sceneMarks : []}
-                centred clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
+                centred onNewLayer={() => { setTargetTrackId(null); addTimelineTrack('video'); }} clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
                 onTrackPress={trackActions.pressTrack} onToggleTrackMute={toggleTrackMute} onAddToTrack={addFromTimeline} onViewport={setViewport} onSeek={value => {
                 setPlaying(false); setFrame(value); }} onSelect={selectClip} onApply={applyTimeline} />}
         </View>

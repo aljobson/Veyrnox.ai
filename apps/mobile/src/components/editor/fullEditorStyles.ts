@@ -9,7 +9,7 @@ export const styles = StyleSheet.create({
     projectBar: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface },
     simpleProjectBar: { minHeight: 52, gap: 4, paddingHorizontal: 10, paddingTop: 4, paddingBottom: 4, borderBottomWidth: 0, backgroundColor: '#000000' },
     headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.background },
-    simpleHeaderButton: { width: 44, height: 44, flexShrink: 0, borderRadius: 0, borderWidth: 0, borderColor: 'transparent', backgroundColor: 'transparent' },
+    simpleHeaderButton: { width: 44, height: 44, flexShrink: 0, borderRadius: 22, borderWidth: 0, borderColor: 'transparent', backgroundColor: colors.surface },
     headerButtonIcon: { color: colors.text, fontSize: 34, lineHeight: 36, fontWeight: '400' },
     headerAction: { minWidth: 70, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.background },
     simpleHeaderAction: { minWidth: 64, minHeight: 44, flexShrink: 0, borderWidth: 0, backgroundColor: colors.surface, paddingHorizontal: 12 },
