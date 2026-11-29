@@ -8,7 +8,7 @@ Related: ADR-0029 (composite jobs), ADR-0261 (server render), ADR-0374 (paid req
 
 On 2026-11-29 the owner accepted five decisions for a first music video: Veyrnox songs only, up to 30 seconds, no performer photo and no lip sync, one quote and one press, and each shot refunds on its own if it fails. A video is several paid supplier calls. Price, supplier terms and a charging design had to exist before any build.
 
-## Release gate: the song supplier's terms do not clear this
+## Song rights: published terms are silent, the owner has cleared Crun
 
 Read on 2026-11-29 from the public pages, signed out. This is a reading of published text, not legal advice.
 
@@ -21,7 +21,9 @@ Read on 2026-11-29 from the public pages, signed out. This is a reading of publi
 
 The chain for a Crun song: Veyrnox, Crun, what the 2026-11-23 probe suggests is kie.ai (audio came from `audiostream.kie.ai`), then Suno. No published document in that chain was found that lets our user put the song in a published video. Crun's written answer, a precondition in `docs/runbooks/crun-suno-music-activation.md`, was recorded as still pending at the 2026-11-23 activation and is not in the repository.
 
-**Therefore:** version 1 does not ship with Crun Suno songs until Crun (or Suno) confirms in writing that the output may be synced into video and published, and by whom. The same gap applies to songs already sold and to song publication today, which is wider than this ADR (open decision 1).
+**Owner statement, 2026-11-29:** asked about Crun's rights position, the owner answered: "yes they are ok to use for Suno". Version 1 therefore does not wait on this point and may use Crun Suno songs.
+
+What that rests on is not recorded here: no written answer from Crun is in the repository or was seen when this ADR was written. Keep it with the activation record, as the runbook requires, and check that it covers sync into video, publication by our users and the upstream Suno licence. The published terms above still do not show any of the three.
 
 ## Decision
 
@@ -132,7 +134,7 @@ Needed before build, none verified: a render with four muted 8 second clips and 
 
 ## Open owner decisions
 
-1. **Rights (blocks release).** Get Crun's written answer, including the upstream Suno licence. Until then: do not release (recommended), or limit to songs our rows show fal made. The fal route's own model licence also needs reading. Separately, decide whether existing Suno song publication should continue while the answer is pending.
+1. **Rights: answered 2026-11-29** (Crun is OK for Suno, owner). Still to do: file Crun's written answer with the activation record, and read the fal standby route's own model licence.
 2. Shot model: Veo 3.1 Lite at 20 / 30 Credits (recommended), after seeing samples.
 3. A failed shot: stop and offer a redo (recommended), or assemble anyway by lengthening the other shots.
 4. A user who gets clips but no video: shots stay charged (recommended, they were delivered).
