@@ -186,12 +186,13 @@ export default function Library() {
         setDeletingId(jobId);
         setDeleteNote(null);
         try {
+            const user = getCacheUser();
             await deleteCreation(api, jobId);
-            await markCreationDeleted(jobId);
+            await markCreationDeleted(jobId, user);
         } catch (err) {
             if (generation !== version.current) return;
             // Already gone is the same end state; any other refusal changed nothing and says why.
-            if (isAlreadyGone(err)) void markCreationDeleted(jobId);
+            if (isAlreadyGone(err)) void markCreationDeleted(jobId, getCacheUser());
             else setDeleteNote(deleteMessage(err));
         } finally {
             if (generation === version.current) setDeletingId(null);
@@ -360,8 +361,8 @@ export default function Library() {
                     renderItem={({ item }) => {
                         const kind = kinds.get(item.model_id);
                         const name = item.label || names.get(item.model_id) || item.model_id;
-                        // A creation still being made cannot be deleted (the server refuses it).
-                        const onDelete = item.state === 'succeeded' || item.state === 'failed' ? () => confirmDelete(item.job_id) : undefined;
+                        // As on the creation's own screen (ADR-0119): only a finished creation that has a file.
+                        const onDelete = item.state === 'succeeded' && item.has_asset ? () => confirmDelete(item.job_id) : undefined;
                         const row = <LibraryItem models={offers}
                             onDelete={onDelete}
                             job={item}

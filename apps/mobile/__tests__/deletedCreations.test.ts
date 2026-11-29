@@ -32,3 +32,9 @@ test('another account is not affected', async () => {
     await loadDeletedCreations();
     expect(shown()).toEqual(['a', 'b', 'c']);
 });
+test('a delete that finishes after the account changed is not recorded against the new one', async () => {
+    mockUser = 'someone-else';
+    await markCreationDeleted('a', 'owner');
+    expect(shown()).toEqual(['a', 'b', 'c']);
+    expect(mockStore.size).toBe(0);
+});

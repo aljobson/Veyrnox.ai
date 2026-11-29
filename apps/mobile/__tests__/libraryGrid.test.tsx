@@ -239,8 +239,8 @@ test('a refused delete keeps the creation and says why', async () => {
     expect(mockList.data).toHaveLength(1);
     expect(text(t('deleteCreation.aPublishpostusesthisfileRemove')).length).toBeGreaterThan(0);
 });
-test('a creation still being made offers no delete', async () => {
-    await render([row('a', 'running')]);
+test('a creation still being made, or failed with no file, offers no delete', async () => {
+    await render([row('a', 'running'), row('b', 'failed')]);
     expect(root.container.queryAll(n => typeof n.props.onAccessibilityAction === 'function')).toHaveLength(0);
 });
 test('a creation deleted on its own screen leaves the mounted Library', async () => {

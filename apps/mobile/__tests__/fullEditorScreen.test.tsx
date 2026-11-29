@@ -936,6 +936,8 @@ test('a selected clip uses the concise ByeCut contextual Cut controls in one row
     expect(labelled('Split')).toHaveLength(0);
     await press('Cut');
     expect(labelled('Split')).toHaveLength(1);
+    await press('Sound');
+    await press('Cut');
     await press('Done');
     expect(labelled('Split')).toHaveLength(0);
     expect(labelled('Add')).toHaveLength(0);

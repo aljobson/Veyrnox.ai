@@ -42,9 +42,10 @@ export async function loadDeletedCreations(): Promise<void> {
     }
 }
 
-/** Hides the creation everywhere at once, then remembers it for an offline start. */
-export async function markCreationDeleted(jobId: string): Promise<void> {
-    const user = getCacheUser();
+/** Hides the creation everywhere at once, then remembers it for an offline start. `user` is whoever asked for the delete:
+ * if the account changed while the request ran, nothing is recorded against the new one. */
+export async function markCreationDeleted(jobId: string, user: string | undefined = getCacheUser()): Promise<void> {
+    if (getCacheUser() !== user) return;
     add(user, [jobId]);
     await loadDeletedCreations();
     try {
