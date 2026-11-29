@@ -17,7 +17,7 @@ screens before a first result. Read from code at `c7ee9c76e` (`docs/design/curre
 ## Decision
 
 1. **One question.** "What do you want to make?" (image, video, audio, or skip), same words and order on both.
-   Image and video open Create; audio opens Audio, which stays separate from Create. Skip opens Home.
+   Image and video open Create; audio opens Music at Song, which stays separate from Create. Skip opens Home.
 2. **Create before sign-up.** A signed-out person sees a filled-in example and the price, and can edit the text.
 3. **Sign-up at Generate.** The text is kept, the person signs up and returns to it, and presses Generate again.
    Nothing is submitted or charged without that second press.
@@ -25,8 +25,9 @@ screens before a first result. Read from code at `c7ee9c76e` (`docs/design/curre
    then Generate. The website stays dark by default and the mobile app light (ADR-0264 amendment 4).
 5. **Optional prompts wait.** Notifications, the daily check-in and the pack prompt do not appear before the first
    result. The second factor, age confirmation and consent screens keep their places.
-6. **Shared navigation**, shipped last and on its own: Home, Create, Editor, Library, Publish, with everything else
-   in a secondary menu. Nothing reachable today becomes unreachable.
+6. **Shared navigation**, shipped last and on its own: Home, Create, Music, Editor, Library, with Publish and
+   everything else in a secondary menu. Nothing reachable today becomes unreachable. (Owner changed this from
+   "…Editor, Library, Publish" the same day, to give Music a main place: `docs/design/video-music-plan.md`.)
 
 ### What stops being asked
 

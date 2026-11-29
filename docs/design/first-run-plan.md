@@ -50,7 +50,7 @@ is at the Worker binding cap. Mobile: an `EXPO_PUBLIC_*` flag.
 | 4 | **One question** (goal) on both, replacing the current question screens. | Same question, order and wording on web and mobile. Existing accounts are not asked again. |
 | 5 | **B + C Create layout**: artwork, price receipt, refund line. Artwork for image, video and audio. | Price equals the catalog. Artwork matches the chosen kind. Both themes. |
 | 6 | **Move optional prompts** (notifications, check-in, pack prompt) to after the first result. Security, age and consent stay where they are. | A new account reaches its first result with no optional pop-up. |
-| 7 | **Shared navigation**: Home, Create, Editor, Library, Publish; the rest in a secondary menu. | Every destination reachable today is still reachable. |
+| 7 | **Shared navigation**: Home, Create, Music, Editor, Library; Publish and the rest in a secondary menu. | Every destination reachable today is still reachable. |
 
 Order: 0 → 1 → 2 → 4 → 5 on web, then 3 → 4 → 5 on mobile, then 6 and 7.
 
