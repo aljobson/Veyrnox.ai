@@ -9028,6 +9028,19 @@ export default {
   "editorParity.newAudioTrack": "नया ऑडियो ट्रैक",
   "editorParity.newTextLayer": "नई टेक्स्ट लेयर",
   "editorParity.newLayer": "नई लेयर",
-  "editorParity.tapPlusAddClip": "क्लिप जोड़ने के लिए + पर टैप करें"
+  "editorParity.tapPlusAddClip": "क्लिप जोड़ने के लिए + पर टैप करें",
+  "tryCreate.open": "क्रिएट आज़माएँ",
+  "tryCreate.title": "क्रिएट करें",
+  "tryCreate.kind.image": "इमेज",
+  "tryCreate.kind.video": "वीडियो",
+  "tryCreate.generate": "जनरेट करें",
+  "tryCreate.next": "आगे आपको साइन अप करना है। जब तक आप दोबारा “जनरेट करें” नहीं दबाते, कुछ भी भेजा या चार्ज नहीं किया जाता।",
+  "tryCreate.refund": "क्रिएशन विफल होने पर क्रेडिट वापस मिल जाते हैं।",
+  "tryCreate.error": "कीमत लोड नहीं हो सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "tryCreate.retry": "फिर कोशिश करें",
+  "tryCreate.unavailable": "इसके लिए अभी कोई मॉडल उपलब्ध नहीं है।",
+  "tryCreate.saveFailed": "आपके शब्द इस फ़ोन पर सहेजे नहीं जा सके। फिर कोशिश करें।",
+  "tryCreate.signUpTitle": "जनरेट करने के लिए साइन अप करें",
+  "tryCreate.signUpBody": "आपके शब्द इस फ़ोन पर रहते हैं और साइन इन करने के बाद वापस आ जाते हैं।"
 
 } as const;

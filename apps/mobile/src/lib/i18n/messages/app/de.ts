@@ -9029,6 +9029,19 @@ export default {
   "editorParity.newAudioTrack": "Neue Audiospur",
   "editorParity.newTextLayer": "Neue Textebene",
   "editorParity.newLayer": "Neue Ebene",
-  "editorParity.tapPlusAddClip": "Tippe auf +, um einen Clip hinzuzufügen"
+  "editorParity.tapPlusAddClip": "Tippe auf +, um einen Clip hinzuzufügen",
+  "tryCreate.open": "Erstellen ausprobieren",
+  "tryCreate.title": "Erstellen",
+  "tryCreate.kind.image": "Bild",
+  "tryCreate.kind.video": "Video",
+  "tryCreate.generate": "Generieren",
+  "tryCreate.next": "Als Nächstes registrierst du dich. Nichts wird gesendet oder berechnet, bis du erneut auf „Generieren“ tippst.",
+  "tryCreate.refund": "Schlägt eine Erstellung fehl, werden die Credits erstattet.",
+  "tryCreate.error": "Der Preis konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+  "tryCreate.retry": "Erneut versuchen",
+  "tryCreate.unavailable": "Dafür ist gerade kein Modell verfügbar.",
+  "tryCreate.saveFailed": "Dein Text konnte nicht auf diesem Telefon gespeichert werden. Versuche es erneut.",
+  "tryCreate.signUpTitle": "Zum Generieren registrieren",
+  "tryCreate.signUpBody": "Dein Text bleibt auf diesem Telefon und ist nach der Anmeldung wieder da."
 
 } as const;

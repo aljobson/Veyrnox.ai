@@ -8910,6 +8910,19 @@ export default {
   "editorParity.newAudioTrack": "새 오디오 트랙",
   "editorParity.newTextLayer": "새 텍스트 레이어",
   "editorParity.newLayer": "새 레이어",
-  "editorParity.tapPlusAddClip": "클립을 추가하려면 +를 탭하세요"
+  "editorParity.tapPlusAddClip": "클립을 추가하려면 +를 탭하세요",
+  "tryCreate.open": "만들기 체험",
+  "tryCreate.title": "만들기",
+  "tryCreate.kind.image": "이미지",
+  "tryCreate.kind.video": "동영상",
+  "tryCreate.generate": "생성",
+  "tryCreate.next": "다음은 가입 단계입니다. 생성 버튼을 다시 누르기 전에는 아무것도 전송되거나 청구되지 않습니다.",
+  "tryCreate.refund": "생성에 실패하면 크레딧이 환불됩니다.",
+  "tryCreate.error": "가격을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+  "tryCreate.retry": "다시 시도",
+  "tryCreate.unavailable": "지금은 사용할 수 있는 모델이 없습니다.",
+  "tryCreate.saveFailed": "입력한 내용을 이 휴대폰에 보관하지 못했습니다. 다시 시도하세요.",
+  "tryCreate.signUpTitle": "가입하고 생성하기",
+  "tryCreate.signUpBody": "입력한 내용은 이 휴대폰에 남아 있으며 로그인하면 다시 나타납니다."
 
 } as const;

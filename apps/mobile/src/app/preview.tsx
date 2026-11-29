@@ -13,6 +13,7 @@ import { fetchPresets, presetPrice, type Preset } from '../lib/presets';
 import { colors } from '../theme';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { captureEvent } from '../lib/analytics/events';
+import { firstRunEnabled } from '../lib/signupDraft';
 
 type Tab = 'templates' | 'cinema';
 
@@ -89,9 +90,15 @@ export default function Preview() {
                       ))}
             </ScrollView>
             <View style={[styles.footer, { paddingBottom: 16 + insets.bottom }]}>
+                {firstRunEnabled() ? (
+                    <Pressable accessibilityRole="button" style={[styles.primary, touchTarget]} onPress={() => router.push('/try-create')}>
+                        <Text variant="inherit" style={styles.primaryText}>{t('tryCreate.open')}</Text>
+                    </Pressable>
+                ) : null}
                 <Text variant="inherit" style={styles.note}>{t('preview.footer')}</Text>
-                <Pressable accessibilityRole="button" style={[styles.primary, touchTarget]} onPress={signIn}>
-                    <Text variant="inherit" style={styles.primaryText}>{t('preview.signIn')}</Text>
+                {/* One primary action: with Try Create above, sign-in steps back. */}
+                <Pressable accessibilityRole="button" style={[firstRunEnabled() ? styles.secondary : styles.primary, touchTarget]} onPress={signIn}>
+                    <Text variant="inherit" style={firstRunEnabled() ? styles.secondaryText : styles.primaryText}>{t('preview.signIn')}</Text>
                 </Pressable>
             </View>
         </View>
@@ -119,4 +126,6 @@ const styles = StyleSheet.create({
     footer: { padding: 16, gap: 8, borderTopWidth: 1, borderTopColor: colors.border },
     primary: { backgroundColor: colors.accent, borderRadius: 12, alignItems: 'center', paddingHorizontal: 16 },
     primaryText: { color: colors.accentInk, fontSize: 17, fontWeight: '700' },
+    secondary: { borderRadius: 12, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', paddingHorizontal: 16 },
+    secondaryText: { color: colors.text, fontSize: 17, fontWeight: '700' },
 });

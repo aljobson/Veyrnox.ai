@@ -31,6 +31,7 @@ import { cinemaProgressIdentity } from '../lib/cinemaProgress';
 import { clearRefreshToken, readRefreshToken, writeRefreshToken } from '../lib/auth/sessionStore';
 import { clearEmailConfirm, readConfirmVerifier } from '../lib/auth/confirmStore';
 import { forgetPendingLink } from '../lib/pendingLink';
+import { forgetSignupDraft } from '../lib/signupDraft';
 import {
     AuthError,
     passkeySignInOptions,
@@ -433,6 +434,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (expected !== undefined && expected !== generationRef.current) return;
         const token = sessionRef.current?.accessToken;
         forgetPendingLink(); // a destination kept from a link never outlives a sign-out
+        void forgetSignupDraft(); // nor do words kept before a sign-up (ADR-0380)
         await drop('signout');
         if (token) await revokeSession(token);
     }, [drop]);

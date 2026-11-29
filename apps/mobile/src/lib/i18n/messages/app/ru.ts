@@ -9261,6 +9261,19 @@ export default {
   "editorParity.newAudioTrack": "Новая аудиодорожка",
   "editorParity.newTextLayer": "Новый текстовый слой",
   "editorParity.newLayer": "Новый слой",
-  "editorParity.tapPlusAddClip": "Нажмите +, чтобы добавить клип"
+  "editorParity.tapPlusAddClip": "Нажмите +, чтобы добавить клип",
+  "tryCreate.open": "Попробовать «Создать»",
+  "tryCreate.title": "Создать",
+  "tryCreate.kind.image": "Изображение",
+  "tryCreate.kind.video": "Видео",
+  "tryCreate.generate": "Сгенерировать",
+  "tryCreate.next": "Сначала нужно зарегистрироваться. Ничего не отправляется и не списывается, пока вы снова не нажмёте «Сгенерировать».",
+  "tryCreate.refund": "Если создание не удалось, кредиты возвращаются.",
+  "tryCreate.error": "Не удалось загрузить цену. Проверьте подключение и попробуйте ещё раз.",
+  "tryCreate.retry": "Повторить",
+  "tryCreate.unavailable": "Сейчас для этого нет доступной модели.",
+  "tryCreate.saveFailed": "Не удалось сохранить ваш текст на этом телефоне. Попробуйте ещё раз.",
+  "tryCreate.signUpTitle": "Зарегистрируйтесь, чтобы сгенерировать",
+  "tryCreate.signUpBody": "Ваш текст остаётся на этом телефоне и вернётся после входа."
 
 } as const;

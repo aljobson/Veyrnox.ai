@@ -387,5 +387,6 @@
   "videoShape.portrait": "Same word in French for vertical orientation; machine translation, native review pending.",
   "whenPicker.hHMM": "Standard notation, unit, format example or typeface specimen.",
   "whenPicker.yYYYMMDD": "Standard notation, unit, format example or typeface specimen.",
-  "wins.image": "Established fr term or conventional duration notation, identical to English."
+  "wins.image": "Established fr term or conventional duration notation, identical to English.",
+  "tryCreate.kind.image": "Established word in this language, spelled as in English: Image."
 }

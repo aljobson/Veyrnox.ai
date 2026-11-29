@@ -8910,6 +8910,19 @@ export default {
   "editorParity.newAudioTrack": "新建音频轨道",
   "editorParity.newTextLayer": "新建文字图层",
   "editorParity.newLayer": "新建图层",
-  "editorParity.tapPlusAddClip": "点击 + 添加片段"
+  "editorParity.tapPlusAddClip": "点击 + 添加片段",
+  "tryCreate.open": "试用创作",
+  "tryCreate.title": "创作",
+  "tryCreate.kind.image": "图片",
+  "tryCreate.kind.video": "视频",
+  "tryCreate.generate": "生成",
+  "tryCreate.next": "下一步是注册。在你再次点按“生成”之前，不会发送任何内容，也不会扣费。",
+  "tryCreate.refund": "创作失败会退还积分。",
+  "tryCreate.error": "无法加载价格。请检查网络连接后重试。",
+  "tryCreate.retry": "重试",
+  "tryCreate.unavailable": "目前没有可用于此项的模型。",
+  "tryCreate.saveFailed": "无法在这部手机上保存你的文字。请重试。",
+  "tryCreate.signUpTitle": "注册后即可生成",
+  "tryCreate.signUpBody": "你的文字保存在这部手机上，登录后会恢复。"
 
 } as const;

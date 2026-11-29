@@ -9147,6 +9147,19 @@ export default {
   "editorParity.newAudioTrack": "Nouvelle piste audio",
   "editorParity.newTextLayer": "Nouveau calque de texte",
   "editorParity.newLayer": "Nouveau calque",
-  "editorParity.tapPlusAddClip": "Appuyez sur + pour ajouter un clip"
+  "editorParity.tapPlusAddClip": "Appuyez sur + pour ajouter un clip",
+  "tryCreate.open": "Essayer Créer",
+  "tryCreate.title": "Créer",
+  "tryCreate.kind.image": "Image",
+  "tryCreate.kind.video": "Vidéo",
+  "tryCreate.generate": "Générer",
+  "tryCreate.next": "Vous allez d’abord créer un compte. Rien n’est envoyé ni débité tant que vous n’appuyez pas à nouveau sur Générer.",
+  "tryCreate.refund": "Une création qui échoue est remboursée.",
+  "tryCreate.error": "Impossible de charger le prix. Vérifiez votre connexion et réessayez.",
+  "tryCreate.retry": "Réessayer",
+  "tryCreate.unavailable": "Aucun modèle n’est disponible pour cela pour le moment.",
+  "tryCreate.saveFailed": "Impossible de conserver votre texte sur ce téléphone. Réessayez.",
+  "tryCreate.signUpTitle": "Inscrivez-vous pour générer",
+  "tryCreate.signUpBody": "Votre texte reste sur ce téléphone et réapparaît après la connexion."
 
 } as const;

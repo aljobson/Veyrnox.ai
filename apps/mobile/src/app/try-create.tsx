@@ -1,0 +1,117 @@
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../auth/AuthProvider';
+import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { costLine } from '../components/create/CreateStatusNotes';
+import { Button, Card, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../components/ui';
+import { starterModel } from '../lib/createOptions';
+import { t } from '../lib/i18n';
+import { estimateCredits, fetchCatalog, textInput, type CatalogModel } from '../lib/media';
+import { firstRunEnabled, readSignupDraft, writeSignupDraft, type SignupKind } from '../lib/signupDraft';
+import { ds } from '../theme';
+
+// ADR-0380: Create and its price before an account. The only network read is the public catalog; nothing is
+// uploaded, generated or charged. Generate keeps the words on the phone and goes to sign-up.
+export default function TryCreate() {
+    const { status } = useAuth();
+    if (!firstRunEnabled() || status === 'signedIn') return <Redirect href="/" />;
+    return <SignedOutCreate />;
+}
+
+function SignedOutCreate() {
+    const router = useRouter();
+    const insets = useSafeAreaInsets();
+    const styles = useThemedStyles(sheets);
+    const params = useLocalSearchParams<{ kind?: string }>();
+    const [kind, setKind] = useState<SignupKind>(params.kind === 'video' ? 'video' : 'image');
+    // Each kind keeps its own words; untouched, it shows the filled-in example.
+    const [typed, setTyped] = useState<Partial<Record<SignupKind, string>>>({});
+    const [keptModel, setKeptModel] = useState<string | null>(null);
+    const [models, setModels] = useState<readonly CatalogModel[] | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [saveFailed, setSaveFailed] = useState(false);
+    const leaving = useRef(false);
+
+    const load = useCallback(() => {
+        setFailed(false);
+        fetchCatalog().then(setModels).catch(() => setFailed(true));
+    }, []);
+    useEffect(() => { load(); }, [load]);
+    useEffect(() => {
+        let alive = true;
+        // Coming back from sign-up (or a restart) shows the words that were kept.
+        void readSignupDraft().then(kept => {
+            if (!alive || !kept) return;
+            setKind(kept.kind);
+            setKeptModel(kept.modelId);
+            setTyped(own => ({ [kept.kind]: kept.prompt, ...own }));
+        });
+        return () => { alive = false; };
+    }, []);
+
+    const model = models ? models.find(m => m.id === keptModel && starterModel([m], kind)) ?? starterModel(models, kind) : null;
+    const prompt = typed[kind] ?? (kind === 'video' ? t('create.firstGoal.example.video') : t('create.firstGoal.example.image'));
+    const max = model ? textInput(model)?.max : undefined;
+    // The same figure the signed-in form opens with: the catalog price at the model's first length.
+    const price = model ? estimateCredits(model, model.durations[0] ?? null) : null;
+    const ready = !!model && !!prompt.trim() && (max === undefined || prompt.length <= max);
+
+    const generate = async () => {
+        if (!model || !ready || leaving.current) return;
+        leaving.current = true;
+        setSaveFailed(false);
+        const saved = await writeSignupDraft({ kind, modelId: model.id, prompt });
+        leaving.current = false;
+        if (saved) router.push({ pathname: '/sign-in', params: { from: 'create' } });
+        else setSaveFailed(true);
+    };
+
+    return (
+        <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={[styles.body, { paddingLeft: insets.left + ds.space.gutter, paddingRight: insets.right + ds.space.gutter, paddingBottom: insets.bottom + ds.space.xxl }]}
+            >
+                <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('preview.back')} containerStyle={styles.back} onPress={() => (router.canGoBack() ? router.back() : router.replace('/preview'))} />
+                <Text variant="title1" accessibilityRole="header">{t('tryCreate.title')}</Text>
+                <SegmentedControl<SignupKind>
+                    options={[{ value: 'image', label: t('tryCreate.kind.image') }, { value: 'video', label: t('tryCreate.kind.video') }]}
+                    value={kind}
+                    onChange={next => { setKind(next); setKeptModel(null); }}
+                />
+                <TextField style={styles.prompt} value={prompt} maxLength={max} multiline accessibilityLabel={t('mobile.prompt')} onChangeText={next => setTyped(own => ({ ...own, [kind]: next }))} />
+                <Card style={styles.receipt}>
+                    {failed ? (
+                        <>
+                            <Text tone="danger" accessibilityRole="alert">{t('tryCreate.error')}</Text>
+                            <Button variant="secondary" label={t('tryCreate.retry')} onPress={load} />
+                        </>
+                    ) : !models ? (
+                        <LoadingSkeleton label={t('common.loading')} variant="list" />
+                    ) : !model || price === null ? (
+                        <Text tone="secondary">{t('tryCreate.unavailable')}</Text>
+                    ) : (
+                        <>
+                            <Text variant="footnote" tone="secondary">{model.name}</Text>
+                            <Text variant="title3" tone="warning">{costLine(price, 1, 0, price)}</Text>
+                            <Text variant="footnote" tone="secondary">{t('tryCreate.refund')}</Text>
+                        </>
+                    )}
+                </Card>
+                <Button label={t('tryCreate.generate')} disabled={!ready} onPress={() => void generate()} />
+                <Text variant="footnote" tone="secondary">{t('tryCreate.next')}</Text>
+                {saveFailed ? <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{t('tryCreate.saveFailed')}</Text> : null}
+            </ScrollView>
+        </KeyboardAvoidingView>
+    );
+}
+
+const sheets = themedStyles((p) => ({
+    screen: { flex: 1, backgroundColor: p.bg },
+    body: { flexGrow: 1, gap: ds.space.md, paddingTop: ds.space.md },
+    back: { alignSelf: 'flex-start' },
+    prompt: { minHeight: 120, textAlignVertical: 'top' },
+    receipt: { gap: ds.space.sm },
+}));

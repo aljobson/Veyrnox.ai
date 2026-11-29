@@ -8910,6 +8910,19 @@ export default {
   "editorParity.newAudioTrack": "新しいオーディオトラック",
   "editorParity.newTextLayer": "新しいテキストレイヤー",
   "editorParity.newLayer": "新しいレイヤー",
-  "editorParity.tapPlusAddClip": "＋をタップしてクリップを追加"
+  "editorParity.tapPlusAddClip": "＋をタップしてクリップを追加",
+  "tryCreate.open": "作成を試す",
+  "tryCreate.title": "作成",
+  "tryCreate.kind.image": "画像",
+  "tryCreate.kind.video": "動画",
+  "tryCreate.generate": "生成",
+  "tryCreate.next": "次に登録します。もう一度「生成」を押すまで、何も送信されず、料金もかかりません。",
+  "tryCreate.refund": "作成に失敗した場合、クレジットは返却されます。",
+  "tryCreate.error": "料金を読み込めませんでした。接続を確認して、もう一度お試しください。",
+  "tryCreate.retry": "再試行",
+  "tryCreate.unavailable": "現在、これに使えるモデルはありません。",
+  "tryCreate.saveFailed": "入力した文章をこの端末に保存できませんでした。もう一度お試しください。",
+  "tryCreate.signUpTitle": "登録して生成",
+  "tryCreate.signUpBody": "入力した文章はこの端末に保存され、サインイン後に戻ります。"
 
 } as const;

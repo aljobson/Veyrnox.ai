@@ -9495,6 +9495,19 @@ export default {
   "editorParity.newAudioTrack": "مسار صوتي جديد",
   "editorParity.newTextLayer": "طبقة نص جديدة",
   "editorParity.newLayer": "طبقة جديدة",
-  "editorParity.tapPlusAddClip": "اضغط على + لإضافة مقطع"
+  "editorParity.tapPlusAddClip": "اضغط على + لإضافة مقطع",
+  "tryCreate.open": "جرّب الإنشاء",
+  "tryCreate.title": "إنشاء",
+  "tryCreate.kind.image": "صورة",
+  "tryCreate.kind.video": "فيديو",
+  "tryCreate.generate": "توليد",
+  "tryCreate.next": "الخطوة التالية هي إنشاء حساب. لا يُرسَل شيء ولا يُخصَم رصيد حتى تضغط على «توليد» مرة أخرى.",
+  "tryCreate.refund": "إذا فشل الإنشاء، يُعاد رصيدك.",
+  "tryCreate.error": "تعذّر تحميل السعر. تحقّق من اتصالك وحاول مرة أخرى.",
+  "tryCreate.retry": "حاول مرة أخرى",
+  "tryCreate.unavailable": "لا يتوفر نموذج لهذا الآن.",
+  "tryCreate.saveFailed": "تعذّر حفظ نصك على هذا الهاتف. حاول مرة أخرى.",
+  "tryCreate.signUpTitle": "أنشئ حسابًا للتوليد",
+  "tryCreate.signUpBody": "يبقى نصك على هذا الهاتف ويعود بعد تسجيل الدخول."
 
 } as const;

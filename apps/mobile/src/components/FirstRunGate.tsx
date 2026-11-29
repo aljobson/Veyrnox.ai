@@ -6,6 +6,8 @@ import { firstRunDestination, isFirstRunPending, useFirstRunUser } from '../lib/
 import { loadFirstOnboarding } from '../lib/firstProfileStore';
 import { markWelcomeSeen } from '../lib/markWelcomeSeen';
 import { applyPendingPreAuthOnboarding } from '../lib/preAuthOnboarding';
+import { claimSignupDraft } from '../lib/signupClaim';
+import { markSignupArrivalOpened, signupArrival, signupArrived } from '../lib/signupDraft';
 
 const OWNED_FIRST_RUN_ROUTES = new Set(['/analytics-consent', '/welcome', '/first-run']);
 
@@ -26,6 +28,10 @@ export function FirstRunGate() {
         let retryTimer: ReturnType<typeof setTimeout> | undefined;
         const task = beginSessionTask();
         void (async () => {
+            // ADR-0380: words kept before sign-up go to this account. It skips the welcome, never consent.
+            await claimSignupDraft(user, task.current);
+            if (signupArrival(user)) await markWelcomeSeen();
+            if (!alive || !task.current()) return;
             if (await applyPendingPreAuthOnboarding(api, task)) {
                 if (!alive || !task.current()) return;
                 await markWelcomeSeen();
@@ -39,6 +45,14 @@ export function FirstRunGate() {
             // A checked consent/welcome phase returns null on later foreground passes but remains pending until its
             // owning screen finishes. Do not let account onboarding replace that screen or one of its legal routes.
             if (isFirstRunPending()) return;
+            const kept = signupArrival(user);
+            if (kept) {
+                markSignupArrivalOpened(user);
+                router.push({ pathname: '/create/[modelId]', params: { modelId: kept.modelId } });
+                return;
+            }
+            // They came to make this one thing: the account questions wait until a later launch.
+            if (signupArrived(user)) return;
             const onboarding = await loadFirstOnboarding(api, task);
             if (!alive || !task.current()) return;
             if (onboarding && !onboarding.completed && !onboarding.completeRequested) router.replace('/first-run');

@@ -257,6 +257,7 @@ import area_toolDirectory from './en/toolDirectory';
 import area_tools from './en/tools';
 import area_toolsDir from './en/toolsDir';
 import area_topup from './en/topup';
+import area_tryCreate from './en/tryCreate';
 import area_ui from './en/ui';
 import area_unlock from './en/unlock';
 import area_uploads from './en/uploads';
@@ -526,6 +527,7 @@ const catalog = {
     ...area_tools,
     ...area_toolsDir,
     ...area_topup,
+    ...area_tryCreate,
     ...area_ui,
     ...area_unlock,
     ...area_uploads,
