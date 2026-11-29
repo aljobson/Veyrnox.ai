@@ -89,6 +89,7 @@ const DELETE_REFUSALS = {
     USED_BY_CINEMA: [409, 'used_by_cinema'],
     USED_BY_LIBRARY: [409, 'used_by_library'],
     USED_BY_MUSIC: [409, 'used_by_music'],
+    USED_BY_MUSIC_VIDEO: [409, 'used_by_music_video'],
 };
 
 export async function DELETE(req, { params }) {
