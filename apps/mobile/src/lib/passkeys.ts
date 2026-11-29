@@ -127,6 +127,7 @@ export function passkeySignInErrorKey(err: unknown) {
     if (err instanceof PasskeyCeremonyError) {
         switch (err.kind) {
             case 'unsupported': return 'passkey.err.unsupported';
+            case 'biometry': return 'passkey.err.biometry';
             case 'no_credential': return 'passkey.err.noCredential';
             case 'setup': return 'passkey.err.setup';
             case 'busy': return 'passkey.err.busy';
