@@ -2,7 +2,7 @@ import { View, Pressable, StyleSheet, type ViewProps, type PressableProps } from
 import { ds } from '../../theme';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
 import { usePressStyle } from './usePressStyle';
-type CardProps = ViewProps & { selected?: boolean; onPress?: PressableProps['onPress']; disabled?: boolean };
+type CardProps = ViewProps & { selected?: boolean; onPress?: PressableProps['onPress']; onLongPress?: PressableProps['onLongPress']; disabled?: boolean };
 export function Card({ style, selected, onPress, disabled, ...props }: CardProps) {
     const s = useThemedStyles(sheets);
     if (onPress) return <PressableCard {...props} disabled={disabled} onPress={onPress} style={[s.card, s.hit, selected && s.selected, style]} />;

@@ -18,6 +18,8 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { VeyCharacter } from '../../../components/VeyCharacter';
 import { JobProvenance } from '../../../components/JobProvenance';
 import { StemList } from '../../../components/StemList';
+import { markCreationDeleted } from '../../../lib/deletedCreations';
+import { getCacheUser } from '../../../lib/appCache';
 import { CONFIRM_MESSAGE, CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
 import { HoldToConfirmButton } from '../../../components/HoldToConfirmButton';
 import { captureCelebrationAccount, afterCelebration, celebrateOutput, type CelebrationResult } from '../../../lib/celebrate';
@@ -216,12 +218,14 @@ export default function JobScreen() {
     async function doDelete() {
         setDeleting(true);
         setNote(null);
+        const user = getCacheUser();
         try {
             await deleteCreation(api, id);
+            await markCreationDeleted(id, user);
             router.replace('/library');
         } catch (err) {
             // Already gone is the same end state; any other refusal changed nothing and says why.
-            if (isAlreadyGone(err)) router.replace('/library');
+            if (isAlreadyGone(err)) { await markCreationDeleted(id, user); router.replace('/library'); }
             else setNote(deleteMessage(err));
         } finally {
             setDeleting(false);

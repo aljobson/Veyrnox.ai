@@ -136,7 +136,12 @@ test('opens in the simple view with the ByeCut-style five-tab dock and full tool
     expect(visible('PREVIEW')).toBe(true);
     for (const label of ['AI Edit', 'Cut', 'Sound', 'Text', 'Layers', 'Undo', 'Redo', 'Export']) expect(labelled(label).length).toBeGreaterThan(0);
     for (const label of ['Media', 'Audio', 'Captions', 'Markers', 'Snap']) expect(labelled(label)).toHaveLength(0);
+    // The tool row stays hidden until a tab is tapped, and a second tap hides it again.
+    for (const label of ['Filters', 'Transitions', 'Polish']) expect(labelled(label)).toHaveLength(0);
+    await press('Cut');
     for (const label of ['Filters', 'Transitions', 'Polish']) expect(labelled(label)).toHaveLength(1);
+    await press('Cut');
+    expect(labelled('Filters')).toHaveLength(0);
     for (const label of ['Back', 'Choose cover', 'Rename Native cut', 'Go to start', 'Zoom out', 'Zoom in', 'Rotation +90°', 'Fit', 'Canvas · 9:16'])
         expect(labelled(label)).toHaveLength(1);
     for (const label of ['Add video track', 'Add audio track', 'Add text track']) expect(labelled(label)).toHaveLength(0);
@@ -927,7 +932,16 @@ test('a selected clip uses the concise ByeCut contextual Cut controls in one row
     const tray = root.container.queryAll(node => node.props.testID === 'simple-editor-tool-tray')[0];
     expect(tray.props.horizontal).toBe(true);
     expect(root.container.queryAll(node => node.props.testID === 'simple-selection-actions')).toHaveLength(0);
+    await press('Cut');
+    expect(labelled('Split')).toHaveLength(0);
+    await press('Cut');
+    expect(labelled('Split')).toHaveLength(1);
+    await press('Sound');
+    await press('Cut');
     await press('Done');
+    expect(labelled('Split')).toHaveLength(0);
+    expect(labelled('Add')).toHaveLength(0);
+    await press('Cut');
     expect(labelled('Add')).toHaveLength(1);
 });
 
@@ -982,4 +996,11 @@ describe('opening a project that does not load', () => {
         expect(root.container.queryAll((node) => node.props.testID === 'editor-timeline-section')).toHaveLength(1);
         expect(visible('Check your connection and try again.')).toBe(false);
     });
+});
+
+test('the simple timeline scrolls up and down to tracks past its height', async () => {
+    await renderSimple();
+    const tracks = root.container.queryAll(node => node.props.testID === 'editor-timeline-tracks')[0];
+    expect(tracks).toBeTruthy();
+    expect(tracks.queryAll(node => node.props.testID === 'timeline-scroller')).toHaveLength(1);
 });

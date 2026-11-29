@@ -1,19 +1,22 @@
 import { rawText } from '../../../lib/i18n/translate';
 import { directionalStyle } from '../../../lib/rtl';
 import { Button, Card, Text, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
+import { SwipeToDelete } from '../../../components/SwipeToDelete';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 import { Image } from 'expo-image';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { Alert, FlatList, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useAssetLinks } from '../../../components/JobThumb';
 import { ProjectThumb } from '../../../components/CreationThumbs';
+import { removeProjectMedia } from '../../../lib/editorDeviceMedia';
+import { removeProjectFonts } from '../../../lib/editorFontFiles';
 import { EDITOR_ENABLED } from '../../../lib/editorFlag';
 import { formatLocale, t } from '../../../lib/i18n';
 import { MENU_ICONS } from '../../../lib/menuIcons';
-import { fetchProjects, fetchWorkspaces, projectSavedAt, projectsErrorMessage, projectVersion, type Project, type Workspace } from '../../../lib/projects';
+import { deleteProject, fetchProjects, fetchWorkspaces, projectSavedAt, projectsErrorMessage, projectVersion, type Project, type Workspace } from '../../../lib/projects';
 import { projectsChangedGeneration, subscribeProjectsChanged } from '../../../lib/projectsChanged';
 import { SmartCutBatchSheet } from '../../../components/projects/SmartCutBatchSheet';
 import { ds } from '../../../theme';
@@ -42,6 +45,30 @@ export default function EditorHome() {
     const [projects, setProjects] = useState<Project[] | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [batchOpen, setBatchOpen] = useState(false);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [deleteProblem, setDeleteProblem] = useState<string | null>(null);
+
+    const removeProject = async (project: Project) => {
+        setDeletingId(project.id);
+        setDeleteProblem(null);
+        try {
+            await deleteProject(api, project.id, project.version);
+            setProjects((current) => current?.filter((item) => item.id !== project.id) ?? current);
+            void Promise.all([removeProjectMedia(project.id), removeProjectFonts(project.id)]).catch(() => undefined);
+        } catch (error) {
+            setDeleteProblem(projectsErrorMessage(error));
+        } finally {
+            setDeletingId(null);
+        }
+    };
+
+    const confirmDelete = (project: Project) => {
+        if (deletingId) return;
+        Alert.alert(t('projects.deletethisproject'), t('projects.theprojectanditssavedversionsare'), [
+            { text: t('projects.cancel'), style: 'cancel' },
+            { text: t('projects.delete'), style: 'destructive', onPress: () => void removeProject(project) },
+        ]);
+    };
 
     useEffect(() => {
         if (params.batch === '1' && !openedBatchParam.current) {
@@ -149,6 +176,7 @@ export default function EditorHome() {
                                 <Button label={t('editor.home.allProjects')} variant="tertiary" accessibilityRole="button" onPress={() => router.push('/projects')}><Text variant="bodyStrong" style={styles.allProjects}>{t('editor.home.allProjects')}</Text></Button>
                             </View>
                         </View> : null}
+                        {EDITOR_ENABLED && deleteProblem ? <Text style={styles.error} accessibilityRole="alert">{deleteProblem}</Text> : null}
                         {EDITOR_ENABLED && problem ? (
                             <Button label={t('editor.home.retry')} variant="tertiary" accessibilityRole="button" accessibilityLabel={t('editor.home.retry')} style={styles.problem} onPress={() => { void load(workspaceId ?? undefined); }}>
                                 <Text style={styles.error}>{problem}</Text>
@@ -164,20 +192,24 @@ export default function EditorHome() {
                     </View>
                 ) : undefined}
                 renderItem={({ item }) => (
-                    <Card
-                        accessibilityRole="button"
-                        accessibilityLabel={rawText(t('editor.home.openProject', { name: item.name }))}
-                        accessibilityHint={t('editor.home.openHint')}
-                        style={[styles.project]}
-                        onPress={() => router.push({ pathname: '/editor/[projectId]', params: { projectId: item.id } })}
-                    >
-                        <ProjectThumb api={api} links={links} projectId={item.id} size={44} />
-                        <View style={styles.projectCopy}>
-                            <Text variant="bodyStrong" style={styles.projectName} numberOfLines={1}>{item.name}</Text>
-                            <Text variant="footnote" style={styles.projectMeta}>{t('editor.home.version', { version: String(projectVersion(item)) })}{projectSavedAt(item) ? ` · ${new Date(projectSavedAt(item) as string).toLocaleString(formatLocale(), { dateStyle: 'medium', timeStyle: 'short' })}` : ''}</Text>
-                        </View>
-                        <Image source={MENU_ICONS.caretRight} style={[styles.caret, directionalStyle()]} tintColor={styles.mutedInk.color} contentFit="contain" alt="" accessibilityElementsHidden />
-                    </Card>
+                    <SwipeToDelete label={t('projects.delete')} name={item.name} disabled={deletingId !== null} busy={deletingId === item.id} onDelete={() => confirmDelete(item)}>
+                        <Card
+                            accessibilityRole="button"
+                            accessibilityLabel={rawText(t('editor.home.openProject', { name: item.name }))}
+                            accessibilityHint={t('editor.home.openHint')}
+                            accessibilityActions={[{ name: 'delete', label: t('projects.delete') }]}
+                            onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'delete') confirmDelete(item); }}
+                            style={[styles.project]}
+                            onPress={() => router.push({ pathname: '/editor/[projectId]', params: { projectId: item.id } })}
+                        >
+                            <ProjectThumb api={api} links={links} projectId={item.id} size={44} />
+                            <View style={styles.projectCopy}>
+                                <Text variant="bodyStrong" style={styles.projectName} numberOfLines={1}>{item.name}</Text>
+                                <Text variant="footnote" style={styles.projectMeta}>{t('editor.home.version', { version: String(projectVersion(item)) })}{projectSavedAt(item) ? ` · ${new Date(projectSavedAt(item) as string).toLocaleString(formatLocale(), { dateStyle: 'medium', timeStyle: 'short' })}` : ''}</Text>
+                            </View>
+                            <Image source={MENU_ICONS.caretRight} style={[styles.caret, directionalStyle()]} tintColor={styles.mutedInk.color} contentFit="contain" alt="" accessibilityElementsHidden />
+                        </Card>
+                    </SwipeToDelete>
                 )}
             />
             {EDITOR_ENABLED && workspaceId && projects ? <SmartCutBatchSheet visible={batchOpen} workspaceId={workspaceId} projects={projects} router={router} onClose={() => setBatchOpen(false)} /> : null}

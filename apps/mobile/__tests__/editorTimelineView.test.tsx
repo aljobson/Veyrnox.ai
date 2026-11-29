@@ -175,3 +175,36 @@ test('tapping a track name reports that track so an empty extra track can be rem
     await act(async () => node('track-header-video-2').props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
     expect(onTrackPress).toHaveBeenCalledWith('video-2');
 });
+
+test('centred playhead: a finger scroll seeks, a programmatic scroll does not', async () => {
+    await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    await call('timeline-scroller', 'onLayout', { nativeEvent: { layout: { width: 300 } } } as any);
+    const scrolled = { nativeEvent: { contentOffset: { x: 100 } } } as any;
+    await call('timeline-scroller', 'onScroll', scrolled);
+    expect(onSeek).not.toHaveBeenCalled();
+    await call('timeline-scroller', 'onScrollBeginDrag');
+    await call('timeline-scroller', 'onScroll', scrolled);
+    expect(onSeek).toHaveBeenLastCalledWith(50);
+    expect(StyleSheet.flatten(node('timeline-playhead').props.style).left).toBe(0);
+});
+
+test('centred playhead: a drag ends exactly at the last frame, and the track buttons stay put', async () => {
+    await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={0.25} total={1200} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    await call('timeline-scroller', 'onLayout', { nativeEvent: { layout: { width: 320 } } } as any);
+    const content = node('timeline-scroller').props.contentContainerStyle.width;
+    expect(content - 320).toBe(1199 * 0.25);
+    const inScroller = node('timeline-scroller').queryAll(n => String(n.props.testID ?? '').startsWith('track-add-'));
+    expect(inScroller).toHaveLength(0);
+});
+
+test('centred playhead: an empty text track can still be reached for removal', async () => {
+    const onTrackPress = jest.fn();
+    const text = timeline.tracks.find(track => track.kind === 'text')!;
+    await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} onTrackPress={onTrackPress} />));
+    const button = node(`track-header-${text.id}`);
+    await act(async () => button.props.onClick({ stopPropagation() {} }));
+    expect(onTrackPress).toHaveBeenCalledWith(text.id);
+});
