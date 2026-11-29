@@ -15,6 +15,11 @@ const REMOTE_SAVE_MS = 1500;
 // Replacement recovery keeps its existing stale-tab path; Keep holds live in tab storage instead.
 const supersededAccounts = new Map();
 const sameWords = (a, b) => a.prompt === b.prompt && a.modelId === b.modelId;
+const sameSharedDraft = (a, b) => {
+  const kept = toSharedDraft(a), account = toSharedDraft(b);
+  return !!kept && !!account && Object.keys(kept).length === Object.keys(account).length
+    && Object.entries(kept).every(([key, value]) => Object.hasOwn(account, key) && value === account[key]);
+};
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
@@ -174,7 +179,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       if (handover) {
         supersededAccounts.delete(actor);
         const accountDraft = fromSharedDraft(remote.draft);
-        if (resolution === 'kept' && accountDraft && (!sameWords(recovered, accountDraft) || !toSharedDraft(recovered))) {
+        if (resolution === 'kept' && accountDraft && !sameSharedDraft(recovered, accountDraft)) {
           keptHold.current = { owner: actor, prompt: recovered.prompt };
           try { writeDraftAccountHold(sessionStorage, actor, recovered.prompt); } catch { /* Storage disabled. */ }
         } else {

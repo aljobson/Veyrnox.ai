@@ -65,6 +65,64 @@ test('Keep holds copies with the same prompt but different models', async t => {
   assert.deepEqual(writes(s), []);
 });
 
+for (const action of ['keep', 'Escape', 'backdrop', 'shortcut']) {
+  for (const [field, value] of Object.entries({ seed: '42', aspect: '9:16', duration: '10s', count: 2, negative: 'No text', voice: 'voice-2' })) {
+    test(`${action} holds the same words and model with different ${field}, including after reload`, async t => {
+      const s = setup(t);
+      const kept = action === 'shortcut' ? words : old;
+      recovery.writeCreateDraft(s.tab, 'alice', kept);
+      s.remote(account({ ...kept, [field]: value }));
+      s.render(); await flush();
+      if (action === 'shortcut') assert.equal(s.render().choice, null);
+      else dismiss(t, s.render().choice, action);
+      await flush(); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(recovery.toSharedDraft(s.currentDraft()), recovery.toSharedDraft(kept));
+      assert.deepEqual(writes(s), [], 'unchanged words must not overwrite different account settings');
+      assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: kept.prompt });
+
+      s.freshDocument(); s.render(); await flush(); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s), [], 'reload must retain the hold');
+      s.draft({ ...s.currentDraft(), [field]: value }); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s), [], 'even matching the account settings must not release the hold');
+      s.draft({ ...s.currentDraft(), prompt: 'Edited here' }); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s), [['PUT', 'Edited here']]);
+      assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
+      s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s), [['PUT', 'Edited here'], 'DELETE']);
+    });
+  }
+
+  test(`${action} allows equal shared settings regardless of key order or local-only settings`, async t => {
+    const s = setup(t);
+    const kept = { ...(action === 'shortcut' ? words : old), seed: '42', aspect: '9:16', duration: '10s',
+      count: 2, negative: 'No text', voice: 'voice-2', cinemaOn: true, cinema: { lens: '35mm' } };
+    recovery.writeCreateDraft(s.tab, 'alice', Object.fromEntries(Object.entries(kept).reverse()));
+    s.remote({ kind: 'ok', draft: Object.fromEntries(Object.entries(recovery.toSharedDraft(kept)).reverse()) });
+    s.render(); await flush();
+    if (action === 'shortcut') assert.equal(s.render().choice, null);
+    else dismiss(t, s.render().choice, action);
+    await flush(); s.render(); t.mock.timers.tick(1500);
+    assert.deepEqual(recovery.toSharedDraft(s.currentDraft()), recovery.toSharedDraft(kept));
+    assert.deepEqual(writes(s), [['PUT', kept.prompt]]);
+    assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
+  });
+}
+
+test('Keep holds DELETE when only settings made the kept empty prompt shareable', async t => {
+  const s = setup(t);
+  const kept = { ...old, prompt: '', seed: '1' };
+  recovery.writeCreateDraft(s.tab, 'alice', kept);
+  s.remote(account({ ...kept, seed: '2' }));
+  s.render(); await flush(); s.render().choice.keep(); await flush(); s.render();
+  s.draft({ ...s.currentDraft(), seed: '' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), [], 'removing a setting must not DELETE the account draft');
+  s.freshDocument(); s.render(); await flush(); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), [], 'reload must still block DELETE');
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: '' });
+  s.draft({ ...s.currentDraft(), prompt: 'Edited here' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), [['PUT', 'Edited here']]);
+});
+
 for (const prompt of [null, '']) {
   test(`Keep survives a model-link reload with an untouched default prompt (${JSON.stringify(prompt)})`, async t => {
     const s = setup(t);
