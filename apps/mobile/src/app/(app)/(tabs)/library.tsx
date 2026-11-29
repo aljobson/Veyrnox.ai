@@ -188,11 +188,12 @@ export default function Library() {
         try {
             const user = getCacheUser();
             await deleteCreation(api, jobId);
+            audio.stop(jobId);
             await markCreationDeleted(jobId, user);
         } catch (err) {
             if (generation !== version.current) return;
             // Already gone is the same end state; any other refusal changed nothing and says why.
-            if (isAlreadyGone(err)) void markCreationDeleted(jobId, getCacheUser());
+            if (isAlreadyGone(err)) { audio.stop(jobId); void markCreationDeleted(jobId, getCacheUser()); }
             else setDeleteNote(deleteMessage(err));
         } finally {
             if (generation === version.current) setDeletingId(null);

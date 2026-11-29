@@ -62,6 +62,8 @@ export const styles = StyleSheet.create({
     timecode: { marginStart: 7, color: colors.text, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] }, totalTime: { color: colors.muted, fontSize: 12, fontVariant: ['tabular-nums'] },
     timelineSection: { direction: 'ltr', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.background },
     simpleTimelineSection: { maxHeight: 242, minHeight: 172, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#242427', borderBottomColor: '#242427', backgroundColor: '#101011' },
+    // The section has a capped height; tracks past it scroll up and down.
+    simpleTracks: { flexShrink: 1, flexGrow: 0 },
     timelineSectionWide: { flex: 1.1, minWidth: 160, maxHeight: undefined, minHeight: 0, borderEndWidth: StyleSheet.hairlineWidth },
     timelineHeading: { minHeight: 31, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 }, simpleTimelineHeading: { minHeight: 36, paddingHorizontal: 16 }, timelineHelp: { flexShrink: 1, color: colors.muted, fontSize: 12, textAlign: 'right' },
     simpleTimelineTools: { flexDirection: 'row', alignItems: 'center', gap: 2 },

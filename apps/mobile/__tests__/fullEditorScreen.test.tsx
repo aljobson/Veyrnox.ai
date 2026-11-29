@@ -997,3 +997,10 @@ describe('opening a project that does not load', () => {
         expect(visible('Check your connection and try again.')).toBe(false);
     });
 });
+
+test('the simple timeline scrolls up and down to tracks past its height', async () => {
+    await renderSimple();
+    const tracks = root.container.queryAll(node => node.props.testID === 'editor-timeline-tracks')[0];
+    expect(tracks).toBeTruthy();
+    expect(tracks.queryAll(node => node.props.testID === 'timeline-scroller')).toHaveLength(1);
+});

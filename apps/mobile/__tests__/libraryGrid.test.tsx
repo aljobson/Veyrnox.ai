@@ -248,3 +248,18 @@ test('a creation deleted on its own screen leaves the mounted Library', async ()
     await act(async () => { await markCreationDeleted('a'); });
     expect(mockList.data.map((job: Job) => job.job_id)).toEqual(['b']);
 });
+test('deleting a song that is playing stops it', async () => {
+    mockModality = 'text-to-audio';
+    mockMedia.getAsset.mockResolvedValue({ url: 'https://file', mime_type: 'audio/mpeg', asset_expires_at: '2099-01-01' });
+    const song = row('a', 'succeeded');
+    await render([song]);
+    await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: song }] }));
+    const play = root.container.queryAll(n => n.props.accessibilityLabel === t('cinemaBrowse.play') && typeof n.props.onClick === 'function')[0];
+    await act(async () => play.props.onClick({ stopPropagation() {} }));
+    expect(mockPlayer.play).toHaveBeenCalled();
+    const buttons = await askToDelete();
+    mockApi.request.mockResolvedValueOnce({ deleted: true });
+    mockPlayer.pause.mockClear();
+    await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
+    expect(mockPlayer.pause).toHaveBeenCalled();
+});
