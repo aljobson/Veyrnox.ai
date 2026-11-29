@@ -7,9 +7,11 @@ const page = readFileSync('app/veyrnox/app/audio/page.js', 'utf8');
 const studios = [...page.matchAll(/\{ id: '(\w+)', href: '([^']+)', modelIds:/g)].map((m) => ({ id: m[1], href: m[2] }));
 
 test('the Audio hub lists only studios backed by a live catalog model', () => {
-  assert.deepEqual(studios.map((s) => s.id), ['sounds', 'speech', 'dub']);
-  assert.doesNotMatch(page, /id: 'music'|id: 'dialogue'/);
-  assert.match(page, /studio\.modelIds\.some\(\(id\) => modelIds\.has\(id\)\)/);
+  assert.deepEqual(studios.map((s) => s.id), ['music', 'sounds', 'speech', 'dub']);
+  assert.doesNotMatch(page, /id: 'dialogue'/);
+  // Songs sell on `ace-step` (relisted by 0621); the card hides again if the catalog drops it.
+  assert.match(page, /id: 'music', href: '\/app\/music\/create', modelIds: \['ace-step', 'ace-step-1\.5'\]/);
+  assert.match(page, /visibleStudios\(AUDIO_STUDIOS, models, live\)/);
   for (const { href } of studios) {
     const dir = `app/veyrnox${href}`;
     assert.ok(existsSync(`${dir}/page.js`), `${href} has a page`);
