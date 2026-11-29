@@ -14,6 +14,7 @@ import { Alert, AppState, FlatList, RefreshControl, ScrollView, View } from 'rea
 import { useAuth } from '../../../auth/AuthProvider';
 import { LibraryItem } from '../../../components/LibraryItem';
 import { SwipeToDelete } from '../../../components/SwipeToDelete';
+import { forgetSavedCreation } from '../../../lib/forgetSavedCreation';
 import { CONFIRM_MESSAGE, CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
 import { StaleNote } from '../../../components/StaleNote';
 import { appCache, getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
@@ -186,11 +187,12 @@ export default function Library() {
         setDeleteNote(null);
         try {
             await deleteCreation(api, jobId);
+            await forgetSavedCreation(jobId);
             if (generation === version.current) setDeleted(ids => [...ids, jobId]);
         } catch (err) {
             if (generation !== version.current) return;
             // Already gone is the same end state; any other refusal changed nothing and says why.
-            if (isAlreadyGone(err)) setDeleted(ids => [...ids, jobId]);
+            if (isAlreadyGone(err)) { void forgetSavedCreation(jobId); setDeleted(ids => [...ids, jobId]); }
             else setDeleteNote(deleteMessage(err));
         } finally {
             if (generation === version.current) setDeletingId(null);

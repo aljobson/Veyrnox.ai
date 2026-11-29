@@ -18,6 +18,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { VeyCharacter } from '../../../components/VeyCharacter';
 import { JobProvenance } from '../../../components/JobProvenance';
 import { StemList } from '../../../components/StemList';
+import { forgetSavedCreation } from '../../../lib/forgetSavedCreation';
 import { CONFIRM_MESSAGE, CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
 import { HoldToConfirmButton } from '../../../components/HoldToConfirmButton';
 import { captureCelebrationAccount, afterCelebration, celebrateOutput, type CelebrationResult } from '../../../lib/celebrate';
@@ -218,10 +219,11 @@ export default function JobScreen() {
         setNote(null);
         try {
             await deleteCreation(api, id);
+            await forgetSavedCreation(id);
             router.replace('/library');
         } catch (err) {
             // Already gone is the same end state; any other refusal changed nothing and says why.
-            if (isAlreadyGone(err)) router.replace('/library');
+            if (isAlreadyGone(err)) { await forgetSavedCreation(id); router.replace('/library'); }
             else setNote(deleteMessage(err));
         } finally {
             setDeleting(false);

@@ -186,15 +186,17 @@ test('centred playhead: a finger scroll seeks, a programmatic scroll does not', 
     await call('timeline-scroller', 'onScrollBeginDrag');
     await call('timeline-scroller', 'onScroll', scrolled);
     expect(onSeek).toHaveBeenLastCalledWith(50);
-    expect(StyleSheet.flatten(node('timeline-playhead').props.style).left).toBe(76);
+    expect(StyleSheet.flatten(node('timeline-playhead').props.style).left).toBe(0);
 });
 
-test('centred playhead: content scrolls far enough to put the last frame under it', async () => {
+test('centred playhead: a drag ends exactly at the last frame, and the track buttons stay put', async () => {
     await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={0.25} total={1200} frame={0} playing={false} snap={false} onSeek={onSeek}
         onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
     await call('timeline-scroller', 'onLayout', { nativeEvent: { layout: { width: 320 } } } as any);
     const content = node('timeline-scroller').props.contentContainerStyle.width;
-    expect(content - 320).toBeGreaterThanOrEqual(1200 * 0.25);
+    expect(content - 320).toBe(1199 * 0.25);
+    const inScroller = node('timeline-scroller').queryAll(n => String(n.props.testID ?? '').startsWith('track-add-'));
+    expect(inScroller).toHaveLength(0);
 });
 
 test('centred playhead: an empty text track can still be reached for removal', async () => {

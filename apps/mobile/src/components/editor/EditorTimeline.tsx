@@ -39,7 +39,7 @@ type Gesture = {
     timer?: ReturnType<typeof setTimeout>; preview?: Timeline | null;
 };
 const ROW = 56;
-// Simple view: the track buttons sit at the left edge and the fixed playhead stands just after them.
+// Simple view: the track buttons are a fixed column at the left edge and the fixed playhead stands just after them.
 const LEAD = 76;
 const position = (item: Clip | TextClip, ppf: number) => ({ position: 'absolute' as const, left: item.start * ppf, top: 6, width: Math.max(8, item.len * ppf - 2), height: 44 });
 
@@ -58,7 +58,8 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
     const [scrollEnabled, setScrollEnabled] = useState(true);
     const [ghost, setGhost] = useState<Timeline | null>(null);
     const reducedMotion = useReducedMotion();
-    const width = Math.max(viewport, (total + 150) * ppf);
+    // Simple view ends where the last frame meets the playhead, so a drag cannot run on past the footage.
+    const width = centred ? Math.max(0, total - 1) * ppf + viewport : Math.max(viewport, (total + 150) * ppf);
     const analysisHint = analysisMarks.length ? [t('editorScenes.timelineHint', { value1: analysisMarks.length }), ...analysisMarks.map(mark =>
         t(mark.kind === 'hard' ? 'editorScenes.hardMark' : 'editorScenes.possibleMark', { value1: formatTimecode(mark.frame, timeline.fps) }))].join(' ') : undefined;
     const describeClipRange = (range: ClipRangeBand, start = range.startFrame, end = range.endFrame) => t('editorClips.timelineRange', {
@@ -158,16 +159,14 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
         </View>
     );
     return <View style={local.container}>
-        {centred ? null : headers}
+        {headers}
         <View style={[local.scroller, centred && { height: 32 + timeline.tracks.length * ROW }]}>
         <ScrollView ref={scroller} testID="timeline-scroller" horizontal scrollEnabled={scrollEnabled} style={local.scroller} showsHorizontalScrollIndicator={!centred}
-            contentContainerStyle={{ width: centred ? Math.max(width + LEAD, total * ppf + viewport) : width, flexDirection: 'row', direction: 'ltr' }}
+            contentContainerStyle={{ width, flexDirection: 'row', direction: 'ltr' }}
             onScrollBeginDrag={() => { dragging.current = centred; }} onScrollEndDrag={() => { dragging.current = false; }}
             onMomentumScrollBegin={() => { dragging.current = centred; }} onMomentumScrollEnd={() => { dragging.current = false; }}
             onLayout={event => { const size = event.nativeEvent.layout.width; setViewport(size); onViewport(size); }}
             onScroll={event => { scrollX.current = event.nativeEvent.contentOffset.x; if (dragging.current) seek(Math.round(scrollX.current / ppf)); }} scrollEventThrottle={16}>
-            {/* Simple view: the track buttons lead the footage, so they sit against the playhead and scroll with it. */}
-            {centred ? <View style={[local.leading, { width: LEAD }]}>{headers}</View> : null}
             <View style={{ width, direction: 'ltr' }}>
                 <View testID="timeline-ruler" style={local.ruler} accessibilityRole="adjustable" accessibilityLabel={t('editor.playheadtimecode')}
                     accessibilityHint={rulerHint}
@@ -215,7 +214,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
                         onStartShouldSetResponder={() => true} onResponderGrant={event => { emptyTap.current = { x: event.nativeEvent.locationX, page: event.nativeEvent.pageX, y: event.nativeEvent.pageY }; }}
                         onResponderTerminationRequest={() => true} onResponderTerminate={() => { emptyTap.current = null; }}
                         onResponderRelease={event => { const touch = emptyTap.current; if (touch && Math.hypot(event.nativeEvent.pageX - touch.page, event.nativeEvent.pageY - touch.y) < 8) seek(frameAtX(touch.x, ppf, total)); emptyTap.current = null; }}>
-                        {!items.length ? <View pointerEvents="none" style={[styles.emptyTrack, centred && viewport > 0 && { width: viewport - LEAD - 8, paddingLeft: 8 }]}>{centred ? null : <View style={styles.emptyTrackLine} />}<Text style={[styles.trackEmpty, centred && local.emptyCompact]} numberOfLines={centred ? 1 : undefined}>{t('editorParity.tapPlusAddClip')}</Text></View> : null}
+                        {!items.length ? <View pointerEvents="none" style={[styles.emptyTrack, centred && viewport > 0 && { width: viewport - 8, paddingLeft: 8 }]}>{centred ? null : <View style={styles.emptyTrackLine} />}<Text style={[styles.trackEmpty, centred && local.emptyCompact]} numberOfLines={centred ? 1 : undefined}>{t('editorParity.tapPlusAddClip')}</Text></View> : null}
                         {items.map(item => {
                             const selection: Selection = { track: track.kind, id: item.id };
                             const active = selections.some(s => s.track === track.kind && s.id === item.id);
@@ -254,7 +253,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
                 {centred ? null : <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: frame * ppf, height: 32 + timeline.tracks.length * ROW }]} />}
             </View>
         </ScrollView>
-        {centred ? <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: LEAD, height: 32 + timeline.tracks.length * ROW }]} /> : null}
+        {centred ? <View pointerEvents="none" testID="timeline-playhead" style={[local.playhead, { left: 0, height: 32 + timeline.tracks.length * ROW }]} /> : null}
         </View>
     </View>;
 }
@@ -262,7 +261,7 @@ const local = StyleSheet.create({
     clipBody: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }, clipText: { flexShrink: 1 },
     waveform: { position: 'absolute', left: 2, right: 2, top: 5, bottom: 5, flexDirection: 'row', alignItems: 'center', gap: 1, opacity: .45, overflow: 'hidden' },
     waveformBar: { flex: 1, minWidth: 1, maxWidth: 3, borderRadius: 1, backgroundColor: colors.text },
-    container: { flexDirection: 'row', direction: 'ltr' }, headers: { width: 116 }, headersCompact: { width: 72 }, leading: { alignItems: 'flex-end' }, newLayerRow: { alignItems: 'flex-end', justifyContent: 'center' },
+    container: { flexDirection: 'row', direction: 'ltr' }, headers: { width: 116 }, headersCompact: { width: LEAD, paddingEnd: 4 }, newLayerRow: { alignItems: 'flex-end', justifyContent: 'center' },
     newLayer: { height: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, marginEnd: 4, borderRadius: 14, backgroundColor: colors.surface },
     addDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }, emptyCompact: { flexShrink: 1, marginStart: 12, textTransform: 'none', letterSpacing: 0 }, header: { height: ROW, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 2, gap: 1 }, headerCopy: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }, muteButton: { width: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, kindIcon: { width: 24, alignItems: 'center' }, kindButton: { minHeight: 44, justifyContent: 'center' }, muted: { opacity: .55 },
     addButton: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 }, addButtonDisabled: { opacity: .35 }, addButtonPressed: { backgroundColor: colors.accentSoft },
