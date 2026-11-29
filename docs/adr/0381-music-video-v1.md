@@ -51,7 +51,7 @@ Values are the end state of replaying every migration on `main` at `3347eee3b` i
 | `seedance-2.0-fast` (5 s) | 19 | $0.3246 | `0387_crun_seedance_fast_first.sql` |
 | `kling-3.0-standard-i2v` (5 s) | 24 | $0.3398 | `0558_kling_standard_crun_first_active.sql` |
 | `flux-2-pro` (still) | 2 | $0.0243 | `0581_crun_first_flux_avatar.sql` |
-| `editor-server-render` (join) | 10 flat | $0.01 per rate unit | flat 10 from `0547_editor_flat_10_credits.sql`, rates from `0617_editor_render_4k60.sql` |
+| `editor-server-render` (join) | 10 flat | $0.01 per rate unit | flat 10: `0547_editor_flat_10_credits.sql`; 720p unit of 15 s: `0396_editor_server_render.sql`; cost: `0400_editor_server_render_provider_cost.sql` (`0617_editor_render_4k60.sql` only added 4K) |
 | `clip-edit` (per unit) | 2 | $0.0010 | `0545_one_credit_models_now_two.sql` |
 | `ace-step` (the song, bought earlier) | 4 | $0.0536 | `0621_reactivate_verified_music_offer.sql` |
 
@@ -76,10 +76,13 @@ A music video is **one request that owns several ordinary jobs**: one per shot a
 This departs from ADR-0029 (one debit, all-or-nothing refund) on purpose. Per-shot refunds cannot be done on one job: the ledger allows one refund per job (`ledger_entries_one_refund_per_job`) and `ledger_refund` locks and closes the job. Separate jobs use `ledger_debit` and `ledger_refund` unchanged, as the two-candidate song pair did before ADR-0379.
 
 - **Tables** (RLS forced, service-role only, classified in `scripts/test-account-deletion.mjs`): `music_video_quotes` (song version, part, look, shots, line prices, total, expiry), `music_video_requests` (quote, `UNIQUE (user_id, idempotency_key)`, status, join job), `music_video_shots` (request, ordinal, job).
-- **One press, one transaction** (`music_video_submit`): lock the user, return the existing request on replay, refuse a changed price (`PRICE_CHANGED`), a Frozen account, an ineligible song or too many open requests, take one generation rate-limit slot for the whole press, then `ledger_debit` once per shot and once for the join, with keys derived from the request. Any refused debit raises and rolls all of them back. The user is never partly charged.
+- **One press, one transaction** (`music_video_submit`): lock the user, return the existing request on replay, refuse a changed price (`PRICE_CHANGED`), a Frozen account, an ineligible song or too many open requests, then `ledger_debit` once per shot and once for the join, with keys derived from the request and the standard rate limit on every call. Any refused debit raises and rolls all of them back. The user is never partly charged.
+- **Limits count jobs, not presses.** Both limiters count job rows, so a 30 second press uses five of the ten generation slots per 60 seconds and five of the 30 in-flight slots (`0434_abuse_cost_guards.sql`), the waiting join included. Too few slots refuses the whole press before anything is charged. No limiter is changed.
 - **Dispatch** is durable and fenced, as `crun_dispatch` is: the payload is frozen in the debit transaction, a paid submit is never retried, and an unknown outcome is held for an operator. Provider spend limits apply per shot.
-- **A shot fails** (refusal, supplier failure, or never sent by its deadline): `ledger_refund` that job only. A task the supplier accepted is not refunded because time passed.
-- **The join** starts only when every shot is stored. Its job waits in `DEBITED`, so `sweep_stuck_jobs` (15 minutes today) must skip it while shots are open, and a request deadline refunds it. A busy render service delays; it does not fail.
+- **A shot fails** (refusal, supplier failure, never sent by its deadline, or still pending 45 minutes after the press): `ledger_refund` that job only. The 45 minute rule is the one every Crun video job already follows (`lib/crunSweep.js`, which would pick shots up). It is not the song rule of ADR-0376, which holds accepted tasks. A supplier that finishes late may still bill us.
+- **An unknown submit outcome** stays with the dispatch record and an operator; neither sweep may refund it on its own.
+- **The join** starts only when every shot is stored. Its job waits in `DEBITED`, so `sweep_stuck_jobs` (15 minutes today) must skip it, and a request deadline refunds a join that was never started. A busy render service delays until that deadline.
+- **The join has two clocks.** The render sweep (`lib/editorServerRenderSweep.js`) and the upload grant (`0617_editor_render_4k60.sql`) both time a render from the job's `created_at`, allowing 45 minutes. A join created at the press could start with little or none left. For music video joins both must time from a stored render start.
 - **If any shot ends refunded:** the join is not run and its job is refunded. Stored shots stay in Library and stay charged. The user can redo the missing shot: a new quote for the missing shot plus a new join, reusing stored shots. Nothing is redone or charged automatically.
 - **The join fails** (render failure or timeout): refund the join only. Shots stay. A new join is a new quote.
 - **A shot the user dislikes** but that succeeded: redo is a new paid shot and a new join. No refund.
@@ -88,12 +91,13 @@ This departs from ADR-0029 (one debit, all-or-nothing refund) on purpose. Per-sh
 - **Deletion:** `delete_user_job` refuses a song or shot job that an open request uses.
 - Free and Subscription Credits follow the existing bucket rules per job. No free allowance. `reconcile_balances()`, `reconcile_free_credits()` and `reconcile_subscription_credits()` need no change and must return zero rows.
 
-Tests required before the flag: all-or-nothing admission, replay, one shot failing, join failing, cancel during dispatch, a sweep running while the join waits, and price change between quote and press, all against a real Postgres.
+Tests required before the flag: all-or-nothing admission, a press refused by each limit, replay, one shot failing, a shot pending past 45 minutes, an unknown submit, join failing, cancel during dispatch, both sweeps running while the join waits, a join started late that still uploads, and price change between quote and press, all against a real Postgres.
 
 ### Moderation
 
 - **Text in** (look, every shot description, lyric lines used): screened before any debit; a refusal charges nothing and names the shot. Recommended: OpenAI's moderation endpoint, already used for image scans, failing closed. Sending prompt text there is a new use that needs a privacy page check.
-- **Shots out:** the supplier's own filter applies; its refusal is the typed `provider_moderation` and refunds that shot. Our `content_scans` queue takes images only (`0289_content_scans.sql`), so **no Veyrnox scan sees a video**. This matches other video generation today. Version 1 results are private to the user; no publish or share action is added by this feature.
+- **Shots out:** the supplier's own filter applies; its refusal is the typed `provider_moderation` and refunds that shot. Our `content_scans` queue takes images only (`0289_content_scans.sql`), so **no Veyrnox scan sees a video**. This matches other video generation today.
+- **Publishing:** the feature adds no publish button, but shots and the joined video are ordinary video Assets, so the existing Publish API accepts them (`create_social_post` takes any owned video job). They are not private-only, and no scan runs before they are posted (open decision 7).
 - **Lyrics:** not drawn on screen in version 1. Burned-in lyrics need their own text screening and review.
 - **Real people:** no photo input, but a description can name a person. The acceptable use policy, supplier filter, reports and holds apply. The result and its shots honour holds like any Asset.
 
@@ -134,7 +138,7 @@ Needed before build, none verified: a render with four muted 8 second clips and 
 4. A user who gets clips but no video: shots stay charged (recommended, they were delivered).
 5. Veo Lite standby route: no failover (recommended), or accept the thinner margin.
 6. Text screening provider and the privacy wording for it.
-7. Shot outputs with no video scan: accept for private results (recommended), or add frame scanning first.
+7. Videos no scan has seen can be posted through Publish: accept it, as for other generated video (recommended), block music video Assets at publish admission, or add frame scanning first.
 8. Join on the server at 10 Credits (recommended), and whether Concat's licence question must be closed first.
 
 Accepting this ADR approves the design. It does not turn anything on or approve paid test calls.
