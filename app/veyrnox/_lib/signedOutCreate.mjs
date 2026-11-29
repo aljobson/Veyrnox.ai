@@ -9,9 +9,13 @@ export const SIGNED_OUT_RETURN_PATH = safeAuthReturnPath('/app/create');
 // A link that carries a template, files or another handover keeps the full studio: this screen holds words only.
 const PLAIN_PARAMS = ['model', 'duration', 'auth', 'ref'];
 
-export function usesSignedOutCreate({ enabled, account, search }) {
-  if (!enabled || account) return false;
+export function usesSignedOutCreate({ enabled, account, hadAccount = false, search }) {
+  if (!enabled || account || hadAccount) return false;
   return [...new URLSearchParams(search).keys()].every(key => PLAIN_PARAMS.includes(key) || key.startsWith('utm_'));
+}
+
+export function canTakeSignedOutLandingDraft({ live, model, wanted, typed }) {
+  return !!(live && wanted && model?.id === wanted && typed === null);
 }
 
 /** The named model when this screen can offer it, else (with no name) the cheapest prompt-only one of `kind`. */

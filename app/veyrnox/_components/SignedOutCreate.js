@@ -5,9 +5,10 @@ import { useI18n } from '../../../components/I18nProvider';
 import { tOr, pluralKey } from '../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
+import { deviceStorage } from '../../../lib/firstRunHandover.js';
 import { takeStudioDraft } from '../_lib/landingDraft';
 import { CREATE_GOALS } from '../_lib/starterModels';
-import { signedOutModel, signedOutQuote, startSignUp } from '../_lib/signedOutCreate.mjs';
+import { canTakeSignedOutLandingDraft, signedOutModel, signedOutQuote, startSignUp } from '../_lib/signedOutCreate.mjs';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { useCatalog } from '../_lib/useCatalog';
 import { useOnlineStatus } from '../_lib/useOnlineStatus';
@@ -19,23 +20,24 @@ const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 // ADR-0380 phase 2. `children` is the full studio, used when the link names a model this screen cannot offer.
 export function SignedOutCreate({ wanted, children }) {
   const { t, locale } = useI18n();
-  const { models, live, loading } = useCatalog();
+  const [retry, setRetry] = useState(0);
+  const { models, live, loading } = useCatalog(retry);
   const online = useOnlineStatus();
   const [kind, setKind] = useState('image');
   const [picked, setPicked] = useState(wanted);
   const [typed, setTyped] = useState(null);
   const [unkept, setUnkept] = useState(false);
 
-  // The landing price slip hands its words over in this tab.
+  const model = live ? signedOutModel(models, { kind, wanted: picked }) : null;
+  // Leave the landing handoff for the full studio until this screen can accept it.
   useEffect(() => {
-    if (!wanted) return;
+    if (!canTakeSignedOutLandingDraft({ live, model, wanted, typed })) return;
     try {
       const draft = takeStudioDraft(window.sessionStorage, wanted);
-      if (draft) setTyped(draft.prompt);
+      if (draft) setTyped(current => current ?? draft.prompt);
     } catch { /* Storage disabled: the example stays. */ }
-  }, [wanted]);
+  }, [live, model, wanted, typed]);
 
-  const model = live ? signedOutModel(models, { kind, wanted: picked }) : null;
   if (live && picked && !model) return children;
   const shownKind = model?.kind || kind;
   const prompt = typed ?? t(`app.create.firstGoal.example.${shownKind}`);
@@ -52,7 +54,7 @@ export function SignedOutCreate({ wanted, children }) {
     event.preventDefault();
     if (!model || !prompt.trim() || tooLong) return;
     const stored = startSignUp({ kind: model.kind, modelId: model.id, prompt }, {
-      storage: window.localStorage,
+      storage: deviceStorage(),
       dispatch: detail => window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail })),
     });
     setUnkept(!stored);
@@ -81,7 +83,7 @@ export function SignedOutCreate({ wanted, children }) {
             {!online && <p className="mt-3 text-sm text-vx-fg-body">{t('app.create.offline')}</p>}
             {unkept && <p className="mt-3 text-sm text-vx-danger">{t('app.create.signedOut.storageBlocked')}</p>}
           </div>
-          {!live && !loading && <button type="button" onClick={() => window.location.reload()} className={`mt-2 min-h-11 rounded-full border border-vx-border px-5 text-sm font-bold ${focus}`}>{t('app.hardPaywall.retry')}</button>}
+          {!live && !loading && <button type="button" onClick={() => setRetry(value => value + 1)} className={`mt-2 min-h-11 rounded-full border border-vx-border px-5 text-sm font-bold ${focus}`}>{t('app.hardPaywall.retry')}</button>}
           <button type="submit" disabled={!model || !prompt.trim() || tooLong}
             aria-label={quote ? t('app.create.generatePaid', { credits: t(pluralKey(t, locale, 'app.create.credits', quote.credits), { count: number(quote.credits) }) }) : t('label.Generate')}
             className={`vx-press mt-4 flex min-h-12 w-full items-center justify-between rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-40 disabled:cursor-not-allowed ${focus}`}>

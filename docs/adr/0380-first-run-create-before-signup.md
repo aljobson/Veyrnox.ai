@@ -87,6 +87,12 @@ turned on and compare after. Reading production for it needs the owner's word.
   Templates, swaps and other handoffs, and a `model` that needs files or is audio or closed, keep the earlier studio.
 - It shows the model's default clip length, because the handover carries no length.
 - Email confirmation sign-up now returns to the page that asked for it, as OAuth and email links already did.
+- A hidden tab does not take the handover: it waits until it is visible. If another tab used it meanwhile, this tab
+  drops its own older draft and does not write that account's saved draft again until it is reloaded. Two visible
+  windows side by side can still race.
+- A page where an account has expired or signed out keeps the earlier studio until it is reloaded.
+- With the hard paywall on (ADR-0314) a new account meets it before Create renders, so before the restored text is
+  shown. The handover waits. Decide whether that is acceptable before turning either switch on.
 
 ## Not decided here
 

@@ -110,3 +110,12 @@ test('a browser that refuses even the localStorage property gives no storage ins
 test('recovery never reads the localStorage property outside the guard', () => {
   assert.doesNotMatch(source('app/veyrnox/_lib/useCreateDraftRecovery.js'), /\(localStorage\b/);
 });
+
+test('B7: a failed replacement cannot leave the earlier words available to restore', () => {
+  for (const replacement of [draft, { ...draft, prompt: '' }]) {
+    fresh();
+    const full = { ...storage, setItem() { throw Error('QuotaExceededError'); } };
+    assert.equal(writeFirstRunHandover(full, replacement, NOW), false);
+    assert.equal(readFirstRunHandover(storage, 'alice', NOW), null);
+  }
+});

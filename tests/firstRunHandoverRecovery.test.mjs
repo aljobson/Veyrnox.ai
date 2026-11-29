@@ -1,0 +1,176 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as recovery from '../lib/createDraftRecovery.js';
+import * as handovers from '../lib/firstRunHandover.js';
+import { hookHarness } from './helpers/editorRoundHarness.mjs';
+
+const flush = () => new Promise(setImmediate);
+const words = { kind: 'image', modelId: 'flux-schnell', prompt: 'New handover words' };
+const old = { modelId: 'flux-schnell', prompt: 'Old tab words' };
+function setup(t, { hidden = false, handover = true, enabled = true, incoming = false } = {}) {
+  const h = hookHarness();
+  t.after(() => h.dispose());
+  const events = [], listeners = new Set(), values = new Map(), local = new Map();
+  const storage = data => ({ getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) });
+  const tab = storage(values), device = storage(local);
+  const doc = { visibilityState: hidden ? 'hidden' : 'visible',
+    addEventListener(type, fn) { assert.equal(type, 'visibilitychange'); listeners.add(fn); },
+    removeEventListener(type, fn) { listeners.delete(fn); } };
+  for (const [key, value] of Object.entries({ document: doc, sessionStorage: tab, localStorage: device, location: { search: '' } })) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => { if (before) Object.defineProperty(globalThis, key, before); else delete globalThis[key]; });
+  }
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let actor = 'alice', draft = old, token = async () => 'fresh';
+  let remote = { kind: 'ok', draft: recovery.toSharedDraft({ ...old, prompt: 'Account words' }) };
+  if (handover) handovers.writeFirstRunHandover(device, words);
+  recovery.writeCreateDraft(tab, actor, old);
+  const { default: useRecovery } = h.load('app/veyrnox/_lib/useCreateDraftRecovery.js', {
+    '../../lib/authClient': { getStoredUserId: () => actor, onSessionChange() {}, getFreshAccessToken: () => { events.push('token'); return token(); } },
+    '../../../lib/createDraftRecovery': { ...recovery, readCreateDraft: (...args) => { events.push('tab'); return recovery.readCreateDraft(...args); } },
+    '../../../lib/firstRunHandover.js': { ...handovers, readFirstRunHandover: (...args) => { events.push('handover'); return handovers.readFirstRunHandover(...args); } },
+    './librarySync': { fetchLibrarySync: async () => { events.push('fetch'); return remote; },
+      pushDraft: async value => { events.push(['PUT', value.prompt]); }, clearRemoteDraft: async () => { events.push('DELETE'); } },
+    './gateway': { gatewayFetch() { throw Error('no sources expected'); } },
+    '../../../lib/publicModelIds.js': { internalModelId: x => x },
+    '../_components/FirstRunFlag': { useFirstRunEnabled: () => enabled },
+  });
+  const props = { incoming: { current: incoming }, apply: value => { events.push(['apply', value.prompt]); draft = value; }, reset() {} };
+  const render = () => h.render(useRecovery, { ...props, draft });
+  return { h, events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
+    token: value => { token = value; }, remote: value => { remote = value; }, hidden() { doc.visibilityState = 'hidden'; },
+    visible() { doc.visibilityState = 'visible'; for (const fn of [...listeners]) fn(); } };
+}
+
+test('B1: hidden tab waits before reading either draft and remains restoring without saving', async t => {
+  const s = setup(t, { hidden: true });
+  assert.equal(s.render().restoring, true);
+  await flush();
+  assert.deepEqual(s.events, ['handover']);
+  assert.equal(s.listeners.size, 1);
+  assert.equal(s.render().restoring, true);
+  t.mock.timers.tick(2000);
+  assert.deepEqual(s.events, ['handover']);
+  s.visible();
+  await flush();
+  assert.equal(s.listeners.size, 0);
+  assert.ok(s.events.some(e => Array.isArray(e) && e[1] === words.prompt));
+  assert.equal(s.render().restoring, false);
+  assert.equal(handovers.readFirstRunHandover(s.device, 'alice'), null);
+});
+
+test('B1/F1: superseded accounts stay blocked for this document while other accounts sync normally', async t => {
+  const s = setup(t, { hidden: true });
+  s.render();
+  await flush();
+  // The visible callback tab consumed the handover; its remote save has not landed.
+  handovers.clearFirstRunHandover(s.device);
+  s.visible();
+  await flush();
+  assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), null);
+  assert.ok(s.events.some(e => Array.isArray(e) && e[0] === 'apply' && e[1] === 'Account words'));
+  assert.ok(!s.events.includes('tab'), 'do not even read the superseded tab draft');
+  s.render();
+  s.draft({ ...old, prompt: 'Local edit after supersession' }); s.render();
+  t.mock.timers.tick(2000);
+  assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, 'Local edit after supersession');
+  s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(2000);
+  s.render().retry(); s.render(); await flush(); s.render(); t.mock.timers.tick(2000);
+  assert.ok(!s.events.some(e => e === 'DELETE' || (Array.isArray(e) && e[0] === 'PUT')));
+
+  const writes = () => s.events.filter(e => e === 'DELETE' || (Array.isArray(e) && e[0] === 'PUT'));
+  s.actor('bob'); s.render(); await flush(); s.render();
+  s.draft({ ...old, prompt: 'Bob syncs normally' }); s.render(); t.mock.timers.tick(2000);
+  assert.deepEqual(writes(), [['PUT', 'Bob syncs normally']]);
+  s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(2000);
+  assert.deepEqual(writes(), [['PUT', 'Bob syncs normally'], 'DELETE']);
+
+  // A second account can also be superseded without forgetting the first one.
+  handovers.writeFirstRunHandover(s.device, words);
+  s.hidden(); s.render().retry(); s.render(); await flush();
+  assert.equal(s.render().restoring, true);
+  handovers.clearFirstRunHandover(s.device);
+  s.visible(); await flush(); s.render();
+  const before = writes();
+  for (const actor of ['alice', 'bob']) {
+    s.actor(''); s.render(); await flush();
+    s.actor(actor); s.render(); await flush(); s.render();
+    s.draft({ ...old, prompt: `${actor} stays local after signing back in` }); s.render(); t.mock.timers.tick(2000);
+    assert.equal(recovery.readCreateDraft(s.tab, actor).prompt, `${actor} stays local after signing back in`);
+    s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(2000);
+    assert.deepEqual(writes(), before, `${actor}: neither PUT nor DELETE after returning`);
+  }
+  s.actor('charlie'); s.render(); await flush(); s.render();
+  s.draft({ ...old, prompt: 'Charlie syncs too' }); s.render(); t.mock.timers.tick(2000);
+  assert.deepEqual(writes(), [...before, ['PUT', 'Charlie syncs too']]);
+});
+
+test('R1: a superseded tab with a named model does not apply the account draft', async t => {
+  const s = setup(t, { hidden: true });
+  location.search = '?model=other';
+  s.render(); await flush();
+  assert.equal(s.render().restoring, true);
+  handovers.clearFirstRunHandover(s.device);
+  s.visible(); await flush();
+  assert.ok(s.events.includes('fetch'), 'the account draft was available');
+  assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), null);
+  assert.ok(!s.events.some(e => Array.isArray(e) && e[0] === 'apply'));
+  assert.equal(s.render().restoring, false);
+});
+
+test('B1: cancelling a hidden restore removes the listener without applying or clearing the handover', async t => {
+  const s = setup(t, { hidden: true });
+  s.render(); await flush();
+  assert.equal(s.listeners.size, 1);
+  s.h.dispose();
+  assert.equal(s.listeners.size, 0);
+  s.visible(); await flush();
+  assert.deepEqual(s.events, ['handover']);
+  assert.deepEqual(handovers.readFirstRunHandover(s.device, 'alice'), words);
+});
+
+test('B1: an actor change while hidden is revalidated before reading or applying', async t => {
+  const s = setup(t, { hidden: true });
+  s.render(); await flush();
+  s.actor('bob'); s.visible(); await flush();
+  assert.deepEqual(s.events, ['handover']);
+  assert.deepEqual(handovers.readFirstRunHandover(s.device, 'alice'), words);
+});
+
+test('B6: visible handover waits for a fresh token before account fetch and replaces both drafts', async t => {
+  const s = setup(t);
+  let resolve;
+  s.token(() => new Promise(done => { resolve = done; }));
+  s.render(); await flush();
+  assert.equal(s.events[0], 'handover');
+  assert.ok(s.events.includes('token'));
+  assert.ok(!s.events.includes('fetch'));
+  assert.equal(s.render().restoring, true);
+  resolve('fresh'); await flush(); s.render(); t.mock.timers.tick(2000);
+  assert.ok(s.events.indexOf('token') < s.events.indexOf('fetch'));
+  assert.ok(s.events.some(e => Array.isArray(e) && e[0] === 'PUT' && e[1] === words.prompt));
+});
+
+test('B6: actor changes during token restoration cannot apply the previous account handover', async t => {
+  const s = setup(t);
+  let resolve;
+  s.token(() => new Promise(done => { resolve = done; }));
+  s.render(); await flush();
+  assert.equal(typeof resolve, 'function');
+  s.actor('bob'); resolve(null); await flush();
+  assert.ok(!s.events.includes('fetch'));
+  assert.ok(!s.events.some(e => Array.isArray(e) && e[0] === 'apply'));
+});
+
+test('without a handover, with flag off, or with an incoming draft, no fresh-token wait is added', async t => {
+  for (const options of [{ handover: false }, { enabled: false }, { incoming: true }]) {
+    await t.test(JSON.stringify(options), async t => {
+      const s = setup(t, { hidden: true, ...options });
+      s.render(); await flush();
+      assert.equal(s.listeners.size, 0);
+      assert.ok(!s.events.includes('token'));
+      assert.equal(s.render().restoring, false);
+    });
+  }
+});

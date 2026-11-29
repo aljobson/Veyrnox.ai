@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { SIGNED_OUT_RETURN_PATH, signedOutModel, signedOutQuote, startSignUp, usesSignedOutCreate } from '../app/veyrnox/_lib/signedOutCreate.mjs';
 import { FIRST_RUN_HANDOVER_STORAGE } from '../lib/firstRunHandover.js';
+import * as handover from '../lib/firstRunHandover.js';
+import * as decisions from '../app/veyrnox/_lib/signedOutCreate.mjs';
+import * as landing from '../app/veyrnox/_lib/landingDraft.js';
+import * as tokens from '../app/veyrnox/_lib/tokens.js';
+import { hookHarness, nodes } from './helpers/editorRoundHarness.mjs';
 
 // ADR-0380 phase 2: a signed-out person sees Create and the price, and signs up at Generate.
 const open = search => usesSignedOutCreate({ enabled: true, account: '', search });
@@ -82,4 +87,127 @@ test('the new strings are in every language', async () => {
       assert.ok(messages[key] && messages[key] !== english[key], `${locale} ${key}`);
     }
   }
+});
+
+function screenHarness(wanted = '') {
+  const values = new Map(), events = [], retries = [];
+  const storage = { getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, v), removeItem: k => values.delete(k) };
+  const browser = { sessionStorage: storage, location: { reload() { throw Error('must retry in place'); } }, dispatchEvent: event => events.push(event) };
+  let catalog = { models, live: false, loading: true };
+  const h = hookHarness({ browser });
+  const { SignedOutCreate } = h.load('app/veyrnox/_components/SignedOutCreate.js', {
+    '../../../components/I18nProvider': { useI18n: () => ({ t: key => key, locale: 'en' }) },
+    '../../../lib/i18n/translate.mjs': { tOr: (_t, _key, fallback) => fallback, pluralKey: () => 'credits' },
+    '../../../lib/i18n/locales.mjs': { localeTag: () => 'en' },
+    '../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30000 },
+    '../../../lib/firstRunHandover.js': handover,
+    '../_lib/landingDraft': landing,
+    '../_lib/starterModels': { CREATE_GOALS: [{ id: 'image' }, { id: 'video' }] },
+    '../_lib/signedOutCreate.mjs': decisions,
+    '../_lib/chatMedia': { outputDurationLabel: () => '5s' },
+    '../_lib/useCatalog': { useCatalog: retry => { retries.push(retry); return catalog; } },
+    '../_lib/useOnlineStatus': { useOnlineStatus: () => true },
+    './NavBar': { AppNav: 'nav' }, './Main': { Main: 'main' },
+  });
+  return { h, storage, browser, events, retries, catalog: value => { catalog = value; },
+    render: () => h.render(SignedOutCreate, { wanted, children: 'full studio' }) };
+}
+
+test('B2: landing words stay untouched until a live supported model is known', () => {
+  for (const wanted of ['needs-photo', 'tune', 'closed', 'missing']) {
+    const s = screenHarness(wanted);
+    landing.writeStudioDraft(s.storage, { model: wanted, prompt: 'Landing words' });
+    s.render();
+    assert.ok(s.storage.getItem(landing.LANDING_DRAFT_KEY), 'loading must not consume');
+    s.catalog({ models, live: true, loading: false });
+    assert.equal(s.render(), 'full studio');
+    assert.equal(landing.takeStudioDraft(s.storage, wanted).prompt, 'Landing words');
+    s.h.dispose();
+  }
+});
+
+test('B2: a supported landing prompt applies once and never overwrites typing during catalog loading', () => {
+  for (const typed of [null, 'My newer words', '']) {
+    const s = screenHarness('cheap-image');
+    landing.writeStudioDraft(s.storage, { model: 'cheap-image', prompt: 'Landing words' });
+    const tree = s.render();
+    if (typed !== null) nodes(tree).find(n => n.type === 'textarea').props.onChange({ target: { value: typed } });
+    s.catalog({ models, live: true, loading: false });
+    s.render();
+    assert.equal(nodes(s.render()).find(n => n.type === 'textarea').props.value, typed ?? 'Landing words');
+    s.h.dispose();
+  }
+});
+
+test('B3: the same document keeps the full studio after an account leaves, including remount', () => {
+  let user = '';
+  const h = hookHarness();
+  const { Choose } = h.load('app/veyrnox/_components/SignedOutCreateGate.js', {
+    '../../lib/authClient': { getStoredUserId: () => user, onSessionChange() {} },
+    'next/navigation': { useSearchParams: () => new URLSearchParams() },
+    '../../../lib/publicModelIds.js': { internalModelId: x => x },
+    '../_lib/signedOutCreate.mjs': decisions,
+    './SignedOutCreate': { SignedOutCreate: 'signed-out' },
+  }, ['Choose']);
+  assert.equal(h.render(Choose, { children: 'studio' }).type, 'signed-out');
+  user = 'alice';
+  assert.equal(h.render(Choose, { children: 'studio' }), 'studio');
+  h.dispose(); // AccountBoundary discards the subtree, not the module.
+  user = '';
+  assert.equal(h.render(Choose, { children: 'studio' }), 'studio');
+});
+
+test('B4: retry refetches in place while preserving the chosen kind and typed words', () => {
+  const s = screenHarness();
+  s.catalog({ models, live: false, loading: false });
+  let tree = s.render();
+  nodes(tree).find(n => n.type === 'textarea').props.onChange({ target: { value: 'My video' } });
+  nodes(tree).find(n => n.props?.['data-testid'] === 'create-goal-video').props.onClick();
+  tree = s.render();
+  const before = s.retries.at(-1);
+  nodes(tree).find(n => n.type === 'button' && n.props.children === 'app.hardPaywall.retry').props.onClick();
+  s.render();
+  assert.equal(s.retries.at(-1), before + 1);
+  s.catalog({ models, live: true, loading: false });
+  tree = s.render();
+  assert.equal(nodes(tree).find(n => n.type === 'textarea').props.value, 'My video');
+  assert.equal(nodes(tree).find(n => n.props?.['data-testid'] === 'create-goal-video').props['aria-pressed'], true);
+  s.h.dispose();
+});
+
+test('B4: useCatalog reruns on retry input and reports loading during the new request', async t => {
+  const pending = [];
+  t.mock.method(globalThis, 'fetch', () => new Promise(resolve => pending.push(resolve)));
+  const h = hookHarness();
+  const { useCatalog } = h.load('app/veyrnox/_lib/useCatalog.js', {
+    './tokens.js': tokens, '../../../lib/fallbackModelCapabilities.js': { fallbackCapabilitiesFor: () => null },
+    '../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30000 },
+    '../../../lib/publicModelIds.js': { internalModelId: x => x },
+  });
+  const render = retry => h.render(() => useCatalog(retry));
+  render(0);
+  pending.shift()({ ok: false, status: 503 });
+  await new Promise(setImmediate);
+  assert.equal(render(0).loading, false);
+  render(1);
+  assert.equal(pending.length, 1);
+  assert.equal(render(1).loading, true);
+  pending.shift()({ ok: true, json: async () => ({ models: [{ id: 'cheap-image', modality: 'image', credits: 2 }] }) });
+  await new Promise(setImmediate);
+  assert.equal(render(1).live, true);
+  h.dispose();
+});
+
+test('B5: a throwing localStorage property still opens signup and reports unkept words', t => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Error('SecurityError'); } });
+  t.after(() => { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; });
+  const s = screenHarness();
+  Object.defineProperty(s.browser, 'localStorage', { get() { throw Error('SecurityError'); } });
+  s.catalog({ models, live: true, loading: false });
+  nodes(s.render()).find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
+  assert.equal(s.events.length, 1);
+  assert.equal(s.events[0].detail.returnTo, '/app/create');
+  assert.ok(nodes(s.render()).some(n => n.props?.children === 'app.create.signedOut.storageBlocked'));
+  s.h.dispose();
 });

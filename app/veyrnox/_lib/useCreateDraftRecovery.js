@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { getStoredUserId, onSessionChange } from '../../lib/authClient';
-import { cleanCreateDraft, fromSharedDraft, readCreateDraft, reopenDraftSources, toSharedDraft, writeCreateDraft } from '../../../lib/createDraftRecovery';
+import { getFreshAccessToken, getStoredUserId, onSessionChange } from '../../lib/authClient';
+import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, reopenDraftSources, toSharedDraft, writeCreateDraft } from '../../../lib/createDraftRecovery';
 import { clearRemoteDraft, fetchLibrarySync, pushDraft } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
@@ -11,6 +11,8 @@ import { useFirstRunEnabled } from '../_components/FirstRunFlag';
 const actorSnapshot = () => getStoredUserId() || 'signed-out';
 // The account copy of the draft (ADR-0340) is written a moment after the last change, so typing does not send a request per key.
 const REMOTE_SAVE_MS = 1500;
+// Keep each superseded account blocked for this document, including after sign-out or a subtree remount.
+const supersededAccounts = new Set();
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled(); // ADR-0380
   const actor = useSyncExternalStore(onSessionChange, actorSnapshot, () => null);
@@ -28,6 +30,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   useEffect(() => {
     if (!actor) return;
     let cancelled = false;
+    let cancelVisibilityWait = () => {};
     saveBlocked.current = false;
     setLoaded(null);
     setSaved(false);
@@ -36,20 +39,43 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     if (previousActor.current && previousActor.current !== actor) latest.current.reset();
     previousActor.current = actor;
     const restore = async () => {
+      // Check before either draft: an older hidden tab must yield to the visible callback destination.
+      let handover = firstRun && !incoming.current ? readFirstRunHandover(deviceStorage(), actor) : null;
+      let superseded = false;
+      if (handover && document.visibilityState === 'hidden') {
+        await new Promise(resolve => {
+          const finish = () => { document.removeEventListener('visibilitychange', visible); resolve(); };
+          const visible = () => { if (document.visibilityState !== 'hidden') finish(); };
+          cancelVisibilityWait = finish;
+          document.addEventListener('visibilitychange', visible);
+        });
+        if (cancelled || actorSnapshot() !== actor) return;
+        handover = readFirstRunHandover(deviceStorage(), actor);
+        if (!handover) {
+          superseded = true;
+          supersededAccounts.add(actor);
+          try { sessionStorage.removeItem(`${CREATE_DRAFT_STORAGE}:${actor}`); } catch { /* Storage disabled. */ }
+        }
+      }
       let saved;
-      try { saved = readCreateDraft(sessionStorage, actor); } catch { /* Storage disabled. */ }
+      if (!superseded) {
+        try { saved = readCreateDraft(sessionStorage, actor); } catch { /* Storage disabled. */ }
+      }
       const wanted = internalModelId(new URLSearchParams(location.search).get('model'));
       if (incoming.current || (wanted && saved?.modelId !== wanted)) saved = null;
       // Nothing in this tab: the account's draft (words and settings only), if the phone or another tab left one.
       remoteOk.current = false;
       if (!incoming.current) {
+        if (handover) {
+          await getFreshAccessToken();
+          if (cancelled || actorSnapshot() !== actor) return;
+        }
         const remote = await fetchLibrarySync();
         if (cancelled || actorSnapshot() !== actor) return;
         remoteOk.current = remote.kind === 'ok';
         if (!saved && !wanted && remote.kind === 'ok') saved = fromSharedDraft(remote.draft);
       }
       // ADR-0380: words written before sign-up are the newer intent, so they replace this tab's and the account's draft.
-      const handover = firstRun && !incoming.current ? readFirstRunHandover(deviceStorage(), actor) : null;
       if (handover) saved = cleanCreateDraft({ modelId: handover.modelId, goal: handover.kind, prompt: handover.prompt });
       if (!saved) { if (!cancelled) { setStatus(''); setLoaded(actor); } return; }
       setStatus('Restoring this tab’s draft…');
@@ -65,14 +91,14 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       setLoaded(actor);
     };
     void restore();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; cancelVisibilityWait(); };
   }, [actor, retry, incoming, firstRun]);
   useEffect(() => {
     if (!actor || loaded !== actor || saveBlocked.current) return;
     try { setSaved(writeCreateDraft(sessionStorage, actor, draft)); } catch { setSaved(false); }
-    if (!remoteOk.current) return undefined;
+    if (!remoteOk.current || supersededAccounts.has(actor)) return undefined;
     const timer = setTimeout(() => {
-      if (actorSnapshot() !== actor) return;
+      if (actorSnapshot() !== actor || supersededAccounts.has(actor)) return;
       const shared = toSharedDraft(draft);
       void (shared ? pushDraft(shared) : clearRemoteDraft());
     }, REMOTE_SAVE_MS);
