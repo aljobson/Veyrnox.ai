@@ -1,20 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
+import { getStoredUserId, onSessionChange } from '../../../lib/authClient';
 import { gatewayFetch } from '../../_lib/gateway';
 import { recentSongs } from '../../_lib/music/recentSongs.mjs';
 import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
 
+const signedOutOnServer = () => null;
+
 // The person's latest saved songs, under the current creation. Signed out or with none saved, it shows nothing.
+// Keyed by account: sign-out or an account switch drops the titles and players already on screen. Nothing is
+// requested while signed out, because the gateway answers that by opening the sign-in dialog.
 export function MusicRecentSongs({ shownJobIds }) {
+  const account = useSyncExternalStore(onSessionChange, getStoredUserId, signedOutOnServer);
+  return account ? <AccountSongs key={account} shownJobIds={shownJobIds} /> : null;
+}
+
+function AccountSongs({ shownJobIds }) {
   const { t } = useI18n();
   const [state, setState] = useState({ status: 'loading', body: null });
 
   const load = useCallback(async () => {
     try {
-      setState({ status: 'ready', body: await gatewayFetch('/music/songs?limit=5', { promptOnAuth: false }) });
+      setState({ status: 'ready', body: await gatewayFetch('/music/songs?limit=5') });
     } catch (error) {
       setState({ status: error?.status === 401 ? 'ready' : 'error', body: null });
     }
