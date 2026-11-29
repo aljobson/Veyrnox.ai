@@ -82,10 +82,12 @@ test('Generate stores the words, then asks for sign-up with an internal return p
   assert.equal(JSON.parse(values.get(FIRST_RUN_HANDOVER_STORAGE)).prompt, 'A red kite');
 });
 
-test('blocked storage still offers sign-up and says the words were not kept', () => {
+test('blocked storage requires acknowledgement before sign-up', () => {
   const events = [];
   const blocked = { setItem() { throw Error(); } };
   assert.equal(startSignUp({ kind: 'image', modelId: 'cheap-image', prompt: 'A red kite' }, { storage: blocked, dispatch: d => events.push(d) }), false);
+  assert.equal(events.length, 0);
+  assert.equal(startSignUp({ kind: 'image', modelId: 'cheap-image', prompt: 'A red kite' }, { storage: blocked, allowUnstored: true, dispatch: d => events.push(d) }), false);
   assert.equal(events.length, 1);
 });
 
@@ -320,7 +322,7 @@ test('B4: useCatalog reruns on retry input and reports loading during the new re
   h.dispose();
 });
 
-test('B5: a throwing localStorage property still opens signup and reports unkept words', t => {
+test('B5: a throwing localStorage property shows the notice before a second press opens signup', t => {
   const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Error('SecurityError'); } });
   t.after(() => { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; });
@@ -328,8 +330,42 @@ test('B5: a throwing localStorage property still opens signup and reports unkept
   Object.defineProperty(s.browser, 'localStorage', { get() { throw Error('SecurityError'); } });
   s.catalog({ models, live: true, loading: false });
   nodes(s.render()).find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
+  assert.equal(s.events.length, 0);
+  assert.ok(nodes(s.render()).some(n => n.props?.children === 'app.create.signedOut.storageBlocked'));
+  nodes(s.render()).find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.equal(s.events.length, 1);
   assert.equal(s.events[0].detail.returnTo, '/app/create');
   assert.ok(nodes(s.render()).some(n => n.props?.children === 'app.create.signedOut.storageBlocked'));
   s.h.dispose();
 });
+
+for (const change of ['words', 'model', 'words reverted', 'model reverted', 'storage recovers']) {
+  test(`a storage notice applies only until words or model change: ${change}`, t => {
+    const s = screenHarness('cheap-image');
+    t.after(() => s.h.dispose());
+    s.keepHandover();
+    const setItem = s.storage.setItem;
+    s.storage.setItem = () => { throw Error('QuotaExceededError'); };
+    s.catalog({ models, live: true, loading: false });
+    const submit = () => nodes(s.render()).find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
+    const type = value => nodes(s.render()).find(n => n.type === 'textarea').props.onChange({ target: { value } });
+    type('Original words');
+    submit();
+    assert.equal(s.events.length, 0);
+    assert.ok(nodes(s.render()).some(n => n.props?.children === 'app.create.signedOut.storageBlocked'));
+    if (change.startsWith('words')) {
+      type('Changed words'); s.render();
+      if (change.endsWith('reverted')) type('Original words');
+    } else if (change.startsWith('model')) {
+      s.render('other-image');
+      if (change.endsWith('reverted')) s.render('cheap-image');
+    } else s.storage.setItem = setItem;
+    submit();
+    assert.equal(s.events.length, change === 'storage recovers' ? 1 : 0);
+    if (change !== 'storage recovers') {
+      assert.ok(nodes(s.render()).some(n => n.props?.children === 'app.create.signedOut.storageBlocked'));
+      submit();
+      assert.equal(s.events.length, 1);
+    } else assert.ok(!nodes(s.render()).some(n => n.props?.children === 'app.create.signedOut.storageBlocked'));
+  });
+}

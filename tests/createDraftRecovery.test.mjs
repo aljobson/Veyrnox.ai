@@ -66,6 +66,20 @@ test('restoration guards submission and catalog normalization and never calls on
 
 // ADR-0340: the account copy of the draft is the words and settings both clients can restore, nothing else.
 import { toSharedDraft, fromSharedDraft } from '../lib/createDraftRecovery.js';
+import * as recovery from '../lib/createDraftRecovery.js';
+test('the tab timestamp reader uses the stored time and rejects unavailable or invalid drafts', () => {
+  const s = storage();
+  writeCreateDraft(s, 'alice', draft, now);
+  assert.equal(recovery.readCreateDraftAt(s, 'alice', now + 10), now);
+  assert.equal(recovery.readCreateDraftAt(s, 'bob', now), null);
+  assert.equal(recovery.readCreateDraftAt(s, 'alice', now + 86400000), null);
+  assert.equal(recovery.readCreateDraftAt(s, 'alice', now - 120000), null);
+  assert.equal(recovery.readCreateDraftAt({ getItem() { throw Error(); } }, 'alice', now), null);
+  for (const raw of ['{bad', JSON.stringify({ version: 1, owner: 'alice', at: now, modelId: 'bad id!' })]) {
+    s.setItem(`${CREATE_DRAFT_STORAGE}:alice`, raw);
+    assert.equal(recovery.readCreateDraftAt(s, 'alice', now), null);
+  }
+});
 test('the shared draft carries words and settings only, as numbers the phone also reads', () => {
   const shared = toSharedDraft({ ...draft, count: 2, seed: '42', negative: 'blur', voice: 'v1', cinemaOn: true, cinema: { lens: 'x' }, sources: { image: { assetId: 'saved-max-rep' } } });
   assert.deepEqual(shared, { v: 1, modelId: 'kling-3.0-i2v', prompt: draft.prompt, duration: 5, aspect: '16:9', count: 2, seed: '42', negative: 'blur', voice: 'v1' });

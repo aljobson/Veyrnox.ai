@@ -81,6 +81,9 @@ turned on and compare after. Reading production for it needs the owner's word.
 
 ## As built (web, phases 1 and 2)
 
+- With `firstRun` on, an applied same-account marker newer than the saved tab draft blocks account writes until the prompt changes; recovery prefers a readable account draft when no `?model` is named, keeping the tab draft as fallback.
+- A failed signed-out handover write shows the existing storage notice first; another Generate press with unchanged words and model opens sign-up, while a successful write opens it immediately.
+- Account drafts remain last-write-wins without a version check: a tab already restored before handover application can still overwrite them. Closing that race requires a server-side revision precondition, outside this change.
 - The handover is claimed by the first account that signs in, in any tab, and is applied when that account opens Create.
   A session that expires keeps it; sign-out deletes it.
 - The signed-out screen opens only for a link carrying nothing but `model`, `duration`, `auth`, `ref` or `utm_*`.

@@ -33,9 +33,9 @@ export function signedOutQuote(model) {
   return { credits: clipCredits(model.credits, seconds), seconds };
 }
 
-/** Keep the words, then open sign-up. Returns false when the browser would not keep them. */
-export function startSignUp(draft, { storage, dispatch }) {
+/** Keep the words, or require acknowledgement before opening sign-up without them. */
+export function startSignUp(draft, { storage, dispatch, allowUnstored = false }) {
   const stored = writeFirstRunHandover(storage, draft);
-  dispatch({ mode: 'sign_up', returnTo: SIGNED_OUT_RETURN_PATH });
+  if (stored || allowUnstored) dispatch({ mode: 'sign_up', returnTo: SIGNED_OUT_RETURN_PATH });
   return stored;
 }

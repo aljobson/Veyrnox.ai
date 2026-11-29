@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getFreshAccessToken, getStoredUserId, onSessionChange } from '../../lib/authClient';
-import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, reopenDraftSources, toSharedDraft, writeCreateDraft } from '../../../lib/createDraftRecovery';
+import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, readCreateDraftAt, reopenDraftSources, toSharedDraft, writeCreateDraft } from '../../../lib/createDraftRecovery';
 import { clearRemoteDraft, fetchLibrarySync, pushDraft } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
@@ -60,9 +60,16 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         }
       }
       let saved;
+      let staleTabDraft = false;
       if (!superseded) {
-        try { saved = readCreateDraft(sessionStorage, actor); } catch { /* Storage disabled. */ }
+        try {
+          saved = readCreateDraft(sessionStorage, actor);
+          const savedAt = firstRun ? readCreateDraftAt(sessionStorage, actor) : null;
+          staleTabDraft = savedAt !== null && wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, savedAt);
+        } catch { /* Storage disabled. */ }
       }
+      // A handover may already be gone before this tab starts recovery. Keep its words as a fallback only.
+      if (staleTabDraft) supersededAccounts.set(actor, null);
       const wanted = internalModelId(new URLSearchParams(location.search).get('model'));
       if (incoming.current || (wanted && saved?.modelId !== wanted)) saved = null;
       // Nothing in this tab: the account's draft (words and settings only), if the phone or another tab left one.
@@ -75,7 +82,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         const remote = await fetchLibrarySync();
         if (cancelled || actorSnapshot() !== actor) return;
         remoteOk.current = remote.kind === 'ok';
-        if (!saved && !wanted && remote.kind === 'ok') saved = fromSharedDraft(remote.draft);
+        if ((!saved || staleTabDraft) && !wanted && remote.kind === 'ok') saved = fromSharedDraft(remote.draft) || saved;
       }
       // ADR-0380: words written before sign-up are the newer intent, so they replace this tab's and the account's draft.
       if (handover) saved = cleanCreateDraft({ modelId: handover.modelId, goal: handover.kind, prompt: handover.prompt });
@@ -107,7 +114,8 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       const { restored, failed } = sources;
       const recovered = restoringRetry && !lostHandover ? { ...saved, ...latest.current.draft } : saved;
       latest.current.apply(recovered, restored);
-      if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
+      if (handover) supersededAccounts.delete(actor);
+      else if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       if (handover) markFirstRunHandoverApplied(deviceStorage(), actor); // Read once: gone only after the form holds it.
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);
@@ -121,8 +129,12 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   }, [actor, retry, incoming, firstRun]);
   useEffect(() => {
     if (!actor || loaded !== actor || saveBlocked.current) return;
-    try { setSaved(writeCreateDraft(sessionStorage, actor, draft)); } catch { setSaved(false); }
     if (supersededAccounts.has(actor) && draft.prompt !== supersededAccounts.get(actor)) supersededAccounts.delete(actor);
+    try {
+      // Settings and recovery must not make superseded words look newer after a reload.
+      const savedAt = supersededAccounts.has(actor) ? readCreateDraftAt(sessionStorage, actor) : null;
+      setSaved(writeCreateDraft(sessionStorage, actor, draft, savedAt ?? Date.now()));
+    } catch { setSaved(false); }
     if (!remoteOk.current || supersededAccounts.has(actor)) return undefined;
     const timer = setTimeout(() => {
       if (actorSnapshot() !== actor || supersededAccounts.has(actor)) return;

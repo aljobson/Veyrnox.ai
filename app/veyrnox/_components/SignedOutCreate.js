@@ -26,7 +26,7 @@ export function SignedOutCreate({ wanted, children }) {
   const [kind, setKind] = useState('image');
   const [selection, setSelection] = useState({ wanted, picked: wanted });
   const [typed, setTyped] = useState(null);
-  const [unkept, setUnkept] = useState(false);
+  const [unkept, setUnkept] = useState(null);
 
   // A new model link supersedes a manual kind choice without resetting the person's words.
   const picked = selection.wanted === wanted ? selection.picked : wanted;
@@ -42,9 +42,10 @@ export function SignedOutCreate({ wanted, children }) {
     } catch { /* Storage disabled: the example stays. */ }
   }, [live, model, wanted, typed]);
 
-  if (live && picked && !model) return children;
   const shownKind = model?.kind || kind;
   const prompt = typed ?? t(`app.create.firstGoal.example.${shownKind}`);
+  if (unkept && (unkept.prompt !== prompt || unkept.modelId !== model?.id)) setUnkept(null);
+  if (live && picked && !model) return children;
   const limit = model?.promptMax || GENERATION_PROMPT_MAX;
   const tooLong = prompt.length > limit;
   const quote = model ? signedOutQuote(model) : null;
@@ -59,9 +60,10 @@ export function SignedOutCreate({ wanted, children }) {
     if (!model || !prompt.trim() || tooLong) return;
     const stored = startSignUp({ kind: model.kind, modelId: model.id, prompt }, {
       storage: deviceStorage(),
+      allowUnstored: unkept?.prompt === prompt && unkept?.modelId === model.id,
       dispatch: detail => window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail })),
     });
-    setUnkept(!stored);
+    setUnkept(stored ? null : { prompt, modelId: model.id });
   }
 
   return (

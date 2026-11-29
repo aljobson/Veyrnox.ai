@@ -10,7 +10,7 @@ const old = { modelId: 'flux-schnell', prompt: 'Old tab words' };
 const APPLIED_STORAGE = 'veyrnox_first_run_handover_applied_v1';
 const NOW = 1700000000000;
 function setup(t, { hidden = false, handover = true, enabled = true, incoming = false } = {}) {
-  const h = hookHarness();
+  let h = hookHarness();
   t.after(() => h.dispose());
   const events = [], listeners = new Set(), values = new Map(), local = new Map();
   const storage = data => ({ getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) });
@@ -28,7 +28,7 @@ function setup(t, { hidden = false, handover = true, enabled = true, incoming = 
   let remote = { kind: 'ok', draft: recovery.toSharedDraft({ ...old, prompt: 'Account words' }) };
   if (handover) handovers.writeFirstRunHandover(device, words);
   recovery.writeCreateDraft(tab, actor, old);
-  const { default: useRecovery } = h.load('app/veyrnox/_lib/useCreateDraftRecovery.js', {
+  const load = () => h.load('app/veyrnox/_lib/useCreateDraftRecovery.js', {
     '../../lib/authClient': { getStoredUserId: () => actor, onSessionChange() {}, getFreshAccessToken: () => { events.push('token'); return token(); } },
     '../../../lib/createDraftRecovery': { ...recovery, readCreateDraft: (...args) => { events.push('tab'); return recovery.readCreateDraft(...args); },
       reopenDraftSources: (...args) => reopen(...args) },
@@ -39,9 +39,11 @@ function setup(t, { hidden = false, handover = true, enabled = true, incoming = 
     '../../../lib/publicModelIds.js': { internalModelId: x => x },
     '../_components/FirstRunFlag': { useFirstRunEnabled: () => enabled },
   });
+  let { default: useRecovery } = load();
   const props = { incoming: { current: incoming }, apply: value => { events.push(['apply', value.prompt]); draft = value; }, reset() {} };
   const render = () => h.render(useRecovery, { ...props, draft });
-  return { h, events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
+  return { get h() { return h; }, events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
+    freshDocument() { h.dispose(); h = hookHarness(); useRecovery = load().default; draft = old; },
     currentDraft: () => draft, reopen: value => { reopen = value; },
     consume() { t.mock.timers.tick(1); handovers.markFirstRunHandoverApplied(device, actor); },
     token: value => { token = value; }, remote: value => { remote = value; }, hidden() { doc.visibilityState = 'hidden'; },
@@ -66,6 +68,87 @@ test('B1: hidden tab waits before reading either draft and remains restoring wit
 });
 
 const writes = s => s.events.filter(e => e === 'DELETE' || (Array.isArray(e) && e[0] === 'PUT'));
+
+for (const outcome of ['unavailable', 'named model']) {
+  for (const prompt of [old.prompt, '']) {
+    test(`F1: unchanged stale words stay blocked across a fresh document (${outcome}, ${JSON.stringify(prompt)})`, async t => {
+      const s = setup(t, { handover: false });
+      recovery.writeCreateDraft(s.tab, 'alice', { ...old, prompt });
+      s.consume();
+      if (outcome === 'unavailable') s.remote({ kind: 'unavailable' });
+      else location.search = `?model=${old.modelId}`;
+      s.render(); await flush();
+      assert.equal(s.currentDraft().prompt, prompt);
+      s.render(); // Run the persistence effect after recovery has loaded.
+      s.draft({ ...s.currentDraft(), duration: '10s' }); s.render();
+      t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s), []);
+
+      s.freshDocument(); // New hooks AND new module state; retain the same browser storage.
+      s.remote(account({ ...old, prompt: 'Account words' }));
+      s.render(); await flush(); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s), [], 'a reload must not enable PUT or DELETE for unchanged stale words');
+      assert.equal(recovery.readCreateDraftAt(s.tab, 'alice'), NOW, 'preserve the original staleness');
+      s.draft({ ...s.currentDraft(), prompt: 'Edited after reload' }); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s), [['PUT', 'Edited after reload']]);
+      assert.ok(recovery.readCreateDraftAt(s.tab, 'alice') > NOW + 1, 'an edit saves with a fresh timestamp');
+    });
+  }
+}
+
+test('F2: a present handover overrides stale-tab blocking and saves its newer intent', async t => {
+  const s = setup(t, { handover: false });
+  s.consume();
+  t.mock.timers.tick(1);
+  handovers.writeFirstRunHandover(s.device, words);
+  s.render(); await flush(); s.render(); t.mock.timers.tick(1500);
+  assert.equal(s.currentDraft().prompt, words.prompt);
+  assert.deepEqual(writes(s), [['PUT', words.prompt]]);
+  assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, words.prompt);
+  assert.equal(handovers.readFirstRunHandover(s.device, 'alice'), null);
+});
+
+for (const outcome of ['account', 'empty account', 'unavailable', 'invalid account', 'named model']) {
+  test(`recovery started after application keeps a stale tab safe: ${outcome}`, async t => {
+    const s = setup(t, { handover: false });
+    s.consume(); // The other window finished before this hook even mounted.
+    if (outcome === 'empty account') s.remote(account({ ...old, prompt: '', seed: '42' }));
+    if (outcome === 'unavailable') s.remote({ kind: 'unavailable' });
+    if (outcome === 'invalid account') s.remote({ kind: 'ok', draft: null });
+    if (outcome === 'named model') location.search = `?model=${old.modelId}`;
+    const original = s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`);
+    s.render(); await flush();
+    assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), original, 'do not delete the fallback up front');
+    const prompt = outcome === 'account' ? 'Account words' : outcome === 'empty account' ? '' : old.prompt;
+    assert.equal(s.currentDraft().prompt, prompt);
+    s.render(); t.mock.timers.tick(1500);
+    assert.deepEqual(writes(s), [], 'restoration must not PUT or DELETE');
+    for (const settings of [{ duration: '10s' }, { modelId: 'other-model' }, { seed: '' }]) {
+      s.draft({ ...s.currentDraft(), ...settings }); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s), [], 'settings must not release either write');
+    }
+    if (outcome !== 'unavailable') {
+      s.draft({ ...s.currentDraft(), prompt: 'Edited now' }); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s), [['PUT', 'Edited now']]);
+      s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(1500);
+      assert.equal(writes(s).at(-1), 'DELETE');
+    }
+  });
+}
+
+for (const reason of ['no marker', 'other account', 'blocked storage', 'flag off', 'newer tab', 'same time']) {
+  test(`recovery after application leaves ordinary drafts writable: ${reason}`, async t => {
+    const s = setup(t, { handover: false, enabled: reason !== 'flag off' });
+    if (reason !== 'no marker') s.consume();
+    if (reason === 'other account') handovers.markFirstRunHandoverApplied(s.device, 'bob');
+    if (reason === 'blocked storage') s.device.getItem = () => { throw Error('SecurityError'); };
+    if (reason === 'newer tab') t.mock.timers.tick(1);
+    if (reason === 'newer tab' || reason === 'same time') recovery.writeCreateDraft(s.tab, 'alice', old);
+    s.render(); await flush(); s.render(); t.mock.timers.tick(1500);
+    assert.equal(s.currentDraft().prompt, old.prompt);
+    assert.deepEqual(writes(s), [['PUT', old.prompt]]);
+  });
+}
 
 for (const reason of ['expired', 'never applied', 'sign-out', 'stale marker', 'same-time marker', 'other account marker', 'other account handover', 'blocked storage']) {
   test(`missing handover (${reason}) preserves the tab draft and permits account writes`, async t => {
