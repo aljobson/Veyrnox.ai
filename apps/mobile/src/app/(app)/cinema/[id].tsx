@@ -22,6 +22,7 @@ import { parseEpisodeLocks } from '../../../lib/cinemaSeries';
 import { colors, fonts } from '../../../theme';
 import { SafeContentScrollView, screenSafePadding } from '../../../components/SafeContentScrollView';
 import { useOptionalSafeAreaInsets } from '../../../lib/safeArea';
+import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 
 export default function CinemaTitlePage() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -148,7 +149,7 @@ export default function CinemaTitlePage() {
     if (failed) return <View style={[styles.center, screenSafePadding(insets, 16)]}><Text style={styles.muted}>{t(failed)}</Text>
         {failed === 'cinema.titlePage.couldNotLoadThisTitleTry' ? <Button label={t('recovery.retry')} onPress={() => setRetry(n => n + 1)} /> : null}
         <Button variant="tertiary" label={t('cinema.back')} onPress={back} /></View>;
-    if (!detail) return <View style={[styles.center, screenSafePadding(insets, 16)]}><ActivityIndicator color={colors.accent} /><Button variant="tertiary" label={t('cinema.back')} onPress={back} /></View>;
+    if (!detail) return <View style={[styles.center, screenSafePadding(insets, 16)]}><View style={{ alignSelf: 'stretch' }}><LoadingSkeleton label={t('common.loading')} variant="detail" /></View><Button variant="tertiary" label={t('cinema.back')} onPress={back} /></View>;
 
     const { title } = detail;
     return (

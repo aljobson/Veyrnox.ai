@@ -22,6 +22,7 @@ import { fetchPopularIds, templateChips, templatesFor, previewRatio, templatePag
 import { rankPresets } from '../../../lib/creatorTaste';
 import { useVibeAnswers } from '../../../lib/useVibeAnswers';
 import { CRUN_TEMPLATE_PROVIDERS, CRUN_TEMPLATE_PROVIDER_NAMES, fetchCrunTemplateCatalog, type CrunTemplateCatalog, type CrunTemplateProvider } from '../../../lib/crunTemplateSummary';
+import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 
 type TemplateKind = 'video' | 'image' | 'audio' | 'crun';
 const KINDS: readonly TemplateKind[] = ['video', 'image', 'crun'];
@@ -149,14 +150,14 @@ export default function Templates() {
             {KINDS.map(k => <Chip key={k} selected={kind === k} accessibilityRole="tab" accessibilityState={{ selected: kind === k }} label={k === 'crun' ? t('label.Templates') : t(`templates.kind.${k}`)} onPress={() => { setKind(k); setQuery(''); }} />)}
         </View>
         {kind === 'crun' ? (crunFailed && crun === null ? <View>{crunProviderTabs}{retry}</View>
-            : crun === null ? <View>{crunProviderTabs}<ActivityIndicator /></View> : <FlatList key={`crun-${crunProvider}`} data={crun.templates} numColumns={2} keyExtractor={item => item.catalogId} contentContainerStyle={styles.list}
+            : crun === null ? <View>{crunProviderTabs}<LoadingSkeleton variant="grid" /></View> : <FlatList key={`crun-${crunProvider}`} data={crun.templates} numColumns={2} keyExtractor={item => item.catalogId} contentContainerStyle={styles.list}
                 ListHeaderComponent={<View style={styles.header}>{crunProviderTabs}<Text>{t('crunTemplates.count', { loaded: crun.templates.length, total: crun.total })}</Text><Text tone="secondary">{t('crunTemplates.help')}</Text></View>}
                 ListFooterComponent={<View style={styles.footer}>{crunFailed ? <Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text> : null}{crun.templates.length < crun.total ? <Button disabled={crunLoadingMore} label={crunLoadingMore ? t('common.loading') : t('crunTemplates.loadMore')} onPress={() => void loadMoreCrun()} /> : null}</View>}
                 onEndReachedThreshold={0.4}
                 onEndReached={() => void loadMoreCrun()}
                 renderItem={({ item }) => <CrunTemplateCard template={item} playing={playing === item.catalogId} onPlay={() => setPlaying(id => id === item.catalogId ? null : item.catalogId)} onUse={() => openCrun(item)} />} />)
         : kind === 'image' ? (imagesFailed ? retry
-            : images === null ? <ActivityIndicator /> : <FlatList key="image" data={imagesShown} numColumns={2} keyExtractor={i => i.id} contentContainerStyle={styles.list}
+            : images === null ? <LoadingSkeleton variant="grid" /> : <FlatList key="image" data={imagesShown} numColumns={2} keyExtractor={i => i.id} contentContainerStyle={styles.list}
                 ListHeaderComponent={<View style={styles.header}>
                     <TextField accessibilityLabel={t('libraryCreate.searchTemplates')} placeholder={t('libraryCreate.searchTemplates')} value={query} onChangeText={setQuery} />
                     <ScrollView horizontal contentContainerStyle={styles.chips}>{['ALL', ...imageCategoriesOf(imagesListed)].map(c => <Chip key={c} selected={imageCategory === c} accessibilityState={{ selected: imageCategory === c }} label={c === 'ALL' ? t('explore.type.all') : themeTitle(c)} onPress={() => setImageChip(c)} />)}</ScrollView>
@@ -164,7 +165,7 @@ export default function Templates() {
                 ListEmptyComponent={empty}
                 renderItem={({ item }) => <ImageTemplateCard template={item} credits={imageCredits.get(item.modelId)} onOpen={() => openImage(item)} />} />)
         : kind === 'audio' ? (audioFailed ? <View><Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text><Button label={t('recovery.retry')} onPress={() => setAttempt(n => n + 1)} /></View>
-            : audio === null ? <ActivityIndicator /> : <FlatList key="audio" data={audioShown} keyExtractor={a => a.id} contentContainerStyle={styles.list}
+            : audio === null ? <LoadingSkeleton variant="list" /> : <FlatList key="audio" data={audioShown} keyExtractor={a => a.id} contentContainerStyle={styles.list}
                 ListHeaderComponent={<View style={styles.header}>
                     <TextField accessibilityLabel={t('libraryCreate.searchTemplates')} placeholder={t('libraryCreate.searchTemplates')} value={query} onChangeText={setQuery} />
                     <ScrollView horizontal contentContainerStyle={styles.chips}>{['ALL', ...audioCategoriesOf(templatesWithCatalogModel(audio ?? [], known))].map(c => <Chip key={c} selected={audioCategory === c} accessibilityState={{ selected: audioCategory === c }} label={c === 'ALL' ? t('audioTemplates.all') : categoryLabel(c)} onPress={() => setAudioChip(c)} />)}</ScrollView>
@@ -172,7 +173,7 @@ export default function Templates() {
                 ListEmptyComponent={<Text tone="secondary">{t(query ? 'presets.nomatchingeffects' : 'presets.notemplatesavailablerightnow')}</Text>}
                 renderItem={({ item }) => <AudioTemplateCard template={item} style={styles.audioCard} credits={audioCredits.get(item.modelId)} playing={playing === `audio:${item.id}`} onPlay={() => setPlaying(id => id === `audio:${item.id}` ? null : `audio:${item.id}`)} onOpen={() => { setPlaying(null); openAudio(item); }} />} />)
         : failed ? <View><Text tone="danger">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text><Button label={t('recovery.retry')} onPress={() => setAttempt(n => n + 1)} /></View>
-            : presets === null ? <ActivityIndicator /> : <FlatList key="video" data={shown.slice(0, limit)} numColumns={2} keyExtractor={p => p.id} contentContainerStyle={styles.list}
+            : presets === null ? <LoadingSkeleton variant="grid" /> : <FlatList key="video" data={shown.slice(0, limit)} numColumns={2} keyExtractor={p => p.id} contentContainerStyle={styles.list}
                 ListHeaderComponent={<View style={styles.header}>
                     <Text>{templateCountLabel({ t, plural }, shown.length)}</Text>
                     <TextField accessibilityLabel={t('libraryCreate.searchTemplates')} placeholder={t('libraryCreate.searchTemplates')} value={query} onChangeText={setQuery} />

@@ -9,6 +9,7 @@ import { CinemaShare } from './CinemaShare';
 import { CinemaPoster } from './CinemaPoster';
 import { cinemaDescription } from '../_lib/cinemaDescription';
 import { editorialSeriesCards } from './editorialSeries';
+import { Bone, Skeleton } from '../_components/Skeleton';
 const labels = (t) => ({ all: t("cinema.discovery.nowShowing"), series: t("cinema.discovery.publishedSeries"), voting: t("cinema.discovery.openCompetitions") });
 export function CinemaDiscovery({ mode = 'all', onAvailability }) {
   // Switching tabs remounts the inventory: a late response cannot populate another tab.
@@ -56,7 +57,14 @@ function Inventory({ mode, onAvailability }) {
       {[['', t("cinema.discovery.allCategories")], ...categories.map(c => [c.slug, tOr(t, `cinema.category.${c.slug}`, c.label || c.slug)])].map(([slug, label]) => <button key={slug || 'all'} type="button" aria-pressed={category === slug} onClick={() => choose(slug)}
         className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent ${category === slug ? 'bg-vx-accent text-vx-accent-ink' : 'border border-vx-border text-vx-fg-muted hover:bg-vx-panel'}`}>{label}</button>)}
     </nav>}
-    {state === 'loading' && <p role="status" className="mt-5 text-vx-fg-muted">{t("cinema.discovery.loadingCinemaTitles")}</p>}
+    {state === 'loading' && <Skeleton label={t("cinema.discovery.loadingCinemaTitles")}>
+      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map(i => <div key={i} className="overflow-hidden rounded-2xl border border-vx-border">
+          <Bone className="aspect-video" />
+          <div className="space-y-3 p-5"><Bone className="h-4 w-24 rounded-full" /><Bone className="h-7 w-3/4 rounded-lg" /><Bone className="h-4 w-1/2 rounded-full" /><Bone className="h-9 w-24 rounded-full" /></div>
+        </div>)}
+      </div>
+    </Skeleton>}
     {state === 'closed' && <p role="status" className="mt-5 text-vx-fg-muted">{mode === 'voting' ? t("cinema.discovery.communityVotingIsNotOpenYet") : t("cinema.discovery.socialCinemaViewingIsNotOpen")}</p>}
     {state === 'error' && <div className="mt-5"><p role="alert">{t("cinema.discovery.couldNotLoadCinemaTitlesPlease")}</p><Button variant="ghost" className="mt-3" onClick={() => load()}>{t("cinema.discovery.retryTitles")}</Button></div>}
     {(state === 'ready' || state === 'more') && titles.length === 0 && <p role="status" className="mt-5 text-vx-fg-muted">{tOr(t, `cinema.discovery.empty.${mode}${category ? 'Category' : ''}`, t('cinema.discovery.empty.all'))}</p>}

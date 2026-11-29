@@ -83,7 +83,7 @@ export default function Drafts() {
         {error ? (
             <View style={[styles.screen, styles.state]}><LoadError message={error} onRetry={() => { void load(); }} /></View>
         ) : !drafts ? (
-            <View style={[styles.screen, styles.state]}><LoadingSkeleton label={t('common.loading')} variant="list" /></View>
+            <View style={[styles.screen, styles.body]}><LoadingSkeleton label={t('common.loading')} variant="list" /></View>
         ) : (
             <SectionList
                 style={styles.screen}

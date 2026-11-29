@@ -154,7 +154,7 @@ export default function EditorHome() {
                                 <Text style={styles.error}>{problem}</Text>
                                 <Text variant="bodyStrong" style={styles.retry}>{t('editor.home.retry')}</Text>
                             </Button>
-                        ) : EDITOR_ENABLED && projects === null ? <View style={styles.loading}><LoadingSkeleton label={t('editor.home.loading')} variant="list" /></View> : null}
+                        ) : EDITOR_ENABLED && projects === null ? <View style={styles.loading}><LoadingSkeleton label={t('editor.home.loading')} variant="list" rows={2} /></View> : null}
                     </View>
                 }
                 ListEmptyComponent={EDITOR_ENABLED && projects !== null && !problem ? (
