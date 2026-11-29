@@ -1,7 +1,7 @@
 # ADR-0380 — First run: see Create and the price before signing up
 
 **Status:** Accepted 2026-11-29 (owner): the four product decisions and the draft handover design.
-No code change yet. Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
+Web phases 1 and 2 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off); nothing else is. Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
 
 ## Context
 
@@ -78,6 +78,15 @@ turned on and compare after. Reading production for it needs the owner's word.
 - First-run personalisation gets weaker for new accounts.
 - Guest browsing adds anonymous page traffic; it adds no provider spend.
 - Tests that pin today's first run and navigation change with each phase (`docs/design/first-run-plan.md`).
+
+## As built (web, phases 1 and 2)
+
+- The handover is claimed by the first account that signs in, in any tab, and is applied when that account opens Create.
+  A session that expires keeps it; sign-out deletes it.
+- The signed-out screen opens only for a link carrying nothing but `model`, `duration`, `auth`, `ref` or `utm_*`.
+  Templates, swaps and other handoffs, and a `model` that needs files or is audio or closed, keep the earlier studio.
+- It shows the model's default clip length, because the handover carries no length.
+- Email confirmation sign-up now returns to the page that asked for it, as OAuth and email links already did.
 
 ## Not decided here
 

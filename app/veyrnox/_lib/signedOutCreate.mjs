@@ -1,0 +1,35 @@
+// ADR-0380 phase 2: the decisions behind signed-out Create, kept pure so they can be tested. The price comes from the
+// public catalog with the same clip rule the signed-in button uses; nothing here sends or generates anything.
+import { modelsForGoal, starterModel } from './starterModels.js';
+import { clipCredits } from './tokens.js';
+import { writeFirstRunHandover } from '../../../lib/firstRunHandover.js';
+import { safeAuthReturnPath } from '../../lib/authReturn.js';
+
+export const SIGNED_OUT_RETURN_PATH = safeAuthReturnPath('/app/create');
+// A link that carries a template, files or another handover keeps the full studio: this screen holds words only.
+const PLAIN_PARAMS = ['model', 'duration', 'auth', 'ref'];
+
+export function usesSignedOutCreate({ enabled, account, search }) {
+  if (!enabled || account) return false;
+  return [...new URLSearchParams(search).keys()].every(key => PLAIN_PARAMS.includes(key) || key.startsWith('utm_'));
+}
+
+/** The named model when this screen can offer it, else (with no name) the cheapest prompt-only one of `kind`. */
+export function signedOutModel(models, { kind, wanted }) {
+  if (!wanted) return starterModel(models, kind);
+  const model = modelsForGoal(models, 'all').find(candidate => candidate.id === wanted);
+  return model ? starterModel([model], model.kind) : null;
+}
+
+export function signedOutQuote(model) {
+  if (model.kind !== 'video') return { credits: model.credits, seconds: null };
+  const seconds = !model.durations?.length || model.durations.includes(5) ? 5 : model.durations[0];
+  return { credits: clipCredits(model.credits, seconds), seconds };
+}
+
+/** Keep the words, then open sign-up. Returns false when the browser would not keep them. */
+export function startSignUp(draft, { storage, dispatch }) {
+  const stored = writeFirstRunHandover(storage, draft);
+  dispatch({ mode: 'sign_up', returnTo: SIGNED_OUT_RETURN_PATH });
+  return stored;
+}

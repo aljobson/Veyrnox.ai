@@ -1,0 +1,97 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useI18n } from '../../../components/I18nProvider';
+import { tOr, pluralKey } from '../../../lib/i18n/translate.mjs';
+import { localeTag } from '../../../lib/i18n/locales.mjs';
+import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
+import { takeStudioDraft } from '../_lib/landingDraft';
+import { CREATE_GOALS } from '../_lib/starterModels';
+import { signedOutModel, signedOutQuote, startSignUp } from '../_lib/signedOutCreate.mjs';
+import { outputDurationLabel } from '../_lib/chatMedia';
+import { useCatalog } from '../_lib/useCatalog';
+import { useOnlineStatus } from '../_lib/useOnlineStatus';
+import { AppNav } from './NavBar';
+import { Main } from './Main';
+
+const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent';
+
+// ADR-0380 phase 2. `children` is the full studio, used when the link names a model this screen cannot offer.
+export function SignedOutCreate({ wanted, children }) {
+  const { t, locale } = useI18n();
+  const { models, live, loading } = useCatalog();
+  const online = useOnlineStatus();
+  const [kind, setKind] = useState('image');
+  const [picked, setPicked] = useState(wanted);
+  const [typed, setTyped] = useState(null);
+  const [unkept, setUnkept] = useState(false);
+
+  // The landing price slip hands its words over in this tab.
+  useEffect(() => {
+    if (!wanted) return;
+    try {
+      const draft = takeStudioDraft(window.sessionStorage, wanted);
+      if (draft) setTyped(draft.prompt);
+    } catch { /* Storage disabled: the example stays. */ }
+  }, [wanted]);
+
+  const model = live ? signedOutModel(models, { kind, wanted: picked }) : null;
+  if (live && picked && !model) return children;
+  const shownKind = model?.kind || kind;
+  const prompt = typed ?? t(`app.create.firstGoal.example.${shownKind}`);
+  const limit = model?.promptMax || GENERATION_PROMPT_MAX;
+  const tooLong = prompt.length > limit;
+  const quote = model ? signedOutQuote(model) : null;
+  const number = value => Number(value).toLocaleString(localeTag(locale));
+
+  function chooseKind(next) {
+    setKind(next);
+    setPicked('');
+  }
+  function generate(event) {
+    event.preventDefault();
+    if (!model || !prompt.trim() || tooLong) return;
+    const stored = startSignUp({ kind: model.kind, modelId: model.id, prompt }, {
+      storage: window.localStorage,
+      dispatch: detail => window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail })),
+    });
+    setUnkept(!stored);
+  }
+
+  return (
+    <div className="min-h-dvh">
+      <AppNav active="create" />
+      <Main className="mx-auto max-w-2xl px-4 sm:px-8 pt-6 pb-16">
+        <h1 className="text-2xl sm:text-3xl font-black tracking-[-0.02em]">{t('label.Create')}</h1>
+        <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label={t('app.create.goal.label')}>
+          {CREATE_GOALS.map(option => (
+            <button key={option.id} type="button" data-testid={`create-goal-${option.id}`} aria-pressed={shownKind === option.id} onClick={() => chooseKind(option.id)}
+              className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-bold ${focus} ${shownKind === option.id ? 'border-vx-accent bg-vx-accent/[0.07] text-vx-fg' : 'border-vx-border text-vx-fg-body hover:border-vx-fg-muted'}`}>
+              {tOr(t, `app.create.goal.${option.id}`, option.label)}
+            </button>
+          ))}
+        </div>
+        <form onSubmit={generate} className="mt-4">
+          <textarea className="ph-no-capture block w-full rounded-2xl border border-vx-field bg-vx-panel p-3.5 text-base text-vx-fg resize-y focus:border-vx-accent focus-visible:ring-2 focus-visible:ring-vx-accent/40 outline-hidden"
+            rows={5} aria-label={t('mobile.prompt')} aria-invalid={tooLong} value={prompt} onChange={event => setTyped(event.target.value)} />
+          {tooLong && <p role="alert" className="mt-2 text-sm text-vx-danger">{t(limit < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong', { count: prompt.length, max: limit })}</p>}
+          {model && <p className="mt-3 font-vx-mono text-[11px] tracking-[0.08em] text-vx-fg-muted">{[model.name, quote.seconds && outputDurationLabel(model, quote.seconds)].filter(Boolean).join(' · ')}</p>}
+          <div role="status">
+            {!live && <p className="mt-3 text-sm text-vx-fg-muted">{t(loading ? 'app.create.pricingLoading' : 'app.create.pricesUnavailable')}</p>}
+            {!online && <p className="mt-3 text-sm text-vx-fg-body">{t('app.create.offline')}</p>}
+            {unkept && <p className="mt-3 text-sm text-vx-danger">{t('app.create.signedOut.storageBlocked')}</p>}
+          </div>
+          {!live && !loading && <button type="button" onClick={() => window.location.reload()} className={`mt-2 min-h-11 rounded-full border border-vx-border px-5 text-sm font-bold ${focus}`}>{t('app.hardPaywall.retry')}</button>}
+          <button type="submit" disabled={!model || !prompt.trim() || tooLong}
+            aria-label={quote ? t('app.create.generatePaid', { credits: t(pluralKey(t, locale, 'app.create.credits', quote.credits), { count: number(quote.credits) }) }) : t('label.Generate')}
+            className={`vx-press mt-4 flex min-h-12 w-full items-center justify-between rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-40 disabled:cursor-not-allowed ${focus}`}>
+            <span>{t('label.Generate')}</span>
+            {quote && <span className="font-vx-mono text-sm">{t('app.create.cost', { count: number(quote.credits) })}</span>}
+          </button>
+          <p className="mt-2 text-center font-vx-mono text-[11px] tracking-[0.1em] text-vx-fg-muted">{t('mobile.refund')}</p>
+          <p className="mt-3 text-center text-sm text-vx-fg-muted">{t('app.create.signedOut.next')}</p>
+        </form>
+      </Main>
+    </div>
+  );
+}
