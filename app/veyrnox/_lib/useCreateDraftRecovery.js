@@ -5,7 +5,7 @@ import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraf
 import { clearRemoteDraft, fetchLibrarySync, pushDraft } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
-import { clearFirstRunHandover, deviceStorage, readFirstRunHandover } from '../../../lib/firstRunHandover.js';
+import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFirstRunHandoverAppliedAfter } from '../../../lib/firstRunHandover.js';
 import { useFirstRunEnabled } from '../_components/FirstRunFlag';
 
 const actorSnapshot = () => getStoredUserId() || 'signed-out';
@@ -43,6 +43,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       let handover = firstRun && !incoming.current ? readFirstRunHandover(deviceStorage(), actor) : null;
       let superseded = false;
       if (handover && document.visibilityState === 'hidden') {
+        const waitingSince = Date.now();
         await new Promise(resolve => {
           const finish = () => { document.removeEventListener('visibilitychange', visible); resolve(); };
           const visible = () => { if (document.visibilityState !== 'hidden') finish(); };
@@ -51,7 +52,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         });
         if (cancelled || actorSnapshot() !== actor) return;
         handover = readFirstRunHandover(deviceStorage(), actor);
-        if (!handover) {
+        if (!handover && wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, waitingSince)) {
           superseded = true;
           supersededAccounts.set(actor, null);
           try { sessionStorage.removeItem(`${CREATE_DRAFT_STORAGE}:${actor}`); } catch { /* Storage disabled. */ }
@@ -90,7 +91,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       const recovered = restoringRetry ? { ...saved, ...latest.current.draft } : saved;
       latest.current.apply(recovered, restored);
       if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
-      if (handover) clearFirstRunHandover(deviceStorage()); // Read once: gone only after the form holds it.
+      if (handover) markFirstRunHandoverApplied(deviceStorage(), actor); // Read once: gone only after the form holds it.
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);
       setStatus(failed.length ? 'Some saved Library sources could not reopen. Retry recovery or choose them again; nothing was generated.'

@@ -5,6 +5,7 @@ import {
   FIRST_RUN_HANDOVER_STORAGE, claimFirstRunHandover, clearFirstRunHandover, deviceStorage, readFirstRunHandover, writeFirstRunHandover,
 } from '../lib/firstRunHandover.js';
 import { GENERATION_PROMPT_MAX } from '../lib/generationPromptLimits.js';
+import * as handovers from '../lib/firstRunHandover.js';
 
 // ADR-0380 "Draft handover".
 const NOW = 1700000000000;
@@ -33,12 +34,12 @@ test('it expires after 24 hours and rejects a future stamp', () => {
   assert.equal(readFirstRunHandover(storage, 'alice', NOW - 120000), null);
 });
 
-test('the first account to sign in owns it; a second account gets nothing and removes it', () => {
+test('the first account to sign in owns it; a second account gets nothing and preserves it', () => {
   fresh();
   claimFirstRunHandover(storage, 'alice', NOW);
   claimFirstRunHandover(storage, 'bob', NOW + 1);
   assert.equal(readFirstRunHandover(storage, 'bob', NOW + 2), null);
-  assert.equal(readFirstRunHandover(storage, 'alice', NOW + 3), null, 'a second account ends the handover');
+  assert.deepEqual(readFirstRunHandover(storage, 'alice', NOW + 3), draft, 'the owner can still restore after another account reads');
   fresh();
   claimFirstRunHandover(storage, 'alice', NOW);
   assert.deepEqual(readFirstRunHandover(storage, 'alice', NOW + 1), draft);
@@ -74,13 +75,42 @@ test('clear removes it and blocked storage never throws', () => {
   clearFirstRunHandover(undefined);
 });
 
+test('application evidence must be for this account and strictly after the wait', () => {
+  fresh();
+  handovers.markFirstRunHandoverApplied(storage, 'alice', NOW + 2);
+  assert.equal(readFirstRunHandover(storage, 'alice', NOW + 3), null);
+  assert.equal(handovers.wasFirstRunHandoverAppliedAfter(storage, 'alice', NOW + 1, NOW + 3), true);
+  for (const [owner, since, now] of [['bob', NOW, NOW + 3], ['alice', NOW + 2, NOW + 3],
+    ['alice', NOW + 3, NOW + 3], ['alice', NOW, NOW + 1], ['signed-out', NOW, NOW + 3]]) {
+    assert.equal(handovers.wasFirstRunHandoverAppliedAfter(storage, owner, since, now), false);
+  }
+  clearFirstRunHandover(storage);
+  assert.equal(values.size, 0);
+});
+
+test('unreadable or malformed application evidence never supersedes a draft', () => {
+  fresh();
+  handovers.markFirstRunHandoverApplied(storage, 'alice', NOW + 1);
+  const key = [...values.keys()][0];
+  for (const raw of ['{bad', 'null', '{}', JSON.stringify({ owner: 'alice', at: '1700000000001' })]) {
+    storage.setItem(key, raw);
+    assert.equal(handovers.wasFirstRunHandoverAppliedAfter(storage, 'alice', NOW, NOW + 2), false);
+  }
+  const blocked = { getItem() { throw Error(); }, setItem() { throw Error(); }, removeItem() { throw Error(); } };
+  for (const unavailable of [blocked, null, undefined]) {
+    assert.equal(handovers.wasFirstRunHandoverAppliedAfter(unavailable, 'alice', NOW, NOW + 2), false);
+    assert.doesNotThrow(() => handovers.markFirstRunHandoverApplied(unavailable, 'alice', NOW + 1));
+    assert.doesNotThrow(() => clearFirstRunHandover(unavailable));
+  }
+});
+
 const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('recovery reads it only with the switch on, clears it after applying, and it beats the saved drafts', () => {
   const hook = source('app/veyrnox/_lib/useCreateDraftRecovery.js');
   assert.match(hook, /firstRun && !incoming\.current \? readFirstRunHandover\(deviceStorage\(\), actor\)/);
   assert.match(hook, /if \(handover\) saved = cleanCreateDraft/);
-  assert.match(hook, /latest\.current\.apply\([\s\S]*?if \(handover\) clearFirstRunHandover\(deviceStorage\(\)\)/);
+  assert.match(hook, /latest\.current\.apply\([\s\S]*?if \(handover\) markFirstRunHandoverApplied\(deviceStorage\(\), actor\)/);
   assert.doesNotMatch(hook, /onSubmit|\/generations/);
   assert.match(hook, /const firstRun = useFirstRunEnabled\(\)/);
 });

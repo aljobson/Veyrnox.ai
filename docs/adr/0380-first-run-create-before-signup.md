@@ -88,7 +88,8 @@ turned on and compare after. Reading production for it needs the owner's word.
 - A `duration` other than `5s` keeps the earlier studio and leaves the landing draft for it; absent or `5s` keeps the signed-out screen.
   It shows the model's default clip length; the handover still carries no length.
 - Email confirmation sign-up now returns to the page that asked for it, as OAuth and email links already did.
-- A hidden tab does not take the handover: it waits until it is visible. If another tab used it meanwhile, this tab
+- A hidden tab waits until visible. Only a same-account application marker newer than its wait (id and time, cleared on sign-out)
+  proves supersession; otherwise normal draft recovery and account writes continue. With evidence, this tab
   drops its own older draft and blocks account writes while its prompt matches recovery, including through settings changes.
   Editing that prompt releases only that account's block, including for a later clear. Two visible windows side by side can still race.
 - A page where an account has expired or signed out keeps the earlier studio until it is reloaded.

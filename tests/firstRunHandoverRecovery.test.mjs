@@ -7,6 +7,8 @@ import { hookHarness } from './helpers/editorRoundHarness.mjs';
 const flush = () => new Promise(setImmediate);
 const words = { kind: 'image', modelId: 'flux-schnell', prompt: 'New handover words' };
 const old = { modelId: 'flux-schnell', prompt: 'Old tab words' };
+const APPLIED_STORAGE = 'veyrnox_first_run_handover_applied_v1';
+const NOW = 1700000000000;
 function setup(t, { hidden = false, handover = true, enabled = true, incoming = false } = {}) {
   const h = hookHarness();
   t.after(() => h.dispose());
@@ -21,7 +23,7 @@ function setup(t, { hidden = false, handover = true, enabled = true, incoming = 
     Object.defineProperty(globalThis, key, { configurable: true, value });
     t.after(() => { if (before) Object.defineProperty(globalThis, key, before); else delete globalThis[key]; });
   }
-  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: NOW });
   let actor = 'alice', draft = old, token = async () => 'fresh';
   let remote = { kind: 'ok', draft: recovery.toSharedDraft({ ...old, prompt: 'Account words' }) };
   if (handover) handovers.writeFirstRunHandover(device, words);
@@ -39,6 +41,7 @@ function setup(t, { hidden = false, handover = true, enabled = true, incoming = 
   const props = { incoming: { current: incoming }, apply: value => { events.push(['apply', value.prompt]); draft = value; }, reset() {} };
   const render = () => h.render(useRecovery, { ...props, draft });
   return { h, events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
+    consume() { t.mock.timers.tick(1); handovers.markFirstRunHandoverApplied(device, actor); },
     token: value => { token = value; }, remote: value => { remote = value; }, hidden() { doc.visibilityState = 'hidden'; },
     visible() { doc.visibilityState = 'visible'; for (const fn of [...listeners]) fn(); } };
 }
@@ -61,9 +64,51 @@ test('B1: hidden tab waits before reading either draft and remains restoring wit
 });
 
 const writes = s => s.events.filter(e => e === 'DELETE' || (Array.isArray(e) && e[0] === 'PUT'));
+
+for (const reason of ['expired', 'never applied', 'sign-out', 'stale marker', 'same-time marker', 'other account marker', 'other account handover', 'blocked storage']) {
+  test(`missing handover (${reason}) preserves the tab draft and permits account writes`, async t => {
+    const s = setup(t, { hidden: true });
+    // Only the handover is about to expire; the tab draft is still fresh.
+    if (reason === 'expired') handovers.writeFirstRunHandover(s.device, words, NOW - 86400000 + 1);
+    if (reason === 'stale marker' || reason === 'same-time marker') {
+      s.device.setItem(APPLIED_STORAGE, JSON.stringify({ owner: 'alice', at: NOW - (reason === 'stale marker' ? 1 : 0) }));
+    }
+    s.render(); await flush();
+    assert.equal(s.listeners.size, 1);
+    t.mock.timers.tick(2);
+    if (reason === 'other account handover') handovers.claimFirstRunHandover(s.device, 'bob');
+    else if (reason === 'sign-out') handovers.clearFirstRunHandover(s.device);
+    else if (reason !== 'expired') s.device.removeItem(handovers.FIRST_RUN_HANDOVER_STORAGE);
+    if (reason === 'other account marker') s.device.setItem(APPLIED_STORAGE, JSON.stringify({ owner: 'bob', at: Date.now() }));
+    if (reason === 'blocked storage') {
+      s.device.setItem(APPLIED_STORAGE, JSON.stringify({ owner: 'alice', at: Date.now() }));
+      s.device.getItem = () => { throw Error('SecurityError'); };
+      s.device.removeItem = () => { throw Error('SecurityError'); };
+    }
+    s.visible(); await flush();
+    assert.equal(recovery.readCreateDraft(s.tab, 'alice')?.prompt, old.prompt, 'the tab draft must survive');
+    assert.ok(s.events.includes('tab'), 'normal recovery reads the tab draft');
+    assert.deepEqual(s.events.filter(e => Array.isArray(e) && e[0] === 'apply'), [['apply', old.prompt]]);
+    s.render(); t.mock.timers.tick(1500);
+    assert.deepEqual(writes(s), [['PUT', old.prompt]], 'no supersession block without positive evidence');
+  });
+}
+
+test('applying a handover records only its account and application time', async t => {
+  const s = setup(t);
+  let resolve;
+  s.token(() => new Promise(done => { resolve = done; }));
+  s.render(); await flush();
+  assert.equal(s.device.getItem(APPLIED_STORAGE), null, 'not marked before applying');
+  t.mock.timers.tick(1);
+  resolve('fresh'); await flush();
+  assert.deepEqual(JSON.parse(s.device.getItem(APPLIED_STORAGE)), { owner: 'alice', at: NOW + 1 });
+  assert.equal(handovers.readFirstRunHandover(s.device, 'alice'), null);
+});
+
 async function supersede(s) {
   s.render(); await flush();
-  handovers.clearFirstRunHandover(s.device);
+  s.consume();
   s.visible(); await flush(); s.render();
 }
 
@@ -79,7 +124,7 @@ for (const prompt of ['Account words', '', null]) {
       if (replay) s.h.replayEffects(); // React's setup / cleanup / setup, with retained state.
       await flush();
       assert.equal(s.listeners.size, 1);
-      handovers.clearFirstRunHandover(s.device);
+      s.consume();
       s.visible(); await flush();
       assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), null);
       assert.ok(!s.events.includes('tab'), 'never read the superseded tab draft');
@@ -154,7 +199,7 @@ test('R1: a superseded tab with a named model does not apply the account draft',
   location.search = '?model=other';
   s.render(); await flush();
   assert.equal(s.render().restoring, true);
-  handovers.clearFirstRunHandover(s.device);
+  s.consume();
   s.visible(); await flush();
   assert.ok(s.events.includes('fetch'), 'the account draft was available');
   assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), null);
