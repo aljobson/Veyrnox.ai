@@ -36,21 +36,24 @@ export class GatewayError extends Error {
  *
  * On 401 → dispatches window.CustomEvent('veyrnox:auth-required') so the
  *          root-mounted AuthGate can prompt sign-in, then throws.
+ *          promptOnAuth: false skips only the dispatch (same error, same session
+ *          clearing), for reads that must not open the dialog on their own.
  * On 429 → throws with .retryAfter set to the header's seconds.
  * On 503 service_unavailable (Supabase outage, ADR-0160) → throws with .retryAfter; the session is kept.
  * On 5xx or shape error → throws with .code = 'gateway_error'.
  *
  * @param {string} path       leading slash, e.g. '/balance', '/jobs/123'
- * @param {RequestInit & {preserveUploadErrors?: boolean, beforeSend?: () => void}} [init]
+ * @param {RequestInit & {preserveUploadErrors?: boolean, beforeSend?: () => void, promptOnAuth?: boolean}} [init]
  */
 async function sendGateway(path, init = {}, brandRetried = false, brandSnapshot, mfaRetried = false) {
-  const { preserveUploadErrors, beforeSend, ...requestInit } = init;
+  const { preserveUploadErrors, beforeSend, promptOnAuth, ...requestInit } = init;
+  const promptSignIn = () => { if (promptOnAuth !== false) dispatchAuthRequired(); };
   const assertCurrentBrand = () => { if (brandSnapshot !== undefined) assertSocialBrandSnapshot(brandSnapshot); };
   assertCurrentBrand();
   const token = await getFreshAccessToken();
   assertCurrentBrand();
   if (!token) {
-    dispatchAuthRequired();
+    promptSignIn();
     throw new GatewayError('not authenticated', { status: 401, code: 'no_token' });
   }
   if (getSession()?.access_token !== token) {
@@ -89,7 +92,7 @@ async function sendGateway(path, init = {}, brandRetried = false, brandSnapshot,
     // The gateway rejected our token: drop it so a revoked session cannot linger.
     if (getSession()?.access_token === token) {
       clearSession('expired');
-      dispatchAuthRequired();
+      promptSignIn();
     }
     throw new GatewayError('unauthenticated', { status: 401, code: 'unauthenticated' });
   }
