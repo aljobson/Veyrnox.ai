@@ -6,15 +6,76 @@
 // page or throws. Nothing is logged: a draft holds the person's prompt.
 import { getSession } from '../../lib/authClient.js';
 import { gatewayFetch } from './gateway.js';
-import { readSyncBody } from '../../../lib/librarySync.js';
+import { cleanDraftBody, readSyncBody } from '../../../lib/librarySync.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
+
+// The account draft this tab last saw (ADR-0340 amendment). Every save and delete states it, and the server refuses
+// the write when another device has saved since, so the newer account draft is kept. A refused write leaves the
+// revision as it is: later writes are refused too, until the draft is read again.
+let seen = null; // { owner, revision: string | null }
+let lost = []; // words of saves whose answer never arrived: the account may hold them
+let writes = Promise.resolve(); // one write at a time, so each states the revision the one before it returned
+const owner = session => session()?.user?.id ?? null;
+// A hung write would otherwise hold back every later write and the next read.
+const WRITE_TIMEOUT_MS = 10000;
+
+// The only call to GET /library-sync. Every reader goes through readAccount, so none can skip the revision.
+const getAccount = fetcher => fetcher('/library-sync');
+async function readAccount(fetcher, session) {
+  await writes;
+  const id = owner(session);
+  const body = await getAccount(fetcher);
+  const at = body?.draft_updated_at;
+  seen = typeof at === 'string' || at === null ? { owner: id, revision: at } : null;
+  lost = [];
+  return body;
+}
+
+const sameWords = (a, b) => JSON.stringify(a) === JSON.stringify(cleanDraftBody({ draft: b }).draft);
+
+// `id` is the account that asked: a queued write never runs for the one signed in after it.
+async function writeDraft(method, draft, fetcher, session, id, retried = false) {
+  if (!session() || owner(session) !== id) return false;
+  const known = seen && seen.owner === id ? seen : null;
+  const body = { ...(draft ? { draft } : {}), ...(known ? { base: known.revision } : {}) };
+  try {
+    const reply = await fetcher('/library-sync/draft', { method, signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+      ...(Object.keys(body).length ? { headers: JSON_HEADERS, body: JSON.stringify(body) } : {}) });
+    if (known && seen === known) {
+      const at = draft ? reply?.draft_updated_at : null;
+      seen = typeof at === 'string' || at === null ? { owner: id, revision: at } : null;
+    }
+    lost = [];
+    return true;
+  } catch (error) {
+    if (error?.status !== 409 || error?.code !== 'draft_conflict') {
+      if (draft) lost.push(draft);
+      return false;
+    }
+    if (retried || !known || !lost.length) return false;
+    // Refused, but an earlier save of ours may be what the account holds. Adopt its revision only if so.
+    try {
+      const account = await getAccount(fetcher);
+      const held = readSyncBody(account).draft;
+      if (!held || !lost.some(sent => sameWords(held, sent))) return false;
+      seen = { owner: id, revision: account.draft_updated_at };
+    } catch { return false; }
+    return writeDraft(method, draft, fetcher, session, id, true);
+  }
+}
+
+function inOrder(write) {
+  const result = writes.then(write);
+  writes = result.then(() => {});
+  return result;
+}
 
 /** { kind: 'ok', favourites, draft, draftUpdatedAt } | { kind: 'unavailable' }. Signed out: unavailable, without opening the sign-in dialog. */
 export async function fetchLibrarySync(fetcher = gatewayFetch, session = getSession) {
   if (!session()) return { kind: 'unavailable' };
   try {
-    return { kind: 'ok', ...readSyncBody(await fetcher('/library-sync')) };
+    return { kind: 'ok', ...readSyncBody(await readAccount(fetcher, session)) };
   } catch {
     return { kind: 'unavailable' };
   }
@@ -31,23 +92,15 @@ export async function pushFavourite(jobId, starred, fetcher = gatewayFetch, sess
   }
 }
 
-/** Replace the account's draft with the shared words and settings (toSharedDraft). */
+/** Replace the account's draft with the shared words and settings (toSharedDraft). False when it was not stored. */
 export async function pushDraft(draft, fetcher = gatewayFetch, session = getSession) {
   if (!session()) return false;
-  try {
-    await fetcher('/library-sync/draft', { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ draft }) });
-    return true;
-  } catch {
-    return false;
-  }
+  const id = owner(session);
+  return inOrder(() => writeDraft('PUT', draft, fetcher, session, id));
 }
 
 export async function clearRemoteDraft(fetcher = gatewayFetch, session = getSession) {
   if (!session()) return false;
-  try {
-    await fetcher('/library-sync/draft', { method: 'DELETE' });
-    return true;
-  } catch {
-    return false;
-  }
+  const id = owner(session);
+  return inOrder(() => writeDraft('DELETE', null, fetcher, session, id));
 }

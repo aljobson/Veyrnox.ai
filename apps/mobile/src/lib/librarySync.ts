@@ -1,4 +1,4 @@
-import type { ApiClient } from './api';
+import type { ApiClient, CallOptions } from './api';
 import type { Cache } from './cache';
 import { POLICIES } from './cache';
 import { draftIsEmpty, parseDraft, SAVED_DRAFT_VERSION, type CreateDraft } from './createOptions';
@@ -28,7 +28,8 @@ export interface SharedDraft {
 }
 
 export type LibrarySync =
-    | { readonly kind: 'ok'; readonly favourites: string[]; readonly draft: unknown; readonly draftUpdatedAt: number | null }
+    // draftRevision is the server's draft_updated_at exactly as sent (a save states it back); undefined when it gave none.
+    | { readonly kind: 'ok'; readonly favourites: string[]; readonly draft: unknown; readonly draftUpdatedAt: number | null; readonly draftRevision?: string | null }
     | { readonly kind: 'unavailable' };
 
 export function toSharedDraft(draft: CreateDraft): SharedDraft | null {
@@ -45,13 +46,15 @@ export function fromSharedDraft(shared: unknown, modelId: string): CreateDraft |
     return parseDraft({ ...shared, v: SAVED_DRAFT_VERSION }, modelId);
 }
 
+const revisionOf = (v: unknown): string | null | undefined => (typeof v === 'string' || v === null ? v : undefined);
+
 export async function fetchLibrarySync(api: Requester): Promise<LibrarySync> {
     try {
         const body = await api.request<unknown>('/api/v1/library-sync');
         if (!isObject(body)) return { kind: 'unavailable' };
         const favourites = Array.isArray(body.favourites) ? body.favourites.filter((id): id is string => typeof id === 'string' && UUID.test(id)).slice(0, MAX_FAVOURITES) : [];
         const at = typeof body.draft_updated_at === 'string' ? Date.parse(body.draft_updated_at) : NaN;
-        return { kind: 'ok', favourites, draft: isObject(body.draft) ? body.draft : null, draftUpdatedAt: Number.isFinite(at) ? at : null };
+        return { kind: 'ok', favourites, draft: isObject(body.draft) ? body.draft : null, draftUpdatedAt: Number.isFinite(at) ? at : null, draftRevision: revisionOf(body.draft_updated_at) };
     } catch {
         return { kind: 'unavailable' };
     }
@@ -68,8 +71,27 @@ async function send(api: Requester, path: string, method: 'PUT' | 'DELETE', body
 
 export const pushFavourite = (api: Requester, jobId: string, starred: boolean): Promise<boolean> =>
     send(api, '/api/v1/library-sync/favourites', 'PUT', { job_id: jobId, starred });
-export const pushDraft = (api: Requester, draft: SharedDraft): Promise<boolean> => send(api, '/api/v1/library-sync/draft', 'PUT', { draft });
-export const clearRemoteDraft = (api: Requester): Promise<boolean> => send(api, '/api/v1/library-sync/draft', 'DELETE');
+// 'conflict': the account holds a draft newer than `base`, and kept it (ADR-0340 amendment).
+export type DraftWrite = { readonly kind: 'stored'; readonly revision: string | null | undefined } | { readonly kind: 'conflict' | 'failed' };
+
+// `base` is the revision last read; left out (an older server gave none) the write is unconditional.
+async function writeDraft(api: Requester, method: 'PUT' | 'DELETE', draft: SharedDraft | null, base: string | null | undefined, options?: CallOptions): Promise<DraftWrite> {
+    const body = { ...(draft ? { draft } : {}), ...(base === undefined ? {} : { base }) };
+    try {
+        const reply = await api.request<unknown>('/api/v1/library-sync/draft', { method, ...(Object.keys(body).length ? { headers: JSON_HEADERS, body: JSON.stringify(body) } : {}) }, options);
+        return { kind: 'stored', revision: !draft ? null : revisionOf(isObject(reply) ? reply.draft_updated_at : undefined) };
+    } catch (err) {
+        const refused = isObject(err) || err instanceof Error ? (err as { status?: unknown; code?: unknown }) : null;
+        return { kind: refused?.status === 409 && refused.code === 'draft_conflict' ? 'conflict' : 'failed' };
+    }
+}
+export const pushDraft = (api: Requester, draft: SharedDraft, base?: string | null, options?: CallOptions): Promise<DraftWrite> => writeDraft(api, 'PUT', draft, base, options);
+export const clearRemoteDraft = (api: Requester, base?: string | null, options?: CallOptions): Promise<DraftWrite> => writeDraft(api, 'DELETE', null, base, options);
+
+const SHARED_KEYS = ['v', 'modelId', 'prompt', 'duration', 'aspect', 'count', 'seed', 'negative', 'voice'] as const;
+// The server stores a duration or aspect it does not accept as null.
+export const sameShared = (held: unknown, sent: SharedDraft): boolean => isObject(held)
+    && SHARED_KEYS.every((key) => held[key] === sent[key] || (held[key] === null && (key === 'duration' || key === 'aspect')));
 
 // The first time this phone meets the account's list it keeps stars of its own that predate sync and hands them back to
 // upload, once. After that the account's list replaces the phone's, so an unstar made on the web holds.

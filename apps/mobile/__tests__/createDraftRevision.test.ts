@@ -1,0 +1,101 @@
+import { ApiError, type ApiClient } from '../src/lib/api';
+import { clearDraft, loadDraft, saveDraft } from '../src/lib/createDraftStore';
+import { fetchLibrarySync } from '../src/lib/librarySync';
+import { createCache, createMemoryStorage } from '../src/lib/cache';
+import { SAVED_DRAFT_VERSION, type CreateDraft } from '../src/lib/createOptions';
+
+// ADR-0340 amendment: the phone states which account draft it last read, so a newer one is never overwritten.
+const draft = (prompt: string): CreateDraft => ({ v: SAVED_DRAFT_VERSION, modelId: 'veo-3', prompt, duration: 5, aspect: '16:9', count: 1, seed: '', negative: '', voice: '', audioSeconds: '', cinemaOn: false, characterOn: false });
+const shared = (prompt: string) => ({ v: 1, modelId: 'veo-3', prompt, duration: 5, aspect: '16:9', count: 1, seed: '', negative: '', voice: '' });
+const R1 = '2026-11-29T10:00:00.123456+00:00';
+
+// A stand-in account: applies the same precondition the database does.
+function account(prompt: string | null = null, rev: string | null = null) {
+    let n = 0;
+    const state = {
+        draft: prompt === null ? null : (shared(prompt) as Record<string, unknown> | null), rev, loseNext: false,
+        sent: [] as Record<string, unknown>[], options: [] as unknown[],
+        elsewhere(next: string) { state.draft = shared(next); state.rev = `other-${++n}`; },
+        request: async (_path: string, init?: RequestInit, options?: unknown) => {
+            if (!init) return { favourites: [], draft: state.draft, draft_updated_at: state.rev };
+            const body = init.body ? JSON.parse(String(init.body)) : {};
+            state.sent.push(body);
+            state.options.push(options);
+            // As the server does, an aspect it does not know is stored as none.
+            const next = body.draft ? { ...body.draft, aspect: body.draft.aspect === '4:3' ? null : body.draft.aspect } : null;
+            const same = next?.prompt === state.draft?.prompt;
+            if ('base' in body && !same && state.rev !== null && body.base !== state.rev) throw new ApiError(409, 'draft_conflict');
+            if (!same) { state.draft = next; state.rev = next ? `rev-${++n}` : null; }
+            if (state.loseNext) { state.loseNext = false; throw new ApiError(0, 'network'); }
+            return { ok: true, draft_updated_at: state.rev };
+        },
+    };
+    return state as typeof state & Pick<ApiClient, 'request'>;
+}
+const fresh = () => createCache(createMemoryStorage());
+
+test('saves carry the revision last read, then the one the save returned', async () => {
+    const cache = fresh(), a = account('account words', R1);
+    await loadDraft('veo-3', cache, 'u1', a);
+    await saveDraft(draft('one'), cache, 'u1', a);
+    await clearDraft(cache, 'u1', a);
+    expect(a.sent.map((s) => s.base)).toEqual([R1, 'rev-1']);
+});
+
+test('a newer account draft is kept; the phone keeps its own copy', async () => {
+    const cache = fresh(), a = account('account words', R1);
+    await loadDraft('veo-3', cache, 'u1', a);
+    a.elsewhere('from the web');
+    await saveDraft(draft('from the phone'), cache, 'u1', a);
+    await saveDraft(draft('more typing'), cache, 'u1', a);
+    expect(a.draft?.prompt).toBe('from the web');
+    expect((await loadDraft('veo-3', cache, 'u1'))?.prompt).toBe('more typing');
+    await clearDraft(cache, 'u1', a);
+    expect(a.draft?.prompt).toBe('from the web');
+});
+
+test('reading favourites does not move the revision the draft was made from', async () => {
+    const cache = fresh(), a = account('account words', R1);
+    await loadDraft('veo-3', cache, 'u1', a);
+    a.elsewhere('from the web');
+    await fetchLibrarySync(a); // the Library tab
+    await saveDraft(draft('from the phone'), cache, 'u1', a);
+    expect(a.draft?.prompt).toBe('from the web');
+});
+
+test('saves made while one is in flight wait for its revision', async () => {
+    const cache = fresh(), a = account();
+    await loadDraft('veo-3', cache, 'u1', a);
+    await Promise.all([saveDraft(draft('one'), cache, 'u1', a), saveDraft(draft('two'), cache, 'u1', a)]);
+    expect(a.draft?.prompt).toBe('two');
+});
+
+test('a save whose answer was lost does not stop later saves, unless the account changed since', async () => {
+    const cache = fresh(), a = account();
+    await loadDraft('veo-3', cache, 'u1', a);
+    a.loseNext = true;
+    await saveDraft(draft('one'), cache, 'u1', a);
+    await saveDraft(draft('two'), cache, 'u1', a);
+    expect(a.draft?.prompt).toBe('two');
+    a.loseNext = true;
+    await saveDraft(draft('three'), cache, 'u1', a);
+    a.elsewhere('from the web');
+    await saveDraft(draft('four'), cache, 'u1', a);
+    expect(a.draft?.prompt).toBe('from the web');
+});
+
+test('writes are tied to the account that made them and limited in time', async () => {
+    const cache = fresh(), a = account();
+    await loadDraft('veo-3', cache, 'u1', a);
+    await saveDraft(draft('one'), cache, 'u1', a);
+    expect(a.options).toEqual([{ owner: 'u1', timeoutMs: 10_000 }]);
+});
+
+test('a lost answer is recognised even when the server dropped the aspect', async () => {
+    const cache = fresh(), a = account();
+    await loadDraft('veo-3', cache, 'u1', a);
+    a.loseNext = true;
+    await saveDraft({ ...draft('one'), aspect: '4:3' }, cache, 'u1', a);
+    await saveDraft(draft('two'), cache, 'u1', a);
+    expect(a.draft?.prompt).toBe('two');
+});

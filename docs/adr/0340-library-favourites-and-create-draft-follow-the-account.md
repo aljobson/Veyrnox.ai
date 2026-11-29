@@ -1,6 +1,6 @@
 # ADR-0340 — Library favourites and the unsent Create draft follow the account
 
-**Status:** Proposed 2026-11-13. Migration 0500. Switch: `LIBRARY_SYNC_ENABLED` (ships absent = off).
+**Status:** Proposed 2026-11-13. Migration 0500. Amended 2026-11-29: migration 0628. Switch: `LIBRARY_SYNC_ENABLED` (ships absent = off).
 
 ## Context
 
@@ -29,3 +29,27 @@ Two small per-account stores, reached only through SECURITY DEFINER functions th
 - Migration 0500 is applied only by the `apply-migrations` workflow after the owner approves the run.
 - The Worker var budget is full: `LIBRARY_SYNC_ENABLED` is not in `wrangler.jsonc`. To turn it on the owner frees a binding (or makes it a secret binding) and sets it to exactly `"true"`. Until then nothing syncs.
 - No live push between devices: a change shows when the other device is next opened or focused.
+
+## Amendment — 2026-11-29: a stale draft write is refused (migration 0628)
+
+**Problem.** Draft writes were last write wins. A tab or phone that read the account draft before another device saved could then overwrite or remove the newer words. ADR-0380's first-run work records the same race: a tab already restored before the handover was applied could still write the account draft. A browser cannot close it alone.
+
+**Decision.** `PUT` and `DELETE /api/v1/library-sync/draft` take an optional `base`: the `draft_updated_at` the client last read, or `null` when it saw no draft. It travels in the body. `put_create_draft_if` and `clear_create_draft_if` lock the account row and compare:
+
+- Refused with **409 `draft_conflict`** when a live draft exists whose `updated_at` is not `base` (for a save, only if the words also differ). The newer draft is kept and its revision is not returned.
+- Replaying a save or delete that already landed changes nothing and succeeds.
+- A draft that is gone or older than 24 hours never blocks: there is nothing newer to lose.
+- A save answers the new `draft_updated_at`. A malformed `base` is 400 `body_invalid`.
+
+**Older clients** send no `base` and behave as before, through the unchanged 0500 functions. Their writes still move the revision, so newer clients see them as changes.
+
+**Deploy order.** The Worker can deploy before 0628 is applied. Only PostgREST's "no such function" answer (`PGRST202`) falls back to the unconditional write; any other failure stays a 502. Protection starts when the migration is applied.
+
+**Clients.** Web and mobile remember the revision they loaded, send it with every write, and send one write at a time. After a refusal they keep their own copy on the device and do not adopt the newer revision, so later writes are refused too, until a Create screen on that device loads the draft again. If an earlier save's answer was lost and the account holds exactly those words, the client adopts that revision and retries once. On the phone, reading favourites does not move the draft's revision. A write is limited to 10 s and is only ever sent for the account that asked for it.
+
+**What this does not cover.**
+- A client that loads the newer draft and still shows its own copy (the web tab's saved draft, a newer phone copy) replaces it on its next change. That is the "own copy first" rule above, unchanged.
+- Between a deploy and the migration, and for older mobile builds, writes remain last write wins. A tab or screen that saved in that window stays unconditional until it loads the draft again.
+- The phone keeps one revision for all Create screens: a second screen loading a newer draft lets an earlier, still open screen replace it.
+- Opening an empty form for one model while the account draft is for another still removes that draft (it was read, then cleared). This predates the amendment and needs its own change in both apps.
+- Nobody is told that a save was refused; the account copy is best effort, as before.
