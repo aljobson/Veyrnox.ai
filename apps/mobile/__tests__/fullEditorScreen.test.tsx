@@ -932,6 +932,10 @@ test('a selected clip uses the concise ByeCut contextual Cut controls in one row
     const tray = root.container.queryAll(node => node.props.testID === 'simple-editor-tool-tray')[0];
     expect(tray.props.horizontal).toBe(true);
     expect(root.container.queryAll(node => node.props.testID === 'simple-selection-actions')).toHaveLength(0);
+    await press('Cut');
+    expect(labelled('Split')).toHaveLength(0);
+    await press('Cut');
+    expect(labelled('Split')).toHaveLength(1);
     await press('Done');
     expect(labelled('Split')).toHaveLength(0);
     expect(labelled('Add')).toHaveLength(0);

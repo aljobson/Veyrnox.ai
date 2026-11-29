@@ -3,8 +3,9 @@ import { appCache, getCacheUser } from './appCache';
 import { POLICIES } from './cache';
 import type { JobPage } from './media';
 
-// Creations deleted since the app started, shared by every screen: a mounted Library keeps its rows, and a list read
-// that began before a delete still holds the creation when it lands. Kept for one account at a time.
+// Deleted creations, shared by every screen: a mounted Library keeps its rows, a list read that began before a delete
+// still holds the creation when it lands, and so can the saved page. The ids are saved beside that page and applied
+// when it is read, so the page itself is never rewritten here. Kept for one account at a time.
 const NONE: readonly string[] = [];
 let owner: string | undefined;
 let ids: readonly string[] = NONE;
@@ -21,17 +22,35 @@ export function withoutDeleted(page: JobPage): JobPage {
     return gone.length ? { ...page, jobs: page.jobs.filter(job => !gone.includes(job.job_id)) } : page;
 }
 
-/** Hides the creation everywhere, then takes it out of the saved page so an offline start cannot show it again. */
-export async function markCreationDeleted(jobId: string): Promise<void> {
-    const user = getCacheUser();
-    ids = [...current(), jobId];
+function add(user: string | undefined, more: readonly string[]) {
+    if (getCacheUser() !== user) return;
+    const next = [...new Set([...current(), ...more])];
+    if (owner === user && next.length === ids.length) return;
+    ids = next;
     owner = user;
     listeners.forEach(listener => listener());
+}
+
+/** Brings in the ids saved by an earlier run of the app. Call before showing a saved Library page. */
+export async function loadDeletedCreations(): Promise<void> {
+    const user = getCacheUser();
     try {
-        const saved = await appCache.read<JobPage>(POLICIES.library, user);
-        if (saved?.value.jobs.some(job => job.job_id === jobId)) await appCache.write(POLICIES.library, withoutDeleted(saved.value), user);
+        const saved = await appCache.read<string[]>(POLICIES.libraryDeleted, user);
+        if (saved && Array.isArray(saved.value)) add(user, saved.value);
     } catch {
-        // Best effort: the creation is already deleted, and the next successful read replaces the saved page.
+        // No readable list: the next successful Library read no longer carries deleted creations anyway.
+    }
+}
+
+/** Hides the creation everywhere at once, then remembers it for an offline start. */
+export async function markCreationDeleted(jobId: string): Promise<void> {
+    const user = getCacheUser();
+    add(user, [jobId]);
+    await loadDeletedCreations();
+    try {
+        if (getCacheUser() === user) await appCache.write(POLICIES.libraryDeleted, [...current()], user);
+    } catch {
+        // Best effort: the creation is already deleted on the server.
     }
 }
 

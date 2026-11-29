@@ -14,7 +14,7 @@ import { Alert, AppState, FlatList, RefreshControl, ScrollView, View } from 'rea
 import { useAuth } from '../../../auth/AuthProvider';
 import { LibraryItem } from '../../../components/LibraryItem';
 import { SwipeToDelete } from '../../../components/SwipeToDelete';
-import { markCreationDeleted, useDeletedCreations, withoutDeleted } from '../../../lib/deletedCreations';
+import { loadDeletedCreations, markCreationDeleted, useDeletedCreations, withoutDeleted } from '../../../lib/deletedCreations';
 import { CONFIRM_MESSAGE, CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
 import { StaleNote } from '../../../components/StaleNote';
 import { appCache, getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
@@ -210,6 +210,7 @@ export default function Library() {
         setWaiting(false);
         const generation = version.current;
         try {
+            await loadDeletedCreations();
             // First page only is saved (labels are personal data: per user, wiped on sign-out). Older pages load live.
             const out = await appCache.swr({
                 policy: POLICIES.library,

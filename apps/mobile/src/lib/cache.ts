@@ -43,6 +43,8 @@ export const POLICIES = {
     chatStars: { name: 'chat-stars', perUser: true, freshMs: 0, maxAgeMs: 365 * DAY },
     balance: { name: 'balance', perUser: true, freshMs: 0, maxAgeMs: DAY },
     library: { name: 'library', perUser: true, freshMs: 0, maxAgeMs: 7 * DAY },
+    // Ids of deleted creations, applied to the saved Library page when it is read; kept no longer than that page.
+    libraryDeleted: { name: 'library-deleted', perUser: true, freshMs: 0, maxAgeMs: 7 * DAY },
     // Starred creations (ADR-0156): job ids only, local, per account, wiped with the cache on sign-out.
     favourites: { name: 'favourites', perUser: true, freshMs: 0, maxAgeMs: 365 * DAY },
     // Set once this phone has met the account's favourites list (ADR-0340): the first time it adds its own stars to it,
