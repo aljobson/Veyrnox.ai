@@ -126,6 +126,8 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
     const [fileImport, setFileImport] = useState<{ status: 'idle' | 'waiting' | 'unavailable'; asset?: PickedEditorAsset }>({ status: 'idle' });
     // Simple view is the default: preview, short timeline and Add / AI Edit / More. "All editing tools" opens the full set.
     const [advanced, setAdvanced] = useState(startAdvanced); const [sheet, setSheet] = useState<SimpleSheetName | null>(null); const [panelOpen, setPanelOpen] = useState(false);
+    // The selection whose tool row the person closed with Cut; tapping any clip again makes a new selection and reopens it.
+    const [trayClosedFor, setTrayClosedFor] = useState<Selection | null>(null);
     const openedStartAdd = useRef(false);
     const [safeAreaGuideId, setSafeAreaGuideId] = useState<SafeAreaGuideId>('off');
     const session = useFullEditorSession({ projectId, jobId, cuts, onOwnerChange: () => guard.teardown(() => router.back()), onCopy: id => guard.teardown(() => router.replace({ pathname:
@@ -503,7 +505,8 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
     const openWorkflow = async (path: string) => { const saved = await save(); if (saved) router.push(path as never); };
     const openSimpleEditorTool = (next: SimpleSheetName) => {
         setTargetTrackId(null);
-        if (next !== 'ai') { setSheet(next); return; }
+        if (next === 'cut' && selection && (sheet === null || sheet === 'cut')) { setSheet(null); setTrayClosedFor(trayClosedFor === selection ? null : selection); return; }
+        if (next !== 'ai') { setSheet(current => current === next ? null : next); return; }
         setPlaying(false);
         setSheet(null);
         bestCut.launch();
@@ -629,7 +632,7 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
         { id: 'clip-ai', icon: 'sparkle', label: t('editorSimple.aiEdit'), onPress: () => { setPlaying(false); setAiAnnouncement(null); setSheet('ai'); } },
         { id: 'clip-transitions', icon: 'arrowsHorizontal', label: t('editor.transitions'), onPress: () => showPanel('transitions') },
         { id: 'delete', icon: 'close', label: t('editor.delete'), onPress: removeSelection },
-        { id: 'done', icon: 'check', label: t('editorSimple.done'), onPress: () => { setSelection(null); setSelections([]); setPanelOpen(false); } },
+        { id: 'done', icon: 'check', label: t('editorSimple.done'), onPress: () => { setSelection(null); setSelections([]); setPanelOpen(false); setSheet(null); } },
     ];
     const soundRows: SheetRow[] = [
         { id: 'new-audio-track', icon: 'plus', label: t('editorParity.newAudioTrack'), onPress: () => { setTargetTrackId(null); addTimelineTrack('audio'); } },
@@ -654,11 +657,13 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
         { id: 'video', icon: 'video', label: t('editorSimple.video'), disabled: libraryPending || replacing, onPress: () => setLibraryKind('video') },
         { id: 'all-layers', icon: 'squares', label: t('editorSimple.allLayers'), onPress: () => showPanel('media') },
     ];
-    const simpleDockTab: SimpleDockTab = sheet === 'ai' ? 'ai' : sheet === 'cut' ? 'cut'
+    const selectionTools = selection !== null && trayClosedFor !== selection;
+    const simpleDockTab: SimpleDockTab | null = sheet === 'ai' ? 'ai' : sheet === 'cut' ? 'cut'
         : sheet === 'sound' ? 'audio' : sheet === 'text' ? 'text' : sheet === 'layers' ? 'media'
-        : panelOpen && (tool === 'audio' || tool === 'text' || tool === 'media') ? tool : 'cut';
+        : panelOpen && (tool === 'audio' || tool === 'text' || tool === 'media') ? tool : selectionTools ? 'cut' : null;
     const simpleTrayRows = sheet === 'add' ? addRows : sheet === 'sound' ? soundRows : sheet === 'text' ? textRows : sheet === 'layers' ? layerRows
-        : sheet === 'cut' || sheet === null ? selection ? selectedCutRows : cutRows : null;
+        // The tool row waits for a tab tap; a selected clip shows its own tools straight away.
+        : sheet === 'cut' ? selection ? selectedCutRows : cutRows : sheet === null && selectionTools ? selectedCutRows : null;
     const openVoiceover = () => { setPlaying(false); setVoiceoverAt(clampFrame(frameStore.get())); setVoiceoverMessage(null); };
     const addFromTimeline = (kind: TrackKind, trackId: string) => {
         setPlaying(false);
@@ -716,7 +721,7 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
                 <Text numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.simpleSaveText}>{sync.saving ? t('editor.saving') : dirty ? t('projects.save') : t('editor.saved')}</Text>
             </Pressable> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={advanced ? t('editor.done') : t('editor.export')} onPress={advanced ? guard.done : openExport}
-                style={({ pressed }) => [styles.headerAction, !advanced && styles.simpleHeaderAction, pressed && styles.pressed]}>{advanced ? <Text maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.headerActionText}>{t('editor.done')}</Text> : <Icon name="arrowUp" size={28} tint={styles.headerActionText.color} />}</Pressable>
+                style={({ pressed }) => [styles.headerAction, !advanced && styles.simpleHeaderAction, pressed && styles.pressed]}><Text numberOfLines={1} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} style={styles.headerActionText}>{advanced ? t('editor.done') : t('editor.export')}</Text></Pressable>
         </View>
         {problem ? <StatusText key={placement} variant="inherit" accessibilityRole="alert" style={styles.problem}>{problem}</StatusText> : null}
         {fileImport.status !== 'idle' ? <View testID="editor-files-recovery" style={styles.workflowCard}>
@@ -827,12 +832,14 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
                     clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
                     onTrackPress={trackActions.pressTrack} onToggleTrackMute={toggleTrackMute} onAddToTrack={addFromTimeline} onViewport={setViewport} onSeek={value => { setPlaying(false);
                     setFrame(value); }} onSelect={selectClip} onApply={applyTimeline} />
-            </ScrollView> : <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb}
+            </ScrollView> : <ScrollView testID="editor-timeline-tracks" nestedScrollEnabled scrollEnabled={!timelineTouch} style={styles.simpleTracks} showsVerticalScrollIndicator>
+                <PlaybackTimeline waveforms={timelineWaveforms} clipThumb={clipThumb}
                 onGestureActive={(active: boolean) => { setTimelineTouch(active); returns.gestureActive(active); }} timeline={timeline} selections={selections} ppf={zoom} total={total}
                 frameStore={frameStore} playing={playing} snap={snap} ripple={advanced ? ripple : 'lane'} analysisMarks={tool === 'scenes' ? sceneMarks : []}
-                clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
+                centred onNewLayer={() => { setTargetTrackId(null); addTimelineTrack('video'); }} clipRanges={tool === 'clips' ? clipRows.map(row => ({ id: row.id, startFrame: row.startFrame, endFrame: row.endFrame, rank: row.rank, selected: row.ticked })) : []}
                 onTrackPress={trackActions.pressTrack} onToggleTrackMute={toggleTrackMute} onAddToTrack={addFromTimeline} onViewport={setViewport} onSeek={value => {
-                setPlaying(false); setFrame(value); }} onSelect={selectClip} onApply={applyTimeline} />}
+                setPlaying(false); setFrame(value); }} onSelect={selectClip} onApply={applyTimeline} />
+            </ScrollView>}
         </View>
         {advanced || panelOpen ? <EditorToolSheet inline={advanced} wide={advanced && budget.wideShort} minHeight={budget.wideShort ? undefined : budget.panelMin}
             rail={advanced ? <ToolRail tool={tool} setTool={setTool} /> : undefined}>

@@ -63,7 +63,7 @@ export function SimpleEditorSheet({ title, rows, onClose, describe = false, onDe
 // ByeCut-style editor dock. Each tab reuses a real Veyrnox editor panel; the dock stays visible
 // while a panel is open so switching tools never requires closing and reopening the sheet.
 export function SimpleEditorBar({ active, trayOpen = false, onOpen }: {
-    active: SimpleDockTab;
+    active: SimpleDockTab | null;
     trayOpen?: boolean;
     onOpen(sheet: SimpleSheetName): void;
 }) {
@@ -82,7 +82,7 @@ export function SimpleEditorBar({ active, trayOpen = false, onOpen }: {
             const filled = selected && item.id !== 'ai';
             return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={rawText(item.label)} accessibilityState={{ selected }} onPress={item.onPress}
                 style={({ pressed }) => [styles.barButton, item.id === 'ai' && styles.aiButton, filled && styles.barPrimary, pressed && styles.rowPressed]}>
-                <EditorToolIcon name={item.icon} size={24} active={selected} filled={filled} muted={!selected && item.id !== 'ai'} />
+                <EditorToolIcon name={item.icon} size={20} active={selected} filled={filled} muted={!selected && item.id !== 'ai'} />
                 <Text style={[styles.barLabel, item.id === 'ai' && styles.aiLabel, selected && !filled && styles.activeInk, filled && styles.filledInk]}>{item.label}</Text>
             </Pressable>;
         })}
@@ -100,7 +100,7 @@ export function SimpleEditorTray({ rows }: { rows: readonly SheetRow[] }) {
         <ScrollView ref={scroll} testID="simple-editor-tool-tray" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trayContent}>
             {rows.map((row) => <Pressable key={row.id} accessibilityRole="button" accessibilityLabel={rawText(row.label)} accessibilityState={{ disabled: !!row.disabled }}
                 disabled={row.disabled} onPress={row.onPress} style={({ pressed }) => [styles.trayButton, row.disabled && styles.rowDisabled, pressed && styles.rowPressed]}>
-                <View style={styles.trayIcon}><EditorToolIcon name={row.icon} size={24} /></View>
+                <View style={styles.trayIcon}><EditorToolIcon name={row.icon} size={20} /></View>
                 <Text numberOfLines={2} style={styles.trayLabel}>{row.label}</Text>
             </Pressable>)}
         </ScrollView>
@@ -121,18 +121,18 @@ const styles = StyleSheet.create({
     rowLabel: { color: colors.text, fontSize: 16, fontWeight: '700' },
     rowHint: { color: colors.muted, fontSize: 12, marginTop: 2 },
     bar: { flexShrink: 0, flexDirection: 'row', gap: 5, paddingHorizontal: 8, paddingTop: 6, paddingBottom: 5, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#29292c', backgroundColor: '#171719' },
-    barButton: { flex: 1, minWidth: 0, minHeight: 54, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14, borderWidth: 1, borderColor: 'transparent', backgroundColor: 'transparent' },
+    barButton: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 14, borderWidth: 1, borderColor: 'transparent', backgroundColor: 'transparent' },
     aiButton: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
     aiLabel: { color: '#f1f1f2' },
     barPrimary: { borderColor: colors.accent, backgroundColor: colors.accent },
-    barLabel: { color: '#a0a0a7', fontSize: 12, fontWeight: '800' },
+    barLabel: { color: '#a0a0a7', fontSize: 12, fontWeight: '700' },
     activeInk: { color: colors.accent },
     filledInk: { color: colors.accentInk },
     mutedInk: { color: '#a0a0a7' },
     fallbackIcon: { color: '#f1f1f2', fontSize: 22, lineHeight: 26, fontWeight: '800', textAlign: 'center' },
     tray: { flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, borderColor: '#2b2b2e', backgroundColor: '#1a1a1c' },
-    trayContent: { minWidth: '100%', paddingHorizontal: 12, paddingTop: 9, gap: 8 },
-    trayButton: { width: 82, minHeight: 58, alignItems: 'center', justifyContent: 'flex-start', gap: 3, paddingHorizontal: 3 },
-    trayIcon: { height: 26, alignItems: 'center', justifyContent: 'center' },
+    trayContent: { minWidth: '100%', paddingHorizontal: 8, paddingTop: 6, gap: 4 },
+    trayButton: { width: 80, minHeight: 48, alignItems: 'center', justifyContent: 'flex-start', gap: 3, paddingHorizontal: 3 },
+    trayIcon: { height: 22, alignItems: 'center', justifyContent: 'center' },
     trayLabel: { color: '#f1f1f2', fontSize: 12, lineHeight: 15, fontWeight: '600', textAlign: 'center' },
 });
