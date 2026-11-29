@@ -12,6 +12,12 @@ globalThis.localStorage = {
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: k => store.delete(k),
 };
+const tab = new Map(); // the PKCE verifier; not a global on every Node version
+globalThis.sessionStorage = {
+  getItem: k => (tab.has(k) ? tab.get(k) : null),
+  setItem: (k, v) => tab.set(k, String(v)),
+  removeItem: k => tab.delete(k),
+};
 globalThis.window = { location: { origin: 'https://veyrnox.test' }, addEventListener() {}, removeEventListener() {} };
 const calls = [];
 globalThis.fetch = async (url, init) => {
