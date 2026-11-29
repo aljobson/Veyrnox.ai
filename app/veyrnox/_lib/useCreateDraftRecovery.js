@@ -39,6 +39,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     if (previousActor.current && previousActor.current !== actor) latest.current.reset();
     previousActor.current = actor;
     const restore = async () => {
+      const recoverySince = Date.now();
       // Check before either draft: an older hidden tab must yield to the visible callback destination.
       let handover = firstRun && !incoming.current ? readFirstRunHandover(deviceStorage(), actor) : null;
       let superseded = false;
@@ -78,6 +79,24 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       }
       // ADR-0380: words written before sign-up are the newer intent, so they replace this tab's and the account's draft.
       if (handover) saved = cleanCreateDraft({ modelId: handover.modelId, goal: handover.kind, prompt: handover.prompt });
+      if (saved) setStatus('Restoring this tab’s draft…');
+      let sources = saved ? await reopenDraftSources(saved.sources, gatewayFetch) : null;
+      if (cancelled || actorSnapshot() !== actor) return;
+      // Check after the last await, in the same synchronous run as apply and its marker.
+      const lostHandover = handover && wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, recoverySince);
+      if (lostHandover) {
+        handover = null;
+        supersededAccounts.set(actor, null);
+        try { sessionStorage.removeItem(`${CREATE_DRAFT_STORAGE}:${actor}`); } catch { /* Storage disabled. */ }
+        // The earlier account response may predate the winning window's edits.
+        remoteOk.current = false;
+        const remote = await fetchLibrarySync();
+        if (cancelled || actorSnapshot() !== actor) return;
+        remoteOk.current = remote.kind === 'ok';
+        saved = !incoming.current && !wanted && remote.kind === 'ok' ? fromSharedDraft(remote.draft) : null;
+        sources = saved ? await reopenDraftSources(saved.sources, gatewayFetch) : null;
+        if (cancelled || actorSnapshot() !== actor) return;
+      }
       if (!saved) {
         if (!cancelled) {
           if (supersededAccounts.has(actor)) supersededAccounts.set(actor, latest.current.draft.prompt);
@@ -85,10 +104,8 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         }
         return;
       }
-      setStatus('Restoring this tab’s draft…');
-      const { restored, failed } = await reopenDraftSources(saved.sources, gatewayFetch);
-      if (cancelled || actorSnapshot() !== actor) return;
-      const recovered = restoringRetry ? { ...saved, ...latest.current.draft } : saved;
+      const { restored, failed } = sources;
+      const recovered = restoringRetry && !lostHandover ? { ...saved, ...latest.current.draft } : saved;
       latest.current.apply(recovered, restored);
       if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       if (handover) markFirstRunHandoverApplied(deviceStorage(), actor); // Read once: gone only after the form holds it.

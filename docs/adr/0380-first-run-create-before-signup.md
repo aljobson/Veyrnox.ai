@@ -91,7 +91,11 @@ turned on and compare after. Reading production for it needs the owner's word.
 - A hidden tab waits until visible. Only a same-account application marker newer than its wait (id and time, cleared on sign-out)
   proves supersession; otherwise normal draft recovery and account writes continue. With evidence, this tab
   drops its own older draft and blocks account writes while its prompt matches recovery, including through settings changes.
-  Editing that prompt releases only that account's block, including for a later clear. Two visible windows side by side can still race.
+  Editing that prompt releases only that account's block, including for a later clear. A visible window checks for a
+  same-account application marker newer than its recovery after its last await, in the same synchronous run as applying
+  and marking the handover. If superseded, it drops its tab draft, reads the account draft afresh (without applying it
+  when the link names a model), and blocks account writes until the prompt changes. localStorage is not a lock;
+  a near-simultaneous apply in the same instant is not covered.
 - A page where an account has expired or signed out keeps the earlier studio until it is reloaded.
 - With the hard paywall on (ADR-0314) a new account meets it before Create renders, so before the restored text is
   shown. The handover waits. Decide whether that is acceptable before turning either switch on.

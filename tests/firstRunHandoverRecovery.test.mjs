@@ -24,15 +24,16 @@ function setup(t, { hidden = false, handover = true, enabled = true, incoming = 
     t.after(() => { if (before) Object.defineProperty(globalThis, key, before); else delete globalThis[key]; });
   }
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: NOW });
-  let actor = 'alice', draft = old, token = async () => 'fresh';
+  let actor = 'alice', draft = old, token = async () => 'fresh', reopen = recovery.reopenDraftSources;
   let remote = { kind: 'ok', draft: recovery.toSharedDraft({ ...old, prompt: 'Account words' }) };
   if (handover) handovers.writeFirstRunHandover(device, words);
   recovery.writeCreateDraft(tab, actor, old);
   const { default: useRecovery } = h.load('app/veyrnox/_lib/useCreateDraftRecovery.js', {
     '../../lib/authClient': { getStoredUserId: () => actor, onSessionChange() {}, getFreshAccessToken: () => { events.push('token'); return token(); } },
-    '../../../lib/createDraftRecovery': { ...recovery, readCreateDraft: (...args) => { events.push('tab'); return recovery.readCreateDraft(...args); } },
+    '../../../lib/createDraftRecovery': { ...recovery, readCreateDraft: (...args) => { events.push('tab'); return recovery.readCreateDraft(...args); },
+      reopenDraftSources: (...args) => reopen(...args) },
     '../../../lib/firstRunHandover.js': { ...handovers, readFirstRunHandover: (...args) => { events.push('handover'); return handovers.readFirstRunHandover(...args); } },
-    './librarySync': { fetchLibrarySync: async () => { events.push('fetch'); return remote; },
+    './librarySync': { fetchLibrarySync: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; },
       pushDraft: async value => { events.push(['PUT', value.prompt]); }, clearRemoteDraft: async () => { events.push('DELETE'); } },
     './gateway': { gatewayFetch() { throw Error('no sources expected'); } },
     '../../../lib/publicModelIds.js': { internalModelId: x => x },
@@ -41,6 +42,7 @@ function setup(t, { hidden = false, handover = true, enabled = true, incoming = 
   const props = { incoming: { current: incoming }, apply: value => { events.push(['apply', value.prompt]); draft = value; }, reset() {} };
   const render = () => h.render(useRecovery, { ...props, draft });
   return { h, events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
+    currentDraft: () => draft, reopen: value => { reopen = value; },
     consume() { t.mock.timers.tick(1); handovers.markFirstRunHandoverApplied(device, actor); },
     token: value => { token = value; }, remote: value => { remote = value; }, hidden() { doc.visibilityState = 'hidden'; },
     visible() { doc.visibilityState = 'visible'; for (const fn of [...listeners]) fn(); } };
@@ -262,3 +264,89 @@ test('without a handover, with flag off, or with an incoming draft, no fresh-tok
     });
   }
 });
+
+
+function deferred() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+const newer = recovery.cleanCreateDraft({ ...old, prompt: 'Window A edited these words', duration: '10s', aspect: '9:16', seed: '42' });
+const account = draft => ({ kind: 'ok', draft: recovery.toSharedDraft(draft) });
+
+for (const wait of ['account read', 'token', 'source reopening']) {
+  for (const outcome of ['fresh draft', 'unavailable', 'another model', 'retry defaults']) {
+    test(`visible window loses during ${wait}: ${outcome}`, async t => {
+      const s = setup(t);
+      const pending = deferred(), fresh = deferred();
+      const defaults = recovery.cleanCreateDraft({ ...old, prompt: null });
+      s.draft(defaults);
+      if (outcome === 'another model') location.search = '?model=other';
+      if (outcome === 'retry defaults') {
+        // Start a second recovery while the first is still waiting for its token.
+        s.token(() => new Promise(() => {}));
+        s.render(); await flush();
+        s.render().retry();
+      }
+      let reads = 0;
+      const stale = account({ ...old, prompt: 'Account words before A saved' });
+      s.remote(() => ++reads === 1 ? (wait === 'account read' ? pending.promise : stale) : fresh.promise);
+      if (wait === 'token') s.token(() => pending.promise);
+      else s.token(async () => 'fresh');
+      if (wait === 'source reopening') {
+        let reopens = 0;
+        s.reopen((...args) => ++reopens === 1 ? pending.promise : recovery.reopenDraftSources(...args));
+      }
+      s.render(); await flush();
+      assert.equal(s.render().restoring, true);
+      assert.equal(reads, wait === 'token' ? 0 : 1);
+      s.consume(); // Window A applied, then saved its newer prompt while B was waiting.
+      const marker = s.device.getItem(APPLIED_STORAGE);
+      pending.resolve(wait === 'account read' ? stale : wait === 'token' ? 'fresh' : { restored: {}, failed: [] });
+      await flush();
+      assert.equal(reads, 2, 'must request a fresh account copy after losing the race');
+      assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), null, 'discard B’s session draft');
+      assert.deepEqual(s.events.filter(e => Array.isArray(e) && e[0] === 'apply'), [], 'never apply cached handover or stale account words');
+      assert.equal(s.render().restoring, true, 'wait for the fresh read');
+      t.mock.timers.tick(2000);
+      assert.deepEqual(writes(s), []);
+      fresh.resolve(outcome === 'unavailable' ? { kind: 'unavailable' } : account(newer));
+      await flush();
+      const restores = !['unavailable', 'another model'].includes(outcome);
+      assert.deepEqual(s.events.filter(e => Array.isArray(e) && e[0] === 'apply'), restores ? [['apply', newer.prompt]] : []);
+      assert.deepEqual(s.currentDraft(), restores ? newer : defaults, 'untouched form defaults must not overwrite recovery');
+      assert.equal(s.render().restoring, false);
+      assert.equal(s.device.getItem(APPLIED_STORAGE), marker, 'B must not mark another application');
+      t.mock.timers.tick(2000);
+      assert.deepEqual(writes(s), [], 'recovery must neither PUT nor DELETE');
+      s.draft({ ...s.currentDraft(), aspect: '1:1', count: 2 });
+      s.render(); t.mock.timers.tick(2000);
+      assert.deepEqual(writes(s), [], 'settings do not release the write block');
+      if (outcome !== 'unavailable') {
+        s.draft({ ...s.currentDraft(), prompt: 'B now edits' });
+        s.render(); t.mock.timers.tick(1500);
+        assert.deepEqual(writes(s), [['PUT', 'B now edits']]);
+      }
+    });
+  }
+}
+
+for (const reason of ['expired', 'cleared']) {
+  test(`visible cached handover ${reason} without an applied marker retains normal behavior`, async t => {
+    const s = setup(t);
+    const pending = deferred();
+    if (reason === 'expired') handovers.writeFirstRunHandover(s.device, words, NOW - 86400000 + 1);
+    s.token(() => pending.promise);
+    s.render(); await flush();
+    t.mock.timers.tick(2);
+    if (reason === 'cleared') handovers.clearFirstRunHandover(s.device);
+    assert.equal(handovers.readFirstRunHandover(s.device, 'alice'), null);
+    pending.resolve('fresh'); await flush();
+    assert.deepEqual(s.events.filter(e => Array.isArray(e) && e[0] === 'apply'), [['apply', words.prompt]]);
+    assert.equal(s.render().restoring, false);
+    t.mock.timers.tick(1500);
+    assert.deepEqual(writes(s), [['PUT', words.prompt]]);
+    assert.equal(s.events.filter(e => e === 'fetch').length, 1);
+  });
+}
