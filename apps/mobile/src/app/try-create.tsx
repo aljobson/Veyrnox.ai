@@ -55,7 +55,8 @@ function SignedOutCreate() {
         return () => { alive = false; };
     }, []);
 
-    const model = models ? keptModel ? models.find(m => m.id === keptModel && starterModel([m], kind)) ?? null : starterModel(models, kind) : null;
+    // A kept model that has since been withdrawn gives way to the current starter; its name and price are on screen.
+    const model = models ? models.find(m => m.id === keptModel && starterModel([m], kind)) ?? starterModel(models, kind) : null;
     const prompt = typed[kind] ?? (kind === 'video' ? t('create.firstGoal.example.video') : t('create.firstGoal.example.image'));
     const max = Math.min(model ? textInput(model)?.max ?? GENERATION_PROMPT_MAX : GENERATION_PROMPT_MAX, GENERATION_PROMPT_MAX);
     // The same figure the signed-in form opens with: the catalog price at the model's first length.

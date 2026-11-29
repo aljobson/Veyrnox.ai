@@ -1,4 +1,4 @@
-import type { ApiClient } from '../src/lib/api';
+import { ApiError, type ApiClient } from '../src/lib/api';
 import { clearRemoteDraft, fetchLibrarySync, fromSharedDraft, pushDraft, pushFavourite, reconcileFavourites, toSharedDraft } from '../src/lib/librarySync';
 import { clearDraft, loadDraft, saveDraft } from '../src/lib/createDraftStore';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
@@ -32,7 +32,7 @@ describe('shared draft', () => {
 
 describe('account requests', () => {
     test('a failing or refused server is "unavailable" and never throws', async () => {
-        expect(await fetchLibrarySync(off())).toEqual({ kind: 'unavailable' });
+        expect(await fetchLibrarySync(off())).toEqual({ kind: 'unavailable', off: true });
         expect(await pushFavourite(off(), A, true)).toBe(false);
         expect(await pushDraft(off(), toSharedDraft(local)!)).toBe(false);
         expect(await clearRemoteDraft(off())).toBe(false);
@@ -111,4 +111,10 @@ describe('create draft store with the account copy', () => {
         expect(a.calls).toHaveLength(1);
         expect(await loadDraft('veo-3', cache, 'u1')).toBeNull();
     });
+});
+
+test('a server with sync switched off is told apart from one that could not be reached', async () => {
+    const failing = (error: unknown) => ({ request: async () => { throw error; } }) as never;
+    expect(await fetchLibrarySync(failing(new ApiError(404, 'not_found')))).toEqual({ kind: 'unavailable', off: true });
+    expect(await fetchLibrarySync(failing(new ApiError(0, 'network')))).toEqual({ kind: 'unavailable' });
 });

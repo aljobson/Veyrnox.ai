@@ -107,3 +107,31 @@ test('restoring an arrival connects the account copy, so a discard on a fresh la
     await clearDraft(undefined, 'A', api as never, current);
     expect(api.request).toHaveBeenCalledWith('/api/v1/library-sync/draft', expect.objectContaining({ method: 'DELETE' }));
 });
+
+const copy = (path: string, init?: { method?: string }) => init?.method === 'PUT';
+const kept = () => pendingSignupDraft('A', words.modelId, current);
+
+test('the account copy gets the arrival before the record is let go', async () => {
+    jest.mocked(fetchLibrarySync).mockResolvedValue(synced());
+    const order: string[] = [];
+    const client = { request: jest.fn(async (path: string, init?: { method?: string }) => { if (copy(path, init)) order.push((await kept()) ? 'push-with-record' : 'push-after-removal'); return {}; }) };
+    await restoreSignupDraft(words.modelId, 'A', current, undefined, client as never);
+    expect(order).toEqual(['push-with-record']);
+    expect(await kept()).toBeNull();
+});
+
+test.each(['push fails', 'account unreachable'] as const)('when the %s the arrival stays, through the autosave too, until the words change', async failure => {
+    jest.mocked(fetchLibrarySync).mockResolvedValue(failure === 'push fails' ? synced() : ({ kind: 'unavailable' } as never));
+    const client = { request: jest.fn(async () => { throw new Error('offline'); }) };
+    const shown = (await restoreSignupDraft(words.modelId, 'A', current, undefined, client as never))!;
+    await saveDraft(shown, undefined, 'A', client as never, current, true);
+    expect(await kept()).toEqual(words);
+    await saveDraft({ ...shown, prompt: 'Newer words' }, undefined, 'A', client as never, current, true);
+    expect(await kept()).toBeNull();
+});
+
+test('with library sync switched off the record is let go once the phone has the words', async () => {
+    jest.mocked(fetchLibrarySync).mockResolvedValue({ kind: 'unavailable', off: true } as never);
+    await restoreSignupDraft(words.modelId, 'A', current, undefined, api as never);
+    expect(await kept()).toBeNull();
+});

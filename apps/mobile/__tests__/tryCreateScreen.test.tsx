@@ -133,13 +133,14 @@ test.each([['with the switch off', false, 'signedOut'], ['when signed in', true,
     expect(fetchCatalog).not.toHaveBeenCalled();
 });
 
-test('a kept model that is no longer available is not silently replaced', async () => {
-    jest.mocked(readSignupDraft).mockResolvedValue({ kind: 'image', modelId: 'removed-model', prompt: 'Keep these words' });
+test('a kept model that is no longer available gives way to the current starter, named and priced', async () => {
+    jest.mocked(readSignupDraft).mockResolvedValue({ kind: 'image', modelId: 'withdrawn-model', prompt: 'Kept words' });
     await mount();
-    expect(field().props.value).toBe('Keep these words');
-    expect(hasText(t('tryCreate.unavailable'))).toBe(true);
-    const button = all().find(n => n.props.accessibilityLabel === t('tryCreate.generate'))!;
-    expect(button.props.accessibilityState.disabled).toBe(true);
+    expect(field().props.value).toBe('Kept words');
+    expect(hasText(image.name)).toBe(true);
+    expect(hasText(price(3))).toBe(true);
+    await press(t('tryCreate.generate'));
+    expect(writeSignupDraft).toHaveBeenCalledWith({ kind: 'image', modelId: image.id, prompt: 'Kept words' });
 });
 
 test('errors are announced on iOS and the error text is a live alert', async () => {

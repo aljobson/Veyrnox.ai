@@ -29,7 +29,8 @@ export interface SharedDraft {
 
 export type LibrarySync =
     | { readonly kind: 'ok'; readonly favourites: string[]; readonly draft: unknown; readonly draftUpdatedAt: number | null }
-    | { readonly kind: 'unavailable' };
+    // `off`: the server has sync switched off, so there is no account copy that could come back later.
+    | { readonly kind: 'unavailable'; readonly off?: true };
 
 export function toSharedDraft(draft: CreateDraft): SharedDraft | null {
     if (draftIsEmpty(draft)) return null;
@@ -52,8 +53,8 @@ export async function fetchLibrarySync(api: Requester): Promise<LibrarySync> {
         const favourites = Array.isArray(body.favourites) ? body.favourites.filter((id): id is string => typeof id === 'string' && UUID.test(id)).slice(0, MAX_FAVOURITES) : [];
         const at = typeof body.draft_updated_at === 'string' ? Date.parse(body.draft_updated_at) : NaN;
         return { kind: 'ok', favourites, draft: isObject(body.draft) ? body.draft : null, draftUpdatedAt: Number.isFinite(at) ? at : null };
-    } catch {
-        return { kind: 'unavailable' };
+    } catch (error) {
+        return isObject(error) && error.status === 404 ? { kind: 'unavailable', off: true } : { kind: 'unavailable' };
     }
 }
 
