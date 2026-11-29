@@ -22,3 +22,8 @@ test('the switch renders the voice options from the live catalog with translated
   assert.match(nav, /visibleStudios\(VOICE_TYPES, models, live\)/);
   assert.match(nav, /t\(`app\.audio\.\$\{type\.key\}\.title`\)/);
 });
+
+test('the static fallback never shows a voice option', () => {
+  // useCatalog keeps tokens.js while loading and when /api/catalog fails; it still lists a dubbing model.
+  assert.deepEqual(visibleStudios(VOICE_TYPES, [{ id: 'qwen3-tts' }, { id: 'kling-avatar-v2' }], false), []);
+});
