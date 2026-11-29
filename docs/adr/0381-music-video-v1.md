@@ -1,0 +1,140 @@
+# ADR-0381: Music video version 1, one quote and one press, each shot refunds on its own
+
+Status: Proposed. Not approved to build. Nothing here is implemented.
+Date: 2026-11-29
+Related: ADR-0029 (composite jobs), ADR-0261 (server render), ADR-0374 (paid request retries), ADR-0376 (Crun Suno), ADR-0379 (one track per quote), [design brief](../design/video-music-plan.md).
+
+## Context
+
+On 2026-11-29 the owner accepted five decisions for a first music video: Veyrnox songs only, up to 30 seconds, no performer photo and no lip sync, one quote and one press, and each shot refunds on its own if it fails. A video is several paid supplier calls. Price, supplier terms and a charging design had to exist before any build.
+
+## Release gate: the song supplier's terms do not clear this
+
+Read on 2026-11-29 from the public pages, signed out. This is a reading of published text, not legal advice.
+
+| Source | What it says | What it does not say |
+|---|---|---|
+| Crun, [Terms of Service](https://crun.ai/terms-of-service), last updated 2026-10-08 | 4.1: the user keeps rights in content they generate. 6.2: credits may be used for generating images and videos. | Nothing on music, Suno, commercial use, publishing, sync to video, or resale of output. Its [Suno API page](https://crun.ai/models/suno-api) and [content policy](https://crun.ai/content-policy) showed no licence wording either. |
+| Suno, [Terms of Service](https://suno.com/terms), effective 2026-09-03 | Governs people using Suno's own service. Bars commercial use of Output, including publishing and derivative works, except as the terms allow. Commercial use needs a paid-tier account and a Download through Suno's approved channel; other ways of getting a copy are prohibited. Paid-tier subscribers are assigned Suno's rights in their Output. | Any grant to a customer of a reseller's reseller. Neither Veyrnox nor our user holds the Suno account. |
+| kie.ai (probable upstream), [Terms of Use](https://kie.ai/terms-of-use), last updated 2026-10-26 | Users keep ownership of content they upload or submit. | Nothing on music, Suno, generated output, commercial use or publishing. |
+| fal, [Terms of Service](https://fal.ai/legal/terms-of-service), last updated 2026-09-08 (standby route) | Output must be used lawfully and without infringing; third-party model terms may also apply (section 14). The [ace-step model page](https://fal.ai/models/fal-ai/ace-step) is labelled for commercial use. | An express assignment of output to the customer was not found. The ACE-Step model licence was not read. |
+
+The chain for a Crun song: Veyrnox, Crun, what the 2026-11-23 probe suggests is kie.ai (audio came from `audiostream.kie.ai`), then Suno. No published document in that chain was found that lets our user put the song in a published video. Crun's written answer, a precondition in `docs/runbooks/crun-suno-music-activation.md`, was recorded as still pending at the 2026-11-23 activation and is not in the repository.
+
+**Therefore:** version 1 does not ship with Crun Suno songs until Crun (or Suno) confirms in writing that the output may be synced into video and published, and by whom. The same gap applies to songs already sold and to song publication today, which is wider than this ADR (open decision 1).
+
+## Decision
+
+### Scope
+
+1. **Song.** The caller's own stored Veyrnox song version, from a song-create offer (`ace-step`, `ace-step-1.5`), `operation = 'generation'` only, made without an uploaded source, a recorded voice or a custom voice profile. Covers, mashups, samples and mixdowns are excluded because their lineage can contain uploads. The server checks this and the serving supplier from our rows, never from the client.
+2. **Length.** The user picks a part of 5 to 30 seconds.
+3. **No performer photo, no lip sync, no start images, no uploads.** Shots are text to video.
+4. **Format.** 9:16 or 16:9, 720p.
+5. **No text burned into the video.** Lyric lines only pre-fill shot descriptions, which the user can edit.
+6. **No paid call before the press.** The storyboard is built from the chosen look and the lyric lines by fixed templates, not by a language model.
+7. **Off by default** behind `musicVideo` in `APP_RUNTIME_FLAGS` (the Worker is at its binding cap).
+
+### Shots
+
+Recommended: `veo-3.1-lite-kie`, 5 Credits for one 8 second clip. Shots run `ceil(seconds / 8)`; the last is trimmed in the join and costs the same. Its own audio is muted. Picture quality for this use has not been judged: the owner should see samples first (a paid call, not made here).
+
+### Price
+
+Values are the end state of replaying every migration on `main` at `3347eee3b` into a throwaway local database. Production was not read. All files are in `packages/db/schema/supabase/`.
+
+| Row | Credits | Recorded supplier cost | Last set by |
+|---|---|---|---|
+| `veo-3.1-lite-kie` (8 s) | 5 | $0.0728 | `0380_veo_lite_crun_price.sql` |
+| `veo-3.1-fast-kie` (8 s) | 9 | $0.1456 | `0386_crun_veo_fast_first.sql` |
+| `kling-2.6-pro-kie` (5 s) | 18 | $0.2670 | `0584_kling_26_crun_first_again.sql` |
+| `seedance-2.0-fast` (5 s) | 19 | $0.3246 | `0387_crun_seedance_fast_first.sql` |
+| `kling-3.0-standard-i2v` (5 s) | 24 | $0.3398 | `0558_kling_standard_crun_first_active.sql` |
+| `flux-2-pro` (still) | 2 | $0.0243 | `0581_crun_first_flux_avatar.sql` |
+| `editor-server-render` (join) | 10 flat | $0.01 per rate unit | flat 10 from `0547_editor_flat_10_credits.sql`, rates from `0617_editor_render_4k60.sql` |
+| `clip-edit` (per unit) | 2 | $0.0010 | `0545_one_credit_models_now_two.sql` |
+| `ace-step` (the song, bought earlier) | 4 | $0.0536 | `0621_reactivate_verified_music_offer.sql` |
+
+Whole video, shots plus the 10 Credit join, song not included:
+
+| Shot model | 15 s | 30 s |
+|---|---|---|
+| **Veo 3.1 Lite (recommended)** | 2 shots, **20** | 4 shots, **30** |
+| Veo 3.1 Fast | 2 shots, 28 | 4 shots, 46 |
+| Kling 2.6 Pro | 3 shots, 64 | 6 shots, 118 |
+| Seedance 2.0 Fast | 3 shots, 67 | 6 shots, 124 |
+| Kling 3.0 Standard with a Flux still per shot (not version 1) | 3 shots, 88 | 6 shots, 166 |
+
+For Veo Lite, recorded supplier cost is about $0.17 for 15 s and $0.31 for 30 s, against $0.66 and $0.99 at the $0.033 reference Credit. These are catalog figures, not invoices. One exception: the Veo Lite standby route (kie) costs $0.15 a shot, over the 50% floor for 5 Credits ($0.0898), so version 1 either does not fail over to it or the owner accepts that (open decision 5).
+
+The app computes no price. A quote RPC reads the catalog rows in SQL, stores each line and the total, and the receipt shows those lines.
+
+### Ledger design
+
+A music video is **one request that owns several ordinary jobs**: one per shot and one for the join.
+
+This departs from ADR-0029 (one debit, all-or-nothing refund) on purpose. Per-shot refunds cannot be done on one job: the ledger allows one refund per job (`ledger_entries_one_refund_per_job`) and `ledger_refund` locks and closes the job. Separate jobs use `ledger_debit` and `ledger_refund` unchanged, as the two-candidate song pair did before ADR-0379.
+
+- **Tables** (RLS forced, service-role only, classified in `scripts/test-account-deletion.mjs`): `music_video_quotes` (song version, part, look, shots, line prices, total, expiry), `music_video_requests` (quote, `UNIQUE (user_id, idempotency_key)`, status, join job), `music_video_shots` (request, ordinal, job).
+- **One press, one transaction** (`music_video_submit`): lock the user, return the existing request on replay, refuse a changed price (`PRICE_CHANGED`), a Frozen account, an ineligible song or too many open requests, take one generation rate-limit slot for the whole press, then `ledger_debit` once per shot and once for the join, with keys derived from the request. Any refused debit raises and rolls all of them back. The user is never partly charged.
+- **Dispatch** is durable and fenced, as `crun_dispatch` is: the payload is frozen in the debit transaction, a paid submit is never retried, and an unknown outcome is held for an operator. Provider spend limits apply per shot.
+- **A shot fails** (refusal, supplier failure, or never sent by its deadline): `ledger_refund` that job only. A task the supplier accepted is not refunded because time passed.
+- **The join** starts only when every shot is stored. Its job waits in `DEBITED`, so `sweep_stuck_jobs` (15 minutes today) must skip it while shots are open, and a request deadline refunds it. A busy render service delays; it does not fail.
+- **If any shot ends refunded:** the join is not run and its job is refunded. Stored shots stay in Library and stay charged. The user can redo the missing shot: a new quote for the missing shot plus a new join, reusing stored shots. Nothing is redone or charged automatically.
+- **The join fails** (render failure or timeout): refund the join only. Shots stay. A new join is a new quote.
+- **A shot the user dislikes** but that succeeded: redo is a new paid shot and a new join. No refund.
+- **Cancel:** unsent jobs are refunded; accepted supplier tasks are not.
+- **Retries from the client** follow ADR-0374: one idempotency key belongs to one request body until its outcome is known.
+- **Deletion:** `delete_user_job` refuses a song or shot job that an open request uses.
+- Free and Subscription Credits follow the existing bucket rules per job. No free allowance. `reconcile_balances()`, `reconcile_free_credits()` and `reconcile_subscription_credits()` need no change and must return zero rows.
+
+Tests required before the flag: all-or-nothing admission, replay, one shot failing, join failing, cancel during dispatch, a sweep running while the join waits, and price change between quote and press, all against a real Postgres.
+
+### Moderation
+
+- **Text in** (look, every shot description, lyric lines used): screened before any debit; a refusal charges nothing and names the shot. Recommended: OpenAI's moderation endpoint, already used for image scans, failing closed. Sending prompt text there is a new use that needs a privacy page check.
+- **Shots out:** the supplier's own filter applies; its refusal is the typed `provider_moderation` and refunds that shot. Our `content_scans` queue takes images only (`0289_content_scans.sql`), so **no Veyrnox scan sees a video**. This matches other video generation today. Version 1 results are private to the user; no publish or share action is added by this feature.
+- **Lyrics:** not drawn on screen in version 1. Burned-in lyrics need their own text screening and review.
+- **Real people:** no photo input, but a description can name a person. The acceptable use policy, supplier filter, reports and holds apply. The result and its shots honour holds like any Asset.
+
+### Joining shots to the song
+
+| | Browser | Server (ADR-0261) |
+|---|---|---|
+| Cost | No render charge | 10 Credits, flat |
+| Phones | Weak; the app must stay open; mobile needs native work | Same result on web and mobile |
+| Leave and come back | No | Yes |
+| One press | The user must return to finish | Yes |
+
+**Recommended: server.** The repository's production config has `serverRender` on since the ADR-0261 amendment of 16 November 2026; the design brief's "production flag off" is out of date. The live Worker was not checked. `clip-edit` is not used: its audio input places a soundtrack in the output but does not pick a part of the song.
+
+Needed before build, none verified: a render with four muted 8 second clips and a trimmed part of an MP3 song through the translator; a service path that attaches the document to the already-debited join job without a second debit (`admit_server_render` debits itself); queue behaviour with one render at a time. ADR-0261 also lists Concat's AGPL licence as undecided; its amendment opening export does not record a legal read.
+
+## Consequences
+
+- A 30 second video shows up to five debit lines (four shots and the join) and any refunds separately. The receipt and Library must group them.
+- A failed shot can leave a user paying for clips and no finished video until they redo it.
+- Shots with no shared start image may not look like one video.
+- More supplier calls per press means more partial failures than any current product.
+
+## Alternatives rejected
+
+| Option | Why not |
+|---|---|
+| One job, partial refunds | Changes `ledger_refund` and a ledger uniqueness rule |
+| ADR-0029 all-or-nothing | Contradicts the accepted per-shot refund |
+| Debit the join after the shots | A second charge after one press, and the balance may be gone |
+| Start image per shot | Roughly three to five times the price; not needed to prove the flow |
+
+## Open owner decisions
+
+1. **Rights (blocks release).** Get Crun's written answer, including the upstream Suno licence. Until then: do not release (recommended), or limit to songs our rows show fal made. The fal route's own model licence also needs reading. Separately, decide whether existing Suno song publication should continue while the answer is pending.
+2. Shot model: Veo 3.1 Lite at 20 / 30 Credits (recommended), after seeing samples.
+3. A failed shot: stop and offer a redo (recommended), or assemble anyway by lengthening the other shots.
+4. A user who gets clips but no video: shots stay charged (recommended, they were delivered).
+5. Veo Lite standby route: no failover (recommended), or accept the thinner margin.
+6. Text screening provider and the privacy wording for it.
+7. Shot outputs with no video scan: accept for private results (recommended), or add frame scanning first.
+8. Join on the server at 10 Credits (recommended), and whether Concat's licence question must be closed first.
+
+Accepting this ADR approves the design. It does not turn anything on or approve paid test calls.
