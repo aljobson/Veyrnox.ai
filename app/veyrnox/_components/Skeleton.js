@@ -3,7 +3,7 @@
 // rule in app/globals.css switches off. `label` is what a screen reader hears.
 export function Skeleton({ label, className, children }) {
   return (
-    <div role="status" aria-busy="true" className={className}>
+    <div role="status" className={className}>
       <span className="sr-only">{label}</span>
       <div aria-hidden="true">{children}</div>
     </div>
