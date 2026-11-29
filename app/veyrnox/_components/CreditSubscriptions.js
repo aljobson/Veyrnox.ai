@@ -22,6 +22,17 @@ import {
 } from '../_lib/creditSubscriptionUi';
 import { isRecommendedPlan, subscriptionSavingPercent, yearlySaving, saleablePlans, ownedSubscriptionInterval } from '../_lib/subscriptionPlans';
 import { VeyCardPeek } from './VeyCardPeek';
+import { Bones } from './Skeleton';
+
+// The plan grid's own columns and top gap, so the plans land where these were.
+// The words stay at the call sites: the help index reads them from there.
+function PlanSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <Bones count={4} className="mt-[4.5rem] grid gap-4 sm:grid-cols-2 xl:grid-cols-4" itemClassName="h-72 rounded-xl" />
+    </div>
+  );
+}
 const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -210,9 +221,12 @@ export function CreditSubscriptionOffer() {
         {t('pricing.subs.valueLead')}
       </p>
       {offerState.phase === 'loading' && (
-        <p role="status" aria-live="polite" className="mt-4">
-          {t('pricing.subs.loading')}
-        </p>
+        <>
+          <p role="status" aria-live="polite" className="sr-only">
+            {t('pricing.subs.loading')}
+          </p>
+          <PlanSkeleton />
+        </>
       )}
       {offerState.phase === 'closed' && (
         <p role="status" className="mt-4">
@@ -467,8 +481,11 @@ function Billing({ account, recovery, setRecovery }) {
         {t('pricing.subs.valueLead')}
       </p>
       {!loaded && (
-        <p role="status" className="mt-4">
-          {t("app.credits.subscription.loading")}</p>
+        <>
+          <p role="status" className="sr-only">
+            {t("app.credits.subscription.loading")}</p>
+          <PlanSkeleton />
+        </>
       )}
       {loaded && closed && !sub && !recovery && (
         <p role="status" className="mt-4">

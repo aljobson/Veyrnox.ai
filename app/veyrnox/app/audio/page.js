@@ -5,9 +5,11 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
 import { useCatalog } from '../../_lib/useCatalog';
+import { visibleStudios } from '../../_lib/audioStudios.mjs';
 
 // The Audio pillar. Each card opens a studio that already exists; the hub owns no generation logic.
 export const AUDIO_STUDIOS = [
+  { id: 'music', href: '/app/music/create', modelIds: ['ace-step', 'ace-step-1.5'], liveOnly: true },
   { id: 'sounds', href: '/app/music/sounds', modelIds: ['suno-sounds'] },
   { id: 'speech', href: '/app/text-to-speech', modelIds: ['qwen3-tts'] },
   { id: 'dub', href: '/app/lip-sync', modelIds: ['kling-avatar-v2', 'sync-lipsync-v3', 'latentsync', 'sync-lipsync-1.9-long'] },
@@ -15,9 +17,8 @@ export const AUDIO_STUDIOS = [
 
 export default function AudioHubPage() {
   const { t } = useI18n();
-  const { models, loading } = useCatalog();
-  const modelIds = new Set(models.map((model) => model.id));
-  const studios = AUDIO_STUDIOS.filter((studio) => studio.modelIds.some((id) => modelIds.has(id)));
+  const { models, live, loading } = useCatalog();
+  const studios = visibleStudios(AUDIO_STUDIOS, models, live);
   return (
     <div className="min-h-dvh bg-vx-base text-vx-fg">
       <AppNav active="audio" />

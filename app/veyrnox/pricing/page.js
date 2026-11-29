@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MarketingNav } from '../_components/NavBar';
 import { Main } from '../_components/Main';
+import { Bones, Skeleton } from '../_components/Skeleton';
 import { CreditSubscriptionOffer } from '../_components/CreditSubscriptions';
 import { PricingCards } from '../_components/PricingCards';
 import { PremiumTag } from '../_components/PremiumTag';
@@ -140,9 +141,9 @@ export default function Pricing() {
         <h2 id="credit-packs-heading" className="vx-display text-[40px] sm:text-[56px]">{t('pricing.packs.title')}</h2>
         <p className="mt-4 text-vx-fg-body max-w-[52ch] leading-[1.6]">{t('pricing.packs.lead')}</p>
         {packState.status === 'loading' && (
-          <p role="status" aria-live="polite" className="mt-8 text-vx-fg-muted">
-            {t('pricing.packs.loading')}
-          </p>
+          <Skeleton label={t('pricing.packs.loading')}>
+            <Bones count={4} className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4" itemClassName="h-72 rounded-xl" />
+          </Skeleton>
         )}
         {packState.status === 'unavailable' && (
           <p role="alert" className="mt-8 text-vx-fg-muted">

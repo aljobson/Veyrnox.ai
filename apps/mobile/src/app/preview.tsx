@@ -71,7 +71,7 @@ export default function Preview() {
             </View>
             <ScrollView contentContainerStyle={styles.body}>
                 <Text variant="inherit" style={styles.heading} accessibilityRole="header">{t(tab === 'templates' ? 'preview.templates.heading' : 'preview.cinema.heading')}</Text>
-                {loading && !failed ? <LoadingSkeleton label={t('common.loading')} variant="grid" /> : null}
+                {loading && !failed ? <LoadingSkeleton label={t('common.loading')} variant="posters" /> : null}
                 {failed && loading ? <Text variant="inherit" style={styles.note}>{t('preview.error')}</Text> : null}
                 {tab === 'templates'
                     ? (presets ?? []).slice(0, 30).map((p) => (

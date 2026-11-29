@@ -28,6 +28,7 @@ function load(states) {
     '../_lib/creditSubscriptionUi': { canCheckCoolingOffRefund: () => false },
     '../_lib/hardPaywall.mjs': { TRIAL_REMINDER_DAYS: 1 },
     './VeyCardPeek': { VeyCardPeek: () => null },
+    './Skeleton': { Bones: () => null },
     '../../lib/authClient': {}, '../_lib/gateway': {},
   };
   for (const id of ['next/link', '../../../components/LegalLink', '../../../components/BindingText']) {

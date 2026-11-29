@@ -69,7 +69,7 @@ export function DiscoveryList({ mode, category }: Props) {
 
     const refresh = useCallback(() => { void load(null, true); }, [load]);
 
-    if (state === 'loading') return <View style={styles.center}><LoadingSkeleton label={t('common.loading')} variant="grid" /></View>;
+    if (state === 'loading') return <View style={styles.list}><LoadingSkeleton label={t('common.loading')} variant={mode === 'voting' ? 'posters' : 'grid'} /></View>;
     if (state === 'closed' && !editorial.length) return <View style={styles.center}><Text variant="inherit" style={styles.muted} accessibilityRole="text">{t(mode === 'voting' ? 'cinemaBrowse.voteClosed' : 'cinemaBrowse.viewingClosed')}</Text></View>;
     if (state === 'error' && !editorial.length) {
         return (
