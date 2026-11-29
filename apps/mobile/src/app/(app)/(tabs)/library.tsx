@@ -14,7 +14,7 @@ import { Alert, AppState, FlatList, RefreshControl, ScrollView, View } from 'rea
 import { useAuth } from '../../../auth/AuthProvider';
 import { LibraryItem } from '../../../components/LibraryItem';
 import { SwipeToDelete } from '../../../components/SwipeToDelete';
-import { forgetSavedCreation } from '../../../lib/forgetSavedCreation';
+import { markCreationDeleted, useDeletedCreations, withoutDeleted } from '../../../lib/deletedCreations';
 import { CONFIRM_MESSAGE, CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
 import { StaleNote } from '../../../components/StaleNote';
 import { appCache, getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
@@ -62,8 +62,8 @@ export default function Library() {
     const [kindFilter, setKindFilter] = useState<KindFilter>('all');
     const [favOnly, setFavOnly] = useState(false);
     const [view, setView] = useState<LayoutView>('grid');
-    // Kept apart from the rows: a saved first page can still hold a creation that was just deleted.
-    const [deleted, setDeleted] = useState<readonly string[]>([]);
+    // Shared with the creation's own screen, which can delete while this tab stays mounted behind it.
+    const deleted = useDeletedCreations();
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [deleteNote, setDeleteNote] = useState<string | null>(null);
     const [favourites, setFavourites] = useState<string[]>([]);
@@ -97,7 +97,7 @@ export default function Library() {
         return () => sub.remove();
     }, []);
     useEffect(() => {
-        const clear = () => { version.current++; links.clear(); clearPosters(); void Image.clearMemoryCache?.().catch(() => {}); unresolved.current.clear(); retentionPending.current.clear(); setMedia({}); setFavourites([]); setSaved(null); setJobs(null); setNext(null); setFocused(false); setDeleted([]); setDeletingId(null); setDeleteNote(null); };
+        const clear = () => { version.current++; links.clear(); clearPosters(); void Image.clearMemoryCache?.().catch(() => {}); unresolved.current.clear(); retentionPending.current.clear(); setMedia({}); setFavourites([]); setSaved(null); setJobs(null); setNext(null); setFocused(false); setDeletingId(null); setDeleteNote(null); };
         const unsubscribe = subscribeCacheUser(clear);
         return () => { unsubscribe(); version.current++; links.clear(); clearPosters(); };
     }, [links]);
@@ -187,12 +187,11 @@ export default function Library() {
         setDeleteNote(null);
         try {
             await deleteCreation(api, jobId);
-            await forgetSavedCreation(jobId);
-            if (generation === version.current) setDeleted(ids => [...ids, jobId]);
+            await markCreationDeleted(jobId);
         } catch (err) {
             if (generation !== version.current) return;
             // Already gone is the same end state; any other refusal changed nothing and says why.
-            if (isAlreadyGone(err)) { void forgetSavedCreation(jobId); setDeleted(ids => [...ids, jobId]); }
+            if (isAlreadyGone(err)) void markCreationDeleted(jobId);
             else setDeleteNote(deleteMessage(err));
         } finally {
             if (generation === version.current) setDeletingId(null);
@@ -215,7 +214,7 @@ export default function Library() {
             const out = await appCache.swr({
                 policy: POLICIES.library,
                 userId: getCacheUser(),
-                fetcher: () => observe(mediaApi(api).listJobs()),
+                fetcher: async () => withoutDeleted(await observe(mediaApi(api).listJobs())),
                 onData: (page) => {
                     if (generation !== version.current) return;
                     page.jobs.forEach(job => retentionPending.current.delete(job.job_id));

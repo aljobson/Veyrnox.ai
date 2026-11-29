@@ -6,6 +6,7 @@ import Library from '../src/app/(app)/(tabs)/library';
 import { ApiError } from '../src/lib/api';
 import type { Job } from '../src/lib/media';
 import { t } from '../src/lib/i18n';
+import { markCreationDeleted, resetDeletedCreations } from '../src/lib/deletedCreations';
 const mockApi = { request: jest.fn() };
 let mockModality = 'text-to-image';
 const mockMedia = { listJobs: jest.fn(), getJob: jest.fn(), getAsset: jest.fn() };
@@ -31,7 +32,7 @@ const text = (value: string) => root.container.queryAll(n => n.children.includes
 async function tick(ms = 3000) { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); }
 async function render(rows: Job[] = [row('a')], next: any = null) { mockMedia.listJobs.mockResolvedValueOnce({ jobs: rows, next }); await act(async () => root.render(<Library />)); }
 beforeEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks();
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks(); resetDeletedCreations();
     mockModality = 'text-to-image'; mockApi.request.mockReset().mockImplementation(async (path: string) => {
         if (path.endsWith('/shapes')) return { shapes: [] };
         throw new Error('offline');
@@ -241,4 +242,9 @@ test('a refused delete keeps the creation and says why', async () => {
 test('a creation still being made offers no delete', async () => {
     await render([row('a', 'running')]);
     expect(root.container.queryAll(n => typeof n.props.onAccessibilityAction === 'function')).toHaveLength(0);
+});
+test('a creation deleted on its own screen leaves the mounted Library', async () => {
+    await render([row('a', 'succeeded'), row('b', 'succeeded')]);
+    await act(async () => { await markCreationDeleted('a'); });
+    expect(mockList.data.map((job: Job) => job.job_id)).toEqual(['b']);
 });
