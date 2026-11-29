@@ -6,7 +6,7 @@
 // page or throws. Nothing is logged: a draft holds the person's prompt.
 import { getSession } from '../../lib/authClient.js';
 import { gatewayFetch } from './gateway.js';
-import { readSyncBody } from '../../../lib/librarySync.js';
+import { cleanDraftBody, readSyncBody } from '../../../lib/librarySync.js';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -17,6 +17,18 @@ export async function fetchLibrarySync(fetcher = gatewayFetch, session = getSess
     return { kind: 'ok', ...readSyncBody(await fetcher('/library-sync')) };
   } catch {
     return { kind: 'unavailable' };
+  }
+}
+
+/** A handover must distinguish a disabled route from an account copy we could not read. */
+export async function fetchLibrarySyncForHandover(fetcher = gatewayFetch, session = getSession) {
+  if (!session()) return { kind: 'unread' };
+  try {
+    const body = await fetcher('/library-sync');
+    if (!body || !Object.hasOwn(body, 'draft') || (body.draft !== null && !cleanDraftBody({ draft: body.draft }).ok)) return { kind: 'unread' };
+    return { kind: 'ok', ...readSyncBody(body) };
+  } catch (error) {
+    return { kind: error?.status === 404 && error?.code === 'not_found' ? 'off' : 'unread' };
   }
 }
 

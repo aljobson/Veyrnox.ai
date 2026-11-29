@@ -2,53 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as recovery from '../lib/createDraftRecovery.js';
 import * as handovers from '../lib/firstRunHandover.js';
-import { hookHarness } from './helpers/editorRoundHarness.mjs';
 
-const flush = () => new Promise(setImmediate);
-const words = { kind: 'image', modelId: 'flux-schnell', prompt: 'New handover words' };
-const old = { modelId: 'flux-schnell', prompt: 'Old tab words' };
-const APPLIED_STORAGE = 'veyrnox_first_run_handover_applied_v1';
-const NOW = 1700000000000;
-function setup(t, { hidden = false, handover = true, enabled = true, incoming = false } = {}) {
-  let h = hookHarness();
-  t.after(() => h.dispose());
-  const events = [], listeners = new Set(), values = new Map(), local = new Map();
-  const storage = data => ({ getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) });
-  const tab = storage(values), device = storage(local);
-  const doc = { visibilityState: hidden ? 'hidden' : 'visible',
-    addEventListener(type, fn) { assert.equal(type, 'visibilitychange'); listeners.add(fn); },
-    removeEventListener(type, fn) { listeners.delete(fn); } };
-  for (const [key, value] of Object.entries({ document: doc, sessionStorage: tab, localStorage: device, location: { search: '' } })) {
-    const before = Object.getOwnPropertyDescriptor(globalThis, key);
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-    t.after(() => { if (before) Object.defineProperty(globalThis, key, before); else delete globalThis[key]; });
-  }
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: NOW });
-  let actor = 'alice', draft = old, token = async () => 'fresh', reopen = recovery.reopenDraftSources;
-  let remote = { kind: 'ok', draft: recovery.toSharedDraft({ ...old, prompt: 'Account words' }) };
-  if (handover) handovers.writeFirstRunHandover(device, words);
-  recovery.writeCreateDraft(tab, actor, old);
-  const load = () => h.load('app/veyrnox/_lib/useCreateDraftRecovery.js', {
-    '../../lib/authClient': { getStoredUserId: () => actor, onSessionChange() {}, getFreshAccessToken: () => { events.push('token'); return token(); } },
-    '../../../lib/createDraftRecovery': { ...recovery, readCreateDraft: (...args) => { events.push('tab'); return recovery.readCreateDraft(...args); },
-      reopenDraftSources: (...args) => reopen(...args) },
-    '../../../lib/firstRunHandover.js': { ...handovers, readFirstRunHandover: (...args) => { events.push('handover'); return handovers.readFirstRunHandover(...args); } },
-    './librarySync': { fetchLibrarySync: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; },
-      pushDraft: async value => { events.push(['PUT', value.prompt]); }, clearRemoteDraft: async () => { events.push('DELETE'); } },
-    './gateway': { gatewayFetch() { throw Error('no sources expected'); } },
-    '../../../lib/publicModelIds.js': { internalModelId: x => x },
-    '../_components/FirstRunFlag': { useFirstRunEnabled: () => enabled },
-  });
-  let { default: useRecovery } = load();
-  const props = { incoming: { current: incoming }, apply: value => { events.push(['apply', value.prompt]); draft = value; }, reset() {} };
-  const render = () => h.render(useRecovery, { ...props, draft });
-  return { get h() { return h; }, events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
-    freshDocument() { h.dispose(); h = hookHarness(); useRecovery = load().default; draft = old; },
-    currentDraft: () => draft, reopen: value => { reopen = value; },
-    consume() { t.mock.timers.tick(1); handovers.markFirstRunHandoverApplied(device, actor); },
-    token: value => { token = value; }, remote: value => { remote = value; }, hidden() { doc.visibilityState = 'hidden'; },
-    visible() { doc.visibilityState = 'visible'; for (const fn of [...listeners]) fn(); } };
-}
+import { setup, flush, words, old, APPLIED_STORAGE, NOW } from './helpers/firstRunRecoveryHarness.mjs';
 
 test('B1: hidden tab waits before reading either draft and remains restoring without saving', async t => {
   const s = setup(t, { hidden: true });
@@ -62,6 +17,7 @@ test('B1: hidden tab waits before reading either draft and remains restoring wit
   s.visible();
   await flush();
   assert.equal(s.listeners.size, 0);
+  s.render().choice.useNew(); await flush();
   assert.ok(s.events.some(e => Array.isArray(e) && e[1] === words.prompt));
   assert.equal(s.render().restoring, false);
   assert.equal(handovers.readFirstRunHandover(s.device, 'alice'), null);
@@ -101,7 +57,7 @@ test('F2: a present handover overrides stale-tab blocking and saves its newer in
   s.consume();
   t.mock.timers.tick(1);
   handovers.writeFirstRunHandover(s.device, words);
-  s.render(); await flush(); s.render(); t.mock.timers.tick(1500);
+  s.render(); await flush(); s.render().choice.useNew(); await flush(); s.render(); t.mock.timers.tick(1500);
   assert.equal(s.currentDraft().prompt, words.prompt);
   assert.deepEqual(writes(s), [['PUT', words.prompt]]);
   assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, words.prompt);
@@ -179,15 +135,15 @@ for (const reason of ['expired', 'never applied', 'sign-out', 'stale marker', 's
   });
 }
 
-test('applying a handover records only its account and application time', async t => {
+test('resolving a handover records only its account, time and resolution', async t => {
   const s = setup(t);
   let resolve;
   s.token(() => new Promise(done => { resolve = done; }));
   s.render(); await flush();
   assert.equal(s.device.getItem(APPLIED_STORAGE), null, 'not marked before applying');
   t.mock.timers.tick(1);
-  resolve('fresh'); await flush();
-  assert.deepEqual(JSON.parse(s.device.getItem(APPLIED_STORAGE)), { owner: 'alice', at: NOW + 1 });
+  resolve('fresh'); await flush(); s.render().choice.useNew(); await flush();
+  assert.deepEqual(JSON.parse(s.device.getItem(APPLIED_STORAGE)), { owner: 'alice', at: NOW + 1, resolution: 'replaced' });
   assert.equal(handovers.readFirstRunHandover(s.device, 'alice'), null);
 });
 
@@ -320,7 +276,7 @@ test('B6: visible handover waits for a fresh token before account fetch and repl
   assert.ok(s.events.includes('token'));
   assert.ok(!s.events.includes('fetch'));
   assert.equal(s.render().restoring, true);
-  resolve('fresh'); await flush(); s.render(); t.mock.timers.tick(2000);
+  resolve('fresh'); await flush(); s.render().choice.useNew(); await flush(); s.render(); t.mock.timers.tick(2000);
   assert.ok(s.events.indexOf('token') < s.events.indexOf('fetch'));
   assert.ok(s.events.some(e => Array.isArray(e) && e[0] === 'PUT' && e[1] === words.prompt));
 });
@@ -384,6 +340,7 @@ for (const wait of ['account read', 'token', 'source reopening']) {
       s.render(); await flush();
       assert.equal(s.render().restoring, true);
       assert.equal(reads, wait === 'token' ? 0 : 1);
+      if (wait === 'source reopening') { s.render().choice.useNew(); await flush(); }
       s.consume(); // Window A applied, then saved its newer prompt while B was waiting.
       const marker = s.device.getItem(APPLIED_STORAGE);
       pending.resolve(wait === 'account read' ? stale : wait === 'token' ? 'fresh' : { restored: {}, failed: [] });
@@ -425,7 +382,7 @@ for (const reason of ['expired', 'cleared']) {
     t.mock.timers.tick(2);
     if (reason === 'cleared') handovers.clearFirstRunHandover(s.device);
     assert.equal(handovers.readFirstRunHandover(s.device, 'alice'), null);
-    pending.resolve('fresh'); await flush();
+    pending.resolve('fresh'); await flush(); s.render().choice.useNew(); await flush();
     assert.deepEqual(s.events.filter(e => Array.isArray(e) && e[0] === 'apply'), [['apply', words.prompt]]);
     assert.equal(s.render().restoring, false);
     t.mock.timers.tick(1500);

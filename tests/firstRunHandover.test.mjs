@@ -106,11 +106,11 @@ test('unreadable or malformed application evidence never supersedes a draft', ()
 
 const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('recovery reads it only with the switch on, clears it after applying, and it beats the saved drafts', () => {
+test('recovery gates handover, checks the choice and records resolution after applying', () => {
   const hook = source('app/veyrnox/_lib/useCreateDraftRecovery.js');
   assert.match(hook, /firstRun && !incoming\.current \? readFirstRunHandover\(deviceStorage\(\), actor\)/);
-  assert.match(hook, /if \(handover\) saved = cleanCreateDraft/);
-  assert.match(hook, /latest\.current\.apply\([\s\S]*?if \(handover\) markFirstRunHandoverApplied\(deviceStorage\(\), actor\)/);
+  assert.match(hook, /if \(handover && resolution === 'replaced'\) saved = cleanCreateDraft/);
+  assert.match(hook, /latest\.current\.apply\([\s\S]*?markFirstRunHandoverApplied\(deviceStorage\(\), actor, Date\.now\(\), resolution\)/);
   assert.doesNotMatch(hook, /onSubmit|\/generations/);
   assert.match(hook, /const firstRun = useFirstRunEnabled\(\)/);
 });

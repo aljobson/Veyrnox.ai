@@ -50,7 +50,8 @@ stored goals but are no longer first-run choices.
 - Stored on the device (`localStorage` on web, app storage on mobile) so a new tab or a cold start can read it.
   Never in a URL, a log or an analytics event.
 - Expires after 24 hours. Read once by the first account that signs in, then deleted. Deleted on sign-out.
-- It replaces that account's saved draft (ADR-0340) for this arrival, because pressing Generate is the newer intent.
+- If neither this tab nor the account has a meaningful draft, apply the handover. Otherwise ask which to keep before writing anything; closing the choice keeps the saved draft (tab first). Matching words and model in every existing copy restore the existing draft without asking.
+- An unread account draft is never overwritten: keep the handover waiting and offer a reload. Only the route's 404 `not_found` means sync is switched off.
 - The return path goes through `safeAuthReturnPath`. The prompt is checked against the existing length limit on read.
 
 A person using the same browser before the handover is read could receive the text. This is accepted for a prompt
@@ -81,7 +82,7 @@ turned on and compare after. Reading production for it needs the owner's word.
 
 ## As built (web, phases 1 and 2)
 
-- With `firstRun` on, an applied same-account marker newer than the saved tab draft blocks account writes until the prompt changes; recovery prefers a readable account draft when no `?model` is named, keeping the tab draft as fallback.
+- With `firstRun` on, a replaced same-account marker newer than the saved tab draft blocks account writes until the prompt changes; recovery prefers a readable account draft when no `?model` is named, keeping the tab draft as fallback.
 - A failed signed-out handover write shows the existing storage notice first; another Generate press with unchanged words and model opens sign-up, while a successful write opens it immediately.
 - Account drafts remain last-write-wins without a version check: a tab already restored before handover application can still overwrite them. Closing that race requires a server-side revision precondition, outside this change.
 - The handover is claimed by the first account that signs in, in any tab, and is applied when that account opens Create.
@@ -91,17 +92,43 @@ turned on and compare after. Reading production for it needs the owner's word.
 - A `duration` other than `5s` keeps the earlier studio and leaves the landing draft for it; absent or `5s` keeps the signed-out screen.
   It shows the model's default clip length; the handover still carries no length.
 - Email confirmation sign-up now returns to the page that asked for it, as OAuth and email links already did.
-- A hidden tab waits until visible. Only a same-account application marker newer than its wait (id and time, cleared on sign-out)
+- A hidden tab waits until visible. Only a same-account replacement marker newer than its wait (id and time, cleared on sign-out)
   proves supersession; otherwise normal draft recovery and account writes continue. With evidence, this tab
   drops its own older draft and blocks account writes while its prompt matches recovery, including through settings changes.
   Editing that prompt releases only that account's block, including for a later clear. A visible window checks for a
-  same-account application marker newer than its recovery after its last await, in the same synchronous run as applying
+  same-account resolution marker newer than its recovery after its last await, in the same synchronous run as applying
   and marking the handover. If superseded, it drops its tab draft, reads the account draft afresh (without applying it
   when the link names a model), and blocks account writes until the prompt changes. localStorage is not a lock;
   a near-simultaneous apply in the same instant is not covered.
 - A page where an account has expired or signed out keeps the earlier studio until it is reloaded.
 - With the hard paywall on (ADR-0314) a new account meets it before Create renders, so before the restored text is
   shown. The handover waits. Decide whether that is acceptable before turning either switch on.
+
+## Amendment — 2026-11-29: protect drafts (owner's decision)
+
+The owner chose “Protect drafts”. This supersedes unconditional handover replacement. A meaningful draft has
+shared words/settings or attached sources, including sources needing reattachment. Conflict checks use both raw
+copies before a model-link filter or stale-tab fallback; an already superseded tab follows its existing recovery path.
+
+The choice shows the new words, the saved tab draft, and any account draft with different words or model. “Use my
+new words” replaces; “Keep my saved draft”, Escape and backdrop restore the tab draft first, otherwise the account
+copy, with its settings and sources even if the link names another model. Nothing is written while choosing.
+Account change, sign-out and unmount abandon the choice. Either answer consumes the handover; unread account
+responses leave it waiting and prohibit account writes until a later successful recovery.
+
+Resolution markers distinguish `kept` from `replaced`; only replacement makes an older tab stale. Immediately
+before resolving or applying, a window checks whether another window resolved during its recovery. If that window
+kept, this window restores normally and holds account writes until its prompt changes. The hold persists in
+sessionStorage per account, across reload, account changes and sign-out. It is removed when that account's prompt
+changes here, or its tab draft no longer exists or expires. Failed sources and uploads needing reattachment remain
+in the kept tab draft across reload. The 24-hour handover expiry and one-account/sign-out rules are unchanged.
+
+Accepted edge: switching sync off and back on within the account draft's 24 hours can let a draft saved while sync
+was off replace the older account row. There is still no server revision precondition; near-simultaneous resolutions
+and writes from already-restored tabs remain outside this amendment.
+
+- Accepted risk (owner, 2026-11-29): the handover is deleted as soon as the form holds it. If that tab closes before the
+  account copy is saved, or library sync is off, the words are gone, as with any other unsent web draft.
 
 ## Not decided here
 
