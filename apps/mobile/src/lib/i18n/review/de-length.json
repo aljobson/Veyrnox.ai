@@ -5508,12 +5508,6 @@
     "ratio": 2.2
   },
   {
-    "id": "tryCreate.refund",
-    "english": "A creation that fails is refunded.",
-    "translation": "Schlägt eine Erstellung fehl, werden die Credits erstattet.",
-    "ratio": 1.74
-  },
-  {
     "id": "tryCreate.retry",
     "english": "Try again",
     "translation": "Erneut versuchen",

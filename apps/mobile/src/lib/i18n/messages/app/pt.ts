@@ -9152,7 +9152,6 @@ export default {
   "tryCreate.kind.video": "Vídeo",
   "tryCreate.generate": "Gerar",
   "tryCreate.next": "Em seguida, você cria sua conta. Nada é enviado nem cobrado até você tocar em Gerar novamente.",
-  "tryCreate.refund": "Uma criação que falha é reembolsada.",
   "tryCreate.error": "Não foi possível carregar o preço. Verifique sua conexão e tente de novo.",
   "tryCreate.retry": "Tentar de novo",
   "tryCreate.unavailable": "Nenhum modelo está disponível para isso agora.",

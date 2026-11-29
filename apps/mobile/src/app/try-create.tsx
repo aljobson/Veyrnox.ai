@@ -105,7 +105,6 @@ function SignedOutCreate() {
                         <>
                             <Text variant="footnote" tone="secondary">{model.name}</Text>
                             <Text variant="title3" tone="warning">{costLine(price, 1, 0, price)}</Text>
-                            <Text variant="footnote" tone="secondary">{t('tryCreate.refund')}</Text>
                         </>
                     )}
                 </Card>

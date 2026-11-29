@@ -8917,7 +8917,6 @@ export default {
   "tryCreate.kind.video": "動画",
   "tryCreate.generate": "生成",
   "tryCreate.next": "次に登録します。もう一度「生成」を押すまで、何も送信されず、料金もかかりません。",
-  "tryCreate.refund": "作成に失敗した場合、クレジットは返却されます。",
   "tryCreate.error": "料金を読み込めませんでした。接続を確認して、もう一度お試しください。",
   "tryCreate.retry": "再試行",
   "tryCreate.unavailable": "現在、これに使えるモデルはありません。",

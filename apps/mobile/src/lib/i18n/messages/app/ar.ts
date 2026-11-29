@@ -9502,7 +9502,6 @@ export default {
   "tryCreate.kind.video": "فيديو",
   "tryCreate.generate": "توليد",
   "tryCreate.next": "الخطوة التالية هي إنشاء حساب. لا يُرسَل شيء ولا يُخصَم رصيد حتى تضغط على «توليد» مرة أخرى.",
-  "tryCreate.refund": "إذا فشل الإنشاء، يُعاد رصيدك.",
   "tryCreate.error": "تعذّر تحميل السعر. تحقّق من اتصالك وحاول مرة أخرى.",
   "tryCreate.retry": "حاول مرة أخرى",
   "tryCreate.unavailable": "لا يتوفر نموذج لهذا الآن.",

@@ -6,7 +6,6 @@ export default {
     'tryCreate.kind.video': 'Video',
     'tryCreate.generate': 'Generate',
     'tryCreate.next': 'You sign up next. Nothing is sent or charged until you press Generate again.',
-    'tryCreate.refund': 'A creation that fails is refunded.',
     'tryCreate.error': 'Could not load the price. Check your connection and try again.',
     'tryCreate.retry': 'Try again',
     'tryCreate.unavailable': 'No model is available for this right now.',

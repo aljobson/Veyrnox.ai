@@ -9154,7 +9154,6 @@ export default {
   "tryCreate.kind.video": "Vidéo",
   "tryCreate.generate": "Générer",
   "tryCreate.next": "Vous allez d’abord créer un compte. Rien n’est envoyé ni débité tant que vous n’appuyez pas à nouveau sur Générer.",
-  "tryCreate.refund": "Une création qui échoue est remboursée.",
   "tryCreate.error": "Impossible de charger le prix. Vérifiez votre connexion et réessayez.",
   "tryCreate.retry": "Réessayer",
   "tryCreate.unavailable": "Aucun modèle n’est disponible pour cela pour le moment.",

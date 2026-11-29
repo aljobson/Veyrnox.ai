@@ -9036,7 +9036,6 @@ export default {
   "tryCreate.kind.video": "Video",
   "tryCreate.generate": "Generieren",
   "tryCreate.next": "Als Nächstes registrierst du dich. Nichts wird gesendet oder berechnet, bis du erneut auf „Generieren“ tippst.",
-  "tryCreate.refund": "Schlägt eine Erstellung fehl, werden die Credits erstattet.",
   "tryCreate.error": "Der Preis konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
   "tryCreate.retry": "Erneut versuchen",
   "tryCreate.unavailable": "Dafür ist gerade kein Modell verfügbar.",

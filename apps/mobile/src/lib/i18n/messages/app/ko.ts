@@ -8917,7 +8917,6 @@ export default {
   "tryCreate.kind.video": "동영상",
   "tryCreate.generate": "생성",
   "tryCreate.next": "다음은 가입 단계입니다. 생성 버튼을 다시 누르기 전에는 아무것도 전송되거나 청구되지 않습니다.",
-  "tryCreate.refund": "생성에 실패하면 크레딧이 환불됩니다.",
   "tryCreate.error": "가격을 불러오지 못했습니다. 연결을 확인하고 다시 시도하세요.",
   "tryCreate.retry": "다시 시도",
   "tryCreate.unavailable": "지금은 사용할 수 있는 모델이 없습니다.",

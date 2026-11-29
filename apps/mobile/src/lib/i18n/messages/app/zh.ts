@@ -8917,7 +8917,6 @@ export default {
   "tryCreate.kind.video": "视频",
   "tryCreate.generate": "生成",
   "tryCreate.next": "下一步是注册。在你再次点按“生成”之前，不会发送任何内容，也不会扣费。",
-  "tryCreate.refund": "创作失败会退还积分。",
   "tryCreate.error": "无法加载价格。请检查网络连接后重试。",
   "tryCreate.retry": "重试",
   "tryCreate.unavailable": "目前没有可用于此项的模型。",
