@@ -1,0 +1,27 @@
+%% PROPOSAL, not built. One flow and one navigation for web and mobile.
+flowchart TB
+  A["Entry<br/>web: landing page<br/>mobile: first launch"] --> B["One question:<br/>What do you want to make?"]
+  B --> C{"Choice"}
+  C -->|"image or video"| D["Create<br/>prompt pre-filled, price shown"]
+  C -->|"audio"| E["Audio<br/>example pre-filled, price shown"]
+  B -.->|"skip"| H["Home"]
+  H --> D
+  H --> E
+  D --> G["Press Generate"]
+  E --> G
+  G --> S{"Signed in?"}
+  S -->|"no"| U["Sign up<br/>and confirm email"]
+  U --> R["Return to the same draft"]
+  R --> G
+  S -->|"yes"| J["Progress, then result"]
+  J --> L["Result actions:<br/>save to Library, Edit, Publish"]
+  J --> N["Only now: notifications,<br/>check-in, other prompts"]
+
+  subgraph NAV["Same 5 destinations, web sidebar and mobile tabs"]
+    direction LR
+    T1["Home"] ~~~ T2["Create"] ~~~ T3["Music"] ~~~ T4["Editor"] ~~~ T5["Library"]
+  end
+  subgraph MORE["Secondary menu"]
+    direction LR
+    X1["Publish"] ~~~ X2["Chat"] ~~~ X3["Cinema"] ~~~ X4["Brand kit"] ~~~ X5["Credits and account"]
+  end

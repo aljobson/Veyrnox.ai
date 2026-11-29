@@ -6,14 +6,15 @@
       },
       "declaredAt": 1792690724533,
       "id": "flow:drive-a-guided-workflow-launches-llm-chat-with-all-fou",
+      "source": "decided on the dashboard",
       "state": "bound",
       "statement": "A guided workflow launches LLM Chat with all four ordered skills in the URL; in the unconfigured signed-out local environment, the normal auth gate and complete registry fallback remain explicit.",
-      "status": "proposed",
+      "status": "proved",
       "subject": "drive-a-guided-workflow-launches-llm-cha",
       "surface": {
         "flow": "drive-a-guided-workflow-launches-llm-chat-with-all-fou"
       },
-      "updatedAt": 1792690724617
+      "updatedAt": 1795964204945
     }
   },
   "subject": "drive-a-guided-workflow-launches-llm-cha",

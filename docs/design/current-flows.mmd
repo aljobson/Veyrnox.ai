@@ -1,0 +1,37 @@
+%% Veyrnox.ai current flows: sign up to first generation.
+%% Read from code at c7ee9c76e. Not run in a browser or simulator.
+flowchart TB
+  subgraph WEB["WEB"]
+    direction TB
+    W1["Landing page"] --> W2["Sign up dialog"]
+    W2 --> W3["Confirm email"]
+    W3 --> W4["Explore (/app)"]
+    W4 --> W5["Overlay: 3 questions<br/>goal, destination, role"]
+    W5 --> W6["Overlay: recap and Continue"]
+    W6 --> W7{"Goal?"}
+    W7 -->|"image or video"| W8["Create"]
+    W7 -->|"audio"| W9["Audio"]
+    W7 -->|"edit"| W10["Editor"]
+    W7 -->|"publish"| W11["Publish"]
+    W7 -->|"not sure"| W8
+    W5 -.->|"closed or skipped"| W12["Explore content:<br/>start cards, wins, vibe offer,<br/>Oddlings banner, swap row,<br/>template catalogue"]
+    W12 --> W8
+    W8 --> W13["Generate"]
+  end
+
+  subgraph MOB["MOBILE (new install)"]
+    direction TB
+    M1["Onboarding, signed out:<br/>role, goal, destination"] --> M2["Result screen"]
+    M2 --> M3["Preview, signed out"]
+    M2 --> M4["Sign in"]
+    M3 --> M4
+    M1 -.->|"browse"| M3
+    M4 --> M5["Possible interruptions:<br/>2-step code, age check,<br/>analytics consent, welcome,<br/>notifications, check-in, paywall"]
+    M5 --> M6{"Questions already<br/>answered?"}
+    M6 -->|"no"| M7["First-run questions:<br/>goal, destination, role"]
+    M6 -->|"yes"| M8["Home tab (Explore)"]
+    M7 --> M9["Create with example prompt,<br/>or Audio / Editor / Publish tab"]
+    M8 --> M10["Create tab, template,<br/>or start option"]
+    M9 --> M11["Generate"]
+    M10 --> M11
+  end
