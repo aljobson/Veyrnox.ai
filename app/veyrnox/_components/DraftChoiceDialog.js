@@ -15,7 +15,7 @@ export default function DraftChoiceDialog({ choice }) {
   ];
   const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent focus-visible:ring-offset-2 focus-visible:ring-offset-vx-panel';
   return <Modal onCancel={keep} initialFocusRef={keepButton} aria-labelledby="draft-choice-title" aria-describedby="draft-choice-help" className="items-center justify-center p-4">
-    <section className="flex max-h-full w-full max-w-xl flex-col rounded-3xl border border-vx-border bg-vx-panel p-4 sm:p-6">
+    <section className="flex max-h-full w-full max-w-xl flex-col rounded-2xl border border-vx-border bg-vx-panel p-4 sm:p-6">
       <h2 id="draft-choice-title" className="font-vx text-xl font-bold">{t('app.create.draftChoice.title')}</h2>
       <p id="draft-choice-help" className="mt-2 text-sm text-vx-fg-body">{t('app.create.draftChoice.help')}</p>
       <div className="mt-4 min-h-0 space-y-4 overflow-y-auto">

@@ -158,7 +158,8 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       }
       try { keptHold.current = readDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
       const holdPrompt = saved ? saved.prompt : latest.current.draft.prompt;
-      if (keptElsewhere) {
+      // Skipped restoration makes the untouched form the hold baseline, not an edit.
+      if (keptElsewhere || (keptHold.current && !saved)) {
         keptHold.current = { owner: actor, prompt: holdPrompt };
         try { writeDraftAccountHold(sessionStorage, actor, holdPrompt); } catch { /* Storage disabled. */ }
       }
@@ -172,8 +173,14 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       latest.current.apply(recovered, restored);
       if (handover) {
         supersededAccounts.delete(actor);
-        keptHold.current = null;
-        try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+        const accountDraft = fromSharedDraft(remote.draft);
+        if (resolution === 'kept' && accountDraft && (!sameWords(recovered, accountDraft) || !toSharedDraft(recovered))) {
+          keptHold.current = { owner: actor, prompt: recovered.prompt };
+          try { writeDraftAccountHold(sessionStorage, actor, recovered.prompt); } catch { /* Storage disabled. */ }
+        } else {
+          keptHold.current = null;
+          try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+        }
         markFirstRunHandoverApplied(deviceStorage(), actor, Date.now(), resolution);
       } else if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
