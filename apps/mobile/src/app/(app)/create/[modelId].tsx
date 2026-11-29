@@ -201,7 +201,7 @@ export default function CreateWithModel() {
                 }
                 const shown = await recoverCreateDraft(found, base, handedAspect, {
                     userId: getCacheUser(), current: valid, api: sceneServices.current.api,
-                }, { setPrompt, setRecoveredPrompt, setDuration, setOpts, setCameraOn, setCinema, setCharacterOn, setCharacter, setRestored });
+                }, { setPrompt, setRecoveredPrompt: (d: CreateDraft) => setRecoveredPrompt(d.prompt), setDuration, setOpts, setCameraOn, setCinema, setCharacterOn, setCharacter, setRestored });
                 if (valid()) { arrivalShown.current = shown; draftReady.current = true; }
             })
             .catch(() => { if (valid()) setError(t(swap !== undefined ? 'form.modelGone' : 'form.modelLoad')); });

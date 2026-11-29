@@ -78,3 +78,32 @@ test('emptying a displayed arrival after a failed restore retires it, but merely
     resetSignupArrival(); await claimSignupDraft('A', current);
     expect(await pendingSignupDraft('A', words.modelId, current)).toBeNull();
 });
+
+const synced = () => ({ kind: 'ok', favourites: [], draft: null, draftUpdatedAt: null }) as never;
+const typed = { v: 1 as const, modelId: words.modelId, prompt: 'Words typed by A', duration: null, aspect: null, count: 1, seed: '', negative: '' };
+
+test.each(['save', 'clear'] as const)('a session that changes during a local %s sends nothing to the account copy', async intent => {
+    jest.mocked(fetchLibrarySync).mockResolvedValue(synced());
+    await loadDraft(words.modelId, undefined, 'A', api as never);
+    api.request.mockClear();
+    let same = true;
+    const write = appCache.write.bind(appCache);
+    jest.spyOn(appCache, 'write').mockImplementation(async (...args: Parameters<typeof appCache.write>) => { await write(...args); same = false; });
+    if (intent === 'save') await saveDraft(typed, undefined, 'A', api as never, () => same);
+    else await clearDraft(undefined, 'A', api as never, () => same);
+    expect(api.request).not.toHaveBeenCalled();
+});
+
+test('restoring an arrival connects the account copy, so a discard on a fresh launch clears it too', async () => {
+    await bindCacheUser('B');
+    jest.mocked(fetchLibrarySync).mockResolvedValue({ kind: 'unavailable' });
+    await loadDraft(words.modelId, undefined, 'B', api as never); // nothing known about A's account copy yet
+    await bindCacheUser('A');
+    jest.mocked(fetchLibrarySync).mockReset().mockResolvedValue(synced());
+    const shown = await restoreSignupDraft(words.modelId, 'A', current, undefined, api as never);
+    expect(shown?.prompt).toBe(words.prompt);
+    expect(fetchLibrarySync).toHaveBeenCalledTimes(1);
+    api.request.mockClear();
+    await clearDraft(undefined, 'A', api as never, current);
+    expect(api.request).toHaveBeenCalledWith('/api/v1/library-sync/draft', expect.objectContaining({ method: 'DELETE' }));
+});
