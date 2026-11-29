@@ -5,6 +5,7 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
+import { SwipeToDelete } from '../../../components/SwipeToDelete';
 import { EmptyState } from '../../../components/EmptyState';
 import { HeaderAction } from '../../../components/HeaderAction';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -251,8 +252,11 @@ export default function Projects() {
                             ListEmptyComponent={<Text style={styles.muted}>{t('projects.noprojectsinthisworkspaceyet')}</Text>}
                             ListFooterComponent={<Text style={styles.note}>{t('projects.openaprojecttorenameitdelete')}</Text>}
                             renderItem={({ item }) => (
+                                <SwipeToDelete label={t('projects.delete')} name={item.name} disabled={deletingId !== null} busy={deletingId === item.id} onDelete={() => confirmDeleteProject(item)}>
                                 <View style={styles.row}>
-                                    <Pressable accessibilityRole="button" accessibilityLabel={rawText(`${item.name}, ${projectDates(item)}`)} style={[styles.projectLink, touchTarget]} onPress={() => router.push({ pathname: '/projects/[id]', params: { id: item.id } })}>
+                                    <Pressable accessibilityRole="button" accessibilityLabel={rawText(`${item.name}, ${projectDates(item)}`)} style={[styles.projectLink, touchTarget]}
+                                            accessibilityActions={[{ name: 'delete', label: t('projects.delete') }]}
+                                            onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'delete') confirmDeleteProject(item); }} onPress={() => router.push({ pathname: '/projects/[id]', params: { id: item.id } })}>
                                         <ProjectThumb api={api} links={links} projectId={item.id} size={48} />
                                         <View style={styles.copy}>
                                             <Text style={styles.name}>{item.name}</Text>
@@ -260,10 +264,8 @@ export default function Projects() {
                                             {item.editingTimeSavedSeconds ? <Text style={styles.saved}>{t('projects.editingTimeSaved', { value1: editingTimeSavedClock(item.editingTimeSavedSeconds) })}</Text> : null}
                                         </View>
                                     </Pressable>
-                                    <Pressable accessibilityRole="button" accessibilityLabel={rawText(`${t('projects.delete')} ${item.name}`)} disabled={deletingId !== null} style={[styles.deleteButton, touchTarget, deletingId !== null && styles.off]} onPress={() => confirmDeleteProject(item)}>
-                                        <Text style={styles.deleteText}>{deletingId === item.id ? '…' : t('projects.delete')}</Text>
-                                    </Pressable>
                                 </View>
+                                </SwipeToDelete>
                             )}
                         />
                     )}
@@ -293,7 +295,6 @@ const styles = StyleSheet.create({
     newActionText: { flex: 1, fontSize: 16, fontWeight: '700' },
     newText: { color: colors.accent, fontSize: 16, fontWeight: '600' },
     deleteText: { color: colors.danger, fontSize: 16, fontWeight: '600' },
-    deleteButton: { minWidth: 72, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
     folderActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 },
     newBox: { flexDirection: 'row', gap: 8 },
     input: { flex: 1, color: colors.text, backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12, minHeight: 44 },

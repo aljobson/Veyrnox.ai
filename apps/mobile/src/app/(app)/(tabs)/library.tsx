@@ -10,9 +10,11 @@ import { appendPage, applyStatus, inFlightIds, mergePage } from '../../../lib/li
 import { Text, Button, Chip, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, FlatList, RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, AppState, FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { LibraryItem } from '../../../components/LibraryItem';
+import { SwipeToDelete } from '../../../components/SwipeToDelete';
+import { CONFIRM_MESSAGE, CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
 import { StaleNote } from '../../../components/StaleNote';
 import { appCache, getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { POLICIES, type CacheMeta } from '../../../lib/cache';
@@ -59,6 +61,10 @@ export default function Library() {
     const [kindFilter, setKindFilter] = useState<KindFilter>('all');
     const [favOnly, setFavOnly] = useState(false);
     const [view, setView] = useState<LayoutView>('grid');
+    // Kept apart from the rows: a saved first page can still hold a creation that was just deleted.
+    const [deleted, setDeleted] = useState<readonly string[]>([]);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [deleteNote, setDeleteNote] = useState<string | null>(null);
     const [favourites, setFavourites] = useState<string[]>([]);
     const [models, setModels] = useState<CatalogModel[]>([]);
     // The two Seedance 2.5 offers are hidden from the supported list (isSupported), so they come from the full catalog.
@@ -71,7 +77,7 @@ export default function Library() {
     const [active, setActive] = useState(AppState.currentState === 'active');
     const measurementIds = shapeMeasurementIds(jobs ?? [], { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, visibleShapeIds);
     const shapedJobs = useLibraryShapes(api, jobs ?? [], measurementIds, kinds, getCacheUser(), focused && active, shapeRefreshKey);
-    const shown = useMemo(() => filterJobs(shapedJobs, { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds), [shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds]);
+    const shown = useMemo(() => filterJobs(shapedJobs.filter(job => !deleted.includes(job.job_id)), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds), [deleted, shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds]);
 
     const [unreachable, setUnreachable] = useState(false);
     const [olderFailed, setOlderFailed] = useState(false);
@@ -90,7 +96,7 @@ export default function Library() {
         return () => sub.remove();
     }, []);
     useEffect(() => {
-        const clear = () => { version.current++; links.clear(); clearPosters(); void Image.clearMemoryCache?.().catch(() => {}); unresolved.current.clear(); retentionPending.current.clear(); setMedia({}); setFavourites([]); setSaved(null); setJobs(null); setNext(null); setFocused(false); };
+        const clear = () => { version.current++; links.clear(); clearPosters(); void Image.clearMemoryCache?.().catch(() => {}); unresolved.current.clear(); retentionPending.current.clear(); setMedia({}); setFavourites([]); setSaved(null); setJobs(null); setNext(null); setFocused(false); setDeleted([]); setDeletingId(null); setDeleteNote(null); };
         const unsubscribe = subscribeCacheUser(clear);
         return () => { unsubscribe(); version.current++; links.clear(); clearPosters(); };
     }, [links]);
@@ -172,6 +178,30 @@ export default function Library() {
         setFavourites(nextList);
         void writeFavourites(appCache, getCacheUser(), nextList);
         void pushFavourite(api, jobId, nextList.includes(jobId));
+    }
+
+    async function remove(jobId: string) {
+        const generation = version.current;
+        setDeletingId(jobId);
+        setDeleteNote(null);
+        try {
+            await deleteCreation(api, jobId);
+            if (generation === version.current) setDeleted(ids => [...ids, jobId]);
+        } catch (err) {
+            if (generation !== version.current) return;
+            // Already gone is the same end state; any other refusal changed nothing and says why.
+            if (isAlreadyGone(err)) setDeleted(ids => [...ids, jobId]);
+            else setDeleteNote(deleteMessage(err));
+        } finally {
+            if (generation === version.current) setDeletingId(null);
+        }
+    }
+    function confirmDelete(jobId: string) {
+        if (deletingId) return;
+        Alert.alert(CONFIRM_TITLE, CONFIRM_MESSAGE, [
+            { text: t('cinema.creatorWorkspace.cancel'), style: 'cancel' },
+            { text: t('job.delete'), style: 'destructive', onPress: () => void remove(jobId) },
+        ]);
     }
 
     const load = useCallback(async () => {
@@ -286,6 +316,7 @@ export default function Library() {
                 ))}
                 <Chip label={t(`library.view.${view === 'grid' ? 'list' : 'grid'}`)} selected={false} onPress={() => setView(view === 'grid' ? 'list' : 'grid')} />
             </ScrollView>
+            {deleteNote ? <Text variant="body" tone="danger" accessibilityRole="alert">{deleteNote}</Text> : null}
             {unreachable ? <View><Text variant="body" tone="danger">{t('libraryCreate.unreachable')}</Text><Button label={t('recovery.retry')} onPress={() => { failures.current = 0; setUnreachable(false); }} /></View> : null}
             {failed ? (
                 <View>
@@ -326,14 +357,18 @@ export default function Library() {
                     }
                     renderItem={({ item }) => {
                         const kind = kinds.get(item.model_id);
-                        return <LibraryItem models={offers}
+                        const name = item.label || names.get(item.model_id) || item.model_id;
+                        // A creation still being made cannot be deleted (the server refuses it).
+                        const onDelete = item.state === 'succeeded' || item.state === 'failed' ? () => confirmDelete(item.job_id) : undefined;
+                        const row = <LibraryItem models={offers}
+                            onDelete={onDelete}
                             job={item}
                             retentionKnown={!retentionPending.current.has(item.job_id)}
                             now={now}
                             media={{ ...media[item.job_id], audio: { playing: audio.playing === item.job_id, toggle: () => void audio.toggle(item.job_id) } }}
                             audioSeek={audio.loaded === item.job_id ? { position: audio.position, duration: audio.duration, onSeek: audio.seek } : undefined}
                             onLipSync={() => router.push(lipSyncSourceHref(item.job_id))}
-                            name={item.label || names.get(item.model_id) || item.model_id}
+                            name={name}
                             kind={kind}
                             grid={view === 'grid'}
                             starred={favourites.includes(item.job_id)}
@@ -345,7 +380,11 @@ export default function Library() {
                             onStar={() => star(item.job_id)}
                             onSchedule={() => router.push(publishHref(item.job_id))}
                             onReuse={() => { if (kind) router.push(creativeReuseHref(item.job_id, kind)); }}
-                        />
+                        />;
+                        // A two-column tile has no room to swipe; there it is long-press only.
+                        if (view === 'grid' || !onDelete) return row;
+                        return <SwipeToDelete label={t('job.delete')} name={name} disabled={deletingId !== null} busy={deletingId === item.job_id}
+                            locked={kind === 'audio' && audio.loaded === item.job_id} onDelete={onDelete}>{row}</SwipeToDelete>;
                     }}
                 />
             )}

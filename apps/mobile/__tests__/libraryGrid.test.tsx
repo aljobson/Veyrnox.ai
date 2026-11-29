@@ -212,3 +212,33 @@ test('Library retries a failed shape batch only after pull-to-refresh completes'
     await tick(60_000);
     expect(shapeCalls()).toHaveLength(2);
 });
+
+const askToDelete = async () => {
+    const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
+    const card = root.container.queryAll(n => typeof n.props.onAccessibilityAction === 'function')[0];
+    await act(async () => card.props.onAccessibilityAction({ nativeEvent: { actionName: 'delete' } }));
+    const buttons = alert.mock.calls[0]?.[2] ?? [];
+    alert.mockRestore();
+    return buttons;
+};
+test('deleting a creation asks first, then removes it from the Library', async () => {
+    await render([row('a', 'succeeded')]);
+    const buttons = await askToDelete();
+    expect(mockApi.request).not.toHaveBeenCalledWith('/api/v1/jobs/a', expect.anything());
+    mockApi.request.mockResolvedValueOnce({ deleted: true });
+    await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
+    expect(mockApi.request).toHaveBeenCalledWith('/api/v1/jobs/a', { method: 'DELETE' });
+    expect(mockList.data).toHaveLength(0);
+});
+test('a refused delete keeps the creation and says why', async () => {
+    await render([row('a', 'succeeded')]);
+    const buttons = await askToDelete();
+    mockApi.request.mockRejectedValueOnce(new ApiError(409, 'used_by_post'));
+    await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
+    expect(mockList.data).toHaveLength(1);
+    expect(text(t('deleteCreation.aPublishpostusesthisfileRemove')).length).toBeGreaterThan(0);
+});
+test('a creation still being made offers no delete', async () => {
+    await render([row('a', 'running')]);
+    expect(root.container.queryAll(n => typeof n.props.onAccessibilityAction === 'function')).toHaveLength(0);
+});
