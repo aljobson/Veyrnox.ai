@@ -10,6 +10,7 @@ import { MusicDurationField } from './MusicDurationField';
 import { MusicCandidateProgress } from './MusicCandidateProgress';
 import { useMusicDuration } from './useMusicDuration';
 import { MusicServerCandidate } from './MusicServerCandidate';
+import { MusicRecentSongs } from './MusicRecentSongs';
 import { MusicTempoKeyControls, tempoKeyInvalid, tempoKeyQuoteFields } from './MusicTempoKeyControls';
 import { useMusicCustomDraft } from './useMusicCustomDraft';
 import { MusicSourceUploadPanel } from './MusicSourceUploadPanel';
@@ -891,6 +892,7 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
               </section>
             ))}</div>
           )}
+          <MusicRecentSongs shownJobIds={generations.flatMap((item) => (item.candidates || []).map((candidate) => candidate.job_id))} />
         </section>
       </div>
     </div>
