@@ -38,6 +38,8 @@ interface Props {
     readonly onStar: () => void;
     readonly onSchedule: () => void;
     readonly onReuse: () => void;
+    /** Given only for a finished creation: long-press (and the VoiceOver action) asks to delete it. */
+    readonly onDelete?: () => void;
 }
 
 // One pulse when a creation becomes a favourite: up to this scale and back.
@@ -45,7 +47,7 @@ const STAR_PULSE = 1.06;
 
 // One creation in the Library: what it is, its state, its price, when its file goes, and the actions that apply.
 // A failed job says how many credits came back; a file near the end of its life says when.
-export function LibraryItem({ models = [], job, retentionKnown, now, name, kind, grid, starred, canSchedule, canReuse, canAsk, onAsk, onOpen, onStar, onSchedule, onReuse, media, audioSeek, onLipSync }: Props) {
+export function LibraryItem({ models = [], job, retentionKnown, now, name, kind, grid, starred, canSchedule, canReuse, canAsk, onAsk, onOpen, onStar, onSchedule, onReuse, media, audioSeek, onLipSync, onDelete }: Props) {
     const styles = useThemedStyles(sheets);
     const status = rowStatus(job);
     const retention = retentionKnown ? retentionOf(job, now) : { kind: 'none' } as const;
@@ -78,7 +80,9 @@ export function LibraryItem({ models = [], job, retentionKnown, now, name, kind,
 
     return (
         <Card style={[styles.card, grid ? styles.gridCard : styles.listRow]}>
-            <Card accessibilityRole="button" accessibilityLabel={rawText([name, statusText, cost, when, retentionText].filter(Boolean).join(', '))} style={[styles.main, !grid && styles.horizontal]} onPress={onOpen}>
+            <Card accessibilityRole="button" accessibilityLabel={rawText([name, statusText, cost, when, retentionText].filter(Boolean).join(', '))} style={[styles.main, !grid && styles.horizontal]} onPress={onOpen} onLongPress={onDelete}
+                accessibilityActions={onDelete ? [{ name: 'delete', label: t('job.delete') }] : undefined}
+                onAccessibilityAction={onDelete ? event => { if (event.nativeEvent.actionName === 'delete') onDelete(); } : undefined}>
                 <View style={grid ? styles.square : styles.thumbnail}>
                     <LibraryMedia job={job} kind={kind} {...media} />
                     {grid && status !== 'ready' ? <View style={styles.statusChip}><Text variant="caption" tone={bad ? 'danger' : 'accent'}>{statusText}</Text></View> : null}

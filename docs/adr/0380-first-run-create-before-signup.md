@@ -106,7 +106,8 @@ turned on and compare after. Reading production for it needs the owner's word.
 
 ## Amendment — 2026-11-29: protect drafts (owner's decision)
 
-The owner chose “Protect drafts”. This supersedes unconditional handover replacement. A meaningful draft has
+The owner chose “Protect drafts”: a signed-out prompt never replaces an existing draft without asking, on web and
+mobile. This supersedes unconditional handover replacement. A meaningful draft has
 shared words/settings or attached sources, including sources needing reattachment. Conflict checks use both raw
 copies before a model-link filter or stale-tab fallback; an already superseded tab follows its existing recovery path.
 

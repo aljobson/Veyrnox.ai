@@ -14,11 +14,14 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
     const current = useRef<Playback>(empty);
     const version = useRef(0);
     const atEnd = useRef(false);
+    // The creation asked for but not loaded yet, so it can still be stopped.
+    const pending = useRef<string | null>(null);
     // Serialize native replacements: a late completion must never overwrite the newer source.
     const replacements = useRef<Promise<void>>(Promise.resolve());
     const update = useCallback((next: Playback) => { current.current = next; setState(next); }, []);
     const clear = useCallback(() => {
         version.current++;
+        pending.current = null;
         atEnd.current = false;
         player.pause();
         update(empty);
@@ -68,6 +71,7 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
             return;
         }
         clear();
+        pending.current = id;
         const ticket = version.current;
         try {
             const link = await links.request(id);
@@ -85,5 +89,7 @@ export function useLibraryAudio(links: Pick<ReturnType<typeof createAssetLinks>,
             await replace;
         } catch { if (ticket === version.current) clear(); }
     };
-    return { ...state, toggle, seek };
+    // For a creation that is going away: its row, and with it the pause control, will not be there.
+    const stop = (id: string) => { if (current.current.loaded === id || pending.current === id) clear(); };
+    return { ...state, toggle, seek, stop };
 }

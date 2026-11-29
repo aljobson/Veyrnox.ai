@@ -6,6 +6,7 @@ import Library from '../src/app/(app)/(tabs)/library';
 import { ApiError } from '../src/lib/api';
 import type { Job } from '../src/lib/media';
 import { t } from '../src/lib/i18n';
+import { markCreationDeleted, resetDeletedCreations } from '../src/lib/deletedCreations';
 const mockApi = { request: jest.fn() };
 let mockModality = 'text-to-image';
 const mockMedia = { listJobs: jest.fn(), getJob: jest.fn(), getAsset: jest.fn() };
@@ -31,7 +32,7 @@ const text = (value: string) => root.container.queryAll(n => n.children.includes
 async function tick(ms = 3000) { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); }
 async function render(rows: Job[] = [row('a')], next: any = null) { mockMedia.listJobs.mockResolvedValueOnce({ jobs: rows, next }); await act(async () => root.render(<Library />)); }
 beforeEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks();
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks(); resetDeletedCreations();
     mockModality = 'text-to-image'; mockApi.request.mockReset().mockImplementation(async (path: string) => {
         if (path.endsWith('/shapes')) return { shapes: [] };
         throw new Error('offline');
@@ -211,4 +212,54 @@ test('Library retries a failed shape batch only after pull-to-refresh completes'
     expect(shapeCalls()).toHaveLength(2);
     await tick(60_000);
     expect(shapeCalls()).toHaveLength(2);
+});
+
+const askToDelete = async () => {
+    const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
+    const card = root.container.queryAll(n => typeof n.props.onAccessibilityAction === 'function')[0];
+    await act(async () => card.props.onAccessibilityAction({ nativeEvent: { actionName: 'delete' } }));
+    const buttons = alert.mock.calls[0]?.[2] ?? [];
+    alert.mockRestore();
+    return buttons;
+};
+test('deleting a creation asks first, then removes it from the Library', async () => {
+    await render([row('a', 'succeeded')]);
+    const buttons = await askToDelete();
+    expect(mockApi.request).not.toHaveBeenCalledWith('/api/v1/jobs/a', expect.anything());
+    mockApi.request.mockResolvedValueOnce({ deleted: true });
+    await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
+    expect(mockApi.request).toHaveBeenCalledWith('/api/v1/jobs/a', { method: 'DELETE' });
+    expect(mockList.data).toHaveLength(0);
+});
+test('a refused delete keeps the creation and says why', async () => {
+    await render([row('a', 'succeeded')]);
+    const buttons = await askToDelete();
+    mockApi.request.mockRejectedValueOnce(new ApiError(409, 'used_by_post'));
+    await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
+    expect(mockList.data).toHaveLength(1);
+    expect(text(t('deleteCreation.aPublishpostusesthisfileRemove')).length).toBeGreaterThan(0);
+});
+test('a creation still being made, or failed with no file, offers no delete', async () => {
+    await render([row('a', 'running'), row('b', 'failed')]);
+    expect(root.container.queryAll(n => typeof n.props.onAccessibilityAction === 'function')).toHaveLength(0);
+});
+test('a creation deleted on its own screen leaves the mounted Library', async () => {
+    await render([row('a', 'succeeded'), row('b', 'succeeded')]);
+    await act(async () => { await markCreationDeleted('a'); });
+    expect(mockList.data.map((job: Job) => job.job_id)).toEqual(['b']);
+});
+test('deleting a song that is playing stops it', async () => {
+    mockModality = 'text-to-audio';
+    mockMedia.getAsset.mockResolvedValue({ url: 'https://file', mime_type: 'audio/mpeg', asset_expires_at: '2099-01-01' });
+    const song = row('a', 'succeeded');
+    await render([song]);
+    await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: song }] }));
+    const play = root.container.queryAll(n => n.props.accessibilityLabel === t('cinemaBrowse.play') && typeof n.props.onClick === 'function')[0];
+    await act(async () => play.props.onClick({ stopPropagation() {} }));
+    expect(mockPlayer.play).toHaveBeenCalled();
+    const buttons = await askToDelete();
+    mockApi.request.mockResolvedValueOnce({ deleted: true });
+    mockPlayer.pause.mockClear();
+    await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
+    expect(mockPlayer.pause).toHaveBeenCalled();
 });
