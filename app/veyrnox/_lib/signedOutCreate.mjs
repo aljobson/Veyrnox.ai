@@ -11,7 +11,9 @@ const PLAIN_PARAMS = ['model', 'duration', 'auth', 'ref'];
 
 export function usesSignedOutCreate({ enabled, account, hadAccount = false, search }) {
   if (!enabled || account || hadAccount) return false;
-  return [...new URLSearchParams(search).keys()].every(key => PLAIN_PARAMS.includes(key) || key.startsWith('utm_'));
+  const params = new URLSearchParams(search);
+  if (params.getAll('duration').some(duration => duration !== '5s')) return false;
+  return [...params.keys()].every(key => PLAIN_PARAMS.includes(key) || key.startsWith('utm_'));
 }
 
 export function canTakeSignedOutLandingDraft({ live, model, wanted, typed }) {

@@ -60,50 +60,93 @@ test('B1: hidden tab waits before reading either draft and remains restoring wit
   assert.equal(handovers.readFirstRunHandover(s.device, 'alice'), null);
 });
 
-test('B1/F1: superseded accounts stay blocked for this document while other accounts sync normally', async t => {
-  const s = setup(t, { hidden: true });
-  s.render();
-  await flush();
-  // The visible callback tab consumed the handover; its remote save has not landed.
-  handovers.clearFirstRunHandover(s.device);
-  s.visible();
-  await flush();
-  assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), null);
-  assert.ok(s.events.some(e => Array.isArray(e) && e[0] === 'apply' && e[1] === 'Account words'));
-  assert.ok(!s.events.includes('tab'), 'do not even read the superseded tab draft');
-  s.render();
-  s.draft({ ...old, prompt: 'Local edit after supersession' }); s.render();
-  t.mock.timers.tick(2000);
-  assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, 'Local edit after supersession');
-  s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(2000);
-  s.render().retry(); s.render(); await flush(); s.render(); t.mock.timers.tick(2000);
-  assert.ok(!s.events.some(e => e === 'DELETE' || (Array.isArray(e) && e[0] === 'PUT')));
-
-  const writes = () => s.events.filter(e => e === 'DELETE' || (Array.isArray(e) && e[0] === 'PUT'));
-  s.actor('bob'); s.render(); await flush(); s.render();
-  s.draft({ ...old, prompt: 'Bob syncs normally' }); s.render(); t.mock.timers.tick(2000);
-  assert.deepEqual(writes(), [['PUT', 'Bob syncs normally']]);
-  s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(2000);
-  assert.deepEqual(writes(), [['PUT', 'Bob syncs normally'], 'DELETE']);
-
-  // A second account can also be superseded without forgetting the first one.
-  handovers.writeFirstRunHandover(s.device, words);
-  s.hidden(); s.render().retry(); s.render(); await flush();
-  assert.equal(s.render().restoring, true);
+const writes = s => s.events.filter(e => e === 'DELETE' || (Array.isArray(e) && e[0] === 'PUT'));
+async function supersede(s) {
+  s.render(); await flush();
   handovers.clearFirstRunHandover(s.device);
   s.visible(); await flush(); s.render();
-  const before = writes();
-  for (const actor of ['alice', 'bob']) {
+}
+
+for (const prompt of ['Account words', '', null]) {
+  for (const replay of [false, true]) {
+    test(`superseded prompt ${JSON.stringify(prompt)} blocks settings until edited (effect replay: ${replay})`, async t => {
+      const s = setup(t, { hidden: true });
+      if (prompt === null) {
+        s.draft({ ...old, prompt: null });
+        s.remote({ kind: 'ok', draft: null });
+      } else s.remote({ kind: 'ok', draft: recovery.toSharedDraft({ ...old, prompt, seed: '42' }) });
+      s.render();
+      if (replay) s.h.replayEffects(); // React's setup / cleanup / setup, with retained state.
+      await flush();
+      assert.equal(s.listeners.size, 1);
+      handovers.clearFirstRunHandover(s.device);
+      s.visible(); await flush();
+      assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), null);
+      assert.ok(!s.events.includes('tab'), 'never read the superseded tab draft');
+      assert.equal(s.events.some(e => Array.isArray(e) && e[0] === 'apply'), prompt !== null);
+      s.render(); t.mock.timers.tick(2000);
+      assert.deepEqual(writes(s), [], 'recovery itself must not lift the block');
+      if (replay) {
+        s.h.replayEffects(); s.render(); await flush(); s.render();
+        t.mock.timers.tick(2000);
+        assert.deepEqual(writes(s), [], 'repeated recovery must not lift the block');
+      }
+      for (const settings of [{ modelId: 'other-model' }, { duration: '10s' }, { aspect: '9:16' },
+        { count: 2, seed: '42', negative: 'blur', voice: 'voice' }, {}]) {
+        s.draft({ ...old, prompt, ...settings }); s.render(); t.mock.timers.tick(2000);
+        assert.deepEqual(writes(s), [], 'settings alone must cause neither PUT nor DELETE');
+      }
+      s.draft({ ...old, prompt: 'Newer intent' }); s.render();
+      t.mock.timers.tick(1499); assert.deepEqual(writes(s), []);
+      t.mock.timers.tick(1); assert.deepEqual(writes(s), [['PUT', 'Newer intent']]);
+      // Returning to the recovery words must not re-arm the block.
+      s.draft({ ...old, prompt }); s.render(); t.mock.timers.tick(1500);
+      assert.deepEqual(writes(s).at(-1), prompt ? ['PUT', prompt] : 'DELETE');
+      s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(1500);
+      assert.equal(writes(s).at(-1), 'DELETE');
+      assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, '');
+    });
+  }
+}
+
+test('clearing the recovered prompt is itself newer intent', async t => {
+  const s = setup(t, { hidden: true });
+  await supersede(s);
+  s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), ['DELETE']);
+});
+
+test('supersession and prompt baselines stay per account through sign-out and recovery', async t => {
+  const s = setup(t, { hidden: true });
+  await supersede(s);
+  s.actor('bob'); s.render(); await flush(); s.render();
+  s.draft({ ...old, prompt: 'Bob syncs normally' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), [['PUT', 'Bob syncs normally']]);
+  s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), [['PUT', 'Bob syncs normally'], 'DELETE']);
+
+  // Both accounts are blocked; retry recovery preserves Bob's current empty prompt.
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft({ ...old, prompt: 'Bob recovered words' }) });
+  handovers.writeFirstRunHandover(s.device, words);
+  s.hidden(); s.render().retry();
+  await supersede(s);
+  assert.deepEqual(s.events.filter(e => Array.isArray(e) && e[0] === 'apply').at(-1), ['apply', '']);
+  const before = writes(s);
+  for (const [actor, prompt] of [['alice', 'Account words'], ['bob', '']]) {
     s.actor(''); s.render(); await flush();
     s.actor(actor); s.render(); await flush(); s.render();
-    s.draft({ ...old, prompt: `${actor} stays local after signing back in` }); s.render(); t.mock.timers.tick(2000);
-    assert.equal(recovery.readCreateDraft(s.tab, actor).prompt, `${actor} stays local after signing back in`);
-    s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(2000);
-    assert.deepEqual(writes(), before, `${actor}: neither PUT nor DELETE after returning`);
+    s.draft({ ...old, prompt, duration: '10s' }); s.render(); t.mock.timers.tick(1500);
+    assert.deepEqual(writes(s), before, `${actor}: settings after returning remain blocked`);
   }
-  s.actor('charlie'); s.render(); await flush(); s.render();
-  s.draft({ ...old, prompt: 'Charlie syncs too' }); s.render(); t.mock.timers.tick(2000);
-  assert.deepEqual(writes(), [...before, ['PUT', 'Charlie syncs too']]);
+  s.draft({ ...old, prompt: 'Bob newer intent' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), [...before, ['PUT', 'Bob newer intent']]);
+  s.actor('alice'); s.render(); await flush(); s.render();
+  s.draft({ ...old, prompt: 'Account words', aspect: '1:1' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), [...before, ['PUT', 'Bob newer intent']], 'Bob did not unblock Alice');
+  s.draft({ ...old, prompt: 'Alice newer intent' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s).at(-1), ['PUT', 'Alice newer intent']);
+  s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(1500);
+  assert.equal(writes(s).at(-1), 'DELETE');
 });
 
 test('R1: a superseded tab with a named model does not apply the account draft', async t => {

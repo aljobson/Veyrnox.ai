@@ -19,10 +19,33 @@ test('only a signed-out visitor with the switch on gets the signed-out screen', 
 });
 
 test('arrivals that carry more than words keep the full studio', () => {
-  assert.equal(open('?model=wan&duration=10s&auth=sign_up&utm_source=x&ref=abc'), true);
+  assert.equal(open('?model=wan&duration=5s&auth=sign_up&utm_source=x&ref=abc'), true);
   for (const key of ['preset', 'template', 'template_id', 'swap', 'recipe', 'continue', 'passport', 'oddlingPhoto', 'anything']) {
     assert.equal(open(`?${key}=1`), false, key);
   }
+});
+
+test('a link with any length other than 5s keeps the earlier studio', () => {
+  for (const suffix of ['', '&duration=5s']) assert.equal(open(`?model=clip${suffix}`), true);
+  for (const duration of ['10s', '8s', '', '5', '05s', '5s&duration=10s', '10s&duration=5s']) {
+    assert.equal(open(`?model=clip&duration=${duration}`), false, duration);
+  }
+});
+
+test('a chosen landing length bypasses signed-out Create without consuming its words', () => {
+  const s = screenHarness('clip');
+  landing.writeStudioDraft(s.storage, { model: 'clip', prompt: 'Landing words' });
+  const before = s.storage.getItem(landing.LANDING_DRAFT_KEY);
+  const { Choose } = s.h.load('app/veyrnox/_components/SignedOutCreateGate.js', {
+    '../../lib/authClient': { getStoredUserId: () => '', onSessionChange() {} },
+    'next/navigation': { useSearchParams: () => new URLSearchParams('model=clip&duration=10s') },
+    '../../../lib/publicModelIds.js': { internalModelId: x => x },
+    '../_lib/signedOutCreate.mjs': decisions,
+    './SignedOutCreate': { SignedOutCreate: 'signed-out' },
+  }, ['Choose']);
+  assert.equal(s.h.render(Choose, { children: 'full studio' }), 'full studio');
+  assert.equal(s.storage.getItem(landing.LANDING_DRAFT_KEY), before);
+  s.h.dispose();
 });
 
 const models = [

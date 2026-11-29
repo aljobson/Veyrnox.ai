@@ -11,8 +11,8 @@ import { useFirstRunEnabled } from '../_components/FirstRunFlag';
 const actorSnapshot = () => getStoredUserId() || 'signed-out';
 // The account copy of the draft (ADR-0340) is written a moment after the last change, so typing does not send a request per key.
 const REMOTE_SAVE_MS = 1500;
-// Keep each superseded account blocked for this document, including after sign-out or a subtree remount.
-const supersededAccounts = new Set();
+// Keep each superseded account's recovery prompt across sign-out/remount; only new words release its write block.
+const supersededAccounts = new Map();
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled(); // ADR-0380
   const actor = useSyncExternalStore(onSessionChange, actorSnapshot, () => null);
@@ -53,7 +53,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         handover = readFirstRunHandover(deviceStorage(), actor);
         if (!handover) {
           superseded = true;
-          supersededAccounts.add(actor);
+          supersededAccounts.set(actor, null);
           try { sessionStorage.removeItem(`${CREATE_DRAFT_STORAGE}:${actor}`); } catch { /* Storage disabled. */ }
         }
       }
@@ -77,11 +77,19 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       }
       // ADR-0380: words written before sign-up are the newer intent, so they replace this tab's and the account's draft.
       if (handover) saved = cleanCreateDraft({ modelId: handover.modelId, goal: handover.kind, prompt: handover.prompt });
-      if (!saved) { if (!cancelled) { setStatus(''); setLoaded(actor); } return; }
+      if (!saved) {
+        if (!cancelled) {
+          if (supersededAccounts.has(actor)) supersededAccounts.set(actor, latest.current.draft.prompt);
+          setStatus(''); setLoaded(actor);
+        }
+        return;
+      }
       setStatus('Restoring this tab’s draft…');
       const { restored, failed } = await reopenDraftSources(saved.sources, gatewayFetch);
       if (cancelled || actorSnapshot() !== actor) return;
-      latest.current.apply(restoringRetry ? { ...saved, ...latest.current.draft } : saved, restored);
+      const recovered = restoringRetry ? { ...saved, ...latest.current.draft } : saved;
+      latest.current.apply(recovered, restored);
+      if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       if (handover) clearFirstRunHandover(deviceStorage()); // Read once: gone only after the form holds it.
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);
@@ -96,6 +104,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   useEffect(() => {
     if (!actor || loaded !== actor || saveBlocked.current) return;
     try { setSaved(writeCreateDraft(sessionStorage, actor, draft)); } catch { setSaved(false); }
+    if (supersededAccounts.has(actor) && draft.prompt !== supersededAccounts.get(actor)) supersededAccounts.delete(actor);
     if (!remoteOk.current || supersededAccounts.has(actor)) return undefined;
     const timer = setTimeout(() => {
       if (actorSnapshot() !== actor || supersededAccounts.has(actor)) return;
