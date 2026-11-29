@@ -24,9 +24,13 @@ export function SignedOutCreate({ wanted, children }) {
   const { models, live, loading } = useCatalog(retry);
   const online = useOnlineStatus();
   const [kind, setKind] = useState('image');
-  const [picked, setPicked] = useState(wanted);
+  const [selection, setSelection] = useState({ wanted, picked: wanted });
   const [typed, setTyped] = useState(null);
   const [unkept, setUnkept] = useState(false);
+
+  // A new model link supersedes a manual kind choice without resetting the person's words.
+  const picked = selection.wanted === wanted ? selection.picked : wanted;
+  if (selection.wanted !== wanted) setSelection({ wanted, picked: wanted });
 
   const model = live ? signedOutModel(models, { kind, wanted: picked }) : null;
   // Leave the landing handoff for the full studio until this screen can accept it.
@@ -48,7 +52,7 @@ export function SignedOutCreate({ wanted, children }) {
 
   function chooseKind(next) {
     setKind(next);
-    setPicked('');
+    setSelection({ wanted, picked: '' });
   }
   function generate(event) {
     event.preventDefault();

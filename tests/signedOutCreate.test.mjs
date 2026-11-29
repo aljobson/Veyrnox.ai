@@ -117,13 +117,14 @@ function screenHarness(wanted = '') {
   const storage = { getItem: k => values.get(k) ?? null, setItem: (k, v) => values.set(k, v), removeItem: k => values.delete(k) };
   const browser = { sessionStorage: storage, location: { reload() { throw Error('must retry in place'); } }, dispatchEvent: event => events.push(event) };
   let catalog = { models, live: false, loading: true };
+  let handoverStorage;
   const h = hookHarness({ browser });
   const { SignedOutCreate } = h.load('app/veyrnox/_components/SignedOutCreate.js', {
-    '../../../components/I18nProvider': { useI18n: () => ({ t: key => key, locale: 'en' }) },
+    '../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => values?.count === undefined ? key : `${key}:${values.count}`, locale: 'en' }) },
     '../../../lib/i18n/translate.mjs': { tOr: (_t, _key, fallback) => fallback, pluralKey: () => 'credits' },
     '../../../lib/i18n/locales.mjs': { localeTag: () => 'en' },
     '../../../lib/generationPromptLimits.js': { GENERATION_PROMPT_MAX: 30000 },
-    '../../../lib/firstRunHandover.js': handover,
+    '../../../lib/firstRunHandover.js': { ...handover, deviceStorage: () => handoverStorage ?? handover.deviceStorage() },
     '../_lib/landingDraft': landing,
     '../_lib/starterModels': { CREATE_GOALS: [{ id: 'image' }, { id: 'video' }] },
     '../_lib/signedOutCreate.mjs': decisions,
@@ -133,8 +134,106 @@ function screenHarness(wanted = '') {
     './NavBar': { AppNav: 'nav' }, './Main': { Main: 'main' },
   });
   return { h, storage, browser, events, retries, catalog: value => { catalog = value; },
-    render: () => h.render(SignedOutCreate, { wanted, children: 'full studio' }) };
+    keepHandover: () => { handoverStorage = storage; },
+    render: (nextWanted = wanted) => {
+      wanted = nextWanted;
+      return h.render(SignedOutCreate, { wanted, children: 'full studio' });
+    } };
 }
+
+function assertShownModel(tree, id) {
+  const model = models.find(model => model.id === id);
+  const quote = signedOutQuote(model);
+  assert.ok(nodes(tree).some(n => n.type === 'p' && n.props.children === [model.name, quote.seconds && '5s'].filter(Boolean).join(' · ')), `show ${id}`);
+  assert.ok(nodes(tree).some(n => n.type === 'span' && n.props.children === `app.create.cost:${quote.credits}`), `price ${id}`);
+  assert.equal(nodes(tree).find(n => n.props?.['data-testid'] === `create-goal-${model.kind}`).props['aria-pressed'], true);
+}
+
+test('model URL changes without remount update the shown model, price and handover while keeping typed words', () => {
+  for (const [from, to, expected] of [
+    ['cheap-image', 'other-image', 'other-image'],
+    ['other-image', 'clip', 'clip'],
+    ['', 'other-image', 'other-image'],
+    ['other-image', '', 'cheap-image'],
+  ]) {
+    const s = screenHarness(from);
+    s.keepHandover();
+    s.catalog({ models, live: true, loading: false });
+    nodes(s.render()).find(n => n.type === 'textarea').props.onChange({ target: { value: 'My own words' } });
+    const tree = s.render(to);
+    assertShownModel(tree, expected);
+    assert.equal(nodes(tree).find(n => n.type === 'textarea').props.value, 'My own words');
+    nodes(tree).find(n => n.type === 'form').props.onSubmit({ preventDefault() {} });
+    assert.deepEqual(handover.readFirstRunHandover(s.storage, 'alice'), {
+      kind: models.find(model => model.id === expected).kind, modelId: expected, prompt: 'My own words',
+    });
+    assert.equal(s.events.length, 1);
+    s.h.dispose();
+  }
+});
+
+test('Image and Video choices still override a link until the wanted model changes again', () => {
+  const s = screenHarness('other-image');
+  s.catalog({ models, live: true, loading: false });
+  s.render();
+  let tree = s.render('clip');
+  assertShownModel(tree, 'clip');
+  for (const [kind, id] of [['image', 'cheap-image'], ['video', 'clip']]) {
+    nodes(tree).find(n => n.props?.['data-testid'] === `create-goal-${kind}`).props.onClick();
+    tree = s.render();
+    assertShownModel(tree, id);
+    assertShownModel(s.render(), id);
+  }
+  assertShownModel(s.render('other-image'), 'other-image');
+  assertShownModel(s.render('clip'), 'clip');
+  s.h.dispose();
+});
+
+test('an unsupported model URL falls back without taking its draft and preserves words on return', () => {
+  for (const wanted of ['needs-photo', 'tune', 'closed', 'missing']) {
+    const s = screenHarness('cheap-image');
+    s.catalog({ models, live: true, loading: false });
+    nodes(s.render()).find(n => n.type === 'textarea').props.onChange({ target: { value: 'Keep these words' } });
+    landing.writeStudioDraft(s.storage, { model: wanted, prompt: 'Landing words' });
+    const before = s.storage.getItem(landing.LANDING_DRAFT_KEY);
+    assert.equal(s.render(wanted), 'full studio');
+    assert.equal(s.storage.getItem(landing.LANDING_DRAFT_KEY), before);
+    const tree = s.render('other-image');
+    assertShownModel(tree, 'other-image');
+    assert.equal(nodes(tree).find(n => n.type === 'textarea').props.value, 'Keep these words');
+    s.h.dispose();
+  }
+});
+
+test('a changed model takes only its matching landing draft after pricing loads and never overwrites typing', () => {
+  for (const typed of [null, 'My newer words', '']) {
+    const s = screenHarness('cheap-image');
+    s.catalog({ models, live: true, loading: false });
+    const tree = s.render();
+    if (typed !== null) nodes(tree).find(n => n.type === 'textarea').props.onChange({ target: { value: typed } });
+    landing.writeStudioDraft(s.storage, { model: 'other-image', prompt: 'New landing words' });
+    const before = s.storage.getItem(landing.LANDING_DRAFT_KEY);
+    s.catalog({ models, live: false, loading: true });
+    s.render('other-image');
+    assert.equal(s.storage.getItem(landing.LANDING_DRAFT_KEY), before);
+    s.catalog({ models, live: true, loading: false });
+    assertShownModel(s.render(), 'other-image');
+    assert.equal(nodes(s.render()).find(n => n.type === 'textarea').props.value, typed ?? 'New landing words');
+    assert.equal(s.storage.getItem(landing.LANDING_DRAFT_KEY), typed === null ? null : before);
+    s.h.dispose();
+  }
+});
+
+test('a manual kind choice cannot consume landing words for the model still in the URL', () => {
+  const s = screenHarness('other-image');
+  s.catalog({ models, live: true, loading: false });
+  nodes(s.render()).find(n => n.props?.['data-testid'] === 'create-goal-video').props.onClick();
+  landing.writeStudioDraft(s.storage, { model: 'other-image', prompt: 'Image words' });
+  const before = s.storage.getItem(landing.LANDING_DRAFT_KEY);
+  assertShownModel(s.render(), 'clip');
+  assert.equal(s.storage.getItem(landing.LANDING_DRAFT_KEY), before);
+  s.h.dispose();
+});
 
 test('B2: landing words stay untouched until a live supported model is known', () => {
   for (const wanted of ['needs-photo', 'tune', 'closed', 'missing']) {
