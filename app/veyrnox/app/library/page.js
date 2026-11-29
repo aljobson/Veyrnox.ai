@@ -19,7 +19,7 @@ import { useOwnerProofCatalog } from '../../_lib/useOwnerProofModels.js';
 import { mergeHydrated, shouldPoll } from '../../_lib/jobWindow';
 import { STATE_TABS, KIND_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
 import { readFavourites, toggleFavourite, reconcileFavourites } from '../../_lib/favourites';
-import { fetchLibrarySync, pushFavourite } from '../../_lib/librarySync';
+import { fetchLibraryFavourites, pushFavourite } from '../../_lib/librarySync';
 import { hydrateFromHistory, serverRow } from '../../_lib/libraryRows';
 import { useLibraryRefresh } from '../../_lib/useLibraryRefresh';
 import { FilmLibraryMasters } from '../../_components/film/FilmLibraryMasters';
@@ -61,7 +61,7 @@ export default function Library() {
   const [favOnly, setFavOnly] = useState(false);
   const syncFavourites = useCallback(async () => {
     const userId = getSession()?.user?.id;
-    const synced = await fetchLibrarySync();
+    const synced = await fetchLibraryFavourites();
     if (synced.kind !== 'ok' || getSession()?.user?.id !== userId) return;
     const { ids, upload } = reconcileFavourites(window.localStorage, userId, synced.favourites);
     setFavourites(ids);

@@ -7,7 +7,7 @@ register('data:text/javascript,' + encodeURIComponent(
 ));
 Object.assign(process.env, { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test-role' });
 const route = await import('../app/api/v1/library-sync/draft/route.js');
-const { fetchLibrarySync, pushDraft, clearRemoteDraft } = await import('../app/veyrnox/_lib/librarySync.js');
+const { fetchLibrarySync, fetchLibraryFavourites, pushDraft, clearRemoteDraft } = await import('../app/veyrnox/_lib/librarySync.js');
 
 const auth = '11111111-1111-4111-8111-111111111111';
 const R1 = '2026-11-29T10:00:00.123456+00:00';
@@ -77,20 +77,14 @@ test('a malformed base is refused before any database call', async () => {
     assert.deepEqual(calls, []);
 });
 
-test('before the migration is applied the save still lands, unconditionally', async () => {
-    stub((name) => (name.endsWith('_if')
-        ? Response.json({ code: 'PGRST202' }, { status: 404 })
-        : Response.json({ ok: true })));
-    assert.deepEqual(await (await route.PUT(req('PUT', { draft: good, base: R1 }))).json(), { ok: true });
-    assert.equal((await route.DELETE(req('DELETE', { base: R1 }))).status, 200);
-    assert.deepEqual(calls.map((c) => c.name), ['put_create_draft_if', 'put_create_draft', 'clear_create_draft_if', 'clear_create_draft']);
-});
-
-test('any other database failure never falls back to an unconditional write', async () => {
-    stub(() => Response.json({ code: '57014' }, { status: 500 }));
-    assert.equal((await route.PUT(req('PUT', { draft: good, base: R1 }))).status, 502);
-    assert.equal((await route.DELETE(req('DELETE', { base: R1 }))).status, 502);
-    assert.deepEqual(calls.map((c) => c.name), ['put_create_draft_if', 'clear_create_draft_if']);
+test('a missing function or any other database failure never becomes an unconditional write', async () => {
+    for (const reply of [() => Response.json({ code: 'PGRST202' }, { status: 404 }), () => Response.json({ code: '57014' }, { status: 500 })]) {
+        calls = [];
+        stub(reply);
+        assert.equal((await route.PUT(req('PUT', { draft: good, base: R1 }))).status, 502);
+        assert.equal((await route.DELETE(req('DELETE', { base: R1 }))).status, 502);
+        assert.deepEqual(calls.map((c) => c.name), ['put_create_draft_if', 'clear_create_draft_if']);
+    }
 });
 
 // ── Web client ───────────────────────────────────────────────────────────────
@@ -207,4 +201,13 @@ test('an empty marker left by a delete reads as no draft, with its revision', as
     const body = await (await GET(req('GET'))).json();
     assert.equal(body.draft, null);
     assert.equal(body.draft_updated_at, R2);
+});
+
+test('the Library page reading favourites does not move the revision the draft was made from', async () => {
+    const a = account(good, R1);
+    await fetchLibrarySync(a.fetcher, session('u1'));
+    a.elsewhere({ ...good, prompt: 'from the phone' });
+    assert.equal((await fetchLibraryFavourites(a.fetcher, session('u1'))).kind, 'ok');
+    assert.equal(await pushDraft(other, a.fetcher, session('u1')), false);
+    assert.equal(a.draft.prompt, 'from the phone');
 });

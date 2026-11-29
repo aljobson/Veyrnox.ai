@@ -26,18 +26,6 @@ export async function call(name, args, cfg) {
     }
 }
 
-// The Worker can deploy before the migration that adds `name` is applied. Only that one answer (PostgREST: no such
-// function) runs `fallback`; every other failure stays a failure, so a conditional write never turns unconditional.
-export async function callIfMigrated(name, args, cfg, fallback) {
-    try {
-        return await rpc(name, args, cfg);
-    } catch (err) {
-        if (err?.status === 404 && err.body?.code === 'PGRST202') return fallback();
-        console.error(`[api/v1/library-sync] ${name} failed:`, err && err.message);
-        return null;
-    }
-}
-
 export function refused(result) {
     if (result?.error === 'account_not_found') return fail('account_not_found', 404);
     console.error('[api/v1/library-sync] refused:', result?.error);

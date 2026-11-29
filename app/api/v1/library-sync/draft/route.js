@@ -10,7 +10,7 @@
  */
 import { NextResponse } from 'next/server';
 import { cleanDraftBase, cleanDraftBody } from '../../../../../lib/librarySync.js';
-import { gate, call, callIfMigrated, refused, fail, NO_STORE } from '../shared.js';
+import { gate, call, refused, fail, NO_STORE } from '../shared.js';
 
 export async function PUT(req) {
     const g = gate(req);
@@ -21,10 +21,10 @@ export async function PUT(req) {
     const revision = cleanDraftBase(body);
     if (!clean.ok || !revision.ok) return fail('body_invalid', 400);
     const args = { p_auth_id: g.authId, p_draft: clean.draft };
-    const unconditional = () => call('put_create_draft', args, g.cfg);
+    // A stated revision is never dropped: until 0628 is applied such a save fails (502) and overwrites nothing.
     const result = revision.conditional
-        ? await callIfMigrated('put_create_draft_if', { ...args, p_base: revision.base }, g.cfg, unconditional)
-        : await unconditional();
+        ? await call('put_create_draft_if', { ...args, p_base: revision.base }, g.cfg)
+        : await call('put_create_draft', args, g.cfg);
     if (result?.error === 'invalid_draft') return fail('body_invalid', 400);
     if (result?.error === 'draft_conflict') return fail('draft_conflict', 409);
     if (result?.ok !== true) return refused(result);
@@ -46,10 +46,9 @@ export async function DELETE(req) {
     }
     if (!revision.ok) return fail('body_invalid', 400);
     const args = { p_auth_id: g.authId };
-    const unconditional = () => call('clear_create_draft', args, g.cfg);
     const result = revision.conditional
-        ? await callIfMigrated('clear_create_draft_if', { ...args, p_base: revision.base }, g.cfg, unconditional)
-        : await unconditional();
+        ? await call('clear_create_draft_if', { ...args, p_base: revision.base }, g.cfg)
+        : await call('clear_create_draft', args, g.cfg);
     if (result?.error === 'draft_conflict') return fail('draft_conflict', 409);
     if (result?.ok !== true) return refused(result);
     const at = result.draft_updated_at;

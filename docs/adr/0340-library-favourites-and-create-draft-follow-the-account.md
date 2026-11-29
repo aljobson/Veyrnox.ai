@@ -44,14 +44,16 @@ Two small per-account stores, reached only through SECURITY DEFINER functions th
 
 **Older clients** send no `base` and behave as before, through the unchanged 0500 functions. Their writes still move the revision, so newer clients see them as changes.
 
-**Deploy order.** The Worker can deploy before 0628 is applied. Only PostgREST's "no such function" answer (`PGRST202`) falls back to the unconditional write; any other failure stays a 502. Protection starts when the migration is applied.
+**Deploy order.** The Worker can deploy before 0628 is applied. A write that states a revision then fails with 502 and changes nothing: drafts from updated clients do not reach the account until the migration is applied, and stay on the device. Writes without a revision work as before.
 
-**Clients.** Web and mobile remember the revision they loaded, send it with every write, and send one write at a time. After a refusal they keep their own copy on the device and do not adopt the newer revision, so later writes are refused too, until a Create screen on that device loads the draft again. If an earlier save's answer was lost and the account holds exactly those words, the client adopts that revision and retries once. On the phone, reading favourites does not move the draft's revision. A write is limited to 10 s and is only ever sent for the account that asked for it.
+**Clients.** Web and mobile remember the revision they loaded, send it with every write, and send one write at a time. After a refusal they keep their own copy on the device and do not adopt the newer revision, so later writes are refused too, until a Create screen on that device loads the draft again. If an earlier save's answer was lost and the account holds exactly those words, the client adopts that revision and retries once. On the phone and the web, reading favourites does not move the draft's revision. A write is limited to 10 s and is only ever sent for the account that asked for it.
 
 **What this does not cover.**
+- Replay protection lasts as long as the draft or its marker, 24 hours. A save replayed after that is accepted. This is a deliberate exception to the replay rule: no per-request key is stored for an unsent draft.
+- A device that still holds its own copy of a draft deleted elsewhere keeps it, and its next change saves it again.
 - A delete by an older client removes the row and its marker, so an earlier save replayed after it is accepted.
 - A client that loads the newer draft and still shows its own copy (the web tab's saved draft, a newer phone copy) replaces it on its next change. That is the "own copy first" rule above, unchanged.
-- Between a deploy and the migration, and for older mobile builds, writes remain last write wins. A tab or screen that saved in that window stays unconditional until it loads the draft again.
+- Older mobile builds send no revision, so their writes remain last write wins.
 - The phone keeps one revision for all Create screens: a second screen loading a newer draft lets an earlier, still open screen replace it.
 - Opening an empty form for one model while the account draft is for another still removes that draft (it was read, then cleared). This predates the amendment and needs its own change in both apps.
 - Nobody is told that a save was refused; the account copy is best effort, as before.

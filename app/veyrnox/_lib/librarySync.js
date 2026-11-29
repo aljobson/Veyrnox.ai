@@ -20,7 +20,8 @@ const owner = session => session()?.user?.id ?? null;
 // A hung write would otherwise hold back every later write and the next read.
 const WRITE_TIMEOUT_MS = 10000;
 
-// The only call to GET /library-sync. Every reader goes through readAccount, so none can skip the revision.
+// The only call to GET /library-sync. Only the Create draft (readAccount) moves the revision: the Library page's
+// favourites read must not, or a draft restored from this tab would be saved as if made from the newer one.
 const getAccount = (fetcher, init) => fetcher('/library-sync', init);
 async function readAccount(fetcher, session) {
   await writes;
@@ -76,6 +77,16 @@ export async function fetchLibrarySync(fetcher = gatewayFetch, session = getSess
   if (!session()) return { kind: 'unavailable' };
   try {
     return { kind: 'ok', ...readSyncBody(await readAccount(fetcher, session)) };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+/** The Library page's read: favourites only, and the draft revision stays where Create left it. */
+export async function fetchLibraryFavourites(fetcher = gatewayFetch, session = getSession) {
+  if (!session()) return { kind: 'unavailable' };
+  try {
+    return { kind: 'ok', favourites: readSyncBody(await getAccount(fetcher)).favourites };
   } catch {
     return { kind: 'unavailable' };
   }
