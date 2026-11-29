@@ -13,6 +13,12 @@
       "subject": "api"
     },
     {
+      "id": "film-studio-simple-project-download",
+      "statement": "Film Studio gives users one clear project download action and does not…",
+      "status": "proposed",
+      "subject": "app"
+    },
+    {
       "id": "inline:a-compatible-create-goal-filter-keeps-the-exact-434e3730",
       "statement": "A compatible Create goal filter keeps the exact linked template, its vi…",
       "status": "proved",
@@ -49,34 +55,28 @@
       "subject": "app"
     },
     {
-      "id": "film-studio-simple-project-download",
-      "statement": "Film Studio gives users one clear project download action and does not…",
-      "status": "proposed",
-      "subject": "app"
-    },
-    {
       "id": "flow:drive-a-guided-workflow-launches-llm-chat-with-all-fou",
       "statement": "A guided workflow launches LLM Chat with all four ordered skills in the…",
-      "status": "proposed",
+      "status": "proved",
       "subject": "drive-a-guided-workflow-launches-llm-cha"
-    },
-    {
-      "id": "flow:drive-generate-similar-carries-the-selected-template-f",
-      "statement": "Generate similar carries the selected template from its detail page int…",
-      "status": "proposed",
-      "subject": "drive-generate-similar-carries-the-selec"
-    },
-    {
-      "id": "flow:drive-guided-workflows",
-      "statement": "guided-workflows",
-      "status": "proposed",
-      "subject": "drive-guided-workflows"
     },
     {
       "id": "flow:drive-film-studio-simple-project-download",
       "statement": "film-studio-simple-project-download",
       "status": "proposed",
       "subject": "drive-film-studio-simple-project-downloa"
+    },
+    {
+      "id": "flow:drive-generate-similar-carries-the-selected-template-f",
+      "statement": "Generate similar carries the selected template from its detail page int…",
+      "status": "proved",
+      "subject": "drive-generate-similar-carries-the-selec"
+    },
+    {
+      "id": "flow:drive-guided-workflows",
+      "statement": "guided-workflows",
+      "status": "agreed",
+      "subject": "drive-guided-workflows"
     },
     {
       "id": "flow:drive-signed-out-users-can-dismiss-and-reopen-authenti",
@@ -93,12 +93,12 @@
     {
       "id": "flow:publish-analytics-portfolio-x",
       "statement": "A signed-in publisher can compare supported social accounts together, s…",
-      "status": "proposed",
+      "status": "proved",
       "subject": "publish-analytics-portfolio-x"
     },
     {
       "id": "flow:publish-annual-plan-option",
-      "statement": "A publisher can choose Veyrnox Publish annual billing at $125.99 per year,…",
+      "statement": "A publisher can choose Veyrnox Publish annual billing at $125.99 per ye…",
       "status": "proposed",
       "subject": "publish-annual-plan-option"
     },
