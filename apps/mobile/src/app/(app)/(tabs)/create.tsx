@@ -102,7 +102,7 @@ export default function Create() {
                     <Button label={t('recovery.retry')} onPress={loadCatalog} />
                 </View>
             ) : publicModels === null ? (
-                <LoadingSkeleton variant="form" />
+                <LoadingSkeleton variant="tiles" />
             ) : (
                 <ScrollView contentContainerStyle={styles.list}>
                     <View style={styles.intro}>

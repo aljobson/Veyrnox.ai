@@ -63,7 +63,6 @@ export default function MusicEditorHome() {
                 headerRight: () => <HeaderAction testID="music-editor-new" label={t('beat.home.new')} icon="plus" iconOnly onPress={() => void create()} />,
             }} />
             {creationFailed ? <MusicNotice message={t('beatLabs.createFailed')} /> : null}
-            {state === 'checking' ? <LoadingSkeleton label={t('beat.home.checking')} variant="list" /> : null}
             {state === 'signed_out' ? <MusicNotice message={t('beat.cloud.signed_out')} /> : null}
             {state === 'off' ? <MusicNotice message={t('beat.cloud.off')} /> : null}
             {state === 'error' ? <><MusicNotice message={t('beat.cloud.error')} /><Button label={t('beat.retry')} onPress={() => void probeBeats(api).then(result => setState(result.state))} /></> : null}
@@ -76,7 +75,7 @@ export default function MusicEditorHome() {
                 loading={creating}
                 onPress={() => void create()}
             />
-            {beats.length === 0 ? <EmptyState title={t('beat.home.empty')} body={t('beat.home.emptyBody')} /> : beats.map(beat => (
+            {beats.length === 0 && beatStore.hydrationState() === 'loading' ? <LoadingSkeleton label={t('common.loading')} variant="list" /> : beats.length === 0 ? <EmptyState title={t('beat.home.empty')} body={t('beat.home.emptyBody')} /> : beats.map(beat => (
                     <View key={beat.id} style={s.row}>
                         <View style={s.grow}>
                             <ListRow title={beat.title} subtitle={t('beat.tempoValue', { bpm: beat.tempo.bpm })} accessibilityLabel={t('beat.home.openNamed', { title: beat.title })} onPress={() => open(beat.id)} />

@@ -12,6 +12,7 @@ import { gatewayFetch, makeIdempotencyKey } from '../../_lib/gateway';
 import { useProjectsEnabled } from '../../_components/ProjectsFlag';
 import { ProjectThumb } from '../../_components/JobThumb';
 import { SmartCutBatchQueue } from '../../_components/SmartCutBatchQueue';
+import { Bones } from '../../_components/Skeleton';
 
 const field = 'w-full rounded-xl border border-vx-border bg-vx-base px-4 py-3 text-sm text-vx-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent';
 const savedClock = seconds => {
@@ -152,7 +153,7 @@ export default function Projects() {
         {moveError ? <p role="alert" className="mb-3 text-sm text-vx-fg-body">{moveError}</p> : null}
         {!loading && !error && workspace && projects.length > 1 ? <SmartCutBatchQueue workspaceId={workspace} projects={projects} /> : null}
         {error ? <div role="alert" className="rounded-2xl border border-vx-border p-8"><p className="mb-4">{error}</p><Button variant="ghost" onClick={() => load(workspace)}>{t("recovery.retry")}</Button></div>
-          : loading ? <p role="status" className="py-16 text-center text-vx-fg-muted">{t("app.projects.loadingList")}</p>
+          : loading ? <><p role="status" className="sr-only">{t("app.projects.loadingList")}</p><div aria-hidden="true"><Bones count={4} className="overflow-hidden rounded-2xl border border-vx-border divide-y divide-vx-border" itemClassName="h-26" /></div></>
             : !workspace ? <div className="rounded-2xl border border-vx-border p-10 text-center"><h2 className="text-xl font-bold">{t("app.projects.noWorkspace")}</h2><p className="mt-3 text-vx-fg-muted">{t("app.projects.askOwner")}</p></div>
               : !projects.length ? <section className="rounded-2xl border border-dashed border-vx-border px-6 py-16 text-center"><span aria-hidden="true" className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-vx-panel text-2xl text-vx-accent">＋</span><h2 data-testid="project-start" className="text-xl font-bold">{t("app.projects.start")}</h2><p className="mx-auto mb-6 mt-3 max-w-sm text-sm text-vx-fg-muted">{t("app.projects.nameIdea")}</p><Button onClick={() => setDialog({ mode: 'create' })}>{t("app.projects.first")}</Button></section>
                 : <section aria-label={t("label.Projects")} className="overflow-hidden rounded-2xl border border-vx-border">

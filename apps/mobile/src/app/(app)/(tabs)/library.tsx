@@ -293,7 +293,7 @@ export default function Library() {
                     <Button variant="tertiary" accessibilityRole="button" disabled={waiting} onPress={() => void load()} label={t('recovery.retry')} />
                 </View>
             ) : jobs === null ? (
-                <LoadingSkeleton variant={view === 'grid' ? 'grid' : 'list'} />
+                <LoadingSkeleton variant={view === 'grid' ? 'cards' : 'rows'} />
             ) : (
                 <FlatList
                     contentContainerStyle={styles.list}
