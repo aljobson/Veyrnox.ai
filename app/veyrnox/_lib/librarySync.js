@@ -85,13 +85,16 @@ function inOrder(write) {
   return result;
 }
 
-/** { kind: 'ok', favourites, draft, draftUpdatedAt } | { kind: 'unavailable' }. Signed out: unavailable, without opening the sign-in dialog. */
+/** { kind: 'ok', favourites, draft, draftUpdatedAt } | { kind: 'unavailable', off? } (off: the server has sync switched off). Signed out: unavailable, without opening the sign-in dialog. */
 export async function fetchLibrarySync(fetcher = gatewayFetch, session = getSession) {
   if (!session()) return { kind: 'unavailable' };
   try {
-    return { kind: 'ok', ...readSyncBody(await readAccount(fetcher, session)) };
-  } catch {
-    return { kind: 'unavailable' };
+    const body = await readAccount(fetcher, session);
+    const read = readSyncBody(body);
+    // Present but not one this page can show: still somebody's words.
+    return { kind: 'ok', ...read, ...(body?.draft && !read.draft ? { draftUnreadable: true } : {}) };
+  } catch (error) {
+    return error?.status === 404 && error?.code === 'not_found' ? { kind: 'unavailable', off: true } : { kind: 'unavailable' };
   }
 }
 

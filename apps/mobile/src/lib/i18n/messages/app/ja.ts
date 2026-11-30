@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "create.firstRun.makeTitle": "何を作りたいですか？",
   "explore.templateTotalWithCrun": "テンプレート{previews}件",
   "templates.kind.crun": "テンプレート",
   "crunTemplates.providerLabel": "テンプレートライブラリ",

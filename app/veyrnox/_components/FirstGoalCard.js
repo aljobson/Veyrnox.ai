@@ -1,4 +1,5 @@
 'use client';
+import { useFirstRunEnabled } from './FirstRunFlag';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { tOr } from '../../../lib/i18n/translate.mjs';
@@ -25,7 +26,11 @@ const noSubscribe = () => () => {};
 
 // One question, once per browser, skippable, and skipped when a home start option already answered it. Creation goals stay here and filter the models; Edit and Publish route to
 // their own area. "Not sure" lists one example per area. After a creation goal the card offers one example prompt, like the "Surprise me" chip competitors use.
-export function FirstGoalCard({ hidden, onPick, onExample }) {
+export function FirstGoalCard(props) {
+  return useFirstRunEnabled() ? null : <LegacyFirstGoalCard {...props} />;
+}
+
+function LegacyFirstGoalCard({ hidden, onPick, onExample }) {
   const { t } = useI18n();
   const router = useRouter();
   // Server and first client render say 'checking' (nothing shown); the browser then reads its own stored answer.

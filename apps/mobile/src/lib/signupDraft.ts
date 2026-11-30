@@ -247,6 +247,17 @@ export async function signupDraftHeld(userId: string): Promise<boolean> {
     return knownHolds.has(userId);
 }
 
+// Whether words kept before sign-up may still belong to this account. A failed or slow read counts as yes.
+export async function signupRecordKept(userId: string, ms?: number): Promise<boolean> {
+    if (!firstRunEnabled()) return false;
+    const read = Promise.resolve().then(async () => {
+        const raw = await storage().get(SIGNUP_DRAFT_SLOT);
+        const record = raw ? parse(raw, Date.now()) : null;
+        return !!record && (!record.owner || record.owner === userId) && !retiring.has(identity(record));
+    });
+    return boundedSignupRead(read, true, ms);
+}
+
 // Only the gate's explicit decision may approve or discard an unapproved record.
 export async function resolveSignupRecord(userId: string, useNew: boolean, current: () => boolean, approvedRevision?: string | null): Promise<boolean> {
     return serial(async valid => {
