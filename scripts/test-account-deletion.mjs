@@ -45,7 +45,7 @@ try {
     // current Music guards so the rest of this full-schema test exercises production.
     const musicGuard = await readFile(new URL('../packages/db/schema/supabase/0490_music_account_deletion_guard.sql', import.meta.url), 'utf8');
     await c.query(musicGuard);
-    const admissionMigration = await readFile(new URL('../packages/db/schema/supabase/0629_music_video_admission.sql', import.meta.url), 'utf8');
+    const admissionMigration = await readFile(new URL('../packages/db/schema/supabase/0634_music_video_admission.sql', import.meta.url), 'utf8');
     const admissionGuard = admissionMigration.match(/CREATE OR REPLACE FUNCTION private\.account_deletion_blockers\(p_user_id UUID,p_auth_id TEXT\)[\s\S]*?REVOKE ALL ON FUNCTION private\.account_deletion_blockers\(UUID,TEXT\) FROM PUBLIC,anon,authenticated,service_role;/)?.[0];
     assert.ok(admissionGuard, 'current account-deletion guard is present');
     await c.query(admissionGuard);

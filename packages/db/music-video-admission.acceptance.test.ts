@@ -10,7 +10,7 @@ const local = (() => {
 const tables = ['music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_dispatch'];
 const document = { canvas: { frame_rate: 30, aspect_ratio: '16:9' }, timeline: { video: [], audio: [], media: {} } };
 
-describe('music video admission (0629)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_URL must be localhost' }, () => {
+describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_URL must be localhost' }, () => {
   let pool: any, c: any;
   const one = async (sql: string, args: unknown[] = [], db = c) => (await db.query(sql, args)).rows[0];
   const rpc = async (name: string, args: unknown[], db = c) =>
@@ -80,7 +80,7 @@ describe('music video admission (0629)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     const pg = (await import('pg')).default;
     pool = new pg.Pool({ connectionString: url, max: 3, options: '-c statement_timeout=15000 -c lock_timeout=10000' });
     c = await pool.connect();
-    const migration = await readFile(new URL('./schema/supabase/0629_music_video_admission.sql', import.meta.url), 'utf8');
+    const migration = await readFile(new URL('./schema/supabase/0634_music_video_admission.sql', import.meta.url), 'utf8');
     await c.query(migration); await c.query(migration);
     // This dedicated CI clone keeps the real guards enabled with deterministic, non-binding defaults.
     await c.query(`UPDATE public.provider_spend_policy SET admission_open=true,max_job_microusd=100000000,
