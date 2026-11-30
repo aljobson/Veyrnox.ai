@@ -29,12 +29,14 @@ function callerToken() {
     return `${text}.${sign('sha256', Buffer.from(text), { key: keys.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
 }
 // One route file serves the music video addresses by comparing the request's own path with the segments Next decoded
-// (ADR-0381). Only a running Worker shows that the two agree. Every answer here comes before any database call.
+// (ADR-0381). Only a running Worker shows that the two agree. Every answer here comes before any database call. 'flagged' is 404 with the flag off and a refused
+// empty input (400) with it on: both show the handler was reached.
 const ID = '22222222-2222-4222-8222-222222222222', VIDEOS = '/api/v1/music/videos';
 const ROUTED = [
+    ['HEAD', `${VIDEOS}/not-a-uuid`, 400, null],
     ['GET', `${VIDEOS}/not-a-uuid`, 400, 'request_id_invalid'], ['POST', `${VIDEOS}/not-a-uuid/cancel`, 400, 'request_id_invalid'],
-    ['GET', `${VIDEOS}/song`, 404, 'music_video_unavailable'], ['POST', `${VIDEOS}/quote`, 404, 'music_video_unavailable'],
-    ['POST', `${VIDEOS}/redo-quote`, 404, 'music_video_unavailable'], ['POST', `${VIDEOS}/submit`, 404, 'music_video_unavailable'],
+    ['GET', `${VIDEOS}/song`, 'flagged'], ['POST', `${VIDEOS}/quote`, 'flagged'],
+    ['POST', `${VIDEOS}/redo-quote`, 'flagged'], ['POST', `${VIDEOS}/submit`, 'flagged'],
     ['GET', `${VIDEOS}?limit=0`, 400, null], ['POST', VIDEOS, 405, 'method_not_allowed'], ['DELETE', `${VIDEOS}/${ID}`, 405, 'method_not_allowed'],
     ['POST', `${VIDEOS}/%73ubmit`, 404, 'not_found'], ['GET', `${VIDEOS}/%73ong`, 404, 'not_found'], ['GET', `${VIDEOS}/index`, 404, 'not_found'],
     ['POST', `${VIDEOS}/${ID}/%63ancel`, 404, 'not_found'], ['POST', `${VIDEOS}/${ID}/x/cancel`, 404, 'not_found'],
@@ -75,16 +77,19 @@ try {
     }
     for (const [method, path, status, error] of ROUTED) {
         const res = await fetch(BASE + path, { method, redirect: 'manual', headers: { authorization: `Bearer ${callerToken()}`, 'content-type': 'application/json' },
-            ...(method === 'GET' ? {} : { body: '{}' }) });
+            ...(['GET', 'HEAD'].includes(method) ? {} : { body: '{}' }) });
         const body = await res.text();
         let got = null;
         try { got = JSON.parse(body).error; } catch { /* reported below */ }
-        const ok = res.status === status && (error === null || got === error);
+        const ok = status === 'flagged'
+            ? (res.status === 404 && got === 'music_video_unavailable') || (res.status === 400 && got && got !== 'not_found')
+            : res.status === status && (error === null || got === error);
         console.log(`${ok ? 'ok  ' : 'FAIL'} ${method} ${path} -> ${res.status} ${got}`);
-        if (!ok) failures.push(`${method} ${path}: wanted ${status} ${error}, got ${res.status}: ${body.slice(0, 200)}`);
+        if (!ok) failures.push(`${method} ${path}: wanted ${status} ${error ?? ''}, got ${res.status}: ${body.slice(0, 200)}`);
     }
     for (const path of [VIDEOS, `${VIDEOS}/submit`]) {
         const res = await fetch(BASE + path, { method: path === VIDEOS ? 'GET' : 'POST' });
+        console.log(`${res.status === 401 ? 'ok  ' : 'FAIL'} ${path} without a token -> ${res.status}`);
         if (res.status !== 401) failures.push(`${path} without a token: wanted 401, got ${res.status}`);
     }
     if (POISON.test(log)) failures.push('wrangler log contains a loadManifest/preview-props error');

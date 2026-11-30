@@ -413,7 +413,9 @@ test('only the plain spelling of an address reaches a handler', async () => {
     // Next decodes the segments it passes, and drops a lone "index" (an optional catch-all then looks like the list).
     for (const [method, path, params] of [['POST', ['%73ubmit']], ['POST', ['%71uote']], ['POST', ['redo%2Dquote']], ['GET', ['%73ong']],
         ['POST', [B, '%63ancel']], ['GET', [`%32${B.slice(1)}`]], ['GET', ['index']], ['GET', ['%69ndex'], { videoPath: undefined }], ['POST', [`${B}%2Fcancel`]],
-        ['POST', ['%2e', 'submit'], { videoPath: ['.', 'submit'] }], ['POST', ['submit'], { videoPath: ['other'] }], ['GET', [B], {}]]) {
+        ['POST', ['%2e', 'submit'], { videoPath: ['.', 'submit'] }], ['POST', ['submit'], { videoPath: ['other'] }], ['GET', [B], {}],
+        ['POST', ['submit', ''], { videoPath: ['submit'] }], ['POST', [], { videoPath: ['submit'] }], ['GET', [], { videoPath: ['submit'] }],
+        ['POST', ['SUBMIT'], { videoPath: ['submit'] }], ['POST', ['submit'], { videoPath: ['SUBMIT'] }], ['POST', [B, 'cancel'], { videoPath: [B, 'other'] }]]) {
         nothing(await routed(method, path, { body: submitBody, ...(params ? { params } : {}) }), 404, 'not_found', `${method} /${path.join('/')}`);
     }
     for (const url of ['https://veyrnox.test/api/v1/music/videosx', 'https://veyrnox.test/api/v1/other/submit']) {
@@ -422,6 +424,7 @@ test('only the plain spelling of an address reaches a handler', async () => {
         assert.equal(r.status, 404, url);
     }
 });
+// tests/identityHeaders.test.mjs reaches only this file's refusal, so this is the caller check for all seven handlers.
 test('without a caller every address, method and unknown path is 401 first', async () => {
     for (const method of METHODS) for (const auth of [null, '', 'nobody']) for (const path of [...ADDRESSES.map((a) => a.path), [B, 'other'], ['a', 'b', 'c'], ['%73ubmit'], ['index']]) {
         nothing(await routed(method, path, { auth, body: submitBody }), 401, 'not_authenticated', `${method} /${path.join('/')}`);
@@ -430,5 +433,9 @@ test('without a caller every address, method and unknown path is 401 first', asy
 test('the inventory aliases name exactly the addresses the route answers', () => {
     const rows = JSON.parse(readFileSync(new URL('../scripts/route-inventory-aliases.json', import.meta.url), 'utf8'))['/api/v1/music/videos/:videoPath*'];
     const wanted = ADDRESSES.map((a) => ({ path: ['/api/v1/music/videos', ...a.path.map((p) => (p === B ? ':id' : p))].join('/'), methods: [a.method], gate: 'v1' }));
+    const source = readFileSync(new URL(ROUTE_FILE, import.meta.url), 'utf8');
+    const named = [...source.matchAll(/case '([^']+)':/g)].map((m) => m[1]).sort();
+    assert.deepEqual(named, ADDRESSES.filter((a) => a.path.length === 1 && a.path[0] !== B).map((a) => a.path[0]).sort(), 'a new address needs a row here and an alias');
+    assert.deepEqual([...source.matchAll(/second === '([^']+)'/g)].map((m) => m[1]), ['cancel']);
     const key = (r) => r.path; assert.deepEqual([...rows].sort((x, y) => key(x).localeCompare(key(y))), wanted.sort((x, y) => key(x).localeCompare(key(y))));
 });

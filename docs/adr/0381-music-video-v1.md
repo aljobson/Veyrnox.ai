@@ -314,11 +314,12 @@ the flag, the database functions and every successful answer are unchanged. What
 
 - GET, POST, PUT, PATCH and DELETE on a known address with the wrong method answer 405 `method_not_allowed` with a JSON
   body and `Allow`. It was an empty 405.
-- Every address, known or not, asks for a caller before it answers anything (401), and is `no-store`.
+- Every address, known or not, asks for a caller before it answers anything (401), and is `no-store`, apart from OPTIONS.
 - OPTIONS lists the methods of all seven addresses together.
 - An address is matched only as written. Next decodes the segments of a catch-all and drops a lone `index`, so the route
   compares them with the request's own path and answers 404 when they differ: `%73ubmit` never reaches submit, and an
   encoded id, which used to be decoded, is not found.
 
 The route inventory and the telemetry allowlist keep the seven patterns through
-`scripts/route-inventory-aliases.json`, so no migration is needed. A test compares those rows with what the route answers.
+`scripts/route-inventory-aliases.json`, so no migration is needed. A test holds those rows and the
+names in the route file to one list.
