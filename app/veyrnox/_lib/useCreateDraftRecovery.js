@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getFreshAccessToken, getStoredUserId, onSessionChange } from '../../lib/authClient';
-import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, readCreateDraftAt, reopenDraftSources, toSharedDraft, writeCreateDraft,
+import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, readCreateDraftAt, readCreateDraftRevision, reopenDraftSources, toSharedDraft, writeCreateDraft,
   hasCreateDraft, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
 import { clearRemoteDraft, fetchLibrarySync, fetchLibrarySyncForHandover, pushDraft } from './librarySync';
 import { gatewayFetch } from './gateway';
@@ -54,7 +54,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     const restore = async () => {
       const recoverySince = Date.now();
       let handover = firstRun && !incoming.current ? readFirstRunHandover(deviceStorage(), actor) : null;
-      let superseded = false, keptElsewhere = false;
+      let superseded = false, keptElsewhere = false, replacementElsewhere = false;
       const discardSuperseded = () => {
         superseded = true;
         supersededAccounts.set(actor, null);
@@ -72,17 +72,26 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         const resolution = firstRunHandoverResolutionAfter(deviceStorage(), actor, recoverySince);
         if (resolution) {
           handover = null;
-          if (resolution === 'replaced') discardSuperseded();
+          if (resolution === 'replaced') replacementElsewhere = true;
           else keptElsewhere = true;
         }
       }
-      let tabDraft = null, staleTabDraft = false;
+      let tabDraft = null, tabRevision = null, staleTabDraft = false;
       if (!superseded) {
         try {
           tabDraft = readCreateDraft(sessionStorage, actor);
           const savedAt = firstRun ? readCreateDraftAt(sessionStorage, actor) : null;
-          staleTabDraft = savedAt !== null && wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, savedAt);
+          tabRevision = firstRun ? readCreateDraftRevision(sessionStorage, actor) : null;
+          const replacedAfterDraft = savedAt !== null && firstRunHandoverResolutionAfter(deviceStorage(), actor, savedAt) === 'replaced';
+          staleTabDraft = replacedAfterDraft && wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, savedAt, Date.now(), tabRevision);
+          if (replacedAfterDraft && !staleTabDraft && hasCreateDraft(tabDraft)) keptElsewhere = true;
         } catch { /* Storage disabled. */ }
+      }
+      if (replacementElsewhere) {
+        if (!hasCreateDraft(tabDraft) || wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, recoverySince, Date.now(), tabRevision)) {
+          discardSuperseded(); tabDraft = null;
+        }
+        else keptElsewhere = true;
       }
       if (staleTabDraft) supersededAccounts.set(actor, null);
       const wanted = internalModelId(new URLSearchParams(location.search).get('model'));
@@ -98,7 +107,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       }
       // Keep the raw copies for conflict detection; only ordinary restoration obeys the link filter.
       const ordinaryDraft = () => {
-        let value = incoming.current || (wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
+        let value = incoming.current || (!keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
         if ((!value || staleTabDraft) && !incoming.current && !wanted && remote.kind === 'ok') value = fromSharedDraft(remote.draft) || value;
         return value;
       };
@@ -108,12 +117,19 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         if (!resolved) return false;
         handover = null; lostHandover = true;
         if (resolved === 'replaced') {
-          discardSuperseded(); tabDraft = null;
-          remoteOk.current = false;
-          remote = await fetchLibrarySync();
-          if (inactive()) return true;
-          remoteOk.current = remote.kind === 'ok';
-          saved = !incoming.current && !wanted && remote.kind === 'ok' ? fromSharedDraft(remote.draft) : null;
+          const ownsTabDraft = wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, recoverySince, Date.now(), tabRevision);
+          if (!hasCreateDraft(tabDraft) || ownsTabDraft) {
+            discardSuperseded(); tabDraft = null;
+            remoteOk.current = false;
+            remote = await fetchLibrarySync();
+            if (inactive()) return true;
+            remoteOk.current = remote.kind === 'ok';
+            saved = !incoming.current && !wanted && remote.kind === 'ok' ? fromSharedDraft(remote.draft) : null;
+          } else {
+            keptElsewhere = true; staleTabDraft = false;
+            supersededAccounts.delete(actor);
+            saved = ordinaryDraft();
+          }
         } else {
           keptElsewhere = true; staleTabDraft = false;
           supersededAccounts.delete(actor);
@@ -186,7 +202,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
           keptHold.current = null;
           try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
         }
-        markFirstRunHandoverApplied(deviceStorage(), actor, Date.now(), resolution);
+        markFirstRunHandoverApplied(deviceStorage(), actor, Date.now(), resolution, tabRevision);
       } else if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);
@@ -207,8 +223,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     if (saveBlocked.current) return;
     if (supersededAccounts.has(actor) && draft.prompt !== supersededAccounts.get(actor)) supersededAccounts.delete(actor);
     try {
-      const savedAt = supersededAccounts.has(actor) ? readCreateDraftAt(sessionStorage, actor) : null;
-      setSaved(writeCreateDraft(sessionStorage, actor, draft, savedAt ?? Date.now()));
+      const preserveRevision = supersededAccounts.has(actor);
+      const savedAt = preserveRevision ? readCreateDraftAt(sessionStorage, actor) : null;
+      setSaved(writeCreateDraft(sessionStorage, actor, draft, savedAt ?? Date.now(), { preserveRevision }));
     } catch { setSaved(false); }
     if (!remoteOk.current || supersededAccounts.has(actor) || keptHold.current) return undefined;
     const timer = setTimeout(() => {

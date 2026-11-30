@@ -135,7 +135,7 @@ for (const reason of ['expired', 'never applied', 'sign-out', 'stale marker', 's
   });
 }
 
-test('resolving a handover records only its account, time and resolution', async t => {
+test('resolving a handover records its account, time, resolution and opaque tab-draft identity', async t => {
   const s = setup(t);
   let resolve;
   s.token(() => new Promise(done => { resolve = done; }));
@@ -143,7 +143,9 @@ test('resolving a handover records only its account, time and resolution', async
   assert.equal(s.device.getItem(APPLIED_STORAGE), null, 'not marked before applying');
   t.mock.timers.tick(1);
   resolve('fresh'); await flush(); s.render().choice.useNew(); await flush();
-  assert.deepEqual(JSON.parse(s.device.getItem(APPLIED_STORAGE)), { owner: 'alice', at: NOW + 1, resolution: 'replaced' });
+  const marker = JSON.parse(s.device.getItem(APPLIED_STORAGE));
+  assert.deepEqual({ owner: marker.owner, at: marker.at, resolution: marker.resolution }, { owner: 'alice', at: NOW + 1, resolution: 'replaced' });
+  assert.match(marker.draftRevision, /^[A-Za-z0-9_-]{8,100}$/);
   assert.equal(handovers.readFirstRunHandover(s.device, 'alice'), null);
 });
 
@@ -168,7 +170,7 @@ for (const prompt of ['Account words', '', null]) {
       s.consume();
       s.visible(); await flush();
       assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), null);
-      assert.ok(!s.events.includes('tab'), 'never read the superseded tab draft');
+      assert.ok(s.events.includes('tab'), 'read the tab copy before proving the marker owns this exact revision');
       assert.equal(s.events.some(e => Array.isArray(e) && e[0] === 'apply'), prompt !== null);
       s.render(); t.mock.timers.tick(2000);
       assert.deepEqual(writes(s), [], 'recovery itself must not lift the block');

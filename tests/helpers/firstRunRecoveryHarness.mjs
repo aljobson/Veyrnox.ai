@@ -45,7 +45,7 @@ export function setup(t, { hidden = false, handover = true, enabled = true, inco
   return { get h() { return h; }, events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
     freshDocument() { h.dispose(); h = hookHarness(); useRecovery = load().default; draft = old; },
     currentDraft: () => draft, reopen: value => { reopen = value; },
-    consume(resolution = 'replaced') { t.mock.timers.tick(1); handovers.markFirstRunHandoverApplied(device, actor, Date.now(), resolution); },
+    consume(resolution = 'replaced', revision = recovery.readCreateDraftRevision(tab, actor)) { t.mock.timers.tick(1); handovers.markFirstRunHandoverApplied(device, actor, Date.now(), resolution, revision); },
     token: value => { token = value; }, remote: value => { remote = value; }, hidden() { doc.visibilityState = 'hidden'; },
     visible() { doc.visibilityState = 'visible'; for (const fn of [...listeners]) fn(); } };
 }

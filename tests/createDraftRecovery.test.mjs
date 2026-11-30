@@ -80,6 +80,21 @@ test('the tab timestamp reader uses the stored time and rejects unavailable or i
     assert.equal(recovery.readCreateDraftAt(s, 'alice', now), null);
   }
 });
+test('each saved draft receives an opaque revision used only to identify that exact tab copy', t => {
+  const s = storage();
+  writeCreateDraft(s, 'alice', draft, now);
+  const first = recovery.readCreateDraftRevision(s, 'alice', now);
+  assert.match(first, /^[A-Za-z0-9_-]{8,100}$/);
+  writeCreateDraft(s, 'alice', { ...draft, prompt: 'changed' }, now);
+  const changed = recovery.readCreateDraftRevision(s, 'alice', now);
+  assert.notEqual(changed, first, 'same-millisecond content changes receive a new identity');
+  writeCreateDraft(s, 'alice', { ...draft, prompt: 'settings-only hold' }, now, { preserveRevision: true });
+  assert.equal(recovery.readCreateDraftRevision(s, 'alice', now), changed, 'only an explicit stale-tab hold preserves identity');
+  t.mock.method(globalThis.crypto, 'randomUUID', () => undefined);
+  writeCreateDraft(s, 'alice', { ...draft, prompt: 'fallback revision' }, now + 1);
+  assert.match(recovery.readCreateDraftRevision(s, 'alice', now + 1), /^[A-Za-z0-9_-]{8,100}$/);
+  assert.equal(recovery.readCreateDraftRevision(s, 'bob', now + 1), null);
+});
 test('the shared draft carries words and settings only, as numbers the phone also reads', () => {
   const shared = toSharedDraft({ ...draft, count: 2, seed: '42', negative: 'blur', voice: 'v1', cinemaOn: true, cinema: { lens: 'x' }, sources: { image: { assetId: 'saved-max-rep' } } });
   assert.deepEqual(shared, { v: 1, modelId: 'kling-3.0-i2v', prompt: draft.prompt, duration: 5, aspect: '16:9', count: 2, seed: '42', negative: 'blur', voice: 'v1' });

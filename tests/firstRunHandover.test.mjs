@@ -87,6 +87,13 @@ test('application evidence must be for this account and strictly after the wait'
   clearFirstRunHandover(storage);
   assert.equal(values.size, 0);
 });
+test('replacement evidence supersedes only the exact tab draft revision the winning tab reviewed', () => {
+  fresh();
+  handovers.markFirstRunHandoverApplied(storage, 'alice', NOW + 2, 'replaced', 'winning-tab-revision');
+  assert.equal(handovers.wasFirstRunHandoverAppliedAfter(storage, 'alice', NOW + 1, NOW + 3, 'winning-tab-revision'), true);
+  assert.equal(handovers.wasFirstRunHandoverAppliedAfter(storage, 'alice', NOW + 1, NOW + 3, 'different-tab-revision'), false);
+  assert.equal(handovers.wasFirstRunHandoverAppliedAfter(storage, 'alice', NOW + 1, NOW + 3, null), false);
+});
 
 test('unreadable or malformed application evidence never supersedes a draft', () => {
   fresh();
@@ -110,7 +117,7 @@ test('recovery gates handover, checks the choice and records resolution after ap
   const hook = source('app/veyrnox/_lib/useCreateDraftRecovery.js');
   assert.match(hook, /firstRun && !incoming\.current \? readFirstRunHandover\(deviceStorage\(\), actor\)/);
   assert.match(hook, /if \(handover && resolution === 'replaced'\) saved = cleanCreateDraft/);
-  assert.match(hook, /latest\.current\.apply\([\s\S]*?markFirstRunHandoverApplied\(deviceStorage\(\), actor, Date\.now\(\), resolution\)/);
+  assert.match(hook, /latest\.current\.apply\([\s\S]*?markFirstRunHandoverApplied\(deviceStorage\(\), actor, Date\.now\(\), resolution, tabRevision\)/);
   assert.doesNotMatch(hook, /onSubmit|\/generations/);
   assert.match(hook, /const firstRun = useFirstRunEnabled\(\)/);
 });

@@ -82,7 +82,7 @@ turned on and compare after. Reading production for it needs the owner's word.
 
 ## As built (web, phases 1 and 2)
 
-- With `firstRun` on, a replaced same-account marker newer than the saved tab draft blocks account writes until the prompt changes; recovery prefers a readable account draft when no `?model` is named, keeping the tab draft as fallback.
+- With `firstRun` on, a replaced same-account marker newer than the saved tab draft blocks account writes until the prompt changes only when it names that exact tab-draft revision; recovery prefers a readable account draft when no `?model` is named, keeping the tab draft as fallback.
 - A failed signed-out handover write shows the existing storage notice first; another Generate press with unchanged words and model opens sign-up, while a successful write opens it immediately.
 - #2790 (ADR-0340 amendment) added the server revision precondition: saves and deletes stating a stale revision receive 409 `draft_conflict`. Handover reads now record the revision of the copy shown in the choice (or the empty copy before plain apply). A conflict retains that revision, so later autosaves and deletes in this tab remain refused until another account draft read. Unread handover responses grant no write authority; a successful recovery is required.
 - The handover is claimed by the first account that signs in, in any tab, and is applied when that account opens Create.
@@ -92,8 +92,8 @@ turned on and compare after. Reading production for it needs the owner's word.
 - A `duration` other than `5s` keeps the earlier studio and leaves the landing draft for it; absent or `5s` keeps the signed-out screen.
   It shows the model's default clip length; the handover still carries no length.
 - Email confirmation sign-up now returns to the page that asked for it, as OAuth and email links already did.
-- A hidden tab waits until visible. Only a same-account replacement marker newer than its wait (id and time, cleared on sign-out)
-  proves supersession; otherwise normal draft recovery and account writes continue. With evidence, this tab
+- A hidden tab waits until visible. Only a same-account replacement marker newer than its wait (account, time and an opaque revision for the tab draft the winning window actually reviewed; cleared on sign-out)
+  proves supersession; otherwise the losing tab keeps its private draft and holds account writes until its prompt changes. With matching evidence, this tab
   drops its own older draft and blocks account writes while its prompt matches recovery, including through settings changes.
   Editing that prompt releases only that account's block, including for a later clear. A visible window checks for a
   same-account resolution marker newer than its recovery after its last await, in the same synchronous run as applying
@@ -119,12 +119,12 @@ responses leave it waiting and prohibit account writes until a later successful 
 Keep (including Escape, backdrop and the matching shortcut) also holds account PUT/DELETE until this tab's prompt changes
 when an account draft exists unless both drafts have a shared form (`toSharedDraft`) equal field by field, including all settings and ignoring key order; the same per-account sessionStorage hold persists across reload, account changes and sign-out.
 
-Resolution markers distinguish `kept` from `replaced`; only replacement makes an older tab stale. Immediately
+Resolution markers distinguish `kept` from `replaced`; replacement makes only the exact tab-draft revision reviewed by the winning window stale. The marker contains no draft words or settings. Immediately
 before resolving or applying, a window checks whether another window resolved during its recovery. If that window
-kept, this window restores normally and holds account writes until its prompt changes. The hold persists in
+kept, or replaced a different tab revision, this window restores normally and holds account writes until its prompt changes. The hold persists in
 sessionStorage per account, across reload, account changes and sign-out. It is removed when that account's prompt
 changes here, or its tab draft no longer exists or expires. Failed sources and uploads needing reattachment remain
-in the kept tab draft across reload. The 24-hour handover expiry and one-account/sign-out rules are unchanged.
+in the kept tab draft across reload. A pre-existing revisionless draft cannot be attributed safely to one tab, so it also fails safe to preservation; `firstRun` has never been enabled in production. The 24-hour handover expiry and one-account/sign-out rules are unchanged.
 
 Accepted edge: switching sync off and back on within the account draft's 24 hours can let a draft saved while sync
 was off replace the older account row when no revision is sent. #2790 closes the stale-write race for saves and

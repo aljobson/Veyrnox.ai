@@ -6,6 +6,7 @@ import { setup, flush, words, old, APPLIED_STORAGE, NOW } from './helpers/firstR
 const key = `${recovery.CREATE_DRAFT_STORAGE}:alice`;
 const writes = s => s.events.filter(e => e === 'DELETE' || (Array.isArray(e) && e[0] === 'PUT'));
 const account = draft => ({ kind: 'ok', draft: recovery.toSharedDraft(draft) });
+const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 
 for (const answer of ['keep', 'useNew']) test(`conflict waits without writes, then ${answer}`, async t => {
   const s = setup(t);
@@ -168,6 +169,54 @@ for (const answer of ['keep', 'useNew']) test(`another window replaces before ch
   assert.equal(s.currentDraft().prompt, 'Winning window');
   assert.equal(s.device.getItem(APPLIED_STORAGE), marker);
   s.render(); t.mock.timers.tick(1500); assert.deepEqual(writes(s), []);
+});
+
+for (const wait of ['choice', 'hidden']) test(`another tab cannot delete an unseen private draft while this tab waits at ${wait}`, async t => {
+  const s = setup(t, { hidden: wait === 'hidden' });
+  const beforeRevision = recovery.readCreateDraftRevision(s.tab, 'alice');
+  s.render(); await flush();
+  const choice = wait === 'choice' ? s.render().choice : null;
+  s.consume('replaced', 'other-tab-revision');
+  if (wait === 'hidden') s.visible(); else choice.useNew();
+  await flush(); s.render(); t.mock.timers.tick(1500);
+  assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, old.prompt, 'the losing tab keeps its own saved draft');
+  assert.equal(recovery.readCreateDraftRevision(s.tab, 'alice'), beforeRevision, 'an unchanged private draft keeps its identity');
+  assert.equal(s.currentDraft().prompt, old.prompt);
+  assert.deepEqual(writes(s), [], 'preserved words cannot overwrite the winning account draft');
+});
+
+for (const wait of ['account data', 'source reopening']) test(`another tab cannot delete an unseen private draft while this tab waits for ${wait}`, async t => {
+  const s = setup(t), pending = deferred();
+  const beforeRevision = recovery.readCreateDraftRevision(s.tab, 'alice');
+  if (wait === 'account data') s.remote(() => pending.promise);
+  else s.reopen(() => pending.promise);
+  s.render(); await flush();
+  if (wait === 'source reopening') { s.render().choice.useNew(); await flush(); }
+  s.consume('replaced', 'other-tab-revision');
+  pending.resolve(wait === 'account data' ? account({ ...old, prompt: 'Winning account draft' }) : { restored: {}, failed: [] });
+  await flush(); s.render(); t.mock.timers.tick(1500);
+  assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, old.prompt);
+  assert.equal(recovery.readCreateDraftRevision(s.tab, 'alice'), beforeRevision);
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: old.prompt });
+  assert.deepEqual(writes(s), [], 'the losing tab remains unable to overwrite the account');
+  s.draft({ ...s.currentDraft(), prompt: 'Edited after preservation' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), [['PUT', 'Edited after preservation']], 'editing the prompt releases the hold');
+});
+
+for (const link of ['', '?model=other-model']) test(`a tab opened after another tab replaced preserves its distinct draft ${link || 'without a model link'}`, async t => {
+  const s = setup(t, { handover: false });
+  const beforeRevision = recovery.readCreateDraftRevision(s.tab, 'alice');
+  s.consume('replaced', 'other-tab-revision');
+  location.search = link;
+  s.remote(account({ ...old, prompt: 'Winning account draft' }));
+  s.render(); await flush(); s.render(); t.mock.timers.tick(1500);
+  assert.equal(s.currentDraft().prompt, old.prompt);
+  assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, old.prompt);
+  assert.equal(recovery.readCreateDraftRevision(s.tab, 'alice'), beforeRevision);
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: old.prompt });
+  assert.deepEqual(writes(s), []);
+  s.draft({ ...s.currentDraft(), prompt: 'Late tab edit' }); s.render(); t.mock.timers.tick(1500);
+  assert.deepEqual(writes(s), [['PUT', 'Late tab edit']]);
 });
 
 test('an account-only choice does not even clean up tab storage while waiting', async t => {
