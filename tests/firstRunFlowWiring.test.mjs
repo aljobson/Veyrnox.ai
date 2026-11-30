@@ -56,3 +56,114 @@ test('every first-run word has copy in all 11 locales', async () => {
     for (const key of keys) assert.ok(typeof messages[key] === 'string' && messages[key].length > 0, `${code} is missing ${key}`);
   }
 });
+
+test('one-question title and reused labels match byte-for-byte on all eleven locales', async () => {
+  for (const code of LOCALES) {
+    const { default: messages } = await import(`../lib/i18n/messages/app/${code}/create.mjs`);
+    const mobile = readCatalog(new URL(`../apps/mobile/src/lib/i18n/messages/${code === 'en' ? 'en/create' : `app/${code}`}.ts`, import.meta.url).pathname);
+    for (const suffix of ['firstRun.makeTitle', 'firstRun.personalise', ...['image', 'video', 'audio', 'skip'].map(k => `firstGoal.${k}`)]) {
+      const value = messages[`app.create.${suffix}`];
+      assert.ok(value, `${code}: ${suffix}`);
+      assert.equal(mobile[`create.${suffix}`], value, `${code}: ${suffix}`);
+    }
+  }
+});
+
+import { hookHarness, nodes } from './helpers/editorRoundHarness.mjs';
+import * as firstProfile from '../app/veyrnox/_lib/firstProfile.js';
+import * as firstGoal from '../app/veyrnox/_lib/firstGoal.js';
+import { readCatalog } from '../apps/mobile/scripts/sync-web-i18n.mjs';
+function oneQuestionHarness() {
+  const h = hookHarness();
+  const profile = { userId: 'A', signedIn: true, ready: true, unresolved: false, uiComplete: false, goal: null, role: 'business', destination: 'reels', completed: false };
+  const writes = [], pushes = [], handoffs = [], events = [];
+  let owner = 'A', handover = null, resolution = null;
+  const sync = {
+    isFirstRunDismissed: () => false, dismissFirstRun: () => {},
+    saveDeviceAnswers: v => writes.push(['device', v]), saveDeviceOnboarding: (id, v) => writes.push([id, v]),
+    scheduleOnboardingReplay: async () => {}, setFirstRunHandoff: v => handoffs.push(v),
+  };
+  const { FirstRunQuestion } = h.load('app/veyrnox/_components/FirstRunQuestion.js', {
+    'next/navigation': { useRouter: () => ({ push: v => pushes.push(v) }) },
+    '../../../components/I18nProvider': { useI18n: () => ({ t: k => k }) },
+    '../_lib/firstProfile': firstProfile, '../_lib/firstProfileSync': sync,
+    '../_lib/useFirstProfile': { useFirstProfile: () => profile },
+    '../../lib/authClient': { getStoredUserId: () => owner },
+    '../../lib/analyticsClient': { captureProductEvent: (...v) => events.push(v) },
+    '../../../lib/firstRunHandover': { deviceStorage: () => ({}), readFirstRunHandover: () => handover, firstRunHandoverResolutionAfter: () => resolution },
+  });
+  return { h, profile, writes, pushes, handoffs, events, render: () => h.render(FirstRunQuestion),
+    owner: v => { owner = v; }, handover: v => { handover = v; }, resolution: v => { resolution = v; } };
+}
+
+test('one dialog exposes image/video/audio/Skip in order and each answer completes with its own destination', () => {
+  for (const goal of ['image', 'video', 'audio', 'skipped']) {
+    const h = oneQuestionHarness();
+    const tree = h.render(), buttons = nodes(tree).filter(n => n.type === 'button');
+    assert.equal(tree.props.role, 'dialog'); assert.equal(tree.props['aria-modal'], 'true');
+    assert.deepEqual(buttons.map(b => b.props.children), ['image', 'video', 'audio', 'skip'].map(k => `app.create.firstGoal.${k}`));
+    assert.ok(buttons.every(b => /min-h-(11|12)/.test(b.props.className) && /focus-visible/.test(b.props.className)));
+    buttons[goal === 'skipped' ? 3 : ['image', 'video', 'audio'].indexOf(goal)].props.onClick();
+    assert.deepEqual(h.writes, [['device', { goal }], ['A', { goal, role: 'business', destination: 'reels', version: 0, currentStep: null, completed: true, pending: true }]]);
+    assert.deepEqual(h.pushes, goal === 'skipped' ? [] : [goal === 'audio' ? '/app/music/create' : '/app/create']);
+    assert.deepEqual(h.handoffs, ['image', 'video'].includes(goal) ? [goal] : []);
+    assert.equal(h.render(), null);
+    assert.ok(h.events.every(([, props]) => !('goal' in props)));
+    h.h.dispose();
+  }
+});
+
+test('Escape stores no answers; stale owners cannot answer; pending or resolved handovers suppress for the page session', () => {
+  const escape = oneQuestionHarness();
+  escape.render().props.onKeyDown({ key: 'Escape' });
+  assert.deepEqual(escape.writes, []); assert.equal(escape.render(), null);
+  const stale = oneQuestionHarness(); const button = nodes(stale.render()).find(n => n.type === 'button');
+  stale.owner('B'); button.props.onClick(); assert.deepEqual(stale.pushes, []); assert.deepEqual(stale.writes, []);
+  for (const kind of ['handover', 'resolution']) {
+    const h = oneQuestionHarness(); h[kind]({ at: Date.now() });
+    assert.equal(h.render(), null); h[kind](null); assert.equal(h.render(), null);
+  }
+});
+
+test('flag dispatch keeps old flow off and hides Create card before any effects run', async () => {
+  const h = hookHarness(); let enabled = false;
+  const New = () => null;
+  const { FirstRunFlow } = h.load('app/veyrnox/_components/FirstRunFlow.js', {
+    './FirstRunFlag': { useFirstRunEnabled: () => enabled }, './FirstRunQuestion': { FirstRunQuestion: New },
+  });
+  assert.notEqual(h.render(FirstRunFlow).type, New); enabled = true; assert.equal(h.render(FirstRunFlow).type, New);
+  const card = h.load('app/veyrnox/_components/FirstGoalCard.js', { './FirstRunFlag': { useFirstRunEnabled: () => true }, '../_lib/firstGoal': firstGoal });
+  assert.equal(h.render(card.FirstGoalCard, {}), null);
+  const layout = await read('app/veyrnox/app/layout.js');
+  assert.match(layout, /FirstRunFlagProvider enabled=\{appRuntimeFlag\('firstRun'\)\}/);
+});
+
+test('the profile hook keeps completed version-zero answers and work personalisation while replay is delayed or fails', async () => {
+  globalThis.document = { addEventListener() {}, removeEventListener() {} };
+  try {
+    for (const remoteAvailable of [true, false]) {
+      const h = hookHarness(); let owner = 'A', release;
+      const pending = firstProfile.goalOnlyOnboarding('video', { role: 'business', destination: 'reels' });
+      const { useFirstProfile } = h.load('app/veyrnox/_lib/useFirstProfile.js', {
+        '../../lib/authClient': { getStoredUserId: () => owner, onSessionChange: () => () => {} },
+        './firstProfile': firstProfile,
+        '../_components/FirstRunFlag': { useFirstRunEnabled: () => true },
+        './firstProfileSync': {
+          fetchRemoteAnswers: async () => remoteAvailable ? { kind: 'answers', goal: null, role: null, destination: null, version: 1, completed: false, currentStep: 'goal' } : { kind: 'unavailable' },
+          readOfflineOnboarding: id => id === 'A' ? { kind: 'answers', ...pending } : { kind: 'unresolved' },
+          scheduleOnboardingReplay: () => new Promise(resolve => { release = resolve; }),
+        },
+      });
+      h.render(useFirstProfile); await new Promise(resolve => setImmediate(resolve));
+      let state = h.render(useFirstProfile);
+      assert.equal(state.uiComplete, true); assert.equal(state.role, 'business'); assert.equal(state.destination, 'reels');
+      release(pending); await new Promise(resolve => setImmediate(resolve));
+      state = h.render(useFirstProfile);
+      assert.equal(state.uiComplete, true); assert.equal(firstProfile.defaultAspectFor(state.destination), '9:16');
+      owner = 'B'; state = h.render(useFirstProfile);
+      assert.equal(state.ready, false, 'new account cannot inherit the prior account’s loaded answers for one render');
+      assert.equal(state.role, null);
+      h.dispose();
+    }
+  } finally { delete globalThis.document; }
+});

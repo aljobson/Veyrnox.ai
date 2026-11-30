@@ -1,4 +1,6 @@
 'use client';
+import { useFirstRunEnabled } from './FirstRunFlag';
+import { FirstRunQuestion } from './FirstRunQuestion';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
@@ -48,6 +50,10 @@ function FirstRunRecap({ answers, heading, onContinue, onDismiss }) {
 // each skippable and resumed from the account's versioned step. It sits inside the age gate, so it never comes before it.
 // Every answer is one fixed word, saved on this device and (when the account copy is on) the account.
 export function FirstRunFlow() {
+  return useFirstRunEnabled() ? <FirstRunQuestion /> : <LegacyFirstRunFlow />;
+}
+
+function LegacyFirstRunFlow() {
   const { t } = useI18n();
   const router = useRouter();
   const profile = useFirstProfile();

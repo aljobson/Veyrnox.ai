@@ -1,3 +1,5 @@
+import { firstRunEnabled } from '../../lib/signupDraft';
+import { FirstRunOneQuestion } from '../../components/FirstRunOneQuestion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -70,6 +72,10 @@ const DESTINATION_HUE: Record<(typeof FIRST_DESTINATIONS)[number], FeatureHue> =
 // first, then where it will go, then which describes you best, then a recap of the idea to start from. One per screen,
 // each skippable and resumed from the account's versioned step.
 export default function FirstRun() {
+    return firstRunEnabled() ? <FirstRunOneQuestion /> : <LegacyFirstRun />;
+}
+
+function LegacyFirstRun() {
     const router = useRouter();
     const styles = useThemedStyles(sheets);
     const { api, beginSessionTask } = useAuth();

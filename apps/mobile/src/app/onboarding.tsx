@@ -1,3 +1,5 @@
+import { firstRunEnabled } from '../lib/signupDraft';
+import { PreAuthOneQuestion } from '../components/PreAuthOneQuestion';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
@@ -59,6 +61,10 @@ function firstOpenStage(answers: PreAuthAnswers): Stage {
 }
 
 export default function Onboarding() {
+    return firstRunEnabled() ? <PreAuthOneQuestion /> : <LegacyOnboarding />;
+}
+
+function LegacyOnboarding() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const styles = useThemedStyles(sheets);
