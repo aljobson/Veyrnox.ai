@@ -1,4 +1,9 @@
 {
+  "/app/music/videos/:path*": [
+    { "path": "/app/music/videos", "methods": ["GET"], "gate": "page" },
+    { "path": "/app/music/videos/new", "methods": ["GET"], "gate": "page" },
+    { "path": "/app/music/videos/:id", "methods": ["GET"], "gate": "page" }
+  ],
   "/api/v1/admin/music/voices/:voicePath*": [
     { "path": "/api/v1/admin/music/voices", "methods": ["GET"], "gate": "admin" },
     { "path": "/api/v1/admin/music/voices/:id/evidence", "methods": ["POST"], "gate": "admin" },

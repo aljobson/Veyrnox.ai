@@ -308,7 +308,7 @@ Your Wins list each shot as a creation. Deleting one shot does not remove the lo
 
 ## Amendment: web screens and grouping (2026-11-30)
 
-Slice 6 adds three pages, behind the same `musicVideo` flag, and `0647_music_video_grouping.sql`. No configuration, activation,
+Slice 6 adds three pages (one route, loaded in the browser only, to stay inside the Worker size budget), behind the same `musicVideo` flag, and `0647_music_video_grouping.sql`. No configuration, activation,
 ledger, quote, submit or sweep change. `/app/music/videos` and `/app/music/videos/new` answer 404 when the flag is off,
 and the Music tab and song action are absent. `/app/music/videos/:id` stays open, because paid work must be reachable;
 redo is hidden there when the flag is off.

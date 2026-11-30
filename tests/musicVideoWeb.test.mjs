@@ -188,9 +188,10 @@ test('GET /jobs passes the group on, and nothing else from the row', async () =>
 });
 test('the flag hides the list, the form, the tab and the song action; paid work stays reachable', () => {
   const read = (path) => readFileSync(new URL(`../app/veyrnox/${path}`, import.meta.url), 'utf8');
-  for (const page of ['app/music/videos/page.js', 'app/music/videos/new/page.js']) assert.match(read(page), /if \(!appRuntimeFlag\('musicVideo'\)\) notFound\(\);/, page);
-  assert.doesNotMatch(read('app/music/videos/[id]/page.js'), /if \(!appRuntimeFlag/);
-  assert.match(read('app/music/videos/[id]/page.js'), /enabled=\{appRuntimeFlag\('musicVideo'\)\}/);
+  const page = read('app/music/videos/[[...path]]/page.js');
+  assert.match(page, /const enabled = appRuntimeFlag\('musicVideo'\);/);
+  assert.match(page, /if \(!view \|\| \(!enabled && view !== 'video'\)\) notFound\(\);/);
+  assert.match(page, /<MusicVideoLoader [^>]*enabled=\{enabled\}/);
   assert.match(read('_components/music/video/VideoDetail.jsx'), /enabled && video\.can_redo/);
   assert.match(read('app/music/layout.js'), /videosMode = serverMode && appRuntimeFlag\('musicVideo'\)/);
   assert.match(read('_components/music/MusicPreviewShell.jsx'), /if \(link\.videos\) return videosMode;/);
