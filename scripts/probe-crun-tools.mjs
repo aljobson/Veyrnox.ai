@@ -8,7 +8,7 @@
  *   node scripts/probe-crun-tools.mjs --run --only expand # one step
  *
  * The inputs are our own public showcase files. Each step is submitted once and never retried; the run stops at the
- * first failure, or once Crun has charged more than CREDIT_CAP. The key is read from the environment or the hidden
+ * first failure, and fails if Crun charged more than CREDIT_CAP. The key is read from the environment or the hidden
  * prompt, never from an argument, and is never printed. Outputs are saved to a new folder in your home directory.
  *
  * Contracts: docs.crun.ai/ai-tools/{image-upscale-pro,image-expand,video-enhance}.md and common-api/get-account-credits.
@@ -22,6 +22,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { imageKind, isMp4, promptHidden } from './probe-crun.mjs';
+import { readBoundedBody } from '../lib/boundedBody.js';
 
 const API = 'https://api.crun.ai/api/v1/client';
 const IMAGE = 'https://veyrnox.ai/showcase/creator-armored-knight.jpg'; // 540x720
@@ -82,13 +83,22 @@ async function waitForTask(taskId, { apiKey, fetch: fetchImpl, sleep, log }) {
     return null;
 }
 
+// Crun does not publish its output host, so it cannot be pinned. A public https host name is required: no IP address,
+// no local or single-label name. Redirects are not followed, so the answer cannot move the request somewhere else.
+function isPublicHttps(value) {
+    let url;
+    try { url = new URL(value); } catch { return false; }
+    const host = url.hostname.replace(/\.$/, '');
+    return url.protocol === 'https:' && host.includes('.') && !host.startsWith('[') && !/^[\d.]+$/.test(host)
+        && !/\.(local|localhost|internal|lan|home\.arpa)$/.test(host);
+}
+
 async function saveOutput(step, url, { fetch: fetchImpl, outDir }) {
-    if (typeof url !== 'string' || !url.startsWith('https://')) throw new Error('no https output');
-    const res = await fetchImpl(url, { signal: AbortSignal.timeout(120000) });
+    if (typeof url !== 'string' || !isPublicHttps(url)) throw new Error('the output is not on a public https host');
+    const signal = AbortSignal.timeout(120000);
+    const res = await fetchImpl(url, { redirect: 'manual', signal });
     if (!res.ok) throw new Error(`download ${res.status}`);
-    if (Number(res.headers.get('content-length') || 0) > MAX_BYTES) throw new Error('output is over 60 MB');
-    const bytes = Buffer.from(await res.arrayBuffer());
-    if (bytes.length > MAX_BYTES) throw new Error('output is over 60 MB');
+    const bytes = Buffer.from(await readBoundedBody(res.body, MAX_BYTES, signal));
     const ext = step.video ? (isMp4(bytes) ? 'mp4' : null) : imageKind(bytes);
     if (!ext) throw new Error('the download is not the expected image or MP4; nothing was written');
     const file = join(outDir, `${step.name}.${ext}`);
@@ -137,6 +147,7 @@ export async function runSteps(steps, deps) {
         if (!result.ok) { ok = false; break; }
     }
     await readBalance(fetchImpl, apiKey, log);
+    if (charged > CREDIT_CAP) { log(`Crun charged over the ${CREDIT_CAP} credit cap; check crun.ai/logs`); ok = false; }
     log(`charged in total: ${charged} credits, about $${(charged / CREDITS_PER_USD).toFixed(3)}`);
     return { ok, charged };
 }

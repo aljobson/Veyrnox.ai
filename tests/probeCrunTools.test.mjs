@@ -79,3 +79,44 @@ test('a download that is not an image or MP4 is not written', async () => {
     assert.equal(result.ok, false);
     assert.deepEqual(files, []);
 });
+
+test('an actual charge past the cap fails the run even on the last step', async () => {
+    const { result, lines } = await run(fakeCrun({ charge: () => 40 }), [STEPS[0]]);
+    assert.equal(result.ok, false);
+    assert.match(lines.join('\n'), /over the 36 credit cap/);
+});
+
+test('an output on a local or IP host is never requested, and redirects are not followed', async () => {
+    for (const bad of ['https://127.0.0.1/a.png', 'https://[::1]/a.png', 'https://localhost/a.png', 'https://printer.local/a.png', 'https://intranet/a.png', 'http://out.example/a.png']) {
+        const requested = [];
+        const fake = fakeCrun();
+        const inner = fake.fetch;
+        fake.fetch = async (url, init) => {
+            requested.push(String(url));
+            const res = await inner(url, init);
+            if (!String(url).includes('/TaskInfo')) return res;
+            const body = await res.json();
+            body.data.result.media_urls = [bad];
+            return Response.json(body);
+        };
+        const { result, files } = await run(fake, [STEPS[0]]);
+        assert.equal(result.ok, false, bad);
+        assert.ok(!requested.includes(bad), bad);
+        assert.deepEqual(files, []);
+    }
+    const inits = [];
+    const fake = fakeCrun();
+    const inner = fake.fetch;
+    fake.fetch = async (url, init) => { if (String(url).startsWith('https://out.example/')) inits.push(init); return inner(url, init); };
+    await run(fake, [STEPS[0]]);
+    assert.equal(inits[0].redirect, 'manual');
+});
+
+test('an output over 60 MB with no Content-Length is cut off while it streams', async () => {
+    let pulled = 0;
+    const endless = () => new ReadableStream({ pull(c) { pulled += 1; if (pulled > 200) c.close(); else c.enqueue(new Uint8Array(1024 * 1024)); } });
+    const { result, files } = await run(fakeCrun({ output: endless }), [STEPS[0]]);
+    assert.equal(result.ok, false);
+    assert.ok(pulled < 80, `read ${pulled} MB`);
+    assert.deepEqual(files, []);
+});
