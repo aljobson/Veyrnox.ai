@@ -241,7 +241,7 @@ test('GET /jobs passes the group on, and nothing else from the row', async () =>
 });
 test('the flag hides the list, the form, the tab and the song action; paid work stays reachable', () => {
   const read = (path) => readFileSync(new URL(`../app/veyrnox/${path}`, import.meta.url), 'utf8');
-  const page = read('app/music/videos/[[...path]]/page.js');
+  const page = read('app/music/[[...path]]/page.js');
   assert.match(page, /const enabled = appRuntimeFlag\('musicVideo'\) && musicUiEnabled\(\);/);
   assert.match(page, /if \(!view \|\| \(!enabled && view !== 'video'\)\) notFound\(\);/);
   assert.match(page, /<MusicVideoLoader [^>]*enabled=\{enabled\}/);

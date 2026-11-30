@@ -1,5 +1,6 @@
 {
-  "/app/music/videos/:path*": [
+  "/app/music/:path*": [
+    { "path": "/app/music", "methods": ["GET"], "gate": "page" },
     { "path": "/app/music/videos", "methods": ["GET"], "gate": "page" },
     { "path": "/app/music/videos/new", "methods": ["GET"], "gate": "page" },
     { "path": "/app/music/videos/:id", "methods": ["GET"], "gate": "page" }

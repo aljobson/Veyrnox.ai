@@ -163,7 +163,7 @@ export interface WebInventoryExclusion {
 // Exact, reviewed exclusions keep additions outside /app from silently bypassing the parity contract.
 export const WEB_INVENTORY_EXCLUSIONS: readonly WebInventoryExclusion[] = [
     { webHref: '/', reason: 'Public marketing landing page, not a signed-in product destination.' },
-    { webHref: '/app/music/videos/[[...path]]', reason: 'Music video is off by default (musicVideo flag). Its native screens are a later slice of ADR-0381.' },
+    { webHref: '/app/music/[[...path]]', reason: '/app/music only redirects to Create, which has a native screen. The route also serves music video, which is off by default (musicVideo flag) and gets native screens in a later slice of ADR-0381.' },
     { webHref: '/auth/callback', reason: 'Authentication callback handled by the provider/system flow.' },
     { webHref: '/legal/aup', reason: 'Public legal document.' },
     { webHref: '/legal/cinema-content', reason: 'Public legal document.' },
