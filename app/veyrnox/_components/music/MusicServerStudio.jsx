@@ -25,7 +25,7 @@ import { MusicSunoControls } from './MusicSunoControls';
 import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
 import {
-  capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomReady,
+  capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomReady,
   sunoLimit, sunoSimpleQuoteRequest,
 } from './musicSunoForm';
 import {
@@ -286,7 +286,8 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
   }
 
   if (!custom.loaded) return <div aria-busy="true" className="space-y-3"><div className="vx-shimmer h-48 rounded-2xl bg-vx-base"/><div className="vx-shimmer h-12 rounded-xl bg-vx-base"/></div>;
-  if (!model || model.available === false) return <p role="status" className="rounded-2xl border border-vx-border bg-vx-base p-4 text-sm text-vx-fg-muted">{t('app.music.suno.hint.plan_required')}</p>;
+  const blockReason = sunoCustomBlockReason(model);
+  if (blockReason) return <p role="status" className="rounded-2xl border border-vx-border bg-vx-base p-4 text-sm text-vx-fg-muted">{t(`app.music.suno.hint.${blockReason}`)}</p>;
 
   const ready = sunoCustomReady({ model, draft: custom.draft, controls }) && hasSharedSlot && !custom.conflict;
   return (
