@@ -35,6 +35,10 @@ describe('Music and a Frozen account (0646)', { skip: !DATABASE_URL && 'DATABASE
         'SELECT public.music_patch_album($1,$2,$3,$4,NULL,NULL,NULL,NULL,$5::uuid[],$6)',
         [u.auth, album, revision, action, publications, randomUUID()]);
 
+    const rename = (u, album, revision) => value(
+        "SELECT public.music_patch_album($1,$2,$3,'update','Renamed','single','',NULL,NULL,$4)",
+        [u.auth, album, revision, randomUUID()]);
+
     // One creator with a published, shared, ranked song on a published album, and an unpublished one.
     async function creator() {
         const u = await signup(), track = await song(u), spare = await song(u);
@@ -53,8 +57,8 @@ describe('Music and a Frozen account (0646)', { skip: !DATABASE_URL && 'DATABASE
         for (const id of [album, draft]) revisions[id] = (await patchAlbum(u, id, 0, 'replace', [publication])).album.revision;
         const live = await patchAlbum(u, album, revisions[album], 'publish');
         assert.equal(live.ok, true, JSON.stringify(live));
-        return { u, track, spare, slug, hash, publishKey, shareKey, album: live.album.slug,
-            draft, draftRevision: revisions[draft] };
+        return { u, track, spare, slug, hash, publishKey, shareKey, publication, album: live.album.slug,
+            liveId: album, liveRevision: live.album.revision, draft, draftRevision: revisions[draft] };
     }
 
     // Every way someone other than the owner can reach the song.
@@ -94,6 +98,11 @@ describe('Music and a Frozen account (0646)', { skip: !DATABASE_URL && 'DATABASE
         assert.deepEqual(await publish(c.u, c.track), FROZEN);
         assert.deepEqual(await share(c.u, c.spare, hex() + hex()), FROZEN);
         assert.deepEqual(await patchAlbum(c.u, c.draft, c.draftRevision, 'publish'), FROZEN);
+        // A published album cannot be changed either; an unpublished one still can.
+        assert.deepEqual(await rename(c.u, c.liveId, c.liveRevision), FROZEN);
+        assert.deepEqual(await patchAlbum(c.u, c.liveId, c.liveRevision, 'replace', [c.publication]), FROZEN);
+        const renamed = await rename(c.u, c.draft, c.draftRevision);
+        assert.equal(renamed.ok, true, JSON.stringify(renamed));
     }
 
     before(async () => {
@@ -119,6 +128,7 @@ describe('Music and a Frozen account (0646)', { skip: !DATABASE_URL && 'DATABASE
         // Earlier requests still replay, and the owner can still take things down.
         assert.equal((await publish(c.u, c.track, c.publishKey)).idempotent, true);
         assert.equal((await share(c.u, c.track, c.hash, c.shareKey)).idempotent, true);
+        assert.equal((await patchAlbum(c.u, c.liveId, c.liveRevision, 'unpublish')).ok, true);
         assert.equal((await call('music_unpublish_song', [c.u.auth, c.track.song, randomUUID()])).ok, true);
     });
 

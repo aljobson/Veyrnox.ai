@@ -164,7 +164,7 @@ Migration 0640. A `takedown` or `csam_escalation` of a job also acts on Music in
 
 Migration 0646. Owner decision, 2026-11-30.
 
-- Any Frozen account is refused a new publication, share link or published album (`ACCOUNT_FROZEN`). A replay of an earlier request answers as before, and unpublish, revoke and delete still work.
+- Any Frozen account is refused a new publication, share link or published album, and any change to an already published album (`ACCOUNT_FROZEN`). A replay of an earlier request answers as before, and unpublish, revoke and delete still work.
 - Frozen over content, what the account already shares is also not served: public pages, audio, lyrics, creator page, share links, albums, listings, comments and ranking. The owner still sees their own library.
 - A Freeze over a payment leaves what is already shared in place. A Chargeback is a billing dispute, not a finding about the songs.
 - "Over content" means that since the last unfreeze there is a `csam_escalation`, a `content:` Freeze, or a takedown with three strikes standing. It counts when the account was Frozen already, when no second Freeze row is written.

@@ -1,6 +1,7 @@
 -- 0646: what a Freeze does to Music (ADR-0083 amendment 6). Idempotent.
 --
--- Any Frozen account: no new publication, share link or published album.
+-- Any Frozen account: no new publication, share link or published album, and
+-- no change to an album that is already published.
 -- Frozen over content: what the account already shares is also not served, until
 -- it is unfrozen. A Freeze over a payment leaves what is already shared in place.
 -- Nothing is written to any row, so an unfreeze restores everything.
@@ -112,9 +113,12 @@ BEGIN
          $n$IF EXISTS(SELECT 1 FROM public.users WHERE id=v_user AND frozen_at IS NOT NULL) THEN RETURN jsonb_build_object('ok',false,'code','ACCOUNT_FROZEN'); END IF;
     INSERT INTO public.music_share_links($n$),
         ('public.music_patch_album(text,uuid,integer,text,text,text,text,uuid,uuid[],text)',
-         $o$ELSIF p_action='publish' THEN$o$,
-         $n$ELSIF p_action='publish' THEN
-        IF EXISTS(SELECT 1 FROM public.users WHERE id=u AND frozen_at IS NOT NULL) THEN RETURN jsonb_build_object('ok',false,'code','ACCOUNT_FROZEN'); END IF;$n$)
+         $o$IF a.status='blocked' AND p_action<>'delete' THEN RETURN jsonb_build_object('ok',false,'code','NOT_FOUND'); END IF;$o$,
+         $n$IF a.status='blocked' AND p_action<>'delete' THEN RETURN jsonb_build_object('ok',false,'code','NOT_FOUND'); END IF;
+    -- Frozen: no publishing and no change to a published album; unpublish and delete still work.
+    IF (p_action='publish' OR (a.status='published' AND p_action IN ('update','replace')))
+       AND EXISTS(SELECT 1 FROM public.users WHERE id=u AND frozen_at IS NOT NULL)
+    THEN RETURN jsonb_build_object('ok',false,'code','ACCOUNT_FROZEN'); END IF;$n$)
     ) AS t(fn, old_text, new_text)
     LOOP
         v_def := pg_get_functiondef(patch.fn::regprocedure);
