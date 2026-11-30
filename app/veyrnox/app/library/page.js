@@ -363,7 +363,7 @@ export default function Library() {
         {!historyLoaded || (listLive === null && rows.length === 0) ? <LibrarySkeleton view={view} /> : list.length === 0 ? <LibraryEmpty models={models} fresh={rows.length === 0} filtered={filtered} onClear={clearFilters} /> : (
           <div className={view === 'list' ? 'grid grid-cols-1 gap-3 max-w-[760px]' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'}>
             {list.map((r) => (
-              <LibraryJobCard key={r.job_id} row={r} models={models} starred={favourites.includes(r.job_id) || !!r.member_ids?.some((id) => favourites.includes(id))} onStar={() => star(r.member_ids?.find((id) => favourites.includes(id)) ?? r.job_id)}
+              <LibraryJobCard key={r.job_id} row={r} models={models} starred={favourites.includes(r.job_id) || !!r.member_ids?.some((id) => favourites.includes(id))} onStar={() => { const on = (r.member_ids ?? []).filter((id) => favourites.includes(id)); for (const id of on.length ? on : [r.job_id]) star(id); }}
                 shapeMismatch={shapeMismatch(r, pickedClips[0])} selectable={canSelect(r)} selected={selected.includes(r.job_id)} onToggle={() => toggle(r.job_id)} onSmartCut={() => { setSelected([r.job_id]); markSmartCutIntent(); setEditing(true); }} />
             ))}
           </div>

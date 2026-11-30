@@ -5,13 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { LOOKS, LOOK_MAX, SHOT_MAX, buildStoryboard, partBounds, refitStoryboard, textProblem } from '../../../_lib/music/video/storyboard.mjs';
-import { readVideoDraft, saveVideoDraft } from './VideoDraft';
+import { clearVideoDraft, pressedWith, readVideoDraft, saveVideoDraft } from './VideoDraft';
 import { VideoPending } from './VideoPending';
 import { CARD, SECONDARY, VideoSignIn, VideoTextField, useVideoText } from './VideoParts';
 import { VideoReceipt } from './VideoReceipt';
 import { VideoSongStep } from './VideoSongStep';
 import { useMusicVideoAccount } from './useMusicVideoAccount';
-import { useVideoPress } from './useVideoPress';
+import { useVideoPress, videoPressStore } from './useVideoPress';
 
 const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16' };
 
@@ -63,6 +63,8 @@ function useVideoForm({ account, initialSong }) {
 
   useEffect(() => {
     let live = true;
+    // A form that was bought is finished: the page starts empty.
+    if (videoPressStore(account).bought(readVideoDraft(account)?.pressed)) clearVideoDraft(account);
     const draft = readVideoDraft(account);
     const start = async () => {
       if (initialSong) {
@@ -172,7 +174,7 @@ function VideoForm({ account, initialSong }) {
       </Step>
       <Step n={4} title={t('app.music.video.step.receipt')} locked={!song}>
         {!complete && song ? <p className="mb-4 text-sm text-vx-fg-muted">{t('app.music.video.receipt.incomplete')}</p> : null}
-        <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} onQuote={askQuote} onPress={() => { form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} />
+        <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={body ? press.bought(pressedWith(account, { song, part, look, board })) : null} onQuote={askQuote} onPress={() => { form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} />
       </Step>
     </div>
   );

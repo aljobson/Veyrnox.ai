@@ -111,7 +111,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
       </div>
       <div className="px-4 py-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm font-bold truncate">{row.music_video ? t('app.music.video.title') : row.name || row.prompt || row.job_id.slice(0, 8)}</div>
+          <div className="text-sm font-bold truncate">{row.music_video ? `${t('app.music.video.title')}${row.music_video.part === 'shot' ? ` · ${t('app.music.video.shot', { n: row.music_video.ordinal })}` : ''}` : row.name || row.prompt || row.job_id.slice(0, 8)}</div>
           <div className="text-xs text-vx-fg-muted mt-0.5 truncate">
             {row.music_video ? '' : model?.name || row.model_id}
             {row.submitted_at ? `${row.music_video ? '' : ' · '}${formatWhen(row.submitted_at, locale)}` : ''}

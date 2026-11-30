@@ -60,8 +60,10 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
     <MusicPlayerProvider>
     <div className="min-h-screen bg-vx-base text-vx-fg">
       <AppNav active="music" readAccount={false} />
-      {/* A music video was paid for: its page stays reachable whatever is switched off. */}
-      {!(serverMode || enabled || /^\/app\/music\/videos\/[0-9a-f-]{36}$/.test(pathname)) ? (
+      {!(serverMode || enabled) && /^\/app\/music\/videos\/[0-9a-f-]{36}$/i.test(pathname) ? (
+        // A music video was paid for: its page stays reachable whatever is switched off.
+        <Main>{children}</Main>
+      ) : !(serverMode || enabled) ? (
         <Main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
           <section className="rounded-2xl border border-vx-border bg-vx-panel p-8 shadow-2xl">
             <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Development preview</p>

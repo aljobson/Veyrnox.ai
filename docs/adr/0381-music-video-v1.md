@@ -317,12 +317,16 @@ redo is hidden there when the flag is off.
 with fixed scenes for an instrumental. The look is not in them, because the server adds it to every shot. Eight looks fill
 the look box. Nothing is sent before the person asks for the price. An edited box is kept when the part changes.
 
-**Press.** One key belongs to one quote. It is saved per account in the browser before the request leaves and removed
-only when the outcome is known, so it survives a reload. A press on its way is told apart from a lost one. A lost one can be looked up by key in the list
-or sent again with the same body, and no other quote can be pressed meanwhile. Repeating never makes a new key: if the
-saved press is gone it was settled elsewhere, so it is only looked up. After an unknown outcome only a refusal that ends
-the quote (expired, used, gone) is believed, and only once the list was read and does not have the key; every other
-answer leaves it unknown, and no wording beside it says that nothing was charged.
+**Press.** One key belongs to one quote. It is saved per account in the browser, one record per press, before the request
+leaves; a press that cannot be saved is not sent. It is removed only when the outcome is known, and the outcome is saved
+first, so a form still open in another page or tab knows it was bought and does not offer it again. A press on its way is
+told apart from a lost one. A lost one can be looked up by key in the list or sent again with the same body, and no other
+quote can be pressed meanwhile. Repeating never makes a new key: if the saved press is gone it was settled elsewhere, so it
+is only looked up. After an unknown outcome only a refusal that ends the quote (expired, used, gone) is believed, and only
+once the list was read and does not have the key; every other answer leaves it unknown, and no wording beside it says that
+nothing was charged. Nothing is sent, and no answer is believed, as another account. The refusals the browser knows are
+tested against what the API handler really answers. Clearing the browser's site data while an outcome is
+unknown loses the key; the video, if it was bought, is in the list and in Library.
 
 **Wording.** Each refunded shot, the join, each kept charge and each shot still running has its own line. Amounts come
 from the receipt. A note says refunded Subscription Credits from an ended cycle expire again.

@@ -26,7 +26,7 @@ function Balance({ changed }) {
   return Number.isFinite(balance) ? <p className="mt-3 text-sm text-vx-fg-body">{t('app.music.video.ledger.left')} <Money>{credits(balance)}</Money></p> : null;
 }
 
-function Shot({ shot, aspect, canDelete }) {
+function Shot({ shot, aspect, canDelete, onDeleted }) {
   const { t, number } = useVideoText();
   const name = t('app.music.video.shot', { n: number(shot.ordinal) });
   const state = shot.state === 'failed' ? (shot.refunded ? (shot.error_code === 'user_cancelled' ? 'shotState.cancelled' : 'shotState.refunded') : shot.reused ? 'shotState.failed' : 'shotState.refundPending')
@@ -38,7 +38,7 @@ function Shot({ shot, aspect, canDelete }) {
         <span className={`text-sm ${shot.state === 'failed' ? 'text-vx-danger' : 'text-vx-fg-body'}`}>{t(`app.music.video.${state}`)}</span>
       </div>
       {shot.state === 'failed' && shot.error_code === 'provider_moderation' ? <p className="px-4 pb-4 text-sm text-vx-fg-body">{t('app.music.video.shotState.moderation')}</p> : null}
-      {shot.state === 'succeeded' ? <VideoClip jobId={shot.job_id} label={name} aspect={aspect} canDelete={canDelete} /> : null}
+      {shot.state === 'succeeded' ? <VideoClip jobId={shot.job_id} label={name} aspect={aspect} canDelete={canDelete && !shot.reused} onDeleted={onDeleted} /> : null}
     </li>
   );
 }
@@ -75,7 +75,7 @@ function VideoBody({ account, id, enabled }) {
           </div>
           <div className="mt-4 empty:hidden"><VideoCancel video={video} onDone={reload} /></div>
         </div>
-        {d.phase === 'stored' ? <VideoClip jobId={video.join.job_id} modelId="editor-server-render" label={t('app.music.video.detail.player')} aspect={video.aspect} canDelete /> : null}
+        {d.phase === 'stored' ? <VideoClip jobId={video.join.job_id} modelId="editor-server-render" label={t('app.music.video.detail.player')} aspect={video.aspect} canDelete onDeleted={reload} /> : null}
       </section>
       <section aria-labelledby="video-receipt" className={`${CARD} p-4 sm:p-8`}>
         <h2 id="video-receipt" className="font-vx text-2xl font-black">{t('app.music.video.detail.receipt')}</h2>
@@ -90,7 +90,7 @@ function VideoBody({ account, id, enabled }) {
       ) : null}
       <section aria-labelledby="video-shots">
         <h2 id="video-shots" className="font-vx text-2xl font-black">{t('app.music.video.detail.shots')}</h2>
-        <ul className="mt-4 grid gap-4 sm:grid-cols-2">{video.shots.map((shot) => <Shot key={shot.ordinal} shot={shot} aspect={video.aspect} canDelete={!d.live} />)}</ul>
+        <ul className="mt-4 grid gap-4 sm:grid-cols-2">{video.shots.map((shot) => <Shot key={shot.ordinal} shot={shot} aspect={video.aspect} canDelete={!d.live} onDeleted={reload} />)}</ul>
       </section>
       <Link href="/app/library" className={SECONDARY}>{t('app.music.video.detail.library')}</Link>
     </div>

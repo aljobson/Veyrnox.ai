@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { LOOK_MAX, SHOT_MAX, textProblem } from '../../../_lib/music/video/storyboard.mjs';
 import { describeVideo } from '../../../_lib/music/video/view.mjs';
-import { readRedoDraft, saveRedoDraft } from './VideoDraft';
+import { clearRedoDraft, readRedoDraft, redoPressedWith, saveRedoDraft } from './VideoDraft';
 import { VideoReceipt } from './VideoReceipt';
 import { VideoTextField, useVideoText } from './VideoParts';
 
@@ -16,7 +16,10 @@ export function VideoRedo({ account, video, press }) {
   const { t, number } = useVideoText();
   const failed = describeVideo(video).failedShots;
   const [required, setRequired] = useState([]);
-  const [kept] = useState(() => readRedoDraft(account, video.id));
+  const [kept] = useState(() => {
+    if (press.bought(readRedoDraft(account, video.id)?.pressed)) clearRedoDraft(account, video.id);
+    return readRedoDraft(account, video.id);
+  });
   const [chosen, setChosen] = useState(kept?.chosen ?? failed);
   const [texts, setTexts] = useState(kept?.texts ?? {});
   const [look, setLook] = useState(kept?.look ?? '');
@@ -79,7 +82,7 @@ export function VideoRedo({ account, video, press }) {
       {ordinals.length ? <div className="mt-4"><VideoTextField id="redo-look" rows={2} label={t('app.music.video.redo.look')} placeholder={t('app.music.video.redo.keep')} value={look} max={LOOK_MAX} onChange={setLook} problem={lookError} /></div>
         : <p role="status" className="mt-4 text-sm text-vx-fg-body">{t('app.music.video.redo.joinOnly')}</p>}
       <div className="mt-6">
-        <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError?.error ?? null} press={press} canQuote={canQuote} onQuote={askQuote} onPress={() => press.press(quote)} pressLabel={ordinals.length ? t('app.music.video.redo.make') : t('app.music.video.redo.makeJoin')} />
+        <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError?.error ?? null} press={press} canQuote={canQuote} boughtAs={press.bought(redoPressedWith(account, video.id, { chosen, texts, look }))} onQuote={askQuote} onPress={() => { saveRedoDraft(account, video.id, { chosen, texts, look, pressed: quote.quote_id }); press.press(quote); }} pressLabel={ordinals.length ? t('app.music.video.redo.make') : t('app.music.video.redo.makeJoin')} />
       </div>
     </div>
   );

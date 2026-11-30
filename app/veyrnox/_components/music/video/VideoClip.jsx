@@ -9,7 +9,7 @@ import { VideoDelete } from './VideoDelete';
 import { VideoError, useVideoText } from './VideoParts';
 
 /** One stored file of the video: its player, download, how long it is kept and the report link. */
-export function VideoClip({ jobId, label, aspect, modelId = 'veo-3.1-lite-kie', canDelete = false }) {
+export function VideoClip({ jobId, label, aspect, modelId = 'veo-3.1-lite-kie', canDelete = false, onDeleted }) {
   const { t } = useVideoText();
   const [asset, setAsset] = useState(null);
   const [error, setError] = useState(null);
@@ -31,7 +31,7 @@ export function VideoClip({ jobId, label, aspect, modelId = 'veo-3.1-lite-kie', 
           : <div aria-hidden="true" className={`vx-shimmer bg-vx-panel ${aspect === '16:9' ? 'aspect-video w-full' : 'mx-auto aspect-9/16 max-h-160 max-w-full'}`} />}
         <AssetLoadStatus asset={source} />
       </div>
-      {asset ? <div className="pt-3"><AssetFooter row={{ job_id: jobId, model_id: modelId, state: 'succeeded', has_asset: true, asset_url: source.url, mime_type: asset.mime_type, asset_expires_at: asset.asset_expires_at }} />{canDelete ? <VideoDelete jobId={jobId} label={label} onDeleted={() => setDeleted(true)} /> : null}</div> : null}
+      {asset ? <div className="pt-3"><AssetFooter row={{ job_id: jobId, model_id: modelId, state: 'succeeded', has_asset: true, asset_url: source.url, mime_type: asset.mime_type, asset_expires_at: asset.asset_expires_at }} />{canDelete ? <VideoDelete jobId={jobId} label={label} onDeleted={() => { setDeleted(true); onDeleted?.(); }} /> : null}</div> : null}
     </>
   );
 }

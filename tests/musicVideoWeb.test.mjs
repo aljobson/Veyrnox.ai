@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { buildStoryboard, LOOKS, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
-import { createPressStore, findPress, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
+import { createPressStore, findPress, gatewayFor, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
 import { filterRows } from '../app/veyrnox/_lib/libraryFilter.js';
 import { errorKey, needsNewQuote, saysNothingOfPress } from '../app/veyrnox/_lib/music/video/errors.mjs';
 import { describeVideo, pollDelay } from '../app/veyrnox/_lib/music/video/view.mjs';
@@ -64,7 +64,7 @@ test('text limits equal the server parser', () => {
   }
 });
 
-const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
+const memory = () => { const m = new Map(); return { get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } }; };
 const fail = (status, code, body) => Object.assign(new Error('x'), { status, code, body });
 const quote = { quote_id: ID(2), total_credits: 56 };
 const accepted = { request_id: ID(3), shot_job_ids: [], join_job_id: ID(4), total_credits: 56, balance_after: 9 };
@@ -122,14 +122,67 @@ test('a second press while one is in flight sends nothing', async () => {
   const first = pressVideo({ quote, store: s, gateway: g }), second = await pressVideo({ quote, store: s, gateway: g });
   assert.equal(second.kind, 'busy'); await new Promise((r) => setTimeout(r)); release(accepted); assert.equal((await first).kind, 'accepted'); assert.equal(g.calls.length, 1);
 });
-test('a saved press survives a reload, belongs to its account and works without storage', async () => {
+test('a saved press survives a reload and belongs to its account', async () => {
   const disk = memory(), one = store(disk); await pressVideo({ quote, store: one, gateway: gate(fail(undefined, 'network_error')) });
   assert.equal(store(disk).all()[0].key, one.all()[0].key); assert.deepEqual(store(disk, 'b').all(), []);
-  const broken = { getItem() { throw new Error(); }, setItem() { throw new Error(); }, removeItem() { throw new Error(); } };
-  const s = store(broken, 'broken'), g = gate(fail(undefined, 'network_error'), accepted);
-  await pressVideo({ quote, store: s, gateway: g }); await pressVideo({ quote, store: s, gateway: g });
-  assert.equal(g.calls[0].body.idempotency_key, g.calls[1].body.idempotency_key);
-  disk.setItem('veyrnox_music_video_press_v1:c', '{"bad":1}'); assert.deepEqual(store(disk, 'c').all(), []);
+  disk.setItem('veyrnox_music_video_press_v1:c:x', '{"bad":1}'); disk.setItem('veyrnox_music_video_press_v1:c:y', '{'); assert.deepEqual(store(disk, 'c').all(), []);
+});
+test('a press that cannot be saved is not sent', async () => {
+  const silent = { ...memory(), setItem() {}, getItem: () => null, length: 0, key: () => null }, broken = { length: 0, key: () => null, getItem() { throw new Error(); }, setItem() { throw new Error(); }, removeItem() { throw new Error(); } };
+  for (const disk of [silent, broken]) {
+    const g = gate(accepted), r = await pressVideo({ quote, store: store(disk), gateway: g });
+    assert.deepEqual([r.kind, r.error.code, g.calls.length], ['refused', 'storage_blocked', 0]);
+  }
+});
+test('the press keeps what the API really answers apart: refused, or unknown', async () => {
+  const { postMusicVideoSubmit } = await import('../lib/musicVideoApi.js');
+  const A = '11111111-1111-4111-8111-111111111111';
+  const ask = async (result) => {
+    const env = { APP_RUNTIME_FLAGS: '{"musicVideo":true}' };
+    const response = await postMusicVideoSubmit(new Request('https://veyrnox.test/api/v1/music/videos/submit', { method: 'POST', headers: { 'content-type': 'application/json', 'x-veyrnox-auth-id': A }, body: JSON.stringify({ quote_id: A, idempotency_key: 'press-00000001' }) }),
+      { env, dbcfg: { supabaseUrl: 'http://x', serviceRoleKey: 'k' }, call: async () => { if (result instanceof Error) throw result; return result; } });
+    const body = await response.json();
+    return fail(response.status, response.status === 429 ? 'rate_limited' : body.error, body);
+  };
+  const codes = ['NOT_FOUND', 'SONG_NOT_ELIGIBLE', 'INSUFFICIENT_BALANCE', 'ACCOUNT_FROZEN', 'ACCOUNT_ON_HOLD', 'AI_DISABLED', 'LIMIT_TOO_LOW', 'NOT_REUSABLE', 'QUOTE_USED', 'QUOTE_EXPIRED', 'PRICE_CHANGED', 'TOO_MANY_OPEN', 'RENDER_LIMIT', 'IDEMPOTENCY_CONFLICT', 'LOOK_REQUIRED', 'PROMPT_REQUIRED', 'RATE_LIMITED', 'NOT_ENABLED', 'PROVIDER_ADMISSION_PAUSED', 'INVALID_CREDITS', 'FEATURE_PAUSED', 'NO_BALANCE_ROW', 'INVALID_INPUTS'];
+  for (const result of [...codes.map((code) => ({ ok: false, code })), ...['single', 'user_hour', 'global_day', 'provider_hour', 'closed'].map((scope) => ({ ok: false, code: 'PROVIDER_SPEND_LIMIT', scope, retry_after_seconds: 60 }))]) {
+    const error = await ask(result), s = store();
+    assert.equal((await pressVideo({ quote, store: s, gateway: gate(error) })).kind, 'refused', JSON.stringify(result));
+    assert.notEqual(errorKey(error), 'app.music.video.err.unknown', JSON.stringify(result)); assert.deepEqual(s.all(), []);
+  }
+  for (const result of [new Error('lost'), null, { ok: true }, { ok: false, code: 'NEVER_HEARD' }]) {
+    const s = store(); assert.equal((await pressVideo({ quote, store: s, gateway: gate(await ask(result)) })).kind, 'unknown'); assert.equal(s.all().length, 1);
+  }
+  for (const odd of [fail(408, 'gateway_error'), fail(425, 'x'), fail(413, 'gateway_error'), fail(400, 'gateway_error')]) {
+    const s = store(); assert.equal((await pressVideo({ quote, store: s, gateway: gate(odd) })).kind, 'unknown');
+  }
+});
+test('nothing is sent, or believed, as another account', async () => {
+  let who = 'a'; const s = store(memory(), 'a'), calls = [];
+  const raw = async (path, init) => { calls.push(path); init?.beforeSend?.(); calls.push('sent'); throw fail(404, 'not_found'); };
+  await pressVideo({ quote, store: s, gateway: gate(fail(undefined, 'network_error')) });
+  const g = gatewayFor('a', async (path, init) => { who = 'b'; return raw(path, init); }, () => who);
+  assert.deepEqual([(await pressVideo({ quote, store: s, gateway: g })).kind, s.all().length, calls.includes('sent')], ['unknown', 1, false]);
+  who = 'a';
+  const late = gatewayFor('a', async () => { who = 'b'; throw fail(409, 'quote_expired'); }, () => who);
+  assert.equal((await pressVideo({ quote, store: s, gateway: late })).kind, 'unknown'); assert.equal(s.all().length, 1);
+  who = 'a'; const fresh = store(memory(), 'a');
+  const never = gatewayFor('a', async () => { throw fail(401, 'no_token'); }, () => who);
+  assert.equal((await pressVideo({ quote, store: fresh, gateway: never })).kind, 'refused'); assert.deepEqual(fresh.all(), []);
+});
+test('what became of a press is told to every page, and a bought quote is never sent again', async () => {
+  const disk = memory(), one = store(disk), two = store(disk);
+  await pressVideo({ quote, store: one, gateway: gate(accepted) });
+  assert.equal(two.bought(ID(2)), ID(3)); assert.equal(two.bought(undefined), null); assert.equal(store(disk, 'b').bought(ID(2)), null);
+  const g = gate(); assert.deepEqual(await pressVideo({ quote, store: two, gateway: g }), { kind: 'accepted', requestId: ID(3), quoteId: ID(2) }); assert.equal(g.calls.length, 0);
+  const no = store(); await pressVideo({ quote, store: no, gateway: gate(fail(402, 'insufficient_balance')) }); assert.equal(no.bought(ID(2)), null);
+  const again = gate(accepted); assert.equal((await pressVideo({ quote, store: no, gateway: again })).kind, 'accepted'); assert.equal(again.calls.length, 1);
+});
+test('two presses are two records: one tab cannot drop the key of another', async () => {
+  const disk = memory(), a = store(disk), b = store(disk);
+  await Promise.all([pressVideo({ quote, store: a, gateway: gate(fail(undefined, 'network_error')) }), pressVideo({ quote: { ...quote, quote_id: ID(7) }, store: b, gateway: gate(fail(undefined, 'network_error')) })]);
+  assert.equal(store(disk).all().length, 2);
+  await pressVideo({ quote, store: a, gateway: gate(accepted) }); assert.deepEqual(store(disk).all().map((p) => p.quoteId), [ID(7)]);
 });
 test('looking a press up pages the list, and checking resolves it without sending', async () => {
   const s = store(), g = gate(fail(undefined, 'network_error')); await pressVideo({ quote, store: s, gateway: g });
@@ -164,7 +217,7 @@ test('polling slows on errors, obeys Retry-After and stops when nothing can chan
   assert.equal(pollDelay({ live: true, failures: 1, retryAfter: 45 }), 45000);
 });
 test('every answer the routes give has words of its own, and nothing promises all credits back', async () => {
-  const codes = ['not_found', 'song_not_eligible', 'song_unreadable', 'song_too_large', 'song_read_unavailable', 'invalid_request', 'range_outside_song', 'insufficient_balance', 'account_frozen', 'account_on_hold', 'ai_disabled', 'generation_limit_too_low', 'not_settled', 'source_still_running', 'redo_required', 'not_reusable', 'not_cancellable', 'quote_used', 'quote_expired', 'price_changed', 'too_many_open', 'render_limit', 'look_required', 'prompt_required', 'text_refused', 'screening_unavailable', 'rate_limited', 'limit_reached', 'music_video_paused', 'feature_paused', 'music_video_unavailable', 'provider_admission_paused', 'provider_spend_limit', 'service_unavailable', 'network_error', 'temporarily_unavailable', 'no_token', 'unauthenticated', 'account_changed', 'mfa_required', 'user_not_provisioned', 'idempotency_conflict'];
+  const codes = ['not_found', 'song_not_eligible', 'song_unreadable', 'song_too_large', 'song_read_unavailable', 'invalid_request', 'range_outside_song', 'insufficient_balance', 'account_frozen', 'account_on_hold', 'ai_disabled', 'generation_limit_too_low', 'not_settled', 'source_still_running', 'redo_required', 'not_reusable', 'not_cancellable', 'quote_used', 'quote_expired', 'price_changed', 'too_many_open', 'render_limit', 'look_required', 'prompt_required', 'text_refused', 'screening_unavailable', 'rate_limited', 'limit_reached', 'music_video_paused', 'feature_paused', 'music_video_unavailable', 'provider_admission_paused', 'supplier_capacity_unavailable', 'storage_blocked', 'service_unavailable', 'network_error', 'temporarily_unavailable', 'no_token', 'unauthenticated', 'account_changed', 'mfa_required', 'user_not_provisioned', 'idempotency_conflict'];
   const seen = new Set();
   for (const code of codes) { const key = errorKey({ code }); assert.notEqual(t(key), key, code); assert.notEqual(key, errorKey({ code: 'never_heard' }), code); seen.add(key); }
   assert.ok(seen.size > 25);
@@ -189,7 +242,7 @@ test('GET /jobs passes the group on, and nothing else from the row', async () =>
 test('the flag hides the list, the form, the tab and the song action; paid work stays reachable', () => {
   const read = (path) => readFileSync(new URL(`../app/veyrnox/${path}`, import.meta.url), 'utf8');
   const page = read('app/music/videos/[[...path]]/page.js');
-  assert.match(page, /const enabled = appRuntimeFlag\('musicVideo'\);/);
+  assert.match(page, /const enabled = appRuntimeFlag\('musicVideo'\) && musicUiEnabled\(\);/);
   assert.match(page, /if \(!view \|\| \(!enabled && view !== 'video'\)\) notFound\(\);/);
   assert.match(page, /<MusicVideoLoader [^>]*enabled=\{enabled\}/);
   assert.match(read('_components/music/video/VideoDetail.jsx'), /enabled && video\.can_redo/);
@@ -215,16 +268,16 @@ test('repeating a press that was settled elsewhere never makes a new key', async
   await pressVideo({ quote, store: tab, gateway: g });
   const stale = tab.all()[0];
   await pressVideo({ quote, store: other, gateway: gate(accepted) });
-  const late = gate({ videos: [{ id: ID(3), idempotency_key: stale.key }], next_before: null });
+  const late = gate();
   assert.deepEqual(await pressVideo({ saved: stale, store: tab, gateway: late }), { kind: 'accepted', requestId: ID(3), quoteId: ID(2) });
-  assert.deepEqual(late.calls.map((c) => c.path), ['/music/videos?limit=20'], 'nothing was submitted');
-  const gone = gate({ videos: [], next_before: null });
-  assert.deepEqual(await pressVideo({ saved: stale, store: tab, gateway: gone }), { kind: 'gone' }); assert.equal(gone.calls.length, 1);
+  assert.equal(late.calls.length, 0, 'the saved outcome is enough');
+  const bare = store(), gone = gate({ videos: [], next_before: null });
+  assert.deepEqual(await pressVideo({ saved: stale, store: bare, gateway: gone }), { kind: 'gone' }); assert.deepEqual(gone.calls.map((c) => c.path), ['/music/videos?limit=20']);
 });
 test('a press on its way is not called lost, in this tab or just saved by another', async () => {
   let now = 1_000_000, release; const disk = memory(), make = () => createPressStore(disk, 'way', () => now), s = make();
   let changes = 0; const stop = onPressChange(() => { changes += 1; });
-  const done = pressVideo({ quote: { quote_id: ID(6) }, store: s, gateway: () => new Promise((r) => { release = r; }) });
+  const done = pressVideo({ quote: { quote_id: ID(6), expires_at: null }, store: s, gateway: () => new Promise((r) => { release = r; }) });
   await new Promise((r) => setTimeout(r));
   const [press] = make().all(); assert.equal(make().isSending(press), true);
   now += 300_000; assert.equal(s.isSending(press), true, 'this tab is still sending it');
@@ -233,14 +286,15 @@ test('a press on its way is not called lost, in this tab or just saved by anothe
   assert.equal(s.isSending({ ...press, quoteId: ID(5), at: now - 1000 }), true);
   assert.equal(s.isSending({ ...press, quoteId: ID(5), at: now - 1000, state: 'unknown' }), false);
 });
-test('a bought press does not come back when storage stops taking writes', async () => {
-  let locked = false; const m = new Map(), disk = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { if (locked) throw new Error('full'); m.set(k, v); } };
-  const s = store(disk, 'full'); await pressVideo({ quote, store: s, gateway: async () => { locked = true; return accepted; } });
+test('a bought press does not come back when storage stops taking writes or removals', async () => {
+  let locked = false; const disk = memory(), guard = (fn) => (...args) => { if (locked) throw new Error('full'); return fn(...args); };
+  const s = store({ get length() { return disk.length; }, key: disk.key, getItem: disk.getItem, setItem: guard(disk.setItem), removeItem: guard(disk.removeItem) }, 'full');
+  await pressVideo({ quote, store: s, gateway: async () => { locked = true; return accepted; } });
   assert.deepEqual(s.all(), []);
 });
 test('a long list does not leave a press unknown: older requests cannot be it', async () => {
-  const at = Date.parse('2026-11-30T12:00:00Z'), press = { ...store().start(ID(2)), at };
-  let n = 0; const g = async () => { n += 1; return { videos: [{ id: ID(1), idempotency_key: `k${n}`, created_at: new Date(at - n * 10 * 3600_000).toISOString() }], next_before: `c${n}` }; };
+  const at = Date.parse('2026-11-30T12:00:00Z'), press = store().start({ ...quote, expires_at: new Date(at).toISOString() });
+  let n = 0; const g = async () => { n += 1; return { videos: [{ id: ID(1), idempotency_key: `k${n}`, created_at: new Date(at - n * 25 * 60_000).toISOString() }], next_before: `c${n}` }; };
   assert.deepEqual(await findPress(press, g), { known: false }); assert.equal(n, 3);
 });
 test('only answers that say nothing of the press are shown beside an unconfirmed one', async () => {
@@ -252,4 +306,17 @@ test('a Library card of a music video never takes the refunded wording of one jo
   const card = readFileSync(new URL('../app/veyrnox/_components/LibraryJobCard.js', import.meta.url), 'utf8');
   assert.match(card, /row\.music_video && row\.state === 'failed' \? t\('app\.music\.video\.phase\.failed'\)/);
   assert.match(card, /const delta = row\.music_video \|\|/);
+});
+test('a bought form is known by its exact content, and an edit makes it a new one', async () => {
+  const disk = memory(); globalThis.window = { localStorage: disk, sessionStorage: memory() };
+  try {
+    const d = await import('../app/veyrnox/_components/music/video/VideoDraft.js');
+    const form = { song: { versionId: ID(1), title: 't', audioUrl: 'u' }, part: { startMs: 0, lengthSeconds: 8, aspect: '9:16' }, lookId: null, look: 'l', board: { shots: ['a'], edited: [false] } };
+    d.saveVideoDraft('a', { ...form, pressed: ID(2) });
+    assert.equal(d.pressedWith('a', form), ID(2)); d.saveVideoDraft('a', form); assert.equal(d.readVideoDraft('a').pressed, ID(2), 'saving the same form keeps the mark');
+    const edited = { ...form, board: { shots: ['b'], edited: [true] } };
+    assert.equal(d.pressedWith('a', edited), null, 'before the edit is saved'); d.saveVideoDraft('a', edited); assert.equal(d.readVideoDraft('a').pressed, undefined);
+    d.saveRedoDraft('a', ID(9), { chosen: [2, 1], texts: {}, look: '', pressed: ID(2) });
+    assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1, 2], texts: {}, look: '' }), ID(2)); assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1], texts: {}, look: '' }), null);
+  } finally { delete globalThis.window; }
 });

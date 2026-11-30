@@ -15,17 +15,20 @@ export function readVideoDraft(account) {
     return { ...d, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: text(d.look) ? d.look : '' };
   } catch { return null; }
 }
+const form = (d) => JSON.stringify([d.song?.versionId, d.part?.startMs, d.part?.lengthSeconds, d.part?.aspect, d.look, d.board?.shots]);
+/** The quote exactly this form was sent with, if it was. Read while rendering, so it must not lag behind an edit. */
+export function pressedWith(account, draft) {
+  const old = readVideoDraft(account);
+  return old?.pressed && form(old) === form(draft) ? old.pressed : null;
+}
+/** `pressed` is the quote this exact form was sent with. It stays until the form is changed, so a form that was bought is known as bought. */
 export function saveVideoDraft(account, draft) {
-  try { window.localStorage.setItem(name(account), JSON.stringify(draft)); } catch { /* not remembered */ }
+  const pressed = draft.pressed ?? pressedWith(account, draft) ?? undefined;
+  try { window.localStorage.setItem(name(account), JSON.stringify({ ...draft, pressed })); } catch { /* not remembered */ }
 }
 export function clearVideoDraft(account) {
   try { window.localStorage.removeItem(name(account)); } catch { /* nothing to clear */ }
 }
-/** The form was bought with this quote. A form changed since, or another one, is kept. */
-export function clearPressedDraft(account, quoteId) {
-  if (readVideoDraft(account)?.pressed === quoteId) clearVideoDraft(account);
-}
-
 const redoName = (account, id) => `veyrnox_music_video_redo_v1:${account}:${id}`;
 /** Unsent redo text, for this tab only: an expired sign-in must not lose it. */
 export function readRedoDraft(account, id) {
@@ -34,6 +37,15 @@ export function readRedoDraft(account, id) {
     return d && Array.isArray(d.chosen) && d.texts && typeof d.texts === 'object' && text(d.look) && Object.values(d.texts).every(text) ? d : null;
   } catch { return null; }
 }
+const redoForm = (d) => JSON.stringify([[...d.chosen].sort(), d.texts, d.look]);
+export function redoPressedWith(account, id, draft) {
+  const old = readRedoDraft(account, id);
+  return old?.pressed && redoForm(old) === redoForm(draft) ? old.pressed : null;
+}
 export function saveRedoDraft(account, id, draft) {
-  try { window.sessionStorage.setItem(redoName(account, id), JSON.stringify(draft)); } catch { /* not remembered */ }
+  const pressed = draft.pressed ?? redoPressedWith(account, id, draft) ?? undefined;
+  try { window.sessionStorage.setItem(redoName(account, id), JSON.stringify({ ...draft, pressed })); } catch { /* not remembered */ }
+}
+export function clearRedoDraft(account, id) {
+  try { window.sessionStorage.removeItem(redoName(account, id)); } catch { /* nothing to clear */ }
 }
