@@ -45,10 +45,10 @@ try {
     // current Music guards so the rest of this full-schema test exercises production.
     const musicGuard = await readFile(new URL('../packages/db/schema/supabase/0490_music_account_deletion_guard.sql', import.meta.url), 'utf8');
     await c.query(musicGuard);
-    const albumMigration = await readFile(new URL('../packages/db/schema/supabase/0600_music_albums.sql', import.meta.url), 'utf8');
-    const albumGuard = albumMigration.match(/CREATE OR REPLACE FUNCTION private\.account_deletion_blockers\(p_user_id UUID,p_auth_id TEXT\)[\s\S]*?REVOKE ALL ON FUNCTION private\.account_deletion_blockers\(UUID,TEXT\) FROM PUBLIC,anon,authenticated,service_role;/)?.[0];
-    assert.ok(albumGuard, 'album account-deletion guard is present');
-    await c.query(albumGuard);
+    const admissionMigration = await readFile(new URL('../packages/db/schema/supabase/0634_music_video_admission.sql', import.meta.url), 'utf8');
+    const admissionGuard = admissionMigration.match(/CREATE OR REPLACE FUNCTION private\.account_deletion_blockers\(p_user_id UUID,p_auth_id TEXT\)[\s\S]*?REVOKE ALL ON FUNCTION private\.account_deletion_blockers\(UUID,TEXT\) FROM PUBLIC,anon,authenticated,service_role;/)?.[0];
+    assert.ok(admissionGuard, 'current account-deletion guard is present');
+    await c.query(admissionGuard);
 
     // 1. Nobody else's account, nobody's guess.
     assert.equal((await prepare(randomUUID())).error, 'account_not_found');
@@ -232,7 +232,7 @@ try {
 
     // 10. Drift guard. Every foreign key to a person's row is classified here on purpose, so a new table
     // that points at users forces a decision about deleting it, keeping it, or refusing the account.
-    const ERASED = new Set(['music_mixdown_reservations', 'music_daily_allowance_reservations', 'speech_gate_daily', 'speech_analyses', 'speech_analysis_cache', 'speech_source_probes','support_intake_receipts', 'support_tickets', 'support_messages', // tombstoned by the deleted_at trigger (0432)
+    const ERASED = new Set(['music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_dispatch', 'music_mixdown_reservations', 'music_daily_allowance_reservations', 'speech_gate_daily', 'speech_analyses', 'speech_analysis_cache', 'speech_source_probes','support_intake_receipts', 'support_tickets', 'support_messages', // tombstoned by the deleted_at trigger (0432)
         'chat_threads', 'chat_folders', 'chat_personas', 'chat_closed_sends', 'cinema_profiles', 'cinema_memberships',
         'cinema_creator_applications', 'cinema_creator_follows', 'cinema_series_follows', 'cinema_saved_titles', 'cinema_retention_requests', 'cinema_watch_resume',
         'referral_codes', 'upload_reservations', 'social_uploads', 'film_library_masters', 'editor_library_renders', 'music_inspiration_requests', 'smart_cut_feedback',
@@ -284,6 +284,8 @@ try {
     const refs = await q(`SELECT DISTINCT c.conrelid::regclass::text AS tbl FROM pg_constraint c
         WHERE c.contype = 'f' AND c.confrelid IN ('public.users'::regclass, 'auth.users'::regclass)`);
     const live = new Set(refs.map((r) => r.tbl.replace(/^(public|private)\./, '')));
+    const indirect = await q("SELECT relname AS tbl FROM pg_class WHERE oid IN ('public.music_video_shots'::regclass,'public.music_video_dispatch'::regclass)");
+    for (const row of indirect) live.add(row.tbl);
     const unclassified = [...live].filter((t) => !known.has(t));
     assert.deepEqual(unclassified, [], `tables that reference users and are not classified for account deletion: ${unclassified.join(', ')}`);
     const stale = [...known].filter((t) => !live.has(t));

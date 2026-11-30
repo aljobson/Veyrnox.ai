@@ -151,3 +151,20 @@ Needed before build, none verified: a render with four muted 8 second clips and 
 - Paid sample calls need the owner's separate approval.
 
 Accepting this ADR approved the design. It does not turn anything on or approve paid test calls.
+
+
+## Amendment: admission pre-build checks (2026-11-29)
+
+Slice 3 must prepare the existing join job before `finalize_server_render` can store it. Set `inputs.kind` to `editor-render`. Set the inputs `document`, `resolution`, `seconds`, `prompt` (the library label), `output_id`, and `output_key`. The document needs `canvas.aspect_ratio` and `canvas.frame_rate`. Set the column `editor_render_output_key` to the same output key. Call `job_submitted(id,'concat-render','er_'||id::text)` to set `provider`, `state='SUBMITTED'`, and `provider_job_id`. The upload grant supplies `inputs.upload_size`. Pre-build checks showed that this prepared job can be stored without a second debit. It keeps one ledger row. A busy render service can return a SUBMITTED job to waiting.
+
+Unused quotes and their prompts are only removed on the user's next quote or at account deletion. Slice 2 owes a periodic cleanup.
+
+There is a third render clock. `observe_server_render` takes its three-minute launch grace from `created_at`. Slice 3 moves all three clocks to a stored render start.
+
+`crun_dispatch` accepts only Suno. Shots use their own `music_video_dispatch` table. The Suno path is untouched.
+
+No table stores song length. The Worker measures the stored audio.
+
+Each user may have at most two open requests. Slice 3 refunds a join that has not started 90 minutes after the press.
+
+Songs prompted from an uploaded recording through audio inspiration (0608) cannot be distinguished from other generated songs by their rows. They carry no uploaded audio. The eligibility check accepts them. This remains open for the owner.

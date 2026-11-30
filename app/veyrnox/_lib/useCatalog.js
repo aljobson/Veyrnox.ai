@@ -79,11 +79,12 @@ export function fromApi(models) {
 
 // Public, unauthenticated GET /api/catalog. Falls back to tokens.js MODELS so
 // the UI never renders an empty picker. `live` tells callers which path won.
-export function useCatalog() {
+export function useCatalog(retry = 0) {
   const [state, setState] = useState({ models: fromFallback(), live: false, loading: true });
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      if (retry) setState(s => ({ ...s, loading: true }));
       try {
         // Default caching on purpose: /api/catalog serves
         // `public, max-age=60, s-maxage=300`. `no-store` threw that away and
@@ -98,6 +99,6 @@ export function useCatalog() {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [retry]);
   return state;
 }
