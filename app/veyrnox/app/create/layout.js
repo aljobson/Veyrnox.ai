@@ -5,6 +5,7 @@ import { getT } from '../../../../lib/i18n/server';
 import { OPEN_GRAPH_BASE } from '../../../seo';
 import { appRuntimeFlag } from '../../../../lib/appRuntime.js';
 import { FirstRunFlagProvider } from '../../_components/FirstRunFlag';
+import { SignedOutCreateGate } from '../../_components/SignedOutCreateGate';
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -19,5 +20,5 @@ export async function generateMetadata() {
 }
 
 export default function Layout({ children }) {
-  return <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}>{children}</FirstRunFlagProvider>;
+  return <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}><SignedOutCreateGate>{children}</SignedOutCreateGate></FirstRunFlagProvider>;
 }

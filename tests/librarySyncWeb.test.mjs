@@ -40,3 +40,20 @@ test('requests go to the library-sync routes with ids and words in the body, nev
   assert.deepEqual(JSON.parse(seen[0].init.body), { job_id: J, starred: false });
   for (const s of seen) assert.equal(/secret|veo|22222222/.test(s.path), false);
 });
+
+for (const [status, code, kind] of [[404, 'not_found', 'off'], [404, 'account_not_found', 'unread'], [500, 'not_found', 'unread'], [401, 'unauthenticated', 'unread'], [404, undefined, 'unread']]) {
+  test(`handover account read: ${status} ${code} is ${kind}, ordinary callers unchanged`, async () => {
+    const { fetchLibrarySyncForHandover } = await import('../app/veyrnox/_lib/librarySync.js');
+    const fail = async () => { throw Object.assign(Error(), { status, code }); };
+    assert.deepEqual(await fetchLibrarySyncForHandover(fail, signedIn), { kind });
+    assert.deepEqual(await fetchLibrarySync(fail, signedIn), { kind: 'unavailable' });
+  });
+}
+
+test('handover read refuses malformed successful responses instead of treating them as empty', async () => {
+  const { fetchLibrarySyncForHandover } = await import('../app/veyrnox/_lib/librarySync.js');
+  for (const body of [null, {}, { draft: {} }, { draft: false }]) {
+    assert.deepEqual(await fetchLibrarySyncForHandover(async () => body, signedIn), { kind: 'unread' });
+  }
+  assert.equal((await fetchLibrarySyncForHandover(async () => ({ draft: null }), signedIn)).kind, 'ok');
+});
