@@ -134,6 +134,7 @@ function screenHarness(wanted = '') {
     '../_lib/useCatalog': { useCatalog: retry => { retries.push(retry); return catalog; } },
     '../_lib/useOnlineStatus': { useOnlineStatus: () => true },
     './NavBar': { AppNav: 'nav' }, './Main': { Main: 'main' },
+    './CreateArtwork': { CreateArtwork: 'artwork' }, './CreateReceipt': { CreateReceipt: 'receipt' },
   });
   return { h, storage, browser, events, retries, catalog: value => { catalog = value; },
     keepHandover: () => { handoverStorage = storage; },
@@ -146,8 +147,13 @@ function screenHarness(wanted = '') {
 function assertShownModel(tree, id) {
   const model = models.find(model => model.id === id);
   const quote = signedOutQuote(model);
-  assert.ok(nodes(tree).some(n => n.type === 'p' && n.props.children === [model.name, quote.seconds && '5s'].filter(Boolean).join(' · ')), `show ${id}`);
-  assert.ok(nodes(tree).some(n => n.type === 'span' && n.props.children === `app.create.cost:${quote.credits}`), `price ${id}`);
+  const receipts = nodes(tree).filter(n => n.type === 'receipt');
+  assert.equal(receipts.length, 1);
+  assert.equal(receipts[0].props.item, [model.name, quote.seconds && '5s'].filter(Boolean).join(' · '), `show ${id}`);
+  assert.equal(receipts[0].props.price, `app.create.cost:${quote.credits}`, `price ${id}`);
+  assert.ok(!nodes(tree).some(n => n.type !== 'receipt' && n.props?.children === `app.create.cost:${quote.credits}`), 'the price is shown once');
+  assert.match(nodes(tree).find(n => n.type === 'button' && n.props.type === 'submit').props['aria-label'], /generatePaid/);
+  assert.equal(nodes(tree).find(n => n.type === 'artwork').props.kind, model.kind);
   assert.equal(nodes(tree).find(n => n.props?.['data-testid'] === `create-goal-${model.kind}`).props['aria-pressed'], true);
 }
 

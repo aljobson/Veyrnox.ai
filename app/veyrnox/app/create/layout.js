@@ -3,6 +3,7 @@ import { getT } from '../../../../lib/i18n/server';
 // Metadata for the Create route — the page itself is a client component,
 // so it cannot export it.
 import { OPEN_GRAPH_BASE } from '../../../seo';
+import { receiptWording } from '../../../../lib/i18n/serverPriceWording.js';
 import { appRuntimeFlag } from '../../../../lib/appRuntime.js';
 import { FirstRunFlagProvider } from '../../_components/FirstRunFlag';
 import { SignedOutCreateGate } from '../../_components/SignedOutCreateGate';
@@ -10,7 +11,9 @@ import { SignedOutCreateGate } from '../../_components/SignedOutCreateGate';
 export async function generateMetadata() {
   const { t } = await getT();
   const title = tOr(t, 'app.meta.create.title', 'Create');
-  const description = tOr(t, 'app.meta.create.description', 'Pick a model, see the exact credit cost on the button, and generate. Failed jobs refund automatically.');
+  const description = receiptWording()
+    ? tOr(t, 'app.meta.create.description.receipt', 'Pick a model, see the exact credit cost before you press Generate. Failed jobs refund automatically.')
+    : tOr(t, 'app.meta.create.description', 'Pick a model, see the exact credit cost on the button, and generate. Failed jobs refund automatically.');
   return {
     title,
     description,

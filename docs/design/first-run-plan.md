@@ -48,7 +48,7 @@ is at the Worker binding cap. Mobile: an `EXPO_PUBLIC_*` flag.
 | 2 | **Web signed-out Create** with price from the public catalog; Generate opens sign-up with a return path. | No `/api/v1` call is made while signed out. Nothing is generated or charged without a press after sign-in. |
 | 3 | **Mobile signed-out Create**, outside the signed-in area, same handover. | Same checks on iOS. The 18+ and AI consent steps still happen before any send. |
 | 4 | **One question** (goal) on both, replacing the current question screens. | Same question, order and wording on web and mobile. Existing accounts are not asked again. |
-| 5 | **B + C Create layout**: artwork, price receipt, refund line. Artwork for image, video and audio. | Price equals the catalog. Artwork matches the chosen kind. Both themes. |
+| 5 | **B + C Create layout**: artwork, price receipt, refund line. Artwork for image and video; audio opens Music at Song, so its artwork belongs to that later screen. | Price equals the catalog. Artwork matches the chosen kind. Both themes. |
 | 6 | **Move optional prompts** (notifications, check-in, pack prompt) to after the first result. Security, age and consent stay where they are. | A new account reaches its first result with no optional pop-up. |
 | 7 | **Shared navigation**: Home, Create, Music, Editor, Library; Publish and the rest in a secondary menu. | Every destination reachable today is still reachable. |
 
