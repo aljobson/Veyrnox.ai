@@ -28,7 +28,7 @@ for (const file of ['hero.js', 'footer.js']) {
         const modelId = new URL(href, 'https://veyrnox.ai').searchParams.get('model');
         const model = MODELS.find((row) => row.id === internalModelId(modelId));
         assert.ok(model, `CTA must preselect a real model, got ${modelId}`);
-        assert.ok(model.credits <= 10, `CTA starts with ${model.credits} credits, more than a new account receives`);
+        assert.ok(model.credits <= 65, `CTA starts with ${model.credits} credits, more than a new account receives`);
         assert.equal(model.gated, undefined, 'CTA must not preselect a gated model');
         assert.doesNotMatch(src, /Claim 10 credits/);
     });

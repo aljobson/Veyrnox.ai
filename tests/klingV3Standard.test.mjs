@@ -5,7 +5,7 @@ import { capabilityFor, lengthsFor } from '../lib/modelCapabilities.js';
 import { fallbackCapabilitiesFor } from '../lib/fallbackModelCapabilities.js';
 import { MODELS } from '../app/veyrnox/_lib/tokens.js';
 import { TOOL_TASKS } from '../app/veyrnox/_lib/tools.js';
-import { creditsForFloor, marginAt, MARGIN_FLOOR } from '../scripts/lib/fal-price-check.mjs';
+import { creditsForFloor, marginAt, MARGIN_FLOOR } from './helpers/historicalCreditFloor.mjs';
 
 const PRO = 'fal-ai/kling-video/v3/pro/image-to-video';
 const STANDARD = 'fal-ai/kling-video/v3/standard/image-to-video';
@@ -26,7 +26,7 @@ test('the browser fallback resolves the staged row and keeps it out of public li
   assert.equal(row.staged, true);
   assert.deepEqual(row.durations, lengthsFor(capabilityFor(STANDARD)));
   const pro = MODELS.find((m) => m.id === 'kling-3.0-i2v');
-  assert.equal(pro.credits, 32, 'Pro price is unchanged');
+  assert.equal(pro.credits, 135, 'Pro price follows the unit reprice');
   assert.ok(!pro.staged);
 });
 

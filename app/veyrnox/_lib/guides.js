@@ -13,7 +13,7 @@ export const GUIDES = [
     // translation catalogs, so it is shown on the English page only).
     answer: 'Open Create, pick a model, write a prompt and press Generate. The price is shown above the button before you press it, and the credits come back automatically if the generation fails.',
     steps: [
-      { title: 'Open the studio', body: 'Go to Create. Sign in or create an account first; new accounts get 10 free credits once the email is confirmed.' },
+      { title: 'Open the studio', body: 'Go to Create. Sign in or create an account first; new accounts get 65 free credits once the email is confirmed.' },
       { title: 'Pick a model', body: 'The list on the right shows every model with its price in credits. Image, video and audio models all spend from the same balance.' },
       { title: 'Write the prompt', body: 'Describe what you want to see. For a video, say what moves and how the camera moves.' },
       { title: 'Check the cost', body: 'The total is shown above the Generate button before you press it. A 10-second clip costs twice a 5-second one, and choosing more than one image multiplies the price by the count.' },
@@ -82,7 +82,7 @@ export const GUIDES = [
     answer: 'Every model spends the same credit balance and shows its price before you generate. A failed generation is refunded automatically; purchased credits never expire, and the free sign-up credits expire 90 days after they are granted.',
     steps: [
       { title: 'One balance for everything', body: 'Images, video, audio and speech all spend the same credits. Every model shows its price before you generate.' },
-      { title: 'Free credits', body: 'The 10 sign-up credits are spent first and expire 90 days after they are granted if unused.' },
+      { title: 'Free credits', body: 'The 65 sign-up credits are spent first and expire 90 days after they are granted if unused.' },
       { title: 'Buying credits', body: 'Credit packs are bought on the Credits page through Stripe. Purchased credits never expire.' },
       { title: 'When something fails', body: 'If a generation fails, its credits return to your balance automatically. The Library shows the failed generation and its refund.' },
       { title: 'Limits', body: 'An account can start 10 generations per minute. Going over that is refused without charging you.' },

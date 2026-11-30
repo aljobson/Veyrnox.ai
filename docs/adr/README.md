@@ -2,6 +2,8 @@
 
 Phase-0 decision-support documents for the target architecture at `/Users/aljobson/Downloads/architecture.md` (external, not committed — sensitive). Each ADR is **Proposed** until the product owner signs off; nothing in Phase 1+ can start until the load-bearing ADRs are Accepted.
 
+Current release: [ADR-0386 — Credit unit reprice](0386-credit-unit-reprice.md).
+
 ## Index
 
 The historical index below is frozen at the exact filenames in `index-baseline.txt`; create new ADR files without editing this README or baseline, and read the full index with `node scripts/adr-index.mjs` from the repository root.

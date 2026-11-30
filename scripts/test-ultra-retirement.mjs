@@ -21,7 +21,7 @@ export async function testUltraRetirement(c) {
     assert.deepEqual((await rpc('public.list_credit_subscription_plans()')).map((p) => p.id),
       ['lite-monthly', 'starter-monthly', 'plus-monthly', 'lite-yearly', 'starter-yearly', 'plus-yearly'], 'the public catalogue is the six Lite/Starter/Plus plans once 0549 runs');
     const ultra = await one("SELECT active, credits FROM public.credit_subscription_plans WHERE id = 'ultra-monthly'");
-    assert.deepEqual(ultra, { active: false, credits: 2011 });
+    assert.deepEqual(ultra, { active: false, credits: 13450 });
     let tick = 0; // every event carries a strictly newer period end, as the credit-cycle guard requires (PERIOD_NOT_NEWER)
     const nextEnd = () => new Date(Date.now() + (30 + ++tick) * 86400000).toISOString();
     async function customer() {
@@ -49,10 +49,10 @@ export async function testUltraRetirement(c) {
       assert.equal(annual.code, 'PLAN_NOT_FOUND');
     }
     const delayed = await customer(), eventId = `retire_${hex()}`;
-    assert.equal((await event(delayed, { purchased: before, eventId })).granted, 2011);
+    assert.equal((await event(delayed, { purchased: before, eventId })).granted, 13450);
     const duplicate = await event(delayed, { purchased: before, eventId });
     assert.equal(duplicate.idempotent, true); assert.equal(duplicate.granted, 0);
-    assert.equal((await event(delayed, { type: 'renewal', purchased: after })).granted, 2011);
+    assert.equal((await event(delayed, { type: 'renewal', purchased: after })).granted, 13450);
     // A real preexisting snapshot may differ from today's catalog: retain BOTH monetary columns.
     await c.query('UPDATE public.credit_subscriptions SET credits=2411, price_usd_cents=12800 WHERE store_original_transaction_id=$1', [delayed.transaction]);
     assert.equal((await event(delayed, { type: 'renewal' })).granted, 2411);
@@ -63,18 +63,18 @@ export async function testUltraRetirement(c) {
     assert.equal((await event(delayed, { plan: 'unmapped.monthly', type: 'renewal' })).code, 'PLAN_NOT_FOUND');
     // Switching away takes the target snapshot; active tier and interval changes keep working.
     assert.equal((await event(delayed, { plan: 'starter.monthly', type: 'product_change' })).ok, true);
-    assert.deepEqual(await subscription(delayed), { plan_id: 'starter-monthly', price_usd_cents: 1900, credits: 297, status: 'active' });
+    assert.deepEqual(await subscription(delayed), { plan_id: 'starter-monthly', price_usd_cents: 1900, credits: 2000, status: 'active' });
     assert.equal((await event(delayed, { plan: 'plus.annual', type: 'product_change' })).ok, true);
-    assert.deepEqual(await subscription(delayed), { plan_id: 'plus-yearly', price_usd_cents: 56900, credits: 924, status: 'active' });
+    assert.deepEqual(await subscription(delayed), { plan_id: 'plus-yearly', price_usd_cents: 56900, credits: 6200, status: 'active' });
     for (const purchased of [null, cutoff, after]) assert.equal((await event(delayed, { type: 'renewal', purchased })).code, 'PLAN_NOT_FOUND');
     assert.equal((await event(delayed, { type: 'product_change', purchased: before })).code, 'PLAN_NOT_FOUND', 'scheduled changes never prove payment');
     // Effective Starter -> Ultra transitions bought before retirement and delivered later.
     for (const type of ['initial_purchase', 'renewal']) {
       const u = await customer();
-      assert.equal((await event(u, { plan: 'starter.monthly' })).granted, 297);
-      assert.equal((await event(u, { type, purchased: before })).granted, 2011);
+      assert.equal((await event(u, { plan: 'starter.monthly' })).granted, 2000);
+      assert.equal((await event(u, { type, purchased: before })).granted, 13450);
       assert.equal((await subscription(u)).plan_id, 'ultra-monthly');
-      assert.equal((await event(u, { type: 'renewal', purchased: after })).granted, 2011);
+      assert.equal((await event(u, { type: 'renewal', purchased: after })).granted, 13450);
       assert.equal((await event(u, { type: 'cancellation', action: 'refund' })).ok, true);
       assert.equal((await subscription(u)).status, 'ended');
       // A lapsed Ultra subscriber who resubscribes after the cutoff is a NEW purchase: refused.
@@ -86,7 +86,7 @@ export async function testUltraRetirement(c) {
     }
     // Android annual legacy ownership uses the retained qualified mapping and monthly credit grants.
     const yearly = await customer();
-    assert.equal((await event(yearly, { plan: 'ultra.annual:annual', channel: 'android', purchased: before })).granted, 2011);
+    assert.equal((await event(yearly, { plan: 'ultra.annual:annual', channel: 'android', purchased: before })).granted, 13450);
     const own = await rpc('public.read_own_credit_subscription($1)', [yearly.auth]);
     assert.equal(own.subscription.billing_interval, 'year');
     assert.equal(own.subscription.price_usd_cents, 123840);

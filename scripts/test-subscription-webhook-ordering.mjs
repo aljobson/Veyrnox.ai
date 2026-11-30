@@ -23,7 +23,7 @@ try {
   const results=await Promise.all(promises);
   assert.ok(results.every(r=>typeof r.rows[0].r.ok==='boolean'));
   const b=(await pool.query('SELECT s.status,b.subscription_balance,b.free_balance FROM public.credit_subscriptions s JOIN public.credit_balances b ON b.user_id=s.user_id WHERE s.id=$1',[start.subscription_id])).rows[0];
-  assert.deepEqual(b,{status:'ended',subscription_balance:0,free_balance:10});
+  assert.deepEqual(b,{status:'ended',subscription_balance:0,free_balance:65});
   const replay=(await grant()).rows[0].r;
   assert.ok(replay.refused===true || replay.idempotent===true);
   await pool.query("SELECT public.apply_credit_subscription_event($1,'customer.subscription.updated',NULL,$2,'cus_race','active',$3,false,now())",[`evt_late_state_${sid}`,sid,end]);

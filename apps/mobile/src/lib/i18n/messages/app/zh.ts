@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "价格已更改。请查看新价格后重新发送。未扣除积分。",
   "explore.templateTotalWithCrun": "{previews} 个模板",
   "templates.kind.crun": "模板",
   "crunTemplates.providerLabel": "模板库",
@@ -3025,7 +3026,7 @@ export default {
   "helpGuides.content.credits.l2": "退款政策",
   "helpGuides.content.credits.s1.body": "图像、视频、音频和语音都消耗同样的积分。每个模型在生成前都会显示价格。",
   "helpGuides.content.credits.s1.title": "一个余额通用",
-  "helpGuides.content.credits.s2.body": "10 个注册积分会优先消耗，若未使用，将在发放 90 天后过期。",
+  "helpGuides.content.credits.s2.body": "65 个注册积分会优先消耗，若未使用，将在发放 90 天后过期。",
   "helpGuides.content.credits.s2.title": "免费积分",
   "helpGuides.content.credits.s3.body": "积分包可在“积分”页面通过 Stripe 购买。购买的积分永不过期。",
   "helpGuides.content.credits.s3.title": "购买积分",
@@ -3037,7 +3038,7 @@ export default {
   "helpGuides.content.credits.title": "积分与退款如何运作",
   "helpGuides.content.first-generation.l1": "打开工作室",
   "helpGuides.content.first-generation.l2": "查看所有价格",
-  "helpGuides.content.first-generation.s1.body": "前往“创作”。请先登录或创建账户；新账户确认邮箱后可一次性获得 10 免费积分。",
+  "helpGuides.content.first-generation.s1.body": "前往“创作”。请先登录或创建账户；新账户确认邮箱后可一次性获得 65 免费积分。",
   "helpGuides.content.first-generation.s1.title": "打开工作室",
   "helpGuides.content.first-generation.s2.body": "右侧列表显示每个模型及其积分价格。图像、视频和音频模型都从同一个余额中扣费。",
   "helpGuides.content.first-generation.s2.title": "选择模型",

@@ -15,7 +15,9 @@ import { playSuccess } from '../../lib/haptics';
 import { Button, Text, themedStyles, useThemedStyles } from '../../components/ui';
 import { formatLocale, t } from '../../lib/i18n';
 import { ds } from '../../theme';
-import { creditsFor, hasRetiredGenerationPackages, isPaidSubscriptionProduct, WEB_PARITY_PACK_CREDITS } from '../../lib/billing';
+import { creditsFor, hasRetiredGenerationPackages, isPaidSubscriptionProduct, type PackCatalogRow } from '../../lib/billing';
+import { useAuth } from '../../auth/AuthProvider';
+import { usePackCatalog } from '../../lib/usePackCatalog';
 import { PurchaseState } from '../../components/credits/PurchaseState';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { captureEvent } from '../../lib/analytics/events';
@@ -31,6 +33,8 @@ export default function Paywall() {
     const insets = useOptionalSafeAreaInsets();
     const { fontScale } = useWindowDimensions();
     const billing = useBilling();
+    const { api } = useAuth();
+    const { catalog: packCatalog, retry: retryPackCatalog } = usePackCatalog(api);
     const { startExternal, actions } = useStorePurchase();
     const offeringId = parsePaywallOffering(useLocalSearchParams<{ offering?: string }>().offering);
     const offering = offeringId ? billing.offerings?.all[offeringId] ?? null : null;
@@ -50,7 +54,7 @@ export default function Paywall() {
 
     const onInitiated = useCallback(({ packageBeingPurchased, resume }: { packageBeingPurchased: PurchasesPackage; resume: (go: boolean) => void }) => {
         if (!actions.buy) { react({ type: 'refused', result: 'busy' }); resume(false); return; }
-        const request = requestFor(packageBeingPurchased);
+        const request = requestFor(packageBeingPurchased, packCatalog);
         if (!request) { react({ type: 'refused', result: 'not_ready' }); resume(false); return; }
         const operation = startExternal(request);
         if (typeof operation === 'string') {
@@ -84,7 +88,7 @@ export default function Paywall() {
             react({ type: 'failed' });
             resume(false);
         });
-    }, [actions.buy, billing, startExternal]);
+    }, [actions.buy, billing, startExternal, packCatalog]);
 
     const scheduleClose = useCallback(() => {
         if (!closing.current) closing.current = setTimeout(close, PURCHASED_HOLD_MS);
@@ -155,7 +159,7 @@ export default function Paywall() {
         untrackedRestore.current = false;
     }, []);
 
-    const retry = useCallback(() => { billing.retryOfferings(); void billing.refreshSales(); }, [billing]);
+    const retry = useCallback(() => { retryPackCatalog(); billing.retryOfferings(); void billing.refreshSales(); }, [billing, retryPackCatalog]);
     const retryAccess = useCallback(() => {
         billing.retryOfferings();
         void Promise.allSettled([billing.refreshSales(), billing.refreshAccess()]);
@@ -209,9 +213,9 @@ export default function Paywall() {
     );
 }
 
-function requestFor(pkg: PurchasesPackage): PurchaseRequest | null {
-    const credits = creditsFor(pkg.product.identifier);
-    if (credits !== null) return (WEB_PARITY_PACK_CREDITS as readonly number[]).includes(credits) ? { kind: 'pack', pkg, expectedCredits: credits } : null;
+function requestFor(pkg: PurchasesPackage, catalog: readonly PackCatalogRow[]): PurchaseRequest | null {
+    const credits = creditsFor(pkg.product.identifier, catalog);
+    if (credits !== null) return { kind: 'pack', pkg, expectedCredits: credits };
     return isPaidSubscriptionProduct(pkg.product.identifier) ? { kind: 'plan', pkg } : null;
 }
 

@@ -139,7 +139,7 @@ export function GenerationPanel({ disabled, onIngest,voiceover=false,avatar=fals
                 const controller=new AbortController();uploadController.current=controller;
                 const keys=await uploadGenerationSources(uploads,{request:gatewayFetch,signal:controller.signal,current:()=>alive.current&&getSession()?.user?.id===owner,keys:attempt.uploads,onProgress:setUploading});
                 setUploading(null);uploadController.current=null;
-                attempt.body={model_id:model.id,idempotency_key:attempt.key,inputs:prepared.inputs,references:preparedSources.references.map(ref=>ref.origin==='asset'?ref:{slot:ref.slot,origin:'upload',key:keys[uploads.findIndex(u=>u.slot===ref.slot&&u.localId===ref.localId)].key}),...(active.length||keys.length?{consent:true}:{})};
+                attempt.body={model_id:model.id,max_charge_credits:free?0:quote,idempotency_key:attempt.key,inputs:prepared.inputs,references:preparedSources.references.map(ref=>ref.origin==='asset'?ref:{slot:ref.slot,origin:'upload',key:keys[uploads.findIndex(u=>u.slot===ref.slot&&u.localId===ref.localId)].key}),...(active.length||keys.length?{consent:true}:{})};
             }
             if (getSession()?.user?.id !== owner) throw new Error(t("app.editor.generation.accountChanged"));
             const recovering = attempt.sent === true; attempt.sent = true;

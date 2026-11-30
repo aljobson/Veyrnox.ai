@@ -2,13 +2,10 @@
 // page against one catalog row. No network here, so `npm test` covers it
 // (tests/falPriceCheck.test.mjs, tests/falBasePrice.test.mjs).
 
-// The credit price the 50% floor is measured at. ADR-0037 (amendment 2): after
-// an 8% + $0.30 fee a credit sold at the $129/3000 pack leaves $0.03946, and
-// half of its gross ($0.0215) must stay, so a credit may carry $0.01796 of
-// provider cost. Measured against a reference of 2 * 0.01796, "margin >= 50%"
-// is exactly "cost <= credits * 0.01796", the rule migration 0366 enforces on
-// every active catalog row. (ADR-0014 used $0.033, which asked for $0.0165.)
-export const REFERENCE_DOLLARS_PER_CREDIT = 0.03592;
+// ADR-0386: twice the $0.003245 provider-cost floor gives the $0.00649
+// reference. A 50% margin against it enforces the same catalog bound as 0637.
+import { MARGIN_REFERENCE_PER_CREDIT } from '../../lib/creditUnit.js';
+export const REFERENCE_DOLLARS_PER_CREDIT = MARGIN_REFERENCE_PER_CREDIT;
 export const MARGIN_FLOOR = 0.5;
 // fal rounds and re-tiers often; only shout when the move is real.
 const RELATIVE_TOLERANCE = 0.05;

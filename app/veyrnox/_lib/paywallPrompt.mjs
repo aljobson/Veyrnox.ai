@@ -2,7 +2,7 @@
 // Pure so the rules are testable; PaywallPrompt.js holds the storage and UI.
 
 // Below this many credits an account is "running low" (the signup grant is 10).
-export const LOW_CREDIT_THRESHOLD = 10;
+export const LOW_CREDIT_THRESHOLD = 65;
 // An account this young still gets the first-visit paywall.
 export const NEW_ACCOUNT_DAYS = 7;
 

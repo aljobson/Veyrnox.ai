@@ -1,10 +1,10 @@
-// 0633 (ADR-0383): the debit for a CRUN-supplied template is CRUN credits x 1.5 rounded up, and nothing else commits.
+// 0637 (ADR-0383): the debit for a CRUN-supplied template is CRUN credits x 1.5 rounded up, and nothing else commits.
 // Needs a fully replayed database (scripts/replay-migrations.mjs).
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import pg from 'pg';
+import type pg from 'pg';
 
 const MODEL = 'crun-catalog-kling-template';
 const billing = (version: number, providerCredits: number, credits: number) => ({
@@ -14,7 +14,7 @@ const billing = (version: number, providerCredits: number, credits: number) => (
     },
 });
 
-describe('CRUN template pricing (0633)', { skip: !process.env.DATABASE_URL }, () => {
+describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, () => {
     let pool: pg.Pool;
     let policy: Record<string, unknown>;
     const one = async (sql: string, args: unknown[] = []) => (await pool.query(sql, args)).rows[0];
@@ -32,6 +32,7 @@ describe('CRUN template pricing (0633)', { skip: !process.env.DATABASE_URL }, ()
     const jobs = async (userId: string) => (await one('SELECT count(*)::int n FROM public.jobs WHERE user_id=$1', [userId])).n;
 
     before(async () => {
+    const { default: pg } = await import('pg');
         pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
         policy = await one('SELECT * FROM public.provider_spend_policy WHERE singleton');
         await pool.query(`UPDATE public.provider_spend_policy SET admission_open=true,max_job_microusd=10000000,
@@ -46,13 +47,13 @@ describe('CRUN template pricing (0633)', { skip: !process.env.DATABASE_URL }, ()
         await pool.end();
     });
 
-    it('carries the multiplier on the three template rows without repricing existing swaps', async () => {
+    it('carries the multiplier on the three template rows with all swap offers at 203', async () => {
         const rows = (await pool.query(`SELECT id, template_credit_markup::float AS m FROM public.model_catalog
             WHERE template_credit_markup IS NOT NULL ORDER BY id`)).rows;
         assert.deepEqual(rows, ['kling', 'seedance', 'vidu'].map(p => ({ id: `crun-catalog-${p}-template`, m: 1.5 })));
         const swaps = (await pool.query(`SELECT credits_5s FROM public.model_catalog
             WHERE id IN ('kling-o1-reference','kling-o1-swap-crun','kling-o1-swap-crun-1080')`)).rows;
-        assert.deepEqual(swaps.map(r => r.credits_5s), [47, 47, 47]);
+        assert.deepEqual(swaps.map(r => r.credits_5s), [203, 203, 203]);
     });
 
     it('debits 57 for a 37.63 CRUN-credit template, once', async () => {
@@ -78,10 +79,10 @@ describe('CRUN template pricing (0633)', { skip: !process.env.DATABASE_URL }, ()
         assert.deepEqual([await balance(u), await jobs(u)], [100, 0]);
     });
 
-    it('still takes the previous release at the price it quoted (version 1)', async () => {
+    it('refuses the previous billing version after the unit switch', async () => {
         const u = await user(100);
-        await debit(u, `price.${randomUUID()}`, 11, MODEL, billing(1, 37.63, 11));
-        assert.equal(await balance(u), 89);
+        await assert.rejects(debit(u, `price.${randomUUID()}`, 11, MODEL, billing(1, 37.63, 11)), /PROVIDER_SPEND_LIMIT:closed/);
+        assert.equal(await balance(u), 100);
     });
 
     it('refuses version 2 while no multiplier is set', async () => {
@@ -96,15 +97,12 @@ describe('CRUN template pricing (0633)', { skip: !process.env.DATABASE_URL }, ()
     });
 
     it('replays without changing anything', async () => {
-        const sql = (await readFile(new URL('./schema/supabase/0633_crun_template_price_markup.sql', import.meta.url), 'utf8'))
-            .replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
+        const sql = (await readFile(new URL('./schema/supabase/0637_credit_unit_reprice.sql', import.meta.url), 'utf8'));
         const client = await pool.connect();
         try {
-            await client.query('BEGIN');
             await client.query(sql);
             await client.query(sql);
         } finally {
-            await client.query('ROLLBACK');
             client.release();
         }
     });

@@ -74,6 +74,12 @@ export function storeBillingCatalog() {
         plan.price_usd_cents = price;
         plan.credits = credits;
     }
+    const reprice = sql('0637_credit_unit_reprice');
+    for (const [id, price, , credits] of rows(section(reprice, /INSERT INTO reprice_0637_plans VALUES([\s\S]*?);/, '0637 plans'))) {
+        const plan = generation.get(id);
+        if (!plan || plan.price_usd_cents !== price) throw new Error('0637 plan no longer matches the catalog');
+        plan.credits = credits;
+    }
     const removedIos = new Set([...pricePoints.matchAll(/DELETE FROM public\.credit_subscription_store_products\s*WHERE channel = 'ios' AND store_product_id = '([^']+)'/g)].map(m => m[1]));
     if (removedIos.size !== 1) throw new Error('Catalog iOS removal SQL changed');
     const publish = new Map(['0293_social_publish_plans', '0340_weekly_social_publish_plan', '0341_annual_social_publish_plan']
@@ -85,9 +91,16 @@ export function storeBillingCatalog() {
     // 0541 (ADR-0343): the store packs carry the web credit sizes (156 / 392 / 1,177). 0421's 209 / 523 / 1571 and 0394's 100/300/1000 are retired.
     const parity = sql('0394_mobile_credit_pack_parity');
     const packs = rows(section(sql('0541_store_packs_follow_new_plan_rate'), /INSERT INTO public\.credit_packs \(id, sales_channel, credits, price_usd_cents, store_product_id, active\)\s*VALUES([\s\S]*?)ON CONFLICT/, 'packs'));
+    const repricedPacks = new Map(rows(section(reprice, /FROM \(VALUES((?:(?!FROM \(VALUES)[\s\S])*?)\) v\(suffix,old_credits,new_credits,price\)/, '0637 store packs'))
+        .map(([suffix, oldCredits, credits, price]) => [String(suffix), { oldCredits, credits, price }]));
+    for (const pack of packs) {
+        const current = repricedPacks.get(pack[4].split('.').at(-1));
+        if (!current || pack[2] !== current.oldCredits || pack[3] !== current.price) throw new Error('0637 store pack drift');
+        pack[2] = current.credits;
+    }
     const catalog = packs.map(([, store, credits, price, productId]) => ({ store, productId,
         kind: 'consumable', credits, plan: null, period: null, priceUsdCents: price,
-        offering: 'credits', package: String(credits) }));
+        offering: 'credits', package: productId.split('.').at(-1) }));
     const addPlan = (store, productId, planId, offering) => {
         const plan = (offering === 'generation' ? generation : publish).get(planId);
         if (!plan) throw new Error(`Unknown mapped plan: ${planId}`);

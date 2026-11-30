@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 
-const S = 297; // starter-monthly credits
+const S = 2000; // starter-monthly credits
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
 const c = new pg.Client({ connectionString: url });
@@ -64,17 +64,17 @@ try {
 
     // ── Switch OFF: sign-up behaves exactly as before (0071). ──
     const a = await user();
-    assert.deepEqual(await buckets(a), [10, 10, 0], 'confirmed sign-up still grants 10 Free Credits');
+    assert.deepEqual(await buckets(a), [65, 65, 0], 'confirmed sign-up grants 65 Free Credits');
     const b = await user({ confirmed: false });
     assert.deepEqual(await buckets(b), [0, 0, 0], 'unconfirmed sign-up holds the grant');
     await q('UPDATE auth.users SET email_confirmed_at = now() WHERE id = $1', [b.auth]);
-    assert.deepEqual(await buckets(b), [10, 10, 0], 'confirmation grants it');
+    assert.deepEqual(await buckets(b), [65, 65, 0], 'confirmation grants it');
     // Subscribing with the switch off adds nothing beyond the plan.
     {
         const s = await subscribe(a);
         const g = await paid(s.sub, `in_${hex()}`);
         assert.equal(g.ok, true, JSON.stringify(g));
-        assert.deepEqual(await buckets(a), [10 + S, 10, S]);
+        assert.deepEqual(await buckets(a), [65 + S, 65, S]);
         assert.equal(await signupRows(a), 1);
         assert.deepEqual(await rpc('public.grant_starter_credits($1)', [a.id]), { ok: true, granted: 0, skipped: 'DISABLED' });
     }
@@ -152,11 +152,11 @@ try {
     // ── Accounts that already got the sign-up grant keep it and get no second one. ──
     await setSwitch(false);
     const old = await user();
-    assert.deepEqual(await buckets(old), [10, 10, 0]);
+    assert.deepEqual(await buckets(old), [65, 65, 0]);
     await setSwitch(true);
     const so = await subscribe(old);
     assert.equal((await paid(so.sub, `in_${hex()}`)).ok, true);
-    assert.deepEqual(await buckets(old), [S + 10, 10, S], 'still 10 Free Credits, not 20');
+    assert.deepEqual(await buckets(old), [S + 65, 65, S], 'the existing signup grant is not awarded twice');
     assert.equal(await signupRows(old), 1);
     await reconciles(old);
 

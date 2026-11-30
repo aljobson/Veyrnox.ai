@@ -146,7 +146,7 @@ export function useChatSend({ text, setText, model, imagesBlocked, sendBlocked =
       // the send stays `unsure`, and its warning is kept with the send's key, which finds the same job when the chat is opened.
       const lookFor = async (job) => { looked = await chatApi.settleStop({ threadId: thread.id, jobId: job, text: content, knownIds }); if (looked === 'pending') looked = null; else { started = true; jobId = job; } };
       const r = await sendTurn({
-        threadId: thread.id, text: content, key, options: chosen, attachments: refs, expectedSystemPrompt, signal: ac.signal,
+        threadId: thread.id, text: content, key, options: chosen, attachments: refs, expectedSystemPrompt, maxChargeCredits: price, signal: ac.signal,
         onEvent: (ev, d) => {
           if (ev === 'start') { started = true; jobId = d.job_id; setProgress(null); }
           if (ev === 'progress') setProgress(d);

@@ -199,7 +199,7 @@ export function EditSheet({ clips, audios, credits5s, onClose, onSubmitted, smar
     try {
       const r = await gatewayFetch('/generations', {
         method: 'POST',
-        body: JSON.stringify({ model_id: 'clip-edit', idempotency_key: makeIdempotencyKey(), inputs }),
+        body: JSON.stringify({ model_id: 'clip-edit', max_charge_credits: cost, idempotency_key: makeIdempotencyKey(), inputs }),
       });
       pushJobHistory({ job_id: r.job_id, idempotent: r.idempotent, model_id: 'clip-edit', credits: cost });
       if (smartCut) {

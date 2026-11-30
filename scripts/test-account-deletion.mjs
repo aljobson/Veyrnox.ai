@@ -133,7 +133,7 @@ try {
     assert.notEqual(again.userId, alice.userId);
     assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id = $1', [again.userId])).balance, 0, 'no grant');
     assert.equal((await one(`SELECT count(*)::int AS n FROM public.ledger_entries WHERE user_id = $1 AND reason = 'grant:signup'`, [again.userId])).n, 0);
-    assert.equal((await one(`SELECT balance FROM public.credit_balances WHERE user_id = $1`, [bob.userId])).balance, 10, 'a new address still gets its grant');
+    assert.equal((await one(`SELECT balance FROM public.credit_balances WHERE user_id = $1`, [bob.userId])).balance, 65, 'a new address still gets its grant');
 
     // 6. Frozen: the account cannot delete its way out of a dispute, before or after it holds a token.
     const frozen = await signUp();

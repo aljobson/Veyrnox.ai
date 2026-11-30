@@ -1,3 +1,4 @@
+import { usePackCatalog } from '../../lib/usePackCatalog';
 import { Stack } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -22,9 +23,10 @@ export default function Pricing() {
     const styles = useThemedStyles(sheets), billing = useBilling(), { api } = useAuth();
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
     const plans = useMemo(() => toDisplayPackages(billing.offerings?.all.generation?.availablePackages ?? []).filter(p => p.generationPlan), [billing.offerings]);
-    const packs = useMemo(() => webParityPacks(toDisplayPackages(billing.offerings?.all.credits?.availablePackages ?? [])), [billing.offerings]);
-    const offersUnavailable = billing.status === 'unavailable' || (billing.status === 'ready' && plans.length === 0 && packs.length === 0);
-    const retryOffers = () => { billing.retryOfferings(); void billing.refreshSales(); };
+    const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
+    const packs = useMemo(() => webParityPacks(toDisplayPackages(billing.offerings?.all.credits?.availablePackages ?? [], packCatalog)), [billing.offerings, packCatalog]);
+    const offersUnavailable = billing.status === 'unavailable' || (billing.status === 'ready' && packCatalogStatus === 'error') || (billing.status === 'ready' && plans.length === 0 && packs.length === 0);
+    const retryOffers = () => { retryPackCatalog(); billing.retryOfferings(); void billing.refreshSales(); };
     return <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <Stack.Screen options={{ title: t('prc.title') }} />
         <Text variant="body" tone="secondary">{t('prc.intro')}</Text>

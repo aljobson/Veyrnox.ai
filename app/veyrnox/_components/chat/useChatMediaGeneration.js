@@ -209,6 +209,7 @@ export function useChatMediaGeneration({ kind, models, catalogLive }) {
           method: 'POST',
           body: JSON.stringify({
             model_id: model.id,
+            max_charge_credits: index < freeLeft ? 0 : unitCost,
             idempotency_key: makeIdempotencyKey(),
             inputs: inputsForIndex(inputs, index, count),
             references,

@@ -168,6 +168,7 @@ export const chatApi = (api: ApiClient) => ({
         signal?: AbortSignal,
         options: ReplyOptions = NO_OPTIONS,
         attachments: readonly ({ source_key: string } | { source_asset: string })[] = [],
+        maxChargeCredits?: number,
     ): Promise<{ readonly replay: boolean; readonly job: string | null }> {
         const res = await api.stream(`/api/v1/chat/threads/${encodeURIComponent(threadId)}/messages`, {
             method: 'POST',
@@ -175,6 +176,7 @@ export const chatApi = (api: ApiClient) => ({
             body: JSON.stringify({
                 text,
                 idempotency_key: idempotencyKey,
+                ...(maxChargeCredits !== undefined ? { max_charge_credits: maxChargeCredits } : {}),
                 options: { thinking: options.thinking, web: options.web },
                 // Present only when there are images, so a text turn keeps the shape it always had.
                 ...(attachments.length ? { attachments } : {}),

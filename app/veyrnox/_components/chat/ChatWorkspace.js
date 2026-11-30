@@ -209,6 +209,9 @@ export function ChatWorkspace() {
       } catch (e) { if (fail(e) === 'failed') setLoadFailed(true); } finally { setReady(true); }
     })();
   }, [fail, attempt]);
+  useEffect(() => {
+    if (error?.code === 'price_changed') chatApi.models().then(r => setModels(r.models)).catch(() => {});
+  }, [error?.code]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [messages]);
   // The unsent text follows the chat it was typed in, for the user who typed it; sending or clearing it forgets it.
   useEffect(() => { saveDraft(active?.id ?? NEW_CHAT, text); }, [text, active?.id]);
@@ -507,7 +510,7 @@ export function ChatWorkspace() {
 
   // Sending, and every way a send can end, is its own hook (useChatSend.js): this file is kept under 500 lines.
   const { send, stop, busy, stopping, checking, progress } = useChatSend({
-    text, setText, model, imagesBlocked, sendBlocked: oddlingSendPending, chosen, price, active, setActive, messages, setMessages, setThreads, setError,
+    text, setText, model, imagesBlocked, sendBlocked: oddlingSendPending, chosen, price: isFree ? 0 : price, active, setActive, messages, setMessages, setThreads, setError,
     att, limits, draftModel, folders, folder, instr, requiredInstructions: !active && !!oddlingContext, lockedInstructions: lockedOddlingInstructions,
     expectedSystemPrompt: oddlingContext ? lockedOddlingInstructions : '',
     onInstructionsReady: bindOddlingToThread, onThreadValidated: validateOddlingThread, open, refreshThreads, fail, chatView, saveDraft, addDraft, keepNotice, dropNotice, heldWarning,

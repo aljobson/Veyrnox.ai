@@ -1235,3 +1235,48 @@ test('no job under the key: the send is checked and charged as any first send', 
     assert.equal(called(f, 'ledger_debit').length, 1);
     assert.ok(f.streamCalls.length > 0, 'the reply streamed');
 });
+
+test('a stale shown price refuses a new turn before debit or provider work', async () => {
+    const f = fakes();
+    const res = await run(f, { body: body({ max_charge_credits: 1 }) });
+    assert.equal(res.status, 409);
+    assert.deepEqual(await res.json(), { error: 'price_changed', expected_credits: 2, max_charge_credits: 1 });
+    assert.equal(called(f, 'ledger_debit').length, 0);
+    assert.equal(called(f, 'provider_spend_admit_model').length, 0);
+    assert.equal(f.streamCalls.length, 0);
+});
+
+test('a matching ceiling and a legacy client both pay the current catalog price', async () => {
+    for (const ceiling of [undefined, 2, 3]) {
+        const f = fakes();
+        await events(await run(f, { body: body(ceiling === undefined ? {} : { max_charge_credits: ceiling }) }));
+        assert.equal(called(f, 'ledger_debit')[0][1].p_credits, 2);
+    }
+});
+
+test('invalid ceilings refuse before any RPC', async () => {
+    for (const ceiling of [-1, 1.5, '2', null, Number.MAX_SAFE_INTEGER + 1]) {
+        const f = fakes();
+        assert.equal((await run(f, { body: body({ max_charge_credits: ceiling }) })).status, 400);
+        assert.equal(f.calls.length, 0);
+    }
+});
+
+test('a zero ceiling uses an available free reply but never falls through to a paid debit', async () => {
+    for (const taken of [true, false]) {
+        const f = fakes({ model: FREE_MODEL, replies: { submit_free_job: { ok: true, taken, job_id: JOB, idempotent: false } } });
+        const res = await run(f, { env: flagOn, body: body({ max_charge_credits: 0 }) });
+        assert.equal(res.status, taken ? 200 : 409);
+        if (taken) await events(res); else assert.equal((await res.json()).error, 'price_changed');
+        assert.equal(called(f, 'ledger_debit').length, 0);
+    }
+});
+
+test('a stored send replays despite a lower client ceiling', async () => {
+    const f = fakes({ replies: { ledger_debit: REPLAY } });
+    const inputs = { kind: 'chat', thread_id: THREAD, request_hash: REQUEST_HASH, options: { thinking: false, web: false } };
+    const res = await run(f, { deps: withStored(f, [{ id: JOB, inputs }]), body: body({ max_charge_credits: 0 }) });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).replay, true);
+    assert.equal(f.streamCalls.length, 0);
+});
