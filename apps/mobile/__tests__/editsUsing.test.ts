@@ -39,3 +39,22 @@ test('counts media references only, including a separated stem', async () => {
     await expect(editsUsing(api({ a: typed }), job)).resolves.toBe(0);
     await expect(editsUsing(api({ a: stem }), job)).resolves.toBe(1);
 });
+test('reads no further batches once the deadline has passed', async () => {
+    jest.useFakeTimers();
+    const waiting: (() => void)[] = [];
+    let reads = 0;
+    const slow = { request: async (path: string) => {
+        if (path === '/api/v1/workspaces') return { workspaces: [{ id: 'w1', name: 'Studio', is_default: true }] };
+        if (path.startsWith('/api/v1/projects?')) return { projects: Array.from({ length: 12 }, (_, index) => project(`p${index}`)) };
+        reads++;
+        await new Promise<void>(resolve => waiting.push(resolve));
+        return { document: {} };
+    } } as never;
+    const result = editsUsing(slow, job);
+    await jest.advanceTimersByTimeAsync(4000);
+    await expect(result).resolves.toBeNull();
+    waiting.forEach(resolve => resolve());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(reads).toBe(5);
+    jest.useRealTimers();
+});

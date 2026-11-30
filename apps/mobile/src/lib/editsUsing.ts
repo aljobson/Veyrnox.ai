@@ -18,12 +18,12 @@ function holdsCreation(value: unknown, mediaId: string): boolean {
 
 /** How many edits use this creation, or null when that could not be established. */
 export async function editsUsing(api: ApiClient, jobId: string): Promise<number | null> {
-    let found = 0;
+    let found = 0, expired = false;
     const scan = async (): Promise<number | null> => {
         const projects = (await Promise.all((await fetchWorkspaces(api)).map(workspace => fetchProjects(api, workspace.id)))).flat();
         const checked = projects.slice(0, MOST_PROJECTS);
         let failed = projects.length > checked.length;
-        for (let at = 0; at < checked.length; at += AT_ONCE) {
+        for (let at = 0; at < checked.length && !expired; at += AT_ONCE) {
             await Promise.all(checked.slice(at, at + AT_ONCE).map(async project => {
                 try {
                     const head = await api.request(`/api/v1/projects/${encodeURIComponent(project.id)}/document`);
@@ -34,7 +34,7 @@ export async function editsUsing(api: ApiClient, jobId: string): Promise<number 
         return failed ? null : found;
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<number | null>(resolve => { timer = setTimeout(() => resolve(null), WAIT_MS); });
+    const late = new Promise<number | null>(resolve => { timer = setTimeout(() => { expired = true; resolve(null); }, WAIT_MS); });
     try {
         return await Promise.race([scan(), late]);
     } catch {

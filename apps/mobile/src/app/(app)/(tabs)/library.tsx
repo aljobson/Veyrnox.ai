@@ -201,13 +201,16 @@ export default function Library() {
         }
     }
     const asking = useRef(false);
+    // Library stays mounted behind other tabs, so a late edit check counts departures before it asks.
+    const departures = useRef(0);
+    useFocusEffect(useCallback(() => () => { departures.current++; }, []));
     async function confirmDelete(jobId: string) {
         if (deletingId || asking.current) return;
         asking.current = true;
-        const generation = version.current;
+        const generation = version.current, left = departures.current;
         const count = await editsUsing(api, jobId);
         asking.current = false;
-        if (generation !== version.current) return;
+        if (generation !== version.current || departures.current !== left) return;
         Alert.alert(CONFIRM_TITLE, deleteConfirmMessage(count), [
             { text: t('cinema.creatorWorkspace.cancel'), style: 'cancel' },
             { text: t('job.delete'), style: 'destructive', onPress: () => void remove(jobId) },
