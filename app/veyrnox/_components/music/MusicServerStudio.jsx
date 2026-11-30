@@ -69,8 +69,8 @@ function MusicFirstRunGuide() {
 
   if (!visible) return null;
   return (
-    <section aria-label="Create guide" className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-vx-panel px-4 py-1 text-sm">
-      <p className="text-vx-fg-muted"><strong className="text-vx-fg">Three deliberate steps, no surprise spend.</strong> Shape it, review the exact price, then create.</p>
+    <section aria-label="Create guide" className="mb-2 flex sm:mb-4 items-center justify-between gap-3 rounded-2xl bg-vx-panel px-4 py-1 text-sm">
+      <p className="text-vx-fg-muted"><strong className="text-vx-fg">Three deliberate steps, no surprise spend.</strong><span className="hidden sm:inline"> Shape it, review the exact price, then create.</span></p>
       <button type="button" onClick={dismiss} className="min-h-11 shrink-0 px-2 font-bold text-vx-accent">Got it</button>
     </section>
   );
@@ -199,7 +199,7 @@ function SunoSimpleFields({ entitlements, model, modelId, setModelId, descriptio
     <>
       <MusicSampleSeedCard seed={sampleSeed} mix={sampleMix} onRemove={onRemoveSample} />
       <fieldset>
-        <legend className="text-sm font-bold text-vx-fg-body">{t('app.music.suno.offer')}</legend>
+        <legend className="sr-only text-sm font-bold text-vx-fg-body sm:not-sr-only">{t('app.music.suno.offer')}</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {(entitlements?.models || []).map((item) => <button key={item.id} type="button" aria-pressed={(model?.id || modelId) === item.id} disabled={item.available === false} onClick={() => { setModelId(item.id); setInstrumental(Boolean(item.instrumental_only) || direction.voice === 'Instrumental'); clearQuote(); }} className={`min-h-11 rounded-xl px-3 text-sm font-bold disabled:opacity-40 ${(model?.id || modelId) === item.id ? 'bg-vx-panel-raised text-vx-fg' : 'text-vx-fg-muted hover:bg-vx-base'}`}>{item.name}</button>)}
         </div>
@@ -752,11 +752,11 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-7xl px-4 py-2 sm:px-6 sm:py-6">
+      <div className="mb-2 flex flex-col gap-3 sm:mb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="hidden font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent sm:block">{mode === 'simple' ? 'Describe your track' : 'Bring your lyrics'}</p>
-          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Create music, your way.</h1>
+          <h1 className="sr-only font-vx text-2xl font-black tracking-tight sm:not-sr-only sm:mt-1 sm:text-3xl">Create music, your way.</h1>
           <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">{mode === 'simple' ? 'Describe the idea, shape it with smart controls, then create one polished private track.' : customReady ? 'Write lyrics, set the voice and feel, review the exact quote, then create one private track.' : 'Lyrics, style and title autosave privately with revision conflicts. Generation stays off until a compatible model is selected.'}</p>
         </div>
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-2">
