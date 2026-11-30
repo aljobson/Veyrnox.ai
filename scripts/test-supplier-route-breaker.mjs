@@ -30,7 +30,7 @@ async function scenario(name, run) {
     // from the original kie-first, 2-credit shape and builds its own routes, inside the transaction that is rolled back.
     await c.query(`DELETE FROM public.model_routes WHERE model_id = 'nano-banana-kie' AND supplier = 'crun';
         UPDATE public.model_routes SET priority = 1 WHERE model_id = 'nano-banana-kie' AND supplier = 'kie';
-        UPDATE public.model_catalog SET provider = 'kie', provider_endpoint = 'market:google/nano-banana', provider_cost_per_unit = 0.0200, credits_5s = 2
+        UPDATE public.model_catalog SET provider = 'kie', provider_endpoint = 'market:google/nano-banana', provider_cost_per_unit = 0.0200, credits_5s = 7
          WHERE id = 'nano-banana-kie';
         DELETE FROM public.model_routes WHERE model_id = 'nano-banana-kie' AND priority > 1;`);
     try {
@@ -38,7 +38,7 @@ async function scenario(name, run) {
         const { id: own } = await one(`SELECT id FROM public.model_routes WHERE model_id = $1 AND priority = 1`, [MODEL]);
         let n = 0;
         const job = async (modelId = MODEL) => (await one(
-            `INSERT INTO public.jobs (user_id, idempotency_key, model_id, credits, inputs, state) VALUES ($1, $2, $3, 2, '{}', 'DEBITED') RETURNING id`,
+            `INSERT INTO public.jobs (user_id, idempotency_key, model_id, credits, inputs, state) VALUES ($1, $2, $3, 7, '{}', 'DEBITED') RETURNING id`,
             [userId, `breaker-test-${++n}-0000-${name.length}`, modelId])).id;
         const refuse = async (route) => one(`SELECT public.job_route_failover($1, $2, NULL) AS r`, [await job(), route]); // a provable refusal at submit
         const second = (await one(

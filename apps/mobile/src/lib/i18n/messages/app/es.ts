@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "El precio cambió. Revisa el precio actualizado y vuelve a enviar. No se usaron créditos.",
   "create.firstRun.makeTitle": "¿Qué quieres crear?",
   "explore.templateTotalWithCrun": "{previews} plantillas",
   "templates.kind.crun": "Plantillas",
@@ -3148,7 +3149,7 @@ export default {
   "helpGuides.content.credits.l2": "Política de reembolso",
   "helpGuides.content.credits.s1.body": "Imágenes, vídeo, audio y voz gastan los mismos créditos. Cada modelo muestra su precio antes de generar.",
   "helpGuides.content.credits.s1.title": "Un saldo para todo",
-  "helpGuides.content.credits.s2.body": "Los 10 créditos de registro se gastan primero y caducan 90 días después de concederse si no se usan.",
+  "helpGuides.content.credits.s2.body": "Los 50 créditos de registro se gastan primero y caducan 90 días después de concederse si no se usan.",
   "helpGuides.content.credits.s2.title": "Créditos gratis",
   "helpGuides.content.credits.s3.body": "Los paquetes de créditos se compran en la página Créditos a través de Stripe. Los créditos comprados nunca caducan.",
   "helpGuides.content.credits.s3.title": "Comprar créditos",
@@ -3160,7 +3161,7 @@ export default {
   "helpGuides.content.credits.title": "Cómo funcionan los créditos y los reembolsos",
   "helpGuides.content.first-generation.l1": "Abrir el estudio",
   "helpGuides.content.first-generation.l2": "Ver todos los precios",
-  "helpGuides.content.first-generation.s1.body": "Ve a Crear. Primero inicia sesión (Iniciar sesión) o crea una cuenta; las cuentas nuevas reciben 10 créditos gratis una vez confirmado el correo.",
+  "helpGuides.content.first-generation.s1.body": "Ve a Crear. Primero inicia sesión (Iniciar sesión) o crea una cuenta; las cuentas nuevas reciben 50 créditos gratis una vez confirmado el correo.",
   "helpGuides.content.first-generation.s1.title": "Abrir el estudio",
   "helpGuides.content.first-generation.s2.body": "La lista de la derecha muestra cada modelo con su precio en créditos. Los modelos de imagen, vídeo y audio gastan del mismo saldo.",
   "helpGuides.content.first-generation.s2.title": "Elige un modelo",

@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "Der Preis hat sich geändert. Prüfe den neuen Preis und sende erneut. Es wurden keine Credits verwendet.",
   "create.firstRun.makeTitle": "Was möchtest du erstellen?",
   "explore.templateTotalWithCrun": "{previews} Vorlagen",
   "templates.kind.crun": "Vorlagen",
@@ -3089,7 +3090,7 @@ export default {
   "helpGuides.content.credits.l2": "Erstattungsrichtlinie",
   "helpGuides.content.credits.s1.body": "Bilder, Video, Audio und Sprache verbrauchen dieselben Credits. Jedes Modell zeigt seinen Preis, bevor du generierst.",
   "helpGuides.content.credits.s1.title": "Ein Guthaben für alles",
-  "helpGuides.content.credits.s2.body": "Die 10 Anmelde-Credits werden zuerst verbraucht und verfallen 90 Tage nach der Gutschrift, wenn sie ungenutzt bleiben.",
+  "helpGuides.content.credits.s2.body": "Die 50 Anmelde-Credits werden zuerst verbraucht und verfallen 90 Tage nach der Gutschrift, wenn sie ungenutzt bleiben.",
   "helpGuides.content.credits.s2.title": "Kostenlose Credits",
   "helpGuides.content.credits.s3.body": "Credit-Pakete kaufst du auf der Seite Credits über Stripe. Gekaufte Credits verfallen nie.",
   "helpGuides.content.credits.s3.title": "Credits kaufen",
@@ -3101,7 +3102,7 @@ export default {
   "helpGuides.content.credits.title": "So funktionieren Credits und Erstattungen",
   "helpGuides.content.first-generation.l1": "Studio öffnen",
   "helpGuides.content.first-generation.l2": "Alle Preise ansehen",
-  "helpGuides.content.first-generation.s1.body": "Gehe zu Erstellen. Melde dich vorher an oder erstelle ein Konto; neue Konten erhalten einmalig 10 kostenlose Credits, sobald die E-Mail-Adresse bestätigt ist.",
+  "helpGuides.content.first-generation.s1.body": "Gehe zu Erstellen. Melde dich vorher an oder erstelle ein Konto; neue Konten erhalten einmalig 50 kostenlose Credits, sobald die E-Mail-Adresse bestätigt ist.",
   "helpGuides.content.first-generation.s1.title": "Studio öffnen",
   "helpGuides.content.first-generation.s2.body": "Die Liste rechts zeigt jedes Modell mit seinem Preis in Credits. Bild-, Video- und Audiomodelle verbrauchen alle dasselbe Guthaben.",
   "helpGuides.content.first-generation.s2.title": "Ein Modell wählen",

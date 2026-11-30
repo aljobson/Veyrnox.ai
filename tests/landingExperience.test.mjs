@@ -25,7 +25,7 @@ test('the first featured option fits within the free-credit balance', () => {
   const firstModelId = new URL(FEATURE_CARDS[0].href, 'https://veyrnox.ai').searchParams.get('model');
   const row = MODELS.find((model) => model.id === internalModelId(firstModelId));
   assert.ok(row, 'first feature must point to a catalog model');
-  assert.ok(row.credits <= 10, `${row.name} costs more than the 10-credit starter balance`);
+  assert.ok(row.credits <= 50, `${row.name} costs more than the 50-credit starter balance`);
   assert.match(FEATURE_CARDS[0].body, new RegExp(`\\b${row.credits} credits?\\b`, 'i'));
 });
 

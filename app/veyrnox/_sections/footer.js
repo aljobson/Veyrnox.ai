@@ -19,7 +19,7 @@ import {
 
 // Built from live catalog rows, so the example never quotes a price the
 // shelf above contradicts. Labelled as an example on the slip itself.
-const SIGNUP_CREDITS = 10;
+import { SIGNUP_CREDITS } from '../../../lib/creditUnit.js';
 
 function exampleLines(catalog, t) {
   const images = catalog
