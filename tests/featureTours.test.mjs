@@ -50,6 +50,12 @@ test('isBlocked sees modal dialogs and walkthroughs but not the tour card', () =
   assert.equal(isBlocked(doc({ hasAttribute: (n) => n === 'data-feature-tour' })), false);
 });
 
+test('the tour waits while a storage or privacy notice shows, so it cannot cover its buttons', () => {
+  const notice = { hasAttribute: () => false };
+  const doc = { querySelector: (selector) => (selector.split(', ').includes('[data-storage-notice]') ? notice : null) };
+  assert.equal(isBlocked(doc), true);
+});
+
 test('tour selectors for fixed controls use the attributes the app renders', () => {
   const library = FEATURE_TOURS.find((t) => t.id === 'library');
   assert.ok(library.steps.some((s) => s.selector === '[data-testid="library-download"]'));

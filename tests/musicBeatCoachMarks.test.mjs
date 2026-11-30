@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BEAT_TIP_STEPS, beatTipsSeenKey, beatTipsSeen, markBeatTipsSeen, createBeatTipSession } from '../app/veyrnox/_lib/music/beat/beatCoachMarks.mjs';
+import { BEAT_TIP_STEPS, beatTipsBlocked, beatTipsSeenKey, beatTipsSeen, markBeatTipsSeen, createBeatTipSession } from '../app/veyrnox/_lib/music/beat/beatCoachMarks.mjs';
 function setup(blocker) {
   let focused = 0, restored = 0, shown, discovered = 0;
   const elements = BEAT_TIP_STEPS.map(() => ({ getBoundingClientRect: () => ({ top: 10, left: 10, bottom: 50, right: 50, width: 40, height: 40 }), getClientRects: () => [1] }));
@@ -29,6 +29,11 @@ test('coach-first startup hides and preserves its step when FeatureTour appears,
   f.session.next(); f.blocks.length = 0; f.session.update(); assert.equal(f.state.shown.index, 1);
   let prevented = 0; f.session.escape({ key: 'Escape', preventDefault() { prevented++; }, stopPropagation() {} });
   assert.equal(prevented, 1); assert.equal(f.state.restored, 1);
+});
+test('coach marks wait behind a storage or privacy notice, as FeatureTour does', () => {
+  let asked = '';
+  beatTipsBlocked({ querySelectorAll: (selector) => { asked = selector; return []; } });
+  assert.ok(asked.split(', ').includes('[data-storage-notice]'));
 });
 test('offscreen targets skip; device keys isolate people and storage refusal is harmless', () => {
   const f = setup(); f.elements[0].getBoundingClientRect = () => ({ top: 800, bottom: 840, left: 0, right: 40, width: 40, height: 40 });
