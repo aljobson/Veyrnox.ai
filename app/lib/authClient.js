@@ -26,6 +26,7 @@
  * @property {any|null} user         Supabase user record (may be null)
  */
 
+import { claimFirstRunHandover, clearFirstRunHandover } from '../../lib/firstRunHandover.js';
 import { clearJobHistory } from "../veyrnox/_lib/jobHistory.js";
 import { clearChatLocal } from "../veyrnox/_lib/chatLocal.js";
 import { clearFilmLocal } from "../veyrnox/_lib/filmStudioStorage.js";
@@ -247,6 +248,11 @@ function setSession(s, { broadcast = true, reason } = {}) {
         }
     }
     storageFallback = !persisted;
+    // ADR-0380: the signed-out draft goes to the first account that signs in and is deleted on sign-out.
+    if (typeof localStorage !== 'undefined') {
+        if (memorySession?.user?.id) claimFirstRunHandover(localStorage, memorySession.user.id);
+        else if (!s && reason === 'signout') clearFirstRunHandover(localStorage);
+    }
     const signingOutOwner = signoutInFlight && (!memorySession || memorySession.user?.id === signoutAccountId);
     for (const cb of listeners) cb(signingOutOwner ? null : memorySession, { reason: signingOutOwner ? 'signout' : reason });
 }
@@ -362,10 +368,10 @@ export async function signInWithPassword(email, password, captchaToken) {
  * @param {string} [captchaToken]  Turnstile token (ADR-0026)
  * @returns {Promise<{session: VeyrnoxSession|null, needsConfirmation: boolean}>}
  */
-export async function signUp(email, password, captchaToken) {
+export async function signUp(email, password, captchaToken, redirectTo) {
     const verifier = randomVerifier();
     keepMagicVerifier(verifier);
-    const redirect = `${window.location.origin}/auth/callback`;
+    const redirect = redirectTo || `${window.location.origin}/auth/callback`;
     const data = await post(`/auth/v1/signup?redirect_to=${encodeURIComponent(redirect)}`, withCaptcha({
         email, password, code_challenge: await s256(verifier), code_challenge_method: 's256',
     }, captchaToken));
@@ -400,8 +406,8 @@ async function resendEmail(path, email, captchaToken, redirectTo, extra) {
     }, captchaToken));
 }
 
-export function resendSignupEmail(email, captchaToken) {
-    return resendEmail('resend', email, captchaToken, null, { type: 'signup' });
+export function resendSignupEmail(email, captchaToken, redirectTo) {
+    return resendEmail('resend', email, captchaToken, redirectTo, { type: 'signup' });
 }
 
 export function resendMagicLink(email, captchaToken, redirectTo) {

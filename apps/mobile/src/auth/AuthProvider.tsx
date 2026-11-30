@@ -31,6 +31,7 @@ import { cinemaProgressIdentity } from '../lib/cinemaProgress';
 import { clearRefreshToken, readRefreshToken, writeRefreshToken } from '../lib/auth/sessionStore';
 import { clearEmailConfirm, readConfirmVerifier } from '../lib/auth/confirmStore';
 import { forgetPendingLink } from '../lib/pendingLink';
+import { forgetSignupDraft } from '../lib/signupDraft';
 import {
     AuthError,
     passkeySignInOptions,
@@ -159,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (reason === 'signout') await wipeCache(undefined, undefined, reason).catch(() => undefined);
             return;
         }
+        const hadSession = sessionRef.current !== null;
         generationRef.current += 1; setGeneration(generationRef.current);
         const gen = generationRef.current;
         dropped.current = true;
@@ -169,6 +171,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         transientFailure.current = false;
         cinemaProgressIdentity.setUser(null);
         forgetMfaCleared();
+        // A stalled draft file must not hold credential cleanup; queued cleanup still belongs to this generation.
+        if (hadSession) void forgetSignupDraft(undefined, () => generationRef.current === gen).catch(() => undefined);
+        if (generationRef.current !== gen) return;
         await aiConsent.forget();
         if (generationRef.current !== gen) return;
         await wipeCache(undefined, undefined, reason).catch(() => undefined);

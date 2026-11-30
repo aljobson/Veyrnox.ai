@@ -10,6 +10,7 @@ import { SECONDARY_NAV_CATEGORIES } from '../app/veyrnox/_lib/tokens.js';
 import appEnglish from '../lib/i18n/messages/app/en.mjs';
 
 const component = await readFile(new URL('../app/veyrnox/_components/TemplateCatalog.js', import.meta.url), 'utf8');
+const runDialog = await readFile(new URL('../app/veyrnox/_components/CatalogTemplateRun.js', import.meta.url), 'utf8');
 const navigation = await readFile(new URL('../app/veyrnox/_lib/studioNavigation.js', import.meta.url), 'utf8');
 const page = await readFile(new URL('../app/veyrnox/app/templates/page.js', import.meta.url), 'utf8');
 const home = await readFile(new URL('../app/veyrnox/app/page.js', import.meta.url), 'utf8');
@@ -89,8 +90,8 @@ test('provider effects show customer prices and a runnable generation action', (
   assert.match(component, /app\.templates\.liveHelp/);
   assert.match(appEnglish['app.templates.liveHelp'], /generate it directly/);
   assert.match(component, /app\.templates\.customerCredits/);
-  assert.match(component, /model_id: 'catalog-template'/);
-  assert.match(component, /confirmed_credits: credits/);
+  assert.match(runDialog, /model_id: 'catalog-template'/);
+  assert.match(runDialog, /confirmed_credits: credits/);
 });
 
 test('the catalog requests and displays the combined template count without supplier language', () => {

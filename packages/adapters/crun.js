@@ -507,6 +507,41 @@ export async function submitTask(job, cfg) {
     }
 }
 
+// Match 0632's code-point limits. Repair JSONB-incompatible strings before any
+// bounding, including identifiers and URLs; never split a surrogate pair.
+function supplierText(value, limit, truncate = false) {
+    if (typeof value !== 'string') return null;
+    const points = Array.from(value.replaceAll('\0', '').toWellFormed());
+    if (!truncate && points.length > limit) return null;
+    return points.slice(0, limit).join('');
+}
+
+function supplierUrl(value) {
+    const text = supplierText(value, 4096);
+    if (!text || !/^https:\/\/[^\s/?#]+(?:[/?#][^\s]*)?$/.test(text)) return null;
+    try { return new URL(text).protocol === 'https:' ? text : null; } catch { return null; }
+}
+
+function supplierTracks(task) {
+    const tracks = Array.isArray(task.suno_data) ? task.suno_data : task.result?.suno_data;
+    if (!Array.isArray(tracks)) return [];
+    return tracks.slice(0, 2).map(value => {
+        const track = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+        const id = supplierText(track.suno_id, 128);
+        return {
+            supplier_track_id: id && /^[A-Za-z0-9._-]{1,128}$/.test(id) ? id : null,
+            title: supplierText(track.title, 500, true),
+            lyrics: supplierText(track.prompt, 20000, true),
+            style_tags: supplierText(track.tags, 2000, true),
+            duration_seconds: typeof track.duration === 'number' && Number.isFinite(track.duration)
+                && track.duration >= 0 && track.duration <= 86400 ? track.duration : null,
+            audio_url: supplierUrl(track.suno_audio_url),
+            image_url: supplierUrl(track.suno_image_large_url) || supplierUrl(track.suno_image_url),
+            supplier_model: supplierText(track.suno_model_name, 128),
+        };
+    });
+}
+
 /**
  * Map a TaskInfo body onto the shape the sweeps use. An unknown status is
  * pending: a surprise word must never complete a job.
@@ -521,7 +556,8 @@ export function interpretTask(data, kind = 'video') {
             : task.result && Array.isArray(task.result.media_urls) ? task.result.media_urls[0] : null;
         if (typeof url !== 'string' || !/^https:\/\//.test(url)) return { ok: false, error: 'crun success without an https output' };
         const timing = crunTaskTiming(task);
-        return { ok: true, state: 'success', outputUrl: url, ...(timing ? { timing } : {}) };
+        return { ok: true, state: 'success', outputUrl: url, ...(timing ? { timing } : {}),
+            ...(kind === 'audio' ? { tracks: supplierTracks(task) } : {}) };
     }
     if (task.status === 'failed') return { ok: true, state: 'fail', errorCode: String((task.result && task.result.code) || 'provider_failed').slice(0, 40) };
     return { ok: true, state: 'pending' };

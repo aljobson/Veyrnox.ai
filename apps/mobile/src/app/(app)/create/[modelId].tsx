@@ -40,9 +40,12 @@ import { AttachMore, UploadLimitNote } from '../../../components/create/AttachMo
 import { TemplatePhotoSlots } from '../../../components/TemplatePhotoSlots';
 import { SourcePicker } from '../../../components/SourcePicker'; import { TemplatePhotoExample } from '../../../components/templates/TemplatePhotoExample';
 import { TemplateBanner } from '../../../components/TemplateBanner';
-import { DEFAULT_CINEMA, buildCinemaPrompt, sanitizeCinema, type Cinema } from '../../../lib/cinemaCamera';
-import { clearDraft, loadDraft, saveDraft } from '../../../lib/createDraftStore';
-import { SAVED_DRAFT_VERSION, modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, hasAnyOption, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
+import { DEFAULT_CINEMA, buildCinemaPrompt, type Cinema } from '../../../lib/cinemaCamera';
+import { recoverCreateDraft } from '../../../lib/recoverCreateDraft';
+import { useCreateDraftPersistence } from '../../../lib/useCreateDraftPersistence';
+import { captureSignupDecision, retireSignupDraft } from '../../../lib/signupDraft';
+import { clearDraft, connectDraftAccount } from '../../../lib/createDraftStore';
+import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, hasAnyOption, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
 import { loadVibe } from '../../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../../lib/creatorTaste';
 import { TemplatePromptReady } from '../../../components/templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../../lib/privateTemplate'; import { hostOf, nearestAspect, parseRatio, activeTemplate, normalizeTemplateCarry, templateOnOriginalModel } from '../../../lib/templateHandoff';
@@ -68,11 +71,11 @@ export default function CreateWithModel() {
     const template = useMemo(() => activeTemplate({ tpl, tid, tmodel, tneeds, tsource, tratio, tposter, tnegative }, modelId, ['veyrnox.ai', hostOf(API_BASE)]), [tpl, tid, tmodel, tneeds, tsource, tratio, tposter, tnegative, modelId]);
     const templatePreset = templateOnOriginalModel({ tmodel }, modelId);
     const handedSources = useMemo(() => readCreativeSourceHandoff(typeof sourceHandoff === 'string' ? sourceHandoff : undefined, typeof recipe === 'string' ? recipe : undefined, modelId), [modelId, recipe, sourceHandoff]);
-    const { api, generation: accountEpoch } = useAuth();
+    const { api, generation: accountEpoch, beginSessionTask } = useAuth();
     const router = useRouter();
-    const sceneServices = useRef({ api, router });
+    const sceneServices = useRef({ api, router, beginSessionTask });
     const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
-    useEffect(() => { sceneServices.current = { api, router }; }, [api, router]);
+    useEffect(() => { sceneServices.current = { api, router, beginSessionTask }; }, [api, router, beginSessionTask]);
     const loadedEntry = useRef<{ swap?: string; modelId: string } | null>(null);
     const [publicModel, setModel] = useState<CatalogModel | null>(null);
     const [swapScene, setSwapScene] = useState<SwapScene | null>(null);
@@ -109,16 +112,14 @@ export default function CreateWithModel() {
     const balanceSeq = useRef(0);
     const retry = useRef<{ signature: string; request: SubmitRequest; count: number; unit: number; quote?: ChargeSnapshot } | null>(null);
     const balance = useBalance();
-    // The newest unsaved draft, so leaving the screen (to buy credits, say) never loses the last words typed.
-    const unsaved = useRef<{ draft: CreateDraft; owner: string | undefined; current: () => boolean; form: Set<string> } | null>(null);
     // The same request keeps its keys (one per image), so a retry after a dropped connection is charged once.
     const pending = useRef(createGenerationSubmit());
-    const draftReady = useRef(false), draftForm = useRef(new Set<string>()); // the words this form showed or saved: only those may be erased
+    const { unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, flushDraft } = useCreateDraftPersistence({ model, prompt, duration, opts, cameraOn, cinema, characterOn, character }, sceneServices);
     useEffect(() => {
-        const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); unsaved.current = null; draftReady.current = false; draftForm.current = new Set(); };
+        const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); unsaved.current = null; draftReady.current = false; };
         const unsubscribe = subscribeCacheUser(clear);
         return () => { unsubscribe(); batch.current++; balanceSeq.current++; };
-    }, []);
+    }, [draftReady, unsaved]);
     function newGeneration() {
         if (busy) return;
         batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null;
@@ -137,14 +138,16 @@ export default function CreateWithModel() {
     useEffect(() => {
         let live = true;
         const current = captureHandoffOwner();
-        const valid = () => live && current();
-        draftReady.current = false; draftForm.current = new Set();
+        const session = sceneServices.current.beginSessionTask();
+        const valid = () => live && current() && session.current();
+        const recovery = beginRecovery();
         const sceneChanged = loadedEntry.current?.swap !== swap;
         const entryChanged = sceneChanged || loadedEntry.current?.modelId !== modelId;
         if (entryChanged && (swap !== undefined || loadedEntry.current?.swap !== undefined)) { setModel(null); setSwapScene(null); setError(null); }
         loadedEntry.current = { swap, modelId };
         fetchCatalog()
             .then(async (all) => {
+                await recovery.ready;
                 if (!valid()) return;
                 setCatalog(all);
                 const scene = swap !== undefined ? await fetchSwapScene(sceneServices.current.api, swap) : null;
@@ -169,7 +172,10 @@ export default function CreateWithModel() {
                 const guidedAspect = handedSources?.aspect;
                 const handedAspect = nearestAspect(parseRatio(presetAspect), o.aspects);
                 const aspect = handedAspect ?? (guidedAspect && o.aspects.includes(guidedAspect) ? guidedAspect : null) ?? nearestAspect(template?.ratio ?? null, o.aspects) ?? nearestAspect(parseRatio(await readDestinationAspect()), o.aspects) /* where it will go (ADR-0339) */ ?? defaultAspect(o.aspects, vibe?.answers ?? null);
+                if (!valid()) return;
                 const base: OptionValues = { aspect, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' };
+                // Defaults and handoff intent still apply when typing has cancelled ordinary draft recovery.
+                setOpts(value => ({ ...value, aspect: value.aspect ?? base.aspect, negative: value.negative || base.negative }));
                 setReferences(handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
                 setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : [switched === '1' ? t('handoff.switchedModel', { model: found.name }) : null, handedSources?.adjusted ? t('handoff.referencesAdjusted', { count: handedSources.adjusted }) : null].filter(Boolean).join(' ') || null);
                 if (handedSources?.settings) {
@@ -194,25 +200,19 @@ export default function CreateWithModel() {
                     draftReady.current = true;
                     return;
                 }
-                loadDraft(found.id, undefined, undefined, sceneServices.current.api, draftForm.current).then((d) => {
-                    if (!valid()) return;
-                    if (d) {
-                        setPrompt(d.prompt);
-                        setRecoveredPrompt(d.prompt);
-                        if (d.duration !== null && found.durations.includes(d.duration)) setDuration(d.duration);
-                        setOpts({ aspect: handedAspect ?? (d.aspect && o.aspects.includes(d.aspect) ? d.aspect : base.aspect), count: imageCount(found, d.count), seed: d.seed, negative: d.negative, voice: d.voice ?? '', audioSeconds: d.audioSeconds ?? '' });
-                        setCameraOn(d.cinemaOn === true);
-                        setCinema(sanitizeCinema(d.cinema));
-                        setCharacterOn(d.characterOn === true);
-                        setCharacter(sanitizePicks(d.character));
-                        setRestored(true);
-                    } else setOpts(base);
-                    draftReady.current = true;
-                });
+                if (recovery.edited()) {
+                    await connectDraftAccount(getCacheUser(), sceneServices.current.api);
+                    if (valid()) finishRecovery(false);
+                    return;
+                }
+                const shown = await recoverCreateDraft(found, base, handedAspect, {
+                    userId: getCacheUser(), current: () => valid() && !recovery.edited(), api: sceneServices.current.api, words: draftForm.current,
+                }, { setPrompt, setRecoveredPrompt: (d: CreateDraft) => setRecoveredPrompt(d.prompt), setDuration, setOpts, setCameraOn, setCinema, setCharacterOn, setCharacter, setRestored });
+                if (valid()) finishRecovery(shown);
             })
             .catch(() => { if (valid()) setError(t(swap !== undefined ? 'form.modelGone' : 'form.modelLoad')); });
         return () => { live = false; };
-    }, [swap, modelId, presetDuration, presetAspect, handedSources, presetPrompt, template, switched]);
+    }, [swap, modelId, presetDuration, presetAspect, handedSources, presetPrompt, template, switched, beginRecovery, finishRecovery, draftReady]);
     // Carried into the form that Attach from device reopens: the words typed so far and the template that started it.
     const attachCarry = useMemo(() => {
         const out: Record<string, string> = {};
@@ -236,35 +236,18 @@ export default function CreateWithModel() {
         );
         return () => { live = false; };
     }, [startId, takesStartImage]);
-    // Words and settings are kept as they change, so a closed app or a call does not lose them.
-    useEffect(() => {
-        if (!model || !draftReady.current) return;
-        const draft: CreateDraft = { v: SAVED_DRAFT_VERSION, modelId: model.id, prompt, duration, aspect: opts.aspect, count: opts.count, seed: opts.seed, negative: opts.negative, voice: opts.voice, audioSeconds: opts.audioSeconds, cinemaOn: cameraOn, cinema, characterOn, character };
-        const owner = getCacheUser(), current = captureHandoffOwner(), form = draftForm.current;
-        unsaved.current = { draft, owner, current, form };
-        const id = setTimeout(() => {
-            unsaved.current = null;
-            if (current()) saveDraft(draft, undefined, owner, sceneServices.current.api, form).catch(() => undefined);
-        }, 600);
-        return () => clearTimeout(id);
-    }, [model, prompt, duration, opts, cameraOn, cinema, characterOn, character]);
-    const flushDraft = useCallback(async () => {
-        const draft = unsaved.current;
-        unsaved.current = null;
-        if (draft?.current()) await saveDraft(draft.draft, undefined, draft.owner, sceneServices.current.api, draft.form).catch(() => undefined);
-    }, []);
-    // Closing the screen saves what was typed in the last moments too.
-    useEffect(() => () => void flushDraft(), [flushDraft]);
     const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []));
     const discardDraft = useCallback(() => {
-        setPrompt('');
+        editDraft(() => setPrompt(''));
         setOpts((o) => ({ ...o, seed: '', negative: '', count: 1, voice: '', audioSeconds: '' }));
         setCameraOn(false);
         setCharacterOn(false);
         setCharacter({});
         setRestored(false);
-        clearDraft(undefined, undefined, sceneServices.current.api, draftForm.current).catch(() => undefined);
-    }, []);
+        const session = sceneServices.current.beginSessionTask();
+        const decision = captureSignupDecision();
+        clearDraft(undefined, session.user ?? undefined, sceneServices.current.api, () => session.current() && decision(), draftForm.current).catch(() => undefined);
+    }, [editDraft, draftForm]);
     const { contract: loadedContract, loading: contractLoading, retry: retryContract } = useTemplateContract(swapScene ? null : template?.id);
     if (!model || (swap !== undefined && swapScene?.id !== swap)) return <ModelUnavailable error={error} fromTemplate={!!template || !!tpl} />;
     const isVideo = kindOf(model.modality) === 'video';
@@ -321,7 +304,9 @@ export default function CreateWithModel() {
         retry.current = run;
         const generation = batch.current;
         const owner = getCacheUser();
-        const current = () => generation === batch.current && owner === getCacheUser();
+        const session = sceneServices.current.beginSessionTask();
+        const decision = captureSignupDecision();
+        const current = () => generation === batch.current && owner === getCacheUser() && session.current() && decision();
         setBusy(true); setError(null); setNote(null);
         let started = matchingRetry ? confirmed : 0;
         let firstId: string | null = null;
@@ -329,13 +314,14 @@ export default function CreateWithModel() {
             await pending.current.run(api, run.request, run.count, count => { started = count; if (current()) setConfirmed(previous => Math.max(previous, count)); }, (id, index) => {
                 firstId = firstId ?? id;
                 if (!current()) return;
+                if (owner) void retireSignupDraft(owner, current);
                 void rememberFilmJob(id, attachCarry, prompt);
                 const extraInputs = inputsForIndex(run.request.extraInputs ?? {}, index, run.count);
                 void rememberSubmitted(id, { ...run.request, extraInputs }, attachCarry, { opts: { ...opts, count: 1, seed: extraInputs.seed === undefined ? opts.seed : String(extraInputs.seed) }, cameraOn, cinema, characterOn, character });
                 setResults(previous => previous ? { ...previous, ids: previous.ids.includes(id) ? previous.ids : [...previous.ids, id] } : { ids: [id], modelId: model.id, kind: kindOf(model.modality), aspect: opts.aspect, duration, count: run.count });
             }, quote);
             if (!current()) return;
-            clearDraft(undefined, undefined, sceneServices.current.api, draftForm.current).catch(() => undefined);
+            clearDraft(undefined, owner, sceneServices.current.api, current, draftForm.current).catch(() => undefined);
             // A single Faceless Reel clip still opens its job page, where the sound step is offered (ADR-0279).
             const facelessSound = recipe === 'faceless-reel' && (followup ?? handedSources?.followup) === 'generated-sound' && model.id === 'wan-2.5-kie' && duration !== null && duration <= 8;
             if (run.count === 1 && firstId && facelessSound) router.replace({ pathname: '/job/[id]', params: { id: firstId, followup: 'faceless-sound' } });
@@ -384,7 +370,7 @@ export default function CreateWithModel() {
                 {contractMissing && (contractLoading ? <ActivityIndicator /> : <><Text accessibilityLiveRegion="polite">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text><Button label={t('recovery.retry')} onPress={retryContract} /></>)}
                 {fidelityBlocked(contract, template ? text : '') && <Text tone="danger" accessibilityLiveRegion="polite">{t('public.TemplateRecipe.sourceVideoUnsupported')}</Text>} {template && !templatePreset && <Text accessibilityLiveRegion="polite">{t('presets.fidelity.modelSwitch')}</Text>}
                 {template && !fidelityBlocked(contract, text) && !request.templateId && <Text accessibilityLiveRegion="polite">{t('presets.fidelity.previewNotice')}</Text>}
-                <SmartCutShapeHint api={api} video={isVideo} options={options.aspects} value={opts.aspect} onChange={aspect => setOpts(current => ({ ...current, aspect }))} />
+                <SmartCutShapeHint api={api} video={isVideo} options={options.aspects} value={opts.aspect} onChange={aspect => editDraft(() => setOpts(current => ({ ...current, aspect })))} />
                 {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
                 {startId && takesStartImage ? <Text variant="caption" tone="tertiary" style={styles.consent} accessibilityLiveRegion="polite">{startProblem ?? t('oddlings.animate.startNote')}</Text> : null}
                 {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary" style={styles.consent}>{t('app.create.swapConsentNotice')}</Text> : null}
@@ -426,7 +412,7 @@ export default function CreateWithModel() {
                         {templatePromptHidden ? <TemplatePromptReady status={revealing} onEdit={revealTemplatePrompt} /> : <TextField {...(revealedPrompt !== null && revealedPrompt === presetPrompt ? { autoFocus: true } : {})}
                             style={[styles.prompt, text_.key === 'topic' && styles.topic]}
                             value={prompt}
-                            onChangeText={setPrompt}
+                            onChangeText={value => editDraft(() => setPrompt(value))}
                             placeholder={t(PLACEHOLDER[text_.key] ?? (speech ? 'form.describeSpeech' : isSoundPass(model) ? 'form.describeSoundPass' : promptRequired(model) ? 'form.describeCreate' : isVideo ? 'form.describeMotion' : kindOf(model.modality) === 'audio' ? 'form.describeSound' : 'form.describeChange'))}
                             placeholderTextColor={styles.mutedInk.color}
                             accessibilityLabel={rawText(text_.key === 'topic' ? t('form.topic') : speech ? t('create.workspace.script') : t('mobile.prompt'))}
@@ -455,14 +441,14 @@ export default function CreateWithModel() {
                         {isVideo && model.durations.length > 1 ? (
                             <View style={styles.chips}>
                                 {model.durations.map((d) => (
-                                    <Chip key={d} label={t('create.lengthCost', { value1: d, credits: String(estimateCredits(model, d, tier)) })} accessibilityRole="button" accessibilityLabel={`${rawText(plural('form.seconds', d))}, ${t('create.workspace.cost', { credits: String(estimateCredits(model, d, tier)) })}`} accessibilityState={selectedState(duration === d)} selected={duration === d} onPress={() => setDuration(d)} />
+                                    <Chip key={d} label={t('create.lengthCost', { value1: d, credits: String(estimateCredits(model, d, tier)) })} accessibilityRole="button" accessibilityLabel={`${rawText(plural('form.seconds', d))}, ${t('create.workspace.cost', { credits: String(estimateCredits(model, d, tier)) })}`} accessibilityState={selectedState(duration === d)} selected={duration === d} onPress={() => editDraft(() => setDuration(d))} />
                                 ))}
                             </View>
                         ) : null}
                         {frame.node}<ResolutionVariantChips model={model} catalog={catalog} duration={duration} onPick={(id) => void modelSwitch.change(model, catalog.find(m => m.id === id), (target) => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined))} />
-                        {hasAnyOption(options) || takesImageCount(model) ? <CreateOptions options={options} values={opts} showCount={takesImageCount(model)} resolution={resolution} audio={audio} tier={tier} tierLabel={(id) => `${id === '4k' ? '4K' : id} · ${estimateCredits(model, duration, id)}`} outputPrice={plural('opt.outputPriceSame', unit)} onChange={setOpts} /> : null}
-                        {takesCharacter ? <CharacterPanel on={characterOn} picks={character} onToggle={setCharacterOn} onChange={setCharacter} /> : null}
-                        {takesCamera ? <CameraPanel on={cameraOn} value={cinema} onToggle={setCameraOn} onChange={setCinema} /> : null}
+                        {hasAnyOption(options) || takesImageCount(model) ? <CreateOptions options={options} values={opts} showCount={takesImageCount(model)} resolution={resolution} audio={audio} tier={tier} tierLabel={(id) => `${id === '4k' ? '4K' : id} · ${estimateCredits(model, duration, id)}`} outputPrice={plural('opt.outputPriceSame', unit)} onChange={value => editDraft(() => setOpts(value))} /> : null}
+                        {takesCharacter ? <CharacterPanel on={characterOn} picks={character} onToggle={value => editDraft(() => setCharacterOn(value))} onChange={value => editDraft(() => setCharacter(value))} /> : null}
+                        {takesCamera ? <CameraPanel on={cameraOn} value={cinema} onToggle={value => editDraft(() => setCameraOn(value))} onChange={value => editDraft(() => setCinema(value))} /> : null}
                     </View>
                 ) : null}
                 <SourceDurationCard model={model} />
