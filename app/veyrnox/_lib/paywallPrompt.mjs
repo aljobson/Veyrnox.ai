@@ -1,7 +1,7 @@
 // When to put the credit-pack paywall in front of a signed-in account.
 // Pure so the rules are testable; PaywallPrompt.js holds the storage and UI.
 
-// Below this many credits an account is "running low" (the signup grant is 10).
+// Below this many credits an account is "running low" (the signup grant is 65).
 export const LOW_CREDIT_THRESHOLD = 65;
 // An account this young still gets the first-visit paywall.
 export const NEW_ACCOUNT_DAYS = 7;

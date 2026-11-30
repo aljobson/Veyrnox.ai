@@ -2,11 +2,16 @@
 -- 0633_crun_template_price_markup is folded here; 0636 belongs to another branch.
 -- One atomic forward migration. No age exemption for unsettled money.
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 
 -- Serialize against every balance/debit/settlement writer before inspecting work.
+-- Take the strongest required locks up front; no later lock upgrades behind live debits.
 LOCK TABLE public.users, public.credit_balances, public.jobs, public.ledger_entries,
- public.credit_subscription_plans, public.credit_subscriptions, public.model_catalog,
- public.music_generation_requests IN SHARE ROW EXCLUSIVE MODE;
+ public.credit_subscriptions, public.music_generation_requests, public.referrals,
+ public.referral_rewards, public.model_routes IN EXCLUSIVE MODE;
+LOCK TABLE public.model_catalog, public.credit_packs, public.credit_subscription_plans,
+ public.top_ups, public.music_target_stem_quotes, public.music_target_stem_requests,
+ public.music_track_add_quotes, public.music_track_add_requests IN ACCESS EXCLUSIVE MODE;
 CREATE TEMP TABLE reprice_0637_state(first_run BOOLEAN NOT NULL) ON COMMIT DROP;
 DO $$
 DECLARE units INTEGER; blockers UUID[];
@@ -62,8 +67,6 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.model_catalog_margin_floor() FROM PUBLIC,anon,authenticated,service_role;
-
-GRANT EXECUTE ON FUNCTION public.model_catalog_margin_floor() TO service_role;
 
 -- Latest definition: 0456_nano_banana_pro_kie_standby_route.sql
 CREATE OR REPLACE FUNCTION public.job_route_failover(
@@ -185,6 +188,11 @@ BEGIN
     v_units := GREATEST(1, CEIL(GREATEST(1, COALESCE(p_credits, v_model.credits_5s))::numeric
         / v_model.credits_5s)::integer);
     v_cost := v_model.provider_cost_per_unit * v_units;
+    -- The render reservation must not follow the retail credit unit: keep the ten units it had before 0637.
+    IF p_model_id = 'editor-server-render' THEN
+        v_units := 10;
+        v_cost := v_model.provider_cost_per_unit * v_units;
+    END IF;
 
     -- Text rows record a worst-case base reply plus explicit worst-case
     -- option costs. Research is exclusive; all other options may combine.
@@ -633,6 +641,32 @@ REVOKE ALL ON FUNCTION public.daily_checkin(uuid) FROM PUBLIC,anon,authenticated
 
 GRANT EXECUTE ON FUNCTION public.daily_checkin(uuid) TO service_role;
 
+-- Mark only credited purchases whose reward has not been settled at the switch.
+-- The purchase snapshot and released rewards remain historical; this marker also
+-- covers first purchases that the hourly sweep has not qualified yet.
+ALTER TABLE public.top_ups ADD COLUMN IF NOT EXISTS referral_reprice_0637 BOOLEAN NOT NULL DEFAULT false;
+DO $$
+BEGIN
+ IF (SELECT first_run FROM reprice_0637_state) THEN
+  IF EXISTS (SELECT 1 FROM public.reconcile_referrals()) THEN
+   RAISE EXCEPTION '0637: referral drift before conversion';
+  END IF;
+  UPDATE public.top_ups t SET referral_reprice_0637=true
+   WHERE t.status='credited' AND t.credited_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM public.referral_rewards w WHERE w.top_up_id=t.id AND w.status<>'pending');
+  UPDATE public.referral_rewards SET credits=ceil(credits::numeric*67/10)::integer WHERE status='pending';
+ END IF;
+END $$;
+
+DO $$ DECLARE affected BIGINT; BEGIN
+ UPDATE public.model_catalog
+ SET editor_render_rates=jsonb_set(editor_render_rates,'{flat_credits}','67'::jsonb),updated_at=now()
+ WHERE id='editor-server-render' AND provider='concat-render'
+  AND (editor_render_rates->>'flat_credits')::integer IN (10,67);
+ GET DIAGNOSTICS affected = ROW_COUNT;
+ IF affected <> 1 THEN RAISE EXCEPTION '0637: editor flat price drift, updated %',affected; END IF;
+END $$;
+
 -- Latest definition: 0345_referral_sweep_fairness.sql
 CREATE OR REPLACE FUNCTION public.referral_sweep(p_limit INTEGER DEFAULT 200)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -648,7 +682,7 @@ BEGIN
 
     -- 1. Qualify: the friend's first credited Pack, once. Reward = 10% of its Credits, rounded down; a Pack too small to earn a whole Credit earns none.
     INSERT INTO public.referral_rewards (referee_user_id, referrer_user_id, top_up_id, credits, eligible_at)
-    SELECT r.referee_user_id, r.referrer_user_id, t0.id, (t0.credits::BIGINT * 10 / 100)::INTEGER, t0.credited_at + interval '14 days'
+    SELECT r.referee_user_id, r.referrer_user_id, t0.id, (CASE WHEN t0.referral_reprice_0637 THEN ceil((t0.credits::BIGINT * 10 / 100)::numeric * 67 / 10) ELSE (t0.credits::BIGINT * 10 / 100) END)::INTEGER, t0.credited_at + interval '14 days'
       FROM public.referrals r
       JOIN LATERAL (SELECT x.* FROM public.top_ups x
                      WHERE x.user_id = r.referee_user_id AND x.status = 'credited' AND x.credited_at IS NOT NULL
@@ -760,7 +794,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     UNION ALL
     SELECT 'reward_not_ten_percent_of_first_pack', w.referee_user_id, format('reward %s, pack %s', w.credits, t.credits)
       FROM public.referral_rewards w JOIN public.top_ups t ON t.id = w.top_up_id
-     WHERE w.credits <> (t.credits::bigint * 10 / 100)::int OR t.user_id <> w.referee_user_id OR t.status <> 'credited'
+     WHERE w.credits <> (CASE WHEN t.referral_reprice_0637 THEN ceil((t.credits::bigint * 10 / 100)::numeric * 67 / 10) ELSE (t.credits::bigint * 10 / 100) END)::int OR t.user_id <> w.referee_user_id OR t.status <> 'credited'
     UNION ALL
     SELECT 'referrer_over_monthly_cap', NULL::uuid, format('%s: %s rewards, %s credits', x.referrer_user_id, x.n, x.total)
       FROM (SELECT referrer_user_id, date_trunc('month', released_at AT TIME ZONE 'UTC') AS m, count(*) AS n, sum(credits) AS total

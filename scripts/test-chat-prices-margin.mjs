@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { historicalCreditFloor } from './lib/historical-credit-floor.mjs';
 // 0519 (ADR-0067 amendment 18): every chat price keeps the 50% margin at the providers' 2026-11-14 worst-case rates.
 // Runs against the full migration replay (ledger-tests.yml). Every change is rolled back.
 import assert from 'node:assert/strict';
@@ -40,6 +41,16 @@ const SELECT = `SELECT id, credits_5s, provider_cost_per_unit::float8 AS base, c
 
 try {
     await c.query('BEGIN');
+    // First prove current prices against the new floor, before the historical replay.
+    const current = await q(SELECT);
+    for (const r of current) {
+        for (const [credits, cost] of [[r.credits_5s,r.base],[r.tc,r.tcost],[r.wc,r.wcost],[r.ic,r.icost],[r.lc,r.lcost]]) {
+            if (credits !== null) assert.ok(credits * 0.003245 >= cost, `${r.id}: current margin floor`);
+        }
+    }
+    const opus = current.find(r => r.id === 'chat-claude-opus-5.5');
+    assert.deepEqual([opus.credits_5s,opus.tc,opus.wc,opus.ic,opus.lc],[41,28,13,32,9]);
+    await historicalCreditFloor(c, { chat: true });
     // The replay as it stands (0553 applied last): the owner's rule that no model costs 1 credit a reply holds for every chat row.
     const replayed = await q(`SELECT id, credits_5s FROM public.model_catalog WHERE provider = 'openrouter-chat' AND id LIKE 'chat-%'`);
     assert.equal(replayed.length, 10, 'the ten chat rows');

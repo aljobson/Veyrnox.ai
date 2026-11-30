@@ -54,13 +54,21 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // GDPR retains its ADR-0317 date. Copy changes bump dates, as in commits 20e0672c8 and 797884f91.
 // 14 November: product naming (Veyrnox.ai) in privacy, terms and cinema-content bumps their dates.
 const amendments0317 = {
+  terms: { keys: [], previousDate: '17 November 2026', currentDate: '30 November 2026' },
+  refund: { keys: [], previousDate: '17 November 2026', currentDate: '30 November 2026' },
   privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084'], previousDate: '28 October 2026', currentDate: '23 November 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
 };
 for (const document of LEGAL_DOCUMENTS) {
   test(`${document}: preserves historical English render ${baseline.commit} outside ADR-0317 additions`, async () => {
     const amendment = amendments0317[document];
-    const data = await legalDocument('en', document);
+    let data = await legalDocument('en', document);
+    // ADR-0386 changes only the future signup grant and notice date here.
+    const grantKey = {terms:'b009',refund:'b007'}[document];
+    if (grantKey) {
+      assert.match(data.messages[grantKey], /65 (?:free )?credits/);
+      data = {...data,messages:{...data.messages,[grantKey]:data.messages[grantKey].replace('65','10')}};
+    }
     const omitAdditions = blocks => blocks.filter(block => !amendment.keys.includes(block.key))
       .map(block => block.children ? { ...block, children: omitAdditions(block.children) } : block);
     const f = fixture('en', `/legal/${document}`, { moduleMocks: {

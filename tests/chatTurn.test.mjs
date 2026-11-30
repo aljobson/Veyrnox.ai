@@ -1280,3 +1280,14 @@ test('a stored send replays despite a lower client ceiling', async () => {
     assert.equal((await res.json()).replay, true);
     assert.equal(f.streamCalls.length, 0);
 });
+
+test('an ambiguous free admission with a ceiling reports admission_unknown, never price_changed or a paid debit', async () => {
+    for (const response of [null, {}, { ok:true,taken:true }]) {
+        const f = fakes({ model: FREE_MODEL, replies: { submit_free_job: response } });
+        const res = await run(f, { env: flagOn, body: body({ max_charge_credits:0 }) });
+        assert.equal(res.status,503);
+        assert.deepEqual(await res.json(),{error:'admission_unknown'});
+        assert.equal(called(f,'ledger_debit').length,0);
+        assert.equal(f.streamCalls.length,0);
+    }
+});

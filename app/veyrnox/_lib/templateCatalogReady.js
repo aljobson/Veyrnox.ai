@@ -34,7 +34,7 @@ export function readyTemplateCatalog() {
     bass: beat.bass,
     lead: beat.lead,
     model: 'ace-step',
-    credits: 17,
+    credits: 18,
   }));
 
   return { kling, seedance: [], veo: VEO_TEMPLATE_RECIPES, suno };

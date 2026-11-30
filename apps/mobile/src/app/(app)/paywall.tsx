@@ -34,7 +34,7 @@ export default function Paywall() {
     const { fontScale } = useWindowDimensions();
     const billing = useBilling();
     const { api } = useAuth();
-    const { catalog: packCatalog, retry: retryPackCatalog } = usePackCatalog(api);
+    const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
     const { startExternal, actions } = useStorePurchase();
     const offeringId = parsePaywallOffering(useLocalSearchParams<{ offering?: string }>().offering);
     const offering = offeringId ? billing.offerings?.all[offeringId] ?? null : null;
@@ -177,6 +177,10 @@ export default function Paywall() {
         return <ActiveSubscription offering={offeringId} source={source} periodEnd={periodEnd} managementURL={billing.managementURL} canManage={actions.manage} onClose={close}
             onManageWeb={() => router.replace(offeringId === 'generation' ? '/credits' : '/publish/workflows')} />;
     }
+    if (offeringId === 'credits' && packCatalogStatus !== 'ready') return <Unavailable
+        kind={packCatalogStatus === 'loading' ? 'loading' : 'unavailable'}
+        text={t(packCatalogStatus === 'loading' ? 'common.loading' : 'credits.unavailable')}
+        onRetry={packCatalogStatus === 'error' ? retry : undefined} onClose={close} />;
     if (!offering || !billing.canPurchase) return <Unavailable kind="unavailable" text={t(billing.salesOpen ? 'billing.paywall.notReady' : 'billing.paywall.salesClosed')} onRetry={retry} onClose={close} />;
     // The custom Credits screen filters retired packages even when the dashboard offering is stale.
     if (hasRetiredGenerationPackages(offering.availablePackages)) return <Redirect href="/credits" />;

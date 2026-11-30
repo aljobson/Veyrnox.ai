@@ -8,7 +8,7 @@ import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { gatewayFetch } from '../../_lib/gateway';
+import { gatewayFetch, notifyBalanceChanged } from '../../_lib/gateway';
 import { getStoredUserId, onSessionChange } from '../../../lib/authClient';
 import { chatApi, chatErrorCopy } from '../../_lib/chatApi';
 import { takeTemplateChatDraft } from '../../_lib/chatTemplateDraft';
@@ -124,10 +124,10 @@ export function ChatWorkspace() {
   const oddlingLaunchRef = useRef('');
   const oddlingGenerationRef = useRef(0);
   const oddlingOwnerRef = useRef(getStoredUserId());
-  const { models: studioModels, live: studioCatalogLive, loading: studioLoading } = useCatalog();
+  const { models: studioModels, live: studioCatalogLive, loading: studioLoading, reload: reloadStudioCatalog } = useCatalog();
   const [composerKind, setComposerKind] = useState(COMPOSER_KINDS.CHAT);
   const [mediaPrompt, setMediaPrompt] = useState('');
-  const genericMediaGeneration = useChatMediaGeneration({ kind: composerKind, models: studioModels, catalogLive: studioCatalogLive });
+  const genericMediaGeneration = useChatMediaGeneration({ kind: composerKind, models: studioModels, catalogLive: studioCatalogLive, reloadCatalog: reloadStudioCatalog });
   const musicGeneration = useChatMusicGeneration({ active: composerKind === COMPOSER_KINDS.AUDIO, prompt: mediaPrompt });
   // Do not expose the generic Audio submit path until Music policy has resolved.
   // After a failed first read, retain the existing generic Audio path.
@@ -210,7 +210,10 @@ export function ChatWorkspace() {
     })();
   }, [fail, attempt]);
   useEffect(() => {
-    if (error?.code === 'price_changed') chatApi.models().then(r => setModels(r.models)).catch(() => {});
+    if (error?.code === 'price_changed') {
+      notifyBalanceChanged();
+      chatApi.models().then(r => setModels(r.models)).catch(() => {});
+    }
   }, [error?.code]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [messages]);
   // The unsent text follows the chat it was typed in, for the user who typed it; sending or clearing it forgets it.

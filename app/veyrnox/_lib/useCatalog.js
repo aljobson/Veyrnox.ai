@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { MODELS, kindOf } from './tokens.js';
 import { fallbackCapabilitiesFor } from '../../../lib/fallbackModelCapabilities.js';
 import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
@@ -80,16 +80,18 @@ export function fromApi(models) {
 // Public, unauthenticated GET /api/catalog. Falls back to tokens.js MODELS so
 // the UI never renders an empty picker. `live` tells callers which path won.
 export function useCatalog(retry = 0) {
+  const [refresh, setRefresh] = useState(0);
+  const reload = useCallback(() => setRefresh(n => n + 1), []);
   const [state, setState] = useState({ models: fromFallback(), live: false, loading: true });
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (retry) setState(s => ({ ...s, loading: true }));
+      if (retry || refresh) setState(s => ({ ...s, live: false, loading: true }));
       try {
         // Default caching on purpose: /api/catalog serves
         // `public, max-age=60, s-maxage=300`. `no-store` threw that away and
         // made every page mount a fresh Worker round trip.
-        const res = await fetch('/api/catalog');
+        const res = await fetch('/api/catalog', retry || refresh ? { cache: 'no-store' } : undefined);
         if (!res.ok) throw new Error(String(res.status));
         const data = await res.json();
         if (!Array.isArray(data?.models) || !data.models.length) throw new Error('empty');
@@ -99,6 +101,6 @@ export function useCatalog(retry = 0) {
       }
     })();
     return () => { cancelled = true; };
-  }, [retry]);
-  return state;
+  }, [retry, refresh]);
+  return { ...state, reload };
 }

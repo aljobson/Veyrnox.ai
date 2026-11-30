@@ -74,8 +74,8 @@ test('every catalog family has an in-card preview surface', () => {
 test('every catalog family shows a fail-closed Veyrnox Credit price', () => {
   assert.match(readyCatalog, /credits: card\.credits/);
   assert.match(readyCatalog, /model: 'ace-step'/);
-  assert.match(readyCatalog, /credits: 4/);
-  assert.ok(VEO_TEMPLATE_RECIPES.every(item => item.credits === 9));
+  assert.match(readyCatalog, /credits: 18/);
+  assert.ok(VEO_TEMPLATE_RECIPES.every(item => item.credits === 45));
   assert.match(component, /fetch\('\/api\/catalog'\)/);
   assert.match(component, /function ReadyCard\(\{ item, badge, credits, t \}\)/);
   assert.match(component, /function VeoCard\(\{ item, credits, onUse, t \}\)/);

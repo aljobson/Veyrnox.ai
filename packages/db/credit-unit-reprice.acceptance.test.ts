@@ -19,6 +19,8 @@ describe('0637 credit unit release', { skip: !local && 'Requires disposable loca
   const rows = async (sql: string, args: unknown[] = []) => (await db.query(sql, args)).rows;
   const balances = () => rows('SELECT user_id,balance,free_balance,subscription_balance FROM public.credit_balances ORDER BY user_id');
   const accounts: Record<string, { id: string; auth: string }> = {};
+  const referralFriends: string[] = [];
+  let referralOwner: string;
   let oldQuote: string;
   let pendingTopUp: string;
   let snapshots: unknown;
@@ -71,6 +73,28 @@ describe('0637 credit unit release', { skip: !local && 'Requires disposable loca
       await db.query(`INSERT INTO public.credit_subscriptions(user_id,plan_id,idempotency_key,price_usd_cents,credits,consent_version,status,ended_at)
         VALUES($1,'lite-monthly',$2,$3,$4,'reprice-test',$5,CASE WHEN $5='ended' THEN now() END)`, [u.id, randomUUID(), price, credits, status]);
     }
+    const referrer = await makeUser(); referralOwner = referrer.id;
+    const referralCode = (await one('SELECT public.referral_code_for($1) r', [referrer.auth])).r.code;
+    const purchase = async () => {
+      const friend = await makeUser(); referralFriends.push(friend.id);
+      assert.equal((await one('SELECT public.attach_referral($1,$2) r', [friend.auth, referralCode])).r.ok, true);
+      const pack = `rf-${randomUUID().replaceAll('-', '').slice(0,29)}`;
+      const variant = String(randomInt(1000000000,2000000000));
+      await db.query("INSERT INTO public.credit_packs(id,sales_channel,credits,price_usd_cents,variant_id,active) VALUES($1,'web',156,999,$2,true)", [pack,variant]);
+      const pending = (await one("SELECT public.create_pending_top_up($1,$2,$3,'reprice-test',10,600) r", [friend.auth,pack,randomUUID()])).r;
+      assert.equal(pending.ok,true,JSON.stringify(pending));
+      const credited = (await one("SELECT public.credit_top_up($1,$2,999,'USD',$3) r", [pending.top_up_id,String(randomInt(1000000000,2000000000)),variant])).r;
+      assert.equal(credited.ok,true,JSON.stringify(credited));
+      // The fixture pack must not linger on sale: later checks list the active web packs.
+      await db.query('UPDATE public.credit_packs SET active=false WHERE id=$1', [pack]);
+    };
+    await purchase(); await purchase();
+    await one('SELECT public.referral_sweep()');
+    await db.query("UPDATE public.referral_rewards SET eligible_at=now()-interval '1 day' WHERE referee_user_id=$1", [referralFriends[1]]);
+    await one('SELECT public.referral_sweep()');
+    await purchase(); // credited before the switch, not yet qualified by the sweep
+    assert.deepEqual((await rows('SELECT credits,status FROM public.referral_rewards WHERE referrer_user_id=$1 ORDER BY status',[referrer.id])),
+      [{credits:15,status:'pending'},{credits:15,status:'released'}]);
     const q = await quote(accounts.mixed.auth); assert.equal(q.ok, true, JSON.stringify(q)); oldQuote = q.quote_id;
   });
   after(async () => {
@@ -105,6 +129,21 @@ describe('0637 credit unit release', { skip: !local && 'Requires disposable loca
       } finally { await db.query('ROLLBACK'); }
     });
   }
+  it('times out cleanly behind an existing row-lock writer while plain balance reads work', async () => {
+    const { default: pg } = await import('pg');
+    const target = new URL(url!); target.pathname = `/${name}`;
+    const writer = new pg.Client({ connectionString: target.toString() }); await writer.connect();
+    await writer.query('BEGIN');
+    try {
+      await writer.query('SELECT 1 FROM public.credit_balances WHERE user_id=$1 FOR UPDATE',[accounts.pack.id]);
+      const applying = db.query(migration);
+      const rejected = assert.rejects(applying, /lock timeout/);
+      assert.equal((await writer.query('SELECT balance FROM public.credit_balances WHERE user_id=$1',[accounts.pack.id])).rows[0].balance,20);
+      await rejected;
+      await db.query('ROLLBACK');
+      assert.equal((await one("SELECT credits FROM public.credit_subscription_plans WHERE id='lite-monthly'")).credits,157);
+    } finally { await writer.query('ROLLBACK'); await writer.end(); }
+  });
   it('aborts the release if an eligible account still has subscription credits', async () => {
     await db.query('BEGIN');
     try {
@@ -146,10 +185,14 @@ describe('0637 credit unit release', { skip: !local && 'Requires disposable loca
     }
     snapshots = await rows('SELECT id,credits FROM public.credit_subscriptions ORDER BY id');
     totals = await balances();
+    const rewards = await rows('SELECT * FROM public.referral_rewards ORDER BY referee_user_id');
+    assert.equal(rewards.find(r => r.referee_user_id === referralFriends[0]).credits,101);
+    assert.equal(rewards.find(r => r.referee_user_id === referralFriends[1]).credits,15);
     const newly = await makeUser();
     assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id=$1', [newly.id])).balance, 65);
     await db.query(migration);
     assert.deepEqual(await rows('SELECT id,credits FROM public.credit_subscriptions ORDER BY id'), snapshots);
+    assert.deepEqual(await rows('SELECT * FROM public.referral_rewards ORDER BY referee_user_id'),rewards);
     assert.deepEqual((await balances()).filter(b => b.user_id !== newly.id), totals);
     assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id=$1', [newly.id])).balance, 65);
     const afterReplay = await makeUser();
@@ -164,6 +207,44 @@ describe('0637 credit unit release', { skip: !local && 'Requires disposable loca
     for (const name of ['balances','free_credits','subscription_credits','top_ups','referrals']) {
       assert.deepEqual(await rows(`SELECT * FROM public.reconcile_${name}()`), [], name);
     }
+  });
+  it('qualifies old purchases in new units, rejects mismatches, and caps clawback at the grant', async () => {
+    await db.query('BEGIN');
+    try {
+      await one('SELECT public.referral_sweep()');
+      assert.deepEqual(await one('SELECT credits,status FROM public.referral_rewards WHERE referee_user_id=$1',[referralFriends[2]]),{credits:101,status:'pending'});
+      assert.deepEqual(await rows('SELECT * FROM public.reconcile_referrals()'),[]);
+      await db.query('SAVEPOINT mismatch');
+      await db.query('UPDATE public.referral_rewards SET credits=credits+1 WHERE referee_user_id=$1',[referralFriends[0]]);
+      assert.deepEqual((await rows('SELECT * FROM public.reconcile_referrals()')).map(r=>r.problem),['reward_not_ten_percent_of_first_pack']);
+      await db.query('ROLLBACK TO mismatch');
+      await db.query("UPDATE public.referral_rewards SET eligible_at=now()-interval '1 day' WHERE referrer_user_id=$1",[referralOwner]);
+      await one('SELECT public.referral_sweep()');
+      assert.deepEqual((await rows('SELECT credits FROM public.referral_rewards WHERE referrer_user_id=$1 ORDER BY credits',[referralOwner])).map(r=>r.credits),[15,101,101]);
+      assert.deepEqual(await rows('SELECT * FROM public.reconcile_referrals()'),[]);
+      // Refund fixture: the referral sweep must reverse exactly each actual grant.
+      await db.query('UPDATE public.top_ups SET refunded_cents=price_usd_cents WHERE user_id=ANY($1::uuid[])',[referralFriends]);
+      await one('SELECT public.referral_sweep()');
+      const clawed = await rows('SELECT credits,clawed_back_credits,clawback_shortfall FROM public.referral_rewards WHERE referrer_user_id=$1',[referralOwner]);
+      for (const r of clawed) assert.equal(r.clawed_back_credits+r.clawback_shortfall,r.credits);
+      await one('SELECT public.referral_sweep()');
+      assert.deepEqual(await rows('SELECT credits,clawed_back_credits,clawback_shortfall FROM public.referral_rewards WHERE referrer_user_id=$1',[referralOwner]),clawed);
+      assert.deepEqual(await rows('SELECT * FROM public.reconcile_referrals()'),[]);
+    } finally { await db.query('ROLLBACK'); }
+  });
+  it('quotes and admits 67-credit renders and keeps the pre-switch spend reservation', async () => {
+    assert.equal((await one("SELECT public.quote_server_render(15,'720p') r")).r.credits,67);
+    for (const [seconds,cost] of [[5,100000],[15,100000],[120,100000]]) {
+      assert.equal(Number((await one("SELECT cost_microusd FROM private.provider_spend_model_cost('editor-server-render',jsonb_build_object('seconds',$1::integer),67)",[seconds])).cost_microusd),cost);
+    }
+    assert.equal((await one("SELECT has_function_privilege('service_role','public.model_catalog_margin_floor()','EXECUTE') allowed")).allowed,false);
+    await db.query('BEGIN');
+    try {
+      const before = (await one('SELECT balance FROM public.credit_balances WHERE user_id=$1',[accounts.mixed.id])).balance;
+      const render = (await one(`SELECT public.admit_server_render($1,$2,'{"canvas":{"frame_rate":30}}'::jsonb,'720p',15,'Reprice render',67) r`,[accounts.mixed.auth,randomUUID()])).r;
+      assert.equal(render.ok,true,JSON.stringify(render)); assert.equal(render.credits,67);
+      assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id=$1',[accounts.mixed.id])).balance,before-67);
+    } finally { await db.query('ROLLBACK'); }
   });
   it('publishes the exact packs, plans and owner swap and Kling prices', async () => {
     assert.deepEqual(await one('SELECT credits,status FROM public.top_ups WHERE id=$1',[pendingTopUp]), {credits:156,status:'pending'});

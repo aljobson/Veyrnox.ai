@@ -21,12 +21,12 @@ try {
     assert.deepEqual(await otherRows(), before, 'other offers and routes untouched');
     const rows = (await c.query("SELECT c.id,c.active,c.gated_flag,c.credits_5s,r.state,r.provenance FROM public.model_catalog c JOIN public.model_routes r ON r.model_id=c.id WHERE c.id LIKE 'seedance-2.5-%' ORDER BY c.id")).rows;
     assert.deepEqual(rows, [
-        { id:'seedance-2.5-edit',active:false,gated_flag:true,credits_5s:76,state:'standby',provenance:'licensed_reseller' },
-        { id:'seedance-2.5-extend',active:false,gated_flag:true,credits_5s:78,state:'standby',provenance:'licensed_reseller' },
+        { id:'seedance-2.5-edit',active:false,gated_flag:true,credits_5s:417,state:'standby',provenance:'licensed_reseller' },
+        { id:'seedance-2.5-extend',active:false,gated_flag:true,credits_5s:429,state:'standby',provenance:'licensed_reseller' },
     ]);
     const parity=(await c.query("SELECT parity_record FROM public.model_routes WHERE model_id IN ('seedance-2.5-edit','seedance-2.5-extend')")).rows;
     for(const row of parity)for(const id of ['56f01a0a-3be4-4574-987e-c87bdaa6af42','a0e30731-2552-47fd-91ae-f15a0f0395b0'])assert.ok(row.parity_record.includes(id));
-    for (const [task, unit, cost] of [['edit',76,1348000],['extend',78,1388000]]) {
+    for (const [task, unit, cost] of [['edit',417,1348000],['extend',429,1388000]]) {
         for (const seconds of (task==='edit' ? [4,5,5.055,10] : [4,5,5.055,6])) {
             const units = task==='edit' ? Math.ceil(seconds/5) : 1, credits=unit*units;
             const inputs={seedance25_billing:{source_seconds:seconds,units,credits}};
@@ -66,14 +66,14 @@ try {
         });
         const before=await unchanged();
         await c.query('SAVEPOINT missing_basis');
-        await assert.rejects(c.query("SELECT private.ledger_debit_for_admission($1,$2,$3,'debit:generation',$4,'{}'::jsonb)",[fixture.id,`missing-${task}`,task==='edit'?76:78,`seedance-2.5-${task}`]),/PROVIDER_SPEND_LIMIT:closed:60/);
+        await assert.rejects(c.query("SELECT private.ledger_debit_for_admission($1,$2,$3,'debit:generation',$4,'{}'::jsonb)",[fixture.id,`missing-${task}`,task==='edit'?417:429,`seedance-2.5-${task}`]),/PROVIDER_SPEND_LIMIT:closed:60/);
         await c.query('ROLLBACK TO SAVEPOINT missing_basis');
         assert.deepEqual(await unchanged(),before,'missing basis leaves no debit or stranded job');
         await c.query('SAVEPOINT missing_basis_reservation');
-        await assert.rejects(c.query("SELECT public.provider_spend_admit_model($1,$2,$3,'{}'::jsonb,$4)",[fixture.id,`reservation-${task}`,`seedance-2.5-${task}`,task==='edit'?76:78]),/PROVIDER_SPEND_LIMIT:closed:60/);
+        await assert.rejects(c.query("SELECT public.provider_spend_admit_model($1,$2,$3,'{}'::jsonb,$4)",[fixture.id,`reservation-${task}`,`seedance-2.5-${task}`,task==='edit'?417:429]),/PROVIDER_SPEND_LIMIT:closed:60/);
         await c.query('ROLLBACK TO SAVEPOINT missing_basis_reservation');
 
-        const credits=task==='edit'?76:78;
+        const credits=task==='edit'?417:429;
         const inputs={seedance25_billing:{source_seconds:5,units:1,credits}};
         const job=(await c.query("INSERT INTO public.jobs(user_id,idempotency_key,model_id,credits,inputs,state,provider,provider_job_id) VALUES($1,$2,$3,$4,$5,'SUBMITTED','crun',$2) RETURNING id",[fixture.id,`seedance25-${task}`,`seedance-2.5-${task}`,credits,inputs])).rows[0];
         const status=(await c.query('SELECT public.get_user_job_cancel($1,$2) AS result',[fixture.auth_id,job.id])).rows[0].result;

@@ -23,7 +23,7 @@ import { ModelPicker } from '../../../components/chat/ModelPicker';
 import { MakePanel } from '../../../components/chat/MakePanel';
 import { LibraryImagePicker } from '../../../components/chat/LibraryImagePicker';
 import { ApiError } from '../../../lib/api';
-import { chatApi, cleanOptions, cleanTitle, imagesExtra, retryRefusalIsUnsettled, isLongText, isModelSwitch, longTextState, NO_OPTIONS, replyPrice, sendKeyFor, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
+import { chatApi, cleanOptions, cleanTitle, imagesExtra, retryRefusalIsUnsettled, isLongText, isModelSwitch, longTextState, NO_OPTIONS, replyPrice, relistOnPriceChange, sendCeiling, sendKeyFor, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
 import { imagesBlocked, MAX_ATTACHMENTS, photoNoticeKey, refsForSend, roomFor, type AttachmentRef, type ChatImage, type SentRefs } from '../../../lib/chatAttach';
 import { pickFiles, pickPhotos, pickVideoFrames, uploadChatImages } from '../../../lib/chatPhotos';
 import { createVideoAttach } from '../../../lib/chatVideoAttempt';
@@ -227,7 +227,7 @@ export default function Conversation() {
                     controller.signal,
                     chosen,
                     refs,
-                    isFree ? 0 : model ? replyPrice(model, chosen, refs.length, text) : undefined,
+                    sendCeiling(model, chosen, refs.length, text, loadedFor === round && freeLeftFor(left, model.id) > 0, images.length),
                 );
                 // A replay says a job exists for this key, not how it ended: it is looked for like a cut-off send.
                 if (result.replay) {
@@ -239,13 +239,7 @@ export default function Conversation() {
                 // reached the server, which charges what it produced, so the send is looked for before it is called free.
                 if (controller.signal.aborted || !(err instanceof ApiError && err.status > 0)) unanswered = true;
                 else if (retryRefusalIsUnsettled(isRetry, err.status)) unanswered = true;
-                else {
-                    failed = err.code;
-                    if (err.code === 'price_changed') {
-                        const listed = await chatApi(api).listModels().catch(() => null);
-                        if (listed) { setAllModels(listed); setModel(listed.find(m => m.id === model?.id) ?? null); }
-                    }
-                }
+                else failed = await relistOnPriceChange(chatApi(api), err.code, model.id, setAllModels, setModel);
             }
             deltas.close();
             const giveBack = async () => {
@@ -297,7 +291,7 @@ export default function Conversation() {
             setSending(false);
             busy.current = false; setRound(r => r + 1);
         },
-        [api, draft, id, images, messages, model, options, deltas, setStarredOnly],
+        [api, draft, id, images, messages, model, options, deltas, setDraft, mounted, setStarredOnly, left, loadedFor, round, setServerMessages],
     );
 
     // Switching the model changes what the next reply costs; the choices the new model does not offer are dropped.

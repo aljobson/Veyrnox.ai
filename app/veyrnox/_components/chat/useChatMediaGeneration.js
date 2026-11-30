@@ -27,7 +27,7 @@ const errorFor = (error) => error instanceof GatewayError || LOCAL_SOURCE_CODES.
   ? { code: submitErrorCode(error.code), retryAfter: error.retryAfter }
   : { code: 'outcome_unknown' };
 
-export function useChatMediaGeneration({ kind, models, catalogLive }) {
+export function useChatMediaGeneration({ kind, models, catalogLive, reloadCatalog }) {
   const enabled = kind !== COMPOSER_KINDS.CHAT;
   const freeMap = useFreeAllowance();
   const [modelIds, setModelIds] = useState({});
@@ -233,11 +233,13 @@ export function useChatMediaGeneration({ kind, models, catalogLive }) {
       });
       if (started > 0) notifyBalanceChanged();
       if (failure) {
+        if (failure.code === 'price_changed') { reloadCatalog(); notifyBalanceChanged(); }
         const nextError = errorFor(failure);
         setError({ ...nextError, note: batchNote(started, count, nextError.code) });
       }
       return started > 0;
     } catch (failure) {
+      if (failure.code === 'price_changed') { reloadCatalog(); notifyBalanceChanged(); }
       setError(errorFor(failure));
       return false;
     } finally {

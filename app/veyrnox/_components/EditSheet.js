@@ -63,8 +63,10 @@ function EditorIcon({ name }) {
  * @param {{ clips: {job_id:string, asset_url:string, name?:string}[], audios: {job_id:string, name?:string}[],
  *           credits5s: number|null, onClose: () => void, onSubmitted: (job:object) => void }} props
  */
-export function EditSheet({ clips, audios, credits5s, onClose, onSubmitted, smartCut = false }) {
+export function EditSheet({ clips, audios, credits5s: initialCredits5s, onClose, onSubmitted, smartCut = false }) {
   const { t, locale } = useI18n();
+  const [refreshedCredits, setRefreshedCredits] = useState(undefined);
+  const credits5s = refreshedCredits === undefined ? initialCredits5s : refreshedCredits;
   const number = n => locale === 'en' ? String(n) : n.toLocaleString(localeTag(locale));
   const errorCopy = code => code === 'mixed_aspect' ? t('app.editor.sheet.error.server_mixed_aspect') : code === 'rate_limited' ? t('cinema.creatorApplication.tooManyRequestsWaitAMinute') : tOr(t, `app.editor.sheet.error.${code}`, t('app.editor.sheet.fallback'), { limit: number(code === 'too_long' ? MAX_OUTPUT_S : SLOW_MAX_SOURCE_S) });
   const [editState, setEditState] = useState(() => ({
@@ -208,6 +210,15 @@ export function EditSheet({ clips, audios, credits5s, onClose, onSubmitted, smar
       }
       onSubmitted({ job_id: r.job_id, idempotent: r.idempotent, credits: cost, balance_after: r.balance_after, name: t(pluralKey(t, locale, 'app.editor.sheet.job', items.length), { count: number(items.length) }) });
     } catch (e) {
+      if (e.code === 'price_changed') {
+        setConfirmCreate(false); setRefreshedCredits(null);
+        try {
+          const response = await fetch('/api/catalog', { cache: 'no-store' });
+          if (!response.ok) throw new Error();
+          const data = await response.json();
+          setRefreshedCredits(data.models?.find(model => model.id === 'clip-edit')?.credits ?? null);
+        } catch { /* Keep admission disabled until a fresh catalog can be read. */ }
+      }
       setError(e instanceof GatewayError ? e.code : INTERNAL_ERROR);
       setBusy(false);
     }

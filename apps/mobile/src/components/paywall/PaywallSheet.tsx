@@ -60,9 +60,9 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
     const showToggle = subscriptionsOpen && !billing.generationActive;
     const showingPlans = showToggle && (mode === 'plans' || packs.length === 0);
     const hasProducts = billing.status === 'ready' && (packs.length > 0 || showToggle);
-    const subscriberOnly = billing.status === 'ready' && billing.generationActive && packs.length === 0;
+    const subscriberOnly = billing.status === 'ready' && billing.generationActive && packs.length === 0 && packCatalogStatus === 'ready';
     const storeEmpty = billing.status === 'ready' && packPackages.length === 0 && planPackages.length === 0;
-    const canRetryStore = !subscriberOnly && (billing.status === 'unavailable' || storeEmpty);
+    const canRetryStore = !subscriberOnly && (billing.status === 'unavailable' || packCatalogStatus === 'error' || storeEmpty);
     const cadence = cadenceChoice ?? initialCadence(plans);
     const chosenPack = packs.find(pack => pack.id === chosenId) ?? packs.find(pack => pack.id === bestPackId(packs)) ?? packs[0];
     const chosenPlan = plans.find(plan => plan.id === chosenPlanId && plan.interval === cadence)
@@ -149,6 +149,9 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
                     </> : subscriberOnly ? null : <PurchaseState kind={billing.status === 'loading' || packCatalogStatus === 'loading' ? 'loading' : 'unavailable'} text={billing.status === 'loading' || packCatalogStatus === 'loading' ? t('common.loading') : unavailableCopy}>
                         {canRetryStore ? <Button variant="secondary" label={t('credits.hardPaywall.retry')} disabled={busy} onPress={retryStore} /> : null}
                     </PurchaseState>}
+                    {hasProducts && packCatalogStatus === 'error' ? <PurchaseState kind="unavailable" text={t('credits.unavailable')}>
+                        <Button variant="secondary" label={t('credits.hardPaywall.retry')} disabled={busy} onPress={retryStore} />
+                    </PurchaseState> : null}
                     <PurchaseOutcomeState outcome={outcome} />
                     {busy && operation.kind === 'restore' ? <PurchaseState kind="restoring" text={t('projectDocument.restoring')} /> : null}
                 </ScrollView>

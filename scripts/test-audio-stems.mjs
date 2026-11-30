@@ -53,7 +53,7 @@ try{
  await check('ordinary generation lookups and model price stay unchanged through migration replay',async()=>{
   await q("UPDATE public.jobs SET model_id='other-model' WHERE id=$1",[job]);assert.equal((await store(manifest)).code,'JOB_NOT_COMPLETABLE');
   await q("INSERT INTO public.assets(job_id,r2_key,mime_type,size_bytes) VALUES($1,'ordinary/file.png','image/png',12)",[job]);const r=await one('SELECT public.get_user_asset($1,$2)',[auth,job]);assert.equal(r.r2_key,'ordinary/file.png');assert.ok(!r.output_stems);
-  const price=await one("SELECT jsonb_build_array(credits_5s,provider_cost_per_unit,cost_unit) FROM public.model_catalog WHERE id='demucs-stems'");assert.deepEqual(price,[6,.084,'per_generation']);
+  const price=await one("SELECT jsonb_build_array(credits_5s,provider_cost_per_unit,cost_unit) FROM public.model_catalog WHERE id='demucs-stems'");assert.deepEqual(price,[26,.084,'per_generation']);
  });
  console.log(`${checks} audio-stem database checks passed; all fixtures rolled back`);
 }finally{await q('ROLLBACK').catch(()=>{});await db.end();}
