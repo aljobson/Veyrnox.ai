@@ -22,9 +22,9 @@ export function MusicAlbums() {
     setError('');
     try {
       const [albumPage, playlistPage, artworkPage] = await Promise.all([
-        gatewayFetch('/music/albums', { promptOnAuth: false }),
-        gatewayFetch('/music/playlists', { promptOnAuth: false }),
-        gatewayFetch('/music/albums/artwork', { promptOnAuth: false }),
+        gatewayFetch('/music/albums', { promptOnAuth: true }),
+        gatewayFetch('/music/playlists', { promptOnAuth: true }),
+        gatewayFetch('/music/albums/artwork', { promptOnAuth: true }),
       ]);
       setAlbums(albumPage.albums || []); setTrackOptions(albumPage.available_tracks || []); setPlaylists(playlistPage.playlists || []);
       setImages((artworkPage.images || []).filter((image) => image && typeof image.asset_id === 'string' && typeof image.job_id === 'string'));
