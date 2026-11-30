@@ -112,7 +112,7 @@ for (const [name, route] of Object.entries(ROUTES)) {
     });
 }
 
-// Every code each function can return, read from 0634-0643, ledger_debit (0623) and the spend guard.
+// Every code each function can return, read from 0634-0644, ledger_debit (0623) and the spend guard.
 const song = { SONG_NOT_ELIGIBLE: [404, 'song_not_eligible'] };
 const CODES = {
     song, quote: { ...song, NOT_FOUND: [404, 'not_found'], INVALID_INPUTS: [400, 'invalid_request'], NOT_ENABLED: [503, 'music_video_paused'], RATE_LIMITED: [429, 'rate_limited'] },
@@ -138,7 +138,7 @@ for (const [name, codes] of Object.entries(CODES)) test(`${name}: every SQL code
 test('every code the migrations return for these functions is in the table above', () => {
     const sql = (f) => readFileSync(new URL(`../packages/db/schema/supabase/${f}`, import.meta.url), 'utf8');
     const body = (text, fn) => { const at = text.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`); assert.ok(at >= 0, fn); return text.slice(at, at + 1 + text.slice(at + 1).search(/\n(?:CREATE|REVOKE|DROP) /)); };
-    const redo = sql('0642_music_video_redo.sql'), join36 = sql('0636_music_video_join.sql'), now = sql('0643_music_video_api.sql');
+    const redo = sql('0643_music_video_redo.sql'), join36 = sql('0636_music_video_join.sql'), now = sql('0644_music_video_api.sql');
     const source = body(redo, 'private.music_video_redo_source').match(/RETURN '([A-Z_]+)'/g).map((m) => m.slice(8, -1));
     for (const [name, text, extra] of [
         ['quote', body(redo, 'private.music_video_make_quote'), []],

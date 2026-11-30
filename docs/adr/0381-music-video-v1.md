@@ -191,7 +191,7 @@ Cancellation audit: `get_user_job_cancel` and `cancel_user_job` require a fal or
 
 ## Amendment: explicit redo and shared-shot lifecycle (2026-11-30)
 
-Slice 4 adds database-only redo in `0642_music_video_redo.sql`. A settled source
+Slice 4 adds database-only redo in `0643_music_video_redo.sql`. A settled source
 can quote selected replacement ordinals and one new join. A successful disliked
 shot stays charged; a refunded shot must be replaced; a failed join can reuse all
 shots. Reuse requires an owned, undeleted STORED job with exactly one unheld asset,
@@ -256,7 +256,7 @@ uses that same array. This slice adds no routes, UI, flags, configuration or
 supplier calls. Each earlier music-video suite reapplies every migration after
 0636 following its historical replay, and asserts that submit and join-source
 bodies use the redo definitions before behavioural tests. The new suite applies
-0642 twice and covers billing, reuse, cancellation, deletion races, manual-editor
+0643 twice and covers billing, reuse, cancellation, deletion races, manual-editor
 lock isolation, erasure, privileges and reconciliation on real Postgres.
 
 Two limits of redo are deliberate. Deleting a shot blanks its prompt and the look
@@ -265,7 +265,7 @@ its own look. A redo that buys no shot still needs the shot model to be on sale.
 
 ## Amendment: API, text screening and one notification (2026-11-30)
 
-Slice 5 adds seven routes under `/api/v1/music/videos` and `0643_music_video_api.sql`. No UI, configuration or
+Slice 5 adds seven routes under `/api/v1/music/videos` and `0644_music_video_api.sql`. No UI, configuration or
 activation. `musicVideo` in `APP_RUNTIME_FLAGS` gates song, quote, redo quote and submit with 404
 `music_video_unavailable` before the body is read. List, detail and cancel stay open, so paid work is always
 reachable, and the shot and join cron work is not tied to the flag.
