@@ -36,7 +36,7 @@ describe('paywall UI wiring', () => {
         const credits = source('src/app/(app)/credits.tsx');
         expect(credits).toContain('offerings?.all.generation');
         expect(credits).toContain('offerings?.all.credits');
-        expect(credits).toContain('webParityPacks(toDisplayPackages(packPackages))');
+        expect(credits).toContain('webParityPacks(toDisplayPackages(packPackages, packCatalog))');
         expect(credits).toContain('renewalTerms(');
         expect(credits).toContain("runPurchase({ kind: 'restore' })");
         expect(source('src/billing/storePurchaseStore.ts')).toContain('deps.billing.restore()');

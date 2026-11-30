@@ -1,6 +1,8 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "Цена изменилась. Проверьте новую цену и отправьте снова. Кредиты не списаны.",
+  "create.firstRun.makeTitle": "Что вы хотите создать?",
   "explore.templateTotalWithCrun": "{previews} шаблонов",
   "templates.kind.crun": "Шаблоны",
   "crunTemplates.providerLabel": "Библиотека шаблонов",
@@ -3199,7 +3201,7 @@ export default {
   "helpGuides.content.credits.l2": "Политика возвратов",
   "helpGuides.content.credits.s1.body": "Изображения, видео, аудио и речь тратят одни и те же кредиты. Цена каждой модели видна до генерации.",
   "helpGuides.content.credits.s1.title": "Один баланс на всё",
-  "helpGuides.content.credits.s2.body": "Сначала тратятся 10 кредитов за регистрацию; если не использовать, они сгорают через 90 дней после начисления.",
+  "helpGuides.content.credits.s2.body": "Сначала тратятся 50 кредитов за регистрацию; если не использовать, они сгорают через 90 дней после начисления.",
   "helpGuides.content.credits.s2.title": "Бесплатные кредиты",
   "helpGuides.content.credits.s3.body": "Пакеты кредитов покупаются на странице Credits через Stripe. Купленные кредиты не сгорают.",
   "helpGuides.content.credits.s3.title": "Покупка кредитов",
@@ -3211,7 +3213,7 @@ export default {
   "helpGuides.content.credits.title": "Как работают кредиты и возвраты",
   "helpGuides.content.first-generation.l1": "Откройте студию",
   "helpGuides.content.first-generation.l2": "Все цены",
-  "helpGuides.content.first-generation.s1.body": "Перейдите в раздел «Создать». Сначала войдите или создайте аккаунт; новые аккаунты получают 10 бесплатных кредитов после подтверждения почты.",
+  "helpGuides.content.first-generation.s1.body": "Перейдите в раздел «Создать». Сначала войдите или создайте аккаунт; новые аккаунты получают 50 бесплатных кредитов после подтверждения почты.",
   "helpGuides.content.first-generation.s1.title": "Откройте студию",
   "helpGuides.content.first-generation.s2.body": "В списке справа показаны все модели с ценой в кредитах. Модели для изображений, видео и аудио тратят кредиты с одного баланса.",
   "helpGuides.content.first-generation.s2.title": "Выберите модель",

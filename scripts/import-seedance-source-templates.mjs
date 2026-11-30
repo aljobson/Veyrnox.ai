@@ -33,7 +33,7 @@ const HIGGS_PAGE_RECORDS = 80;
 const HIGGS_TARGET = 79;
 const TOTAL_TARGET = SINTX_TARGET + HIGGS_TARGET;
 const RUNNABLE_MODEL = 'Seedance 2.0 Fast';
-const RUNNABLE_CREDITS = 19;
+const RUNNABLE_CREDITS = 101;
 
 // Classify input guidance, not source-model provenance. A starting frame and
 // character reference are pictures too, even without the word "image".
@@ -51,7 +51,7 @@ export function fitSeedanceTemplate(template) {
   return {
     ...template,
     model: rule === 'R1' ? 'Kling 3.0 · I2V' : RUNNABLE_MODEL,
-    credits: rule === 'R1' ? 32 : RUNNABLE_CREDITS,
+    credits: rule === 'R1' ? 135 : RUNNABLE_CREDITS,
     durationSeconds,
     ...(['R2', 'R4'].includes(rule) ? { needs: null, needsKey: null, steps: [
       'Use this template to load its prompt and settings in the studio.',

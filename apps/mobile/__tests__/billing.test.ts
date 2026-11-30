@@ -1,10 +1,15 @@
-import { creditsFor, hasRetiredGenerationPackages, isRetiredGenerationProduct, generationCatalogId, generationPlanFor, intervalFor, isPaidSubscriptionProduct, isWebParityPack, parseGenerationCatalog, renewalTerms, stayDiscountFor, toDisplayPackages, waitForBalanceChange, webParityPacks, type RcPackage } from '../src/lib/billing';
+import { creditsFor, hasRetiredGenerationPackages, isRetiredGenerationProduct, generationCatalogId, generationPlanFor, intervalFor, isPaidSubscriptionProduct, isWebParityPack, parsePackCatalog, parseGenerationCatalog, renewalTerms, stayDiscountFor, toDisplayPackages, waitForBalanceChange, webParityPacks, type RcPackage } from '../src/lib/billing';
 
+const catalog = [156, 392, 1177].map((id, i) => ({ store_product_id: `ai.veyrnox.credits.${id}`, credits: [1050, 2620, 7870][i] }));
 const pkg = (id: string, product: string, price = '$1.00'): RcPackage => ({ identifier: id, product: { identifier: product, title: product, priceString: price } });
 
 describe('billing helpers', () => {
-    test('reads credits and intervals from product ids', () => {
-        expect(creditsFor('ai.veyrnox.credits.1200')).toBe(1200);
+    test('reads credit counts from the server and intervals from product ids', () => {
+        expect(creditsFor('ai.veyrnox.credits.156', catalog)).toBe(1050);
+        expect(creditsFor('ai.veyrnox.credits.156', [{ store_product_id: 'ai.veyrnox.credits.156', credits: 156 }])).toBe(156);
+        expect(creditsFor('ai.veyrnox.credits.156')).toBeNull();
+        expect(creditsFor('ai.veyrnox.credits.1200', catalog)).toBeNull();
+        expect(parsePackCatalog({ packs: [...catalog, null, { store_product_id: 'bad', credits: -1 }] })).toEqual(catalog);
         expect(creditsFor('ai.veyrnox.credits.x')).toBeNull();
         expect(creditsFor('com.other.credits.100')).toBeNull();
         expect(intervalFor('ai.veyrnox.publish.annual')).toBe('year');
@@ -34,17 +39,17 @@ describe('billing helpers', () => {
     test('lists known packs in order and drops anything else', () => {
         const list = toDisplayPackages([
             pkg('c4', 'ai.veyrnox.credits.1177'), pkg('c3', 'ai.veyrnox.credits.3000'), pkg('c1', 'ai.veyrnox.credits.156'), pkg('x', 'ai.wallet.sub'), pkg('c2', 'ai.veyrnox.credits.392'), pkg('old', 'ai.veyrnox.credits.100'),
-        ]);
-        expect(list.map((p) => p.credits)).toEqual([100, 156, 392, 1177, 3000]);
-        expect(list.filter(isWebParityPack).map((p) => p.credits)).toEqual([156, 392, 1177]);
+        ], catalog);
+        expect(list.map((p) => p.credits)).toEqual([1050, 2620, 7870]);
+        expect(list.filter(isWebParityPack).map((p) => p.credits)).toEqual([1050, 2620, 7870]);
     });
 
-    test('web-parity packs follow ADR-0343 and hide the retired sizes', () => {
-        const sizes = (ids: number[]) => toDisplayPackages(ids.map((n) => pkg(`p${n}`, `ai.veyrnox.credits.${n}`)));
+    test('packs follow the active server catalog and hide retired products', () => {
+        const sizes = (ids: number[]) => toDisplayPackages(ids.map((n) => pkg(`p${n}`, `ai.veyrnox.credits.${n}`)), catalog);
         expect(webParityPacks(sizes([209, 523, 1571]))).toEqual([]);
-        expect(webParityPacks(sizes([156, 392, 1177])).map((p) => p.credits)).toEqual([156, 392, 1177]);
-        expect(webParityPacks(sizes([209, 156, 523, 392, 1571, 1177])).map((p) => p.credits)).toEqual([156, 392, 1177]);
-        expect(webParityPacks(sizes([156, 523])).map((p) => p.credits)).toEqual([156]);
+        expect(webParityPacks(sizes([156, 392, 1177])).map((p) => p.credits)).toEqual([1050, 2620, 7870]);
+        expect(webParityPacks(sizes([209, 156, 523, 392, 1571, 1177])).map((p) => p.credits)).toEqual([1050, 2620, 7870]);
+        expect(webParityPacks(sizes([156, 523])).map((p) => p.credits)).toEqual([1050]);
         expect(webParityPacks([])).toEqual([]);
         const subs = toDisplayPackages([pkg('a', 'ai.veyrnox.publish.annual'), pkg('w', 'ai.veyrnox.publish.weekly'), pkg('m', 'ai.veyrnox.publish.monthly')]);
         expect(subs.map((p) => p.interval)).toEqual(['week', 'month', 'year']);

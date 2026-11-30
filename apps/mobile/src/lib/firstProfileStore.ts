@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { appStorage } from './appCache';
 import type { ApiClient, ClientTask } from './api';
-import { FIRST_ONBOARDING_SLOT, FIRST_PROFILE_SLOT, defaultAspectFor, parseFirstOnboarding, parseFirstProfile, serializeFirstOnboarding, serializeFirstProfile, type FirstAnswers, type FirstOnboarding, type FirstProfile, type StoredDestination, type StoredRole } from './firstProfile';
+import { FIRST_ONBOARDING_SLOT, FIRST_PROFILE_SLOT, defaultAspectFor, parseFirstOnboarding, parseFirstProfile, readRemoteFirstProfile, serializeFirstOnboarding, serializeFirstProfile, type FirstAnswers, type FirstOnboarding, type FirstProfile, type StoredDestination, type StoredRole } from './firstProfile';
 import { readFirstGoal, writeFirstGoal } from './firstGoalStore';
 import { fetchRemoteFirstAnswers, pushFirstOnboarding } from './firstProfileSync';
 import type { StoredFirstGoal } from './firstGoal';
@@ -48,7 +48,7 @@ export function writeFirstOnboarding(owner: string, state: FirstOnboarding, task
 
 let onboardingReplays: Promise<FirstOnboarding | null> = Promise.resolve(null);
 const samePendingIntent = (left: FirstOnboarding | null, right: FirstOnboarding): boolean =>
-    (['goal', 'destination', 'role', 'currentStep', 'completeRequested'] as const)
+    (['version', 'goal', 'destination', 'role', 'currentStep', 'completeRequested'] as const)
         .every(key => (left?.[key] ?? null) === (right[key] ?? null));
 
 // The write queue closes the read/write race with a newer answer: an older network acknowledgement may settle only
@@ -77,6 +77,23 @@ export function replayFirstOnboarding(api: Pick<ApiClient, 'request'>, task: Cli
         const latest = await readFirstOnboarding(task.user);
         if (!task.current()) return null;
         const desired = latest?.pending ? latest : state;
+        if (desired.version === 0) {
+            let response: unknown = null;
+            let succeeded = false;
+            try {
+                response = await api.request('/api/v1/first-goal', {
+                    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ goal: desired.goal }),
+                }, { task, owner: task.user, timeoutMs: 5000 });
+                succeeded = true;
+            } catch { /* keep the completed local answer pending */ }
+            if (!task.current()) return null;
+            const profile = readRemoteFirstProfile(response);
+            const settled: FirstOnboarding = { ...desired,
+                role: profile.kind === 'profile' ? profile.role ?? desired.role : desired.role,
+                destination: profile.kind === 'profile' ? profile.destination ?? desired.destination : desired.destination,
+                pending: !succeeded };
+            return writeReplayResult(task.user, settled, desired, task);
+        }
         let failed = false;
         for (const step of ['goal', 'destination', 'role'] as const) {
             const answer = desired[step];
@@ -116,9 +133,15 @@ export async function loadFirstOnboarding(api: Pick<ApiClient, 'request'>, task:
     const remote = await fetchRemoteFirstAnswers(api, task, task.user);
     if (!task.current()) return null;
     if (remote.kind === 'answers' && remote.version !== undefined && remote.completed !== undefined) {
-        if (local?.pending && !remote.completed) {
-            void replayFirstOnboarding(api, task, local);
-            return local;
+        // An account that already has a goal wins over a one-question answer this phone has not managed to send.
+        const superseded = local?.version === 0 && remote.goal !== null;
+        if (local?.pending && !remote.completed && !superseded) {
+            // An answer given while the account could not be read carries no personalisation yet: take the account's.
+            const known = local.version === 0 ? { ...local, role: local.role ?? remote.role, destination: local.destination ?? remote.destination } : local;
+            if (known !== local) await writeFirstOnboarding(task.user, known, task);
+            if (!task.current()) return null;
+            void replayFirstOnboarding(api, task, known);
+            return known;
         }
         const state: FirstOnboarding = { goal: remote.goal, role: remote.role, destination: remote.destination,
             version: remote.version, currentStep: remote.currentStep ?? null, completed: remote.completed };
@@ -128,18 +151,22 @@ export async function loadFirstOnboarding(api: Pick<ApiClient, 'request'>, task:
         await writeFirstProfile({ role: remote.role, destination: remote.destination });
         return task.current() ? state : null;
     }
-    if (local?.pending) void replayFirstOnboarding(api, task, local);
+    if (local?.pending && local.version !== 0) void replayFirstOnboarding(api, task, local);
     return local;
 }
 
 // Goal, role and destination as this person has them: the account's words when the server can be asked (including "none
 // yet", so another account's copy on this phone never answers for this one), otherwise this phone's own copy.
-export async function loadFirstAnswers(api: Pick<ApiClient, 'request'>): Promise<FirstAnswers> {
+export async function loadFirstAnswers(api: Pick<ApiClient, 'request'>, owner?: string | null): Promise<FirstAnswers> {
     const remote = await fetchRemoteFirstAnswers(api);
     if (remote.kind === 'answers') {
         if (remote.goal) void writeFirstGoal(remote.goal as StoredFirstGoal);
         await writeFirstProfile({ role: remote.role, destination: remote.destination });
         return { goal: remote.goal, role: remote.role, destination: remote.destination };
+    }
+    if (owner) {
+        const own = await readFirstOnboarding(owner);
+        return { goal: own?.goal ?? null, role: own?.role ?? null, destination: own?.destination ?? null };
     }
     const [goal, profile] = await Promise.all([readFirstGoal(), readFirstProfile()]);
     return { goal, ...profile };
@@ -147,3 +174,9 @@ export async function loadFirstAnswers(api: Pick<ApiClient, 'request'>): Promise
 
 // Where the person said it will go, as the ratio Create opens in (9:16 for TikTok and Reels, 16:9 for YouTube), or null.
 export const readDestinationAspect = (): Promise<string | null> => readFirstProfile().then((p) => defaultAspectFor(p.destination)).catch(() => null);
+
+export async function readAccountDestinationAspect(api: Pick<ApiClient, 'request'>, task: ClientTask): Promise<string | null> {
+    const local = task.user ? await readFirstOnboarding(task.user) : null;
+    const profile = local ?? await loadFirstOnboarding(api, task);
+    return task.current() ? defaultAspectFor(profile?.destination) : null;
+}

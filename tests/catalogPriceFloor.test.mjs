@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { creditsForFloor, marginAt, MARGIN_FLOOR } from '../scripts/lib/fal-price-check.mjs';
+import { creditsForFloor, marginAt, MARGIN_FLOOR } from './helpers/historicalCreditFloor.mjs';
 
 // ADR-0037 amendment 2 (migration 0366). A catalog row may carry at most
 // $0.01796 of provider cost per credit: after an 8% + $0.30 fee a credit sold

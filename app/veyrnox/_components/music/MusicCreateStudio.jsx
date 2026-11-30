@@ -18,7 +18,7 @@ import { buildMusicDirection, EMPTY_MUSIC_DIRECTION, MusicAdvancedDirectionField
 export function MusicCreateStudio({ serverMode = false, sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   return (
     <>
-      <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-6">
+      <div className="mx-auto max-w-7xl px-4 pt-2 sm:px-6 sm:pt-6">
         <MusicCreationTypeNav active="track" />
       </div>
       {serverMode

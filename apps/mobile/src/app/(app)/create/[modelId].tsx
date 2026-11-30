@@ -1,3 +1,4 @@
+import { readAccountDestinationAspect } from '../../../lib/firstProfileStore';
 import { useOwnerProofCreate } from '../../../lib/useOwnerProofCreate'; import { SmartCutShapeHint, SmartCutShapeSession } from '../../../components/create/SmartCutShapeHint';
 import { useTemplateContract } from '../../../lib/useTemplateContract'; import { internalModelId } from '../../../lib/publicModelIds';
 import { phonePhotoHints } from '../../../lib/templatePhotoHintText'; import { templatePhotosUnavailable, templateRouteContract, templateBoundPrompt, fidelityBlocked, fidelityTemplateId } from '../../../lib/templateFidelity';
@@ -43,7 +44,7 @@ import { TemplateBanner } from '../../../components/TemplateBanner';
 import { DEFAULT_CINEMA, buildCinemaPrompt, type Cinema } from '../../../lib/cinemaCamera';
 import { recoverCreateDraft } from '../../../lib/recoverCreateDraft';
 import { useCreateDraftPersistence } from '../../../lib/useCreateDraftPersistence';
-import { captureSignupDecision, retireSignupDraft } from '../../../lib/signupDraft';
+import { firstRunEnabled, captureSignupDecision, retireSignupDraft } from '../../../lib/signupDraft';
 import { clearDraft, connectDraftAccount } from '../../../lib/createDraftStore';
 import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, hasAnyOption, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
 import { loadVibe } from '../../../lib/creatorProfileStore';
@@ -73,6 +74,7 @@ export default function CreateWithModel() {
     const handedSources = useMemo(() => readCreativeSourceHandoff(typeof sourceHandoff === 'string' ? sourceHandoff : undefined, typeof recipe === 'string' ? recipe : undefined, modelId), [modelId, recipe, sourceHandoff]);
     const { api, generation: accountEpoch, beginSessionTask } = useAuth();
     const router = useRouter();
+    const profileEpoch = firstRunEnabled() ? accountEpoch : 0;
     const sceneServices = useRef({ api, router, beginSessionTask });
     const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
     useEffect(() => { sceneServices.current = { api, router, beginSessionTask }; }, [api, router, beginSessionTask]);
@@ -116,7 +118,7 @@ export default function CreateWithModel() {
     const pending = useRef(createGenerationSubmit());
     const { unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, flushDraft } = useCreateDraftPersistence({ model, prompt, duration, opts, cameraOn, cinema, characterOn, character }, sceneServices);
     useEffect(() => {
-        const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); unsaved.current = null; draftReady.current = false; };
+        const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); if (firstRunEnabled()) setOpts(value => ({ ...value, aspect: null })); unsaved.current = null; draftReady.current = false; };
         const unsubscribe = subscribeCacheUser(clear);
         return () => { unsubscribe(); batch.current++; balanceSeq.current++; };
     }, [draftReady, unsaved]);
@@ -171,7 +173,7 @@ export default function CreateWithModel() {
                 // A template that has a shape of its own opens in the model's nearest one; otherwise the usual default.
                 const guidedAspect = handedSources?.aspect;
                 const handedAspect = nearestAspect(parseRatio(presetAspect), o.aspects);
-                const aspect = handedAspect ?? (guidedAspect && o.aspects.includes(guidedAspect) ? guidedAspect : null) ?? nearestAspect(template?.ratio ?? null, o.aspects) ?? nearestAspect(parseRatio(await readDestinationAspect()), o.aspects) /* where it will go (ADR-0339) */ ?? defaultAspect(o.aspects, vibe?.answers ?? null);
+                const aspect = handedAspect ?? (guidedAspect && o.aspects.includes(guidedAspect) ? guidedAspect : null) ?? nearestAspect(template?.ratio ?? null, o.aspects) ?? nearestAspect(parseRatio(await (firstRunEnabled() ? readAccountDestinationAspect(sceneServices.current.api, session) : readDestinationAspect())), o.aspects) /* where it will go (ADR-0339) */ ?? defaultAspect(o.aspects, vibe?.answers ?? null);
                 if (!valid()) return;
                 const base: OptionValues = { aspect, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' };
                 // Defaults and handoff intent still apply when typing has cancelled ordinary draft recovery.
@@ -212,7 +214,7 @@ export default function CreateWithModel() {
             })
             .catch(() => { if (valid()) setError(t(swap !== undefined ? 'form.modelGone' : 'form.modelLoad')); });
         return () => { live = false; };
-    }, [swap, modelId, presetDuration, presetAspect, handedSources, presetPrompt, template, switched, beginRecovery, finishRecovery, draftReady]);
+    }, [profileEpoch, swap, modelId, presetDuration, presetAspect, handedSources, presetPrompt, template, switched, beginRecovery, finishRecovery, draftReady]);
     // Carried into the form that Attach from device reopens: the words typed so far and the template that started it.
     const attachCarry = useMemo(() => {
         const out: Record<string, string> = {};

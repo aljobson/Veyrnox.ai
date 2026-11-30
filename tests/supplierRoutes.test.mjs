@@ -8,8 +8,8 @@ const route = (o) => ({ id: o.supplier, state: 'active', parity_record: 'p', pro
 const migration = readFileSync(new URL('../packages/db/schema/supabase/0367_supplier_routes_tables.sql', import.meta.url), 'utf8');
 
 test('the cost cap is the same one the catalog trigger uses', () => {
-  assert.equal(COST_CAP_PER_CREDIT, 0.01796);
-  assert.equal(creditsForFloor(0.45), 26);
+  assert.equal(COST_CAP_PER_CREDIT, 0.003245);
+  assert.equal(creditsForFloor(0.45), 139);
 });
 
 test('routes are ordered by priority, at most three, and need a parity record', () => {
@@ -40,12 +40,12 @@ test('an unverified route is last even when it is the cheapest priority', () => 
 test('the floor holds for the dearest active route, unless it carries a waiver', () => {
   const fal = route({ supplier: 'fal', cost_per_unit: 0.56 });
   const kie = route({ supplier: 'kie', cost_per_unit: 0.45 });
-  assert.equal(routeFloor(32, [fal, kie]).ok, true);
-  const tight = routeFloor(26, [fal, kie]);
+  assert.equal(routeFloor(173, [fal, kie]).ok, true);
+  const tight = routeFloor(139, [fal, kie]);
   assert.equal(tight.ok, false);
   assert.deepEqual(tight.breaches, ['fal']);
-  assert.equal(routeFloor(26, [{ ...fal, margin_waiver_note: 'resilience only' }, kie]).ok, true);
-  assert.equal(routeFloor(26, [{ ...fal, state: 'standby' }, kie]).ok, true);
+  assert.equal(routeFloor(139, [{ ...fal, margin_waiver_note: 'resilience only' }, kie]).ok, true);
+  assert.equal(routeFloor(139, [{ ...fal, state: 'standby' }, kie]).ok, true);
 });
 
 test('shadow mode agrees with dispatch when the first route is the offer\'s own', () => {

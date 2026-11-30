@@ -1,6 +1,8 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "가격이 변경되었습니다. 새 가격을 확인한 뒤 다시 보내세요. 크레딧은 사용되지 않았습니다.",
+  "create.firstRun.makeTitle": "무엇을 만들고 싶으세요?",
   "explore.templateTotalWithCrun": "템플릿 {previews}개",
   "templates.kind.crun": "템플릿",
   "crunTemplates.providerLabel": "템플릿 라이브러리",
@@ -3025,7 +3027,7 @@ export default {
   "helpGuides.content.credits.l2": "환불 정책",
   "helpGuides.content.credits.s1.body": "이미지, 영상, 오디오, 음성 모두 같은 크레딧을 써요. 모든 모델은 생성하기 전에 가격을 보여 줘요.",
   "helpGuides.content.credits.s1.title": "모든 것에 잔액 하나",
-  "helpGuides.content.credits.s2.body": "가입 시 받는 크레딧 10개가 먼저 사용되고, 쓰지 않으면 지급 후 90일이 지나 만료돼요.",
+  "helpGuides.content.credits.s2.body": "가입 시 받는 크레딧 50개가 먼저 사용되고, 쓰지 않으면 지급 후 90일이 지나 만료돼요.",
   "helpGuides.content.credits.s2.title": "무료 크레딧",
   "helpGuides.content.credits.s3.body": "크레딧 팩은 Credits 페이지에서 Stripe로 결제해 구매해요. 구매한 크레딧은 만료되지 않아요.",
   "helpGuides.content.credits.s3.title": "크레딧 구매",
@@ -3037,7 +3039,7 @@ export default {
   "helpGuides.content.credits.title": "크레딧과 환불 방식",
   "helpGuides.content.first-generation.l1": "스튜디오 열기",
   "helpGuides.content.first-generation.l2": "모든 가격 보기",
-  "helpGuides.content.first-generation.s1.body": "만들기로 이동하세요. 먼저 로그인 하거나 계정을 만드세요. 새 계정은 이메일을 확인하면 무료 크레딧 10개를 한 번 받아요.",
+  "helpGuides.content.first-generation.s1.body": "만들기로 이동하세요. 먼저 로그인 하거나 계정을 만드세요. 새 계정은 이메일을 확인하면 무료 크레딧 50개를 한 번 받아요.",
   "helpGuides.content.first-generation.s1.title": "스튜디오 열기",
   "helpGuides.content.first-generation.s2.body": "오른쪽 목록에 모든 모델이 크레딧 가격과 함께 보여요. 이미지, 영상, 오디오 모델 모두 같은 잔액에서 차감돼요.",
   "helpGuides.content.first-generation.s2.title": "모델 고르기",

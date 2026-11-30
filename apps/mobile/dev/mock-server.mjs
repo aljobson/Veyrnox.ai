@@ -45,7 +45,7 @@ const MUSIC_ENTITLEMENTS = Object.freeze({
             style_weight: { min: 0, max: 1 }, weirdness: { min: 0, max: 1 },
         },
         counters: { prompt: { max: 500 }, title: { max: 80 }, lyrics: { max: 5000 }, styles: { max: 1000 }, exclude_styles: { max: 1000 } },
-        credits_per_candidate: 4, total_credits: 4, instrumental_only: false, requires_paid_plan: false, available: true,
+        credits_per_candidate: 18, total_credits: 18, instrumental_only: false, requires_paid_plan: false, available: true,
     }],
     custom_drafts: { available: true, autosave: true, generation_supported: true, lyrics_max: 5000, styles_max: 1000, title_max: 80, provider_contract: 'crun-suno-v1' },
     features: { albums: false, inspiration: false, studioChat: false, dailyChallenge: false, persistentQueue: false },
@@ -86,10 +86,10 @@ const state = {
     personas: [{ id: randomUUID(), name: 'Editor', instructions: 'Be concise. Tighten every sentence and keep the brand voice.', model_id: 'claude-sonnet', thinking: false, web: false }],
     folders: [{ id: randomUUID(), name: 'Launch' }],
     jobs: [
-        { id: '77777777-7777-4777-8777-777777777771', model_id: 'ace-step-loop', credits: 3, created: Date.now() - 20_000, label: 'Midnight Keys', kind: 'text-to-audio' },
-        { id: '77777777-7777-4777-8777-777777777772', model_id: 'ace-step-loop', credits: 3, created: Date.now() - 20_000, label: 'Neon Guitar', kind: 'text-to-audio' },
-        { id: '99999999-9999-4999-8999-999999999991', model_id: 'nano-banana', credits: 4, created: Date.now() - 20_000, label: 'A glossy product portrait in soft studio light', kind: 'text-to-image' },
-        { id: '99999999-9999-4999-8999-999999999992', model_id: 'kling-3', credits: 9, created: Date.now() - 20_000, label: 'A cinematic product reveal with a slow camera move', kind: 'text-to-video' },
+        { id: '77777777-7777-4777-8777-777777777771', model_id: 'ace-step-loop', credits: 12, created: Date.now() - 20_000, label: 'Midnight Keys', kind: 'text-to-audio' },
+        { id: '77777777-7777-4777-8777-777777777772', model_id: 'ace-step-loop', credits: 12, created: Date.now() - 20_000, label: 'Neon Guitar', kind: 'text-to-audio' },
+        { id: '99999999-9999-4999-8999-999999999991', model_id: 'nano-banana', credits: 5, created: Date.now() - 20_000, label: 'A glossy product portrait in soft studio light', kind: 'text-to-image' },
+        { id: '99999999-9999-4999-8999-999999999992', model_id: 'kling-3', credits: 135, created: Date.now() - 20_000, label: 'A cinematic product reveal with a slow camera move', kind: 'text-to-video' },
     ],
     agentPlans: new Map(),
     socialPlan: process.env.MOCK_SOCIAL_PLAN === 'free' ? 'free' : 'publish',
@@ -175,14 +175,14 @@ function ensureClip() {
 }
 
 const CATALOG = [
-    { id: 'video-agent', name: 'Video Agent', modality: 'brief-to-video', credits: 165, gated: false, durations: [], capabilities: { inputs: { brief: { type: 'string' } }, media: {} } },
-    { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 4, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'seedream-4', name: 'Seedream 4', modality: 'text-to-image', credits: 3, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'veo-fast', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 12, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'kling-3', name: 'Kling 3', modality: 'text-to-video', credits: 9, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
+    { id: 'video-agent', name: 'Video Agent', modality: 'brief-to-video', credits: 841, gated: false, durations: [], capabilities: { inputs: { brief: { type: 'string' } }, media: {} } },
+    { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 5, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
+    { id: 'seedream-4', name: 'Seedream 4', modality: 'text-to-image', credits: 5, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
+    { id: 'veo-fast', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 45, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
+    { id: 'kling-3', name: 'Kling 3', modality: 'text-to-video', credits: 135, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
     { id: 'sfx-v2', name: 'ElevenLabs Sound Effects', modality: 'text-to-audio', credits: 2, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'nano-banana-pro-edit-grsai', name: 'Veyrnox Image Edit', modality: 'image-to-image', credits: 2, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { required: true, label: 'Image' } } } },
-    { id: 'kling-avatar-v2', name: 'Veyrnox Avatar', modality: 'image-to-video', credits: 32, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { required: true, label: 'Image' }, audio: { required: true, label: 'Audio', maxSeconds: 10 } } } },
+    { id: 'nano-banana-pro-edit-grsai', name: 'Veyrnox Image Edit', modality: 'image-to-image', credits: 9, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { required: true, label: 'Image' } } } },
+    { id: 'kling-avatar-v2', name: 'Veyrnox Avatar', modality: 'image-to-video', credits: 98, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { required: true, label: 'Image' }, audio: { required: true, label: 'Audio', maxSeconds: 10 } } } },
     { id: 'latentsync', name: 'Veyrnox Lip Sync', modality: 'video-to-video', credits: 12, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { video: { required: true, label: 'Video', maxSeconds: 40 }, audio: { required: true, label: 'Audio', maxSeconds: 40 } } } },
     { id: 'inworld-tts', name: 'Veyrnox Speech', modality: 'text-to-speech', credits: 2, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
     { id: 'zonos2-voice-clone', name: 'Veyrnox Voice Clone', modality: 'text-to-speech', credits: 2, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { audio: { required: true, label: 'Audio' } } } },
@@ -685,17 +685,17 @@ createServer(async (req, res) => {
     if (path === '/api/presets')
         return send(res, 200, {
             presets: [
-                { id: 'mock-hero', title: 'Studio Product Shot', category: 'PRODUCTS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A glossy product on black acrylic, soft rim light, 4k.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-orbit', title: 'Orbit Reveal', category: 'PRODUCTS', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A smooth 360-degree orbit around the product, cinematic lighting.', needs: null, durationSeconds: 10, credits: 18, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-lookbook', title: 'Lookbook Spread', category: 'FASHION', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A fashion lookbook spread, warm studio light.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-runway', title: 'Runway Walk', category: 'FASHION', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A model walks a runway, slow motion.', needs: null, durationSeconds: 5, credits: 12, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-neon', title: 'Neon Portrait', category: 'PORTRAITS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A neon-lit portrait at night.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-drone', title: 'Drone Sunrise', category: 'CINEMATIC', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A drone rises over a misty valley at sunrise.', needs: null, durationSeconds: 8, credits: 15, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-sneaker', title: 'Sneaker Drop', category: 'PRODUCTS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A sneaker floating over a pastel gradient.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-latte', title: 'Latte Pour', category: 'FOOD', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'Milk poured into espresso, macro shot.', needs: null, durationSeconds: 5, credits: 12, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-poster', title: 'Event Poster', category: 'DESIGN', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A bold event poster, big type.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-copy-only', title: 'Copy Only Dance', category: 'CINEMATIC', modelId: 'kling-3', modelName: 'Kling 3', modality: 'image-to-video', prompt: 'Image 1 dances with Image 2.', promptOrigin: 'community-source-exact', sourcePrompt: 'Image 1 dances with Image 2.', sourcePromptOrigin: 'community-source-exact', sourcePromptStatus: 'exact', sourcePromptRunnable: false, sourcePromptIssues: ['more-than-one-reference-image', 'source-input-contract-not-wired'], needs: null, durationSeconds: 5, credits: 12, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-gated', title: 'Hidden Gated One', category: 'CINEMATIC', modelId: 'veo-fast', modelName: 'Veo', modality: 'text-to-video', prompt: 'x', needs: null, durationSeconds: 5, credits: 12, gated: true, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-hero', title: 'Studio Product Shot', category: 'PRODUCTS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A glossy product on black acrylic, soft rim light, 4k.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-orbit', title: 'Orbit Reveal', category: 'PRODUCTS', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A smooth 360-degree orbit around the product, cinematic lighting.', needs: null, durationSeconds: 10, credits: 135, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-lookbook', title: 'Lookbook Spread', category: 'FASHION', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A fashion lookbook spread, warm studio light.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-runway', title: 'Runway Walk', category: 'FASHION', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A model walks a runway, slow motion.', needs: null, durationSeconds: 5, credits: 135, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-neon', title: 'Neon Portrait', category: 'PORTRAITS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A neon-lit portrait at night.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-drone', title: 'Drone Sunrise', category: 'CINEMATIC', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A drone rises over a misty valley at sunrise.', needs: null, durationSeconds: 8, credits: 135, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-sneaker', title: 'Sneaker Drop', category: 'PRODUCTS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A sneaker floating over a pastel gradient.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-latte', title: 'Latte Pour', category: 'FOOD', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'Milk poured into espresso, macro shot.', needs: null, durationSeconds: 5, credits: 135, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-poster', title: 'Event Poster', category: 'DESIGN', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A bold event poster, big type.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-copy-only', title: 'Copy Only Dance', category: 'CINEMATIC', modelId: 'kling-3', modelName: 'Kling 3', modality: 'image-to-video', prompt: 'Image 1 dances with Image 2.', promptOrigin: 'community-source-exact', sourcePrompt: 'Image 1 dances with Image 2.', sourcePromptOrigin: 'community-source-exact', sourcePromptStatus: 'exact', sourcePromptRunnable: false, sourcePromptIssues: ['more-than-one-reference-image', 'source-input-contract-not-wired'], needs: null, durationSeconds: 5, credits: 135, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-gated', title: 'Hidden Gated One', category: 'CINEMATIC', modelId: 'veo-fast', modelName: 'Veo', modality: 'text-to-video', prompt: 'x', needs: null, durationSeconds: 5, credits: 45, gated: true, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
             ],
         });
 
@@ -718,6 +718,11 @@ createServer(async (req, res) => {
         const result = mockWins(req.method, process.env.YOUR_WINS_ENABLED === 'true');
         return send(res, result.status, result.body);
     }
+    if (path === '/api/credit-packs') return send(res, 200, { packs: [
+        { id: 'ios-156', store_product_id: 'ai.veyrnox.credits.156', credits: 1050, price_usd_cents: 999 },
+        { id: 'ios-392', store_product_id: 'ai.veyrnox.credits.392', credits: 2620, price_usd_cents: 2499 },
+        { id: 'ios-1177', store_product_id: 'ai.veyrnox.credits.1177', credits: 7870, price_usd_cents: 7499 },
+    ] });
     if (path === '/api/v1/checkin') {
         const result = mockCheckin(req.method, req.headers.authorization || 'dev', state, process.env.CHECKIN_ENABLED === 'true');
         return send(res, result.status, result.body);
@@ -984,6 +989,7 @@ createServer(async (req, res) => {
         const price = model.credits_per_reply + (chosen.thinking ? model.options.thinking.extra_credits : 0) + (chosen.web ? model.options.web.extra_credits : 0) + (Array.isArray(body.attachments) && body.attachments.length ? (model.options.images?.extra_credits ?? 0) : 0);
         res.writeHead(200, { 'content-type': 'text/event-stream' });
         const ev = (e, d) => res.write(`event: ${e}\ndata: ${JSON.stringify(d)}\n\n`);
+        if (body.max_charge_credits !== undefined && price > body.max_charge_credits) return send(res, 409, { error: 'price_changed', expected_credits: price, max_charge_credits: body.max_charge_credits });
         state.balance -= price;
         ev('start', { job_id: randomUUID(), credits: price, balance_after: state.balance });
         let i = 0;
@@ -1008,7 +1014,7 @@ createServer(async (req, res) => {
         if (narration.length > 300 || /[\u0000-\u001F\u007F-\u009F]/.test(narration)) return send(res, 400, { error: 'inputs_invalid:narration_text' });
         const planId = `mock-agent-plan-${randomUUID()}`;
         const idempotencyKey = `agent_${randomUUID()}`;
-        const plan = { brief, narration, aspect, credits: 165, idempotencyKey, expiresAt: Math.floor(Date.now() / 1000) + 1800 };
+        const plan = { brief, narration, aspect, credits: 841, idempotencyKey, expiresAt: Math.floor(Date.now() / 1000) + 1800 };
         state.agentPlans.set(planId, plan);
         return send(res, 200, {
             plan_id: planId,
@@ -1051,6 +1057,7 @@ createServer(async (req, res) => {
         const credits = 3 * Math.ceil(total / 10) + (body.inputs?.captions ? 4 : 0);
         if (body.confirmed_credits !== credits) return send(res, 409, { error: 'credit_confirmation_mismatch', expected_credits: credits });
         if (state.balance < credits) return send(res, 402, { error: 'insufficient_credits' });
+        if (body.max_charge_credits !== undefined && credits > body.max_charge_credits) return send(res, 409, { error: 'price_changed', expected_credits: credits, max_charge_credits: body.max_charge_credits });
         state.balance -= credits;
         const job = { id: randomUUID(), model_id: 'veo-fast', credits, created: Date.now(), label: `Edit of ${clips.length} clip${clips.length > 1 ? 's' : ''}`, kind: 'text-to-video' };
         state.jobs.unshift(job);
@@ -1064,6 +1071,7 @@ createServer(async (req, res) => {
         const credits = model.credits * Math.ceil(seconds / 5);
         if (body.confirmed_credits !== undefined && body.confirmed_credits !== credits) return send(res, 409, { error: 'credit_confirmation_mismatch', expected_credits: credits });
         if (state.balance < credits) return send(res, 402, { error: 'insufficient_credits' });
+        if (body.max_charge_credits !== undefined && credits > body.max_charge_credits) return send(res, 409, { error: 'price_changed', expected_credits: credits, max_charge_credits: body.max_charge_credits });
         state.balance -= credits;
         const job = { id: randomUUID(), model_id: model.id, credits, created: Date.now(), label: String(body.inputs?.prompt || '').slice(0, 60), kind: model.modality };
         state.jobs.unshift(job);

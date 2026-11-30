@@ -18,6 +18,7 @@ const one = async (sql, args = []) => (await c.query(sql, args)).rows[0];
 const rpc = async (sql, args = []) => (await one(`SELECT ${sql} AS r`, args)).r;
 const key = (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`;
 const end = (days) => new Date(Date.now() + days * 86400000).toISOString();
+const KEPT = 50 + 28; // signup Free Credits plus the granted Pack Credits; neither expires with a cycle
 
 try {
   await c.query('BEGIN');
@@ -51,25 +52,25 @@ try {
     const renewed = await paid(renewalInvoice, renewalEvent, 60);
     assert.equal(renewed.expired, plan.credits - 7, 'old remainder expires rather than rolling over');
     assert.equal(renewed.granted, plan.credits);
-    assert.deepEqual(await balance(), { balance: 38 + plan.credits, subscription_balance: plan.credits });
+    assert.deepEqual(await balance(), { balance: KEPT + plan.credits, subscription_balance: plan.credits });
     assert.equal((await paid(renewalInvoice, renewalEvent, 60)).granted, 0);
     assert.equal((await paid(renewalInvoice, key('evt'), 60)).granted, 0);
 
     assert.equal((await state('past_due', 'invoice.payment_failed')).status, 'past_due');
     const failedInvoice = key('in'), failedEvent = key('evt');
     assert.equal((await paid(failedInvoice, failedEvent, 90, 0)).code, 'INVOICE_NOT_PAID');
-    assert.deepEqual(await balance(), { balance: 38 + plan.credits, subscription_balance: plan.credits },
+    assert.deepEqual(await balance(), { balance: KEPT + plan.credits, subscription_balance: plan.credits },
       'failure does not grant a new cycle or remove a still-paid cycle');
     await rpc('public.expire_subscription_credits($1,500)', [end(61)]);
-    assert.deepEqual(await balance(), { balance: 38, subscription_balance: 0 }, 'no grace credits after the paid end');
-    assert.equal((await rpc('public.read_user_balance($1)', [auth])), 38);
+    assert.deepEqual(await balance(), { balance: KEPT, subscription_balance: 0 }, 'no grace credits after the paid end');
+    assert.equal((await rpc('public.read_user_balance($1)', [auth])), KEPT);
     const repeat = await rpc('public.expire_subscription_credits($1,500)', [end(61)]);
     assert.equal(repeat.expired_credits, 0);
 
     // A genuinely paid retry has a separate Stripe event; the refused event stays refused.
     assert.equal((await paid(failedInvoice, failedEvent, 90)).code, 'INVOICE_NOT_PAID');
     assert.equal((await paid(failedInvoice, key('evt'), 90)).granted, plan.credits);
-    assert.deepEqual(await balance(), { balance: 38 + plan.credits, subscription_balance: plan.credits });
+    assert.deepEqual(await balance(), { balance: KEPT + plan.credits, subscription_balance: plan.credits });
     for (const fn of ['reconcile_balances', 'reconcile_free_credits', 'reconcile_top_ups',
       'reconcile_failed_refunds', 'reconcile_subscription_credits']) {
       assert.deepEqual((await c.query(`SELECT * FROM public.${fn}()`)).rows, [], fn);
