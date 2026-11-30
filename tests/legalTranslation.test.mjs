@@ -55,13 +55,26 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 14 November: product naming (Veyrnox.ai) in privacy, terms and cinema-content bumps their dates.
 // 30 November: chat messages go to third-party AI providers (b085, b086; ADR-0385). No supplier is named, as on 17 November.
 const amendments0317 = {
+  terms: { keys: [], previousDate: '17 November 2026', currentDate: '30 November 2026' },
+  refund: { keys: [], previousDate: '17 November 2026', currentDate: '30 November 2026' },
   privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086'], previousDate: '28 October 2026', currentDate: '30 November 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
 };
 for (const document of LEGAL_DOCUMENTS) {
   test(`${document}: preserves historical English render ${baseline.commit} outside ADR-0317 additions`, async () => {
     const amendment = amendments0317[document];
-    const data = await legalDocument('en', document);
+    let data = await legalDocument('en', document);
+    // ADR-0386 changes only the future signup grant and notice date here.
+    const grantKey = {terms:'b009',refund:'b007'}[document];
+    if (grantKey) {
+      assert.match(data.messages[grantKey], /50 (?:free )?credits/);
+      data = {...data,messages:{...data.messages,[grantKey]:data.messages[grantKey].replace('50','10')}};
+    }
+    // ADR-0386 also raises the monthly referral reward cap stated in the terms.
+    if (document === 'terms') {
+      assert.match(data.messages.b014, /13,400 credits per calendar month/);
+      data = {...data,messages:{...data.messages,b014:data.messages.b014.replace('13,400','2,000')}};
+    }
     const omitAdditions = blocks => blocks.filter(block => !amendment.keys.includes(block.key))
       .map(block => block.children ? { ...block, children: omitAdditions(block.children) } : block);
     const f = fixture('en', `/legal/${document}`, { moduleMocks: {

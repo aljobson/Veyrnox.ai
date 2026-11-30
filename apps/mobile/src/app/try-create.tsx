@@ -7,10 +7,13 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import { GENERATION_PROMPT_MAX } from '../lib/promptLimits';
 import { useAnnouncement } from '../lib/useAnnouncement';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
+import { CreateArtwork } from '../components/create/CreateArtwork';
+import { PriceReceipt } from '../components/create/PriceReceipt';
 import { costLine } from '../components/create/CreateStatusNotes';
 import { Button, Card, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../components/ui';
 import { starterModel } from '../lib/createOptions';
-import { t } from '../lib/i18n';
+import { plural, t } from '../lib/i18n';
+import { rawText } from '../lib/i18n/translate';
 import { estimateCredits, fetchCatalog, textInput, type CatalogModel } from '../lib/media';
 import { firstRunEnabled, readSignupDraft, writeSignupDraft, type SignupKind } from '../lib/signupDraft';
 import { ds } from '../theme';
@@ -85,14 +88,15 @@ function SignedOutCreate() {
                 contentContainerStyle={[styles.body, { paddingLeft: insets.left + ds.space.gutter, paddingRight: insets.right + ds.space.gutter, paddingBottom: insets.bottom + ds.space.xxl }]}
             >
                 <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('preview.back')} containerStyle={styles.back} onPress={() => (router.canGoBack() ? router.back() : router.replace('/preview'))} />
-                <Text variant="title1" accessibilityRole="header">{t('tryCreate.title')}</Text>
+                <CreateArtwork kind={kind} />
+                <Text variant="title1" accessibilityRole="header">{t('create.receipt.title')}</Text>
                 <SegmentedControl<SignupKind>
                     options={[{ value: 'image', label: t('tryCreate.kind.image') }, { value: 'video', label: t('tryCreate.kind.video') }]}
                     value={kind}
                     onChange={next => { setKind(next); setKeptModel(null); }}
                 />
                 <TextField style={styles.prompt} value={prompt} maxLength={max} multiline accessibilityLabel={t('mobile.prompt')} onChangeText={next => setTyped(own => ({ ...own, [kind]: next }))} />
-                <Card style={styles.receipt}>
+                {model && price !== null && !failed ? <PriceReceipt item={[model.name, kind === 'video' && model.durations[0] ? rawText(plural('form.seconds', model.durations[0])) : null].filter(Boolean).join(' · ')} credits={price} /> : <Card style={styles.receipt}>
                     {failed ? (
                         <>
                             <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{t('tryCreate.error')}</Text>
@@ -100,16 +104,11 @@ function SignedOutCreate() {
                         </>
                     ) : !models ? (
                         <LoadingSkeleton label={t('common.loading')} variant="list" />
-                    ) : !model || price === null ? (
-                        <Text tone="secondary">{t('tryCreate.unavailable')}</Text>
                     ) : (
-                        <>
-                            <Text variant="footnote" tone="secondary">{model.name}</Text>
-                            <Text variant="title3" tone="warning">{costLine(price, 1, 0, price)}</Text>
-                        </>
+                        <Text tone="secondary">{t('tryCreate.unavailable')}</Text>
                     )}
-                </Card>
-                <Button label={t('tryCreate.generate')} disabled={!ready} loading={saving} onPress={() => void generate()} />
+                </Card>}
+                <Button label={t('tryCreate.generate')} accessibilityLabel={price === null ? t('tryCreate.generate') : rawText(`${t('tryCreate.generate')}. ${costLine(price, 1, 0, price)}`)} disabled={!ready} loading={saving} onPress={() => void generate()} />
                 <Text variant="footnote" tone="secondary">{t('tryCreate.next')}</Text>
                 {saveFailed ? <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{t('tryCreate.saveFailed')}</Text> : null}
             </ScrollView>

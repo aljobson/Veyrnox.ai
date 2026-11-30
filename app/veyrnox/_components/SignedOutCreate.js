@@ -14,6 +14,8 @@ import { useCatalog } from '../_lib/useCatalog';
 import { useOnlineStatus } from '../_lib/useOnlineStatus';
 import { AppNav } from './NavBar';
 import { Main } from './Main';
+import { CreateArtwork } from './CreateArtwork';
+import { CreateReceipt } from './CreateReceipt';
 
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent';
 
@@ -69,8 +71,9 @@ export function SignedOutCreate({ wanted, children }) {
   return (
     <div className="min-h-dvh">
       <AppNav active="create" />
-      <Main className="mx-auto max-w-2xl px-4 sm:px-8 pt-6 pb-16">
-        <h1 className="text-2xl sm:text-3xl font-black tracking-[-0.02em]">{t('label.Create')}</h1>
+      <Main className="mx-auto max-w-4xl px-4 sm:px-8 pt-6 pb-16">
+        <CreateArtwork kind={shownKind} className="h-44 rounded-2xl sm:h-72" />
+        <h1 className="mt-6 text-2xl sm:text-3xl font-black tracking-[-0.02em]">{t('app.create.receipt.title')}</h1>
         <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label={t('app.create.goal.label')}>
           {CREATE_GOALS.map(option => (
             <button key={option.id} type="button" data-testid={`create-goal-${option.id}`} aria-pressed={shownKind === option.id} onClick={() => chooseKind(option.id)}
@@ -79,11 +82,14 @@ export function SignedOutCreate({ wanted, children }) {
             </button>
           ))}
         </div>
-        <form onSubmit={generate} className="mt-4">
+        <form onSubmit={generate} className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div>
           <textarea className="ph-no-capture block w-full rounded-2xl border border-vx-field bg-vx-panel p-3.5 text-base text-vx-fg resize-y focus:border-vx-accent focus-visible:ring-2 focus-visible:ring-vx-accent/40 outline-hidden"
-            rows={5} aria-label={t('mobile.prompt')} aria-invalid={tooLong} value={prompt} onChange={event => setTyped(event.target.value)} />
+            rows={4} aria-label={t('mobile.prompt')} aria-invalid={tooLong} value={prompt} onChange={event => setTyped(event.target.value)} />
           {tooLong && <p role="alert" className="mt-2 text-sm text-vx-danger">{t(limit < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong', { count: prompt.length, max: limit })}</p>}
-          {model && <p className="mt-3 font-vx-mono text-[11px] tracking-[0.08em] text-vx-fg-muted">{[model.name, quote.seconds && outputDurationLabel(model, quote.seconds)].filter(Boolean).join(' · ')}</p>}
+          </div>
+          <div>
+          {model && <CreateReceipt item={[model.name, quote.seconds && outputDurationLabel(model, quote.seconds)].filter(Boolean).join(' · ')} price={t('app.create.cost', { count: number(quote.credits) })} />}
           <div role="status">
             {!live && <p className="mt-3 text-sm text-vx-fg-muted">{t(loading ? 'app.create.pricingLoading' : 'app.create.pricesUnavailable')}</p>}
             {!online && <p className="mt-3 text-sm text-vx-fg-body">{t('app.create.offline')}</p>}
@@ -92,12 +98,11 @@ export function SignedOutCreate({ wanted, children }) {
           {!live && !loading && <button type="button" onClick={() => setRetry(value => value + 1)} className={`mt-2 min-h-11 rounded-full border border-vx-border px-5 text-sm font-bold ${focus}`}>{t('app.hardPaywall.retry')}</button>}
           <button type="submit" disabled={!model || !prompt.trim() || tooLong}
             aria-label={quote ? t('app.create.generatePaid', { credits: t(pluralKey(t, locale, 'app.create.credits', quote.credits), { count: number(quote.credits) }) }) : t('label.Generate')}
-            className={`vx-press mt-4 flex min-h-12 w-full items-center justify-between rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-40 disabled:cursor-not-allowed ${focus}`}>
+            className={`vx-press mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-40 disabled:cursor-not-allowed ${focus}`}>
             <span>{t('label.Generate')}</span>
-            {quote && <span className="font-vx-mono text-sm">{t('app.create.cost', { count: number(quote.credits) })}</span>}
           </button>
-          <p className="mt-2 text-center font-vx-mono text-[11px] tracking-[0.1em] text-vx-fg-muted">{t('mobile.refund')}</p>
           <p className="mt-3 text-center text-sm text-vx-fg-muted">{t('app.create.signedOut.next')}</p>
+          </div>
         </form>
       </Main>
     </div>

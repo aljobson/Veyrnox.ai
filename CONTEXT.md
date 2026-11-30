@@ -65,7 +65,7 @@ A named Veyrnox staff member acting on a user's account, such as unfreezing it. 
 _Avoid_: Admin (when meaning the person), support
 
 **Frozen**:
-An account state, entered on a Chargeback and left only when an operator unfreezes it, that blocks generating and buying. Sign-in, the library, downloads, and account deletion still work.
+An account state, entered on a Chargeback and left only when an operator unfreezes it, that blocks generating, buying and publishing or sharing Music; a Frozen account over content also has its shared Music hidden. Sign-in, the library, downloads, and account deletion still work.
 _Avoid_: Suspended, banned, locked
 
 ### Chat

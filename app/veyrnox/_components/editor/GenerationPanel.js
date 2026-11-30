@@ -139,7 +139,7 @@ export function GenerationPanel({ disabled, onIngest,voiceover=false,avatar=fals
                 const controller=new AbortController();uploadController.current=controller;
                 const keys=await uploadGenerationSources(uploads,{request:gatewayFetch,signal:controller.signal,current:()=>alive.current&&getSession()?.user?.id===owner,keys:attempt.uploads,onProgress:setUploading});
                 setUploading(null);uploadController.current=null;
-                attempt.body={model_id:model.id,idempotency_key:attempt.key,inputs:prepared.inputs,references:preparedSources.references.map(ref=>ref.origin==='asset'?ref:{slot:ref.slot,origin:'upload',key:keys[uploads.findIndex(u=>u.slot===ref.slot&&u.localId===ref.localId)].key}),...(active.length||keys.length?{consent:true}:{})};
+                attempt.body={model_id:model.id,max_charge_credits:free?0:quote,idempotency_key:attempt.key,inputs:prepared.inputs,references:preparedSources.references.map(ref=>ref.origin==='asset'?ref:{slot:ref.slot,origin:'upload',key:keys[uploads.findIndex(u=>u.slot===ref.slot&&u.localId===ref.localId)].key}),...(active.length||keys.length?{consent:true}:{})};
             }
             if (getSession()?.user?.id !== owner) throw new Error(t("app.editor.generation.accountChanged"));
             const recovering = attempt.sent === true; attempt.sent = true;
@@ -147,7 +147,9 @@ export function GenerationPanel({ disabled, onIngest,voiceover=false,avatar=fals
             if (!alive.current || getSession()?.user?.id !== owner) return;
             pushJobHistory({ idempotent: r.idempotent, recovering, job_id: r.job_id, model_id: model.id, credits, name: (prompt || model.name).slice(0, 40) }); pending.current = null;
             if (alive.current) { startJobs({ job_id: r.job_id, state: 'queued', model_id: model.id, credits }); if (r.balance_after != null) { setBalance(r.balance_after); onBalance?.({ actor: owner, balance: r.balance_after }); } } notifyBalanceChanged();
-        } catch (e) { if (alive.current&&getSession()?.user?.id===owner) setError(e.name==='AbortError'?t("app.editor.generation.uploadCancelled"):e.code === 'account_paused' ? t("app.editor.generation.paused") : e.status === 429 ? t("app.editor.generation.rateLimit") : t("app.editor.generation.unconfirmed")); }
+        } catch (e) { if (alive.current&&getSession()?.user?.id===owner && e.code === 'price_changed') {
+            pending.current = null; catalog.reload(); loadBalance(); setError(t('app.create.error.price_changed'));
+        } else if (alive.current&&getSession()?.user?.id===owner) setError(e.name==='AbortError'?t("app.editor.generation.uploadCancelled"):e.code === 'account_paused' ? t("app.editor.generation.paused") : e.status === 429 ? t("app.editor.generation.rateLimit") : t("app.editor.generation.unconfirmed")); }
         finally { sent.current = false;uploadController.current=null; if (alive.current) {setSending(false);setUploading(null);} }
     }
     async function addResult(job) { const owner = getSession()?.user?.id; if (!owner) return; setAdding(true); try { const { blob } = await loadLibraryBlob(gatewayFetch, job.job_id); if (!alive.current || getSession()?.user?.id !== owner) return; await onIngest(blob, t('app.editor.generation.result', { name: models.find(m => m.id === job.model_id)?.name || t('app.editor.generation.generated') }), libraryMediaId(job.job_id)); } catch (e) { setError(e.message || t("app.editor.generation.addFailed")); } finally { if (alive.current) setAdding(false); } }

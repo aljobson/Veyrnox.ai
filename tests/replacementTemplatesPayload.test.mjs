@@ -81,7 +81,7 @@ test('G1 covers exactly the fourteen imported IDs and their reviewed route tuple
   for (const t of imported.filter(t => templateById(t.id))) {
     const photo = photoIds.includes(t.id) || overCapIds.includes(t.id);
     assert.deepEqual([t.model, t.credits, t.durationSeconds, t.needsKey], photo
-      ? ['Kling 3.0 · I2V', 32, 10, 'community.cinematic'] : ['Seedance 2.0 Fast', 19, 5, null], t.id);
+      ? ['Kling 3.0 · I2V', 135, 10, 'community.cinematic'] : ['Seedance 2.0 Fast', 101, 5, null], t.id);
   }
 });
 
@@ -93,7 +93,7 @@ for (const id of [...photoIds, ...textIds]) {
     assert.equal(page.model.id, modelId);
     assert.equal(page.props.model.id, modelId);
     assert.equal(page.props.durationSeconds, takesPhoto ? 10 : 5);
-    assert.equal(page.props.unitCost, takesPhoto ? 64 : 19);
+    assert.equal(page.props.unitCost, takesPhoto ? 270 : 101);
     assert.equal(page.props.needsPhoto, takesPhoto);
     assert.equal((page.html.match(/type="file"/g) || []).length, takesPhoto ? 1 : 0);
     assert.equal(page.props.photo, null);
@@ -121,7 +121,7 @@ for (const id of [...photoIds, ...textIds]) {
       const request = page.requests[0];
       assert.equal(request.model_id, modelId);
       assert.equal(request.preset, id);
-      assert.equal(request.max_charge_credits, 19);
+      assert.equal(request.max_charge_credits, 101);
       assert.deepEqual(request.references, []);
       assert.equal(request.consent, undefined);
       assert.deepEqual(page.uploads, []);
@@ -169,7 +169,7 @@ for (const id of photoIds) {
     assert.equal(page.jobs.length, 1);
     assert.equal(request.model_id, 'kling-3.0-i2v');
     assert.equal(request.preset, id);
-    assert.equal(request.max_charge_credits, 64);
+    assert.equal(request.max_charge_credits, 270);
     assert.equal(request.consent, true);
     assert.deepEqual(request.references, fixtureReferences);
     exactBytes(request.inputs.prompt, photoPrompt(id));

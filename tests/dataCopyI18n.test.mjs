@@ -1,3 +1,5 @@
+import { fromFallback } from '../app/veyrnox/_lib/useCatalog.js';
+import { beforeCreditReprice } from './helpers/templateCreditReprice.mjs';
 import { HF_REPLACEMENTS_TEMPLATES } from '../app/veyrnox/_lib/sourceTemplateExpansion17.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -299,8 +301,13 @@ test('English recipe and detail markup match the reviewed baseline', async () =>
   const old = process.env.LOCALES_ENABLED; process.env.LOCALES_ENABLED = 'true';
   try {
     // The baseline is the revealed prompt box; the hidden state has its own assertions above.
-    const f = fixture('en', '/presets/community-parking-lot-recast', { moduleMocks: { '../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) } } });
-    const preset = ALL_TEMPLATES.find(p => p.id === 'community-parking-lot-recast');
+    const preset = beforeCreditReprice(ALL_TEMPLATES.find(p => p.id === 'community-parking-lot-recast'));
+    const templates = { ALL_TEMPLATES: ALL_TEMPLATES.map(beforeCreditReprice), templateById: id => { const found = templateById(id); return found ? beforeCreditReprice(found) : found; } };
+    const f = fixture('en', '/presets/community-parking-lot-recast', { moduleMocks: {
+      '../../_lib/templates': templates,
+      '../_lib/useCatalog': { useCatalog: () => ({ live: false, loading: true, models: fromFallback().map(model => model.id === 'kling-3.0-i2v' ? { ...model, credits: beforeCreditReprice({ id:model.id, model:'Kling 3.0 · I2V', credits:model.credits }).credits } : model) }) },
+      '../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) },
+    } });
     assert.equal(hash(f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset }))), baseline.recipe);
     assert.equal(hash(f.render(await f.load('app/veyrnox/presets/[id]/page.js').default({ params: Promise.resolve({ id: preset.id }) }))), baseline.detail);
   } finally { if (old === undefined) delete process.env.LOCALES_ENABLED; else process.env.LOCALES_ENABLED = old; }

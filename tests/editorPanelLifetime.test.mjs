@@ -22,7 +22,7 @@ function fixture({ upload, submit, sourceModel = model, allowance = false, panel
     const recorded = [];
     const history = { pushJobHistory(entry) { recorded.push(entry); }, markJobSettled() {} };
     const jobs = h.load('app/veyrnox/_lib/useStudioJobs.js', { './gateway': gateway, './jobHistory': history, './resultPresence': { useResultPresence() {} }, '../../lib/authClient': { getSession: () => session, onSessionChange: () => () => {} } });
-    const catalog = { live: true, models: [sourceModel] };
+    const catalog = { live: true, models: [sourceModel], reloads: 0, reload() { this.reloads++; } };
     const { GenerationPanel } = h.load(file, {
         ...englishAppImports, '../Icon': { Icon: 'span' }, '../Button': { Button: 'button' },
         '../../_lib/useCatalog': { useCatalog: () => catalog }, '../../_lib/useStudioJobs': jobs,
@@ -207,4 +207,24 @@ test('a block ending before the notice microtask cannot revive the blocked promp
     assert.equal(nodes(tree).find(node => node.type === 'textarea').props.value, '');
     assert.equal(nodes(tree).some(node => node.props?.children === 'Use this prompt'), false);
     assert.equal(f.keys, 0); f.h.dispose();
+});
+
+test('price_changed clears the refused key, reloads catalog and allowance, and sends the reviewed retry price', async () => {
+    let attempts = 0;
+    const f = fixture({ submit: async () => {
+        if (++attempts === 1) throw Object.assign(new Error('price changed'), { code:'price_changed', status:409 });
+        return { job_id:'job-1', balance_after:80 };
+    } });
+    f.render(); await flush(); f.render(); f.usePrompt();
+    await f.confirm().props.onClick(); await flush();
+    const tree = f.render().tree;
+    assert.ok(nodes(tree).some(node => node.props?.role === 'alert' && /price changed/i.test(String(node.props.children))));
+    assert.equal(f.catalog.reloads,1);
+    assert.equal(f.calls.filter(call => call.path === '/free-allowance').length,2);
+    f.catalog.models = [{ ...model, credits:20 }]; f.render();
+    await f.primary().props.onClick();
+    const sends = f.calls.filter(call => call.path === '/generations').map(call => call.body);
+    assert.deepEqual(sends.map(body => body.max_charge_credits),[12,20]);
+    assert.notEqual(sends[0].idempotency_key,sends[1].idempotency_key);
+    f.h.dispose();
 });

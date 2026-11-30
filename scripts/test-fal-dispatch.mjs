@@ -42,13 +42,13 @@ try {
     }
     await pool.query(`INSERT INTO public.model_catalog
         (id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,gated_flag,active)
-        VALUES ($1,'Dispatch test','fal',$2,'text-to-image',2,0.01,'per_generation',false,true)`, [model, endpoint]);
+        VALUES ($1,'Dispatch test','fal',$2,'text-to-image',4,0.01,'per_generation',false,true)`, [model, endpoint]);
     await check('concurrent admission debits once and creates one intent', async () => {
         const u = await user(), before = await balance(u), key = randomUUID();
         const results = await Promise.all(Array.from({ length: 8 }, () => admit(u, key)));
         assert.equal(results.filter(r => !r.idempotent).length, 1);
         assert.ok(results.every(r => r.ok && r.job_id === results[0].job_id));
-        assert.equal(await balance(u), before - 2);
+        assert.equal(await balance(u), before - 4);
         assert.equal((await one('SELECT count(*)::int AS n FROM public.fal_dispatch WHERE job_id=$1', [results[0].job_id])).n, 1);
         const claims = await Promise.all(Array.from({ length: 8 }, start));
         assert.equal(claims.filter(Boolean).length, 1);
@@ -68,7 +68,7 @@ try {
         assert.deepEqual(await claim(second.job_id), { disposition: 'INELIGIBLE' });
         await record(c, 'UNKNOWN');
         assert.deepEqual(await claim(second.job_id), { disposition: 'INELIGIBLE' });
-        await pool.query("SELECT public.ledger_refund($1,$2,2,'refund:test')", [second.job_id,u]);
+        await pool.query("SELECT public.ledger_refund($1,$2,4,'refund:test')", [second.job_id,u]);
         const older = await start();
         assert.equal(older.job_id, first.job_id);
         assert.equal(older.disposition, undefined, 'cron keeps its existing response contract');
@@ -108,17 +108,17 @@ try {
         assert.deepEqual(await claim(null), { disposition: 'MISSING' });
         assert.deepEqual(await claim(randomUUID()), { disposition: 'MISSING' });
         const u = await user();
-        const legacy = (await one("SELECT public.ledger_debit($1,$2,2,'debit:generation',$3,$4) AS r",
+        const legacy = (await one("SELECT public.ledger_debit($1,$2,4,'debit:generation',$3,$4) AS r",
             [u,randomUUID(),model,{prompt:'test'}])).r;
         assert.deepEqual(await claim(legacy.job_id), { disposition: 'MISSING' });
         assert.equal(await dispatch(legacy.job_id), undefined);
-        await pool.query("SELECT public.ledger_refund($1,$2,2,'refund:test')", [legacy.job_id,u]);
+        await pool.query("SELECT public.ledger_refund($1,$2,4,'refund:test')", [legacy.job_id,u]);
         const r = await admit(u);
         await pool.query("UPDATE public.jobs SET updated_at=now()-interval '14 minutes' WHERE id=$1", [r.job_id]);
         assert.deepEqual(await claim(r.job_id), { disposition: 'EXPIRED' });
         assert.equal((await dispatch(r.job_id)).state, 'READY');
         assert.equal(await start(), null);
-        await pool.query("SELECT public.ledger_refund($1,$2,2,'refund:test')", [r.job_id,u]);
+        await pool.query("SELECT public.ledger_refund($1,$2,4,'refund:test')", [r.job_id,u]);
         assert.deepEqual(await claim(r.job_id), { disposition: 'INELIGIBLE' });
         await recover();
     });
@@ -226,11 +226,11 @@ try {
         } finally { await db.query('ROLLBACK'); db.release(); }
         assert.equal((await recover()).ok, true);
         assert.equal((await job(bad.job_id)).provider_job_id, 'poison-evidence');
-        for (const id of handles.keys()) await pool.query("SELECT public.ledger_refund($1,$2,2,'refund:test')", [id,u]);
+        for (const id of handles.keys()) await pool.query("SELECT public.ledger_refund($1,$2,4,'refund:test')", [id,u]);
     });
     await check('legacy replay never adds an intent', async () => {
         const u = await user(), key = randomUUID();
-        const r = (await one("SELECT public.ledger_debit($1,$2,2,'debit:generation',$3,$4) AS r", [u,key,model,{prompt:'test'}])).r;
+        const r = (await one("SELECT public.ledger_debit($1,$2,4,'debit:generation',$3,$4) AS r", [u,key,model,{prompt:'test'}])).r;
         assert.equal((await admit(u,key)).job_id, r.job_id);
         assert.equal(await dispatch(r.job_id), undefined);
     });
@@ -262,11 +262,11 @@ try {
         const h=(await one('SELECT public.recovery_status() AS r')).r;
         assert.ok(h.unhealthy_tasks.includes('fal_dispatch'));
         assert.ok(h.fal_dispatch_unknown > 0);
-        await pool.query("SELECT public.ledger_refund($1,$2,2,'refund:test')",[r.job_id,u]);
+        await pool.query("SELECT public.ledger_refund($1,$2,4,'refund:test')",[r.job_id,u]);
     });
     await check('refunded queued jobs cannot start', async () => {
         const u = await user(); const r = await admit(u);
-        await pool.query("SELECT public.ledger_refund($1,$2,2,'refund:test')",[r.job_id,u]);
+        await pool.query("SELECT public.ledger_refund($1,$2,4,'refund:test')",[r.job_id,u]);
         assert.equal(await start(),null); await recover();
         assert.equal((await dispatch(r.job_id)).state,'CLOSED');
     });

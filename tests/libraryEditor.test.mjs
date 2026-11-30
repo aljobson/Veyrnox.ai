@@ -27,10 +27,10 @@ test('the editor is off unless localStorage.veyrnox_editor is "1"', () => {
 });
 
 test('the sheet sends Library job ids and cut points only, as a clip-edit generation', () => {
-    assert.match(sheet, /model_id: 'clip-edit', idempotency_key: makeIdempotencyKey\(\), inputs/);
+    assert.match(sheet, /model_id: 'clip-edit', max_charge_credits: cost, idempotency_key: makeIdempotencyKey\(\), inputs/);
     // Ids and cut points, plus a slow factor only for a clip that is slowed (never a price, key or length).
     assert.match(sheet, /clips: items\.map\(\(x\) => \(\{ asset_id: x\.job_id, in_s: round\(x\.in_s\), out_s: round\(x\.out_s\), \.\.\.\(slowOf\(x\) > 1 \? \{ slow: slowOf\(x\) \} : \{\}\) \}\)\)/);
-    // No price, key or length from the client: the gateway measures and prices.
+    // A ceiling is consent, not a client-selected charge: the gateway measures and prices.
     assert.doesNotMatch(sheet, /credits:\s*cost[^,]*,\s*\n?\s*inputs/);
     assert.doesNotMatch(sheet, /r2_key|duration_s/);
 });

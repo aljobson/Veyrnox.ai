@@ -110,7 +110,7 @@ test('Create offers six runnable Sound Effects templates without retired music p
   assert.match(html, /TEMPLATES · 6/);
   assert.equal(templateButtons(html), 6);
   assert.equal([...html.matchAll(/<audio /g)].length, 0);
-  assert.match(html, /Suno Sound Effects · 2 credits/);
+  assert.match(html, /Suno Sound Effects · 4 credits/);
   assert.match(html, /City Rain Window/);
   assert.match(html, /Ocean Loop/);
   assert.match(html, /href="\/app\/music\/sounds"/);
@@ -125,8 +125,8 @@ test('templates whose models are unavailable are omitted', () => {
 
 test('template metadata keeps human model names and grammatically correct credit labels', () => {
   const image = renderPicker('image');
-  assert.match(image, /Nano Banana · 2 credits/);
-  assert.doesNotMatch(image, /2 credit(?!s)/);
+  assert.match(image, /Nano Banana · 5 credits/);
+  assert.doesNotMatch(image, /5 credit(?!s)/);
 });
 
 test('the all-goal picker follows the currently selected model kind', () => {

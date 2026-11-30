@@ -24,7 +24,7 @@ test('every live pack is a card in the same row, and only the cheapest pack per 
   assert.equal((html.match(/Best value/g) || []).length, 1);
   const cards = Object.fromEntries(html.split('data-pack="').slice(1).map((chunk) => [chunk.slice(0, chunk.indexOf('"')), chunk]));
   assert.match(cards['web-3000'], /Best value/);
-  assert.match(cards['web-3000'], /\$0\.043 per credit/);
+  assert.match(cards['web-3000'], /\$0\.04300 per credit/);
   for (const [id, price] of [['web-160', '$10'], ['web-330', '$19'], ['web-1300', '$59'], ['web-3000', '$129']]) {
     assert.ok(cards[id].includes(price), `${id} shows ${price}`);
     if (id !== 'web-3000') assert.doesNotMatch(cards[id], /Best value/);

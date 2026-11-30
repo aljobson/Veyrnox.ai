@@ -75,6 +75,9 @@ import { CreateGoalPicker } from '../../_components/CreateGoalPicker';
 import { FirstGoalCard } from '../../_components/FirstGoalCard';
 import { GeneratingProgress } from './GeneratingProgress';
 import { useFirstRunCreate } from '../../_lib/useFirstRunCreate';
+import { useReceiptLayout } from '../../_lib/useReceiptLayout';
+import { CreateArtwork, hasCreateArtwork } from '../../_components/CreateArtwork';
+import { CreateReceipt } from '../../_components/CreateReceipt';
 import { TIERS, TIER_LABEL, filterByTier } from '../../_lib/modelTiers';
 import { modelsForGoal, starterModel } from '../../_lib/starterModels';
 import { audioDurationConfig, audioDurationIsInvalid, settingsInputs, voiceIsMissing } from '../../_lib/generationSettings';
@@ -142,6 +145,7 @@ function CreateStudio() {
   translation.current = t;
   const number = value => locale === 'en' ? value : Number(value).toLocaleString(localeTag(locale));
   const creditLabel = value => t(pluralKey(t, locale, 'app.create.credits', value), { count: number(value) });
+  const receiptLayout = useReceiptLayout();
   const generationCostLabel = value => value === 0 ? t('publish.plan.colFree') : t('app.create.cost',{count:number(value)});
   const { models: publicModels, live: catalogLive, loading: catalogLoading } = useCatalog();
   const catalogModels = useOwnerProofCatalog(publicModels);
@@ -908,6 +912,7 @@ function CreateStudio() {
     control.focus({ preventScroll: true });
   }
 
+  const showArtwork = receiptLayout && !jobs.length && !job && !presetParam && !activeTemplate && !keptTemplate && !openingTemplate && swapId === null && !oddlingTransfer && hasCreateArtwork(model?.kind);
   const swapEntry = <Suspense fallback={null}><SwapSceneEntry onChange={setSwap} accountEpoch={accountEpoch} /></Suspense>;
   if (swapId !== null && (swap.loading || !swap.scene || !model)) return <div className="min-h-dvh">{swapEntry}<AppNav balance={balance} active="create" /><Main><p role="status">{swap.loading || catalogLoading ? t('app.create.openingTemplate') : t('app.chat.error.model_not_found')}</p></Main></div>;
 
@@ -935,9 +940,9 @@ function CreateStudio() {
           {jobs.length > 1 ? <StudioJobGrid jobs={jobs} aspect={resultAspect} /> : (
             <div
               className={`relative rounded-2xl border border-vx-border bg-vx-panel overflow-hidden ${generating ? 'vx-shimmer' : ''}`}
-              style={{ aspectRatio: resultAspect.replace(':', '/') }}
+              style={showArtwork ? undefined : { aspectRatio: resultAspect.replace(':', '/') }}
             >
-              {(job?.asset_url || job?.state === 'succeeded') ? (
+              {showArtwork ? <CreateArtwork kind={model.kind} className="h-44 lg:h-72" /> : (job?.asset_url || job?.state === 'succeeded') ? (
                 <JobAssetPreview job={job} />
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center">
@@ -1065,7 +1070,7 @@ function CreateStudio() {
               model: model?.name,
               aspect: aspectOptions.length ? aspect : null,
               duration: templateDuration,
-              cost: generationCostLabel(cost),
+              ...(receiptLayout ? {} : { cost: generationCostLabel(cost) }),
               sourceRequired: templateImageRequired,
               sourceLabel: templateImageSource?.file?.name || templateImageSource?.label || (templateImageCount > 0 ? t('app.create.sources.image.label') : ''),
             }}
@@ -1119,6 +1124,7 @@ function CreateStudio() {
         {/* Sits straight under the prompt and its inputs on desktop; on a phone it
             drops to the end of the page and stays pinned to the screen. */}
         <div data-create-cost-card className="order-last sticky bottom-3 z-30 rounded-2xl border border-vx-border bg-vx-panel p-5 shadow-2xl lg:order-none lg:col-start-1 lg:row-start-2 lg:self-start lg:static lg:shadow-none">
+          {receiptLayout ? <CreateReceipt assistantTarget="create.cost" item={[model?.name, model?.kind === 'video' && !sourceDurationMax && (fixedDurationLabel || outputDurationLabel(model, Number(duration.replace('s', '')))), n > 1 && `×${number(n)}`].filter(Boolean).join(' · ')} price={model && catalogStatus === 'live' ? generationCostLabel(cost) : null} moved={costMoved} refund={!model?.gated && cost > 0} /> : <>
           <div data-assistant-target="create.cost" tabIndex={-1} className="scroll-mt-24 flex items-baseline justify-between">
             <span className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.totalCost")}</span>
             <span className="font-vx-mono text-[12px] text-vx-fg-muted vx-num">
@@ -1126,6 +1132,7 @@ function CreateStudio() {
             </span>
           </div>
           <div key={cost} className={`mt-1 font-vx-mono text-[36px] font-bold text-vx-money vx-num${costMoved ? ' block vx-tick' : ''}`}>{generationCostLabel(cost)}</div>
+          </>}
           {freeLeft > 0 && (
             <div role="status" className="mt-1 font-vx-mono text-[11px] tracking-[0.08em] text-vx-accent">
               {n > freeLeft ? t(pluralKey(t,locale,'app.create.freePartial',freeLeft),{free:number(freeLeft),total:number(n),left:number(freeLeft)}) : t(pluralKey(t,locale,'app.create.freeLeft',freeLeft),{count:number(freeLeft)})}
@@ -1144,11 +1151,11 @@ function CreateStudio() {
             aria-label={sending ? undefined : hasJobs && !activeBatch ? t("app.create.newNoCharge") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
           >
             <span>{sending ? t("app.publish.inbox.sending") : hasJobs && !activeBatch ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : n > 1 ? t('app.create.generateCount',{count:number(n)}) : t("label.Generate")}</span>
-            <span className="font-vx-mono text-sm">{hasJobs && !activeBatch ? t("app.create.noCharge") : generationCostLabel(cost)}</span>
+            {(!receiptLayout || (hasJobs && !activeBatch)) && <span className="font-vx-mono text-sm">{hasJobs && !activeBatch ? t("app.create.noCharge") : generationCostLabel(cost)}</span>}
           </ParticleButton>
-          <div className="mt-2 font-vx-mono text-[11px] tracking-[0.1em] text-vx-fg-muted text-center">
+          {(!receiptLayout || model?.gated) && <div className="mt-2 font-vx-mono text-[11px] tracking-[0.1em] text-vx-fg-muted text-center">
             {model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")}
-          </div>
+          </div>}
           <p className="mt-3 text-center text-[11px] leading-relaxed text-vx-fg-muted">
             {rich(t('app.create.commercial'),{terms:<LegalLink element="Link" href="/legal/terms" className="text-vx-accent underline underline-offset-2">{t('home.publish.terms')}</LegalLink>})}
           </p>
@@ -1194,7 +1201,7 @@ function CreateStudio() {
               <span className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('app.create.oddlingPipeline')}</span>
               <h2 className="mt-2 text-lg font-extrabold text-vx-fg">{model?.name || t('app.create.checkingPrices')}</h2>
               <p className="mt-2 text-xs leading-5 text-vx-fg-muted">{t(model?.kind === 'video' ? 'app.create.oddlingMotionPipelineHelp' : model?.media?.image?.required ? 'app.create.oddlingReferencePipelineHelp' : 'app.create.oddlingPortraitPipelineHelp')}</p>
-              {model && <p className="mt-3 font-vx-mono text-[11px] font-bold text-vx-money vx-num">{creditLabel(model.credits)}</p>}
+              {model && !receiptLayout && <p className="mt-3 font-vx-mono text-[11px] font-bold text-vx-money vx-num">{creditLabel(model.credits)}</p>}
               <Link href="/app/oddlings" className="mt-4 inline-flex min-h-10 items-center rounded-full border border-vx-accent/50 px-4 py-2 text-xs font-extrabold text-vx-accent hover:bg-vx-accent/10">{t('app.create.changeOddling')}</Link>
             </section>
           ) : <div className="rounded-2xl border border-vx-border bg-vx-panel p-5">
@@ -1248,14 +1255,14 @@ function CreateStudio() {
                   {visibleModels.map((item) => {
                     const issue = modelSwapIssue(item);
                     return <option key={item.id} value={item.id} disabled={Boolean(issue)}>
-                      {item.name} · {item.gated ? t("app.editor.workspace.preview") : freeLeftFor(freeMap, item.id) > 0 ? t("app.create.freeToday") : creditLabel(item.credits)}
+                      {receiptLayout && item.id === modelId ? item.name : <>{item.name} · {item.gated ? t("app.editor.workspace.preview") : freeLeftFor(freeMap, item.id) > 0 ? t("app.create.freeToday") : creditLabel(item.credits)}</>}
                     </option>;
                   })}
                 </select>
                 {model && (
                   <p className="mt-2 flex items-center justify-between gap-3 text-xs text-vx-fg-muted">
                     <span className="truncate">{model.name} · {tOr(t,`public.library.${model.kind}`,model.kind)}</span>
-                    <span className="shrink-0 font-vx-mono font-bold text-vx-money vx-num">{number(model.credits)} cr</span>
+                    {!receiptLayout && <span className="shrink-0 font-vx-mono font-bold text-vx-money vx-num">{number(model.credits)} cr</span>}
                   </p>
                 )}
               </div>
@@ -1287,7 +1294,7 @@ function CreateStudio() {
                     </span>
                     {freeLeftFor(freeMap, m.id) > 0
                       ? <span className="font-vx-mono text-[12px] font-bold text-vx-accent shrink-0">{t(pluralKey(t,locale,'app.create.freeRemaining',freeLeftFor(freeMap,m.id)),{count:number(freeLeftFor(freeMap,m.id))})}</span>
-                      : <span className="font-vx-mono text-[12px] font-bold text-vx-money vx-num shrink-0">{number(m.credits)} cr</span>}
+                      : <span className="font-vx-mono text-[12px] font-bold text-vx-money vx-num shrink-0">{receiptLayout && modelId === m.id ? null : `${number(m.credits)} cr`}</span>}
                   </button>;
                 })}
               </div>
