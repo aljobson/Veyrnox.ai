@@ -58,10 +58,11 @@ describe('Music content removal (0640)', { skip: !DATABASE_URL && 'DATABASE_URL 
         const shared = await share(u, track), kept = await share(u, clean);
         return { u, track, clean, kept, slug: publication.publication.slug, hash: shared.hash };
     }
-    async function assertUntouched(u, clean, kept) {
+    // After an escalation the account's other files are kept but not served (0642).
+    async function assertUntouched(u, clean, kept, served = true) {
         assert.equal(await value('SELECT audio_asset_id FROM public.music_song_versions WHERE id=$1', [clean.version]), clean.asset);
         assert.equal((await call('get_user_asset', [u.auth, clean.job])).ok, true);
-        assert.equal((await call('music_resolve_shared_asset', [kept.hash])).ok, true);
+        assert.equal((await call('music_resolve_shared_asset', [kept.hash])).ok, served);
     }
 
     before(async () => {
@@ -96,7 +97,7 @@ describe('Music content removal (0640)', { skip: !DATABASE_URL && 'DATABASE_URL 
         assert.equal(result.preserved, 1);
         assert.equal(result.frozen, true);
         await assertGone(u, track, slug, hash);
-        await assertUntouched(u, clean, kept);
+        await assertUntouched(u, clean, kept, false);
         assert.equal(await value('SELECT count(*)::int FROM public.evidence_holds WHERE job_id=$1 AND r2_key=$2', [track.job, track.r2Key]), 1);
         assert.equal(await value('SELECT count(*)::int FROM public.asset_reap_queue WHERE r2_key=$1', [track.r2Key]), 0);
         assert.deepEqual(await money(u), before);

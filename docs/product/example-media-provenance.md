@@ -33,3 +33,17 @@ The shared example note is localized as an illustrative-example disclaimer, rath
 - `product-video-generator`
 
 These entries are exceptions, not covered by the original-media rights statement above. The web and mobile media allowlist tests explicitly enumerate them; shrink those lists as subsequent stages land. Keep the existing CSP origin until the remaining external media has been replaced.
+
+## First-run Create artwork (ADR-0380 phase 5)
+
+Real Veyrnox results of the two unchanged example prompts, made on 2026-11-30 with the owner's approval to spend 13
+credits. No source image, person or third-party media went in. Bundled mobile copies in `apps/mobile/assets/first-run/`
+are byte-identical (`tests/createReceipt.test.mjs`). The caption on screen names the model.
+
+| File | Model and prompt | Job | Edits |
+| --- | --- | --- | --- |
+| `public/examples/first-run-image.webp` | Nano Banana Pro, 16:9: "A cozy cabin in a snowy forest at dusk, warm light in the windows" | `d731fc4a-d071-421f-a1d6-f8bdf60a32a6` (2 credits; the second of two takes) | Resized to 1600×900, WebP |
+| `public/examples/first-run-video.webp` | Veo 3.1 Fast, 16:9: "A paper boat drifting down a rainy city street, cinematic" | `a678744b-53a0-41ca-b608-9d4cedec2c6e` (9 credits) | One frame at 0.7 s, 1280×720, WebP |
+
+The video frame is early on purpose: later in the clip a background sign shows a readable brand name. Do not use a
+later frame or the clip itself.
