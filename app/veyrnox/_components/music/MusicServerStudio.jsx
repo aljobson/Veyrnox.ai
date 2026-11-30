@@ -69,16 +69,9 @@ function MusicFirstRunGuide() {
 
   if (!visible) return null;
   return (
-    <section aria-label="Create guide" className="mb-6 rounded-2xl border border-vx-border bg-vx-panel p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Your first private draft</p><h2 className="mt-1 font-vx text-2xl font-black">Three deliberate steps, no surprise spend.</h2></div>
-        <button type="button" onClick={dismiss} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold">Got it</button>
-      </div>
-      <ol className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
-        <li className="rounded-2xl bg-vx-base p-4"><strong>1. Shape</strong><span className="mt-1 block text-vx-fg-muted">Describe the sound or bring your own lyrics, then use the smart controls for the musical feel.</span></li>
-        <li className="rounded-2xl bg-vx-base p-4"><strong>2. Review</strong><span className="mt-1 block text-vx-fg-muted">A server quote shows the exact one-track cost before credits move.</span></li>
-        <li className="rounded-2xl bg-vx-base p-4"><strong>3. Create</strong><span className="mt-1 block text-vx-fg-muted">Your private track progresses here and is saved to Music Library when ready.</span></li>
-      </ol>
+    <section aria-label="Create guide" className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-vx-panel px-4 py-1 text-sm">
+      <p className="text-vx-fg-muted"><strong className="text-vx-fg">Three deliberate steps, no surprise spend.</strong> Shape it, review the exact price, then create.</p>
+      <button type="button" onClick={dismiss} className="min-h-11 shrink-0 px-2 font-bold text-vx-accent">Got it</button>
     </section>
   );
 }
@@ -208,28 +201,32 @@ function SunoSimpleFields({ entitlements, model, modelId, setModelId, descriptio
       <fieldset>
         <legend className="text-sm font-bold text-vx-fg-body">{t('app.music.suno.offer')}</legend>
         <div className="mt-2 flex flex-wrap gap-2">
-          {(entitlements?.models || []).map((item) => <button key={item.id} type="button" aria-pressed={(model?.id || modelId) === item.id} disabled={item.available === false} onClick={() => { setModelId(item.id); setInstrumental(Boolean(item.instrumental_only) || direction.voice === 'Instrumental'); clearQuote(); }} className={`min-h-11 rounded-full border px-4 text-sm font-bold disabled:opacity-40 ${(model?.id || modelId) === item.id ? 'border-vx-accent bg-vx-accent text-vx-accent-ink' : 'border-vx-border bg-vx-base text-vx-fg-body hover:border-vx-border-boost'}`}>{item.name}</button>)}
+          {(entitlements?.models || []).map((item) => <button key={item.id} type="button" aria-pressed={(model?.id || modelId) === item.id} disabled={item.available === false} onClick={() => { setModelId(item.id); setInstrumental(Boolean(item.instrumental_only) || direction.voice === 'Instrumental'); clearQuote(); }} className={`min-h-11 rounded-xl px-3 text-sm font-bold disabled:opacity-40 ${(model?.id || modelId) === item.id ? 'bg-vx-panel-raised text-vx-fg' : 'text-vx-fg-muted hover:bg-vx-base'}`}>{item.name}</button>)}
         </div>
       </fieldset>
-      <label className="block">
-        <span className="flex items-center justify-between gap-3 text-sm font-bold text-vx-fg-body"><span>{t('app.music.suno.brief')}</span><span aria-live="polite" className="font-vx-mono text-xs font-normal text-vx-fg-faint">{Array.from(description).length}/{promptMax}</span></span>
-        <textarea value={description} onChange={(event) => { setDescription(capSunoText(event.target.value, promptMax)); clearQuote(); }} rows={7} className="mt-2 w-full resize-y rounded-2xl border border-vx-border-boost bg-vx-base px-4 py-3 leading-6 text-vx-fg focus:border-vx-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent" />
-      </label>
+      <div>
+        <label htmlFor="music-brief" className="flex items-center justify-between gap-3 text-sm font-bold text-vx-fg-body"><span>{t('app.music.suno.brief')}</span><span aria-live="polite" className="font-vx-mono text-xs font-normal text-vx-fg-faint">{Array.from(description).length}/{promptMax}</span></label>
+        <div className="mt-2 rounded-2xl border border-vx-border-boost bg-vx-base focus-within:border-vx-accent focus-within:ring-2 focus-within:ring-vx-accent">
+          <textarea id="music-brief" value={description} onChange={(event) => { setDescription(capSunoText(event.target.value, promptMax)); clearQuote(); }} rows={8} className="block w-full resize-y bg-transparent px-4 py-3 leading-6 text-vx-fg focus:outline-none" />
+          <label className="flex min-h-11 items-center justify-between gap-4 border-t border-vx-border px-4 text-sm font-bold text-vx-fg-body">
+            <span>{t('app.music.suno.instrumental')}</span>
+            <input type="checkbox" checked={instrumental} disabled={model?.instrumental_only} onChange={(event) => { const checked = event.target.checked; setInstrumental(checked); setDirection((current) => ({ ...current, voice: checked ? 'Instrumental' : '' })); clearQuote(); }} className="h-5 w-5 accent-vx-accent" />
+          </label>
+        </div>
+      </div>
       <MusicAdvancedDirectionFields value={direction} onChange={updateDirection} voiceLocked={model?.instrumental_only} />
-      <label className="flex min-h-12 items-center justify-between gap-4 rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm font-bold text-vx-fg-body">
-        <span>{t('app.music.suno.instrumental')}</span>
-        <input type="checkbox" checked={instrumental} disabled={model?.instrumental_only} onChange={(event) => { const checked = event.target.checked; setInstrumental(checked); setDirection((current) => ({ ...current, voice: checked ? 'Instrumental' : '' })); clearQuote(); }} className="h-5 w-5 accent-vx-accent" />
-      </label>
-      <section aria-label={t('app.music.suno.reviewPrice')} className="rounded-2xl border border-dashed border-vx-border-boost bg-vx-base p-4">
-        {quote?.mode === 'simple' ? <div className="space-y-2 text-sm">
-          <div className="flex items-center justify-between gap-3"><span>1 track</span><strong className="font-vx-mono">{musicCredits(t, locale, quote.list_credits ?? quote.total_credits)}</strong></div>
-          {quote.daily_free_candidates > 0 ? <p className="text-vx-accent">{dailyCovered(t, locale, quote.daily_free_candidates)}</p> : null}
-          <p className="font-vx-mono text-vx-money">{quote.total_credits === 0 ? t('app.music.suno.noAccountCredits') : t('app.music.suno.payable', { credits: musicCredits(t, locale, quote.total_credits) })}</p>
-        </div> : <p className="text-sm text-vx-fg-muted">{t('app.music.suno.reviewPrice')}</p>}
-      </section>
-      {quote?.mode === 'simple'
-        ? <button type="button" onClick={() => confirmQuote()} disabled={!quote.affordable || Boolean(busy) || !hasSharedSlot} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'confirming' ? t('app.music.suno.sending') : t('app.music.suno.sendWithCredits', { credits: musicCredits(t, locale, quote.total_credits) })}</button>
-        : <button type="button" onClick={review} disabled={!canQuote} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'quoting' ? t('app.music.suno.quoting') : t('app.music.suno.reviewPrice')}</button>}
+      <div className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t border-vx-border bg-vx-panel px-4 py-3 sm:-mx-5 sm:px-5">
+        {quote?.mode === 'simple' ? <section aria-label={t('app.music.suno.reviewPrice')} className="rounded-2xl bg-vx-base p-4">
+          <div className="space-y-2 text-sm">
+            <div className="flex items-center justify-between gap-3"><span>1 track</span><strong className="font-vx-mono">{musicCredits(t, locale, quote.list_credits ?? quote.total_credits)}</strong></div>
+            {quote.daily_free_candidates > 0 ? <p className="text-vx-accent">{dailyCovered(t, locale, quote.daily_free_candidates)}</p> : null}
+            <p className="font-vx-mono text-vx-money">{quote.total_credits === 0 ? t('app.music.suno.noAccountCredits') : t('app.music.suno.payable', { credits: musicCredits(t, locale, quote.total_credits) })}</p>
+          </div>
+        </section> : null}
+        {quote?.mode === 'simple'
+          ? <button type="button" onClick={() => confirmQuote()} disabled={!quote.affordable || Boolean(busy) || !hasSharedSlot} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'confirming' ? t('app.music.suno.sending') : t('app.music.suno.sendWithCredits', { credits: musicCredits(t, locale, quote.total_credits) })}</button>
+          : <button type="button" onClick={review} disabled={!canQuote} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'quoting' ? t('app.music.suno.quoting') : t('app.music.suno.reviewPrice')}</button>}
+      </div>
     </>
   );
 }
@@ -296,25 +293,27 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
     <>
       {custom.notice ? <p role="status" className="rounded-xl border border-vx-accent/40 bg-vx-accent/[0.06] p-3 text-sm text-vx-fg-body">{t(`app.music.suno.${custom.notice}`)}</p> : null}
       {custom.previousText ? <button type="button" onClick={custom.copyPreviousText} className="min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.copyPreviousText')}</button> : null}
-      <label className="flex min-h-12 items-center justify-between gap-4 rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm font-bold text-vx-fg-body">
-        <span>{t('app.music.suno.instrumental')}</span>
-        <input type="checkbox" checked={controls.instrumental} onChange={(event) => updateDirection({ ...direction, voice: event.target.checked ? 'Instrumental' : '' })} className="h-5 w-5 accent-vx-accent" />
-      </label>
       <MusicAdvancedDirectionFields value={direction} onChange={updateDirection} />
       {directionError ? <p role="alert" className="text-sm text-vx-danger">{directionError}</p> : null}
-      <MusicSunoControls model={model} draft={custom.draft} updateDraft={custom.update} controls={controls} updateControl={updateControl} showVocalGender={false} />
+      <MusicSunoControls model={model} draft={custom.draft} updateDraft={custom.update} controls={controls} updateControl={updateControl} showVocalGender={false}
+        lyricsFooter={<label className="flex min-h-11 items-center justify-between gap-4 text-sm font-bold text-vx-fg-body">
+          <span>{t('app.music.suno.instrumental')}</span>
+          <input type="checkbox" checked={controls.instrumental} onChange={(event) => updateDirection({ ...direction, voice: event.target.checked ? 'Instrumental' : '' })} className="h-5 w-5 accent-vx-accent" />
+        </label>} />
       <div aria-live="polite" className="rounded-xl border border-vx-border bg-vx-base p-3 text-sm text-vx-fg-muted">
         {custom.status === 'saving' ? t('app.music.suno.savingDraft') : custom.status === 'saved' ? t('app.music.suno.savedRevision', { count: custom.draft.revision }) : custom.status === 'conflict' ? t('app.music.suno.draftConflict') : custom.status === 'error' ? sunoError(t, custom.error) : t('app.music.suno.changesSave')}
       </div>
       {custom.conflict ? <div className="flex flex-wrap gap-2"><button type="button" onClick={custom.loadNewer} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold">{t('app.music.suno.useServer')}</button><button type="button" onClick={custom.keepMine} className="min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.keepMine')}</button></div> : null}
-      {quote?.mode === 'custom' ? <div className="space-y-2 rounded-xl border border-vx-border-boost p-3 text-sm">
-        <div><span>1 track</span><strong className="float-right font-vx-mono">{musicCredits(t, locale, quote.list_credits ?? quote.total_credits)}</strong></div>
-        {quote.daily_free_candidates > 0 ? <p className="text-vx-accent">{dailyCovered(t, locale, quote.daily_free_candidates)}</p> : null}
-        <p className="font-vx-mono text-vx-money">{quote.total_credits === 0 ? t('app.music.suno.noAccountCredits') : t('app.music.suno.payable', { credits: musicCredits(t, locale, quote.total_credits) })}</p>
-      </div> : null}
-      {quote?.mode === 'custom'
-        ? <button type="button" onClick={() => confirmQuote({ title: custom.draft.title.trim(), onContractStale: refreshQuoteRequest })} disabled={!quote.affordable || Boolean(busy) || !hasSharedSlot} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'confirming' ? t('app.music.suno.sending') : t('app.music.suno.sendWithCredits', { credits: musicCredits(t, locale, quote.total_credits) })}</button>
-        : <button type="button" onClick={review} disabled={!ready || Boolean(busy)} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'quoting' ? t('app.music.suno.quoting') : t('app.music.suno.reviewPrice')}</button>}
+      <div className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t border-vx-border bg-vx-panel px-4 py-3 sm:-mx-5 sm:px-5">
+        {quote?.mode === 'custom' ? <div className="space-y-2 rounded-xl border border-vx-border-boost p-3 text-sm">
+          <div><span>1 track</span><strong className="float-right font-vx-mono">{musicCredits(t, locale, quote.list_credits ?? quote.total_credits)}</strong></div>
+          {quote.daily_free_candidates > 0 ? <p className="text-vx-accent">{dailyCovered(t, locale, quote.daily_free_candidates)}</p> : null}
+          <p className="font-vx-mono text-vx-money">{quote.total_credits === 0 ? t('app.music.suno.noAccountCredits') : t('app.music.suno.payable', { credits: musicCredits(t, locale, quote.total_credits) })}</p>
+        </div> : null}
+        {quote?.mode === 'custom'
+          ? <button type="button" onClick={() => confirmQuote({ title: custom.draft.title.trim(), onContractStale: refreshQuoteRequest })} disabled={!quote.affordable || Boolean(busy) || !hasSharedSlot} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'confirming' ? t('app.music.suno.sending') : t('app.music.suno.sendWithCredits', { credits: musicCredits(t, locale, quote.total_credits) })}</button>
+          : <button type="button" onClick={review} disabled={!ready || Boolean(busy)} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'quoting' ? t('app.music.suno.quoting') : t('app.music.suno.reviewPrice')}</button>}
+      </div>
     </>
   );
 }
@@ -753,14 +752,14 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{mode === 'simple' ? 'Describe your track' : 'Bring your lyrics'}</p>
-          <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Create music, your way.</h1>
-          <p className="mt-3 max-w-2xl text-vx-fg-body">{mode === 'simple' ? 'Describe the idea, shape it with smart controls, then create one polished private track.' : customReady ? 'Write lyrics, set the voice and feel, review the exact quote, then create one private track.' : 'Lyrics, style and title autosave privately with revision conflicts. Generation stays off until a compatible model is selected.'}</p>
+          <p className="hidden font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent sm:block">{mode === 'simple' ? 'Describe your track' : 'Bring your lyrics'}</p>
+          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Create music, your way.</h1>
+          <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">{mode === 'simple' ? 'Describe the idea, shape it with smart controls, then create one polished private track.' : customReady ? 'Write lyrics, set the voice and feel, review the exact quote, then create one private track.' : 'Lyrics, style and title autosave privately with revision conflicts. Generation stays off until a compatible model is selected.'}</p>
         </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-2">
           <div><span className="block text-sm text-vx-fg-muted">Spendable balance</span><span className="block text-xs text-vx-fg-faint">Active tracks {activeGenerationCount}/{concurrencyLimit}</span></div>
           <div className="text-right"><strong data-testid="music-credits" className="font-vx-mono text-lg text-vx-money">{entitlements ? entitlements.balance : '—'} cr</strong>
             {entitlements?.daily_allowance?.unavailable ? <span className="mt-1 block text-xs text-vx-fg-muted">{t('app.music.suno.dailyAllowanceUnavailable')}</span>
@@ -776,13 +775,13 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
       <MusicFirstRunGuide />
 
       <div className="grid gap-8 lg:grid-cols-5">
-        <form onSubmit={review} className="self-start rounded-2xl border border-vx-border bg-vx-panel p-5 shadow-2xl lg:sticky lg:top-24 lg:col-span-2 sm:p-6">
+        <form onSubmit={review} className="self-start rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-2xl lg:sticky lg:top-24 lg:col-span-2 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-vx text-2xl font-black">{mode === 'simple' ? 'Direction' : 'Custom draft'}</h2>
+            <h2 className="sr-only font-vx text-2xl font-black sm:not-sr-only">{mode === 'simple' ? 'Direction' : 'Custom draft'}</h2>
             <MusicCreationModeTabs mode={mode} onChange={selectMode} compact />
           </div>
 
-          <div className="mt-6 space-y-5">
+          <div className="mt-4 space-y-4">
             {!sunoActive ? <MusicSourceUploadPanel enabled={sourcesEnabled} selectedId={sourceId} onSelectionChange={(next) => { setSourceId(next); clearQuote(); }} /> : null}
             {mode === 'simple' ? (
               sunoActive ? <SunoSimpleFields entitlements={entitlements} model={model} modelId={modelId} setModelId={setModelId} description={sunoField} setDescription={setDescription} sampleSeed={activeSeed} sampleMix={activeMix} onRemoveSample={() => { setActiveSeed(null); setActiveMix(null); clearQuote(); }} instrumental={instrumental} setInstrumental={setInstrumental} quote={quote} busy={busy} clearQuote={clearQuote} reviewQuote={reviewQuote} confirmQuote={confirmQuote} canQuote={canQuote} hasSharedSlot={hasSharedSlot} /> : <>
@@ -795,7 +794,7 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
             }} />
             <label className="block">
               <span className="flex items-center justify-between text-sm font-bold text-vx-fg-body"><span>{activeSeed ? 'Add a new direction' : 'Describe the sound'}</span><span className="font-vx-mono text-xs text-vx-fg-faint">{description.length}/{activeSeed ? MUSIC_SAMPLE_DIRECTION_MAX : 500}</span></span>
-              <textarea value={description} onChange={change(setDescription)} maxLength={activeSeed ? MUSIC_SAMPLE_DIRECTION_MAX : 500} rows={7} placeholder={activeSeed ? 'Optional: make it slower, add dusty piano, and open into a wide final chorus' : 'A slow instrumental night drive with brushed drums and glassy synths'} className="mt-2 w-full resize-y rounded-2xl border border-vx-border-boost bg-vx-base px-4 py-3 leading-6 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" />
+              <textarea value={description} onChange={change(setDescription)} maxLength={activeSeed ? MUSIC_SAMPLE_DIRECTION_MAX : 500} rows={4} placeholder={activeSeed ? 'Optional: make it slower, add dusty piano, and open into a wide final chorus' : 'A slow instrumental night drive with brushed drums and glassy synths'} className="mt-2 w-full resize-y rounded-2xl border border-vx-border-boost bg-vx-base px-4 py-3 leading-6 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" />
             </label>
             <button type="button" onClick={() => { setDescription((current) => nextMusicPrompt(current)); clearQuote(); }} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold text-vx-fg-body hover:border-vx-border-boost">Try a direction</button>
             <label className="block text-sm font-bold text-vx-fg-body">

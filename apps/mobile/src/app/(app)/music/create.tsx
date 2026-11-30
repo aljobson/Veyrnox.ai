@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Switch, View } from 'react-native';
-import { Button, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Keyboard, Switch, View } from 'react-native';
+import { Button, Chip, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
 import { MusicQuoteCard } from '../../../components/music/MusicQuoteCard';
 import { MusicQueue } from '../../../components/music/MusicQueue';
 import { MusicLyricsPanel } from '../../../components/music/MusicLyricsPanel';
@@ -120,14 +120,34 @@ export default function MusicCreate() {
         { ...direction, voice: instrumental ? 'Instrumental' : '' },
         instrumental,
     );
-    return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg}>
+    const ready = state.status === 'on' && Boolean(e && e.models.length);
+    const showReview = !pending || (!ambiguous && blockers.length > 0);
+    const instrumentalRow = (disabled?: boolean) => <View style={s.switchRow}>
+        <Text>{t('music.create.instrumental')}</Text><Switch accessibilityLabel={t('music.create.instrumental')}
+            disabled={disabled} value={input.instrumental} onValueChange={setInstrumentalDirection} />
+    </View>;
+    const actions = ready && e ? <View style={s.footer}>
+        {error ? <MusicNotice message={error} retry={input.mode === 'custom' && !state.draft ? () => void flow.loadDraft() : undefined} /> : null}
+        {flow.tracker.activeCount() >= e.concurrency_limit ? <MusicNotice message={t('music.create.no_slot')} /> : null}
+        {pending && !ambiguous ? <MusicQuoteCard quote={pending.quote} /> : null}
+        {pending ? blockers.map(reason => <Text key={reason}>{t(`music.create.${messageKey(reason)}`)}</Text>) : null}
+        {showReview ? <Button label={t('music.create.review')} disabled={state.busy || ambiguous || !!state.conflict || (input.mode === 'custom' && !state.draft)
+            || quoteBlockers({ input, entitlements: e, rights: state.rights, activeCount: flow.tracker.activeCount() }).length > 0}
+            onPress={() => { Keyboard.dismiss(); void flow.review(); }} /> : null}
+        {pending ? <Button label={ambiguous ? t('music.create.check') : t('music.create.confirm', { credits: pending.quote.total_credits })}
+            disabled={state.busy || blockers.length > 0} onPress={() => {
+                if (lock.current) return;
+                lock.current = true;
+                void flow.confirm().finally(() => { lock.current = false; });
+            }} /> : null}
+    </View> : null;
+    return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg} footer={actions}>
         <Stack.Screen options={{ title: t('music.create.title') }} />
         {state.status === 'off' ? <MusicNotice message={t('music.off')} />
             : state.status === 'loading' ? <Text>{t('music.loading')}</Text>
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} />
                     : e && e.models.length === 0 ? <MusicNotice message={t('music.create.unavailable')} />
                         : e ? <>
-                        <Text variant="title1">{t('music.create.title')}</Text>
                         {e.daily_allowance?.unavailable ? <MusicNotice message={t('music.create.dailyAllowanceUnavailable')} />
                             : e.daily_allowance?.enabled ? <View style={s.content}>
                                 <Text>{e.daily_allowance.candidates_remaining === 0
@@ -148,34 +168,29 @@ export default function MusicCreate() {
                             edit({ mode, prompt, styles });
                             setDirection(EMPTY_MUSIC_SMART_DIRECTION);
                         }} />
-                        {suno ? <Text variant="bodyStrong">{t('music.create.suno.offer')}</Text> : null}
-                        <View style={s.row}>{e.models.filter(m => m.generation_modes.includes(input.mode)).map(m => {
-                            const status = modelState(m, e);
-                            return <Button key={m.id} variant={input.model_id === m.id ? 'primary' : 'secondary'}
-                                label={status === 'locked_plan' ? t('music.create.paidModel', { model: m.name }) : m.name}
-                                disabled={status !== 'usable'} onPress={() => { if (status === 'usable') {
-                                    edit({ model_id: m.id, ...(m.controls.instrumental === 'required' ? { instrumental: true, vocalGender: 'auto' as const } : {}) });
-                                    if (m.controls.instrumental === 'required') setDirection(current => ({ ...current, voice: 'Instrumental' }));
-                                } }} />;
-                        })}</View>
+                        <View style={s.chips}>
+                            {suno ? <Text variant="footnote" tone="secondary">{t('music.create.suno.offer')}</Text> : null}
+                            {e.models.filter(m => m.generation_modes.includes(input.mode)).map(m => {
+                                const status = modelState(m, e);
+                                return <Chip key={m.id} selected={input.model_id === m.id}
+                                    label={status === 'locked_plan' ? t('music.create.paidModel', { model: m.name }) : m.name}
+                                    disabled={status !== 'usable'} accessibilityState={{ disabled: status !== 'usable' }}
+                                    onPress={() => { if (status === 'usable') {
+                                        edit({ model_id: m.id, ...(m.controls.instrumental === 'required' ? { instrumental: true, vocalGender: 'auto' as const } : {}) });
+                                        if (m.controls.instrumental === 'required') setDirection(current => ({ ...current, voice: 'Instrumental' }));
+                                    } }} />;
+                            })}
+                        </View>
                         {input.mode === 'simple' ? <>
-                            <TextField label={t('music.create.prompt')} value={input.prompt} multiline
+                            <TextField label={t('music.create.prompt')} value={input.prompt} multiline style={s.prompt}
+                                footer={suno && model?.controls.instrumental ? instrumentalRow(model.controls.instrumental === 'required') : undefined}
                                 maxLength={suno && model ? modelCounterLimit(model, 'prompt') ?? undefined : 500} onChangeText={prompt => edit({ prompt })} />
                             {inspirationSources.length ? <MusicInspirationCard api={api} sources={inspirationSources}
                                 onApply={prompt => edit({ prompt: prompt.slice(0, model ? modelCounterLimit(model, 'prompt') ?? 500 : 500) })} /> : null}
                             <MusicSmartDirectionControls value={direction} onChange={updateDirection}
                                 voiceLocked={model?.controls.instrumental === 'required'} />
-                            {suno && model?.controls.instrumental ? <View style={s.row}>
-                                <Text>{t('music.create.instrumental')}</Text><Switch accessibilityLabel={t('music.create.instrumental')}
-                                    disabled={model.controls.instrumental === 'required'} value={input.instrumental}
-                                    onValueChange={setInstrumentalDirection} />
-                            </View> : null}
                         </> : suno && model ? <>
-                            <View style={s.row}>
-                                <Text>{t('music.create.instrumental')}</Text><Switch accessibilityLabel={t('music.create.instrumental')}
-                                    value={input.instrumental} onValueChange={setInstrumentalDirection} />
-                            </View>
-                            <MusicSunoControls input={input} model={model} rights={state.rights} onChange={edit} showVocalGender={false}
+                            <MusicSunoControls input={input} model={model} rights={state.rights} onChange={edit} showVocalGender={false} instrumentalRow={instrumentalRow()}
                                 onRights={rights => edit({}, rights)} />
                             <MusicSmartDirectionControls value={direction} onChange={updateDirection} />
                             {!input.instrumental && !input.lyrics.trim() ? <MusicNotice message={t('music.create.lyrics_required')} /> : null}
@@ -185,7 +200,7 @@ export default function MusicCreate() {
                                 <TextField label={t('music.create.styles')} value={input.styles} maxLength={Math.min(500, e.custom_drafts.styles_max)} onChangeText={styles => edit({ styles })} />
                                 <MusicSmartDirectionControls value={direction} onChange={updateDirection}
                                     voiceLocked={model?.controls.instrumental === 'required'} />
-                                {model?.controls.instrumental === 'optional' && model.controls.lyrics ? <View style={s.row}>
+                                {model?.controls.instrumental === 'optional' && model.controls.lyrics ? <View style={s.switchRow}>
                                     <Text>{t('music.create.instrumental')}</Text><Switch accessibilityLabel={t('music.create.instrumental')} value={input.instrumental} onValueChange={setInstrumentalDirection} />
                                 </View> : null}
                                 {!input.instrumental ? <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: state.rights }}
@@ -231,10 +246,12 @@ export default function MusicCreate() {
                         {directionError ? <MusicNotice message={directionError} /> : null}
                         {!suno ? <>
                             <TextField label={t('music.create.songTitle')} value={input.title} maxLength={Math.min(80, e.custom_drafts.title_max)} onChangeText={title => edit({ title })} />
-                            <Text>{t('music.create.duration', { seconds: input.duration })}</Text>
-                            <View style={s.row}>
-                                <Button variant="secondary" label={t('music.create.shorter')} disabled={!model?.controls.duration_seconds || input.duration <= model.controls.duration_seconds.min} onPress={() => edit({ duration: input.duration - 5 })} />
-                                <Button variant="secondary" label={t('music.create.longer')} disabled={!model?.controls.duration_seconds || input.duration >= model.controls.duration_seconds.max} onPress={() => edit({ duration: input.duration + 5 })} />
+                            <View style={s.switchRow}>
+                                <Text style={s.grow}>{t('music.create.duration', { seconds: input.duration })}</Text>
+                                <Chip label="−5" accessibilityLabel={t('music.create.shorter')} disabled={!model?.controls.duration_seconds || input.duration <= model.controls.duration_seconds.min}
+                                    accessibilityState={{ disabled: !model?.controls.duration_seconds || input.duration <= model.controls.duration_seconds.min }} onPress={() => edit({ duration: input.duration - 5 })} />
+                                <Chip label="+5" accessibilityLabel={t('music.create.longer')} disabled={!model?.controls.duration_seconds || input.duration >= model.controls.duration_seconds.max}
+                                    accessibilityState={{ disabled: !model?.controls.duration_seconds || input.duration >= model.controls.duration_seconds.max }} onPress={() => edit({ duration: input.duration + 5 })} />
                             </View>
                             {model?.controls.duration_price_block_seconds === 60 ? <Text>{t('music.create.durationPriceHint')}</Text> : null}
                             {input.duration > 60 ? <Text>{t('music.create.longerGenerationHint')}</Text> : null}
@@ -251,24 +268,12 @@ export default function MusicCreate() {
                             <MusicNotice message={t('music.create.draft_refreshed')} />
                             <Button variant="secondary" label={t('music.create.copy_previous_text')} onPress={flow.copyPreviousText} />
                         </View> : null}
-                        {error ? <MusicNotice message={error} retry={input.mode === 'custom' && !state.draft ? () => void flow.loadDraft() : undefined} /> : null}
-                        <Button label={t('music.create.review')} disabled={state.busy || ambiguous || !!state.conflict || (input.mode === 'custom' && !state.draft)
-                            || quoteBlockers({ input, entitlements: e, rights: state.rights, activeCount: flow.tracker.activeCount() }).length > 0}
-                            onPress={() => void flow.review()} />
-                        {flow.tracker.activeCount() >= e.concurrency_limit ? <MusicNotice message={t('music.create.no_slot')} /> : null}
-                        {pending ? <>
+                        {ambiguous && pending ? <>
                             <MusicQuoteCard quote={pending.quote} />
-                            {ambiguous ? <><Text>{t('music.create.recovery')}</Text><Text>{pending.input.title}</Text>
-                                <MusicLyricsPanel value={pending.input.lyrics} instrumental={pending.input.instrumental} />
-                                <Text>{t('music.create.discardBody')}</Text>
-                                <Button variant="secondary" label={t('music.create.discard')} disabled={state.busy} onPress={() => flow.attempts.dismiss()} /></> : null}
-                            {blockers.map(reason => <Text key={reason}>{t(`music.create.${messageKey(reason)}`)}</Text>)}
-                            <Button label={ambiguous ? t('music.create.check') : t('music.create.confirm', { credits: pending.quote.total_credits })}
-                                disabled={state.busy || blockers.length > 0} onPress={() => {
-                                    if (lock.current) return;
-                                    lock.current = true;
-                                    void flow.confirm().finally(() => { lock.current = false; });
-                                }} />
+                            <Text>{t('music.create.recovery')}</Text><Text>{pending.input.title}</Text>
+                            <MusicLyricsPanel value={pending.input.lyrics} instrumental={pending.input.instrumental} />
+                            <Text>{t('music.create.discardBody')}</Text>
+                            <Button variant="secondary" label={t('music.create.discard')} disabled={state.busy} onPress={() => flow.attempts.dismiss()} />
                         </> : null}
                         <MusicQueue entries={queue.entries} activeCount={flow.tracker.activeCount()} limit={e.concurrency_limit}
                             api={api} refresh={flow.tracker.refresh} afterCancel={flow.refreshEntitlements} />
@@ -276,4 +281,9 @@ export default function MusicCreate() {
     </SafeKeyboardFormScrollView>;
 }
 const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.md }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: ds.space.sm },
+    switchRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm, paddingRight: ds.space.xs },
+    grow: { flex: 1 },
+    prompt: { minHeight: 160, textAlignVertical: 'top' },
+    footer: { gap: ds.space.sm },
     assistant: { gap: ds.space.sm, padding: ds.space.md, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.md } }));
