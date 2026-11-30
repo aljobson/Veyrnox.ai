@@ -1,7 +1,7 @@
 -- ADR-0381: music video API. Admission controls, composed supplier prompt, owner reads,
 -- redo text for screening, one notification per video, telemetry paths. No table, no grant to a browser role.
 BEGIN;
--- 0637's body plus: AI controls, a whole-press window check, and the look in every supplier prompt.
+-- 0638's body plus: AI controls, a whole-press window check, and the look in every supplier prompt.
 CREATE OR REPLACE FUNCTION public.music_video_submit(p_auth_id TEXT,p_quote_id UUID,p_idempotency_key TEXT)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE u public.users%ROWTYPE; q public.music_video_quotes%ROWTYPE; r public.music_video_requests%ROWTYPE;
@@ -266,8 +266,8 @@ GRANT EXECUTE ON FUNCTION public.push_claim_batch(INTEGER, INTEGER) TO service_r
 
 DO $$
 BEGIN
-    IF to_regprocedure('public.telemetry_path_allowed_pre_0638(text)') IS NULL THEN
-        ALTER FUNCTION public.telemetry_path_allowed(text) RENAME TO telemetry_path_allowed_pre_0638;
+    IF to_regprocedure('public.telemetry_path_allowed_pre_0639(text)') IS NULL THEN
+        ALTER FUNCTION public.telemetry_path_allowed(text) RENAME TO telemetry_path_allowed_pre_0639;
     END IF;
 END $$;
 CREATE OR REPLACE FUNCTION public.telemetry_path_allowed(p_path text)
@@ -275,7 +275,7 @@ RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
     SELECT p_path IN ('/api/v1/music/videos','/api/v1/music/videos/song','/api/v1/music/videos/quote',
         '/api/v1/music/videos/redo-quote','/api/v1/music/videos/submit','/api/v1/music/videos/:id',
         '/api/v1/music/videos/:id/cancel')
-        OR public.telemetry_path_allowed_pre_0638(p_path)
+        OR public.telemetry_path_allowed_pre_0639(p_path)
 $$;
 REVOKE ALL ON FUNCTION public.telemetry_path_allowed(text) FROM PUBLIC, anon, authenticated, service_role;
 NOTIFY pgrst,'reload schema';

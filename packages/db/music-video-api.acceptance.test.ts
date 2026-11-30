@@ -6,7 +6,7 @@ import { buildMusicVideoTimeline } from '../../lib/musicVideoTimeline.js';
 
 const url = process.env.MUSIC_VIDEO_TEST_DATABASE_URL;
 const local = (() => { try { return !!url && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(new URL(url).hostname); } catch { return false; } })();
-describe('music video API (0638)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_URL must be localhost' }, () => {
+describe('music video API (0639)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_URL must be localhost' }, () => {
   let pool: any, c: any;
   const one = async (sql: string, args: unknown[] = [], db = c) => (await db.query(sql, args)).rows[0];
   const rpc = async (name: string, args: unknown[] = [], db = c) =>
@@ -91,7 +91,7 @@ describe('music video API (0638)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     const pg = (await import('pg')).default;
     pool = new pg.Pool({ connectionString: url, max: 3, options: '-c statement_timeout=15000 -c lock_timeout=5000' });
     c = await pool.connect();
-    const files = (await readdir(new URL('./schema/supabase/', import.meta.url))).sort().filter(f => /^\d{4}_.*\.sql$/.test(f) && Number(f.slice(0, 4)) >= 638);
+    const files = (await readdir(new URL('./schema/supabase/', import.meta.url))).sort().filter(f => /^\d{4}_music_video_.*\.sql$/.test(f) && Number(f.slice(0, 4)) >= 639);
     for (let replay = 0; replay < 2; replay++) for (const file of files)
       await c.query(await readFile(new URL(`./schema/supabase/${file}`, import.meta.url), 'utf8'));
     assert.match((await one("SELECT pg_get_functiondef('public.music_video_submit(text,uuid,text)'::regprocedure) body")).body, /music_video_reused_shots/);
