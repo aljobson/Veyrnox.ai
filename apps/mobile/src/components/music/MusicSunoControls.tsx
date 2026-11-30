@@ -1,6 +1,7 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type TextStyle } from 'react-native';
+import type { ReactNode } from 'react';
 import { StrengthSlider } from '../StrengthSlider';
-import { Button, SegmentedControl, Text, TextField } from '../ui';
+import { Button, Chip, SegmentedControl, Text, TextField } from '../ui';
 import { t } from '../../lib/i18n';
 import { modelCounterLimit } from '../../lib/music/createForm';
 import type { MusicInputSnapshot, MusicModel, MusicSunoModel, MusicVocalGender } from '../../lib/music/types';
@@ -21,11 +22,12 @@ function Counter({ value, max }: { value: string; max: number }) {
     </Text>;
 }
 
-function CountedField({ label, value, max, multiline, onChange }: {
+function CountedField({ label, value, max, multiline, onChange, footer, inputStyle }: {
     label: string; value: string; max: number; multiline?: boolean; onChange: (value: string) => void;
+    footer?: ReactNode; inputStyle?: TextStyle;
 }) {
     return <View style={styles.field}>
-        <TextField label={label} value={value} multiline={multiline} onChangeText={next => onChange(capMusicText(next, max))} />
+        <TextField label={label} value={value} multiline={multiline} footer={footer} style={inputStyle} onChangeText={next => onChange(capMusicText(next, max))} />
         <Counter value={value} max={max} />
     </View>;
 }
@@ -39,7 +41,7 @@ function StyleField({ kind, value, max, applied, onChange }: {
         <Text variant="footnote" tone="secondary">{t('music.create.suno.selectStyles')}</Text>
         <View style={styles.row}>{STYLE_KEYS.map(key => {
             const style = t(`music.create.suno.style.${key}`);
-            return <Button key={key} size="md" variant="secondary" label={style}
+            return <Chip key={key} label={style}
                 onPress={() => onChange(appendMusicStyle(value, style, max))} />;
         })}</View>
         {value ? <Button size="md" variant="tertiary" label={t('music.create.suno.clear')} onPress={() => onChange('')} /> : null}
@@ -49,9 +51,9 @@ function StyleField({ kind, value, max, applied, onChange }: {
     </View>;
 }
 
-export function MusicSunoControls({ input, model, rights, onChange, onRights, showVocalGender = true }: {
+export function MusicSunoControls({ input, model, rights, onChange, onRights, showVocalGender = true, instrumentalRow }: {
     input: MusicInputSnapshot; model: MusicModel; rights: boolean;
-    onChange: (patch: Partial<MusicInputSnapshot>) => void; onRights: (value: boolean) => void; showVocalGender?: boolean;
+    onChange: (patch: Partial<MusicInputSnapshot>) => void; onRights: (value: boolean) => void; showVocalGender?: boolean; instrumentalRow?: ReactNode;
 }) {
     const titleMax = modelCounterLimit(model, 'title')!;
     const lyricsMax = modelCounterLimit(model, 'lyrics')!;
@@ -67,7 +69,7 @@ export function MusicSunoControls({ input, model, rights, onChange, onRights, sh
     const styleWeight = input.styleInfluence / 100;
     return <View style={styles.section}>
         <CountedField label={t('music.create.songTitle')} value={input.title} max={titleMax} onChange={title => onChange({ title })} />
-        {!input.instrumental ? <CountedField label={t('music.create.lyrics')} value={input.lyrics} max={lyricsMax} multiline onChange={lyrics => onChange({ lyrics })} /> : null}
+        {!input.instrumental ? <CountedField label={t('music.create.lyrics')} value={input.lyrics} max={lyricsMax} multiline footer={instrumentalRow} inputStyle={styles.lyrics} onChange={lyrics => onChange({ lyrics })} /> : instrumentalRow}
         <StyleField kind="style" value={input.styles} max={stylesMax} onChange={styles => onChange({ styles })} />
         <StyleField kind="exclude" value={input.excludeStyles} max={excludeMax} applied={model.counters?.exclude_styles.applied}
             onChange={excludeStyles => onChange({ excludeStyles })} />
@@ -106,17 +108,18 @@ export function MusicSunoControls({ input, model, rights, onChange, onRights, sh
         </View> : null}
         <View style={styles.field}>
             <Text variant="bodyStrong">{t('music.create.suno.variety')}</Text>
-            <View accessibilityRole="radiogroup" style={styles.row}>{variety.map((_label, index) => <Button key={index}
-                size="md" variant={Math.round(input.variety / 25) === index ? 'primary' : 'secondary'}
+            <View accessibilityRole="radiogroup" style={styles.row}>{variety.map((_label, index) => <Chip key={index}
+                selected={Math.round(input.variety / 25) === index}
                 accessibilityRole="radio" accessibilityState={{ checked: Math.round(input.variety / 25) === index }}
                 label={t(`music.create.suno.variety.${index}`)} onPress={() => onChange({ variety: index * 25 })} />)}</View>
         </View>
-        {!input.instrumental ? <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: rights }}
+        {!input.instrumental ? <Chip fullWidth accessibilityRole="checkbox" accessibilityState={{ checked: rights }} selected={rights}
             label={t('music.create.rights')} onPress={() => onRights(!rights)} /> : null}
     </View>;
 }
 
 const styles = StyleSheet.create({
+    lyrics: { minHeight: 160, textAlignVertical: 'top' },
     section: { gap: ds.space.lg },
     field: { gap: ds.space.sm },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },

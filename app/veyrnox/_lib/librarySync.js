@@ -139,3 +139,38 @@ export async function clearRemoteDraft(fetcher = gatewayFetch, session = getSess
   const id = owner(session);
   return inOrder(() => writeDraft('DELETE', null, fetcher, session, id));
 }
+
+const wordsKey = d => JSON.stringify([d.modelId, d.prompt, d.seed ?? '', d.negative ?? '', d.voice ?? '']);
+
+/** Deletes the account draft only if it holds words in `mine`. Read in write order, so a save still on its way (or one
+ *  whose answer was lost) is seen first. */
+export async function eraseDraft(mine, fetcher = gatewayFetch, session = getSession) {
+  if (!session()) return false;
+  const id = owner(session);
+  return inOrder(async () => {
+    try {
+      const account = await getAccount(fetcher, { signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) });
+      const held = readSyncBody(account).draft;
+      if (!held || owner(session) !== id || !mine.has(wordsKey(held))) return false;
+      const at = account.draft_updated_at;
+      if (typeof at !== 'string') return false;
+      seen = { owner: id, revision: at };
+      return writeDraft('DELETE', null, fetcher, session, id);
+    } catch { return false; }
+  });
+}
+
+/** Follows one account's Create form. Emptying it erases only words it showed or saved: a form opened for another model,
+ *  or restored from this tab, must not remove a different draft. */
+export function createDraftFollower(push = pushDraft, erase = eraseDraft) {
+  const mine = new Set();
+  const keep = shared => { if (shared) mine.add(wordsKey(shared)); };
+  return {
+    restored: keep,
+    async follow(shared) {
+      keep(shared);
+      if (shared) return push(shared);
+      return mine.size ? erase(mine) : false;
+    },
+  };
+}

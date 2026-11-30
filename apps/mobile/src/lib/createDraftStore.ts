@@ -2,6 +2,7 @@ import type { ApiClient } from './api';
 import { firstRunEnabled, approvedSignupDraft, pendingSignupDraft, retireSignupDraft, signupDraftHeld, boundedSignupRead, revokeSignupApproval, captureSignupDecision, captureSignupDraftRevision } from './signupDraft';
 import { appCache, getCacheUser } from './appCache';
 import { POLICIES, type Cache, type CheckedRead } from './cache';
+import { rememberWords, wordsKey, type DraftForm } from './draftWords';
 import { SAVED_DRAFT_VERSION, draftIsEmpty, parseDraft, type CreateDraft } from './createOptions';
 import { clearRemoteDraft, fetchLibrarySync, fromSharedDraft, pushDraft, sameShared, toSharedDraft, type SharedDraft } from './librarySync';
 
@@ -110,6 +111,21 @@ function sync(api: Requester | undefined, userId: string, draft: SharedDraft | n
     return run;
 }
 
+// Erase only what the form held: read the account in write order, and delete just that. Otherwise nothing is removed.
+function erase(api: Requester | undefined, userId: string, form: DraftForm, current: () => boolean): Promise<unknown> {
+    if (!api) return Promise.resolve();
+    const run = writes.then(async () => {
+        const state = remote;
+        if (!state?.ok || state.userId !== userId) return;
+        const account = await fetchLibrarySync(api, { owner: userId, timeoutMs: WRITE_TIMEOUT_MS });
+        if (account.kind !== 'ok' || !account.draft || !form.has(wordsKey(account.draft))) return;
+        state.revision = account.draftRevision;
+        await send(api, userId, null, current);
+    }).catch(() => undefined);
+    writes = run;
+    return run;
+}
+
 export async function loadDraft(modelId: string, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester): Promise<CreateDraft | null> {
     const phone = await readPhone(cache, userId);
     const saved = phone.state === 'present' ? phone : null;
@@ -142,7 +158,7 @@ export async function restoreSignupDraft(modelId: string, userId: string | undef
 }
 
 // An empty form clears its normal draft. Only a form that displayed the arrival may retire it by emptying it.
-export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = sameOwner(), arrivalShown = false, deliberateEdit = false, approval?: Approval): Promise<void> {
+export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = sameOwner(), arrivalShown = false, deliberateEdit = false, approval?: Approval, form?: DraftForm): Promise<void> {
     if (!userId || !current() || await signupDraftHeld(userId) || !current()) return;
     const phone = await readPhone(cache, userId);
     if (!current()) return;
@@ -158,8 +174,10 @@ export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, use
     if (!current()) return;
     if (draftIsEmpty(draft)) {
         if (arrivalShown) await retireSignupDraft(userId, current);
-        return clearStoredDraft(cache, userId, current, api);
+        if (form && !form.size) return;
+        return clearStoredDraft(cache, userId, current, api, form);
     }
+    rememberWords(form, draft);
     // Persist the protection with the words before attempting the conditional arrival write: a crash is safe too.
     await cache.write(POLICIES.createDraft, approval ? { ...draft, signupConflict: true } : draft, userId);
     if (!current()) return;
@@ -191,17 +209,17 @@ async function retireOnceSafe(draft: CreateDraft, cache: Cache, userId: string, 
     await retireSignupDraft(userId, current);
 }
 
-export async function clearDraft(cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = sameOwner()): Promise<void> {
+export async function clearDraft(cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = sameOwner(), form?: DraftForm): Promise<void> {
     if (!userId || !current() || await signupDraftHeld(userId) || !current()) return;
     await retireSignupDraft(userId, current);
-    await clearStoredDraft(cache, userId, current, api);
+    await clearStoredDraft(cache, userId, current, api, form);
 }
 
-async function clearStoredDraft(cache: Cache, userId: string, current: () => boolean, api?: Requester): Promise<void> {
+async function clearStoredDraft(cache: Cache, userId: string, current: () => boolean, api?: Requester, form?: DraftForm): Promise<void> {
     if (!current() || await signupDraftHeld(userId) || !current()) return;
     // The cache has no single-key delete; an empty value is read back as no draft.
     await cache.write(POLICIES.createDraft, null, userId);
-    await sync(api, userId, null, current);
+    await (form ? erase(api, userId, form, current) : sync(api, userId, null, current));
 }
 
 // Release only after the decision is durable. Keeping saved drops the protected arrival so the account can win.
