@@ -252,3 +252,65 @@ test('web Escape dismissal belongs to one owner for this tab session', async () 
   assert.equal(isFirstRunDismissed('alice', storage), true);
   assert.equal(isFirstRunDismissed('bob', storage), false);
 });
+
+test('one-question predicate and owner envelope retain personalisation without asking established goals', async () => {
+  const { ONE_QUESTION_GOALS, needsOneQuestion, goalOnlyOnboarding } = await import('../app/veyrnox/_lib/firstProfile.js');
+  assert.deepEqual(ONE_QUESTION_GOALS, ['image', 'video', 'audio']);
+  assert.equal(needsOneQuestion({ goal: null, role: 'business', completed: false }), true);
+  assert.equal(needsOneQuestion({ goal: null, completed: true }), false);
+  assert.equal(needsOneQuestion({}), true);
+  assert.equal(needsOneQuestion({ role: 'business' }), false);
+  for (const goal of ['image', 'video', 'audio', 'skipped', 'edit', 'publish', 'unsure']) assert.equal(needsOneQuestion({ goal, completed: false }), false);
+  const state = goalOnlyOnboarding('video', { role: 'business', destination: 'reels' });
+  assert.deepEqual(state, { goal: 'video', role: 'business', destination: 'reels', version: 0, currentStep: null, completed: true, pending: true });
+  assert.deepEqual(parseFirstOnboarding(serializeFirstOnboarding('A', state), 'A'), state);
+  assert.equal(parseFirstOnboarding(serializeFirstOnboarding('A', state), 'B'), null);
+});
+
+test('version-zero replay sends only goal, preserves personalisation, and stays complete during failure or timeout', async () => {
+  const { goalOnlyOnboarding } = await import('../app/veyrnox/_lib/firstProfile.js');
+  const { replayOnboarding, saveDeviceOnboarding, readDeviceOnboarding } = await import('../app/veyrnox/_lib/firstProfileSync.js');
+  for (const mode of ['success', 'incomplete', 'failure', 'timeout']) {
+    const storage = memory(), bodies = [];
+    const pending = goalOnlyOnboarding('video', { role: 'business', destination: 'reels' });
+    saveDeviceOnboarding('A', pending, storage);
+    const fetcher = async (_path, init) => {
+      bodies.push(JSON.parse(init.body));
+      if (mode === 'failure') throw Error('offline');
+      if (mode === 'timeout') return new Promise(() => {});
+      return mode === 'incomplete' ? { goal: 'video', version: 1, completed: false, current_step: 'role' }
+        : { goal: 'video', role: 'business', destination: 'reels', version: 0, completed: true, current_step: null };
+    };
+    const settled = await replayOnboarding('A', pending, { storage, fetcher, currentOwner: () => 'A', timeoutMs: 10 });
+    assert.deepEqual(bodies, [{ goal: 'video' }]);
+    assert.deepEqual(settled, { ...pending, pending: mode === 'failure' || mode === 'timeout' });
+    assert.equal(readDeviceOnboarding('A', storage).role, 'business');
+  }
+});
+
+test('version-zero replay fences owner changes and never settles a newer pending answer', async () => {
+  const { goalOnlyOnboarding } = await import('../app/veyrnox/_lib/firstProfile.js');
+  const { replayOnboarding, saveDeviceOnboarding, readDeviceOnboarding } = await import('../app/veyrnox/_lib/firstProfileSync.js');
+  for (const changeOwner of [true, false]) {
+    const storage = memory(); let owner = 'A', release;
+    const pending = goalOnlyOnboarding('image'), newer = goalOnlyOnboarding('audio');
+    saveDeviceOnboarding('A', pending, storage);
+    const running = replayOnboarding('A', pending, { storage, currentOwner: () => owner, fetcher: () => new Promise(resolve => { release = resolve; }) });
+    if (changeOwner) owner = 'B'; else saveDeviceOnboarding('A', newer, storage);
+    release({ goal: 'image' });
+    assert.deepEqual(await running, changeOwner ? null : newer);
+    assert.deepEqual(readDeviceOnboarding('A', storage), changeOwner ? pending : newer);
+  }
+});
+
+
+test('one-question device Skip replaces another account’s goal without writing unowned personalisation', async () => {
+  const { saveDeviceAnswers } = await import('../app/veyrnox/_lib/firstProfileSync.js');
+  const storage = memory();
+  saveDeviceAnswers({ goal: 'video', role: 'business', destination: 'reels' }, storage);
+  const calls = [];
+  const tracked = { getItem: storage.getItem, setItem: (...args) => { calls.push(args); storage.setItem(...args); } };
+  assert.equal(saveDeviceAnswers({ goal: 'skipped' }, tracked, { goalOnly: true }).goal, 'skipped');
+  assert.equal(calls.length, 1);
+  assert.match(calls[0][1], /"goal":"skipped"/);
+});

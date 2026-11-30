@@ -45,7 +45,7 @@ export function setup(t, { hidden = false, handover = true, enabled = true, inco
   let { default: useRecovery } = load();
   const props = { incoming: { current: incoming }, apply: value => { events.push(['apply', value.prompt]); draft = value; }, reset() {} };
   const render = () => h.render(useRecovery, { ...props, draft });
-  return { get h() { return h; }, events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
+  return { get h() { return h; }, useRecovery: () => useRecovery({ ...props, draft }), events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
     freshDocument() { h.dispose(); h = hookHarness(); useRecovery = load().default; draft = old; },
     currentDraft: () => draft, reopen: value => { reopen = value; },
     consume(resolution = 'replaced', revision = recovery.readCreateDraftRevision(tab, actor)) { t.mock.timers.tick(1); handovers.markFirstRunHandoverApplied(device, actor, Date.now(), resolution, revision); },

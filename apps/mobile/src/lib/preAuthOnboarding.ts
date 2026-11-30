@@ -1,11 +1,11 @@
+import { rememberFirstRunMusic } from './firstRunPending';
 import * as SecureStore from 'expo-secure-store';
 import type { ApiClient, ClientTask } from './api';
 import type { StoredFirstGoal } from './firstGoal';
 import { writeFirstGoal } from './firstGoalStore';
-import type { StoredDestination, StoredRole } from './firstProfile';
-import { writeFirstProfile } from './firstProfileStore';
+import { goalOnlyOnboarding, needsOneQuestion, type StoredDestination, type StoredRole } from './firstProfile';
 import { pushFirstAnswers } from './firstProfileSync';
-import { replayFirstOnboarding, writeFirstOnboarding } from './firstProfileStore';
+import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstProfile } from './firstProfileStore';
 
 // Personalisation happens before authentication. This record contains only three fixed-choice words; never a prompt,
 // file, email address or credential. `completed` keeps returning signed-out people out of the quiz, while `pending`
@@ -94,6 +94,24 @@ export async function hasCompletedPreAuthOnboarding(): Promise<boolean> {
 export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'request'>, task?: ClientTask): Promise<boolean> {
     const current = await readPreAuthOnboarding();
     if (!current.completed || !current.pending) return false;
+    if (current.goal && !current.role && !current.destination) {
+        if (!task?.user || !task.current()) return false;
+        const known = await loadFirstOnboarding(api, task);
+        if (!task.current()) return false;
+        // An account that already answered keeps its answer; this phone's choice only decides where it opens.
+        if (!known || needsOneQuestion(known)) {
+            const account = goalOnlyOnboarding(current.goal, known ?? {});
+            await writeFirstGoal(current.goal);
+            if (!task.current()) return false;
+            await writeFirstOnboarding(task.user, account, task);
+            if (!task.current()) return false;
+            // An account that could not be read is reconciled by the next successful load, before anything is sent.
+            if (known) void replayFirstOnboarding(api, task, account);
+        }
+        if (current.goal === 'audio') rememberFirstRunMusic(task.user);
+        await write({ ...current, pending: false, resume: 'sign-in' });
+        return task.current();
+    }
     await Promise.all([
         current.goal ? writeFirstGoal(current.goal) : Promise.resolve(),
         writeFirstProfile({ role: current.role, destination: current.destination }),

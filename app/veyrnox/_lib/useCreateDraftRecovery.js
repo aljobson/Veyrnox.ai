@@ -20,6 +20,9 @@ const sameSharedDraft = (a, b) => {
   return !!kept && !!account && Object.keys(kept).length === Object.keys(account).length
     && Object.entries(kept).every(([key, value]) => Object.hasOwn(account, key) && value === account[key]);
 };
+// Settings chosen without words are the person's too, though they are not a draft worth a conflict choice.
+const hasChoices = value => hasCreateDraft(value) || (!!value
+  && !!(value.seed || value.negative?.trim() || value.voice || value.cinemaOn || value.characterOn || value.count > 1));
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
@@ -32,6 +35,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   const [saved, setSaved] = useState(false);
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [found, setFound] = useState({ restored: false, keepsDraft: false });
   const [retry, setRetry] = useState(0);
   const saveBlocked = useRef(false);
   const remoteOk = useRef(false);
@@ -181,6 +185,10 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         if (inactive()) return;
       }
       try { keptHold.current = readDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+      // A saved copy counts even when this form does not show it: an account copy that could not be read may be one.
+      const restored = hasChoices(saved);
+      const foundDraft = () => setFound({ restored, keepsDraft: restored || !!unread || !!handover || !!keptHold.current || hasChoices(tabDraft) || !!remote.draftUnreadable
+        || (remote.kind === 'ok' ? hasCreateDraft(fromSharedDraft(remote.draft)) : remote.kind === 'unavailable' && !remote.off && !incoming.current && actor !== 'signed-out') });
       const holdPrompt = saved ? saved.prompt : latest.current.draft.prompt;
       // Skipped restoration makes the untouched form the hold baseline, not an edit.
       if (keptElsewhere || (keptHold.current && !saved)) {
@@ -189,12 +197,12 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       }
       if (!saved) {
         if (supersededAccounts.has(actor)) supersededAccounts.set(actor, latest.current.draft.prompt);
-        setStatus(unread ? 'app.create.draftChoice.waiting' : ''); setLoaded(actor);
+        setStatus(unread ? 'app.create.draftChoice.waiting' : ''); foundDraft(); setLoaded(actor);
         return;
       }
-      const { restored, failed } = sources;
+      const { restored: reopened, failed } = sources;
       const recovered = restoringRetry && !lostHandover && !handover ? { ...saved, ...latest.current.draft } : saved;
-      latest.current.apply(recovered, restored);
+      latest.current.apply(recovered, reopened);
       follower.current.restored(toSharedDraft(recovered));
       if (handover) {
         supersededAccounts.delete(actor);
@@ -213,6 +221,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       setStatus(unread ? 'app.create.draftChoice.waiting' : failed.length ? 'Some saved Library sources could not reopen. Retry recovery or choose them again; nothing was generated.'
         : saved.needsUpload ? 'Settings restored. Reattach local uploads before continuing; Library sources have been reopened.'
         : 'Draft restored for this account. Review the current price and confirm source rights yourself before generating.');
+      foundDraft();
       setLoaded(actor);
     };
     void restore();
@@ -238,7 +247,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     }, REMOTE_SAVE_MS);
     return () => clearTimeout(timer);
   }, [actor, loaded, draft]);
-  return { restoring: loaded !== actor || !actor, choice: choice?.actor === actor ? choice : null,
+  return { restoring: loaded !== actor || !actor, restored: found.restored, keepsDraft: found.keepsDraft, choice: choice?.actor === actor ? choice : null,
     status: status === 'app.create.draftChoice.waiting' ? t(status) : status, saved, failed, blocked,
     retry: () => setRetry(value => value + 1),
     sourceEdited: () => { saveBlocked.current = false; setFailed(false); setBlocked(false); setStatus(''); },

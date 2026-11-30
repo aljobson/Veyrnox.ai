@@ -2,6 +2,7 @@
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
   "chat.priceChanged": "El precio cambió. Revisa el precio actualizado y vuelve a enviar. No se usaron créditos.",
+  "create.firstRun.makeTitle": "¿Qué quieres crear?",
   "explore.templateTotalWithCrun": "{previews} plantillas",
   "templates.kind.crun": "Plantillas",
   "crunTemplates.providerLabel": "Biblioteca de plantillas",

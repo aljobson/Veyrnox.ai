@@ -2,6 +2,7 @@
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
   "chat.priceChanged": "料金が変更されました。新しい料金を確認して再送信してください。クレジットは使用されていません。",
+  "create.firstRun.makeTitle": "何を作りたいですか？",
   "explore.templateTotalWithCrun": "テンプレート{previews}件",
   "templates.kind.crun": "テンプレート",
   "crunTemplates.providerLabel": "テンプレートライブラリ",

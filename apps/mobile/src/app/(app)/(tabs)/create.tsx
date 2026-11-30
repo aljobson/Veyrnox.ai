@@ -1,3 +1,4 @@
+import { firstRunEnabled } from '../../../lib/signupDraft';
 import { useOwnerProofCatalog } from '../../../lib/useOwnerProofModels';
 import { rawText } from '../../../lib/i18n/translate';
 import { createTileColumns } from '../../../lib/createLayout';
@@ -66,8 +67,10 @@ export default function Create() {
     // second phone, or a second account on this phone, is right); only when it cannot be asked does this phone's copy decide.
     // Until the answer is known nothing is shown.
     const { api } = useAuth();
+    const oneQuestion = firstRunEnabled();
     const [asked, setAsked] = useState<'checking' | 'ask' | 'done'>('checking');
     useEffect(() => {
+        if (oneQuestion) return;
         let alive = true;
         (async () => {
             if (homeStartRecorded()) { setAsked('done'); return; }
@@ -79,7 +82,7 @@ export default function Create() {
             if (alive) setAsked(local ? 'done' : 'ask');
         })();
         return () => { alive = false; };
-    }, [api]);
+    }, [api, oneQuestion]);
     const chooseFirstGoal = useCallback((goal: FirstGoal) => {
         setAsked('done');
         void writeFirstGoal(goal);
@@ -110,9 +113,9 @@ export default function Create() {
                         <Text variant="body" tone="secondary" style={styles.introText}>{t('create.intro')}</Text>
                     </View>
 
-                    {asked === 'ask' ? <FirstGoalCard onChoose={chooseFirstGoal} onSkip={skipFirstGoal} /> : null}
+                    {!oneQuestion && asked === 'ask' ? <FirstGoalCard onChoose={chooseFirstGoal} onSkip={skipFirstGoal} /> : null}
 
-                    {asked !== 'ask' ? (<>
+                    {oneQuestion || asked !== 'ask' ? (<>
                     <SectionLabel style={styles.sectionTop}>{t('create.what')}</SectionLabel>
                     <View style={styles.goals}>
                         {starters.map((goal) => (

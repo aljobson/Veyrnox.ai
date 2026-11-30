@@ -2,6 +2,7 @@
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
   "chat.priceChanged": "价格已更改。请查看新价格后重新发送。未扣除积分。",
+  "create.firstRun.makeTitle": "你想创作什么？",
   "explore.templateTotalWithCrun": "{previews} 个模板",
   "templates.kind.crun": "模板",
   "crunTemplates.providerLabel": "模板库",

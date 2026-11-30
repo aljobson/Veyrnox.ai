@@ -1,5 +1,5 @@
 import type { ApiClient } from './api';
-import { firstRunEnabled, approvedSignupDraft, pendingSignupDraft, retireSignupDraft, signupDraftHeld, boundedSignupRead, revokeSignupApproval, captureSignupDecision, captureSignupDraftRevision } from './signupDraft';
+import { firstRunEnabled, approvedSignupDraft, pendingSignupDraft, retireSignupDraft, signupDraftHeld, boundedSignupRead, signupRecordKept, revokeSignupApproval, captureSignupDecision, captureSignupDraftRevision } from './signupDraft';
 import { appCache, getCacheUser } from './appCache';
 import { POLICIES, type Cache, type CheckedRead } from './cache';
 import { rememberWords, wordsKey, type DraftForm } from './draftWords';
@@ -235,4 +235,32 @@ export async function releaseSignupConflict(userId: string, current: () => boole
         if (confirmed.state !== 'present' || JSON.stringify(confirmed.value) !== JSON.stringify(value)) return false;
     }
     return current();
+}
+
+const KEPT_READ_MS = 2000;
+// The draft, null when there is something here that is not one, undefined when there is nothing to keep.
+const keptDraft = (value: unknown, read: (value: unknown, modelId: string) => CreateDraft | null): CreateDraft | null | undefined => {
+    if (value === null || value === undefined) return undefined;
+    const draft = typeof value === 'object' && 'modelId' in value && typeof value.modelId === 'string' ? read(value, value.modelId) : null;
+    return draft && draftIsEmpty(draft) ? undefined : draft;
+};
+
+// The saved draft a filled-in example would overwrite, and the model whose form shows it. Opening a form restores its
+// draft and autosaves it, so a model is named only when that cannot replace a second copy. A copy that could not be read
+// counts as one. null: there is nothing to keep.
+export async function createDraftToKeep(userId: string, api: Requester, cache: Cache = appCache): Promise<{ modelId: string | null } | null> {
+    const [phone, account, signup] = await Promise.all([
+        boundedSignupRead<CheckedRead>(readPhone(cache, userId), { state: 'error' }, KEPT_READ_MS),
+        boundedSignupRead(writes.then(() => fetchLibrarySync(api, { owner: userId, timeoutMs: KEPT_READ_MS })), { kind: 'unavailable' as const }, KEPT_READ_MS),
+        signupRecordKept(userId, KEPT_READ_MS),
+    ]);
+    if (signup) return { modelId: null };
+    const local = phone.state === 'present' ? keptDraft(phone.value, parseDraft) : phone.state === 'error' ? null : undefined;
+    const shared = account.kind === 'ok' ? keptDraft(account.draft ?? (account.draftPresent ? {} : null), fromSharedDraft)
+        : 'off' in account && account.off ? undefined : null;
+    if (local === undefined && shared === undefined) return null;
+    if (local && phone.state === 'present' && protectedPhone(phone.value)) return { modelId: local.modelId };
+    if (local === null || shared === null) return { modelId: null };
+    if (local && shared && (local.modelId !== shared.modelId || wordsKey(local) !== wordsKey(shared))) return { modelId: null };
+    return { modelId: (local ?? shared)!.modelId };
 }
