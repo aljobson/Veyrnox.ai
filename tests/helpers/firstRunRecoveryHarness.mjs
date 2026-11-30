@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import * as recovery from '../../lib/createDraftRecovery.js';
 import * as handovers from '../../lib/firstRunHandover.js';
 import { hookHarness } from './editorRoundHarness.mjs';
+import { createDraftFollower } from '../../app/veyrnox/_lib/librarySync.js';
 
 export const flush = () => new Promise(setImmediate);
 export const words = { kind: 'image', modelId: 'flux-schnell', prompt: 'New handover words' };
 export const old = { modelId: 'flux-schnell', prompt: 'Old tab words' };
 export const APPLIED_STORAGE = 'veyrnox_first_run_handover_applied_v1';
 export const NOW = 1700000000000;
+// The real follower over the stand-in writes; whether the account holds the words has its own tests.
+const withFollower = sync => ({ createDraftFollower: () => createDraftFollower(sync.pushDraft, () => sync.clearRemoteDraft()), ...sync });
 export function setup(t, { hidden = false, handover = true, enabled = true, incoming = false, librarySync } = {}) {
   let h = hookHarness();
   t.after(() => h.dispose());
@@ -33,8 +36,8 @@ export function setup(t, { hidden = false, handover = true, enabled = true, inco
       reopenDraftSources: (...args) => reopen(...args) },
     '../../../lib/firstRunHandover.js': { ...handovers, readFirstRunHandover: (...args) => { events.push('handover'); return handovers.readFirstRunHandover(...args); } },
     '../../../components/I18nProvider': { useI18n: () => ({ t: key => key }) },
-    './librarySync': librarySync || { fetchLibrarySyncForHandover: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; }, fetchLibrarySync: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; },
-      pushDraft: async value => { events.push(['PUT', value.prompt]); }, clearRemoteDraft: async () => { events.push('DELETE'); } },
+    './librarySync': withFollower(librarySync || { fetchLibrarySyncForHandover: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; }, fetchLibrarySync: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; },
+      pushDraft: async value => { events.push(['PUT', value.prompt]); return true; }, clearRemoteDraft: async () => { events.push('DELETE'); } }),
     './gateway': { gatewayFetch() { throw Error('no sources expected'); } },
     '../../../lib/publicModelIds.js': { internalModelId: x => x },
     '../_components/FirstRunFlag': { useFirstRunEnabled: () => enabled },
