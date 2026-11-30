@@ -23,13 +23,13 @@ const video = { id: B, idempotency_key: 'press-00000001', status: 'failed', aspe
     receipt: [{ kind: 'shot', ordinal: 1, type: 'debit', credits: 5, created_at: 't', reason: 'private' }],
     charged_credits: 15, refunded_credits: 15, can_cancel: false, can_redo: true };
 const ROUTES = {
-    song: { fn: api.getMusicVideoSong, file: 'song', method: 'GET', url: `${base}/song?version_id=${A}`, flagged: true, rpc: 'music_video_song_source' },
-    quote: { fn: api.postMusicVideoQuote, file: 'quote', method: 'POST', url: `${base}/quote`, body: quoteBody, flagged: true, rpc: 'music_video_quote' },
-    redo: { fn: api.postMusicVideoRedoQuote, file: 'redo-quote', method: 'POST', url: `${base}/redo-quote`, body: redoBody, flagged: true, rpc: 'music_video_redo_quote' },
-    submit: { fn: api.postMusicVideoSubmit, file: 'submit', method: 'POST', url: `${base}/submit`, body: submitBody, flagged: true, rpc: 'music_video_submit' },
-    list: { fn: api.listMusicVideos, file: '', method: 'GET', url: base, rpc: 'music_video_list' },
-    get: { fn: (r, d) => api.getMusicVideo(r, context, d), file: '[id]', method: 'GET', url: `${base}/${B}`, rpc: 'music_video_get', context },
-    cancel: { fn: (r, d) => api.cancelMusicVideo(r, context, d), file: '[id]/cancel', method: 'POST', url: `${base}/${B}/cancel`, rpc: 'music_video_cancel', context },
+    song: { fn: api.getMusicVideoSong, method: 'GET', url: `${base}/song?version_id=${A}`, flagged: true, rpc: 'music_video_song_source' },
+    quote: { fn: api.postMusicVideoQuote, method: 'POST', url: `${base}/quote`, body: quoteBody, flagged: true, rpc: 'music_video_quote' },
+    redo: { fn: api.postMusicVideoRedoQuote, method: 'POST', url: `${base}/redo-quote`, body: redoBody, flagged: true, rpc: 'music_video_redo_quote' },
+    submit: { fn: api.postMusicVideoSubmit, method: 'POST', url: `${base}/submit`, body: submitBody, flagged: true, rpc: 'music_video_submit' },
+    list: { fn: api.listMusicVideos, method: 'GET', url: base, rpc: 'music_video_list' },
+    get: { fn: (r, d) => api.getMusicVideo(r, context, d), method: 'GET', url: `${base}/${B}`, rpc: 'music_video_get', context },
+    cancel: { fn: (r, d) => api.cancelMusicVideo(r, context, d), method: 'POST', url: `${base}/${B}/cancel`, rpc: 'music_video_cancel', context },
 };
 const request = (route, { auth = A, body = route.body, url = route.url, raw } = {}) => new Request(url, {
     method: route.method, headers: { 'content-type': 'application/json', ...(auth === null ? {} : { 'x-veyrnox-auth-id': auth }) },
@@ -74,15 +74,16 @@ for (const [name, route] of Object.entries(ROUTES)) {
         }
     });
     test(`${name}: the real route file with the flag off`, async () => {
-        const handlers = await import(`../app/api/v1/music/videos/${route.file ? `${route.file}/` : ''}route.js`);
-        assert.deepEqual(Object.keys(handlers), [route.method]);
+        const handlers = await import('../app/api/v1/music/videos/[[...path]]/route.js');
+        assert.deepEqual(Object.keys(handlers).sort(), ['GET', 'POST']);
         const keys = { APP_RUNTIME_FLAGS: undefined, SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test', NEXT_PUBLIC_SUPABASE_URL: 'https://db.test' };
         const saved = Object.fromEntries(Object.keys(keys).map((k) => [k, process.env[k]])), realFetch = globalThis.fetch, realError = console.error;
         for (const [k, v] of Object.entries(keys)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
         const calls = []; console.error = () => {};
         globalThis.fetch = async (url) => { calls.push(String(url)); return Response.json({ ok: false, code: 'NOT_FOUND' }); };
         try {
-            const req = request(route), response = await handlers[route.method](req, route.context);
+            const tail = new URL(route.url).pathname.slice(new URL(base).pathname.length + 1);
+            const req = request(route), response = await handlers[route.method](req, { params: Promise.resolve(tail ? { path: tail.split('/') } : {}) });
             if (route.flagged) {
                 assert.equal(response.status, 404); assert.deepEqual(await response.json(), { error: 'music_video_unavailable' });
                 assert.deepEqual(calls, []); assert.equal(req.bodyUsed, false, 'the body is not read');
@@ -317,5 +318,88 @@ test('only the module that screens first names the quote RPCs', () => {
         assert.equal(source.split(rpcName).length, 2, `${rpcName} is called once`);
         const body = source.slice(source.indexOf(`function ${fn}(`)); const call = body.indexOf(rpcName);
         assert.ok(body.indexOf('await screened(') > 0 && body.indexOf('if (unsafe) return unsafe;') < call && call < body.indexOf('\n}\n'), fn);
+    }
+});
+
+const ROUTE = '../app/api/v1/music/videos/[[...path]]/route.js';
+const ask = async (method, path, { auth = A, url = `${base}${path ? `/${path}` : ''}` } = {}) => {
+    const handlers = await import(ROUTE);
+    if (!handlers[method]) return null;
+    return handlers[method](new Request(url, { method, headers: auth ? { 'x-veyrnox-auth-id': auth } : {} }), { params: Promise.resolve(path ? { path: path.split('/') } : {}) });
+};
+test('one route answers the seven paths, each to its own method only', async () => {
+    const saved = { flags: process.env.APP_RUNTIME_FLAGS, url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY }; const error = console.error;
+    process.env.APP_RUNTIME_FLAGS = '{}'; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_SERVICE_ROLE_KEY; console.error = () => {};
+    try {
+        const own = { GET: ['', 'song', B], POST: ['quote', 'redo-quote', 'submit', `${B}/cancel`] };
+        for (const path of [...own.GET, ...own.POST]) for (const method of ['GET', 'POST']) {
+            const response = await ask(method, path);
+            if (own[method].includes(path)) { assert.ok(![404, 405].includes(response.status) || (await response.clone().json()).error === 'music_video_unavailable', `${method} ${path}`); continue; }
+            assert.equal(response.status, 405, `${method} ${path}`); assert.equal(await response.text(), '');
+            assert.match(response.headers.get('allow'), method === 'GET' ? /^POST, OPTIONS$/ : /^GET, HEAD, OPTIONS$/); assert.equal(response.headers.get('cache-control'), 'no-store');
+        }
+        for (const method of ['PUT', 'PATCH', 'DELETE']) assert.equal(await ask(method, ''), null, 'the framework answers 405');
+        for (const path of ['quote/x', 'song/x', 'submit/cancel/x', `${B}/cancel/x`, `${B}/other`, 'a/b/c']) for (const method of ['GET', 'POST']) {
+            const response = await ask(method, path); assert.equal(response.status, 404, `${method} ${path}`); assert.deepEqual(await response.json(), { error: 'not_found' });
+        }
+    } finally { console.error = error; for (const [name, value] of [['APP_RUNTIME_FLAGS', saved.flags], ['SUPABASE_URL', saved.url], ['SUPABASE_SERVICE_ROLE_KEY', saved.key]]) { if (value === undefined) delete process.env[name]; else process.env[name] = value; } }
+});
+test('a fixed name is never read as a video id, and the id reaches its handler unchanged', async () => {
+    for (const path of ['', 'song', 'quote', 'redo-quote', 'submit', B, `${B}/cancel`, 'quote/cancel', 'not-an-id', 'not-an-id/cancel', 'a/b/c', `${B}/other`]) for (const method of ['GET', 'POST']) {
+        for (const auth of [null, 'nobody']) {
+            const anonymous = await ask(method, path, { auth });
+            assert.equal(anonymous.status, 401, `${method} ${path}`); assert.deepEqual(await anonymous.json(), { error: 'not_authenticated' });
+        }
+    }
+    for (const [method, path] of [['GET', 'not-an-id'], ['POST', 'not-an-id/cancel'], ['POST', 'quote/cancel']]) {
+        const response = await ask(method, path); assert.equal(response.status, 400, path); assert.deepEqual(await response.json(), { error: 'request_id_invalid' });
+    }
+});
+test('no other file serves a path under /api/v1/music/videos', () => {
+    const dir = fileURLToPath(new URL('../app/api/v1/music/videos', import.meta.url));
+    assert.deepEqual(readdirSync(dir), ['[[...path]]']); assert.deepEqual(readdirSync(join(dir, '[[...path]]')), ['route.js']);
+});
+
+// Each path through the real route with the flag on: what it asks the database for says which handler ran.
+test('every path runs its own handler', async () => {
+    const reached = async (route, tail) => {
+        const keys = { APP_RUNTIME_FLAGS: '{"musicVideo":true}', SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test', NEXT_PUBLIC_SUPABASE_URL: 'https://db.test', R2_ACCOUNT_ID: undefined };
+        const saved = Object.fromEntries(Object.keys(keys).map((k) => [k, process.env[k]])), realFetch = globalThis.fetch, realError = console.error, calls = [];
+        for (const [k, v] of Object.entries(keys)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+        console.error = () => {};
+        globalThis.fetch = async (url, init) => {
+            const name = String(url).split('/rpc/')[1]; calls.push([name, JSON.parse(init.body)]);
+            return Response.json(name === 'consume_upload_request' ? { ok: true } : { ok: false, code: 'NOT_FOUND' });
+        };
+        try {
+            const handlers = await import(ROUTE);
+            const response = await handlers[route.method](request(route), { params: Promise.resolve(tail ? { path: tail.split('/') } : {}) });
+            return { status: response.status, calls: calls.filter(([name]) => name !== 'consume_upload_request') };
+        } finally {
+            globalThis.fetch = realFetch; console.error = realError;
+            for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+        }
+    };
+    const expected = { song: 'music_video_song_source', quote: 'music_video_song_source', redo: 'music_video_redo_text', submit: 'music_video_submit', list: 'music_video_list', get: 'music_video_get', cancel: 'music_video_cancel' };
+    for (const [name, route] of Object.entries(ROUTES)) {
+        const tail = new URL(route.url).pathname.slice(new URL(base).pathname.length + 1), { calls } = await reached(route, tail);
+        assert.deepEqual(calls.map(([rpcName]) => rpcName), [expected[name]], name);
+        if (name === 'get' || name === 'cancel') assert.equal(calls[0][1].p_request_id, B, name);
+        if (name === 'submit') assert.deepEqual(calls[0][1], { p_auth_id: A, p_quote_id: A, p_idempotency_key: 'press-00000001' });
+    }
+    // Another path's body is refused by the path's own parser before any database call.
+    for (const [name, tail] of [['quote', 'submit'], ['quote', 'redo-quote'], ['redo', 'quote'], ['redo', 'submit'], ['submit', 'quote'], ['submit', 'redo-quote']]) {
+        const r = await reached(ROUTES[name], tail); assert.deepEqual([r.status, r.calls], [400, []], `${name} body to ${tail}`);
+    }
+    for (const word of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+        assert.deepEqual(await reached(ROUTES.get, word), { status: 400, calls: [] }, word);
+        assert.equal((await reached(ROUTES.submit, word)).status, 405, word);
+    }
+});
+test('a path of another shape is not a path', async () => {
+    const { GET, POST } = await import(ROUTE);
+    for (const path of [[''], ['', 'cancel'], ['submit', ''], 'submit', [B, 'cancel', '']]) for (const handler of [GET, POST]) {
+        const response = await handler(new Request(base, { method: handler === GET ? 'GET' : 'POST', headers: { 'x-veyrnox-auth-id': A } }), { params: Promise.resolve({ path }) });
+        assert.equal(response.status, 404, JSON.stringify(path));
     }
 });

@@ -305,3 +305,14 @@ Known limits. Every shot of one video starts with the look, so Library labels of
 Your Wins list each shot as a creation. Deleting one shot does not remove the look from its sibling jobs.
 
 **Still the owner's, and it blocks switching on:** the privacy page wording for sending prompt text to OpenAI.
+
+## Amendment: one API route file (2026-11-30)
+
+The seven paths under `/api/v1/music/videos` are served by one route file, because each route file of its own cost the
+Worker about 18 KiB. Their methods, bodies, gate and handlers are unchanged. A fixed name (`song`, `quote`, `redo-quote`,
+`submit`) is never read as a video id, and a request with no caller is 401 before its path or method is looked at.
+
+Small differences: a wrong method also carries `Allow` and `no-store`; OPTIONS lists GET and POST on every path; PUT, PATCH
+and DELETE on deeper paths are 405, not 404; a percent-encoded fixed name (`%73ubmit`) reaches that name's handler, with
+every check still applied, and telemetry files it under `:id`; and GET `/index` is the caller's list, because the
+framework reads that word as no segment.
