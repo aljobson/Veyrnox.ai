@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchLibrarySync, pushFavourite, pushDraft, clearRemoteDraft } from '../app/veyrnox/_lib/librarySync.js';
+import { fetchLibrarySync, pushFavourite, pushDraft, clearRemoteDraft, createDraftFollower, eraseDraft } from '../app/veyrnox/_lib/librarySync.js';
 
 const signedIn = () => ({ user: { id: 'u1' } });
 const signedOut = () => null;
@@ -39,4 +39,64 @@ test('requests go to the library-sync routes with ids and words in the body, nev
   assert.deepEqual(seen.map((s) => [s.path, s.init.method]), [['/library-sync/favourites', 'PUT'], ['/library-sync/draft', 'PUT'], ['/library-sync/draft', 'DELETE']]);
   assert.deepEqual(JSON.parse(seen[0].init.body), { job_id: J, starred: false });
   for (const s of seen) assert.equal(/secret|veo|22222222/.test(s.path), false);
+});
+
+for (const [status, code, kind] of [[404, 'not_found', 'off'], [404, 'account_not_found', 'unread'], [500, 'not_found', 'unread'], [401, 'unauthenticated', 'unread'], [404, undefined, 'unread']]) {
+  test(`handover account read: ${status} ${code} is ${kind}, ordinary callers unchanged`, async () => {
+    const { fetchLibrarySyncForHandover } = await import('../app/veyrnox/_lib/librarySync.js');
+    const fail = async () => { throw Object.assign(Error(), { status, code }); };
+    assert.deepEqual(await fetchLibrarySyncForHandover(fail, signedIn), { kind });
+    assert.deepEqual(await fetchLibrarySync(fail, signedIn), { kind: 'unavailable' });
+  });
+}
+
+test('handover read refuses malformed successful responses instead of treating them as empty', async () => {
+  const { fetchLibrarySyncForHandover } = await import('../app/veyrnox/_lib/librarySync.js');
+  for (const body of [null, {}, { draft: {} }, { draft: false }]) {
+    assert.deepEqual(await fetchLibrarySyncForHandover(async () => body, signedIn), { kind: 'unread' });
+  }
+  assert.equal((await fetchLibrarySyncForHandover(async () => ({ draft: null }), signedIn)).kind, 'ok');
+});
+
+const draftA = { v: 1, modelId: 'veo-3', prompt: 'words A', duration: 5, aspect: '16:9', count: 1, seed: '', negative: '', voice: '' };
+const draftB = { ...draftA, modelId: 'other', prompt: 'words B' };
+const account = (held) => {
+  const sent = [];
+  return { sent, fetcher: async (_path, init) => {
+    if (!init?.method) return { favourites: [], draft: held, draft_updated_at: '2026-11-30T00:00:00+00:00' };
+    sent.push(init.method); return { draft_updated_at: '2026-11-30T00:00:01+00:00' };
+  } };
+};
+const formOn = (server) => createDraftFollower(
+  (d) => pushDraft(d, server.fetcher, signedIn), (mine) => eraseDraft(mine, server.fetcher, signedIn));
+
+test('an empty form that never held words sends nothing', async () => {
+  const server = account(draftA);
+  assert.equal(await formOn(server).follow(null), false);
+  assert.deepEqual(server.sent, []);
+});
+
+test('emptying erases the account draft this form restored, whatever the settings were normalised to', async () => {
+  const server = account({ ...draftA, duration: null });
+  const form = formOn(server);
+  form.restored(draftA);
+  await form.follow(null);
+  assert.deepEqual(server.sent, ['DELETE']);
+});
+
+test('emptying keeps a different draft that is on the account', async () => {
+  const server = account(draftB);
+  const form = formOn(server);
+  form.restored(draftA);
+  await form.follow(null);
+  assert.deepEqual(server.sent, []);
+});
+
+test('a save whose answer was lost is still erased once the account holds it', async () => {
+  const server = account(draftA);
+  const lose = async (path, init) => { if (init?.method === 'PUT') throw new Error('network'); return server.fetcher(path, init); };
+  const form = createDraftFollower((d) => pushDraft(d, lose, signedIn), (mine) => eraseDraft(mine, lose, signedIn));
+  await form.follow(draftA);
+  await form.follow(null);
+  assert.deepEqual(server.sent, ['DELETE']);
 });

@@ -14,8 +14,7 @@ const OPTIONS = {
 };
 
 const LABELS = { voice: 'Voice', genre: 'Genre', mood: 'Mood', tempo: 'Tempo', structure: 'Song structure' };
-const TILES = ['voice', 'genre', 'mood', 'tempo'];
-const TONES = { voice: 'text-vx-danger', genre: 'text-vx-accent', mood: 'text-vx-money', tempo: 'text-vx-warn' };
+const CHIPS = ['voice', 'genre', 'mood', 'tempo', 'structure'];
 
 export function musicAdvancedDirectionText(value) {
   return Object.entries(LABELS)
@@ -58,7 +57,10 @@ export function mergeMusicStyleDirection(base, value, max = Infinity) {
 export function MusicAdvancedDirectionFields({ value, onChange, voiceLocked = false }) {
   const [openKey, setOpenKey] = useState('');
   const visibleValue = (key) => voiceLocked && key === 'voice' ? 'Instrumental' : value?.[key] || 'Auto';
-  const tileValue = (key) => visibleValue(key).split(' · ')[0];
+  const chipText = (key) => {
+    if (!value?.[key] && !(voiceLocked && key === 'voice')) return LABELS[key];
+    return key === 'tempo' ? visibleValue(key).split(' · ')[0] : visibleValue(key);
+  };
 
   function choose(key, nextValue) {
     onChange({ ...value, [key]: nextValue });
@@ -71,13 +73,13 @@ export function MusicAdvancedDirectionFields({ value, onChange, voiceLocked = fa
   }
 
   return (
-    <section aria-labelledby="smart-direction-title" className="rounded-2xl border border-vx-border bg-vx-panel-raised/50 p-3 sm:p-4">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h3 id="smart-direction-title" className="text-sm font-black text-vx-fg">Smart direction</h3>
+    <section aria-labelledby="smart-direction-title">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h3 id="smart-direction-title" className="text-sm font-bold text-vx-fg-body">Smart direction</h3>
         <span className="text-xs text-vx-fg-faint">Optional</span>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-label="Smart music controls">
-        {TILES.map((key) => {
+      <div role="group" className="flex flex-wrap justify-between gap-0.5 rounded-2xl bg-vx-base p-1" aria-label="Smart music controls">
+        {CHIPS.map((key) => {
           const locked = voiceLocked && key === 'voice';
           const selected = Boolean(value?.[key]) || locked;
           return (
@@ -89,33 +91,18 @@ export function MusicAdvancedDirectionFields({ value, onChange, voiceLocked = fa
               aria-label={`${LABELS[key]}: ${visibleValue(key)}`}
               disabled={locked}
               onClick={() => toggle(key)}
-              className="group flex min-w-0 flex-col items-center rounded-2xl px-1 py-1 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:cursor-default"
+              className={`flex min-h-16 min-w-12 max-w-24 flex-auto flex-col items-center gap-1 rounded-xl px-0.5 py-2 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:cursor-default ${openKey === key ? 'bg-vx-panel-raised' : 'enabled:hover:bg-vx-panel'}`}
             >
-              <span className={`grid aspect-square w-full max-w-24 place-items-center rounded-2xl border transition-[background-color,border-color,transform,box-shadow] ${selected ? 'border-current bg-vx-base shadow-[0_12px_30px_rgb(0_0_0/0.16)]' : 'border-vx-border bg-vx-base/70 group-hover:border-vx-border-boost group-hover:bg-vx-panel'} ${TONES[key]} group-active:scale-[0.98]`}>
-                <MusicCreateIcon name={key} className="h-7 w-7" />
-              </span>
-              <span className="mt-2 text-[10px] font-black uppercase tracking-[0.12em] text-vx-fg-muted sm:text-xs">{LABELS[key]}</span>
-              <span className={`mt-0.5 max-w-full text-balance text-center text-[10px] font-semibold leading-tight sm:text-xs ${selected ? 'text-vx-fg-body' : 'text-vx-fg-faint'}`}>{tileValue(key)}</span>
+              <MusicCreateIcon name={key} className={`h-6 w-6 ${selected ? 'text-vx-accent' : 'text-vx-fg-muted'}`} />
+              <span className={`line-clamp-2 max-w-full break-words text-xs leading-tight ${selected ? 'font-semibold text-vx-fg' : 'text-vx-fg-muted'}`}>{chipText(key)}</span>
             </button>
           );
         })}
       </div>
 
-      <button
-        type="button"
-        aria-expanded={openKey === 'structure'}
-        aria-controls="music-structure-choices"
-        onClick={() => toggle('structure')}
-        className="mt-3 flex min-h-11 w-full items-center gap-3 rounded-xl border border-vx-border bg-vx-base/70 px-3 text-left text-sm transition-colors hover:border-vx-border-boost hover:bg-vx-panel focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent"
-      >
-        <MusicCreateIcon name="structure" className="h-4 w-4 text-vx-accent" />
-        <span className="font-bold">Song structure</span>
-        <span className="ml-auto truncate text-vx-fg-muted">{visibleValue('structure')}</span>
-        <MusicCreateIcon name="chevron" className={`h-4 w-4 text-vx-fg-muted transition-transform ${openKey === 'structure' ? 'rotate-180' : ''}`} />
-      </button>
-
       {openKey ? (
-        <div id={`music-${openKey}-choices`} role="group" aria-label={`${LABELS[openKey]} choices`} className="mt-3 flex flex-wrap gap-2 rounded-2xl border border-vx-border bg-vx-base p-3 shadow-[0_16px_36px_rgb(0_0_0/0.16)]">
+        <div id={`music-${openKey}-choices`} role="group" aria-label={`${LABELS[openKey]} choices`} className="mt-2 flex flex-wrap gap-1 rounded-2xl bg-vx-base p-2">
+          <p className="w-full px-2 pt-1 text-xs font-bold text-vx-fg-muted">{LABELS[openKey]}</p>
           {['', ...OPTIONS[openKey]].map((option) => {
             const label = option || 'Auto';
             const selected = (value?.[openKey] || '') === option;
@@ -125,7 +112,7 @@ export function MusicAdvancedDirectionFields({ value, onChange, voiceLocked = fa
                 type="button"
                 aria-pressed={selected}
                 onClick={() => choose(openKey, option)}
-                className={`min-h-10 rounded-full border px-4 text-sm font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent ${selected ? 'border-vx-accent bg-vx-accent text-vx-accent-ink' : 'border-vx-border bg-vx-panel text-vx-fg-body hover:border-vx-border-boost'}`}
+                className={`min-h-11 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent ${selected ? 'bg-vx-accent text-vx-accent-ink' : 'text-vx-fg-body hover:bg-vx-panel-raised'}`}
               >
                 {label}
               </button>

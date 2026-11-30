@@ -13,7 +13,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 // The account draft this tab last saw (ADR-0340 amendment). Every save and delete states it, and the server refuses
 // the write when another device has saved since, so the newer account draft is kept. A refused write leaves the
 // revision as it is: later writes are refused too, until the draft is read again.
-let seen = null; // { owner, revision: string | null }
+let seen = null; // { owner, revision: string | null } | { owner, unread: true }
 let lost = []; // saves (words) and deletes (null) whose answer never arrived: the account may hold them
 let writes = Promise.resolve(); // one write at a time, so each states the revision the one before it returned
 const owner = session => session()?.user?.id ?? null;
@@ -23,10 +23,22 @@ const WRITE_TIMEOUT_MS = 10000;
 // The only call to GET /library-sync. Only the Create draft (readAccount) moves the revision: the Library page's
 // favourites read must not, or a draft restored from this tab would be saved as if made from the newer one.
 const getAccount = (fetcher, init) => fetcher('/library-sync', init);
-async function readAccount(fetcher, session) {
+async function readAccount(fetcher, session, handover = false) {
   await writes;
   const id = owner(session);
-  const body = await getAccount(fetcher);
+  let body;
+  try {
+    body = await getAccount(fetcher);
+    if (handover && (!body || !Object.hasOwn(body, 'draft') ||
+        (body.draft !== null && !cleanDraftBody({ draft: body.draft }).ok))) throw new Error('unread');
+  } catch (error) {
+    if (handover && !(error?.status === 404 && error?.code === 'not_found')) {
+      // An unread copy grants no authority, including from an earlier read in this load.
+      seen = { owner: id, unread: true };
+      lost = [];
+    }
+    throw error;
+  }
   const at = body?.draft_updated_at;
   seen = typeof at === 'string' || at === null ? { owner: id, revision: at } : null;
   lost = [];
@@ -39,6 +51,7 @@ const sameWords = (a, b) => JSON.stringify(a) === JSON.stringify(cleanDraftBody(
 async function writeDraft(method, draft, fetcher, session, id, retried = false) {
   if (!session() || owner(session) !== id) return false;
   const known = seen && seen.owner === id ? seen : null;
+  if (known?.unread) return false;
   const body = { ...(draft ? { draft } : {}), ...(known ? { base: known.revision } : {}) };
   try {
     const reply = await fetcher('/library-sync/draft', { method, signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
@@ -92,6 +105,17 @@ export async function fetchLibraryFavourites(fetcher = gatewayFetch, session = g
   }
 }
 
+/** A handover must distinguish a disabled route from an account copy we could not read. */
+export async function fetchLibrarySyncForHandover(fetcher = gatewayFetch, session = getSession) {
+  if (!session()) return { kind: 'unread' };
+  try {
+    const body = await readAccount(fetcher, session, true);
+    return { kind: 'ok', ...readSyncBody(body) };
+  } catch (error) {
+    return { kind: error?.status === 404 && error?.code === 'not_found' ? 'off' : 'unread' };
+  }
+}
+
 /** Best effort and safe to repeat. Resolves true when the server holds the change. */
 export async function pushFavourite(jobId, starred, fetcher = gatewayFetch, session = getSession) {
   if (!session()) return false;
@@ -114,4 +138,39 @@ export async function clearRemoteDraft(fetcher = gatewayFetch, session = getSess
   if (!session()) return false;
   const id = owner(session);
   return inOrder(() => writeDraft('DELETE', null, fetcher, session, id));
+}
+
+const wordsKey = d => JSON.stringify([d.modelId, d.prompt, d.seed ?? '', d.negative ?? '', d.voice ?? '']);
+
+/** Deletes the account draft only if it holds words in `mine`. Read in write order, so a save still on its way (or one
+ *  whose answer was lost) is seen first. */
+export async function eraseDraft(mine, fetcher = gatewayFetch, session = getSession) {
+  if (!session()) return false;
+  const id = owner(session);
+  return inOrder(async () => {
+    try {
+      const account = await getAccount(fetcher, { signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) });
+      const held = readSyncBody(account).draft;
+      if (!held || owner(session) !== id || !mine.has(wordsKey(held))) return false;
+      const at = account.draft_updated_at;
+      if (typeof at !== 'string') return false;
+      seen = { owner: id, revision: at };
+      return writeDraft('DELETE', null, fetcher, session, id);
+    } catch { return false; }
+  });
+}
+
+/** Follows one account's Create form. Emptying it erases only words it showed or saved: a form opened for another model,
+ *  or restored from this tab, must not remove a different draft. */
+export function createDraftFollower(push = pushDraft, erase = eraseDraft) {
+  const mine = new Set();
+  const keep = shared => { if (shared) mine.add(wordsKey(shared)); };
+  return {
+    restored: keep,
+    async follow(shared) {
+      keep(shared);
+      if (shared) return push(shared);
+      return mine.size ? erase(mine) : false;
+    },
+  };
 }

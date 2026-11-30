@@ -53,7 +53,7 @@ export function MusicLabsRank() {
     <section aria-labelledby="rank-title" className="mt-6 rounded-2xl border border-vx-border bg-vx-panel p-6 sm:p-8">
       <h2 id="rank-title" className="font-vx text-2xl font-black">Listen and rank</h2>
       <p className="mt-2 text-sm text-vx-fg-muted">Hear two tracks from other creators and pick the one you like more. It helps good music get found. No credits are paid.</p>
-      {pair === undefined ? <div aria-busy="true" aria-label="Loading a pair" className="vx-shimmer mt-5 h-40 rounded-2xl bg-vx-base" /> : null}
+      {pair === undefined ? <div role="status" aria-busy="true" aria-label="Loading a pair" className="vx-shimmer mt-5 h-40 rounded-2xl bg-vx-base" /> : null}
       {signedOut ? <p className="mt-5 rounded-2xl border border-dashed border-vx-border p-6 text-sm text-vx-fg-muted">{rankLoadProblem(401).message}</p> : null}
       {pair === null && !error && !signedOut ? <p className="mt-5 rounded-2xl border border-dashed border-vx-border p-6 text-sm text-vx-fg-muted">No tracks to rank right now. Creators choose whether their tracks appear here.</p> : null}
       {pair ? (

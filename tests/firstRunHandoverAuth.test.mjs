@@ -46,6 +46,14 @@ test('a session that expires keeps it; signing out deletes it', () => {
   assert.equal(readFirstRunHandover(localStorage, 'alice'), null);
 });
 
+test('sign-out clears application evidence even after the handover is gone', () => {
+  adoptSession(session('alice'));
+  const key = 'veyrnox_first_run_handover_applied_v1';
+  localStorage.setItem(key, JSON.stringify({ owner: 'alice', at: Date.now() }));
+  clearSession();
+  assert.equal(localStorage.getItem(key), null);
+});
+
 test('sign-up and its resend send the return address to Auth, and default to the plain callback', async () => {
   const back = 'https://veyrnox.test/auth/callback?next=%2Fapp%2Fcreate';
   calls.length = 0;

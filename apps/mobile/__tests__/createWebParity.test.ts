@@ -38,7 +38,7 @@ describe('the native Create workspace mirrors the website contract', () => {
         expect(screen).toContain('<CharacterPanel');
         expect(screen).toContain('<CameraPanel');
         expect(screen).toContain('useCreateDraftPersistence');
-        expect(fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'useCreateDraftPersistence.ts'), 'utf8')).toContain('saveDraft(draft, undefined, owner, sceneServices.current.api, current, shown, edited)');
+        expect(fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'useCreateDraftPersistence.ts'), 'utf8')).toContain('saveDraft(draft, undefined, owner, sceneServices.current.api, current, shown, edited, undefined, form)');
         expect(fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'createFormStyles.ts'), 'utf8')).toContain('minHeight: MIN_TARGET');
     });
 });

@@ -18,7 +18,7 @@ export const EMPTY_MUSIC_SMART_DIRECTION: MusicSmartDirection = Object.freeze({
 });
 
 type DirectionKey = keyof MusicSmartDirection;
-const KEYS: readonly DirectionKey[] = ['voice', 'genre', 'mood', 'tempo'];
+const KEYS: readonly DirectionKey[] = ['voice', 'genre', 'mood', 'tempo', 'structure'];
 const META: Record<DirectionKey, { labelKey: string; promptLabel: string; icon: MenuIcon }> = {
     voice: { labelKey: 'music.create.smart.voice', promptLabel: 'Voice', icon: 'microphone' },
     genre: { labelKey: 'music.create.smart.genre', promptLabel: 'Genre', icon: 'waveform' },
@@ -62,11 +62,11 @@ export function MusicSmartDirectionControls({ value, onChange, voiceLocked = fal
     const s = useThemedStyles(sheets);
     const [open, setOpen] = useState<DirectionKey | null>(null);
     const label = (key: DirectionKey) => t(META[key].labelKey);
-    const visible = (key: DirectionKey) => voiceLocked && key === 'voice' ? 'Instrumental' : value[key] || 'Auto';
-    const tileValue = (key: DirectionKey) => visible(key).split(' · ')[0];
-    const toggle = (key: DirectionKey) => {
-        if (voiceLocked && key === 'voice') return;
-        setOpen(current => current === key ? null : key);
+    const locked = (key: DirectionKey) => voiceLocked && key === 'voice';
+    const visible = (key: DirectionKey) => locked(key) ? 'Instrumental' : value[key] || 'Auto';
+    const chipText = (key: DirectionKey) => {
+        if (!value[key] && !locked(key)) return label(key);
+        return key === 'tempo' ? visible(key).split(' · ')[0] : visible(key);
     };
     const choose = (next: string) => {
         if (!open) return;
@@ -78,27 +78,20 @@ export function MusicSmartDirectionControls({ value, onChange, voiceLocked = fal
             <Text variant="bodyStrong">{t('music.create.smart.title')}</Text>
             <Text variant="footnote" tone="tertiary">{t('modelPage.fact.optional')}</Text>
         </View>
-        <View accessibilityLabel={t('music.create.smart.controls')} style={s.tiles}>
+        <View accessibilityLabel={t('music.create.smart.controls')} style={s.strip}>
             {KEYS.map(key => {
-                const selected = !!value[key] || (voiceLocked && key === 'voice');
+                const selected = !!value[key] || locked(key);
                 return <Pressable key={key} accessibilityRole="button" accessibilityLabel={t('music.create.smart.selected', { label: label(key), value: visible(key) })}
-                    accessibilityState={{ expanded: open === key, disabled: voiceLocked && key === 'voice' }}
-                    disabled={voiceLocked && key === 'voice'} onPress={() => toggle(key)}
-                    style={({ pressed }) => [s.tileHit, pressed && s.pressed]}>
-                    <View style={[s.iconBox, selected && s.iconSelected]}><Icon name={META[key].icon} size={28} /></View>
-                    <Text variant="caption" numberOfLines={1}>{label(key)}</Text>
-                    <Text variant="caption" tone={selected ? 'primary' : 'tertiary'} numberOfLines={2} style={s.tileValue}>{tileValue(key)}</Text>
+                    accessibilityState={{ expanded: open === key, disabled: locked(key) }} disabled={locked(key)}
+                    onPress={() => setOpen(current => current === key ? null : key)}
+                    style={({ pressed }) => [s.item, open === key && s.itemOpen, pressed && s.pressed]}>
+                    <Icon name={META[key].icon} size={24} tint={selected ? s.selected.color : undefined} />
+                    <Text variant="caption" tone={selected ? 'primary' : 'secondary'} numberOfLines={2} style={s.itemText}>{chipText(key)}</Text>
                 </Pressable>;
             })}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('music.create.smart.selected', { label: label('structure'), value: visible('structure') })}
-            accessibilityState={{ expanded: open === 'structure' }} onPress={() => toggle('structure')}
-            style={({ pressed }) => [s.structure, pressed && s.pressed]}>
-            <Icon name="playlist" size={20} /><Text variant="bodyStrong">{label('structure')}</Text>
-            <Text variant="footnote" tone="secondary" numberOfLines={1} style={s.structureValue}>{visible('structure')}</Text>
-            <Icon name={open === 'structure' ? 'caretDown' : 'caretRight'} size={16} />
-        </Pressable>
         {open ? <View accessibilityRole="radiogroup" accessibilityLabel={t('music.create.smart.choices', { label: label(open) })} style={s.choices}>
+            <Text variant="footnote" tone="secondary" style={s.choicesTitle}>{label(open)}</Text>
             <Chip label={t('music.create.advanced.auto')} selected={!value[open]} onPress={() => choose('')} />
             {OPTIONS[open].map(option => <Chip key={option} label={option} selected={value[open] === option} onPress={() => choose(option)} />)}
         </View> : null}
@@ -106,15 +99,14 @@ export function MusicSmartDirectionControls({ value, onChange, voiceLocked = fal
 }
 
 const sheets = themedStyles(p => ({
-    panel: { gap: ds.space.md, borderRadius: ds.radius.lg, backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.borderSubtle, padding: ds.space.md },
+    panel: { gap: ds.space.sm },
     heading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: ds.space.sm },
-    tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
-    tileHit: { width: '47%', flexGrow: 1, minWidth: 0, minHeight: 104, alignItems: 'center', gap: 3 },
-    iconBox: { width: '100%', maxWidth: 72, aspectRatio: 1, borderRadius: ds.radius.md, backgroundColor: p.surface, borderWidth: 1, borderColor: p.borderSubtle, alignItems: 'center', justifyContent: 'center' },
-    iconSelected: { borderColor: p.accent, backgroundColor: p.accentSubtle },
-    tileValue: { minHeight: 30, textAlign: 'center' },
+    strip: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.xs, borderRadius: ds.radius.lg, backgroundColor: p.bgElevated1, padding: ds.space.xs },
+    item: { flexGrow: 1, flexBasis: 'auto', minWidth: 52, maxWidth: 112, minHeight: 64, alignItems: 'center', gap: ds.space.xs, borderRadius: ds.radius.md, paddingVertical: ds.space.sm },
+    itemOpen: { backgroundColor: p.surface },
+    itemText: { textAlign: 'center' },
+    selected: { color: p.accent },
     pressed: { opacity: 0.72 },
-    structure: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, borderRadius: ds.radius.md, backgroundColor: p.surface, paddingHorizontal: ds.space.md },
-    structureValue: { flex: 1, textAlign: 'right' },
-    choices: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm, borderTopWidth: 1, borderTopColor: p.borderSubtle, paddingTop: ds.space.md },
+    choices: { flexDirection: 'row', flexWrap: 'wrap', columnGap: ds.space.sm, borderRadius: ds.radius.lg, backgroundColor: p.bgElevated1, padding: ds.space.md },
+    choicesTitle: { width: '100%' },
 }));

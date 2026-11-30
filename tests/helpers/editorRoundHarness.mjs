@@ -32,8 +32,9 @@ export function hookHarness({ browser } = {}) {
         useEffect(fn, deps) {
             const index = cursor++, prev = slots[index];
             if (!prev || !deps || deps.some((v, i) => !Object.is(v, prev.deps?.[i]))) {
-                prev?.cleanup?.(); slots[index] = { deps }; effects.push(() => { slots[index].cleanup = fn(); });
+                prev?.cleanup?.(); slots[index] = { deps, effect: fn }; effects.push(() => { slots[index].cleanup = fn(); });
             }
+            slots[index].effect = fn;
         },
         useLayoutEffect(fn, deps) { hooks.useEffect(fn, deps); },
     };
@@ -54,6 +55,11 @@ export function hookHarness({ browser } = {}) {
             return tree;
         },
         async tick() { for (const fn of [...timers.values()]) await fn(); },
+        replayEffects() {
+            const mounted = slots.filter(slot => slot?.effect);
+            for (const slot of mounted) slot.cleanup?.();
+            for (const slot of mounted) slot.cleanup = slot.effect();
+        },
         dispose() { for (const slot of slots) slot?.cleanup?.(); },
     };
 }
