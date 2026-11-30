@@ -4,8 +4,17 @@ import { t } from './i18n';
 import { fetchProjects, fetchWorkspaces } from './projects';
 
 // Deleting a creation is not blocked when an editor project uses it, so the confirm says so. The app reads the
-// person's own project documents: no server change. A check that is slow, fails or is cut short answers "unknown".
+// person's own project documents: no server change. A check that is slow, fails or is cut short answers "unknown",
+// even if it already found some: a count is only shown when it is the whole count.
 const MOST_PROJECTS = 30, AT_ONCE = 5, WAIT_MS = 4000;
+
+/** True when a `media` map anywhere in the document holds this creation (`j-<id>`, or `j-<id>--<stem>`). */
+function holdsCreation(value: unknown, mediaId: string): boolean {
+    if (!value || typeof value !== 'object') return false;
+    return Object.entries(value).some(([key, child]) => key === 'media' && child && typeof child === 'object' && !Array.isArray(child)
+        && Object.keys(child).some(id => id.toLowerCase() === mediaId || id.toLowerCase().startsWith(`${mediaId}--`))
+        || holdsCreation(child, mediaId));
+}
 
 /** How many edits use this creation, or null when that could not be established. */
 export async function editsUsing(api: ApiClient, jobId: string): Promise<number | null> {
@@ -18,15 +27,14 @@ export async function editsUsing(api: ApiClient, jobId: string): Promise<number 
             await Promise.all(checked.slice(at, at + AT_ONCE).map(async project => {
                 try {
                     const head = await api.request(`/api/v1/projects/${encodeURIComponent(project.id)}/document`);
-                    // The id is a UUID, so finding it anywhere in the document means the edit refers to this creation.
-                    if (JSON.stringify(head).includes(jobId)) found++;
+                    if (holdsCreation(head, `j-${jobId.toLowerCase()}`)) found++;
                 } catch { failed = true; }
             }));
         }
-        return found > 0 || !failed ? found : null;
+        return failed ? null : found;
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<number | null>(resolve => { timer = setTimeout(() => resolve(found > 0 ? found : null), WAIT_MS); });
+    const late = new Promise<number | null>(resolve => { timer = setTimeout(() => resolve(null), WAIT_MS); });
     try {
         return await Promise.race([scan(), late]);
     } catch {

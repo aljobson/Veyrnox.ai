@@ -5,6 +5,7 @@ import type { ApiClient } from '../../lib/api';
 import { framesIn, type Timeline } from '../../lib/nativeEditorModel';
 import { bestCutWarningKey, type BestCutPlan } from '../../lib/bestCutPlan';
 import { t } from '../../lib/i18n';
+import { nothingWasCut } from '../../lib/bestCutClean';
 import { createFrameStore } from './editorFrameStore';
 import { PlaybackPreview, PlaybackTransport } from './EditorPlayback';
 import { studioColors as colors } from '../../theme';
@@ -26,7 +27,7 @@ export function BestCutResult({ before, after, plan, api, uris, onOpen, onCreate
     </View>
     <View style={styles.actions}><Button variant="secondary" label={t('editorParity.createAnotherAiEdit')} onPress={() => onCreateAnother()} /><Button variant="tertiary" label={t('bestCut.before')} onPress={() => show('before')} /></View>
     <View style={{ gap: 8 }}>{plan?.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
-        {plan && plan.removedPauses === 0 && plan.removedRetakes === 0 && plan.removedRepeats === 0 && plan.droppedClips === 0 ? <Text>{t('bestCut.alreadyClean')}</Text> : null}
+        {plan && nothingWasCut(plan, after) ? <Text>{t('bestCut.alreadyClean')}</Text> : null}
         {captionsOmitted ? <Text>{t('bestCut.captionsOmitted')}</Text> : null}
         {refunded ? <Text>{t('bestCut.refunded', { n: refunded })}</Text> : null}</View>
     <Modal visible={open} onRequestClose={() => { setOpen(false); setPlaying(false); }} animationType="slide">

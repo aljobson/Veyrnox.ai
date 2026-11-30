@@ -30,3 +30,12 @@ test('the confirm keeps the permanent-delete wording and adds what is known', ()
     expect(deleteConfirmMessage(null)).toContain(CONFIRM_MESSAGE);
     expect(deleteConfirmMessage(null)).not.toBe(CONFIRM_MESSAGE);
 });
+test('shows no count when only part of the check finished', async () => {
+    await expect(editsUsing(api({ a: uses, b: uses }, ['b']), job)).resolves.toBeNull();
+});
+test('counts media references only, including a separated stem', async () => {
+    const typed = { timeline: { media: {}, text: [{ text: `j-${job}` }, { text: job }] } };
+    const stem = { sequences: [{ timeline: { media: { [`j-${job}--vocals`]: {} } } }] };
+    await expect(editsUsing(api({ a: typed }), job)).resolves.toBe(0);
+    await expect(editsUsing(api({ a: stem }), job)).resolves.toBe(1);
+});

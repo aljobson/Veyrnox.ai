@@ -235,13 +235,17 @@ export default function JobScreen() {
 
     // Both ways in check the edits first. A completed hold deletes straight away only when no edit uses the creation.
     const askingDelete = useRef(false);
+    // Counts departures (blur, unmount, another creation), so a check that finishes late can tell.
+    const departures = useRef(0);
+    useRatingFocusEffect(useCallback(() => () => { departures.current++; }, []));
+    useEffect(() => () => { departures.current++; }, [id]);
     async function confirmDelete(held = false) {
         if (deleting || askingDelete.current) return;
         askingDelete.current = true;
-        const user = getCacheUser();
+        const user = getCacheUser(), left = departures.current;
         const count = await editsUsing(api, id);
         askingDelete.current = false;
-        if (getCacheUser() !== user) return;
+        if (getCacheUser() !== user || departures.current !== left) return;
         if (held && count === 0) return doDelete();
         Alert.alert(CONFIRM_TITLE, deleteConfirmMessage(count), [
             { text: t('cinema.creatorWorkspace.cancel'), style: 'cancel' },
