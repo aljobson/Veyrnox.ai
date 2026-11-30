@@ -42,7 +42,7 @@ jest.mock('../src/components/AttachFromDevice', () => ({ AttachFromDevice: () =>
 jest.mock('../src/lib/generationSubmit', () => ({ ...jest.requireActual('../src/lib/generationSubmit'), createGenerationSubmit: () => ({ ...jest.requireActual('../src/lib/generationSubmit').createGenerationSubmit(), run: mockRun }) }));
 const words = { kind: 'image', modelId: 'flux-schnell', prompt: 'New signed-out words' } as const;
 const old = { v: 1 as const, modelId: 'wan-2.5-kie', prompt: 'Older saved words', duration: 5, aspect: '16:9', count: 1, seed: '123', negative: 'blur' };
-const video: CatalogModel = { id: old.modelId, name: 'Wan', modality: 'text-to-video', credits: 2, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { max: 800 }, aspect: { values: ['16:9', '9:16'] } } } };
+const video: CatalogModel = { id: old.modelId, name: 'Wan', modality: 'text-to-video', credits: 2, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { max: 800 }, aspect_ratio: { values: ['16:9', '9:16'] } } } };
 const recordStore = createFileStorage(signupDraftDirectory);
 const record = async () => JSON.parse((await recordStore.get(SIGNUP_DRAFT_SLOT)) ?? 'null');
 const response = (draft: unknown = null, at = Date.now()) => ({ favourites: [], draft, draft_updated_at: new Date(at).toISOString() });
@@ -145,7 +145,7 @@ test.each(['account', 'phone', 'identical-but-unreadable'])('%s unreadable: once
     expect(alert).toHaveBeenCalledTimes(1); expect((await record()).approved).not.toBe(true);
     mockPath = '/library'; await mountGate(); unchanged(); expect(alert).toHaveBeenCalledTimes(1);
     expect(loadFirstOnboarding).not.toHaveBeenCalled();
-    await saveDraft({ ...old, prompt: 'Ordinary later edit' }, undefined, 'A'); expect(writes()).toHaveLength(1);
+    await saveDraft({ ...old, prompt: 'Ordinary later edit' }, undefined, 'A', undefined, () => true, false, true); expect(writes()).toHaveLength(1);
     resetSignupArrival(); mockPath = '/'; await mountGate(); expect(alert).toHaveBeenCalledTimes(2);
     expect((await record()).prompt).toBe(words.prompt);
 });
@@ -313,7 +313,8 @@ test.each(['account', 'vibe'])('typing during pending %s keeps defaults, note an
     expect(screen.container.queryAll(n => n.props.children === t('handoff.switchedModel', { model: video.name })).length).toBeGreaterThan(0);
     await act(async () => { await jest.advanceTimersByTimeAsync(601); });
     expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value).toMatchObject({ prompt: 'Deliberate later edit', aspect: '16:9', negative: 'Template negative' });
-    if (pending === 'account') expect(JSON.parse(sends().at(-1)?.[1].body).draft).toMatchObject({ prompt: 'Deliberate later edit', aspect: '16:9', negative: 'Template negative' });
+    expect(mockRequest).toHaveBeenCalledWith('/api/v1/library-sync', undefined, undefined);
+    expect(JSON.parse(sends().at(-1)?.[1].body).draft).toMatchObject({ prompt: 'Deliberate later edit', aspect: '16:9', negative: 'Template negative' });
 });
 
 test.each(['absent', 'changed', 'deleted'])('arrival uses the decision revision when the account was %s', async state => {

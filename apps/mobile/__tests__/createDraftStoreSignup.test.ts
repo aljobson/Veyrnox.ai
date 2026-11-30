@@ -226,3 +226,40 @@ test('a timed-out arrival read is reused on the next save despite a newly busy q
         release(null); await busyAgain; await second;
     } finally { release(null); jest.useRealTimers(); }
 });
+
+test('a protected phone draft for another model does not hide the account draft', async () => {
+    await appCache.write(POLICIES.createDraft, { ...typed, signupConflict: true }, 'A');
+    const theirs = { ...typed, modelId: 'wan-2.5-kie', prompt: 'Account video words' };
+    jest.mocked(fetchLibrarySync).mockResolvedValue({ kind: 'ok', favourites: [], draft: toSharedDraft(theirs), draftUpdatedAt: 1, draftRevision: 'video-revision' });
+    expect(await loadDraft(theirs.modelId, undefined, 'A', api as never)).toMatchObject(theirs);
+    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.signupConflict).toBe(true);
+});
+
+test.each(['save', 'restore'] as const)('an unreadable protected phone draft blocks automatic %s', async operation => {
+    const protectedDraft = { ...typed, prompt: words.prompt, signupConflict: true };
+    await appCache.write(POLICIES.createDraft, protectedDraft, 'A');
+    const write = jest.spyOn(appCache, 'write');
+    jest.spyOn(appCache, 'read').mockRejectedValue(new Error('disk read'));
+    jest.spyOn(appCache, 'readChecked').mockResolvedValue({ state: 'error' });
+    const client = { request: jest.fn() };
+    if (operation === 'save') await saveDraft(typed, undefined, 'A', client as never, current);
+    else expect(await restoreSignupDraft(words.modelId, 'A', current, undefined, client as never)).toBeNull();
+    expect(write).not.toHaveBeenCalled(); expect(client.request).not.toHaveBeenCalled();
+});
+
+test('an approval conflict recognizes its stored words without an in-memory lost send', async () => {
+    await resolveSignupRecord('A', true, current, 'decision-revision');
+    resetSignupArrival();
+    const arrival = { ...typed, prompt: words.prompt };
+    jest.mocked(fetchLibrarySync).mockReset().mockResolvedValue({ kind: 'ok', favourites: [], draft: toSharedDraft(arrival), draftUpdatedAt: Date.now(), draftRevision: 'landed-revision' });
+    const client = { request: jest.fn().mockRejectedValue({ status: 409, code: 'draft_conflict' }) };
+    await restoreSignupDraft(words.modelId, 'A', current, undefined, client as never);
+    expect(fetchLibrarySync).toHaveBeenCalledTimes(2);
+    expect(client.request).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(client.request.mock.calls[0][1].body).base).toBe('decision-revision');
+    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.signupConflict).toBeUndefined();
+    expect(await kept()).toBeNull();
+    client.request.mockResolvedValue({ draft_updated_at: 'next-revision' });
+    await saveDraft(typed, undefined, 'A', client as never, current, true, true);
+    expect(JSON.parse(client.request.mock.calls.at(-1)![1].body).base).toBe('landed-revision');
+});

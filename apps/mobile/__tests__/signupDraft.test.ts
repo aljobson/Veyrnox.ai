@@ -14,7 +14,7 @@ import { claimSignupDraft } from '../src/lib/signupClaim';
 import { GENERATION_PROMPT_MAX } from '../src/lib/promptLimits';
 
 import * as cacheModule from '../src/lib/appCache';
-import { retireSignupDraft } from '../src/lib/signupDraft';
+import { captureSignupDecision, retireSignupDraft, settleSignupDecision } from '../src/lib/signupDraft';
 import { createMemoryStorage } from '../src/lib/cache';
 import { bindCacheUser, createFileStorage, resetCacheUser, wipeCache } from '../src/lib/appCache';
 import { claimSignupRecord, pendingSignupDraft, resolveSignupRecord, signupDraftDirectory } from '../src/lib/signupDraft';
@@ -210,6 +210,54 @@ test('retirement of a known record does not delete a newer arrival', async () =>
     await writeSignupDraft(draft); await claimSignupDraft('A', current);
     await resolveSignupRecord('A', true, current);
     const newer = { version: 1, ...draft, prompt: 'New arrival', owner: 'A', approved: true, at: Date.now() + 1 };
+    await store.set(SIGNUP_DRAFT_SLOT, JSON.stringify(newer));
+    await retireSignupDraft('A', current);
+    expect(JSON.parse((await store.get(SIGNUP_DRAFT_SLOT))!)).toEqual(newer);
+});
+
+test.each(['get', 'remove'] as const)('retirement retries a failed %s on the next serial operation', async failure => {
+    await writeSignupDraft(draft); await claimSignupDraft('A', current);
+    await resolveSignupRecord('A', true, current);
+    const faulty = { ...store, get: jest.fn(store.get), remove: jest.fn(store.remove) };
+    faulty[failure].mockRejectedValueOnce(new Error('disk'));
+    await retireSignupDraft('A', current, faulty);
+    expect(await store.get(SIGNUP_DRAFT_SLOT)).not.toBeNull();
+    expect(await pendingSignupDraft('A', draft.modelId, current)).toBeNull();
+    resetSignupArrival(); // the removal, not just the launch tombstone, must survive restart
+    expect(await pendingSignupDraft('A', draft.modelId, current)).toBeNull();
+    expect(await store.get(SIGNUP_DRAFT_SLOT)).toBeNull();
+});
+
+test('queued retirement survives a settled decision but cannot remove a new session record', async () => {
+    await writeSignupDraft(draft); await claimSignupDraft('A', current);
+    await resolveSignupRecord('A', true, current);
+    let release!: (value: null) => void;
+    let entered!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const stalled = { ...store, get: () => { entered(); return new Promise<null>(resolve => { release = resolve; }); } };
+    const reading = readSignupDraft(stalled);
+    await started;
+    const removal = retireSignupDraft('A', captureSignupDecision());
+    settleSignupDecision('A');
+    release(null); await reading; await removal;
+    expect(await store.get(SIGNUP_DRAFT_SLOT)).toBeNull();
+
+    await writeSignupDraft(draft); await claimSignupDraft('A', current);
+    await resolveSignupRecord('A', true, current);
+    const faulty = { ...store, remove: jest.fn().mockRejectedValue(new Error('disk')) };
+    await retireSignupDraft('A', current, faulty);
+    await forgetSignupDraft();
+    await writeSignupDraft({ ...draft, prompt: 'New session words' });
+    expect((await readSignupDraft())?.prompt).toBe('New session words');
+});
+
+test('a fresh-launch failed retirement remembers its discovered identity on another request', async () => {
+    await writeSignupDraft(draft); await claimSignupDraft('A', current);
+    await resolveSignupRecord('A', true, current);
+    resetSignupArrival();
+    const faulty = { ...store, remove: jest.fn().mockRejectedValue(new Error('disk')) };
+    await retireSignupDraft('A', current, faulty);
+    const newer = { version: 1, ...draft, prompt: 'Replacement arrival', owner: 'A', approved: true, at: Date.now() + 1 };
     await store.set(SIGNUP_DRAFT_SLOT, JSON.stringify(newer));
     await retireSignupDraft('A', current);
     expect(JSON.parse((await store.get(SIGNUP_DRAFT_SLOT))!)).toEqual(newer);

@@ -24,7 +24,7 @@ export const captureSignupDraftRevision = (): (() => boolean) => {
 let tail: Promise<unknown> = Promise.resolve();
 function serial<T>(work: (valid: () => boolean) => Promise<T>): Promise<T> {
     const valid = captureSignupDraftRevision();
-    const run = tail.then(() => work(valid));
+    const run = tail.then(async () => { await retryRetirements(); return work(valid); });
     tail = run.catch(() => undefined);
     return run;
 }
@@ -54,7 +54,28 @@ export type ApprovedSignupDraft = SignupDraft & { approvedRevision?: string | nu
 type RecordValue = ApprovedSignupDraft & { version: 1; at: number; owner?: string; approved?: boolean };
 const identities = new Map<string, string>();
 const retiring = new Set<string>();
+type Retirement = { userId: string; identity?: string; store?: CacheStorage; valid: () => boolean };
+const pendingRetirements = new Set<Retirement>();
 const identity = (record: RecordValue) => JSON.stringify([record.owner, record.at, record.kind, record.modelId, record.prompt]);
+
+async function retryRetirements(): Promise<void> {
+    for (const pending of pendingRetirements) {
+        if (!pending.valid()) { pendingRetirements.delete(pending); continue; }
+        try {
+            const target = pending.store ?? storage();
+            const record = await readRecord(target, Date.now(), pending.valid);
+            if (!pending.valid()) { pendingRetirements.delete(pending); continue; }
+            if (record?.owner === pending.userId && record.approved === true && (!pending.identity || identity(record) === pending.identity)) {
+                pending.identity = identity(record);
+                identities.set(pending.userId, pending.identity);
+                retiring.add(pending.identity);
+                await target.remove(SIGNUP_DRAFT_SLOT);
+                if (pending.valid()) markSignupArrivalOpened(pending.userId);
+            }
+            pendingRetirements.delete(pending);
+        } catch { /* Keep this identity pending for the next serial operation. */ }
+    }
+}
 
 function parse(raw: string, now: number): RecordValue | null {
     try {
@@ -150,21 +171,11 @@ export async function retireSignupDraft(userId: string, current: () => boolean, 
     // Tombstone immediately, including readers already ahead of this removal in the queue.
     const retiringIdentity = identities.get(userId);
     if (retiringIdentity) retiring.add(retiringIdentity);
-    // Only caller completion is bounded; the queued work keeps its session and record identity checks.
-    await boundedSignupRead(serial(async valid => {
-        const active = () => valid() && current();
-        if (!active()) return;
-        const target = store ?? storage();
-        const record = await readRecord(target, Date.now(), active);
-        if (!record || record.owner !== userId || !active()) return;
-        const intended = retiringIdentity ?? identity(record);
-        if (!retiringIdentity) identities.set(userId, intended);
-        if (record.approved === true && identity(record) === intended) {
-            retiring.add(intended);
-            await target.remove(SIGNUP_DRAFT_SLOT);
-            if (active()) markSignupArrivalOpened(userId);
-        }
-    }).catch(() => undefined), undefined);
+    if (![...pendingRetirements].some(pending => pending.userId === userId && pending.identity === retiringIdentity)) {
+        pendingRetirements.add({ userId, identity: retiringIdentity, store, valid: captureSignupDraftRevision() });
+    }
+    // Completion is bounded; retries depend on the session and identity, never the decision generation.
+    await boundedSignupRead(serial(async () => undefined), undefined);
 }
 
 // What this launch owes the account that took the words: open Create once, and keep the first-run questions off it.
@@ -182,7 +193,7 @@ export function markSignupArrivalOpened(userId: string): void {
 // For tests.
 export function resetSignupArrival(): void {
     arrival = null;
-    identities.clear(); retiring.clear();
+    identities.clear(); retiring.clear(); pendingRetirements.clear();
     knownHolds.clear(); settledAccounts.clear(); decisionGeneration++;
 }
 

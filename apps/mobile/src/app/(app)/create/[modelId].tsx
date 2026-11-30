@@ -44,7 +44,7 @@ import { DEFAULT_CINEMA, buildCinemaPrompt, type Cinema } from '../../../lib/cin
 import { recoverCreateDraft } from '../../../lib/recoverCreateDraft';
 import { useCreateDraftPersistence } from '../../../lib/useCreateDraftPersistence';
 import { captureSignupDecision, retireSignupDraft } from '../../../lib/signupDraft';
-import { clearDraft } from '../../../lib/createDraftStore';
+import { clearDraft, connectDraftAccount } from '../../../lib/createDraftStore';
 import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, hasAnyOption, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
 import { loadVibe } from '../../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../../lib/creatorTaste';
@@ -200,7 +200,11 @@ export default function CreateWithModel() {
                     draftReady.current = true;
                     return;
                 }
-                if (recovery.edited()) { finishRecovery(false); return; }
+                if (recovery.edited()) {
+                    await connectDraftAccount(getCacheUser(), sceneServices.current.api);
+                    if (valid()) finishRecovery(false);
+                    return;
+                }
                 const shown = await recoverCreateDraft(found, base, handedAspect, {
                     userId: getCacheUser(), current: () => valid() && !recovery.edited(), api: sceneServices.current.api,
                 }, { setPrompt, setRecoveredPrompt: (d: CreateDraft) => setRecoveredPrompt(d.prompt), setDuration, setOpts, setCameraOn, setCinema, setCharacterOn, setCharacter, setRestored });
