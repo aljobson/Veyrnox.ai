@@ -167,7 +167,11 @@ test('every page template and every sitemap page renders within accessibility an
           expect(await page.locator('#preset-gallery-results img').count(), 'first gallery batch is bounded').toBeLessThanOrEqual(GALLERY_BATCH);
           expect(metrics.images, 'first gallery page is bounded').toBeLessThanOrEqual(110);
           await page.getByRole('button', { name: 'Show more templates' }).click();
-          await expect(cards).toHaveCount(GALLERY_BATCH * 2);
+          // A catalog can hold less than two full batches; then every card shows and the button goes.
+          await expect(cards.nth(GALLERY_BATCH), 'a second batch renders').toBeAttached();
+          const shown = await cards.count();
+          expect(shown, 'second gallery batch is bounded').toBeLessThanOrEqual(GALLERY_BATCH * 2);
+          if (shown < GALLERY_BATCH * 2) await expect(page.getByRole('button', { name: 'Show more templates' }), 'a short second batch is the last').toHaveCount(0);
         }
         let timer;
         let scan;

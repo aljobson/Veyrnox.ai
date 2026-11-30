@@ -15,7 +15,7 @@ function visible(element) {
 // Owned copy of the FeatureTour blocker set. FeatureTour itself always takes priority.
 export function beatTipsBlocked(doc) {
   try {
-    return [...doc.querySelectorAll('[data-feature-tour], dialog[open], [role="dialog"][aria-modal="true"], [data-vey-walkthrough]')]
+    return [...doc.querySelectorAll('[data-feature-tour], dialog[open], [role="dialog"][aria-modal="true"], [data-vey-walkthrough], [data-storage-notice]')]
       .some(element => element.hasAttribute('data-feature-tour') || element.matches('dialog[open], [data-vey-walkthrough]') || visible(element));
   } catch { return false; }
 }
