@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import type { ApiClient } from './api';
 import { ApiError } from './api';
-import { getCacheUser } from './appCache';
+import { getCacheUser, subscribeCacheUser } from './appCache';
 import { mediaApi } from './media';
 import { uploadSource } from './uploads';
 
@@ -52,15 +52,16 @@ export async function submitCatalogTemplate(api: ApiClient, id: string, request:
     const owner = getCacheUser();
     const sameAccount = () => { if (getCacheUser() !== owner) throw new ApiError(401, 'account_changed'); };
     write(id, { sending: true });
+    // Leaving the screen never aborts: the person asked for this. Another account signing in does.
+    const upload = new AbortController();
+    const offAccount = subscribeCacheUser(() => { if (getCacheUser() !== owner) upload.abort(); });
     try {
         let attempt = attempts.get(signature);
         if (!attempt) {
             const sources: Attempt['sources'] = [];
-            // Never aborted by leaving: the person asked for this. Another account signing in stops it between files.
-            const { signal } = new AbortController();
             for (const file of files) {
                 sameAccount();
-                sources.push({ slot: 'image', key: await uploadSource(api, file, file.mime, () => {}, signal) });
+                sources.push({ slot: 'image', key: await uploadSource(api, file, file.mime, () => {}, upload.signal) });
             }
             attempt = { key: `catalog-template-${randomUUID()}`, sources };
             attempts.set(signature, attempt);
@@ -77,6 +78,9 @@ export async function submitCatalogTemplate(api: ApiClient, id: string, request:
         // A clear refusal charged nothing: start fresh. No answer, or a server error, keeps the attempt.
         const refused = error instanceof ApiError && error.status >= 400 && error.status < 500 && !NOT_AN_ANSWER.includes(error.status);
         if (refused) attempts.delete(signature);
-        write(id, { sending: false, error });
+        // An entry for an account that has gone is never read again, so it is not left behind.
+        write(id, getCacheUser() === owner ? { sending: false, error } : null);
+    } finally {
+        offAccount();
     }
 }

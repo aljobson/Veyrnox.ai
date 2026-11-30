@@ -14,12 +14,14 @@ const mockApi = { stream: jest.fn(), getBalance: jest.fn(), request: jest.fn(asy
     return mockJob();
 }) };
 let mockOwner = 'owner';
+const mockSubscribers = new Set<() => void>();
+const switchAccount = (owner: string) => { mockOwner = owner; mockSubscribers.forEach(listener => listener()); };
 let mockParams: Record<string, string> = {};
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams, useRouter: () => mockRouter }));
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: () => mockPick(), UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' } }));
 jest.mock('../src/lib/uploads', () => ({ uploadSource: (...args: unknown[]) => mockUpload(...args) }));
-jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: () => () => {} }));
+jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: (cb: () => void) => { mockSubscribers.add(cb); return () => mockSubscribers.delete(cb); } }));
 jest.mock('../src/lib/celebrate', () => ({ captureCelebrationAccount: () => ({}), isCelebrationAccountCurrent: () => false, celebrateOutput: jest.fn(), noteLocalSubmission: jest.fn() }));
 jest.mock('../src/lib/analytics/generations', () => ({ noteGenerationSubmitted: jest.fn(), noteGenerationFinished: jest.fn() }));
 jest.mock('../src/lib/notificationPrimer', () => ({ markNotificationPrimerPending: jest.fn(async () => {}) }));
@@ -44,7 +46,7 @@ const job = (state: string, extra: object = {}) => ({ state, credits: 40, model_
 const posted = () => mockPost.mock.calls.map(call => call[0]);
 
 beforeEach(async () => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks(); mockOwner = 'owner';
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks(); mockOwner = 'owner'; mockSubscribers.clear();
     resetCatalogTemplateRuns();
     mockParams = { provider: 'kling', catalogId: 'kling:1', name: 'Hug', min: '1', max: '1', credits: '40', prices: '[]', guidance: '[]' };
     mockPick.mockReset().mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///a.jpg', fileSize: 10, mimeType: 'image/jpeg', fileName: 'a.jpg' }] });
@@ -170,8 +172,12 @@ test('another account signing in during the uploads stops them and creates no jo
     mockParams = { ...mockParams, max: '2' };
     await leave(); await open();
     mockPick.mockResolvedValue({ canceled: false, assets: ['a', 'b'].map(name => ({ uri: `file:///${name}.jpg`, fileSize: 10, mimeType: 'image/jpeg', fileName: `${name}.jpg` })) });
-    mockUpload.mockImplementationOnce(async () => { mockOwner = 'someone-else'; return 'uploads/a'; });
+    let signal!: AbortSignal;
+    mockUpload.mockImplementationOnce(async (...args: unknown[]) => { signal = args[4] as AbortSignal; await act(async () => switchAccount('someone-else')); return 'uploads/a'; });
     await ready(); await click(button(generateLabel()));
+    expect(signal.aborted).toBe(true);
     expect(mockUpload).toHaveBeenCalledTimes(1);
     expect(mockPost).not.toHaveBeenCalled();
+    await leave(); mockOwner = 'owner'; await open();
+    expect(text(t('crunTemplates.run.failed'))).toHaveLength(0);
 });
