@@ -23,7 +23,7 @@ let mockOwner = 'owner'; const mockSubscribers = new Set<() => void>();
 let mockOptions: any;
 const mockModel: CatalogModel = { id: 'm', name: 'Model', modality: 'text-to-image', credits: 10, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } };
 const mockSound: CatalogModel = { ...mockModel, id: 'mmaudio-v2-video', capabilities: { media: { video: { maxSeconds: 8 } } } };
-jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ beginSessionTask: () => ({ user: 'A', current: () => true }), api: mockApi }) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => ({ modelId: 'm', prompt: 'words' }), useRouter: () => mockRouter, useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]) }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: (cb: () => void) => { mockSubscribers.add(cb); return () => mockSubscribers.delete(cb); } }));
 jest.mock('../src/lib/celebrate', () => ({
@@ -34,7 +34,7 @@ jest.mock('../src/lib/analytics/generations', () => ({ noteGenerationSubmitted: 
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => {}, hasAgreed: async () => true } }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [mockModel, mockSound] }));
 jest.mock('../src/lib/creatorProfileStore', () => ({ loadVibe: async () => null }));
-jest.mock('../src/lib/createDraftStore', () => ({ clearDraft: async () => {}, loadDraft: async () => null, saveDraft: async () => {} }));
+jest.mock('../src/lib/createDraftStore', () => ({ restoreSignupDraft: jest.fn().mockResolvedValue(null), clearDraft: async () => {}, loadDraft: async () => null, saveDraft: async () => {} }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => {
     const React = require('react'); const [balance, setBalance] = React.useState(20);
     React.useEffect(() => require('../src/lib/balanceEvents').subscribeBalance((_owner: string, next: number) => setBalance(next)), []); return balance;

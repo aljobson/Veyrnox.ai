@@ -82,7 +82,7 @@ interface Stored {
     readonly value: unknown;
 }
 
-export type CheckedRead = { state: 'absent' } | { state: 'present'; value: unknown } | { state: 'error' };
+export type CheckedRead = { state: 'absent' } | { state: 'present'; value: unknown; savedAt?: number } | { state: 'error' };
 
 export interface Cache {
     readChecked?(policy: CachePolicy, userId?: string): Promise<CheckedRead>;
@@ -175,7 +175,8 @@ export function createCache(storage: CacheStorage, now: () => number = Date.now)
             const entry = JSON.parse(raw);
             if (policy.name === 'balance' && !isBalance(entry?.value)) return { state: 'present', value: null };
             const age = now() - entry.savedAt;
-            return { state: 'present', value: typeof entry.savedAt === 'number' && age >= 0 && age <= policy.maxAgeMs ? entry.value : null };
+            return typeof entry.savedAt === 'number' && age >= 0 && age <= policy.maxAgeMs
+                ? { state: 'present', value: entry.value, savedAt: entry.savedAt } : { state: 'present', value: null };
         } catch { return { state: 'present', value: null }; }
     }
     return { swr, read, readChecked, write, clear };

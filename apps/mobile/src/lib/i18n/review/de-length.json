@@ -5508,6 +5508,30 @@
     "ratio": 2.05
   },
   {
+    "id": "tryCreate.open",
+    "english": "Try Create",
+    "translation": "Erstellen ausprobieren",
+    "ratio": 2.2
+  },
+  {
+    "id": "tryCreate.retry",
+    "english": "Try again",
+    "translation": "Erneut versuchen",
+    "ratio": 1.78
+  },
+  {
+    "id": "tryCreate.keepSaved",
+    "english": "Keep saved",
+    "translation": "Gespeicherten behalten",
+    "ratio": 2.2
+  },
+  {
+    "id": "tryCreate.useNew",
+    "english": "Use new",
+    "translation": "Neuen verwenden",
+    "ratio": 2.14
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Hinzufügen",

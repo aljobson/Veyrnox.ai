@@ -1,4 +1,4 @@
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { SignedInRedirect } from '../components/SignedInRedirect';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -20,7 +20,8 @@ export default function EmailAuth() {
     const { status, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, signUpWithEmail } = useAuth();
     const insets = useSafeAreaInsets();
     const router = useRouter();
-    const [mode, setMode] = useState<Mode>('signIn');
+    const asked = useLocalSearchParams<{ mode?: string }>().mode;
+    const [mode, setMode] = useState<Mode>(asked === 'signUp' ? 'signUp' : 'signIn');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [captcha, setCaptcha] = useState<string | null>(null);
