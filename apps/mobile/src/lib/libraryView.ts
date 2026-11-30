@@ -1,3 +1,4 @@
+import type { AssetLink } from './libraryMedia';
 import { shapeOrientation } from './videoShape';
 import { formatNumber } from './i18n';
 import { POLICIES, type Cache } from './cache';
@@ -149,4 +150,10 @@ export function sizeLabel(bytes: number | null): string | null {
     if (bytes < 1024) return `${formatNumber(bytes)} B`;
     if (bytes < 1024 * 1024) return `${formatNumber(bytes / 1024, 0)} KB`;
     return `${formatNumber(bytes / (1024 * 1024), 1)} MB`;
+}
+
+/** The file a Library row may show: never one under review, and never one past its time. */
+export function shownFile(job: Job, link?: AssetLink): Extract<AssetLink, { kind: 'file' }> | null {
+    if (rowStatus(job) === 'held' || expiryOf(job).kind === 'gone') return null;
+    return link?.kind === 'file' ? link : null;
 }

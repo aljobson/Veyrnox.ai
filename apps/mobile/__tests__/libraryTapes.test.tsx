@@ -2,10 +2,12 @@ import { act, type ReactElement } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { LibraryMedia } from '../src/components/library/LibraryMedia';
+import { LibraryItem } from '../src/components/LibraryItem';
 import { tapeLook } from '../src/lib/tapeLook';
 import { t } from '../src/lib/i18n';
 import type { Job } from '../src/lib/media';
 
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 void [RN.View, RN.Text, RN.Pressable, RN.StyleSheet, RN.Animated];
 const job: Job = { job_id: 'a', state: 'succeeded', credits: 3, model_id: 'm', created_at: '2026-10-01', has_asset: true, asset_expires_at: '2099-01-01' };
@@ -35,5 +37,18 @@ test('a video shows a tape until its frame exists, then the frame beside its spi
 test.each([[{ held: true, has_asset: false }], [{ state: 'failed', has_asset: false }]] as const)('held or failed work shows no tape: %p', async over => {
     await render(<LibraryMedia job={{ ...job, ...over } as Job} kind="audio" />);
     expect(byId('song-tape')).toHaveLength(0);
+});
+test('the AI label is over a large tile and outside a small one', async () => {
+    const label = () => root.container.queryAll(n => n.children.includes(t('libraryCreate.generated')));
+    await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} />);
+    expect(label()).toHaveLength(1);
+    await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} labelOutside />);
+    expect(label()).toHaveLength(0);
+});
+test.each([[true, 1], [false, 0]] as const)('a list row prints the AI label only with a file: %p', async (has, count) => {
+    const noop = () => {};
+    await render(<LibraryItem job={job} retentionKnown now={0} name="Song" kind="audio" grid={false} starred={false} canSchedule={false} canReuse={false}
+        media={has ? { link: link('audio/mpeg') } : undefined} onOpen={noop} onStar={noop} onSchedule={noop} onReuse={noop} />);
+    expect(root.container.queryAll(n => n.children.includes(t('libraryCreate.generated')))).toHaveLength(count);
 });
 test('an id keeps its tape', () => { expect(tapeLook('job-1')).toEqual(tapeLook('job-1')); });

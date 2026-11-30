@@ -5,7 +5,7 @@ import { Text, Icon, themedStyles, useThemedStyles } from '../ui';
 import { SongTape, VideoSpine, VideoTape } from './MediaTape';
 import { GeneratedChip } from './GeneratedChip';
 import { LoadingState } from '../LoadingState';
-import { rowStatus, expiryOf } from '../../lib/libraryView';
+import { rowStatus, shownFile } from '../../lib/libraryView';
 import type { AssetLink } from '../../lib/libraryMedia';
 import type { Job, Kind } from '../../lib/media';
 import { t } from '../../lib/i18n';
@@ -13,12 +13,14 @@ import { rawText } from '../../lib/i18n/translate';
 export interface LibraryMediaProps {
     job: Job; kind?: Kind; link?: AssetLink; poster?: VideoThumbnail | null;
     audio?: { playing: boolean; toggle(): void };
+    /** A thumbnail too small for the label: the row prints it beside the title instead. */
+    labelOutside?: boolean;
 }
-export function LibraryMedia({ job, kind, link, poster, audio }: LibraryMediaProps) {
+export function LibraryMedia({ job, kind, link, poster, audio, labelOutside = false }: LibraryMediaProps) {
     const styles = useThemedStyles(sheets);
     const status = rowStatus(job);
     const held = status === 'held' || link?.kind === 'held';
-    const file = !held && expiryOf(job).kind !== 'gone' && link?.kind === 'file' ? link : null;
+    const file = shownFile(job, link);
     return <View style={styles.frame}>
         {held ? <><Text variant="caption" tone="secondary">{t('library.status.held')}</Text><Text variant="caption" tone="tertiary">{t('libraryCreate.heldBody')}</Text></>
             : status === 'creating' ? <LoadingState label={t('library.status.creating')} size="small" />
@@ -29,7 +31,7 @@ export function LibraryMedia({ job, kind, link, poster, audio }: LibraryMediaPro
                     onPress={event => { event.stopPropagation(); audio.toggle(); }}><View style={styles.dot}><Icon name={audio.playing ? 'pauseCircle' : 'play'} size={16} tint={styles.dotInk.color} /></View></Pressable> : null}</>
             : status === 'ready' && kind === 'video' ? <VideoTape id={job.job_id} />
             : <Icon name={kind ?? 'image'} tint={status === 'failed' || status === 'refunded' ? styles.danger.color : styles.dim.color} />}
-        {file ? <GeneratedChip /> : null}
+        {file && !labelOutside ? <GeneratedChip /> : null}
     </View>;
 }
 const sheets = themedStyles(p => ({

@@ -9,7 +9,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import { formatLocale, plural, t } from '../lib/i18n';
 import { playSelection } from '../lib/haptics';
-import { retentionOf, rowStatus } from '../lib/libraryView';
+import { retentionOf, rowStatus, shownFile } from '../lib/libraryView';
 import type { Job, Kind } from '../lib/media';
 import { LibraryMedia, type LibraryMediaProps } from './library/LibraryMedia';
 import { AudioSeekBar } from './AudioSeekBar';
@@ -84,11 +84,12 @@ export function LibraryItem({ models = [], job, retentionKnown, now, name, kind,
                 accessibilityActions={onDelete ? [{ name: 'delete', label: t('job.delete') }] : undefined}
                 onAccessibilityAction={onDelete ? event => { if (event.nativeEvent.actionName === 'delete') onDelete(); } : undefined}>
                 <View style={grid ? styles.square : styles.thumbnail}>
-                    <LibraryMedia job={job} kind={kind} {...media} />
+                    <LibraryMedia job={job} kind={kind} {...media} labelOutside={!grid} />
                     {grid && status !== 'ready' ? <View style={styles.statusChip}><Text variant="caption" tone={bad ? 'danger' : 'accent'}>{statusText}</Text></View> : null}
                 </View>
                 <View style={styles.copy}>
                 <Text variant="bodyStrong" tone="primary" style={styles.name} numberOfLines={grid ? 2 : 1}>{name}</Text>
+                {!grid && shownFile(job, media?.link) ? <Text variant="caption" tone="secondary">{t('libraryCreate.generated')}</Text> : null}
                 <VideoShapeBadge item={job} />
                 {!grid ? <Text variant="body" tone="accent" style={[styles.status, bad && styles.statusBad]}>{statusText}</Text> : null}
                 <Text variant="footnote" tone="tertiary">{t('libraryCreate.costDate', { cost, date: when })}</Text>
@@ -127,7 +128,7 @@ const sheets = themedStyles((p) => ({
     main: { padding: 0, borderWidth: 0, borderRadius: 0, backgroundColor: 'transparent', boxShadow: 'none', gap: ds.space.xs, minHeight: 44 },
     square: { width: '100%', aspectRatio: 1 },
     thumbnail: { width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE },
-    horizontal: { flexDirection: 'row' },
+    horizontal: { flexDirection: 'row', gap: ds.space.md },
     copy: { flex: 1, gap: ds.space.xs },
     statusChip: { position: 'absolute', top: ds.space.xs, start: ds.space.xs, borderRadius: ds.radius.xs, padding: ds.space.xs, backgroundColor: p.bgElevated1 },
     name: { color: p.textPrimary, },
@@ -136,6 +137,6 @@ const sheets = themedStyles((p) => ({
     muted: { color: p.textTertiary, },
     lipSync: { maxWidth: '100%' },
     lipSyncText: { flexShrink: 1 },
-    seek: { flexDirection: 'row', paddingStart: THUMBNAIL_SIZE + ds.space.xs },
+    seek: { flexDirection: 'row', paddingStart: THUMBNAIL_SIZE + ds.space.md },
     actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ds.space.sm },
 }));
