@@ -4141,6 +4141,7 @@ export default {
   "passkey.err.off": "As chaves de acesso estão indisponíveis.",
   "passkey.err.refused": "Não foi possível confirmar essa chave de acesso. Use outra forma de entrar.",
   "passkey.err.setup": "As chaves de acesso ainda não estão configuradas no aplicativo.",
+  "passkey.err.biometry": "Ative o Face ID ou o Touch ID nos Ajustes e tente novamente.",
   "passkey.err.unsupported": "Este celular não pode usar chaves de acesso.",
   "passkey.nameLabel": "Nome da chave de acesso (opcional)",
   "passkey.namePlaceholder": "Por exemplo, Meu celular",

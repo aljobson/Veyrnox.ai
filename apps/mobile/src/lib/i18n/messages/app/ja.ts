@@ -3990,6 +3990,7 @@ export default {
   "passkey.err.off": "パスキーはご利用いただけません。",
   "passkey.err.refused": "そのパスキーを確認できませんでした。別の方法でログインしてください。",
   "passkey.err.setup": "アプリのパスキーはまだ設定されていません。",
+  "passkey.err.biometry": "「設定」でFace IDまたはTouch IDをオンにして、もう一度お試しください。",
   "passkey.err.unsupported": "この端末はパスキーに対応していません。",
   "passkey.nameLabel": "パスキー名（任意）",
   "passkey.namePlaceholder": "例：自分のスマートフォン",

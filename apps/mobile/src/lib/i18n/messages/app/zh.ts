@@ -3990,6 +3990,7 @@ export default {
   "passkey.err.off": "通行密钥不可用。",
   "passkey.err.refused": "无法验证该通行密钥。请使用其他方式登录。",
   "passkey.err.setup": "应用尚未设置通行密钥功能。",
+  "passkey.err.biometry": "请在“设置”中开启 Face ID 或 Touch ID，然后重试。",
   "passkey.err.unsupported": "此手机无法使用通行密钥。",
   "passkey.nameLabel": "通行密钥名称（可选）",
   "passkey.namePlaceholder": "例如：我的手机",
