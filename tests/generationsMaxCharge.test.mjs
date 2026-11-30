@@ -222,6 +222,17 @@ for (const reply of ['throw', {}, { ok: true }, { ok: true, taken: true }]) {
     });
 }
 
+// The ceiling covers the price, so the keyed debit goes ahead: ledger_debit replays an allowance job it already made.
+for (const maxChargeFlag of ['false', 'true']) for (const existing of [true, false]) {
+    test(`ambiguous allowance with a covering ceiling, flag=${maxChargeFlag}, existing=${existing}`, async t => {
+        const n = network(t, { maxChargeFlag, free: true, reply: 'unreadable', existing });
+        const response = await post(7);
+        assert.equal(response.status, 200);
+        assert.equal(n.count('ledger_debit'), 1);
+        assert.equal(n.charged, existing ? 0 : 7);
+    });
+}
+
 // An enabled ceiling must let cached mobile gross prices reach net-price recovery.
 test('enabled ceiling below the real price supersedes stale gross confirmation with price_changed', async t => {
     const n = network(t, { row: { ...model, credits_5s: 9 } });
