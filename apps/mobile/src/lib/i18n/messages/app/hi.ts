@@ -4066,6 +4066,7 @@ export default {
   "passkey.err.off": "पासकी उपलब्ध नहीं हैं।",
   "passkey.err.refused": "हम उस पासकी की पुष्टि नहीं कर सके। साइन इन करने का दूसरा तरीका इस्तेमाल करें।",
   "passkey.err.setup": "ऐप में पासकी अभी सेट अप नहीं हैं।",
+  "passkey.err.biometry": "सेटिंग्स में Face ID या Touch ID चालू करें, फिर दोबारा कोशिश करें।",
   "passkey.err.unsupported": "यह फ़ोन पासकी इस्तेमाल नहीं कर सकता।",
   "passkey.nameLabel": "पासकी का नाम (वैकल्पिक)",
   "passkey.namePlaceholder": "जैसे, मेरा फ़ोन",

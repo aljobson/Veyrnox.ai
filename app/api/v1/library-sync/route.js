@@ -17,7 +17,8 @@ export async function GET(req) {
     if (result?.ok !== true) return refused(result);
     return NextResponse.json({
         favourites: Array.isArray(result.favourites) ? result.favourites : [],
-        draft: result.draft && typeof result.draft === 'object' ? result.draft : null,
+        // An empty object marks a deleted draft (0628): its revision is sent, no draft is.
+        draft: result.draft && typeof result.draft === 'object' && Object.keys(result.draft).length ? result.draft : null,
         draft_updated_at: typeof result.draft_updated_at === 'string' ? result.draft_updated_at : null,
     }, { headers: NO_STORE });
 }
