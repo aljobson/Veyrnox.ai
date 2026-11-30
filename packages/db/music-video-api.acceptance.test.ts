@@ -341,6 +341,47 @@ describe('music video API (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     for (let i = 0; i < 60; i++) ok(await rpc('consume_upload_request', [f.auth]));
     const r = await rpc('consume_upload_request', [f.auth]); assert.equal(r.code, 'RATE_LIMITED'); assert.ok(r.retry_after_seconds >= 1);
   });
+  // 0647: grouping for Library, Your Wins and the saved-export list.
+  const jobRows = async (f: any) => ok(await rpc('list_user_jobs', [f.auth, 50])).jobs;
+  const creations = async (f: any) => { const w = ok(await rpc('read_your_wins', [f.auth])).all; return { ...w.creations.by_type, used: w.credits_used }; };
+  it('grouping: every job names the press that bought it, its part and its ordinal; other jobs name none', async () => {
+    const f = await settled(), r = await redo(f, [2]), bought = await ownJobs(r), rows = await jobRows(f);
+    const group = (id: string) => rows.find((row: any) => row.job_id === id)?.music_video;
+    f.shot_job_ids.forEach((id: string, i: number) => assert.deepEqual(group(id), { id: f.request_id, part: 'shot', ordinal: i + 1 }));
+    assert.deepEqual(group(f.join_job_id), { id: f.request_id, part: 'join', ordinal: null });
+    assert.equal(bought.length, 1); assert.deepEqual(group(bought[0]), { id: r.request_id, part: 'shot', ordinal: 2 });
+    assert.deepEqual(group(r.join_job_id), { id: r.request_id, part: 'join', ordinal: null });
+    assert.equal(group(f.job), null);
+    assert.ok(!(await jobRows(await user())).length);
+  });
+  it('wins: a finished video is one creation, an unjoined one is none, and credits used is unchanged', async () => {
+    const f = await press(); const start = await creations(f);
+    await storeShots(f); assert.deepEqual(await creations(f), start, 'stored shots are not creations');
+    ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join']));
+    assert.deepEqual(await creations(f), { ...start, used: start.used - f.q.join_credits });
+    const r = await redo(f); await finishJoin(r);
+    assert.deepEqual(await creations(f), { ...start, video: start.video + 1 });
+    const again = await redo(r, [1]); await storeShots({ ...again, shot_job_ids: await ownJobs(again) }); await finishJoin(again);
+    const end = await creations(f); assert.equal(end.video, start.video + 2);
+    const w = ok(await rpc('read_your_wins', [f.auth])), first = w.milestones.find((m: any) => m.key === 'first_video');
+    assert.ok(first.reached_at); assert.equal(first.progress, 1);
+    const plain = ok(await rpc('ledger_debit', [f.id, randomUUID(), 1, 'debit:generation', 'veo-3.1-lite-kie', {}])).job_id;
+    ok(await rpc('job_submitted', [plain, 'crun', plain])); ok(await rpc('job_stored', [plain, 'crun', `mv/${plain}.mp4`, 'video/mp4', 100, 'a'.repeat(64)]));
+    assert.equal((await creations(f)).video, end.video + 1, 'an ordinary clip still counts');
+  });
+  it('saved exports: the list skips a joined video, reading it by id does not', async () => {
+    const f = await settled(true);
+    const { id } = await one('SELECT id FROM public.editor_library_renders WHERE source_job_id=$1', [f.join_job_id]);
+    await c.query("SELECT set_config('request.jwt.claims',$1,true),set_config('request.jwt.claim.sub',$2,true)", [JSON.stringify({ sub: f.auth, role: 'authenticated' }), f.auth]);
+    const read = async (p: string | null) => (await rpc('read_editor_library_renders', [p])).renders.map((x: any) => x.id);
+    assert.deepEqual(await read(null), []); assert.deepEqual(await read(id), [id]);
+    for (const [role, yes] of [['anon', false], ['authenticated', true]] as [string, boolean][])
+      assert.equal((await one("SELECT has_function_privilege($1,'private.read_editor_library_renders(uuid)','EXECUTE') yes", [role])).yes, yes);
+    for (const role of ['anon', 'authenticated', 'service_role'])
+      assert.equal((await one("SELECT has_function_privilege($1,'private.music_video_job_group(uuid)','EXECUTE') yes", [role])).yes, false);
+    for (const fn of ['public.list_user_jobs(text,integer,timestamptz,uuid)', 'public.read_your_wins(text)']) for (const role of ['anon', 'authenticated', 'service_role'])
+      assert.equal((await one("SELECT has_function_privilege($1,$2,'EXECUTE') yes", [role, fn])).yes, role === 'service_role', fn);
+  });
   it('functions are service-only with an empty search path; the telemetry list admits the routes and nothing else new', async () => {
     for (const [fn, service] of [['public.music_video_get(text,uuid)', true], ['public.music_video_list(text,integer,uuid)', true], ['public.music_video_redo_text(text,uuid)', true],
       ['public.music_video_submit(text,uuid,text)', true], ['public.push_enqueue_job_events(integer)', true], ['public.push_claim_batch(integer,integer)', true],
@@ -351,6 +392,7 @@ describe('music video API (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     }
     const allowed = async (path: string) => (await one('SELECT public.telemetry_path_allowed($1) yes', [path])).yes;
     for (const path of ['', '/song', '/quote', '/redo-quote', '/submit', '/:id', '/:id/cancel']) assert.equal(await allowed(`/api/v1/music/videos${path}`), true);
+    for (const path of ['', '/new', '/:id']) assert.equal(await allowed(`/app/music/videos${path}`), true);
     assert.equal(await allowed('/api/v1/music/videos/other'), false); assert.equal(await allowed('/api/v1/music/songs'), true);
   });
 });

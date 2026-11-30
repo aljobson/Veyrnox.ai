@@ -1,0 +1,194 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { gatewayFetch } from '../../../_lib/gateway';
+import { LOOKS, LOOK_MAX, SHOT_MAX, buildStoryboard, partBounds, refitStoryboard, textProblem } from '../../../_lib/music/video/storyboard.mjs';
+import { readVideoDraft, saveVideoDraft } from './VideoDraft';
+import { VideoPending } from './VideoPending';
+import { CARD, SECONDARY, VideoSignIn, VideoTextField, useVideoText } from './VideoParts';
+import { VideoReceipt } from './VideoReceipt';
+import { VideoSongStep } from './VideoSongStep';
+import { useMusicVideoAccount } from './useMusicVideoAccount';
+import { useVideoPress } from './useVideoPress';
+
+const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16' };
+
+function Step({ n, title, children, locked }) {
+  const { number, t } = useVideoText();
+  return (
+    <section aria-labelledby={`video-step-${n}`} className={`${CARD} p-4 sm:p-8`}>
+      <h2 id={`video-step-${n}`} className="flex items-baseline gap-3 font-vx text-xl font-black sm:text-2xl"><span aria-hidden="true" className="font-vx-mono text-base text-vx-fg-muted">{number(n)}</span>{title}</h2>
+      <div className="mt-4">{locked ? <p className="text-sm text-vx-fg-muted">{t('app.music.video.locked')}</p> : children}</div>
+    </section>
+  );
+}
+
+function useVideoForm({ account, initialSong }) {
+  const { t } = useVideoText();
+  const [song, setSong] = useState(null);
+  const [part, setPart] = useState(FIRST_PART);
+  const [lookId, setLookId] = useState(null);
+  const [look, setLook] = useState('');
+  const [board, setBoard] = useState(null);
+  const [picking, setPicking] = useState(null);
+  const [songError, setSongError] = useState(null);
+  const [last, setLast] = useState(null);
+  const asked = useRef(0);
+
+  const refit = useCallback((nextSong, nextPart, current) => refitStoryboard(current,
+    buildStoryboard(t, { lyrics: nextSong.lyrics, part: { ...nextPart, durationMs: nextSong.durationMs } })), [t]);
+
+  // The server decides whether a song can be used and how long it is.
+  const choose = useCallback(async (picked) => {
+    const kept = readVideoDraft(account);
+    const draft = kept?.song.versionId === picked.version_id ? kept : null;
+    setLast(picked);
+    const mine = (asked.current += 1);
+    setPicking(picked.version_id); setSongError(null);
+    try {
+      const body = await gatewayFetch(`/music/videos/song?version_id=${encodeURIComponent(picked.version_id)}`);
+      if (asked.current !== mine) return;
+      const wanted = draft?.part || FIRST_PART;
+      const bounds = partBounds(body.duration_ms, wanted.startMs, wanted.lengthSeconds);
+      if (!bounds) { setSongError({ code: 'song_too_short' }); return; }
+      const next = { versionId: picked.version_id, title: picked.title, audioUrl: picked.audio_url, durationMs: body.duration_ms, lyrics: body.lyrics };
+      const nextPart = { startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds, aspect: wanted.aspect };
+      setSong(next); setPart(nextPart); setLookId(draft?.lookId ?? null); setLook(draft?.look ?? '');
+      setBoard(refit(next, nextPart, draft?.board ?? null));
+    } catch (error) { if (asked.current === mine) setSongError(error); }
+    finally { if (asked.current === mine) setPicking(null); }
+  }, [account, refit]);
+
+  useEffect(() => {
+    let live = true;
+    const draft = readVideoDraft(account);
+    const start = async () => {
+      if (initialSong) {
+        try {
+          const body = await gatewayFetch(`/music/songs/${encodeURIComponent(initialSong)}`);
+          if (live) await choose({ version_id: body.version_id, title: body.title, audio_url: body.audio_url });
+        } catch (error) { if (live) setSongError(error); }
+      } else if (draft) await choose({ version_id: draft.song.versionId, title: draft.song.title, audio_url: draft.song.audioUrl });
+    };
+    const timer = window.setTimeout(start, 0);
+    return () => { live = false; asked.current += 1; window.clearTimeout(timer); };
+    // Once per account and link: a later language change must not reload the song.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [account, initialSong]);
+
+  useEffect(() => {
+    if (song && board) saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl }, part, lookId, look, board });
+  }, [account, song, part, lookId, look, board]);
+
+  const changePart = (patch) => {
+    const merged = { ...part, ...patch };
+    const bounds = partBounds(song.durationMs, merged.startMs, merged.lengthSeconds);
+    const next = { ...merged, startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds };
+    setPart(next); setBoard((current) => refit(song, next, current));
+  };
+  const chooseLook = (id) => { setLookId(id); setLook(t(`app.music.video.look.${id}.text`)); };
+  const editShot = (index, text) => setBoard((current) => ({ shots: current.shots.map((s, i) => (i === index ? text : s)), edited: current.edited.map((e, i) => (i === index ? true : e)) }));
+  return {
+    song, part, lookId, look, board, picking, songError, choose,
+    retrySong: last && songError && ![404, 422].includes(songError.status) && songError.code !== 'song_too_short' ? () => choose(last) : undefined,
+    markPressed: (quoteId) => saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl }, part, lookId, look, board, pressed: quoteId }),
+    changePart, chooseLook, editShot, setLook,
+    changeSong: () => { asked.current += 1; setPicking(null); setSong(null); setSongError(null); },
+    resetBoard: () => setBoard(refit(song, part, null)),
+  };
+}
+
+function problemText(t, problem) { return problem ? t(`app.music.video.problem.${problem}`) : null; }
+
+function VideoForm({ account, initialSong }) {
+  const { t, number } = useVideoText();
+  const router = useRouter();
+  const form = useVideoForm({ account, initialSong });
+  const { song, part, lookId, look, board } = form;
+  const [quoted, setQuoted] = useState(null);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState(null);
+  const [refused, setRefused] = useState(null);
+  const [touched, setTouched] = useState({});
+  const asked = useRef(0);
+  const press = useVideoPress({ account, onAccepted: (id) => { router.push(`/app/music/videos/${id}`); } });
+
+  const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look, shots: board.shots }) : null;
+  // A quote belongs to exactly the form it was asked for.
+  const quote = quoted && quoted.body === body ? quoted.quote : null;
+  const fresh = refused && refused.body === body ? refused : null;
+  const lookProblem = textProblem(look, LOOK_MAX);
+  const shotProblems = (board?.shots || []).map((shot) => textProblem(shot, SHOT_MAX));
+  const complete = Boolean(body) && !lookProblem && shotProblems.every((p) => !p);
+  const clearPressError = press.clearError;
+  useEffect(() => { asked.current += 1; setQuoting(false); setQuoteError(null); clearPressError(); }, [body, clearPressError]);
+
+  const askQuote = async () => {
+    const mine = (asked.current += 1);
+    setQuoting(true); setQuoteError(null); setQuoted(null); setRefused(null); press.clearError();
+    try {
+      const answer = await gatewayFetch('/music/videos/quote', { method: 'POST', body });
+      if (asked.current === mine) setQuoted({ body, quote: answer });
+    } catch (error) {
+      if (asked.current !== mine) return;
+      setQuoteError(error);
+      if (error.code === 'text_refused') {
+        const at = error.body?.field === 'look' ? 'look' : error.body?.ordinal - 1;
+        setRefused({ body, at });
+        document.getElementById(at === 'look' ? 'video-look' : `video-shot-${at + 1}`)?.focus();
+      }
+    } finally { if (asked.current === mine) setQuoting(false); }
+  };
+
+  return (
+    <div className="mt-8 space-y-6">
+      <VideoPending press={press} />
+      <Step n={1} title={t('app.music.video.step.song')}>
+        <VideoSongStep song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
+      </Step>
+      <Step n={2} title={t('app.music.video.step.look')} locked={!song}>
+        <div role="group" aria-label={t('app.music.video.step.look')} className="flex flex-wrap gap-2">
+          {LOOKS.map((id) => (
+            <button key={id} type="button" aria-pressed={lookId === id && look === t(`app.music.video.look.${id}.text`)} onClick={() => form.chooseLook(id)}
+              className="vx-press min-h-11 rounded-full border border-vx-border-boost px-4 text-sm font-bold aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.look.${id}.name`)}</button>
+          ))}
+        </div>
+        <div className="mt-4">
+          <VideoTextField id="video-look" label={t('app.music.video.look.label')} help={t('app.music.video.look.help')} value={look} max={LOOK_MAX} onChange={form.setLook} onBlur={() => setTouched((x) => ({ ...x, look: true }))}
+            problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />
+        </div>
+      </Step>
+      <Step n={3} title={t('app.music.video.step.storyboard')} locked={!song}>
+        <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.storyboard.help')}</p>
+        <div className="mt-4 space-y-6">
+          {(board?.shots || []).map((text, i) => (
+            <VideoTextField key={i} id={`video-shot-${i + 1}`} rows={4} label={t('app.music.video.shot', { n: number(i + 1) })} value={text} max={SHOT_MAX} onChange={(value) => form.editShot(i, value)}
+              problem={fresh?.at === i ? t('app.music.video.problem.refused') : problemText(t, shotProblems[i])} />
+          ))}
+        </div>
+        <button type="button" onClick={form.resetBoard} disabled={!board?.edited.some(Boolean)} className={`${SECONDARY} mt-4`}>{t('app.music.video.storyboard.reset')}</button>
+      </Step>
+      <Step n={4} title={t('app.music.video.step.receipt')} locked={!song}>
+        {!complete && song ? <p className="mb-4 text-sm text-vx-fg-muted">{t('app.music.video.receipt.incomplete')}</p> : null}
+        <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} onQuote={askQuote} onPress={() => { form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} />
+      </Step>
+    </div>
+  );
+}
+
+export function VideoNew({ initialSong = null }) {
+  const { t } = useVideoText();
+  const account = useMusicVideoAccount();
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
+      <Link href="/app/music/videos" className="inline-flex min-h-11 items-center text-sm font-bold text-vx-fg-muted underline-offset-4 hover:text-vx-fg hover:underline">{t('app.music.video.back')}</Link>
+      <h1 className="mt-2 font-vx text-3xl font-black tracking-tight sm:text-5xl">{t('app.music.video.new.title')}</h1>
+      <p className="mt-3 text-vx-fg-body">{t('app.music.video.new.intro')}</p>
+      {account ? <VideoForm key={account} account={account} initialSong={initialSong} />
+        : account === null ? <div className="mt-8"><VideoSignIn /></div>
+          : <div aria-hidden="true" className="vx-shimmer mt-8 h-96 rounded-2xl bg-vx-panel" />}
+    </div>
+  );
+}

@@ -27,7 +27,7 @@ export function filterRows(rows, { state = 'all', kind = 'all', shape = 'all', f
   return rows.filter((r) => (state === 'all' || r.state === state)
     && (kind === 'all' || kindOfRow(r, models) === kind)
     && (kind !== 'video' || shape === 'all' || shapeOrientation(r) === shape || selected.includes(r.job_id))
-    && (!favourites || favourites.includes(r.job_id)));
+    && (!favourites || favourites.includes(r.job_id) || r.member_ids?.some((id) => favourites.includes(id))));
 }
 
 /** The saved layout, or 'grid' when storage is blocked or holds anything else. */

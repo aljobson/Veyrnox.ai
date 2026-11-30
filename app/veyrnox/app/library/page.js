@@ -20,6 +20,7 @@ import { mergeHydrated, shouldPoll } from '../../_lib/jobWindow';
 import { STATE_TABS, KIND_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
 import { readFavourites, toggleFavourite, reconcileFavourites } from '../../_lib/favourites';
 import { fetchLibraryFavourites, pushFavourite } from '../../_lib/librarySync';
+import { collapseMusicVideos } from '../../_lib/musicVideoGroup.mjs';
 import { hydrateFromHistory, serverRow } from '../../_lib/libraryRows';
 import { useLibraryRefresh } from '../../_lib/useLibraryRefresh';
 import { FilmLibraryMasters } from '../../_components/film/FilmLibraryMasters';
@@ -160,7 +161,7 @@ export default function Library() {
     if(!actor)return;
     let cancelled = false;
     (async () => {
-      const window_ = rowsRef.current.slice(0, visible);
+      const window_ = collapseMusicVideos(rowsRef.current).slice(0, visible);
       const results = await Promise.all(window_.map(async (h) => {
         try {
           const j = await gatewayFetch(`/jobs/${h.job_id}`);
@@ -195,8 +196,9 @@ export default function Library() {
   useEffect(() => {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
     if(!actor)return;
-    const hasInFlight = rows.some((r, i) => shouldPoll(r, i, visible));
-    if (!hasInFlight) return;
+    // The shots of a music video are not shown here, so they are not polled here either.
+    const polled = new Set(collapseMusicVideos(rows).filter((r, i) => shouldPoll(r, i, visible)).map((r) => r.job_id));
+    if (!polled.size) return;
     // Give up rather than hammer a server that is not answering. Every tick
     // costs one authenticated RPC per in-flight row plus an asset call for any
     // that just finished, so an unattended tab against a 5xx was the single
@@ -204,8 +206,8 @@ export default function Library() {
     let failures = 0;
     pollRef.current = setInterval(async () => {
       let tickFailed = false;
-      const updates = await Promise.all(rows.map(async (r, i) => {
-        if (!shouldPoll(r, i, visible)) return r;
+      const updates = await Promise.all(rows.map(async (r) => {
+        if (!polled.has(r.job_id)) return r;
         try {
           const j = await gatewayFetch(`/jobs/${r.job_id}`);
           if (j.state === 'succeeded') {
@@ -243,10 +245,11 @@ export default function Library() {
 
   const { loadOlder, loadingOlder, olderError } = useOlderLibraryJobs({ actor, nextCursor, setNextCursor, setRows, setVisible, pageSize: PAGE });
 
-  const shapedRows = useLibraryShapes(rows, visible, actor, models, { state: tab, kind, shape, favourites: favOnly ? favourites : null });
+  const items = collapseMusicVideos(rows);
+  const shapedRows = useLibraryShapes(items, visible, actor, models, { state: tab, kind, shape, favourites: favOnly ? favourites : null });
   const shown = shapedRows.slice(0, visible);
   const list = filterRows(shown, { state: tab, kind, shape, favourites: favOnly ? favourites : null }, models, selected);
-  const hasMore = rows.length > visible;
+  const hasMore = items.length > visible;
   const filtered = tab !== 'all' || kind !== 'all' || favOnly;
   // The button that was pressed leaves with the empty state: focus goes to the filter now in force, not to the page.
   const clearFilters = () => { setTab('all'); setKind('all'); setShape('all'); setFavOnly(false); document.querySelector('[data-testid="library-state-all"]')?.focus(); };
@@ -360,7 +363,7 @@ export default function Library() {
         {!historyLoaded || (listLive === null && rows.length === 0) ? <LibrarySkeleton view={view} /> : list.length === 0 ? <LibraryEmpty models={models} fresh={rows.length === 0} filtered={filtered} onClear={clearFilters} /> : (
           <div className={view === 'list' ? 'grid grid-cols-1 gap-3 max-w-[760px]' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'}>
             {list.map((r) => (
-              <LibraryJobCard key={r.job_id} row={r} models={models} starred={favourites.includes(r.job_id)} onStar={() => star(r.job_id)}
+              <LibraryJobCard key={r.job_id} row={r} models={models} starred={favourites.includes(r.job_id) || !!r.member_ids?.some((id) => favourites.includes(id))} onStar={() => star(r.member_ids?.find((id) => favourites.includes(id)) ?? r.job_id)}
                 shapeMismatch={shapeMismatch(r, pickedClips[0])} selectable={canSelect(r)} selected={selected.includes(r.job_id)} onToggle={() => toggle(r.job_id)} onSmartCut={() => { setSelected([r.job_id]); markSmartCutIntent(); setEditing(true); }} />
             ))}
           </div>
@@ -375,7 +378,7 @@ export default function Library() {
               aria-busy={loadingOlder}
               className="vx-press rounded-full px-5 py-2.5 border border-vx-border text-[14px] font-bold text-vx-fg hover:border-vx-fg-muted disabled:opacity-50"
             >
-              {loadingOlder ? t("app.library.loadingOlder") : hasMore ? t('app.library.showOlder', { count: number(Math.min(PAGE, rows.length - visible)) }) : t("app.library.loadOlder")}
+              {loadingOlder ? t("app.library.loadingOlder") : hasMore ? t('app.library.showOlder', { count: number(Math.min(PAGE, items.length - visible)) }) : t("app.library.loadOlder")}
             </button>
           </div>
         )}

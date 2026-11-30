@@ -305,3 +305,41 @@ Known limits. Every shot of one video starts with the look, so Library labels of
 Your Wins list each shot as a creation. Deleting one shot does not remove the look from its sibling jobs.
 
 **Still the owner's, and it blocks switching on:** the privacy page wording for sending prompt text to OpenAI.
+
+## Amendment: web screens and grouping (2026-11-30)
+
+Slice 6 adds three pages, behind the same `musicVideo` flag, and `0647_music_video_grouping.sql`. No configuration, activation,
+ledger, quote, submit or sweep change. `/app/music/videos` and `/app/music/videos/new` answer 404 when the flag is off,
+and the Music tab and song action are absent. `/app/music/videos/:id` stays open, because paid work must be reachable;
+redo is hidden there when the flag is off.
+
+**Storyboard.** Four framing templates, in the reader's language, filled with lyric lines spread evenly over the song, or
+with fixed scenes for an instrumental. The look is not in them, because the server adds it to every shot. Eight looks fill
+the look box. Nothing is sent before the person asks for the price. An edited box is kept when the part changes.
+
+**Press.** One key belongs to one quote. It is saved per account in the browser before the request leaves and removed
+only when the outcome is known, so it survives a reload. A press on its way is told apart from a lost one. A lost one can be looked up by key in the list
+or sent again with the same body, and no other quote can be pressed meanwhile. Repeating never makes a new key: if the
+saved press is gone it was settled elsewhere, so it is only looked up. After an unknown outcome only a refusal that ends
+the quote (expired, used, gone) is believed, and only once the list was read and does not have the key; every other
+answer leaves it unknown, and no wording beside it says that nothing was charged.
+
+**Wording.** Each refunded shot, the join, each kept charge and each shot still running has its own line. Amounts come
+from the receipt. A note says refunded Subscription Credits from an ended cycle expire again.
+
+**Grouping (0647).** `list_user_jobs` adds `music_video` (press, shot or join, ordinal), and `GET /jobs` passes it on.
+Library shows one card per press, its join, and neither hydrates nor polls the shots. A reused shot belongs to the press
+that bought it. `read_your_wins` leaves shots out: a joined video is one creation, one never joined is none, and a redo
+that finishes is another. Credits used is unchanged. The saved-export list skips music-video joins; reading one by id
+does not. A joined video counts against the saved-export limit, so the video page can delete it and each clip through
+`DELETE /jobs/:id` (nothing is refunded). A Library card never shows the join's own "refunded" state as the video's.
+Editor and Publish pickers still offer single clips. Mobile lists are unchanged until its own slice.
+
+**Prices (2026-11-30).** The 20 and 30 Credits in this record are no longer current. With the catalog reprice (PR 2824)
+the owner accepted what the catalog then gives: a shot 23, the join 67, so 113 for 15 seconds, 159 for 30 seconds and 67
+for a join-only redo. No screen holds a price; every amount is the server's quote or receipt line.
+
+**A song removed while its video is made.** A waiting join is refunded at its deadline and the stored shots stay charged.
+The video page says exactly that and never reads the song, so it does not depend on the song still being there.
+
+Keep the feature off until mobile groups the shots: its lists show each one separately today.

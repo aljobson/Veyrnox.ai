@@ -1,0 +1,62 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef } from 'react';
+import { needsNewQuote } from '../../../_lib/music/video/errors.mjs';
+import { CARD, Money, PRIMARY, SECONDARY, VideoError, useVideoText } from './VideoParts';
+
+/** The server's own lines and total, then the one press. It computes no amount. */
+export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPress, pressLabel, canQuote }) {
+  const { t, credits, number } = useVideoText();
+  // The server decides when a price has expired: this browser's clock may be wrong.
+  const stale = !press.busy && needsNewQuote(press.error);
+  const poor = !stale && (!quote?.affordable || press.error?.code === 'insufficient_balance');
+  // While another press is unconfirmed or on its way, buying again could buy the same video twice.
+  const held = !press.busy && press.pending.length + press.sending.length > 0;
+  const titleRef = useRef(null);
+  const id = quote?.quote_id;
+  // The button that asked for the price is gone.
+  useEffect(() => { if (id) titleRef.current?.focus({ preventScroll: true }); }, [id]);
+  if (!quote) {
+    return (
+      <div>
+        <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.receipt.before')}</p>
+        <VideoError error={quoteError} className="mt-4" />
+        <button type="button" data-testid="video-quote" disabled={!canQuote || quoting} aria-busy={quoting} onClick={onQuote} className={`${PRIMARY} mt-4`}>
+          {quoting ? t('app.music.video.receipt.quoting') : t('app.music.video.receipt.review')}
+        </button>
+        <p role="status" className="sr-only">{quoting ? t('app.music.video.receipt.quoting') : ''}</p>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className={`${CARD} bg-vx-base p-4`}>
+        <h3 ref={titleRef} tabIndex={-1} className="pb-2 font-bold outline-none">{t('app.music.video.receipt.ready')}</h3>
+        <ul className="divide-y divide-vx-border text-sm">
+          {quote.lines.map((line) => (
+            <li key={`${line.kind}${line.ordinal ?? ''}`} className="flex items-baseline justify-between gap-4 py-2">
+              <span>{line.kind === 'join' ? t('app.music.video.join') : t('app.music.video.shot', { n: number(line.ordinal) })}</span><Money>{credits(line.credits)}</Money>
+            </li>
+          ))}
+          {(quote.reused || []).map((n) => (
+            <li key={`reused${n}`} className="flex items-baseline justify-between gap-4 py-2 text-vx-fg-muted">
+              <span>{t('app.music.video.shot', { n: number(n) })}</span><span>{t('app.music.video.receipt.reused')}</span>
+            </li>
+          ))}
+          <li className="flex items-baseline justify-between gap-4 py-3 text-base font-bold"><span>{t('app.music.video.receipt.total')}</span><Money>{credits(quote.total_credits)}</Money></li>
+        </ul>
+        <p className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.receipt.balance')} <Money>{credits(quote.balance)}</Money></p>
+      </div>
+      <p className="mt-4 text-sm leading-6 text-vx-fg-body">{t('app.music.video.receipt.rules')}</p>
+      <VideoError error={press.pending.length ? null : press.error?.code === 'not_found' ? { code: 'quote_expired' } : poor && press.error?.code === 'insufficient_balance' ? null : press.error} className="mt-4" />
+      <div className="mt-4 flex flex-wrap gap-3">
+        {stale ? <button type="button" onClick={onQuote} disabled={quoting} aria-busy={quoting} className={PRIMARY}>{quoting ? t('app.music.video.receipt.quoting') : t('app.music.video.receipt.again')}</button>
+          : poor ? <Link href="/app/credits" className={PRIMARY}>{t('app.music.video.receipt.buyCredits')}</Link>
+            : <button type="button" data-testid="video-press" disabled={press.busy || held} aria-busy={press.busy} onClick={onPress} className={PRIMARY}>{press.busy ? t('app.music.video.receipt.sending') : pressLabel}</button>}
+        {poor ? <button type="button" onClick={onQuote} disabled={quoting} className={SECONDARY}>{t('app.music.video.receipt.again')}</button> : null}
+      </div>
+      {poor ? <p role="alert" className="mt-3 text-sm text-vx-danger">{t('app.music.video.err.insufficient_balance')}</p> : null}
+    </div>
+  );
+}
