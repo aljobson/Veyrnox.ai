@@ -24,3 +24,11 @@ Music Create historically bought and displayed two independent A/B candidates fo
 ## Verification
 
 The fully replayed database acceptance suite proves quote totals, one dispatch, one allowance claim, replay isolation, cancellation and insufficient-balance behavior. Web and mobile contract tests prove one-track language and data-preserving Smart Direction behavior. The running web form is driven through every Smart Direction control and verified to render one Track result.
+
+## Amendment, 2026-11-30: free second take (ADR-0387)
+
+One quote still buys one track with one debit. Suno's second output may be
+kept as a free second take under that song; it is never charged or refunded.
+The server implementation ships off, without another asset or song version.
+Playback is owner-only; download requires the later metered slice. Sharing,
+publishing and editing continue to use the first take.
