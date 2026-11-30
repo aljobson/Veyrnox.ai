@@ -240,6 +240,12 @@
     "ratio": 2.1
   },
   {
+    "id": "bestCut.tapUndo",
+    "english": "Tap Undo to go back.",
+    "translation": "Нажмите «Отменить», чтобы вернуться.",
+    "ratio": 1.8
+  },
+  {
     "id": "recovery.home",
     "english": "Go home",
     "translation": "На главный экран",
@@ -5212,6 +5218,42 @@
     "english": "Unmute {name}",
     "translation": "Включить звук: {name}",
     "ratio": 1.62
+  },
+  {
+    "id": "tryCreate.open",
+    "english": "Try Create",
+    "translation": "Попробовать «Создать»",
+    "ratio": 2.1
+  },
+  {
+    "id": "tryCreate.kind.image",
+    "english": "Image",
+    "translation": "Изображение",
+    "ratio": 2.2
+  },
+  {
+    "id": "tryCreate.generate",
+    "english": "Generate",
+    "translation": "Сгенерировать",
+    "ratio": 1.63
+  },
+  {
+    "id": "tryCreate.signUpTitle",
+    "english": "Sign up to generate",
+    "translation": "Зарегистрируйтесь, чтобы сгенерировать",
+    "ratio": 2
+  },
+  {
+    "id": "tryCreate.keepSaved",
+    "english": "Keep saved",
+    "translation": "Оставить сохранённый",
+    "ratio": 2
+  },
+  {
+    "id": "tryCreate.useNew",
+    "english": "Use new",
+    "translation": "Использовать новый",
+    "ratio": 2.57
   },
   {
     "id": "musicAlbums.addTrack",

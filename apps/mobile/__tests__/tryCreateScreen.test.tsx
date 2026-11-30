@@ -1,0 +1,154 @@
+import { act } from 'react';
+import { readFileSync, existsSync } from 'fs';
+import { join } from 'path';
+import { createRoot, type Root } from 'test-renderer';
+import TryCreate from '../src/app/try-create';
+import { fetchCatalog, type CatalogModel } from '../src/lib/media';
+import { readSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
+import { t, plural } from '../src/lib/i18n';
+
+declare const __dirname: string;
+jest.setTimeout(20000);
+
+const mockPush = jest.fn();
+const mockRedirect = jest.fn();
+let mockStatus = 'signedOut';
+let mockParams: Record<string, string> = {};
+let mockEnabled = true;
+const mockApiRequest = jest.fn();
+jest.mock('expo-router', () => ({
+    Redirect: (props: { href: string }) => { mockRedirect(props.href); return null; },
+    useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
+    useLocalSearchParams: () => mockParams,
+}));
+jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ status: mockStatus, api: { request: mockApiRequest } }) }));
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
+jest.mock('../src/lib/signupDraft', () => ({
+    firstRunEnabled: () => mockEnabled,
+    readSignupDraft: jest.fn(async () => null),
+    writeSignupDraft: jest.fn(async () => true),
+}));
+
+const image: CatalogModel = { id: 'cheap-image', name: 'Cheap image', modality: 'text-to-image', credits: 3, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } };
+const video: CatalogModel = { id: 'cheap-video', name: 'Cheap video', modality: 'text-to-video', credits: 20, durations: [5, 10], gated: false, capabilities: { inputs: { prompt: {} } } };
+
+let root: Root;
+const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
+const all = () => root.container.queryAll(() => true);
+const hasText = (text: string) => all().some(n => n.children.includes(text));
+const labelled = (label: string) => all().find(n => n.props.accessibilityLabel === label && n.props.onClick);
+const press = async (label: string) => { await act(async () => { labelled(label)!.props.onClick(event); }); };
+const field = () => all().find(n => n.props.onChangeText)!;
+const mount = async () => { await act(async () => root.render(<TryCreate />)); };
+const price = (credits: number) => plural('form.costs', credits);
+
+beforeEach(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    root = createRoot();
+    mockStatus = 'signedOut';
+    mockParams = {};
+    mockEnabled = true;
+    for (const fn of [mockPush, mockRedirect, mockApiRequest]) fn.mockClear();
+    jest.mocked(fetchCatalog).mockReset().mockResolvedValue([video, image]);
+    jest.mocked(readSignupDraft).mockReset().mockResolvedValue(null);
+    jest.mocked(writeSignupDraft).mockReset().mockResolvedValue(true);
+});
+afterEach(async () => { await act(async () => root.unmount()); });
+
+test('is a route outside the signed-in area', () => {
+    const app = (...p: string[]) => join(__dirname, '..', 'src', 'app', ...p);
+    expect(existsSync(app('try-create.tsx'))).toBe(true);
+    expect(existsSync(app('(app)', 'try-create.tsx'))).toBe(false);
+});
+
+test('never reaches for the signed-in API', () => {
+    const source = readFileSync(join(__dirname, '../src/app/try-create.tsx'), 'utf8');
+    expect(source).not.toMatch(/\/api\/v1|api\.request|captureEvent/);
+});
+
+test('shows a filled-in example and the catalog price, then switches kind', async () => {
+    await mount();
+    expect(field().props.value).toBe(t('create.firstGoal.example.image'));
+    expect(hasText(price(3))).toBe(true);
+    await press(t('tryCreate.kind.video'));
+    expect(field().props.value).toBe(t('create.firstGoal.example.video'));
+    expect(hasText(price(20))).toBe(true);
+    expect(mockApiRequest).not.toHaveBeenCalled();
+    expect(writeSignupDraft).not.toHaveBeenCalled();
+});
+
+test('opens on the kind it was sent', async () => {
+    mockParams = { kind: 'video' };
+    await mount();
+    expect(hasText(price(20))).toBe(true);
+});
+
+test('Generate keeps the kind, model and typed words, then goes to sign-up', async () => {
+    await mount();
+    await act(async () => { field().props.onChangeText('My own words'); });
+    expect(writeSignupDraft).not.toHaveBeenCalled();
+    await press(t('tryCreate.generate'));
+    expect(writeSignupDraft).toHaveBeenCalledWith({ kind: 'image', modelId: 'cheap-image', prompt: 'My own words' });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'create' } });
+    expect(JSON.stringify(mockPush.mock.calls)).not.toContain('My own words');
+    expect(mockApiRequest).not.toHaveBeenCalled();
+});
+
+test('stays on the screen and says so when the words cannot be kept', async () => {
+    jest.mocked(writeSignupDraft).mockResolvedValue(false);
+    await mount();
+    await press(t('tryCreate.generate'));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(hasText(t('tryCreate.saveFailed'))).toBe(true);
+});
+
+test('Generate is disabled with no words', async () => {
+    await mount();
+    await act(async () => { field().props.onChangeText('   '); });
+    const button = all().find(n => n.props.accessibilityLabel === t('tryCreate.generate'))!;
+    expect(button.props.accessibilityState.disabled).toBe(true);
+});
+
+test('brings back words kept before going to sign-up', async () => {
+    jest.mocked(readSignupDraft).mockResolvedValue({ kind: 'video', modelId: 'cheap-video', prompt: 'Kept words' });
+    await mount();
+    expect(field().props.value).toBe('Kept words');
+    expect(hasText(price(20))).toBe(true);
+});
+
+test('a failed price read can be retried', async () => {
+    jest.mocked(fetchCatalog).mockRejectedValueOnce(new Error('offline'));
+    await mount();
+    expect(hasText(t('tryCreate.error'))).toBe(true);
+    await press(t('tryCreate.retry'));
+    expect(hasText(price(3))).toBe(true);
+});
+
+test.each([['with the switch off', false, 'signedOut'], ['when signed in', true, 'signedIn']])('%s it sends the person home and reads nothing', async (_name, enabled, status) => {
+    mockEnabled = enabled as boolean;
+    mockStatus = status as string;
+    await mount();
+    expect(mockRedirect).toHaveBeenCalledWith('/');
+    expect(fetchCatalog).not.toHaveBeenCalled();
+});
+
+test('a kept model that is no longer available gives way to the current starter, named and priced', async () => {
+    jest.mocked(readSignupDraft).mockResolvedValue({ kind: 'image', modelId: 'withdrawn-model', prompt: 'Kept words' });
+    await mount();
+    expect(field().props.value).toBe('Kept words');
+    expect(hasText(image.name)).toBe(true);
+    expect(hasText(price(3))).toBe(true);
+    await press(t('tryCreate.generate'));
+    expect(writeSignupDraft).toHaveBeenCalledWith({ kind: 'image', modelId: image.id, prompt: 'Kept words' });
+});
+
+test('errors are announced on iOS and the error text is a live alert', async () => {
+    const rn = require('react-native');
+    const announce = jest.spyOn(rn.AccessibilityInfo, 'announceForAccessibility');
+    jest.mocked(writeSignupDraft).mockResolvedValue(false);
+    await mount(); await press(t('tryCreate.generate'));
+    expect(all().some(n => n.props.accessibilityRole === 'alert' && n.props.accessibilityLiveRegion === 'polite')).toBe(true);
+    if (rn.Platform.OS === 'ios') expect(announce).toHaveBeenCalledWith(t('tryCreate.saveFailed'));
+    announce.mockRestore();
+});

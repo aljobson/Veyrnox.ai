@@ -19,10 +19,11 @@ Object.assign(process.env, {
 });
 const generations = await import('../app/api/v1/generations/route.js');
 
-// The two Crun image tools forward their one image to Crun by URL. That URL must only ever be one this server signed for the
+// The Crun image tools forward their one image to Crun by URL. That URL must only ever be one this server signed for the
 // caller's own upload: a URL typed into `inputs` never stands in for it (the same guard tests/sourceUrlGuard.test.mjs pins for Topaz).
 const ROWS = {
     'upscale-2x-clean': { id: 'upscale-2x-clean', provider: 'crun', provider_endpoint: 'crun:image-upscale', modality: 'image-to-image', credits_5s: 2, gated_flag: false, active: true },
+    'upscale-pro': { id: 'upscale-pro', provider: 'crun', provider_endpoint: 'crun:image-upscale-pro', modality: 'image-to-image', credits_5s: 2, gated_flag: false, active: true },
     'background-remove-fast': { id: 'background-remove-fast', provider: 'crun', provider_endpoint: 'crun:image-background-remove', modality: 'image-to-image', credits_5s: 1, gated_flag: false, active: true },
 };
 

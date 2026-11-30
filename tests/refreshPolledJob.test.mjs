@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { refreshPolledJob, resetRefreshThrottle, THROTTLE_MS, JITTER_MS, MIN_AGE_MS, MAX_CONCURRENT, MAX_TRACKED, cacheThrottle } from '../lib/refreshPolledJob.js';
+import { refreshPolledJob, resetRefreshThrottle, THROTTLE_MS, JITTER_MS, MIN_AGE_MS, MAX_CONCURRENT, MAX_TRACKED, CRUN_THROTTLE_MS, CRUN_JITTER_MS, cacheThrottle } from '../lib/refreshPolledJob.js';
 import { catalogSelect, resetCatalogCache, CATALOG_CACHE_MS } from '../lib/catalogReadCache.js';
 import { sweepByteplus } from '../lib/byteplusSweep.js';
 
@@ -196,4 +196,20 @@ test('with the Cache API the first claim wins and a second one inside the window
 test('a Cache API that throws does not stop the check', async () => {
     globalThis.caches = { default: { match: async () => { throw new Error('cache down'); }, put: async () => {} } };
     try { assert.equal(await cacheThrottle.claim(ID, 12), true); } finally { delete globalThis.caches; }
+});
+
+test('a Crun job is read at most once in 15 s, the bottom of the window Crun recommends (ADR-0382)', async () => {
+    resetRefreshThrottle();
+    const calls = [];
+    const { seen, shared } = claims();
+    const run = (now, random = () => 0) => refreshPolledJob({ ...base, now, random, shared, env: { ...env, CRUN_ENABLED: 'true' },
+        job: sub({ provider: 'crun' }), sweeps: fakeSweeps(calls, 0) });
+    await run(base.now);
+    await run(base.now + CRUN_THROTTLE_MS - 1);
+    assert.equal(calls.length, 1);
+    await run(base.now + CRUN_THROTTLE_MS);
+    assert.equal(calls.length, 2);
+    await run(base.now + 60_000, () => 0.99);
+    assert.deepEqual(seen.map(([, seconds]) => seconds), [15, 15, 17]);
+    assert.equal(CRUN_THROTTLE_MS + CRUN_JITTER_MS, 17_000);
 });

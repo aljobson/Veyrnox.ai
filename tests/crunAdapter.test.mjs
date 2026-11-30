@@ -71,6 +71,38 @@ test('Suno simple and custom payloads are strict, normalized, and bounded', () =
   assert.equal(buildRequest(target, { mode: 'simple', instrumental: true, prompt: '🎵'.repeat(501) }).error, 'inputs_invalid:prompt');
 });
 
+test('Suno custom titles fall back to the first usable tag without splitting astral characters', () => {
+  const target = parseEndpoint('crun:suno/music-generate');
+  const base = { mode: 'custom', instrumental: true, tags: ' , \n  dream pop  , soft drums' };
+  for (const title of [undefined, null, '', ' \t\r\n ']) {
+    const result = buildRequest(target, { ...base, ...(title === undefined ? {} : { title }) });
+    assert.equal(result.ok, true);
+    assert.equal(result.body.input.title, 'dream pop');
+    assert.equal(result.body.input.tags, base.tags);
+  }
+  for (const [tags, expected] of [
+    [', \n ,\r\n,', 'Untitled'],
+    ['\n\n  first line\nsecond line', 'first line'],
+    [`${'a'.repeat(79)}🎵more, second`, 'a'.repeat(79)],
+    [`${'🎵'.repeat(41)}, second`, '🎵'.repeat(40)],
+    [`${'a'.repeat(78)}  🎵more`, 'a'.repeat(78)],
+  ]) {
+    const result = buildRequest(target, { ...base, tags });
+    assert.equal(result.ok, true);
+    assert.equal(result.body.input.title, expected);
+    assert.ok(result.body.input.title.length <= 80);
+    assert.ok(result.body.input.title.trim());
+    assert.equal(result.body.input.title.isWellFormed(), true);
+  }
+  for (const title of ['  My title 🎵 \n', '🎵'.repeat(80)]) {
+    assert.equal(buildRequest(target, { ...base, title }).body.input.title, title);
+  }
+  for (const title of ['a'.repeat(81), '🎵'.repeat(81), ' '.repeat(81)]) {
+    assert.equal(buildRequest(target, { ...base, title }).error, 'inputs_invalid:title');
+  }
+  assert.equal(Object.hasOwn(buildRequest(target, { mode: 'simple', prompt: 'dream pop' }).body.input, 'title'), false);
+});
+
 test('Suno Sounds maps the broken SFX controls to the documented CRUN payload', () => {
   const target = parseEndpoint('crun:suno/sounds-generate');
   assert.deepEqual(target, { model: 'suno/sounds-generate' });
@@ -319,4 +351,51 @@ test('Kling 3.0 Standard is the same Crun model in std mode (720p); Pro and 2.6 
   assert.equal(buildRequest(std, { prompt: 'x' }).error, 'inputs_invalid:image_url');
   assert.equal(buildRequest(std, { prompt: 'x', image_url: 'https://a/b.png', duration_seconds: 7 }).error, 'duration_not_supported');
   assert.equal(parseEndpoint('crun:kling/v3-4k'), null, 'only the tiers we price are accepted');
+});
+
+test('Suno captures both tracks from either TaskInfo shape without changing its output', () => {
+  const tracks = [1, 2, 3].map(n => ({ suno_id: `suno_${n}`, title: `Song ${n}`, prompt: 'Lyrics', tags: 'pop',
+    duration: 123.45, suno_audio_url: `https://audio.invalid/${n}`, suno_image_url: 'https://image.invalid/small',
+    suno_image_large_url: 'https://image.invalid/large', suno_model_name: 'v6', created_at: 123, unknown: 'discard' }));
+  for (const shape of [{ suno_data: tracks }, { result: { suno_data: tracks } }]) {
+    const result = interpretTask({ data: { status: 'success', ...shape } }, 'audio');
+    assert.equal(result.outputUrl, tracks[0].suno_audio_url);
+    assert.deepEqual(result.tracks, tracks.slice(0, 2).map(t => ({ supplier_track_id: t.suno_id, title: t.title,
+      lyrics: t.prompt, style_tags: t.tags, duration_seconds: t.duration, audio_url: t.suno_audio_url,
+      image_url: t.suno_image_large_url, supplier_model: t.suno_model_name })));
+  }
+});
+
+test('Suno metadata sanitizes each field independently before code-point bounding', () => {
+  const audio = 'https://audio.invalid/first';
+  const result = interpretTask({ data: { status: 'success', result: { suno_data: [
+    { suno_audio_url: audio, suno_id: 'bad/id', title: '\0' + 'a'.repeat(499) + '🎵tail',
+      prompt: 'a\0b\ud800c\udc00', tags: ['wrong'], duration: '123', suno_model_name: 'm'.repeat(129),
+      suno_image_large_url: 'http://image.invalid/no', suno_image_url: 'https://image.invalid/ok' },
+    { suno_id: 'valid_2', title: 42, prompt: 'x'.repeat(20001), tags: 'y'.repeat(2001), duration: 86401,
+      suno_audio_url: 'https://audio.invalid/' + 'x'.repeat(4096), suno_image_url: { url: 'https://wrong.invalid' } },
+    { suno_id: 'ignored' },
+  ] } } }, 'audio');
+  assert.equal(result.ok, true);
+  assert.equal(result.outputUrl, audio);
+  assert.deepEqual(result.tracks[0], { supplier_track_id: null, title: 'a'.repeat(499) + '🎵',
+    lyrics: 'ab�c�', style_tags: null, duration_seconds: null, audio_url: audio,
+    image_url: 'https://image.invalid/ok', supplier_model: null });
+  assert.deepEqual(result.tracks[1], { supplier_track_id: 'valid_2', title: null, lyrics: 'x'.repeat(20000),
+    style_tags: 'y'.repeat(2000), duration_seconds: null, audio_url: null, image_url: null, supplier_model: null });
+  for (const track of result.tracks) for (const value of Object.values(track)) {
+    if (typeof value === 'string') { assert.equal(value.isWellFormed(), true); assert.equal(value.includes('\0'), false); }
+  }
+});
+
+test('Suno absent or malformed optional metadata never changes success decisions', () => {
+  for (const item of [null, false, [], 'bad']) {
+    const result = interpretTask({ data: { status: 'success', suno_data: [{ suno_audio_url: 'https://a.invalid/1' }, item] } }, 'audio');
+    assert.equal(result.state, 'success');
+    assert.equal(result.tracks.length, 2);
+    assert.ok(Object.values(result.tracks[1]).every(value => value === null));
+  }
+  assert.deepEqual(interpretTask({ data: { status: 'success' } }, 'audio'),
+    { ok: false, error: 'crun success without an https output' }, 'existing missing-output decision stays intact');
+  assert.deepEqual(interpretTask({ data: { status: 'pending', suno_data: [] } }, 'audio'), { ok: true, state: 'pending' });
 });
