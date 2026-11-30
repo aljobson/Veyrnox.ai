@@ -1,10 +1,12 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useFirstRunEnabled } from '../_components/FirstRunFlag';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { onboardingUiComplete } from './firstProfile';
 import { fetchRemoteAnswers, readDeviceAnswers, readOfflineOnboarding, saveDeviceAnswers, saveDeviceOnboarding, scheduleOnboardingReplay } from './firstProfileSync';
 
 const REMOTE_DEADLINE_MS = 5000;
+const EMPTY = { ready: false, unresolved: true, goal: null, role: null, destination: null, version: null, currentStep: null, completed: undefined, uiComplete: false };
 
 /**
  * What this person told us in the first-run questions: { ready, signedIn, goal, role, destination }. `ready` is false
@@ -12,14 +14,16 @@ const REMOTE_DEADLINE_MS = 5000;
  * and are copied to this browser; when the server cannot be asked the device copy decides. Asked again on sign-in.
  */
 export function useFirstProfile() {
+  const oneQuestion = useFirstRunEnabled();
   const userId = useSyncExternalStore(onSessionChange, getStoredUserId, () => null);
   const [retry, setRetry] = useState(0);
   const failures = useRef(0);
   const previousUser = useRef(null);
-  const [state, setState] = useState({ ready: false, unresolved: true, goal: null, role: null, destination: null, version: null, currentStep: null, completed: undefined, uiComplete: false });
+  const [state, setState] = useState({ ...EMPTY, owner: null });
   useEffect(() => {
     if (previousUser.current !== userId) { previousUser.current = userId; failures.current = 0; }
     let alive = true;
+    const publish = (next) => setState({ ...next, owner: userId });
     let retryTimer;
     let deadlineTimer;
     const deadline = new Promise((resolve) => {
@@ -31,31 +35,31 @@ export function useFirstProfile() {
       const offline = readOfflineOnboarding(userId);
       if (remote.kind !== 'answers') {
         if (offline.kind === 'answers') {
-          setState({ ready: true, unresolved: false, goal: offline.goal, role: offline.role, destination: offline.destination,
+          publish({ ready: true, unresolved: false, goal: offline.goal, role: offline.role, destination: offline.destination,
             version: offline.version, currentStep: offline.currentStep, completed: offline.completed, uiComplete: onboardingUiComplete(offline) });
           if (offline.pending) void scheduleOnboardingReplay(userId, offline).then((settled) => {
-            if (alive && settled && !settled.pending) setState({ ready: true, unresolved: false, ...settled, uiComplete: onboardingUiComplete(settled) });
+            if (alive && settled && !settled.pending) publish({ ready: true, unresolved: false, ...settled, uiComplete: onboardingUiComplete(settled) });
           });
         }
         else if (offline.kind === 'signed-out') {
           const device = readDeviceAnswers();
-          setState({ ready: true, unresolved: false, ...device, version: null, currentStep: null, completed: undefined, uiComplete: false });
+          publish({ ready: true, unresolved: false, ...device, version: null, currentStep: null, completed: undefined, uiComplete: false });
         }
         else if (++failures.current <= 3) {
           // Ownerless legacy slots are unsafe, but that must not freeze Home. Use neutral ordering while the
           // account remains explicitly unresolved, retry a few times, and let an online event try again later.
-          setState({ ready: true, unresolved: true, goal: null, role: null, destination: null, version: null, currentStep: null, completed: undefined, uiComplete: false });
+          publish({ ready: true, unresolved: true, goal: null, role: null, destination: null, version: null, currentStep: null, completed: undefined, uiComplete: false });
           retryTimer = setTimeout(() => { if (alive) setRetry((attempt) => attempt + 1); }, 1500 * failures.current);
         }
-        else setState({ ready: true, unresolved: true, goal: null, role: null, destination: null, version: null, currentStep: null, completed: undefined, uiComplete: false });
+        else publish({ ready: true, unresolved: true, goal: null, role: null, destination: null, version: null, currentStep: null, completed: undefined, uiComplete: false });
         return;
       }
       failures.current = 0;
-      if (offline.kind === 'answers' && offline.pending && remote.completed !== true) {
-        setState({ ready: true, unresolved: false, goal: offline.goal, role: offline.role, destination: offline.destination,
+      if (offline.kind === 'answers' && offline.pending && remote.completed !== true && !(offline.version === 0 && remote.goal !== null)) {
+        publish({ ready: true, unresolved: false, goal: offline.goal, role: offline.role, destination: offline.destination,
           version: offline.version, currentStep: offline.currentStep, completed: offline.completed, uiComplete: onboardingUiComplete(offline) });
         void scheduleOnboardingReplay(userId, offline).then((settled) => {
-          if (alive && settled && !settled.pending) setState({ ready: true, unresolved: false, ...settled, uiComplete: onboardingUiComplete(settled) });
+          if (alive && settled && !settled.pending) publish({ ready: true, unresolved: false, ...settled, uiComplete: onboardingUiComplete(settled) });
         });
         return;
       }
@@ -66,7 +70,7 @@ export function useFirstProfile() {
         completed: typeof remote.completed === 'boolean' ? remote.completed : !(remote.goal === null && remote.role === null),
         uiComplete: typeof remote.completed === 'boolean' ? remote.completed : !(remote.goal === null && remote.role === null) };
       if (userId && remote.version !== undefined) saveDeviceOnboarding(userId, next);
-      setState(next);
+      publish(next);
     });
     return () => { alive = false; clearTimeout(deadlineTimer); clearTimeout(retryTimer); };
   }, [retry, userId]);
@@ -77,5 +81,5 @@ export function useFirstProfile() {
     document.addEventListener('visibilitychange', visible);
     return () => { window.removeEventListener('online', retryNow); document.removeEventListener('visibilitychange', visible); };
   }, []);
-  return { ...state, signedIn: !!userId, userId };
+  return { ...(!oneQuestion || state.owner === userId ? state : EMPTY), signedIn: !!userId, userId };
 }

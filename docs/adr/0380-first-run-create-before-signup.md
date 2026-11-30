@@ -1,7 +1,7 @@
 # ADR-0380 — First run: see Create and the price before signing up
 
 **Status:** Accepted 2026-11-29 (owner): the four product decisions and the draft handover design.
-Web phases 1 and 2 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off); nothing else is. Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
+Web phases 1 and 2 and phase 4 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off). Mobile phase 4 is built behind `EXPO_PUBLIC_FIRST_RUN_ENABLED` (off). Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
 
 ## Context
 
@@ -142,3 +142,22 @@ claim for near-simultaneous handover resolutions; revision checks protect the ac
 - Which artwork and example prompt each kind uses.
 - Whether the signed-in Home page changes.
 - Android behaviour has not been looked at.
+
+## As built (phase 4)
+
+With each platform's switch on, first run asks “What do you want to make?” once: image, video, audio, then Skip.
+Image and video open Create, audio opens Music at Song, and Skip opens Home. Signed-out mobile opens the existing
+try-create screen for image/video, plain sign-in for audio, and preview for Skip. The old journeys remain when off.
+
+Completion uses an owner-stamped version-0 device outbox and the legacy `{goal}` PUT; it never sends role,
+destination or a recap. Failed replay stays pending and keeps the same account's existing personalisation. Accounts
+with any goal or completed onboarding are not asked. Signed-out draft arrivals take priority; Music arrival waits
+for consent and is consumed once. Flag-on mobile Create reads destination from the current account's profile,
+including on a fresh install, rather than inheriting another account's unowned device preference.
+
+The example never replaces a saved draft. On web, Create waits for draft recovery (and an open draft choice) before it
+fills in the example or the destination's shape, and leaves both alone when a saved copy exists or the account copy
+could not be read; this also applies with the switch off. On mobile, an account with one saved draft opens
+its form without the example; two drafts that differ, or a copy that could not be read, open Create. An account that cannot be read after one retry is not asked.
+
+No migrations, route/server changes, pricing changes or switch activation are part of this phase.

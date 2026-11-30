@@ -17,7 +17,7 @@ export default function Index() {
                     ? 'onboarding'
                     : onboarding.resume === 'preview'
                         ? 'preview'
-                        : onboarding.pending
+                        : onboarding.pending && onboarding.role
                             ? 'personalised'
                             : 'sign-in',
             );

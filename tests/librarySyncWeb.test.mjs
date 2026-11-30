@@ -42,13 +42,18 @@ test('requests go to the library-sync routes with ids and words in the body, nev
 });
 
 for (const [status, code, kind] of [[404, 'not_found', 'off'], [404, 'account_not_found', 'unread'], [500, 'not_found', 'unread'], [401, 'unauthenticated', 'unread'], [404, undefined, 'unread']]) {
-  test(`handover account read: ${status} ${code} is ${kind}, ordinary callers unchanged`, async () => {
+  test(`handover account read: ${status} ${code} is ${kind}, an ordinary read stays unavailable and says only when sync is off`, async () => {
     const { fetchLibrarySyncForHandover } = await import('../app/veyrnox/_lib/librarySync.js');
     const fail = async () => { throw Object.assign(Error(), { status, code }); };
     assert.deepEqual(await fetchLibrarySyncForHandover(fail, signedIn), { kind });
-    assert.deepEqual(await fetchLibrarySync(fail, signedIn), { kind: 'unavailable' });
+    assert.deepEqual(await fetchLibrarySync(fail, signedIn), { kind: 'unavailable', ...(kind === 'off' ? { off: true } : {}) });
   });
 }
+
+test('an ordinary read says when the account holds a draft it cannot show', async () => {
+  assert.equal((await fetchLibrarySync(async () => ({ favourites: [], draft: { v: 99 } }), signedIn)).draftUnreadable, true);
+  assert.equal('draftUnreadable' in await fetchLibrarySync(async () => ({ favourites: [], draft: null }), signedIn), false);
+});
 
 test('handover read refuses malformed successful responses instead of treating them as empty', async () => {
   const { fetchLibrarySyncForHandover } = await import('../app/veyrnox/_lib/librarySync.js');

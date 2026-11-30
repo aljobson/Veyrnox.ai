@@ -123,3 +123,10 @@ export const exampleSetFor = (r: string | null | undefined): 'work' | 'everyday'
 // The starting aspect ratio on Create. "Just for me" and skipped change nothing, so the form keeps its own default.
 const ASPECT: Readonly<Record<string, string>> = { tiktok: '9:16', reels: '9:16', youtube: '16:9' };
 export const defaultAspectFor = (d: string | null | undefined): string | null => (typeof d === 'string' && Object.prototype.hasOwnProperty.call(ASPECT, d) ? ASPECT[d] : null);
+
+export const ONE_QUESTION_GOALS = ['image', 'video', 'audio'] as const;
+export type OneQuestionGoal = (typeof ONE_QUESTION_GOALS)[number] | 'skipped';
+export const needsOneQuestion = ({ goal = null, role = null, completed }: { readonly goal?: string | null; readonly role?: string | null; readonly completed?: boolean } = {}): boolean =>
+    goal === null && (completed === false || (completed === undefined && role === null));
+export const goalOnlyOnboarding = (goal: StoredFirstGoal, { role = null, destination = null }: Partial<FirstProfile> = {}): FirstOnboarding =>
+    ({ goal, role, destination, version: 0, currentStep: null, completed: true, pending: true });

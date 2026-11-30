@@ -1,5 +1,6 @@
 // English strings for create. Add keys here; keep their original wording and placeholders.
 export default {
+    'create.firstRun.makeTitle': 'What do you want to make?',
     'create.eyebrow': 'STUDIO · NEW CREATION',
     'create.intro': 'Choose an image or video model. Every price is shown before you generate.',
     'create.startFrom': 'Start from',

@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "create.firstRun.makeTitle": "O que você quer criar?",
   "explore.templateTotalWithCrun": "{previews} modelos",
   "templates.kind.crun": "Modelos",
   "crunTemplates.providerLabel": "Biblioteca de modelos",
