@@ -1,4 +1,4 @@
--- 0646: what a Freeze does to Music (ADR-0083 amendment 6). Idempotent.
+-- 0641: what a Freeze does to Music (ADR-0083 amendment 6). Idempotent.
 --
 -- Any Frozen account: no new publication, share link or published album, and
 -- no change to an album that is already published.
@@ -124,7 +124,7 @@ BEGIN
         v_def := pg_get_functiondef(patch.fn::regprocedure);
         CONTINUE WHEN position(patch.new_text IN v_def) > 0;
         IF (length(v_def) - length(replace(v_def, patch.old_text, ''))) <> length(patch.old_text) THEN
-            RAISE EXCEPTION '0646: expected one match in %: %', patch.fn, patch.old_text;
+            RAISE EXCEPTION '0641: expected one match in %: %', patch.fn, patch.old_text;
         END IF;
         EXECUTE replace(v_def, patch.old_text, patch.new_text);
     END LOOP;

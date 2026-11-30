@@ -162,7 +162,7 @@ Migration 0640. A `takedown` or `csam_escalation` of a job also acts on Music in
 
 ## Amendment 6 (2026-11-30): what a Freeze does to Music
 
-Migration 0646. Owner decision, 2026-11-30.
+Migration 0641. Owner decision, 2026-11-30.
 
 - Any Frozen account is refused a new publication, share link or published album, and any change to an already published album (`ACCOUNT_FROZEN`). A replay of an earlier request answers as before, and unpublish, revoke and delete still work.
 - Frozen over content, what the account already shares is also not served: public pages, audio, lyrics, creator page, share links, albums, listings, comments and ranking. The owner still sees their own library.

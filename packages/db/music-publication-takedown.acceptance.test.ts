@@ -266,8 +266,8 @@ describe('Music publication takedown (0576)', { skip: !DATABASE_URL && 'DATABASE
         const originalAcls = [await acl(privateName), await acl(publicName), await acl(triggerName), await acl(readName)];
         await db.query(migration); await db.query(migration);
         const source = await value('SELECT prosrc FROM pg_proc WHERE oid=$1::regprocedure', [privateName]);
-        // 0646 patches that body, so a replay of 0576 alone is not the final state.
-        await db.query(await readFile(new URL('./schema/supabase/0646_music_frozen_accounts.sql', import.meta.url), 'utf8'));
+        // 0641 patches that body, so a replay of 0576 alone is not the final state.
+        await db.query(await readFile(new URL('./schema/supabase/0641_music_frozen_accounts.sql', import.meta.url), 'utf8'));
         assert.equal(await definition(publicName), originalWrapper);
         assert.equal(await definition(privateName), originalPrivate);
         assert.equal(await definition(triggerName), originalTrigger);

@@ -8,7 +8,7 @@ const DATABASE_URL = process.env.DATABASE_URL;
 const NOT_FOUND = { ok: false, code: 'NOT_FOUND' };
 const FROZEN = { ok: false, code: 'ACCOUNT_FROZEN' };
 
-describe('Music and a Frozen account (0646)', { skip: !DATABASE_URL && 'DATABASE_URL not set', concurrency: false }, () => {
+describe('Music and a Frozen account (0641)', { skip: !DATABASE_URL && 'DATABASE_URL not set', concurrency: false }, () => {
     let db, isolated, admin, listener;
     const value = async (sql, args = []) => Object.values((await db.query(sql, args)).rows[0])[0];
     const call = (fn, args = []) => value(`SELECT public.${fn}(${args.map((_, i) => `$${i + 1}`).join(',')})`, args);
@@ -222,7 +222,7 @@ describe('Music and a Frozen account (0646)', { skip: !DATABASE_URL && 'DATABASE
 
     it('applies twice and keeps the helper private', async () => {
         const c = await creator();
-        const migration = await readFile(new URL('./schema/supabase/0646_music_frozen_accounts.sql', import.meta.url), 'utf8');
+        const migration = await readFile(new URL('./schema/supabase/0641_music_frozen_accounts.sql', import.meta.url), 'utf8');
         await db.query(migration); await db.query(migration);
         for (const role of ['anon', 'authenticated']) {
             assert.equal(await value("SELECT has_function_privilege($1,'private.music_creator_hidden(uuid)','EXECUTE')", [role]), false);
