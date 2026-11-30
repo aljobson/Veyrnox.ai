@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { writeStudioDraft } from '../_lib/landingDraft.js';
 import { CatalogTemplateRun } from './CatalogTemplateRun.js';
+import { TemplatePreview } from './TemplatePreview.js';
 import {
   MUSIC_SAMPLE_PREVIEW_SECONDS,
   scheduleMusicSamplePreview,
@@ -38,27 +39,26 @@ function ReadyCard({ item, badge, credits, t }) {
   return (
     <li className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
       <div className="relative aspect-[4/3] overflow-hidden bg-[radial-gradient(circle_at_top_left,var(--color-vx-accent),transparent_58%),linear-gradient(145deg,#0d1824,#152d3f)]">
-        {item.video ? (
-          <video src={item.video} poster={item.poster || undefined} controls playsInline preload="none" aria-label={t('app.templates.previewLabel', { name: item.name })} className="h-full w-full object-cover">
-            {t('app.templates.videoFallback')}
-          </video>
-        ) : item.poster ? <img src={item.poster} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
+        {item.video ? <TemplatePreview src={item.video} poster={item.poster} name={item.name} />
+          : item.poster ? <img src={item.poster} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
         <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/55 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">{badge}</span>
       </div>
       <div className="p-4">
         <h3 className="text-base font-black">{item.name}</h3>
         <p className="mt-1 text-xs text-vx-fg-muted">{item.category} · {item.model}{item.durationSeconds ? ` · ${item.durationSeconds}s` : ''}</p>
         {credits ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.price', { count: credits })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{t('app.templates.priceUnavailable')}</p>}
-        {credits ? <Link href={`/presets/${encodeURIComponent(item.id)}`} className="vx-press mt-4 inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink">{t('app.templates.openTemplate')}</Link>
-          : <button type="button" disabled className="mt-4 inline-flex min-h-11 items-center rounded-full border border-vx-border px-5 text-sm font-extrabold opacity-50">{t('app.templates.openTemplate')}</button>}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {/* The clip at full size, uncropped. The card shows it cut to the card's shape. */}
+          {item.video && <a href={item.video} target="_blank" rel="noreferrer" className="vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-accent">{t('app.templates.openPreview')}</a>}
+          {credits ? <Link href={`/presets/${encodeURIComponent(item.id)}`} className="vx-press inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink">{t('app.templates.openTemplate')}</Link>
+            : <button type="button" disabled className="inline-flex min-h-11 items-center rounded-full border border-vx-border px-5 text-sm font-extrabold opacity-50">{t('app.templates.openTemplate')}</button>}
+        </div>
       </div>
     </li>
   );
 }
 
 function ProviderCard({ item, providerId, provider, runs, t }) {
-  const [previewing, setPreviewing] = useState(false);
-  const [previewFailed, setPreviewFailed] = useState(false);
   const input = item.maxInputCount === 0 ? t('app.templates.image.none')
     : item.minInputCount !== item.maxInputCount ? t('app.templates.image.range', { min: item.minInputCount, max: item.maxInputCount })
       : item.inputCount ? t(item.inputCount === 1 ? 'app.templates.image.one' : 'app.templates.image.other', { count: item.inputCount }) : item.inputRequirement;
@@ -70,17 +70,9 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
   return (
     <li className="flex min-h-64 flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
       <div className="relative aspect-[4/3] overflow-hidden bg-vx-base">
-        {previewing && hasVideo && !previewFailed ? (
-          <video src={item.previewUrl} poster={item.coverUrl || undefined} controls autoPlay playsInline preload="metadata" referrerPolicy="no-referrer" onError={() => setPreviewFailed(true)} aria-label={t('app.templates.previewLabel', { name: item.name })} className="h-full w-full object-cover">
-            {t('app.templates.videoFallback')}
-          </video>
-        ) : stillPreview ? <img src={stillPreview} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : (
+        {hasVideo ? <TemplatePreview src={item.previewUrl} poster={item.coverUrl} name={item.name} />
+          : stillPreview ? <img src={stillPreview} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : (
           <div role="img" aria-label={t('app.templates.previewUnavailable', { name: item.name })} className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top_left,var(--color-vx-accent),transparent_55%),linear-gradient(145deg,#0d1824,#152d3f)] px-6 text-center font-vx-mono text-xs font-bold uppercase tracking-[0.12em] text-white/75">{t('app.templates.previewUnavailableShort')}</div>
-        )}
-        {hasVideo && (!previewing || previewFailed) && (
-          <button type="button" onClick={() => { setPreviewFailed(false); setPreviewing(true); }} className="vx-press absolute inset-x-4 bottom-4 mx-auto inline-flex min-h-11 w-fit items-center rounded-full border border-white/25 bg-black/70 px-4 text-sm font-extrabold text-white backdrop-blur-sm">
-            <span aria-hidden="true" className="me-2">▶</span>{t(previewFailed ? 'app.templates.retryPreview' : 'app.templates.playPreview')}
-          </button>
         )}
         <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/55 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">{t('app.templates.effect', { provider })}</span>
       </div>

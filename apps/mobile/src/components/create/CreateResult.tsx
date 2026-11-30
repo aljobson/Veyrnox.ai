@@ -26,7 +26,7 @@ export interface ResultBatch {
     ids: string[]; modelId: string; kind: Kind | null; aspect: string | null; duration: number | null; count: number;
 }
 
-export function CreateResult({ api, batch, catalog, onTerminal }: { api: ApiClient; batch: ResultBatch; catalog: CatalogModel[]; onTerminal: () => void }) {
+export function CreateResult({ api, batch, catalog, onTerminal }: { api: ApiClient; batch: ResultBatch; catalog: CatalogModel[]; onTerminal: (state: 'succeeded' | 'failed') => void }) {
     const styles = useThemedStyles(sheets);
     const [accountToken] = useState(captureCelebrationAccount);
     const apiRef = useRef(api);
@@ -49,7 +49,7 @@ export function CreateResult({ api, batch, catalog, onTerminal }: { api: ApiClie
     };
     return <View style={batch.count > 1 ? styles.grid : styles.single}>{batch.ids.map(id => <ResultTile key={id} api={api} id={id} batch={batch} catalog={catalog} onTerminal={onTerminal} onSuccess={celebrate} />)}</View>;
 }
-function ResultTile({ api, id, batch, catalog, onTerminal, onSuccess }: { api: ApiClient; id: string; batch: ResultBatch; catalog: CatalogModel[]; onTerminal: () => void; onSuccess: (id: string, mime: string) => void }) {
+function ResultTile({ api, id, batch, catalog, onTerminal, onSuccess }: { api: ApiClient; id: string; batch: ResultBatch; catalog: CatalogModel[]; onTerminal: (state: 'succeeded' | 'failed') => void; onSuccess: (id: string, mime: string) => void }) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const result = useJobResult(api, id);
@@ -58,7 +58,7 @@ function ResultTile({ api, id, batch, catalog, onTerminal, onSuccess }: { api: A
     const callback = useRef(onTerminal); callback.current = onTerminal;
     const terminal = result.state === 'succeeded' || result.state === 'failed';
     const refunded = result.job?.refunded;
-    useEffect(() => { if (terminal && result.job) callback.current(); }, [terminal, !!result.job, refunded]);
+    useEffect(() => { if (terminal && result.job) callback.current(result.state as 'succeeded' | 'failed'); }, [terminal, !!result.job, refunded]);
     useEffect(() => { if (result.asset) success.current(id, result.asset.mime_type); }, [id, result.asset]);
     const file = result.asset;
     const generatedModel = catalog.find(model => model.id === batch.modelId);
