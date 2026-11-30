@@ -69,7 +69,7 @@ for (const source of [{ needsUpload: true, label: 'upload' }, { assetId: 'failed
     assert.equal(s.currentDraft().modelId, old.modelId);
     assert.equal(s.render().blocked, true);
     assert.equal(s.tab.getItem(key), before);
-    location.search = ''; s.freshDocument(); s.render(); await flush(); s.render();
+    s.freshDocument(); s.draft({ modelId: 'other', prompt: null }); s.render(); await flush(); s.render();
     assert.equal(s.currentDraft().modelId, old.modelId);
     assert.equal(s.tab.getItem(key), before);
     assert.equal(handovers.wasFirstRunHandoverAppliedAfter(s.device, 'alice', NOW), false);

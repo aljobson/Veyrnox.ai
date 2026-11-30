@@ -78,10 +78,11 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
           else keptElsewhere = true;
         }
       }
-      let tabDraft = null, tabRevision = null, staleTabDraft = false;
+      let tabDraft = null, tabRevision = null, staleTabDraft = false, heldTabDraft = false;
       if (!superseded) {
         try {
           tabDraft = readCreateDraft(sessionStorage, actor);
+          heldTabDraft = firstRun && !!tabDraft && !!readDraftAccountHold(sessionStorage, actor);
           const savedAt = firstRun ? readCreateDraftAt(sessionStorage, actor) : null;
           tabRevision = firstRun ? readCreateDraftRevision(sessionStorage, actor) : null;
           const replacedAfterDraft = savedAt !== null && firstRunHandoverResolutionAfter(deviceStorage(), actor, savedAt) === 'replaced';
@@ -107,9 +108,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         if (inactive()) return;
         remoteOk.current = remote.kind === 'ok';
       }
-      // Keep the raw copies for conflict detection; only ordinary restoration obeys the link filter.
+      // Keep the raw copies for conflicts; only a non-stale held tab draft bypasses the ordinary link filter.
       const ordinaryDraft = () => {
-        let value = incoming.current || (!keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
+        let value = incoming.current || ((!heldTabDraft || staleTabDraft) && !keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
         if ((!value || staleTabDraft) && !incoming.current && !wanted && remote.kind === 'ok') value = fromSharedDraft(remote.draft) || value;
         return value;
       };

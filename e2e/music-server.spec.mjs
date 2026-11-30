@@ -34,7 +34,7 @@ async function installMockSession(page) {
 const entitlements = () => ({
   available: true,
   mode: 'simple',
-  output_count: 2,
+  output_count: 1,
   concurrency_limit: 4,
   balance: 23,
   free_credits: 3,
@@ -43,7 +43,7 @@ const entitlements = () => ({
     id: 'ace-step',
     name: 'ACE-Step',
     credits_per_candidate: 5,
-    total_credits: 10,
+    total_credits: 5,
     instrumental_only: true,
     generation_modes: ['simple'],
     controls: { description: true, seed: true, variety: false, style_influence: false, exclude_styles: false, duration_seconds: { min: 10, max: 60, default: 60 }, lyrics: false, styles: false, instrumental: 'required' },
@@ -53,7 +53,7 @@ const entitlements = () => ({
     id: 'ace-step-1.5',
     name: 'ACE-Step 1.5',
     credits_per_candidate: 3,
-    total_credits: 6,
+    total_credits: 3,
     instrumental_only: false,
     generation_modes: ['simple', 'custom'],
     controls: { description: true, seed: false, variety: true, style_influence: true, exclude_styles: true, duration_seconds: { min: 10, max: 60, default: 60 }, lyrics: true, styles: true, instrumental: 'optional' },
@@ -63,6 +63,14 @@ const entitlements = () => ({
   custom_drafts: { available: true, autosave: true, generation_supported: true, lyrics_max: 3000, styles_max: 500, title_max: 80 },
   policy: { version: 'music-prompt-v1', pre_debit: true },
 });
+
+// A fal offer bound to its contract: its drafts, quotes and confirmations carry that contract.
+const FAL_CONTRACT = 'fal-ace-v1';
+const contractedEntitlements = () => {
+  const result = entitlements();
+  result.models = result.models.map((model) => ({ ...model, provider_contract: FAL_CONTRACT }));
+  return result;
+};
 
 const freeEntitlements = () => {
   const result = entitlements();
@@ -84,16 +92,44 @@ function wav(seconds = 2, sampleRate = 8000) {
 
 const exactQuote = ({ quoteId = QUOTE_ID, modelId = 'ace-step', unitCredits = 5 } = {}) => ({
   quote_id: quoteId,
+  mode: 'simple',
   model_id: modelId,
-  output_count: 2,
+  output_count: 1,
   credits_per_candidate: unitCredits,
-  total_credits: unitCredits * 2,
+  total_credits: unitCredits,
   balance: 23,
-  balance_after: 23 - unitCredits * 2,
+  balance_after: 23 - unitCredits,
   affordable: true,
   expires_at: new Date(Date.now() + 300_000).toISOString(),
   policy_version: 'music-prompt-v1',
 });
+
+const isRecentSongsRead = (request) => {
+  const url = new URL(request.url());
+  return request.method() === 'GET' && url.pathname === '/api/v1/music/songs' && url.search === '?limit=5';
+};
+
+// The create page also reads the latest saved songs, and asks whether a queued track can still be cancelled
+// (unmocked, that read reaches the dev server, whose 401 signs the page out). Answer exactly those two reads
+// with nothing to show, and leave every other Music request to the case, so an unexpected one still fails it.
+async function routeMusic(target, handler) {
+  await target.route('**/api/v1/jobs/*/cancel', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { cancellable: false, credits: 0 } })
+    : route.abort('failed')));
+  return target.route('**/api/v1/music/**', (route) => (isRecentSongsRead(route.request())
+    ? route.fulfill({ json: { songs: [] } })
+    : handler(route)));
+}
+
+const oneTrack = (jobId, state = 'queued', extra = {}) => [{ ordinal: 1, label: 'Track', job_id: jobId, state, ...extra }];
+
+async function expectQuotedTrack(page, credits) {
+  const quote = page.getByTestId('music-quote').or(page.getByRole('region', { name: 'Custom generation' }));
+  await expect(quote.getByText('1 track', { exact: true })).toBeVisible();
+  await expect(quote.getByText(`${credits} credits`, { exact: true })).toBeVisible();
+}
+
+const lyricsTab = (page) => page.getByRole('group', { name: 'Music creation mode' }).getByRole('button', { name: 'Lyrics' });
 
 function isExpectedDevProbe(value) {
   try {
@@ -167,7 +203,7 @@ test('F01-H1 guest prompt survives sign-up handoff into private Create', async (
   // expected local-only console signal.
   page.expectedConsoleText.add('[auth] turnstile check failed: 110200');
   let generationCalls = 0;
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -199,7 +235,7 @@ test('F01-H1 guest prompt survives sign-up handoff into private Create', async (
   });
   await page.goto('/app/music/create?from=public');
   await expect(page.getByRole('textbox', { name: /describe the sound/i })).toHaveValue(direction);
-  await expect(page.getByText(/Review an exact live-catalog quote/).first()).toBeVisible();
+  await expect(page.getByText('Review the direction to receive an exact, short-lived quote before spending.')).toBeVisible();
   expect(generationCalls).toBe(0);
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
@@ -247,17 +283,18 @@ test('F01-H2 phone onboarding requests and verifies one SMS code into the shared
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('veyrnox_supabase_session')).user.phone)).toBe('+447700900123');
 });
 
-test('F02-H2 server Simple quotes before spending and tracks two candidates', async ({ page }) => {
+test('F02-H2 server Simple quotes before spending and tracks one candidate', async ({ page }) => {
   const generationBodies = [];
   let polls = 0;
+  let balance = 23;
 
   await installMockSession(page);
 
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) {
-      return route.fulfill({ json: entitlements() });
+      return route.fulfill({ json: { ...entitlements(), balance } });
     }
     if (request.method() === 'POST' && path.endsWith('/music/generation-quotes')) {
       expect(request.postDataJSON()).toEqual({
@@ -272,14 +309,12 @@ test('F02-H2 server Simple quotes before spending and tracks two candidates', as
     }
     if (request.method() === 'POST' && path.endsWith('/music/generations')) {
       generationBodies.push(request.postDataJSON());
+      balance = 18;
       return route.fulfill({ status: 202, json: {
         generation_id: GENERATION_ID,
         state: 'debited',
-        balance_after: 13,
-        candidates: [
-          { ordinal: 1, label: 'A', job_id: JOB_A, state: 'queued' },
-          { ordinal: 2, label: 'B', job_id: JOB_B, state: 'queued' },
-        ],
+        balance_after: 18,
+        candidates: oneTrack(JOB_A),
       } });
     }
     if (request.method() === 'GET' && path.endsWith(`/music/generations/${GENERATION_ID}`)) {
@@ -290,10 +325,7 @@ test('F02-H2 server Simple quotes before spending and tracks two candidates', as
         state: ready ? 'succeeded' : 'running',
         model_id: 'ace-step',
         title: 'Harbour Frame',
-        candidates: [
-          { ordinal: 1, label: 'A', job_id: JOB_A, state: ready ? 'ready' : 'running', audio_url: ready ? 'data:audio/wav;base64,UklGRg==' : null },
-          { ordinal: 2, label: 'B', job_id: JOB_B, state: ready ? 'ready' : 'running', audio_url: ready ? 'data:audio/wav;base64,UklGRg==' : null },
-        ],
+        candidates: oneTrack(JOB_A, ready ? 'ready' : 'running', { audio_url: ready ? 'data:audio/wav;base64,UklGRg==' : null }),
       } });
     }
     return route.abort('failed');
@@ -301,12 +333,12 @@ test('F02-H2 server Simple quotes before spending and tracks two candidates', as
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/music/create');
-  await expect(page.getByText('Private beta · authenticated creation and organization')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Create music, your way.' })).toBeVisible();
   await expect(page.getByText('23 cr')).toBeVisible();
-  await expect(page.getByRole('option', { name: 'ACE-Step', exact: true })).toBeAttached();
-  await expect(page.getByRole('tab', { name: 'Custom' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'ACE-Step', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(lyricsTab(page)).toBeEnabled();
 
-  const instrumental = page.getByRole('checkbox', { name: /instrumental/i });
+  const instrumental = page.getByRole('checkbox', { name: /^Instrumental/ });
   await instrumental.uncheck();
   await expect(page.getByText('Vocal and lyrics generation is not connected in this increment.')).toBeVisible();
   await instrumental.check();
@@ -314,18 +346,17 @@ test('F02-H2 server Simple quotes before spending and tracks two candidates', as
   await page.getByRole('textbox', { name: /working title/i }).fill('Harbour Frame');
   await page.getByRole('button', { name: 'Review exact quote' }).click();
 
-  await expect(page.getByText('2 versions × 5 credits')).toBeVisible();
-  await expect(page.getByText('10 credits', { exact: true })).toBeVisible();
+  await expectQuotedTrack(page, 5);
   await page.screenshot({ path: 'replica/suno/clone-screens/S05-server-mobile.png', fullPage: true });
   expect(generationBodies).toHaveLength(0);
 
-  await page.getByRole('button', { name: 'Create two versions · 10 cr' }).evaluate((button) => {
+  await page.getByRole('button', { name: 'Create one track · 5 cr' }).evaluate((button) => {
     button.click();
     button.click();
   });
-  await expect(page.getByText('13 cr')).toBeVisible();
-  await expect(page.getByTestId('music-candidate-a')).toHaveAttribute('data-status', 'ready', { timeout: 8_000 });
-  await expect(page.getByTestId('music-candidate-b')).toHaveAttribute('data-status', 'ready', { timeout: 8_000 });
+  await expect(page.getByText('18 cr')).toBeVisible();
+  await expect(page.getByTestId('music-candidate-track')).toHaveAttribute('data-status', 'ready', { timeout: 8_000 });
+  await expect(page.locator('[data-testid^="music-candidate-"][data-status]')).toHaveCount(1);
 
   expect(generationBodies).toHaveLength(1);
   expect(generationBodies[0].quote_id).toBe(QUOTE_ID);
@@ -340,7 +371,7 @@ test('F02-H2 server Simple quotes before spending and tracks two candidates', as
 test('F02-H3 paid model selection produces the ACE-Step 1.5 live-catalog quote', async ({ page }) => {
   await installMockSession(page);
   let quoteBody = null;
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) {
@@ -355,9 +386,9 @@ test('F02-H3 paid model selection produces the ACE-Step 1.5 live-catalog quote',
 
   await page.goto('/app/music/create');
   await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
-  const modelPicker = page.getByRole('combobox', { name: /verified model/i });
-  await modelPicker.selectOption('ace-step-1.5');
-  await expect(modelPicker).toHaveValue('ace-step-1.5');
+  const paidModel = page.getByRole('group', { name: 'Verified model' }).getByRole('button', { name: 'ACE-Step 1.5' });
+  await paidModel.click();
+  await expect(paidModel).toHaveAttribute('aria-pressed', 'true');
   await page.getByText('Advanced controls').click();
   const variety = page.getByRole('slider', { name: 'Variety' });
   await expect(variety).toHaveValue('50');
@@ -380,8 +411,8 @@ test('F02-H3 paid model selection produces the ACE-Step 1.5 live-catalog quote',
     exclude_styles: 'distorted guitar, orchestral strings',
     duration_seconds: 45,
   });
-  await expect(page.getByText('2 versions × 3 credits')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create two versions · 6 cr' })).toBeVisible();
+  await expectQuotedTrack(page, 3);
+  await expect(page.getByRole('button', { name: 'Create one track · 3 cr' })).toBeVisible();
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
 });
@@ -391,10 +422,10 @@ test('F03-H1 Custom stays a complete private writing workspace before plan upgra
   const saves = [];
   let releaseLastSecondSave = null;
   const draft = {
-    id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '',
+    id: null, provider_contract: FAL_CONTRACT, model_id: 'ace-step', lyrics: '', styles: '', title: '',
     revision: 0, updated_at: null,
   };
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: freeEntitlements() });
@@ -426,6 +457,8 @@ test('F03-H1 Custom stays a complete private writing workspace before plan upgra
   await expect.poll(() => saves.length).toBeGreaterThan(0);
   expect(saves.at(-1)).toEqual({
     revision: 0,
+    draft_id: null,
+    provider_contract: FAL_CONTRACT,
     model_id: 'ace-step',
     lyrics: '[Verse]\nA private first line',
     styles: 'Warm piano, restrained percussion, 84 bpm',
@@ -442,7 +475,7 @@ test('F03-H1 Custom stays a complete private writing workspace before plan upgra
   await expect.poll(() => typeof releaseLastSecondSave).toBe('function');
   await title.fill('Typed during save');
   releaseLastSecondSave();
-  await expect(page.getByRole('alert')).toContainText('Save the private draft before comparing plans. Your text remains here.');
+  await expect(page.getByRole('alert').filter({ hasText: 'Save the private draft before comparing plans. Your text remains here.' })).toBeVisible();
   await expect(page).toHaveURL(/\/app\/music\/create/);
   await page.getByRole('link', { name: 'View plans and availability' }).click();
   await expect(page).toHaveURL(/\/app\/credits#credit-subscriptions$/);
@@ -451,7 +484,7 @@ test('F03-H1 Custom stays a complete private writing workspace before plan upgra
 
 test('F03-H1b paid access offers the available Custom model instead of an upgrade', async ({ page }) => {
   await installMockSession(page);
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -472,17 +505,18 @@ test('F03-H9 saved owned lyrics quote and generate through the Custom-ready paid
   await installMockSession(page);
   let quoteBody = null;
   let saveBody = null;
+  let generationBody = null;
   let polls = 0;
   const draft = {
-    id: 'aaed2d0d-8276-4fbb-9c4f-39f401a31581', model_id: 'ace-step-1.5',
+    id: 'aaed2d0d-8276-4fbb-9c4f-39f401a31581', provider_contract: FAL_CONTRACT, model_id: 'ace-step-1.5',
     lyrics: '[Verse]\nHarbour lights lean into dawn\n[Chorus]\nCarry the quiet home',
     styles: 'Warm piano, restrained percussion, 84 bpm', title: 'Harbour Rights',
     revision: 4, updated_at: new Date().toISOString(),
   };
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
+    if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: contractedEntitlements() });
     if (request.method() === 'GET' && path.endsWith('/music/sources')) return route.fulfill({ json: { sources: [] } });
     if (request.method() === 'GET' && path.endsWith('/music/drafts/custom')) return route.fulfill({ json: { draft } });
     if (request.method() === 'PUT' && path.endsWith('/music/drafts/custom')) {
@@ -491,19 +525,20 @@ test('F03-H9 saved owned lyrics quote and generate through the Custom-ready paid
     }
     if (request.method() === 'POST' && path.endsWith('/music/generation-quotes')) {
       quoteBody = request.postDataJSON();
-      return route.fulfill({ status: 201, json: { ...exactQuote({ modelId: 'ace-step-1.5', unitCredits: 3 }), mode: 'custom' } });
+      return route.fulfill({ status: 201, json: { ...exactQuote({ modelId: 'ace-step-1.5', unitCredits: 3 }), mode: 'custom', provider_contract: FAL_CONTRACT } });
     }
     if (request.method() === 'POST' && path.endsWith('/music/generations')) {
+      generationBody = request.postDataJSON();
       return route.fulfill({ status: 202, json: {
-        generation_id: GENERATION_ID, state: 'debited', balance_after: 17,
-        candidates: [{ ordinal: 1, label: 'A', job_id: JOB_A, state: 'queued' }, { ordinal: 2, label: 'B', job_id: JOB_B, state: 'queued' }],
+        generation_id: GENERATION_ID, state: 'debited', balance_after: 20,
+        candidates: oneTrack(JOB_A),
       } });
     }
     if (request.method() === 'GET' && path.endsWith(`/music/generations/${GENERATION_ID}`)) {
       polls += 1;
       return route.fulfill({ json: {
         id: GENERATION_ID, state: polls > 1 ? 'succeeded' : 'running', model_id: 'ace-step-1.5', title: draft.title,
-        candidates: [{ ordinal: 1, label: 'A', job_id: JOB_A, state: polls > 1 ? 'ready' : 'running', audio_url: 'data:audio/wav;base64,UklGRg==' }, { ordinal: 2, label: 'B', job_id: JOB_B, state: polls > 1 ? 'ready' : 'running', audio_url: 'data:audio/wav;base64,UklGRg==' }],
+        candidates: oneTrack(JOB_A, polls > 1 ? 'ready' : 'running', { audio_url: 'data:audio/wav;base64,UklGRg==' }),
       } });
     }
     return route.abort('failed');
@@ -511,16 +546,16 @@ test('F03-H9 saved owned lyrics quote and generate through the Custom-ready paid
 
   await page.goto('/app/music/create?mode=custom');
   await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue(draft.lyrics);
-  await expect(page.getByRole('combobox', { name: /draft target/i })).toHaveValue('ace-step-1.5');
+  await expect(page.getByRole('group', { name: 'Draft target' }).getByRole('button', { name: 'ACE-Step 1.5' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('slider', { name: 'Custom song duration' }).fill('40');
   await page.getByRole('checkbox', { name: /I wrote these lyrics/i }).check();
   await page.getByRole('button', { name: 'Review Custom quote' }).click();
-  await expect(page.getByText('2 versions × 3 credits')).toBeVisible();
-  expect(saveBody).toEqual({ revision: 4, model_id: 'ace-step-1.5', lyrics: draft.lyrics, styles: draft.styles, title: draft.title });
-  expect(quoteBody).toEqual({ mode: 'custom', draft_revision: 5, instrumental: false, rights_confirmed: true, duration_seconds: 40 });
-  await page.getByRole('button', { name: 'Create two lyric versions · 6 cr' }).click();
-  await expect(page.getByTestId('music-candidate-a')).toHaveAttribute('data-status', 'ready', { timeout: 8_000 });
-  await expect(page.getByTestId('music-candidate-b')).toHaveAttribute('data-status', 'ready', { timeout: 8_000 });
+  await expectQuotedTrack(page, 3);
+  expect(saveBody).toEqual({ revision: 4, draft_id: draft.id, provider_contract: FAL_CONTRACT, model_id: 'ace-step-1.5', lyrics: draft.lyrics, styles: draft.styles, title: draft.title });
+  expect(quoteBody).toEqual({ mode: 'custom', draft_id: draft.id, provider_contract: FAL_CONTRACT, draft_revision: 5, instrumental: false, rights_confirmed: true, duration_seconds: 40 });
+  await page.getByRole('button', { name: 'Create lyric track · 3 cr' }).click();
+  await expect(page.getByTestId('music-candidate-track')).toHaveAttribute('data-status', 'ready', { timeout: 8_000 });
+  expect(generationBody).toEqual({ quote_id: QUOTE_ID, provider_contract: FAL_CONTRACT, idempotency_key: expect.stringMatching(/^vx-[0-9a-f-]{36}$/) });
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
 });
@@ -529,14 +564,14 @@ test('F03-H10 Custom instrumental freezes the mode and never requires lyric righ
   await installMockSession(page);
   let quoteBody = null;
   const draft = {
-    id: 'bbfd2d0d-8276-4fbb-9c4f-39f401a31582', model_id: 'ace-step-1.5',
+    id: 'bbfd2d0d-8276-4fbb-9c4f-39f401a31582', provider_contract: FAL_CONTRACT, model_id: 'ace-step-1.5',
     lyrics: '', styles: 'Dusty jazz drums, upright bass, late-night room tone',
     title: 'After Hours', revision: 8, updated_at: new Date().toISOString(),
   };
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
+    if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: contractedEntitlements() });
     if (request.method() === 'GET' && path.endsWith('/music/sources')) return route.fulfill({ json: { sources: [] } });
     if (request.method() === 'GET' && path.endsWith('/music/drafts/custom')) return route.fulfill({ json: { draft } });
     if (request.method() === 'PUT' && path.endsWith('/music/drafts/custom')) {
@@ -554,24 +589,26 @@ test('F03-H10 Custom instrumental freezes the mode and never requires lyric righ
   await expect(page.getByRole('checkbox', { name: /I wrote these lyrics/i })).toHaveCount(0);
   await expect(page.getByText(/saved lyrics stay in your private draft and are not sent/i)).toBeVisible();
   await page.getByRole('button', { name: 'Review Custom quote' }).click();
-  await expect(page.getByRole('button', { name: 'Create two instrumental versions · 6 cr' })).toBeVisible();
+  await expectQuotedTrack(page, 3);
+  await expect(page.getByRole('button', { name: 'Create instrumental track · 3 cr' })).toBeVisible();
   expect(quoteBody).toEqual({
-    mode: 'custom', draft_revision: 9, instrumental: true,
+    mode: 'custom', draft_id: draft.id, provider_contract: FAL_CONTRACT, draft_revision: 9, instrumental: true,
     rights_confirmed: false, duration_seconds: 60,
   });
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
 });
 
-test('F02-H4 two shared pair requests remain visible and poll independently', async ({ page }) => {
+test('F02-H4 two track requests remain visible and poll independently', async ({ page }) => {
   await installMockSession(page);
   const generationBodies = [];
   let quoteCalls = 0;
-  await page.route('**/api/v1/music/**', async (route) => {
+  let balance = 23;
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) {
-      return route.fulfill({ json: entitlements() });
+      return route.fulfill({ json: { ...entitlements(), balance } });
     }
     if (request.method() === 'POST' && path.endsWith('/music/generation-quotes')) {
       quoteCalls += 1;
@@ -580,14 +617,12 @@ test('F02-H4 two shared pair requests remain visible and poll independently', as
     if (request.method() === 'POST' && path.endsWith('/music/generations')) {
       generationBodies.push(request.postDataJSON());
       const second = generationBodies.length === 2;
+      balance = second ? 13 : 18;
       return route.fulfill({ status: 202, json: {
         generation_id: second ? GENERATION_ID_2 : GENERATION_ID,
         state: 'debited',
-        balance_after: second ? 3 : 13,
-        candidates: [
-          { ordinal: 1, label: 'A', job_id: second ? JOB_C : JOB_A, state: 'queued' },
-          { ordinal: 2, label: 'B', job_id: second ? JOB_D : JOB_B, state: 'queued' },
-        ],
+        balance_after: balance,
+        candidates: oneTrack(second ? JOB_B : JOB_A),
       } });
     }
     if (request.method() === 'GET' && (path.endsWith(`/music/generations/${GENERATION_ID}`) || path.endsWith(`/music/generations/${GENERATION_ID_2}`))) {
@@ -595,11 +630,8 @@ test('F02-H4 two shared pair requests remain visible and poll independently', as
       return route.fulfill({ json: {
         id: second ? GENERATION_ID_2 : GENERATION_ID,
         state: 'running',
-        title: second ? 'Second shared pair' : 'First shared pair',
-        candidates: [
-          { ordinal: 1, label: 'A', job_id: second ? JOB_C : JOB_A, state: 'running' },
-          { ordinal: 2, label: 'B', job_id: second ? JOB_D : JOB_B, state: 'queued' },
-        ],
+        title: second ? 'Second shared track' : 'First shared track',
+        candidates: oneTrack(second ? JOB_B : JOB_A, 'running'),
       } });
     }
     return route.abort('failed');
@@ -609,20 +641,21 @@ test('F02-H4 two shared pair requests remain visible and poll independently', as
   await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
   const prompt = page.getByRole('textbox', { name: /describe the sound/i });
   const title = page.getByRole('textbox', { name: /working title/i });
-  await prompt.fill('First wide shared pair');
-  await title.fill('First shared pair');
+  await prompt.fill('First wide shared track');
+  await title.fill('First shared track');
   await page.getByRole('button', { name: 'Review exact quote' }).click();
-  await page.getByRole('button', { name: 'Create two versions · 10 cr' }).click();
+  await page.getByRole('button', { name: 'Create one track · 5 cr' }).click();
   await expect(page.getByTestId(`music-generation-${GENERATION_ID}`)).toBeVisible();
 
-  await prompt.fill('Second wide shared pair');
-  await title.fill('Second shared pair');
+  await prompt.fill('Second wide shared track');
+  await title.fill('Second shared track');
   await page.getByRole('button', { name: 'Review exact quote' }).click();
-  await page.getByRole('button', { name: 'Create two versions · 10 cr' }).click();
+  await page.getByRole('button', { name: 'Create one track · 5 cr' }).click();
 
   await expect(page.getByTestId(`music-generation-${GENERATION_ID_2}`)).toBeVisible();
   await expect(page.getByTestId(`music-generation-${GENERATION_ID}`)).toBeVisible();
-  await expect(page.getByText('Shared pairs 2/4')).toBeVisible();
+  await expect(page.getByText('Active tracks 2/4')).toBeVisible();
+  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('13 cr');
   expect(generationBodies).toHaveLength(2);
   expect(generationBodies.map((body) => body.quote_id)).toEqual([QUOTE_ID, QUOTE_ID_2]);
   expect(new Set(generationBodies.map((body) => body.idempotency_key)).size).toBe(2);
@@ -632,7 +665,7 @@ test('F02-E7 expired confirmation returns to a fresh quote instead of trapping t
   await installMockSession(page);
   let quoteCalls = 0;
   let generationCalls = 0;
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -652,7 +685,7 @@ test('F02-E7 expired confirmation returns to a fresh quote instead of trapping t
   await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
   await page.getByRole('textbox', { name: /describe the sound/i }).fill('Expired harbour quote');
   await page.getByRole('button', { name: 'Review exact quote' }).click();
-  await page.getByRole('button', { name: 'Create two versions · 10 cr' }).click();
+  await page.getByRole('button', { name: 'Create one track · 5 cr' }).click();
   await expect(page.getByText('That quote expired. Review a new quote before creating.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Review exact quote' })).toBeVisible();
   expect(quoteCalls).toBe(1);
@@ -660,10 +693,10 @@ test('F02-E7 expired confirmation returns to a fresh quote instead of trapping t
   await expect(page.getByText('23 cr')).toBeVisible();
 });
 
-test('F02-E8 a transient status failure clears after polling recovers with a partial refund', async ({ page }) => {
+test('F02-E8 a transient status failure clears after polling recovers with a refunded track', async ({ page }) => {
   await installMockSession(page);
   let polls = 0;
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -672,11 +705,8 @@ test('F02-E8 a transient status failure clears after polling recovers with a par
       return route.fulfill({ status: 202, json: {
         generation_id: GENERATION_ID,
         state: 'debited',
-        balance_after: 13,
-        candidates: [
-          { ordinal: 1, label: 'A', job_id: JOB_A, state: 'queued' },
-          { ordinal: 2, label: 'B', job_id: JOB_B, state: 'queued' },
-        ],
+        balance_after: 18,
+        candidates: oneTrack(JOB_A),
       } });
     }
     if (request.method() === 'GET' && path.endsWith(`/music/generations/${GENERATION_ID}`)) {
@@ -687,11 +717,8 @@ test('F02-E8 a transient status failure clears after polling recovers with a par
       }
       return route.fulfill({ json: {
         id: GENERATION_ID,
-        state: 'partial',
-        candidates: [
-          { ordinal: 1, label: 'A', job_id: JOB_A, state: 'ready', audio_url: 'data:audio/wav;base64,UklGRg==' },
-          { ordinal: 2, label: 'B', job_id: JOB_B, state: 'refunded', error_code: 'provider_failed' },
-        ],
+        state: 'refunded',
+        candidates: oneTrack(JOB_A, 'refunded', { error_code: 'provider_failed' }),
       } });
     }
     return route.abort('failed');
@@ -701,11 +728,10 @@ test('F02-E8 a transient status failure clears after polling recovers with a par
   await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
   await page.getByRole('textbox', { name: /describe the sound/i }).fill('Recover this status request');
   await page.getByRole('button', { name: 'Review exact quote' }).click();
-  await page.getByRole('button', { name: 'Create two versions · 10 cr' }).click();
+  await page.getByRole('button', { name: 'Create one track · 5 cr' }).click();
   const transientError = page.getByText('Music is temporarily unavailable. No new request was confirmed.');
   await expect(transientError).toBeVisible({ timeout: 5_000 });
-  await expect(page.getByTestId('music-candidate-a')).toHaveAttribute('data-status', 'ready', { timeout: 8_000 });
-  await expect(page.getByTestId('music-candidate-b')).toHaveAttribute('data-status', 'refunded', { timeout: 8_000 });
+  await expect(page.getByTestId('music-candidate-track')).toHaveAttribute('data-status', 'refunded', { timeout: 8_000 });
   await expect(transientError).toHaveCount(0);
   expect(polls).toBe(2);
 });
@@ -714,7 +740,7 @@ test('F02-N2 policy refusal happens before spend and editing invalidates an old 
   await installMockSession(page);
   let quoteCalls = 0;
   let generationCalls = 0;
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -748,7 +774,7 @@ test('F02-N2 policy refusal happens before spend and editing invalidates an old 
   expect(unicodeBoundary.length).toBe(500);
   await direction.fill(unicodeBoundary);
   await page.getByRole('button', { name: 'Review exact quote' }).click();
-  await expect(page.getByText('2 versions × 5 credits')).toBeVisible();
+  await expectQuotedTrack(page, 5);
   await page.getByRole('textbox', { name: /working title/i }).fill('Changed after quote');
   await expect(page.getByRole('button', { name: 'Review exact quote' })).toBeVisible();
   await expect(page.getByText('Review the direction to receive an exact, short-lived quote before spending.')).toBeVisible();
@@ -759,7 +785,7 @@ test('F02-N2 policy refusal happens before spend and editing invalidates an old 
 });
 
 test('F02-N3 expired session and a paused rollout cannot request a quote', async ({ page }) => {
-  let musicRequests = 0;
+  const musicRequests = [];
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('music-expired-session-seeded')) {
       sessionStorage.setItem('music-expired-session-seeded', '1');
@@ -773,9 +799,11 @@ test('F02-N3 expired session and a paused rollout cannot request a quote', async
   });
   page.expectedConsoleText.add('[auth] turnstile check failed: 110200');
   await page.route('**/api/v1/music/**', async (route) => {
-    musicRequests += 1;
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
+    musicRequests.push(`${request.method()} ${path}${url.search}`);
+    if (isRecentSongsRead(request)) return route.fulfill({ json: { songs: [] } });
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) {
       return route.fulfill({ json: { ...entitlements(), available: false } });
     }
@@ -784,7 +812,7 @@ test('F02-N3 expired session and a paused rollout cannot request a quote', async
 
   await page.goto('/app/music/create');
   await expect(page.getByText('Sign in to load your Music balance and models.')).toBeVisible();
-  expect(musicRequests).toBe(0);
+  expect(musicRequests).toEqual([]);
 
   await page.evaluate(() => {
     localStorage.removeItem('veyrnox_session_signed_out');
@@ -801,16 +829,17 @@ test('F02-N3 expired session and a paused rollout cannot request a quote', async
   await expect(page.getByText('Server generation is paused. You can review this screen, but no quote or spend can start.')).toBeVisible();
   await page.getByRole('textbox', { name: /describe the sound/i }).fill('Cannot spend while paused');
   await expect(page.getByRole('button', { name: 'Review exact quote' })).toBeDisabled();
-  expect(musicRequests).toBe(1);
+  expect([...musicRequests].sort()).toEqual(['GET /api/v1/music/entitlements', 'GET /api/v1/music/songs?limit=5']);
 });
 
 test('F02-E9 an ambiguous network failure retries the same confirmation key once', async ({ page }) => {
   await installMockSession(page);
   const generationBodies = [];
-  await page.route('**/api/v1/music/**', async (route) => {
+  let balance = 23;
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
+    if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: { ...entitlements(), balance } });
     if (request.method() === 'POST' && path.endsWith('/music/generation-quotes')) return route.fulfill({ status: 201, json: exactQuote() });
     if (request.method() === 'POST' && path.endsWith('/music/generations')) {
       generationBodies.push(request.postDataJSON());
@@ -819,15 +848,13 @@ test('F02-E9 an ambiguous network failure retries the same confirmation key once
         page.expectedConsoleErrorUrls.add(request.url());
         return route.abort('failed');
       }
+      balance = 18;
       return route.fulfill({ status: 200, json: {
         generation_id: GENERATION_ID,
         state: 'succeeded',
-        balance_after: 13,
+        balance_after: 18,
         idempotent: true,
-        candidates: [
-          { ordinal: 1, label: 'A', job_id: JOB_A, state: 'ready' },
-          { ordinal: 2, label: 'B', job_id: JOB_B, state: 'ready' },
-        ],
+        candidates: oneTrack(JOB_A, 'ready'),
       } });
     }
     if (request.method() === 'GET' && path.endsWith(`/music/generations/${GENERATION_ID}`)) {
@@ -840,11 +867,11 @@ test('F02-E9 an ambiguous network failure retries the same confirmation key once
   await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
   await page.getByRole('textbox', { name: /describe the sound/i }).fill('Retry safely after lost acknowledgement');
   await page.getByRole('button', { name: 'Review exact quote' }).click();
-  const confirm = page.getByRole('button', { name: 'Create two versions · 10 cr' });
+  const confirm = page.getByRole('button', { name: 'Create one track · 5 cr' });
   await confirm.click();
   await expect(page.getByText('The network is unavailable. Your quote has not been confirmed.')).toBeVisible();
   await confirm.click();
-  await expect(page.getByText('13 cr')).toBeVisible();
+  await expect(page.getByText('18 cr')).toBeVisible();
   expect(generationBodies).toHaveLength(2);
   expect(generationBodies[1].idempotency_key).toBe(generationBodies[0].idempotency_key);
 });
@@ -857,7 +884,7 @@ test('F03-H2 Custom lyrics autosave privately, survive reload and never request 
   };
   let draftReads = 0;
   let generationCalls = 0;
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -895,7 +922,7 @@ test('F03-H2 Custom lyrics autosave privately, survive reload and never request 
   await expect(page.getByText('Three deliberate steps, no surprise spend.')).toBeVisible();
   await page.getByRole('region', { name: 'Create guide' }).getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText('Three deliberate steps, no surprise spend.')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
   await expect(page.getByText('The private draft could not be loaded. Retry before editing.')).toBeVisible();
   await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveCount(0);
   await page.getByRole('button', { name: 'Retry draft load' }).click();
@@ -922,7 +949,10 @@ test('F03-H2 Custom lyrics autosave privately, survive reload and never request 
   await page.getByRole('button', { name: 'Expand style direction' }).click();
   await expect(page.getByRole('textbox', { name: 'Style direction' })).toHaveValue(/wide stereo space with a close, intimate centre/);
   await page.getByRole('textbox', { name: /working title/i }).fill('Harbour Frame');
-  await expect(page.getByText('Saved privately · revision 1')).toBeVisible({ timeout: 5_000 });
+  // These edits outlast the autosave delay, so how many revisions they take depends on timing. The PUT handler
+  // above still requires each save to build on the server's current revision.
+  await expect.poll(() => serverDraft.title).toBe('Harbour Frame');
+  await expect(page.getByText(`Saved privately · revision ${serverDraft.revision}`)).toBeVisible();
   expect(serverDraft.lyrics).toBe('[Verse]\nCafé lights, déjà vu ✨\n[Chorus]\n');
   expect(serverDraft.styles).toBe('Warm piano, restrained percussion, 84 bpm; wide stereo space with a close, intimate centre');
   expect(serverDraft.title).toBe('Harbour Frame');
@@ -934,7 +964,7 @@ test('F03-H2 Custom lyrics autosave privately, survive reload and never request 
 
   await page.reload();
   await expect(page.getByText('Three deliberate steps, no surprise spend.')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
   await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue('[Verse]\nCafé lights, déjà vu ✨\n[Chorus]\n');
   await expect(page.getByRole('textbox', { name: 'Style direction' })).toHaveValue('Warm piano, restrained percussion, 84 bpm; wide stereo space with a close, intimate centre');
   await expect(page.getByRole('textbox', { name: /working title/i })).toHaveValue('Harbour Frame');
@@ -986,7 +1016,7 @@ test('F03-H5 lyric co-writing saves first and opens an unsent priced Chat draft'
   await page.route('**/api/catalog', (route) => route.fulfill({ json: { models: [] } }));
 
   await page.goto('/app/music/create');
-  await page.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
   await expect(page.getByText('Saved privately · revision 0')).toBeVisible();
   await page.getByRole('textbox', { name: /original lyrics or structure/i }).fill('[Verse]\nHarbour lights hold still\n[Chorus]\nBring me home');
   await page.getByRole('textbox', { name: 'What should Chat help with?' }).fill('Tighten the chorus, keep the harbour image, and make the final line more hopeful.');
@@ -1105,7 +1135,7 @@ test('F03-H7 private Lyricist profiles require owned examples, delete cleanly an
   await page.route('**/api/catalog', (route) => route.fulfill({ json: { models: [] } }));
 
   await page.goto('/app/music/create');
-  await page.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
   await page.getByRole('button', { name: 'Choose or create' }).click();
   const profileRegion = page.getByRole('region', { name: 'Lyricist profiles' });
   await profileRegion.getByRole('button', { name: 'Delete' }).click();
@@ -1173,7 +1203,7 @@ test('F03-H8 selected lyric lines return from Chat and replace only the captured
   await page.route('**/api/catalog', (route) => route.fulfill({ json: { models: [] } }));
 
   await page.goto('/app/music/create');
-  await page.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
   await page.getByRole('button', { name: 'Focus lyrics' }).click();
   const dialog = page.getByRole('dialog', { name: 'Focus lyrics' });
   await dialog.getByRole('textbox', { name: 'Change request' }).fill('Make this image more vivid.');
@@ -1208,7 +1238,7 @@ test('F03-E2 two Custom tabs merge non-overlapping edits without losing either d
   let serverDraft = {
     id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
-  await context.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(context, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1242,8 +1272,8 @@ test('F03-E2 two Custom tabs merge non-overlapping edits without losing either d
     }));
   });
   await second.goto('/app/music/create');
-  await page.getByRole('tab', { name: 'Custom' }).click();
-  await second.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
+  await lyricsTab(second).click();
   await expect(page.getByText('Saved privately · revision 0')).toBeVisible();
   await expect(second.getByText('Saved privately · revision 0')).toBeVisible();
 
@@ -1264,7 +1294,7 @@ test('F03-E3 same-field conflicts keep both versions visible until the user choo
   let serverDraft = {
     id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
-  await context.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(context, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1292,8 +1322,8 @@ test('F03-E3 same-field conflicts keep both versions visible until the user choo
   const second = await context.newPage();
   await installMockSession(second);
   await second.goto('/app/music/create');
-  await page.getByRole('tab', { name: 'Custom' }).click();
-  await second.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
+  await lyricsTab(second).click();
   await expect(page.getByText('Saved privately · revision 0')).toBeVisible();
   await expect(second.getByText('Saved privately · revision 0')).toBeVisible();
 
@@ -1320,7 +1350,7 @@ test('F03-E4 a failed autosave preserves the draft and retries without a duplica
     id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
   let saves = 0;
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1351,7 +1381,7 @@ test('F03-E4 a failed autosave preserves the draft and retries without a duplica
   });
 
   await page.goto('/app/music/create');
-  await page.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
   const style = page.getByRole('textbox', { name: 'Style direction' });
   await style.fill('Do not lose this direction');
   await expect(page.getByText('The draft could not be saved. Your text remains on this page.')).toBeVisible({ timeout: 5_000 });
@@ -1367,7 +1397,7 @@ test('F03-E5 maximum safe draft fields round-trip as text and never execute mark
   let serverDraft = {
     id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1393,7 +1423,7 @@ test('F03-E5 maximum safe draft fields round-trip as text and never execute mark
   const styles = ('Électro-acoustic ✨ ' + 's'.repeat(500)).slice(0, 500);
   const title = ('Déjà vu ✨ ' + 't'.repeat(80)).slice(0, 80);
   await page.goto('/app/music/create');
-  await page.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
   const lyricsField = page.getByRole('textbox', { name: /original lyrics or structure/i });
   await lyricsField.fill(lyrics);
   await page.getByRole('textbox', { name: 'Style direction' }).fill(styles);
@@ -1408,7 +1438,7 @@ test('F03-E5 maximum safe draft fields round-trip as text and never execute mark
   await expect(lyricsField).toHaveValue(lyrics);
 
   await page.reload();
-  await page.getByRole('tab', { name: 'Custom' }).click();
+  await lyricsTab(page).click();
   await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue(lyrics);
   await expect(page.getByRole('textbox', { name: 'Style direction' })).toHaveValue(styles);
   await expect(page.getByRole('textbox', { name: /working title/i })).toHaveValue(title);

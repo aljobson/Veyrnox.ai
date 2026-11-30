@@ -162,6 +162,7 @@ export interface GenerationRequest {
     readonly templateId?: string;
     readonly swap?: string;
     readonly templateClip?: string;
+    readonly catalogTemplate?: { readonly provider: string; readonly catalog_id: string; readonly resolution?: string };
     readonly template_swap?: string;
     readonly preset?: string;
     readonly analyticsKind?: Kind | null;
@@ -202,6 +203,7 @@ export const mediaApi = (api: ApiClient) => ({
                 ...(r.templateClip !== undefined ? { template_clip: r.templateClip } : {}),
                 ...(r.template_swap !== undefined ? { template_swap: r.template_swap } : {}),
                 ...(r.swap !== undefined ? { swap: r.swap } : {}),
+                ...(r.catalogTemplate ? { catalog_template: r.catalogTemplate } : {}),
                 ...(r.templateId ? { template_id: r.templateId } : {}),
                 ...(r.preset && /^[a-z0-9-]{1,40}$/.test(r.preset) ? { preset: r.preset } : {}),
                 idempotency_key: r.idempotencyKey,
