@@ -189,14 +189,14 @@ describe('0637 credit unit release', { skip: !local && 'Requires disposable loca
     assert.equal(rewards.find(r => r.referee_user_id === referralFriends[0]).credits,101);
     assert.equal(rewards.find(r => r.referee_user_id === referralFriends[1]).credits,15);
     const newly = await makeUser();
-    assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id=$1', [newly.id])).balance, 65);
+    assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id=$1', [newly.id])).balance, 50);
     await db.query(migration);
     assert.deepEqual(await rows('SELECT id,credits FROM public.credit_subscriptions ORDER BY id'), snapshots);
     assert.deepEqual(await rows('SELECT * FROM public.referral_rewards ORDER BY referee_user_id'),rewards);
     assert.deepEqual((await balances()).filter(b => b.user_id !== newly.id), totals);
-    assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id=$1', [newly.id])).balance, 65);
+    assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id=$1', [newly.id])).balance, 50);
     const afterReplay = await makeUser();
-    assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id=$1', [afterReplay.id])).balance, 65);
+    assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id=$1', [afterReplay.id])).balance, 50);
     assert.equal((await one("SELECT to_regprocedure('private.reprice_0637_free(uuid,integer)') f")).f, null);
   });
   it('converts grandfathered snapshots once and leaves historical snapshots alone', async () => {

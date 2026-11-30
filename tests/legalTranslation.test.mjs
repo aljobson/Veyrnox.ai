@@ -67,8 +67,8 @@ for (const document of LEGAL_DOCUMENTS) {
     // ADR-0386 changes only the future signup grant and notice date here.
     const grantKey = {terms:'b009',refund:'b007'}[document];
     if (grantKey) {
-      assert.match(data.messages[grantKey], /65 (?:free )?credits/);
-      data = {...data,messages:{...data.messages,[grantKey]:data.messages[grantKey].replace('65','10')}};
+      assert.match(data.messages[grantKey], /50 (?:free )?credits/);
+      data = {...data,messages:{...data.messages,[grantKey]:data.messages[grantKey].replace('50','10')}};
     }
     // ADR-0386 also raises the monthly referral reward cap stated in the terms.
     if (document === 'terms') {

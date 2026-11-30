@@ -149,7 +149,7 @@ test('Cinema, OAuth, auth and template families and policy quantities survive al
   const policySamples = {
     'oauth.limit': [],
     'oauth.video': [],
-    'authGate.newUsersGet10FreeCredits': ['65'],
+    'authGate.newUsersGet10FreeCredits': ['50'],
     'cinema.passPanel.aCinemaPassUnlocksEveryPublished': ['1,500'],
     'cinema.creatorAnalytics.completionMeansAtLeast90Of': ['90%'],
     'cinema.winners.votesCountFor40Completion25': ['40%', '25%', '15%', '10%', '10%'],

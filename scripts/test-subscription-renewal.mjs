@@ -18,7 +18,7 @@ const one = async (sql, args = []) => (await c.query(sql, args)).rows[0];
 const rpc = async (sql, args = []) => (await one(`SELECT ${sql} AS r`, args)).r;
 const key = (prefix) => `${prefix}_${randomUUID().replaceAll('-', '')}`;
 const end = (days) => new Date(Date.now() + days * 86400000).toISOString();
-const KEPT = 65 + 28; // signup Free Credits plus the granted Pack Credits; neither expires with a cycle
+const KEPT = 50 + 28; // signup Free Credits plus the granted Pack Credits; neither expires with a cycle
 
 try {
   await c.query('BEGIN');

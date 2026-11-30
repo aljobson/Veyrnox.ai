@@ -9,7 +9,7 @@ import pg from 'pg';
 import { testUltraRetirement } from './test-ultra-retirement.mjs';
 
 // Plan credits set by 0381 (Starter and Plus change with the yearly limits, ADR-0037 amendment 2).
-const S = 2000, P = 6200, G = 65;
+const S = 2000, P = 6200, G = 50;
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
 const c = new pg.Client({ connectionString: url });

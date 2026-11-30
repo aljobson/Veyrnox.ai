@@ -235,7 +235,7 @@ try {
                 closedFirst += 1;
                 assert.equal(jobs, 0, `round ${i}: "closed" was said and a job exists`);
                 assert.deepEqual([how, made.code, made.message], ['refused', 'PT409', 'CHAT_SEND_CLOSED'], `round ${i}`);
-                assert.equal(await balance(u), 65, `round ${i}: nothing was debited`);
+                assert.equal(await balance(u), 50, `round ${i}: nothing was debited`);
             } else {
                 debitFirst += 1;
                 assert.deepEqual([how, jobs, answer.job_id, made.ok], ['job', 1, made.job_id, true], `round ${i}`);

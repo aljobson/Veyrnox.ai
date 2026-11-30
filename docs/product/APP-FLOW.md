@@ -95,7 +95,7 @@ modal ─┬─ Continue with Google / Apple ─► Supabase authorize (PKCE)
        │      ─► /auth/callback ─► code exchange ─► /  (signed in)
        ├─ email + password + Turnstile ─► signed in
        ├─ sign up + Turnstile ─► "Check your email" ─► confirm link
-       │      ─► 65 Free Credits granted ─► sign in
+       │      ─► 50 Free Credits granted ─► sign in
        ├─ magic link + Turnstile ─► "Check your email" ─► link ─► signed in
        └─ passkey + Turnstile ─► signed in
 ```

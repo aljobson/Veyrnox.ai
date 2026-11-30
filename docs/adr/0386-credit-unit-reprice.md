@@ -261,7 +261,7 @@ the first failing reconciler and its row count.
 Both grant reasons are reported as the existing localized **Credit adjustment** kind;
 privacy exports retain the underlying immutable entries.
 
-New signups get 65 free credits. Check-in rewards are 7/7/13/13/13/20. The referral sweep
+New signups get 50 free credits. The daily check-in is 1 credit every day (no streak increase). The referral sweep
 and its independent reconciliation cap both become 13,400 credits per month; 10% rewards
 and the 20-person cap stay. On the first application, pending rewards become
 `ceil(credits*67/10)`. Credited pre-switch purchases with pending or not-yet-qualified

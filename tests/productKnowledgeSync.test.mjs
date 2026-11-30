@@ -125,8 +125,8 @@ const retiredHomeTemplateKnowledge = {
 // Explicit ADR-0386 copy changes; every other captured fact still has to survive.
 const repriceKnowledge = text => text
     .replace('Want prompt feedback? Studio skills cost 2 Credits a reply:', 'Review the price before each reply. Generation is charged separately. Get help with')
-    .replace('The 10 credits granted on sign-up', 'The 65 credits granted on sign-up')
-    .replace('New accounts receive 10 free credits.', 'New accounts receive 65 free credits.');
+    .replace('The 10 credits granted on sign-up', 'The 50 credits granted on sign-up')
+    .replace('New accounts receive 10 free credits.', 'New accounts receive 50 free credits.');
 
 test('phase B retains every app route knowledge item from origin/main', async () => {
     const baseline = JSON.parse(await readFile(path.join(root, 'tests/fixtures/app-knowledge-main.json'), 'utf8'));

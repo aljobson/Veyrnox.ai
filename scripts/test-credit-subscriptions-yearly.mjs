@@ -67,7 +67,7 @@ try {
 
     // ── Month 1 comes with the invoice and ends in a month, not a year. ──
     const a = await yearly();
-    assert.deepEqual(await buckets(a.u), [S + 65, 65, S]);
+    assert.deepEqual(await buckets(a.u), [S + 50, 50, S]);
     let r = await row(a.id);
     assert.equal(r.cycles_granted, 1);
     assert.match(r.cycle_key_base, /^ysub_[0-9a-f]{32}_[0-9a-f]{12}$/);
@@ -83,7 +83,7 @@ try {
     assert.equal((await rpc(`public.ledger_debit($1, $2, 100, 'debit:generation', 'seedance-2.0-fast', '{}'::jsonb)`, [a.u.id, randomUUID()])).ok, true);
     await later(a.id, a.u.id, 1);
     assert.equal((await sweep()).granted >= 1, true);
-    assert.deepEqual(await buckets(a.u), [S + 65, 65, S], 'no rollover: 1900 expired, 2000 granted');
+    assert.deepEqual(await buckets(a.u), [S + 50, 50, S], 'no rollover: 1900 expired, 2000 granted');
     assert.equal((await row(a.id)).cycles_granted, 2);
     assert.equal((await sweep()).granted, 0, 'a second sweep grants nothing more');
     assert.equal((await one(`SELECT count(*)::int AS n FROM public.ledger_entries WHERE user_id = $1 AND reason LIKE 'grant:subscription:ysub_%_c2'`, [a.u.id])).n, 1);
@@ -93,7 +93,7 @@ try {
     await later(a.id, a.u.id, 4);
     await sweep();
     assert.equal((await row(a.id)).cycles_granted, 6);
-    assert.deepEqual(await buckets(a.u), [S + 65, 65, S]);
+    assert.deepEqual(await buckets(a.u), [S + 50, 50, S]);
 
     // ── Month 12 is the last: then the sweep leaves the subscription alone. ──
     await later(a.id, a.u.id, 6);
@@ -116,7 +116,7 @@ try {
     assert.equal((await rpc(`public.ledger_debit($1, $2, 100, 'debit:generation', 'seedance-2.0-fast', '{}'::jsonb)`, [b.u.id, randomUUID()])).ok, true);
     const rv = await reverse(b.sub, b.invoice, 'refunded');
     assert.deepEqual([rv.ok, rv.taken], [true, S - 100]);
-    assert.deepEqual(await buckets(b.u), [65, 65, 0]);
+    assert.deepEqual(await buckets(b.u), [50, 50, 0]);
     assert.equal((await row(b.id)).status, 'ended');
     await later(b.id, b.u.id, 1);
     assert.equal((await sweep()).granted, 0, 'an ended subscription is never granted again');

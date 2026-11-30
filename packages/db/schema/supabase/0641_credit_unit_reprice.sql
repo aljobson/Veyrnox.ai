@@ -570,9 +570,9 @@ BEGIN
         WHERE user_id = v_user_id AND reason = 'grant:signup'
     ) THEN
         INSERT INTO public.ledger_entries (user_id, delta, free_delta, reason, job_id)
-        VALUES (v_user_id, 65, 65, 'grant:signup', NULL);
+        VALUES (v_user_id, 50, 50, 'grant:signup', NULL);
         UPDATE public.credit_balances
-        SET balance = balance + 65, free_balance = free_balance + 65, updated_at = now()
+        SET balance = balance + 50, free_balance = free_balance + 50, updated_at = now()
         WHERE user_id = v_user_id;
     END IF;
 
@@ -615,7 +615,7 @@ BEGIN
             'day', least(s.streak, 6), 'credits', 0, 'balance_after', balance);
     END IF;
     n := CASE WHEN s.last_checkin_date = today - 1 THEN s.streak + 1 ELSE 1 END;
-    reward := CASE least(n, 6) WHEN 1 THEN 7 WHEN 2 THEN 7 WHEN 3 THEN 13 WHEN 4 THEN 13 WHEN 5 THEN 13 ELSE 20 END;
+    reward := 1;
     result := public.ledger_grant(u.id, reward, 'grant:checkin', to_char(today, 'YYYY-MM-DD'));
     IF result->>'ok' IS DISTINCT FROM 'true' THEN
         RAISE EXCEPTION 'checkin grant failed'; -- atomic rollback; route never exposes this message
@@ -1700,8 +1700,8 @@ BEGIN
     n := CASE WHEN s.last_checkin_date >= today - 1 THEN s.streak ELSE 0 END;
     day := least(n + 1, 6);
     RETURN jsonb_build_object('ok', true, 'claimed_today', claimed, 'streak', n, 'next_day', day,
-        'next_credits', CASE day WHEN 1 THEN 7 WHEN 2 THEN 7 WHEN 3 THEN 13 WHEN 4 THEN 13 WHEN 5 THEN 13 ELSE 20 END,
-        'rewards', jsonb_build_array(7,7,13,13,13,20));
+        'next_credits', 1,
+        'rewards', jsonb_build_array(1,1,1,1,1,1));
 END $$;
 REVOKE ALL ON FUNCTION public.read_checkin_status(UUID) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.read_checkin_status(UUID) TO service_role;

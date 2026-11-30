@@ -307,7 +307,7 @@ export const FAQ = [
   { q: 'How do credits work?',
     a: 'Every generation names its cost on the button before you press it. Credits debit at submit. If the job fails at any point the credits return to your balance automatically.' },
   { q: 'Do I get free credits when I sign up?',
-    a: 'Yes, 65 credits granted on sign-up. Each generation shows its credit price before you spend. No card required.' },
+    a: 'Yes, 50 credits granted on sign-up. Each generation shows its credit price before you spend. No card required.' },
   { q: 'What happens if a generation fails?',
     a: 'Automatic refund, ledger-backed. Provider safety rejects, provider timeouts and model errors all refund. Failed rows still show in your Library so you can retry.' },
   { q: 'Can I use the output commercially?',
