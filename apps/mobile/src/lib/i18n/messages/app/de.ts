@@ -440,6 +440,8 @@ export default {
   "bestCut.warning.language": "Sprache nicht unterstützt: Take-Auswahl und Untertitel sind für diese Clips deaktiviert.",
   "bestCut.missing": "Fehlende Skriptzeilen: {lines}",
   "bestCut.apply": "Besten Schnitt anwenden",
+  "bestCut.tapUndo": "Zum Zurückgehen auf Rückgängig tippen.",
+  "bestCut.alreadyClean": "Deine Aufnahme war bereits sauber, es musste nichts geschnitten werden.",
   "bestCut.noChange": "Kein sicherer Schnitt passt. Deine Timeline bleibt unverändert.",
   "bestCut.captionsOmitted": "Einige Untertitel wurden wegen der Sprache oder der Textebenen-Grenze ausgelassen.",
   "bestCut.stale": "Das Projekt wurde während der Vorbereitung geändert. Schließe Bester Schnitt und öffne es erneut.",

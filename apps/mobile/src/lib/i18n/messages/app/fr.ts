@@ -446,6 +446,8 @@ export default {
   "bestCut.warning.language": "Langue non prise en charge : sélection des prises et sous-titres désactivés pour ces clips.",
   "bestCut.missing": "Lignes du script manquantes : {lines}",
   "bestCut.apply": "Appliquer le montage",
+  "bestCut.tapUndo": "Touchez Annuler pour revenir en arrière.",
+  "bestCut.alreadyClean": "Votre enregistrement était déjà propre, rien n’était à couper.",
   "bestCut.noChange": "Aucun montage sûr ne convient. La timeline est inchangée.",
   "bestCut.captionsOmitted": "Certains sous-titres ont été omis à cause de la langue ou de la limite de calques de texte.",
   "bestCut.stale": "Le projet a changé pendant la préparation. Fermez et rouvrez Meilleur montage.",

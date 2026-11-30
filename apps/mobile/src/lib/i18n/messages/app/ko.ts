@@ -433,6 +433,8 @@ export default {
   "bestCut.warning.language": "지원하지 않는 언어: 해당 클립의 테이크 선택과 자막을 사용하지 않습니다.",
   "bestCut.missing": "없는 대본 줄: {lines}",
   "bestCut.apply": "최적 컷 적용",
+  "bestCut.tapUndo": "되돌리려면 실행 취소를 누르세요.",
+  "bestCut.alreadyClean": "녹화본이 이미 깔끔해서 자를 부분이 없었습니다.",
   "bestCut.noChange": "안전한 편집안을 만들 수 없습니다. 타임라인은 변경되지 않았습니다.",
   "bestCut.captionsOmitted": "언어 또는 텍스트 레이어 제한으로 일부 자막이 생략되었습니다.",
   "bestCut.stale": "컷 준비 중 프로젝트가 변경되었습니다. 최적 컷을 닫고 다시 열어주세요.",

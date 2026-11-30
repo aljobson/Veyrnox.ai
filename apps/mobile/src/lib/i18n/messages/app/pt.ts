@@ -444,6 +444,8 @@ export default {
   "bestCut.warning.language": "Idioma não suportado: seleção de tomadas e legendas desativadas nesses clipes.",
   "bestCut.missing": "Linhas do roteiro ausentes: {lines}",
   "bestCut.apply": "Aplicar melhor corte",
+  "bestCut.tapUndo": "Toque em Desfazer para voltar.",
+  "bestCut.alreadyClean": "Sua gravação já estava limpa, nada precisou ser cortado.",
   "bestCut.noChange": "Nenhum plano seguro cabe nestes clipes. A linha do tempo não foi alterada.",
   "bestCut.captionsOmitted": "Algumas legendas foram omitidas devido ao idioma ou ao limite de camadas de texto.",
   "bestCut.stale": "O projeto mudou durante a preparação. Feche e abra Melhor corte novamente.",

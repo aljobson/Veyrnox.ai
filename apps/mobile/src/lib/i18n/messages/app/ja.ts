@@ -433,6 +433,8 @@ export default {
   "bestCut.warning.language": "未対応の言語：該当クリップのテイク選択と字幕を無効にしました。",
   "bestCut.missing": "見つからない台本の行：{lines}",
   "bestCut.apply": "ベストカットを適用",
+  "bestCut.tapUndo": "元に戻すには「取り消す」をタップします。",
+  "bestCut.alreadyClean": "録画はすでに整っていたため、カットは不要でした。",
   "bestCut.noChange": "安全な編集案が作れませんでした。タイムラインは変更されていません。",
   "bestCut.captionsOmitted": "言語またはテキストレイヤー数の上限により一部の字幕を省略しました。",
   "bestCut.stale": "準備中にプロジェクトが変更されました。ベストカットを閉じて開き直してください。",

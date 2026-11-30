@@ -21,11 +21,12 @@ export function BestCutResult({ before, after, plan, api, uris, onOpen, onCreate
     const show = (next: 'before' | 'after' = 'after') => { onOpen(); setView(next); store.set(0); setOpen(true); };
     return <><View style={styles.applied}>
         <View style={styles.appliedIcon}><Icon name="check" size={20} tint={colors.accentInk} /></View>
-        <View style={styles.appliedCopy}><Text variant="bodyStrong">{t('editorParity.aiEditApplied')}</Text><Text variant="caption" tone="secondary">{t('editorParity.reviewEverySection')}</Text></View>
+        <View style={styles.appliedCopy}><Text variant="bodyStrong">{t('editorParity.aiEditApplied')}</Text><Text variant="caption" tone="secondary">{t('bestCut.tapUndo')}</Text><Text variant="caption" tone="secondary">{t('editorParity.reviewEverySection')}</Text></View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('editorParity.reviewAiEdit')} onPress={() => show('after')} style={styles.reviewButton}><Text variant="caption" tone="accent">{t('editorParity.review')}</Text></Pressable>
     </View>
     <View style={styles.actions}><Button variant="secondary" label={t('editorParity.createAnotherAiEdit')} onPress={() => onCreateAnother()} /><Button variant="tertiary" label={t('bestCut.before')} onPress={() => show('before')} /></View>
     <View style={{ gap: 8 }}>{plan?.warnings.map(w => <Text key={w}>{t(bestCutWarningKey(w))}</Text>)}
+        {plan && plan.removedPauses === 0 && plan.removedRetakes === 0 && plan.removedRepeats === 0 && plan.droppedClips === 0 ? <Text>{t('bestCut.alreadyClean')}</Text> : null}
         {captionsOmitted ? <Text>{t('bestCut.captionsOmitted')}</Text> : null}
         {refunded ? <Text>{t('bestCut.refunded', { n: refunded })}</Text> : null}</View>
     <Modal visible={open} onRequestClose={() => { setOpen(false); setPlaying(false); }} animationType="slide">

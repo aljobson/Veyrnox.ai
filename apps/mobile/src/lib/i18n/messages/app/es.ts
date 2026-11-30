@@ -446,6 +446,8 @@ export default {
   "bestCut.warning.language": "Idioma no compatible: se desactivaron la selección de tomas y los subtítulos en esos clips.",
   "bestCut.missing": "Líneas del guion que faltan: {lines}",
   "bestCut.apply": "Aplicar mejor corte",
+  "bestCut.tapUndo": "Toca Deshacer para volver atrás.",
+  "bestCut.alreadyClean": "Tu grabación ya estaba limpia, no hacía falta cortar nada.",
   "bestCut.noChange": "No hay un plan seguro para estos clips. La línea de tiempo no ha cambiado.",
   "bestCut.captionsOmitted": "Se omitieron algunos subtítulos por el idioma o el límite de capas de texto.",
   "bestCut.stale": "El proyecto cambió mientras se preparaba el corte. Cierra y vuelve a abrir Mejor corte.",

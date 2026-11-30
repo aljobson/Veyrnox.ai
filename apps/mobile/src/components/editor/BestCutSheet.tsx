@@ -281,6 +281,11 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
             </View>
         </View>
 
+        {/* Quick ideas: the editing styles, one tap, without opening More settings. */}
+        <View style={{ gap: 8 }}>
+            <Text variant="bodyStrong">{t('editorParity.editingStyle')}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{(['balanced', 'vlog', 'educational', 'punchy', 'steps'] as const).map(p => <Chip disabled={locked} key={p} label={t(`bestCut.${p}`)} selected={p === preset} onPress={() => { if (!locked) { setPreset(p); setResult(null); } }} />)}</ScrollView>
+        </View>
+
         <View style={styles.quickActions}>
             <DisclosureAction icon="listChecks" label={t('bestCut.script')} active={scriptOpen || !!script} onPress={() => setScriptOpen(value => !value)} />
             <DisclosureAction icon="chatText" label={t('bestCut.notes')} active={notesOpen || !!notes} onPress={() => setNotesOpen(value => !value)} />
@@ -293,7 +298,6 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
             <View style={styles.settingSwitch}><View style={styles.settingCopy}><Text variant="bodyStrong">{t('editorParity.musicVideo')}</Text><Text variant="caption" tone="secondary">{t('editorParity.musicVideoDescription')}</Text></View><Switch accessibilityLabel={t('editorParity.musicVideo')} disabled={locked} value={musicVideo} onValueChange={value => { setMusicVideo(value); setResult(null); }} /></View>
             <View style={styles.settingSwitch}><View style={styles.settingCopy}><Text variant="bodyStrong">{t('editorParity.multipleReels')}</Text><Text variant="caption" tone="secondary">{t('editorParity.multipleReelsDescription')}</Text></View><Switch accessibilityLabel={t('editorParity.multipleReels')} disabled={locked} value={multipleReels} onValueChange={value => { setMultipleReels(value); setResult(null); }} /></View>
             {multipleReels ? <><Text variant="bodyStrong">{t('editorParity.videosFromRecording')}</Text><View style={styles.optionRow}>{([2, 3, 4, 5] as const).map(value => <Chip disabled={locked} key={value} label={String(value)} selected={outputCount === value} onPress={() => { setOutputCount(value); setResult(null); }} />)}</View></> : null}
-            <Text variant="bodyStrong">{t('editorParity.editingStyle')}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{(['balanced', 'vlog', 'educational', 'punchy', 'steps'] as const).map(p => <Chip disabled={locked} key={p} label={t(`bestCut.${p}`)} selected={p === preset} onPress={() => { if (!locked) { setPreset(p); setResult(null); } }} />)}</ScrollView>
             <Text variant="bodyStrong">{t('editorParity.videoShape')}</Text><View style={styles.optionRow}>{(['source', '9:16', '16:9', '1:1', '4:5'] as const).map(value => <Chip disabled={locked} key={value} label={value === 'source' ? t('editorParity.original') : value} selected={shape === value} onPress={() => { setShape(value); setResult(null); }} />)}</View>
             <Text variant="bodyStrong">{t('editorParity.pausesBetweenCuts')}</Text><View style={styles.optionRow}>
                 <Chip disabled={locked} label={t('editorParity.snappy')} selected={preset === 'punchy'} onPress={() => { setPreset('punchy'); setResult(null); }} />

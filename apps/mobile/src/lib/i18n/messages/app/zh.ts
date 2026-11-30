@@ -433,6 +433,8 @@ export default {
   "bestCut.warning.language": "不支持该语言：已对这些片段关闭最佳片段选择和字幕。",
   "bestCut.missing": "缺少的脚本行：{lines}",
   "bestCut.apply": "应用最佳剪辑",
+  "bestCut.tapUndo": "点按“撤销”即可返回。",
+  "bestCut.alreadyClean": "你的录制本来就很干净，无需剪掉任何内容。",
   "bestCut.noChange": "无法生成符合限制的安全方案。时间线未更改。",
   "bestCut.captionsOmitted": "由于语言或文字图层数量限制，已省略部分字幕。",
   "bestCut.stale": "准备剪辑期间项目发生了变化。请关闭并重新打开最佳剪辑。",

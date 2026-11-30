@@ -54,7 +54,8 @@ test('rows show the latest saved version and sort by last saved', async () => {
     expect(lines.find(l => l.startsWith('Version 19'))).toBeTruthy();
     expect(lines.find(l => /^Version 2 /.test(l))).toBeTruthy();
     expect(lines.filter(l => /^Version 1 /.test(l)).length).toBe(1);
-    expect(root.container.queryAll(node => node.props.testID === 'editor-home-best-cut')).toHaveLength(0);
+    // The Best Cut card is back on the Editor home (2026-11-29 parity request; it had been removed with the music rebuild).
+    expect(root.container.queryAll(node => node.props.testID === 'editor-home-best-cut').length).toBeGreaterThan(0);
 });
 
 test('Batch AI Edit route opens the clean batch sheet after projects load', async () => {
