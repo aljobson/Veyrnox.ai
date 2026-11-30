@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { FAL_BILLING_URL, KIE_CREDIT_URL, OPENROUTER_CREDITS_URL } from '../scripts/lib/provider-balances.mjs';
+import { CRUN_BALANCE_URL, FAL_BILLING_URL, KIE_CREDIT_URL, OPENROUTER_CREDITS_URL } from '../scripts/lib/provider-balances.mjs';
 
 // The real script, start to finish, with the network replaced by
 // tests/fixtures/provider-balances-fetch.mjs.
 const script = fileURLToPath(new URL('../scripts/check-provider-balances.mjs', import.meta.url));
 const stub = new URL('./fixtures/provider-balances-fetch.mjs', import.meta.url).href;
 const KEYS = { FAL_BILLING_KEY: 'fal-test-key-1234', KIE_BALANCE_API_KEY: 'kie-test-key-1234', OPENROUTER_MANAGEMENT_KEY: 'or-test-key-1234' };
+KEYS.CRUN_BALANCE_API_KEY = 'crun-fake';
 
 const fine = {
+    [CRUN_BALANCE_URL]: { body: { code: 200, data: { balance: 8765 } } },
     [FAL_BILLING_URL]: { body: { username: 't', credits: { current_balance: 61.25, currency: 'USD' } } },
     [KIE_CREDIT_URL]: { body: { code: 200, msg: 'success', data: 12345 } },
     [OPENROUTER_CREDITS_URL]: { body: { data: { total_credits: 100, total_usage: 70 } } },
@@ -33,11 +35,12 @@ test('all above floor: exit 0, verdicts only, no key and no figure in the output
         '  ok         fal        above floor 20 USD',
         '  ok         kie        above floor 4000 credits',
         '  ok         openrouter above floor 10 USD',
+        '  ok         crun       above floor 4000 credits',
         '',
         'Every balance is above its floor.',
     ]);
     for (const key of Object.values(KEYS)) assert.ok(!out.all.includes(key), 'a key must never be printed');
-    for (const figure of ['61.25', '12345', '30']) assert.ok(!out.all.includes(figure), `figure ${figure} printed`);
+    for (const figure of ['61.25', '12345', '30', '8765']) assert.ok(!out.all.includes(figure), `figure ${figure} printed`);
 });
 
 test('--show-figures prints the balances for a run at the terminal', () => {
@@ -66,4 +69,17 @@ test('a missing key is unreadable, not skipped', () => {
     const out = run(fine, { env: { OPENROUTER_MANAGEMENT_KEY: '' } });
     assert.equal(out.status, 2, out.all);
     assert.match(out.stdout, /UNREADABLE openrouter could not read balance: no key in the environment/);
+});
+
+
+test('crun CLI: low, missing key and refusal are visible without secrets or vendor text', () => {
+    const low = run(fine, { env: { PROVIDER_BALANCE_FLOOR_CRUN_CREDITS: '8765' } });
+    assert.equal(low.status, 1, low.all);
+    assert.match(low.stdout, /LOW +crun +at or under floor 8765 credits/);
+    const missing = run(fine, { env: { CRUN_BALANCE_API_KEY: '' } });
+    assert.equal(missing.status, 2, missing.all);
+    assert.match(missing.stdout, /UNREADABLE crun +could not read balance: no key/);
+    const refused = run({ ...fine, [CRUN_BALANCE_URL]: { body: { code: 403, message: `vendor-private ${KEYS.CRUN_BALANCE_API_KEY}` } } });
+    assert.equal(refused.status, 2, refused.all);
+    assert.doesNotMatch(refused.all, /vendor-private|crun-fake/);
 });

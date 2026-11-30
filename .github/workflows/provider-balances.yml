@@ -2,7 +2,7 @@ name: provider-balances
 
 # Are the prepaid provider balances above their floors?
 #
-# fal.ai, kie.ai and OpenRouter are paid from balances the owner tops up by
+# fal.ai, kie.ai, OpenRouter and Crun are paid from balances the owner tops up by
 # hand. An empty one refuses every submit: the customer is refunded, so no
 # money is lost, but every model on that provider is down until someone
 # notices. Nothing in the app reads a balance, so this does, hourly, through
@@ -16,6 +16,7 @@ name: provider-balances
 #   FAL_BILLING_KEY            a fal key on the BILLING or READONLY preset
 #   KIE_BALANCE_API_KEY        a kie API key, made for this watch so it can be revoked alone
 #   OPENROUTER_MANAGEMENT_KEY  an OpenRouter Management key with an expiry set
+#   CRUN_BALANCE_API_KEY       a dedicated Crun key (can also spend; cap it in Crun)
 # Floors are repository variables with defaults in scripts/lib/provider-balances.mjs.
 #
 # The report names the verdict and the floor, never the balance: the repo,
@@ -55,6 +56,8 @@ jobs:
       - name: Read the balances
         id: check
         env:
+          CRUN_BALANCE_API_KEY: ${{ secrets.CRUN_BALANCE_API_KEY }}
+          PROVIDER_BALANCE_FLOOR_CRUN_CREDITS: ${{ vars.PROVIDER_BALANCE_FLOOR_CRUN_CREDITS }}
           FAL_BILLING_KEY: ${{ secrets.FAL_BILLING_KEY }}
           KIE_BALANCE_API_KEY: ${{ secrets.KIE_BALANCE_API_KEY }}
           OPENROUTER_MANAGEMENT_KEY: ${{ secrets.OPENROUTER_MANAGEMENT_KEY }}
@@ -105,6 +108,10 @@ jobs:
           EXIT: ${{ needs.check.outputs.exit }}
           REPORT: ${{ needs.check.outputs.report }}
         run: |
+          recovery=''
+          if printf '%s\n' "$REPORT" | grep -Eq '^[[:blank:]]*(LOW|UNREADABLE)[[:blank:]]+crun[[:blank:]]'; then
+            recovery='Crun: a top-up alone does not restore service after a real account refusal. Fix the cause, check the Crun policy row (provider_spend_provider_policy), follow docs/runbooks/crun-suno-music-activation.md section 5 to run resume_crun_account_admission with the current fence, and confirm admission reopened before closing the issue. The watch stays read-only.'
+          fi
           existing=$(gh issue list --label provider-balance --state open --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
             # An open issue alone notifies nobody after the first day: the fal balance sat LOW and unread for
@@ -119,7 +126,7 @@ jobs:
             fi
             days=$(node -p 'Math.max(1, Math.floor((Date.now() - Date.parse(process.argv[1])) / 86400000))' "$opened")
             if [ "$EXIT" = "1" ]; then state='still at or under its floor'; else state='still unreadable'; fi
-            printf 'Reminder: this issue has been open for %s day(s) and the latest hourly check is %s. When a balance reaches zero the provider refuses every submit and every model on it stops working. Top up or fix the key, then close this issue once a run is green.\n\n```\n%s\n```\n' "$days" "$state" "$REPORT" > reminder.md
+            printf 'Reminder: this issue has been open for %s day(s) and the latest hourly check is %s. When a balance reaches zero the provider refuses every submit and every model on it stops working. Top up or fix the key, then check the recovery instructions before closing once a run is green.\n\n%s\n\n```\n%s\n```\n' "$days" "$state" "$recovery" "$REPORT" > reminder.md
             gh issue comment "$existing" --body-file reminder.md
             echo "Reminded #$existing"
             exit 0
@@ -128,12 +135,12 @@ jobs:
             --description 'a prepaid provider balance is low or could not be read' 2>/dev/null || true
           if [ "$EXIT" = "1" ]; then
             title="Provider balance is LOW — $(date -u +%Y-%m-%d)"
-            lead='A prepaid provider balance is at or under its floor. When it reaches zero the provider refuses every submit: each customer is refunded, and every model on that provider is down until it is topped up.'
-            fix='Top up the provider named below in its billing dashboard. Then confirm the next hourly run is green and close this issue. To change a floor, set the repository variable named in docs/operations/provider-balances.md.'
+            lead='A prepaid provider balance is at or under its floor. When it reaches zero the provider refuses every submit: each customer is refunded, and every model on that provider is down until the cause is fixed and any paused admission is explicitly reopened.'
+            fix='Top up the provider named below in its billing dashboard. Then confirm the next hourly run is green and complete the recovery instructions below before closing this issue. To change a floor, set the repository variable named in docs/operations/provider-balances.md.'
           else
             title="Provider balance could not be read — $(date -u +%Y-%m-%d)"
             lead='The hourly check could not read a balance, which is not a pass: it may be low right now.'
             fix='Read the line below for the provider and the reason (a missing or expired key, a key without the billing permission, a provider outage). Fix the key in Actions secrets or run scripts/check-provider-balances.mjs by hand with the same key. A monitor that cannot answer is the same risk as a monitor that is red. Runbook: docs/operations/provider-balances.md.'
           fi
-          printf '%s\n\n%s\n\n```\n%s\n```\n' "$lead" "$fix" "$REPORT" > body.md
+          printf '%s\n\n%s\n\n%s\n\n```\n%s\n```\n' "$lead" "$fix" "$recovery" "$REPORT" > body.md
           gh issue create --title "$title" --label provider-balance --body-file body.md
