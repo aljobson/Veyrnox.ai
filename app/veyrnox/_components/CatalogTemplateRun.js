@@ -14,11 +14,18 @@ export function CatalogTemplateRun({ item, provider, runs, t }) {
   const [consent, setConsent] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [submitted, setSubmitted] = useState(null);
   const inFlight = useRef(false);
-  // A submission with no answer may have been accepted. Its key and uploads are kept beside the runs, so sending the
-  // same request again, even after closing the dialog, is a replay and not a second charge.
+  // A submission with no answer may have been accepted. Its key, uploads and form values are kept beside the runs, so
+  // sending the same request again, even after closing the dialog, is a replay and not a second charge.
   const attemptId = `attempt:${item.catalogId}`;
+  // The owner is read after a send, never before: a send can restore an expired session on its way out.
+  const ownAttempt = () => {
+    const attempt = runs.get(attemptId);
+    const user = getSession()?.user?.id;
+    return attempt && (!attempt.owner || !user || attempt.owner === user) ? attempt : null;
+  };
   const choice = item.prices?.find(entry => entry.resolution === resolution);
   const credits = choice?.credits ?? item.credits;
   const min = Number.isInteger(item.minInputCount) && item.minInputCount >= 0 ? item.minInputCount : item.inputCount || 1;
@@ -31,9 +38,11 @@ export function CatalogTemplateRun({ item, provider, runs, t }) {
   const openDialog = () => {
     const run = runs.get(item.catalogId);
     setSubmitted(run && run.owner === getSession()?.user?.id ? run : null);
+    const attempt = ownAttempt();
+    if (attempt?.unknown) { setFiles(attempt.files); setResolution(attempt.resolution); setUnconfirmed(true); }
     setOpen(true);
   };
-  const close = () => { if (!sending) { if (submitted && runs.get(item.catalogId)?.settled) runs.delete(item.catalogId); setOpen(false); setFiles([]); setConsent(false); setError(''); setSubmitted(null); } };
+  const close = () => { if (!sending) { if (submitted && runs.get(item.catalogId)?.settled) runs.delete(item.catalogId); setOpen(false); setFiles([]); setConsent(false); setError(''); setUnconfirmed(false); setSubmitted(null); } };
   const settled = useCallback(() => { const run = runs.get(item.catalogId); if (run) runs.set(item.catalogId, { ...run, settled: true }); }, [runs, item.catalogId]);
   const again = () => { runs.delete(item.catalogId); setSubmitted(null); setFiles([]); setConsent(false); };
   async function submit() {
@@ -41,12 +50,12 @@ export function CatalogTemplateRun({ item, provider, runs, t }) {
     inFlight.current = true;
     setSending(true); setError('');
     try {
-      const signature = JSON.stringify([getSession()?.user?.id, resolution, credits, files.map(file => [file.name, file.size, file.lastModified])]);
-      let attempt = runs.get(attemptId);
+      const signature = JSON.stringify([resolution, credits, files.map(file => [file.name, file.size, file.lastModified])]);
+      let attempt = ownAttempt();
       if (attempt?.signature !== signature) {
         const source_keys = [];
         for (const file of files) source_keys.push({ slot: 'image', key: await uploadSourceFile(file) });
-        attempt = { signature, key: makeIdempotencyKey(), source_keys };
+        attempt = { signature, key: makeIdempotencyKey(), source_keys, files, resolution };
         runs.set(attemptId, attempt);
       }
       const { source_keys } = attempt;
@@ -57,13 +66,21 @@ export function CatalogTemplateRun({ item, provider, runs, t }) {
       const run = { jobId: result.job_id, credits, owner: getSession()?.user?.id };
       runs.set(item.catalogId, run);
       runs.delete(attemptId);
-      setSubmitted(run); setFiles([]); setConsent(false);
+      setSubmitted(run); setFiles([]); setConsent(false); setUnconfirmed(false);
       // The site-wide watcher and progress bar read this, so a closed dialog still hears the outcome.
-      pushJobHistory({ idempotent: result.idempotent, job_id: result.job_id, model_id: 'catalog-template', credits, name: item.name });
+      // The key is local to this attempt, so a replay is a recovery: its completion still gets announced.
+      pushJobHistory({ idempotent: result.idempotent, recovering: result.idempotent, job_id: result.job_id, model_id: 'catalog-template', credits, name: item.name });
       notifyBalanceChanged();
     } catch (cause) {
-      // A clear refusal charged nothing: start fresh. No answer, or a server error, keeps the attempt.
-      if (cause?.status >= 400 && cause.status < 500 && ![401, 408, 409, 429].includes(cause.status)) runs.delete(attemptId);
+      // No answer, or a server error, leaves the outcome unknown. A later refusal does not settle it: the server can
+      // refuse a replay (spent uploads) for a job it already accepted. Only a first, clear refusal starts fresh.
+      const attempt = runs.get(attemptId);
+      if (attempt) {
+        const unknown = attempt.unknown || !cause?.status || cause.status >= 500 || cause.status === 408 || cause.status === 409;
+        if (!unknown && cause.status >= 400 && ![401, 429].includes(cause.status)) runs.delete(attemptId);
+        else runs.set(attemptId, { ...attempt, unknown, owner: getSession()?.user?.id || attempt.owner });
+        setUnconfirmed(unknown);
+      }
       setError(cause?.code === 'credit_confirmation_mismatch' ? t('app.templates.priceChanged') : t('app.templates.runFailed'));
     } finally { inFlight.current = false; setSending(false); }
   }
@@ -77,7 +94,8 @@ export function CatalogTemplateRun({ item, provider, runs, t }) {
           {max > 0 ? <><div className="mt-6 rounded-xl bg-vx-base p-4 text-sm leading-6"><p className="font-bold">{t('app.templates.imageOrderHelp')}</p>{guidance.map((line, index) => <p key={`${index}:${line}`} className="mt-1 text-vx-fg-muted">{line}</p>)}</div><label className="mt-6 block text-sm font-bold">{t('app.templates.chooseImages', { min, max })}<input type="file" multiple={max > 1} accept="image/jpeg,image/png,image/webp" onChange={event => setFiles(Array.from(event.target.files || []).slice(0, max))} className="mt-2 block min-h-11 w-full rounded-xl border border-vx-field bg-vx-base p-3 text-sm" /></label>
           <p className="mt-2 text-xs text-vx-fg-muted">{t('app.templates.imagesSelected', { count: files.length, max })}</p>
           <label className="mt-5 flex items-start gap-3 text-sm leading-6"><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} className="mt-1 h-5 w-5" /><span>{t('app.templates.rightsConsent')}</span></label></> : <p className="mt-6 text-sm text-vx-fg-body">{t('app.templates.noImagesRequired')}</p>}
-          {error && <p role="alert" className="mt-4 text-sm text-vx-danger">{error}</p>}
+          {unconfirmed ? <div role="alert" className="mt-4 text-sm"><p className="text-vx-danger">{t('public.jobs.resultUnconfirmed')}</p><a href="/app/library" className="mt-2 inline-flex min-h-11 items-center font-bold text-vx-accent underline">{t('app.templates.viewLibrary')}</a></div>
+            : error && <p role="alert" className="mt-4 text-sm text-vx-danger">{error}</p>}
           <button type="button" disabled={!ready} onClick={submit} className="vx-press mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink disabled:opacity-50">{sending ? t('app.templates.submitting') : t('app.templates.generateFor', { count: credits })}</button>
         </>}
       </section>

@@ -37,6 +37,7 @@ const { TemplateRunResult } = load('app/veyrnox/_components/TemplateRunResult.js
   '../_lib/createErrors.js': { failedJobCopy },
   '../_lib/studioStates.js': { jobStateUi },
   '../../lib/authClient.js': { getSession: () => ({ user: { id: signedIn } }), onSessionChange: () => () => {} },
+  '../_lib/gateway.js': { gatewayFetch: async () => ({}) },
   '../_lib/useStudioJobs.js': { useStudioJobs: () => ({ jobs, startJobs() {} }) },
   '../app/create/GeneratingProgress.js': { GeneratingProgress: () => React.createElement('i', { 'data-progress': true }) },
   './JobAssetPreview.js': { JobAssetPreview: () => React.createElement('i', { 'data-preview': true }) },
@@ -81,11 +82,12 @@ test('another account, or none, is not shown the run', () => {
 });
 
 // A hook runtime small enough to press the dialog's buttons without a DOM.
-function dialog(runs, answer = async (n) => ({ job_id: `job-${n}` })) {
+function dialog(runs, answer = async (n) => ({ job_id: `job-${n}` }), session = () => 'owner') {
   const slots = [];
   let cursor = 0;
   const posts = [], bodies = [];
   let keys = 0;
+  const history = [];
   const hooks = {
     useState(initial) { const i = cursor++; if (!(i in slots)) slots[i] = initial; return [slots[i], (next) => { slots[i] = typeof next === 'function' ? next(slots[i]) : next; }]; },
     useRef(initial) { const i = cursor++; if (!(i in slots)) slots[i] = { current: initial }; return slots[i]; },
@@ -93,9 +95,9 @@ function dialog(runs, answer = async (n) => ({ job_id: `job-${n}` })) {
   };
   const Modal = () => null, Result = () => null;
   const { CatalogTemplateRun } = load('app/veyrnox/_components/CatalogTemplateRun.js', hooks, {
-    '../../lib/authClient.js': { getSession: () => ({ user: { id: 'owner' } }) },
+    '../../lib/authClient.js': { getSession: () => (session() ? { user: { id: session() } } : null) },
     '../_lib/gateway.js': { gatewayFetch: async (path, options) => { posts.push(path); bodies.push(JSON.parse(options.body)); return answer(posts.length); }, makeIdempotencyKey: () => `key-${++keys}`, notifyBalanceChanged() {} },
-    '../_lib/jobHistory.js': { pushJobHistory() {} },
+    '../_lib/jobHistory.js': { pushJobHistory: (entry) => history.push(entry) },
     '../_lib/uploadSourceFile.js': { uploadSourceFile: async () => 'source' },
     './Modal.js': { Modal },
     './TemplateRunResult.js': { TemplateRunResult: Result },
@@ -109,7 +111,8 @@ function dialog(runs, answer = async (n) => ({ job_id: `job-${n}` })) {
   const render = () => { cursor = 0; return CatalogTemplateRun({ item, provider: 'kling', runs, t }); };
   const button = (label) => find(render(), (node) => node.type === 'button' && node.props.children === label);
   return {
-    posts, bodies, item,
+    posts, bodies, item, history,
+    unconfirmed: () => find(render(), (node) => node.props?.role === 'alert' && node.type === 'div') !== null,
     open: () => button(t('app.templates.useTemplate')).props.onClick(),
     generate: () => button(t('app.templates.generateFor', { count: 11 })),
     close: () => find(render(), (node) => node.type === Modal).props.onCancel(),
@@ -156,6 +159,48 @@ test('a submission with no answer is replayed with the same key after a close an
     await page.generate().props.onClick();
     assert.deepEqual(page.bodies.map((body) => body.idempotency_key), ['key-1', 'key-1']);
   }
+});
+
+test('a session restored by the send does not change the key', async () => {
+  let user = null;
+  const page = dialog(new Map(), async (n) => { user = 'owner'; return n === 1 ? refusal(undefined)() : { job_id: 'job-1', idempotent: true }; }, () => user);
+  page.open();
+  await page.generate().props.onClick();
+  await page.generate().props.onClick();
+  assert.deepEqual(page.bodies.map((body) => body.idempotency_key), ['key-1', 'key-1']);
+  assert.equal(page.history[0].recovering, true, 'a recovered run is still announced');
+});
+
+test('a refusal after an unanswered send keeps the key and says to check the Library', async () => {
+  const page = dialog(new Map(), async (n) => refusal(n === 1 ? undefined : 400)());
+  page.open();
+  for (let i = 0; i < 3; i++) await page.generate().props.onClick();
+  assert.deepEqual(page.bodies.map((body) => body.idempotency_key), ['key-1', 'key-1', 'key-1']);
+  assert.equal(page.unconfirmed(), true);
+  page.close();
+  page.open();
+  assert.equal(page.unconfirmed(), true, 'reopening still says the outcome is unknown');
+});
+
+// The refund reader on its own, with timers run by hand.
+test('a refund that posts after the failure is picked up, then the reads stop', async () => {
+  const timers = [], reads = [], state = [];
+  const hooks = { useState: (v) => [state[0] ?? v, (next) => { state[0] = next; }], useEffect: (fn) => { fn(); }, useCallback: (fn) => fn };
+  const realSet = globalThis.setTimeout;
+  const { useRefundSettlement } = load('app/veyrnox/_components/TemplateRunResult.js', hooks, {
+    'next/link': { __esModule: true, default: () => null }, '../../../components/I18nProvider.jsx': { useI18n: () => ({ t }) },
+    '../../lib/authClient.js': {}, '../_lib/gateway.js': { gatewayFetch: async () => { reads.push(1); return { refunded: reads.length === 2 }; } },
+    '../../../lib/i18n/translate.mjs': { tOr }, '../../../lib/i18n/createCopy.mjs': {}, '../_lib/createErrors.js': {}, '../_lib/studioStates.js': {},
+    '../_lib/useStudioJobs.js': {}, '../app/create/GeneratingProgress.js': {}, './JobAssetPreview.js': {},
+  });
+  globalThis.setTimeout = (fn) => { timers.push(fn); return timers.length; };
+  try {
+    useRefundSettlement('job-1', true);
+    await timers[0]();
+    await timers[1]();
+  } finally { globalThis.setTimeout = realSet; }
+  assert.equal(state[0], true);
+  assert.equal(timers.length, 2);
 });
 
 test('a clear refusal starts a fresh attempt', async () => {

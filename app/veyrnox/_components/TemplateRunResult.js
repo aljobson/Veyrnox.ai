@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { getSession, onSessionChange } from '../../lib/authClient.js';
+import { gatewayFetch } from '../_lib/gateway.js';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { failedCreationCopy } from '../../../lib/i18n/createCopy.mjs';
 import { failedJobCopy } from '../_lib/createErrors.js';
@@ -13,6 +14,30 @@ import { JobAssetPreview } from './JobAssetPreview.js';
 
 const secondary = 'vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-5 text-sm font-bold hover:border-vx-accent';
 
+// A job can read as failed before its refund is on the ledger, and the job poll stops at failed. These few reads pick
+// the refund up so the dialog stops saying it is still on the way.
+const REFUND_WAITS_MS = [2000, 4000, 8000, 15000, 30000, 60000];
+export function useRefundSettlement(jobId, pending) {
+  const [refunded, setRefunded] = useState(false);
+  useEffect(() => {
+    if (!pending) return undefined;
+    let live = true, timer = null, tries = 0;
+    const next = () => {
+      if (tries >= REFUND_WAITS_MS.length) return;
+      timer = setTimeout(async () => {
+        try {
+          const job = await gatewayFetch(`/jobs/${encodeURIComponent(jobId)}`);
+          if (live && job?.refunded === true) { setRefunded(true); return; }
+        } catch { /* The next read tries again; the copy stays "on their way back". */ }
+        if (live) next();
+      }, REFUND_WAITS_MS[tries++]);
+    };
+    next();
+    return () => { live = false; clearTimeout(timer); };
+  }, [jobId, pending]);
+  return refunded;
+}
+
 // One accepted template run, shown where it was started. It is mounted only while the dialog is open, so closing
 // stops the polling here; the job itself carries on, and nothing on this path submits or charges.
 function RunJob({ jobId, credits, onSettled, onAgain, onUnreachable }) {
@@ -20,7 +45,9 @@ function RunJob({ jobId, credits, onSettled, onAgain, onUnreachable }) {
   const { jobs, startJobs } = useStudioJobs({ onUnreachable });
   const [ratio, setRatio] = useState(9 / 16);
   useEffect(() => { startJobs({ job_id: jobId, state: 'queued', credits, model_id: 'catalog-template' }); }, [jobId, credits, startJobs]);
-  const job = jobs[0] || { job_id: jobId, state: 'queued' };
+  const read = jobs[0] || { job_id: jobId, state: 'queued' };
+  const refunded = useRefundSettlement(jobId, read.state === 'failed' && read.refunded !== true);
+  const job = refunded ? { ...read, refunded: true } : read;
   const failed = job.state === 'failed';
   const done = job.state === 'succeeded';
   useEffect(() => { if (failed || done) onSettled(); }, [failed, done, onSettled]);
