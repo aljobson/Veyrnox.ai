@@ -1,3 +1,4 @@
+import { musicRuntimeFlag } from '../../../../../../lib/musicRuntime.js';
 import { retryAfterSeconds } from '../../../../../../lib/rateLimitHeaders.js';
 import { rpc, envConfig } from '../../../../../../packages/db/supabase-client.js';
 import {
@@ -52,6 +53,8 @@ export async function GET(request, { params }) {
         if (!result?.ok) return reply({ error: 'not_found' }, 404);
         const lyrics = musicLyricsEnabled()
             ? await rpc('music_get_song_lyrics', { p_auth_id: authId, p_song_id: id }, cfg).catch(() => null) : null;
+        const secondTake = musicRuntimeFlag('secondTake')
+            ? await rpc('get_music_second_take', { p_auth_id: authId, p_song_id: id }, cfg).catch(() => null) : null;
         const actions = Array.isArray(result.song?.actions) ? result.song.actions : [];
         const version = result.song?.current_version || {};
         // The current asset is authoritative. A provider or historical operation
@@ -70,6 +73,9 @@ export async function GET(request, { params }) {
             ? [...actions, 'share_link', 'download_mp3'] : actions;
         return reply({
             ...result.song,
+            ...(secondTake?.ok === true ? { second_take: {
+                audio_url: `/api/v1/music/songs/${id}/takes/second`, duration_seconds: secondTake.duration_seconds,
+            } } : {}),
             // The lyrics the song was made from (0535); a failed read leaves them out.
             ...(lyrics?.ok && publicLyrics(lyrics.lyrics) ? { lyrics: publicLyrics(lyrics.lyrics) } : {}),
             actions: [...new Set([
