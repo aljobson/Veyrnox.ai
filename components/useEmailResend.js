@@ -45,7 +45,7 @@ export function useEmailResend({ busy, runningRef, setBusy, captcha, captchaRequ
         current.count += 1; setCount(current.count);
         try {
             if (current.flow === 'magic') await resendMagicLink(current.email, captcha, redirectTo());
-            else await resendSignupEmail(current.email, captcha);
+            else await resendSignupEmail(current.email, captcha, redirectTo());
             if (attempt.current !== current) return;
             cooldown(); setNotice({ kind: 'success', text: t('authGate.emailResent') });
         } catch (error) {

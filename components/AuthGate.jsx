@@ -268,7 +268,7 @@ export default function AuthGate() {
         setBusy(true);
         try {
             if (mode === "sign_up") {
-                const { session, needsConfirmation } = await signUp(email, password, captcha);
+                const { session, needsConfirmation } = await signUp(email, password, captcha, authCallbackUrl(returnTo.current, window.location.origin));
                 if (version !== dialogVersion.current) return;
                 if (needsConfirmation) {
                     setPassword("");

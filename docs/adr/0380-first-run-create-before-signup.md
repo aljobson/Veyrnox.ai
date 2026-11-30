@@ -50,7 +50,8 @@ stored goals but are no longer first-run choices.
 - Stored on the device (`localStorage` on web, app storage on mobile) so a new tab or a cold start can read it.
   Never in a URL, a log or an analytics event.
 - Expires after 24 hours. Read once by the first account that signs in, then deleted. Deleted on sign-out.
-- It replaces that account's saved draft (ADR-0340) for this arrival, because pressing Generate is the newer intent.
+- If neither this tab nor the account has a meaningful draft, apply the handover. Otherwise ask which to keep before writing anything; closing the choice keeps the saved draft (tab first). Matching words and model in every existing copy restore the existing draft without asking.
+- An unread account draft is never overwritten: keep the handover waiting and offer a reload. Only the route's 404 `not_found` means sync is switched off.
 - The return path goes through `safeAuthReturnPath`. The prompt is checked against the existing length limit on read.
 
 A person using the same browser before the handover is read could receive the text. This is accepted for a prompt
@@ -78,6 +79,14 @@ turned on and compare after. Reading production for it needs the owner's word.
 - First-run personalisation gets weaker for new accounts.
 - Guest browsing adds anonymous page traffic; it adds no provider spend.
 - Tests that pin today's first run and navigation change with each phase (`docs/design/first-run-plan.md`).
+
+## Amendment — 2026-11-29: protect drafts (owner's decision)
+
+The owner chose “Protect drafts”. A signed-out prompt never replaces an existing draft without asking, on web and
+mobile. This supersedes the rule that the handover replaces the account's saved draft because Generate is newer.
+The 24-hour expiry and the one-account and sign-out rules are unchanged. The web behaviour is built in the phase 2
+change (pull request 2783), not in the handover change alone, which writes no handover.
+Until the dialog ships, the handover is applied only when there is no tab or account draft and the account read succeeded; otherwise it waits.
 
 ## Not decided here
 
