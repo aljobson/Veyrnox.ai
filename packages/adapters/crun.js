@@ -219,8 +219,18 @@ function buildSunoRequest(inputs) {
     }
     if (inputs.duration !== undefined && (!Number.isInteger(inputs.duration) || inputs.duration < 1 || inputs.duration > 360)) return { ok: false, error: 'inputs_invalid:duration' };
     if (inputs.variety !== undefined && (!Number.isInteger(inputs.variety) || inputs.variety < 0 || inputs.variety > 4)) return { ok: false, error: 'inputs_invalid:variety' };
+    let requestTitle = title.value;
+    if (!requestTitle?.trim()) {
+        const firstTag = tags.value.split(/[,\r\n]/).find((segment) => segment.trim())?.trim() || '';
+        requestTitle = '';
+        for (const point of firstTag) {
+            if (requestTitle.length + point.length > 80) break;
+            requestTitle += point;
+        }
+        requestTitle = requestTitle.trim() || 'Untitled';
+    }
     const input = { mode, instrumental, model: version, tags: tags.value };
-    for (const [field, value] of [['title', title.value], ['lyrics', lyrics.value], ['negative_tags', negative.value],
+    for (const [field, value] of [['title', requestTitle], ['lyrics', lyrics.value], ['negative_tags', negative.value],
         ['vocal_gender', inputs.vocal_gender], ['style_weight', inputs.style_weight], ['weirdness_constraint', inputs.weirdness_constraint],
         ['duration', inputs.duration], ['variety', inputs.variety]]) if (value !== undefined) input[field] = value;
     return { ok: true, body: { model: SUNO_MODEL, input } };

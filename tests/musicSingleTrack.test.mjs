@@ -52,7 +52,7 @@ test('generation responses keep one-track labels while preserving historical A/B
 });
 
 test('the verified Suno duration boundary is 1 through 360 seconds', () => {
-  assert.deepEqual(CRUN_SUNO_LIMITS.duration_seconds, { min: 1, max: 360, default: 60, custom_only: true });
+  assert.deepEqual(CRUN_SUNO_LIMITS.duration_seconds, { min: 1, max: 360, default: 180, custom_only: true });
   const base = {
     mode: 'custom', provider_contract: 'crun-suno-v1',
     draft_id: '92ed2d0d-8276-4fbb-9c4f-39f401a3158b', draft_revision: 1,
