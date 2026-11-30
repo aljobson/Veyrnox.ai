@@ -144,9 +144,10 @@ export function mockMusicRemix(req, res, url, body, state) {
         return true;
     }
     const generationMatch = path.match(/^\/api\/v1\/music\/generations\/([0-9a-f-]+)$/i);
-    if (generationMatch && req.method === 'GET') {
-        const generation = state.musicRemixGenerations.get(generationMatch[1]);
-        send(res, generation ? 200 : 404, generation ?? { error: 'not_found' });
+    // Only remix ids are answered here: a Create generation's status belongs to the main server.
+    const remixGeneration = generationMatch && req.method === 'GET' && state.musicRemixGenerations.get(generationMatch[1]);
+    if (remixGeneration) {
+        send(res, 200, remixGeneration);
         return true;
     }
     return false;
