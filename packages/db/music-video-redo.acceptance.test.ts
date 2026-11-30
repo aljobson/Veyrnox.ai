@@ -169,11 +169,13 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     const q = ok(await redoQuote(f, [2, 1], { '1': 'new shot', look: 'red' }));
     assert.deepEqual(await one('SELECT look,shot_prompts,redo_ordinals FROM public.music_video_quotes WHERE id=$1', [q.quote_id]), { look: 'red', shot_prompts: ['new shot', 'shot 1'], redo_ordinals: [1, 2] });
   });
-  it('whitespace-only text stays buyable, in normal and redo quotes', async () => {
+  it('whitespace-only text is refused at submit and charges nothing, in normal and redo quotes', async () => {
     const f = await settled();
-    const normal = ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, 9, '9:16', ' ', JSON.stringify([' ', 'shot 2'])]));
-    ok(await submit(f, normal));
-    ok(await submit(f, ok(await redoQuote(f, [1], { '1': ' ', look: ' ' }))));
+    const normal = async (look: string, first: string) => ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, 9, '9:16', look, JSON.stringify([first, 'shot 2'])]));
+    for (const blank of [' ', '\n', ' \n ']) {
+      await refused(f, await normal('blue', blank), 'PROMPT_REQUIRED'); await refused(f, await normal(blank, 'shot 1'), 'LOOK_REQUIRED');
+      await refused(f, ok(await redoQuote(f, [1], { '1': blank })), 'PROMPT_REQUIRED'); await refused(f, ok(await redoQuote(f, [1], { look: blank })), 'LOOK_REQUIRED');
+    }
   });
   it('every unusable shot is required and reused shots are checked again before charging', async () => {
     const f = await settled(), q = ok(await redoQuote(f)), id = f.shot_job_ids[0];
@@ -213,7 +215,8 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     assert.equal((await redoQuote(f, [1], { look: 'new' })).code, 'PROMPT_REQUIRED');
     ok(await redoQuote(f, [1], { look: 'new', '1': 'replacement' }));
     // A stored descendant can reuse its already bought, now text-scrubbed shot.
-    ok(await redoQuote(r, [], { look: 'new' }));
+    const scrubbed = ok(await redoQuote(r, [], { look: 'new' }));
+    await c.query('SAVEPOINT scrubbed'); ok(await submit(r, scrubbed)); await c.query('ROLLBACK TO scrubbed');
     // The same text checks apply to an otherwise valid unused normal quote.
     const normal = ok(await normalQuote(f));
     for (const [column, value, code] of [['shot_prompts', '["","shot 1"]', 'PROMPT_REQUIRED'], ['look', '', 'LOOK_REQUIRED']]) {

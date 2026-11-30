@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMusicCustomDraft } from '../music/useMusicCustomDraft';
 import { useMusicServerState } from '../music/useMusicServerState';
 import {
-  isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomReady,
+  isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomReady,
   sunoControlsForModel, sunoLimit, sunoSimpleQuoteRequest,
 } from '../music/musicSunoForm';
 
@@ -102,7 +102,7 @@ export function useChatMusicGeneration({ active, prompt }) {
   const activeGenerationCount = generations.filter((item) => !['succeeded', 'partial', 'failed', 'refunded'].includes(item.state)).length;
   const hasSharedSlot = activeGenerationCount < concurrencyLimit;
   let blockReason = '';
-  if (customMode && (!customModel || customModel.available === false)) blockReason = 'plan_required';
+  if (customMode && sunoCustomBlockReason(customModel)) blockReason = sunoCustomBlockReason(customModel);
   else if (!hasSharedSlot) blockReason = 'concurrency_limit';
   else if (customMode && !String(custom.draft.styles || '').trim()) blockReason = 'style_required';
   else if (customMode && !effectiveControls.instrumental && !String(custom.draft.lyrics || '').trim()) blockReason = 'lyrics_required';

@@ -262,3 +262,46 @@ lock isolation, erasure, privileges and reconciliation on real Postgres.
 Two limits of redo are deliberate. Deleting a shot blanks its prompt and the look
 only in quotes that carry that shot's text: a redo that replaced the text keeps
 its own look. A redo that buys no shot still needs the shot model to be on sale.
+
+## Amendment: API, text screening and one notification (2026-11-30)
+
+Slice 5 adds seven routes under `/api/v1/music/videos` and `0644_music_video_api.sql`. No UI, configuration or
+activation. `musicVideo` in `APP_RUNTIME_FLAGS` gates song, quote, redo quote and submit with 404
+`music_video_unavailable` before the body is read. List, detail and cancel stay open, so paid work is always
+reachable, and the shot and join cron work is not tied to the flag.
+
+**The look reaches the supplier.** It was stored but never sent. `music_video_submit` now sends the look, a line
+break and the shot text (at most 1,001 characters) in the job and in the frozen dispatch payload. The request
+builder sets no shorter limit; the supplier's own limit has not been tried.
+
+**Screening.** OpenAI's moderation endpoint receives the look, each shot text and each composed prompt as separate
+strings in one request before the quote exists. It fails closed, refuses any flagged input naming only the field,
+and logs only the outcome and the field. A redo screens the look and every redone text, kept or new; kept text is
+read by the server and never sent back. Stored text can only be blanked between screening and quoting, and blank
+text cannot be bought. Only `lib/musicVideoApi.js` names the quote RPCs, and a test holds it to that. Submit takes a
+quote id and no text, so it cannot buy text that was not screened.
+
+**Length.** The server measures the stored song: an MP3 frame by frame (25 MiB at most), a WAV from its header and
+verified object size. Other types are refused. A failed transfer is 503. A redo reuses the measured length.
+
+**Admission.** After the replay branch and before any debit, submit refuses an account with AI disabled, and applies
+the lower of ten, the account limit and the global limit to the purchased shots and the join. A press the limit can
+never hold is 403 `generation_limit_too_low`. The `generation` runtime switch stops a new press (`feature_paused`),
+never a replay. Whitespace-only text cannot be bought. `check_generation_rate_limit` is not
+called, because it would refuse a paid replay. Song and quote routes take one slot of the upload window (0116) first.
+
+**Unknown acceptance.** A thrown, empty or malformed submit answer is 503 `music_video_acceptance_unknown`: repeat
+the same key and body. List and detail return the key, so a committed press can be found with the flag off.
+
+**Receipt.** Lines come from the ledger, in SQL. A reused shot costs the redo nothing and has no line in it.
+`refunded_credits` is the ledger refund: the part an ended subscription cycle paid for is expired again in the same
+call (ADR-0064), so it may not be spendable.
+
+**Notification.** The join speaks for the video, once: shots never notify, a refunded join sends one failure, a
+cancelled request sends nothing. A join's two hour window starts with its render. A failure says "Open Veyrnox to see
+what was refunded", because stored shots stay charged.
+
+Known limits. Every shot of one video starts with the look, so Library labels of its shots look alike; Library and
+Your Wins list each shot as a creation. Deleting one shot does not remove the look from its sibling jobs.
+
+**Still the owner's, and it blocks switching on:** the privacy page wording for sending prompt text to OpenAI.
