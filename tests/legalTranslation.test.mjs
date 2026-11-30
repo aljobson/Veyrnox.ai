@@ -70,6 +70,11 @@ for (const document of LEGAL_DOCUMENTS) {
       assert.match(data.messages[grantKey], /65 (?:free )?credits/);
       data = {...data,messages:{...data.messages,[grantKey]:data.messages[grantKey].replace('65','10')}};
     }
+    // ADR-0386 also raises the monthly referral reward cap stated in the terms.
+    if (document === 'terms') {
+      assert.match(data.messages.b014, /13,400 credits per calendar month/);
+      data = {...data,messages:{...data.messages,b014:data.messages.b014.replace('13,400','2,000')}};
+    }
     const omitAdditions = blocks => blocks.filter(block => !amendment.keys.includes(block.key))
       .map(block => block.children ? { ...block, children: omitAdditions(block.children) } : block);
     const f = fixture('en', `/legal/${document}`, { moduleMocks: {

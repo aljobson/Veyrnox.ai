@@ -5,12 +5,15 @@ BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 -- Serialize against every balance/debit/settlement writer before inspecting work.
--- Take the strongest required locks up front; no later lock upgrades behind live debits.
-LOCK TABLE public.users, public.credit_balances, public.jobs, public.ledger_entries,
+-- Take the strongest required locks up front, in the order live paths take their rows (a top-up locks its row before
+-- the balance; a debit locks the balance before the user), so there is no later lock upgrade. A deadlock or busy
+-- moment aborts this whole transaction or the one live request; apply at a quiet time.
+LOCK TABLE public.top_ups IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE public.credit_balances, public.users, public.jobs, public.ledger_entries,
  public.credit_subscriptions, public.music_generation_requests, public.referrals,
  public.referral_rewards, public.model_routes IN EXCLUSIVE MODE;
 LOCK TABLE public.model_catalog, public.credit_packs, public.credit_subscription_plans,
- public.top_ups, public.music_target_stem_quotes, public.music_target_stem_requests,
+ public.music_target_stem_quotes, public.music_target_stem_requests,
  public.music_track_add_quotes, public.music_track_add_requests IN ACCESS EXCLUSIVE MODE;
 CREATE TEMP TABLE reprice_0637_state(first_run BOOLEAN NOT NULL) ON COMMIT DROP;
 DO $$

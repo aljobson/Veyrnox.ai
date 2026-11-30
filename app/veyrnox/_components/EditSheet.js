@@ -217,7 +217,7 @@ export function EditSheet({ clips, audios, credits5s: initialCredits5s, onClose,
           if (!response.ok) throw new Error();
           const data = await response.json();
           setRefreshedCredits(data.models?.find(model => model.id === 'clip-edit')?.credits ?? null);
-        } catch { /* Keep admission disabled until a fresh catalog can be read. */ }
+        } catch { setRefreshedCredits(undefined); /* Unread: keep the old price usable; the server refuses it again if stale. */ }
       }
       setError(e instanceof GatewayError ? e.code : INTERNAL_ERROR);
       setBusy(false);

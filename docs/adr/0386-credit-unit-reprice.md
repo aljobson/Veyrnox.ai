@@ -282,6 +282,12 @@ read the catalog override. The recorded-cost `editor-server-render.credits_5s` b
 The supplier spend reservation for a server render stays at ten $0.01 units ($0.10), as before the switch, instead of following the retail credit unit. The landing film is re-rendered in this release with the new figures. Legal free-credit copy changes its revision date; this is an
 increased future grant, not a new purchase-consent contract.
 
+## Running the switch
+
+Apply at a quiet time. The migration locks first and aborts cleanly after five seconds if it cannot; a live request
+that collides with it can fail and be retried. For up to five minutes after the apply the public price list can still
+show old prices (server cache); a send priced from it is refused as `price_changed` and charges nothing.
+
 ## Accepted risks and rollback
 
 Pre-switch purchase snapshots remain unchanged. Pending and future referral rewards

@@ -86,7 +86,7 @@ export function useCatalog(retry = 0) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (retry || refresh) setState(s => ({ ...s, live: false, loading: true }));
+      if (retry || refresh) setState(s => ({ ...s, wasLive: s.live || s.wasLive, live: false, loading: true }));
       try {
         // Default caching on purpose: /api/catalog serves
         // `public, max-age=60, s-maxage=300`. `no-store` threw that away and
@@ -97,7 +97,7 @@ export function useCatalog(retry = 0) {
         if (!Array.isArray(data?.models) || !data.models.length) throw new Error('empty');
         if (!cancelled) setState({ models: fromApi(data.models), live: true, loading: false });
       } catch {
-        if (!cancelled) setState((s) => ({ ...s, loading: false }));
+        if (!cancelled) setState((s) => ({ ...s, live: s.live || Boolean(s.wasLive), loading: false }));
       }
     })();
     return () => { cancelled = true; };

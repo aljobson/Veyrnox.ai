@@ -1291,3 +1291,10 @@ test('an ambiguous free admission with a ceiling reports admission_unknown, neve
         assert.equal(f.streamCalls.length,0);
     }
 });
+
+test('an ambiguous free admission still debits when the paid price fits the ceiling', async () => {
+    const f = fakes({ model: FREE_MODEL, replies: { submit_free_job: null } });
+    const res = await run(f, { env: flagOn, body: body({ max_charge_credits: 100 }) });
+    assert.equal(res.status, 200);
+    assert.equal(called(f, 'ledger_debit').length, 1);
+});
