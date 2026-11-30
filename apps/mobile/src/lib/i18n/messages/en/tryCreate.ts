@@ -1,0 +1,21 @@
+// English strings for the signed-out Create screen and its sign-up step (ADR-0380).
+export default {
+    'tryCreate.open': 'Try Create',
+    'tryCreate.title': 'Create',
+    'tryCreate.kind.image': 'Image',
+    'tryCreate.kind.video': 'Video',
+    'tryCreate.generate': 'Generate',
+    'tryCreate.next': 'You sign up next. Nothing is sent or charged until you press Generate again.',
+    'tryCreate.error': 'Could not load the price. Check your connection and try again.',
+    'tryCreate.retry': 'Try again',
+    'tryCreate.unavailable': 'No model is available for this right now.',
+    'tryCreate.saveFailed': 'Could not keep your words on this phone. Try again.',
+    'tryCreate.signUpTitle': 'Sign up to generate',
+    'tryCreate.signUpBody': 'Your words stay on this phone and come back after you sign in.',
+    "tryCreate.draftChoiceTitle": "Which draft do you want to keep?",
+    "tryCreate.draftChoiceBody": "Saved words: “{saved}”\n\nNew words: “{fresh}”\n\nChoose which draft to keep. The other will be deleted.",
+    "tryCreate.keepSaved": "Keep saved",
+    "tryCreate.useNew": "Use new",
+    "tryCreate.draftUnreadableTitle": "Could not check your saved draft",
+    "tryCreate.draftUnreadableBody": "Nothing was changed. Your new words are kept on this phone for 24 hours from when you saved them. We’ll check again next time you open the app.",
+} as const;
