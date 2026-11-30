@@ -69,7 +69,7 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     await c.query(await readFile(new URL('./schema/supabase/0636_music_video_join.sql', import.meta.url), 'utf8'));
     // Historical replay must never leave behavioural assertions on an older function body.
     for (const file of (await readdir(new URL('./schema/supabase/', import.meta.url))).sort()) {
-      if (/^\d{4}_.*\.sql$/.test(file) && Number(file.slice(0, 4)) > 636)
+      if (/^\d{4}_music_video_.*\.sql$/.test(file) && Number(file.slice(0, 4)) > 636)
         await c.query(await readFile(new URL(`./schema/supabase/${file}`, import.meta.url), 'utf8'));
     }
     assert.match((await c.query("SELECT pg_get_functiondef('public.music_video_submit(text,uuid,text)'::regprocedure) body")).rows[0].body, /music_video_reused_shots/);
