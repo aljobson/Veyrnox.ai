@@ -50,11 +50,20 @@ try {
     }
     const opus = current.find(r => r.id === 'chat-claude-opus-5.5');
     assert.deepEqual([opus.credits_5s,opus.tc,opus.wc,opus.ic,opus.lc],[41,28,13,32,9]);
-    await historicalCreditFloor(c, { chat: true });
     // The replay as it stands (0553 applied last): the owner's rule that no model costs 1 credit a reply holds for every chat row.
     const replayed = await q(`SELECT id, credits_5s FROM public.model_catalog WHERE provider = 'openrouter-chat' AND id LIKE 'chat-%'`);
     assert.equal(replayed.length, 10, 'the ten chat rows');
     assert.deepEqual(replayed.filter((r) => r.credits_5s < 2), [], 'no chat row is left at 1 credit a reply (0553)');
+    // Base price per row as 0519 plus 0553 leave it, which is where this replay started before 0637.
+    const base = (id) => (id === 'chat-claude-opus-5.5' ? 8 : WAS[id][0] === 1 && RATE[id] ? 2 : WAS[id][0]);
+    await historicalCreditFloor(c, { chat: true });
+    // 0519 does not write the Web search, Images or long-text Credits, so restore the pre-0637 prices before replaying it.
+    for (const [id, [, think, web, images, long]] of Object.entries(WAS).filter(([id]) => RATE[id])) {
+        const restored = await c.query(`UPDATE public.model_catalog SET credits_5s=$2, chat_thinking_extra_credits=$3,
+            chat_web_extra_credits=$4, chat_images_extra_credits=$5, chat_long_text_extra_credits=$6 WHERE id=$1`,
+        [id, base(id), id === 'chat-claude-opus-5.5' ? 6 : think, web, images, long]);
+        assert.equal(restored.rowCount, 1, id);
+    }
     const sql = await readFile(new URL('../packages/db/schema/supabase/0519_chat_prices_50_percent_margin.sql', import.meta.url), 'utf8');
     await c.query(sql); await c.query(sql); // safe to apply twice
     // 0553 (every 1-credit chat model is now 2) runs after 0519 in a full replay; 0519 above re-set luna and DeepSeek to 1.
@@ -75,7 +84,6 @@ try {
     covers(editor.credits_5s, editor.base, 9000 * 0.825e-6 + 4096 * 4.125e-6, 'editor AI edit');
 
     // No price went down, only Opus went up (base 7 -> 8, Thinking 5 -> 6), and the base price of every 1-credit chat row is now 2 (0553).
-    const base = (id) => (id === 'chat-claude-opus-5.5' ? 8 : WAS[id][0] === 1 && RATE[id] ? 2 : WAS[id][0]);
     const credits = (r) => [r.credits_5s, r.tc, r.wc, r.ic, r.lc];
     for (const r of rows) {
         const was = WAS[r.id];

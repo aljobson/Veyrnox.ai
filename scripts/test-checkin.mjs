@@ -38,8 +38,9 @@ try {
     await q('BEGIN');
     await q("SET LOCAL timezone='Pacific/Honolulu'"); // dates must still be UTC
     const migration = await readFile(new URL('../packages/db/schema/supabase/0368_daily_checkin.sql', import.meta.url), 'utf8');
-    await q(migration); await q(migration);
-    const rewards = [1, 1, 2, 2, 2, 3, 3];
+    // 0368 replays twice, then rolls back so the checks below run the current (0637) definitions and rewards.
+    await q('SAVEPOINT replay'); await q(migration); await q(migration); await q('ROLLBACK TO SAVEPOINT replay');
+    const rewards = [7, 7, 13, 13, 13, 20, 20];
     for (let n = 1; n <= 7; n++) {
         const u = await user();
         if (n > 1) await seed(u, n - 1, 1);
@@ -84,16 +85,16 @@ try {
     assert.deepEqual(await q('SELECT * FROM public.ledger_entries WHERE user_id=$1', [unconfirmed.id]), []);
     await q('UPDATE auth.users SET email_confirmed_at=now() WHERE id=$1', [unconfirmed.auth]);
     const confirmedBalance = await balance(unconfirmed);
-    assert.equal((await claim(unconfirmed)).credits, 1);
-    assert.equal(await balance(unconfirmed), confirmedBalance + 1);
+    assert.equal((await claim(unconfirmed)).credits, 7);
+    assert.equal(await balance(unconfirmed), confirmedBalance + 7);
     const frozen = await user();
     await q("SELECT public.freeze_account($1,'checkin acceptance',NULL)", [frozen.id]);
     const held = await user();
     await q("UPDATE public.users SET hold_until=now()+interval '1 day' WHERE id=$1", [held.id]);
     const heldBefore = await balance(held);
     assert.equal((await status(held)).ok, true, 'strike holds leave credits unaffected');
-    assert.equal((await claim(held)).credits, 1);
-    assert.equal(await balance(held), heldBefore + 1);
+    assert.equal((await claim(held)).credits, 7);
+    assert.equal(await balance(held), heldBefore + 7);
     assert.equal((await claim(held)).already_claimed, true);
     const assetHeld = await user();
     const heldJob = await one(`INSERT INTO public.jobs(user_id,idempotency_key,model_id,credits,state,inputs)

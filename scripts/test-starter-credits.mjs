@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 
 const S = 2000; // starter-monthly credits
+const G = 65; // starter (signup) credits
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
 const c = new pg.Client({ connectionString: url });
@@ -108,16 +109,16 @@ try {
     await q('UPDATE auth.users SET email_confirmed_at = now() WHERE id = $1', [m.auth]);
     assert.deepEqual(await buckets(m), [0, 0, 0], 'confirmation grants nothing either');
 
-    // ── First paid invoice grants the plan and the 10 starter credits, once. ──
+    // ── First paid invoice grants the plan and the 65 starter credits, once. ──
     const s1 = await subscribe(n);
     const inv1 = `in_${hex()}`;
     const g1 = await paid(s1.sub, inv1);
     assert.equal(g1.ok, true, JSON.stringify(g1));
-    assert.deepEqual(await buckets(n), [S + 10, 10, S]);
-    assert.equal(g1.balance_after, S + 10, 'the reported balance includes the starter credits');
+    assert.deepEqual(await buckets(n), [S + G, G, S]);
+    assert.equal(g1.balance_after, S + G, 'the reported balance includes the starter credits');
     assert.equal(await signupRows(n), 1);
     const free = await one(`SELECT free_delta, delta FROM public.ledger_entries WHERE user_id = $1 AND reason = 'grant:signup'`, [n.id]);
-    assert.deepEqual([free.delta, free.free_delta], [10, 10], 'they are ordinary Free Credits (ADR-0013)');
+    assert.deepEqual([free.delta, free.free_delta], [G, G], 'they are ordinary Free Credits (ADR-0013)');
     await reconciles(n);
 
     // Replaying the same invoice, a renewal, and the direct call add nothing.
@@ -125,7 +126,7 @@ try {
     assert.deepEqual([again.ok, again.idempotent, again.granted], [true, true, 0]);
     const renewal = await paid(s1.sub, `in_${hex()}`, inDays(60));
     assert.equal(renewal.ok, true, JSON.stringify(renewal));
-    assert.deepEqual(await buckets(n), [S + 10, 10, S], 'a renewal replaces the cycle and mints no starter credits');
+    assert.deepEqual(await buckets(n), [S + G, G, S], 'a renewal replaces the cycle and mints no starter credits');
     assert.equal((await rpc('public.grant_starter_credits($1)', [n.id])).granted, 0);
     assert.equal(await signupRows(n), 1);
     await reconciles(n);
@@ -135,17 +136,17 @@ try {
     const s1b = await subscribe(n, 'lite-monthly');
     assert.equal((await paid(s1b.sub, `in_${hex()}`, inDays(90))).ok, true);
     assert.equal(await signupRows(n), 1, 'a second subscription does not grant again');
-    assert.equal((await buckets(n))[1], 10);
+    assert.equal((await buckets(n))[1], G);
 
     // ── A full refund of the first invoice takes the subscription bucket, not the starter credits. ──
     const r = await user();
     const sr = await subscribe(r);
     const invR = `in_${hex()}`;
     assert.equal((await paid(sr.sub, invR)).ok, true);
-    assert.deepEqual(await buckets(r), [S + 10, 10, S]);
+    assert.deepEqual(await buckets(r), [S + G, G, S]);
     const rev = await reverse(sr.sub, invR, 'refunded');
     assert.equal(rev.ok, true, JSON.stringify(rev));
-    assert.deepEqual(await buckets(r), [10, 10, 0], 'the 10 Free Credits stay; they expire on their own clock');
+    assert.deepEqual(await buckets(r), [G, G, 0], 'the 65 Free Credits stay; they expire on their own clock');
     assert.equal(await signupRows(r), 1);
     await reconciles(r);
 
@@ -172,7 +173,7 @@ try {
     assert.equal(await signupRows(f), 0);
     assert.equal((await rpc('public.unfreeze_account($1, $2, $3)', [f.id, 'test-operator', 'test'])).ok, true);
     assert.equal((await paid(sf.sub, `in_${hex()}`, inDays(60))).ok, true);
-    assert.deepEqual(await buckets(f), [S + 10, 10, S], 'granted once, at the first cycle after the unfreeze');
+    assert.deepEqual(await buckets(f), [S + G, G, S], 'granted once, at the first cycle after the unfreeze');
     await reconciles(f);
 
     // ── An erased email gets no starter credits (0347 guard), and the call is still ok. ──
@@ -193,7 +194,7 @@ try {
         [customer, 'ios', 'ai.veyrnox.generation.starter.monthly', `otx_${hex()}`.slice(0, 40), `evt_${hex()}`, 'activate', 'initial_purchase', inDays(30), new Date().toISOString(), null]);
     const ev = await event();
     assert.equal(ev.ok, true, JSON.stringify(ev));
-    assert.deepEqual(await buckets(st), [S + 10, 10, S]);
+    assert.deepEqual(await buckets(st), [S + G, G, S]);
     await reconciles(st);
 
     // ── Free trials: the starter credits come when the trial starts, not when it is first charged. ──
@@ -212,15 +213,15 @@ try {
         const otx = `otx_${hex()}`.slice(0, 40);
         const evtId = `evt_${hex()}`;
         const start = await storeEvent(t.customer, otx, 'initial_purchase_trial', 'activate', undefined, evtId);
-        assert.deepEqual([start.ok, start.status, start.granted, start.starter_granted], [true, 'active', 0, 10], JSON.stringify(start));
-        assert.deepEqual(await buckets(t), [10, 10, 0], 'a trial carries the 10 and mints no plan credits');
+        assert.deepEqual([start.ok, start.status, start.granted, start.starter_granted], [true, 'active', 0, G], JSON.stringify(start));
+        assert.deepEqual(await buckets(t), [G, G, 0], 'a trial carries the 65 and mints no plan credits');
         assert.equal((await storeEvent(t.customer, otx, 'initial_purchase_trial', 'activate', undefined, evtId)).idempotent, true);
         assert.equal((await storeEvent(t.customer, otx, 'initial_purchase_trial')).starter_granted, 0, 'a repeated trial event adds nothing');
-        assert.deepEqual(await buckets(t), [10, 10, 0]);
+        assert.deepEqual(await buckets(t), [G, G, 0]);
         // The renewal that ends the trial is the first paid cycle: plan credits, no second starter grant.
         const paidCycle = await storeEvent(t.customer, otx, 'renewal');
         assert.deepEqual([paidCycle.ok, paidCycle.granted], [true, S], JSON.stringify(paidCycle));
-        assert.deepEqual(await buckets(t), [S + 10, 10, S]);
+        assert.deepEqual(await buckets(t), [S + G, G, S]);
         assert.equal(await signupRows(t), 1);
         await reconciles(t);
         // The same store subscription cannot start a trial for a second Veyrnox account.
@@ -233,13 +234,13 @@ try {
         // Cancelled before the first charge: the credits stay; they expire on the Free Credit clock.
         const t = await storeUser();
         const otx = `otx_${hex()}`.slice(0, 40);
-        assert.equal((await storeEvent(t.customer, otx, 'initial_purchase_trial')).starter_granted, 10);
+        assert.equal((await storeEvent(t.customer, otx, 'initial_purchase_trial')).starter_granted, G);
         assert.equal((await storeEvent(t.customer, otx, 'cancellation', 'cancel_at_period_end')).ok, true);
         assert.equal((await storeEvent(t.customer, otx, 'expiration', 'expire')).status, 'ended');
-        assert.deepEqual(await buckets(t), [10, 10, 0]);
+        assert.deepEqual(await buckets(t), [G, G, 0]);
         const sweep = await rpc(`public.expire_free_credits($1)`, [inDays(91)]);
         assert.equal(sweep.ok, true);
-        assert.deepEqual(await buckets(t), [0, 0, 0], 'the unspent 10 expire 90 days after the grant');
+        assert.deepEqual(await buckets(t), [0, 0, 0], 'the unspent 65 expire 90 days after the grant');
         await reconciles(t);
         // A later trial of another product, or after re-subscribing, does not grant again: one per user.
         const again = await storeEvent(t.customer, `otx_${hex()}`.slice(0, 40), 'initial_purchase_trial', 'activate', 'ai.veyrnox.generation.plus.monthly');
@@ -253,7 +254,7 @@ try {
         await storeEvent(t.customer, otx, 'initial_purchase_trial');
         const refund = await storeEvent(t.customer, otx, 'cancellation', 'refund');
         assert.equal(refund.ok, true, JSON.stringify(refund));
-        assert.deepEqual(await buckets(t), [10, 10, 0]);
+        assert.deepEqual(await buckets(t), [G, G, 0]);
         await reconciles(t);
     }
     {
@@ -269,25 +270,25 @@ try {
         const t = await user();
         const s = await subscribe(t);
         const g = await rpc('public.grant_trial_starter_credits($1)', [s.sub]);
-        assert.deepEqual([g.ok, g.granted, g.user_id], [true, 10, t.id], JSON.stringify(g));
-        assert.deepEqual(await buckets(t), [10, 10, 0]);
+        assert.deepEqual([g.ok, g.granted, g.user_id], [true, G, t.id], JSON.stringify(g));
+        assert.deepEqual(await buckets(t), [G, G, 0]);
         assert.equal((await rpc('public.grant_trial_starter_credits($1)', [s.sub])).granted, 0, 'a redelivered trial event adds nothing');
         // The first invoice after the trial grants the plan and no second starter grant; a dispute keeps the 10.
         const inv = `in_${hex()}`;
         assert.equal((await paid(s.sub, inv)).ok, true);
-        assert.deepEqual(await buckets(t), [S + 10, 10, S]);
+        assert.deepEqual(await buckets(t), [S + G, G, S]);
         const dispute = await reverse(s.sub, inv, 'disputed');
         assert.equal(dispute.ok, true, JSON.stringify(dispute));
-        assert.deepEqual(await buckets(t), [10, 10, 0], 'the plan credits go, the 10 Free Credits stay');
+        assert.deepEqual(await buckets(t), [G, G, 0], 'the plan credits go, the 65 Free Credits stay');
         assert.notEqual((await one('SELECT frozen_at FROM public.users WHERE id = $1', [t.id])).frozen_at, null, 'a dispute freezes the account');
         await reconciles(t);
 
         // Trial cancelled before the first charge: the subscription ends, the credits stay.
         const c2 = await user();
         const s2 = await subscribe(c2);
-        assert.equal((await rpc('public.grant_trial_starter_credits($1)', [s2.sub])).granted, 10);
+        assert.equal((await rpc('public.grant_trial_starter_credits($1)', [s2.sub])).granted, G);
         assert.equal((await apply(s2.id, s2.sub, 'ended')).status, 'ended');
-        assert.deepEqual(await buckets(c2), [10, 10, 0]);
+        assert.deepEqual(await buckets(c2), [G, G, 0]);
         assert.equal((await rpc('public.grant_trial_starter_credits($1)', [s2.sub])).skipped, 'SUBSCRIPTION_NOT_LIVE');
 
         // Not live, unknown or malformed subscriptions get nothing.
@@ -305,17 +306,17 @@ try {
         // Switch off: a trial grants nothing at all, as before 0422.
         await setSwitch(false);
         const t = await storeUser();
-        // With the switch off the sign-up already granted the 10; the trial adds nothing and mints no plan credits.
+        // With the switch off the sign-up already granted the 65; the trial adds nothing and mints no plan credits.
         const r = await storeEvent(t.customer, `otx_${hex()}`.slice(0, 40), 'initial_purchase_trial');
         assert.deepEqual([r.ok, r.starter_granted, r.granted], [true, 0, 0]);
-        assert.deepEqual(await buckets(t), [10, 10, 0]);
+        assert.deepEqual(await buckets(t), [G, G, 0]);
         await setSwitch(true);
     }
 
     // ── Switch OFF again: a fresh sign-up is granted as before, and subscribing adds nothing. ──
     await setSwitch(false);
     const z = await user();
-    assert.deepEqual(await buckets(z), [10, 10, 0]);
+    assert.deepEqual(await buckets(z), [G, G, 0]);
 
     console.log('starter credits on first subscription: ok');
 } finally {

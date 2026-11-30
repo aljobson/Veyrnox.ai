@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {AUDIO_STEMS} from '../lib/audioStems.mjs';
+import {historicalCreditFloor} from './lib/historical-credit-floor.mjs';
 const url=new URL(process.env.DATABASE_URL||'http://invalid');
 if(!['127.0.0.1','localhost'].includes(url.hostname)||!/^\/(rebuild_check|audio_stems_test)$/.test(url.pathname))throw Error('Disposable local database required');
 const db=new pg.Client({connectionString:url.href});await db.connect();
@@ -13,7 +14,10 @@ const manifest=AUDIO_STEMS.map((label,i)=>({label,r2_key:`fal/${request}/${Strin
 const store=stems=>one('SELECT public.job_stored_audio_stems($1,$2)',[request,JSON.stringify(stems)]);
 const count=()=>one('SELECT count(*)::int FROM public.assets WHERE job_id=$1',[job]);
 try{
- await q('BEGIN');const migration=await readFile(new URL('../packages/db/schema/supabase/0291_audio_stems.sql',import.meta.url),'utf8');await q(migration);await q(migration);
+ await q('BEGIN');const migration=await readFile(new URL('../packages/db/schema/supabase/0291_audio_stems.sql',import.meta.url),'utf8');
+ // 0291's insert (6 credits, skipped on conflict) predates the 0637 floor: replay it under the floor of its day, then restore.
+ const currentFloor=await one("SELECT pg_get_functiondef('public.model_catalog_margin_floor()'::regprocedure)");
+ await historicalCreditFloor(db);await q(migration);await q(migration);await q(currentFloor);
  await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[auth,`${auth}@example.invalid`]);
  const owner=await one('SELECT id FROM public.users WHERE auth_id=$1',[auth]);
  await q("INSERT INTO public.jobs(id,user_id,idempotency_key,model_id,credits,state,provider,provider_job_id,inputs) VALUES($1,$2,$3,'demucs-stems',6,'SUCCEEDED','fal',$4,'{}')",[job,owner,randomUUID(),request]);

@@ -17,7 +17,12 @@ try {
         .replace(/^BEGIN;\s*$/m, '').replace(/^COMMIT;\s*$/m, '');
     const otherRows = async () => (await c.query("SELECT * FROM public.model_routes WHERE model_id NOT IN ('seedance-2.5-edit','seedance-2.5-extend') ORDER BY id")).rows;
     const before = await otherRows();
+    // 0598's own guard expects the pre-0637 prices: restore them for the replay, then put the repriced values back.
+    const repriced = (await c.query("SELECT id,credits_5s FROM public.model_catalog WHERE id IN ('seedance-2.5-edit','seedance-2.5-extend') ORDER BY id")).rows;
+    assert.equal(repriced.length, 2);
+    await c.query("UPDATE public.model_catalog SET credits_5s=CASE id WHEN 'seedance-2.5-edit' THEN 76 ELSE 78 END WHERE id IN ('seedance-2.5-edit','seedance-2.5-extend')");
     await c.query(migration); await c.query(migration);
+    for (const row of repriced) await c.query('UPDATE public.model_catalog SET credits_5s=$2 WHERE id=$1', [row.id, row.credits_5s]);
     assert.deepEqual(await otherRows(), before, 'other offers and routes untouched');
     const rows = (await c.query("SELECT c.id,c.active,c.gated_flag,c.credits_5s,r.state,r.provenance FROM public.model_catalog c JOIN public.model_routes r ON r.model_id=c.id WHERE c.id LIKE 'seedance-2.5-%' ORDER BY c.id")).rows;
     assert.deepEqual(rows, [

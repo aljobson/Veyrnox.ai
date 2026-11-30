@@ -58,11 +58,11 @@ try {
     await c.query('BEGIN');
 
     // ── With no subscription, nothing changes: Free first, then Pack. ──
-    const a = await user(); // the confirmed insert grants 10 Free Credits
+    const a = await user(); // the confirmed insert grants 65 Free Credits
     await pack(a, 20);
-    assert.deepEqual(await buckets(a), [30, 10, 0]);
+    assert.deepEqual(await buckets(a), [85, 65, 0]);
     const d0 = await debit(a, 4);
-    assert.equal(d0.balance_after, 26);
+    assert.equal(d0.balance_after, 81);
     assert.deepEqual(await parts('job_id = $1', [d0.job_id]), [-4, -4, 0]);
 
     // ── subscription_grant: validates, grants once per key. ──
@@ -79,17 +79,17 @@ try {
         const r = await rpc('public.subscription_grant($1, $2, $3, $4)', args);
         assert.deepEqual([r.ok, r.code], [false, code]);
     }
-    assert.deepEqual(await buckets(a), [26, 6, 0]);
+    assert.deepEqual(await buckets(a), [81, 61, 0]);
 
     const k1 = key();
     const g1 = await grant(a, 100, inDays(30), k1);
-    assert.deepEqual([g1.ok, g1.idempotent, g1.expired, g1.balance_after], [true, false, 0, 126]);
-    assert.deepEqual(await buckets(a), [126, 6, 100]);
+    assert.deepEqual([g1.ok, g1.idempotent, g1.expired, g1.balance_after], [true, false, 0, 181]);
+    assert.deepEqual(await buckets(a), [181, 61, 100]);
     assert.deepEqual(await parts('id = $1', [g1.entry_id]), [100, 0, 100]);
 
     const replay = await grant(a, 100, inDays(30), k1);
     assert.deepEqual([replay.ok, replay.idempotent, replay.entry_id], [true, true, g1.entry_id]);
-    assert.deepEqual(await buckets(a), [126, 6, 100]);
+    assert.deepEqual(await buckets(a), [181, 61, 100]);
 
     // The same invoice can never credit a second account, and the refusal
     // leaves that account's previous cycle alone.
@@ -97,27 +97,27 @@ try {
     await grant(thief, 40, inDays(30));
     const stolen = await grant(thief, 100, inDays(30), k1);
     assert.deepEqual([stolen.ok, stolen.code], [false, 'GRANT_KEY_REUSED']);
-    assert.deepEqual(await buckets(thief), [50, 10, 40]);
+    assert.deepEqual(await buckets(thief), [105, 65, 40]);
     await reconciles(thief);
 
     // ── Spend order: Subscription, then Free, then Pack. ──
-    const d1 = await debit(a, 105);
+    const d1 = await debit(a, 160); // 100 subscription, 60 of the 61 free
     assert.equal(d1.balance_after, 21);
-    assert.deepEqual(await parts('job_id = $1 AND delta < 0', [d1.job_id]), [-105, -5, -100]);
+    assert.deepEqual(await parts('job_id = $1 AND delta < 0', [d1.job_id]), [-160, -60, -100]);
     assert.deepEqual(await buckets(a), [21, 1, 0]);
 
     // ── A Credit Refund returns each part to its own bucket. ──
-    const r1 = await refund(a, d1.job_id, 105);
+    const r1 = await refund(a, d1.job_id, 160);
     assert.equal(r1.ok, true, JSON.stringify(r1));
-    assert.deepEqual(await parts('id = $1', [r1.entry_id]), [105, 5, 100]);
-    assert.deepEqual(await buckets(a), [126, 6, 100]);
-    const r1again = await refund(a, d1.job_id, 105);
+    assert.deepEqual(await parts('id = $1', [r1.entry_id]), [160, 60, 100]);
+    assert.deepEqual(await buckets(a), [181, 61, 100]);
+    const r1again = await refund(a, d1.job_id, 160);
     assert.deepEqual([r1again.idempotent, r1again.entry_id], [true, r1.entry_id]);
-    assert.deepEqual(await buckets(a), [126, 6, 100]);
+    assert.deepEqual(await buckets(a), [181, 61, 100]);
 
     // A partial refund returns Subscription Credits first.
-    const d2 = await debit(a, 110); // 100 subscription, 6 free, 4 pack
-    assert.deepEqual(await parts('job_id = $1 AND delta < 0', [d2.job_id]), [-110, -6, -100]);
+    const d2 = await debit(a, 165); // 100 subscription, 61 free, 4 pack
+    assert.deepEqual(await parts('job_id = $1 AND delta < 0', [d2.job_id]), [-165, -61, -100]);
     const r2 = await refund(a, d2.job_id, 103);
     assert.deepEqual(await parts('id = $1', [r2.entry_id]), [103, 3, 100]);
     assert.deepEqual(await buckets(a), [119, 3, 100]);
@@ -134,8 +134,8 @@ try {
     const credited = await rpc(`public.credit_top_up($1, $2, $3, 'USD', NULL)`, [start.top_up_id, order, start.price_usd_cents]);
     assert.equal(credited.ok, true, JSON.stringify(credited));
     await grant(buyer, 500, inDays(30));
-    assert.deepEqual(await buckets(buyer), [780, 10, 500]);
-    await debit(buyer, 600); // 500 subscription, 10 free, 90 pack: 180 pack left
+    assert.deepEqual(await buckets(buyer), [835, 65, 500]);
+    await debit(buyer, 655); // 500 subscription, 65 free, 90 pack: 180 pack left
     assert.deepEqual(await buckets(buyer), [180, 0, 0]);
     await grant(buyer, 500, inDays(60));
     assert.deepEqual(await buckets(buyer), [680, 0, 500]);
@@ -149,16 +149,16 @@ try {
     await pack(b, 5);
     await grant(b, 50, inDays(30));
     const spent = await debit(b, 20); // 20 subscription
-    assert.deepEqual(await buckets(b), [45, 10, 30]);
+    assert.deepEqual(await buckets(b), [100, 65, 30]);
     await endCycle(b);
-    assert.equal(await rpc('public.read_user_balance($1)', [b.auth]), 15);
+    assert.equal(await rpc('public.read_user_balance($1)', [b.auth]), 70);
     const read = await rpc('public.read_user_credits($1)', [b.auth]);
-    assert.deepEqual([read.balance, read.free_credits, read.subscription_credits, read.subscription_expires_at], [15, 10, 0, null]);
-    const tooMuch = await debit(b, 16);
-    assert.deepEqual([tooMuch.ok, tooMuch.code, tooMuch.balance], [false, 'INSUFFICIENT_BALANCE', 15]);
-    const within = await debit(b, 12); // 10 free, 2 pack, no subscription
+    assert.deepEqual([read.balance, read.free_credits, read.subscription_credits, read.subscription_expires_at], [70, 65, 0, null]);
+    const tooMuch = await debit(b, 71);
+    assert.deepEqual([tooMuch.ok, tooMuch.code, tooMuch.balance], [false, 'INSUFFICIENT_BALANCE', 70]);
+    const within = await debit(b, 67); // 65 free, 2 pack, no subscription
     assert.equal(within.balance_after, 3);
-    assert.deepEqual(await parts('job_id = $1', [within.job_id]), [-12, -10, 0]);
+    assert.deepEqual(await parts('job_id = $1', [within.job_id]), [-67, -65, 0]);
     assert.deepEqual(await buckets(b), [33, 0, 30]);
 
     const swept = await rpc('public.expire_subscription_credits()');
@@ -187,17 +187,17 @@ try {
     const live = await user();
     await grant(live, 70, inDays(10));
     await rpc('public.expire_subscription_credits()');
-    assert.deepEqual(await buckets(live), [80, 10, 70]);
+    assert.deepEqual(await buckets(live), [135, 65, 70]);
     await rpc('public.expire_subscription_credits($1, 10)', [inDays(11)]);
-    assert.deepEqual(await buckets(live), [10, 10, 0]);
+    assert.deepEqual(await buckets(live), [65, 65, 0]);
 
     // ── No rollover: a renewal expires what the last cycle left. ──
     const s = await user();
     await grant(s, 100, inDays(30));
     await debit(s, 30);
     const renewed = await grant(s, 100, inDays(60));
-    assert.deepEqual([renewed.ok, renewed.expired, renewed.balance_after], [true, 70, 110]);
-    assert.deepEqual(await buckets(s), [110, 10, 100]);
+    assert.deepEqual([renewed.ok, renewed.expired, renewed.balance_after], [true, 70, 165]);
+    assert.deepEqual(await buckets(s), [165, 65, 100]);
     assert.equal(new Date((await rpc('public.read_user_credits($1)', [s.auth])).subscription_expires_at).getTime() > Date.now() + 50 * 86400000, true);
     await reconciles(s);
 
@@ -209,17 +209,17 @@ try {
     const oldJob = await debit(carry, 105); // 100 subscription, 5 free
     const mixedJob = await debit(carry, 3); // 3 free
     await grant(carry, 100, inDays(60));
-    assert.deepEqual(await buckets(carry), [112, 2, 100]);
+    assert.deepEqual(await buckets(carry), [167, 57, 100]);
     const afterRenewal = await refund(carry, oldJob.job_id, 105);
     assert.deepEqual(await parts('id = $1', [afterRenewal.entry_id]), [105, 5, 100]);
-    assert.deepEqual(await buckets(carry), [117, 7, 100]); // the Free part is back, the old cycle's 100 is not
-    assert.equal(afterRenewal.balance_after, 117);
+    assert.deepEqual(await buckets(carry), [172, 62, 100]); // the Free part is back, the old cycle's 100 is not
+    assert.equal(afterRenewal.balance_after, 172);
     await refund(carry, mixedJob.job_id, 3);
-    assert.deepEqual(await buckets(carry), [120, 10, 100]);
+    assert.deepEqual(await buckets(carry), [175, 65, 100]);
     // A job this cycle paid for is refunded in full.
     const newJob = await debit(carry, 40);
     await refund(carry, newJob.job_id, 40);
-    assert.deepEqual(await buckets(carry), [120, 10, 100]);
+    assert.deepEqual(await buckets(carry), [175, 65, 100]);
     await reconciles(carry);
 
     // A late retry of a granted invoice is still a no-op, even past its end;
@@ -231,14 +231,14 @@ try {
     await endCycle(o);
     const lateReplay = await grant(o, 100, inDays(-5), kOld);
     // The cycle has ended and is unswept: the reply reports what can be spent.
-    assert.deepEqual([lateReplay.ok, lateReplay.idempotent, lateReplay.balance_after], [true, true, 10]);
+    assert.deepEqual([lateReplay.ok, lateReplay.idempotent, lateReplay.balance_after], [true, true, 65]);
     const p = await user();
     await grant(p, 100, inDays(60));
     const older = await grant(p, 100, inDays(30));
     assert.deepEqual([older.ok, older.code], [false, 'PERIOD_NOT_NEWER']);
     const same = await grant(p, 100, (await one('SELECT subscription_expires_at AS e FROM public.credit_balances WHERE user_id = $1', [p.id])).e);
     assert.equal(same.code, 'PERIOD_NOT_NEWER');
-    assert.deepEqual(await buckets(p), [110, 10, 100]);
+    assert.deepEqual(await buckets(p), [165, 65, 100]);
 
     // The largest grant, spent, expired and renewed: no integer overflow.
     const big = await user();
@@ -247,13 +247,13 @@ try {
     assert.equal(bigGrant.ok, true, JSON.stringify(bigGrant));
     const bigDebit = await debit(big, 150000);
     assert.equal(bigDebit.ok, true, JSON.stringify(bigDebit));
-    assert.deepEqual(await parts('job_id = $1', [bigDebit.job_id]), [-150000, -10, -100000]);
+    assert.deepEqual(await parts('job_id = $1', [bigDebit.job_id]), [-150000, -65, -100000]);
     await refund(big, bigDebit.job_id, 150000);
-    assert.deepEqual(await buckets(big), [200010, 10, 100000]);
+    assert.deepEqual(await buckets(big), [200065, 65, 100000]);
     assert.equal((await grant(big, 100000, inDays(60))).expired, 100000);
     await endCycle(big);
     await rpc('public.expire_subscription_credits()');
-    assert.deepEqual(await buckets(big), [100010, 10, 0]);
+    assert.deepEqual(await buckets(big), [100065, 65, 0]);
     await reconciles(big);
 
     // Free Credit expiry leaves Subscription Credits alone.
@@ -271,7 +271,7 @@ try {
 
     // An account that never subscribed reads as zero.
     const never = await rpc('public.read_user_credits($1)', [thief.auth === a.auth ? a.auth : (await user()).auth]);
-    assert.deepEqual([never.balance, never.subscription_credits, never.subscription_expires_at], [10, 0, null]);
+    assert.deepEqual([never.balance, never.subscription_credits, never.subscription_expires_at], [65, 0, null]);
 
     // ── Cinema unlocks spend and return the same way. ──
     const title = await one(`SELECT id FROM public.cinema_content ORDER BY created_at LIMIT 1`);
@@ -281,17 +281,17 @@ try {
     const unlocked = await rpc(`public.ledger_unlock($1, $2, 6, 'test-consent')`, [viewer.id, title.id]);
     assert.equal(unlocked.ok, true, JSON.stringify(unlocked));
     assert.deepEqual(await parts('id = $1', [unlocked.entry_id]), [-6, -2, -4]);
-    assert.deepEqual(await buckets(viewer), [8, 8, 0]);
+    assert.deepEqual(await buckets(viewer), [63, 63, 0]);
     // A second viewer's unlock is paid by a cycle that is then replaced.
     const viewer2 = await user();
     await grant(viewer2, 4, inDays(30));
     assert.equal((await rpc(`public.ledger_unlock($1, $2, 6, 'test-consent')`, [viewer2.id, title.id])).ok, true);
     await grant(viewer2, 4, inDays(60));
-    assert.deepEqual(await buckets(viewer2), [12, 8, 4]);
+    assert.deepEqual(await buckets(viewer2), [67, 63, 4]);
     const reversed = await rpc(`public.reverse_cinema_unlocks($1, 'test operator', 'subscription bucket test')`, [title.id]);
     assert.equal(reversed.ok, true, JSON.stringify(reversed));
-    assert.deepEqual(await buckets(viewer), [14, 10, 4]);
-    assert.deepEqual(await buckets(viewer2), [14, 10, 4]); // Free back; the old cycle's 4 returned and expired
+    assert.deepEqual(await buckets(viewer), [69, 65, 4]);
+    assert.deepEqual(await buckets(viewer2), [69, 65, 4]); // Free back; the old cycle's 4 returned and expired
     await reconciles(viewer);
     await reconciles(viewer2);
 

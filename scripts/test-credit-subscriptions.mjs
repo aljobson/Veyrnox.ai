@@ -200,10 +200,10 @@ try {
     assert.deepEqual([clash.ok, clash.code], [false, 'EVENT_ID_ALREADY_USED']);
     assert.equal((await paid(twinSub, `in_${hex()}`)).granted, S);
 
-    // No plan below ADR-0014's 3.3 cents a credit.
+    // No plan below ADR-0386's 0.649 cents a credit.
     await c.query('SAVEPOINT floor');
     await assert.rejects(q(`INSERT INTO public.credit_subscription_plans (id, billing_interval, price_usd_cents, credits)
-        VALUES ('too-cheap', 'month', 3299, 1000)`), /price_floor/);
+        VALUES ('too-cheap', 'month', 648, 1000)`), /price_floor/);
     await c.query('ROLLBACK TO SAVEPOINT floor');
 
     // ── A second subscription paid while one is live is flagged and never grants. ──

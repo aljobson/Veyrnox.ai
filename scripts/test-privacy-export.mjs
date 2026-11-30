@@ -405,7 +405,7 @@ try {
     )).rows[0].r;
     assert.equal((await profileRead()).rows[0].checkin_streak, null);
     const claim = (await a.query('SELECT public.daily_checkin($1) AS r', [auth])).rows[0].r;
-    assert.equal(claim.ok, true); assert.equal(claim.credits, 1);
+    assert.equal(claim.ok, true); assert.equal(claim.credits, 7);
     const afterClaim = (await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows;
     const streak = (await profileRead()).rows[0].checkin_streak;
     keys(streak, 'streak last_checkin_date updated_at');

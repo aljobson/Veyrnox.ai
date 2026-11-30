@@ -16,7 +16,13 @@ export async function testUltraRetirement(c) {
     const after = '2020-01-02T00:00:00.001Z';
     // 0549 is held outside the migrations folder (ADR-0346): run it here, inside the savepoint, as the later release will.
     const held = readFileSync('docs/operations/0549_retire_ultra_plans.sql', 'utf8').replace(/^\s*BEGIN;\s*$/m, '').replace(/^\s*COMMIT;\s*$/m, '');
+    // The held file's guard expects the pre-0637 credits: restore them for its run, then put the repriced values back.
+    const repriced = await rows("SELECT id, credits FROM public.credit_subscription_plans WHERE id ~ '^(lite|starter|plus)-(monthly|yearly)$' ORDER BY id");
+    assert.equal(repriced.length, 6);
+    await c.query(`UPDATE public.credit_subscription_plans SET credits = CASE split_part(id,'-',1) WHEN 'lite' THEN 157 WHEN 'starter' THEN 297 ELSE 924 END
+      WHERE id ~ '^(lite|starter|plus)-(monthly|yearly)$'`);
     await c.query(held);
+    for (const p of repriced) await c.query('UPDATE public.credit_subscription_plans SET credits = $2 WHERE id = $1', [p.id, p.credits]);
     await c.query("UPDATE public.credit_subscription_plans SET retired_at = $1 WHERE id IN ('ultra-monthly','ultra-yearly') AND NOT active", [cutoff]);
     assert.deepEqual((await rpc('public.list_credit_subscription_plans()')).map((p) => p.id),
       ['lite-monthly', 'starter-monthly', 'plus-monthly', 'lite-yearly', 'starter-yearly', 'plus-yearly'], 'the public catalogue is the six Lite/Starter/Plus plans once 0549 runs');

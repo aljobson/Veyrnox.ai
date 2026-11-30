@@ -51,7 +51,7 @@ export async function checkinConcurrency(url) {
         const concurrent = await person();
         await a.query('BEGIN');
         const first = await claim(a, concurrent);
-        assert.equal(first.ok, true); assert.equal(first.credits, 1);
+        assert.equal(first.ok, true); assert.equal(first.credits, 7);
         const pending = claim(b, concurrent); pending.catch(() => {});
         await waiting(); await a.query('COMMIT');
         assert.deepEqual(await pending, { ...first, already_claimed: true, credits: 0 });
