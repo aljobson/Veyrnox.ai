@@ -162,8 +162,8 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
       JOIN public.jobs j ON j.id=s.job_id JOIN public.music_video_dispatch d ON d.job_id=j.id WHERE s.request_id=$1 ORDER BY s.ordinal`, [r.request_id])).rows;
     rows.forEach((row: any, i: number) => {
       assert.equal(row.state, 'READY'); assert.equal(row.credits, q.shot_credits);
-      assert.deepEqual(row.inputs, { prompt: `private shot ${i + 1}`, aspect_ratio: '9:16' });
-      assert.deepEqual(row.payload, { model: 'google/veo3-1-lite-t2v', input: { prompt: `private shot ${i + 1}`, duration: 8, resolution: '720p', aspect_ratio: '9:16' } });
+      assert.deepEqual(row.inputs, { prompt: `midnight blue\nprivate shot ${i + 1}`, aspect_ratio: '9:16' });
+      assert.deepEqual(row.payload, { model: 'google/veo3-1-lite-t2v', input: { prompt: `midnight blue\nprivate shot ${i + 1}`, duration: 8, resolution: '720p', aspect_ratio: '9:16' } });
     });
     assert.deepEqual(await one('SELECT state,provider FROM public.jobs WHERE id=$1', [r.join_job_id]), { state: 'DEBITED', provider: null });
     const replay = ok(await submit(f, q, key)); assert.deepEqual(replay, { ...r, idempotent: true }); assert.deepEqual(await counts(f), after);
