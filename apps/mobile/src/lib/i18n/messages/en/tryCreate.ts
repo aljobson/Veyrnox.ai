@@ -12,4 +12,10 @@ export default {
     'tryCreate.saveFailed': 'Could not keep your words on this phone. Try again.',
     'tryCreate.signUpTitle': 'Sign up to generate',
     'tryCreate.signUpBody': 'Your words stay on this phone and come back after you sign in.',
+    "tryCreate.draftChoiceTitle": "Which draft do you want to keep?",
+    "tryCreate.draftChoiceBody": "Saved words: “{saved}”\n\nNew words: “{fresh}”\n\nChoose which draft to keep. The other will be deleted.",
+    "tryCreate.keepSaved": "Keep saved",
+    "tryCreate.useNew": "Use new",
+    "tryCreate.draftUnreadableTitle": "Could not check your saved draft",
+    "tryCreate.draftUnreadableBody": "Nothing was changed. Your new words are kept on this phone for 24 hours from when you saved them. We’ll check again next time you open the app.",
 } as const;

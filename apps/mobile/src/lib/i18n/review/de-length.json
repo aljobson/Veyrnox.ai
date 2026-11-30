@@ -5514,6 +5514,18 @@
     "ratio": 1.78
   },
   {
+    "id": "tryCreate.keepSaved",
+    "english": "Keep saved",
+    "translation": "Gespeicherten behalten",
+    "ratio": 2.2
+  },
+  {
+    "id": "tryCreate.useNew",
+    "english": "Use new",
+    "translation": "Neuen verwenden",
+    "ratio": 2.14
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Hinzufügen",

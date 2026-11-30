@@ -2850,6 +2850,12 @@
     "ratio": 1.83
   },
   {
+    "id": "tryCreate.useNew",
+    "english": "Use new",
+    "translation": "नया इस्तेमाल करें",
+    "ratio": 2.43
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "जोड़ें",

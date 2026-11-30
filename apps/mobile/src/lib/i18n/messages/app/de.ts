@@ -9042,6 +9042,11 @@ export default {
   "tryCreate.unavailable": "Dafür ist gerade kein Modell verfügbar.",
   "tryCreate.saveFailed": "Dein Text konnte nicht auf diesem Telefon gespeichert werden. Versuche es erneut.",
   "tryCreate.signUpTitle": "Zum Generieren registrieren",
-  "tryCreate.signUpBody": "Dein Text bleibt auf diesem Telefon und ist nach der Anmeldung wieder da."
-
+  "tryCreate.signUpBody": "Dein Text bleibt auf diesem Telefon und ist nach der Anmeldung wieder da.",
+    "tryCreate.draftChoiceTitle": "Welchen Entwurf möchtest du behalten?",
+    "tryCreate.draftChoiceBody": "Gespeicherter Text: „{saved}“\n\nNeuer Text: „{fresh}“\n\nWähle den Entwurf, den du behalten möchtest. Der andere wird gelöscht.",
+    "tryCreate.keepSaved": "Gespeicherten behalten",
+    "tryCreate.useNew": "Neuen verwenden",
+    "tryCreate.draftUnreadableTitle": "Gespeicherter Entwurf konnte nicht geprüft werden",
+    "tryCreate.draftUnreadableBody": "Es wurde nichts geändert. Dein neuer Text bleibt ab dem Speichern 24 Stunden auf diesem Telefon. Beim nächsten Öffnen der App prüfen wir erneut.",
 } as const;

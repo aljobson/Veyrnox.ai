@@ -5238,6 +5238,18 @@
     "ratio": 2
   },
   {
+    "id": "tryCreate.keepSaved",
+    "english": "Keep saved",
+    "translation": "Оставить сохранённый",
+    "ratio": 2
+  },
+  {
+    "id": "tryCreate.useNew",
+    "english": "Use new",
+    "translation": "Использовать новый",
+    "ratio": 2.57
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Добавить",

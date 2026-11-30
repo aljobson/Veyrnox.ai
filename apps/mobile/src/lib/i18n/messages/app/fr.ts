@@ -9160,6 +9160,11 @@ export default {
   "tryCreate.unavailable": "Aucun modèle n’est disponible pour cela pour le moment.",
   "tryCreate.saveFailed": "Impossible de conserver votre texte sur ce téléphone. Réessayez.",
   "tryCreate.signUpTitle": "Inscrivez-vous pour générer",
-  "tryCreate.signUpBody": "Votre texte reste sur ce téléphone et réapparaît après la connexion."
-
+  "tryCreate.signUpBody": "Votre texte reste sur ce téléphone et réapparaît après la connexion.",
+    "tryCreate.draftChoiceTitle": "Quel brouillon souhaitez-vous garder ?",
+    "tryCreate.draftChoiceBody": "Texte enregistré : « {saved} »\n\nNouveau texte : « {fresh} »\n\nChoisissez le brouillon à garder. L’autre sera supprimé.",
+    "tryCreate.keepSaved": "Garder l’ancien",
+    "tryCreate.useNew": "Utiliser le nouveau",
+    "tryCreate.draftUnreadableTitle": "Impossible de vérifier votre brouillon enregistré",
+    "tryCreate.draftUnreadableBody": "Rien n’a été modifié. Votre nouveau texte reste sur ce téléphone pendant 24 heures à partir de son enregistrement. Nous vérifierons à la prochaine ouverture de l’app.",
 } as const;

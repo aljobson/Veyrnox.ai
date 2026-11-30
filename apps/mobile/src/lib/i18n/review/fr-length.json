@@ -7842,6 +7842,12 @@
     "ratio": 1.79
   },
   {
+    "id": "tryCreate.useNew",
+    "english": "Use new",
+    "translation": "Utiliser le nouveau",
+    "ratio": 2.71
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Ajouter",

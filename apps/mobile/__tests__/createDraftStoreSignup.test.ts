@@ -2,7 +2,7 @@ import { appCache, bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { POLICIES } from '../src/lib/cache';
 import { clearDraft, loadDraft, restoreSignupDraft, saveDraft } from '../src/lib/createDraftStore';
 import { claimSignupDraft } from '../src/lib/signupClaim';
-import { forgetSignupDraft, pendingSignupDraft, resetSignupArrival, retireSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
+import { forgetSignupDraft, resolveSignupRecord, settleSignupDecision, pendingSignupDraft, resetSignupArrival, retireSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
 import { fetchLibrarySync } from '../src/lib/librarySync';
 
 jest.mock('../src/lib/librarySync', () => ({ ...jest.requireActual('../src/lib/librarySync'), fetchLibrarySync: jest.fn() }));
@@ -14,6 +14,7 @@ beforeEach(async () => {
     process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
     resetCacheUser(); await bindCacheUser('A'); await appCache.clear(); await forgetSignupDraft();
     await writeSignupDraft(words); await claimSignupDraft('A', current);
+    await resolveSignupRecord('A', true, current); settleSignupDecision('A');
 });
 afterEach(() => jest.restoreAllMocks());
 afterAll(() => { process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; });

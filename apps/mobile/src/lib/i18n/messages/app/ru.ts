@@ -9274,6 +9274,11 @@ export default {
   "tryCreate.unavailable": "Сейчас для этого нет доступной модели.",
   "tryCreate.saveFailed": "Не удалось сохранить ваш текст на этом телефоне. Попробуйте ещё раз.",
   "tryCreate.signUpTitle": "Зарегистрируйтесь, чтобы сгенерировать",
-  "tryCreate.signUpBody": "Ваш текст остаётся на этом телефоне и вернётся после входа."
-
+  "tryCreate.signUpBody": "Ваш текст остаётся на этом телефоне и вернётся после входа.",
+    "tryCreate.draftChoiceTitle": "Какой черновик оставить?",
+    "tryCreate.draftChoiceBody": "Сохранённый текст: «{saved}»\n\nНовый текст: «{fresh}»\n\nВыберите черновик. Другой будет удалён.",
+    "tryCreate.keepSaved": "Оставить сохранённый",
+    "tryCreate.useNew": "Использовать новый",
+    "tryCreate.draftUnreadableTitle": "Не удалось проверить сохранённый черновик",
+    "tryCreate.draftUnreadableBody": "Ничего не изменено. Новый текст хранится на этом телефоне 24 часа с момента сохранения. Мы проверим снова при следующем открытии приложения.",
 } as const;

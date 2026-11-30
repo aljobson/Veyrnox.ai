@@ -9508,6 +9508,11 @@ export default {
   "tryCreate.unavailable": "لا يتوفر نموذج لهذا الآن.",
   "tryCreate.saveFailed": "تعذّر حفظ نصك على هذا الهاتف. حاول مرة أخرى.",
   "tryCreate.signUpTitle": "أنشئ حسابًا للتوليد",
-  "tryCreate.signUpBody": "يبقى نصك على هذا الهاتف ويعود بعد تسجيل الدخول."
-
+  "tryCreate.signUpBody": "يبقى نصك على هذا الهاتف ويعود بعد تسجيل الدخول.",
+    "tryCreate.draftChoiceTitle": "أي مسودة تريد الاحتفاظ بها؟",
+    "tryCreate.draftChoiceBody": "النص المحفوظ: «{saved}»\n\nالنص الجديد: «{fresh}»\n\nاختر المسودة التي تريد الاحتفاظ بها. ستُحذف الأخرى.",
+    "tryCreate.keepSaved": "إبقاء المحفوظة",
+    "tryCreate.useNew": "استخدام الجديدة",
+    "tryCreate.draftUnreadableTitle": "تعذّر التحقق من مسودتك المحفوظة",
+    "tryCreate.draftUnreadableBody": "لم يتغير شيء. يُحتفظ بنصك الجديد على هذا الهاتف لمدة 24 ساعة من وقت حفظه. سنتحقق مجددًا عند فتح التطبيق في المرة القادمة.",
 } as const;

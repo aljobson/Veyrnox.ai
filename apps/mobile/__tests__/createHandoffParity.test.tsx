@@ -15,7 +15,7 @@ import { appCache, bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { english } from '../src/lib/i18n/binding';
 import { claimSignupDraft } from '../src/lib/signupClaim';
-import { forgetSignupDraft, pendingSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
+import { forgetSignupDraft, pendingSignupDraft, resolveSignupRecord, settleSignupDecision, writeSignupDraft } from '../src/lib/signupDraft';
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 const mockRun = jest.fn();
@@ -205,6 +205,7 @@ test('a signup arrival wins in the real form and only a second Generate press su
         await forgetSignupDraft();
         await writeSignupDraft({ kind: 'video', modelId: video.id, prompt: 'Words kept before signup' });
         await claimSignupDraft('create-owner', () => true);
+        await resolveSignupRecord('create-owner', true, () => true); settleSignupDecision('create-owner');
         mockParams = { modelId: video.id };
         jest.mocked(restoreSignupDraft).mockImplementationOnce(jest.requireActual('../src/lib/createDraftStore').restoreSignupDraft);
         jest.mocked(loadDraft).mockClear();
@@ -252,6 +253,7 @@ test.each([true, false])('an empty form flush retires signup words only when thi
         await forgetSignupDraft();
         await writeSignupDraft({ kind: 'video', modelId: video.id, prompt: 'Words kept before signup' });
         await claimSignupDraft('create-owner', () => true);
+        await resolveSignupRecord('create-owner', true, () => true); settleSignupDecision('create-owner');
         mockParams = { modelId: video.id };
         if (displayed) jest.mocked(restoreSignupDraft).mockImplementationOnce(real.restoreSignupDraft);
         else jest.mocked(restoreSignupDraft).mockResolvedValueOnce(null);

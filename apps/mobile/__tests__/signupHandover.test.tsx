@@ -20,7 +20,7 @@ jest.mock('expo-secure-store', () => ({
     setItemAsync: jest.fn(async (key: string, value: string) => { mockSecure.set(key, value); }),
 }));
 jest.mock('expo-router', () => ({ usePathname: () => mockPathname, useRootNavigationState: () => ({ key: 'root' }), useRouter: () => mockRouter }));
-jest.mock('../src/auth/AuthProvider', () => { const api = { request: jest.fn() }; const task = { user: 'account-a', gen: 1, current: () => true }; return { useAuth: () => ({ api, beginSessionTask: () => task }) }; });
+jest.mock('../src/auth/AuthProvider', () => { const api = { request: jest.fn(async () => ({ favourites: [], draft: null, draft_updated_at: null })) }; const task = { user: 'account-a', gen: 1, current: () => true }; return { useAuth: () => ({ api, beginSessionTask: () => task }) }; });
 jest.mock('../src/lib/firstProfileStore', () => ({ loadFirstOnboarding: jest.fn() }));
 jest.mock('../src/lib/preAuthOnboarding', () => ({ applyPendingPreAuthOnboarding: jest.fn(async () => false) }));
 jest.mock('../src/lib/analytics/consent', () => ({ isAnalyticsEnabled: () => true, readConsent: jest.fn(async () => 'denied') }));

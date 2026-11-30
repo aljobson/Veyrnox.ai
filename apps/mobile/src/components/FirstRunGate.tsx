@@ -6,8 +6,9 @@ import { firstRunDestination, isFirstRunPending, useFirstRunUser } from '../lib/
 import { loadFirstOnboarding } from '../lib/firstProfileStore';
 import { markWelcomeSeen, persistWelcomeSeen } from '../lib/markWelcomeSeen';
 import { applyPendingPreAuthOnboarding } from '../lib/preAuthOnboarding';
+import { decideSignupDraft } from '../lib/signupDraftDecision';
 import { claimSignupDraft } from '../lib/signupClaim';
-import { markSignupArrivalOpened, signupArrival, signupArrived } from '../lib/signupDraft';
+import { signupArrival, signupArrived } from '../lib/signupDraft';
 
 const OWNED_FIRST_RUN_ROUTES = new Set(['/analytics-consent', '/welcome', '/first-run']);
 
@@ -49,8 +50,7 @@ export function FirstRunGate() {
             if (isFirstRunPending()) return;
             const kept = signupArrival(user);
             if (kept) {
-                markSignupArrivalOpened(user);
-                router.push({ pathname: '/create/[modelId]', params: { modelId: kept.modelId } });
+                await decideSignupDraft(user, api, task.current, modelId => router.push({ pathname: '/create/[modelId]', params: { modelId } }));
                 return;
             }
             // They came to make this one thing: the account questions wait until a later launch.

@@ -17,7 +17,7 @@ import * as cacheModule from '../src/lib/appCache';
 import { retireSignupDraft } from '../src/lib/signupDraft';
 import { createMemoryStorage } from '../src/lib/cache';
 import { bindCacheUser, createFileStorage, resetCacheUser, wipeCache } from '../src/lib/appCache';
-import { claimSignupRecord, pendingSignupDraft, signupDraftDirectory } from '../src/lib/signupDraft';
+import { claimSignupRecord, pendingSignupDraft, resolveSignupRecord, signupDraftDirectory } from '../src/lib/signupDraft';
 import { Paths } from 'expo-file-system';
 const store = createFileStorage(signupDraftDirectory);
 
@@ -84,6 +84,8 @@ test('claim survives restart for its owner only and never exposes owned words si
     resetSignupArrival();
     await claimSignupDraft('account-a', current);
     expect(signupArrival('account-a')).toEqual({ modelId: draft.modelId });
+    expect(await pendingSignupDraft('account-a', draft.modelId, current)).toBeNull();
+    await resolveSignupRecord('account-a', true, current);
     expect(await pendingSignupDraft('account-a', draft.modelId, current)).toEqual(draft);
     expect(await pendingSignupDraft('account-b', draft.modelId, current)).toBeNull();
     await claimSignupDraft('account-b', current);
@@ -135,6 +137,7 @@ test('record lives in documents and survives new-account binding and cache wipes
 test('stale cleanup cannot erase a newer session record', async () => {
     await writeSignupDraft(draft);
     await claimSignupDraft('account-b', current);
+    await resolveSignupRecord('account-b', true, current);
     await forgetSignupDraft(undefined, () => false);
     expect(await pendingSignupDraft('account-b', draft.modelId, current)).toEqual(draft);
     await forgetSignupDraft();

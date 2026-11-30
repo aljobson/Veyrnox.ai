@@ -1,5 +1,5 @@
 import type { ApiClient } from './api';
-import { firstRunEnabled, pendingSignupDraft, retireSignupDraft } from './signupDraft';
+import { firstRunEnabled, pendingSignupDraft, retireSignupDraft, signupDraftHeld, boundedSignupRead } from './signupDraft';
 import { appCache, getCacheUser } from './appCache';
 import { POLICIES, type Cache } from './cache';
 import { SAVED_DRAFT_VERSION, draftIsEmpty, parseDraft, type CreateDraft } from './createOptions';
@@ -44,7 +44,7 @@ async function send(api: Requester, userId: string, draft: SharedDraft | null, c
     if (!state || state.userId !== userId) return false;
     if (!state.ok) return !state.off;
     // The request is signed by whoever is signed in when it starts: never send after the session has changed.
-    if (!current()) return false;
+    if (!current() || await signupDraftHeld(userId) || !current()) return false;
     // owner: a write queued by one account is never sent with the token of the next.
     const options = { owner: userId, timeoutMs: WRITE_TIMEOUT_MS };
     const result = draft ? await pushDraft(api, draft, state.revision, options) : await clearRemoteDraft(api, state.revision, options);
@@ -100,7 +100,7 @@ export async function restoreSignupDraft(modelId: string, userId: string | undef
 
 // An empty form clears its normal draft. Only a form that displayed the arrival may retire it by emptying it.
 export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = sameOwner(), arrivalShown = false): Promise<void> {
-    if (!userId) return;
+    if (!userId || !current() || await signupDraftHeld(userId) || !current()) return;
     if (draftIsEmpty(draft)) {
         if (arrivalShown) await retireSignupDraft(userId, current);
         return clearStoredDraft(cache, userId, current, api);
@@ -116,17 +116,18 @@ export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, use
 async function retireOnceSafe(draft: CreateDraft, cache: Cache, userId: string, current: () => boolean, behind: boolean): Promise<void> {
     const saved = await cache.read<CreateDraft>(POLICIES.createDraft, userId).catch(() => null);
     if (!saved || JSON.stringify(saved.value) !== JSON.stringify(draft) || !current()) return;
-    if (behind && (await pendingSignupDraft(userId, draft.modelId, current))?.prompt === draft.prompt) return;
+    if (behind && (await boundedSignupRead(pendingSignupDraft(userId, draft.modelId, current), null))?.prompt === draft.prompt) return;
     await retireSignupDraft(userId, current);
 }
 
 export async function clearDraft(cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, current: () => boolean = sameOwner()): Promise<void> {
-    if (!userId) return;
+    if (!userId || !current() || await signupDraftHeld(userId) || !current()) return;
     await retireSignupDraft(userId, current);
     await clearStoredDraft(cache, userId, current, api);
 }
 
 async function clearStoredDraft(cache: Cache, userId: string, current: () => boolean, api?: Requester): Promise<void> {
+    if (!current() || await signupDraftHeld(userId) || !current()) return;
     // The cache has no single-key delete; an empty value is read back as no draft.
     await cache.write(POLICIES.createDraft, null, userId);
     await sync(api, userId, null, current);
