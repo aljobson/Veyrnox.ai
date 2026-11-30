@@ -240,6 +240,12 @@
     "ratio": 2.1
   },
   {
+    "id": "bestCut.tapUndo",
+    "english": "Tap Undo to go back.",
+    "translation": "Нажмите «Отменить», чтобы вернуться.",
+    "ratio": 1.8
+  },
+  {
     "id": "recovery.home",
     "english": "Go home",
     "translation": "На главный экран",

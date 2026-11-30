@@ -71,6 +71,38 @@ test('Suno simple and custom payloads are strict, normalized, and bounded', () =
   assert.equal(buildRequest(target, { mode: 'simple', instrumental: true, prompt: '🎵'.repeat(501) }).error, 'inputs_invalid:prompt');
 });
 
+test('Suno custom titles fall back to the first usable tag without splitting astral characters', () => {
+  const target = parseEndpoint('crun:suno/music-generate');
+  const base = { mode: 'custom', instrumental: true, tags: ' , \n  dream pop  , soft drums' };
+  for (const title of [undefined, null, '', ' \t\r\n ']) {
+    const result = buildRequest(target, { ...base, ...(title === undefined ? {} : { title }) });
+    assert.equal(result.ok, true);
+    assert.equal(result.body.input.title, 'dream pop');
+    assert.equal(result.body.input.tags, base.tags);
+  }
+  for (const [tags, expected] of [
+    [', \n ,\r\n,', 'Untitled'],
+    ['\n\n  first line\nsecond line', 'first line'],
+    [`${'a'.repeat(79)}🎵more, second`, 'a'.repeat(79)],
+    [`${'🎵'.repeat(41)}, second`, '🎵'.repeat(40)],
+    [`${'a'.repeat(78)}  🎵more`, 'a'.repeat(78)],
+  ]) {
+    const result = buildRequest(target, { ...base, tags });
+    assert.equal(result.ok, true);
+    assert.equal(result.body.input.title, expected);
+    assert.ok(result.body.input.title.length <= 80);
+    assert.ok(result.body.input.title.trim());
+    assert.equal(result.body.input.title.isWellFormed(), true);
+  }
+  for (const title of ['  My title 🎵 \n', '🎵'.repeat(80)]) {
+    assert.equal(buildRequest(target, { ...base, title }).body.input.title, title);
+  }
+  for (const title of ['a'.repeat(81), '🎵'.repeat(81), ' '.repeat(81)]) {
+    assert.equal(buildRequest(target, { ...base, title }).error, 'inputs_invalid:title');
+  }
+  assert.equal(Object.hasOwn(buildRequest(target, { mode: 'simple', prompt: 'dream pop' }).body.input, 'title'), false);
+});
+
 test('Suno Sounds maps the broken SFX controls to the documented CRUN payload', () => {
   const target = parseEndpoint('crun:suno/sounds-generate');
   assert.deepEqual(target, { model: 'suno/sounds-generate' });

@@ -31,33 +31,47 @@ export class GatewayError extends Error {
   }
 }
 
+// A silent read that finds the token rejected clears the session without asking for sign-in. A request
+// still in flight on that token then finds no session and cannot reach its own 401, so it asks, once.
+let rejectedSilently = null;
+function promptForSilentRejection(token) {
+  if (rejectedSilently !== token || getSession()) return;
+  rejectedSilently = null;
+  dispatchAuthRequired();
+}
+
 /**
  * Send a request to /api/v1/<path>. Returns the parsed JSON body.
  *
  * On 401 → dispatches window.CustomEvent('veyrnox:auth-required') so the
  *          root-mounted AuthGate can prompt sign-in, then throws.
+ *          promptOnAuth: false skips only the dispatch (same error, same session
+ *          clearing), for reads that must not open the dialog on their own.
  * On 429 → throws with .retryAfter set to the header's seconds.
  * On 503 service_unavailable (Supabase outage, ADR-0160) → throws with .retryAfter; the session is kept.
  * On 5xx or shape error → throws with .code = 'gateway_error'.
  *
  * @param {string} path       leading slash, e.g. '/balance', '/jobs/123'
- * @param {RequestInit & {preserveUploadErrors?: boolean, beforeSend?: () => void}} [init]
+ * @param {RequestInit & {preserveUploadErrors?: boolean, beforeSend?: () => void, promptOnAuth?: boolean}} [init]
  */
 async function sendGateway(path, init = {}, brandRetried = false, brandSnapshot, mfaRetried = false) {
-  const { preserveUploadErrors, beforeSend, ...requestInit } = init;
+  const { preserveUploadErrors, beforeSend, promptOnAuth, ...requestInit } = init;
+  const promptSignIn = () => { if (promptOnAuth !== false) dispatchAuthRequired(); };
   const assertCurrentBrand = () => { if (brandSnapshot !== undefined) assertSocialBrandSnapshot(brandSnapshot); };
   assertCurrentBrand();
   const token = await getFreshAccessToken();
   assertCurrentBrand();
   if (!token) {
-    dispatchAuthRequired();
+    promptSignIn();
     throw new GatewayError('not authenticated', { status: 401, code: 'no_token' });
   }
   if (getSession()?.access_token !== token) {
+    if (promptOnAuth !== false) promptForSilentRejection(token);
     throw new GatewayError('session changed', { status: 409, code: 'account_changed' });
   }
   const account = getSession()?.user?.id;
   const assertCurrentAccount = () => {
+    if (promptOnAuth !== false) promptForSilentRejection(token);
     if (!getSession() || getSession()?.user?.id !== account) {
       throw new GatewayError('account changed', { status: 409, code: 'account_changed' });
     }
@@ -76,6 +90,7 @@ async function sendGateway(path, init = {}, brandRetried = false, brandSnapshot,
   try {
     res = await fetch(`/api/v1${path}`, { ...requestInit, headers });
   } catch {
+    if (promptOnAuth !== false) promptForSilentRejection(token);
     captureOperationalError('gateway_network_error', {
       route: normaliseGatewayPath(path),
       method: String(init.method || 'GET').toUpperCase(),
@@ -89,7 +104,8 @@ async function sendGateway(path, init = {}, brandRetried = false, brandSnapshot,
     // The gateway rejected our token: drop it so a revoked session cannot linger.
     if (getSession()?.access_token === token) {
       clearSession('expired');
-      dispatchAuthRequired();
+      if (promptOnAuth === false) rejectedSilently = token;
+      promptSignIn();
     }
     throw new GatewayError('unauthenticated', { status: 401, code: 'unauthenticated' });
   }
@@ -237,6 +253,7 @@ export async function gatewayDownload(path) {
   const selectedBrand = getSelectedSocialBrand();
   if (selectedBrand) headers['x-publish-brand-id'] = selectedBrand;
   const res = await fetch(`/api/v1${path}`, { headers });
+  promptForSilentRejection(token);
   if (!getSession() || getSession()?.user?.id !== account) throw new GatewayError('account changed', { status: 409, code: 'account_changed' });
   if (res.status === 401) { clearSession('expired'); dispatchAuthRequired(); throw new GatewayError('unauthenticated', { status: 401, code: 'unauthenticated' }); }
   if (!res.ok) {
