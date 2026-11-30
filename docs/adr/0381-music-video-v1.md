@@ -188,3 +188,77 @@ Only `render_busy` releases a submitted join with no upload grants for a 120-sec
 The owner-approved join cap is 52,428,800 bytes. Admission reserves it, and capacity, callback, upload grant and finalization recognize music joins. Audit found the original `editor_library_renders_size_bytes_check` still capped every row at 25 MiB; 0632 widens it only for a linked music-video join, using an immutable render-row provenance bit validated at insertion so later request cleanup cannot invalidate stored rows. Its library readers and `server_render_source` impose no additional 25 MiB read limit. Ordinary admission/upload/finalization limits remain unchanged, including the pre-existing 4K table-cap inconsistency outside this slice.
 
 Cancellation audit: `get_user_job_cancel` and `cancel_user_job` require a fal or Suno dispatch record, which these shots/joins do not have, so the generic jobs route already refuses them. Generic unknown-submit reconciliation now refuses join IDs as well as fenced shots. The generic stuck sweep additionally skips provider-NULL DEBITED joins; its existing protection for unprojected shots remains. Provider pollers select submitted provider jobs, and editor recovery selects `concat-render`, so neither starts or refunds an unsubmitted join. Accepted shots keep the existing provider timeout/backstop; genuine submitted render failures still refund only the join.
+
+## Amendment: explicit redo and shared-shot lifecycle (2026-11-30)
+
+Slice 4 adds database-only redo in `0637_music_video_redo.sql`. A settled source
+can quote selected replacement ordinals and one new join. A successful disliked
+shot stays charged; a refunded shot must be replaced; a failed join can reuse all
+shots. Reuse requires an owned, undeleted STORED job with exactly one unheld asset,
+no unreleased job/key evidence hold, and either no expiry or one more than
+24 hours away. Cancelled sources with running
+or unresolved shot dispatches cannot be quoted or submitted again.
+
+Normal and redo quotes call the same private quote writer: validation, catalog
+pricing, advisory lock 627, cleanup and the twenty-quotes/ten-minute window have
+one definition. Source provenance and replacement ordinals are immutable. Submit
+keeps the existing owner fence 261, admission/capacity/spend/rate limits and atomic
+ledger calls, rechecks reusable jobs/assets under locks before its balance lock,
+and rejects erased prompt/look text before any debit. Replay returns the same
+ordered shot IDs. The new request owns only replacement shot jobs and its join;
+`music_video_reused_shots` holds the other ordinals without unique job ownership.
+No-shot redo is immediately eligible for the existing join selector.
+
+Latest-definition shot-reader audit (0634–0636, plus repository-wide search):
+
+| Function | Meaning and decision |
+|---|---|
+| `music_video_submit` | Insert only bought shots/dispatches; replay and returned IDs use all shots in ordinal order. Redo inserts separate reuse rows. |
+| `claim_music_video_dispatch` | Bought shots; unchanged selection and cancellation recheck. |
+| `record_music_video_dispatch` | Bought shots; unchanged job-to-owning-request cancellation lookup. |
+| `recover_music_video_dispatch` | Bought shots; unchanged selection and cancellation lookup. |
+| `music_video_cancel` | Bought shots; unchanged lock/refund/dispatch loops. Never cancels reused jobs. |
+| `private.music_video_job_settled` | Job-to-request mapping remains bought shots or own join. Completion check now reads all shots. Reused jobs were already terminal at admission. |
+| `private.music_video_join_sources` | All shots; changed asset projection, completeness and availability checks to the combined reader. |
+| `music_video_next_join` | All shots through `music_video_join_sources`; no body change needed, including zero-replacement redo. |
+| `music_video_start_join` | All shot job locks now use the combined reader; availability recheck uses `music_video_join_sources`. |
+| `music_video_settle_joins` | All shots; both refunded-shot checks use the combined reader. Only refunds the new join. |
+| `delete_user_job` | All own/reused/join memberships and their descendant requests; changed refusal and text erasure. |
+| `private.music_video_quote_immutable` | Bought-shot provenance identifies erased text; permits only blanking matching text in that quote or descendant quotes. New provenance columns remain immutable. |
+| `private.music_video_forget_erased_user` | Physical ownership cleanup; remove reused rows before owned shots, requests and quotes. Deferred source FK permits the quote/request cycle. |
+| `private.music_video_render_guard`, `private.music_video_join_job` | Join provenance only; no shot reader and no change needed. |
+| `private.refund_music_video_dispatch`, `reconcile_music_video_dispatch_unknown` | Individual bought job/dispatch only; no request-shot expansion. |
+| `private.music_video_refund_join`, `music_video_fail_waiting_join`, `music_video_release_join`, `music_video_defer_join` | Own join only; unchanged. |
+| `sweep_stuck_jobs`, `reconcile_provider_submit_unknown` | Job/dispatch and join identity checks; unchanged, never redispatch reused shots. |
+| `purge_music_video_quotes` | Unused quote deletion only; new outgoing source FK does not obstruct cleanup. Unchanged. |
+
+The new combined reader is `private.music_video_request_shots`. Redo source and
+usability helpers use it; new membership/live helpers combine own, reused and
+join jobs. A live request is open, has a nonterminal participating job, or has an
+own READY/STARTED/UNKNOWN/ACCEPTED dispatch, irrespective of request status.
+Deletion refuses any job with a live own/reused request or live descendant along
+quote provenance, including replaced ordinals and cancelled descendants. It
+reads membership without locking, takes fence 261 only for music video jobs,
+then locks the job and rechecks membership/liveness. Manual editor accounting
+jobs never gain this fence while their callers hold job locks.
+
+Deletion walks quote descendants deepest first, blanks each matching ordinal's
+prompt and look, and clears matching bought-shot dispatch payloads. Distinct
+replacement text is retained. Unused quotes are included; a subsequently
+submitted scrubbed quote refuses before charging. The immutability trigger
+checks deleted-job provenance rather than accepting an arbitrary text update.
+Erasure classifies reuse rows as ERASED and NOT_EXPORTED and leaves the ledger
+untouched.
+
+No Worker change is needed: `lib/musicVideoJoin.js` consumes the ordered `shots`
+array from the selector without querying ownership tables; the timeline builder
+uses that same array. This slice adds no routes, UI, flags, configuration or
+supplier calls. Each earlier music-video suite reapplies every migration after
+0636 following its historical replay, and asserts that submit and join-source
+bodies use the redo definitions before behavioural tests. The new suite applies
+0637 twice and covers billing, reuse, cancellation, deletion races, manual-editor
+lock isolation, erasure, privileges and reconciliation on real Postgres.
+
+Two limits of redo are deliberate. Deleting a shot blanks its prompt and the look
+only in quotes that carry that shot's text: a redo that replaced the text keeps
+its own look. A redo that buys no shot still needs the shot model to be on sale.
