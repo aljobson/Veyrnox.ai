@@ -16,3 +16,5 @@ export function tapeLook(id) {
   for (const char of String(id ?? '')) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
   return { ...TAPE_HUES[hash % TAPE_HUES.length], pattern: Math.floor(hash / TAPE_HUES.length) % TAPE_PATTERNS };
 }
+
+export const tapeBackdrop = ({ fill, glow }) => `radial-gradient(circle at 85% 10%, ${glow}, ${fill} 70%)`;

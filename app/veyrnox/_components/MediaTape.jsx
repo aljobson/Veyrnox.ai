@@ -1,4 +1,4 @@
-import { tapeLook } from '../_lib/tapeLook.mjs';
+import { tapeBackdrop, tapeLook } from '../_lib/tapeLook.mjs';
 
 const CASE = '#2a2724';
 const EDGE = '#0e0d0c';
@@ -16,13 +16,11 @@ function Band({ look, x, y, width, height }) {
   return <><rect x={x} y={y} width={width} height={height} fill={look.glow} /><rect x={x} y={y} width={width * 0.62} height={height} fill={look.fill} /></>;
 }
 
-const backdrop = (look) => ({ background: `radial-gradient(circle at 85% 10%, ${look.glow}, ${look.fill} 70%)` });
-
 /** Decoration for one song: a cassette in the song's own colours. `playing` turns the reels. */
 export function SongTape({ id, className = '', playing = false }) {
   const look = tapeLook(id);
   return (
-    <div aria-hidden="true" data-testid="song-tape" data-playing={playing} className={`vx-cassette grid shrink-0 place-items-center overflow-hidden ${className}`} style={backdrop(look)}>
+    <div aria-hidden="true" data-testid="song-tape" data-playing={playing} className={`vx-cassette grid shrink-0 place-items-center overflow-hidden ${className}`} style={{ background: tapeBackdrop(look) }}>
       <svg viewBox="0 0 160 100" className="h-auto max-h-[84%] w-[86%]">
         <rect x="2" y="2" width="156" height="96" rx="9" fill={CASE} stroke={EDGE} strokeWidth="2" />
         <rect x="14" y="10" width="132" height="54" rx="5" fill={PAPER} />
@@ -50,7 +48,7 @@ export function SongTape({ id, className = '', playing = false }) {
 export function VideoTape({ id, className = '' }) {
   const look = tapeLook(id);
   return (
-    <div aria-hidden="true" data-testid="video-tape" className={`grid shrink-0 place-items-center overflow-hidden ${className}`} style={backdrop(look)}>
+    <div aria-hidden="true" data-testid="video-tape" className={`grid shrink-0 place-items-center overflow-hidden ${className}`} style={{ background: tapeBackdrop(look) }}>
       <svg viewBox="0 0 160 100" className="h-auto max-h-[84%] w-[86%]">
         <rect x="2" y="8" width="156" height="84" rx="4" fill={CASE} stroke={EDGE} strokeWidth="2" />
         <rect x="2" y="78" width="156" height="14" fill={FOOT} />
