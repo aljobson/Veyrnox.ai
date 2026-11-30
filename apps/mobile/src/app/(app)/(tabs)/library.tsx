@@ -14,8 +14,9 @@ import { Alert, AppState, FlatList, RefreshControl, ScrollView, View } from 'rea
 import { useAuth } from '../../../auth/AuthProvider';
 import { LibraryItem } from '../../../components/LibraryItem';
 import { SwipeToDelete } from '../../../components/SwipeToDelete';
+import { deleteConfirmMessage, editsUsing } from '../../../lib/editsUsing';
 import { loadDeletedCreations, markCreationDeleted, useDeletedCreations, withoutDeleted } from '../../../lib/deletedCreations';
-import { CONFIRM_MESSAGE, CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
+import { CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
 import { StaleNote } from '../../../components/StaleNote';
 import { appCache, getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { POLICIES, type CacheMeta } from '../../../lib/cache';
@@ -199,9 +200,15 @@ export default function Library() {
             if (generation === version.current) setDeletingId(null);
         }
     }
-    function confirmDelete(jobId: string) {
-        if (deletingId) return;
-        Alert.alert(CONFIRM_TITLE, CONFIRM_MESSAGE, [
+    const asking = useRef(false);
+    async function confirmDelete(jobId: string) {
+        if (deletingId || asking.current) return;
+        asking.current = true;
+        const generation = version.current;
+        const count = await editsUsing(api, jobId);
+        asking.current = false;
+        if (generation !== version.current) return;
+        Alert.alert(CONFIRM_TITLE, deleteConfirmMessage(count), [
             { text: t('cinema.creatorWorkspace.cancel'), style: 'cancel' },
             { text: t('job.delete'), style: 'destructive', onPress: () => void remove(jobId) },
         ]);
@@ -363,7 +370,7 @@ export default function Library() {
                         const kind = kinds.get(item.model_id);
                         const name = item.label || names.get(item.model_id) || item.model_id;
                         // As on the creation's own screen (ADR-0119): only a finished creation that has a file.
-                        const onDelete = item.state === 'succeeded' && item.has_asset ? () => confirmDelete(item.job_id) : undefined;
+                        const onDelete = item.state === 'succeeded' && item.has_asset ? () => void confirmDelete(item.job_id) : undefined;
                         const row = <LibraryItem models={offers}
                             onDelete={onDelete}
                             job={item}

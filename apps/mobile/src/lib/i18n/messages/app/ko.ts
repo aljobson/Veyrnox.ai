@@ -1992,6 +1992,8 @@ export default {
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "이 항목으로 Film Library 마스터를 만들었으므로 삭제할 수 없습니다. 변경된 내용이 없습니다.",
   "deleteCreation.aPublishpostusesthisfileRemove": "Publish 게시물에서 이 파일을 사용 중입니다. 먼저 게시물을 삭제하거나 완료한 후 삭제하세요. 변경된 내용이 없습니다.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "삭제하지 못했습니다. 변경된 내용이 없습니다. 다시 시도해 주세요.",
+  "deleteCreation.usedInEdits": "내 편집 {value1}건에서 사용 중입니다. 해당 편집에서 이 영상이 사라집니다.",
+  "deleteCreation.editsMayLoseFootage": "이 작품을 사용하는 편집은 해당 영상을 잃게 됩니다.",
   "deleteCreation.deletethiscreation": "이 창작물을 삭제할까요?",
   "deleteCreation.noconnectionCheckitandtryagain": "연결되지 않았습니다. 확인하고 다시 시도해 주세요. 변경된 내용이 없습니다.",
   "deleteCreation.thiscreationisheldforreviewso": "이 창작물은 검토를 위해 보류되어 지금은 삭제할 수 없습니다. 변경된 내용이 없습니다.",

@@ -2091,6 +2091,8 @@ export default {
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "Из этой работы создан мастер в Film Library, поэтому её нельзя удалить. Ничего не изменилось.",
   "deleteCreation.aPublishpostusesthisfileRemove": "Файл используется в посте Publish. Сначала удалите или завершите пост, затем удалите файл. Ничего не изменилось.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "Не удалось удалить. Ничего не изменилось. Повторите попытку.",
+  "deleteCreation.usedInEdits": "Используется в ваших монтажах: {value1}. Этот материал из них пропадёт.",
+  "deleteCreation.editsMayLoseFootage": "Любой монтаж с этой работой потеряет этот материал.",
   "deleteCreation.deletethiscreation": "Удалить эту работу?",
   "deleteCreation.noconnectionCheckitandtryagain": "Нет соединения. Проверьте его и повторите попытку. Ничего не изменилось.",
   "deleteCreation.thiscreationisheldforreviewso": "Работа удерживается для проверки, поэтому сейчас её нельзя удалить. Ничего не изменилось.",

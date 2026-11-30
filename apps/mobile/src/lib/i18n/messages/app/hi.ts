@@ -2047,6 +2047,8 @@ export default {
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "इससे Film Library मास्टर बनाया गया था, इसलिए इसे मिटाया नहीं जा सकता। कुछ नहीं बदला गया।",
   "deleteCreation.aPublishpostusesthisfileRemove": "Publish पोस्ट इस फ़ाइल का इस्तेमाल करती है। पहले पोस्ट हटाएँ या पूरी करें, फिर इसे मिटाएँ। कुछ नहीं बदला गया।",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "इसे मिटाया नहीं जा सका। कुछ नहीं बदला गया। फिर कोशिश करें।",
+  "deleteCreation.usedInEdits": "आपके {value1} एडिट में इस्तेमाल हो रहा है। उनसे यह फ़ुटेज हट जाएगा।",
+  "deleteCreation.editsMayLoseFootage": "इस क्रिएशन का इस्तेमाल करने वाला हर एडिट वह फ़ुटेज खो देगा।",
   "deleteCreation.deletethiscreation": "यह क्रिएशन मिटाएँ?",
   "deleteCreation.noconnectionCheckitandtryagain": "कनेक्शन नहीं है। जाँचें और फिर कोशिश करें। कुछ नहीं बदला गया।",
   "deleteCreation.thiscreationisheldforreviewso": "यह क्रिएशन समीक्षा के लिए रोका गया है, इसलिए अभी मिटाया नहीं जा सकता। कुछ नहीं बदला गया।",

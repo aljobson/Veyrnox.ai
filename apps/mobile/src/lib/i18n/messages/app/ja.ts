@@ -2013,6 +2013,8 @@ export default {
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "この作品からFilm Libraryのマスターが作成されているため、削除できません。変更は行われていません。",
   "deleteCreation.aPublishpostusesthisfileRemove": "Publishの投稿がこのファイルを使用しています。先に投稿を削除または完了してから削除してください。変更は行われていません。",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "削除できませんでした。変更は行われていません。もう一度お試しください。",
+  "deleteCreation.usedInEdits": "{value1}件の編集で使われています。それらからこの映像が失われます。",
+  "deleteCreation.editsMayLoseFootage": "この作品を使っている編集は、その映像を失います。",
   "deleteCreation.deletethiscreation": "この作品を削除しますか？",
   "deleteCreation.noconnectionCheckitandtryagain": "接続できません。確認してもう一度お試しください。変更は行われていません。",
   "deleteCreation.thiscreationisheldforreviewso": "この作品はレビューのため保留されているので、現在は削除できません。変更は行われていません。",

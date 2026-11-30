@@ -18,9 +18,10 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { VeyCharacter } from '../../../components/VeyCharacter';
 import { JobProvenance } from '../../../components/JobProvenance';
 import { StemList } from '../../../components/StemList';
+import { deleteConfirmMessage, editsUsing } from '../../../lib/editsUsing';
 import { markCreationDeleted } from '../../../lib/deletedCreations';
 import { getCacheUser } from '../../../lib/appCache';
-import { CONFIRM_MESSAGE, CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
+import { CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
 import { HoldToConfirmButton } from '../../../components/HoldToConfirmButton';
 import { captureCelebrationAccount, afterCelebration, celebrateOutput, type CelebrationResult } from '../../../lib/celebrate';
 import { settleFirstMilestones } from '../../../lib/milestoneHistory';
@@ -232,9 +233,17 @@ export default function JobScreen() {
         }
     }
 
-    function confirmDelete() {
-        if (deleting) return;
-        Alert.alert(CONFIRM_TITLE, CONFIRM_MESSAGE, [
+    // Both ways in check the edits first. A completed hold deletes straight away only when no edit uses the creation.
+    const askingDelete = useRef(false);
+    async function confirmDelete(held = false) {
+        if (deleting || askingDelete.current) return;
+        askingDelete.current = true;
+        const user = getCacheUser();
+        const count = await editsUsing(api, id);
+        askingDelete.current = false;
+        if (getCacheUser() !== user) return;
+        if (held && count === 0) return doDelete();
+        Alert.alert(CONFIRM_TITLE, deleteConfirmMessage(count), [
             { text: t('cinema.creatorWorkspace.cancel'), style: 'cancel' },
             { text: t('job.delete'), style: 'destructive', onPress: doDelete },
         ]);
@@ -403,7 +412,7 @@ export default function JobScreen() {
                         <Button variant="tertiary" accessibilityRole="button" label={t('job.report')} />
                     </Link>
                     <HoldToConfirmButton disabled={deleting} label={deleting ? t('job.deleting') : t('job.holdToDelete')} hint={t('job.holdToDeleteHint')}
-                        onConfirm={() => void doDelete()} onTap={() => setNote(t('job.holdToDeleteTap'))} onAccessibilityActivate={confirmDelete} />
+                        onConfirm={() => void confirmDelete(true)} onTap={() => setNote(t('job.holdToDeleteTap'))} onAccessibilityActivate={() => void confirmDelete()} />
                 </ScrollView>
             ) : null}
         </View>

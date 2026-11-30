@@ -2013,6 +2013,8 @@ export default {
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "此内容已用于制作 Film Library 母版，因此无法删除。未作更改。",
   "deleteCreation.aPublishpostusesthisfileRemove": "有 Publish 帖子使用此文件。请先移除或完成该帖子，再删除文件。未作更改。",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "无法删除。未作更改。请重试。",
+  "deleteCreation.usedInEdits": "有 {value1} 个剪辑正在使用它。这些剪辑将失去此素材。",
+  "deleteCreation.editsMayLoseFootage": "任何使用此作品的剪辑都将失去该素材。",
   "deleteCreation.deletethiscreation": "删除此作品？",
   "deleteCreation.noconnectionCheckitandtryagain": "网络未连接。请检查后重试。未作更改。",
   "deleteCreation.thiscreationisheldforreviewso": "此作品正在等待审核，目前无法删除。未作更改。",

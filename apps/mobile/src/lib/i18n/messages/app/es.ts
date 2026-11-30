@@ -2061,6 +2061,8 @@ export default {
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "Se creó un máster de la Biblioteca de películas a partir de esto, así que no se puede eliminar. No se cambió nada.",
   "deleteCreation.aPublishpostusesthisfileRemove": "Una publicación de Publish usa este archivo. Elimina o finaliza la publicación primero y después bórralo. No se cambió nada.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "No se pudo eliminar. No se cambió nada. Inténtalo de nuevo.",
+  "deleteCreation.usedInEdits": "Se usa en {value1} de tus ediciones. Perderán este material.",
+  "deleteCreation.editsMayLoseFootage": "Cualquier edición que use esta creación perderá ese material.",
   "deleteCreation.deletethiscreation": "¿Eliminar esta creación?",
   "deleteCreation.noconnectionCheckitandtryagain": "Sin conexión. Compruébala e inténtalo de nuevo. No se cambió nada.",
   "deleteCreation.thiscreationisheldforreviewso": "Esta creación está retenida para revisión y no se puede eliminar ahora. No se cambió nada.",

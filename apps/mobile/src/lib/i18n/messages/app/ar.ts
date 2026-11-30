@@ -2157,6 +2157,8 @@ export default {
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "أُنشئت منه نسخة رئيسية في Film Library، لذا لا يمكن حذفه. لم يتغير شيء.",
   "deleteCreation.aPublishpostusesthisfileRemove": "يستخدم منشور في Publish هذا الملف. أزل المنشور أو أكمله أولًا، ثم احذفه. لم يتغير شيء.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "تعذّر حذفه. لم يتغير شيء. حاول مجددًا.",
+  "deleteCreation.usedInEdits": "مستخدم في {value1} من أعمال المونتاج لديك. ستفقد هذه اللقطات.",
+  "deleteCreation.editsMayLoseFootage": "أي مونتاج يستخدم هذا العمل سيفقد تلك اللقطات.",
   "deleteCreation.deletethiscreation": "حذف هذا العمل؟",
   "deleteCreation.noconnectionCheckitandtryagain": "لا يوجد اتصال. تحقق منه وحاول مجددًا. لم يتغير شيء.",
   "deleteCreation.thiscreationisheldforreviewso": "هذا العمل قيد المراجعة، لذا لا يمكن حذفه حاليًا. لم يتغير شيء.",

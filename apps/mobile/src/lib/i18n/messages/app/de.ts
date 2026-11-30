@@ -2048,6 +2048,8 @@ export default {
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "Daraus wurde ein Film-Bibliotheks-Master erstellt, daher kann es nicht gelöscht werden. Es wurde nichts geändert.",
   "deleteCreation.aPublishpostusesthisfileRemove": "Ein Publish-Beitrag verwendet diese Datei. Entferne oder beende zuerst den Beitrag und lösche sie dann. Es wurde nichts geändert.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "Löschen fehlgeschlagen. Es wurde nichts geändert. Versuche es erneut.",
+  "deleteCreation.usedInEdits": "In {value1} deiner Bearbeitungen verwendet. Sie verlieren dieses Material.",
+  "deleteCreation.editsMayLoseFootage": "Jede Bearbeitung, die diese Kreation verwendet, verliert dieses Material.",
   "deleteCreation.deletethiscreation": "Diese Kreation löschen?",
   "deleteCreation.noconnectionCheckitandtryagain": "Keine Verbindung. Prüfe sie und versuche es erneut. Es wurde nichts geändert.",
   "deleteCreation.thiscreationisheldforreviewso": "Diese Kreation wird geprüft und kann gerade nicht gelöscht werden. Es wurde nichts geändert.",

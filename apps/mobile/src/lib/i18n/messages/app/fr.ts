@@ -2061,6 +2061,8 @@ export default {
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "Un master de la bibliothèque de films a été créé à partir de cet élément ; il ne peut donc pas être supprimé. Rien n’a été modifié.",
   "deleteCreation.aPublishpostusesthisfileRemove": "Une publication Publish utilise ce fichier. Supprimez ou terminez d’abord la publication, puis supprimez le fichier. Rien n’a été modifié.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "Impossible de supprimer cet élément. Rien n’a été modifié. Réessayez.",
+  "deleteCreation.usedInEdits": "Utilisée dans {value1} de vos montages. Ils perdront ces images.",
+  "deleteCreation.editsMayLoseFootage": "Tout montage qui utilise cette création perdra ces images.",
   "deleteCreation.deletethiscreation": "Supprimer cette création ?",
   "deleteCreation.noconnectionCheckitandtryagain": "Aucune connexion. Vérifiez-la et réessayez. Rien n’a été modifié.",
   "deleteCreation.thiscreationisheldforreviewso": "Cette création est retenue pour examen et ne peut pas être supprimée pour le moment. Rien n’a été modifié.",
