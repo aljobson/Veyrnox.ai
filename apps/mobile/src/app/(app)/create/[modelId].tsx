@@ -16,6 +16,8 @@ import { refreshBalance } from '../../../lib/createResult';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
 import { KeyboardScreen } from '../../../components/KeyboardScreen';
+import { CreateArtwork, artworkKind } from '../../../components/create/CreateArtwork';
+import { PriceReceipt } from '../../../components/create/PriceReceipt';
 import { CreateStatusNotes, costLine } from '../../../components/create/CreateStatusNotes';
 import { RevealOnFirstLayout } from '../../../components/create/RevealOnFirstLayout';
 import { ModelUnavailable } from '../../../components/create/ModelUnavailable';
@@ -360,12 +362,15 @@ export default function CreateWithModel() {
     const needKey = complete || busy || waiting || inProgress || missing > 0 ? null : missingNeedKey(model, references, !!startFile, promptRequired(model) && !text.trim());
     const needText = needKey ? t(needKey) : null;
     const expectedMinutes = isVideo && (busy || inProgress) ? Math.max(1, Math.round(expectedDurationMs(model.id, 'video') / 60000)) : 0;
+    // ADR-0380 phase 5: the price is printed once, in the receipt, under the kind's artwork.
+    const receiptLayout = firstRunEnabled(), artwork = receiptLayout && !template && !swapScene && !hasReference && !recipe ? artworkKind(kindOf(model.modality)) : null;
+    const plainGenerate = n > 1 ? t('opt.generateCount', { count: String(n) }) : t('slip.generate');
     const generateLabel = matchingRetry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : `${n > 1 ? t('opt.generateCount', { count: String(n) }) : t('slip.generate')}. ${costLine(price, n, freeLeft, unit)}`;
     return (
         <SmartCutShapeSession key={owner}><KeyboardScreen style={styles.screen}>
             <Stack.Screen options={{ title: t('label.Create') }} />
             <KeyboardFormScrollView ref={scrollRef} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-                <FormHeader modelLabel={modelLabel} modality={kindOf(model.modality) ?? model.modality} stageLine={stageLine} stage={results ? <RevealOnFirstLayout scroll={scrollRef}><CreateResult api={api} batch={results} catalog={catalog} onTerminal={resultSettled} /></RevealOnFirstLayout> : undefined}
+                <FormHeader modelLabel={modelLabel} modality={kindOf(model.modality) ?? model.modality} stageLine={stageLine} stage={results ? <RevealOnFirstLayout scroll={scrollRef}><CreateResult api={api} batch={results} catalog={catalog} onTerminal={resultSettled} /></RevealOnFirstLayout> : artwork ? <CreateArtwork kind={artwork} /> : undefined}
                     onChangeModel={changeModel} onTemplates={!template && !results ? () => router.push('/create/presets') : undefined} />
                 <ModelPickerSheet visible={modelSwitch.picking} models={choices} currentId={model.id} freeLeft={freeMap} onClose={modelSwitch.close} onPick={(id) => void modelSwitch.change(model, catalog.find(m => m.id === id), (target) => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined))} />
                 {contract && !boundCount && <Text accessibilityLiveRegion="polite">{t(contract.photoGuidance)}</Text>} {photosUnavailable && <Text tone="danger" accessibilityLiveRegion="polite">{t('presets.fidelity.photosUnavailable')}</Text>}
@@ -443,12 +448,12 @@ export default function CreateWithModel() {
                         {isVideo && model.durations.length > 1 ? (
                             <View style={styles.chips}>
                                 {model.durations.map((d) => (
-                                    <Chip key={d} label={t('create.lengthCost', { value1: d, credits: String(estimateCredits(model, d, tier)) })} accessibilityRole="button" accessibilityLabel={`${rawText(plural('form.seconds', d))}, ${t('create.workspace.cost', { credits: String(estimateCredits(model, d, tier)) })}`} accessibilityState={selectedState(duration === d)} selected={duration === d} onPress={() => editDraft(() => setDuration(d))} />
+                                    <Chip key={d} label={receiptLayout && duration === d ? rawText(plural('form.seconds', d)) : t('create.lengthCost', { value1: d, credits: String(estimateCredits(model, d, tier)) })} accessibilityRole="button" accessibilityLabel={`${rawText(plural('form.seconds', d))}, ${t('create.workspace.cost', { credits: String(estimateCredits(model, d, tier)) })}`} accessibilityState={selectedState(duration === d)} selected={duration === d} onPress={() => editDraft(() => setDuration(d))} />
                                 ))}
                             </View>
                         ) : null}
-                        {frame.node}<ResolutionVariantChips model={model} catalog={catalog} duration={duration} onPick={(id) => void modelSwitch.change(model, catalog.find(m => m.id === id), (target) => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined))} />
-                        {hasAnyOption(options) || takesImageCount(model) ? <CreateOptions options={options} values={opts} showCount={takesImageCount(model)} resolution={resolution} audio={audio} tier={tier} tierLabel={(id) => `${id === '4k' ? '4K' : id} · ${estimateCredits(model, duration, id)}`} outputPrice={plural('opt.outputPriceSame', unit)} onChange={value => editDraft(() => setOpts(value))} /> : null}
+                        {frame.node}<ResolutionVariantChips hideSelectedPrice={receiptLayout} model={model} catalog={catalog} duration={duration} onPick={(id) => void modelSwitch.change(model, catalog.find(m => m.id === id), (target) => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined))} />
+                        {hasAnyOption(options) || takesImageCount(model) ? <CreateOptions options={options} values={opts} showCount={takesImageCount(model)} resolution={resolution} audio={audio} tier={tier} tierLabel={(id) => receiptLayout && id === tier ? (id === '4k' ? '4K' : id) : `${id === '4k' ? '4K' : id} · ${estimateCredits(model, duration, id)}`} outputPrice={receiptLayout ? undefined : plural('opt.outputPriceSame', unit)} onChange={value => editDraft(() => setOpts(value))} /> : null}
                         {takesCharacter ? <CharacterPanel on={characterOn} picks={character} onToggle={value => editDraft(() => setCharacterOn(value))} onChange={value => editDraft(() => setCharacter(value))} /> : null}
                         {takesCamera ? <CameraPanel on={cameraOn} value={cinema} onToggle={value => editDraft(() => setCameraOn(value))} onChange={value => editDraft(() => setCinema(value))} /> : null}
                     </View>
@@ -463,18 +468,19 @@ export default function CreateWithModel() {
                 {error ? <Text variant="body" tone="danger" style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
                 {error && matchingRetry && !disabled ? <Button variant="secondary" accessibilityRole="button" label={t('recovery.retry')} onPress={() => void generate()} /> : null}
                 {note ? <Text variant="caption" tone="tertiary" style={styles.consent} accessibilityLiveRegion="polite">{note}</Text> : null}
-                {!complete && results ? <><Text variant="caption">{t('libraryCreate.retryUpTo', { credits: String(price) })}</Text><Button variant="secondary" label={t('libraryCreate.newGeneration')} accessibilityLabel={t('libraryCreate.newNoCharge')} disabled={busy} onPress={newGeneration} /></> : null}
+                {!complete && results ? <>{receiptLayout ? null : <Text variant="caption">{t('libraryCreate.retryUpTo', { credits: String(price) })}</Text>}<Button variant="secondary" label={t('libraryCreate.newGeneration')} accessibilityLabel={t('libraryCreate.newNoCharge')} disabled={busy} onPress={newGeneration} /></> : null}
                 <Card style={styles.costCard}>
+                    {receiptLayout ? <PriceReceipt item={[modelLabel, isVideo && duration ? rawText(plural('form.seconds', duration)) : null, n > 1 ? `×${n}` : null].filter(Boolean).join(' · ')} credits={price} /> : null}
                     <View style={styles.costTop}>
-                        <View>
+                        {receiptLayout ? null : <View>
                             <SectionLabel style={styles.sectionLabel}>{t('create.workspace.total')}</SectionLabel>
                             <CostTick value={price}><Text variant="title1" tone="warning" style={styles.cost} accessibilityLiveRegion="polite">{price === 0 ? t('opt.costFree') : t('create.workspace.cost', { credits: String(price) })}</Text></CostTick>
-                        </View>
+                        </View>}
                         <Text variant="caption" tone="secondary" style={styles.balance}>{t('create.workspace.balance', { credits: balance === null ? '—' : String(balance) })}</Text>
                     </View>
-                    <Button variant="primary" accessibilityRole="button" accessibilityLabel={rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel)} accessibilityHint={needText ? rawText(needText) : undefined} accessibilityState={{ busy: busy || inProgress, disabled }} disabled={disabled} onPress={complete ? newGeneration : generate} label={inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : price === 0 ? t('create.workspace.generateFree') : t('create.workspace.generate', { credits: String(price) })} loading={busy || inProgress} />
+                    <Button variant="primary" accessibilityRole="button" accessibilityLabel={rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel)} accessibilityHint={needText ? rawText(needText) : undefined} accessibilityState={{ busy: busy || inProgress, disabled }} disabled={disabled} onPress={complete ? newGeneration : generate} label={inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : receiptLayout ? plainGenerate : price === 0 ? t('create.workspace.generateFree') : t('create.workspace.generate', { credits: String(price) })} loading={busy || inProgress} />
                     <CreateStatusNotes need={needText} expectedMinutes={expectedMinutes} />
-                    <SectionLabel style={styles.refund}>{t('create.workspace.refund')}</SectionLabel>
+                    {receiptLayout ? null : <SectionLabel style={styles.refund}>{t('create.workspace.refund')}</SectionLabel>}
                     <View style={styles.terms}>
                         <Text variant="caption" tone="tertiary">{t('create.workspace.terms')}{' '}</Text>
                         <Button variant="tertiary" size="sm" accessibilityRole="link" onPress={() => void router.push('/legal/terms')} label={t('create.workspace.termsLink')} />

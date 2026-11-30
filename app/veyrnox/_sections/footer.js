@@ -1,3 +1,4 @@
+import { faqCopyKey, priceCopyKey } from '../../../lib/i18n/serverPriceWording.js';
 import LegalLink from '../../../components/LegalLink';
 import Link from 'next/link';
 import { Logo } from '../_components/Logo';
@@ -86,7 +87,7 @@ export function LedgerExample({ catalog, locale = 'en', t }) {
           <ul className="mt-10 space-y-7 max-w-[46ch]">
             <li>
               <p className="text-lg font-bold">{t('home.ledger.a.head')}</p>
-              <p className="mt-1 text-vx-fg-body leading-[1.6]">{t('home.ledger.a.body')}</p>
+              <p className="mt-1 text-vx-fg-body leading-[1.6]">{t(priceCopyKey('home.ledger.a.body'))}</p>
             </li>
             <li>
               <p className="text-lg font-bold">{t('home.ledger.b.head')}</p>
@@ -123,7 +124,7 @@ export function FAQBlock({ locale = 'en', t }) {
                 </span>
               </summary>
               <p className="pb-6 -mt-1 text-[15px] text-vx-fg-body leading-[1.65] max-w-[62ch]">
-                {t(`home.faq.${i}.a`)}
+                {t(faqCopyKey(i))}
                 {row.link && (
                   <>
                     {' '}
