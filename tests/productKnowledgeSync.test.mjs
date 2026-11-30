@@ -122,6 +122,12 @@ const retiredHomeTemplateKnowledge = {
     controls: new Set(['Filter templates']),
 };
 
+// Explicit ADR-0386 copy changes; every other captured fact still has to survive.
+const repriceKnowledge = text => text
+    .replace('Want prompt feedback? Studio skills cost 2 Credits a reply:', 'Review the price before each reply. Generation is charged separately. Get help with')
+    .replace('The 10 credits granted on sign-up', 'The 50 credits granted on sign-up')
+    .replace('New accounts receive 10 free credits.', 'New accounts receive 50 free credits.');
+
 test('phase B retains every app route knowledge item from origin/main', async () => {
     const baseline = JSON.parse(await readFile(path.join(root, 'tests/fixtures/app-knowledge-main.json'), 'utf8'));
     assert.equal(baseline.routes.length, 31);
@@ -153,7 +159,7 @@ test('phase B retains every app route knowledge item from origin/main', async ()
                 if (entry.route === '/app/create' && retiredCreateKnowledge[field]?.has(value)) continue;
                 if (entry.route === '/app/editor' && retiredEditorKnowledge[field]?.has(value)) continue;
                 if (field === 'descriptions' && retiredLegalKnowledge[entry.route]?.has(value)) continue;
-                assert.ok(actual.has(normal(value)), `${entry.route} ${field}: ${value}`);
+                assert.ok(actual.has(normal(repriceKnowledge(value))), `${entry.route} ${field}: ${value}`);
             }
         }
     }
@@ -245,7 +251,7 @@ test('all main route knowledge survives localization except the retired unknown-
                 if (route === '/' && field === 'headings' && expected === 'Veyrnox.ai') continue;
                 if (route === '/presets/[id]' && field === 'headings' && expected === 'PROMPT') continue;
                 if (route === '/presets/[id]' && field === 'controls' && expected === 'Template prompt') continue;
-                assert.ok(actual.has(normal(expected)), `${route} ${field}: ${expected}`);
+                assert.ok(actual.has(normal(repriceKnowledge(expected))), `${route} ${field}: ${expected}`);
             }
         }
     }

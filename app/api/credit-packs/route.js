@@ -3,9 +3,9 @@
  *
  * Unauthenticated, like /api/catalog: the pricing page is read by signed-out
  * visitors. Lives outside /api/v1 so the auth middleware doesn't gate it.
- * Credits and prices come straight from public.credit_packs (active web packs
- * only); nothing is priced here, and payment-provider identifiers are not
- * returned. Buying still goes through the authenticated /api/v1 routes.
+ * Credits and prices come straight from active public.credit_packs rows.
+ * The optional channel (web, ios, android) defaults to web; store responses
+ * include their public product identifiers so clients can resolve credit units. Buying still goes through the authenticated /api/v1 routes.
  *
  * Response: { packs: [{ id, credits, price_usd_cents }] }
  * Cached for 5 minutes; pack changes are migrations or the seed script.
@@ -19,27 +19,30 @@ import { select, envConfig } from '../../../packages/db/supabase-client.js';
 const CACHE_KEY = 'https://veyrnox.ai/api/credit-packs';
 const CACHE_TTL_SECONDS = 300;
 
-async function cacheGet() {
-    try { return await caches.default.match(CACHE_KEY); } catch { return undefined; }
+async function cacheGet(key) {
+    try { return await caches.default.match(key); } catch { return undefined; }
 }
-async function cachePut(res) {
-    try { await caches.default.put(CACHE_KEY, res.clone()); } catch { /* not on Workers */ }
+async function cachePut(key, res) {
+    try { await caches.default.put(key, res.clone()); } catch { /* not on Workers */ }
 }
 
-export async function GET() {
+export async function GET(req) {
+    const channel = req?.url ? new URL(req.url).searchParams.get('channel') || 'web' : 'web';
+    if (!['web', 'ios', 'android'].includes(channel)) return NextResponse.json({ error: 'invalid_channel' }, { status: 400 });
+    const cacheKey = `${CACHE_KEY}?channel=${channel}`;
     const cfg = envConfig();
     if (!cfg.supabaseUrl || !cfg.serviceRoleKey) {
         return NextResponse.json({ error: 'not_configured' }, { status: 503 });
     }
 
-    const cached = await cacheGet();
+    const cached = await cacheGet(cacheKey);
     if (cached) return cached;
 
     let rows;
     try {
         rows = await select(
             'credit_packs',
-            { columns: 'id,credits,price_usd_cents', filter: 'sales_channel=eq.web&active=eq.true&order=credits.asc' },
+            { columns: `id,credits,price_usd_cents${channel === 'web' ? '' : ',store_product_id'}`, filter: `sales_channel=eq.${channel}&active=eq.true&order=credits.asc` },
             cfg,
         );
     } catch (err) {
@@ -49,6 +52,7 @@ export async function GET() {
 
     const packs = (Array.isArray(rows) ? rows : []).map((r) => ({
         id: r.id,
+        ...(channel === 'web' ? {} : { store_product_id: r.store_product_id }),
         credits: r.credits,
         price_usd_cents: r.price_usd_cents,
     }));
@@ -56,6 +60,6 @@ export async function GET() {
         { packs },
         { headers: { 'Cache-Control': `public, max-age=60, s-maxage=${CACHE_TTL_SECONDS}, stale-while-revalidate=60` } },
     );
-    await cachePut(res);
+    await cachePut(cacheKey, res);
     return res;
 }

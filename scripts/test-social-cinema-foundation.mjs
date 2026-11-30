@@ -44,7 +44,7 @@ try {
     for (let i = 0; i < 2; i++) await c.query('UPDATE auth.users SET email_confirmed_at=now() WHERE id=ANY($1::uuid[])', [actors]);
     assert.equal(await scalar("SELECT count(*)::int AS result FROM public.ledger_entries WHERE user_id=ANY($1::uuid[]) AND reason='grant:signup'", [ids]), 5);
     const before = await q('SELECT user_id,balance,free_balance FROM public.credit_balances WHERE user_id=ANY($1::uuid[]) ORDER BY user_id', [ids]);
-    assert.ok(before.every((x) => x.balance === 10 && x.free_balance === 10));
+    assert.ok(before.every((x) => x.balance === 50 && x.free_balance === 50));
     const ledgerBefore = await scalar('SELECT count(*)::int AS result FROM public.ledger_entries WHERE user_id=ANY($1::uuid[])', [ids]);
     const pa = profile('alice'), pb = profile('bob'), key = randomUUID();
     const made = await scalar(createSql, [actors[0], key, pa]);

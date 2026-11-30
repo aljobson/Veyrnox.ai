@@ -16,3 +16,9 @@ test('voice speech requires explicit production activation', () => {
   assert.equal(voiceSpeechEnabled({ VERIFIED_VOICE_TTS_ENABLED: 'TRUE' }), false);
   assert.equal(voiceSpeechEnabled({}), false);
 });
+
+test('voice speech accepts optional whole-credit ceilings and rejects malformed ones', () => {
+  const body = { text: 'Hello', idempotency_key: 'voice:12345678' };
+  for (const max of [0, 4, 25]) assert.equal(validVoiceSpeechBody({ ...body, max_charge_credits: max }).maxChargeCredits, max);
+  for (const max of [null, -1, 1.5, '4', Number.MAX_SAFE_INTEGER + 1]) assert.equal(validVoiceSpeechBody({ ...body, max_charge_credits: max }), null);
+});

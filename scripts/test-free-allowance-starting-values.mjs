@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { historicalCreditFloor } from './lib/historical-credit-floor.mjs';
 // Forward repair 0262: real catalog preconditions, repeatability and atomic refusal.
 // Only a local rebuilt database is accepted, and all changes are rolled back.
 import assert from 'node:assert/strict';
@@ -34,6 +35,7 @@ async function refuses(sql, message) {
 await db.connect();
 try {
     await db.query('BEGIN');
+    await historicalCreditFloor(db);
     // Exercise the historical 0222/0262 contract even after later migrations
     // move this stable public product to a different wholesale supplier.
     await db.query(`UPDATE public.model_catalog

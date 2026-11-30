@@ -37,7 +37,7 @@ test('six original reference recipes preserve the ordered two-picture prompt con
     assert.match(preset.id, /^ref-/);
     assert.ok(categories.has(preset.category));
     assert.equal(preset.model, 'Kling O1 · Reference');
-    assert.equal(preset.credits, 47);
+    assert.equal(preset.credits, 203);
     assert.equal(preset.durationSeconds, 5);
     assert.equal(preset.promptOrigin, 'veyrnox-adaptation');
     assert.equal(preset.needsKey, 'reference.video-two-pictures');

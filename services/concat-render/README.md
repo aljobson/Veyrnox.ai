@@ -9,9 +9,10 @@ configured as `"serverRender":"false"` / `"serverRenderRecovery":"false"` in
 Apply 0396/0397 before the Worker deploy (round 4 release order). On rollback disable admission and leave recovery enabled to drain
 existing jobs. Recovery must run for as long as admission does, and until all
 outstanding jobs settle and cleanup is queued. There is no UI in this slice.
-The active catalog entry bills 1 credit per 10 s at 1080p or per 15 s at 720p,
-rounded up with a minimum of 1. V1 limits remain 120 s/1080p and 300 s/720p;
-all credit arithmetic is in the database.
+After 0637, the catalog entry bills a flat 67 credits per server render. Quote
+and admission read `editor_render_rates.flat_credits`; all credit arithmetic is
+in the database. The original V1 limits were 120 s/1080p and 300 s/720p;
+0617 also enables 2160p at up to 60 fps for 30 seconds.
 
 Questions this answers: does Concat render with no GPU (lavapipe), how fast,
 and does its `concat.json` suit our timeline.

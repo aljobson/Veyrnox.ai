@@ -18,6 +18,7 @@ const mockPush = jest.fn();
 const mockBegin = () => { const gen = mockGeneration, user = getCacheUser(); return { gen, user: user ?? null, tokens: {} as any, current: () => gen === mockGeneration && user === getCacheUser() }; };
 const mockApi = { getBalance: jest.fn(async () => ({ balance: mockBalance, free_credits: 0, free_expires_at: null })), request: jest.fn(async (path: string) => {
     if (path === '/api/v1/account') return { created_at: mockCreated };
+    if (path.startsWith('/api/credit-packs')) return { packs: [156,392,1177].map(credits => ({ store_product_id: `ai.veyrnox.credits.${credits}`, credits })) };
     if (path === '/api/v1/subscriptions') return { subscription: mockSubscription };
     return { plans: [{ id: 'starter-monthly', credits: 200 }] };
 }) };

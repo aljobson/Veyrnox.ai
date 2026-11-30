@@ -9,7 +9,7 @@ import pg from 'pg';
 import { testUltraRetirement } from './test-ultra-retirement.mjs';
 
 // Plan credits set by 0381 (Starter and Plus change with the yearly limits, ADR-0037 amendment 2).
-const S = 297, P = 924;
+const S = 2000, P = 6200, G = 50;
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
 const c = new pg.Client({ connectionString: url });
@@ -74,14 +74,14 @@ try {
     // six-plan catalogue it leaves, inside testUltraRetirement's savepoint above.
     assert.deepEqual((await rpc('public.list_credit_subscription_plans()')).map((p) => [p.id, p.price_usd_cents, p.credits]),
         [
-            ['lite-monthly', 1000, 157],
+            ['lite-monthly', 1000, 1050],
             ['starter-monthly', 1900, S],
             ['plus-monthly', 5900, P],
-            ['lite-yearly', 9699, 157],
-            ['ultra-monthly', 12900, 2011],
+            ['lite-yearly', 9699, 1050],
+            ['ultra-monthly', 12900, 13450],
             ['starter-yearly', 18299, S],
             ['plus-yearly', 56900, P],
-            ['ultra-yearly', 123840, 2011],
+            ['ultra-yearly', 123840, 13450],
         ]);
 
     // ── Start: idempotent on its key; the key cannot be moved to another plan. ──
@@ -97,7 +97,7 @@ try {
     assert.equal((await start(a, 'starter-monthly', `k-${hex()}`, 1)).code, 'RATE_LIMITED');
     assert.equal((await start({ auth: randomUUID() })).code, 'USER_NOT_FOUND');
     // A pending checkout grants nothing.
-    assert.deepEqual(await buckets(a), [10, 10, 0]);
+    assert.deepEqual(await buckets(a), [G, G, 0]);
 
     // ── An invoice ahead of its binding is not recorded, so Stripe's retry works. ──
     const subA = `sub_${hex()}`;
@@ -110,16 +110,16 @@ try {
 
     // ── Active, then the paid invoice grants the cycle, once. ──
     assert.equal((await apply(null, subA, 'active')).status, 'active');
-    assert.deepEqual(await buckets(a), [10, 10, 0], 'activation alone grants nothing');
+    assert.deepEqual(await buckets(a), [G, G, 0], 'activation alone grants nothing');
     const g1 = await paid(subA, inA, { event: early });
-    assert.deepEqual([g1.ok, g1.idempotent, g1.granted, g1.balance_after], [true, false, S, S + 10]);
-    assert.deepEqual(await buckets(a), [S + 10, 10, S]);
+    assert.deepEqual([g1.ok, g1.idempotent, g1.granted, g1.balance_after], [true, false, S, S + G]);
+    assert.deepEqual(await buckets(a), [S + G, G, S]);
     const g1replay = await paid(subA, inA, { event: early });
     assert.deepEqual([g1replay.ok, g1replay.idempotent, g1replay.granted], [true, true, 0]);
     // A second event for the same invoice (Stripe sends more than one) grants nothing more.
     const g1other = await paid(subA, inA);
     assert.deepEqual([g1other.ok, g1other.idempotent, g1other.granted], [true, true, 0]);
-    assert.deepEqual(await buckets(a), [S + 10, 10, S]);
+    assert.deepEqual(await buckets(a), [S + G, G, S]);
     assert.equal((await start(a)).code, 'SUBSCRIPTION_ALREADY_ACTIVE');
 
     // Webhooks read the durable binding without gaining raw table access.
@@ -140,10 +140,10 @@ try {
 
     // ── Renewal: the leftover expires, the new cycle is granted (no rollover). ──
     assert.equal((await debit(a, 100)).ok, true);
-    assert.deepEqual(await buckets(a), [S + 10 - 100, 10, S - 100]);
+    assert.deepEqual(await buckets(a), [S + G - 100, G, S - 100]);
     const g2 = await paid(subA, `in_${hex()}`, { end: inDays(60) });
     assert.deepEqual([g2.ok, g2.granted, g2.expired], [true, S, S - 100]);
-    assert.deepEqual(await buckets(a), [S + 10, 10, S]);
+    assert.deepEqual(await buckets(a), [S + G, G, S]);
 
     // ── An invoice the ledger refuses is recorded for an Operator, and stays refused. ──
     const refusedEvent = `evt_${hex()}`;
@@ -152,7 +152,7 @@ try {
     const r1again = await paid(subA, `in_${hex()}`, { event: refusedEvent, end: inDays(90) });
     assert.deepEqual([r1again.ok, r1again.code, r1again.refused, r1again.idempotent], [false, 'PERIOD_NOT_NEWER', true, true]);
     assert.equal((await paid(subA, `in_${hex()}`, { cents: 0, end: inDays(90) })).code, 'INVOICE_NOT_PAID');
-    assert.deepEqual(await buckets(a), [S + 10, 10, S]);
+    assert.deepEqual(await buckets(a), [S + G, G, S]);
     assert.equal((await paid(subA, 'not-an-invoice')).code, 'INVALID_INVOICE');
 
     // ── Cancel at period end: it stops renewing, the credits stay. ──
@@ -160,7 +160,7 @@ try {
     assert.equal(cancel.ok, true);
     const read = (await rpc('public.read_own_credit_subscription($1)', [a.auth])).subscription;
     assert.deepEqual([read.status, read.cancel_at_period_end, read.credits, read.stripe_subscription_id], ['active', true, S, subA]);
-    assert.deepEqual(await buckets(a), [S + 10, 10, S]);
+    assert.deepEqual(await buckets(a), [S + G, G, S]);
     assert.equal((await rpc('public.mark_credit_subscription_cancelled($1, $2)', [(await user()).auth, s1.subscription_id])).code, 'SUBSCRIPTION_NOT_FOUND');
     // Ended at Stripe: terminal, and a late invoice for it is refused.
     assert.equal((await apply(null, subA, 'ended', { type: 'customer.subscription.deleted' })).status, 'ended');
@@ -200,10 +200,10 @@ try {
     assert.deepEqual([clash.ok, clash.code], [false, 'EVENT_ID_ALREADY_USED']);
     assert.equal((await paid(twinSub, `in_${hex()}`)).granted, S);
 
-    // No plan below ADR-0014's 3.3 cents a credit.
+    // No plan below ADR-0386's 0.649 cents a credit.
     await c.query('SAVEPOINT floor');
     await assert.rejects(q(`INSERT INTO public.credit_subscription_plans (id, billing_interval, price_usd_cents, credits)
-        VALUES ('too-cheap', 'month', 3299, 1000)`), /price_floor/);
+        VALUES ('too-cheap', 'month', 648, 1000)`), /price_floor/);
     await c.query('ROLLBACK TO SAVEPOINT floor');
 
     // ── A second subscription paid while one is live is flagged and never grants. ──
@@ -214,19 +214,19 @@ try {
     const flagged = await apply(second.id, sub2, 'active');
     assert.deepEqual([flagged.status, flagged.flagged], ['flagged', true]);
     assert.equal((await paid(sub2, `in_${hex()}`, { cents: 5900, end: inDays(90) })).code, 'SUBSCRIPTION_NOT_LIVE');
-    assert.deepEqual(await buckets(o.u), [S + 10, 10, S]);
+    assert.deepEqual(await buckets(o.u), [S + G, G, S]);
 
     // ── Refund: what is left of that cycle goes; Free and Pack Credits stay. ──
     const f = await subscribed();
     assert.equal((await rpc(`public.ledger_grant($1, 50, 'grant:test')`, [f.u.id])).ok, true);
     const job = await debit(f.u, 70);
-    assert.deepEqual(await buckets(f.u), [S + 60 - 70, 10, S - 70]);
+    assert.deepEqual(await buckets(f.u), [S + G + 50 - 70, G, S - 70]);
     assert.equal((await reverse(f.sub, f.invoice, 'partially_refunded')).taken, 0);
-    assert.deepEqual(await buckets(f.u), [S + 60 - 70, 10, S - 70]);
+    assert.deepEqual(await buckets(f.u), [S + G + 50 - 70, G, S - 70]);
     const refundEvent = `evt_${hex()}`;
     const rv = await reverse(f.sub, f.invoice, 'refunded', refundEvent);
     assert.deepEqual([rv.ok, rv.taken, rv.frozen], [true, S - 70, false]);
-    assert.deepEqual(await buckets(f.u), [60, 10, 0]);
+    assert.deepEqual(await buckets(f.u), [G + 50, G, 0]);
     assert.equal((await reverse(f.sub, f.invoice, 'refunded', refundEvent)).idempotent, true);
     assert.equal((await reverse(f.sub, f.invoice, 'refunded')).taken, 0, 'a second refund event takes nothing more');
     // The refund ends the row atomically, before Stripe cancellation arrives.
@@ -234,17 +234,17 @@ try {
     assert.equal((await paid(f.sub, `in_${hex()}`, { end: inDays(60) })).code, 'SUBSCRIPTION_NOT_LIVE');
     // A job that cycle paid for fails afterwards: returned and expired at once.
     assert.equal((await refund(f.u, job.job_id, 70)).ok, true);
-    assert.deepEqual(await buckets(f.u), [60, 10, 0]);
+    assert.deepEqual(await buckets(f.u), [G + 50, G, 0]);
     await reconciles(f.u);
     // A new subscription's paid invoice starts a clean cycle.
     const replacement = await start(f.u);
     const replacementSub = `sub_${hex()}`;
     assert.equal((await apply(replacement.subscription_id, replacementSub, 'active')).status, 'active');
     assert.equal((await paid(replacementSub, `in_${hex()}`, { end: inDays(60) })).granted, S);
-    assert.deepEqual(await buckets(f.u), [S + 60, 10, S]);
+    assert.deepEqual(await buckets(f.u), [S + G + 50, G, S]);
     // A refund of the OLD invoice now touches nothing: its cycle was replaced.
     assert.equal((await reverse(f.sub, f.invoice, 'refunded')).taken, 0);
-    assert.deepEqual(await buckets(f.u), [S + 60, 10, S]);
+    assert.deepEqual(await buckets(f.u), [S + G + 50, G, S]);
     await reconciles(f.u);
 
     // A refund can beat invoice.paid. It still ends the row, so the late
@@ -255,14 +255,14 @@ try {
     await apply(earlyRefundStart.subscription_id, earlyRefundSub, 'active');
     assert.equal((await reverse(earlyRefundSub, earlyRefundInvoice, 'refunded')).ok, true);
     assert.equal((await paid(earlyRefundSub, earlyRefundInvoice)).code, 'SUBSCRIPTION_NOT_LIVE');
-    assert.deepEqual(await buckets(earlyRefundUser), [10, 10, 0]);
+    assert.deepEqual(await buckets(earlyRefundUser), [G, G, 0]);
     await reconciles(earlyRefundUser);
 
     // ── Dispute: credits go, the subscription ends, the account is Frozen. ──
     const d = await subscribed('plus-monthly');
     const dv = await reverse(d.sub, d.invoice, 'disputed');
     assert.deepEqual([dv.taken, dv.frozen], [P, true]);
-    assert.deepEqual(await buckets(d.u), [10, 10, 0]);
+    assert.deepEqual(await buckets(d.u), [G, G, 0]);
     const dRow = await one('SELECT status, end_reason FROM public.credit_subscriptions WHERE id = $1', [d.id]);
     assert.deepEqual([dRow.status, dRow.end_reason], ['ended', 'disputed']);
     assert.notEqual((await one('SELECT frozen_at FROM public.users WHERE id = $1', [d.u.id])).frozen_at, null);
@@ -275,7 +275,7 @@ try {
     const w = await subscribed();
     const co = await rpc('public.cancel_credit_subscription_cooling_off($1, $2)', [w.u.auth, w.id]);
     assert.deepEqual([co.ok, co.idempotent, co.taken, co.invoice_id, co.stripe_subscription_id], [true, false, S, w.invoice, w.sub]);
-    assert.deepEqual(await buckets(w.u), [10, 10, 0]);
+    assert.deepEqual(await buckets(w.u), [G, G, 0]);
     const coAgain = await rpc('public.cancel_credit_subscription_cooling_off($1, $2)', [w.u.auth, w.id]);
     assert.deepEqual([coAgain.ok, coAgain.idempotent, coAgain.invoice_id], [true, true, w.invoice]);
     assert.equal((await one('SELECT end_reason FROM public.credit_subscriptions WHERE id = $1', [w.id])).end_reason, 'cancelled_cooling_off');
@@ -284,7 +284,7 @@ try {
     const spent = await subscribed();
     await debit(spent.u, 1);
     assert.equal((await rpc('public.cancel_credit_subscription_cooling_off($1, $2)', [spent.u.auth, spent.id])).code, 'CREDITS_SPENT');
-    assert.deepEqual(await buckets(spent.u), [S + 9, 10, S - 1]);
+    assert.deepEqual(await buckets(spent.u), [S + G - 1, G, S - 1]);
 
     const late = await subscribed();
     await q(`UPDATE public.credit_subscriptions SET started_at = now() - interval '15 days' WHERE id = $1`, [late.id]);

@@ -77,7 +77,7 @@ export default {
     "facelessReel.transfer.direction": "✓ Caption-safe and no-face direction",
     "facelessReel.soundPassEyebrow": "OPTIONAL FINISHING PASS",
     "facelessReel.soundPassTitle": "Add synchronized environmental sound",
-    "facelessReel.soundPassHelp": "The completed reel becomes the owned video source. The next screen requires fresh consent and shows the live one-credit quote.",
+    "facelessReel.soundPassHelp": "The completed reel becomes the owned video source. The next screen requires fresh consent and shows the live quote.",
     "facelessReel.soundPassAction": "Add generated sound",
     "facelessReel.counter": "{n}/{room}",
     "facelessReel.over": "{over} characters over",

@@ -1,7 +1,7 @@
 // Original video restyling recipes. Picture order is part of the prompt contract.
 const COMMON = {
   model: 'Kling O1 · Reference',
-  credits: 47,
+  credits: 203,
   durationSeconds: 5,
   promptOrigin: 'veyrnox-adaptation',
   needsKey: 'reference.video-two-pictures',
