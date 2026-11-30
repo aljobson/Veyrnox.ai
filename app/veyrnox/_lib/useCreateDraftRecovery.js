@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getFreshAccessToken, getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, readCreateDraftAt, readCreateDraftRevision, reopenDraftSources, toSharedDraft, writeCreateDraft,
   hasCreateDraft, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
-import { clearRemoteDraft, fetchLibrarySync, fetchLibrarySyncForHandover, pushDraft } from './librarySync';
+import { createDraftFollower, fetchLibrarySync, fetchLibrarySyncForHandover } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
 import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFirstRunHandoverAppliedAfter, firstRunHandoverResolutionAfter } from '../../../lib/firstRunHandover.js';
@@ -36,6 +36,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   const saveBlocked = useRef(false);
   const remoteOk = useRef(false);
   const keptHold = useRef(null);
+  const follower = useRef(null); // one per account, kept across a retry
   useEffect(() => { latest.current = { draft, apply, reset }; });
   useEffect(() => {
     if (!actor) return;
@@ -50,6 +51,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     setSaved(false); setFailed(false); setBlocked(false);
     const restoringRetry = previousActor.current === actor && retry > 0;
     if (previousActor.current && previousActor.current !== actor) latest.current.reset();
+    if (previousActor.current !== actor) follower.current = createDraftFollower();
     previousActor.current = actor;
     const restore = async () => {
       const recoverySince = Date.now();
@@ -192,6 +194,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       const { restored, failed } = sources;
       const recovered = restoringRetry && !lostHandover && !handover ? { ...saved, ...latest.current.draft } : saved;
       latest.current.apply(recovered, restored);
+      follower.current.restored(toSharedDraft(recovered));
       if (handover) {
         supersededAccounts.delete(actor);
         const accountDraft = fromSharedDraft(remote.draft);
@@ -230,8 +233,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     if (!remoteOk.current || supersededAccounts.has(actor) || keptHold.current) return undefined;
     const timer = setTimeout(() => {
       if (actorSnapshot() !== actor || supersededAccounts.has(actor) || keptHold.current) return;
-      const shared = toSharedDraft(draft);
-      void (shared ? pushDraft(shared) : clearRemoteDraft());
+      void follower.current.follow(toSharedDraft(draft));
     }, REMOTE_SAVE_MS);
     return () => clearTimeout(timer);
   }, [actor, loaded, draft]);

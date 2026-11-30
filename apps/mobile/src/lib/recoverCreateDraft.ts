@@ -2,6 +2,7 @@ import type { OptionValues } from '../components/CreateOptions';
 import type { ApiClient } from './api';
 import { sanitizeCinema, type Cinema } from './cinemaCamera';
 import { loadDraft, restoreSignupDraft } from './createDraftStore';
+import { rememberWords, type DraftForm } from './draftWords';
 import { imageCount, optionsFor, type CreateDraft } from './createOptions';
 import type { CatalogModel } from './media';
 import { sanitizePicks, type Picks } from './oddlingsBuilder';
@@ -21,13 +22,14 @@ type Form = {
 
 // Called only for the ordinary draft branch, after template and handoff intent have been handled.
 export async function recoverCreateDraft(model: CatalogModel, base: OptionValues, handedAspect: string | null,
-    context: { userId: string | undefined; current: () => boolean; api: Pick<ApiClient, 'request'> }, form: Form): Promise<boolean> {
-    const { userId, current, api } = context;
+    context: { userId: string | undefined; current: () => boolean; api: Pick<ApiClient, 'request'>; words?: DraftForm }, form: Form): Promise<boolean> {
+    const { userId, current, api, words } = context;
     const arrival = await restoreSignupDraft(model.id, userId, current, undefined, api).catch(() => null);
     if (!current()) return false;
     const draft = arrival ?? await loadDraft(model.id, undefined, undefined, api);
     if (!current()) return false;
     if (!draft) { form.setOpts(base); return false; }
+    rememberWords(words, draft);
     const options = optionsFor(model);
     form.setPrompt(draft.prompt);
     form.setRecoveredPrompt(draft);

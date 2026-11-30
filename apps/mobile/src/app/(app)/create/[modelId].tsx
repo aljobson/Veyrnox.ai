@@ -114,7 +114,7 @@ export default function CreateWithModel() {
     const balance = useBalance();
     // The same request keeps its keys (one per image), so a retry after a dropped connection is charged once.
     const pending = useRef(createGenerationSubmit());
-    const { unsaved, draftReady, editDraft, beginRecovery, finishRecovery, flushDraft } = useCreateDraftPersistence({ model, prompt, duration, opts, cameraOn, cinema, characterOn, character }, sceneServices);
+    const { unsaved, draftReady, draftForm, editDraft, beginRecovery, finishRecovery, flushDraft } = useCreateDraftPersistence({ model, prompt, duration, opts, cameraOn, cinema, characterOn, character }, sceneServices);
     useEffect(() => {
         const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); unsaved.current = null; draftReady.current = false; };
         const unsubscribe = subscribeCacheUser(clear);
@@ -206,7 +206,7 @@ export default function CreateWithModel() {
                     return;
                 }
                 const shown = await recoverCreateDraft(found, base, handedAspect, {
-                    userId: getCacheUser(), current: () => valid() && !recovery.edited(), api: sceneServices.current.api,
+                    userId: getCacheUser(), current: () => valid() && !recovery.edited(), api: sceneServices.current.api, words: draftForm.current,
                 }, { setPrompt, setRecoveredPrompt: (d: CreateDraft) => setRecoveredPrompt(d.prompt), setDuration, setOpts, setCameraOn, setCinema, setCharacterOn, setCharacter, setRestored });
                 if (valid()) finishRecovery(shown);
             })
@@ -246,8 +246,8 @@ export default function CreateWithModel() {
         setRestored(false);
         const session = sceneServices.current.beginSessionTask();
         const decision = captureSignupDecision();
-        clearDraft(undefined, session.user ?? undefined, sceneServices.current.api, () => session.current() && decision()).catch(() => undefined);
-    }, [editDraft]);
+        clearDraft(undefined, session.user ?? undefined, sceneServices.current.api, () => session.current() && decision(), draftForm.current).catch(() => undefined);
+    }, [editDraft, draftForm]);
     const { contract: loadedContract, loading: contractLoading, retry: retryContract } = useTemplateContract(swapScene ? null : template?.id);
     if (!model || (swap !== undefined && swapScene?.id !== swap)) return <ModelUnavailable error={error} fromTemplate={!!template || !!tpl} />;
     const isVideo = kindOf(model.modality) === 'video';
@@ -321,7 +321,7 @@ export default function CreateWithModel() {
                 setResults(previous => previous ? { ...previous, ids: previous.ids.includes(id) ? previous.ids : [...previous.ids, id] } : { ids: [id], modelId: model.id, kind: kindOf(model.modality), aspect: opts.aspect, duration, count: run.count });
             }, quote);
             if (!current()) return;
-            clearDraft(undefined, owner, sceneServices.current.api, current).catch(() => undefined);
+            clearDraft(undefined, owner, sceneServices.current.api, current, draftForm.current).catch(() => undefined);
             // A single Faceless Reel clip still opens its job page, where the sound step is offered (ADR-0279).
             const facelessSound = recipe === 'faceless-reel' && (followup ?? handedSources?.followup) === 'generated-sound' && model.id === 'wan-2.5-kie' && duration !== null && duration <= 8;
             if (run.count === 1 && firstId && facelessSound) router.replace({ pathname: '/job/[id]', params: { id: firstId, followup: 'faceless-sound' } });
