@@ -11,6 +11,8 @@ import { searchIndex, MIN_QUERY } from '../_lib/searchIndex';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { useOddlingsPublic } from './OddlingsPublicFlag';
+import { faqAnswerKey } from '../../../lib/i18n/priceWordingKeys.mjs';
+import { useReceiptLayout } from '../_lib/useReceiptLayout';
 import { useI18n } from '../../../components/I18nProvider';
 
 // Site-wide search. Everything this site contains is either a route, a
@@ -22,7 +24,7 @@ const FALLBACK_MODELS = MODELS_FALLBACK.filter((model) => !model.staged);
 
 // `presets` is the template catalog, loaded on first open (see SearchOverlay) so
 // the nav on every page does not ship it.
-function staticIndex(models, oddlingsPublic, t, presets = []) {
+function staticIndex(models, oddlingsPublic, t, presets = [], receipt = false) {
   return [
     ...SITE_PAGES.map((p) => ({
       group: 'Pages',
@@ -39,7 +41,7 @@ function staticIndex(models, oddlingsPublic, t, presets = []) {
     ...FAQ.map((f, i) => ({
       group: 'FAQ',
       title: tOr(t, `home.faq.${i}.q`, f.q),
-      detail: tOr(t, `home.faq.${i}.a`, f.a),
+      detail: tOr(t, faqAnswerKey(i, receipt), f.a),
       href: '/#faq',
     })),
   ];
@@ -96,6 +98,7 @@ function SearchHotkey({ onOpen }) {
 function SearchOverlay({ onClose }) {
   const router = useRouter();
   const { t, href, locale } = useI18n();
+  const receipt = useReceiptLayout();
   const oddlingsPublic = useOddlingsPublic();
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -127,8 +130,8 @@ function SearchOverlay({ onClose }) {
   }, []);
 
   const index = useMemo(
-    () => [...staticIndex(models || FALLBACK_MODELS, oddlingsPublic, t, presets), ...modelsToIndex(models || FALLBACK_MODELS, t)],
-    [models, oddlingsPublic, t, presets],
+    () => [...staticIndex(models || FALLBACK_MODELS, oddlingsPublic, t, presets, receipt), ...modelsToIndex(models || FALLBACK_MODELS, t)],
+    [models, oddlingsPublic, t, presets, receipt],
   );
   const results = useMemo(() => searchIndex(index, query), [index, query]);
 

@@ -33,3 +33,11 @@ The shared example note is localized as an illustrative-example disclaimer, rath
 - `product-video-generator`
 
 These entries are exceptions, not covered by the original-media rights statement above. The web and mobile media allowlist tests explicitly enumerate them; shrink those lists as subsequent stages land. Keep the existing CSP origin until the remaining external media has been replaced.
+
+## First-run Create artwork (ADR-0380 phase 5)
+
+`public/examples/first-run-image.webp` and `first-run-video.webp` (1280×720, about 41 and 44 kB), with byte-identical
+bundled copies in `apps/mobile/assets/first-run/`, are original Veyrnox drawings made from shapes on 2026-11-30 with
+`python3 scripts/create-first-run-artwork.py` (Pillow). No model or provider call, stock image, font or third-party
+media was used. They illustrate the two example prompts and are captioned as illustrations: they are not evidence of
+output from any model. `tests/createReceipt.test.mjs` checks the copies match.

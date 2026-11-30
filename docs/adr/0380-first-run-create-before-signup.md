@@ -1,7 +1,7 @@
 # ADR-0380 — First run: see Create and the price before signing up
 
 **Status:** Accepted 2026-11-29 (owner): the four product decisions and the draft handover design.
-Web phases 1 and 2 and phase 4 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off). Mobile phase 4 is built behind `EXPO_PUBLIC_FIRST_RUN_ENABLED` (off). Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
+Web phases 1, 2, 4 and 5 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off). Mobile phases 3, 4 and 5 are built behind `EXPO_PUBLIC_FIRST_RUN_ENABLED` (off). Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
 
 ## Context
 
@@ -139,7 +139,6 @@ claim for near-simultaneous handover resolutions; revision checks protect the ac
 
 ## Not decided here
 
-- Which artwork and example prompt each kind uses.
 - Whether the signed-in Home page changes.
 - Android behaviour has not been looked at.
 
@@ -161,3 +160,26 @@ could not be read; this also applies with the switch off. On mobile, an account 
 its form without the example; two drafts that differ, or a copy that could not be read, open Create. An account that cannot be read after one retry is not asked.
 
 No migrations, route/server changes, pricing changes or switch activation are part of this phase.
+
+## As built (phase 5)
+
+With each platform's switch on, Create shows the chosen kind's artwork, the prompt, a receipt with the price and the
+refund promise, then Generate; with it off, today's screen. Artwork exists for image and video only: audio opens
+Music at Song.
+
+- **Artwork and example (owner, 2026-11-30).** The existing translated example prompts stay. Two original drawings of
+  them (a snowy cabin; a paper boat in the rain) are made by `scripts/create-first-run-artwork.py` with no model call
+  and no third-party media, and are captioned as example illustrations. Mobile bundles its own copies. Signed in, the
+  artwork fills only the empty result stage: never over a job, template, swap, Oddling or (mobile) an attached file.
+- **Price.** The receipt is the one place that prints it: the Generate button, the selected model row and the selected
+  length or size drop their figure. The figure is the one the press already sends: the web's `cost`, `signedOutQuote`,
+  and the phone's quote, which becomes the server's after `price_changed` (#2814). Nothing new computes a price. The
+  button keeps the price in its accessible name. A price that is not known is a dash, never zero, and a free run makes
+  no refund promise. Web leaves the balance to the navigation bar; the phone form has no other balance, so keeps it.
+- **Exception.** After `price_changed`, the separate confirm control still names the new figure, because pressing it
+  is agreeing to that figure. Menus that open on demand still list each option's price.
+- **Wording.** Copy that places the price on the button has a `.receipt` variant used only while web `firstRun` is on
+  (`lib/i18n/serverPriceWording.js`): the Create description, the landing ledger and FAQ (page, structured data and site search)
+  and the pricing lead.
+
+No migrations, route, pricing or switch changes are part of this phase.
