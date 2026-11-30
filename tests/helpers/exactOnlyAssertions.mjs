@@ -145,7 +145,7 @@ test('63 accepted records lock raw text, shipped hashes, silent five-second medi
     const key = incompatible ? 'community.copyOnly' : null;
     const template = templateById(r.id);
     assert.equal(template.model, 'Seedance 2.0 Fast', r.id);
-    assert.equal(template.credits, 19, r.id);
+    assert.equal(template.credits, 101, r.id);
     assert.equal(template.durationSeconds, 5, r.id);
     assert.equal(template.needsKey, key, r.id);
     assert.deepEqual(template.steps, incompatible

@@ -1,4 +1,6 @@
 'use client';
+import { priceWordingKey } from '../../../lib/i18n/priceWordingKeys.mjs';
+import { useReceiptLayout } from '../_lib/useReceiptLayout';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MarketingNav } from '../_components/NavBar';
@@ -101,6 +103,7 @@ function typicalCosts(models) {
 
 export default function Pricing() {
   const { locale, t } = useI18n();
+  const receiptLayout = useReceiptLayout();
   const catalogState = useLiveCatalog();
   const liveModels = catalogState.models;
   const packState = useCreditPacks();
@@ -118,7 +121,7 @@ export default function Pricing() {
           {t('pricing.title')}
         </h1>
         <p className="mt-6 text-lg sm:text-xl text-vx-fg-body max-w-[46ch] leading-[1.5] text-pretty">
-          {t('pricing.lead')}
+          {t(priceWordingKey('pricing.lead', receiptLayout))}
         </p>
         <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
           <Link

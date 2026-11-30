@@ -1,4 +1,4 @@
-const rewards = [1, 1, 2, 2, 2, 3];
+const rewards = [1, 1, 1, 1, 1, 1];
 // Per-viewer state, while retaining the mock server's shared development balance.
 const streaks = new Map();
 export function mockCheckin(method, viewer, state, enabled, now = Date.now()) {

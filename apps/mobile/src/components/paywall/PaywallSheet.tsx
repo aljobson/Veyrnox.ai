@@ -1,3 +1,4 @@
+import { usePackCatalog } from '../../lib/usePackCatalog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
@@ -52,15 +53,16 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
     }, [api, abortPreparing]);
     const packPackages = useMemo(() => (billing.offerings?.all.credits?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const planPackages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
-    const packs = useMemo(() => webParityPacks(toDisplayPackages(packPackages)), [packPackages]);
+    const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
+    const packs = useMemo(() => webParityPacks(toDisplayPackages(packPackages, packCatalog)), [packPackages, packCatalog]);
     const plans = useMemo(() => toDisplayPackages(planPackages).filter(plan => plan.generationPlan !== null && plan.interval !== null), [planPackages]);
     const subscriptionsOpen = billing.status === 'ready' && plans.length > 0;
     const showToggle = subscriptionsOpen && !billing.generationActive;
     const showingPlans = showToggle && (mode === 'plans' || packs.length === 0);
     const hasProducts = billing.status === 'ready' && (packs.length > 0 || showToggle);
-    const subscriberOnly = billing.status === 'ready' && billing.generationActive && packs.length === 0;
+    const subscriberOnly = billing.status === 'ready' && billing.generationActive && packs.length === 0 && packCatalogStatus === 'ready';
     const storeEmpty = billing.status === 'ready' && packPackages.length === 0 && planPackages.length === 0;
-    const canRetryStore = !subscriberOnly && (billing.status === 'unavailable' || storeEmpty);
+    const canRetryStore = !subscriberOnly && (billing.status === 'unavailable' || packCatalogStatus === 'error' || storeEmpty);
     const cadence = cadenceChoice ?? initialCadence(plans);
     const chosenPack = packs.find(pack => pack.id === chosenId) ?? packs.find(pack => pack.id === bestPackId(packs)) ?? packs[0];
     const chosenPlan = plans.find(plan => plan.id === chosenPlanId && plan.interval === cadence)
@@ -105,7 +107,7 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
         action(); feedback.choose();
     }
     function retryStore() {
-        billing.retryOfferings();
+        retryPackCatalog(); billing.retryOfferings();
         void billing.refreshSales();
     }
     const close = () => { if (actions.close) onClose(); };
@@ -144,9 +146,12 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
                             </PackCard>)}
                             <Text variant="caption" tone="tertiary">{t('credits.paywall.packsNeverExpire')}</Text>
                         </View>}
-                    </> : subscriberOnly ? null : <PurchaseState kind={billing.status === 'loading' ? 'loading' : 'unavailable'} text={billing.status === 'loading' ? t('common.loading') : unavailableCopy}>
+                    </> : subscriberOnly ? null : <PurchaseState kind={billing.status === 'loading' || packCatalogStatus === 'loading' ? 'loading' : 'unavailable'} text={billing.status === 'loading' || packCatalogStatus === 'loading' ? t('common.loading') : unavailableCopy}>
                         {canRetryStore ? <Button variant="secondary" label={t('credits.hardPaywall.retry')} disabled={busy} onPress={retryStore} /> : null}
                     </PurchaseState>}
+                    {hasProducts && packCatalogStatus === 'error' ? <PurchaseState kind="unavailable" text={t('credits.unavailable')}>
+                        <Button variant="secondary" label={t('credits.hardPaywall.retry')} disabled={busy} onPress={retryStore} />
+                    </PurchaseState> : null}
                     <PurchaseOutcomeState outcome={outcome} />
                     {busy && operation.kind === 'restore' ? <PurchaseState kind="restoring" text={t('projectDocument.restoring')} /> : null}
                 </ScrollView>

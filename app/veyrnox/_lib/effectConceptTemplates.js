@@ -107,7 +107,7 @@ export const EFFECT_CONCEPT_TEMPLATES = EFFECT_CONCEPTS.map((concept) => {
     name: concept.name,
     theme: concept.theme,
     model: 'Kling 3.0 · I2V',
-    credits: 32,
+    credits: 135,
     durationSeconds: 10,
     category: recipe.category,
     aspect: '9:16',

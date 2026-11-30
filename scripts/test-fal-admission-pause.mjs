@@ -14,7 +14,7 @@ const one = async(sql,args=[]) => (await q(sql,args)).rows[0];
 const tag=randomUUID().slice(0,8), models={}, auth=randomUUID();
 let user, cases=0;
 const pause = value => q('UPDATE public.fal_admission_control SET paused=$1',[value]);
-const paid = (model,key=randomUUID(),client=pool) => client.query('SELECT public.ledger_debit($1,$2,2,$3,$4,$5) r',
+const paid = (model,key=randomUUID(),client=pool) => client.query('SELECT public.ledger_debit($1,$2,10,$3,$4,$5) r',
     [user,key,'debit:generation',model,{prompt:'test'}]).then(r=>r.rows[0].r);
 const free = (model,key=randomUUID()) => one('SELECT public.submit_free_job($1,$2,$3,$4) r',[user,key,model,{prompt:'test'}]).then(r=>r.r);
 const tally = () => one(`SELECT (SELECT balance FROM public.credit_balances WHERE user_id=$1) balance,
@@ -35,7 +35,7 @@ try {
         models[provider]=`pause-${provider}-${tag}`;
         await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,
             provider_cost_per_unit,cost_unit,gated_flag,active,free_allowance_per_day,free_allowance_daily_budget)
-            VALUES($1,'Pause fixture',$2,$3,'text-to-image',2,0.03,'per_generation',false,true,3,10)`,
+            VALUES($1,'Pause fixture',$2,$3,'text-to-image',10,0.03,'per_generation',false,true,3,10)`,
             [models[provider],provider,provider==='fal'?'fal-ai/flux-2-pro':'fixture:v1']);
     }
     await check('inactive control preserves admission; migration replay preserves operator pause',async()=>{
