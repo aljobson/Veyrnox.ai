@@ -14,7 +14,9 @@ const walk = (dir) => readdirSync(dir).flatMap((name) => {
     if (statSync(path).isDirectory()) return walk(path);
     return /\.(js|jsx)$/.test(name) ? [path] : [];
 });
-const routes = AUTO_PRODUCT_INVENTORY.map(({ route }) => route);
+// An optional catch-all page also answers its bare path: /x/[[...path]] is /x and /x/[path].
+const routes = AUTO_PRODUCT_INVENTORY.flatMap(({ route }) => (/\/\[\[\.\.\.[^/]+\]\]$/.test(route)
+    ? [route.replace(/\/[^/]+$/, ''), route.replace(/\[\[\.\.\.([^/]+)\]\]$/, '[$1]')] : [route]));
 const matcher = (route) => new RegExp(`^${route.split('/').map((part) => (/^\[.+\]$/.test(part) ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`);
 const exact = routes.map(matcher);
 const hasChild = (prefix) => routes.some((route) => route.startsWith(prefix) && route.length > prefix.length);

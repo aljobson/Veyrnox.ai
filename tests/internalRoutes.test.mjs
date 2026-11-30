@@ -22,7 +22,9 @@ const routes = new Set(
     files
         .filter((f) => /\/page\.jsx?$/.test(f))
         .map((f) => '/' + relative(APP, f).replace(/\/page\.jsx?$/, ''))
-        .map((r) => (r === '/page.js' ? '/' : r)),
+        .map((r) => (r === '/page.js' ? '/' : r))
+        // An optional catch-all page also answers its bare path.
+        .flatMap((r) => (/\/\[\[\.\.\.[^/]+\]\]$/.test(r) ? [r, r.replace(/\/[^/]+$/, '')] : [r])),
 );
 
 // next.config.mjs rewrites serve app/veyrnox/* at the bare path, so both spellings resolve.
@@ -56,5 +58,7 @@ test('the route table and the resolver actually work', () => {
     assert.ok(exists('/veyrnox/m/create'), 'mobile create page is a real route');
     assert.ok(exists('/pricing'), 'rewritten path resolves to app/veyrnox/pricing');
     assert.ok(!exists('/veyrnox/m/plans'), 'the removed plans page must not resolve');
+    assert.ok(exists('/app/music/videos') && exists('/app/music/videos/new'), 'an optional catch-all page answers its bare path and one segment');
+    assert.ok(!exists('/app/music/videos/new/deeper'), 'and nothing deeper');
     assert.ok(!exists('/veyrnox/community'), 'there is no community page');
 });
