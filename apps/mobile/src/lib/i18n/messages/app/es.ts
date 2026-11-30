@@ -571,6 +571,7 @@ export default {
   "accountDeletion.youhaveanactiveplanCancelit": "Tienes un plan activo. Cancélalo primero (los planes comprados en el App Store o Google Play se cancelan en esa tienda).",
   "accountDeletion.youhavesavedprojectsDeletethemon": "Tienes proyectos guardados. Elimínalos primero en el sitio web.",
   "accountDeletion.youhaveMusiccontentContactsupport": "Tienes contenido en Music, así que esta cuenta todavía no se puede eliminar desde aquí. Contacta con support@veyrnox.com.",
+  "accountDeletion.areportonyourMusicisopen": "Todavía se está revisando una denuncia sobre tu contenido de Music, así que la cuenta aún no se puede eliminar. Contacta con support@veyrnox.com.",
   "accountDeletion.youraccountisfrozenContactsupportto": "Tu cuenta está congelada. Contacta con soporte para resolverlo primero.",
   "accountDeletion.youraccountisonholdContactsupport": "Tu cuenta está retenida. Contacta con soporte para resolverlo primero.",
   "accounts.disconnect": "Desconectar {name}",

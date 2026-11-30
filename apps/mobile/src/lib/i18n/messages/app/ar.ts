@@ -583,6 +583,7 @@ export default {
   "accountDeletion.youhaveanactiveplanCancelit": "لديك خطة نشطة. ألغها أولًا (تُلغى الخطط المشتراة من App Store أو Google Play في المتجر نفسه).",
   "accountDeletion.youhavesavedprojectsDeletethemon": "لديك مشاريع محفوظة. احذفها من الموقع أولًا.",
   "accountDeletion.youhaveMusiccontentContactsupport": "لديك محتوى في Music، لذلك لا يمكن حذف هذا الحساب من هنا بعد. تواصل مع support@veyrnox.com.",
+  "accountDeletion.areportonyourMusicisopen": "لا يزال بلاغ عن محتواك في Music قيد المراجعة، لذلك لا يمكن حذف الحساب بعد. تواصل مع support@veyrnox.com.",
   "accountDeletion.youraccountisfrozenContactsupportto": "حسابك مجمّد. تواصل مع الدعم لحل المشكلة أولًا.",
   "accountDeletion.youraccountisonholdContactsupport": "حسابك معلّق. تواصل مع الدعم لحل المشكلة أولًا.",
   "accounts.disconnect": "فصل {name}",

@@ -66,6 +66,20 @@ Off until `ACCOUNT_DELETION_ENABLED` is `"true"`. Production vars are at the 77-
 
 **Amendment 3 (2026-11-30): Music content, and the empty default workspace.** Migration 0490 added a blocker this ADR did not record: an account with Music content is refused (`music_content_present`) until Music has its own cleanup of files, provider records and shared state (albums marked deleted are the exception, 0600). Reading the Music library also creates a default workspace and its owner membership, so an account that had made nothing was refused. The owner decided in chat that a default workspace nobody has used is not content. Migration 0648: such a workspace (default, active, revision 0, original name, no song, move or invitation, no other member) does not block, and a trigger on `users.deleted_at` removes it with its membership. Every other Music row still blocks. Web and phone now say why. Erasing Music content itself is not decided here. A library read running at the same moment as the erasure can leave one new empty workspace on the tombstone; it holds nothing the person wrote.
 
+**Amendment 4 (2026-11-30): Music content is erased, not refused.** The owner accepted five decisions in chat: public songs and albums come down at once; an open report on the person's song, album or comment refuses deletion (`open_report`, its own code so that privacy export and check-in, which refuse on `account_on_hold`, are not stopped by a report); rights and publication attestations are kept (retention period still the owner's and counsel's call); collaborators lose access to the person's shared workspaces, with no ownership transfer; where money, download or lineage records point at a row, the row stays and its files and words go. Migration 0649 adds `private.music_erase_account`, called by `erase_account` before the asset rows are removed.
+
+| Music data | Decision |
+|---|---|
+| Drafts, playlists, albums, share links, ratings, editing leftovers, collaboration profile, memberships, invitations, moves, followers, workspaces with no song | Deleted. A reported album and an already-deleted album stay as empty rows |
+| Audio and uploaded sources | Queued in `asset_reap_queue`; version and stem rows detached |
+| Song titles, prompts, lyrics, styles, source file names, creator handle and name, edit parameters, a workspace that holds a song row | Blanked |
+| Publications | Unpublished; id and slug kept |
+| Generation, stem and track-add requests, quotes, download and export records, rights and publication attestations, lineage, voice audit, reports by others | Kept |
+
+The erasure also covers the prompt copy kept for dispatch (all of the person's jobs), gives the blanked creator profile a random handle, reaps a pending upload after its upload address expires, and refuses new Music rows for an erased account.
+
+`music_content_present` now means only that a Music table the eraser does not know about holds a row for the person: a new table is added to the blocker's list together with what the eraser does with it. 0648's empty-workspace cleanup is dropped, covered by the eraser. Not covered: whether Music suppliers delete their own copies, and the privacy export, which still excludes Music (ADR-0384).
+
 ## Rejected
 
 - **Hard delete of `public.users` with cascades.** Blocked by the ledger's RESTRICT references and the append-only trigger; if forced, it would destroy the records refunds and disputes need.

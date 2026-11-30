@@ -41,17 +41,11 @@ await c.query('BEGIN');
 try {
     const migration = await readFile(new URL('../packages/db/schema/supabase/0347_account_deletion.sql', import.meta.url), 'utf8');
     await c.query('SAVEPOINT again'); await c.query(migration); await c.query(migration); await c.query('RELEASE SAVEPOINT again');
-    // 0347's idempotency replay restores its historical blocker body. Reapply the
-    // current Music guards so the rest of this full-schema test exercises production.
-    const musicGuard = await readFile(new URL('../packages/db/schema/supabase/0490_music_account_deletion_guard.sql', import.meta.url), 'utf8');
-    await c.query(musicGuard);
-    const admissionMigration = await readFile(new URL('../packages/db/schema/supabase/0634_music_video_admission.sql', import.meta.url), 'utf8');
-    const admissionGuard = admissionMigration.match(/CREATE OR REPLACE FUNCTION private\.account_deletion_blockers\(p_user_id UUID,p_auth_id TEXT\)[\s\S]*?REVOKE ALL ON FUNCTION private\.account_deletion_blockers\(UUID,TEXT\) FROM PUBLIC,anon,authenticated,service_role;/)?.[0];
-    assert.ok(admissionGuard, 'current account-deletion guard is present');
-    await c.query(admissionGuard);
-    const workspaceGuard = await readFile(new URL('../packages/db/schema/supabase/0648_account_deletion_empty_workspace.sql', import.meta.url), 'utf8');
-    const workspaceBody = workspaceGuard.replace(/^(BEGIN|COMMIT);$/gm, '');
-    await c.query(workspaceBody); await c.query(workspaceBody);
+    // 0347's idempotency replay restores its historical erase_account and blockers. Reapply the
+    // current definitions so the rest of this full-schema test exercises production.
+    const current = (await readFile(new URL('../packages/db/schema/supabase/0649_music_account_erasure.sql', import.meta.url), 'utf8'))
+        .replace(/^(BEGIN|COMMIT);$/gm, '');
+    await c.query(current); await c.query(current);
 
     // 1. Nobody else's account, nobody's guess.
     assert.equal((await prepare(randomUUID())).error, 'account_not_found');
@@ -177,13 +171,6 @@ try {
         const other = await signUp();
         await c.query(`INSERT INTO public.social_brand_members (brand_id, user_id, role, invited_by) VALUES ($1, $2, 'editor', $3)`, [b.id, other.userId, u.userId]);
     }, 'publish_team_present');
-    await blocked((u) => c.query(
-        `INSERT INTO public.music_lyric_drafts (user_id, model_id, lyrics, title)
-         VALUES ($1, 'ace-step', '[Verse]\nPrivate words', 'Private draft')`, [u.userId]), 'music_content_present');
-    await blocked((u) => c.query(
-        `INSERT INTO public.music_albums(user_id,title,album_type,description,create_key)
-         VALUES ($1,'Private album','album','','account-delete.album')`, [u.userId]), 'music_content_present');
-
     const removedAlbumOwner = await signUp();
     const removedAlbumId = randomUUID();
     assert.equal((await call('music_create_album', removedAlbumOwner.authId, removedAlbumId, 'Private removed title', 'album', 'Private removed description', null, 'account-delete.removed')).ok, true);
@@ -220,24 +207,6 @@ try {
             assert.equal((await one(`SELECT count(*)::int AS n FROM public.${table} WHERE user_id = $1`, [looker.userId])).n, 0, `${table} after ${read}`);
         }
     }
-    // A workspace the person made or changed is still Music content.
-    await blocked(async (u) => {
-        assert.equal((await call('music_create_workspace', u.authId, 'Mine', 'account-delete.workspace')).ok, true);
-    }, 'music_content_present');
-    for (const change of [`name = 'Renamed'`, 'revision = 1', `status = 'archived'`]) {
-        await blocked(async (u) => {
-            await call('music_list_workspaces', u.authId);
-            await c.query(`UPDATE public.music_workspaces SET ${change} WHERE user_id = $1`, [u.userId]);
-        }, 'music_content_present');
-    }
-    // So is membership of somebody else's workspace.
-    await blocked(async (u) => {
-        const host = await signUp();
-        const shared = (await call('music_create_workspace', host.authId, 'Shared', 'account-delete.shared')).workspace;
-        await c.query(`INSERT INTO public.music_workspace_members(workspace_id,user_id,role,invited_by) VALUES ($1,$2,'collaborator',$3)`,
-            [shared.id, u.userId, host.userId]);
-    }, 'music_content_present');
-
     // 8. A token is short-lived and rate limited.
     const slow = await signUp();
     const slowToken = await token(slow.authId);
@@ -264,7 +233,15 @@ try {
 
     // 10. Drift guard. Every foreign key to a person's row is classified here on purpose, so a new table
     // that points at users forces a decision about deleting it, keeping it, or refusing the account.
-    const ERASED = new Set(['music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_dispatch', 'music_mixdown_reservations', 'music_daily_allowance_reservations', 'speech_gate_daily', 'speech_analyses', 'speech_analysis_cache', 'speech_source_probes','support_intake_receipts', 'support_tickets', 'support_messages', // tombstoned by the deleted_at trigger (0432)
+    const ERASED = new Set([
+        // Music (0649): rows deleted by erase_account.
+        'music_lyric_drafts', 'music_playlist_mutations', 'music_playlists', 'music_albums', 'music_album_items', 'music_share_links',
+        'music_song_feedback', 'music_reuse_draft_receipts', 'music_replace_take_commits', 'music_workspaces', 'music_workspace_members',
+        'music_workspace_invitations', 'music_workspace_moves', 'music_collaboration_profiles', 'music_supplier_tracks',
+        // Files and words removed, the row kept because other records point at it.
+        'music_song_versions', 'music_songs', 'music_prompt_specs', 'music_source_assets', 'music_target_stem_assets',
+        'music_publications', 'music_creator_profiles', 'music_track_add_quotes', 'music_version_operation_receipts',
+        'music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_dispatch', 'music_mixdown_reservations', 'music_daily_allowance_reservations', 'speech_gate_daily', 'speech_analyses', 'speech_analysis_cache', 'speech_source_probes','support_intake_receipts', 'support_tickets', 'support_messages', // tombstoned by the deleted_at trigger (0432)
         'chat_threads', 'chat_folders', 'chat_personas', 'chat_closed_sends', 'cinema_profiles', 'cinema_memberships',
         'cinema_creator_applications', 'cinema_creator_follows', 'cinema_series_follows', 'cinema_saved_titles', 'cinema_retention_requests', 'cinema_watch_resume',
         'referral_codes', 'upload_reservations', 'social_uploads', 'film_library_masters', 'editor_library_renders', 'music_inspiration_requests', 'smart_cut_feedback',
@@ -273,20 +250,13 @@ try {
     const WITH_AUTH_USER = new Set(['organisation_members', 'workspace_members', 'project_members', 'api_requests', 'editor_requests',
         'social_connection_selections', 'social_oauth_states', 'film_studio_projects', 'film_studio_save_windows', 'music_beat_projects', 'music_beat_project_versions', 'music_beat_project_takes', 'music_beat_save_windows', 'mfa_recovery_codes', 'mfa_recovery_attempts']);
     const REFUSED_UNTIL_CLEARED = new Set(['cinema_submissions', 'cinema_competitions', 'cinema_story_polls', 'credit_subscriptions',
-        'social_publish_subscriptions', 'social_brand_members', 'social_brand_invitations', 'voice_profiles',
-        // music_workspaces and music_workspace_members: an empty default workspace is erased instead (0648).
-        // Music owns generated media, provider receipts and collaboration state. Until the dedicated
-        // provider/media cleanup path exists, refuse erasure rather than retain it silently.
-        'music_collaboration_profiles', 'music_creator_profiles', 'music_download_claims', 'music_download_periods',
-        'music_export_attempts', 'music_export_quotes', 'music_generation_candidates', 'music_generation_quotes',
-        'music_generation_requests', 'music_lyric_drafts', 'music_playlist_mutations', 'music_playlists', 'music_albums', 'music_album_items',
-        'music_supplier_tracks', 'music_prompt_specs', 'music_publication_attestations', 'music_publications', 'music_replace_take_commits',
-        'music_reuse_draft_receipts', 'music_rights_attestations', 'music_share_links', 'music_song_feedback',
-        'music_song_versions', 'music_songs', 'music_source_assets', 'music_stem_quotes', 'music_stem_requests',
-        'music_target_stem_assets', 'music_target_stem_quotes', 'music_target_stem_requests', 'music_track_add_quotes',
-        'music_track_add_requests', 'music_version_operation_receipts', 'music_version_sources',
-        'music_workspace_invitations', 'music_workspace_members', 'music_workspace_moves', 'music_workspaces']);
+        'social_publish_subscriptions', 'social_brand_members', 'social_brand_invitations', 'voice_profiles']);
     const RETAINED = new Set([
+        // Music (0649): no words of the person's on these; they tie jobs to money, delivery, rights and lineage.
+        'music_download_claims', 'music_download_periods', 'music_export_attempts', 'music_export_quotes',
+        'music_generation_candidates', 'music_generation_quotes', 'music_generation_requests', 'music_publication_attestations',
+        'music_rights_attestations', 'music_stem_quotes', 'music_stem_requests', 'music_target_stem_quotes',
+        'music_target_stem_requests', 'music_track_add_requests', 'music_version_sources',
         'speech_analysis_requests', // content-free idempotency tombstones; no transcript
         'smart_cut_first_edits', // content-free first-edit entitlement tombstone; no media, prompt or transcript
 
