@@ -305,7 +305,7 @@ try {
         'smart_cut_feedback', 'social_posts', 'social_publish_subscriptions', 'top_ups', 'user_blocks', 'voice_profiles',
     ]);
     const NOT_EXPORTED = new Set([
-        'music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_dispatch',
+        'music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_reused_shots', 'music_video_dispatch',
         'account_deletions', 'account_read_rate_limits', 'api_requests', 'asset_link_rate_limits', 'chat_closed_sends',
         'cinema_audience_clock', 'cinema_competitions', 'cinema_creator_applications', 'cinema_free_plays', 'cinema_pass_plays',
         'cinema_passes', 'cinema_ranking_decisions', 'cinema_ranking_snapshots', 'cinema_retention_requests', 'cinema_share_actions',
@@ -364,7 +364,7 @@ try {
     const refs = await q(`SELECT DISTINCT c.conrelid::regclass::text AS tbl FROM pg_constraint c
         WHERE c.contype='f' AND c.confrelid IN ('public.users'::regclass,'auth.users'::regclass)`);
     const live = new Set(refs.map(r => r.tbl.replace(/^(public|private)\./, '')));
-    const indirect = await q("SELECT relname AS tbl FROM pg_class WHERE oid IN ('public.music_video_shots'::regclass,'public.music_video_dispatch'::regclass)");
+    const indirect = await q("SELECT relname AS tbl FROM pg_class WHERE oid IN ('public.music_video_shots'::regclass,'public.music_video_reused_shots'::regclass,'public.music_video_dispatch'::regclass)");
     for (const row of indirect) live.add(row.tbl);
     const classified = new Set([...EXPORTED, ...NOT_EXPORTED]);
     assert.deepEqual([...live].filter(t => !classified.has(t)), [], 'unclassified user data');
