@@ -45,6 +45,7 @@ export default function VoiceCloneStudio() {
   const [signedIn, setSignedIn] = useState(null);
   const [available, setAvailable] = useState(null);
   const [speechAvailable, setSpeechAvailable] = useState(false);
+  const [speechCredits, setSpeechCredits] = useState(null);
   const [profiles, setProfiles] = useState([]);
   const [name, setName] = useState('');
   const [language, setLanguage] = useState('en');
@@ -62,6 +63,7 @@ export default function VoiceCloneStudio() {
       const result = await gatewayFetch('/voice-profiles');
       setAvailable(result.available === true);
       setSpeechAvailable(result.speech_available === true);
+      setSpeechCredits(Number.isSafeInteger(result.speech_credits) && result.speech_credits > 0 ? result.speech_credits : null);
       setProfiles(Array.isArray(result.profiles) ? result.profiles : []);
       setError('');
     } catch (err) {
@@ -90,7 +92,10 @@ export default function VoiceCloneStudio() {
     try { await action(); }
     catch (err) {
       const failure = err?.code || err?.message;
-      setError(failure ? String(failure) : t('app.voiceClone.requestFailed'));
+      if (failure === 'price_changed') {
+        await load();
+        setError(t('app.chat.error.price_changed'));
+      } else setError(failure ? String(failure) : t('app.voiceClone.requestFailed'));
     }
     finally { setBusy(''); }
   }
@@ -165,7 +170,7 @@ export default function VoiceCloneStudio() {
     await run('speech', async () => {
       const result = await gatewayFetch(`/voice-profiles/${profile.id}/speech`, {
         method: 'POST',
-        body: JSON.stringify({ text: speechText, idempotency_key: `voice-${crypto.randomUUID()}` }),
+        body: JSON.stringify({ text: speechText, max_charge_credits: speechCredits, idempotency_key: `voice-${crypto.randomUUID()}` }),
       });
       if (result.job_id) pushJobHistory({ job_id: result.job_id, idempotent: result.idempotent, credits: result.credits, name: profile.name });
       setSpeechJob(result.job_id || '');
@@ -244,8 +249,8 @@ export default function VoiceCloneStudio() {
           <p className="mt-3 text-sm leading-6 text-vx-fg-muted">{t('app.voiceClone.speakHelp')}</p>
           <textarea value={speechText} maxLength={1000} rows={6} onChange={(event) => { setSpeechText(event.target.value); }} placeholder={t('app.voiceClone.speakPlaceholder')} className="mt-4 w-full resize-y rounded-xl border border-vx-field bg-vx-base px-4 py-3 text-sm focus:border-vx-accent focus:outline-hidden" />
           {!speechAvailable && <p role="status" className="mt-3 rounded-xl border border-vx-border bg-vx-base px-4 py-3 text-xs leading-5 text-vx-fg-muted">{t('app.voiceClone.speakUnavailable')}</p>}
-          <button type="button" disabled={!speechAvailable || !speechText.trim() || busy} onClick={generateSpeech} className="mt-5 min-h-12 rounded-full bg-vx-accent px-6 text-sm font-black text-vx-accent-ink disabled:opacity-45">{busy === 'speech' ? t('app.voiceClone.working') : t('app.voiceClone.speakAction')}</button>
-          <p className="mt-3 text-xs text-vx-fg-muted">{t('app.voiceClone.speakPrice')}</p>
+          <button type="button" disabled={!speechAvailable || speechCredits === null || !speechText.trim() || busy} onClick={generateSpeech} className="mt-5 min-h-12 rounded-full bg-vx-accent px-6 text-sm font-black text-vx-accent-ink disabled:opacity-45">{busy === 'speech' ? t('app.voiceClone.working') : t('app.voiceClone.speakAction')}</button>
+          <p className="mt-3 text-xs text-vx-fg-muted">{t('app.voiceClone.speakPrice', { credits: speechCredits ?? '—' })}</p>
           {speechJob && <VoiceCloneResult key={speechJob} jobId={speechJob} />}
         </section>}
 

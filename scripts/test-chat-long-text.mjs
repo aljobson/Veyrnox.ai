@@ -50,6 +50,9 @@ const refusedUpdate = async (set, re) => {
 
 try {
     await c.query('BEGIN');
+    const current = await q('SELECT id,chat_long_text_extra_credits credits,chat_long_text_extra_cost cost FROM public.model_catalog WHERE id=ANY($1)', [Object.keys(RATE)]);
+    assert.equal(current.length,10);
+    for (const row of current) assert.ok(row.credits * 0.003245 >= Number(row.cost), `${row.id}: current long-text floor`);
     const sql = await readFile(new URL('../packages/db/schema/supabase/0517_chat_long_message_extra.sql', import.meta.url), 'utf8');
     await c.query(sql); await c.query(sql); // safe to apply twice
 

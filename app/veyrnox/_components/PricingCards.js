@@ -27,7 +27,7 @@ export function PricingCards({ packs, typical }) {
   const tag = localeTag(locale, 'en-US');
   const num = new Intl.NumberFormat(tag);
   const usd = new Intl.NumberFormat(tag, { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
-  const perCredit = new Intl.NumberFormat(tag, { style: 'currency', currency: 'USD', minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  const perCredit = new Intl.NumberFormat(tag, { style: 'currency', currency: 'USD', minimumFractionDigits: 5, maximumFractionDigits: 5 });
   const rates = packs.map(rate);
   const lowest = Math.min(...rates);
   const highest = Math.max(...rates);
@@ -36,7 +36,7 @@ export function PricingCards({ packs, typical }) {
     <>
       <ul className="mt-10 grid grid-cols-1 items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-4">
         {packs.map((pack) => {
-          const best = lowest < highest && rate(pack) === lowest;
+          const best = lowest < highest * 0.99 && rate(pack) === lowest;
           const saving = Math.floor((1 - rate(pack) / highest) * 100);
           const images = typical?.image ? Math.floor(pack.credits / typical.image) : null;
           const clips = typical?.video ? Math.floor(pack.credits / typical.video) : null;

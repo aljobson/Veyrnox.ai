@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "O preço mudou. Confira o novo preço e envie novamente. Nenhum crédito foi usado.",
   "create.firstRun.makeTitle": "O que você quer criar?",
   "explore.templateTotalWithCrun": "{previews} modelos",
   "templates.kind.crun": "Modelos",
@@ -1820,6 +1821,9 @@ export default {
   "create.firstGoal.example.image": "Uma cabana aconchegante numa floresta nevada ao entardecer, luz quente nas janelas",
   "create.firstGoal.example.video": "Um barquinho de papel descendo uma rua chuvosa da cidade, estilo cinematográfico",
   "create.firstGoal.example.audio": "Uma batida lo-fi tranquila com piano suave e chuva",
+  "create.receipt.title": "Veja o preço. Depois crie.",
+  "create.receipt.artwork": "Feito com {model}",
+  "create.receipt.refund": "Se falhar, seus créditos voltam.",
   "create.from.many": "a partir de {count} créditos",
   "create.from.one": "a partir de {count} crédito",
   "create.from.other": "a partir de {count} créditos",
@@ -3143,7 +3147,7 @@ export default {
   "helpGuides.content.credits.l2": "Política de Reembolso",
   "helpGuides.content.credits.s1.body": "Imagens, vídeo, áudio e fala gastam os mesmos créditos. Cada modelo mostra o preço antes de você gerar.",
   "helpGuides.content.credits.s1.title": "Um só saldo para tudo",
-  "helpGuides.content.credits.s2.body": "Os 10 créditos de cadastro são gastos primeiro e, se não forem usados, expiram 90 dias depois de concedidos.",
+  "helpGuides.content.credits.s2.body": "Os 50 créditos de cadastro são gastos primeiro e, se não forem usados, expiram 90 dias depois de concedidos.",
   "helpGuides.content.credits.s2.title": "Créditos grátis",
   "helpGuides.content.credits.s3.body": "Os pacotes de créditos são comprados na página Credits, pela Stripe. Créditos comprados nunca expiram.",
   "helpGuides.content.credits.s3.title": "Comprar créditos",
@@ -3155,7 +3159,7 @@ export default {
   "helpGuides.content.credits.title": "Como funcionam os créditos e os reembolsos",
   "helpGuides.content.first-generation.l1": "Abrir o Studio",
   "helpGuides.content.first-generation.l2": "Ver todos os preços",
-  "helpGuides.content.first-generation.s1.body": "Vá para Criar. Faça Entrar ou crie uma conta antes; contas novas recebem 10 créditos grátis assim que o e-mail é confirmado.",
+  "helpGuides.content.first-generation.s1.body": "Vá para Criar. Faça Entrar ou crie uma conta antes; contas novas recebem 50 créditos grátis assim que o e-mail é confirmado.",
   "helpGuides.content.first-generation.s1.title": "Abrir o Studio",
   "helpGuides.content.first-generation.s2.body": "A lista à direita mostra cada modelo com o preço em créditos. Modelos de imagem, vídeo e áudio gastam do mesmo saldo.",
   "helpGuides.content.first-generation.s2.title": "Escolha um modelo",

@@ -38,8 +38,9 @@ try {
     await q('BEGIN');
     await q("SET LOCAL timezone='Pacific/Honolulu'"); // dates must still be UTC
     const migration = await readFile(new URL('../packages/db/schema/supabase/0368_daily_checkin.sql', import.meta.url), 'utf8');
-    await q(migration); await q(migration);
-    const rewards = [1, 1, 2, 2, 2, 3, 3];
+    // 0368 replays twice, then rolls back so the checks below run the current (0641) definitions and rewards.
+    await q('SAVEPOINT replay'); await q(migration); await q(migration); await q('ROLLBACK TO SAVEPOINT replay');
+    const rewards = [1, 1, 1, 1, 1, 1, 1];
     for (let n = 1; n <= 7; n++) {
         const u = await user();
         if (n > 1) await seed(u, n - 1, 1);

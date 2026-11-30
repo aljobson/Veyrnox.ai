@@ -65,10 +65,10 @@ try {
   assert.equal(await ledgerRows(alice, 'unlock:%'), 0);
 
   // An Unlock spends Free Credits first, is permanent, and replays without a second row.
-  assert.deepEqual(await balance(alice), { balance: 10, free_balance: 10 });
+  assert.deepEqual(await balance(alice), { balance: 50, free_balance: 50 });
   const first = await unlock(alice, s1[5]);
-  assert.deepEqual([first.ok, first.access, first.credits, first.balance_after, first.idempotent], [true, 'unlocked', 6, 4, false]);
-  assert.deepEqual(await balance(alice), { balance: 4, free_balance: 4 });
+  assert.deepEqual([first.ok, first.access, first.credits, first.balance_after, first.idempotent], [true, 'unlocked', 6, 44, false]);
+  assert.deepEqual(await balance(alice), { balance: 44, free_balance: 44 });
   assert.deepEqual(await q("SELECT delta, free_delta, job_id FROM public.ledger_entries WHERE reason=$1 AND user_id=(SELECT id FROM public.users WHERE auth_id=$2)", [`unlock:cinema:${s1[5]}`, alice]), [{ delta: -6, free_delta: -6, job_id: null }]);
   const again = await unlock(alice, s1[5]);
   assert.deepEqual([again.idempotent, again.unlock_id], [true, first.unlock_id]);
@@ -76,6 +76,12 @@ try {
   assert.deepEqual(await entitlement(alice, s1[5]), { access: 'unlocked', credits: 0 });
   assert.deepEqual(await entitlement(bob, s1[5]), { access: 'locked', credits: 6 });
 
+  // Spend 40 of the remaining signup units through the real ledger, leaving the
+  // same four-credit insufficient-balance fixture. No provider call is made.
+  const spent = await value("SELECT public.ledger_debit($1,$2,40,'debit:test','background-remove-fast','{}'::jsonb) AS value", [await userId(alice), randomUUID()]);
+  assert.equal(spent.ok, true, JSON.stringify(spent));
+  await q("UPDATE public.jobs SET state='STORED' WHERE id=$1", [spent.job_id]);
+  assert.deepEqual(await balance(alice), { balance: 4, free_balance: 4 });
   // Short of credits: typed, nothing moves. Pack Credits then cover the rest.
   const short6 = await unlock(alice, s1[6]);
   assert.deepEqual([short6.error, short6.credits, short6.balance], ['insufficient_credits', 6, 4]);
@@ -99,7 +105,7 @@ try {
   await q("UPDATE public.cinema_memberships SET account_status='active' WHERE user_id=(SELECT id FROM public.users WHERE auth_id=$1)", [bob]);
   await q("SELECT public.freeze_account($1, 'test freeze', NULL)", [await userId(carol)]);
   assert.equal((await unlock(carol, film)).error, 'account_frozen');
-  assert.deepEqual(await balance(carol), { balance: 10, free_balance: 10 });
+  assert.deepEqual(await balance(carol), { balance: 50, free_balance: 50 });
   const gone = await person();
   await q('DELETE FROM auth.users WHERE id=$1', [gone]);
   assert.equal((await unlock(gone, film)).error, 'not_authenticated');
@@ -109,7 +115,7 @@ try {
   assert.equal(burst.filter((r) => r.ok && r.idempotent === false).length, 1);
   assert.equal(burst.filter((r) => r.ok && r.idempotent === true).length, 5);
   assert.equal(await ledgerRows(bob, 'unlock:%'), 1);
-  assert.deepEqual(await balance(bob), { balance: 4, free_balance: 4 });
+  assert.deepEqual(await balance(bob), { balance: 44, free_balance: 44 });
 
   // Attempts that reach the ledger are bounded at 20 a minute; replays are not attempts.
   const dave = await person();
@@ -168,7 +174,7 @@ try {
 
   // After the sign-up grant expires, a reversal returns Pack Credits, never Free ones.
   const erin = await person();
-  assert.equal((await unlock(erin, s2[2])).balance_after, 4);
+  assert.equal((await unlock(erin, s2[2])).balance_after, 44);
   await q("SELECT public.expire_free_credits(now() + interval '91 days', 1000)");
   assert.deepEqual(await balance(erin), { balance: 0, free_balance: 0 });
   await value("SELECT public.reverse_cinema_unlocks($1, 'Operator Test', 'takedown') AS value", [s2[2]]);

@@ -133,7 +133,7 @@ try {
     assert.notEqual(again.userId, alice.userId);
     assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id = $1', [again.userId])).balance, 0, 'no grant');
     assert.equal((await one(`SELECT count(*)::int AS n FROM public.ledger_entries WHERE user_id = $1 AND reason = 'grant:signup'`, [again.userId])).n, 0);
-    assert.equal((await one(`SELECT balance FROM public.credit_balances WHERE user_id = $1`, [bob.userId])).balance, 10, 'a new address still gets its grant');
+    assert.equal((await one(`SELECT balance FROM public.credit_balances WHERE user_id = $1`, [bob.userId])).balance, 50, 'a new address still gets its grant');
 
     // 6. Frozen: the account cannot delete its way out of a dispute, before or after it holds a token.
     const frozen = await signUp();
@@ -232,7 +232,7 @@ try {
 
     // 10. Drift guard. Every foreign key to a person's row is classified here on purpose, so a new table
     // that points at users forces a decision about deleting it, keeping it, or refusing the account.
-    const ERASED = new Set(['music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_dispatch', 'music_mixdown_reservations', 'music_daily_allowance_reservations', 'speech_gate_daily', 'speech_analyses', 'speech_analysis_cache', 'speech_source_probes','support_intake_receipts', 'support_tickets', 'support_messages', // tombstoned by the deleted_at trigger (0432)
+    const ERASED = new Set(['music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_reused_shots', 'music_video_dispatch', 'music_mixdown_reservations', 'music_daily_allowance_reservations', 'speech_gate_daily', 'speech_analyses', 'speech_analysis_cache', 'speech_source_probes','support_intake_receipts', 'support_tickets', 'support_messages', // tombstoned by the deleted_at trigger (0432)
         'chat_threads', 'chat_folders', 'chat_personas', 'chat_closed_sends', 'cinema_profiles', 'cinema_memberships',
         'cinema_creator_applications', 'cinema_creator_follows', 'cinema_series_follows', 'cinema_saved_titles', 'cinema_retention_requests', 'cinema_watch_resume',
         'referral_codes', 'upload_reservations', 'social_uploads', 'film_library_masters', 'editor_library_renders', 'music_inspiration_requests', 'smart_cut_feedback',
@@ -284,7 +284,7 @@ try {
     const refs = await q(`SELECT DISTINCT c.conrelid::regclass::text AS tbl FROM pg_constraint c
         WHERE c.contype = 'f' AND c.confrelid IN ('public.users'::regclass, 'auth.users'::regclass)`);
     const live = new Set(refs.map((r) => r.tbl.replace(/^(public|private)\./, '')));
-    const indirect = await q("SELECT relname AS tbl FROM pg_class WHERE oid IN ('public.music_video_shots'::regclass,'public.music_video_dispatch'::regclass)");
+    const indirect = await q("SELECT relname AS tbl FROM pg_class WHERE oid IN ('public.music_video_shots'::regclass,'public.music_video_reused_shots'::regclass,'public.music_video_dispatch'::regclass)");
     for (const row of indirect) live.add(row.tbl);
     const unclassified = [...live].filter((t) => !known.has(t));
     assert.deepEqual(unclassified, [], `tables that reference users and are not classified for account deletion: ${unclassified.join(', ')}`);

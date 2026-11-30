@@ -51,7 +51,7 @@ describe('Crun Suno quote controls (0593)', { skip: !local && 'disposable localh
   it('freezes every contract-bound custom control on one prompt snapshot', async () => isolated(async () => {
     const { auth, user } = await paidUser();
     await client.query(`UPDATE public.model_catalog SET provider='crun',provider_endpoint='crun:suno/music-generate',
-      credits_5s=4,provider_cost_per_unit=0.0536,updated_at=clock_timestamp() WHERE id='ace-step-1.5'`);
+      credits_5s=18,provider_cost_per_unit=0.0583,updated_at=clock_timestamp() WHERE id='ace-step-1.5'`);
     const draft = await one(`INSERT INTO public.music_lyric_drafts
       (user_id,provider_contract,model_id,lyrics,styles,title)
       VALUES($1,'crun-suno-v1','ace-step-1.5','lyrics','tags','title') RETURNING id,revision`, [user]);
@@ -59,7 +59,7 @@ describe('Crun Suno quote controls (0593)', { skip: !local && 'disposable localh
       $1,'crun-suno-v1',$2,$3,false,true,135,'v6_wild','female',75,0.625,88,repeat('x',1000)) r`,
     [auth, draft.id, draft.revision])).r;
     assert.equal(quoted.ok, true, JSON.stringify(quoted));
-    assert.equal(quoted.total_credits, 4);
+    assert.equal(quoted.total_credits, 18);
     assert.equal(Number(quoted.style_weight), 0.75);
     assert.equal(quoted.variety, 4);
     assert.equal(quoted.exclude_styles_applied_chars, 200);
@@ -99,7 +99,7 @@ describe('Crun Suno quote controls (0593)', { skip: !local && 'disposable localh
     const { auth } = await paidUser();
     const endpoint = 'crun:suno/music-generate';
     await client.query(`UPDATE public.model_catalog SET provider='crun',provider_endpoint=$1,
-      credits_5s=4,provider_cost_per_unit=0.0536,updated_at=clock_timestamp() WHERE id='ace-step-1.5'`, [endpoint]);
+      credits_5s=18,provider_cost_per_unit=0.0583,updated_at=clock_timestamp() WHERE id='ace-step-1.5'`, [endpoint]);
     await client.query("UPDATE public.provider_spend_provider_policy SET admission_open=true WHERE provider='crun'");
     await client.query("UPDATE public.model_routes SET breaker_opened_at=NULL WHERE supplier='crun' AND endpoint=$1", [endpoint]);
 

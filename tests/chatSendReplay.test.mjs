@@ -290,6 +290,6 @@ test('sendTurn resolves only for a replay or a `done`, and the words are the one
     // Keep the deliberately supported vocabulary pinned. Oddling continuity adds instructions_unavailable so a
     // required passport cannot silently start a paid turn without its canon.
     const codes = [...apiSource.matchAll(/case '([a-z_]+)':/g)].map((m) => m[1]);
-    assert.equal(codes.length, 49, 'only the reviewed instructions_unavailable state extends the pinned vocabulary');
-    for (const code of ['connection_lost', 'connection_saved', 'connection_refunded', 'reply_not_saved', 'instructions_unavailable']) assert.ok(codes.includes(code), code);
+    assert.equal(codes.length, 50, 'ADR-0386 adds the reviewed price_changed state');
+    for (const code of ['connection_lost', 'connection_saved', 'connection_refunded', 'reply_not_saved', 'instructions_unavailable', 'price_changed']) assert.ok(codes.includes(code), code);
 });

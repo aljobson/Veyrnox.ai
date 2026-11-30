@@ -18,6 +18,7 @@ const mockPlansOk = async (): Promise<unknown> => ({ plans: [{ id: 'starter-mont
 let mockPlans = mockPlansOk;
 const mockApi = { getBalance: jest.fn(async () => mockBalance), request: jest.fn(async (path: string, init?: RequestInit) => {
     if (init?.method === 'POST') return mockPost(path, init);
+    if (path.startsWith('/api/credit-packs')) return { packs: [156,392,1177].map(credits => ({ store_product_id: `ai.veyrnox.credits.${credits}`, credits })) };
     if (path === '/api/v1/subscriptions') return { subscription: mockRow };
     return mockPlans();
 }) };

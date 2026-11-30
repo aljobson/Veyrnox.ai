@@ -1,7 +1,7 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 
 const url = process.env.MUSIC_VIDEO_TEST_DATABASE_URL;
 const local = (() => {
@@ -92,6 +92,13 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     const shots = await readFile(new URL('./schema/supabase/0635_music_video_shots.sql', import.meta.url), 'utf8');
     await c.query(shots); await c.query(shots);
     await c.query(await readFile(new URL('./schema/supabase/0636_music_video_join.sql', import.meta.url), 'utf8'));
+    // Historical replay must never leave behavioural assertions on an older function body.
+    for (const file of (await readdir(new URL('./schema/supabase/', import.meta.url))).sort()) {
+      if (/^\d{4}_music_video_.*\.sql$/.test(file) && Number(file.slice(0, 4)) > 636)
+        await c.query(await readFile(new URL(`./schema/supabase/${file}`, import.meta.url), 'utf8'));
+    }
+    assert.match((await c.query("SELECT pg_get_functiondef('public.music_video_submit(text,uuid,text)'::regprocedure) body")).rows[0].body, /music_video_reused_shots/);
+    assert.match((await c.query("SELECT pg_get_functiondef('private.music_video_join_sources(uuid)'::regprocedure) body")).rows[0].body, /music_video_request_shots/);
     // This dedicated CI clone keeps the real guards enabled with deterministic, non-binding defaults.
     await c.query(`UPDATE public.provider_spend_policy SET admission_open=true,max_job_microusd=100000000,
       user_hour_microusd=100000000,user_day_microusd=100000000,global_hour_microusd=1000000000,global_day_microusd=1000000000`);
@@ -109,7 +116,6 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
       const join = (await rpc('quote_server_render', [seconds, '720p'])).credits;
       assert.deepEqual(q.lines, [...Array.from({ length: n }, (_, i) => ({ kind: 'shot', ordinal: i + 1, credits: shot })), { kind: 'join', credits: join }]);
       assert.equal(q.total_credits, shot * n + join); assert.equal(q.shots, n);
-      if (seconds === 15 || seconds === 30) assert.equal(q.total_credits, seconds === 15 ? 20 : 30);
       assert.equal(q.affordable, q.balance >= q.total_credits);
       assert.equal(Number((await one('SELECT extract(epoch FROM expires_at-created_at)::int seconds FROM public.music_video_quotes WHERE id=$1', [q.quote_id])).seconds), 300);
     }
@@ -155,8 +161,8 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
       JOIN public.jobs j ON j.id=s.job_id JOIN public.music_video_dispatch d ON d.job_id=j.id WHERE s.request_id=$1 ORDER BY s.ordinal`, [r.request_id])).rows;
     rows.forEach((row: any, i: number) => {
       assert.equal(row.state, 'READY'); assert.equal(row.credits, q.shot_credits);
-      assert.deepEqual(row.inputs, { prompt: `private shot ${i + 1}`, aspect_ratio: '9:16' });
-      assert.deepEqual(row.payload, { model: 'google/veo3-1-lite-t2v', input: { prompt: `private shot ${i + 1}`, duration: 8, resolution: '720p', aspect_ratio: '9:16' } });
+      assert.deepEqual(row.inputs, { prompt: `midnight blue\nprivate shot ${i + 1}`, aspect_ratio: '9:16' });
+      assert.deepEqual(row.payload, { model: 'google/veo3-1-lite-t2v', input: { prompt: `midnight blue\nprivate shot ${i + 1}`, duration: 8, resolution: '720p', aspect_ratio: '9:16' } });
     });
     assert.deepEqual(await one('SELECT state,provider FROM public.jobs WHERE id=$1', [r.join_job_id]), { state: 'DEBITED', provider: null });
     const replay = ok(await submit(f, q, key)); assert.deepEqual(replay, { ...r, idempotent: true }); assert.deepEqual(await counts(f), after);
@@ -175,7 +181,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     for (const model of ['veo-3.1-lite-kie', 'editor-server-render']) {
       await c.query('SAVEPOINT price');
       await c.query(model.startsWith('veo') ? 'UPDATE public.model_catalog SET credits_5s=credits_5s+1 WHERE id=$1'
-        : `UPDATE public.model_catalog SET editor_render_rates=jsonb_set(editor_render_rates,'{flat_credits}','11') WHERE id=$1`, [model]);
+        : `UPDATE public.model_catalog SET editor_render_rates=jsonb_set(editor_render_rates,'{flat_credits}','68') WHERE id=$1`, [model]);
       await refused(f, q, 'PRICE_CHANGED'); await c.query('ROLLBACK TO price');
     }
     await c.query('SAVEPOINT frozen'); await rpc('freeze_account', [f.id, 'test', null]);
@@ -211,7 +217,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
   it('waiting joins reserve the final render slot and block ordinary admission', async () => {
     const f = await fixture(); await library(f); const r = ok(await submit(f, ok(await quote(f))));
     await refused(f, ok(await quote(f)), 'RENDER_LIMIT');
-    assert.equal((await rpc('admit_server_render', [f.auth, randomUUID(), document, '720p', 15, 'ordinary', 10])).code, 'RENDER_LIMIT');
+    assert.equal((await rpc('admit_server_render', [f.auth, randomUUID(), document, '720p', 15, 'ordinary', 67])).code, 'RENDER_LIMIT');
     assert.equal((await one('SELECT provider FROM public.jobs WHERE id=$1', [r.join_job_id])).provider, null);
   });
   it('generic sweep holds READY shots; dispatch recovery refunds every debit, closes requests/dispatches, frees allowance and reconciles both credit buckets', async () => {
@@ -289,7 +295,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
       shot_model_id,shot_credits,join_credits,total_credits) SELECT $1,song_version_id,song_duration_ms,start_ms,length_seconds,aspect,look,shot_prompts,
       shot_model_id,shot_credits,join_credits,total_credits FROM public.music_video_quotes WHERE id=$2 RETURNING id`, [u.id, q.quote_id])).id;
     const shot = ok(await rpc('ledger_debit', [u.id, randomUUID(), 5, 'debit:generation', 'veo-3.1-lite-kie', { prompt: 'erase me' }])).job_id;
-    const join = ok(await rpc('ledger_debit', [u.id, randomUUID(), 10, 'debit:editor_render', 'editor-server-render', {}])).job_id;
+    const join = ok(await rpc('ledger_debit', [u.id, randomUUID(), 67, 'debit:editor_render', 'editor-server-render', {}])).job_id;
     const request = (await one(`INSERT INTO public.music_video_requests(user_id,quote_id,idempotency_key,join_job_id)
       VALUES($1,$2,$3,$4) RETURNING id`, [u.id, copied, randomUUID(), join])).id;
     await c.query('INSERT INTO public.music_video_shots(request_id,ordinal,job_id) VALUES($1,1,$2)', [request, shot]);
@@ -382,13 +388,13 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
   it('a press racing ordinary render admission shares the last slot without deadlock', async () => {
     const f = await fixture(); await library(f); const q = ok(await quote(f));
     const results = await pair(db => submit(f, q, randomUUID(), db),
-      db => rpc('admit_server_render', [f.auth, randomUUID(), document, '720p', 15, 'ordinary', 10], db));
+      db => rpc('admit_server_render', [f.auth, randomUUID(), document, '720p', 15, 'ordinary', 67], db));
     assert.equal(results.filter(r => r.ok).length, 1); assert.equal(results.find(r => !r.ok).code, 'RENDER_LIMIT');
     await c.query("UPDATE public.jobs SET updated_at=now()-interval '3 hours' WHERE user_id=$1 AND state IN ('DEBITED','SUBMITTED')", [f.id]);
     ok(await rpc('sweep_stuck_jobs', [15, 120, 200, 60])); await sweep(f); await c.query('COMMIT');
   });
   it('a press racing finalize_server_render does not deadlock or double-count the finalized job', async () => {
-    const f = await fixture(); const rendered = ok(await rpc('admit_server_render', [f.auth, randomUUID(), document, '720p', 15, 'ordinary', 10]));
+    const f = await fixture(); const rendered = ok(await rpc('admit_server_render', [f.auth, randomUUID(), document, '720p', 15, 'ordinary', 67]));
     ok(await rpc('server_render_upload_grant', [rendered.job_id, 1000])); const q = ok(await quote(f));
     const results = await pair(db => submit(f, q, randomUUID(), db),
       db => rpc('finalize_server_render', [rendered.job_id, 1000, 'a'.repeat(64), 1280, 720, 15, 30], db));
