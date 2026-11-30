@@ -22,7 +22,7 @@ import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
 // Shown as one-tap chips when the live catalog has them. Everything else is
 // one select away.
 const FEATURED = ['wan-2.5-kie', 'kling-2.6-pro-kie', 'seedance-2.0-fast', 'flux-2-pro'];
-const SIGNUP_CREDITS = 10;
+import { SIGNUP_CREDITS } from '../../../lib/creditUnit.js';
 
 const KIND_KEY = { video: 'home.models.video', image: 'home.models.image' };
 

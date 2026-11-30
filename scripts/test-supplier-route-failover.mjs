@@ -15,10 +15,10 @@ async function scenario(name, run) {
     const tag = `s${++scenarioNo}`;
     await c.query('BEGIN');
     // Migrations 0388 and 0389 gave this scratch offer a Crun route, put Crun first and cut it to 1 credit. Each scenario starts
-    // from the original kie-first, 2-credit shape and builds its own routes, inside the transaction that is rolled back.
+    // from the original kie-first, 9-credit fixture (the secondary route costs $0.027) and builds its own routes, inside the transaction that is rolled back.
     await c.query(`DELETE FROM public.model_routes WHERE model_id = 'nano-banana-kie' AND supplier = 'crun';
         UPDATE public.model_routes SET priority = 1 WHERE model_id = 'nano-banana-kie' AND supplier = 'kie';
-        UPDATE public.model_catalog SET provider = 'kie', provider_endpoint = 'market:google/nano-banana', provider_cost_per_unit = 0.0200, credits_5s = 2
+        UPDATE public.model_catalog SET provider = 'kie', provider_endpoint = 'market:google/nano-banana', provider_cost_per_unit = 0.0200, credits_5s = 9
          WHERE id = 'nano-banana-kie';
         DELETE FROM public.model_routes WHERE model_id = 'nano-banana-kie' AND priority > 1;`);
     try {
@@ -31,7 +31,7 @@ async function scenario(name, run) {
             [extra.supplier || 'grsai', `test:${tag}:${priority}`, cost, priority, state, parity, extra.waiver || null, extra.breaker || null])).id;
         let n = 0;
         const job = async (state = 'DEBITED') => (await one(
-            `INSERT INTO public.jobs (user_id, idempotency_key, model_id, credits, inputs, state) VALUES ($1, $2, 'nano-banana-kie', 2, '{}', $3) RETURNING id`,
+            `INSERT INTO public.jobs (user_id, idempotency_key, model_id, credits, inputs, state) VALUES ($1, $2, 'nano-banana-kie', 9, '{}', $3) RETURNING id`,
             [userId, `route-test-${tag}-${++n}-0000`, state])).id;
         const hop = async (jobId, from, to) => (await one(`SELECT public.job_route_failover($1, $2, $3) AS r`, [jobId, from, to])).r;
         await run({ own, route, job, hop, userId });
@@ -106,21 +106,21 @@ await scenario('a hop past a supplier spend limit is refused and writes no attem
 });
 
 
-// Migrations 0379 and 0380: Veo 3.1 Lite has Crun first at 5 credits and kie as the active second route.
+// Migrations 0379 and 0380: Veo 3.1 Lite has Crun first at 23 credits and kie as the active second route.
 await c.query('BEGIN');
 try {
     const { id: userId } = await one(`INSERT INTO public.users (id, auth_id, email) VALUES (gen_random_uuid(), gen_random_uuid()::text, 'crun-hop@example.test') RETURNING id`);
     const kie = (await one(`SELECT id, priority, state FROM public.model_routes WHERE model_id = 'veo-3.1-lite-kie' AND supplier = 'kie'`));
     const crun = (await one(`SELECT id, priority, state FROM public.model_routes WHERE model_id = 'veo-3.1-lite-kie' AND supplier = 'crun'`));
     assert.deepEqual([crun.priority, crun.state, kie.priority, kie.state], [1, 'active', 2, 'active'], 'Crun first, kie second, both active');
-    assert.equal((await one(`SELECT credits_5s FROM public.model_catalog WHERE id = 'veo-3.1-lite-kie'`)).credits_5s, 5);
+    assert.equal((await one(`SELECT credits_5s FROM public.model_catalog WHERE id = 'veo-3.1-lite-kie'`)).credits_5s, 23);
     const active = (await c.query(`SELECT DISTINCT endpoint FROM public.model_routes WHERE supplier = 'crun' AND state = 'active' ORDER BY endpoint`)).rows.map((r) => r.endpoint);
     assert.deepEqual(active, ['crun:bytedance/seedance2-0-fast-t2v', 'crun:bytedance/seedance2-0-r2v', 'crun:bytedance/seedream-4', 'crun:bytedance/template', 'crun:flux-2-pro', 'crun:google/nano-banana', 'crun:google/veo3-1-fast-t2v', 'crun:google/veo3-1-lite-t2v', 'crun:google/veo3-1-t2v', 'crun:image-background-remove', 'crun:image-upscale', 'crun:kling/avatar', 'crun:kling/o1-r2v', 'crun:kling/o1-r2v-1080', 'crun:kling/template', 'crun:kling/v2-6', 'crun:kling/v3', 'crun:kling/v3-std', 'crun:qwen3-tts/speech-synthesis', 'crun:suno/music-generate', 'crun:suno/sounds-generate', 'crun:vidu/template'], 'only the listed, paid-proven routes and the three documented template contracts are active (Qwen3 TTS 0597 staging jobs f15d230b-ebd7-4170-9034-68ed7dff119c and eacc8d53-828d-4653-849a-32f6955b556e, owner listened, Cherry only; Suno Music 0621 six production candidates reached STORED plus owner-reviewed v6 custom probe; Suno Sounds 0610 paid proof log 725***97f, owner listened; Veo Lite 0379, Veo Fast 0386, Seedance Fast 0387, Nano Banana and Seedream 0389, Kling 2.6 Pro 0436, Kling 3.0 Standard 0558, Kling 3.0 Pro 0559, Kling O1 swap 720p 0579 and 1080p 0580, FLUX.2 Pro and Kling Avatar 0581, Veo 3.1 0585 task 586f2742-113c-43de-875a-12e2c6fba2fc, Seedance Reference 720p 5 s sound on 0583 tasks c6be2f4e-aaa4-47e5-994a-209cdb6961b4 and 193ea5bf-d737-4af4-8fa3-8fe1de3c538c, one paid run each; unlisted Kling O1 Reference is intentionally inactive; template contracts 0622)');
-    // A job debited at the new 5 credits cannot hop onto kie ($0.15 is above 5 x 0.01796) without a waiver,
+    // A job debited at the new 23 credits cannot hop onto kie ($0.15 is above 23 x 0.003245) without a waiver,
     // so a job Crun refuses outright refunds instead of selling below the floor.
-    const fresh = (await one(`INSERT INTO public.jobs (user_id, idempotency_key, model_id, credits, inputs, state) VALUES ($1, 'crun-hop-test-0001', 'veo-3.1-lite-kie', 5, '{}', 'DEBITED') RETURNING id`, [userId])).id;
+    const fresh = (await one(`INSERT INTO public.jobs (user_id, idempotency_key, model_id, credits, inputs, state) VALUES ($1, 'crun-hop-test-0001', 'veo-3.1-lite-kie', 23, '{}', 'DEBITED') RETURNING id`, [userId])).id;
     assert.equal((await one(`SELECT public.job_route_failover($1, $2, $3) AS r`, [fresh, crun.id, kie.id])).r.code, 'route_below_margin_floor');
-    console.log('ok - Crun is first for Veo Lite at 5 credits; a hop onto kie needs a margin waiver');
+    console.log('ok - Crun is first for Veo Lite at 23 credits; a hop onto kie needs a margin waiver');
 } finally {
     await c.query('ROLLBACK');
 }

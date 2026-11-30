@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "تغيّر السعر. راجع السعر المحدّث وأرسل مجددًا. لم تُستخدم أي كريدت.",
   "create.firstRun.makeTitle": "ماذا تريد أن تصنع؟",
   "explore.templateTotalWithCrun": "{previews} قالب",
   "templates.kind.crun": "القوالب",
@@ -3316,7 +3317,7 @@ export default {
   "helpGuides.content.credits.l2": "سياسة الاسترداد",
   "helpGuides.content.credits.s1.body": "تُنفق الصور والفيديو والصوت والكلام الكريدت نفسه. يعرض كل نموذج سعره قبل أن تولّد.",
   "helpGuides.content.credits.s1.title": "رصيد واحد لكل شيء",
-  "helpGuides.content.credits.s2.body": "تُنفق كريدت التسجيل العشرة أولًا، وتنتهي صلاحيتها بعد 90 يومًا من منحها إن لم تُستخدم.",
+  "helpGuides.content.credits.s2.body": "تُنفق كريدت التسجيل البالغ عددها 50 أولًا، وتنتهي صلاحيتها بعد 90 يومًا من منحها إن لم تُستخدم.",
   "helpGuides.content.credits.s2.title": "الكريدت المجاني",
   "helpGuides.content.credits.s3.body": "تُشترى باقات الكريدت من صفحة Credits عبر Stripe. الكريدت المشترى لا تنتهي صلاحيته أبدًا.",
   "helpGuides.content.credits.s3.title": "شراء الكريدت",
@@ -3328,7 +3329,7 @@ export default {
   "helpGuides.content.credits.title": "كيف يعمل الكريدت والاسترداد",
   "helpGuides.content.first-generation.l1": "افتح الاستوديو",
   "helpGuides.content.first-generation.l2": "اطّلع على كل الأسعار",
-  "helpGuides.content.first-generation.s1.body": "انتقل إلى إنشاء. سجّل الدخول أو أنشئ حسابًا أولًا؛ تحصل الحسابات الجديدة على 10 كريدت مجانية بمجرد تأكيد البريد الإلكتروني.",
+  "helpGuides.content.first-generation.s1.body": "انتقل إلى إنشاء. سجّل الدخول أو أنشئ حسابًا أولًا؛ تحصل الحسابات الجديدة على 50 كريدت مجانية بمجرد تأكيد البريد الإلكتروني.",
   "helpGuides.content.first-generation.s1.title": "افتح الاستوديو",
   "helpGuides.content.first-generation.s2.body": "تعرض القائمة على اليمين كل نموذج مع سعره بالكريدت. تُنفق نماذج الصور والفيديو والصوت كلها من الرصيد نفسه.",
   "helpGuides.content.first-generation.s2.title": "اختر نموذجًا",

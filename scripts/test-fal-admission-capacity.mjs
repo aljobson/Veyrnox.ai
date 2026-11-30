@@ -42,7 +42,7 @@ try {
     await q(await readFile(new URL('../packages/db/schema/supabase/0243_fal_pinned_payload_validation.sql',import.meta.url),'utf8'));
     assert.equal((await one('SELECT enabled FROM public.fal_capacity_policy')).enabled,false);
     await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,gated_flag,active,free_allowance_per_day,free_allowance_daily_budget)
-        VALUES($1,'Capacity test','fal',$2,'text-to-image',2,0.03,'per_generation',false,true,3,10)`,[model,endpoint]);
+        VALUES($1,'Capacity test','fal',$2,'text-to-image',10,0.03,'per_generation',false,true,3,10)`,[model,endpoint]);
     await check('default pause rejects before debit or free allowance', async () => {
         const u=await user(), before=await balance(u);
         for (const free of [false,true]) assert.equal((await admit(u,randomUUID(),free)).code,'PROVIDER_ADMISSION_PAUSED');
@@ -57,7 +57,7 @@ try {
         const rr=await Promise.all(uu.map(u=>admit(u)));
         assert.equal(rr.filter(r=>r.ok).length,2);
         assert.equal(rr.filter(r=>r.code==='PROVIDER_CAPACITY_UNAVAILABLE').length,10);
-        for(let i=0;i<uu.length;i++) assert.equal(await balance(uu[i]),before[i]-(rr[i].ok?2:0));
+        for(let i=0;i<uu.length;i++) assert.equal(await balance(uu[i]),before[i]-(rr[i].ok?10:0));
         assert.deepEqual(await counts(),{n:2,held:2,cost:60000});
         const payload=(await one('SELECT payload FROM public.fal_dispatch d JOIN public.jobs j ON j.id=d.job_id WHERE j.model_id=$1 LIMIT 1',[model])).payload;
         assert.deepEqual(payload,{prompt:'test',image_size:{width:1024,height:768}});
@@ -92,7 +92,7 @@ try {
         const u=await user(), job=await admit(u);
         const c=(await one('SELECT public.claim_fal_dispatch($1) r',[job.job_id])).r;
         await q("SELECT public.record_fal_dispatch($1,$2,'UNKNOWN',NULL)",[job.job_id,c.attempt_token]);
-        await q("SELECT public.ledger_refund($1,$2,2,'refund:test')",[job.job_id,u]);
+        await q("SELECT public.ledger_refund($1,$2,10,'refund:test')",[job.job_id,u]);
         await q("UPDATE public.fal_capacity_reservations SET admission_day=(now() AT TIME ZONE 'UTC')::date-1 WHERE job_id=$1",[job.job_id]);
         assert.equal((await one('SELECT public.release_fal_capacity() n')).n,0);
         await q('UPDATE public.fal_capacity_policy SET outstanding_limit=1');
@@ -127,13 +127,13 @@ try {
         const c=(await one('SELECT public.claim_fal_dispatch($1) r',[job.job_id])).r;
         await q("SELECT public.record_fal_dispatch($1,$2,'ACCEPTED',$3)",[job.job_id,c.attempt_token,handle]);
         await q('SELECT public.recover_fal_dispatch(25)');
-        await q("SELECT public.ledger_refund($1,$2,2,'refund:test')",[job.job_id,u]);
+        await q("SELECT public.ledger_refund($1,$2,10,'refund:test')",[job.job_id,u]);
         assert.equal((await one('SELECT public.release_fal_capacity() n')).n,0);
         assert.equal((await counts()).held,1);
     });
     await check('pre-claim closure releases occupancy but retains conservative exposure', async () => {
         const u=await user(),job=await admit(u);
-        await q("SELECT public.ledger_refund($1,$2,2,'refund:test')",[job.job_id,u]);
+        await q("SELECT public.ledger_refund($1,$2,10,'refund:test')",[job.job_id,u]);
         await q('SELECT public.recover_fal_dispatch(25)');
         assert.equal((await one('SELECT public.release_fal_capacity() n')).n,1);
         assert.equal((await one('SELECT public.claim_fal_dispatch($1) r',[job.job_id])).r.disposition,'INELIGIBLE');
@@ -151,7 +151,7 @@ try {
     await check('unreserved legacy replay keeps its original payload contract while paused', async () => {
         const u=await user(),key=randomUUID();
         await q('UPDATE public.fal_capacity_policy SET enabled=false');
-        const legacy=(await one("SELECT public.ledger_debit($1,$2,2,'debit:generation',$3,$4,10,60) r",[u,key,model,{prompt:'test'}])).r;
+        const legacy=(await one("SELECT public.ledger_debit($1,$2,10,'debit:generation',$3,$4,10,60) r",[u,key,model,{prompt:'test'}])).r;
         await q('INSERT INTO public.fal_dispatch(job_id,endpoint,payload) VALUES($1,$2,$3)',[legacy.job_id,endpoint,{prompt:'test'}]);
         await q('UPDATE public.fal_capacity_policy SET enabled=false');
         const replay=await admit(u,key);assert.equal(replay.idempotent,true);assert.equal(replay.job_id,legacy.job_id);

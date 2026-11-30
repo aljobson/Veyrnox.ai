@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "料金が変更されました。新しい料金を確認して再送信してください。クレジットは使用されていません。",
   "create.firstRun.makeTitle": "何を作りたいですか？",
   "explore.templateTotalWithCrun": "テンプレート{previews}件",
   "templates.kind.crun": "テンプレート",
@@ -3026,7 +3027,7 @@ export default {
   "helpGuides.content.credits.l2": "返金ポリシー",
   "helpGuides.content.credits.s1.body": "画像、動画、音声、スピーチは、すべて同じクレジットを消費します。どのモデルも、生成の前に価格が表示されます。",
   "helpGuides.content.credits.s1.title": "すべてをひとつの残高で",
-  "helpGuides.content.credits.s2.body": "登録時の10クレジットは最初に消費され、未使用の場合は付与から90日で失効します。",
+  "helpGuides.content.credits.s2.body": "登録時の50クレジットは最初に消費され、未使用の場合は付与から90日で失効します。",
   "helpGuides.content.credits.s2.title": "無料クレジット",
   "helpGuides.content.credits.s3.body": "クレジットパックは、クレジットページでの購入です（決済はStripe）。購入したクレジットに有効期限はありません。",
   "helpGuides.content.credits.s3.title": "クレジットを購入する",
@@ -3038,7 +3039,7 @@ export default {
   "helpGuides.content.credits.title": "クレジットと返金のしくみ",
   "helpGuides.content.first-generation.l1": "Studioを開く",
   "helpGuides.content.first-generation.l2": "全モデルの価格を見る",
-  "helpGuides.content.first-generation.s1.body": "作成を開きます。先にログインするかアカウントを作成してください。新規アカウントには、メール確認後に一度だけ10クレジットが無料で付与されます。",
+  "helpGuides.content.first-generation.s1.body": "作成を開きます。先にログインするかアカウントを作成してください。新規アカウントには、メール確認後に一度だけ50クレジットが無料で付与されます。",
   "helpGuides.content.first-generation.s1.title": "Studioを開く",
   "helpGuides.content.first-generation.s2.body": "右側の一覧に、すべてのモデルがクレジット価格付きで表示されます。画像、動画、音声のモデルはすべて同じ残高から消費されます。",
   "helpGuides.content.first-generation.s2.title": "モデルを選ぶ",

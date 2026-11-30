@@ -58,7 +58,7 @@ describe('Music content removal (0640)', { skip: !DATABASE_URL && 'DATABASE_URL 
         const shared = await share(u, track), kept = await share(u, clean);
         return { u, track, clean, kept, slug: publication.publication.slug, hash: shared.hash };
     }
-    // After an escalation the account's other files are kept but not served (0641).
+    // After an escalation the account's other files are kept but not served (0642).
     async function assertUntouched(u, clean, kept, served = true) {
         assert.equal(await value('SELECT audio_asset_id FROM public.music_song_versions WHERE id=$1', [clean.version]), clean.asset);
         assert.equal((await call('get_user_asset', [u.auth, clean.job])).ok, true);

@@ -1,3 +1,4 @@
+import { beforeCreditReprice, repricedMetadataValue } from './templateCreditReprice.mjs';
 // Registered by sourceTemplates.test.mjs so the agreed proof includes the capture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,8 +69,8 @@ test('exact-only publication retains the baseline records and non-prompt templat
   for (const [id, hash] of Object.entries(frozen.templates)) {
     const renamed = frozen.publicIdRenames[id];
     const current = SOURCE_TEMPLATES.find(t => t.id === (renamed?.id || id));
-    for (const [field, value] of Object.entries(reviewed[id]?.after || {})) assert.deepEqual(current[field], value, id + ': ' + field);
-    const t = {...current, ...reviewed[id]?.before};
+    for (const [field, value] of Object.entries(reviewed[id]?.after || {})) assert.deepEqual(current[field], repricedMetadataValue(current, field, value), id + ': ' + field);
+    const t = {...beforeCreditReprice(current), ...reviewed[id]?.before};
     if (renamed) {
       assert.equal(current.name, renamed.name);
       assert.equal(current.clipKey, renamed.id);
@@ -141,7 +142,7 @@ test('299 retained community prompts are exact while their established model set
     assert.equal(t.sourcePrompt, t.prompt, t.id);
     assert.equal(t.model, 'Kling 3.0 · I2V', t.id);
     assert.equal(t.durationSeconds, 10, t.id);
-    assert.equal(t.credits, 32, t.id);
+    assert.equal(t.credits, 135, t.id);
     assert.equal(Object.hasOwn(t, 'aspect'), false, t.id);
     assert.equal(Object.hasOwn(t, 'negativePrompt'), false, t.id);
     assert.match(t.needsKey, /^community\.(?:group|cinematic)$/, t.id);
