@@ -10,11 +10,10 @@ import { uploadSource } from './uploads';
 
 export type CatalogImage = { uri: string; size: number; mime: string; name: string };
 export type CatalogRequest = { provider: string; catalogId: string; resolution: string; credits: number; files: readonly CatalogImage[] };
-type Attempt = { signature: string; key: string; sources: { slot: string; key: string }[] };
+type Attempt = { key: string; sources: { slot: string; key: string }[] };
 export type CatalogRun = {
     sending: boolean;
     run?: { jobId: string; credits: number; settled: boolean };
-    attempt?: Attempt;
     error?: unknown;
 };
 
@@ -22,6 +21,8 @@ const IDLE: CatalogRun = { sending: false };
 // Answers that do not say whether this request was taken, so its key and uploads are kept.
 const NOT_AN_ANSWER = [401, 408, 409, 429];
 const runs = new Map<string, CatalogRun>();
+// Unanswered requests, one per distinct request: trying a different one must not lose the first one's key.
+const attempts = new Map<string, Attempt>();
 const listeners = new Set<() => void>();
 
 function write(id: string, next: CatalogRun | null) {
@@ -39,36 +40,43 @@ export function settleCatalogRun(id: string) {
 }
 export function forgetCatalogRun(id: string) { write(id, null); }
 export function dropSettledCatalogRun(id: string) { if (runs.get(id)?.run?.settled) write(id, null); }
-export function resetCatalogTemplateRuns() { runs.clear(); }
+export function resetCatalogTemplateRuns() { runs.clear(); attempts.clear(); }
 
 export async function submitCatalogTemplate(api: ApiClient, id: string, request: CatalogRequest): Promise<void> {
     const before = readCatalogRun(id);
     if (before.sending || before.run) return;
     const { provider, catalogId, resolution, credits, files } = request;
-    // The picker copies a chosen image to a new path each time, so the path is not part of what makes a request the same.
-    const signature = JSON.stringify([resolution, credits, files.map(file => [file.name, file.size, file.mime])]);
+    // The picker copies a chosen image to a new path each time, so the path is not part of what makes a request the
+    // same. Nor is the price: a repriced retry must still carry the first key, or it could buy the effect twice.
+    const signature = JSON.stringify([id, resolution, files.map(file => [file.name, file.size, file.mime])]);
     const owner = getCacheUser();
-    let attempt = before.attempt?.signature === signature ? before.attempt : undefined;
-    write(id, { sending: true, attempt });
+    const sameAccount = () => { if (getCacheUser() !== owner) throw new ApiError(401, 'account_changed'); };
+    write(id, { sending: true });
     try {
+        let attempt = attempts.get(signature);
         if (!attempt) {
             const sources: Attempt['sources'] = [];
-            // Never aborted: the person asked for this, and may leave the screen while it uploads.
+            // Never aborted by leaving: the person asked for this. Another account signing in stops it between files.
             const { signal } = new AbortController();
-            for (const file of files) sources.push({ slot: 'image', key: await uploadSource(api, file, file.mime, () => {}, signal) });
-            attempt = { signature, key: `catalog-template-${randomUUID()}`, sources };
-            write(id, { sending: true, attempt });
+            for (const file of files) {
+                sameAccount();
+                sources.push({ slot: 'image', key: await uploadSource(api, file, file.mime, () => {}, signal) });
+            }
+            attempt = { key: `catalog-template-${randomUUID()}`, sources };
+            attempts.set(signature, attempt);
         }
-        if (getCacheUser() !== owner) throw new ApiError(401, 'account_changed');
+        sameAccount();
         const result = await mediaApi(api).createGeneration({
             modelId: 'catalog-template', idempotencyKey: attempt.key, prompt: '', durationSeconds: null,
-            confirmedCredits: credits, sources: attempt.sources, sourceRights: files.length > 0 ? true : undefined,
+            confirmedCredits: credits, maxCharge: credits, sources: attempt.sources, sourceRights: files.length > 0 ? true : undefined,
             catalogTemplate: { provider, catalog_id: catalogId, ...(resolution ? { resolution } : {}) },
         });
+        attempts.delete(signature);
         write(id, { sending: false, run: { jobId: result.job_id, credits, settled: false } });
     } catch (error) {
         // A clear refusal charged nothing: start fresh. No answer, or a server error, keeps the attempt.
         const refused = error instanceof ApiError && error.status >= 400 && error.status < 500 && !NOT_AN_ANSWER.includes(error.status);
-        write(id, { sending: false, error, attempt: refused ? undefined : attempt });
+        if (refused) attempts.delete(signature);
+        write(id, { sending: false, error });
     }
 }

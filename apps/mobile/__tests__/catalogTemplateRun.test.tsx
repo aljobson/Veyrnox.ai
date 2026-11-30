@@ -59,7 +59,7 @@ afterEach(async () => { await leave(); jest.useRealTimers(); });
 
 test('shows the job running, then the finished video in place, with the Library button throughout', async () => {
     await ready(); await click(button(generateLabel()));
-    expect(posted()).toEqual([expect.objectContaining({ model_id: 'catalog-template', confirmed_credits: 40, consent: true,
+    expect(posted()).toEqual([expect.objectContaining({ model_id: 'catalog-template', confirmed_credits: 40, max_charge_credits: 40, consent: true,
         source_keys: [{ slot: 'image', key: 'uploads/a' }], catalog_template: { provider: 'kling', catalog_id: 'kling:1' } })]);
     expect(text(t('crunTemplates.run.submitted')).length).toBeGreaterThan(0);
     expect(text(t('job.running')).length).toBeGreaterThan(0);
@@ -151,4 +151,27 @@ test('another account never sees this account\'s run', async () => {
     await leave(); mockOwner = 'someone-else'; await open();
     expect(text(t('crunTemplates.run.submitted'))).toHaveLength(0);
     expect(button(generateLabel())).toBeDefined();
+});
+
+test('another request in between does not lose the first unanswered key, and a new price keeps it', async () => {
+    mockPost.mockRejectedValueOnce(new ApiError(0, 'network'));
+    await ready(); await click(button(generateLabel()));
+    mockPick.mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///b.jpg', fileSize: 11, mimeType: 'image/jpeg', fileName: 'b.jpg' }] });
+    mockUpload.mockRejectedValueOnce(new ApiError(0, 'upload_failed'));
+    await click(button(t('crunTemplates.run.images'))); await click(button(generateLabel()));
+    await leave(); mockParams = { ...mockParams, credits: '50' }; await open(); await ready();
+    await click(button(t('crunTemplates.run.generate', { credits: 50 })));
+    expect(posted()).toHaveLength(2);
+    expect(posted()[1].idempotency_key).toBe(posted()[0].idempotency_key);
+    expect(posted()[1].confirmed_credits).toBe(50);
+});
+
+test('another account signing in during the uploads stops them and creates no job', async () => {
+    mockParams = { ...mockParams, max: '2' };
+    await leave(); await open();
+    mockPick.mockResolvedValue({ canceled: false, assets: ['a', 'b'].map(name => ({ uri: `file:///${name}.jpg`, fileSize: 10, mimeType: 'image/jpeg', fileName: `${name}.jpg` })) });
+    mockUpload.mockImplementationOnce(async () => { mockOwner = 'someone-else'; return 'uploads/a'; });
+    await ready(); await click(button(generateLabel()));
+    expect(mockUpload).toHaveBeenCalledTimes(1);
+    expect(mockPost).not.toHaveBeenCalled();
 });
