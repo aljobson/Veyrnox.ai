@@ -28,7 +28,7 @@ describe('Music daily allowance (0601)', { skip: !local && 'disposable localhost
     pool = new pg.Pool({ connectionString: url, max: 4 });
     await pool.query('CREATE TABLE IF NOT EXISTS auth.mfa_factors(user_id uuid,factor_type text,status text)');
     await pool.query(`UPDATE public.model_catalog SET provider='crun',provider_endpoint='crun:suno/music-generate',
-      credits_5s=4,provider_cost_per_unit=0.0536,active=true,updated_at=statement_timestamp() WHERE id='ace-step'`);
+      credits_5s=18,provider_cost_per_unit=0.0583,active=true,updated_at=statement_timestamp() WHERE id='ace-step'`);
     await pool.query("UPDATE public.provider_spend_provider_policy SET admission_open=true WHERE provider='crun'");
   });
   beforeEach(async () => {
@@ -46,7 +46,7 @@ describe('Music daily allowance (0601)', { skip: !local && 'disposable localhost
     const oldQuote = await quote(owner.auth, 'first direction');
     const current = await quote(owner.auth, 'corrected direction');
     assert.equal(current.daily_free_candidates, 1);
-    assert.equal(current.list_credits, 4);
+    assert.equal(current.list_credits, 18);
     assert.equal(current.total_credits, 0);
     assert.equal(current.affordable, true);
     assert.equal(current.balance_after, current.balance);
@@ -209,7 +209,7 @@ describe('Music daily allowance (0601)', { skip: !local && 'disposable localhost
     await pool.query('UPDATE public.music_daily_allowance_policy SET enabled=false WHERE singleton');
     const paid = await quote(owner.auth, 'unaffordable paid direction');
     assert.equal(paid.daily_free_candidates, 0);
-    assert.equal(paid.total_credits, 4);
+    assert.equal(paid.total_credits, 18);
     await pool.query('UPDATE public.credit_balances SET balance=0,free_balance=0,subscription_balance=0 WHERE user_id=$1', [owner.id]);
     assert.equal((await one('SELECT public.music_submit_pair($1,$2,$3) r', [owner.auth, paid.quote_id, `daily.broke.${randomUUID()}`])).r.code, 'INSUFFICIENT_BALANCE');
   });

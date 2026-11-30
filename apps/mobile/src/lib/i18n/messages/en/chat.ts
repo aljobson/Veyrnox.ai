@@ -1,5 +1,6 @@
 // English strings for chat. Add keys here; keep their original wording and placeholders.
 export default {
+  "chat.priceChanged": "The price changed. Review the updated price and send again. No Credits were used.",
     // Chat reply options and prices (ADR-0154)
     'chat.opt.group': 'Reply options',
     'chat.opt.standard': 'Standard',

@@ -171,7 +171,7 @@ export function TopUpPacks({ signedIn }) {
   const [error, setError] = useState(null);
   const typical = useTypicalCosts();
   const rate = (p) => p.price_usd_cents / 100 / p.credits;
-  const perCredit = new Intl.NumberFormat(localeTag(locale, 'en-US'), { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 3 });
+  const perCredit = new Intl.NumberFormat(localeTag(locale, 'en-US'), { style: 'currency', currency: 'USD', minimumFractionDigits: 5, maximumFractionDigits: 5 });
 
   useEffect(() => {
     if (!signedIn) return;
@@ -232,7 +232,7 @@ export function TopUpPacks({ signedIn }) {
             {packs.map((p) => {
               const on = selected === p.id;
               // Best value: strictly the lowest catalog rate, and only when packs differ.
-              const best = packs.length > 1 && packs.every((o) => o === p || rate(p) < rate(o));
+              const best = packs.length > 1 && packs.every((o) => o === p || rate(p) < rate(o) * 0.99);
               // Measured against the dearest pack in the list; never a typed list price.
               const saving = Math.floor((1 - rate(p) / Math.max(...packs.map(rate))) * 100);
               const videos = typical?.video && Math.floor(p.credits / typical.video);

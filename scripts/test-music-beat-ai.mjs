@@ -15,11 +15,20 @@ const call = (fn, ...args) => value(`SELECT public.${fn}(${args.map((_, i) => `$
 const migrations = ['0549_music_beat_ace_step_loop.sql','0550_music_beat_loop_dispatch.sql','0551_music_beat_held_contexts.sql','0552_music_beat_held_admission.sql'];
 try {
   await query('BEGIN');
-  // 0554 prices the row and switches it on; check that, then start from the state 0549 leaves so its replay guard holds.
+  // Check the current price, then start from the state 0549 leaves so its replay guard holds.
   const priced = (await query("SELECT credits_5s, active FROM public.model_catalog WHERE id='ace-step-loop'")).rows[0];
-  assert.deepEqual([priced.credits_5s, priced.active], [5, true], '0554 prices ace-step-loop at 5 and switches it on');
+  assert.deepEqual([priced.credits_5s, priced.active], [12, true], '0637 prices the active ace-step-loop at 12');
+  const operationNames = ['stem','target_stem','extend','replace'].flatMap(op => [
+    `music_create_${op}_quote`, `music_submit_${op}_${['extend','replace'].includes(op) ? 'pair' : 'request'}`,
+  ]);
+  const currentOperations = (await query(`SELECT pg_get_functiondef(p.oid) AS sql FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname=ANY($1::text[])`, [operationNames])).rows;
+  assert.equal(currentOperations.length,8);
   await query("UPDATE public.model_catalog l SET active=false, credits_5s=s.credits_5s FROM public.model_catalog s WHERE l.id='ace-step-loop' AND s.id='ace-step-1.5'");
   for (let replay = 0; replay < 2; replay++) for (const file of migrations) await query(await readFile(new URL(`../packages/db/schema/supabase/${file}`, import.meta.url), 'utf8'));
+  // Keep current operation pricing for the held-source proofs below; the pair
+  // quote/submit replay remains historical, with its original two-job assertions.
+  for (const definition of currentOperations) await query(definition.sql);
   // These replays intentionally reinstall the historical pair quote/submit
   // functions after the current schema. Keep that rolled-back fixture coherent
   // by suspending only 0620's live one-track quote normalizer here.

@@ -136,7 +136,7 @@ try {
     await sweep(); await makeDue(uc.f); await sweep();
     assert.equal((await reward(uc.f)).status, 'pending');
 
-    // ── Monthly caps: 20 rewards, and 2,000 reward Credits, per referrer per UTC month; the rest waits for the next month. ──
+    // ── Monthly caps: 20 rewards, and 13,400 reward Credits, per referrer per UTC month; the rest waits for the next month. ──
     const boss = await account();
     const batch = [];
     for (let i = 0; i < 21; i += 1) batch.push(await referred(boss, 100));
@@ -155,12 +155,12 @@ try {
     assert.deepEqual(await problems(), []);
 
     const whale = await account();
-    const w1 = await referred(whale, 10000), w2 = await referred(whale, 10000), w3 = await referred(whale, 10000);
+    const w1 = await referred(whale, 67000), w2 = await referred(whale, 67000), w3 = await referred(whale, 67000);
     await sweep(); for (const x of [w1, w2, w3]) await makeDue(x.f);
     await sweep();
     const wst = (await Promise.all([w1, w2, w3].map(async (x) => (await reward(x.f)).status))).sort();
-    assert.deepEqual(wst, ['pending', 'released', 'released'], '2 x 1,000 = 2,000 reaches the Credit cap; the third waits');
-    assert.equal((await grantRows(whale)).reduce((n, r) => n + r.delta, 0), 2000);
+    assert.deepEqual(wst, ['pending', 'released', 'released'], '2 x 6,700 = 13,400 reaches the Credit cap; the third waits');
+    assert.equal((await grantRows(whale)).reduce((n, r) => n + r.delta, 0), 13400);
 
     // ── Reconcile sees drift: a stray referral grant, and a reward that is not 10% of its Pack. ──
     assert.deepEqual(await problems(), []);
