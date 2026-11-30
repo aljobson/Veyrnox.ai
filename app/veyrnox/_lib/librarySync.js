@@ -115,3 +115,16 @@ export async function clearRemoteDraft(fetcher = gatewayFetch, session = getSess
   const id = owner(session);
   return inOrder(() => writeDraft('DELETE', null, fetcher, session, id));
 }
+
+/** Follows one account's Create form. An empty form deletes the account draft only after that form saved or restored
+ *  words: opening a form for another model must not remove the draft that is waiting there. */
+export function createDraftFollower(push = pushDraft, clear = clearRemoteDraft) {
+  let held = false;
+  return {
+    restored(shared) { if (shared) held = true; },
+    async follow(shared) {
+      if (shared) { held = true; return push(shared); }
+      return held ? clear() : false;
+    },
+  };
+}

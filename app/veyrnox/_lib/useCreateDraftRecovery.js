@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { fromSharedDraft, readCreateDraft, reopenDraftSources, toSharedDraft, writeCreateDraft } from '../../../lib/createDraftRecovery';
-import { clearRemoteDraft, fetchLibrarySync, pushDraft } from './librarySync';
+import { createDraftFollower, fetchLibrarySync } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
 
@@ -21,6 +21,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   const [retry, setRetry] = useState(0);
   const saveBlocked = useRef(false);
   const remoteOk = useRef(false); // true once the account copy has answered for this account
+  const follower = useRef(null); // one per account, kept across a retry
   useEffect(() => { latest.current = { draft, apply, reset }; });
   useEffect(() => {
     if (!actor) return;
@@ -31,6 +32,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     setFailed(false); setBlocked(false);
     const restoringRetry = previousActor.current === actor && retry > 0;
     if (previousActor.current && previousActor.current !== actor) latest.current.reset();
+    if (previousActor.current !== actor) follower.current = createDraftFollower();
     previousActor.current = actor;
     const restore = async () => {
       let saved;
@@ -46,6 +48,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         if (!saved && !wanted && remote.kind === 'ok') saved = fromSharedDraft(remote.draft);
       }
       if (!saved) { if (!cancelled) { setStatus(''); setLoaded(actor); } return; }
+      follower.current.restored(toSharedDraft(saved));
       setStatus('Restoring this tab’s draft…');
       const { restored, failed } = await reopenDraftSources(saved.sources, gatewayFetch);
       if (cancelled || actorSnapshot() !== actor) return;
@@ -66,8 +69,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     if (!remoteOk.current) return undefined;
     const timer = setTimeout(() => {
       if (actorSnapshot() !== actor) return;
-      const shared = toSharedDraft(draft);
-      void (shared ? pushDraft(shared) : clearRemoteDraft());
+      void follower.current.follow(toSharedDraft(draft));
     }, REMOTE_SAVE_MS);
     return () => clearTimeout(timer);
   }, [actor, loaded, draft]);

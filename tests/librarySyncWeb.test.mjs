@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchLibrarySync, pushFavourite, pushDraft, clearRemoteDraft } from '../app/veyrnox/_lib/librarySync.js';
+import { fetchLibrarySync, pushFavourite, pushDraft, clearRemoteDraft, createDraftFollower } from '../app/veyrnox/_lib/librarySync.js';
 
 const signedIn = () => ({ user: { id: 'u1' } });
 const signedOut = () => null;
@@ -39,4 +39,27 @@ test('requests go to the library-sync routes with ids and words in the body, nev
   assert.deepEqual(seen.map((s) => [s.path, s.init.method]), [['/library-sync/favourites', 'PUT'], ['/library-sync/draft', 'PUT'], ['/library-sync/draft', 'DELETE']]);
   assert.deepEqual(JSON.parse(seen[0].init.body), { job_id: J, starred: false });
   for (const s of seen) assert.equal(/secret|veo|22222222/.test(s.path), false);
+});
+
+test('an empty form that never held words leaves the account draft alone', async () => {
+  const sent = [];
+  const follower = createDraftFollower(async (d) => { sent.push(d.prompt); return true; }, async () => { sent.push('clear'); return true; });
+  assert.equal(await follower.follow(null), false);
+  assert.deepEqual(sent, []);
+});
+
+test('a form that saved or restored words clears the account draft when it is emptied, and keeps trying', async () => {
+  const sent = [];
+  const make = () => createDraftFollower(async (d) => { sent.push(d.prompt); return true; }, async () => { sent.push('clear'); return true; });
+  const typed = make();
+  await typed.follow({ prompt: 'words' }); await typed.follow(null); await typed.follow(null);
+  assert.deepEqual(sent, ['words', 'clear', 'clear']);
+  sent.length = 0;
+  const restored = make();
+  restored.restored({ prompt: 'from the phone' }); await restored.follow(null);
+  assert.deepEqual(sent, ['clear']);
+  sent.length = 0;
+  const nothing = make();
+  nothing.restored(null); await nothing.follow(null);
+  assert.deepEqual(sent, []);
 });
