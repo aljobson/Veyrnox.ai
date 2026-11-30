@@ -159,3 +159,15 @@ Migration 0640. A `takedown` or `csam_escalation` of a job also acts on Music in
 - A publication or share link created later for such a version is born blocked or revoked.
 - A version with no file cannot be cropped, rendered, reordered or mixed into a new one, so an in-flight edit cannot commit a fresh copy after removal. Every new version must name a file.
 - Scope stays per job, as for other media: audio derived from the removed file by another job (crop, remix, stems, export) is taken down on its own job.
+
+## Amendment 6 (2026-11-30): what a Freeze does to Music
+
+Migration 0642. Owner decision, 2026-11-30.
+
+- Any Frozen account is refused a new publication, share link or published album, and any change to an already published album (`ACCOUNT_FROZEN`). A replay of an earlier request answers as before, and unpublish, revoke and delete still work.
+- Frozen over content, what the account already shares is also not served: public pages, audio, lyrics, creator page, share links, albums, listings, comments and ranking. The owner still sees their own library.
+- A Freeze over a payment leaves what is already shared in place. A Chargeback is a billing dispute, not a finding about the songs.
+- "Over content" means that since the last unfreeze there is a `csam_escalation`, a `content:` Freeze, or a takedown with three strikes standing. It counts when the account was Frozen already, when no second Freeze row is written.
+- Nothing is changed in any row, so an unfreeze, or an appeal that brings the strikes under three, restores what was shared.
+- An upheld appeal never lifts the Freeze while a `csam_escalation` since the last unfreeze stands: that tier is not appealable, and only an operator unfreeze ends it.
+- The migration patches the current function bodies and stops if a fragment is not found exactly once. A later restatement of one of those functions must keep its line (`music-freeze-visibility.acceptance.test.ts`).
