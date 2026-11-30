@@ -50,7 +50,11 @@ function usable(value: Partial<Record<keyof SignupDraft, unknown>>): SignupDraft
     return { kind, modelId, prompt };
 }
 
-type RecordValue = SignupDraft & { version: 1; at: number; owner?: string; approved?: boolean };
+export type ApprovedSignupDraft = SignupDraft & { approvedRevision?: string | null };
+type RecordValue = ApprovedSignupDraft & { version: 1; at: number; owner?: string; approved?: boolean };
+const identities = new Map<string, string>();
+const retiring = new Set<string>();
+const identity = (record: RecordValue) => JSON.stringify([record.owner, record.at, record.kind, record.modelId, record.prompt]);
 
 function parse(raw: string, now: number): RecordValue | null {
     try {
@@ -60,7 +64,7 @@ function parse(raw: string, now: number): RecordValue | null {
         if (typeof at !== 'number' || !(now - at <= SIGNUP_DRAFT_TTL_MS) || !(at <= now + SIGNUP_DRAFT_TTL_MS)) return null;
         if (value.owner !== undefined && (typeof value.owner !== 'string' || !value.owner)) return null;
         const draft = usable(value);
-        return draft ? { version: 1, ...draft, at, ...(value.approved === true ? { approved: true } : {}), ...(typeof value.owner === 'string' ? { owner: value.owner } : {}) } : null;
+        return draft ? { version: 1, ...draft, at, ...(value.approved === true ? { approved: true } : {}), ...(typeof value.approvedRevision === 'string' || value.approvedRevision === null ? { approvedRevision: value.approvedRevision } : {}), ...(typeof value.owner === 'string' ? { owner: value.owner } : {}) } : null;
     } catch {
         return null;
     }
@@ -116,37 +120,46 @@ export async function claimSignupRecord(userId: string, current: () => boolean, 
             if (!valid()) { await target.remove(SIGNUP_DRAFT_SLOT); return null; }
             if (await target.get(SIGNUP_DRAFT_SLOT) !== raw) return null;
         }
+        if (active()) identities.set(userId, identity({ ...record, owner: userId }));
         if (active() && !record.approved && !settledAccounts.has(userId)) knownHolds.add(userId);
         return active() ? { kind: record.kind, modelId: record.modelId, prompt: record.prompt } : null;
     }).catch(() => null);
 }
 
-export async function pendingSignupDraft(userId: string, modelId: string, current: () => boolean, store?: CacheStorage): Promise<SignupDraft | null> {
+export async function approvedSignupDraft(userId: string, modelId: string, current: () => boolean, store?: CacheStorage): Promise<ApprovedSignupDraft | null> {
     if (!firstRunEnabled()) return null;
     return serial(async valid => {
         const active = () => valid() && current();
         if (!active()) return null;
         const record = await readRecord(store ?? storage(), Date.now(), active);
-        return record?.approved === true && record.owner === userId && record.modelId === modelId && active()
-            ? { kind: record.kind, modelId: record.modelId, prompt: record.prompt } : null;
+        if (record?.owner === userId && active()) identities.set(userId, identity(record));
+        return record?.approved === true && !retiring.has(identity(record)) && record.owner === userId && record.modelId === modelId && active()
+            ? { kind: record.kind, modelId: record.modelId, prompt: record.prompt, ...(record.approvedRevision !== undefined ? { approvedRevision: record.approvedRevision } : {}) } : null;
     }).catch(() => null);
+}
+
+export async function pendingSignupDraft(userId: string, modelId: string, current: () => boolean, store?: CacheStorage): Promise<SignupDraft | null> {
+    const record = await approvedSignupDraft(userId, modelId, current, store);
+    return record ? { kind: record.kind, modelId: record.modelId, prompt: record.prompt } : null;
 }
 
 // A durable edit, discard or successful send supersedes an approved arrival, even for another model.
 export async function retireSignupDraft(userId: string, current: () => boolean, store?: CacheStorage): Promise<void> {
     if (!firstRunEnabled()) return;
-    let live = true;
+    // Tombstone immediately, including readers already ahead of this removal in the queue.
+    const retiringIdentity = identities.get(userId);
+    if (retiringIdentity) retiring.add(retiringIdentity);
+    // Only caller completion is bounded; the queued work keeps its session and record identity checks.
     await boundedSignupRead(serial(async valid => {
-        const active = () => live && valid() && current();
+        const active = () => valid() && current();
         if (!active()) return;
         const target = store ?? storage();
         const record = await readRecord(target, Date.now(), active);
-        if (record?.approved === true && record.owner === userId && active()) {
+        if (record?.approved === true && record.owner === userId && identity(record) === retiringIdentity && active()) {
             await target.remove(SIGNUP_DRAFT_SLOT);
             if (active()) markSignupArrivalOpened(userId);
         }
     }).catch(() => undefined), undefined);
-    live = false;
 }
 
 // What this launch owes the account that took the words: open Create once, and keep the first-run questions off it.
@@ -164,6 +177,7 @@ export function markSignupArrivalOpened(userId: string): void {
 // For tests.
 export function resetSignupArrival(): void {
     arrival = null;
+    identities.clear(); retiring.clear();
     knownHolds.clear(); settledAccounts.clear(); decisionGeneration++;
 }
 
@@ -211,12 +225,13 @@ export async function signupDraftHeld(userId: string): Promise<boolean> {
     catch { raw = null; }
     if (!unchanged() || !decision() || !firstRunEnabled() || settledAccounts.has(userId)) return false;
     const record = raw ? parse(raw, Date.now()) : null;
+    if (record?.owner === userId) identities.set(userId, identity(record));
     if (record && !record.approved && (!record.owner || record.owner === userId)) knownHolds.add(userId);
     return knownHolds.has(userId);
 }
 
 // Only the gate's explicit decision may approve or discard an unapproved record.
-export async function resolveSignupRecord(userId: string, useNew: boolean, current: () => boolean): Promise<boolean> {
+export async function resolveSignupRecord(userId: string, useNew: boolean, current: () => boolean, approvedRevision?: string | null): Promise<boolean> {
     return serial(async valid => {
         const active = () => valid() && current();
         if (!active()) return false;
@@ -224,12 +239,28 @@ export async function resolveSignupRecord(userId: string, useNew: boolean, curre
         const record = await readRecord(target, Date.now(), active);
         if (!record || record.owner !== userId || !active()) return false;
         if (useNew) {
-            const raw = JSON.stringify({ ...record, approved: true });
+            const raw = JSON.stringify({ ...record, approved: true, approvedRevision });
             await target.set(SIGNUP_DRAFT_SLOT, raw);
             if (!valid()) { await target.remove(SIGNUP_DRAFT_SLOT); return false; }
-            return active() && await target.get(SIGNUP_DRAFT_SLOT) === raw && active();
+            const stored = active() && await target.get(SIGNUP_DRAFT_SLOT) === raw && active();
+            if (stored) { identities.set(userId, identity(record)); retiring.delete(identity(record)); }
+            return stored;
         }
         await target.remove(SIGNUP_DRAFT_SLOT);
         return active();
     }).catch(() => false);
+}
+
+// Refusal invalidates only this arrival's approval; the next launch asks about the changed account copy.
+export async function revokeSignupApproval(userId: string, current: () => boolean): Promise<void> {
+    const expected = identities.get(userId);
+    await boundedSignupRead(serial(async valid => {
+        const active = () => valid() && current();
+        if (!active()) return;
+        const target = storage();
+        const record = await readRecord(target, Date.now(), active);
+        if (!record || record.owner !== userId || identity(record) !== expected || !active()) return;
+        await target.set(SIGNUP_DRAFT_SLOT, JSON.stringify({ ...record, approved: false, approvedRevision: undefined }));
+        if (!valid()) await target.remove(SIGNUP_DRAFT_SLOT);
+    }).catch(() => undefined), undefined);
 }

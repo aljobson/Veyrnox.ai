@@ -8,6 +8,7 @@ export function startDraftRecovery(userId: string | undefined) {
     const ready = (userId ? signupDraftHeld(userId) : Promise.resolve(false)).then(held => { if (!edited) blocked = held; });
     return {
         ready,
+        edited: () => edited,
         current: () => !blocked && current(),
         edit: () => { edited = true; blocked = false; current = captureSignupDecision(); },
     };

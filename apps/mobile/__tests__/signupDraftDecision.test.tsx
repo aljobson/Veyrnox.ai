@@ -7,6 +7,7 @@ import * as cacheModule from '../src/lib/appCache';
 import { appCache, appStorage, bindCacheUser, createFileStorage, resetCacheUser } from '../src/lib/appCache';
 import { POLICIES } from '../src/lib/cache';
 import { clearDraft, loadDraft, restoreSignupDraft, saveDraft } from '../src/lib/createDraftStore';
+import { decideSignupDraft } from '../src/lib/signupDraftDecision';
 import { claimSignupDraft } from '../src/lib/signupClaim';
 import { forgetSignupDraft, pendingSignupDraft, resetSignupArrival, retireSignupDraft, SIGNUP_DRAFT_SLOT, signupDraftDirectory, writeSignupDraft } from '../src/lib/signupDraft';
 import { resetWelcomeRedirect, FIRST_RUN_SLOT } from '../src/lib/firstRun';
@@ -111,7 +112,7 @@ test('use new approves once and restores to both copies', async () => {
     expect(mockPush).toHaveBeenCalledTimes(1);
     await restoreSignupDraft(words.modelId, 'A', () => true, undefined, mockApi as never);
     expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.prompt).toBe(words.prompt);
-    expect(sends()).toEqual([['/api/v1/library-sync/draft', expect.objectContaining({ method: 'PUT', body: expect.stringContaining(words.prompt) })]]);
+    expect(sends()).toEqual([['/api/v1/library-sync/draft', expect.objectContaining({ method: 'PUT', body: expect.stringContaining(words.prompt) }), { owner: 'A', timeoutMs: 10000 }]]);
 });
 
 test('identical model and words preserve saved settings and open ordinary recovery', async () => {
@@ -245,7 +246,7 @@ test.each(['reject', 'hang'])('initial %s record discovery is bounded and ordina
 test('session change during account read cannot approve, navigate or show an alert', async () => {
     let release!: (value: unknown) => void;
     mockRequest.mockImplementationOnce(() => new Promise(resolve => { release = resolve; })); await mountGate();
-    expect(mockRequest).toHaveBeenCalledWith('/api/v1/library-sync');
+    expect(mockRequest).toHaveBeenCalledWith('/api/v1/library-sync', undefined, undefined);
     mockEpoch++; await act(async () => { release(response()); });
     unchanged(); expect(alert).not.toHaveBeenCalled(); expect((await record()).approved).not.toBe(true);
 });
@@ -267,4 +268,98 @@ test.each(['keep', 'unreadable'])('submission cleanup captured before %s cannot 
     await act(async () => { finish(); await sent; await jest.advanceTimersByTimeAsync(601); screen.unmount(); });
     unchanged(); expect((await appCache.read(POLICIES.createDraft, 'A'))?.value).toEqual(old);
     if (decision === 'unreadable') expect((await record()).approved).not.toBe(true);
+});
+
+
+test.each([{ ...old, v: 2 }, 'unrecognised payload', { ...old, modelId: 123 }])('present unreadable account draft is protected: %j', async value => {
+    mockRequest.mockResolvedValue(response(value));
+    await mountGate();
+    unchanged(); expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][0]).toBe(t('tryCreate.draftUnreadableTitle'));
+    expect((await record()).approved).not.toBe(true);
+});
+
+test('a claim with no record settles silently', async () => {
+    await forgetSignupDraft();
+    await decideSignupDraft('A', mockApi as never, () => true, mockPush);
+    expect(alert).not.toHaveBeenCalled(); unchanged();
+});
+
+test('missing checked reader is unreadable and releases the active decision', async () => {
+    const reader = appCache.readChecked;
+    appCache.readChecked = undefined;
+    try {
+        await expect(decideSignupDraft('A', mockApi as never, () => true, mockPush)).resolves.toBeUndefined();
+        expect(alert).toHaveBeenCalledTimes(1); unchanged();
+    } finally { appCache.readChecked = reader; }
+});
+
+test('typing during real pending recovery wins and autosaves after recovery completes', async () => {
+    await forgetSignupDraft(); jest.useFakeTimers();
+    let release!: (value: unknown) => void;
+    mockRequest.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    await mountScreen(); await edit();
+    await act(async () => { release(response(old)); });
+    expect(input().props.value).toBe('Deliberate later edit');
+    await act(async () => { await jest.advanceTimersByTimeAsync(601); });
+    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.prompt).toBe('Deliberate later edit');
+    expect(JSON.parse(sends().at(-1)?.[1].body).draft.prompt).toBe('Deliberate later edit');
+});
+
+test.each(['absent', 'changed', 'deleted'])('arrival uses the decision revision when the account was %s', async state => {
+    const seen = state === 'absent' ? null : '2026-11-28T00:00:00.000Z';
+    mockRequest.mockResolvedValue({ ...response(state === 'changed' ? old : null), draft_updated_at: seen });
+    await mountGate(); if (state === 'changed') await choose(1);
+    expect((await record()).approved).toBe(true);
+    resetSignupArrival(); // persisted approval must carry the decision revision across a restart
+    const newer = { ...old, prompt: 'Saved elsewhere after the decision' };
+    mockRequest.mockImplementation(async (_path, init) => {
+        if (init?.method === 'PUT') throw { status: 409, code: 'draft_conflict' };
+        return response(newer);
+    });
+    await restoreSignupDraft(words.modelId, 'A', () => true, undefined, mockApi as never);
+    expect(JSON.parse(sends()[0][1].body).base).toBe(seen);
+    expect((await record()).approved).not.toBe(true);
+    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.prompt).toBe(words.prompt);
+    resetSignupArrival(); mockPush.mockClear(); alert.mockClear();
+    await decideSignupDraft('A', mockApi as never, () => true, mockPush);
+    expect(alert.mock.calls[0][0]).toBe(t('tryCreate.draftChoiceTitle'));
+    expect(mockPush).not.toHaveBeenCalled();
+});
+
+test.each([false, true])('conflicting phone draft survives reopen, including expired signup record (%s)', async expire => {
+    jest.useFakeTimers();
+    mockModel = words.modelId;
+    jest.mocked(fetchCatalog).mockResolvedValue([{ ...video, id: words.modelId, modality: 'text-to-image' }]);
+    await mountGate();
+    mockRequest.mockImplementation(async (_path, init) => {
+        if (init?.method === 'PUT') throw { status: 409, code: 'draft_conflict' };
+        return response({ ...old, modelId: words.modelId });
+    });
+    if (expire) jest.setSystemTime(Date.now() + (24 * 60 - 1) * 60 * 1000);
+    await restoreSignupDraft(words.modelId, 'A', () => true, undefined, mockApi as never);
+    if (expire) { jest.setSystemTime(Date.now() + 2 * 60 * 1000); resetSignupArrival(); }
+    mockRequest.mockClear();
+    await mountScreen();
+    await act(async () => { await jest.advanceTimersByTimeAsync(601); screen.unmount(); });
+    expect(sends()).toHaveLength(0);
+    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.prompt).toBe(words.prompt);
+    screen = createRoot(); await mountScreen(); await edit();
+    await act(async () => { await jest.advanceTimersByTimeAsync(601); });
+    expect(sends()).toHaveLength(1);
+});
+
+
+test('typing during an approved arrival connection retires it without applying its words', async () => {
+    mockModel = words.modelId;
+    jest.mocked(fetchCatalog).mockResolvedValue([{ ...video, id: words.modelId, modality: 'text-to-image' }]);
+    await mountGate(); jest.useFakeTimers();
+    let release!: (value: unknown) => void;
+    mockRequest.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    await mountScreen(); await edit();
+    await act(async () => { release(response()); });
+    expect(input().props.value).toBe('Deliberate later edit');
+    await act(async () => { await jest.advanceTimersByTimeAsync(601); });
+    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.prompt).toBe('Deliberate later edit');
+    expect(await record()).toBeNull();
 });

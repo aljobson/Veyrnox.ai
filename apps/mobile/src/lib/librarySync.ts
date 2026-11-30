@@ -29,7 +29,8 @@ export interface SharedDraft {
 
 export type LibrarySync =
     // draftRevision is the server's draft_updated_at exactly as sent (a save states it back); undefined when it gave none.
-    | { readonly kind: 'ok'; readonly favourites: string[]; readonly draft: unknown; readonly draftUpdatedAt: number | null; readonly draftRevision?: string | null }
+    // draftPresent preserves presence for safety decisions; the legacy draft field still maps non-objects to null.
+    | { readonly kind: 'ok'; readonly favourites: string[]; readonly draft: unknown; readonly draftPresent?: boolean; readonly draftUpdatedAt: number | null; readonly draftRevision?: string | null }
     // `off`: the server has sync switched off, so there is no account copy that could come back later.
     | { readonly kind: 'unavailable'; readonly off?: true };
 
@@ -55,7 +56,7 @@ export async function fetchLibrarySync(api: Requester, options?: CallOptions): P
         if (!isObject(body)) return { kind: 'unavailable' };
         const favourites = Array.isArray(body.favourites) ? body.favourites.filter((id): id is string => typeof id === 'string' && UUID.test(id)).slice(0, MAX_FAVOURITES) : [];
         const at = typeof body.draft_updated_at === 'string' ? Date.parse(body.draft_updated_at) : NaN;
-        return { kind: 'ok', favourites, draft: isObject(body.draft) ? body.draft : null, draftUpdatedAt: Number.isFinite(at) ? at : null, draftRevision: revisionOf(body.draft_updated_at) };
+        return { kind: 'ok', favourites, draft: isObject(body.draft) ? body.draft : null, draftPresent: body.draft !== null && body.draft !== undefined, draftUpdatedAt: Number.isFinite(at) ? at : null, draftRevision: revisionOf(body.draft_updated_at) };
     } catch (error) {
         return isObject(error) && error.status === 404 ? { kind: 'unavailable', off: true } : { kind: 'unavailable' };
     }

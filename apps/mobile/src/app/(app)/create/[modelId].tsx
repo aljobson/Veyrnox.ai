@@ -42,10 +42,10 @@ import { SourcePicker } from '../../../components/SourcePicker'; import { Templa
 import { TemplateBanner } from '../../../components/TemplateBanner';
 import { DEFAULT_CINEMA, buildCinemaPrompt, type Cinema } from '../../../lib/cinemaCamera';
 import { recoverCreateDraft } from '../../../lib/recoverCreateDraft';
-import { startDraftRecovery } from '../../../lib/createDraftRecoveryFence';
+import { useCreateDraftPersistence } from '../../../lib/useCreateDraftPersistence';
 import { captureSignupDecision, retireSignupDraft } from '../../../lib/signupDraft';
-import { clearDraft, saveDraft } from '../../../lib/createDraftStore';
-import { SAVED_DRAFT_VERSION, modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, hasAnyOption, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
+import { clearDraft } from '../../../lib/createDraftStore';
+import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, hasAnyOption, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
 import { loadVibe } from '../../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../../lib/creatorTaste';
 import { TemplatePromptReady } from '../../../components/templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../../lib/privateTemplate'; import { hostOf, nearestAspect, parseRatio, activeTemplate, normalizeTemplateCarry, templateOnOriginalModel } from '../../../lib/templateHandoff';
@@ -79,9 +79,11 @@ export default function CreateWithModel() {
     const loadedEntry = useRef<{ swap?: string; modelId: string } | null>(null);
     const [publicModel, setModel] = useState<CatalogModel | null>(null);
     const [swapScene, setSwapScene] = useState<SwapScene | null>(null);
+    // A template (ADR-0120) opens this form with its prompt and length filled in; both stay editable.
     const [prompt, setPrompt] = useState(typeof presetPrompt === 'string' ? presetPrompt : ''); const [revealedPrompt, setRevealedPrompt] = useState<string | null>(null); const [revealing, setRevealing] = useState<'idle' | 'loading' | 'error'>('idle');
     const [duration, setDuration] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
+    // Storage keys of the files already uploaded, by slot, and the slots still uploading.
     const [references, setReferences] = useState<readonly GenerationReference[]>(() => handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
     const [sending, setSending] = useState<Partial<Record<SlotName, boolean>>>({});
     const [error, setError] = useState<string | null>(null);
@@ -94,6 +96,7 @@ export default function CreateWithModel() {
     const [recoveredPrompt, setRecoveredPrompt] = useState<string | null>(null);
     const [note, setNote] = useState<string | null>(null);
     useAnnouncement(note);
+    // "Animate this portrait" (Oddlings): the cast portrait goes into the image slot like any picked file.
     const startId = startOddlingId(startOddling);
     const [startFile, setStartFile] = useState<PickedFile | null>(null);
     const [startProblem, setStartProblem] = useState<string | null>(null);
@@ -109,16 +112,14 @@ export default function CreateWithModel() {
     const balanceSeq = useRef(0);
     const retry = useRef<{ signature: string; request: SubmitRequest; count: number; unit: number; quote?: ChargeSnapshot } | null>(null);
     const balance = useBalance();
-    const unsaved = useRef<{ draft: CreateDraft; owner: string | undefined; current: () => boolean; arrivalShown: boolean } | null>(null);
+    // The same request keeps its keys (one per image), so a retry after a dropped connection is charged once.
     const pending = useRef(createGenerationSubmit());
-    const draftReady = useRef(false);
-    const arrivalShown = useRef(false), draftRecovery = useRef<ReturnType<typeof startDraftRecovery> | null>(null);
-    const editDraft = (change: () => void) => { draftRecovery.current?.edit(); change(); };
+    const { unsaved, draftReady, editDraft, beginRecovery, finishRecovery, flushDraft } = useCreateDraftPersistence({ model, prompt, duration, opts, cameraOn, cinema, characterOn, character }, sceneServices);
     useEffect(() => {
         const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); unsaved.current = null; draftReady.current = false; };
         const unsubscribe = subscribeCacheUser(clear);
         return () => { unsubscribe(); batch.current++; balanceSeq.current++; };
-    }, []);
+    }, [draftReady, unsaved]);
     function newGeneration() {
         if (busy) return;
         batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null;
@@ -139,9 +140,7 @@ export default function CreateWithModel() {
         const current = captureHandoffOwner();
         const session = sceneServices.current.beginSessionTask();
         const valid = () => live && current() && session.current();
-        draftReady.current = false;
-        const recovery = startDraftRecovery(getCacheUser()); draftRecovery.current = recovery;
-        arrivalShown.current = false;
+        const recovery = beginRecovery();
         const sceneChanged = loadedEntry.current?.swap !== swap;
         const entryChanged = sceneChanged || loadedEntry.current?.modelId !== modelId;
         if (entryChanged && (swap !== undefined || loadedEntry.current?.swap !== undefined)) { setModel(null); setSwapScene(null); setError(null); }
@@ -173,6 +172,8 @@ export default function CreateWithModel() {
                 const guidedAspect = handedSources?.aspect;
                 const handedAspect = nearestAspect(parseRatio(presetAspect), o.aspects);
                 const aspect = handedAspect ?? (guidedAspect && o.aspects.includes(guidedAspect) ? guidedAspect : null) ?? nearestAspect(template?.ratio ?? null, o.aspects) ?? nearestAspect(parseRatio(await readDestinationAspect()), o.aspects) /* where it will go (ADR-0339) */ ?? defaultAspect(o.aspects, vibe?.answers ?? null);
+                if (!valid()) return;
+                if (recovery.edited()) { finishRecovery(false); return; }
                 const base: OptionValues = { aspect, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' };
                 setReferences(handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
                 setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : [switched === '1' ? t('handoff.switchedModel', { model: found.name }) : null, handedSources?.adjusted ? t('handoff.referencesAdjusted', { count: handedSources.adjusted }) : null].filter(Boolean).join(' ') || null);
@@ -199,13 +200,14 @@ export default function CreateWithModel() {
                     return;
                 }
                 const shown = await recoverCreateDraft(found, base, handedAspect, {
-                    userId: getCacheUser(), current: valid, api: sceneServices.current.api,
+                    userId: getCacheUser(), current: () => valid() && !recovery.edited(), api: sceneServices.current.api,
                 }, { setPrompt, setRecoveredPrompt: (d: CreateDraft) => setRecoveredPrompt(d.prompt), setDuration, setOpts, setCameraOn, setCinema, setCharacterOn, setCharacter, setRestored });
-                if (valid()) { arrivalShown.current = shown; draftReady.current = true; }
+                if (valid()) finishRecovery(shown);
             })
             .catch(() => { if (valid()) setError(t(swap !== undefined ? 'form.modelGone' : 'form.modelLoad')); });
         return () => { live = false; };
-    }, [swap, modelId, presetDuration, presetAspect, handedSources, presetPrompt, template, switched]);
+    }, [swap, modelId, presetDuration, presetAspect, handedSources, presetPrompt, template, switched, beginRecovery, finishRecovery, draftReady]);
+    // Carried into the form that Attach from device reopens: the words typed so far and the template that started it.
     const attachCarry = useMemo(() => {
         const out: Record<string, string> = {};
         const add = (key: string, value: unknown) => { if (typeof value === 'string' && value !== '') out[key] = value; };
@@ -228,31 +230,9 @@ export default function CreateWithModel() {
         );
         return () => { live = false; };
     }, [startId, takesStartImage]);
-    useEffect(() => {
-        if (!model || !draftReady.current || !draftRecovery.current?.current()) return;
-        const draft: CreateDraft = { v: SAVED_DRAFT_VERSION, modelId: model.id, prompt, duration, aspect: opts.aspect, count: opts.count, seed: opts.seed, negative: opts.negative, voice: opts.voice, audioSeconds: opts.audioSeconds, cinemaOn: cameraOn, cinema, characterOn, character };
-        const owner = getCacheUser(), ownerCurrent = captureHandoffOwner();
-        const session = sceneServices.current.beginSessionTask();
-        const decision = captureSignupDecision();
-        const current = () => ownerCurrent() && session.current() && decision();
-        const shown = arrivalShown.current;
-        unsaved.current = { draft, owner, current, arrivalShown: shown };
-        const id = setTimeout(() => {
-            unsaved.current = null;
-            if (current()) saveDraft(draft, undefined, owner, sceneServices.current.api, current, shown).catch(() => undefined);
-        }, 600);
-        return () => clearTimeout(id);
-    }, [model, prompt, duration, opts, cameraOn, cinema, characterOn, character]);
-    const flushDraft = useCallback(async () => {
-        const draft = unsaved.current;
-        unsaved.current = null;
-        if (draft?.current()) await saveDraft(draft.draft, undefined, draft.owner, sceneServices.current.api, draft.current, draft.arrivalShown).catch(() => undefined);
-    }, []);
-    useEffect(() => () => void flushDraft(), [flushDraft]);
     const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []));
     const discardDraft = useCallback(() => {
-        draftRecovery.current?.edit();
-        setPrompt('');
+        editDraft(() => setPrompt(''));
         setOpts((o) => ({ ...o, seed: '', negative: '', count: 1, voice: '', audioSeconds: '' }));
         setCameraOn(false);
         setCharacterOn(false);
@@ -261,7 +241,7 @@ export default function CreateWithModel() {
         const session = sceneServices.current.beginSessionTask();
         const decision = captureSignupDecision();
         clearDraft(undefined, session.user ?? undefined, sceneServices.current.api, () => session.current() && decision()).catch(() => undefined);
-    }, []);
+    }, [editDraft]);
     const { contract: loadedContract, loading: contractLoading, retry: retryContract } = useTemplateContract(swapScene ? null : template?.id);
     if (!model || (swap !== undefined && swapScene?.id !== swap)) return <ModelUnavailable error={error} fromTemplate={!!template || !!tpl} />;
     const isVideo = kindOf(model.modality) === 'video';
@@ -271,8 +251,10 @@ export default function CreateWithModel() {
     const resolution = resolveResolution(model, options, opts.resolution);
     const audio = resolveAudio(model, options, opts.audio);
     const freeLeft = freeLoading ? 0 : freeLeftFor(freeMap, model.id);
+    // The camera words go into the prompt for image and video models; the price and the model do not change.
     const takesCharacter = kindOf(model.modality) === 'image' && textInput(model)?.key === 'prompt';
     const takesCamera = (kindOf(model.modality) === 'image' || isVideo) && textInput(model)?.key === 'prompt' && !isAudioDriven(model) && !isSoundPass(model), speech = isSpeechModel(model);
+    // Character first, then the camera, as on the web. Both only rewrite the prompt.
     const withCharacter = takesCharacter && characterOn ? buildCharacterPrompt(prompt, character) : prompt === presetPrompt || prompt === recoveredPrompt ? prompt : prompt.trim();
     const text = takesCamera && cameraOn ? buildCinemaPrompt(withCharacter, cinema) : withCharacter;
     const text_ = textInput(model);

@@ -1,8 +1,8 @@
 import { appCache, bindCacheUser, resetCacheUser } from '../src/lib/appCache';
-import { POLICIES } from '../src/lib/cache';
+import { POLICIES, createMemoryStorage } from '../src/lib/cache';
 import { clearDraft, loadDraft, restoreSignupDraft, saveDraft } from '../src/lib/createDraftStore';
 import { claimSignupDraft } from '../src/lib/signupClaim';
-import { forgetSignupDraft, resolveSignupRecord, settleSignupDecision, pendingSignupDraft, resetSignupArrival, retireSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
+import { forgetSignupDraft, readSignupDraft, resolveSignupRecord, settleSignupDecision, pendingSignupDraft, resetSignupArrival, retireSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
 import { fetchLibrarySync } from '../src/lib/librarySync';
 
 jest.mock('../src/lib/librarySync', () => ({ ...jest.requireActual('../src/lib/librarySync'), fetchLibrarySync: jest.fn() }));
@@ -135,4 +135,40 @@ test('with library sync switched off the record is let go once the phone has the
     jest.mocked(fetchLibrarySync).mockResolvedValue({ kind: 'unavailable', off: true } as never);
     await restoreSignupDraft(words.modelId, 'A', current, undefined, api as never);
     expect(await kept()).toBeNull();
+});
+
+
+test('retirement completes promptly but still removes the approved record after a stalled queue frees', async () => {
+    const stalled = createMemoryStorage();
+    let release!: (value: null) => void;
+    stalled.get = () => new Promise(resolve => { release = resolve; });
+    const reading = readSignupDraft(stalled);
+    await Promise.resolve(); await Promise.resolve();
+    jest.useFakeTimers();
+    try {
+        let done = false;
+        const pending = kept(); // already queued ahead of removal must not apply stale words either
+        const retirement = retireSignupDraft('A', current).then(() => { done = true; });
+        await jest.advanceTimersByTimeAsync(151); expect(done).toBe(true);
+        release(null); await reading; await retirement;
+        expect(await pending).toBeNull();
+        expect(await kept()).toBeNull();
+    } finally { release(null); await reading; jest.useRealTimers(); }
+});
+
+
+test.each(['save', 'clear'] as const)('%s completes while an approved retirement is queued, then removes it', async operation => {
+    const stalled = createMemoryStorage();
+    let release!: (value: null) => void;
+    stalled.get = () => new Promise(resolve => { release = resolve; });
+    const reading = readSignupDraft(stalled);
+    await Promise.resolve(); await Promise.resolve();
+    jest.useFakeTimers();
+    try {
+        let done = false;
+        const work = (operation === 'save' ? saveDraft(typed, undefined, 'A', undefined, current) : clearDraft(undefined, 'A', undefined, current)).then(() => { done = true; });
+        await jest.advanceTimersByTimeAsync(1000); expect(done).toBe(true);
+        release(null); await reading; await work;
+        expect(await kept()).toBeNull();
+    } finally { release(null); jest.useRealTimers(); }
 });
