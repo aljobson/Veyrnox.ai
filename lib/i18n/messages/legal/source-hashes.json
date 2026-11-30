@@ -69,7 +69,7 @@
       }
     },
     "privacy": {
-      "translationsReviewedAgainstEnglishDated": "23 November 2026",
+      "translationsReviewedAgainstEnglishDated": "30 November 2026",
       "hashes": {
         "title": "506ff394621596dd88138642eddfc1e41833b3ae92d95e5c77c94327098abd9a",
         "description": "2daea83bdeb04f5f2dab5edebaf8f93d261b8945276b92a3bc7726eac502c3d9",
@@ -126,7 +126,9 @@
         "b081": "d7a1f20fe0f189c8649866eea4cfd512116620fd39a372f8ca5d533f058f168c",
         "b082": "3c1a61d9d93f5dfb6889ab2fc63e5d1187fa5c6904316759c37765a099a260fc",
         "b083": "9b63ecab7d65ba6e7b78f597695c578cd2ea7769389d360c561888bfde00da40",
-        "b084": "52a998a94d4d38f7ff2ee2f22eaf9c726bc89e733568345fca86896469d27e3c"
+        "b084": "52a998a94d4d38f7ff2ee2f22eaf9c726bc89e733568345fca86896469d27e3c",
+        "b085": "650b76da18d6f98e603c8924a4979e8880ebf88ee7352ef839c298a0fb8f8cff",
+        "b086": "4facca433460a70baee3f0108d60c76cc49fc57d8fd710dfa7605f103df0e287"
       }
     },
     "refund": {
