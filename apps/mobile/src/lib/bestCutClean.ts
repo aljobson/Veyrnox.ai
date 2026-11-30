@@ -1,8 +1,8 @@
 import type { BestCutPlan } from './bestCutPlan';
 import type { Timeline } from './nativeEditorModel';
 
-// Timeline media lengths are in timeline frames; plan ranges are in the plan's own. Trimmed edges under this are not a cut.
-const SLACK_SECONDS = 1;
+// Timeline media lengths are in timeline frames; plan ranges are in the plan's own. This only absorbs that rounding.
+const SLACK_SECONDS = 0.1;
 
 /** True only when nothing was removed: no pause, retake or clip, and every source kept to its full length. */
 export function nothingWasCut(plan: BestCutPlan, timeline: Pick<Timeline, 'media' | 'fps'>): boolean {

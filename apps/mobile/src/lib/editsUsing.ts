@@ -6,6 +6,7 @@ import { fetchProjects, fetchWorkspaces } from './projects';
 // Deleting a creation is not blocked when an editor project uses it, so the confirm says so. The app reads the
 // person's own project documents: no server change. A check that is slow, fails or is cut short answers "unknown",
 // even if it already found some: a count is only shown when it is the whole count.
+// Older versions of an edit can be restored but are too many to read, so "none" is only said when no edit has any.
 const MOST_PROJECTS = 30, AT_ONCE = 5, WAIT_MS = 4000;
 
 /** True when a `media` map anywhere in the document holds this creation (`j-<id>`, or `j-<id>--<stem>`). */
@@ -22,16 +23,17 @@ export async function editsUsing(api: ApiClient, jobId: string): Promise<number 
     const scan = async (): Promise<number | null> => {
         const projects = (await Promise.all((await fetchWorkspaces(api)).map(workspace => fetchProjects(api, workspace.id)))).flat();
         const checked = projects.slice(0, MOST_PROJECTS);
-        let failed = projects.length > checked.length;
+        let failed = projects.length > checked.length, history = false;
         for (let at = 0; at < checked.length && !expired; at += AT_ONCE) {
             await Promise.all(checked.slice(at, at + AT_ONCE).map(async project => {
                 try {
-                    const head = await api.request(`/api/v1/projects/${encodeURIComponent(project.id)}/document`);
+                    const head = await api.request<{ revision?: number }>(`/api/v1/projects/${encodeURIComponent(project.id)}/document`);
                     if (holdsCreation(head, `j-${jobId.toLowerCase()}`)) found++;
+                    if ((head.revision ?? 0) > 1) history = true;
                 } catch { failed = true; }
             }));
         }
-        return failed ? null : found;
+        return failed || (history && !found) ? null : found;
     };
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<number | null>(resolve => { timer = setTimeout(() => { expired = true; resolve(null); }, WAIT_MS); });

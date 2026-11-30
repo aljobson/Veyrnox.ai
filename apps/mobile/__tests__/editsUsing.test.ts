@@ -58,3 +58,12 @@ test('reads no further batches once the deadline has passed', async () => {
     expect(reads).toBe(5);
     jest.useRealTimers();
 });
+test('does not say none when an edit has older versions that could use the creation', async () => {
+    const saved = (revision: number, document: unknown) => ({ request: async (path: string) => {
+        if (path === '/api/v1/workspaces') return { workspaces: [{ id: 'w1', name: 'Studio', is_default: true }] };
+        if (path.startsWith('/api/v1/projects?')) return { projects: [project('a')] };
+        return { revision, document };
+    } }) as never;
+    await expect(editsUsing(saved(3, {}), job)).resolves.toBeNull();
+    await expect(editsUsing(saved(3, uses), job)).resolves.toBe(1);
+});
