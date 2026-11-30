@@ -6,7 +6,7 @@ import { buildMusicVideoTimeline } from '../../lib/musicVideoTimeline.js';
 
 const url = process.env.MUSIC_VIDEO_TEST_DATABASE_URL;
 const local = (() => { try { return !!url && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(new URL(url).hostname); } catch { return false; } })();
-describe('music video API (0639)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_URL must be localhost' }, () => {
+describe('music video API (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_URL must be localhost' }, () => {
   let pool: any, c: any;
   const one = async (sql: string, args: unknown[] = [], db = c) => (await db.query(sql, args)).rows[0];
   const rpc = async (name: string, args: unknown[] = [], db = c) =>

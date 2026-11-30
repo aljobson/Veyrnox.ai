@@ -265,7 +265,7 @@ its own look. A redo that buys no shot still needs the shot model to be on sale.
 
 ## Amendment: API, text screening and one notification (2026-11-30)
 
-Slice 5 adds seven routes under `/api/v1/music/videos` and `0639_music_video_api.sql`. No UI, configuration or
+Slice 5 adds seven routes under `/api/v1/music/videos` and `0643_music_video_api.sql`. No UI, configuration or
 activation. `musicVideo` in `APP_RUNTIME_FLAGS` gates song, quote, redo quote and submit with 404
 `music_video_unavailable` before the body is read. List, detail and cancel stay open, so paid work is always
 reachable, and the shot and join cron work is not tied to the flag.
