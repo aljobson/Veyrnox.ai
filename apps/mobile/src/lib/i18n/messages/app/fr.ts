@@ -4143,6 +4143,7 @@ export default {
   "passkey.err.off": "Les clés d’accès sont indisponibles.",
   "passkey.err.refused": "Nous n’avons pas pu confirmer cette clé d’accès. Utilisez une autre méthode de connexion.",
   "passkey.err.setup": "Les clés d’accès ne sont pas encore configurées dans l’application.",
+  "passkey.err.biometry": "Activez Face ID ou Touch ID dans Réglages, puis réessayez.",
   "passkey.err.unsupported": "Ce téléphone ne peut pas utiliser de clés d’accès.",
   "passkey.nameLabel": "Nom de la clé d’accès (facultatif)",
   "passkey.namePlaceholder": "Par exemple, Mon téléphone",

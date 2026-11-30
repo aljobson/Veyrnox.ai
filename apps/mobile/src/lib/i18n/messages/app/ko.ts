@@ -3990,6 +3990,7 @@ export default {
   "passkey.err.off": "패스키를 사용할 수 없습니다.",
   "passkey.err.refused": "해당 패스키를 확인하지 못했습니다. 다른 방법으로 로그인하세요.",
   "passkey.err.setup": "앱에서 패스키가 아직 설정되지 않았습니다.",
+  "passkey.err.biometry": "설정에서 Face ID 또는 Touch ID를 켠 다음 다시 시도하세요.",
   "passkey.err.unsupported": "이 휴대폰은 패스키를 사용할 수 없습니다.",
   "passkey.nameLabel": "패스키 이름(선택 사항)",
   "passkey.namePlaceholder": "예: 내 휴대폰",

@@ -4215,6 +4215,7 @@ export default {
   "passkey.err.off": "Ключи доступа недоступны.",
   "passkey.err.refused": "Не удалось подтвердить ключ доступа. Войдите другим способом.",
   "passkey.err.setup": "Ключи доступа ещё не настроены в приложении.",
+  "passkey.err.biometry": "Включите Face ID или Touch ID в настройках и повторите попытку.",
   "passkey.err.unsupported": "Этот телефон не поддерживает ключи доступа.",
   "passkey.nameLabel": "Название ключа доступа (необязательно)",
   "passkey.namePlaceholder": "Например, «Мой телефон»",

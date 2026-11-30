@@ -4143,6 +4143,7 @@ export default {
   "passkey.err.off": "Las passkeys no están disponibles.",
   "passkey.err.refused": "No pudimos confirmar esa passkey. Usa otra forma de iniciar sesión.",
   "passkey.err.setup": "Las passkeys aún no están configuradas en la app.",
+  "passkey.err.biometry": "Activa Face ID o Touch ID en Ajustes y vuelve a intentarlo.",
   "passkey.err.unsupported": "Este teléfono no puede usar passkeys.",
   "passkey.nameLabel": "Nombre de la passkey (opcional)",
   "passkey.namePlaceholder": "Por ejemplo, Mi teléfono",

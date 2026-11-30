@@ -105,7 +105,7 @@ test('restoring an arrival connects the account copy, so a discard on a fresh la
     expect(fetchLibrarySync).toHaveBeenCalledTimes(1);
     api.request.mockClear();
     await clearDraft(undefined, 'A', api as never, current);
-    expect(api.request).toHaveBeenCalledWith('/api/v1/library-sync/draft', expect.objectContaining({ method: 'DELETE' }));
+    expect(api.request).toHaveBeenCalledWith('/api/v1/library-sync/draft', expect.objectContaining({ method: 'DELETE' }), expect.objectContaining({ owner: 'A' }));
 });
 
 const copy = (path: string, init?: { method?: string }) => init?.method === 'PUT';

@@ -34,12 +34,12 @@ describe('account requests', () => {
     test('a failing or refused server is "unavailable" and never throws', async () => {
         expect(await fetchLibrarySync(off())).toEqual({ kind: 'unavailable', off: true });
         expect(await pushFavourite(off(), A, true)).toBe(false);
-        expect(await pushDraft(off(), toSharedDraft(local)!)).toBe(false);
-        expect(await clearRemoteDraft(off())).toBe(false);
+        expect(await pushDraft(off(), toSharedDraft(local)!)).toEqual({ kind: 'failed' });
+        expect(await clearRemoteDraft(off())).toEqual({ kind: 'failed' });
     });
     test('the read is checked and ids and words never go in the address', async () => {
         const out = await fetchLibrarySync(api(() => ({ favourites: [A, 'x', 7], draft: { v: 1, modelId: 'veo-3', prompt: 'p' }, draft_updated_at: '2026-11-13T10:00:00Z' })));
-        expect(out).toEqual({ kind: 'ok', favourites: [A], draft: { v: 1, modelId: 'veo-3', prompt: 'p' }, draftUpdatedAt: Date.parse('2026-11-13T10:00:00Z') });
+        expect(out).toEqual({ kind: 'ok', favourites: [A], draft: { v: 1, modelId: 'veo-3', prompt: 'p' }, draftUpdatedAt: Date.parse('2026-11-13T10:00:00Z'), draftRevision: '2026-11-13T10:00:00Z' });
         const a = api(() => ({}));
         await pushFavourite(a, A, false); await pushDraft(a, toSharedDraft(local)!); await clearRemoteDraft(a);
         expect(a.calls.map((c) => [c.path, c.init?.method])).toEqual([['/api/v1/library-sync/favourites', 'PUT'], ['/api/v1/library-sync/draft', 'PUT'], ['/api/v1/library-sync/draft', 'DELETE']]);

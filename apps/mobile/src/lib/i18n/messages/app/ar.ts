@@ -4365,6 +4365,7 @@ export default {
   "passkey.err.off": "مفاتيح المرور غير متاحة.",
   "passkey.err.refused": "تعذّر تأكيد مفتاح المرور هذا. استخدم طريقة أخرى لتسجيل الدخول.",
   "passkey.err.setup": "مفاتيح المرور غير معدّة في التطبيق بعد.",
+  "passkey.err.biometry": "فعّل Face ID أو Touch ID في الإعدادات، ثم حاول مرة أخرى.",
   "passkey.err.unsupported": "لا يمكن لهذا الهاتف استخدام مفاتيح المرور.",
   "passkey.nameLabel": "اسم مفتاح المرور (اختياري)",
   "passkey.namePlaceholder": "مثلًا، هاتفي",

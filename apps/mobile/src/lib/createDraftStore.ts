@@ -3,7 +3,7 @@ import { firstRunEnabled, pendingSignupDraft, retireSignupDraft } from './signup
 import { appCache, getCacheUser } from './appCache';
 import { POLICIES, type Cache } from './cache';
 import { SAVED_DRAFT_VERSION, draftIsEmpty, parseDraft, type CreateDraft } from './createOptions';
-import { clearRemoteDraft, fetchLibrarySync, fromSharedDraft, pushDraft, toSharedDraft } from './librarySync';
+import { clearRemoteDraft, fetchLibrarySync, fromSharedDraft, pushDraft, sameShared, toSharedDraft, type SharedDraft } from './librarySync';
 
 // ADR-0153: one unsent Create draft per account, so a closed app or a call does not lose a prompt. It sits under the
 // cache prefix, so sign-out, account deletion and a change of user remove it. Never read for another account.
@@ -12,20 +12,64 @@ import { clearRemoteDraft, fetchLibrarySync, fromSharedDraft, pushDraft, toShare
 // ADR-0340: with library sync on, the account holds the same words, so a draft started on the web is here (and the
 // other way round). The account copy is used only when the screen passes `api`; it wins when it is newer than this
 // phone's copy. Once the account has refused or failed to answer, nothing more is sent until the next load.
+//
+// ADR-0340 amendment: every save and delete states the account draft last loaded here, so one saved elsewhere since is
+// never overwritten. Only loadDraft moves that revision: reading favourites does not.
 
 type Requester = Pick<ApiClient, 'request'>;
-let remote: { readonly userId: string; readonly ok: boolean; readonly off: boolean } | null = null;
+// revision: the server's draft_updated_at. lost: saves and deletes (null) whose answer never arrived.
+// off: the server has sync switched off, so no account copy can come back.
+interface Remote { readonly userId: string; readonly ok: boolean; readonly off: boolean; revision?: string | null; lost: (SharedDraft | null)[] }
+let remote: Remote | null = null;
+let writes: Promise<unknown> = Promise.resolve(); // one at a time, so each states the revision the one before returned
+const WRITE_TIMEOUT_MS = 10_000;
 // For a caller with no session check of its own: the phone's signed-in owner has not changed since the call began.
 function sameOwner(): () => boolean {
     const started = getCacheUser();
     return () => getCacheUser() === started;
 }
-const remoteFor = (userId: string | undefined): boolean => !!userId && remote?.userId === userId && remote.ok;
+
 // Asks the account for its copy, and remembers whether this account can be written to.
 async function connect(userId: string, api: Requester) {
+    await writes;
     const account = await fetchLibrarySync(api);
-    remote = { userId, ok: account.kind === 'ok', off: account.kind === 'unavailable' && account.off === true };
+    const off = account.kind === 'unavailable' && account.off === true;
+    remote = { userId, ok: account.kind === 'ok', off, revision: account.kind === 'ok' ? account.draftRevision : undefined, lost: [] };
     return account;
+}
+
+// True when an account copy exists that did not get these words, so an older one could come back later.
+async function send(api: Requester, userId: string, draft: SharedDraft | null, current: () => boolean, retried = false): Promise<boolean> {
+    const state = remote;
+    if (!state || state.userId !== userId) return false;
+    if (!state.ok) return !state.off;
+    // The request is signed by whoever is signed in when it starts: never send after the session has changed.
+    if (!current()) return false;
+    // owner: a write queued by one account is never sent with the token of the next.
+    const options = { owner: userId, timeoutMs: WRITE_TIMEOUT_MS };
+    const result = draft ? await pushDraft(api, draft, state.revision, options) : await clearRemoteDraft(api, state.revision, options);
+    if (result.kind === 'stored') {
+        state.revision = result.revision;
+        state.lost = [];
+        return false;
+    }
+    if (result.kind === 'failed') {
+        state.lost.push(draft);
+    } else if (!retried && state.lost.length) {
+        // Refused, but an earlier save of ours may be what the account holds. Adopt its revision only if so.
+        const account = await fetchLibrarySync(api, options);
+        if (account.kind !== 'ok' || !state.lost.some((sent) => (sent ? sameShared(account.draft, sent) : account.draft === null))) return true;
+        state.revision = account.draftRevision;
+        return send(api, userId, draft, current, true);
+    }
+    return true;
+}
+
+function sync(api: Requester | undefined, userId: string, draft: SharedDraft | null, current: () => boolean): Promise<boolean> {
+    if (!api) return Promise.resolve(false);
+    const run = writes.then(() => send(api, userId, draft, current)).catch(() => true);
+    writes = run;
+    return run;
 }
 
 export async function loadDraft(modelId: string, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester): Promise<CreateDraft | null> {
@@ -62,17 +106,9 @@ export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, use
         return clearStoredDraft(cache, userId, current, api);
     }
     await cache.write(POLICIES.createDraft, draft, userId);
-    const behind = await sendToAccount(draft, userId, current, api);
-    if (firstRunEnabled()) await retireOnceSafe(draft, cache, userId, current, behind);
-}
-
-// True when an account copy exists that did not get these words, so an older one could come back later.
-async function sendToAccount(draft: CreateDraft, userId: string, current: () => boolean, api?: Requester): Promise<boolean> {
     const shared = toSharedDraft(draft);
-    if (!api || !shared || remote?.userId !== userId) return false;
-    if (!remote.ok) return !remote.off;
-    // The request is signed by whoever is signed in when it starts: never send after the session has changed.
-    return current() ? !(await pushDraft(api, shared)) : false;
+    const behind = shared ? await sync(api, userId, shared, current) : false;
+    if (firstRunEnabled()) await retireOnceSafe(draft, cache, userId, current, behind);
 }
 
 // The kept sign-up words are let go once these are safely stored. While the account copy is behind, the unchanged
@@ -93,5 +129,5 @@ export async function clearDraft(cache: Cache = appCache, userId: string | undef
 async function clearStoredDraft(cache: Cache, userId: string, current: () => boolean, api?: Requester): Promise<void> {
     // The cache has no single-key delete; an empty value is read back as no draft.
     await cache.write(POLICIES.createDraft, null, userId);
-    if (api && remoteFor(userId) && current()) await clearRemoteDraft(api);
+    await sync(api, userId, null, current);
 }
