@@ -16,3 +16,9 @@ test('is not clean when something was removed or the source length is unknown', 
     expect(nothingWasCut(plan(2700, { removedPauses: 1 }), timeline)).toBe(false);
     expect(nothingWasCut(plan(2700), { fps: 30, media: {} })).toBe(false);
 });
+test('is not clean when half a second was trimmed from the start', () => {
+    const trimmed = plan(2700);
+    trimmed.ranges = [{ ...trimmed.ranges[0], from: 15 }];
+    expect(nothingWasCut(trimmed, timeline)).toBe(false);
+    expect(nothingWasCut(plan(2699), timeline)).toBe(true);
+});
