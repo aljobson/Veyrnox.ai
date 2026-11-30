@@ -66,6 +66,7 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     c = await pool.connect();
     const sql = await readFile(new URL('./schema/supabase/0635_music_video_shots.sql', import.meta.url), 'utf8');
     await c.query(sql); await c.query(sql);
+    await c.query(await readFile(new URL('./schema/supabase/0636_music_video_join.sql', import.meta.url), 'utf8'));
   });
   beforeEach(async () => {
     await c.query('BEGIN');
@@ -207,6 +208,7 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     const other = f.shot_job_ids.find((id: string) => id !== d.job_id); await store(other);
     await c.query("UPDATE public.jobs SET updated_at=now()-interval '16 minutes' WHERE id=$1", [f.join_job_id]);
     ok(await rpc('sweep_stuck_jobs'));
+    ok(await rpc('music_video_settle_joins', [100]));
     assert.equal((await one('SELECT status FROM public.music_video_requests WHERE id=$1', [f.request_id])).status, 'failed');
     assert.equal((await refunds(other)).n, 0); assert.equal((await row(other)).job_state, 'STORED');
     assert.equal((await cancel(f)).code, 'NOT_CANCELLABLE');
