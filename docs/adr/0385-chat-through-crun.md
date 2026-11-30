@@ -49,12 +49,7 @@ Two things are open, and the switch stays off while the owner decides on them:
      spent it all thinking and sent no text; the live caps are 4,096;
    - a stream cut off by us reports no usage. What CRUN bills for it, and whether charges match its price list, is read
      from the CRUN usage page and is not yet checked. Time to first text and the shape of a mid-reply error were not probed.
-2. The privacy notice names who receives chat messages. It names no AI supplier today. Proposed wording, written for the worst
-   case, for `lib/i18n/messages/legal/*/privacy.mjs`:
-
-   > Chat messages are sent to the AI suppliers that produce the reply: CRUN (crun.ai) and OpenRouter, and the model makers
-   > they use. They may process messages outside your country, including in the United States. CRUN keeps logs for two months
-   > and we have no commitment from it that messages are not stored or used to train models. Do not put sensitive information
-   > in a chat.
-
+2. The privacy notice says chat messages go to third-party AI providers, may be processed outside the user's country, and
+   that no-storage and no-training cannot be promised for every provider. It names no supplier, as decided for the legal
+   pages on 2026-11-17 (#2380). Separate change: #2822, which needs a legal read.
 3. Rollback: set `chatCrun` to false (or remove it) and deploy.
