@@ -1,77 +1,242 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { getStoredUserId, onSessionChange } from '../../lib/authClient';
-import { fromSharedDraft, readCreateDraft, reopenDraftSources, toSharedDraft, writeCreateDraft } from '../../../lib/createDraftRecovery';
-import { clearRemoteDraft, fetchLibrarySync, pushDraft } from './librarySync';
+import { getFreshAccessToken, getStoredUserId, onSessionChange } from '../../lib/authClient';
+import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, readCreateDraftAt, readCreateDraftRevision, reopenDraftSources, toSharedDraft, writeCreateDraft,
+  hasCreateDraft, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
+import { clearRemoteDraft, fetchLibrarySync, fetchLibrarySyncForHandover, pushDraft } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
+import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFirstRunHandoverAppliedAfter, firstRunHandoverResolutionAfter } from '../../../lib/firstRunHandover.js';
+import { useFirstRunEnabled } from '../_components/FirstRunFlag';
+import { useI18n } from '../../../components/I18nProvider';
 
 const actorSnapshot = () => getStoredUserId() || 'signed-out';
-// The account copy of the draft (ADR-0340) is written a moment after the last change, so typing does not send a request per key.
 const REMOTE_SAVE_MS = 1500;
+// Replacement recovery keeps its existing stale-tab path; Keep holds live in tab storage instead.
+const supersededAccounts = new Map();
+const sameWords = (a, b) => a.prompt === b.prompt && a.modelId === b.modelId;
+const sameSharedDraft = (a, b) => {
+  const kept = toSharedDraft(a), account = toSharedDraft(b);
+  return !!kept && !!account && Object.keys(kept).length === Object.keys(account).length
+    && Object.entries(kept).every(([key, value]) => Object.hasOwn(account, key) && value === account[key]);
+};
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
+  const firstRun = useFirstRunEnabled();
+  const { t } = useI18n();
   const actor = useSyncExternalStore(onSessionChange, actorSnapshot, () => null);
   const latest = useRef({ draft, apply, reset });
   const previousActor = useRef(null);
   const [loaded, setLoaded] = useState(null);
   const [status, setStatus] = useState('');
+  const [choice, setChoice] = useState(null);
   const [saved, setSaved] = useState(false);
   const [failed, setFailed] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [retry, setRetry] = useState(0);
   const saveBlocked = useRef(false);
-  const remoteOk = useRef(false); // true once the account copy has answered for this account
+  const remoteOk = useRef(false);
+  const keptHold = useRef(null);
   useEffect(() => { latest.current = { draft, apply, reset }; });
   useEffect(() => {
     if (!actor) return;
     let cancelled = false;
+    let cancelVisibilityWait = () => {};
+    let cancelChoice = () => {};
+    const inactive = () => cancelled || actorSnapshot() !== actor;
     saveBlocked.current = false;
-    setLoaded(null);
-    setSaved(false);
-    setFailed(false); setBlocked(false);
+    keptHold.current = null;
+    remoteOk.current = false;
+    setLoaded(null); setChoice(null);
+    setSaved(false); setFailed(false); setBlocked(false);
     const restoringRetry = previousActor.current === actor && retry > 0;
     if (previousActor.current && previousActor.current !== actor) latest.current.reset();
     previousActor.current = actor;
     const restore = async () => {
-      let saved;
-      try { saved = readCreateDraft(sessionStorage, actor); } catch { /* Storage disabled. */ }
-      const wanted = internalModelId(new URLSearchParams(location.search).get('model'));
-      if (incoming.current || (wanted && saved?.modelId !== wanted)) saved = null;
-      // Nothing in this tab: the account's draft (words and settings only), if the phone or another tab left one.
-      remoteOk.current = false;
-      if (!incoming.current) {
-        const remote = await fetchLibrarySync();
-        if (cancelled || actorSnapshot() !== actor) return;
-        remoteOk.current = remote.kind === 'ok';
-        if (!saved && !wanted && remote.kind === 'ok') saved = fromSharedDraft(remote.draft);
+      const recoverySince = Date.now();
+      let handover = firstRun && !incoming.current ? readFirstRunHandover(deviceStorage(), actor) : null;
+      let superseded = false, keptElsewhere = false, replacementElsewhere = false;
+      const discardSuperseded = () => {
+        superseded = true;
+        supersededAccounts.set(actor, null);
+        try { sessionStorage.removeItem(`${CREATE_DRAFT_STORAGE}:${actor}`); } catch { /* Storage disabled. */ }
+      };
+      if (handover && document.visibilityState === 'hidden') {
+        await new Promise(resolve => {
+          const finish = () => { document.removeEventListener('visibilitychange', visible); resolve(); };
+          const visible = () => { if (document.visibilityState !== 'hidden') finish(); };
+          cancelVisibilityWait = finish;
+          document.addEventListener('visibilitychange', visible);
+        });
+        if (inactive()) return;
+        handover = readFirstRunHandover(deviceStorage(), actor);
+        const resolution = firstRunHandoverResolutionAfter(deviceStorage(), actor, recoverySince);
+        if (resolution) {
+          handover = null;
+          if (resolution === 'replaced') replacementElsewhere = true;
+          else keptElsewhere = true;
+        }
       }
-      if (!saved) { if (!cancelled) { setStatus(''); setLoaded(actor); } return; }
-      setStatus('Restoring this tab’s draft…');
-      const { restored, failed } = await reopenDraftSources(saved.sources, gatewayFetch);
-      if (cancelled || actorSnapshot() !== actor) return;
-      latest.current.apply(restoringRetry ? { ...saved, ...latest.current.draft } : saved, restored);
+      let tabDraft = null, tabRevision = null, staleTabDraft = false;
+      if (!superseded) {
+        try {
+          tabDraft = readCreateDraft(sessionStorage, actor);
+          const savedAt = firstRun ? readCreateDraftAt(sessionStorage, actor) : null;
+          tabRevision = firstRun ? readCreateDraftRevision(sessionStorage, actor) : null;
+          const replacedAfterDraft = savedAt !== null && firstRunHandoverResolutionAfter(deviceStorage(), actor, savedAt) === 'replaced';
+          staleTabDraft = replacedAfterDraft && wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, savedAt, Date.now(), tabRevision);
+          if (replacedAfterDraft && !staleTabDraft && hasCreateDraft(tabDraft)) keptElsewhere = true;
+        } catch { /* Storage disabled. */ }
+      }
+      if (replacementElsewhere) {
+        if (!hasCreateDraft(tabDraft) || wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, recoverySince, Date.now(), tabRevision)) {
+          discardSuperseded(); tabDraft = null;
+        }
+        else keptElsewhere = true;
+      }
+      if (staleTabDraft) supersededAccounts.set(actor, null);
+      const wanted = internalModelId(new URLSearchParams(location.search).get('model'));
+      let remote = { kind: 'unavailable' };
+      if (!incoming.current) {
+        if (handover) {
+          await getFreshAccessToken();
+          if (inactive()) return;
+        }
+        remote = await (handover ? fetchLibrarySyncForHandover() : fetchLibrarySync());
+        if (inactive()) return;
+        remoteOk.current = remote.kind === 'ok';
+      }
+      // Keep the raw copies for conflict detection; only ordinary restoration obeys the link filter.
+      const ordinaryDraft = () => {
+        let value = incoming.current || (!keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
+        if ((!value || staleTabDraft) && !incoming.current && !wanted && remote.kind === 'ok') value = fromSharedDraft(remote.draft) || value;
+        return value;
+      };
+      let saved = ordinaryDraft(), resolution = 'replaced', lostHandover = false;
+      const yieldToResolution = async () => {
+        const resolved = handover && firstRunHandoverResolutionAfter(deviceStorage(), actor, recoverySince);
+        if (!resolved) return false;
+        handover = null; lostHandover = true;
+        if (resolved === 'replaced') {
+          const ownsTabDraft = wasFirstRunHandoverAppliedAfter(deviceStorage(), actor, recoverySince, Date.now(), tabRevision);
+          if (!hasCreateDraft(tabDraft) || ownsTabDraft) {
+            discardSuperseded(); tabDraft = null;
+            remoteOk.current = false;
+            remote = await fetchLibrarySync();
+            if (inactive()) return true;
+            remoteOk.current = remote.kind === 'ok';
+            saved = !incoming.current && !wanted && remote.kind === 'ok' ? fromSharedDraft(remote.draft) : null;
+          } else {
+            keptElsewhere = true; staleTabDraft = false;
+            supersededAccounts.delete(actor);
+            saved = ordinaryDraft();
+          }
+        } else {
+          keptElsewhere = true; staleTabDraft = false;
+          supersededAccounts.delete(actor);
+          saved = ordinaryDraft();
+        }
+        return true;
+      };
+      await yieldToResolution();
+      if (inactive()) return;
+      const unread = handover && !['ok', 'off'].includes(remote.kind);
+      if (unread) handover = null; // Leave the stored handover untouched for a reload.
+      if (handover) {
+        const accountDraft = fromSharedDraft(remote.draft);
+        const copies = [tabDraft, accountDraft].filter(hasCreateDraft);
+        if (copies.length && copies.every(value => sameWords(value, handover))) {
+          saved = copies[0]; resolution = 'kept';
+        } else if (copies.length) {
+          const answer = await new Promise(resolve => {
+            let answered = false;
+            const finish = value => {
+              if (answered) return;
+              answered = true; resolve(value);
+            };
+            cancelChoice = () => finish(null);
+            setChoice({ actor, tab: hasCreateDraft(tabDraft) ? tabDraft : null,
+              account: hasCreateDraft(accountDraft) ? accountDraft : null, handover,
+              keep: () => finish('kept'), useNew: () => finish('replaced') });
+          });
+          if (inactive() || !answer) return;
+          setChoice(null);
+          await yieldToResolution();
+          if (inactive()) return;
+          if (handover) { resolution = answer; saved = copies[0]; }
+        }
+        if (handover && resolution === 'replaced') saved = cleanCreateDraft({ modelId: handover.modelId, goal: handover.kind, prompt: handover.prompt });
+      }
+      if (saved) setStatus('Restoring this tab’s draft…');
+      let sources = saved ? await reopenDraftSources(saved.sources, gatewayFetch) : null;
+      if (inactive()) return;
+      // The final marker check and apply must share one synchronous run when no other window won.
+      const resolved = handover && firstRunHandoverResolutionAfter(deviceStorage(), actor, recoverySince);
+      if (resolved) {
+        await yieldToResolution();
+        if (inactive()) return;
+        sources = saved ? await reopenDraftSources(saved.sources, gatewayFetch) : null;
+        if (inactive()) return;
+      }
+      try { keptHold.current = readDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+      const holdPrompt = saved ? saved.prompt : latest.current.draft.prompt;
+      // Skipped restoration makes the untouched form the hold baseline, not an edit.
+      if (keptElsewhere || (keptHold.current && !saved)) {
+        keptHold.current = { owner: actor, prompt: holdPrompt };
+        try { writeDraftAccountHold(sessionStorage, actor, holdPrompt); } catch { /* Storage disabled. */ }
+      }
+      if (!saved) {
+        if (supersededAccounts.has(actor)) supersededAccounts.set(actor, latest.current.draft.prompt);
+        setStatus(unread ? 'app.create.draftChoice.waiting' : ''); setLoaded(actor);
+        return;
+      }
+      const { restored, failed } = sources;
+      const recovered = restoringRetry && !lostHandover && !handover ? { ...saved, ...latest.current.draft } : saved;
+      latest.current.apply(recovered, restored);
+      if (handover) {
+        supersededAccounts.delete(actor);
+        const accountDraft = fromSharedDraft(remote.draft);
+        if (resolution === 'kept' && accountDraft && !sameSharedDraft(recovered, accountDraft)) {
+          keptHold.current = { owner: actor, prompt: recovered.prompt };
+          try { writeDraftAccountHold(sessionStorage, actor, recovered.prompt); } catch { /* Storage disabled. */ }
+        } else {
+          keptHold.current = null;
+          try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+        }
+        markFirstRunHandoverApplied(deviceStorage(), actor, Date.now(), resolution, tabRevision);
+      } else if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);
-      setStatus(failed.length ? 'Some saved Library sources could not reopen. Retry recovery or choose them again; nothing was generated.'
+      setStatus(unread ? 'app.create.draftChoice.waiting' : failed.length ? 'Some saved Library sources could not reopen. Retry recovery or choose them again; nothing was generated.'
         : saved.needsUpload ? 'Settings restored. Reattach local uploads before continuing; Library sources have been reopened.'
         : 'Draft restored for this account. Review the current price and confirm source rights yourself before generating.');
       setLoaded(actor);
     };
     void restore();
-    return () => { cancelled = true; };
-  }, [actor, retry, incoming]);
+    return () => { cancelled = true; cancelVisibilityWait(); cancelChoice(); };
+  }, [actor, retry, incoming, firstRun]);
   useEffect(() => {
-    if (!actor || loaded !== actor || saveBlocked.current) return;
-    try { setSaved(writeCreateDraft(sessionStorage, actor, draft)); } catch { setSaved(false); }
-    if (!remoteOk.current) return undefined;
+    if (!actor || loaded !== actor) return;
+    if (keptHold.current && draft.prompt !== keptHold.current.prompt) {
+      keptHold.current = null;
+      try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+    }
+    if (saveBlocked.current) return;
+    if (supersededAccounts.has(actor) && draft.prompt !== supersededAccounts.get(actor)) supersededAccounts.delete(actor);
+    try {
+      const preserveRevision = supersededAccounts.has(actor);
+      const savedAt = preserveRevision ? readCreateDraftAt(sessionStorage, actor) : null;
+      setSaved(writeCreateDraft(sessionStorage, actor, draft, savedAt ?? Date.now(), { preserveRevision }));
+    } catch { setSaved(false); }
+    if (!remoteOk.current || supersededAccounts.has(actor) || keptHold.current) return undefined;
     const timer = setTimeout(() => {
-      if (actorSnapshot() !== actor) return;
+      if (actorSnapshot() !== actor || supersededAccounts.has(actor) || keptHold.current) return;
       const shared = toSharedDraft(draft);
       void (shared ? pushDraft(shared) : clearRemoteDraft());
     }, REMOTE_SAVE_MS);
     return () => clearTimeout(timer);
   }, [actor, loaded, draft]);
-  return { restoring: loaded !== actor || !actor, status, saved, failed, blocked,
+  return { restoring: loaded !== actor || !actor, choice: choice?.actor === actor ? choice : null,
+    status: status === 'app.create.draftChoice.waiting' ? t(status) : status, saved, failed, blocked,
     retry: () => setRetry(value => value + 1),
     sourceEdited: () => { saveBlocked.current = false; setFailed(false); setBlocked(false); setStatus(''); },
   };

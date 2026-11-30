@@ -444,6 +444,12 @@
     "ratio": 2
   },
   {
+    "id": "bestCut.tapUndo",
+    "english": "Tap Undo to go back.",
+    "translation": "Touchez Annuler pour revenir en arrière.",
+    "ratio": 2
+  },
+  {
     "id": "recovery.home",
     "english": "Go home",
     "translation": "Retour à l’accueil",
@@ -7840,6 +7846,12 @@
     "english": "Tap + to add a clip",
     "translation": "Appuyez sur + pour ajouter un clip",
     "ratio": 1.79
+  },
+  {
+    "id": "tryCreate.useNew",
+    "english": "Use new",
+    "translation": "Utiliser le nouveau",
+    "ratio": 2.71
   },
   {
     "id": "musicAlbums.addTrack",

@@ -270,7 +270,11 @@ test('Suno settlement refunds only authoritative failure; unreadable and old pen
 test('successful Suno audio stores the detected real MIME; copy failures retry then terminate explicitly', async () => {
   const rows = settlementRows(); const calls = [];
   const success = await sweepCrunSunoMusic({ cfg, r2cfg, apiKey: 'key', now: rows.now, select: rows.select, listJobs: rows.listJobs,
-    rpc: async (name, args) => { calls.push([name, args]); return { ok: true }; },
+    rpc: async (name, args) => {
+      calls.push([name, args]);
+      if (name === 'record_music_supplier_tracks') assert.deepEqual(args.p_tracks, []);
+      return { ok: true };
+    },
     read: async () => ({ ok: true, state: 'success', outputUrl: 'https://verified.invalid/song.bin' }), pace: async () => {},
     copy: async (_url, _key, _cfg, options) => {
       assert.equal(options.expectAudio, true);
@@ -288,7 +292,7 @@ test('successful Suno audio stores the detected real MIME; copy failures retry t
       copy: async () => ({ ok: false, error: 'source host not allowed' }) });
     assert.deepEqual(out, { checked: 1, applied: 0, pending: 0, errors: 1 });
   } finally { console.error = quiet; }
-  assert.deepEqual(terminal, ['record_crun_task_status'], 'status is durable while an unverified audio host stays held');
+  assert.deepEqual(terminal, ['record_crun_task_status', 'record_music_supplier_tracks'], 'status is durable while an unverified audio host stays held');
 
   const exhausted = []; console.error = () => {};
   try {
@@ -298,7 +302,7 @@ test('successful Suno audio stores the detected real MIME; copy failures retry t
       copy: async () => ({ ok: false, error: 'source too large' }) });
     assert.equal(out.applied, 1);
   } finally { console.error = quiet; }
-  assert.deepEqual(exhausted, ['record_crun_task_status', 'record_crun_asset_failure']);
+  assert.deepEqual(exhausted, ['record_crun_task_status', 'record_music_supplier_tracks', 'record_crun_asset_failure']);
 
   const unknownAudio = []; console.error = () => {};
   try {
@@ -308,7 +312,7 @@ test('successful Suno audio stores the detected real MIME; copy failures retry t
       copy: async () => ({ ok: false, error: 'source not audio' }) });
     assert.deepEqual(out, { checked: 1, applied: 0, pending: 0, errors: 1 });
   } finally { console.error = quiet; }
-  assert.deepEqual(unknownAudio, ['record_crun_task_status'], 'an unknown audio container requires operator evidence and never auto-refunds');
+  assert.deepEqual(unknownAudio, ['record_crun_task_status', 'record_music_supplier_tracks'], 'an unknown audio container requires operator evidence and never auto-refunds');
 
   const transient = []; console.error = () => {};
   try {
@@ -318,7 +322,7 @@ test('successful Suno audio stores the detected real MIME; copy failures retry t
       copy: async () => ({ ok: false, error: 'fetch source: timeout' }) });
     assert.deepEqual(out, { checked: 1, applied: 0, pending: 0, errors: 1 });
   } finally { console.error = quiet; }
-  assert.deepEqual(transient, ['record_crun_task_status'], 'transient copy failures never auto-refund accepted work');
+  assert.deepEqual(transient, ['record_crun_task_status', 'record_music_supplier_tracks'], 'transient copy failures never auto-refund accepted work');
 });
 
 test('music route chooses wakeup by frozen contract and skips every replay wakeup', () => {
@@ -340,4 +344,53 @@ test('a generic not_sent submit refunds at once and stays retryable: no DEBITED 
   const busy = branch.indexOf("error: 'provider_busy'");
   assert.ok(refund > 0 && busy > refund, 'the refund happens before the retryable 503');
   assert.match(branch.slice(busy, busy + 120), /retryable: true/);
+});
+
+test('Suno records supplier metadata before every copy attempt, including an unsettled retry', async (t) => {
+  const rows = settlementRows(); const calls = [];
+  const tracks = [{ supplier_track_id: 'suno_1', lyrics: 'private lyrics' }, { supplier_track_id: 'suno_2' }];
+  t.mock.method(console, 'error', () => {});
+  for (const retry of [false, true]) {
+    const out = await sweepCrunSunoMusic({ cfg, r2cfg, apiKey: 'key', ...rows, pace: async () => {},
+      read: async () => ({ ok: true, state: 'success', outputUrl: 'https://audio.invalid/1', tracks }),
+      rpc: async (name, args, passedCfg) => {
+        calls.push(name);
+        if (name === 'record_music_supplier_tracks') {
+          assert.deepEqual(args, { p_job_id: uuid(10), p_provider_job_id: 'task-suno', p_tracks: tracks });
+          assert.equal(passedCfg, cfg);
+        }
+        return { ok: true };
+      },
+      copy: async () => { calls.push('copy'); return retry
+        ? { ok: true, r2Key: 'audio', mimeType: 'audio/mpeg', size: 1, sha256: 'a'.repeat(64) }
+        : { ok: false, error: 'temporary' }; },
+    });
+    assert.equal(out.applied, retry ? 1 : 0);
+  }
+  assert.deepEqual(calls, ['record_crun_task_status', 'job_succeeded', 'record_music_supplier_tracks', 'copy',
+    'record_crun_task_status', 'job_succeeded', 'record_music_supplier_tracks', 'copy', 'job_stored']);
+});
+
+test('Suno metadata recorder refusals, exceptions and a missing RPC never block settlement or leak content', async (t) => {
+  const logs = []; t.mock.method(console, 'error', message => logs.push(JSON.parse(message)));
+  for (const failure of ['refused', 'throw', 'missing']) {
+    const calls = [];
+    const out = await sweepCrunSunoMusic({ cfg, r2cfg, apiKey: 'key', ...settlementRows(), pace: async () => {},
+      read: async () => ({ ok: true, state: 'success', outputUrl: 'https://audio.invalid/1', tracks: [{ lyrics: 'SECRET' }] }),
+      rpc: async name => {
+        calls.push(name);
+        if (name === 'record_music_supplier_tracks') {
+          if (failure === 'throw') throw new Error('SECRET');
+          if (failure === 'missing') throw Object.assign(new Error('SECRET missing RPC'), { code: 'PGRST202' });
+          return { ok: false, code: 'SECRET', error: 'SECRET' };
+        }
+        return { ok: true };
+      },
+      copy: async () => ({ ok: true, r2Key: 'audio', mimeType: 'audio/mpeg', size: 1, sha256: 'a'.repeat(64) }),
+    });
+    assert.equal(out.applied, 1);
+    assert.ok(calls.includes('job_stored'));
+  }
+  assert.deepEqual(logs, Array.from({ length: 3 }, () => ({ event: 'crun.suno_tracks_record_alert',
+    job_id: uuid(10), code: 'supplier_tracks_record_failed' })));
 });

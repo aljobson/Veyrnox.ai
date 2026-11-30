@@ -3,6 +3,9 @@ import { getT } from '../../../../lib/i18n/server';
 // Metadata for the Create route — the page itself is a client component,
 // so it cannot export it.
 import { OPEN_GRAPH_BASE } from '../../../seo';
+import { appRuntimeFlag } from '../../../../lib/appRuntime.js';
+import { FirstRunFlagProvider } from '../../_components/FirstRunFlag';
+import { SignedOutCreateGate } from '../../_components/SignedOutCreateGate';
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -17,5 +20,5 @@ export async function generateMetadata() {
 }
 
 export default function Layout({ children }) {
-  return children;
+  return <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}><SignedOutCreateGate>{children}</SignedOutCreateGate></FirstRunFlagProvider>;
 }

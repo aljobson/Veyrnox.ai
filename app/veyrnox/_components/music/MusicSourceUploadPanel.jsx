@@ -43,10 +43,10 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange 
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ promptOnAuth = false } = {}) => {
     if (!enabled) return;
     try {
-      const result = await gatewayFetch('/music/sources', { promptOnAuth: false });
+      const result = await gatewayFetch('/music/sources', { promptOnAuth });
       setSources(Array.isArray(result.sources) ? result.sources : []);
     } catch (reason) {
       setError(reason?.code === 'sources_not_open'
@@ -200,7 +200,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange 
 
   if (!open) return (
     <section className="rounded-2xl border border-dashed border-vx-border-boost bg-vx-base p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-vx text-lg font-black">Bring owned audio</h3><p className="mt-1 text-xs text-vx-fg-muted">Add a private MP3 or WAV with explicit rights evidence.</p></div><button type="button" onClick={() => { setOpen(true); load(); }} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold">Add owned audio</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-vx text-lg font-black">Bring owned audio</h3><p className="mt-1 text-xs text-vx-fg-muted">Add a private MP3 or WAV with explicit rights evidence.</p></div><button type="button" onClick={() => { setOpen(true); load({ promptOnAuth: true }); }} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold">Add owned audio</button></div>
     </section>
   );
 

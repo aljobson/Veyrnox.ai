@@ -51,7 +51,7 @@ export function SavedMusicMixes({ query = '' }) {
     });
   }, [items, query]);
 
-  if (!ready) return <div aria-busy="true" aria-label="Loading saved mixes" className="space-y-3"><div className="vx-shimmer h-28 rounded-2xl bg-vx-panel"/><div className="vx-shimmer h-28 rounded-2xl bg-vx-panel"/></div>;
+  if (!ready) return <div role="status" aria-busy="true" aria-label="Loading saved mixes" className="space-y-3"><div className="vx-shimmer h-28 rounded-2xl bg-vx-panel"/><div className="vx-shimmer h-28 rounded-2xl bg-vx-panel"/></div>;
   if (!items.length) return (
     <div className="rounded-2xl border border-dashed border-vx-border p-10">
       <h2 className="font-vx text-2xl font-black">No saved mixes yet.</h2>

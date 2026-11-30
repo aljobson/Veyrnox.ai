@@ -45,7 +45,7 @@ try {
     // current Music guards so the rest of this full-schema test exercises production.
     const musicGuard = await readFile(new URL('../packages/db/schema/supabase/0490_music_account_deletion_guard.sql', import.meta.url), 'utf8');
     await c.query(musicGuard);
-    const admissionMigration = await readFile(new URL('../packages/db/schema/supabase/0629_music_video_admission.sql', import.meta.url), 'utf8');
+    const admissionMigration = await readFile(new URL('../packages/db/schema/supabase/0634_music_video_admission.sql', import.meta.url), 'utf8');
     const admissionGuard = admissionMigration.match(/CREATE OR REPLACE FUNCTION private\.account_deletion_blockers\(p_user_id UUID,p_auth_id TEXT\)[\s\S]*?REVOKE ALL ON FUNCTION private\.account_deletion_blockers\(UUID,TEXT\) FROM PUBLIC,anon,authenticated,service_role;/)?.[0];
     assert.ok(admissionGuard, 'current account-deletion guard is present');
     await c.query(admissionGuard);
@@ -247,7 +247,7 @@ try {
         'music_collaboration_profiles', 'music_creator_profiles', 'music_download_claims', 'music_download_periods',
         'music_export_attempts', 'music_export_quotes', 'music_generation_candidates', 'music_generation_quotes',
         'music_generation_requests', 'music_lyric_drafts', 'music_playlist_mutations', 'music_playlists', 'music_albums', 'music_album_items',
-        'music_prompt_specs', 'music_publication_attestations', 'music_publications', 'music_replace_take_commits',
+        'music_supplier_tracks', 'music_prompt_specs', 'music_publication_attestations', 'music_publications', 'music_replace_take_commits',
         'music_reuse_draft_receipts', 'music_rights_attestations', 'music_share_links', 'music_song_feedback',
         'music_song_versions', 'music_songs', 'music_source_assets', 'music_stem_quotes', 'music_stem_requests',
         'music_target_stem_assets', 'music_target_stem_quotes', 'music_target_stem_requests', 'music_track_add_quotes',

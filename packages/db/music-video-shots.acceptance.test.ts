@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 
 const url = process.env.MUSIC_VIDEO_TEST_DATABASE_URL;
 const local = (() => { try { return !!url && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(new URL(url).hostname); } catch { return false; } })();
-describe('music video shot dispatch (0630)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_URL must be localhost' }, () => {
+describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_URL must be localhost' }, () => {
   let pool: any, c: any;
   const one = async (sql: string, args: unknown[] = [], db = c) => (await db.query(sql, args)).rows[0];
   const rpc = async (name: string, args: unknown[] = [], db = c) =>
@@ -64,7 +64,7 @@ describe('music video shot dispatch (0630)', { skip: !local && 'MUSIC_VIDEO_TEST
     const pg = (await import('pg')).default;
     pool = new pg.Pool({ connectionString: url, max: 3, options: '-c statement_timeout=15000 -c lock_timeout=10000' });
     c = await pool.connect();
-    const sql = await readFile(new URL('./schema/supabase/0630_music_video_shots.sql', import.meta.url), 'utf8');
+    const sql = await readFile(new URL('./schema/supabase/0635_music_video_shots.sql', import.meta.url), 'utf8');
     await c.query(sql); await c.query(sql);
   });
   beforeEach(async () => {

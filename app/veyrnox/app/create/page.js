@@ -83,6 +83,7 @@ import { generateHintKey, HINT_CODES } from '../../_lib/generateHint';
 import { ParticleButton } from '@/components/ParticleButton';
 import { jobStateUi, SLOW_MODEL_WAIT } from '../../_lib/studioStates';
 import { useCreateJourney } from '../../_lib/useCreateJourney';
+import DraftChoiceDialog from '../../_components/DraftChoiceDialog';
 import useCreateDraftRecovery from '../../_lib/useCreateDraftRecovery';
 import { getJourney, trackJourneyJob } from '../../_lib/veyJourneyStore';
 import { outputDurationLabel, mediaGenerationSources } from '../../_lib/chatMedia';
@@ -916,6 +917,7 @@ function CreateStudio() {
       {openingTemplate && <TemplateOpening name={openingTemplate.name} />}
       <AppNav balance={balance} active="create" />
 
+      <DraftChoiceDialog choice={draftRecovery.choice} />
       <Main inert={draftRecovery.restoring} aria-busy={draftRecovery.restoring} className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-6 pb-16 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_auto_1fr] gap-6">
         {/* ============ CANVAS ============ */}
         <div className="lg:col-start-1 lg:row-start-1">
