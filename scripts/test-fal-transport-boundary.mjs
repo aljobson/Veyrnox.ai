@@ -68,7 +68,7 @@ try {
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
     user = (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id;
     await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,active,free_allowance_per_day,free_allowance_daily_budget)
-        VALUES($1,'Transport fixture','fal','fal-ai/flux-2-pro','text-to-image',2,0.03,'per_generation',true,2,2)`, [model]);
+        VALUES($1,'Transport fixture','fal','fal-ai/flux-2-pro','text-to-image',10,0.03,'per_generation',true,2,2)`, [model]);
     await q('UPDATE public.fal_capacity_policy SET enabled=true,provider_account=$1,model_id=$2', ['local-transport-fixture', model]);
     await q('UPDATE public.fal_admission_control SET paused=false');
     for (const fault of ['lost_reply', 'lost_body', 'stalled_reply', 'lost_reply_and_evidence_ack']) {
@@ -81,7 +81,7 @@ try {
                     [user, randomUUID(), model, { prompt: 'private transport fixture' }, 'fal-ai/flux-2-pro', free])).r;
                 assert.equal(admission.ok, true); assert.equal(admission.free, free);
                 const admitted = await tally();
-                assert.equal(admitted.balance, before.balance - (free ? 0 : 2));
+                assert.equal(admitted.balance, before.balance - (free ? 0 : 10));
                 assert.equal(admitted.ledger, before.ledger + (free ? 0 : 1));
                 assert.equal(admitted.claims, before.claims + (free ? 1 : 0));
                 const rpc = async (name, args) => {

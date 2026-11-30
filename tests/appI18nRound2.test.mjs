@@ -39,7 +39,7 @@ test('English rendered text stays on the approved baseline outside intentional O
       'Add a video, sound or title to start. Up to 60 seconds, 10 video clips and 10 sounds.',
       messages['app.editor.simple.empty'] + messages['app.editor.simple.addMedia'],
     ) : baseline[index].text;
-    assert.equal(text, expected, `${scenario.area}/${scenario.name}`);
+    assert.equal(text, expected.replace('Want prompt feedback? Studio skills cost 2 Credits a reply:', 'Review the price before each reply. Generation is charged separately. Get help with'), `${scenario.area}/${scenario.name}`);
   }
 });
 
@@ -67,8 +67,9 @@ test('round 2 policy numbers survive translations and remain the original Englis
   for (const { code } of LOCALES) {
     const messages = await appMessagesFor(code);
     for (const [key, english] of Object.entries(baseline)) {
-      assert.equal(en[key], english, key);
-      assert.deepEqual((messages[key].match(/\d+(?:[.,]\d+)*/g) || []).sort(), (english.match(/\d+(?:[.,]\d+)*/g) || []).sort(), `${code} ${key}`);
+      const expected = key === 'app.create.feedbackIntro' ? 'Review the price before each reply. Generation is charged separately. Get help with' : english;
+      assert.equal(en[key], expected, key);
+      assert.deepEqual((messages[key].match(/\d+(?:[.,]\d+)*/g) || []).sort(), (expected.match(/\d+(?:[.,]\d+)*/g) || []).sort(), `${code} ${key}`);
     }
   }
 });

@@ -7,7 +7,8 @@ import { checkSources, currentSources, assertCurrentSources, hashText, STALE_MES
 import { candidates } from '../scripts/audit-public-i18n.mjs';
 import { fixture } from './helpers/publicSiteRender.mjs';
 
-const forms = { en: '2,000', de: '2.000', pt: '2.000', es: '2000', fr: '2\u202f000', ru: '2\u00a0000', ar: '2\u066c000', zh: '2,000', ja: '2,000', ko: '2,000', hi: '2,000' };
+// ADR-0386: the referral reward cap is 13,400 credits a month.
+const forms = { en: '13,400', de: '13.400', pt: '13.400', es: '13.400', fr: '13 400', ru: '13 400', ar: '13٬400', zh: '13,400', ja: '13,400', ko: '13,400', hi: '13,400' };
 
 test('all legal documents, binding and chrome contain only the reviewed grouped number', async () => {
   for (const [code, form] of Object.entries(forms)) {
@@ -20,7 +21,7 @@ test('all legal documents, binding and chrome contain only the reviewed grouped 
         if (['de', 'es', 'fr', 'pt', 'ru'].includes(code)) assert.ok(!value.includes('2,000'), `${code}/${area}/${key}`);
       }
     }
-    assert.deepEqual(found, code === 'es' ? [] : [['terms', 'b014', form]], code);
+    assert.deepEqual(found, [['terms', 'b014', form]], code);
     assert.ok((await legalDocument(code, 'terms')).messages.b014.includes(form), code);
   }
 });

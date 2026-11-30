@@ -51,7 +51,7 @@ test('numbers and units that are policy survive translation', () => {
     const m = messagesFor(l.code);
     assert.match(m['home.faq.8.a'], /429/, l.code);
     assert.match(m['home.faq.8.a'], /Retry-After/, l.code);
-    assert.match(m['home.faq.3.a'], /10/, l.code);
+    assert.match(m['home.faq.3.a'], /50/, l.code);
     assert.match(m['home.faq.9.a'], /90/, l.code);
   }
 });

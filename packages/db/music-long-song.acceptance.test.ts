@@ -31,7 +31,7 @@ describe('music long-song pricing and ceiling (0563, 0567)', { skip: !DATABASE_U
     // inside this rolled-back fixture so the historical contract stays coherent.
     await client.query('ALTER TABLE public.music_generation_quotes DISABLE TRIGGER music_quote_aaa_single_generation');
     const updated = await client.query(`UPDATE public.model_catalog
-      SET active=true, gated_flag=false, credits_5s=3
+      SET active=true, gated_flag=false, credits_5s=12
       WHERE id='ace-step-1.5' RETURNING provider, provider_endpoint, modality`);
     assert.equal(updated.rowCount, 1);
     assert.deepEqual(updated.rows[0], {
@@ -120,37 +120,37 @@ describe('music long-song pricing and ceiling (0563, 0567)', { skip: !DATABASE_U
     }
   });
 
-  it('60 seconds retains the pre-migration JSON shape and values, with two 3-Credit debits', async () => {
+  it('60 seconds retains the pre-migration JSON shape and values, with two 12-Credit debits', async () => {
     const owner = await user();
     // The previous duration wrapper returned this unchanged seven-arg result plus duration_seconds.
     const base = (await one('SELECT public.music_create_quote($1,$2,$3,$4,NULL::integer,NULL::integer,NULL::text) AS r',
       [owner.authId, 'warm harbour piano', 'Harbour', 'ace-step-1.5'])).r;
     assert.equal(base.ok, true);
     const q = await quote(owner.authId, 60);
-    await assertPrice(q, 60, 3);
+    await assertPrice(q, 60, 12);
     const expected = { ...base, duration_seconds: 60 };
     assert.deepEqual(Object.keys(q).sort(), Object.keys(expected).sort());
     // IDs necessarily differ; expires_at is identical because both calls share one transaction.
     assert.deepEqual({ ...q, quote_id: base.quote_id }, expected);
     const made = await submit(owner.authId, q.quote_id);
-    await assertPair(made, 3, 60);
+    await assertPair(made, 12, 60);
     assert.equal(made.balance_after, q.balance_after);
   });
 
   it('quotes every 60-second block boundary from the catalog unit', async () => {
     const owner = await user();
-    for (const [duration, unit] of [[10, 3], [59, 3], [60, 3], [61, 6], [120, 6], [121, 9], [135, 9]]) {
+    for (const [duration, unit] of [[10, 12], [59, 12], [60, 12], [61, 24], [120, 24], [121, 36], [135, 36]]) {
       await assertPrice(await quote(owner.authId, duration), duration, unit);
     }
   });
 
-  it('135 seconds debits 9 twice and replaying the pair key adds no debit or dispatch', async () => {
+  it('135 seconds debits 36 twice and replaying the pair key adds no debit or dispatch', async () => {
     const owner = await user();
     const q = await quote(owner.authId, 135);
-    await assertPrice(q, 135, 9);
+    await assertPrice(q, 135, 36);
     const key = `long.${randomUUID()}`;
     const made = await submit(owner.authId, q.quote_id, key);
-    await assertPair(made, 9, 135);
+    await assertPair(made, 36, 135);
     assert.equal(made.balance_after, q.balance_after);
     const beforeCounts = await counts(owner.id);
     const replay = await submit(owner.authId, q.quote_id, key);
@@ -159,7 +159,7 @@ describe('music long-song pricing and ceiling (0563, 0567)', { skip: !DATABASE_U
     assert.deepEqual(replay.job_ids, made.job_ids);
     assert.equal(replay.balance_after, made.balance_after);
     assert.deepEqual(await counts(owner.id), beforeCounts);
-    await assertPair(replay, 9, 135);
+    await assertPair(replay, 36, 135);
   });
 
   it('invalid durations create no prompt, quote, job or debit', async () => {
@@ -207,7 +207,7 @@ describe('music long-song pricing and ceiling (0563, 0567)', { skip: !DATABASE_U
     for (const instrumental of [false, true]) {
       const q = (await one('SELECT public.music_create_custom_quote($1,$2,$3,$4,135) AS r',
         [owner.authId, saved.draft.revision, instrumental, !instrumental])).r;
-      await assertPrice(q, 135, 9);
+      await assertPrice(q, 135, 36);
       assert.equal(q.mode, 'custom');
       assert.equal(q.instrumental, instrumental);
       assert.equal(q.draft_revision, saved.draft.revision);
@@ -221,11 +221,11 @@ describe('music long-song pricing and ceiling (0563, 0567)', { skip: !DATABASE_U
     }
   });
 
-  it('the webhook refund RPC returns the long take’s recorded 9 Credits exactly once', async () => {
+  it('the webhook refund RPC returns the long take’s recorded 36 Credits exactly once', async () => {
     const owner = await user();
     const q = await quote(owner.authId, 135);
     const made = await submit(owner.authId, q.quote_id);
-    await assertPair(made, 9, 135);
+    await assertPair(made, 36, 135);
     const job = await one('SELECT id,user_id,credits FROM public.jobs WHERE id=$1', [made.job_ids[0]]);
     // lib/falWebhookHandler.js passes these same persisted fields to ledger_refund.
     const refund = async () => (await one("SELECT public.ledger_refund($1,$2,$3,'refund:provider_failed') AS r",
@@ -233,13 +233,13 @@ describe('music long-song pricing and ceiling (0563, 0567)', { skip: !DATABASE_U
     const first = await refund();
     assert.equal(first.ok, true);
     assert.equal(first.idempotent, false);
-    assert.equal(first.balance_after, made.balance_after + 9);
+    assert.equal(first.balance_after, made.balance_after + 36);
     const replay = await refund();
     assert.equal(replay.ok, true);
     assert.equal(replay.idempotent, true);
     assert.equal(replay.balance_after, first.balance_after);
     assert.deepEqual(await rows("SELECT job_id,delta FROM public.ledger_entries WHERE job_id=ANY($1::uuid[]) AND reason LIKE 'refund:%'", [made.job_ids]),
-      [{ job_id: job.id, delta: 9 }]);
+      [{ job_id: job.id, delta: 36 }]);
   });
 
   it('ace-step and ace-step-loop keep flat catalog prices and the 60-second ceiling', async () => {

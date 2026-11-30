@@ -1,7 +1,7 @@
 import { ApiError, type ApiClient } from './api';
 import type { JobRead } from './chatStop';
 import { createSseParser } from './sse';
-import { longTextExtra } from './chatLongText';
+import { isLongText, longTextExtra } from './chatLongText';
 export { isLongText, longTextState } from './chatLongText';
 
 export interface ChatModel {
@@ -57,6 +57,22 @@ export function replyPrice(model: ChatModel, options: ReplyOptions, imageCount =
     const images = imageCount > 0 ? (imagesExtra(model) ?? 0) : 0;
     // A message over the standard length adds the model's long-message extra once (lib/chatTurn.js).
     return model.credits_per_reply + (o.thinking ? (thinkingExtra(model) ?? 0) : 0) + (o.web ? (webExtra(model) ?? 0) : 0) + images + longTextExtra(model, text);
+}
+
+/** The most a send may charge: nothing while it is shown as free (no paid option, picture or long text), otherwise
+ *  the price of the text actually being sent. */
+export function sendCeiling(model: ChatModel, options: ReplyOptions, imageCount: number, text: string, hasFree: boolean, chosenImages: number): number {
+    const free = hasFree && !options.thinking && !options.web && chosenImages === 0 && !isLongText(text);
+    return free ? 0 : replyPrice(model, options, imageCount, text);
+}
+
+/** A refused price means the listed prices are stale: read them again so the next try shows and sends the new figure. */
+export async function relistOnPriceChange<M extends { id: string }>(api: { listModels: () => Promise<readonly M[]> }, code: string,
+    modelId: string, setAll: (models: M[]) => void, setOne: (model: M | null) => void): Promise<string> {
+    if (code !== 'price_changed') return code;
+    const listed = await api.listModels().catch(() => null);
+    if (listed) { setAll([...listed]); setOne(listed.find(m => m.id === modelId) ?? null); }
+    return code;
 }
 
 export const optionsKey = (o: ReplyOptions): string => `${o.thinking ? 't' : ''}${o.web ? 'w' : ''}`;
@@ -168,6 +184,7 @@ export const chatApi = (api: ApiClient) => ({
         signal?: AbortSignal,
         options: ReplyOptions = NO_OPTIONS,
         attachments: readonly ({ source_key: string } | { source_asset: string })[] = [],
+        maxChargeCredits?: number,
     ): Promise<{ readonly replay: boolean; readonly job: string | null }> {
         const res = await api.stream(`/api/v1/chat/threads/${encodeURIComponent(threadId)}/messages`, {
             method: 'POST',
@@ -175,6 +192,7 @@ export const chatApi = (api: ApiClient) => ({
             body: JSON.stringify({
                 text,
                 idempotency_key: idempotencyKey,
+                ...(maxChargeCredits !== undefined ? { max_charge_credits: maxChargeCredits } : {}),
                 options: { thinking: options.thinking, web: options.web },
                 // Present only when there are images, so a text turn keeps the shape it always had.
                 ...(attachments.length ? { attachments } : {}),

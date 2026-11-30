@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "Le prix a changé. Vérifiez le nouveau prix puis renvoyez votre demande. Aucun crédit utilisé.",
   "create.firstRun.makeTitle": "Que voulez-vous créer ?",
   "explore.templateTotalWithCrun": "{previews} modèles",
   "templates.kind.crun": "Modèles",
@@ -3145,7 +3146,7 @@ export default {
   "helpGuides.content.credits.l2": "Politique de remboursement",
   "helpGuides.content.credits.s1.body": "Images, vidéo, audio et voix dépensent les mêmes crédits. Chaque modèle affiche son prix avant que vous ne génériez.",
   "helpGuides.content.credits.s1.title": "Un seul solde pour tout",
-  "helpGuides.content.credits.s2.body": "Les 10 crédits gratuits d’inscription sont dépensés en premier et expirent 90 jours après leur attribution s’ils ne sont pas utilisés.",
+  "helpGuides.content.credits.s2.body": "Les 50 crédits gratuits d’inscription sont dépensés en premier et expirent 90 jours après leur attribution s’ils ne sont pas utilisés.",
   "helpGuides.content.credits.s2.title": "Crédits gratuits",
   "helpGuides.content.credits.s3.body": "Les packs de crédits s’achètent sur la page Credits via Stripe. Les crédits achetés n’expirent jamais.",
   "helpGuides.content.credits.s3.title": "Acheter des crédits",
@@ -3157,7 +3158,7 @@ export default {
   "helpGuides.content.credits.title": "Comment fonctionnent les crédits et les remboursements",
   "helpGuides.content.first-generation.l1": "Ouvrir le studio",
   "helpGuides.content.first-generation.l2": "Voir tous les prix",
-  "helpGuides.content.first-generation.s1.body": "Allez dans Créer. Connectez-vous ou créez d’abord un compte ; les nouveaux comptes reçoivent 10 crédits gratuits une fois l’adresse e-mail confirmée.",
+  "helpGuides.content.first-generation.s1.body": "Allez dans Créer. Connectez-vous ou créez d’abord un compte ; les nouveaux comptes reçoivent 50 crédits gratuits une fois l’adresse e-mail confirmée.",
   "helpGuides.content.first-generation.s1.title": "Ouvrir le studio",
   "helpGuides.content.first-generation.s2.body": "La liste à droite affiche chaque modèle avec son prix en crédits. Les modèles d’image, de vidéo et d’audio puisent tous dans le même solde.",
   "helpGuides.content.first-generation.s2.title": "Choisissez un modèle",

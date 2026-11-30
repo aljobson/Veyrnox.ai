@@ -19,7 +19,7 @@ async function user() {
 }
 async function model(modality, endpoint='wins:unknown', provider='fal') {
     const id=`wins-${randomUUID()}`;
-    await q('INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit) VALUES($1,$1,$2,$3,$4,1,0.01)',[id,provider,endpoint,modality]);
+    await q('INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit) VALUES($1,$1,$2,$3,$4,4,0.01)',[id,provider,endpoint,modality]);
     return id;
 }
 async function job(u, modelId, { inputs={}, state='STORED', created, provider='fal' }={}) {

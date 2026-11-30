@@ -1,6 +1,7 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "chat.priceChanged": "कीमत बदल गई है। नई कीमत देखें और फिर भेजें। कोई क्रेडिट खर्च नहीं हुआ।",
   "create.firstRun.makeTitle": "आप क्या बनाना चाहते हैं?",
   "explore.templateTotalWithCrun": "{previews} टेम्पलेट",
   "templates.kind.crun": "टेम्पलेट",
@@ -3085,7 +3086,7 @@ export default {
   "helpGuides.content.credits.l2": "रिफंड नीति",
   "helpGuides.content.credits.s1.body": "इमेज, वीडियो, ऑडियो और स्पीच, सब एक ही क्रेडिट खर्च करते हैं। जनरेट करने से पहले हर मॉडल अपनी कीमत दिखाता है।",
   "helpGuides.content.credits.s1.title": "सबके लिए एक बैलेंस",
-  "helpGuides.content.credits.s2.body": "साइन-अप के 10 क्रेडिट पहले खर्च होते हैं, और इस्तेमाल न हों तो मिलने के 90 दिन बाद खत्म हो जाते हैं।",
+  "helpGuides.content.credits.s2.body": "साइन-अप के 50 क्रेडिट पहले खर्च होते हैं, और इस्तेमाल न हों तो मिलने के 90 दिन बाद खत्म हो जाते हैं।",
   "helpGuides.content.credits.s2.title": "मुफ़्त क्रेडिट",
   "helpGuides.content.credits.s3.body": "क्रेडिट पैक Credits पेज पर Stripe के ज़रिए खरीदे जाते हैं। खरीदे गए क्रेडिट कभी खत्म नहीं होते।",
   "helpGuides.content.credits.s3.title": "क्रेडिट खरीदना",
@@ -3097,7 +3098,7 @@ export default {
   "helpGuides.content.credits.title": "क्रेडिट और रिफंड कैसे काम करते हैं",
   "helpGuides.content.first-generation.l1": "Studio खोलें",
   "helpGuides.content.first-generation.l2": "सारी कीमतें देखें",
-  "helpGuides.content.first-generation.s1.body": "बनाएँ पर जाएँ। पहले साइन इन करें या अकाउंट बनाएँ; ईमेल कन्फ़र्म होने पर नए अकाउंट को एक बार 10 मुफ़्त क्रेडिट मिलते हैं।",
+  "helpGuides.content.first-generation.s1.body": "बनाएँ पर जाएँ। पहले साइन इन करें या अकाउंट बनाएँ; ईमेल कन्फ़र्म होने पर नए अकाउंट को एक बार 50 मुफ़्त क्रेडिट मिलते हैं।",
   "helpGuides.content.first-generation.s1.title": "Studio खोलें",
   "helpGuides.content.first-generation.s2.body": "दाईं ओर की सूची में हर मॉडल अपनी क्रेडिट कीमत के साथ दिखता है। इमेज, वीडियो और ऑडियो मॉडल सब एक ही बैलेंस से खर्च होते हैं।",
   "helpGuides.content.first-generation.s2.title": "मॉडल चुनें",

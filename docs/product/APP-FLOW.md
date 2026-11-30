@@ -21,7 +21,7 @@ written 2026-10-02 at `2da81dc`). Flag and route statements amended 2026-10-16 a
 | 5. Distribute | scheduling posts — **on in production** (`PUBLISH_ENABLED`; four networks released) | `/app/publish` |
 | 6. Manage | security, data, referrals | `/app/account` |
 | (7. Watch / publish series) | Cinema viewer or creator — creator onboarding, publishing, viewing and the free ceiling **on in production**; paid unlocks and the Pass **off** | `/social-cinema/*` |
-| (8. Video agent) | brief → plan → approve — **on in production**, 165 Credits | `/app/video-agent` |
+| (8. Video agent) | brief → plan → approve — **on in production**, 841 Credits | `/app/video-agent` |
 
 ## 2. Route map
 
@@ -95,7 +95,7 @@ modal ─┬─ Continue with Google / Apple ─► Supabase authorize (PKCE)
        │      ─► /auth/callback ─► code exchange ─► /  (signed in)
        ├─ email + password + Turnstile ─► signed in
        ├─ sign up + Turnstile ─► "Check your email" ─► confirm link
-       │      ─► 10 Free Credits granted ─► sign in
+       │      ─► 50 Free Credits granted ─► sign in
        ├─ magic link + Turnstile ─► "Check your email" ─► link ─► signed in
        └─ passkey + Turnstile ─► signed in
 ```
