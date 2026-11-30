@@ -26,7 +26,7 @@ const reportFlags = { scheduledReportsEnabled: process.env.MOCK_REPORT_FLAGS !==
 const reportRole = process.env.MOCK_REPORT_ROLE || 'owner';
 const MUSIC_DRAFT_ID = '4ca1c8a9-d2fd-4590-a799-0801fbe288c1';
 const MUSIC_ENTITLEMENTS = Object.freeze({
-    available: true, mode: 'custom', output_count: 2, concurrency_limit: 4,
+    available: true, mode: 'custom', output_count: 1, concurrency_limit: 4,
     balance: 240, free_credits: 0, free_expires_at: null,
     models: [{
         id: 'ace-step-1.5', name: 'Veyrnox Music', provider_contract: 'crun-suno-v1',
@@ -45,7 +45,7 @@ const MUSIC_ENTITLEMENTS = Object.freeze({
             style_weight: { min: 0, max: 1 }, weirdness: { min: 0, max: 1 },
         },
         counters: { prompt: { max: 500 }, title: { max: 80 }, lyrics: { max: 5000 }, styles: { max: 1000 }, exclude_styles: { max: 1000 } },
-        credits_per_candidate: 4, total_credits: 8, instrumental_only: false, requires_paid_plan: false, available: true,
+        credits_per_candidate: 4, total_credits: 4, instrumental_only: false, requires_paid_plan: false, available: true,
     }],
     custom_drafts: { available: true, autosave: true, generation_supported: true, lyrics_max: 5000, styles_max: 1000, title_max: 80, provider_contract: 'crun-suno-v1' },
     features: { albums: false, inspiration: false, studioChat: false, dailyChallenge: false, persistentQueue: false },
@@ -69,6 +69,7 @@ const MUSIC_SONG_DETAILS = new Map(MUSIC_SONGS.map((song) => {
 }));
 const state = {
     musicLibraryFixture: 'default',
+    musicQuotes: new Map(),
     musicGenerations: new Map(),
     reports: ['manual', 'weekly', 'weekly'].map((cadence, i) => ({
         id: `ab000000-0000-4000-8000-00000000000${i + 1}`, brand_id: 'b1',
@@ -280,21 +281,37 @@ createServer(async (req, res) => {
     }
     if (path === '/api/v1/music/generation-quotes' && req.method === 'POST') {
         if (Object.keys(body).length === 1 && body.model_id === 'ace-step-loop') return send(res, 400, { error: 'prompt_required' });
-        const credits = 3;
-        return send(res, 201, { quote_id: randomUUID(), total_credits: credits, balance: state.balance,
-            balance_after: state.balance - credits, affordable: state.balance >= credits,
-            expires_at: new Date(Date.now() + 10 * 60_000).toISOString() });
+        // One create is one track at one catalog unit (ADR-0379).
+        const model = MUSIC_ENTITLEMENTS.models[0], credits = model.credits_per_candidate, quote_id = randomUUID();
+        state.musicQuotes.set(quote_id, { credits, prompt: String(body.prompt || ''), title: String(body.title || '') || null });
+        return send(res, 201, { quote_id, mode: body.mode === 'custom' ? 'custom' : 'simple', model_id: model.id,
+            provider_contract: model.provider_contract, output_count: 1, credits_per_candidate: credits, total_credits: credits,
+            balance: state.balance, balance_after: state.balance - credits, affordable: state.balance >= credits,
+            expires_at: new Date(Date.now() + 10 * 60_000).toISOString(), policy_version: MUSIC_ENTITLEMENTS.policy.version });
     }
+    // The finished track plays the library fixture's audio, so its job and asset path must match that song.
     if (path === '/api/v1/music/generations' && req.method === 'POST') {
-        const generation_id = randomUUID();
-        state.musicGenerations.set(generation_id, { created: Date.now() });
-        return send(res, 202, { generation_id, state: 'queued' });
+        const key = String(body.idempotency_key || '');
+        const replay = [...state.musicGenerations.entries()].find(([, g]) => g.key === key);
+        const quote = state.musicQuotes.get(body.quote_id);
+        if (!replay && !quote) return send(res, 404, { error: 'not_found' });
+        if (!replay && state.balance < quote.credits) return send(res, 402, { error: 'insufficient_balance' });
+        const [generation_id, made] = replay ?? [randomUUID(), { ...quote, key, created_at: new Date().toISOString() }];
+        if (!replay) {
+            state.balance -= quote.credits;
+            state.musicQuotes.delete(body.quote_id);
+            state.musicGenerations.set(generation_id, made);
+        }
+        return send(res, replay ? 200 : 202, { generation_id, state: 'queued', balance_after: state.balance,
+            candidates: [{ ordinal: 1, label: 'Track', job_id: MUSIC_SONGS[0].job_id, state: 'queued' }], ...(replay ? { idempotent: true } : {}) });
     }
     if ((m = path.match(/^\/api\/v1\/music\/generations\/([0-9a-f-]+)$/i)) && req.method === 'GET') {
-        if (!state.musicGenerations.has(m[1])) return send(res, 404, { error: 'not_found' });
-        return send(res, 200, { state: 'succeeded', candidates: [{ ordinal: 1, state: 'succeeded',
-            song_id: '66666666-6666-4666-8666-666666666661', version_id: '55555555-5555-4555-8555-555555555551',
-            job_id: '77777777-7777-4777-8777-777777777771', title: 'Midnight Keys' }] });
+        const made = state.musicGenerations.get(m[1]), song = MUSIC_SONGS[0];
+        if (!made) return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { id: m[1], state: 'succeeded', model_id: MUSIC_ENTITLEMENTS.models[0].id, prompt: made.prompt,
+            title: made.title, total_credits: made.credits, created_at: made.created_at,
+            candidates: [{ ordinal: 1, label: 'Track', state: 'ready', job_id: song.job_id, song_id: song.id,
+                version_id: song.version_id, error_code: null, credits: made.credits, audio_url: `/api/v1/jobs/${song.job_id}/asset` }] });
     }
     if (path === '/api/cinema/titles') {
         const limit = Number(url.searchParams.get('limit') || 24), beforeId = url.searchParams.get('before_id');
@@ -866,7 +883,7 @@ createServer(async (req, res) => {
     }
     if (path === '/api/v1/chat/models') return send(res, 200, { models: CHAT_MODELS });
     // Development-only native Music contract. It never quotes, spends credits or calls a provider.
-    if (path === '/api/v1/music/entitlements' && req.method === 'GET') return send(res, 200, MUSIC_ENTITLEMENTS);
+    if (path === '/api/v1/music/entitlements' && req.method === 'GET') return send(res, 200, { ...MUSIC_ENTITLEMENTS, balance: state.balance });
     if (path === '/api/v1/music/drafts/custom' && req.method === 'GET') {
         return send(res, 200, { provider_contract: 'crun-suno-v1', draft: state.musicDraft });
     }
