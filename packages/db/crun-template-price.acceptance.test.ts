@@ -1,4 +1,4 @@
-// 0631 (ADR-0382): the debit for a CRUN-supplied template is CRUN credits x 2 rounded up, and nothing else commits.
+// 0631 (ADR-0383): the debit for a CRUN-supplied template is CRUN credits x 2 rounded up, and nothing else commits.
 // Needs a fully replayed database (scripts/replay-migrations.mjs).
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';

@@ -548,7 +548,7 @@ export async function POST(req) {
     }
 
     // A swap names its price only as max_charge_credits: honour it while the ceiling feature is off, so a quote made
-    // before a catalog price change is refused instead of charged (ADR-0382). Replays returned earlier.
+    // before a catalog price change is refused instead of charged (ADR-0383). Replays returned earlier.
     if (templateSwap && maxCharge === undefined && requestedMaxCharge !== undefined && quotedCredits > requestedMaxCharge) {
         return NextResponse.json({ error: 'price_changed', expected_credits: quotedCredits, max_charge_credits: requestedMaxCharge }, { status: 409 });
     }

@@ -1,4 +1,4 @@
--- 0631 — CRUN-supplied templates are priced at the CRUN credit cost x 2, rounded up (ADR-0382, owner 2026-11-30).
+-- 0631 — CRUN-supplied templates are priced at the CRUN credit cost x 2, rounded up (ADR-0383, owner 2026-11-30).
 --
 -- Catalogue effects (Kling, Seedance, Vidu): the multiplier lives in model_catalog.template_credit_markup on the three
 -- private template rows. The Worker reads it to quote; private.provider_spend_model_cost re-derives the charge from it

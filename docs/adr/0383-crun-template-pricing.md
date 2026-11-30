@@ -1,4 +1,4 @@
-# ADR-0382: CRUN-supplied templates are priced at CRUN credits x 2
+# ADR-0383: CRUN-supplied templates are priced at CRUN credits x 2
 
 Status: Accepted 2026-11-30 (owner). Takes effect when migration 0631 is applied.
 

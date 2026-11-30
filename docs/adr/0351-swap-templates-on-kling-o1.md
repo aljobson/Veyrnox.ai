@@ -696,4 +696,4 @@ END $$;
 
 ## Amendment 24 (2026-11-30): a swap is 270 credits
 
-Owner decision, ADR-0382: CRUN's 135 credits at 1080p x 2. Migration 0631 sets the offer row and both private rows to 270 (was 47). The 47-credit figures above are history. A swap request whose `max_charge_credits` is below the current price is refused with `price_changed`, even while `MAX_CHARGE_ENABLED` is off.
+Owner decision, ADR-0383: CRUN's 135 credits at 1080p x 2. Migration 0631 sets the offer row and both private rows to 270 (was 47). The 47-credit figures above are history. A swap request whose `max_charge_credits` is below the current price is refused with `price_changed`, even while `MAX_CHARGE_ENABLED` is off.
