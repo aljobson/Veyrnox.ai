@@ -1,4 +1,6 @@
 export default {
+"bestCut.tapUndo": "Tap Undo to go back.",
+"bestCut.alreadyClean": "Your recording was already clean, so nothing needed to be cut.",
 "bestCut.uploadBudget": "Temporary uploads share a 200 MB account allowance. Library clips do not use this allowance.",
 "bestCut.dropped": "Dropped {n} clips without speech; no charge for those clips.",
     "bestCut.title": "Build a Smart Cut",

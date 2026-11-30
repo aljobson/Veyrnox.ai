@@ -1,4 +1,6 @@
 export default {
+    'deleteCreation.usedInEdits': 'Used in {value1} of your edits. They will lose this footage.',
+    'deleteCreation.editsMayLoseFootage': 'Any edit that uses this creation will lose that footage.',
     "deleteCreation.deletethiscreation": "Delete this creation?",
     "deleteCreation.thispermanentlyerasesthefileandthe": "This permanently erases the file and the prompt. Your credits are not refunded, and it stays counted in your history. This cannot be undone.",
     "deleteCreation.couldnotdeleteitNothingwaschanged": "Could not delete it. Nothing was changed. Try again.",

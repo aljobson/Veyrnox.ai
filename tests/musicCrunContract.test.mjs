@@ -8,8 +8,91 @@ import {
 } from '../lib/musicCrunContract.js';
 import { musicEntitlementProjection, readMusicJson } from '../lib/musicBackend.js';
 import { readFreshMusicCatalog } from '../lib/publicCatalog.js';
+import { POST as createMusicQuote } from '../app/api/v1/music/generation-quotes/route.js';
 
 const DRAFT_ID = '92ed2d0d-8276-4fbb-9c4f-39f401a3158b';
+
+const SIMPLE_DURATION_CASES = [
+  ['omitted mode', {}, 'simple'],
+  ['explicit simple mode', { mode: 'simple' }, 'simple'],
+  ['variety', { mode: 'simple', variety: 25 }, 'custom'],
+  ['blank exclude styles', { mode: 'simple', exclude_styles: '' }, 'custom'],
+  ['null controls', { mode: 'simple', variety: null, style_influence: null,
+    exclude_styles: null, weirdness: null }, 'custom'],
+  ['null duration with advanced control', { mode: 'simple', duration_seconds: null, variety: null }, 'custom'],
+  ['web and phone request shape', { mode: 'simple', provider_contract: MUSIC_CRUN_CONTRACT,
+    instrumental: true, suno_model: 'v6' }, 'simple'],
+];
+
+test('simple quotes preserve the complete parsed result and SQL duration sentinel', () => {
+  for (const [label, fields, providerMode] of SIMPLE_DURATION_CASES) {
+    assert.deepEqual(parseCrunMusicQuote({ prompt: 'Harbour lights', model_id: 'ace-step-1.5', ...fields }), {
+      ok: true, prompt: 'Harbour lights', title: null, mode: 'simple', providerMode,
+      modelId: 'ace-step-1.5', instrumental: true, providerContract: MUSIC_CRUN_CONTRACT,
+      sunoModel: 'v6', vocalGender: 'auto', variety: fields.variety ?? null,
+      styleInfluence: null, weirdness: null, excludeStyles: null, durationSeconds: 60,
+      varietyBucket: fields.variety === 25 ? 1 : null, styleWeight: null,
+      bpm: null, keyScale: null, timeSignature: null,
+    }, label);
+  }
+  assert.equal(parseCrunMusicQuote({ prompt: 'Harbour lights' }).durationSeconds, 60);
+});
+
+test('only public custom mode defaults to 180 and explicit durations retain their validation', () => {
+  const custom = { mode: 'custom', provider_contract: MUSIC_CRUN_CONTRACT,
+    draft_id: DRAFT_ID, draft_revision: 0, instrumental: true, rights_confirmed: false };
+  for (const fields of [{}, { duration_seconds: null }]) {
+    const parsed = parseCrunMusicQuote({ ...custom, ...fields });
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.durationSeconds, 180);
+  }
+  for (const duration_seconds of [1, 60, 180, 360]) {
+    for (const request of [custom, { mode: 'simple', model_id: 'ace-step-1.5', prompt: 'Harbour lights', variety: 25 }]) {
+      const parsed = parseCrunMusicQuote({ ...request, duration_seconds });
+      assert.equal(parsed.ok, true);
+      assert.equal(parsed.durationSeconds, duration_seconds);
+    }
+  }
+  assert.equal(parseCrunMusicQuote({ prompt: 'Harbour lights', duration_seconds: 60 }).error, 'duration_invalid');
+});
+
+test('simple quote route sends unchanged RPC bytes, including advanced and null controls', async (t) => {
+  const env = { SUPABASE_URL: 'https://music-duration.test', SUPABASE_SERVICE_ROLE_KEY: 'test-key',
+    MUSIC_RUNTIME_FLAGS: JSON.stringify({ schema: true, generation: true, dispatch: true }) };
+  const original = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env, env);
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = new URL(String(input));
+    assert.equal(url.origin, env.SUPABASE_URL);
+    if (url.pathname === '/rest/v1/model_catalog') return Response.json([{
+      active: true, id: 'ace-step-1.5', name: 'Music Pro', modality: 'audio', credits_5s: 4,
+      gated_flag: false, provider: 'crun', provider_endpoint: 'crun:suno/music-generate',
+    }]);
+    assert.equal(url.pathname, '/rest/v1/rpc/music_create_quote');
+    calls.push(init.body);
+    return Response.json({ ok: true });
+  });
+  for (const [label, fields] of SIMPLE_DURATION_CASES) {
+    const response = await createMusicQuote(new Request('https://veyrnox.test/api/v1/music/generation-quotes', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-veyrnox-auth-id': DRAFT_ID },
+      body: JSON.stringify({ prompt: 'Harbour lights', model_id: 'ace-step-1.5', ...fields }),
+    }));
+    assert.equal(response.status, 201, label);
+    assert.equal(calls.at(-1), JSON.stringify({
+      p_auth_id: DRAFT_ID, p_prompt: 'Harbour lights', p_title: null, p_model_id: 'ace-step-1.5',
+      p_variety: fields.variety ?? null, p_style_influence: null, p_exclude_styles: null, p_duration_seconds: 60,
+      p_provider_contract: MUSIC_CRUN_CONTRACT, p_instrumental: true, p_suno_model: 'v6',
+      p_vocal_gender: 'auto', p_weirdness: null,
+    }), label);
+  }
+  assert.equal(calls.length, SIMPLE_DURATION_CASES.length);
+});
 
 test('Crun offer contracts expose only the controls and limits the offer accepts', () => {
   const base = crunEntitlement({ id: 'ace-step' });
@@ -24,6 +107,10 @@ test('Crun offer contracts expose only the controls and limits the offer accepts
   assert.equal(premium.requires_paid_plan, true);
   assert.equal(premium.controls.lyrics_required_for_custom_vocal, true);
   assert.equal(premium.limits, CRUN_SUNO_LIMITS);
+  assert.equal(premium.controls.duration_seconds, premium.limits.duration_seconds);
+  assert.equal(premium.controls.duration_seconds.default, 180);
+  assert.equal(premium.limits.duration_seconds.default, 180);
+  assert.equal(base.limits.duration_seconds.default, 180, 'phone starting on Basic uses the limits fallback');
   assert.equal(premium.counters.exclude_styles.applied, 200);
 });
 
