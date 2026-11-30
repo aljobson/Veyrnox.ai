@@ -43,7 +43,7 @@ function StylePicker({ label, value, onChange, max, counter, note }) {
         className="mt-2 w-full resize-y rounded-xl border border-vx-border-boost bg-vx-base px-4 py-3 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent" />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <details ref={details} onToggle={(event) => setOpen(event.currentTarget.open)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) close(); }} className="relative">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-full border border-vx-border px-4 text-xs font-bold hover:border-vx-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent">{t('app.music.suno.selectStyles')}</summary>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-xl px-3 text-xs font-bold text-vx-accent hover:bg-vx-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent">{t('app.music.suno.selectStyles')}</summary>
           <div className="absolute start-0 z-20 mt-2 flex w-64 flex-wrap gap-2 rounded-2xl border border-vx-border bg-vx-panel p-3">
             {STYLE_KEYS.map((key) => {
               const style = t(`app.music.suno.style.${key}`);
@@ -51,7 +51,7 @@ function StylePicker({ label, value, onChange, max, counter, note }) {
             })}
           </div>
         </details>
-        <button type="button" onClick={() => onChange('')} disabled={!value} className="min-h-11 rounded-full border border-vx-border px-4 text-xs font-bold disabled:opacity-40">{t('app.music.suno.clear')}</button>
+        <button type="button" onClick={() => onChange('')} disabled={!value} className="min-h-11 rounded-xl px-3 text-xs font-bold text-vx-fg-muted hover:bg-vx-base disabled:opacity-40">{t('app.music.suno.clear')}</button>
       </div>
       {note ? <p id={`${counter}-note`} className="mt-2 text-xs text-vx-fg-muted">{note}</p> : null}
     </div>
@@ -73,7 +73,7 @@ function Slider({ id, label, value, onChange, bounds }) {
   );
 }
 
-export function MusicSunoControls({ model, draft, updateDraft, controls, updateControl, compact = false, showTextFields = true, showRights = true, showVocalGender = true }) {
+export function MusicSunoControls({ model, draft, updateDraft, controls, updateControl, compact = false, showTextFields = true, showRights = true, showVocalGender = true, lyricsFooter = null }) {
   const { t } = useI18n();
   const titleMax = sunoLimit(model, 'title');
   const lyricsMax = sunoLimit(model, 'lyrics');
@@ -90,10 +90,13 @@ export function MusicSunoControls({ model, draft, updateDraft, controls, updateC
           <span className="flex items-center justify-between gap-3"><span>{t('app.music.suno.title')}</span><Counter id="suno-title-count" value={draft.title} max={titleMax} /></span>
           <input value={draft.title} onChange={(event) => updateDraft('title', capSunoText(event.target.value, titleMax))} aria-describedby="suno-title-count" className="mt-2 min-h-12 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-vx-fg focus:border-vx-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent" />
         </label>
-        {!controls.instrumental ? <label className="block text-sm font-bold text-vx-fg-body">
-          <span className="flex items-center justify-between gap-3"><span>{t('app.music.suno.lyrics')}</span><Counter id="suno-lyrics-count" value={draft.lyrics} max={lyricsMax} /></span>
-          <textarea value={draft.lyrics} onChange={(event) => updateDraft('lyrics', capSunoText(event.target.value, lyricsMax))} aria-describedby="suno-lyrics-count" rows={compact ? 4 : 9} className="mt-2 w-full resize-y rounded-2xl border border-vx-border-boost bg-vx-base px-4 py-3 font-vx-mono text-sm leading-6 text-vx-fg focus:border-vx-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent" />
-        </label> : null}
+        {!controls.instrumental ? <div>
+          <label htmlFor="suno-lyrics" className="flex items-center justify-between gap-3 text-sm font-bold text-vx-fg-body"><span>{t('app.music.suno.lyrics')}</span><Counter id="suno-lyrics-count" value={draft.lyrics} max={lyricsMax} /></label>
+          <div className="mt-2 rounded-2xl border border-vx-border-boost bg-vx-base focus-within:border-vx-accent focus-within:ring-2 focus-within:ring-vx-accent">
+            <textarea id="suno-lyrics" value={draft.lyrics} onChange={(event) => updateDraft('lyrics', capSunoText(event.target.value, lyricsMax))} aria-describedby="suno-lyrics-count" rows={compact ? 4 : 12} className="block w-full resize-y bg-transparent px-4 py-3 font-vx-mono text-sm leading-6 text-vx-fg focus:outline-none" />
+            {lyricsFooter ? <div className="border-t border-vx-border px-4">{lyricsFooter}</div> : null}
+          </div>
+        </div> : lyricsFooter ? <div className="rounded-2xl border border-vx-border-boost bg-vx-base px-4">{lyricsFooter}</div> : null}
       </> : null}
 
       {/* In the chat composer the Style text lives in the composer's own box (same draft.styles): showing it twice confused editing. */}
@@ -103,8 +106,8 @@ export function MusicSunoControls({ model, draft, updateDraft, controls, updateC
 
       <fieldset>
         <legend className="text-sm font-bold text-vx-fg-body">{t('app.music.suno.model')}</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {(model?.controls?.suno_model || []).map((value) => <button key={value} type="button" aria-pressed={controls.sunoModel === value} onClick={() => updateControl('sunoModel', value)} className={`min-h-11 rounded-full border px-4 text-sm font-bold ${controls.sunoModel === value ? 'border-vx-accent bg-vx-accent text-vx-accent-ink' : 'border-vx-border bg-vx-base text-vx-fg-body hover:border-vx-border-boost'}`}>{model?.controls?.suno_model_labels?.[value] || value}</button>)}
+        <div className="mt-2 flex flex-wrap gap-1 rounded-2xl bg-vx-base p-1">
+          {(model?.controls?.suno_model || []).map((value) => <button key={value} type="button" aria-pressed={controls.sunoModel === value} onClick={() => updateControl('sunoModel', value)} className={`min-h-11 flex-auto rounded-xl px-3 text-sm font-bold ${controls.sunoModel === value ? 'bg-vx-panel-raised text-vx-fg' : 'text-vx-fg-muted hover:text-vx-fg'}`}>{model?.controls?.suno_model_labels?.[value] || value}</button>)}
         </div>
       </fieldset>
 
@@ -128,9 +131,9 @@ export function MusicSunoControls({ model, draft, updateDraft, controls, updateC
 
       <fieldset>
         <legend className="text-sm font-bold text-vx-fg-body">{t('app.music.suno.variety')}</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {variety.map((label, index) => <label key={label} className="flex min-h-11 items-center gap-2 rounded-full border border-vx-border px-3 text-xs font-bold">
-            <input type="radio" name="suno-variety" value={index} checked={controls.variety === index} onChange={() => updateControl('variety', index)} className="accent-vx-accent" />
+        <div className="mt-2 flex flex-wrap gap-1 rounded-2xl bg-vx-base p-1">
+          {variety.map((label, index) => <label key={label} className="flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-xl px-2 text-xs font-bold text-vx-fg-muted has-[:checked]:bg-vx-panel-raised has-[:checked]:text-vx-fg has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-vx-accent">
+            <input type="radio" name="suno-variety" value={index} checked={controls.variety === index} onChange={() => updateControl('variety', index)} className="sr-only" />
             {t(`app.music.suno.variety.${index}`)}
           </label>)}
         </div>

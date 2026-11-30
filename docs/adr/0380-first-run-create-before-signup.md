@@ -118,6 +118,7 @@ Account change, sign-out and unmount abandon the choice. Either answer consumes 
 responses leave it waiting and prohibit account writes until a later successful recovery.
 Keep (including Escape, backdrop and the matching shortcut) also holds account PUT/DELETE until this tab's prompt changes
 when an account draft exists unless both drafts have a shared form (`toSharedDraft`) equal field by field, including all settings and ignoring key order; the same per-account sessionStorage hold persists across reload, account changes and sign-out.
+With `firstRun` on, a stored account hold and its surviving non-stale tab draft bypass the `?model` filter on every recovery (reload, retry, remount and account switch back), until a prompt edit releases the hold; replacement of that exact revision takes precedence over the hold.
 
 Resolution markers distinguish `kept` from `replaced`; replacement makes only the exact tab-draft revision reviewed by the winning window stale. The marker contains no draft words or settings. Immediately
 before resolving or applying, a window checks whether another window resolved during its recovery. If that window

@@ -18,7 +18,7 @@ import { buildMusicDirection, EMPTY_MUSIC_DIRECTION, MusicAdvancedDirectionField
 export function MusicCreateStudio({ serverMode = false, sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   return (
     <>
-      <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-10">
+      <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-6">
         <MusicCreationTypeNav active="track" />
       </div>
       {serverMode
@@ -77,14 +77,14 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Create music</p>
-          <h1 className="mt-2 font-vx text-4xl font-black tracking-tight sm:text-5xl">Turn one idea into one track.</h1>
-          <p className="mt-3 max-w-2xl text-vx-fg-body">Describe the sound or bring your own lyrics, then shape voice, genre, mood and tempo with smart controls.</p>
+          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Turn one idea into one track.</h1>
+          <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">Describe the sound or bring your own lyrics, then shape voice, genre, mood and tempo with smart controls.</p>
         </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3">
+        <div className="flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-2">
           <span className="text-sm text-vx-fg-muted">Preview balance</span>
           <strong data-testid="music-credits" className="font-vx-mono text-lg text-vx-money">{state?.credits ?? '—'} cr</strong>
         </div>
@@ -93,24 +93,24 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
       {(storageError || error) && <div role="alert" className="mb-5 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger">{storageError || error}</div>}
 
       <div className="grid gap-8 lg:grid-cols-5">
-        <form onSubmit={submit} className="self-start rounded-2xl border border-vx-border bg-vx-panel p-5 shadow-2xl lg:sticky lg:top-24 lg:col-span-2 sm:p-6">
+        <form onSubmit={submit} className="self-start rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-2xl lg:sticky lg:top-24 lg:col-span-2 sm:p-5">
           <MusicCreationModeTabs mode={mode} onChange={setMode} />
 
-          <div className="mt-6 space-y-5">
+          <div className="mt-4 space-y-4">
             {mode === 'simple' ? (
               <>
                 <MusicSampleSeedCard seed={activeSeed} mix={activeMix} onRemove={() => { setActiveSeed(null); setActiveMix(null); }} />
                 <LicensedTemplateCard template={activeTemplate} onRemove={() => { setDescription(''); setActiveTemplate(null); }} />
                 <label className="block">
                   <span className="flex items-center justify-between text-sm font-bold text-vx-fg-body"><span>{activeSeed ? 'Add a new direction' : 'Describe the sound'}</span><span className="font-vx-mono text-xs text-vx-fg-faint">{description.length}/{activeSeed ? MUSIC_SAMPLE_DIRECTION_MAX : 500}</span></span>
-                  <PromptBox enhance value={description} onChange={(event) => setDescription(event.target.value)} maxLength={activeSeed ? MUSIC_SAMPLE_DIRECTION_MAX : 500} rows={7} placeholder={activeSeed ? 'Optional: make it slower, add dusty piano, and open into a wide final chorus' : 'A slow instrumental night drive with brushed drums and glassy synths'} />
+                  <PromptBox enhance value={description} onChange={(event) => setDescription(event.target.value)} maxLength={activeSeed ? MUSIC_SAMPLE_DIRECTION_MAX : 500} rows={4} placeholder={activeSeed ? 'Optional: make it slower, add dusty piano, and open into a wide final chorus' : 'A slow instrumental night drive with brushed drums and glassy synths'} />
                 </label>
               </>
             ) : (
               <>
                 <label className="block">
                   <span className="flex items-center justify-between text-sm font-bold text-vx-fg-body"><span>Original lyrics or structure</span><span className="font-vx-mono text-xs text-vx-fg-faint">{lyrics.length}/3000</span></span>
-                  <PromptBox value={lyrics} onChange={(event) => setLyrics(event.target.value)} maxLength={3000} rows={7} placeholder={'[Verse]\nWrite your own words here'} />
+                  <PromptBox value={lyrics} onChange={(event) => setLyrics(event.target.value)} maxLength={3000} rows={4} placeholder={'[Verse]\nWrite your own words here'} />
                 </label>
                 <label className="block text-sm font-bold text-vx-fg-body">
                   Style direction

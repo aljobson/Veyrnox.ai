@@ -3,6 +3,8 @@ name: route-price-watch
 # ADR-0256 phase 4c. Compares OpenRouter's published video price (a public, keyless list)
 # with the recorded cost of the routes that use it. fal has its own watch (fal-catalog-watch);
 # kie has no machine-readable price list and is checked by hand against kie.ai/pricing.
+#
+# Crun Suno v6 has its own calculation-only estimate check (12 credits recorded).
 on:
   schedule:
     - cron: '41 6 * * 1'   # Mondays 06:41 UTC
@@ -40,7 +42,7 @@ jobs:
         run: |
           title="Route price drift — $(date -u +%Y-%m-%d)"
           gh label create route-price-drift --color B60205 --description 'a supplier price moved away from the recorded route cost' 2>/dev/null || true
-          existing=$(gh issue list --label route-price-drift --state open --json number --jq '.[0].number // empty')
+          existing=$(gh issue list --label route-price-drift --state open --json number,title --jq '[.[] | select(.title | startswith("Crun") | not)][0].number // empty')
           body=$(printf '%s\n\n```\n%s\n```\n' \
             "The weekly route price check found an OpenRouter price that moved more than 1 percent from the recorded cost, or a price it could not read. Floor pricing (ADR-0037) leaves little headroom: a rise can breach the 50 percent rule. Review the row, then update the recorded cost in a catalog migration and, if the rule needs it, the credit price." \
             "$(cat report.txt)")
@@ -53,4 +55,38 @@ jobs:
       # A failing check must still turn the run red once the issue is filed.
       - name: Fail the run on drift
         if: steps.check.outputs.exit != '0'
+        run: exit 1
+
+      # Independent of OpenRouter check/report failures; this key can also spend.
+      # The job is main-only and the secret is exposed to this step alone.
+      - name: Check Crun music price against the recorded cost
+        id: crun
+        if: ${{ !cancelled() }}
+        env:
+          CRUN_BALANCE_API_KEY: ${{ secrets.CRUN_BALANCE_API_KEY }}
+        run: |
+          set +e
+          node scripts/check-crun-music-price.mjs > crun-report.txt 2>&1
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          cat crun-report.txt
+
+      - name: Open issue on Crun music price drift
+        if: ${{ !cancelled() && steps.crun.outputs.exit != '0' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Crun music price drift — $(date -u +%Y-%m-%d)"
+          gh label create route-price-drift --color B60205 --description 'a supplier price moved away from the recorded route cost' 2>/dev/null || true
+          existing=$(gh issue list --label route-price-drift --state open --json number,title --jq '[.[] | select(.title | startswith("Crun music price drift"))][0].number // empty')
+          printf '%s\n\n```\n%s\n```\n' \
+            'The weekly Crun music price check found an exact price different from the recorded 12 Crun credits for suno/music-generate (simple mode, v6, instrumental), or could not verify an exact price. An estimated or unreadable answer is not a pass. Review the Crun price and catalog margin before changing any recorded cost or customer price. If unreadable, check CRUN_BALANCE_API_KEY in Actions and the estimate response contract. This watch only estimates: it creates no task and runs no generation. Runbook: docs/operations/provider-balances.md.' \
+            "$(cat crun-report.txt)" > crun-body.md
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file crun-body.md
+          else
+            gh issue create --title "$title" --label route-price-drift --body-file crun-body.md
+          fi
+
+      - name: Fail the run on Crun music price drift
+        if: ${{ !cancelled() && steps.crun.outputs.exit != '0' }}
         run: exit 1
