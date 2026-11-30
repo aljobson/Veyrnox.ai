@@ -557,6 +557,7 @@ export default {
   "accountDeletion.youhaveanactiveplanCancelit": "你有生效中的套餐。请先取消（通过 App Store 或 Google Play 购买的套餐需在相应商店取消）。",
   "accountDeletion.youhaveCinemacontentRemoveitfirst": "你有影院内容。请先将其移除，或联系支持。",
   "accountDeletion.youhavesavedprojectsDeletethemon": "你有已保存的项目。请先在网站上删除。",
+  "accountDeletion.youhaveMusiccontentContactsupport": "您有 Music 内容，因此暂时无法在此删除该账户。请联系 support@veyrnox.com。",
   "accountDeletion.youraccountisfrozenContactsupportto": "你的账户已冻结。请先联系支持解决。",
   "accountDeletion.youraccountisonholdContactsupport": "你的账户已被暂停。请先联系支持解决。",
   "accounts.disconnect": "断开 {name} 的连接",

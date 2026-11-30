@@ -564,6 +564,7 @@ export default {
   "accountDeletion.youhaveanactiveplanCancelit": "Du hast einen aktiven Plan. Kündige ihn zuerst (im App Store oder bei Google Play gekaufte Pläne werden dort gekündigt).",
   "accountDeletion.youhaveCinemacontentRemoveitfirst": "Du hast Cinema-Inhalte. Entferne sie zuerst oder kontaktiere den Support.",
   "accountDeletion.youhavesavedprojectsDeletethemon": "Du hast gespeicherte Projekte. Lösche sie zuerst auf der Website.",
+  "accountDeletion.youhaveMusiccontentContactsupport": "Du hast Inhalte in Music, deshalb kann dieses Konto hier noch nicht gelöscht werden. Wende dich an support@veyrnox.com.",
   "accountDeletion.youraccountisfrozenContactsupportto": "Dein Konto ist eingefroren. Kontaktiere zuerst den Support, um das zu klären.",
   "accountDeletion.youraccountisonholdContactsupport": "Dein Konto ist gesperrt. Kontaktiere zuerst den Support, um das zu klären.",
   "accounts.disconnect": "{name} trennen",

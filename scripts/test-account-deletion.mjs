@@ -49,6 +49,9 @@ try {
     const admissionGuard = admissionMigration.match(/CREATE OR REPLACE FUNCTION private\.account_deletion_blockers\(p_user_id UUID,p_auth_id TEXT\)[\s\S]*?REVOKE ALL ON FUNCTION private\.account_deletion_blockers\(UUID,TEXT\) FROM PUBLIC,anon,authenticated,service_role;/)?.[0];
     assert.ok(admissionGuard, 'current account-deletion guard is present');
     await c.query(admissionGuard);
+    const workspaceGuard = await readFile(new URL('../packages/db/schema/supabase/0648_account_deletion_empty_workspace.sql', import.meta.url), 'utf8');
+    const workspaceBody = workspaceGuard.replace(/^(BEGIN|COMMIT);$/gm, '');
+    await c.query(workspaceBody); await c.query(workspaceBody);
 
     // 1. Nobody else's account, nobody's guess.
     assert.equal((await prepare(randomUUID())).error, 'account_not_found');
@@ -206,6 +209,35 @@ try {
     assert.equal((await one('SELECT count(*)::int AS n FROM public.music_album_mutations WHERE user_id=$1', [albumReporter.userId])).n, 0);
     assert.equal((await one('SELECT count(*)::int AS n FROM public.music_albums WHERE id=$1', [targetAlbum.id])).n, 1);
 
+    // Opening the Music library creates an empty default workspace. That alone
+    // neither refuses the account nor survives its erasure.
+    for (const read of ['music_list_workspaces', 'music_library_songs']) {
+        const looker = await signUp();
+        assert.equal((await call(read, looker.authId)).ok, true);
+        const lookerToken = await token(looker.authId);
+        assert.equal((await erase(looker.authId, lookerToken)).ok, true);
+        for (const table of ['music_workspaces', 'music_workspace_members']) {
+            assert.equal((await one(`SELECT count(*)::int AS n FROM public.${table} WHERE user_id = $1`, [looker.userId])).n, 0, `${table} after ${read}`);
+        }
+    }
+    // A workspace the person made or changed is still Music content.
+    await blocked(async (u) => {
+        assert.equal((await call('music_create_workspace', u.authId, 'Mine', 'account-delete.workspace')).ok, true);
+    }, 'music_content_present');
+    for (const change of [`name = 'Renamed'`, 'revision = 1', `status = 'archived'`]) {
+        await blocked(async (u) => {
+            await call('music_list_workspaces', u.authId);
+            await c.query(`UPDATE public.music_workspaces SET ${change} WHERE user_id = $1`, [u.userId]);
+        }, 'music_content_present');
+    }
+    // So is membership of somebody else's workspace.
+    await blocked(async (u) => {
+        const host = await signUp();
+        const shared = (await call('music_create_workspace', host.authId, 'Shared', 'account-delete.shared')).workspace;
+        await c.query(`INSERT INTO public.music_workspace_members(workspace_id,user_id,role,invited_by) VALUES ($1,$2,'collaborator',$3)`,
+            [shared.id, u.userId, host.userId]);
+    }, 'music_content_present');
+
     // 8. A token is short-lived and rate limited.
     const slow = await signUp();
     const slowToken = await token(slow.authId);
@@ -242,6 +274,7 @@ try {
         'social_connection_selections', 'social_oauth_states', 'film_studio_projects', 'film_studio_save_windows', 'music_beat_projects', 'music_beat_project_versions', 'music_beat_project_takes', 'music_beat_save_windows', 'mfa_recovery_codes', 'mfa_recovery_attempts']);
     const REFUSED_UNTIL_CLEARED = new Set(['cinema_submissions', 'cinema_competitions', 'cinema_story_polls', 'credit_subscriptions',
         'social_publish_subscriptions', 'social_brand_members', 'social_brand_invitations', 'voice_profiles',
+        // music_workspaces and music_workspace_members: an empty default workspace is erased instead (0648).
         // Music owns generated media, provider receipts and collaboration state. Until the dedicated
         // provider/media cleanup path exists, refuse erasure rather than retain it silently.
         'music_collaboration_profiles', 'music_creator_profiles', 'music_download_claims', 'music_download_periods',

@@ -557,6 +557,7 @@ export default {
   "accountDeletion.youhaveCinemacontentRemoveitfirst": "Cinema 콘텐츠가 있습니다. 먼저 삭제하거나 고객 지원에 문의하세요.",
   "accountDeletion.youhaveanactiveplanCancelit": "이용 중인 요금제가 있습니다. 먼저 취소하세요(App Store 또는 Google Play에서 구매한 요금제는 해당 스토어에서 취소합니다).",
   "accountDeletion.youhavesavedprojectsDeletethemon": "저장된 프로젝트가 있습니다. 먼저 웹사이트에서 삭제하세요.",
+  "accountDeletion.youhaveMusiccontentContactsupport": "Music 콘텐츠가 있어 아직 여기에서 이 계정을 삭제할 수 없습니다. support@veyrnox.com에 문의하세요.",
   "accountDeletion.youraccountisfrozenContactsupportto": "계정이 동결되었습니다. 먼저 고객 지원에 문의하여 해결하세요.",
   "accountDeletion.youraccountisonholdContactsupport": "계정이 보류 상태입니다. 먼저 고객 지원에 문의하여 해결하세요.",
   "accounts.disconnect": "{name} 연결 해제",
