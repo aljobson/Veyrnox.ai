@@ -9,7 +9,7 @@ import { clearBeatExports } from './beatNative/exportFiles';
 const FILE_SUFFIX = '.json';
 const USER_KEY = 'veyrnox.cache.v1.__user';
 
-export function createFileStorage(dir: () => Directory): CacheStorage {
+export function createFileStorage(dir: () => Directory, options: { synchronousWrites?: boolean } = {}): CacheStorage {
     const fileFor = (key: string) => new File(dir(), `${encodeURIComponent(key)}${FILE_SUFFIX}`);
     const ensureDir = () => {
         const d = dir();
@@ -24,7 +24,8 @@ export function createFileStorage(dir: () => Directory): CacheStorage {
             ensureDir();
             const file = fileFor(key);
             if (!file.exists) file.create();
-            await file.write(value);
+            if (options.synchronousWrites) file.writeSync(value);
+            else await file.write(value);
         },
         async remove(key) {
             const file = fileFor(key);

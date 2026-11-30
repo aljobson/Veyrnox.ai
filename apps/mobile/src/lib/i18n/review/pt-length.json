@@ -5040,6 +5040,12 @@
     "ratio": 1.79
   },
   {
+    "id": "tryCreate.open",
+    "english": "Try Create",
+    "translation": "Experimentar o Criar",
+    "ratio": 2
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Adicionar",

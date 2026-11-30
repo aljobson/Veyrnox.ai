@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'test-renderer';
 import { AuthProvider, useAuth } from '../src/auth/AuthProvider';
 import { AuthError, refreshSession, signInWithPassword, revokeSession, type Session } from '../src/lib/auth/supabaseAuth';
 import { readRefreshToken, writeRefreshToken, clearRefreshToken } from '../src/lib/auth/sessionStore';
+import * as cacheModule from '../src/lib/appCache';
+import { createMemoryStorage } from '../src/lib/cache';
 import { bindCacheUser, wipeCache, getCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { setEditorMediaOwner } from '../src/lib/editorDeviceMedia';
 import { captureEvent } from '../src/lib/analytics';
@@ -107,4 +109,54 @@ test.each(['rejected-refresh', 'post-refresh-401', 'signout'] as const)('real Au
             await act(async () => { await auth.signOut(); }); expect(revoke).toHaveBeenCalledTimes(2);
         }
     } finally { off(); global.fetch = savedFetch; }
+});
+
+// ADR-0380: session expiry must retire pre-signup words through the same path as sign-out.
+import { forgetSignupDraft, readSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
+test('expired session before the gate claims the signup record removes it', async () => {
+    await writeSignupDraft({ kind: 'image', modelId: 'flux-schnell', prompt: 'Pending words' });
+    jest.mocked(refreshSession).mockRejectedValueOnce(new AuthError(400, 'refresh_token_not_found'));
+    await act(async () => { await auth.getAccessToken(true).catch(() => null); await tick(); });
+    expect(await readSignupDraft()).toBeNull();
+});
+
+test('cold signed-out startup with a rejected stored token preserves signup words', async () => {
+    await act(async () => root.unmount());
+    await forgetSignupDraft();
+    await writeSignupDraft({ kind: 'image', modelId: 'flux-schnell', prompt: 'Pending words' });
+    jest.mocked(readRefreshToken).mockResolvedValueOnce('rejected-stored-token');
+    jest.mocked(refreshSession).mockRejectedValueOnce(new AuthError(400, 'refresh_token_not_found'));
+    root = createRoot();
+    await act(async () => { root.render(<AuthProvider><Probe /></AuthProvider>); await tick(); });
+    expect(auth.status).toBe('signedOut');
+    expect((await readSignupDraft())?.prompt).toBe('Pending words');
+    await forgetSignupDraft();
+});
+
+test('a draft read that never settles does not hold credential cleanup or sign-out', async () => {
+    const pending = deferred<string | null>();
+    const store = createMemoryStorage();
+    jest.spyOn(store, 'get').mockReturnValue(pending.promise);
+    const reading = readSignupDraft(store);
+    let dropping: Promise<void> | undefined;
+    try {
+        await act(async () => { dropping = auth.signOut(); await tick(); });
+        expect(aiConsent.forget).toHaveBeenCalledTimes(1);
+        expect(getCacheUser()).toBeUndefined();
+        expect(clearRefreshToken).toHaveBeenCalledTimes(1);
+        expect(auth.status).toBe('signedOut');
+        await expect(dropping).resolves.toBeUndefined();
+    } finally {
+        // Release the test fixture only after observing sign-out, so other tests can use the serial queue.
+        await act(async () => { pending.resolve(null); await reading; await dropping; });
+    }
+});
+
+test('a throwing signup store factory cannot reject sign-out or retain credentials', async () => {
+    jest.spyOn(cacheModule, 'createFileStorage').mockImplementation(() => { throw new Error('storage unavailable'); });
+    await act(async () => { await expect(auth.signOut()).resolves.toBeUndefined(); });
+    expect(aiConsent.forget).toHaveBeenCalledTimes(1);
+    expect(clearRefreshToken).toHaveBeenCalledTimes(1);
+    expect(getCacheUser()).toBeUndefined();
+    expect(auth.status).toBe('signedOut');
 });

@@ -9,10 +9,13 @@ import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { stageCreativeSourceHandoff, readCreativeSourceHandoff } from '../src/lib/creativeSourceHandoff';
 import { buildCharacterPrompt } from '../src/lib/oddlingsBuilder';
 import { t } from '../src/lib/i18n';
-import { loadDraft } from '../src/lib/createDraftStore';
-import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
+import { loadDraft, restoreSignupDraft, saveDraft } from '../src/lib/createDraftStore';
+import * as cacheModule from '../src/lib/appCache';
+import { appCache, bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { english } from '../src/lib/i18n/binding';
+import { claimSignupDraft } from '../src/lib/signupClaim';
+import { forgetSignupDraft, pendingSignupDraft, resolveSignupRecord, settleSignupDecision, writeSignupDraft } from '../src/lib/signupDraft';
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 const mockRun = jest.fn();
@@ -22,12 +25,12 @@ jest.mock('../src/lib/swapScenes', () => ({ ...jest.requireActual('../src/lib/sw
 let mockFocused = true;
 let mockParams: Record<string,string>;
 jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => mockFocused ? effect() : undefined, [effect, mockFocused]); }, Stack: { Screen: () => null }, useRouter: () => ({ replace: mockReplace, push: mockPush }), useLocalSearchParams: () => mockParams }));
-jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ beginSessionTask: () => ({ user: 'A', current: () => true }), api: mockApi }) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 1000 }));
 jest.mock('../src/lib/useFreeLeft', () => ({ useFreeLeft: () => ({}), useFreeLeftState: () => ({ left: {}, loading: false }) }));
 jest.mock('../src/lib/creatorProfileStore', () => ({ loadVibe: jest.fn().mockResolvedValue(null) }));
-jest.mock('../src/lib/createDraftStore', () => ({ loadDraft: jest.fn().mockResolvedValue(null), saveDraft: jest.fn().mockResolvedValue(undefined), clearDraft: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../src/lib/createDraftStore', () => ({ restoreSignupDraft: jest.fn().mockResolvedValue(null), loadDraft: jest.fn().mockResolvedValue(null), saveDraft: jest.fn().mockResolvedValue(undefined), clearDraft: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../src/lib/generationSubmit', () => ({ ...jest.requireActual('../src/lib/generationSubmit'), createGenerationSubmit: () => ({ ...jest.requireActual('../src/lib/generationSubmit').createGenerationSubmit(), run: mockRun }) }));
 jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: jest.fn(() => null) }));
 jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
@@ -192,4 +195,78 @@ test.each([false, true])('API identity refresh preserves model, photos and uploa
     const readyGenerate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
     await act(async () => readyGenerate.props.onClick(event));
     expect(mockRun.mock.calls.at(-1)?.[1]).toMatchObject({ modelId: selected.id, references: picked, sourceRights: true });
+});
+
+test('a signup arrival wins in the real form and only a second Generate press submits and retires it', async () => {
+    const previous = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
+    process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
+    const write = jest.spyOn(appCache, 'write').mockResolvedValue();
+    try {
+        await forgetSignupDraft();
+        await writeSignupDraft({ kind: 'video', modelId: video.id, prompt: 'Words kept before signup' });
+        await claimSignupDraft('create-owner', () => true);
+        await resolveSignupRecord('create-owner', true, () => true); settleSignupDecision('create-owner');
+        mockParams = { modelId: video.id };
+        jest.mocked(restoreSignupDraft).mockImplementationOnce(jest.requireActual('../src/lib/createDraftStore').restoreSignupDraft);
+        jest.mocked(loadDraft).mockClear();
+        await render();
+        expect(input().props.value).toBe('Words kept before signup');
+        expect(loadDraft).not.toHaveBeenCalled(); expect(mockRun).not.toHaveBeenCalled();
+        expect(await pendingSignupDraft('create-owner', video.id, () => true)).not.toBeNull();
+        const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
+        await act(async () => generate.props.onClick(event));
+        expect(mockRun).toHaveBeenCalledTimes(1);
+        expect(mockRun.mock.calls[0][1].prompt).toBe('Words kept before signup');
+        expect(await pendingSignupDraft('create-owner', video.id, () => true)).toBeNull();
+    } finally {
+        write.mockRestore(); await forgetSignupDraft(); process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous;
+    }
+});
+
+test.each(['store-construction', 'restore-rejection'] as const)('signup %s failure falls back to the normal draft without breaking Create', async failure => {
+    const previous = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
+    process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
+    const factory = failure === 'store-construction'
+        ? jest.spyOn(cacheModule, 'createFileStorage').mockImplementation(() => { throw new Error('storage unavailable'); })
+        : null;
+    try {
+        mockParams = { modelId: video.id };
+        if (failure === 'store-construction') jest.mocked(restoreSignupDraft).mockImplementationOnce(jest.requireActual('../src/lib/createDraftStore').restoreSignupDraft);
+        else jest.mocked(restoreSignupDraft).mockRejectedValueOnce(new Error('restore unavailable'));
+        jest.mocked(loadDraft).mockClear().mockResolvedValueOnce({ v: 1, modelId: video.id, prompt: 'Normal saved words', duration: 5, aspect: null, count: 1, seed: '', negative: '' });
+        await render();
+        expect(loadDraft).toHaveBeenCalledWith(video.id, undefined, undefined, mockApi);
+        expect(input().props.value).toBe('Normal saved words');
+        expect(root.container.queryAll(n => n.children.includes(t('form.modelLoad')))).toHaveLength(0);
+        const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
+        expect(generate.props.accessibilityState.disabled).toBe(false);
+        expect(mockRun).not.toHaveBeenCalled();
+    } finally { factory?.mockRestore(); process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; }
+});
+
+test.each([true, false])('an empty form flush retires signup words only when this form displayed them (%s)', async displayed => {
+    const previous = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
+    process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
+    const write = jest.spyOn(appCache, 'write').mockResolvedValue();
+    const real = jest.requireActual('../src/lib/createDraftStore');
+    try {
+        await forgetSignupDraft();
+        await writeSignupDraft({ kind: 'video', modelId: video.id, prompt: 'Words kept before signup' });
+        await claimSignupDraft('create-owner', () => true);
+        await resolveSignupRecord('create-owner', true, () => true); settleSignupDecision('create-owner');
+        mockParams = { modelId: video.id };
+        if (displayed) jest.mocked(restoreSignupDraft).mockImplementationOnce(real.restoreSignupDraft);
+        else jest.mocked(restoreSignupDraft).mockResolvedValueOnce(null);
+        jest.mocked(loadDraft).mockResolvedValueOnce(null);
+        jest.mocked(saveDraft).mockClear();
+        await render();
+        if (displayed) await act(async () => input().props.onChangeText(''));
+        await act(async () => root.unmount()); root = createRoot();
+        const call = jest.mocked(saveDraft).mock.calls.at(-1)!;
+        expect(call[0].prompt).toBe('');
+        expect(call[5]).toBe(displayed);
+        await real.saveDraft(call[0], undefined, 'create-owner', undefined, call[4], call[5]);
+        const pending = await pendingSignupDraft('create-owner', video.id, () => true);
+        if (displayed) expect(pending).toBeNull(); else expect(pending?.prompt).toBe('Words kept before signup');
+    } finally { write.mockRestore(); await forgetSignupDraft(); process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; }
 });

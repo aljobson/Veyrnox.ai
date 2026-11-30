@@ -20,8 +20,9 @@ export default function SignIn() {
     const router = useRouter();
     const { from } = useLocalSearchParams<{ from?: string }>();
     const personalised = from === 'onboarding';
-    const compact = personalised || from === 'existing' || from === 'preview';
-    const entrySource = personalised ? 'personalised' : from === 'existing' ? 'existing' : from === 'preview' ? 'preview' : 'direct';
+    const creating = from === 'create';
+    const compact = personalised || creating || from === 'existing' || from === 'preview';
+    const entrySource = personalised ? 'personalised' : from === 'existing' ? 'existing' : from === 'preview' || creating ? 'preview' : 'direct';
     const insets = useSafeAreaInsets();
     const styles = useThemedStyles(sheets);
     const [busy, setBusy] = useState(false);
@@ -65,8 +66,8 @@ export default function SignIn() {
             >
                 <View style={styles.hero}>
                     <BrandIntro fontSize={32} />
-                    <Text variant="display">{personalised ? t('onboarding.signIn.title') : t('signIn.title')}</Text>
-                    <Text tone="secondary">{personalised ? t('onboarding.signIn.body') : t('signIn.subtitle')}</Text>
+                    <Text variant="display">{creating ? t('tryCreate.signUpTitle') : personalised ? t('onboarding.signIn.title') : t('signIn.title')}</Text>
+                    <Text tone="secondary">{creating ? t('tryCreate.signUpBody') : personalised ? t('onboarding.signIn.body') : t('signIn.subtitle')}</Text>
                 </View>
                 {!compact ? (
                     <Link href="/preview" asChild>
@@ -94,7 +95,9 @@ export default function SignIn() {
                     consent={agreed}
                     busy={busy}
                     onPress={() => {
-                        if (!blocked) router.push('/email');
+                        if (blocked) return;
+                        // Coming from Generate, the person is signing up, so email opens on that tab.
+                        router.push(creating ? { pathname: '/email', params: { mode: 'signUp' } } : '/email');
                     }}
                 />
                 {!compact && DEV_MOCK ? (
