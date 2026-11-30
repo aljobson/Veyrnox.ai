@@ -444,6 +444,12 @@
     "ratio": 2
   },
   {
+    "id": "bestCut.tapUndo",
+    "english": "Tap Undo to go back.",
+    "translation": "Touchez Annuler pour revenir en arrière.",
+    "ratio": 2
+  },
+  {
     "id": "recovery.home",
     "english": "Go home",
     "translation": "Retour à l’accueil",
