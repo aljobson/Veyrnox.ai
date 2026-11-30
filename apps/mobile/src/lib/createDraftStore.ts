@@ -17,7 +17,8 @@ import { clearRemoteDraft, fetchLibrarySync, fromSharedDraft, pushDraft, sameSha
 
 type Requester = Pick<ApiClient, 'request'>;
 // revision: the server's draft_updated_at. lost: saves and deletes (null) whose answer never arrived.
-interface Remote { readonly userId: string; readonly ok: boolean; revision?: string | null; lost: (SharedDraft | null)[] }
+// owns: the account draft is one this phone showed or saved, or there was none. Only then may it be deleted.
+interface Remote { readonly userId: string; readonly ok: boolean; revision?: string | null; lost: (SharedDraft | null)[]; owns: boolean }
 let remote: Remote | null = null;
 let writes: Promise<void> = Promise.resolve(); // one at a time, so each states the revision the one before returned
 const WRITE_TIMEOUT_MS = 10_000;
@@ -25,12 +26,14 @@ const WRITE_TIMEOUT_MS = 10_000;
 async function send(api: Requester, userId: string, draft: SharedDraft | null, retried = false): Promise<void> {
     const state = remote;
     if (!state?.ok || state.userId !== userId) return;
+    if (!draft && !state.owns) return;
     // owner: a write queued by one account is never sent with the token of the next.
     const options = { owner: userId, timeoutMs: WRITE_TIMEOUT_MS };
     const result = draft ? await pushDraft(api, draft, state.revision, options) : await clearRemoteDraft(api, state.revision, options);
     if (result.kind === 'stored') {
         state.revision = result.revision;
         state.lost = [];
+        if (draft) state.owns = true;
     } else if (result.kind === 'failed') {
         state.lost.push(draft);
     } else if (!retried && state.lost.length) {
@@ -55,11 +58,14 @@ export async function loadDraft(modelId: string, cache: Cache = appCache, userId
     if (!api || !userId) return draft;
     await writes;
     const account = await fetchLibrarySync(api);
-    remote = { userId, ok: account.kind === 'ok', revision: account.kind === 'ok' ? account.draftRevision : undefined, lost: [] };
+    const state: Remote = { userId, ok: account.kind === 'ok', revision: account.kind === 'ok' ? account.draftRevision : undefined, lost: [], owns: false };
+    remote = state;
     if (account.kind !== 'ok') return draft;
     const theirs = fromSharedDraft(account.draft, modelId);
-    if (!theirs || draftIsEmpty(theirs)) return draft;
-    return !draft || (account.draftUpdatedAt ?? 0) > (saved?.meta.savedAt ?? 0) ? theirs : draft;
+    const useTheirs = !!theirs && !draftIsEmpty(theirs) && (!draft || (account.draftUpdatedAt ?? 0) > (saved?.meta.savedAt ?? 0));
+    const mine = draft ? toSharedDraft(draft) : null;
+    state.owns = !account.draft || useTheirs || (!!mine && sameShared(account.draft, mine));
+    return useTheirs ? theirs : draft;
 }
 
 // An empty form clears the draft instead of saving one.

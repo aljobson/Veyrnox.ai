@@ -124,3 +124,14 @@ test('a delete whose answer was lost does not stop later saves; the recovery rea
     expect(a.draft?.prompt).toBe('two');
     expect(a.reads.at(-1)).toEqual({ owner: 'u1', timeoutMs: 10_000 });
 });
+
+test('erasing a cached draft keeps a different draft that is on the account', async () => {
+    const cache = createCache(createMemoryStorage()), a = account();
+    await saveDraft(draft('words A'), cache, 'u1');
+    a.elsewhere('words B');
+    a.draft = { ...shared('words B'), modelId: 'other-model' };
+    await loadDraft('veo-3', cache, 'u1', a);
+    await clearDraft(cache, 'u1', a);
+    expect(a.sent).toEqual([]);
+    expect(a.draft?.prompt).toBe('words B');
+});

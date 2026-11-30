@@ -48,18 +48,34 @@ test('an empty form that never held words leaves the account draft alone', async
   assert.deepEqual(sent, []);
 });
 
-test('a form that saved or restored words clears the account draft when it is emptied, and keeps trying', async () => {
+const spy = (ok = true) => {
   const sent = [];
-  const make = () => createDraftFollower(async (d) => { sent.push(d.prompt); return true; }, async () => { sent.push('clear'); return true; });
-  const typed = make();
-  await typed.follow({ prompt: 'words' }); await typed.follow(null); await typed.follow(null);
-  assert.deepEqual(sent, ['words', 'clear', 'clear']);
-  sent.length = 0;
-  const restored = make();
-  restored.restored({ prompt: 'from the phone' }); await restored.follow(null);
-  assert.deepEqual(sent, ['clear']);
-  sent.length = 0;
-  const nothing = make();
-  nothing.restored(null); await nothing.follow(null);
-  assert.deepEqual(sent, []);
+  return { sent, follower: createDraftFollower(async (d) => { sent.push(d.prompt); return ok; }, async () => { sent.push('clear'); return true; }) };
+};
+const draftA = { v: 1, modelId: 'a', prompt: 'words A', duration: 5, aspect: '16:9', count: 1, seed: '', negative: '', voice: '' };
+const draftB = { ...draftA, modelId: 'b', prompt: 'words B' };
+
+test('a form that saved words, or shows the account draft, clears it when emptied', async () => {
+  const typed = spy();
+  await typed.follower.follow(draftA); await typed.follower.follow(null); await typed.follower.follow(null);
+  assert.deepEqual(typed.sent, ['words A', 'clear', 'clear']);
+  const shown = spy();
+  shown.follower.restored(draftA, draftA); await shown.follower.follow(null);
+  assert.deepEqual(shown.sent, ['clear']);
+});
+
+test('a tab draft that differs from the account draft does not let an empty form delete it', async () => {
+  const other = spy();
+  other.follower.restored(draftB, draftA); await other.follower.follow(null);
+  assert.deepEqual(other.sent, []);
+  const none = spy();
+  none.follower.restored(draftB, null); await none.follower.follow(null);
+  assert.deepEqual(none.sent, []);
+});
+
+test('a save that did not land does not make the form the owner of the account draft', async () => {
+  const lost = spy(false);
+  lost.follower.restored(draftB, draftA);
+  await lost.follower.follow(draftA); await lost.follower.follow(null);
+  assert.deepEqual(lost.sent, ['words A']);
 });
