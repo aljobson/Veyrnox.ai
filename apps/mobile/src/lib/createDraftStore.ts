@@ -1,5 +1,5 @@
 import type { ApiClient } from './api';
-import { firstRunEnabled, approvedSignupDraft, pendingSignupDraft, retireSignupDraft, signupDraftHeld, boundedSignupRead, revokeSignupApproval } from './signupDraft';
+import { firstRunEnabled, approvedSignupDraft, pendingSignupDraft, retireSignupDraft, signupDraftHeld, boundedSignupRead, revokeSignupApproval, captureSignupDecision, captureSignupDraftRevision } from './signupDraft';
 import { appCache, getCacheUser } from './appCache';
 import { POLICIES, type Cache } from './cache';
 import { SAVED_DRAFT_VERSION, draftIsEmpty, parseDraft, type CreateDraft } from './createOptions';
@@ -26,7 +26,20 @@ const WRITE_TIMEOUT_MS = 10_000;
 type PhoneDraft = CreateDraft & { signupConflict?: true };
 type Approval = { revision: string | null | undefined };
 type SyncResult = { behind: boolean; conflict?: boolean };
-const protectedPhone = (value: unknown): boolean => !!value && typeof value === 'object' && 'signupConflict' in value && value.signupConflict === true;
+export const protectedPhone = (value: unknown): boolean => !!value && typeof value === 'object' && 'signupConflict' in value && value.signupConflict === true;
+// Keep a timed-out discovery for the next save, rather than queueing another slow read every time.
+let arrivalRead: { userId: string; modelId: string; current: () => boolean; read: ReturnType<typeof approvedSignupDraft> } | null = null;
+async function readApproval(userId: string, modelId: string, current: () => boolean) {
+    if (!arrivalRead || arrivalRead.userId !== userId || arrivalRead.modelId !== modelId || !arrivalRead.current()) {
+        const revision = captureSignupDraftRevision(), decision = captureSignupDecision();
+        const valid = () => revision() && decision() && current();
+        arrivalRead = { userId, modelId, current: valid, read: approvedSignupDraft(userId, modelId, valid) };
+    }
+    const pending = arrivalRead;
+    const result = await boundedSignupRead(pending.read, undefined);
+    if (result !== undefined && arrivalRead === pending) arrivalRead = null;
+    return pending.current() ? result : undefined;
+}
 // For a caller with no session check of its own: the phone's signed-in owner has not changed since the call began.
 function sameOwner(): () => boolean {
     const started = getCacheUser();
@@ -62,12 +75,16 @@ async function send(api: Requester, userId: string, draft: SharedDraft | null, c
     }
     if (result.kind === 'failed') {
         state.lost.push(draft);
-    } else if (!approval && !retried && state.lost.length) {
+    } else if (!retried && state.lost.length) {
         // Refused, but an earlier save of ours may be what the account holds. Adopt its revision only if so.
         const account = await fetchLibrarySync(api, options);
         if (account.kind !== 'ok' || !state.lost.some((sent) => (sent ? sameShared(account.draft, sent) : account.draft === null))) return { behind: true, conflict: true };
         state.revision = account.draftRevision;
-        return send(api, userId, draft, current, true);
+        if (approval && draft && sameShared(account.draft, draft)) {
+            state.lost = [];
+            return { behind: false };
+        }
+        return send(api, userId, draft, current, true, approval ? { revision: account.draftRevision } : undefined);
     }
     return { behind: true, conflict: result.kind === 'conflict' };
 }
@@ -117,7 +134,7 @@ export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, use
     if (!approval && !deliberateEdit && protectedPhone(phone?.value)) return;
     let canSync = true;
     if (!approval && !deliberateEdit && firstRunEnabled()) {
-        const arrival = await boundedSignupRead(approvedSignupDraft(userId, draft.modelId, current), undefined);
+        const arrival = await readApproval(userId, draft.modelId, current);
         // An unresolved arrival read must not let an automatic retry adopt a freshly connected account revision.
         if (arrival === undefined) canSync = false;
         if (arrival?.prompt === draft.prompt) approval = { revision: arrival.approvedRevision };
@@ -129,8 +146,18 @@ export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, use
     }
     // Persist the protection with the words before attempting the conditional arrival write: a crash is safe too.
     await cache.write(POLICIES.createDraft, approval ? { ...draft, signupConflict: true } : draft, userId);
+    if (!current()) return;
+    if (!canSync) {
+        // An account retry still needs the arrival's original revision. With no account, a verified phone copy suffices.
+        if (!api) { arrivalRead = null; await retireOnceSafe(draft, cache, userId, current, false); }
+        return;
+    }
+    if (approval) {
+        const saved = await cache.read<PhoneDraft>(POLICIES.createDraft, userId).catch(() => null);
+        if (!current() || JSON.stringify(saved?.value) !== JSON.stringify({ ...draft, signupConflict: true })) return;
+    }
     const shared = toSharedDraft(draft);
-    const result: SyncResult = !canSync ? { behind: true } : shared ? await sync(api, userId, shared, current, approval) : { behind: false };
+    const result: SyncResult = shared ? await sync(api, userId, shared, current, approval) : { behind: false };
     if (approval && current()) {
         if (result.conflict) { await revokeSignupApproval(userId, current); return; }
         const saved = await cache.read<PhoneDraft>(POLICIES.createDraft, userId).catch(() => null);
@@ -161,14 +188,17 @@ async function clearStoredDraft(cache: Cache, userId: string, current: () => boo
     await sync(api, userId, null, current);
 }
 
-// An explicit Use new decision can release an earlier conflict. Keep saved never writes the slot.
-export async function releaseSignupConflict(userId: string, current: () => boolean): Promise<boolean> {
+// Release only after the decision is durable. Keeping saved drops the protected arrival so the account can win.
+export async function releaseSignupConflict(userId: string, current: () => boolean, useNew = true): Promise<boolean> {
     if (!current() || !appCache.readChecked) return false;
     const saved = await appCache.readChecked(POLICIES.createDraft, userId);
     if (!current() || saved.state === 'error') return false;
     if (saved.state === 'present' && protectedPhone(saved.value)) {
         const { signupConflict: _conflict, ...draft } = saved.value as PhoneDraft;
-        await appCache.write(POLICIES.createDraft, draft, userId);
+        const value = useNew ? draft : null;
+        await appCache.write(POLICIES.createDraft, value, userId);
+        const confirmed = await appCache.readChecked(POLICIES.createDraft, userId);
+        if (confirmed.state !== 'present' || JSON.stringify(confirmed.value) !== JSON.stringify(value)) return false;
     }
     return current();
 }

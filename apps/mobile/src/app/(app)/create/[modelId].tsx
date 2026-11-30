@@ -173,8 +173,9 @@ export default function CreateWithModel() {
                 const handedAspect = nearestAspect(parseRatio(presetAspect), o.aspects);
                 const aspect = handedAspect ?? (guidedAspect && o.aspects.includes(guidedAspect) ? guidedAspect : null) ?? nearestAspect(template?.ratio ?? null, o.aspects) ?? nearestAspect(parseRatio(await readDestinationAspect()), o.aspects) /* where it will go (ADR-0339) */ ?? defaultAspect(o.aspects, vibe?.answers ?? null);
                 if (!valid()) return;
-                if (recovery.edited()) { finishRecovery(false); return; }
                 const base: OptionValues = { aspect, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' };
+                // Defaults and handoff intent still apply when typing has cancelled ordinary draft recovery.
+                setOpts(value => ({ ...value, aspect: value.aspect ?? base.aspect, negative: value.negative || base.negative }));
                 setReferences(handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
                 setNote(kind === 'prompt-unavailable' ? t('handoff.promptUnavailable') : [switched === '1' ? t('handoff.switchedModel', { model: found.name }) : null, handedSources?.adjusted ? t('handoff.referencesAdjusted', { count: handedSources.adjusted }) : null].filter(Boolean).join(' ') || null);
                 if (handedSources?.settings) {
@@ -199,6 +200,7 @@ export default function CreateWithModel() {
                     draftReady.current = true;
                     return;
                 }
+                if (recovery.edited()) { finishRecovery(false); return; }
                 const shown = await recoverCreateDraft(found, base, handedAspect, {
                     userId: getCacheUser(), current: () => valid() && !recovery.edited(), api: sceneServices.current.api,
                 }, { setPrompt, setRecoveredPrompt: (d: CreateDraft) => setRecoveredPrompt(d.prompt), setDuration, setOpts, setCameraOn, setCinema, setCharacterOn, setCharacter, setRestored });

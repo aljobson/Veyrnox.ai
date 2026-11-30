@@ -15,12 +15,17 @@ import { setFirstRunUser } from '../src/lib/firstRunPending';
 import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { loadFirstOnboarding } from '../src/lib/firstProfileStore';
 import { t } from '../src/lib/i18n';
+import { loadVibe } from '../src/lib/creatorProfileStore';
+import { stageCreativeSourceHandoff } from '../src/lib/creativeSourceHandoff';
+import { DEFAULT_CINEMA } from '../src/lib/cinemaCamera';
+import { signupDraftHeld, signupDecisionSettled } from '../src/lib/signupDraft';
 
 const mockPush = jest.fn(), mockReplace = jest.fn(), mockRequest = jest.fn(), mockRun = jest.fn();
 const mockRouter = { push: mockPush, replace: mockReplace }, mockApi = { request: mockRequest };
+let mockParams: Record<string, string> = {};
 let mockUser = 'A', mockEpoch = 0, mockPath = '/', mockModel = 'wan-2.5-kie';
 const mockBegin = () => { const epoch = mockEpoch; return { user: mockUser, current: () => epoch === mockEpoch }; };
-jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => { jest.requireActual('react').useEffect(effect, [effect]); }, usePathname: () => mockPath, useRootNavigationState: () => ({ key: 'root' }), useRouter: () => mockRouter, useLocalSearchParams: () => ({ modelId: mockModel }), Stack: { Screen: () => null } }));
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => { jest.requireActual('react').useEffect(effect, [effect]); }, usePathname: () => mockPath, useRootNavigationState: () => ({ key: 'root' }), useRouter: () => mockRouter, useLocalSearchParams: () => ({ modelId: mockModel, ...mockParams }), Stack: { Screen: () => null } }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, beginSessionTask: mockBegin }) }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(async () => '1'), setItemAsync: jest.fn(async () => {}) }));
 jest.mock('../src/lib/analytics/consent', () => ({ isAnalyticsEnabled: () => true, readConsent: jest.fn(async () => 'denied') }));
@@ -56,6 +61,8 @@ const edit = () => act(async () => { input().props.onChangeText('Deliberate late
 beforeEach(async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
+    mockParams = {};
+    jest.mocked(loadVibe).mockReset().mockResolvedValue(null);
     mockEpoch++; mockUser = 'A'; mockPath = '/'; mockModel = old.modelId;
     resetCacheUser(); await bindCacheUser('A'); await appCache.clear(); await forgetSignupDraft();
     resetWelcomeRedirect(); await appStorage.remove(FIRST_RUN_SLOT); setFirstRunUser(null); setFirstRunUser('A');
@@ -294,16 +301,19 @@ test('missing checked reader is unreadable and releases the active decision', as
     } finally { appCache.readChecked = reader; }
 });
 
-test('typing during real pending recovery wins and autosaves after recovery completes', async () => {
+test.each(['account', 'vibe'])('typing during pending %s keeps defaults, note and typed words', async pending => {
     await forgetSignupDraft(); jest.useFakeTimers();
     let release!: (value: unknown) => void;
-    mockRequest.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    mockParams = { switched: '1', tpl: 'Template', tnegative: 'Template negative' };
+    if (pending === 'account') mockRequest.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    else jest.mocked(loadVibe).mockImplementationOnce(() => new Promise(resolve => { release = resolve as (value: unknown) => void; }));
     await mountScreen(); await edit();
-    await act(async () => { release(response(old)); });
+    await act(async () => { release(pending === 'account' ? response(old) : null); });
     expect(input().props.value).toBe('Deliberate later edit');
+    expect(screen.container.queryAll(n => n.props.children === t('handoff.switchedModel', { model: video.name })).length).toBeGreaterThan(0);
     await act(async () => { await jest.advanceTimersByTimeAsync(601); });
-    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.prompt).toBe('Deliberate later edit');
-    expect(JSON.parse(sends().at(-1)?.[1].body).draft.prompt).toBe('Deliberate later edit');
+    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value).toMatchObject({ prompt: 'Deliberate later edit', aspect: '16:9', negative: 'Template negative' });
+    if (pending === 'account') expect(JSON.parse(sends().at(-1)?.[1].body).draft).toMatchObject({ prompt: 'Deliberate later edit', aspect: '16:9', negative: 'Template negative' });
 });
 
 test.each(['absent', 'changed', 'deleted'])('arrival uses the decision revision when the account was %s', async state => {
@@ -312,10 +322,10 @@ test.each(['absent', 'changed', 'deleted'])('arrival uses the decision revision 
     await mountGate(); if (state === 'changed') await choose(1);
     expect((await record()).approved).toBe(true);
     resetSignupArrival(); // persisted approval must carry the decision revision across a restart
-    const newer = { ...old, prompt: 'Saved elsewhere after the decision' };
+    const newer = { ...old, modelId: words.modelId, prompt: 'Saved elsewhere after the decision' };
     mockRequest.mockImplementation(async (_path, init) => {
         if (init?.method === 'PUT') throw { status: 409, code: 'draft_conflict' };
-        return response(newer);
+        return response(newer, Date.now() - 1000);
     });
     await restoreSignupDraft(words.modelId, 'A', () => true, undefined, mockApi as never);
     expect(JSON.parse(sends()[0][1].body).base).toBe(seen);
@@ -325,6 +335,9 @@ test.each(['absent', 'changed', 'deleted'])('arrival uses the decision revision 
     await decideSignupDraft('A', mockApi as never, () => true, mockPush);
     expect(alert.mock.calls[0][0]).toBe(t('tryCreate.draftChoiceTitle'));
     expect(mockPush).not.toHaveBeenCalled();
+    expect(alert.mock.calls[0][1]).toContain(newer.prompt);
+    await choose(0);
+    expect((await loadDraft(words.modelId, undefined, 'A', mockApi as never))?.prompt).toBe(newer.prompt);
 });
 
 test.each([false, true])('conflicting phone draft survives reopen, including expired signup record (%s)', async expire => {
@@ -362,4 +375,73 @@ test('typing during an approved arrival connection retires it without applying i
     await act(async () => { await jest.advanceTimersByTimeAsync(601); });
     expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.prompt).toBe('Deliberate later edit');
     expect(await record()).toBeNull();
+});
+
+
+test.each(['reject', 'timeout', 'verify'])('a %s claim keeps the hold and reports unreadable', async failure => {
+    if (failure !== 'verify') await claimSignupDraft('A', () => true);
+    const original = cacheModule.createFileStorage;
+    let release!: (value: string | null) => void;
+    const stalled = new Promise<string | null>(resolve => { release = resolve; });
+    jest.spyOn(cacheModule, 'createFileStorage').mockImplementation((...args) => {
+        const storage = original(...args);
+        return failure === 'verify' ? { ...storage, set: async () => {} } : {
+            ...storage, get: () => failure === 'reject' ? Promise.reject(new Error('disk')) : stalled,
+        };
+    });
+    jest.useFakeTimers();
+    const work = decideSignupDraft('A', mockApi as never, () => true, mockPush);
+    try {
+        await jest.advanceTimersByTimeAsync(2001); await work;
+        expect(alert.mock.calls[0]?.[0]).toBe(t('tryCreate.draftUnreadableTitle'));
+        expect(signupDecisionSettled('A')).toBe(false);
+        expect(await signupDraftHeld('A')).toBe(true);
+        await saveDraft(old, undefined, 'A', mockApi as never); unchanged();
+        await decideSignupDraft('A', mockApi as never, () => true, mockPush);
+        expect(alert).toHaveBeenCalledTimes(1);
+    } finally { release(null); await work; }
+});
+
+test.each(['failed', 'delayed'])('a %s approval never releases conflict protection first', async failure => {
+    await saved(false, true);
+    await appCache.write(POLICIES.createDraft, { ...old, modelId: words.modelId, prompt: words.prompt, signupConflict: true }, 'A');
+    await mountGate();
+    const original = cacheModule.createFileStorage;
+    let release!: () => void;
+    const delayed = new Promise<void>(resolve => { release = resolve; });
+    jest.spyOn(cacheModule, 'createFileStorage').mockImplementation((...args) => {
+        const storage = original(...args);
+        return { ...storage, set: async (key, value) => {
+            if (failure === 'failed') throw new Error('disk');
+            await delayed; await storage.set(key, value);
+        } };
+    });
+    await choose(1);
+    try {
+        expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.signupConflict).toBe(true);
+        expect((await record()).approved).not.toBe(true);
+    } finally { await act(async () => { release(); await pendingSignupDraft('A', words.modelId, () => true); }); }
+    if (failure === 'delayed') expect((await record()).approved).toBe(true);
+});
+
+
+test.each(['settings', 'preset'])('typing during initialization still applies %s handoff intent', async handoff => {
+    await forgetSignupDraft(); jest.useFakeTimers();
+    mockParams = { prompt: 'Handoff words', switched: '1' };
+    if (handoff === 'settings') {
+        mockParams.recipe = 'model-switch';
+        mockParams.sourceHandoff = stageCreativeSourceHandoff({
+            recipe: mockParams.recipe, modelId: mockModel, uploaded: {}, fromLibrary: {},
+            settings: { opts: { aspect: '9:16', count: 1, seed: '', negative: '', voice: '', audioSeconds: '' },
+                cameraOn: false, cinema: DEFAULT_CINEMA, characterOn: false, character: {} },
+        });
+    }
+    let release!: () => void;
+    jest.mocked(loadVibe).mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(null); }));
+    await mountScreen(); await edit();
+    await act(async () => { release(); });
+    expect(input().props.value).toBe('Handoff words');
+    expect(screen.container.queryAll(n => n.props.children === t('handoff.switchedModel', { model: video.name })).length).toBeGreaterThan(0);
+    await act(async () => { await jest.advanceTimersByTimeAsync(601); });
+    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.aspect).toBe(handoff === 'settings' ? '9:16' : '16:9');
 });

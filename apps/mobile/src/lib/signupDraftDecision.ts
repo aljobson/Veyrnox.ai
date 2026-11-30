@@ -5,11 +5,11 @@ import { POLICIES, type CheckedRead } from './cache';
 import { draftIsEmpty, parseDraft, type CreateDraft } from './createOptions';
 import { fetchLibrarySync, fromSharedDraft, type LibrarySync } from './librarySync';
 import { t } from './i18n';
-import { releaseSignupConflict } from './createDraftStore';
-import { boundedSignupRead, captureSignupDraftRevision, claimSignupRecord, resolveSignupRecord, settleSignupDecision, signupDecisionSettled } from './signupDraft';
+import { protectedPhone, releaseSignupConflict } from './createDraftStore';
+import { boundedSignupRead, captureSignupDecision, captureSignupDraftRevision, claimSignupRecord, holdSignupDecision, resolveSignupRecord, settleSignupDecision, signupDecisionSettled } from './signupDraft';
 
 // Route changes/foreground passes share this decision. Its lifetime follows the session, not a route effect.
-let activeDecision: { current: () => boolean } | null = null;
+let activeDecision: { current: () => boolean; launch: () => boolean } | null = null;
 const READ_TIMEOUT_MS = 2000;
 function nonempty(value: unknown): CreateDraft | null {
     if (!value || typeof value !== 'object' || !('modelId' in value) || typeof value.modelId !== 'string') return null;
@@ -22,21 +22,22 @@ const excerpt = (prompt: string): string => {
 };
 
 async function runDecision(userId: string, api: Pick<ApiClient, 'request'>, current: () => boolean, open: (modelId: string) => void): Promise<void> {
-    if (signupDecisionSettled(userId) || activeDecision?.current() || !current()) return;
+    if (signupDecisionSettled(userId) || (activeDecision?.current() && activeDecision.launch()) || !current()) return;
     const revision = captureSignupDraftRevision();
-    const token = { current: () => revision() && current() };
+    const token = { current: () => revision() && current(), launch: captureSignupDecision() };
     activeDecision = token;
     const valid = () => activeDecision === token && token.current();
-    const unreadable = () => {
+    const unreadable = (keepHold = false) => {
         if (!valid()) return;
-        settleSignupDecision(userId);
-        activeDecision = null;
+        if (keepHold) holdSignupDecision(userId);
+        else { settleSignupDecision(userId); activeDecision = null; }
         Alert.alert(t('tryCreate.draftUnreadableTitle'), t('tryCreate.draftUnreadableBody'));
     };
     try {
-        const draft = await boundedSignupRead(claimSignupRecord(userId, valid), null, READ_TIMEOUT_MS);
+        const draft = await boundedSignupRead(claimSignupRecord(userId, valid), undefined, READ_TIMEOUT_MS);
         if (!valid()) return;
-        if (!draft) { settleSignupDecision(userId); activeDecision = null; return; }
+        if (draft === undefined) { unreadable(true); return; }
+        if (draft === null) { settleSignupDecision(userId); activeDecision = null; return; }
         const [phone, account] = await Promise.all([
             boundedSignupRead<CheckedRead>(Promise.resolve().then(() => appCache.readChecked?.(POLICIES.createDraft, userId) ?? { state: 'error' } as CheckedRead), { state: 'error' }, READ_TIMEOUT_MS),
             boundedSignupRead<LibrarySync>(fetchLibrarySync(api), { kind: 'unavailable' }, READ_TIMEOUT_MS),
@@ -44,7 +45,7 @@ async function runDecision(userId: string, api: Pick<ApiClient, 'request'>, curr
         if (!valid()) return;
         // Even an identical readable copy cannot establish what the unreadable copy contains.
         if (phone.state === 'error' || (account.kind === 'unavailable' && !account.off)) { unreadable(); return; }
-        const local = phone.state === 'present' ? nonempty(phone.value) : null;
+        const local = phone.state === 'present' && !protectedPhone(phone.value) ? nonempty(phone.value) : null;
         const accountPresent = account.kind === 'ok' && (account.draftPresent ?? account.draft != null);
         const accountDraft = account.kind === 'ok' && account.draft && typeof account.draft === 'object' && 'modelId' in account.draft && typeof account.draft.modelId === 'string'
             ? fromSharedDraft(account.draft, account.draft.modelId) : null;
@@ -56,10 +57,10 @@ async function runDecision(userId: string, api: Pick<ApiClient, 'request'>, curr
             if (chosen || !valid()) return;
             chosen = true;
             try {
-                if (useNew && !await boundedSignupRead(releaseSignupConflict(userId, valid), false, READ_TIMEOUT_MS)) { unreadable(); return; }
                 const resolved = await boundedSignupRead(resolveSignupRecord(userId, useNew, valid, account.kind === 'ok' ? account.draftRevision : undefined), false, READ_TIMEOUT_MS);
                 if (!valid()) return;
                 if (!resolved) { unreadable(); return; }
+                if (!await boundedSignupRead(releaseSignupConflict(userId, valid, useNew), false, READ_TIMEOUT_MS)) { unreadable(); return; }
                 settleSignupDecision(userId);
                 activeDecision = null;
                 if (navigate && token.current()) open(draft.modelId);

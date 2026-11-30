@@ -71,7 +71,7 @@ function parse(raw: string, now: number): RecordValue | null {
 }
 
 async function readRecord(store: CacheStorage, now: number, current: () => boolean): Promise<RecordValue | null> {
-    const raw = await store.get(SIGNUP_DRAFT_SLOT).catch(() => null);
+    const raw = await store.get(SIGNUP_DRAFT_SLOT);
     if (!raw || !current()) return null;
     const record = parse(raw, now);
     if (!record) await store.remove(SIGNUP_DRAFT_SLOT).catch(() => undefined);
@@ -102,7 +102,8 @@ export async function readSignupDraft(store?: CacheStorage, now = Date.now()): P
     }).catch(() => null);
 }
 
-export async function claimSignupRecord(userId: string, current: () => boolean, store?: CacheStorage, now = Date.now()): Promise<SignupDraft | null> {
+// null confirms absence; undefined means the claim could not be read or verified.
+export async function claimSignupRecord(userId: string, current: () => boolean, store?: CacheStorage, now = Date.now()): Promise<SignupDraft | null | undefined> {
     return serial(async valid => {
         const active = () => valid() && current();
         if (!active()) return null;
@@ -118,12 +119,12 @@ export async function claimSignupRecord(userId: string, current: () => boolean, 
             await target.set(SIGNUP_DRAFT_SLOT, raw);
             // A sign-out may interrupt an injected asynchronous store; newer writes are still queued.
             if (!valid()) { await target.remove(SIGNUP_DRAFT_SLOT); return null; }
-            if (await target.get(SIGNUP_DRAFT_SLOT) !== raw) return null;
+            if (await target.get(SIGNUP_DRAFT_SLOT) !== raw) return undefined;
         }
         if (active()) identities.set(userId, identity({ ...record, owner: userId }));
         if (active() && !record.approved && !settledAccounts.has(userId)) knownHolds.add(userId);
         return active() ? { kind: record.kind, modelId: record.modelId, prompt: record.prompt } : null;
-    }).catch(() => null);
+    }).catch(() => undefined);
 }
 
 export async function approvedSignupDraft(userId: string, modelId: string, current: () => boolean, store?: CacheStorage): Promise<ApprovedSignupDraft | null> {
@@ -145,7 +146,7 @@ export async function pendingSignupDraft(userId: string, modelId: string, curren
 
 // A durable edit, discard or successful send supersedes an approved arrival, even for another model.
 export async function retireSignupDraft(userId: string, current: () => boolean, store?: CacheStorage): Promise<void> {
-    if (!firstRunEnabled()) return;
+    if (!firstRunEnabled() || !current()) return;
     // Tombstone immediately, including readers already ahead of this removal in the queue.
     const retiringIdentity = identities.get(userId);
     if (retiringIdentity) retiring.add(retiringIdentity);
@@ -155,7 +156,11 @@ export async function retireSignupDraft(userId: string, current: () => boolean, 
         if (!active()) return;
         const target = store ?? storage();
         const record = await readRecord(target, Date.now(), active);
-        if (record?.approved === true && record.owner === userId && identity(record) === retiringIdentity && active()) {
+        if (!record || record.owner !== userId || !active()) return;
+        const intended = retiringIdentity ?? identity(record);
+        if (!retiringIdentity) identities.set(userId, intended);
+        if (record.approved === true && identity(record) === intended) {
+            retiring.add(intended);
             await target.remove(SIGNUP_DRAFT_SLOT);
             if (active()) markSignupArrivalOpened(userId);
         }
@@ -201,6 +206,7 @@ export const captureSignupDecision = (): (() => boolean) => {
     return () => generation === decisionGeneration;
 };
 export const signupDecisionSettled = (userId: string): boolean => settledAccounts.has(userId);
+export function holdSignupDecision(userId: string): void { knownHolds.add(userId); }
 export function settleSignupDecision(userId: string): void {
     decisionGeneration++;
     settledAccounts.add(userId);

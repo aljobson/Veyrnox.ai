@@ -106,9 +106,9 @@ test('failed or unconfirmed claim writes do not hand over', async () => {
     const memory = createMemoryStorage();
     await writeSignupDraft(draft, memory);
     jest.spyOn(memory, 'set').mockResolvedValue();
-    expect(await claimSignupRecord('account-a', current, memory)).toBeNull();
+    expect(await claimSignupRecord('account-a', current, memory)).toBeUndefined();
     jest.spyOn(memory, 'set').mockRejectedValue(new Error('disk'));
-    expect(await claimSignupRecord('account-a', current, memory)).toBeNull();
+    expect(await claimSignupRecord('account-a', current, memory)).toBeUndefined();
 });
 
 test('stale session neither claims nor deletes words', async () => {
@@ -150,7 +150,7 @@ test('all signup store operations fail safely when constructing storage throws',
     try {
         await expect(readSignupDraft()).resolves.toBeNull();
         await expect(pendingSignupDraft('account-a', draft.modelId, current)).resolves.toBeNull();
-        await expect(claimSignupRecord('account-a', current)).resolves.toBeNull();
+        await expect(claimSignupRecord('account-a', current)).resolves.toBeUndefined();
         await expect(claimSignupDraft('account-a', current)).resolves.toBeUndefined();
         await expect(retireSignupDraft('account-a', current)).resolves.toBeUndefined();
         await expect(forgetSignupDraft()).resolves.toBeUndefined();
@@ -195,4 +195,22 @@ test('a delayed injected claim write is cleaned before a newer signup write can 
     finally { release(); await claim; await removal; await next; }
     expect(signupArrival('A')).toBeNull();
     expect((await readSignupDraft(memory))?.prompt).toBe('New session words');
+});
+
+
+test('retirement discovers an approved record on a fresh launch', async () => {
+    await writeSignupDraft(draft); await claimSignupDraft('A', current);
+    await resolveSignupRecord('A', true, current);
+    resetSignupArrival();
+    await retireSignupDraft('A', current);
+    expect(await store.get(SIGNUP_DRAFT_SLOT)).toBeNull();
+});
+
+test('retirement of a known record does not delete a newer arrival', async () => {
+    await writeSignupDraft(draft); await claimSignupDraft('A', current);
+    await resolveSignupRecord('A', true, current);
+    const newer = { version: 1, ...draft, prompt: 'New arrival', owner: 'A', approved: true, at: Date.now() + 1 };
+    await store.set(SIGNUP_DRAFT_SLOT, JSON.stringify(newer));
+    await retireSignupDraft('A', current);
+    expect(JSON.parse((await store.get(SIGNUP_DRAFT_SLOT))!)).toEqual(newer);
 });

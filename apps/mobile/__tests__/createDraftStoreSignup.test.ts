@@ -3,7 +3,7 @@ import { POLICIES, createMemoryStorage } from '../src/lib/cache';
 import { clearDraft, loadDraft, restoreSignupDraft, saveDraft } from '../src/lib/createDraftStore';
 import { claimSignupDraft } from '../src/lib/signupClaim';
 import { forgetSignupDraft, readSignupDraft, resolveSignupRecord, settleSignupDecision, pendingSignupDraft, resetSignupArrival, retireSignupDraft, writeSignupDraft } from '../src/lib/signupDraft';
-import { fetchLibrarySync } from '../src/lib/librarySync';
+import { fetchLibrarySync, toSharedDraft } from '../src/lib/librarySync';
 
 jest.mock('../src/lib/librarySync', () => ({ ...jest.requireActual('../src/lib/librarySync'), fetchLibrarySync: jest.fn() }));
 const words = { kind: 'image', modelId: 'flux-schnell', prompt: 'Arrival words' } as const;
@@ -170,5 +170,59 @@ test.each(['save', 'clear'] as const)('%s completes while an approved retirement
         await jest.advanceTimersByTimeAsync(1000); expect(done).toBe(true);
         release(null); await reading; await work;
         expect(await kept()).toBeNull();
+    } finally { release(null); jest.useRealTimers(); }
+});
+
+
+test.each([true, false])('approval with a lost answer adopts only its own stored draft (%s)', async landed => {
+    await resolveSignupRecord('A', true, current, 'decision-revision');
+    jest.mocked(fetchLibrarySync).mockResolvedValue(synced());
+    const client = { request: jest.fn().mockRejectedValueOnce(new Error('lost answer')).mockRejectedValue({ status: 409, code: 'draft_conflict' }) };
+    const shown = (await restoreSignupDraft(words.modelId, 'A', current, undefined, client as never))!;
+    jest.mocked(fetchLibrarySync).mockResolvedValue({ kind: 'ok', favourites: [], draft: toSharedDraft({ ...shown, prompt: landed ? shown.prompt : 'Other device words' }), draftUpdatedAt: Date.now(), draftRevision: 'landed-revision' });
+    await saveDraft(shown, undefined, 'A', client as never, current, true);
+    expect(fetchLibrarySync).toHaveBeenCalledWith(client, expect.objectContaining({ owner: 'A' }));
+    expect((await appCache.read<any>(POLICIES.createDraft, 'A'))?.value.signupConflict).toBe(landed ? undefined : true);
+    if (landed) {
+        expect(await kept()).toBeNull();
+        client.request.mockResolvedValue({ draft_updated_at: 'next-revision' });
+        await saveDraft({ ...shown, prompt: 'Next edit' }, undefined, 'A', client as never, current, true, true);
+        expect(JSON.parse(client.request.mock.calls.at(-1)![1].body).base).toBe('landed-revision');
+    }
+});
+
+test.each(['silent', 'reject'])('an unconfirmed %s protection write prevents the account PUT', async failure => {
+    jest.mocked(fetchLibrarySync).mockResolvedValue(synced());
+    const client = { request: jest.fn().mockResolvedValue({}) };
+    const write = jest.spyOn(appCache, 'write');
+    if (failure === 'silent') write.mockResolvedValue(); else write.mockRejectedValue(new Error('disk'));
+    expect((await restoreSignupDraft(words.modelId, 'A', current, undefined, client as never))?.prompt).toBe(words.prompt);
+    expect(client.request).not.toHaveBeenCalled();
+    expect(await kept()).toEqual(words);
+});
+
+test('a timed-out arrival read is reused on the next save despite a newly busy queue', async () => {
+    jest.mocked(fetchLibrarySync).mockResolvedValue(synced());
+    const client = { request: jest.fn().mockResolvedValue({ draft_updated_at: 'stored-revision' }) };
+    await loadDraft(words.modelId, undefined, 'A', client as never);
+    const draft = { ...typed, prompt: words.prompt };
+    const stalled = createMemoryStorage();
+    let release!: (value: null) => void;
+    stalled.get = () => new Promise(resolve => { release = resolve; });
+    const reading = readSignupDraft(stalled);
+    await Promise.resolve(); await Promise.resolve();
+    jest.useFakeTimers();
+    try {
+        const first = saveDraft(draft, undefined, 'A', client as never, current);
+        await jest.advanceTimersByTimeAsync(1000); await first;
+        expect(client.request).not.toHaveBeenCalled();
+        release(null); await reading;
+        expect(await kept()).toEqual(words);
+        const busyAgain = readSignupDraft(stalled);
+        await Promise.resolve(); await Promise.resolve();
+        const second = saveDraft(draft, undefined, 'A', client as never, current);
+        await jest.advanceTimersByTimeAsync(1000);
+        expect(client.request).toHaveBeenCalledTimes(1);
+        release(null); await busyAgain; await second;
     } finally { release(null); jest.useRealTimers(); }
 });
