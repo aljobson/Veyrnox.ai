@@ -2,9 +2,9 @@
 
 Status: Accepted by owner, 2026-11-30. Pending independent review and migration approval.
 
-The credit unit changes in one forward, idempotent transaction, `0637_credit_unit_reprice.sql`.
-0636 is reserved elsewhere. Unapplied 0633 is folded into 0637 because main already has
-0634/0635. No migration is applied, merged or deployed by this work order.
+The credit unit changes in one forward, idempotent transaction, `0641_credit_unit_reprice.sql`.
+It is numbered 0641 so that it applies after 0640 (music content removal), by the owner's order; internal
+object names and ledger keys keep the 0637 it was written under. Unapplied 0633 is folded in. No migration is applied, merged or deployed by this work order.
 
 ## Prices and constants
 
@@ -51,7 +51,7 @@ unavailable. Activation flags and template visibility are preserved.
 ## Rollout and drain
 
 **PR https://github.com/aljobson/Veyrnox.ai/pull/2814 must be merged, deployed and verified
-before 0637 is approved.** Otherwise stale generation clients can be charged above the
+before 0641 is approved.** Otherwise stale generation clients can be charged above the
 ceiling they sent. Code deploys first and reads current database prices. Chat and voice
 speech accept optional ceilings; replays retain their original debit and old clients
 without a ceiling keep working. New mobile builds resolve store counts from the server,
@@ -288,6 +288,9 @@ Apply at a quiet time. The migration locks first and aborts cleanly after five s
 that collides with it can fail and be retried. For up to five minutes after the apply the public price list can still
 show old prices (server cache); a send priced from it is refused as `price_changed` and charges nothing.
 
+The held statement `docs/operations/0549_retire_ultra_plans.sql` still expects the old plan credits
+(157/297/924). It must be updated to 1050/2000/6200 before it is ever promoted; as written it refuses to run.
+
 ## Accepted risks and rollback
 
 Pre-switch purchase snapshots remain unchanged. Pending and future referral rewards
@@ -296,7 +299,7 @@ No database admission price check is added.
 
 Rollback is another forward migration with explicit financial treatment. Never restore
 0633, rewind the ledger, or roll the Worker back to template billing v1 after applying
-0637. This single transaction necessarily exceeds the normal 500-line preference because
+0641. This single transaction necessarily exceeds the normal 500-line preference because
 it carries full latest function definitions; splitting it would violate atomicity.
 
 The host must run npm test, lint, mobile unit/type checks, a fresh migration replay and

@@ -74,7 +74,7 @@ export function storeBillingCatalog() {
         plan.price_usd_cents = price;
         plan.credits = credits;
     }
-    const reprice = sql('0637_credit_unit_reprice');
+    const reprice = sql('0641_credit_unit_reprice');
     for (const [id, price, , credits] of rows(section(reprice, /INSERT INTO reprice_0637_plans VALUES([\s\S]*?);/, '0637 plans'))) {
         const plan = generation.get(id);
         if (!plan || plan.price_usd_cents !== price) throw new Error('0637 plan no longer matches the catalog');

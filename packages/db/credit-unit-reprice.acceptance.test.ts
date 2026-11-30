@@ -8,7 +8,7 @@ import type pg from 'pg';
 const url = process.env.DATABASE_URL;
 const local = url && ['localhost', '127.0.0.1', '::1'].includes(new URL(url).hostname);
 const schema = new URL('./schema/', import.meta.url);
-const migration = await readFile(new URL('supabase/0637_credit_unit_reprice.sql', schema), 'utf8');
+const migration = await readFile(new URL('supabase/0641_credit_unit_reprice.sql', schema), 'utf8');
 const transactional = migration.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
 
 describe('0637 credit unit release', { skip: !local && 'Requires disposable local Postgres with CREATEDB', concurrency: false }, () => {
@@ -52,7 +52,7 @@ describe('0637 credit unit release', { skip: !local && 'Requires disposable loca
       await db.query(await readFile(new URL(file, schema), 'utf8'));
     }
     const supabase = new URL('supabase/', schema);
-    for (const file of (await readdir(supabase)).filter(f => f.endsWith('.sql') && f < '0637').sort()) {
+    for (const file of (await readdir(supabase)).filter(f => f.endsWith('.sql') && f < '0641').sort()) {
       await db.query(await readFile(new URL(file, supabase), 'utf8'));
     }
     falRoutes = await rows("SELECT id,cost_per_unit FROM public.model_routes WHERE model_id IN('ace-step','ace-step-1.5') AND supplier='fal' ORDER BY id");

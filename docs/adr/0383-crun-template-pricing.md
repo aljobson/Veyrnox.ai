@@ -1,6 +1,6 @@
 # ADR-0383: CRUN-supplied templates are priced at CRUN credits x 1.5
 
-Status: Accepted 2026-11-30 (owner). Takes effect when migration 0637 is applied.
+Status: Accepted 2026-11-30 (owner). Takes effect when migration 0641 is applied.
 
 ## Context
 
@@ -15,8 +15,8 @@ Kling, ByteDance/Seedance and Vidu catalogue effects (0622) were priced at about
 
 ## Rollout
 
-- Merge first. Until 0637 is applied the Worker finds no multiplier column and quotes and bills the old price (billing version 1).
-- Applying 0637 switches quotes and debits to the new price (billing version 2).
+- Merge first. Until 0641 is applied the Worker finds no multiplier column and quotes and bills the old price (billing version 1).
+- Applying 0641 switches quotes and debits to the new price (billing version 2).
 - A quote made before the switch is refused by `confirmed_credits` (`credit_confirmation_mismatch`) and nothing is charged. The public list may be cached for up to ten minutes.
-- After 0637, only billing version 2 is accepted. A rolled-back v1 Worker is refused to prevent undercharging.
+- After 0641, only billing version 2 is accepted. A rolled-back v1 Worker is refused to prevent undercharging.
 - Rollback requires a forward migration with explicit unit/balance treatment (ADR-0386); setting markup to NULL alone is unsafe.

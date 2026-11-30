@@ -1,5 +1,6 @@
--- 0637 — Credit unit reprice. ADR-0386. PR 2814 must be deployed and verified first.
--- 0633_crun_template_price_markup is folded here; 0636 belongs to another branch.
+-- 0641 — Credit unit reprice. ADR-0386. PR 2814 must be deployed and verified first.
+-- 0633_crun_template_price_markup is folded here. Numbered 0641 so it applies after 0640 (owner order);
+-- internal names keep the 0637 it was written under.
 -- One atomic forward migration. No age exemption for unsettled money.
 BEGIN;
 SET LOCAL lock_timeout = '5s';

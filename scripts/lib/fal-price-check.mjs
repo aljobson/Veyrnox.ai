@@ -3,7 +3,7 @@
 // (tests/falPriceCheck.test.mjs, tests/falBasePrice.test.mjs).
 
 // ADR-0386: twice the $0.003245 provider-cost floor gives the $0.00649
-// reference. A 50% margin against it enforces the same catalog bound as 0637.
+// reference. A 50% margin against it enforces the same catalog bound as 0641.
 import { MARGIN_REFERENCE_PER_CREDIT } from '../../lib/creditUnit.js';
 export const REFERENCE_DOLLARS_PER_CREDIT = MARGIN_REFERENCE_PER_CREDIT;
 export const MARGIN_FLOOR = 0.5;

@@ -97,7 +97,7 @@ describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, ()
     });
 
     it('replays without changing anything', async () => {
-        const sql = (await readFile(new URL('./schema/supabase/0637_credit_unit_reprice.sql', import.meta.url), 'utf8'));
+        const sql = (await readFile(new URL('./schema/supabase/0641_credit_unit_reprice.sql', import.meta.url), 'utf8'));
         const client = await pool.connect();
         try {
             await client.query(sql);
