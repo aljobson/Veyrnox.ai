@@ -42,9 +42,13 @@ Two things are open, and the switch stays off while the owner decides on them:
 
 ## Before the switch is turned on
 
-1. `node scripts/probe-crun-chat.mjs`, then `--paid`: the six ids exist (free check run 2026-11-30: all six listed,
-   `claude-sonnet-5-5` included; the paid calls are still to run), `max_tokens` is honoured with thinking included, each row's `reasoning_effort` is accepted, usage arrives, and the
-   balance shows what a disconnected call cost. A model that fails is removed from the map.
+1. Probe passed on 2026-11-30 (`node scripts/probe-crun-chat.mjs --paid`), all six models:
+   - the ids exist, streams end with `[DONE]` and report usage, and each row's `reasoning_effort` is accepted (whether it
+     changes how much a model thinks was not measured);
+   - `max_tokens` is honoured with thinking included (28 to 32 tokens at a cap of 32). At that cap Opus, Sol and DeepSeek
+     spent it all thinking and sent no text; the live caps are 4,096;
+   - a stream cut off by us reports no usage. What CRUN bills for it, and whether charges match its price list, is read
+     from the CRUN usage page and is not yet checked. Time to first text and the shape of a mid-reply error were not probed.
 2. The privacy notice names who receives chat messages. It names no AI supplier today. Proposed wording, written for the worst
    case, for `lib/i18n/messages/legal/*/privacy.mjs`:
 
