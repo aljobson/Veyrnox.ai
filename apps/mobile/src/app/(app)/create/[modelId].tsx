@@ -113,8 +113,7 @@ export default function CreateWithModel() {
     const unsaved = useRef<{ draft: CreateDraft; owner: string | undefined; current: () => boolean; form: Set<string> } | null>(null);
     // The same request keeps its keys (one per image), so a retry after a dropped connection is charged once.
     const pending = useRef(createGenerationSubmit());
-    const draftReady = useRef(false);
-    const draftForm = useRef(new Set<string>()); // words this form showed or saved: only those may be erased
+    const draftReady = useRef(false), draftForm = useRef(new Set<string>()); // the words this form showed or saved: only those may be erased
     useEffect(() => {
         const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); unsaved.current = null; draftReady.current = false; draftForm.current = new Set(); };
         const unsubscribe = subscribeCacheUser(clear);
