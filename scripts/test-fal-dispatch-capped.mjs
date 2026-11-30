@@ -101,22 +101,22 @@ try {
     console.log('ok migration reapply, unchanged inner body, distinct signatures and privileges'); checks++;
     await seedUser();
     await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,active,gated_flag,free_allowance_per_day,free_allowance_daily_budget)
-        VALUES($1,'Capped fixture','fal',$2,'text-to-image',7,0.03,'per_generation',true,false,1,10)`, [model, endpoint]);
+        VALUES($1,'Capped fixture','fal',$2,'text-to-image',10,0.03,'per_generation',true,false,1,10)`, [model, endpoint]);
     await q("UPDATE public.fal_capacity_policy SET enabled=true,provider_account='local-capped-fixture',model_id=$1,outstanding_limit=2,daily_limit=10,daily_budget_microusd=300000", [model]);
     await q('UPDATE public.fal_admission_control SET paused=false');
-    for (const max of [7, 10]) await check(`exhausted allowance admits paid at ceiling ${max}`, async () => {
+    for (const max of [10, 12]) await check(`exhausted allowance admits paid at ceiling ${max}`, async () => {
         await exhaust();
         const before = await snapshot(), result = await admit(max), after = await snapshot();
         assert.equal(result.ok, true); assert.equal(result.free, false);
-        assert.equal(after.balance.balance, before.balance.balance - 7);
+        assert.equal(after.balance.balance, before.balance.balance - 10);
         for (const field of ['jobs', 'ledger', 'dispatch', 'reservations']) assert.equal(after[field].length, before[field].length + 1, field);
         assert.deepEqual(after.claims, before.claims);
-        assert.equal(after.jobs.at(-1).credits, 7);
+        assert.equal(after.jobs.at(-1).credits, 10);
     });
-    for (const max of [0, 6]) await check(`exhausted allowance breach ${max} rolls back every row and balance`, async () => {
+    for (const max of [0, 9]) await check(`exhausted allowance breach ${max} rolls back every row and balance`, async () => {
         await exhaust();
         const before = await snapshot();
-        assert.deepEqual(await admit(max), { ok: false, code: 'PRICE_EXCEEDS_CEILING', expected_credits: 7 });
+        assert.deepEqual(await admit(max), { ok: false, code: 'PRICE_EXCEEDS_CEILING', expected_credits: 10 });
         assert.deepEqual(await snapshot(), before);
     });
     await check('available allowance fits ceiling zero and consumes one claim', async () => {
@@ -131,7 +131,7 @@ try {
         assert.deepEqual(await snapshot(), before);
     });
     for (const free of [false, true]) await check(`replay ignores lower ceiling and increased price; free=${free}`, async () => {
-        const key = randomUUID(), result = await admit(7, { key, free }); assert.equal(result.ok, true);
+        const key = randomUUID(), result = await admit(10, { key, free }); assert.equal(result.ok, true);
         await q('UPDATE public.model_catalog SET credits_5s=99 WHERE id=$1', [model]);
         const before = await snapshot(), replay = await admit(0, { key, free });
         assert.equal(replay.idempotent, true); assert.equal(replay.job_id, result.job_id);
@@ -177,7 +177,7 @@ try {
         const key = randomUUID(), before = await snapshot();
         const response = await worker(max, key); assert.equal(response.status, 202);
         const body = await response.json(), after = await snapshot();
-        assert.equal(after.balance.balance, before.balance.balance - 7);
+        assert.equal(after.balance.balance, before.balance.balance - 10);
         const replay = await worker(max, key); assert.equal(replay.status, 200);
         assert.equal((await replay.json()).job_id, body.job_id);
         assert.deepEqual(await snapshot(), after);
@@ -197,7 +197,7 @@ try {
     const seeder = new pg.Client({ connectionString: url.toString() });
     await seeder.connect();
     const committedModel = (await seeder.query(`INSERT INTO public.model_catalog
-        SELECT (jsonb_populate_record(m, jsonb_build_object('id', $1::text, 'provider', 'fal', 'provider_endpoint', $2::text, 'provider_cost_per_unit', 0.03))).*
+        SELECT (jsonb_populate_record(m, jsonb_build_object('id', $1::text, 'provider', 'fal', 'provider_endpoint', $2::text, 'provider_cost_per_unit', 0.03, 'credits_5s', 10))).*
         FROM public.model_catalog m WHERE m.id='flux-2-pro' RETURNING id,credits_5s`, [committedFixtureId, endpoint])).rows[0];
     await seeder.end();
     assert.ok(committedModel);

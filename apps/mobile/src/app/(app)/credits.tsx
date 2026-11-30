@@ -1,3 +1,4 @@
+import { usePackCatalog } from '../../lib/usePackCatalog';
 import { router } from 'expo-router';
 import { Text, Button, themedStyles, useThemedStyles } from '../../components/ui';
 import * as WebBrowser from 'expo-web-browser';
@@ -117,7 +118,8 @@ export default function Credits() {
 
     const packPackages = useMemo(() => (billing.offerings?.all.credits?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const planPackages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
-    const packs = useMemo(() => webParityPacks(toDisplayPackages(packPackages)), [packPackages]);
+    const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
+    const packs = useMemo(() => webParityPacks(toDisplayPackages(packPackages, packCatalog)), [packPackages, packCatalog]);
     const plans = useMemo(
         () => toDisplayPackages(planPackages).filter((plan) => plan.generationPlan !== null && plan.interval !== null),
         [planPackages],
@@ -159,7 +161,7 @@ export default function Credits() {
 
     function retryStore() {
         setOutcome(null);
-        billing.retryOfferings();
+        retryPackCatalog(); billing.retryOfferings();
         void billing.refreshSales();
     }
 
@@ -229,8 +231,8 @@ export default function Credits() {
             <View style={styles.section}>
                 <Text variant="title2" tone="primary" accessibilityRole="header" style={styles.sectionTitle}>{t('credits.packs.title')}</Text>
                 <Text variant="body" tone="tertiary" style={styles.sectionBody}>{t('credits.packs.body')}</Text>
-                {storeBusy ? null : packs.length === 0 ? (
-                    <PurchaseState kind="unavailable" text={t('credits.unavailable')} />
+                {storeBusy ? null : packCatalogStatus === 'loading' ? <PurchaseState kind="loading" text={t('common.loading')} /> : packs.length === 0 ? (
+                    <PurchaseState kind="unavailable" text={t('credits.unavailable')}><Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={retryPackCatalog} /></PurchaseState>
                 ) : <View style={styles.packList}>{packs.map(item => (
                     <PackCard key={item.id} pack={item} best={bestPackId(packs) === item.id} saving={packSavingPercent(item, packs)} costs={costs}
                         busy={busyId === item.id} chosen={chosenId === item.id} disabled={!purchase.actions.buy || !billing.canPurchase || busyId !== null} onPress={() => void buyPack(item.id)}>

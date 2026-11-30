@@ -234,7 +234,7 @@ test('the 200 Seedance templates preserve full prompts and paired unique videos'
     const textOnly = template.needs == null || /^Copy the exact prompt;/.test(template.needs);
     const reference = !textOnly && takesReferenceModel(SEEDANCE_200_TEMPLATE_METADATA[record.id]);
     assert.equal(template.model, textOnly ? 'Seedance 2.0 Fast' : reference ? SEEDANCE_REFERENCE_MODEL : 'Kling 3.0 · I2V', record.id);
-    assert.equal(template.credits, textOnly ? 19 : reference ? 85 : 32, record.id);
+    assert.equal(template.credits, textOnly ? 101 : reference ? 290 : 135, record.id);
     assert.equal(template.durationSeconds, textOnly ? 5 : 10, record.id);
     assert.equal(template.promptOrigin, 'community-source-exact', record.id);
     assert.equal(template.sourcePromptOrigin, 'community-source-exact', record.id);

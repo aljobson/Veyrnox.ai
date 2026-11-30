@@ -3,7 +3,7 @@
 // reference pictures of real people and template users upload their own photo. Templates stay on Kling; the model stays selectable on Create.
 export const SEEDANCE_REFERENCE_ACTIVE = false;
 export const SEEDANCE_REFERENCE_MODEL = 'Seedance 2.0 · Reference';
-export const SEEDANCE_REFERENCE_CREDITS = 85;
+export const SEEDANCE_REFERENCE_CREDITS = 290;
 const FRAME_MODEL = 'Kling 3.0 · I2V';
 // Catalogue ids of the two models; the one-tap switch after a rejected real-person picture goes from the first to the second (ADR-0309 amendment 1).
 export const SEEDANCE_REFERENCE_MODEL_ID = 'seedance-2.0-reference';

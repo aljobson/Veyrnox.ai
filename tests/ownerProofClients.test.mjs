@@ -115,7 +115,7 @@ test('actual public catalog hook on a signed-in page only loads the public catal
     const source=readFileSync('app/veyrnox/_lib/useCatalog.js','utf8');
     const requests=[],effects=[];
     const dependencies={
-        react:{useState:value=>[value,()=>{}],useEffect:fn=>effects.push(fn)},
+        react:{useCallback:fn=>fn,useState:value=>[value,()=>{}],useEffect:fn=>effects.push(fn)},
         './tokens.js':{MODELS:[],kindOf:()=> 'video'},
         '../../../lib/fallbackModelCapabilities.js':{fallbackCapabilitiesFor:()=>({})},
         '../../../lib/generationPromptLimits.js':{GENERATION_PROMPT_MAX:30000},

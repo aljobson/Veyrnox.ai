@@ -80,10 +80,10 @@ test('development mock respects the flag, UTC streak amounts and daily replay', 
     assert.equal(mockCheckin('GET', 'alice', state, false, now).status, 404);
     for (let i = 0; i < 7; i++) {
         const stamp = now + i * 86400000;
-        assert.equal(mockCheckin('GET', 'alice', state, true, stamp).body.next_credits, [1,1,2,2,2,3,3][i]);
-        assert.equal(mockCheckin('POST', 'alice', state, true, stamp).body.credits, [1,1,2,2,2,3,3][i]);
+        assert.equal(mockCheckin('GET', 'alice', state, true, stamp).body.next_credits, [1,1,1,1,1,1,1][i]);
+        assert.equal(mockCheckin('POST', 'alice', state, true, stamp).body.credits, [1,1,1,1,1,1,1][i]);
         assert.equal(mockCheckin('POST', 'alice', state, true, stamp).body.credits, 0);
     }
-    assert.equal(state.balance, 24);
+    assert.equal(state.balance, 17);
     assert.equal(mockCheckin('POST', 'alice', state, true, now + 9 * 86400000).body.streak, 1);
 });

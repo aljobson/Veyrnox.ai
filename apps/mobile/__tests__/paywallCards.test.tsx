@@ -8,7 +8,8 @@ import { PurchaseOutcomeState } from '../src/components/credits/PurchaseOutcomeS
 import { toDisplayPackages } from '../src/lib/billing';
 import { t } from '../src/lib/i18n';
 import { DEFAULT_APPEARANCE, tokensForScheme } from '../src/theme';
-const packages = (products: string[]) => toDisplayPackages(products.map((product, i) => ({ identifier: String(i), product: { identifier: product, price: 10, priceString: '£10.00' } })) as any);
+const packages = (products: string[]) => toDisplayPackages(products.map((product, i) => ({ identifier: String(i), product: { identifier: product, price: 10, priceString: '£10.00' } })) as any,
+    [{ store_product_id: 'ai.veyrnox.credits.100', credits: 100 }]);
 const pack = packages(['ai.veyrnox.credits.100'])[0];
 const plans = packages(['ai.veyrnox.generation.starter.monthly', 'ai.veyrnox.generation.starter.annual']);
 jest.mock('../src/components/VeyCardPeek', () => ({ peekRoom: () => 0 }));
