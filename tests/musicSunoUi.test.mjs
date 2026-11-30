@@ -9,7 +9,7 @@ import en from '../lib/i18n/messages/app/en/music-suno.mjs';
 import { en as cancelEn } from '../lib/i18n/musicCandidateCancelTranslations.mjs';
 import { createQuoteGate } from '../lib/quoteRevisionGate.js';
 import {
-  appendSunoStyle, capSunoText, isSunoContract, sunoCustomQuoteRequest, sunoCustomReady,
+  appendSunoStyle, capSunoText, isSunoContract, sunoCustomBlockReason, sunoCustomQuoteRequest, sunoCustomReady,
   preserveSunoDraftText, sunoControlsForModel, sunoDuration, sunoFormatEditsUnavailable,
   sunoLimit, sunoSimpleQuoteRequest,
 } from '../app/veyrnox/_components/music/musicSunoForm.js';
@@ -198,13 +198,13 @@ test('quote hook refreshes stale identity and retries once with the active draft
   assert.deepEqual(calls.map(([path]) => path), ['/music/generation-quotes', '/music/entitlements', '/music/generation-quotes']);
 });
 
-function chatHookFixture({ generations = [] } = {}) {
+function chatHookFixture({ generations = [], premium = {} } = {}) {
   const harness = hookHarness();
   const requests = [];
   const customDraft = { id: 'draft', revision: 3, provider_contract: 'crun-suno-v1', model_id: 'ace-step-1.5', title: 'Song', lyrics: 'Words', styles: 'Indie' };
   const models = [
     { ...model, id: 'ace-step', generation_modes: ['simple'], instrumental_only: false },
-    { ...model, id: 'ace-step-1.5', generation_modes: ['simple', 'custom'] },
+    ...(premium ? [{ ...model, id: 'ace-step-1.5', generation_modes: ['simple', 'custom'], ...premium }] : []),
   ];
   const server = {
     entitlements: { available: true, concurrency_limit: 2, models }, quote: null, busy: '', error: '', errorCode: '', generations,
@@ -216,7 +216,7 @@ function chatHookFixture({ generations = [] } = {}) {
     react: harness.hooks,
     '../music/useMusicCustomDraft': { useMusicCustomDraft: () => custom },
     '../music/useMusicServerState': { useMusicServerState: () => server },
-    '../music/musicSunoForm': { isSunoContract, SUNO_CONTROL_DEFAULTS: { instrumental: false, rightsConfirmed: false, sunoModel: 'v6', vocalGender: 'auto', styleWeight: 0.5, weirdness: 0.5, durationSeconds: 60, variety: 1, excludeStyles: '' }, sunoCustomQuoteRequest, sunoCustomReady, sunoControlsForModel, sunoLimit, sunoSimpleQuoteRequest },
+    '../music/musicSunoForm': { isSunoContract, SUNO_CONTROL_DEFAULTS: { instrumental: false, rightsConfirmed: false, sunoModel: 'v6', vocalGender: 'auto', styleWeight: 0.5, weirdness: 0.5, durationSeconds: 60, variety: 1, excludeStyles: '' }, sunoCustomBlockReason, sunoCustomQuoteRequest, sunoCustomReady, sunoControlsForModel, sunoLimit, sunoSimpleQuoteRequest },
   });
   const render = prompt => harness.render(() => useChatMusicGeneration({ active: true, prompt }));
   return { render, requests };
@@ -240,6 +240,38 @@ test('Chat action builds simple and custom requests and gates only the shared sl
   assert.equal(full.hasSharedSlot, false);
   assert.equal(full.canAct, false);
   assert.equal(full.blockReason, 'concurrency_limit');
+});
+
+for (const [name, premium, expected] of [
+  ['an unlisted model is unavailable', null, 'custom_unavailable'],
+  ['a paused supplier is unavailable even without a plan', { available: false, service_available: false }, 'custom_unavailable'],
+  ['a working model without a plan asks for the plan', { available: false }, 'plan_required'],
+]) test(`Custom song block reason: ${name}`, () => {
+  const fixture = chatHookFixture({ premium });
+  fixture.render('harbour pop').setCustom(true);
+  const chat = fixture.render('harbour pop');
+  assert.equal(chat.blockReason, expected);
+  assert.equal(chat.canAct, false);
+  assert.ok(en[`app.music.suno.hint.${expected}`]);
+});
+
+test('Custom song has no block reason when its model is available', () => {
+  assert.equal(sunoCustomBlockReason({ available: true }), '');
+});
+
+test('Create music shows the Custom block reason that Chat shows', () => {
+  const source = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
+  assert.match(source, /const blockReason = sunoCustomBlockReason\(model\);/);
+  assert.doesNotMatch(source, /hint\.plan_required/);
+});
+
+test('every locale explains that Custom song is temporarily unavailable', async () => {
+  for (const locale of ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh']) {
+    const { default: messages } = await import(`../lib/i18n/messages/app/${locale}/music-suno.mjs`);
+    const text = messages['app.music.suno.hint.custom_unavailable'];
+    assert.ok(text, locale);
+    if (locale !== 'en') assert.notEqual(text, en['app.music.suno.hint.custom_unavailable'], locale);
+  }
 });
 
 test('Chat composer keeps editing enabled during generation but disables Send without a slot', () => {

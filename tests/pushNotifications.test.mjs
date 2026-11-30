@@ -134,3 +134,10 @@ test('the sweep never throws, whatever breaks', async () => {
     globalThis.fetch = async () => { throw new Error('everything down'); };
     assert.deepEqual(await runPushSweep({ env: ON, cfg }), { ok: false });
 });
+
+test('a music video failure promises no full refund: its stored shots stay charged', () => {
+    const body = (over) => buildMessage(item({ kind: 'job_failed', ...over }), 'x').body;
+    for (const job_state of ['FAILED', 'REFUNDED']) assert.equal(body({ music_video: true, job_state }), 'Open Veyrnox to see what was refunded.');
+    assert.equal(body({ music_video: false, job_state: 'REFUNDED' }), 'Your credits were refunded.');
+    assert.equal(buildMessage(item({ music_video: true }), 'x').body, 'Open Veyrnox to see it.');
+});
