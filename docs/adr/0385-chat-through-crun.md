@@ -1,6 +1,6 @@
 # ADR-0385: chat replies through CRUN, with OpenRouter as fallback
 
-- **Status**: Proposed. Built with the switch off. The owner accepts it by merging.
+- **Status**: Accepted. Built with the switch off (#2820); switched on in production on 2026-11-30 at the owner's word.
 - **Date**: 2026-11-30
 - **Amends**: [ADR-0067](0067-chat-replies-are-jobs.md): which supplier answers a reply. Money rules are unchanged.
 
@@ -10,7 +10,7 @@ The owner chose to move chat to CRUN. CRUN lists six of the ten chat models. At 
 its cost is lower than OpenRouter's dearest endpoint: about 11-12% on Opus, Sonnet, Sol and Luna, 31% on Gemini Flash and 74%
 on DeepSeek.
 
-Two things are open, and the switch stays off while the owner decides on them:
+Two things stay open. The owner switched chat on knowing this:
 
 - **Supplier terms.** To confirm with CRUN that its terms cover language-model use for our customers.
 - **Privacy.** CRUN's chat documentation has no equivalent of the "do not store or train" routing setting we send to
@@ -40,7 +40,7 @@ Two things are open, and the switch stays off while the owner decides on them:
   and music rows have their own handling.
 - The "do not store or train" setting covers only the replies OpenRouter answers.
 
-## Before the switch is turned on
+## Checks made before the switch was turned on
 
 1. Probe passed on 2026-11-30 (`node scripts/probe-crun-chat.mjs --paid`), all six models:
    - the ids exist, streams end with `[DONE]` and report usage, and each row's `reasoning_effort` is accepted (whether it
