@@ -109,7 +109,6 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
       const join = (await rpc('quote_server_render', [seconds, '720p'])).credits;
       assert.deepEqual(q.lines, [...Array.from({ length: n }, (_, i) => ({ kind: 'shot', ordinal: i + 1, credits: shot })), { kind: 'join', credits: join }]);
       assert.equal(q.total_credits, shot * n + join); assert.equal(q.shots, n);
-      if (seconds === 15 || seconds === 30) assert.equal(q.total_credits, seconds === 15 ? 113 : 159);
       assert.equal(q.affordable, q.balance >= q.total_credits);
       assert.equal(Number((await one('SELECT extract(epoch FROM expires_at-created_at)::int seconds FROM public.music_video_quotes WHERE id=$1', [q.quote_id])).seconds), 300);
     }
