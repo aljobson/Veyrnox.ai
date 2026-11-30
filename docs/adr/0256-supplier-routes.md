@@ -396,6 +396,17 @@ job Crun refuses is refunded. The upscale pins a 1024 px long edge because a 102
 still charged 3 credits; a 1024 px edge doubling is confirmed with one real run after the Worker deploy. The Worker must be live
 before 0599 is applied. Bria and Topaz stay.
 
+## Amendment 2026-11-30: Upscale Pro, staged inactive
+
+0630 adds Upscale Pro (`upscale-pro`, 2 credits, `crun:image-upscale-pro`, High clarity pinned) with `active = false` and no
+route, so it cannot be bought and is in no public list. It is a new offer, not a route of `topaz-upscale`. Evidence: two owner
+probes on 2026-11-29 (`scripts/probe-crun-tools.mjs`, tasks 04ae3880 and 1ffb64fc): 6 Crun credits ($0.0292), 17 to 23 s,
+540x720 to 1536x2048. The source is capped at a 1024 px long edge. Not established: a real photograph, any source longer
+than 720 px, and a fetch of our signed R2 links.
+
+Activation needs a later migration (route row and `active = true`), the Worker live first, one real run on the website, and
+the web and mobile tool lists.
+
 ## Amendment 2026-11-23: route failure accounting and breaker recovery (0604)
 
 Route failure accounting now records supplier-side failures only, and generic Crun routes recover through the
