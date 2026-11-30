@@ -155,4 +155,9 @@ with any goal or completed onboarding are not asked. Signed-out draft arrivals t
 for consent and is consumed once. Flag-on mobile Create reads destination from the current account's profile,
 including on a fresh install, rather than inheriting another account's unowned device preference.
 
+The example never replaces a saved draft. On web, Create waits for draft recovery (and an open draft choice) before it
+fills in the example or the destination's shape, and leaves both alone when a saved copy exists or the account copy
+could not be read; this also applies with the switch off. On mobile, an account with one saved draft opens
+its form without the example; two drafts that differ, or a copy that could not be read, open Create. An account that cannot be read after one retry is not asked.
+
 No migrations, route/server changes, pricing changes or switch activation are part of this phase.

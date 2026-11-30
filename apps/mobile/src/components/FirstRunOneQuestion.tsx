@@ -14,7 +14,10 @@ import { markWelcomeSeen } from '../lib/markWelcomeSeen';
 import { noteOnboardingCompleted } from '../lib/celebrate';
 import { afterWelcomeHref, hardPaywallEnabled } from '../lib/hardPaywall';
 import { CREATOR_PROFILE_ENABLED } from '../lib/creatorProfile';
+import { createDraftToKeep } from '../lib/createDraftStore';
 import { FirstRunQuestion } from './FirstRunQuestion';
+
+const RETRY_MS = 1000;
 
 export function FirstRunOneQuestion() {
     const router = useRouter();
@@ -30,11 +33,11 @@ export function FirstRunOneQuestion() {
     const [askingFor, setAskingFor] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
 
-    function leave() {
+    function leave(asked = true) {
         if (leaving.current) return;
         leaving.current = true;
         void markWelcomeSeen();
-        if (!hardPaywallEnabled()) noteOnboardingCompleted();
+        if (asked && !hardPaywallEnabled()) noteOnboardingCompleted();
         services.current.router.replace(afterWelcomeHref(hardPaywallEnabled(), CREATOR_PROFILE_ENABLED));
     }
     useEffect(() => {
@@ -45,13 +48,18 @@ export function FirstRunOneQuestion() {
         finishing.current = false;
         leaving.current = false;
         captureEvent('onboarding_step', { step: 'questions', action: 'view' });
-        void loadFirstOnboarding(api, task).then(profile => {
+        let retry: ReturnType<typeof setTimeout> | undefined;
+        const load = async (again: boolean): Promise<void> => {
+            const profile = await loadFirstOnboarding(api, task).catch(() => null);
             if (!alive || !task.current()) return;
+            if (!profile && again) { retry = setTimeout(() => void load(false), RETRY_MS); return; }
             known.current = profile;
-            if (profile && (!needsOneQuestion(profile) || profile.completeRequested)) leave();
+            // Unread after a retry: this account may already have answered, so it is not asked now. The gate asks later.
+            if (!profile || !needsOneQuestion(profile) || profile.completeRequested) leave(!!profile);
             else { setAskingFor(loadKey); setBusy(false); }
-        });
-        return () => { alive = false; };
+        };
+        void load(true);
+        return () => { alive = false; clearTimeout(retry); };
     }, [api, generation, loadKey, user]);
 
     async function answer(goal: OneQuestionGoal) {
@@ -64,12 +72,22 @@ export function FirstRunOneQuestion() {
         if (!task.current()) return;
         await writeFirstOnboarding(task.user, pending, task);
         if (!task.current()) return;
-        if (known.current) void replayFirstOnboarding(api, task, pending);
+        void replayFirstOnboarding(api, task, pending);
+        // Read before leaving, so nothing opens late over a screen the person has gone on to.
+        const kept = goal === 'image' || goal === 'video' ? await createDraftToKeep(task.user, api) : null;
+        if (!task.current()) return;
         leave();
         if (goal === 'audio') { services.current.router.push('/music/create'); return; }
         if (goal === 'skipped') return;
         const models = await fetchCatalogCached(() => undefined).then(r => r.value).catch(() => null);
         if (!task.current()) return;
+        // The example never replaces a saved draft: open that draft, or Create when no one form can show it.
+        if (kept) {
+            const own = models?.find(candidate => candidate.id === kept.modelId);
+            if (own) services.current.router.push({ pathname: '/create/[modelId]', params: { modelId: own.id } });
+            else services.current.router.push('/create');
+            return;
+        }
         const model = models ? starterModel(models, goal) : null;
         if (model) services.current.router.push({ pathname: '/create/[modelId]', params: { modelId: model.id, prompt: firstRunExample(pending.role, goal) } });
         else services.current.router.push('/create');

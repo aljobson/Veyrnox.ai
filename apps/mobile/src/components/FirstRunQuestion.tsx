@@ -27,10 +27,10 @@ export function FirstRunQuestion({ loading = false, busy = false, onAnswer, onEx
         </View> : <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             <View style={styles.hero} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><VeyCharacter width={120} interactive /></View>
             <Text variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
-            <Text tone="secondary" style={styles.title}>{t('create.firstRun.personalise')}</Text>
-            <View accessibilityRole="radiogroup" accessibilityLabel={rawText(t('create.firstRun.makeTitle'))} style={styles.list}>
+            <Text tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
+            <View style={styles.list}>
                 {ONE_QUESTION_GOALS.map((goal, index) => <OnboardingChoice key={goal} label={LABEL[goal]()} icon={ICON[goal]} tone={HUE[goal]} index={index}
-                    layout="row" selected={false} onPress={() => { if (!busy) onAnswer(goal); }} />)}
+                    layout="row" role="button" disabled={busy} onPress={() => onAnswer(goal)} />)}
             </View>
             <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => onAnswer('skipped')} />
             {onExisting ? <Button variant="tertiary" label={t('onboarding.existing')} disabled={busy} onPress={onExisting} /> : null}
@@ -42,6 +42,7 @@ const sheets = themedStyles(p => ({
     loading: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: ds.space.md },
     body: { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 720, alignSelf: 'center', padding: ds.space.gutter, gap: ds.space.lg },
     hero: { alignItems: 'center' },
+    text: { textAlign: 'center' },
     title: { textAlign: 'center' },
     list: { gap: ds.space.md },
 }));

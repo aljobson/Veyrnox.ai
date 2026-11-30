@@ -7,6 +7,8 @@ import { fetchCatalogCached, type CatalogModel } from '../src/lib/media';
 import { t } from '../src/lib/i18n';
 import { writeFirstGoal } from '../src/lib/firstGoalStore';
 import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstProfile } from '../src/lib/firstProfileStore';
+import { noteOnboardingCompleted } from '../src/lib/celebrate';
+import { createDraftToKeep } from '../src/lib/createDraftStore';
 import { markWelcomeSeen } from '../src/lib/markWelcomeSeen';
 import { fetchPresets } from '../src/lib/presets';
 
@@ -21,6 +23,8 @@ jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual('reac
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalogCached: jest.fn() }));
 jest.mock('../src/lib/firstGoalStore', () => ({ writeFirstGoal: jest.fn(async () => undefined) }));
 jest.mock('../src/lib/firstProfileStore', () => ({ loadFirstOnboarding: jest.fn(), replayFirstOnboarding: jest.fn(async () => null), writeFirstOnboarding: jest.fn(async () => undefined), writeFirstProfile: jest.fn(async () => ({})) }));
+jest.mock('../src/lib/celebrate', () => ({ ...jest.requireActual('../src/lib/celebrate'), noteOnboardingCompleted: jest.fn() }));
+jest.mock('../src/lib/createDraftStore', () => ({ createDraftToKeep: jest.fn(async () => null) }));
 jest.mock('../src/lib/markWelcomeSeen', () => ({ markWelcomeSeen: jest.fn(async () => undefined) }));
 jest.mock('../src/lib/analytics/events', () => ({ captureEvent: jest.fn() }));
 jest.mock('../src/lib/presets', () => ({ fetchPresets: jest.fn(async () => []) }));
@@ -245,8 +249,12 @@ describe('one question (ADR-0380 phase 4)', () => {
     test('asks only what to make: image, video, audio in that order, then Skip', async () => {
         await mount();
         expect(hasText(t('create.firstRun.makeTitle'))).toBe(true);
-        expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio').map(n => n.props.accessibilityLabel))
-            .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio')]);
+        // The first button is Vey, which is hidden from assistive technology.
+        expect(buttons().slice(-4).map(n => n.props.accessibilityLabel))
+            .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio'), t('create.firstGoal.skip')]);
+        // They commit and move on at once, so they are buttons and nothing is announced as a set of radios.
+        expect(root.container.queryAll(n => ['radio', 'radiogroup'].includes(n.props.accessibilityRole))).toHaveLength(0);
+        expect(buttons().every(n => n.props.accessibilityState?.checked === undefined)).toBe(true);
         expect(labelled(t('create.firstGoal.skip'))).toBeTruthy();
         expect(hasText(t('create.firstRun.destTitle'))).toBe(false);
         expect(hasText(t('create.firstRun.roleTitle'))).toBe(false);
@@ -294,6 +302,52 @@ describe('one question (ADR-0380 phase 4)', () => {
         expect(mockReplace).toHaveBeenCalledWith('/');
         expect(writeFirstGoal).not.toHaveBeenCalled();
         expect(hasText(t('create.firstRun.makeTitle'))).toBe(false);
+    });
+
+    test.each([
+        [{ modelId: 'prompt-image' }, { pathname: '/create/[modelId]', params: { modelId: 'prompt-image' } }],
+        [{ modelId: 'withdrawn' }, '/create'],
+        [{ modelId: null }, '/create'],
+    ] as const)('a saved draft is opened without the example (%o)', async (kept, href) => {
+        jest.mocked(createDraftToKeep).mockResolvedValueOnce(kept);
+        await mount();
+        await press(t('create.firstGoal.image'));
+        expect(createDraftToKeep).toHaveBeenCalledWith('A', expect.anything());
+        expect(mockPush.mock.calls).toEqual([[href]]);
+    });
+
+    test('the saved draft is read before leaving, so nothing opens late', async () => {
+        let release!: (value: null) => void;
+        jest.mocked(createDraftToKeep).mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+        await mount();
+        await press(t('create.firstGoal.image'));
+        expect(mockReplace).not.toHaveBeenCalled();
+        await act(async () => { release(null); await Promise.resolve(); });
+        expect(mockReplace).toHaveBeenCalledWith('/');
+        expect(mockPush).toHaveBeenCalledTimes(1);
+    });
+
+    test('an account that cannot be read is tried again and then left, never asked', async () => {
+        jest.mocked(loadFirstOnboarding).mockReset().mockResolvedValue(null);
+        jest.mocked(noteOnboardingCompleted).mockClear();
+        await mount();
+        expect(mockReplace).not.toHaveBeenCalled();
+        await act(async () => { jest.advanceTimersByTime(1000); await Promise.resolve(); await Promise.resolve(); });
+        expect(loadFirstOnboarding).toHaveBeenCalledTimes(2);
+        expect(mockReplace).toHaveBeenCalledWith('/');
+        expect(hasText(t('create.firstRun.makeTitle'))).toBe(false);
+        expect(writeFirstGoal).not.toHaveBeenCalled();
+        expect(writeFirstOnboarding).not.toHaveBeenCalled();
+        expect(noteOnboardingCompleted).not.toHaveBeenCalled();
+    });
+
+    test('a read that works the second time asks, and a throwing read is the same as a failed one', async () => {
+        jest.mocked(loadFirstOnboarding).mockReset().mockRejectedValueOnce(new Error('offline'))
+            .mockResolvedValue({ goal: null, role: null, destination: null, version: 1, currentStep: 'goal', completed: false });
+        await mount();
+        await act(async () => { jest.advanceTimersByTime(1000); await Promise.resolve(); await Promise.resolve(); });
+        expect(hasText(t('create.firstRun.makeTitle'))).toBe(true);
+        expect(mockReplace).not.toHaveBeenCalled();
     });
 
     test('a double tap completes once', async () => {
