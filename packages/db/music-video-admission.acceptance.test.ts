@@ -73,8 +73,14 @@ describe('music video admission (0629)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     return ok(await rpc('job_stored', [job, 'crun', `mv/${job}.mp4`, 'video/mp4', 100, 'a'.repeat(64)], db));
   };
   const sweep = async (f: any) => {
+    const ready = (await c.query(`SELECT d.job_id FROM public.music_video_dispatch d JOIN public.jobs j ON j.id=d.job_id
+      WHERE j.user_id=$1 AND d.state='READY'`, [f.id])).rows.map((r: any) => r.job_id);
     await c.query("UPDATE public.jobs SET updated_at=now()-interval '16 minutes',created_at=now()-interval '16 minutes' WHERE user_id=$1 AND state='DEBITED'", [f.id]);
     ok(await rpc('sweep_stuck_jobs', [15, 120, 200, 60]));
+    assert.equal((await one("SELECT count(*)::int n FROM public.jobs WHERE id=ANY($1::uuid[]) AND state='DEBITED'", [ready])).n, ready.length, 'READY shots survive the generic sweep');
+    await c.query(`UPDATE public.music_video_dispatch d SET created_at=now()-interval '21 minutes'
+      FROM public.jobs j WHERE j.id=d.job_id AND j.user_id=$1 AND d.state='READY'`, [f.id]);
+    ok(await rpc('recover_music_video_dispatch', [100]));
   };
   before(async () => {
     const pg = (await import('pg')).default;
@@ -82,6 +88,8 @@ describe('music video admission (0629)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     c = await pool.connect();
     const migration = await readFile(new URL('./schema/supabase/0629_music_video_admission.sql', import.meta.url), 'utf8');
     await c.query(migration); await c.query(migration);
+    const shots = await readFile(new URL('./schema/supabase/0630_music_video_shots.sql', import.meta.url), 'utf8');
+    await c.query(shots); await c.query(shots);
     // This dedicated CI clone keeps the real guards enabled with deterministic, non-binding defaults.
     await c.query(`UPDATE public.provider_spend_policy SET admission_open=true,max_job_microusd=100000000,
       user_hour_microusd=100000000,user_day_microusd=100000000,global_hour_microusd=1000000000,global_day_microusd=1000000000`);
@@ -204,7 +212,7 @@ describe('music video admission (0629)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     assert.equal((await rpc('admit_server_render', [f.auth, randomUUID(), document, '720p', 15, 'ordinary', 10])).code, 'RENDER_LIMIT');
     assert.equal((await one('SELECT provider FROM public.jobs WHERE id=$1', [r.join_job_id])).provider, null);
   });
-  it('sweep refunds every debit, closes requests/dispatches, frees allowance and reconciles both credit buckets', async () => {
+  it('generic sweep holds READY shots; dispatch recovery refunds every debit, closes requests/dispatches, frees allowance and reconciles both credit buckets', async () => {
     const f = await fixture(); ok(await rpc('subscription_grant', [f.id, 5, new Date(Date.now() + 86400000), randomUUID().replaceAll('-', '')]));
     const before = await counts(f); const requests = [ok(await submit(f, ok(await quote(f)))), ok(await submit(f, ok(await quote(f))))];
     const buckets = await one(`SELECT sum(-free_delta)::int free,sum(-subscription_delta)::int sub FROM public.ledger_entries
@@ -375,7 +383,7 @@ describe('music video admission (0629)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
       db => rpc('admit_server_render', [f.auth, randomUUID(), document, '720p', 15, 'ordinary', 10], db));
     assert.equal(results.filter(r => r.ok).length, 1); assert.equal(results.find(r => !r.ok).code, 'RENDER_LIMIT');
     await c.query("UPDATE public.jobs SET updated_at=now()-interval '3 hours' WHERE user_id=$1 AND state IN ('DEBITED','SUBMITTED')", [f.id]);
-    ok(await rpc('sweep_stuck_jobs', [15, 120, 200, 60])); await c.query('COMMIT');
+    ok(await rpc('sweep_stuck_jobs', [15, 120, 200, 60])); await sweep(f); await c.query('COMMIT');
   });
   it('a press racing finalize_server_render does not deadlock or double-count the finalized job', async () => {
     const f = await fixture(); const rendered = ok(await rpc('admit_server_render', [f.auth, randomUUID(), document, '720p', 15, 'ordinary', 10]));
