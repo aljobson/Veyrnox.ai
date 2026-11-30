@@ -113,7 +113,7 @@ describe('native passkey contract', () => {
     test.each([
         ['UserCancelledException', 'cancelled'], ['ERR_USER_CANCELLED', 'cancelled'], ['UserCancelled', 'cancelled'], ['user canceled', 'cancelled'],
         ['NoCredentials', 'no_credential'], ['NotConfigured', 'setup'], ['ERR_NOT_CONFIGURED', 'setup'],
-        ['NotSupported', 'unsupported'], ['NotSupportedError', 'unsupported'], ['ERR_NOT_SUPPORTED', 'unsupported'], ['ERR_BIOMETRIC', 'unsupported'],
+        ['NotSupported', 'unsupported'], ['NotSupportedError', 'unsupported'], ['ERR_NOT_SUPPORTED', 'unsupported'], ['ERR_BIOMETRIC', 'biometry'],
         ['ERR_PENDING_PASSKEY_REQUEST', 'busy'], ['Interrupted', 'busy'], ['UnknownError', 'failed'], ['DomError: detail', 'failed'],
     ])('classifies native %s without exposing it', (value, expected) => {
         expect(classifyNativeError({ message: value })).toBe(expected);
@@ -187,6 +187,7 @@ test.each([
     [new AuthError(403, 'passkey_disabled'), 'off'], [new AuthError(404, 'anything'), 'off'],
     [new AuthError(400, 'webauthn_credential_not_found'), 'noCredential'], [new PasskeyCeremonyError('no_credential'), 'noCredential'],
     [new AuthError(400, 'webauthn_challenge_expired'), 'expired'], [new PasskeyCeremonyError('unsupported'), 'unsupported'],
+    [new PasskeyCeremonyError('biometry'), 'biometry'],
     [new PasskeyCeremonyError('setup'), 'setup'], [new PasskeyCeremonyError('busy'), 'busy'],
     [new AuthError(403, 'origin_rejected'), 'refused'], [new AuthError(429, 'rate_limited'), 'busy'],
     [new AuthError(502, 'bad_response'), 'failed'], [new PasskeyCeremonyError('failed'), 'failed'], [new Error('private detail'), 'failed'],
