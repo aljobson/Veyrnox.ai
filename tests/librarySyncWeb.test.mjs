@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchLibrarySync, pushFavourite, pushDraft, clearRemoteDraft, createDraftFollower } from '../app/veyrnox/_lib/librarySync.js';
+import { fetchLibrarySync, pushFavourite, pushDraft, clearRemoteDraft, createDraftFollower, eraseDraft } from '../app/veyrnox/_lib/librarySync.js';
 
 const signedIn = () => ({ user: { id: 'u1' } });
 const signedOut = () => null;
@@ -41,41 +41,45 @@ test('requests go to the library-sync routes with ids and words in the body, nev
   for (const s of seen) assert.equal(/secret|veo|22222222/.test(s.path), false);
 });
 
-test('an empty form that never held words leaves the account draft alone', async () => {
+const draftA = { v: 1, modelId: 'veo-3', prompt: 'words A', duration: 5, aspect: '16:9', count: 1, seed: '', negative: '', voice: '' };
+const draftB = { ...draftA, modelId: 'other', prompt: 'words B' };
+const account = (held) => {
   const sent = [];
-  const follower = createDraftFollower(async (d) => { sent.push(d.prompt); return true; }, async () => { sent.push('clear'); return true; });
-  assert.equal(await follower.follow(null), false);
-  assert.deepEqual(sent, []);
-});
-
-const spy = (ok = true) => {
-  const sent = [];
-  return { sent, follower: createDraftFollower(async (d) => { sent.push(d.prompt); return ok; }, async () => { sent.push('clear'); return true; }) };
+  return { sent, fetcher: async (_path, init) => {
+    if (!init?.method) return { favourites: [], draft: held, draft_updated_at: '2026-11-30T00:00:00+00:00' };
+    sent.push(init.method); return { draft_updated_at: '2026-11-30T00:00:01+00:00' };
+  } };
 };
-const draftA = { v: 1, modelId: 'a', prompt: 'words A', duration: 5, aspect: '16:9', count: 1, seed: '', negative: '', voice: '' };
-const draftB = { ...draftA, modelId: 'b', prompt: 'words B' };
+const formOn = (server) => createDraftFollower(
+  (d) => pushDraft(d, server.fetcher, signedIn), (mine) => eraseDraft(mine, server.fetcher, signedIn));
 
-test('a form that saved words, or shows the account draft, clears it when emptied', async () => {
-  const typed = spy();
-  await typed.follower.follow(draftA); await typed.follower.follow(null); await typed.follower.follow(null);
-  assert.deepEqual(typed.sent, ['words A', 'clear', 'clear']);
-  const shown = spy();
-  shown.follower.restored(draftA, draftA); await shown.follower.follow(null);
-  assert.deepEqual(shown.sent, ['clear']);
+test('an empty form that never held words sends nothing', async () => {
+  const server = account(draftA);
+  assert.equal(await formOn(server).follow(null), false);
+  assert.deepEqual(server.sent, []);
 });
 
-test('a tab draft that differs from the account draft does not let an empty form delete it', async () => {
-  const other = spy();
-  other.follower.restored(draftB, draftA); await other.follower.follow(null);
-  assert.deepEqual(other.sent, []);
-  const none = spy();
-  none.follower.restored(draftB, null); await none.follower.follow(null);
-  assert.deepEqual(none.sent, []);
+test('emptying erases the account draft this form restored, whatever the settings were normalised to', async () => {
+  const server = account({ ...draftA, duration: null });
+  const form = formOn(server);
+  form.restored(draftA);
+  await form.follow(null);
+  assert.deepEqual(server.sent, ['DELETE']);
 });
 
-test('a save that did not land does not make the form the owner of the account draft', async () => {
-  const lost = spy(false);
-  lost.follower.restored(draftB, draftA);
-  await lost.follower.follow(draftA); await lost.follower.follow(null);
-  assert.deepEqual(lost.sent, ['words A']);
+test('emptying keeps a different draft that is on the account', async () => {
+  const server = account(draftB);
+  const form = formOn(server);
+  form.restored(draftA);
+  await form.follow(null);
+  assert.deepEqual(server.sent, []);
+});
+
+test('a save whose answer was lost is still erased once the account holds it', async () => {
+  const server = account(draftA);
+  const lose = async (path, init) => { if (init?.method === 'PUT') throw new Error('network'); return server.fetcher(path, init); };
+  const form = createDraftFollower((d) => pushDraft(d, lose, signedIn), (mine) => eraseDraft(mine, lose, signedIn));
+  await form.follow(draftA);
+  await form.follow(null);
+  assert.deepEqual(server.sent, ['DELETE']);
 });

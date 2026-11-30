@@ -16,9 +16,15 @@ import { clearRemoteDraft, fetchLibrarySync, fromSharedDraft, pushDraft, sameSha
 // never overwritten. Only loadDraft moves that revision: reading favourites does not.
 
 type Requester = Pick<ApiClient, 'request'>;
+// One Create form's words, as shown or saved. Erasing a form removes the account draft only when it holds one of
+// them; a form that never held any changes nothing, so another model's draft stays.
+type DraftForm = Set<string>;
+const wordsKey = (d: unknown): string => {
+    const w = (d ?? {}) as Partial<SharedDraft>;
+    return JSON.stringify([w.modelId, w.prompt, w.seed ?? '', w.negative ?? '', w.voice ?? '']);
+};
 // revision: the server's draft_updated_at. lost: saves and deletes (null) whose answer never arrived.
-// owns: the account draft is one this phone showed or saved, or there was none. Only then may it be deleted.
-interface Remote { readonly userId: string; readonly ok: boolean; revision?: string | null; lost: (SharedDraft | null)[]; owns: boolean }
+interface Remote { readonly userId: string; readonly ok: boolean; revision?: string | null; lost: (SharedDraft | null)[] }
 let remote: Remote | null = null;
 let writes: Promise<void> = Promise.resolve(); // one at a time, so each states the revision the one before returned
 const WRITE_TIMEOUT_MS = 10_000;
@@ -26,14 +32,12 @@ const WRITE_TIMEOUT_MS = 10_000;
 async function send(api: Requester, userId: string, draft: SharedDraft | null, retried = false): Promise<void> {
     const state = remote;
     if (!state?.ok || state.userId !== userId) return;
-    if (!draft && !state.owns) return;
     // owner: a write queued by one account is never sent with the token of the next.
     const options = { owner: userId, timeoutMs: WRITE_TIMEOUT_MS };
     const result = draft ? await pushDraft(api, draft, state.revision, options) : await clearRemoteDraft(api, state.revision, options);
     if (result.kind === 'stored') {
         state.revision = result.revision;
         state.lost = [];
-        if (draft) state.owns = true;
     } else if (result.kind === 'failed') {
         state.lost.push(draft);
     } else if (!retried && state.lost.length) {
@@ -51,35 +55,47 @@ function sync(api: Requester | undefined, userId: string, draft: SharedDraft | n
     return writes;
 }
 
-export async function loadDraft(modelId: string, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester): Promise<CreateDraft | null> {
+// Without an account copy to compare with, nothing is removed.
+function erase(api: Requester | undefined, userId: string, form: DraftForm): Promise<void> {
+    if (!api) return Promise.resolve();
+    writes = writes.then(async () => {
+        const state = remote;
+        if (!state?.ok || state.userId !== userId) return;
+        const account = await fetchLibrarySync(api, { owner: userId, timeoutMs: WRITE_TIMEOUT_MS });
+        if (account.kind !== 'ok' || !account.draft || !form.has(wordsKey(account.draft))) return;
+        state.revision = account.draftRevision;
+        await send(api, userId, null);
+    }).catch(() => undefined);
+    return writes;
+}
+
+export async function loadDraft(modelId: string, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, form?: DraftForm): Promise<CreateDraft | null> {
+    const shown = (d: CreateDraft | null) => { const words = d && toSharedDraft(d); if (words) form?.add(wordsKey(words)); return d; };
     const saved = await cache.read<unknown>(POLICIES.createDraft, userId).catch(() => null);
     const parsed = saved ? parseDraft(saved.value, modelId) : null;
     const draft = parsed && !draftIsEmpty(parsed) ? parsed : null;
-    if (!api || !userId) return draft;
+    if (!api || !userId) return shown(draft);
     await writes;
     const account = await fetchLibrarySync(api);
-    const state: Remote = { userId, ok: account.kind === 'ok', revision: account.kind === 'ok' ? account.draftRevision : undefined, lost: [], owns: false };
-    remote = state;
-    if (account.kind !== 'ok') return draft;
+    remote = { userId, ok: account.kind === 'ok', revision: account.kind === 'ok' ? account.draftRevision : undefined, lost: [] };
+    if (account.kind !== 'ok') return shown(draft);
     const theirs = fromSharedDraft(account.draft, modelId);
-    const useTheirs = !!theirs && !draftIsEmpty(theirs) && (!draft || (account.draftUpdatedAt ?? 0) > (saved?.meta.savedAt ?? 0));
-    const mine = draft ? toSharedDraft(draft) : null;
-    state.owns = !account.draft || useTheirs || (!!mine && sameShared(account.draft, mine));
-    return useTheirs ? theirs : draft;
+    if (!theirs || draftIsEmpty(theirs)) return shown(draft);
+    return shown(!draft || (account.draftUpdatedAt ?? 0) > (saved?.meta.savedAt ?? 0) ? theirs : draft);
 }
 
 // An empty form clears the draft instead of saving one.
-export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester): Promise<void> {
+export async function saveDraft(draft: CreateDraft, cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, form?: DraftForm): Promise<void> {
     if (!userId) return;
-    if (draftIsEmpty(draft)) return clearDraft(cache, userId, api);
+    if (draftIsEmpty(draft)) return form && !form.size ? undefined : clearDraft(cache, userId, api, form);
     await cache.write(POLICIES.createDraft, draft, userId);
     const shared = toSharedDraft(draft);
-    if (shared) await sync(api, userId, shared);
+    if (shared) { form?.add(wordsKey(shared)); await sync(api, userId, shared); }
 }
 
-export async function clearDraft(cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester): Promise<void> {
+export async function clearDraft(cache: Cache = appCache, userId: string | undefined = getCacheUser(), api?: Requester, form?: DraftForm): Promise<void> {
     if (!userId) return;
     // The cache has no single-key delete; an empty value is read back as no draft.
     await cache.write(POLICIES.createDraft, null, userId);
-    await sync(api, userId, null);
+    await (form ? erase(api, userId, form) : sync(api, userId, null));
 }

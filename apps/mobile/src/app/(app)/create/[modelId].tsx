@@ -42,7 +42,7 @@ import { SourcePicker } from '../../../components/SourcePicker'; import { Templa
 import { TemplateBanner } from '../../../components/TemplateBanner';
 import { DEFAULT_CINEMA, buildCinemaPrompt, sanitizeCinema, type Cinema } from '../../../lib/cinemaCamera';
 import { clearDraft, loadDraft, saveDraft } from '../../../lib/createDraftStore';
-import { SAVED_DRAFT_VERSION, draftIsEmpty, modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, hasAnyOption, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
+import { SAVED_DRAFT_VERSION, modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, hasAnyOption, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
 import { loadVibe } from '../../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../../lib/creatorTaste';
 import { TemplatePromptReady } from '../../../components/templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../../lib/privateTemplate'; import { hostOf, nearestAspect, parseRatio, activeTemplate, normalizeTemplateCarry, templateOnOriginalModel } from '../../../lib/templateHandoff';
@@ -110,15 +110,13 @@ export default function CreateWithModel() {
     const retry = useRef<{ signature: string; request: SubmitRequest; count: number; unit: number; quote?: ChargeSnapshot } | null>(null);
     const balance = useBalance();
     // The newest unsaved draft, so leaving the screen (to buy credits, say) never loses the last words typed.
-    const unsaved = useRef<{ draft: CreateDraft; owner: string | undefined; current: () => boolean } | null>(null);
+    const unsaved = useRef<{ draft: CreateDraft; owner: string | undefined; current: () => boolean; form: Set<string> } | null>(null);
     // The same request keeps its keys (one per image), so a retry after a dropped connection is charged once.
     const pending = useRef(createGenerationSubmit());
     const draftReady = useRef(false);
-    // Whether this form has saved or restored words. Until then an empty form says nothing about the saved draft,
-    // which may belong to another model.
-    const heldWords = useRef(false);
+    const draftForm = useRef(new Set<string>()); // words this form showed or saved: only those may be erased
     useEffect(() => {
-        const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); unsaved.current = null; draftReady.current = false; heldWords.current = false; };
+        const clear = () => { void Image.clearMemoryCache?.().catch(() => {}); batch.current++; balanceSeq.current++; pending.current.reset(); retry.current = null; setResults(null); setConfirmed(0); setComplete(false); setSettled(0); setBusy(false); setPrompt(''); setReferences([]); unsaved.current = null; draftReady.current = false; draftForm.current = new Set(); };
         const unsubscribe = subscribeCacheUser(clear);
         return () => { unsubscribe(); batch.current++; balanceSeq.current++; };
     }, []);
@@ -141,8 +139,7 @@ export default function CreateWithModel() {
         let live = true;
         const current = captureHandoffOwner();
         const valid = () => live && current();
-        draftReady.current = false;
-        heldWords.current = false;
+        draftReady.current = false; draftForm.current = new Set();
         const sceneChanged = loadedEntry.current?.swap !== swap;
         const entryChanged = sceneChanged || loadedEntry.current?.modelId !== modelId;
         if (entryChanged && (swap !== undefined || loadedEntry.current?.swap !== undefined)) { setModel(null); setSwapScene(null); setError(null); }
@@ -198,10 +195,9 @@ export default function CreateWithModel() {
                     draftReady.current = true;
                     return;
                 }
-                loadDraft(found.id, undefined, undefined, sceneServices.current.api).then((d) => {
+                loadDraft(found.id, undefined, undefined, sceneServices.current.api, draftForm.current).then((d) => {
                     if (!valid()) return;
                     if (d) {
-                        heldWords.current = true;
                         setPrompt(d.prompt);
                         setRecoveredPrompt(d.prompt);
                         if (d.duration !== null && found.durations.includes(d.duration)) setDuration(d.duration);
@@ -245,21 +241,18 @@ export default function CreateWithModel() {
     useEffect(() => {
         if (!model || !draftReady.current) return;
         const draft: CreateDraft = { v: SAVED_DRAFT_VERSION, modelId: model.id, prompt, duration, aspect: opts.aspect, count: opts.count, seed: opts.seed, negative: opts.negative, voice: opts.voice, audioSeconds: opts.audioSeconds, cinemaOn: cameraOn, cinema, characterOn, character };
-        const owner = getCacheUser(), current = captureHandoffOwner();
-        if (draftIsEmpty(draft) && !heldWords.current) { unsaved.current = null; return; }
-        unsaved.current = { draft, owner, current };
+        const owner = getCacheUser(), current = captureHandoffOwner(), form = draftForm.current;
+        unsaved.current = { draft, owner, current, form };
         const id = setTimeout(() => {
             unsaved.current = null;
-            if (!draftIsEmpty(draft)) heldWords.current = true;
-            if (current()) saveDraft(draft, undefined, owner, sceneServices.current.api).catch(() => undefined);
+            if (current()) saveDraft(draft, undefined, owner, sceneServices.current.api, form).catch(() => undefined);
         }, 600);
         return () => clearTimeout(id);
     }, [model, prompt, duration, opts, cameraOn, cinema, characterOn, character]);
     const flushDraft = useCallback(async () => {
         const draft = unsaved.current;
         unsaved.current = null;
-        if (draft && !draftIsEmpty(draft.draft)) heldWords.current = true;
-        if (draft?.current()) await saveDraft(draft.draft, undefined, draft.owner, sceneServices.current.api).catch(() => undefined);
+        if (draft?.current()) await saveDraft(draft.draft, undefined, draft.owner, sceneServices.current.api, draft.form).catch(() => undefined);
     }, []);
     // Closing the screen saves what was typed in the last moments too.
     useEffect(() => () => void flushDraft(), [flushDraft]);
@@ -271,7 +264,7 @@ export default function CreateWithModel() {
         setCharacterOn(false);
         setCharacter({});
         setRestored(false);
-        clearDraft(undefined, undefined, sceneServices.current.api).catch(() => undefined);
+        clearDraft(undefined, undefined, sceneServices.current.api, draftForm.current).catch(() => undefined);
     }, []);
     const { contract: loadedContract, loading: contractLoading, retry: retryContract } = useTemplateContract(swapScene ? null : template?.id);
     if (!model || (swap !== undefined && swapScene?.id !== swap)) return <ModelUnavailable error={error} fromTemplate={!!template || !!tpl} />;
@@ -343,7 +336,7 @@ export default function CreateWithModel() {
                 setResults(previous => previous ? { ...previous, ids: previous.ids.includes(id) ? previous.ids : [...previous.ids, id] } : { ids: [id], modelId: model.id, kind: kindOf(model.modality), aspect: opts.aspect, duration, count: run.count });
             }, quote);
             if (!current()) return;
-            clearDraft(undefined, undefined, sceneServices.current.api).catch(() => undefined);
+            clearDraft(undefined, undefined, sceneServices.current.api, draftForm.current).catch(() => undefined);
             // A single Faceless Reel clip still opens its job page, where the sound step is offered (ADR-0279).
             const facelessSound = recipe === 'faceless-reel' && (followup ?? handedSources?.followup) === 'generated-sound' && model.id === 'wan-2.5-kie' && duration !== null && duration <= 8;
             if (run.count === 1 && firstId && facelessSound) router.replace({ pathname: '/job/[id]', params: { id: firstId, followup: 'faceless-sound' } });

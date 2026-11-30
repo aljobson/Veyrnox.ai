@@ -125,13 +125,45 @@ test('a delete whose answer was lost does not stop later saves; the recovery rea
     expect(a.reads.at(-1)).toEqual({ owner: 'u1', timeoutMs: 10_000 });
 });
 
-test('erasing a cached draft keeps a different draft that is on the account', async () => {
-    const cache = createCache(createMemoryStorage()), a = account();
+const onAccount = (a: ReturnType<typeof account>, prompt: string, modelId = 'veo-3') => { a.elsewhere(prompt); a.draft = { ...shared(prompt), modelId }; };
+const empty = draft('');
+
+test('an empty form that never held words keeps the phone and account drafts', async () => {
+    const cache = createCache(createMemoryStorage()), a = account(), form = new Set<string>();
     await saveDraft(draft('words A'), cache, 'u1');
-    a.elsewhere('words B');
-    a.draft = { ...shared('words B'), modelId: 'other-model' };
-    await loadDraft('veo-3', cache, 'u1', a);
-    await clearDraft(cache, 'u1', a);
+    onAccount(a, 'words B', 'other-model');
+    await loadDraft('other', cache, 'u1', a, form);
+    await saveDraft(empty, cache, 'u1', a, new Set<string>());
+    expect(a.sent).toEqual([]);
+    expect((await loadDraft('veo-3', cache, 'u1'))?.prompt).toBe('words A');
+});
+
+test('erasing a cached draft keeps a different draft that is on the account', async () => {
+    const cache = createCache(createMemoryStorage()), a = account(), form = new Set<string>();
+    await saveDraft(draft('words A'), cache, 'u1');
+    onAccount(a, 'words B', 'other-model');
+    await loadDraft('veo-3', cache, 'u1', a, form);
+    await saveDraft(empty, cache, 'u1', a, form);
     expect(a.sent).toEqual([]);
     expect(a.draft?.prompt).toBe('words B');
+});
+
+test('one form cannot erase a draft that only another form showed', async () => {
+    const cache = createCache(createMemoryStorage()), a = account(), first = new Set<string>(), second = new Set<string>();
+    await saveDraft(draft('words A'), cache, 'u1');
+    await loadDraft('veo-3', cache, 'u1', a, first);
+    onAccount(a, 'words B', 'other-model');
+    await loadDraft('other-model', cache, 'u1', a, second);
+    await saveDraft(empty, cache, 'u1', a, first);
+    expect(a.draft?.prompt).toBe('words B');
+});
+
+test('erasing removes the draft this form saved, even when the answer to that save was lost', async () => {
+    const cache = createCache(createMemoryStorage()), a = account('words B', R1), form = new Set<string>();
+    await loadDraft('veo-3', cache, 'u1', a, form);
+    form.clear();
+    a.loseNext = true;
+    await saveDraft(draft('words A'), cache, 'u1', a, form);
+    await saveDraft(empty, cache, 'u1', a, form);
+    expect(a.draft).toBeNull();
 });

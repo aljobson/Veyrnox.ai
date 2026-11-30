@@ -9,7 +9,7 @@ import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { stageCreativeSourceHandoff, readCreativeSourceHandoff } from '../src/lib/creativeSourceHandoff';
 import { buildCharacterPrompt } from '../src/lib/oddlingsBuilder';
 import { t } from '../src/lib/i18n';
-import { loadDraft, saveDraft } from '../src/lib/createDraftStore';
+import { loadDraft } from '../src/lib/createDraftStore';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { english } from '../src/lib/i18n/binding';
@@ -192,21 +192,4 @@ test.each([false, true])('API identity refresh preserves model, photos and uploa
     const readyGenerate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate') + '.'))[0];
     await act(async () => readyGenerate.props.onClick(event));
     expect(mockRun.mock.calls.at(-1)?.[1]).toMatchObject({ modelId: selected.id, references: picked, sourceRights: true });
-});
-
-const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 700)); });
-const type = (value: string) => act(async () => input().props.onChangeText(value));
-
-test('an empty form opened for a model with no draft saves and clears nothing', async () => {
-    delete mockParams.prompt; jest.mocked(saveDraft).mockClear();
-    await render(); await settle();
-    expect(saveDraft).not.toHaveBeenCalled();
-});
-
-test('erasing a restored draft still removes it', async () => {
-    delete mockParams.prompt; jest.mocked(saveDraft).mockClear();
-    jest.mocked(loadDraft).mockResolvedValueOnce({ v: 1, modelId: video.id, prompt: 'Restored scene', duration: 5, aspect: '16:9', count: 1, seed: '', negative: '', voice: '' } as any);
-    await render(); await settle();
-    await type(''); await settle();
-    expect(jest.mocked(saveDraft).mock.calls.at(-1)?.[0].prompt).toBe('');
 });

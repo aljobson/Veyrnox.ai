@@ -46,9 +46,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         if (cancelled || actorSnapshot() !== actor) return;
         remoteOk.current = remote.kind === 'ok';
         if (!saved && !wanted && remote.kind === 'ok') saved = fromSharedDraft(remote.draft);
-        if (remote.kind === 'ok') follower.current.restored(remote.draft, toSharedDraft(saved));
       }
       if (!saved) { if (!cancelled) { setStatus(''); setLoaded(actor); } return; }
+      follower.current.restored(toSharedDraft(saved));
       setStatus('Restoring this tab’s draft…');
       const { restored, failed } = await reopenDraftSources(saved.sources, gatewayFetch);
       if (cancelled || actorSnapshot() !== actor) return;
