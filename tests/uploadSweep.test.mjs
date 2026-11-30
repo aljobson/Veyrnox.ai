@@ -272,3 +272,25 @@ test('a references-query failure still cleans legacy uploads and reports degrade
     assert.deepEqual(removed,[key]);
     assert.deepEqual(result,{ok:true,jobs:1,deleted:1,failed:0,referenceQueryFailed:true});
 });
+
+// worker.js wires this check into every delete and treats ok:false as "stop".
+test('the real protection check lets an ordinary upload be deleted and skips the database', async () => {
+    const key = `uploads/${AUTH}/${UUID}.png`;
+    let reads = 0;
+    const read = async () => { reads += 1; return { ok: true, protected: false }; };
+    const out = await sweepUploads(CFG, { ...deps({ ok: true, nextToken: null, objects: [
+        { key, lastModified: hoursAgo(48), size: 10 },
+    ] }), isProtected: async (candidate) => {
+        const current = await musicVoiceUploadProtected({}, candidate, { read });
+        if (!current.ok) throw new Error(current.error);
+        return current.protected;
+    } });
+    assert.equal(out.ok, true);
+    assert.deepEqual(deleted, [key]);
+    assert.equal(reads, 0, 'voice evidence cannot live under the ordinary prefix');
+});
+
+test('the protection check still refuses a key this codebase did not mint', async () => {
+    const out = await musicVoiceUploadProtected({}, 'jobs/asset/output.png', { read: async () => assert.fail('no lookup') });
+    assert.deepEqual(out, { ok: false, protected: true, error: 'invalid upload key' });
+});

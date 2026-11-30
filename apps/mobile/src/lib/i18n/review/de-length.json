@@ -216,6 +216,12 @@
     "ratio": 1.64
   },
   {
+    "id": "bestCut.tapUndo",
+    "english": "Tap Undo to go back.",
+    "translation": "Zum Zurückgehen auf Rückgängig tippen.",
+    "ratio": 1.9
+  },
+  {
     "id": "bestCut.close",
     "english": "Close",
     "translation": "Schließen",
