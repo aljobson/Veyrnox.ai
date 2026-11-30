@@ -13,7 +13,7 @@ export function MusicPublicProfile({ handle }) {
   const [data, setData] = useState(null); const [artworkUrls, setArtworkUrls] = useState({}); const [blocked, setBlocked] = useState(false); const [failed, setFailed] = useState(false);
   useEffect(() => { let live = true; const anonymous = () => fetch(`/api/music/profiles/${handle}`, { cache: 'no-store' }).then((r) => r.ok ? r.json() : Promise.reject());
     const signedIn = Boolean(getSession()?.access_token); const read = signedIn
-      ? gatewayFetch(`/music/explore/creators/${handle}`, { promptOnAuth: false }).catch((error) => error?.code === 'blocks_unavailable' ? anonymous() : Promise.reject(error))
+      ? gatewayFetch(`/music/explore/creators/${handle}`, { promptOnAuth: true }).catch((error) => error?.code === 'blocks_unavailable' ? anonymous() : Promise.reject(error))
       : anonymous();
     read.then(async (r) => { if (!live) return; if (r.blocked) { setBlocked(true); setArtworkUrls({}); } else { setData(r); setBlocked(false); const entries = await Promise.all((r.albums || []).map(async (album) => [album.slug, signedIn ? await resolveAlbumArtwork(gatewayFetch, album).catch(() => null) : album.artwork_url || null])); if (live) setArtworkUrls(Object.fromEntries(entries.filter(([, url]) => url))); } }).catch(() => { if (live) setFailed(true); }); return () => { live = false; }; }, [handle]);
   if (blocked) return <div className="mx-auto max-w-3xl px-4 py-16"><section role="status" className="rounded-2xl border border-vx-border bg-vx-panel p-8"><h1 className="font-vx text-3xl font-black">{t('music.album.creatorBlocked')}</h1><p className="mt-3 text-vx-fg-body">{t('music.album.creatorBlockedHelp')}</p></section></div>;

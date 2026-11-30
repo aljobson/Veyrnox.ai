@@ -72,10 +72,10 @@ export function MusicWaveform({ src, label }) {
 function useCollection(path, key, active) {
   const [items, setItems] = useState([]);
   const [state, setState] = useState('idle');
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ promptOnAuth = false } = {}) => {
     setState('loading');
     try {
-      const result = await gatewayFetch(path, { promptOnAuth: false });
+      const result = await gatewayFetch(path, { promptOnAuth });
       setItems(Array.isArray(result[key]) ? result[key] : []);
       setState('ready');
     } catch { setState('error'); }
@@ -112,7 +112,7 @@ export function MusicHistoryCollection({ active }) {
   if (!active) return null;
   return (
     <Shell id="music-history-title" title="History" intro="Songs you played most recently. Only you can see this.">
-      {state === 'error' ? <Failure what="History" onRetry={load} /> : null}
+      {state === 'error' ? <Failure what="History" onRetry={() => load({ promptOnAuth: true })} /> : null}
       {state === 'loading' || state === 'idle' ? <Loading label="Loading History" /> : null}
       {state === 'ready' && items.length === 0 ? <div className="rounded-2xl border border-dashed border-vx-border p-10"><h3 className="font-vx text-2xl font-black">Nothing played yet.</h3><p className="mt-3 text-vx-fg-muted">Play any song in your Library and it will show here.</p></div> : null}
       {state === 'ready' && items.length ? <ol className="space-y-3">{items.map((song) => (
@@ -177,7 +177,7 @@ export function MusicHooksCollection({ active, songs }) {
         <button type="submit" disabled={!song || busy === 'create'} className="min-h-11 rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40 sm:col-span-2 lg:col-span-4">{busy === 'create' ? 'Saving…' : 'Save hook'}</button>
       </form>
       {error ? <p role="alert" className="mb-4 rounded-xl border border-vx-danger/40 bg-vx-danger/10 p-3 text-sm text-vx-danger">{error}</p> : null}
-      {state === 'error' ? <Failure what="Hooks" onRetry={load} /> : null}
+      {state === 'error' ? <Failure what="Hooks" onRetry={() => load({ promptOnAuth: true })} /> : null}
       {state === 'loading' || state === 'idle' ? <Loading label="Loading hooks" /> : null}
       {state === 'ready' && items.length === 0 ? <div className="rounded-2xl border border-dashed border-vx-border p-10"><h3 className="font-vx text-2xl font-black">No hooks yet.</h3><p className="mt-3 text-vx-fg-muted">Pick a song above and save its best moment.</p></div> : null}
       {state === 'ready' && items.length ? <ul className="grid gap-3 md:grid-cols-2">{items.map((hook) => (
@@ -227,7 +227,7 @@ export function MusicCoverArtCollection({ active, songs, onChanged }) {
     <Shell id="music-covers-title" title="Cover Art" intro="Give each song a cover from your own finished images." action={<Link href="/app/create" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-vx-accent px-5 text-sm font-bold text-vx-accent-ink">Make new artwork</Link>}>
       <p className="mb-4 rounded-2xl border border-vx-border bg-vx-base p-4 text-sm text-vx-fg-muted">New artwork is made in Create with any image model, at that model&apos;s usual price. Choosing a cover here is free.</p>
       {error ? <p role="alert" className="mb-4 rounded-xl border border-vx-danger/40 bg-vx-danger/10 p-3 text-sm text-vx-danger">{error}</p> : null}
-      {state === 'error' ? <Failure what="Cover art" onRetry={load} /> : null}
+      {state === 'error' ? <Failure what="Cover art" onRetry={() => load({ promptOnAuth: true })} /> : null}
       {state === 'loading' || state === 'idle' ? <Loading label="Loading cover art" /> : null}
       {state === 'ready' && songs.length === 0 ? <div className="rounded-2xl border border-dashed border-vx-border p-10"><h3 className="font-vx text-2xl font-black">No songs to dress yet.</h3><p className="mt-3 text-vx-fg-muted">Create a song first, then come back to give it a cover.</p></div> : null}
       {state === 'ready' && songs.length ? <ul className="grid gap-3 md:grid-cols-2">{songs.map((song) => (

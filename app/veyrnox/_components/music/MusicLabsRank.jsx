@@ -17,10 +17,10 @@ export function MusicLabsRank() {
   const [error, setError] = useState('');
   const [signedOut, setSignedOut] = useState(false);
 
-  const next = useCallback(async () => {
+  const next = useCallback(async ({ promptOnAuth = false } = {}) => {
     setError(''); setReady(false); setSignedOut(false);
     try {
-      const result = await gatewayFetch('/music/labs-rank', { promptOnAuth: false });
+      const result = await gatewayFetch('/music/labs-rank', { promptOnAuth });
       setPair(result.pair || null);
     } catch (reason) {
       setPair(null);
@@ -69,7 +69,7 @@ export function MusicLabsRank() {
         </div>
       ) : null}
       <p role="status" className="mt-3 min-h-5 text-sm text-vx-fg-muted">{count ? `${count} ranked this visit. Thank you.` : ''}</p>
-      {error ? <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 text-sm text-vx-danger"><span>{error}</span><button type="button" onClick={next} className="min-h-11 rounded-full border border-current px-4 font-bold">Try another pair</button></div> : null}
+      {error ? <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 text-sm text-vx-danger"><span>{error}</span><button type="button" onClick={() => next({ promptOnAuth: true })} className="min-h-11 rounded-full border border-current px-4 font-bold">Try another pair</button></div> : null}
     </section>
   );
 }

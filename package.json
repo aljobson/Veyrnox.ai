@@ -82,7 +82,7 @@
     "three": "0.187.0",
     "typescript": "6.0.3",
     "typescript-legacy": "npm:typescript@6.0.3",
-    "wrangler": "^4.164.0"
+    "wrangler": "^4.168.0"
   },
   "overrides": {
     "@node-minify/core": {

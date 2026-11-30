@@ -1,6 +1,7 @@
 import { rawText } from '../../../lib/i18n/translate';
 import { directionalStyle } from '../../../lib/rtl';
 import { Button, Card, Text, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
+import { BestCutEntry } from '../../../components/editor/BestCutEntry';
 import { SwipeToDelete } from '../../../components/SwipeToDelete';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 import { Image } from 'expo-image';
@@ -138,6 +139,7 @@ export default function EditorHome() {
                             <Text variant="display" style={styles.heading} accessibilityRole="header">{t('editor.title')}</Text>
                             <Text variant="body" style={styles.summary}>{t('editor.home.summary')}</Text>
                         </View>
+                        {EDITOR_ENABLED ? <BestCutEntry /> : null}
                         {EDITOR_ENABLED ? <Button label={t('editor.new')} variant="primary"
                             accessibilityRole="button"
                             accessibilityLabel={t('editor.new')}
