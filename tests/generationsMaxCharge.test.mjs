@@ -90,15 +90,20 @@ test('below-price cap refuses with authoritative quote, no job or debit', async 
     assert.equal(r.status, 409); assert.deepEqual(await r.json(), { error: 'price_changed', expected_credits: 7, max_charge_credits: 6 });
     assert.equal(n.charged, 0); assert.equal(n.count('ledger_debit'), 0);
 });
-test('taken allowance fits zero ceiling', async t => {
-    const n = network(t, { free: true, reply: { ok: true, taken: true, job_id: JOB } });
+for (const maxChargeFlag of ['false', 'true']) test(`taken allowance fits zero ceiling, flag=${maxChargeFlag}`, async t => {
+    const n = network(t, { free: true, reply: { ok: true, taken: true, job_id: JOB }, maxChargeFlag });
     const r = await post(0);
     assert.equal(r.status, 200); assert.equal((await r.json()).free_allowance, true); assert.equal(n.count('ledger_debit'), 0);
 });
-test('explicit exhausted allowance gives definitive price_changed', async t => {
-    const n = network(t, { free: true });
+for (const maxChargeFlag of ['false', 'true']) test(`explicit exhausted allowance gives definitive price_changed, flag=${maxChargeFlag}`, async t => {
+    const n = network(t, { free: true, maxChargeFlag });
     const r = await post(0);
     assert.equal(r.status, 409); assert.equal((await r.json()).error, 'price_changed'); assert.equal(n.count('ledger_debit'), 0);
+});
+test('paid request at the exact ceiling is admitted while the rollout switch is off', async t => {
+    const n = network(t, { maxChargeFlag: 'false' });
+    const r = await post(7);
+    assert.equal(r.status, 200); assert.equal(n.charged, 7); assert.equal(n.count('ledger_debit'), 1);
 });
 for (const reply of ['throw', 'unreadable', null, {}, { ok: true }, { ok: true, taken: true }]) {
     for (const existing of [true, false]) test(`ambiguous ${JSON.stringify(reply)}, existing=${existing}`, async t => {
@@ -162,16 +167,18 @@ for (const reply of [null, undefined, {}, { ok: true }, { ok: true, taken: false
     assert.equal(detailed.kind, kind);
 });
 
-for (const maxChargeFlag of [null, 'false', 'TRUE', '1']) {
-    for (const durable of [false, true]) test(`disabled ceiling flag ${maxChargeFlag}, durable=${durable} ignores a breach without lookups`, async t => {
-        const n = network(t, { maxChargeFlag, durable, row: durable ? fal : model, sqlPrice: 100 });
-        const r = await post(0, { model_id: durable ? fal.id : model.id });
-        assert.equal(r.status, durable ? 202 : 200);
-        assert.equal(n.charged, durable ? 100 : 7);
-        assert.equal(n.count(durable ? 'admit_fal_dispatch' : 'ledger_debit'), 1);
-        assert.equal(n.count('jobs'), 0);
-    });
-}
+for (const maxChargeFlag of [null, 'false', 'TRUE', '1']) test(`ordinary paid path honours a client ceiling while flag=${maxChargeFlag}`, async t => {
+    const n = network(t, { maxChargeFlag });
+    const r = await post(0);
+    assert.equal(r.status, 409);
+    assert.deepEqual(await r.json(), { error: 'price_changed', expected_credits: 7, max_charge_credits: 0 });
+    assert.equal(n.charged, 0); assert.equal(n.count('ledger_debit'), 0); assert.equal(n.count('jobs'), 1);
+});
+for (const maxChargeFlag of [null, 'false', 'TRUE', '1']) test(`disabled durable ceiling flag ${maxChargeFlag} retains legacy admission`, async t => {
+    const n = network(t, { maxChargeFlag, durable: true, row: fal, sqlPrice: 100 });
+    const r = await post(0, { model_id: fal.id });
+    assert.equal(r.status, 202); assert.equal(n.charged, 100); assert.equal(n.count('admit_fal_dispatch'), 1); assert.equal(n.count('jobs'), 0);
+});
 for (const max of [undefined, 0]) test(`unlisted free refusal is preserved with ceiling ${max}`, async t => {
     const n = network(t, { free: true, reply: { ok: false, code: 'FUTURE_ADMISSION_REFUSAL' } });
     const r = await post(max);
@@ -194,14 +201,26 @@ for (const maxChargeFlag of ['false', 'true']) test(`durable mobile payload is i
     assert.equal(n.count('admit_fal_dispatch'), maxChargeFlag === 'true' ? 0 : 1);
     assert.equal(n.charged, maxChargeFlag === 'true' ? 0 : 7);
 });
-test('disabled ceiling retains the legacy ambiguous allowance fallback without a lookup', async t => {
+test('disabled rollout switch still fails closed when allowance admission is ambiguous', async t => {
     const n = network(t, { maxChargeFlag: 'false', free: true, reply: 'unreadable' });
     const response = await post(0);
-    assert.equal(response.status, 200);
-    assert.equal(n.charged, 7);
-    assert.equal(n.count('ledger_debit'), 1);
-    assert.equal(n.count('jobs'), 0);
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'admission_unknown' });
+    assert.equal(n.charged, 0);
+    assert.equal(n.count('ledger_debit'), 0);
+    assert.equal(n.count('jobs'), 1);
 });
+for (const reply of ['throw', {}, { ok: true }, { ok: true, taken: true }]) {
+    for (const existing of [true, false]) test(`disabled rollout switch ambiguous ${JSON.stringify(reply)}, existing=${existing}`, async t => {
+        const n = network(t, { maxChargeFlag: 'false', free: true, reply, existing });
+        const response = await post(0), body = await response.json();
+        assert.equal(response.status, existing ? 200 : 503);
+        assert.equal(body.error, existing ? undefined : 'admission_unknown');
+        if (existing) assert.equal(body.job_id, JOB);
+        assert.equal(n.count('ledger_debit'), existing ? 1 : 0);
+        assert.equal(n.charged, 0);
+    });
+}
 
 // An enabled ceiling must let cached mobile gross prices reach net-price recovery.
 test('enabled ceiling below the real price supersedes stale gross confirmation with price_changed', async t => {

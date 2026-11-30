@@ -56,10 +56,10 @@ const renderComposer = (model, { prompt = 'Test prompt', ...overrides } = {}) =>
 } }));
 
 test('Kling O1 price slips and Chat preserve selected 5s/10s clip labels and catalog-based prices', () => {
-  const live = { ...modelFor('fal-ai/kling-video/o1/video-to-video/reference'), credits: 270 };
+  const live = { ...modelFor('fal-ai/kling-video/o1/video-to-video/reference'), credits: 47 };
   const bundled = tokens.MODELS.find(model => model.id === 'kling-o1-reference');
   for (const model of [live, bundled]) {
-    for (const [seconds, cost] of [[5, 270], [10, 540]]) {
+    for (const [seconds, cost] of [[5, 47], [10, 94]]) {
       const SelectedSlip = component('app/veyrnox/_components/PriceSlip.js', 'PriceSlip', [model.id, seconds, '']);
       const slip = renderToStaticMarkup(createElement(SelectedSlip, { models: [model] }));
       assert.ok(slip.includes(`${seconds}s clip`));

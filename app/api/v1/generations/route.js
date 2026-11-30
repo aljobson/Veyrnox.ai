@@ -547,12 +547,6 @@ export async function POST(req) {
         }, { status: 409 });
     }
 
-    // A swap names its price only as max_charge_credits: honour it while the ceiling feature is off, so a quote made
-    // before a catalog price change is refused instead of charged (ADR-0383). Replays returned earlier.
-    if (templateSwap && maxCharge === undefined && requestedMaxCharge !== undefined && quotedCredits > requestedMaxCharge) {
-        return NextResponse.json({ error: 'price_changed', expected_credits: quotedCredits, max_charge_credits: requestedMaxCharge }, { status: 409 });
-    }
-
     // 2. Resolve users.id from auth_id.
     let userId;
     try {
@@ -602,6 +596,7 @@ export async function POST(req) {
     // Durable dispatch is source-free: readGenerationSources converts unified
     // references into rawKeys/rawAssets, and source validation has already run.
     // Never pass reference jobs to the separate 0243 strict-payload replay contract.
+    const effectiveMaxCharge = maxCharge ?? requestedMaxCharge;
     if (falDispatchEnabled(process.env) && modelRow.provider === 'fal' && modelRow.modality === 'text-to-image'
         && !rawKeys.length && !rawAssets.length) {
         return admitFalDispatch({ userId, key: idempotencyKey, model: modelRow, record,
@@ -618,14 +613,16 @@ export async function POST(req) {
             limit: effectiveLimit, windowSeconds: RATE_WINDOW_SECONDS,
         });
         allowanceKind = allowance.kind;
-        debit = allowance.kind === 'ambiguous' && maxCharge !== undefined ? null : allowance.result;
+        debit = allowance.kind === 'ambiguous' && effectiveMaxCharge !== undefined ? null : allowance.result;
         if (debit && debit.free) credits = 0;
     }
-    if (!debit && maxCharge !== undefined && credits > maxCharge) {
+    // Enforce the client ceiling on the paid path even while the rollout switch is off.
+    // A successfully taken free allowance incurs no paid debit and must still fit a zero ceiling.
+    if (!debit && effectiveMaxCharge !== undefined && credits > effectiveMaxCharge) {
         try {
             if (!await existingJob()) {
                 if (allowanceKind === 'ambiguous') return NextResponse.json({ error: 'admission_unknown' }, { status: 503 });
-                return NextResponse.json({ error: 'price_changed', expected_credits: credits, max_charge_credits: maxCharge }, { status: 409 });
+                return NextResponse.json({ error: 'price_changed', expected_credits: credits, max_charge_credits: effectiveMaxCharge }, { status: 409 });
             }
             // The debit's replay branch returns the original job without charging again.
         } catch {

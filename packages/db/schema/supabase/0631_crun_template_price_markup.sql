@@ -6,11 +6,11 @@
 -- stays accepted so the previous release keeps working; version 2 is accepted only while a multiplier is set.
 -- A charge is always the figure the same request quoted.
 --
--- "Put yourself in" swaps: 135 CRUN credits at 1080p (0580) x 2 = 270. The offer row and both private
--- dispatch rows carry the same figure because swap admission refuses a mismatch (lib/templateSwapClipGate.js).
--- Apply only after the Worker that enforces max_charge_credits on swaps is live: an older quote of 47 is then refused.
+-- "Put yourself in" swaps deliberately stay at 47 in this migration. Raising existing catalog rows is not rollback-safe:
+-- the previous Worker does not enforce the client ceiling and could charge an open 47-credit quote at the new price.
+-- Their x2 price needs a separately versioned, database-bound admission contract before it can ship.
 --
--- Idempotent. Rollback: a forward migration setting template_credit_markup = NULL and the three swap rows back to 47.
+-- Idempotent. Rollback: a forward migration setting template_credit_markup = NULL.
 
 BEGIN;
 
@@ -84,15 +84,6 @@ BEGIN
      AND provider='crun' AND (template_credit_markup IS NULL OR template_credit_markup=2);
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 3 THEN RAISE EXCEPTION 'Expected three CRUN catalogue-template rows to carry the x2 markup, updated %', affected; END IF;
-END $$;
-
-DO $$
-DECLARE affected BIGINT;
-BEGIN
-  UPDATE public.model_catalog SET credits_5s=270, updated_at=now()
-   WHERE id IN ('kling-o1-reference','kling-o1-swap-crun','kling-o1-swap-crun-1080') AND credits_5s IN (47,270);
-  GET DIAGNOSTICS affected = ROW_COUNT;
-  IF affected <> 3 THEN RAISE EXCEPTION 'Expected three Kling O1 swap rows at 47 or 270 credits, updated %', affected; END IF;
 END $$;
 
 COMMIT;

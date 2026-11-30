@@ -694,6 +694,6 @@ END $$;
 
 **To turn on.** Add `"templatePromptsPrivate": true` to `APP_RUNTIME_FLAGS` through the production runtime-flags change, with the owner's word. To turn off, set it to `false` or remove it.
 
-## Amendment 24 (2026-11-30): a swap is 270 credits
+## Amendment 24 (2026-11-30): x2 swap pricing is deferred
 
-Owner decision, ADR-0383: CRUN's 135 credits at 1080p x 2. Migration 0631 sets the offer row and both private rows to 270 (was 47). The 47-credit figures above are history. A swap request whose `max_charge_credits` is below the current price is refused with `price_changed`, even while `MAX_CHARGE_ENABLED` is off.
+ADR-0383 records the owner's x2 pricing decision, but migration 0631 does not change the existing swap rows. Raising them in place is not safe across a Worker rollback: the previous Worker does not enforce the client ceiling and could charge an open 47-credit quote at 270. Swaps therefore remain 47 credits until a separately versioned, database-bound admission contract can make the increase fail closed on both the new and previous Worker. The current Worker now honours the client's net `max_charge_credits` ceiling on the ordinary non-durable paid path after attempting any free allowance, even while the rollout switch is off, as defence in depth; durable fal admission remains rollout-switched and this check is not treated as rollback protection.

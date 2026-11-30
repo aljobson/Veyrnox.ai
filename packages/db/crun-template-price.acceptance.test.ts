@@ -7,7 +7,6 @@ import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 
 const MODEL = 'crun-catalog-kling-template';
-const SWAP = 'kling-o1-swap-crun-1080';
 const billing = (version: number, providerCredits: number, credits: number) => ({
     catalog_template_billing: {
         version, provider: 'kling', catalog_id: 'kling:1:1:run', template_id: 'run',
@@ -47,13 +46,13 @@ describe('CRUN template pricing (0631)', { skip: !process.env.DATABASE_URL }, ()
         await pool.end();
     });
 
-    it('carries the multiplier on the three template rows and 270 on the three swap rows', async () => {
+    it('carries the multiplier on the three template rows without repricing existing swaps', async () => {
         const rows = (await pool.query(`SELECT id, template_credit_markup::float AS m FROM public.model_catalog
             WHERE template_credit_markup IS NOT NULL ORDER BY id`)).rows;
         assert.deepEqual(rows, ['kling', 'seedance', 'vidu'].map(p => ({ id: `crun-catalog-${p}-template`, m: 2 })));
         const swaps = (await pool.query(`SELECT credits_5s FROM public.model_catalog
             WHERE id IN ('kling-o1-reference','kling-o1-swap-crun','kling-o1-swap-crun-1080')`)).rows;
-        assert.deepEqual(swaps.map(r => r.credits_5s), [270, 270, 270]);
+        assert.deepEqual(swaps.map(r => r.credits_5s), [47, 47, 47]);
     });
 
     it('debits 76 for a 37.63 CRUN-credit template, once', async () => {
@@ -94,12 +93,6 @@ describe('CRUN template pricing (0631)', { skip: !process.env.DATABASE_URL }, ()
             await pool.query('UPDATE public.model_catalog SET template_credit_markup=2 WHERE id=$1', [MODEL]);
         }
         assert.equal(await balance(u), 100);
-    });
-
-    it('debits 270 for a swap on the 1080p row', async () => {
-        const u = await user(300);
-        assert.equal((await debit(u, `price.${randomUUID()}`, 270, SWAP, {})).ok, true);
-        assert.equal(await balance(u), 30);
     });
 
     it('replays without changing anything', async () => {
