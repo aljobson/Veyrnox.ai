@@ -1,7 +1,7 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 
 const url = process.env.MUSIC_VIDEO_TEST_DATABASE_URL;
 const local = (() => {
@@ -92,6 +92,13 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     const shots = await readFile(new URL('./schema/supabase/0635_music_video_shots.sql', import.meta.url), 'utf8');
     await c.query(shots); await c.query(shots);
     await c.query(await readFile(new URL('./schema/supabase/0636_music_video_join.sql', import.meta.url), 'utf8'));
+    // Historical replay must never leave behavioural assertions on an older function body.
+    for (const file of (await readdir(new URL('./schema/supabase/', import.meta.url))).sort()) {
+      if (/^\d{4}_music_video_.*\.sql$/.test(file) && Number(file.slice(0, 4)) > 636)
+        await c.query(await readFile(new URL(`./schema/supabase/${file}`, import.meta.url), 'utf8'));
+    }
+    assert.match((await c.query("SELECT pg_get_functiondef('public.music_video_submit(text,uuid,text)'::regprocedure) body")).rows[0].body, /music_video_reused_shots/);
+    assert.match((await c.query("SELECT pg_get_functiondef('private.music_video_join_sources(uuid)'::regprocedure) body")).rows[0].body, /music_video_request_shots/);
     // This dedicated CI clone keeps the real guards enabled with deterministic, non-binding defaults.
     await c.query(`UPDATE public.provider_spend_policy SET admission_open=true,max_job_microusd=100000000,
       user_hour_microusd=100000000,user_day_microusd=100000000,global_hour_microusd=1000000000,global_day_microusd=1000000000`);
