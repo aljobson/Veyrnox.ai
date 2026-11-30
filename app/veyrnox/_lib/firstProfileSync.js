@@ -23,13 +23,13 @@ export function readDeviceAnswers(storage) {
 const keep = (old, next) => (next === null ? old : next === 'skipped' && old ? old : next);
 
 /** Writes any of goal / role / destination to this browser. Returns what the device now holds. */
-export function saveDeviceAnswers(answers, storage) {
+export function saveDeviceAnswers(answers, storage, { goalOnly = false } = {}) {
   const now = readDeviceAnswers(storage);
-  const merged = { goal: keep(now.goal, answers.goal ?? null), role: keep(now.role, answers.role ?? null), destination: keep(now.destination, answers.destination ?? null) };
+  const merged = { goal: goalOnly ? answers.goal : keep(now.goal, answers.goal ?? null), role: keep(now.role, answers.role ?? null), destination: keep(now.destination, answers.destination ?? null) };
   try {
     const slot = storage ?? window.localStorage;
     if (merged.goal) slot.setItem(FIRST_GOAL_SLOT, serializeFirstGoal(merged.goal));
-    if (merged.role || merged.destination) slot.setItem(FIRST_PROFILE_SLOT, serializeFirstProfile({ role: merged.role, destination: merged.destination }));
+    if (!goalOnly && (merged.role || merged.destination)) slot.setItem(FIRST_PROFILE_SLOT, serializeFirstProfile({ role: merged.role, destination: merged.destination }));
   } catch { /* storage blocked: the questions may be asked once more */ }
   return merged;
 }
@@ -57,7 +57,7 @@ const remoteOnboarding = (body) => {
 const transitionBody = (currentStep, answer, completed = false) => ({ version: 1, current_step: currentStep, completed,
   ...(answer === undefined ? {} : { [currentStep]: answer }) });
 
-const samePendingIntent = (left, right) => ['goal', 'destination', 'role', 'currentStep', 'completeRequested']
+const samePendingIntent = (left, right) => ['version', 'goal', 'destination', 'role', 'currentStep', 'completeRequested']
   .every((key) => (left?.[key] ?? null) === (right?.[key] ?? null));
 
 /** Replay the owner-stamped outbox in canonical order, then reconcile authoritative state after any failure/409. */
@@ -73,6 +73,23 @@ export async function replayOnboarding(owner, state, { fetcher = gatewayFetch, c
   const bounded = (promise) => Promise.race([promise, deadline]);
   const request = (body) => bounded(fetcher('/first-goal', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body), ...(controller ? { signal: controller.signal } : {}) }));
+  if (desired.version === 0) {
+    let response = null;
+    let succeeded = false;
+    try { response = await request({ goal: desired.goal }); succeeded = true; }
+    catch { /* keep the completed local answer pending */ }
+    finally { clearTimeout(timer); }
+    if (currentOwner() !== owner) return null;
+    const latest = readDeviceOnboarding(owner, storage);
+    if (latest?.pending && !samePendingIntent(latest, desired)) return latest;
+    const profile = readRemoteFirstProfile(response);
+    const settled = { ...desired,
+      role: profile.kind === 'profile' ? profile.role ?? desired.role : desired.role,
+      destination: profile.kind === 'profile' ? profile.destination ?? desired.destination : desired.destination,
+      pending: !succeeded };
+    saveDeviceOnboarding(owner, settled, storage);
+    return settled;
+  }
   let last = null;
   let failed = false;
   try {

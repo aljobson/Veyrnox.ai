@@ -1,14 +1,15 @@
+import { needsOneQuestion } from '../lib/firstProfile';
 import { usePathname, useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
-import { firstRunDestination, isFirstRunPending, useFirstRunUser } from '../lib/firstRunPending';
+import { firstRunDestination, isFirstRunPending, useFirstRunUser, useFirstRunPending, takeFirstRunMusic, discardFirstRunMusic } from '../lib/firstRunPending';
 import { loadFirstOnboarding } from '../lib/firstProfileStore';
 import { markWelcomeSeen, persistWelcomeSeen } from '../lib/markWelcomeSeen';
 import { applyPendingPreAuthOnboarding } from '../lib/preAuthOnboarding';
 import { decideSignupDraft } from '../lib/signupDraftDecision';
 import { claimSignupDraft } from '../lib/signupClaim';
-import { signupArrival, signupArrived } from '../lib/signupDraft';
+import { firstRunEnabled, signupArrival, signupArrived } from '../lib/signupDraft';
 
 const OWNED_FIRST_RUN_ROUTES = new Set(['/analytics-consent', '/welcome', '/first-run']);
 
@@ -19,6 +20,8 @@ export function FirstRunGate() {
     const pathname = usePathname();
     const ready = !!useRootNavigationState()?.key;
     const user = useFirstRunUser();
+    const pending = useFirstRunPending();
+    const pendingPhase = firstRunEnabled() ? pending : null;
     const { api, beginSessionTask } = useAuth();
     const [retry, setRetry] = useState(0);
     useEffect(() => {
@@ -35,12 +38,16 @@ export function FirstRunGate() {
             if (!alive || !task.current()) return;
             if (await applyPendingPreAuthOnboarding(api, task)) {
                 if (!alive || !task.current()) return;
-                if (signupArrival(user)) await persistWelcomeSeen();
+                if (firstRunEnabled() || signupArrival(user)) await persistWelcomeSeen();
                 else await markWelcomeSeen();
                 const consentDestination = await firstRunDestination();
                 if (!alive || !task.current()) return;
                 if (consentDestination) { router.replace(consentDestination); return; }
-                if (!signupArrival(user)) { router.replace('/'); return; }
+                if (!firstRunEnabled() && !signupArrival(user)) {
+                    if (takeFirstRunMusic(user)) router.replace('/music/create');
+                    else router.replace('/');
+                    return;
+                }
             }
             const destination = await firstRunDestination();
             if (!alive || !task.current()) return;
@@ -50,20 +57,22 @@ export function FirstRunGate() {
             if (isFirstRunPending()) return;
             const kept = signupArrival(user);
             if (kept) {
+                discardFirstRunMusic();
                 await decideSignupDraft(user, api, task.current, modelId => router.push({ pathname: '/create/[modelId]', params: { modelId } }));
                 return;
             }
             // They came to make this one thing: the account questions wait until a later launch.
-            if (signupArrived(user)) return;
+            if (signupArrived(user)) { discardFirstRunMusic(); return; }
+            if (takeFirstRunMusic(user)) { router.replace('/music/create'); return; }
             const onboarding = await loadFirstOnboarding(api, task);
             if (!alive || !task.current()) return;
-            if (onboarding && !onboarding.completed && !onboarding.completeRequested) router.replace('/first-run');
+            if (onboarding && (firstRunEnabled() ? needsOneQuestion(onboarding) : !onboarding.completed) && !onboarding.completeRequested) router.replace('/first-run');
             // A broken/offline account read must not leave launch in a permanent retry loop. Three bounded
             // attempts are enough for the ordinary token-refresh window; the next foreground event tries again.
             else if (!onboarding && retry < 3) retryTimer = setTimeout(() => setRetry(value => value + 1), Math.min(15000, 2000 * (retry + 1)));
         })();
         return () => { alive = false; clearTimeout(retryTimer); };
-    }, [api, beginSessionTask, pathname, ready, retry, router, user]);
+    }, [api, beginSessionTask, pathname, pendingPhase, ready, retry, router, user]);
     useEffect(() => {
         const subscription = AppState.addEventListener('change', state => {
             if (state === 'active') setRetry(value => value + 1);
