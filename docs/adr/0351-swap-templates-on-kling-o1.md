@@ -693,3 +693,7 @@ END $$;
 **Older clients.** A web tab or phone build from before this change still runs a template with the key on, because it sends whatever its feed gave it and the server resolves the placeholder. What degrades: its prompt box (after Edit, on builds that have it) shows the placeholder instead of the words, an edit made around the placeholder is kept and the words are filled in where it stands, and a bound template's photo-slot hints come out blank. So turn the key on after the new web and phone builds are out.
 
 **To turn on.** Add `"templatePromptsPrivate": true` to `APP_RUNTIME_FLAGS` through the production runtime-flags change, with the owner's word. To turn off, set it to `false` or remove it.
+
+## Amendment 24 (2026-11-30): a swap is 270 credits
+
+Owner decision, ADR-0382: CRUN's 135 credits at 1080p x 2. Migration 0631 sets the offer row and both private rows to 270 (was 47). The 47-credit figures above are history. A swap request whose `max_charge_credits` is below the current price is refused with `price_changed`, even while `MAX_CHARGE_ENABLED` is off.

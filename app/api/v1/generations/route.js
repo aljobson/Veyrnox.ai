@@ -307,7 +307,7 @@ export async function POST(req) {
         if (!ownerProof && !seedance25Open(modelId)) return NextResponse.json({ error: 'model_not_found' }, { status: 404 });
     }
 
-    const catalogTemplate = Object.hasOwn(body, 'catalog_template') ? await loadCrunTemplateGeneration(body) : null;
+    const catalogTemplate = Object.hasOwn(body, 'catalog_template') ? await loadCrunTemplateGeneration(body, { cfg }) : null;
     if (Object.hasOwn(body, 'catalog_template') && (!catalogTemplate || catalogTemplate.error)) {
         return NextResponse.json({ error: catalogTemplate?.error || 'catalog_template_not_found' }, { status: catalogTemplate?.status || 404 });
     }
@@ -545,6 +545,12 @@ export async function POST(req) {
             confirmed_credits: confirmedCredits,
             expected_credits: quotedCredits,
         }, { status: 409 });
+    }
+
+    // A swap names its price only as max_charge_credits: honour it while the ceiling feature is off, so a quote made
+    // before a catalog price change is refused instead of charged (ADR-0382). Replays returned earlier.
+    if (templateSwap && maxCharge === undefined && requestedMaxCharge !== undefined && quotedCredits > requestedMaxCharge) {
+        return NextResponse.json({ error: 'price_changed', expected_credits: quotedCredits, max_charge_credits: requestedMaxCharge }, { status: 409 });
     }
 
     // 2. Resolve users.id from auth_id.

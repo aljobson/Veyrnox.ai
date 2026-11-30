@@ -184,6 +184,14 @@ test('with the private row active a swap debits it and submits one Crun task; th
   assert.equal(net.crun.length, 1);
 });
 
+test('a swap quoted below the current price is refused before debit, with the ceiling feature off', async t => {
+  const net = network(t);
+  const res = await post({ max_charge_credits: 46, idempotency_key: 'swap-crun-stale-quote' });
+  assert.equal(res.status, 409);
+  assert.deepEqual(await res.json(), { error: 'price_changed', expected_credits: 47, max_charge_credits: 46 });
+  assert.deepEqual([net.debits.length, net.crun.length], [0, 0]);
+});
+
 test('without an active private row a swap stays on the fal offer exactly as today', async t => {
   for (const row of [null, { ...privateRow, active: false }]) {
     const net = network(t, { row });
