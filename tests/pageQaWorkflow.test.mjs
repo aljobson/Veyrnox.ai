@@ -114,8 +114,10 @@ test('privacy handler is installed before navigation and on replacement pages wi
   assert.doesNotMatch(sweep, /const before = await .*\.count\(\)/, 'a non-waiting count read before the client batch renders is 0');
   const firstBatch = sweep.indexOf("await expect(cards, 'first gallery batch renders').toHaveCount(GALLERY_BATCH);");
   const more = sweep.indexOf("getByRole('button', { name: 'Show more templates' }).click()");
-  const secondBatch = sweep.indexOf('await expect(cards).toHaveCount(GALLERY_BATCH * 2);');
+  const secondBatch = sweep.indexOf("await expect(cards.nth(GALLERY_BATCH), 'a second batch renders').toBeAttached();");
   assert.ok(firstBatch >= 0 && firstBatch < more && more < secondBatch, 'wait for the first batch, then ask for more, then expect two batches');
+  assert.match(sweep, /toBeLessThanOrEqual\(GALLERY_BATCH \* 2\);/);
+  assert.match(sweep, /if \(shown < GALLERY_BATCH \* 2\) await expect\(.*'a short second batch is the last'\)\.toHaveCount\(0\);/);
   assert.match(sweep, /const cards = page\.locator\('#preset-gallery-results > a'\);/);
   assert.match(sweep, /locator\('#preset-gallery-results img'\)\.count\(\), 'first gallery batch is bounded'\)\.toBeLessThanOrEqual\(GALLERY_BATCH\)/);
   assert.match(sweep, /expect\(metrics\.images, 'first gallery page is bounded'\)\.toBeLessThanOrEqual\(110\)/);

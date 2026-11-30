@@ -105,7 +105,7 @@ function Failure({ what, onRetry }) {
   return <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 p-4 text-sm text-vx-danger"><span>{what} could not be loaded. Nothing was changed.</span><button type="button" onClick={onRetry} className="min-h-11 rounded-full border border-current px-4 font-bold">Retry</button></div>;
 }
 
-const Loading = ({ label }) => <div aria-busy="true" aria-label={label} className="space-y-3"><div className="vx-shimmer h-24 rounded-2xl bg-vx-panel" /><div className="vx-shimmer h-24 rounded-2xl bg-vx-panel" /></div>;
+const Loading = ({ label }) => <div role="status" aria-busy="true" aria-label={label} className="space-y-3"><div className="vx-shimmer h-24 rounded-2xl bg-vx-panel" /><div className="vx-shimmer h-24 rounded-2xl bg-vx-panel" /></div>;
 
 export function MusicHistoryCollection({ active }) {
   const { items, state, load } = useCollection('/music/library-tabs?tab=history', 'songs', active);
