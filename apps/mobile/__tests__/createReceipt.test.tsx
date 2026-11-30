@@ -1,0 +1,88 @@
+import { act } from 'react';
+import * as RN from 'react-native';
+import { createRoot, type Root } from 'test-renderer';
+import Create from '../src/app/(app)/create/[modelId]';
+import { PriceReceipt } from '../src/components/create/PriceReceipt';
+import { artworkKind } from '../src/components/create/CreateArtwork';
+import { fetchCatalog, type CatalogModel } from '../src/lib/media';
+import { plural, t } from '../src/lib/i18n';
+import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
+import { createCache, createMemoryStorage } from '../src/lib/cache';
+
+jest.setTimeout(20000);
+
+// ADR-0380 phase 5: the B + C layout of the signed-in form, behind EXPO_PUBLIC_FIRST_RUN_ENABLED.
+let mockParams: Record<string, string>;
+let mockEnabled = true;
+const mockRequest = jest.fn();
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => effect(), [effect]); }, Stack: { Screen: () => null }, useRouter: () => ({ replace: jest.fn(), push: jest.fn() }), useLocalSearchParams: () => mockParams }));
+jest.mock('../src/auth/AuthProvider', () => { const api = { request: (...args: unknown[]) => mockRequest(...args) }; const task = { user: 'A', current: () => true }; return { useAuth: () => ({ generation: 1, beginSessionTask: () => task, api }) }; });
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
+jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 1000 }));
+jest.mock('../src/lib/useFreeLeft', () => ({ useFreeLeft: () => ({}), useFreeLeftState: () => ({ left: {}, loading: false }) }));
+jest.mock('../src/lib/creatorProfileStore', () => ({ loadVibe: jest.fn().mockResolvedValue(null) }));
+jest.mock('../src/lib/signupDraft', () => ({ ...jest.requireActual('../src/lib/signupDraft'), firstRunEnabled: () => mockEnabled }));
+jest.mock('../src/lib/createDraftStore', () => ({ connectDraftAccount: jest.fn(), restoreSignupDraft: jest.fn().mockResolvedValue(null), loadDraft: jest.fn().mockResolvedValue(null), saveDraft: jest.fn().mockResolvedValue(undefined), clearDraft: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: () => null }));
+jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
+jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: () => null }));
+void [RN.View, RN.Text, RN.TextInput, RN.Pressable];
+
+const image: CatalogModel = { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 338, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } };
+const video: CatalogModel = { ...image, id: 'clip', name: 'Clip', modality: 'text-to-video', credits: 7, durations: [5, 10] };
+const speech: CatalogModel = { ...image, id: 'voice', name: 'Voice', modality: 'text-to-speech', credits: 3 };
+let root: Root;
+const all = () => root.container.queryAll(() => true);
+const texts = () => all().flatMap(n => n.children.filter((c): c is string => typeof c === 'string'));
+const has = (testID: string) => all().some(n => n.props.testID === testID);
+const open = async (modelId: string) => { mockParams = { modelId, prompt: 'A red kite' }; await act(async () => root.render(<Create />)); };
+
+beforeEach(async () => {
+    resetCacheUser(); const storage = createMemoryStorage(); await bindCacheUser('receipt-owner', createCache(storage), storage, createMemoryStorage());
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); mockEnabled = true; mockRequest.mockReset();
+    jest.mocked(fetchCatalog).mockResolvedValue([image, video, speech]);
+});
+afterEach(async () => { await act(async () => root.unmount()); });
+
+test.each([['nano-banana', 'create-artwork-image'], ['clip', 'create-artwork-video']])('%s shows its own artwork above one price', async (id, artwork) => {
+    await open(id);
+    expect(has(artwork)).toBe(true);
+    const credits = id === 'clip' ? 7 : 338;
+    expect(texts().filter(s => s === plural('library.cost', credits))).toHaveLength(1);
+    expect(texts().some(s => s.includes(t('create.workspace.generate', { credits: String(credits) })))).toBe(false);
+    expect(texts()).not.toContain(t('create.workspace.refund'));
+    expect(texts()).toContain(t('create.receipt.refund'));
+});
+
+test('Generate keeps the price in its accessible name', async () => {
+    await open('nano-banana');
+    const button = all().find(n => n.props.accessibilityRole === 'button' && String(n.props.accessibilityLabel).startsWith(`${t('slip.generate')}. `))!;
+    expect(button.props.accessibilityLabel).toContain(plural('form.costs', 338));
+});
+
+test('the selected length drops its figure and the other lengths keep theirs', async () => {
+    await open('clip');
+    expect(texts()).toContain(plural('form.seconds', 5));
+    expect(texts()).toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
+});
+
+test('speech has no artwork', async () => {
+    await open('voice');
+    expect(all().some(n => String(n.props.testID).startsWith('create-artwork'))).toBe(false);
+    expect(artworkKind('audio')).toBeNull();
+});
+
+test('with the switch off the form is the earlier one', async () => {
+    mockEnabled = false;
+    await open('nano-banana');
+    expect(has('create-receipt')).toBe(false);
+    expect(has('create-artwork-image')).toBe(false);
+    expect(texts()).toContain(t('create.workspace.cost', { credits: '338' }));
+    expect(texts()).toContain(t('create.workspace.generate', { credits: '338' }));
+});
+
+test('a free run promises no refund', async () => {
+    await act(async () => root.render(<PriceReceipt item="Nano Banana" credits={0} />));
+    expect(texts()).toContain(t('library.costFree'));
+    expect(texts()).not.toContain(t('create.receipt.refund'));
+});

@@ -4,6 +4,8 @@ import { JobWatcher } from './_components/JobWatcher';
 import { GenerationStatusBar } from './_components/GenerationStatusBar';
 import { GenerationCelebration } from './_components/GenerationCelebration';
 import { AccountBoundary } from './_components/AccountBoundary';
+import { FirstRunFlagProvider } from './_components/FirstRunFlag';
+import { appRuntimeFlag } from '../../lib/appRuntime.js';
 import { PublishFlagProvider } from './_components/PublishFlag';
 import { EditorFlagProvider } from './_components/EditorFlag';
 import { ProjectsFlagProvider } from './_components/ProjectsFlag';
@@ -42,6 +44,7 @@ export default function VeyrnoxLayout({ children }) {
         <EditorFlagProvider enabled={process.env.EDITOR_TIMELINE_ENABLED === 'true'}>
           <ProjectsFlagProvider enabled={process.env.TENANT_PROJECTS_ENABLED === 'true'}>
             <OddlingsPublicFlagProvider enabled={oddlingsPublicEnabled()}>
+              <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}>
               <AccountBoundary>
                 <MusicQueueProvider publicEnabled={musicRailsEnabled()} ownedEnabled={musicRuntimeFlag('persistentQueue')}>
                 <GenerationCelebration />
@@ -51,6 +54,7 @@ export default function VeyrnoxLayout({ children }) {
                 <HideWhileHardPaywall><MascotAssistant /></HideWhileHardPaywall>
                 </MusicQueueProvider>
               </AccountBoundary>
+              </FirstRunFlagProvider>
             </OddlingsPublicFlagProvider>
           </ProjectsFlagProvider>
         </EditorFlagProvider>

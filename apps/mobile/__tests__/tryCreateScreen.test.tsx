@@ -37,11 +37,12 @@ let root: Root;
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
 const all = () => root.container.queryAll(() => true);
 const hasText = (text: string) => all().some(n => n.children.includes(text));
-const labelled = (label: string) => all().find(n => n.props.accessibilityLabel === label && n.props.onClick);
+// Generate's accessible name also says the price, which the receipt shows.
+const labelled = (label: string) => all().find(n => (n.props.accessibilityLabel === label || (label === t('tryCreate.generate') && String(n.props.accessibilityLabel).startsWith(`${label}. `))) && n.props.onClick);
 const press = async (label: string) => { await act(async () => { labelled(label)!.props.onClick(event); }); };
 const field = () => all().find(n => n.props.onChangeText)!;
 const mount = async () => { await act(async () => root.render(<TryCreate />)); };
-const price = (credits: number) => plural('form.costs', credits);
+const price = (credits: number) => plural('library.cost', credits);
 
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,7 +107,7 @@ test('stays on the screen and says so when the words cannot be kept', async () =
 test('Generate is disabled with no words', async () => {
     await mount();
     await act(async () => { field().props.onChangeText('   '); });
-    const button = all().find(n => n.props.accessibilityLabel === t('tryCreate.generate'))!;
+    const button = all().find(n => String(n.props.accessibilityLabel).startsWith(t('tryCreate.generate')))!;
     expect(button.props.accessibilityState.disabled).toBe(true);
 });
 
@@ -151,4 +152,20 @@ test('errors are announced on iOS and the error text is a live alert', async () 
     expect(all().some(n => n.props.accessibilityRole === 'alert' && n.props.accessibilityLiveRegion === 'polite')).toBe(true);
     if (rn.Platform.OS === 'ios') expect(announce).toHaveBeenCalledWith(t('tryCreate.saveFailed'));
     announce.mockRestore();
+});
+
+test('shows the artwork of the chosen kind, then the words, then one price with the refund promise, then Generate', async () => {
+    await mount();
+    const order = (test: (n: ReturnType<typeof all>[number]) => boolean) => all().findIndex(test);
+    const artwork = order(n => n.props.testID === 'create-artwork-image');
+    const words = order(n => !!n.props.onChangeText);
+    const receipt = order(n => n.props.testID === 'create-receipt');
+    const generate = order(n => String(n.props.accessibilityLabel).startsWith(`${t('tryCreate.generate')}. `));
+    expect(artwork).toBeGreaterThanOrEqual(0);
+    expect([artwork, words, receipt, generate]).toEqual([artwork, words, receipt, generate].sort((a, b) => a - b));
+    expect(all().filter(n => n.children.includes(price(3)))).toHaveLength(1);
+    expect(hasText(t('create.receipt.refund'))).toBe(true);
+    await press(t('tryCreate.kind.video'));
+    expect(all().some(n => n.props.testID === 'create-artwork-video')).toBe(true);
+    expect(all().some(n => n.props.testID === 'create-artwork-image')).toBe(false);
 });

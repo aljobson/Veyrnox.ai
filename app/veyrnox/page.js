@@ -1,3 +1,4 @@
+import { faqCopyKey } from '../../lib/i18n/serverPriceWording.js';
 import LegalLink from '../../components/LegalLink';
 import { FAQ, MODELS as MODELS_FALLBACK, kindOf, isShelfModel } from './_lib/tokens';
 import { readPublicCatalog } from '../../lib/publicCatalog.js';
@@ -27,7 +28,7 @@ function faqLd(t, locale) {
     mainEntity: FAQ.map((_, i) => ({
       '@type': 'Question',
       name: t(`home.faq.${i}.q`),
-      acceptedAnswer: { '@type': 'Answer', text: t(`home.faq.${i}.a`) },
+      acceptedAnswer: { '@type': 'Answer', text: t(faqCopyKey(i)) },
     })),
   };
 }
