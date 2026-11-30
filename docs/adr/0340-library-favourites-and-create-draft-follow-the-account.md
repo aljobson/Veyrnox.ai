@@ -17,7 +17,7 @@ Two small per-account stores, reached only through SECURITY DEFINER functions th
 
 **Clients.** Both keep their own copy and show it first; the account copy replaces or fills it when the server answers. A failed, refused or flag-off call means "unavailable" and nothing changes for the person.
 - Favourites: the first time a device meets the account list it keeps stars of its own that predate sync and uploads them once; after that the account's list wins, so an unstar on another device holds. Every star or unstar is pushed.
-- Draft: with nothing in this tab (web) the account's draft is restored; on the phone it is used for the model on screen when it is newer than the phone's own copy. Changes are pushed after a short pause (web 1.5 s, phone 0.6 s) and cleared when the form is emptied.
+- Draft: with nothing in this tab (web) the account's draft is restored; on the phone it is used for the model on screen when it is newer than the phone's own copy. Changes are pushed after a short pause (web 1.5 s, phone 0.6 s) and cleared when the form is emptied. Emptying reads the account first and deletes its draft only when it holds words that form showed or saved (model, prompt, seed, negative prompt, voice); a different draft stays. An empty form that never held words, for example one opened for another model, changes nothing, on the account or the phone.
 - Web Library: looking at the tab again re-reads the first page of the account list (not more than every 15 s) and merges it in, plus favourites. The phone already refreshed on focus.
 
 **Not synced, on purpose:** chat unsent text, starred replies and notices (`chatLocal.js`), editor drafts (`editorDraft.mjs`), view mode and filters. Sources a draft pointed at (files, Library picks) stay device-only; the person picks them again.
@@ -55,5 +55,4 @@ Two small per-account stores, reached only through SECURITY DEFINER functions th
 - A client that loads the newer draft and still shows its own copy (the web tab's saved draft, a newer phone copy) replaces it on its next change. That is the "own copy first" rule above, unchanged.
 - Older mobile builds send no revision, so their writes remain last write wins.
 - The phone keeps one revision for all Create screens: a second screen loading a newer draft lets an earlier, still open screen replace it.
-- Opening an empty form for one model while the account draft is for another still removes that draft (it was read, then cleared). This predates the amendment and needs its own change in both apps.
 - Nobody is told that a save was refused; the account copy is best effort, as before.
