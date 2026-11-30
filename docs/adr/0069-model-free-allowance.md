@@ -268,3 +268,7 @@ Music renders; they carry no debit and need no refund. Proof: the migration was
 run on staging inside a transaction that rolled back, where a local zero-credit
 `STORED` job was accepted and a zero-credit job for a paid model was still
 refused; `tests/musicPublishSlugAndRenderCheck.test.mjs` pins both properties.
+
+## Amendment (2026-11-30): the client ceiling holds while the switch is off
+
+Prices are about to change (credit release, owner 2026-11-30). On the ordinary paid path the gateway now refuses a charge above the request's `max_charge_credits` with `price_changed`, even while `MAX_CHARGE_ENABLED` is off. A taken free allowance still fits a zero ceiling; an ambiguous allowance with a ceiling answers `admission_unknown`. Durable fal admission still follows the switch. Chat sends do not carry a ceiling yet.
