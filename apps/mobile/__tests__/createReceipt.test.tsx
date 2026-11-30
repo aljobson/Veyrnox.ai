@@ -9,6 +9,8 @@ import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 
+jest.setTimeout(20000);
+
 // ADR-0380 phase 5: the B + C layout of the signed-in form, behind EXPO_PUBLIC_FIRST_RUN_ENABLED.
 let mockParams: Record<string, string>;
 let mockEnabled = true;

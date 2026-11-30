@@ -167,9 +167,9 @@ With each platform's switch on, Create shows the chosen kind's artwork, the prom
 refund promise, then Generate; with it off, today's screen. Artwork exists for image and video only: audio opens
 Music at Song.
 
-- **Artwork and example (owner, 2026-11-30).** The existing translated example prompts stay. Two original drawings of
-  them (a snowy cabin; a paper boat in the rain) are made by `scripts/create-first-run-artwork.py` with no model call
-  and no third-party media, and are captioned as example illustrations. Mobile bundles its own copies. Signed in, the
+- **Artwork and example (owner, 2026-11-30).** The existing translated example prompts stay. Their pictures are real
+  Veyrnox results of those prompts (a still, and one frame of a video), captioned "Made with" the model that made them,
+  which can differ from the model on the form. Records: `docs/product/example-media-provenance.md`. Mobile bundles its own copies. Signed in, the
   artwork fills only the empty result stage: never over a job, template, swap, Oddling or (mobile) an attached file.
 - **Price.** The receipt is the one place that prints it: the Generate button, the selected model row and the selected
   length or size drop their figure. The figure is the one the press already sends: the web's `cost`, `signedOutQuote`,

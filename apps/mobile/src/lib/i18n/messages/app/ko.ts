@@ -1762,7 +1762,7 @@ export default {
   "create.firstGoal.example.video": "비 오는 도시 거리를 떠내려가는 종이배, 영화 같은 분위기",
   "create.firstGoal.example.audio": "부드러운 피아노와 빗소리가 어우러진 차분한 로파이 비트",
   "create.receipt.title": "가격을 확인하고 만드세요.",
-  "create.receipt.artwork": "예시 일러스트",
+  "create.receipt.artwork": "{model}(으)로 제작",
   "create.receipt.refund": "실패하면 크레딧을 돌려드려요.",
   "create.from.other": "{count}크레딧부터",
   "create.goal.all": "모든 모델",

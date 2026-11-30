@@ -1793,7 +1793,7 @@ export default {
   "create.firstGoal.example.video": "Ein Papierboot treibt durch eine regnerische Stadtstraße, filmisch",
   "create.firstGoal.example.audio": "Ein ruhiger Lo-Fi-Beat mit sanftem Klavier und Regen",
   "create.receipt.title": "Erst den Preis sehen. Dann erstellen.",
-  "create.receipt.artwork": "Beispielillustration",
+  "create.receipt.artwork": "Erstellt mit {model}",
   "create.receipt.refund": "Wenn es fehlschlägt, bekommst du deine Credits zurück.",
   "create.from.one": "ab {count} Credit",
   "create.from.other": "ab {count} Credits",

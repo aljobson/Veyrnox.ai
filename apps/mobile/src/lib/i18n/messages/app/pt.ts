@@ -1821,7 +1821,7 @@ export default {
   "create.firstGoal.example.video": "Um barquinho de papel descendo uma rua chuvosa da cidade, estilo cinematográfico",
   "create.firstGoal.example.audio": "Uma batida lo-fi tranquila com piano suave e chuva",
   "create.receipt.title": "Veja o preço. Depois crie.",
-  "create.receipt.artwork": "Ilustração de exemplo",
+  "create.receipt.artwork": "Feito com {model}",
   "create.receipt.refund": "Se falhar, seus créditos voltam.",
   "create.from.many": "a partir de {count} créditos",
   "create.from.one": "a partir de {count} crédito",

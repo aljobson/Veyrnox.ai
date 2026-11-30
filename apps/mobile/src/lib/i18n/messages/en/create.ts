@@ -18,7 +18,7 @@ export default {
     'create.firstGoal.example.video': 'A paper boat drifting down a rainy city street, cinematic',
     'create.firstGoal.example.audio': 'A calm lo-fi beat with soft piano and rain',
     "create.receipt.title": "See the price. Then make it.",
-    "create.receipt.artwork": "Example illustration",
+    "create.receipt.artwork": "Made with {model}",
     "create.receipt.refund": "If it fails, your credits come back.",
     'create.freeChoice': 'Free to choose',
     'create.goalExplainer': 'This only narrows the model list. It does not spend credits.',

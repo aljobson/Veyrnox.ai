@@ -1762,7 +1762,7 @@ export default {
   "create.firstGoal.example.video": "一只纸船漂过雨中的城市街道，电影质感",
   "create.firstGoal.example.audio": "舒缓的 lo-fi 节拍，搭配轻柔钢琴和雨声",
   "create.receipt.title": "先看价格，再开始创作。",
-  "create.receipt.artwork": "示例插图",
+  "create.receipt.artwork": "使用 {model} 制作",
   "create.receipt.refund": "如果失败，积分会退回。",
   "create.from.other": "{count} 积分起",
   "create.goal.all": "全部模型",

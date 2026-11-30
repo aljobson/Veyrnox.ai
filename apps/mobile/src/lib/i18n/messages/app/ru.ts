@@ -1849,7 +1849,7 @@ export default {
   "create.firstGoal.example.video": "Бумажный кораблик плывёт по дождливой городской улице, кинематографичный стиль",
   "create.firstGoal.example.audio": "Спокойный lo-fi бит с мягким пианино и шумом дождя",
   "create.receipt.title": "Сначала цена. Потом создание.",
-  "create.receipt.artwork": "Пример иллюстрации",
+  "create.receipt.artwork": "Создано с помощью {model}",
   "create.receipt.refund": "При сбое кредиты вернутся.",
   "create.from.few": "от {count} кредитов",
   "create.from.many": "от {count} кредитов",

@@ -1,21 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
+import { CREATE_ARTWORK } from '../app/veyrnox/_lib/createArtwork.mjs';
 import { faqAnswerKey, priceWordingKey } from '../lib/i18n/priceWordingKeys.mjs';
 import { faqCopyKey, priceCopyKey } from '../lib/i18n/serverPriceWording.js';
 import { hookHarness, nodes } from './helpers/editorRoundHarness.mjs';
 
 const LOCALES = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh'];
 const source = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const i18n = { '../../../components/I18nProvider': { useI18n: () => ({ t: key => key, locale: 'en' }) } };
+const i18n = { '../_lib/createArtwork.mjs': { CREATE_ARTWORK }, '../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => [key, values?.model].filter(Boolean).join(' '), locale: 'en' }) } };
 const load = (path, names) => { const h = hookHarness(); return { h, ...h.load(path, i18n, names) }; };
 
 test('artwork follows the kind and there is none for audio', () => {
   const { h, CreateArtwork, hasCreateArtwork } = load('app/veyrnox/_components/CreateArtwork.js', ['CreateArtwork', 'hasCreateArtwork']);
   for (const kind of ['image', 'video']) {
-    const src = nodes(h.render(CreateArtwork, { kind })).find(n => n.type === 'img').props.src;
+    const tree = nodes(h.render(CreateArtwork, { kind }));
+    const src = tree.find(n => n.type === 'img').props.src;
+    const model = kind === 'image' ? 'Nano Banana Pro' : 'Veo 3.1 Fast';
+    assert.equal(tree.find(n => n.type === 'figcaption').props.children, `app.create.receipt.artwork ${model}`, 'the caption names the model that made it');
+    assert.ok(source('apps/mobile/src/components/create/CreateArtwork.tsx').includes(`first-run-${kind}.webp'), model: '${model}'`));
     assert.equal(src, `/examples/first-run-${kind}.webp`);
-    assert.ok(statSync(new URL(`../public${src}`, import.meta.url)).size < 120_000);
+    assert.ok(statSync(new URL(`../public${src}`, import.meta.url)).size < 300_000);
     assert.deepEqual(readFileSync(new URL(`../public${src}`, import.meta.url)), readFileSync(new URL(`../apps/mobile/assets/first-run/first-run-${kind}.webp`, import.meta.url)));
   }
   for (const kind of ['audio', undefined, 'toString']) {
@@ -73,6 +78,7 @@ test('wording that places the price on the button has a receipt variant in every
     }
     assert.ok(meta['app.meta.create.description.receipt'] !== meta['app.meta.create.description'], locale);
     for (const key of ['title', 'artwork', 'refund']) assert.ok(create[`app.create.receipt.${key}`], `${locale} ${key}`);
+    assert.match(create['app.create.receipt.artwork'], /\{model\}/, locale);
   }
 });
 

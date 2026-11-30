@@ -1907,7 +1907,7 @@ export default {
   "create.firstGoal.example.video": "قارب ورقي يطفو في شارع مدينة ماطر، بأسلوب سينمائي",
   "create.firstGoal.example.audio": "إيقاع لو-فاي هادئ مع بيانو ناعم وصوت المطر",
   "create.receipt.title": "اطّلع على السعر، ثم ابدأ الإنشاء.",
-  "create.receipt.artwork": "رسم توضيحي للمثال",
+  "create.receipt.artwork": "صُنع باستخدام {model}",
   "create.receipt.refund": "إذا فشل الإنشاء، يعود رصيدك إليك.",
   "create.from.few": "ابتداءً من {count} كريدت",
   "create.from.many": "ابتداءً من {count} كريدت",

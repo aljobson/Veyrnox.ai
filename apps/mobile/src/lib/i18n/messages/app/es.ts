@@ -1823,7 +1823,7 @@ export default {
   "create.firstGoal.example.video": "Un barco de papel navegando por una calle lluviosa de la ciudad, estilo cinematográfico",
   "create.firstGoal.example.audio": "Un ritmo lo-fi tranquilo con piano suave y lluvia",
   "create.receipt.title": "Mira el precio. Luego créalo.",
-  "create.receipt.artwork": "Ilustración de ejemplo",
+  "create.receipt.artwork": "Hecho con {model}",
   "create.receipt.refund": "Si falla, recuperas tus créditos.",
   "create.from.many": "desde {count} créditos",
   "create.from.one": "desde {count} crédito",
