@@ -7,6 +7,7 @@ import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppNav } from '../../_components/NavBar';
+import { ShelfIcon } from '../../_components/ShelfIcon';
 import { Main } from '../../_components/Main';
 import { LibraryAccessState, LibrarySkeleton } from '../../_components/LibraryAccessState';
 import { LibraryEmpty } from './LibraryEmpty';
@@ -325,8 +326,8 @@ export default function Library() {
           <div className="flex flex-wrap gap-2" role="group" data-testid="library-types" aria-label={t("app.library.typeFilter")}>
             {KIND_TABS.map((k) => (
               <button data-testid={`library-kind-${k}`} key={k} onClick={() => setKind(k)} aria-pressed={kind === k} type="button"
-                className="vx-press rounded-full border px-4 py-2 text-[14px] font-semibold pointer-coarse:min-h-11 border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
-                {t(`app.library.kind.${k}`)}
+                className="vx-press inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[14px] font-semibold pointer-coarse:min-h-11 border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
+                <ShelfIcon name={k} size={24} />{t(`app.library.kind.${k}`)}
               </button>
             ))}
             <button data-testid="library-favourites" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly} type="button"

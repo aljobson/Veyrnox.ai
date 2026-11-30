@@ -1,7 +1,7 @@
 import { Seedance25Actions } from './Seedance25Actions';
 import { VideoShapeBadge, videoShapeLabel } from './VideoShapeBadge';
 import Link from 'next/link';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { AssetFooter } from './AssetFooter';
 import { AssetLoadStatus } from './AssetLoadStatus';
 import { Chip } from './Chip';
@@ -16,6 +16,7 @@ import { useAssetUrl } from '../_lib/useAssetUrl';
 import { libraryEditorHref } from '../_lib/editorMedia.mjs';
 import { useEditorEnabled } from './EditorFlag';
 import { MusicPrivateAudio } from '../_lib/useMusicAudioSrc';
+import { SongTape, VideoSpine, VideoTape } from './MediaTape';
 
 // Account list is authoritative; local history supplies cached display names.
 const STATE_UI = {
@@ -64,6 +65,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
       : model?.modality?.includes('music') ? 'music' : 'audio_shelf';
   // The whole card: hover or focus anywhere on it plays its clip (LibraryClip).
   const card = useRef(null);
+  const [playing, setPlaying] = useState(false);
 
   return (
     <div ref={card} className="rounded-2xl border border-vx-border bg-vx-panel overflow-hidden">
@@ -72,11 +74,16 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         style={{ background: row.asset_url ? 'black' : row.bg }}
       >
         {row.asset_url && row.mime_type?.startsWith('video/') && (
-          <LibraryClip cardRef={card} src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} />
+          <>
+            <VideoTape id={row.job_id} className="absolute inset-y-0 start-4 end-0" />
+            <div className="absolute inset-y-0 start-4 end-0"><LibraryClip cardRef={card} src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} /></div>
+            <VideoSpine id={row.job_id} className="absolute inset-y-0 start-0 h-full w-4" />
+          </>
         )}
         {row.asset_url && row.mime_type?.startsWith('audio/') && (
-          <div className="absolute inset-0 flex items-end px-4 pb-4">
-            <MusicPrivateAudio src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} controls className="w-full" />
+          <div className="absolute inset-0 flex flex-col">
+            <SongTape id={row.job_id} playing={playing} className="min-h-0 w-full flex-1 pt-8" />
+            <MusicPrivateAudio onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} controls className="w-full" />
           </div>
         )}
         {row.asset_url && row.mime_type?.startsWith('image/') && (

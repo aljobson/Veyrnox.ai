@@ -1,13 +1,15 @@
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import type { VideoThumbnail } from 'expo-video';
-import { Text, Icon, Button, themedStyles, useThemedStyles } from '../ui';
+import { Text, Icon, themedStyles, useThemedStyles } from '../ui';
+import { SongTape, VideoSpine, VideoTape } from './MediaTape';
 import { GeneratedChip } from './GeneratedChip';
 import { LoadingState } from '../LoadingState';
 import { rowStatus, expiryOf } from '../../lib/libraryView';
 import type { AssetLink } from '../../lib/libraryMedia';
 import type { Job, Kind } from '../../lib/media';
 import { t } from '../../lib/i18n';
+import { rawText } from '../../lib/i18n/translate';
 export interface LibraryMediaProps {
     job: Job; kind?: Kind; link?: AssetLink; poster?: VideoThumbnail | null;
     audio?: { playing: boolean; toggle(): void };
@@ -21,14 +23,20 @@ export function LibraryMedia({ job, kind, link, poster, audio }: LibraryMediaPro
         {held ? <><Text variant="caption" tone="secondary">{t('library.status.held')}</Text><Text variant="caption" tone="tertiary">{t('libraryCreate.heldBody')}</Text></>
             : status === 'creating' ? <LoadingState label={t('library.status.creating')} size="small" />
             : file?.mime.startsWith('image/') ? <Image source={{ uri: file.url }} cachePolicy="memory" contentFit="cover" style={styles.fill} accessibilityLabel={t('job.title')} />
-            : file?.mime.startsWith('video/') ? <>{poster ? <Image source={poster} cachePolicy="memory" contentFit="cover" style={styles.fill} /> : <Icon name="video" />}<View style={styles.play}><Icon name="play" /></View></>
-            : <><Icon name={file?.mime.startsWith('audio/') ? 'audio' : kind ?? 'image'} tint={status === 'failed' || status === 'refunded' ? styles.danger.color : styles.dim.color} />
-                {file?.mime.startsWith('audio/') && audio ? <Button variant="secondary" icon={audio.playing ? undefined : 'play'} label={t(audio.playing ? 'cinemaUpload.pause' : 'cinemaBrowse.play')} onPress={event => { event.stopPropagation(); audio.toggle(); }} /> : null}</>}
+            : file?.mime.startsWith('video/') ? <>{poster ? <View style={styles.box}><VideoSpine id={job.job_id} /><Image source={poster} cachePolicy="memory" contentFit="cover" style={styles.picture} /></View> : <VideoTape id={job.job_id} />}<View style={styles.play}><Icon name="play" size={16} /></View></>
+            : status === 'ready' && (file?.mime.startsWith('audio/') || kind === 'audio') ? <><SongTape id={job.job_id} playing={audio?.playing} />
+                {file && audio ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(t(audio.playing ? 'cinemaUpload.pause' : 'cinemaBrowse.play'))} style={styles.control}
+                    onPress={event => { event.stopPropagation(); audio.toggle(); }}><View style={styles.dot}><Icon name={audio.playing ? 'pauseCircle' : 'play'} size={16} tint={styles.dotInk.color} /></View></Pressable> : null}</>
+            : status === 'ready' && kind === 'video' ? <VideoTape id={job.job_id} />
+            : <Icon name={kind ?? 'image'} tint={status === 'failed' || status === 'refunded' ? styles.danger.color : styles.dim.color} />}
         {file ? <GeneratedChip /> : null}
     </View>;
 }
 const sheets = themedStyles(p => ({
     frame: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bgElevated2, overflow: 'hidden', borderRadius: 8 },
-    fill: { width: '100%', height: '100%' }, play: { position: 'absolute', bottom: 8, end: 8, padding: 6, borderRadius: 20, backgroundColor: p.bgElevated1 },
+    fill: { width: '100%', height: '100%' }, box: { width: '100%', height: '100%', flexDirection: 'row' }, picture: { flex: 1, height: '100%' },
+    control: { position: 'absolute', bottom: 0, end: 0, width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'flex-end', padding: 4 },
+    dot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accent }, dotInk: { color: p.onAccent },
+    play: { position: 'absolute', bottom: 4, end: 4, padding: 6, borderRadius: 20, backgroundColor: p.bgElevated1 },
     danger: { color: p.danger }, dim: { color: p.textTertiary },
 }));

@@ -3,9 +3,10 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Button, ListRow, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Button, ListRow, SegmentedControl, Text, TextField, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
 import { EmptyState } from '../../../components/EmptyState';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
+import { SongTape } from '../../../components/library/MediaTape';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicPlayer } from '../../../components/music/MusicPlayer';
 import { MusicOwnedSourcesCard } from '../../../components/music/MusicOwnedSourcesCard';
@@ -78,12 +79,14 @@ export default function MusicLibrary() {
         <Stack.Screen options={{ title: t('music.title') }} />
         {results.songs?.state === 'on' ? <>
             <Button label={t('music.create.title')} onPress={() => router.push('/music/create' as never)} />
-            <ListRow icon="pianoKeys" title={t('beat.title')} accessibilityLabel={t('beat.title')} onPress={() => router.push('/beats' as never)} />
-            <ListRow icon="playlist" title={t('musicPlaylists.title')} accessibilityLabel={t('musicPlaylists.title')} onPress={() => router.push('/music/playlists' as never)} />
-            {albumsOn ? <ListRow icon="vinylRecord" title={t('musicAlbums.title')} accessibilityLabel={t('musicAlbums.title')} onPress={() => router.push('/music/albums' as never)} /> : null}
-            {voicesOn ? <ListRow icon="microphone" title={t('musicVoices.title')} accessibilityLabel={t('musicVoices.title')} onPress={() => router.push('/music/voices' as never)} /> : null}
-            <ListRow icon="usersThree" title={t('musicPublic.explore')} accessibilityLabel={t('musicPublic.explore')} onPress={() => router.push('/music/explore' as never)} />
-            <ListRow icon="compass" title={t('musicDiscover.title')} accessibilityLabel={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
+            <View style={s.shelves}>
+                <VividCard hue="purple" layout="compact" style={s.shelf} icon="pianoKeys" title={t('beat.title')} accessibilityLabel={t('beat.title')} onPress={() => router.push('/beats' as never)} />
+                <VividCard hue="green" layout="compact" style={s.shelf} icon="playlist" title={t('musicPlaylists.title')} accessibilityLabel={t('musicPlaylists.title')} onPress={() => router.push('/music/playlists' as never)} />
+                {albumsOn ? <VividCard hue="pink" layout="compact" style={s.shelf} icon="vinylRecord" title={t('musicAlbums.title')} accessibilityLabel={t('musicAlbums.title')} onPress={() => router.push('/music/albums' as never)} /> : null}
+                {voicesOn ? <VividCard hue="teal" layout="compact" style={s.shelf} icon="microphone" title={t('musicVoices.title')} accessibilityLabel={t('musicVoices.title')} onPress={() => router.push('/music/voices' as never)} /> : null}
+                <VividCard hue="blue" layout="compact" style={s.shelf} icon="usersThree" title={t('musicPublic.explore')} accessibilityLabel={t('musicPublic.explore')} onPress={() => router.push('/music/explore' as never)} />
+                <VividCard hue="purple" layout="compact" style={s.shelf} icon="compass" title={t('musicDiscover.title')} accessibilityLabel={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
+            </View>
             {sourcesOn ? <MusicOwnedSourcesCard api={api} /> : null}
         </> : null}
         {off ? <EmptyState title={t('music.off')} body={t('music.offBody')} actionLabel={t('music.back')} href="/audio" /> : <>
@@ -105,12 +108,14 @@ export default function MusicLibrary() {
                 {!applied || searchRejected ? <Button variant="secondary" label={t('music.refresh')} onPress={() => void load()} /> : null}
             </View> : null}
             {currentTab === 'hooks' ? (rows as readonly MusicHook[]).map(row => <View key={row.id} style={s.search}>
-                <ListRow title={row.title} subtitle={row.song_title} accessibilityLabel={t('music.playNamed', { title: row.title })}
+                <ListRow title={row.title} leading={<View style={s.tape}><SongTape id={row.song_id} playing={hook?.id === row.id} /></View>} subtitle={row.song_title} accessibilityLabel={t('music.playNamed', { title: row.title })}
                     onPress={() => setHook(row)} />
                 {hook?.id === row.id ? <MusicPlayer key={row.id} input={hookPlayback(row)} /> : null}
-            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} title={row.title}
+            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} title={row.title} leading={<View style={s.tape}><SongTape id={row.job_id ?? row.id} /></View>}
                 subtitle={row.workspace_name} accessibilityLabel={t('music.openNamed', { title: row.title })} onPress={() => open(row)} />)}
         </>}
     </SafeKeyboardFormScrollView>;
 }
-const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.lg }, search: { gap: ds.space.sm } }));
+const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.lg }, search: { gap: ds.space.sm },
+    shelves: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm }, shelf: { flexBasis: '47%', flexGrow: 1 },
+    tape: { width: 72, height: 72, borderRadius: ds.radius.sm, overflow: 'hidden' } }));

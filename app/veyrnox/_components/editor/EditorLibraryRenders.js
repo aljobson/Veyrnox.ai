@@ -8,6 +8,7 @@ import { accountBoundCall } from '../../_lib/editorDelivery.mjs';
 import { uploadSocialFile } from '../../../lib/socialUploadsClient.js';
 import { loadSavedRender } from '../../_lib/editorSavedRender.mjs';
 import { ConfirmDialog } from '../ConfirmDialog';
+import { VideoTape } from '../MediaTape';
 const noActor = () => null;
 
 export function EditorLibraryRenders({ visible = true }) {
@@ -75,7 +76,8 @@ function RenderCard({ actor, row, onRemove }) {
         finally { running.current = false; if (alive.current && actor === getStoredUserId()) setStatus(''); }
     }
     return <article id={`render-${row.id}`} aria-label={row.label} className="overflow-hidden rounded-xl border border-vx-border bg-vx-panel">
-        {url && <video aria-label={t('app.editor.saved.preview', { name: row.label })} controls playsInline preload="metadata" src={url} className="aspect-video w-full bg-black" />}
+        {!url && <VideoTape id={row.id} className="aspect-video w-full" />}
+    {url && <video aria-label={t('app.editor.saved.preview', { name: row.label })} controls playsInline preload="metadata" src={url} className="aspect-video w-full bg-black" />}
         <div className="space-y-2 p-4"><h3 className="font-semibold">{row.label}</h3><p className="text-xs text-vx-fg-muted">{t('app.editor.saved.details', { width: num(row.width), height: num(row.height), seconds: locale === 'en' ? Number(row.seconds).toFixed(2) : Number(row.seconds).toLocaleString(localeTag(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), rate: num(row.frame_rate) })}</p>
             <p className="text-xs text-vx-fg-muted">{t('app.editor.saved.expires', { date: new Date(row.expires_at).toLocaleDateString(localeTag(locale)) })}</p>
             <button type="button" className="text-sm text-vx-accent underline disabled:opacity-40" disabled={!!status} onClick={download}>{t("app.editor.saved.download")}</button>
