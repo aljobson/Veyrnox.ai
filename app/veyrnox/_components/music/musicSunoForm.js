@@ -86,6 +86,12 @@ export function sunoCustomQuoteRequest({ model, draft, controls }) {
   };
 }
 
+/** A missing or paused model is not a plan problem: subscribing would not unblock it. */
+export function sunoCustomBlockReason(model) {
+  if (!model || model.service_available === false) return 'custom_unavailable';
+  return model.available === false ? 'plan_required' : '';
+}
+
 export function sunoCustomReady({ model, draft, controls }) {
   if (!isSunoContract(model) || !model.generation_modes?.includes('custom') || model.available === false) return false;
   if (!draft) return false;
