@@ -84,7 +84,7 @@ turned on and compare after. Reading production for it needs the owner's word.
 
 - With `firstRun` on, a replaced same-account marker newer than the saved tab draft blocks account writes until the prompt changes; recovery prefers a readable account draft when no `?model` is named, keeping the tab draft as fallback.
 - A failed signed-out handover write shows the existing storage notice first; another Generate press with unchanged words and model opens sign-up, while a successful write opens it immediately.
-- Account drafts remain last-write-wins without a version check: a tab already restored before handover application can still overwrite them. Closing that race requires a server-side revision precondition, outside this change.
+- #2790 (ADR-0340 amendment) added the server revision precondition: saves and deletes stating a stale revision receive 409 `draft_conflict`. Handover reads now record the revision of the copy shown in the choice (or the empty copy before plain apply). A conflict retains that revision, so later autosaves and deletes in this tab remain refused until another account draft read. Unread handover responses grant no write authority; a successful recovery is required.
 - The handover is claimed by the first account that signs in, in any tab, and is applied when that account opens Create.
   A session that expires keeps it; sign-out deletes it.
 - The signed-out screen opens only for a link carrying nothing but `model`, `duration`, `auth`, `ref` or `utm_*`.
@@ -127,8 +127,11 @@ changes here, or its tab draft no longer exists or expires. Failed sources and u
 in the kept tab draft across reload. The 24-hour handover expiry and one-account/sign-out rules are unchanged.
 
 Accepted edge: switching sync off and back on within the account draft's 24 hours can let a draft saved while sync
-was off replace the older account row. There is still no server revision precondition; near-simultaneous resolutions
-and writes from already-restored tabs remain outside this amendment.
+was off replace the older account row when no revision is sent. #2790 closes the stale-write race for saves and
+deletes that state a revision, including already-restored tabs. Clients sending no `base` retain unconditional
+writes for compatibility; the web client omits it when it has no known revision for that account. The server
+also accepts identical drafts and writes against an absent or expired draft. localStorage still supplies no atomic
+claim for near-simultaneous handover resolutions; revision checks protect the account copy, not that device claim.
 
 - Accepted risk (owner, 2026-11-29): the handover is deleted as soon as the form holds it. If that tab closes before the
   account copy is saved, or library sync is off, the words are gone, as with any other unsent web draft.

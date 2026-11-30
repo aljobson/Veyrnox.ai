@@ -8,7 +8,7 @@ export const words = { kind: 'image', modelId: 'flux-schnell', prompt: 'New hand
 export const old = { modelId: 'flux-schnell', prompt: 'Old tab words' };
 export const APPLIED_STORAGE = 'veyrnox_first_run_handover_applied_v1';
 export const NOW = 1700000000000;
-export function setup(t, { hidden = false, handover = true, enabled = true, incoming = false } = {}) {
+export function setup(t, { hidden = false, handover = true, enabled = true, incoming = false, librarySync } = {}) {
   let h = hookHarness();
   t.after(() => h.dispose());
   const events = [], listeners = new Set(), values = new Map(), local = new Map();
@@ -33,7 +33,7 @@ export function setup(t, { hidden = false, handover = true, enabled = true, inco
       reopenDraftSources: (...args) => reopen(...args) },
     '../../../lib/firstRunHandover.js': { ...handovers, readFirstRunHandover: (...args) => { events.push('handover'); return handovers.readFirstRunHandover(...args); } },
     '../../../components/I18nProvider': { useI18n: () => ({ t: key => key }) },
-    './librarySync': { fetchLibrarySyncForHandover: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; }, fetchLibrarySync: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; },
+    './librarySync': librarySync || { fetchLibrarySyncForHandover: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; }, fetchLibrarySync: async () => { events.push('fetch'); return typeof remote === 'function' ? remote() : remote; },
       pushDraft: async value => { events.push(['PUT', value.prompt]); }, clearRemoteDraft: async () => { events.push('DELETE'); } },
     './gateway': { gatewayFetch() { throw Error('no sources expected'); } },
     '../../../lib/publicModelIds.js': { internalModelId: x => x },
