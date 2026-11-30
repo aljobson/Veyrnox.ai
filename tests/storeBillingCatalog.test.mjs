@@ -10,7 +10,7 @@ const event = (productId, store, subscription = false) => ({ event: {
     environment: 'PRODUCTION', purchased_at_ms: 1793232000000, event_timestamp_ms: 1793232000000,
     expiration_at_ms: 1795910400000,
 } });
-test('active saleable products are exactly the post-0549 catalog in each store', () => {
+test('active saleable products are exactly the post-0637 catalog in each store', () => {
     for (const store of ['ios', 'android']) {
         const expected = [156, 392, 1177].map(n => `ai.veyrnox.credits.${n}`);
         const product = id => store === 'android' ? `${id}:${id.split('.').at(-1)}` : id;
@@ -21,11 +21,11 @@ test('active saleable products are exactly the post-0549 catalog in each store',
 });
 test('migration prices, 0407 price points and latest credit amendments survive catalog extraction', () => {
     const ios = catalog.filter(p => p.store === 'ios');
-    assert.deepEqual(ios.filter(p => p.offering === 'credits').map(p => [p.credits, p.priceUsdCents]).sort((a,b) => a[0]-b[0]), [[156,999],[392,2499],[1177,7499]]);
+    assert.deepEqual(ios.filter(p => p.offering === 'credits').map(p => [p.credits, p.priceUsdCents]).sort((a,b) => a[0]-b[0]), [[1050,999],[2620,2499],[7870,7499]]);
     assert.deepEqual(ios.filter(p => p.offering === 'publish').map(p => p.priceUsdCents).sort((a,b)=>a-b), [499,1500,12599]);
     assert.deepEqual(ios.filter(p => p.offering === 'generation').map(p => [p.plan,p.priceUsdCents,p.credits]).sort(), [
-        ['lite-monthly',1000,157],['lite-yearly',9699,157],['plus-monthly',5900,924],['plus-yearly',56900,924],
-        ['starter-monthly',1900,297],['starter-yearly',18299,297],
+        ['lite-monthly',1000,1050],['lite-yearly',9699,1050],['plus-monthly',5900,6200],['plus-yearly',56900,6200],
+        ['starter-monthly',1900,2000],['starter-yearly',18299,2000],
     ].sort());
     assert.match(catalogMarkdown(), /\$24\.99/);
 });

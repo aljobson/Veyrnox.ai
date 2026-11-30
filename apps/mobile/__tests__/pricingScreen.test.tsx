@@ -12,7 +12,8 @@ const offerings = () => ({ all: {
 const mockRetryOfferings = jest.fn(), mockRefreshSales = jest.fn(async () => true);
 const mockBilling = { status: 'ready', offerings: offerings(), retryOfferings: mockRetryOfferings, refreshSales: mockRefreshSales };
 const mockRequest = jest.fn(async (_path: string): Promise<unknown> => ({ plans: [] }));
-const mockApi = { request: (path: string) => mockRequest(path) };
+const mockApi = { request: (path: string) => path.startsWith('/api/credit-packs')
+    ? Promise.resolve({ packs: [{ store_product_id: 'ai.veyrnox.credits.156', credits: 156 }] }) : mockRequest(path) };
 jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchAllCatalog: () => mockAll(), fetchCatalog: () => mockSupported() }));

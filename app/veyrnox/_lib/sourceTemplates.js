@@ -35,7 +35,7 @@ import { SOURCE_TEMPLATE_EXPANSION_5 } from './sourceTemplateExpansion5.js';
 const AUDIT_SOURCE_TEMPLATES = [
   {
     "id": "product-hero-360", "name": "PRODUCT HERO 360", "clipKey": "product-hero-360",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "PRODUCTS", "isNew": true, "previewAspect": "482 / 720",
     "bg": "linear-gradient(180deg,#050505 0%,#17120e 58%,#a65b21 100%)", "needs": "A clean product image with the full object visible",
     "steps": ["Upload a clean product image with the complete object visible.", "Use this template to load the ten-second orbit prompt and settings.", "Review the product name and branding in the prompt before generating."],
@@ -43,7 +43,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "miniature-crew-wall", "name": "MINIATURE CREW", "clipKey": "wall-product-hero-360",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "PRODUCTS", "isNew": true, "previewAspect": "540 / 720",
     "bg": "linear-gradient(180deg,#14110d 0%,#4a3420 58%,#d7b779 100%)", "needs": "A clean product image with the full object visible",
     "steps": ["Upload a clean product image with the complete object visible.", "Use this template to load the miniature-crew prompt and settings.", "Review the product name and branding in the prompt before generating."],
@@ -51,7 +51,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "medieval-runway-look", "name": "MEDIEVAL RUNWAY LOOK", "clipKey": "nano-banana-kie",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -59,7 +59,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "keyboard-duo-swap", "name": "KEYBOARD DUO SWAP", "clipKey": "ace-step",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "720 / 540",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "One starting photo containing both characters in their intended positions",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -67,7 +67,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "shadow-warriors", "name": "SHADOW WARRIORS", "clipKey": "cctv-night",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "REALISTIC", "isNew": true, "previewAspect": "720 / 406",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "One starting photo containing both characters in their intended positions",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -75,7 +75,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "storm-starring", "name": "STORM STARRING", "clipKey": "neon-alley",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "UGC", "isNew": true, "previewAspect": "720 / 406",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "One starting photo showing the lead performer and backing group",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -83,7 +83,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "epic-train-doorway-scene", "name": "EPIC TRAIN DOORWAY SCENE", "clipKey": "film-portrait",
-    "model": "Seedance 2.0 Fast", "credits": 19, "durationSeconds": 5, "aspect": "9:16",
+    "model": "Seedance 2.0 Fast", "credits": 101, "durationSeconds": 5, "aspect": "9:16",
     "category": "MOVIES", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": null,
 
@@ -92,7 +92,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "fat-parkour", "name": "FAT PARKOUR", "clipKey": "talking-head",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "YOUR PHOTO", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -100,7 +100,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "crazy-frog-race", "name": "CRAZY FROG RACE", "clipKey": "anime-hero",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "CARTOONS", "isNew": true, "previewAspect": "720 / 540",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "One starting photo containing both characters in their intended positions",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -108,7 +108,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "the-push", "name": "THE PUSH", "clipKey": "portal-burst",
-    "model": "Seedance 2.0 Fast", "credits": 19, "durationSeconds": 5, "aspect": "16:9",
+    "model": "Seedance 2.0 Fast", "credits": 101, "durationSeconds": 5, "aspect": "16:9",
     "category": "MOVIES", "isNew": true, "previewAspect": "720 / 406",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": null,
 
@@ -117,7 +117,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "dreamworks-castle", "name": "DREAMWORKS CASTLE", "clipKey": "floating-castle",
-    "model": "Seedance 2.0 Fast", "credits": 19, "durationSeconds": 5, "aspect": "9:16",
+    "model": "Seedance 2.0 Fast", "credits": 101, "durationSeconds": 5, "aspect": "9:16",
     "category": "FANTASY", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": null,
 
@@ -126,7 +126,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "a-moment-between-strangers", "name": "A MOMENT BETWEEN STRANGERS", "clipKey": "wall-warm-portrait",
-    "model": "Seedance 2.0 Fast", "credits": 19, "durationSeconds": 5, "aspect": "16:9",
+    "model": "Seedance 2.0 Fast", "credits": 101, "durationSeconds": 5, "aspect": "16:9",
     "category": "MOVIES", "isNew": true, "previewAspect": "720 / 540",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": null,
 
@@ -135,7 +135,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "the-last-stagecoach", "name": "THE LAST STAGECOACH", "clipKey": "wall-film-portrait",
-    "model": "Seedance 2.0 Fast", "credits": 19, "durationSeconds": 5, "aspect": "16:9",
+    "model": "Seedance 2.0 Fast", "credits": 101, "durationSeconds": 5, "aspect": "16:9",
     "category": "MOVIES", "isNew": true, "previewAspect": "720 / 406",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": null,
 
@@ -144,7 +144,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "high-flip", "name": "HIGH FLIP", "clipKey": "wan-2.5-kie",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -152,7 +152,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "world-morphing", "name": "WORLD MORPHING", "clipKey": "kling-26",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -160,7 +160,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "street-colossus", "name": "STREET COLOSSUS", "clipKey": "presets",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -168,7 +168,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "wild-ride", "name": "WILD RIDE", "clipKey": "sunset-drift",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "CINEMATIC", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -176,7 +176,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "studio-slide", "name": "STUDIO SLIDE", "clipKey": "warm-portrait",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "FASHION", "isNew": true, "previewAspect": "600 / 450",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -184,7 +184,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "cutout", "name": "CUTOUT", "clipKey": "clean-cutout",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "600 / 450",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -192,7 +192,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "floating-fall", "name": "FLOATING FALL", "clipKey": "editorial-flatlay",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "PRODUCTS", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -200,7 +200,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "eyes-in", "name": "EYES IN", "clipKey": "street-portrait",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "REALISTIC", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -208,7 +208,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "smash-and-grab", "name": "SMASH AND GRAB", "clipKey": "packshot-studio",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "ADS", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -216,7 +216,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "incline", "name": "INCLINE", "clipKey": "try-the-look",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "FASHION", "isNew": true, "previewAspect": "540 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -224,7 +224,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "selfception", "name": "SELFCEPTION", "clipKey": "ugc-unboxing",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "540 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -232,7 +232,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "act-natural", "name": "ACT NATURAL", "clipKey": "miniature-city",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "CINEMATIC", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -240,7 +240,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "lacewalker", "name": "LACEWALKER", "clipKey": "product-hero",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "PRODUCTS", "isNew": true, "previewAspect": "600 / 338",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -248,7 +248,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "burning-man", "name": "BURNING MAN", "clipKey": "noir-one-sheet",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "FANTASY", "isNew": true, "previewAspect": "540 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -256,7 +256,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "melting", "name": "MELTING", "clipKey": "saturday-cartoon",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "600 / 600",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -264,7 +264,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "frozen-in-motion", "name": "FROZEN IN MOTION", "clipKey": "photo-to-motion",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "YOUR PHOTO", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A starting image of a person already suspended mid-leap above a city sidewalk",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -272,7 +272,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "fallen-angel", "name": "FALLEN ANGEL", "clipKey": "runway-walk",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "MOVIES", "isNew": true, "previewAspect": "360 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -280,7 +280,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "monster-dab", "name": "MONSTER DAB", "clipKey": "anime-opening",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "CARTOONS", "isNew": true, "previewAspect": "600 / 450",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -288,7 +288,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "lidar", "name": "LIDAR TRANSITION", "clipKey": "wall-cctv-night",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "406 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -296,7 +296,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "boarding-pass", "name": "BOARDING PASS", "clipKey": "wall-sunset-drift",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "FASHION", "isNew": true, "previewAspect": "600 / 450",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -304,7 +304,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "architecture-wave", "name": "ARCHITECTURE WAVE", "clipKey": "wall-neon-alley",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "540 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -312,7 +312,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "clones", "name": "CLONES", "clipKey": "wall-talking-head",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "FASHION", "isNew": true, "previewAspect": "540 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -320,7 +320,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "vanish", "name": "VANISH", "clipKey": "wall-clean-cutout",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "540 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -328,7 +328,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "bullet-time", "name": "BULLET TIME", "clipKey": "model-video",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "600 / 450",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -336,7 +336,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "pearl-earring", "name": "PEARL EARRING", "clipKey": "model-image",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "360 / 720",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -344,7 +344,7 @@ const AUDIT_SOURCE_TEMPLATES = [
   },
   {
     "id": "superstar", "name": "SUPERSTAR", "clipKey": "model-audio",
-    "model": "Kling 3.0 · I2V", "credits": 32, "durationSeconds": 10,
+    "model": "Kling 3.0 · I2V", "credits": 135, "durationSeconds": 10,
     "category": "VFX", "isNew": true, "previewAspect": "600 / 600",
     "bg": "linear-gradient(135deg,#0a1a2c 0%,#25334b 60%,#344f55 100%)", "needs": "A clear starting photo showing the subject and setting you want to animate",
     "steps": ["Prepare your starting image using the guidance above.", "Use this template to load its prompt and settings in the studio.", "Upload your image, edit the prompt if needed, and review the price before generating."],
@@ -388,7 +388,7 @@ export const SOURCE_TEMPLATES = [
   const metadata = source ? {
     ...template,
     model: reference ? SEEDANCE_REFERENCE_MODEL : source.runnableModel,
-    credits: reference ? SEEDANCE_REFERENCE_CREDITS : source.runnableModel === 'Kling 3.0 · I2V' ? 32 : 19,
+    credits: reference ? SEEDANCE_REFERENCE_CREDITS : source.runnableModel === 'Kling 3.0 · I2V' ? 135 : 101,
     durationSeconds: source.runnableModel === 'Kling 3.0 · I2V' ? 10 : 5,
     sourcePlatform: source.sourcePlatform,
     sourceModel: source.sourceModel,

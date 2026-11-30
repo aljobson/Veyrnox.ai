@@ -91,7 +91,7 @@ describe('Crun Suno music foundation (0591)', { skip: !local && 'disposable loca
     assert.equal(rows[1].state, 'standby');
     assert.equal(rows[1].provenance, 'unverified');
     assert.equal(rows[1].parity_record, null);
-    assert.ok(rows.every((r: any) => Number(r.cost_per_unit) === 0.0536));
+    assert.ok(rows.every((r: any) => Number(r.cost_per_unit) === 0.0583));
   });
 
   it('re-running the whole 0591 file keeps routes the owner made active and verified', async () => {
@@ -298,7 +298,7 @@ describe('Crun Suno music foundation (0591)', { skip: !local && 'disposable loca
       const auth = randomUUID();
       await one('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@crun-pair.accept.test`]);
       await client.query(`UPDATE public.model_catalog SET provider='crun',provider_endpoint='crun:suno/music-generate',
-        credits_5s=4,provider_cost_per_unit=0.0536,updated_at=clock_timestamp() WHERE id='ace-step'`);
+        credits_5s=18,provider_cost_per_unit=0.0583,updated_at=clock_timestamp() WHERE id='ace-step'`);
       await client.query("UPDATE public.provider_spend_provider_policy SET admission_open=true WHERE provider='crun'");
       const quote = (await one("SELECT public.music_create_quote($1,'crun pair',NULL,'ace-step') r", [auth])).r;
       assert.equal(quote.ok, true);

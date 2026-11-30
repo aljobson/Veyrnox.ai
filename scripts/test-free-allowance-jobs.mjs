@@ -44,7 +44,7 @@ try {
     await pool.query(migration);
     await pool.query(`INSERT INTO public.model_catalog
         (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, billing_seconds, gated_flag, active)
-        VALUES ($1, 'Free allowance jobs test', 'fal', $2, 'text-to-image', 1, 0.0100, 'per_generation', NULL, false, false)`, [MODEL, `fal-ai/${MODEL}`]);
+        VALUES ($1, 'Free allowance jobs test', 'fal', $2, 'text-to-image', 1, 0.0030, 'per_generation', NULL, false, false)`, [MODEL, `fal-ai/${MODEL}`]);
 
     await check('creates a 0-credit job with no ledger row and leaves the balance alone', async () => {
         const u = await user(); const before = await balance(u);

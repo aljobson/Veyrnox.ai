@@ -43,6 +43,7 @@ export const chatApi = {
 /** What the user is told. Plain, specific, and always whether Credits were used (UI-UX.md section 8). */
 export function chatErrorCopy(code, { credits } = {}) {
   switch (code) {
+    case 'price_changed': return 'The price changed. Review the updated price and send again. No Credits were used.';
     case 'insufficient_balance': return `You need ${credits ?? 'more'} Credits for this reply. Top up to continue. Your message was not sent.`;
     case 'account_frozen': return ACCOUNT_PAUSED_COPY;
     case 'account_on_hold': return ACCOUNT_ON_HOLD_COPY;
@@ -121,7 +122,7 @@ const unanswered = (e, status = 0) => (e?.name === 'AbortError' ? e : new Gatewa
  * Throws GatewayError for a refusal before the stream, and with the code `send_unanswered` when the request went out
  * and what came back does not say how the send ended (above). Aborting `signal` is the Stop button.
  */
-export async function sendTurn({ threadId, text, key, options, attachments = [], expectedSystemPrompt = '', signal, onEvent }) {
+export async function sendTurn({ threadId, text, key, options, attachments = [], expectedSystemPrompt = '', maxChargeCredits, signal, onEvent }) {
   const token = await getFreshAccessToken();
   if (!token) {
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('veyrnox:auth-required'));
@@ -134,6 +135,7 @@ export async function sendTurn({ threadId, text, key, options, attachments = [],
       headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: json({
         text, idempotency_key: key, options: turnOptions(options),
+        ...(maxChargeCredits !== undefined ? { max_charge_credits: maxChargeCredits } : {}),
         ...(expectedSystemPrompt ? { expected_system_prompt: expectedSystemPrompt } : {}),
         ...(attachments.length ? { attachments: attachments.map((a) => (typeof a === 'string' ? { source_key: a } : a)) } : {}),
       }),

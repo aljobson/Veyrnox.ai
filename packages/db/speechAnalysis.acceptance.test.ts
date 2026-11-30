@@ -32,7 +32,7 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         assert.ok(policies);
         // Test fixture only: direct ledger_debit is refused under reserved-only fal capacity.
         // The production migration keeps the catalog OFF and never changes either policy.
-        assert.equal((await client.query('UPDATE public.model_catalog SET active=true,credits_5s=2 WHERE id=$1', [model])).rowCount, 1);
+        assert.equal((await client.query('UPDATE public.model_catalog SET active=true,credits_5s=3 WHERE id=$1', [model])).rowCount, 1);
         await client.query('UPDATE public.fal_capacity_policy SET enabled=false WHERE singleton');
         await client.query('UPDATE public.fal_admission_control SET paused=false WHERE singleton');
         auth = randomUUID();
@@ -74,7 +74,7 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         if (mime === 'video/mp4') assert.equal(probe.ok, true);
         return { source, asset };
     }
-    const request = (key = randomUUID(), sourceId = source, duration = 12, credits = 2, conn = client) => rpc('speech_analysis_request', [auth, sourceId, duration, key, credits], conn);
+    const request = (key = randomUUID(), sourceId = source, duration = 12, credits = 3, conn = client) => rpc('speech_analysis_request', [auth, sourceId, duration, key, credits], conn);
     const analysis = () => ({ version: 1, assetId: source, duration: 12, provider: 'fal-scribe-v2', language: 'en', transcript: 'private speech', chunks: [{ start: 1, end: 2, text: 'private speech' }] });
     async function complete(id: string) {
         assert.equal((await rpc('speech_analysis_callback', [id, `provider-${id}`])).ok, true);
@@ -89,9 +89,9 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
     }
     it('trusted probe/type/duration, foreign asset and atomic quote reject before debit', async () => {
         const other = randomUUID();
-        assert.equal((await rpc('speech_analysis_request', [other, source, 12, randomUUID(), 2])).code, 'NOT_FOUND');
+        assert.equal((await rpc('speech_analysis_request', [other, source, 12, randomUUID(), 3])).code, 'NOT_FOUND');
         assert.equal((await request(randomUUID(), source, 11)).code, 'DURATION_MISMATCH');
-        assert.equal((await request(randomUUID(), source, 12, 3)).code, 'PRICE_CHANGED');
+        assert.equal((await request(randomUUID(), source, 12, 2)).code, 'PRICE_CHANGED');
         const long = await makeSource(601); assert.equal((await request(randomUUID(), long.source, 601)).code, 'SOURCE_TOO_LONG');
         const unsupported = await makeSource(12, 'image/png'); assert.equal((await request(randomUUID(), unsupported.source)).code, 'SOURCE_UNSUPPORTED');
         await client.query('DELETE FROM public.speech_source_probes WHERE asset_id=$1', [asset]);
@@ -254,7 +254,7 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
         const peer = new Pg.Client({ connectionString: url }); await peer.connect();
         try {
             await peer.query("SET statement_timeout='15s'");
-            const [a, b] = await Promise.all([request(), request(randomUUID(), source, 12, 2, peer)]);
+            const [a, b] = await Promise.all([request(), request(randomUUID(), source, 12, 3, peer)]);
             assert.equal(a.ok, true); assert.equal(b.ok, true); assert.equal(a.id, b.id);
             assert.deepEqual([a.kind, b.kind].sort(), ['joined_in_flight', 'new']); assert.deepEqual(await counts(a.id), { debits: 1, refunds: 0 });
         } finally { await peer.end(); }
@@ -271,10 +271,10 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
     });
     // ADR-0334: service-only verified metadata; no object storage or remote database in this suite.
     const bestRequest = (key = randomUUID(), options: { upload?: boolean; fingerprint?: string; accepts?: boolean; price?: number; cacheOnly?: boolean; uploadKey?: string } = {}, conn = client) => rpc('speech_analysis_request_v2', [
-        auth, options.upload ? null : source, 12, key, options.price ?? 2, options.upload ? 'upload' : 'job',
+        auth, options.upload ? null : source, 12, key, options.price ?? 3, options.upload ? 'upload' : 'job',
         options.upload ? options.uploadKey || `uploads/${auth}/${randomUUID()}.mov` : null, options.fingerprint || fingerprint, 500, 12, 'video/quicktime', options.accepts !== false, options.cacheOnly === true,
     ], conn);
-    const languageRequest = (language: string, key = randomUUID(), price = 2, conn = client) => rpc('speech_analysis_request_v3', [
+    const languageRequest = (language: string, key = randomUUID(), price = 3, conn = client) => rpc('speech_analysis_request_v3', [
         auth, source, 12, key, price, 'job', null, fingerprint, 500, 12, 'video/mp4', true, false, language,
     ], conn);
     it('requested language scopes replay, in-flight joins, completed cache and preflight', async () => {
@@ -296,7 +296,7 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
     it('legacy Automatic quote and admission never reuse an explicit-language result', async () => {
         const spanish = await languageRequest('es'); await complete(spanish.id);
         const quote = await rpc('speech_analysis_preflight', [auth, 'job', source, fingerprint, 500]);
-        assert.equal(quote.cached, false); assert.equal(quote.credits, 2);
+        assert.equal(quote.cached, false); assert.equal(quote.credits, 3);
         const automatic = await request();
         assert.equal(automatic.fresh, true); assert.notEqual(automatic.id, spanish.id);
         assert.equal(automatic.requested_language, 'auto');
@@ -363,7 +363,7 @@ describe('speech analysis RPC acceptance', { skip: !url && 'SPEECH_ANALYSIS_TEST
     it('a previously refunded queued job releases its reservation without another refund', async () => {
         const first = await bestRequest(randomUUID(), { upload: true });
         await client.query("UPDATE public.jobs SET state='FAILED' WHERE id=$1", [first.id]);
-        assert.equal((await rpc('ledger_refund', [first.id, user, 2, 'refund:speech_analysis'])).ok, true);
+        assert.equal((await rpc('ledger_refund', [first.id, user, 3, 'refund:speech_analysis'])).ok, true);
         await rpc('speech_analysis_fail', [first.id, 'analysis_timeout']);
         assert.deepEqual(await counts(first.id), { debits: 1, refunds: 1 });
         assert.deepEqual(await one('SELECT used,reserved FROM public.speech_gate_daily WHERE user_id=$1', [user]), { used: 0, reserved: 0 });

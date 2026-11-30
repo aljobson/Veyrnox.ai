@@ -307,7 +307,7 @@ export async function POST(req) {
         if (!ownerProof && !seedance25Open(modelId)) return NextResponse.json({ error: 'model_not_found' }, { status: 404 });
     }
 
-    const catalogTemplate = Object.hasOwn(body, 'catalog_template') ? await loadCrunTemplateGeneration(body) : null;
+    const catalogTemplate = Object.hasOwn(body, 'catalog_template') ? await loadCrunTemplateGeneration(body, { cfg }) : null;
     if (Object.hasOwn(body, 'catalog_template') && (!catalogTemplate || catalogTemplate.error)) {
         return NextResponse.json({ error: catalogTemplate?.error || 'catalog_template_not_found' }, { status: catalogTemplate?.status || 404 });
     }

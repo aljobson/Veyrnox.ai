@@ -16,7 +16,13 @@ import * as React from 'react';
 import { fixture as renderFixture } from './helpers/publicSiteRender.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/catalogTemplateModels.json', import.meta.url)));
-const catalog = fixture.models;
+// Preserve the capture; only the owner-approved retail units change.
+const repriced = { 'seedance-2.0-fast': [19,101], 'kling-3.0-i2v': [32,135], 'seedance-2.0-reference': [85,290] };
+const catalog = fixture.models.map(model => {
+  const [oldPrice,newPrice] = repriced[model.id];
+  assert.equal(model.credits,oldPrice,model.id);
+  return {...model,credits:newPrice};
+});
 const optionalIds = ['epic-train-doorway-scene', 'the-push', 'dreamworks-castle', 'a-moment-between-strangers'];
 const changedIds = [...Object.keys(SEEDANCE_200_TEMPLATE_METADATA), 'curtain-reveal'].filter(id => templateById(id));
 const numberWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, sixty: 60 };
@@ -225,7 +231,7 @@ test('import rules cover all branches without changing exact copy-only text', ()
   assert.equal(optional.needs, null);
   assert.equal(optional.prompt, `${base.prompt} The uploaded person looks left. Use the uploaded start image for the characters and composition when supplied.`);
   const copyOnly = { ...base, needs: 'Copy the exact prompt; its required image is not wired', promptOrigin: 'community-source-exact' };
-  assert.deepEqual(fitSeedanceTemplate(copyOnly), { ...copyOnly, durationSeconds: 5, credits: 19 });
+  assert.deepEqual(fitSeedanceTemplate(copyOnly), { ...copyOnly, durationSeconds: 5, credits: 101 });
   assert.equal(fitSeedanceTemplate(base).durationSeconds, 5);
   assert.equal(fitSeedanceTemplate(base).prompt, base.prompt);
   for (const intro of ['Animate the uploaded reference', 'Animate the uploaded image', 'Animate the supplied portrait']) {
