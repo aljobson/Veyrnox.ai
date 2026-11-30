@@ -14,7 +14,7 @@ const script = workflow.slice(workflow.indexOf('run: |\n', stepStart) + 'run: |\
 const HOUR = 3600 * 1000;
 const ago = (ms) => new Date(Date.now() - ms).toISOString();
 
-function run({ open = '2237', createdAgo, commentsAgo = [], exit = '1' }) {
+function run({ open = '2237', createdAgo, commentsAgo = [], exit = '1', report = 'provider balances\n  LOW        fal        at or under floor 20 USD' }) {
   const dir = mkdtempSync(path.join(tmpdir(), 'balance-reminder-'));
   const log = path.join(dir, 'gh.log');
   const fake = path.join(dir, 'gh');
@@ -30,13 +30,14 @@ case "$1 $2" in
       *) node -e 'console.log(JSON.parse(process.env.VIEW).createdAt)' ;;
     esac ;;
   "issue comment") cat "$5" >> "${log}.body" ;;
+  "issue create") cat body.md >> "${log}.body" ;;
 esac
 `);
   chmodSync(fake, 0o755);
   writeFileSync(log, '');
   const result = spawnSync('bash', ['-c', script], {
     cwd: dir, encoding: 'utf8',
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, VIEW: JSON.stringify(view), EXIT: exit, REPORT: 'provider balances\n  LOW        fal        at or under floor 20 USD' },
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, VIEW: JSON.stringify(view), EXIT: exit, REPORT: report },
   });
   const calls = readFileSync(log, 'utf8');
   let body = '';
@@ -76,4 +77,37 @@ test('with no open issue the first notice is still an issue, as before', () => {
   const r = run({ open: '', createdAgo: 0 });
   assert.match(r.calls, /issue create/);
   assert.doesNotMatch(r.calls, /issue comment/);
+});
+
+
+test('new issues and reminders include fenced recovery for LOW and UNREADABLE Crun lines', () => {
+  for (const open of ['', '2237']) {
+    for (const exit of ['1', '2']) {
+      const state = exit === '1' ? 'LOW' : 'UNREADABLE';
+      const r = run({ open, createdAgo: 48 * HOUR, exit, report: `provider balances\n  ${state}        crun       test reading` });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.body, /top-up alone does not restore/i);
+      assert.match(r.body, /fix the cause/i);
+      assert.match(r.body, /policy row/i);
+      assert.match(r.body, /crun-suno-music-activation.md.*section 5/i);
+      assert.match(r.body, /resume_crun_account_admission/);
+      assert.match(r.body, /current fence/i);
+      assert.match(r.body, /confirm admission reopened before closing/i);
+    }
+  }
+});
+
+
+test('new issues and reminders omit Crun recovery when Crun is healthy or absent', () => {
+  for (const open of ['', '2237']) {
+    for (const crunLine of ['', '  ok         crun       above floor 4000 credits', '  LOW        crun-other at or under floor 4000 credits']) {
+      for (const exit of ['1', '2']) {
+        const report = `provider balances\n  LOW        fal        at or under floor 20 USD\n  UNREADABLE kie        could not read balance\n${crunLine}`;
+        const r = run({ open, createdAgo: 48 * HOUR, exit, report });
+        assert.equal(r.status, 0, r.stderr);
+        assert.doesNotMatch(r.body, /Crun:|top-up alone|resume_crun_account_admission|current fence/);
+        assert.ok(r.body.includes(report));
+      }
+    }
+  }
 });
