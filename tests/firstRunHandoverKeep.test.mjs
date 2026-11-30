@@ -133,21 +133,22 @@ for (const prompt of [null, '']) {
       const applications = s.events.filter(e => Array.isArray(e) && e[0] === 'apply').length;
       s.freshDocument(); s.draft({ modelId: 'other', prompt });
       s.render(); await flush(); s.render(); t.mock.timers.tick(1500);
-      assert.equal(s.currentDraft().prompt, prompt);
-      if (reload === 0) assert.equal(s.events.filter(e => Array.isArray(e) && e[0] === 'apply').length, applications,
-        'the model filter skips restoration on the first reload');
+      assert.equal(s.currentDraft().prompt, old.prompt);
+      assert.equal(s.currentDraft().modelId, old.modelId);
+      assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, old.prompt);
+      assert.equal(s.events.filter(e => Array.isArray(e) && e[0] === 'apply').length, applications + 1,
+        'the held tab draft is restored on every reload');
       assert.deepEqual(writes(s), [], 'an untouched default must neither PUT nor DELETE');
       assert.ok(recovery.readDraftAccountHold(s.tab, 'alice'), 'the hold remains persisted');
       s.draft({ ...s.currentDraft(), duration: '10s', seed: '42' });
       s.render(); t.mock.timers.tick(1500);
       assert.deepEqual(writes(s), [], 'settings cannot release the hold even when they make a shareable draft');
     }
-    // Typing even the original kept words is an edit to this load's empty form.
-    s.draft({ ...s.currentDraft(), prompt: old.prompt }); s.render(); t.mock.timers.tick(1500);
-    assert.deepEqual(writes(s), [['PUT', old.prompt]]);
+    s.draft({ ...s.currentDraft(), prompt: 'Edited after reload' }); s.render(); t.mock.timers.tick(1500);
+    assert.deepEqual(writes(s), [['PUT', 'Edited after reload']]);
     assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
     s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(1500);
-    assert.deepEqual(writes(s), [['PUT', old.prompt], 'DELETE']);
+    assert.deepEqual(writes(s), [['PUT', 'Edited after reload'], 'DELETE']);
   });
 }
 
