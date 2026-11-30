@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { createRoot, type Root } from 'test-renderer';
 import { FirstRunGate } from '../src/components/FirstRunGate';
-import { afterAnalyticsChoice, isFirstRunPending, setFirstRunUser } from '../src/lib/firstRunPending';
+import { afterAnalyticsChoice, isFirstRunPending, rememberFirstRunMusic, setFirstRunUser } from '../src/lib/firstRunPending';
 import { loadFirstOnboarding } from '../src/lib/firstProfileStore';
 import { applyPendingPreAuthOnboarding } from '../src/lib/preAuthOnboarding';
 import { forgetSignupDraft, resetSignupArrival, signupArrival, writeSignupDraft } from '../src/lib/signupDraft';
@@ -130,4 +130,54 @@ test('a hung claim reaches analytics consent after its deadline without a late a
     }
     expect(signupArrival('account-a')).toBeNull();
     expect(await readSignupDraft()).toEqual({ kind: 'image', modelId: 'cheap-image', prompt: 'My own words' });
+});
+
+describe('one question (ADR-0380 phase 4)', () => {
+    const seen = async () => { await jest.requireActual('../src/lib/markWelcomeSeen').persistWelcomeSeen(); };
+
+    test('an older incomplete account that already has a goal is not sent back to first run', async () => {
+        await seen();
+        jest.mocked(loadFirstOnboarding).mockResolvedValue({ goal: 'video', role: null, completed: false } as never);
+        await mount();
+        expect(mockReplace).not.toHaveBeenCalledWith('/first-run');
+    });
+
+    test('an account with no goal is sent to the question', async () => {
+        await seen();
+        jest.mocked(loadFirstOnboarding).mockResolvedValue({ goal: null, role: null, completed: false } as never);
+        await mount();
+        expect(mockReplace).toHaveBeenCalledWith('/first-run');
+    });
+
+    test('the audio answer opens Music once, even while the path stays home', async () => {
+        await seen();
+        jest.mocked(applyPendingPreAuthOnboarding).mockImplementationOnce(async () => { rememberFirstRunMusic('account-a'); return true; });
+        await mount();
+        expect(mockReplace).toHaveBeenCalledWith('/music/create');
+        mockReplace.mockClear(); mockPathname = '/music/create'; await mount();
+        expect(mockReplace).not.toHaveBeenCalledWith('/music/create');
+    });
+
+    test('the audio answer survives the analytics-consent screen', async () => {
+        // The apply step records the welcome as seen before consent is asked.
+        await seen();
+        jest.mocked(readConsent).mockResolvedValue(null);
+        rememberFirstRunMusic('account-a');
+        await mount();
+        expect(mockReplace).toHaveBeenCalledWith('/analytics-consent');
+        expect(mockReplace).not.toHaveBeenCalledWith('/music/create');
+        mockPathname = '/analytics-consent'; await mount();
+        expect(afterAnalyticsChoice()).toBe('/');
+        await act(async () => root.unmount()); root = createRoot(); mockPathname = '/'; await mount();
+        expect(mockReplace.mock.calls.filter(call => call[0] === '/music/create')).toHaveLength(1);
+    });
+
+    test('words kept from signed-out Create win over the Music arrival', async () => {
+        await seen(); await arrive();
+        rememberFirstRunMusic('account-a');
+        await mount();
+        expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: 'cheap-image' } });
+        mockPathname = '/create/cheap-image'; await mount();
+        expect(mockReplace).not.toHaveBeenCalledWith('/music/create');
+    });
 });

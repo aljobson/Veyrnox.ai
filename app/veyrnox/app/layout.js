@@ -1,3 +1,5 @@
+import { appRuntimeFlag } from '../../../lib/appRuntime.js';
+import { FirstRunFlagProvider } from '../_components/FirstRunFlag';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { getT } from '../../../lib/i18n/server';
 // ADR-0060: framework scripts must use this request's nonce, never cached HTML.
@@ -18,5 +20,5 @@ export async function generateMetadata() {
 }
 
 export default function Layout({ children }) {
-  return children;
+  return <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}>{children}</FirstRunFlagProvider>;
 }

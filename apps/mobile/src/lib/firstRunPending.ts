@@ -11,10 +11,12 @@ let checking: Promise<FirstRunDestination> | null = null;
 let needsWelcome = false;
 let user: string | null = null;
 let revision = 0;
+let musicArrival: string | null = null;
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 export function setFirstRunUser(id: string | null) {
     if (id === user) return;
+    musicArrival = null;
     user = id;
     revision++;
     checked = false;
@@ -55,3 +57,11 @@ export function afterAnalyticsChoice(): '/welcome' | '/' {
     setFirstRunPending(false);
     return '/';
 }
+
+export function rememberFirstRunMusic(owner: string) { musicArrival = owner; }
+export function takeFirstRunMusic(owner: string): boolean {
+    if (musicArrival !== owner) return false;
+    musicArrival = null;
+    return true;
+}
+export function discardFirstRunMusic() { musicArrival = null; }

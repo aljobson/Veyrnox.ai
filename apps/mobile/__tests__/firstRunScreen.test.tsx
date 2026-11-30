@@ -233,3 +233,73 @@ test('tapping Start creating twice opens the starter form once', async () => {
     await act(async () => { labelled(t('welcome.go'))!.props.onClick(event); labelled(t('welcome.go'))!.props.onClick(event); });
     expect(mockPush).toHaveBeenCalledTimes(1);
 });
+
+describe('one question (ADR-0380 phase 4)', () => {
+    const previous = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
+    beforeEach(() => { process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true'; });
+    afterAll(() => { process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; });
+    const mount = async () => { await act(async () => { root.render(<FirstRun />); await Promise.resolve(); await Promise.resolve(); }); };
+    const envelope = (goal: string, role: string | null = null, destination: string | null = null) =>
+        ({ goal, role, destination, version: 0, currentStep: null, completed: true, pending: true });
+
+    test('asks only what to make: image, video, audio in that order, then Skip', async () => {
+        await mount();
+        expect(hasText(t('create.firstRun.makeTitle'))).toBe(true);
+        expect(root.container.queryAll(n => n.props.accessibilityRole === 'radio').map(n => n.props.accessibilityLabel))
+            .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio')]);
+        expect(labelled(t('create.firstGoal.skip'))).toBeTruthy();
+        expect(hasText(t('create.firstRun.destTitle'))).toBe(false);
+        expect(hasText(t('create.firstRun.roleTitle'))).toBe(false);
+    });
+
+    test('image opens the starter form with the everyday example, and nothing about role or destination is written', async () => {
+        await mount();
+        await press(t('create.firstGoal.image'));
+        expect(writeFirstGoal).toHaveBeenCalledWith('image');
+        expect(writeFirstProfile).not.toHaveBeenCalled();
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('A', envelope('image'), expect.anything());
+        expect(replayFirstOnboarding).toHaveBeenCalledWith(expect.anything(), expect.anything(), envelope('image'));
+        expect(mockReplace).toHaveBeenCalledWith('/');
+        expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: { modelId: 'prompt-image', prompt: t('create.firstGoal.example.image') } });
+        expect(hasText(t('create.firstRun.suggested'))).toBe(false);
+    });
+
+    test('an account with a stored work role keeps its example and its destination', async () => {
+        jest.mocked(loadFirstOnboarding).mockResolvedValue({ goal: null, role: 'business', destination: 'reels', version: 1, currentStep: 'goal', completed: false });
+        await mount();
+        await press(t('create.firstGoal.image'));
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('A', envelope('image', 'business', 'reels'), expect.anything());
+        expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ params: { modelId: 'prompt-image', prompt: t('create.firstRun.example.work.image') } }));
+    });
+
+    test('audio opens Music at Song, not the Audio hub', async () => {
+        await mount();
+        await press(t('create.firstGoal.audio'));
+        expect(mockPush).toHaveBeenCalledTimes(1);
+        expect(mockPush).toHaveBeenCalledWith('/music/create');
+    });
+
+    test('Skip stores "skipped" and stays Home', async () => {
+        await mount();
+        await skip();
+        expect(writeFirstGoal).toHaveBeenCalledWith('skipped');
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('A', envelope('skipped'), expect.anything());
+        expect(mockReplace).toHaveBeenCalledWith('/');
+        expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    test('an older incomplete account that already has a goal is not asked again', async () => {
+        jest.mocked(loadFirstOnboarding).mockResolvedValue({ goal: 'video', role: null, destination: null, version: 1, currentStep: 'destination', completed: false });
+        await mount();
+        expect(mockReplace).toHaveBeenCalledWith('/');
+        expect(writeFirstGoal).not.toHaveBeenCalled();
+        expect(hasText(t('create.firstRun.makeTitle'))).toBe(false);
+    });
+
+    test('a double tap completes once', async () => {
+        await mount();
+        await act(async () => { labelled(t('create.firstGoal.audio'))!.props.onClick(event); labelled(t('create.firstGoal.video'))!.props.onClick(event); jest.advanceTimersByTime(400); });
+        expect(writeFirstGoal).toHaveBeenCalledTimes(1);
+        expect(mockPush).toHaveBeenCalledTimes(1);
+    });
+});
