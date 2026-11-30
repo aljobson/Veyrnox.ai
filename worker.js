@@ -49,6 +49,7 @@ import { sweepGrsai } from './lib/grsaiSweep.js';
 import { sweepByteplus } from './lib/byteplusSweep.js';
 import { sweepCrun } from './lib/crunSweep.js';
 import { sweepCrunSunoMusic } from './lib/crunSunoSweep.js';
+import { cleanupMusicSecondTakes } from './lib/musicSecondTakeCopy.js';
 import { runCrunDispatch } from './lib/crunDispatch.js';
 import { runMusicVideoDispatch } from './lib/musicVideoDispatch.js';
 import { runMusicVideoJoins } from './lib/musicVideoJoin.js';
@@ -73,6 +74,10 @@ import { cinemaRuntimeGate, prepareRuntimeAdmission } from './lib/runtimeAdmissi
 import { beginTelemetry, finishTelemetry, refreshTelemetryControl } from './lib/telemetry.js';
 import { refreshRuntimeSwitches } from './lib/runtimeSwitchCache.js';
 import { musicDispatchSchemaEnabled } from './lib/musicRuntime.js';
+
+// ADR-0387: second-take copying stops this long after the tick's scheduled time,
+// leaving 15 s before the next minute tick. Our own budget, not a platform limit.
+const SECOND_TAKE_TICK_BUDGET_MS = 45_000;
 
 export default {
     async fetch(request, env, ctx) {
@@ -103,6 +108,7 @@ export default {
     },
 
     async scheduled(event, env, ctx) {
+        const tickStart = Number.isFinite(event.scheduledTime) ? event.scheduledTime : Date.now();
         const results = await Promise.allSettled([
             // Minute tick only. On the five-minute tick it ran beside every other sweep and the
             // full app load of the top-up backfill, and together they exceeded the isolate's
@@ -115,6 +121,11 @@ export default {
             // touches the ledger, and returns instead of throwing; flag off = does nothing.
             ...(event.cron === '* * * * *' ? [runPushSweep({
                 env, cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
+            })] : []),
+            // ADR-0387: removes second takes that can no longer be served. Runs with the copy flag
+            // off and without Crun. Not a recovery task: worker_task_health (0157) has no name for it.
+            ...(event.cron === '* * * * *' ? [cleanupMusicSecondTakes({
+                cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
             })] : []),
             // Provider polling runs every minute: GrsAI, BytePlus and Crun send no signed
             // callback, so a finished generation is only found when one of these reads it.
@@ -140,6 +151,7 @@ export default {
             }).then(async (out) => {
                 if (out.checked) console.error('[crun-sweep]', JSON.stringify(out));
                 const music = await sweepCrunSunoMusic({
+                    env, copySecondTakes: true, secondTakeDeadline: tickStart + SECOND_TAKE_TICK_BUDGET_MS,
                     cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
                     r2cfg: r2EnvFrom(env), apiKey: env.CRUN_API_KEY,
                 }).catch(() => {
