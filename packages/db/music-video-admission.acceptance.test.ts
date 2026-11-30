@@ -61,7 +61,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     for (const fn of ['reconcile_balances', 'reconcile_free_credits', 'reconcile_subscription_credits'])
       assert.equal((await c.query(`SELECT * FROM public.${fn}()`)).rowCount, 0, fn);
   };
-  const library = async (f: any, count = 7) => {
+  const library = async (f: any, count = 6) => {
     for (let i = 0; i < count; i++) {
       const id = randomUUID();
       await c.query(`INSERT INTO public.editor_library_renders(id,owner_id,label,r2_key,sha256,size_bytes,request_key)
@@ -81,6 +81,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     await c.query(`UPDATE public.music_video_dispatch d SET created_at=now()-interval '21 minutes'
       FROM public.jobs j WHERE j.id=d.job_id AND j.user_id=$1 AND d.state='READY'`, [f.id]);
     ok(await rpc('recover_music_video_dispatch', [100]));
+    ok(await rpc('music_video_settle_joins', [100]));
   };
   before(async () => {
     const pg = (await import('pg')).default;
@@ -90,6 +91,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     await c.query(migration); await c.query(migration);
     const shots = await readFile(new URL('./schema/supabase/0635_music_video_shots.sql', import.meta.url), 'utf8');
     await c.query(shots); await c.query(shots);
+    await c.query(await readFile(new URL('./schema/supabase/0636_music_video_join.sql', import.meta.url), 'utf8'));
     // This dedicated CI clone keeps the real guards enabled with deterministic, non-binding defaults.
     await c.query(`UPDATE public.provider_spend_policy SET admission_open=true,max_job_microusd=100000000,
       user_hour_microusd=100000000,user_day_microusd=100000000,global_hour_microusd=1000000000,global_day_microusd=1000000000`);

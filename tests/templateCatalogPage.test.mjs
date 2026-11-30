@@ -11,6 +11,7 @@ import appEnglish from '../lib/i18n/messages/app/en.mjs';
 
 const component = await readFile(new URL('../app/veyrnox/_components/TemplateCatalog.js', import.meta.url), 'utf8');
 const runDialog = await readFile(new URL('../app/veyrnox/_components/CatalogTemplateRun.js', import.meta.url), 'utf8');
+const cardPreview = await readFile(new URL('../app/veyrnox/_components/TemplatePreview.js', import.meta.url), 'utf8');
 const navigation = await readFile(new URL('../app/veyrnox/_lib/studioNavigation.js', import.meta.url), 'utf8');
 const page = await readFile(new URL('../app/veyrnox/app/templates/page.js', import.meta.url), 'utf8');
 const home = await readFile(new URL('../app/veyrnox/app/page.js', import.meta.url), 'utf8');
@@ -62,10 +63,11 @@ test('Veo recipes are Veyrnox-owned runnable handoffs and SUNO exposes all 100 m
 
 test('every catalog family has an in-card preview surface', () => {
   assert.match(readyCatalog, /video: card\.clip\?\.video/);
-  assert.match(component, /<video src=\{item\.video\}/);
-  assert.match(component, /<video src=\{item\.previewUrl\}.*autoPlay/);
+  assert.match(component, /<TemplatePreview src=\{item\.video\}/);
+  assert.match(component, /<TemplatePreview src=\{item\.previewUrl\}/);
   assert.match(component, /item\.previewKind === 'image'/);
-  assert.match(component, /<video src=\{item\.previewUrl\}.*referrerPolicy="no-referrer"/);
+  assert.match(cardPreview, /<video [\s\S]*?referrerPolicy="no-referrer"/);
+  assert.match(cardPreview, /<video [\s\S]*?muted loop playsInline/);
   assert.match(component, /stillPreview \? <img.*referrerPolicy="no-referrer"/);
   assert.match(component, /conceptPreviewLabel/);
   assert.match(component, /listenPreview/);
