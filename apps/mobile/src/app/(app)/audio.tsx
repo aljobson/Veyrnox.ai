@@ -9,6 +9,7 @@ import { fetchCatalogCached, type CatalogModel } from '../../lib/media';
 import type { CacheMeta } from '../../lib/cache';
 import { ds } from '../../theme';
 import { Card, ListRow, Text, themedStyles, useThemedStyles } from '../../components/ui';
+import { sharedNavEnabled } from '../../lib/sharedNav';
 import { mobileFeature } from '../../lib/featureRegistry';
 
 const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
@@ -37,6 +38,7 @@ export default function AudioHub() {
         router.replace({ pathname: '/create/[modelId]', params: { modelId: templateModelId.trim(), prompt: templatePrompt.trim() } } as never);
     }, [router, templateModelId, templatePrompt]);
     const text = copy();
+    const hubTitle = t(sharedNavEnabled() ? 'audioHub.music.title' : 'audioHub.title');
     const musicEditor = mobileFeature('beats');
     const musicAvailable = useMusicAvailable();
     const [catalog, setCatalog] = useState<{ models: CatalogModel[] | null; meta: CacheMeta | null }>({ models: null, meta: null });
@@ -49,8 +51,8 @@ export default function AudioHub() {
     ].filter((group) => group.ids.length > 0);
     return (
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-            <Stack.Screen options={{ title: t('audioHub.title') }} />
-            <Text variant="title1" accessibilityRole="header">{t('audioHub.title')}</Text>
+            <Stack.Screen options={{ title: hubTitle }} />
+            <Text variant="title1" accessibilityRole="header">{hubTitle}</Text>
             <Text variant="body" tone="secondary">{t('audioHub.intro')}</Text>
             {groups.map((group) => (
                 <View key={group.title} style={styles.group}>

@@ -10,6 +10,8 @@ import { firstRunSince } from '../../lib/firstResult.js';
 import { appRuntimeFlag } from '../../lib/appRuntime.js';
 import { PublishFlagProvider } from './_components/PublishFlag';
 import { EditorFlagProvider } from './_components/EditorFlag';
+import { SharedNavProvider } from './_components/SharedNavFlag';
+import { musicUiEnabled } from '../../lib/musicBackend.js';
 import { ProjectsFlagProvider } from './_components/ProjectsFlag';
 import { OddlingsPublicFlagProvider } from './_components/OddlingsPublicFlag';
 import MascotAssistant from './_components/MascotAssistant';
@@ -48,6 +50,7 @@ export default function VeyrnoxLayout({ children }) {
             <OddlingsPublicFlagProvider enabled={oddlingsPublicEnabled()}>
               <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}>
               <FirstRunSinceProvider since={firstRunSince()}>
+              <SharedNavProvider enabled={appRuntimeFlag('sharedNav')} music={musicUiEnabled()}>
               <AccountBoundary>
                 <MusicQueueProvider publicEnabled={musicRailsEnabled()} ownedEnabled={musicRuntimeFlag('persistentQueue')}>
                 <GenerationCelebration />
@@ -57,6 +60,7 @@ export default function VeyrnoxLayout({ children }) {
                 <HideWhileHardPaywall><MascotAssistant /></HideWhileHardPaywall>
                 </MusicQueueProvider>
               </AccountBoundary>
+              </SharedNavProvider>
               </FirstRunSinceProvider>
               </FirstRunFlagProvider>
             </OddlingsPublicFlagProvider>

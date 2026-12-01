@@ -1,0 +1,117 @@
+// ADR-0380 phase 7: Home, Create, Music, Editor, Library, with everything else under More.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as nav from '../app/veyrnox/_lib/studioNavigation.js';
+import { NAV_CATEGORIES } from '../app/veyrnox/_lib/tokens.js';
+import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
+import { appRuntimeFlag } from '../lib/appRuntime.js';
+import { visibleHubStudios } from '../app/veyrnox/_lib/audioStudios.mjs';
+
+const en = await appMessagesFor('en');
+const t = Object.assign((key) => en[key] ?? key, { label: (name) => name });
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+// Written from main at 69f17b779, before this phase: what every menu showed for each flag combination.
+const OFF = JSON.parse(read('tests/fixtures/studioMenusOff.json'));
+const flagsFor = (i) => ({ projects: !!(i & 1), publish: !!(i & 2), editor: !!(i & 4) });
+const combos = [...Array(8).keys()].map((i) => [i, flagsFor(i)]);
+const all = flagsFor(7);
+
+test('off: the sidebar, the phone menu and the active lookup are exactly the menus before this phase', () => {
+  for (const [i, f] of combos) {
+    assert.deepEqual(nav.studioSidebarSections(t, f).map((s) => ({ id: s.id, label: s.label, items: s.items.map((x) => [x.key, x.href, x.label, x.icon, x.hint ?? null]) })), OFF[i].sidebar);
+    assert.deepEqual(nav.studioMenuItems(t, f).map((x) => [x.href, x.label]), OFF[i].menu);
+    assert.deepEqual(nav.studioActiveCandidates(f).map((x) => [x.key, x.href]), OFF[i].active);
+  }
+});
+
+test('off: NavBar asks the original functions and the original active rule', () => {
+  const src = read('app/veyrnox/_components/NavBar.js');
+  assert.match(src, /sharedNav \? sharedActiveKey\(active, pathname, activeCandidates\) : active \?\? activeStudioDestination\(pathname, activeCandidates\)/);
+  assert.match(src, /sharedNav \? sharedSidebarSections\(t, flags\) : studioSidebarSections\(t, flags\)/);
+  assert.match(src, /sharedNav \? sharedMenuItems\(t, flags, APP_BROWSE_CATEGORIES\) : /);
+});
+
+test('on: the main list is Create, Music, Editor, Library after Home, and the rest is More', () => {
+  const [main, more] = nav.sharedSidebarSections(t, all);
+  assert.deepEqual(main.items.map((x) => [x.label, x.href]), [
+    ['Create', '/app/create'], ['Music', '/app/audio'], ['Editor', '/app/editor'], ['Library', '/app/library'],
+  ]);
+  assert.equal(main.fixed, true, 'the main list has no heading, so it cannot be collapsed');
+  assert.deepEqual(more.items.map((x) => x.key), ['publish', 'features', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat']);
+  assert.equal(more.label, 'More');
+  assert.ok(!['tools', 'assets'].includes(more.id), 'a saved collapse of the old groups cannot hide anything here');
+});
+
+test('on: every destination either menu has today is still there, in every flag combination', () => {
+  for (const [i, f] of combos) {
+    const side = new Set(['/app', ...nav.sharedSidebarSections(t, f).flatMap((s) => s.items.map((x) => x.href))]);
+    for (const row of OFF[i].sidebar.flatMap((s) => s.items)) assert.ok(side.has(row[1]), `sidebar ${i} keeps ${row[1]}`);
+    assert.equal(side.size, 1 + OFF[i].sidebar.flatMap((s) => s.items).length, 'and nothing is added or repeated');
+    const browse = NAV_CATEGORIES.filter((item) => !item.href.startsWith('/app/') && !item.studioHref);
+    const menu = nav.sharedMenuItems(t, f, browse).map((x) => x.href);
+    for (const [href] of OFF[i].menu) assert.ok(menu.includes(href), `menu ${i} keeps ${href}`);
+    for (const { href } of browse) assert.ok(menu.includes(href), `menu ${i} keeps ${href}`);
+    assert.equal(new Set(menu).size, menu.length, 'no destination is listed twice');
+  }
+});
+
+test('on: the flags still gate the same rows', () => {
+  const keys = (f) => nav.sharedSidebarSections(t, f).flatMap((s) => s.items.map((x) => x.key));
+  for (const [flag, key] of [['editor', 'editor'], ['publish', 'publish'], ['projects', 'brandKit']]) {
+    assert.ok(keys(all).includes(key));
+    assert.ok(!keys({ ...all, [flag]: false }).includes(key));
+  }
+});
+
+test('on: the phone menu is in the same order, Home first, with named groups', () => {
+  const items = nav.sharedMenuItems(t, all, []);
+  assert.deepEqual(items.slice(0, 5).map((x) => x.label), ['Home', 'Create', 'Music', 'Editor', 'Library']);
+  assert.deepEqual([...new Set(items.map((x) => x.group))], ['Studio', 'More']);
+});
+
+test('on: both editors are named, with a description each', () => {
+  const rows = nav.sharedSidebarSections(t, all).flatMap((s) => s.items);
+  assert.deepEqual(rows.filter((x) => ['editor', 'smartCut'].includes(x.key)).map((x) => [x.label, x.hint]),
+    [['Editor', 'Full timeline editor'], ['Smart Cut', 'Pick clips, it cuts pauses and ums']]);
+});
+
+test('on: every Music page lights Music, whatever the page passes', () => {
+  const candidates = nav.studioActiveCandidates(all);
+  for (const [active, path] of [['music', '/app/music/create'], ['create', '/app/text-to-speech'], ['performance', '/app/dialogue'],
+    ['performance', '/app/performance'], [undefined, '/app/lip-sync'], ['audio', '/app/audio'], ['music', '/veyrnox/app/music/videos/x']]) {
+    assert.equal(nav.sharedActiveKey(active, path, candidates), 'audio', path);
+  }
+  for (const [active, path, key] of [['explore', '/app', 'explore'], ['library', '/app/library', 'library'], ['create', '/app/faceless-reel', 'create'],
+    [undefined, '/app/publish/calendar', 'publish'], [undefined, '/app/admin', null]]) {
+    assert.equal(nav.sharedActiveKey(active, path, candidates), key, path);
+  }
+});
+
+test('the switch is the sharedNav runtime key alone: first run neither turns it on nor needs it', () => {
+  const env = (o) => ({ APP_RUNTIME_FLAGS: JSON.stringify(o) });
+  assert.equal(appRuntimeFlag('sharedNav', env({ firstRun: true })), false);
+  assert.equal(appRuntimeFlag('firstRun', env({ sharedNav: true })), false);
+  assert.equal(appRuntimeFlag('sharedNav', env({ sharedNav: 'true' })), false);
+  assert.match(read('app/veyrnox/layout.js'), /<SharedNavProvider enabled=\{appRuntimeFlag\('sharedNav'\)\} music=\{musicUiEnabled\(\)\}>/);
+  assert.doesNotMatch(read('wrangler.jsonc'), /sharedNav/, 'this phase turns nothing on');
+});
+
+test('the hub drops the songs and sounds cards only with the switch on and Music off', () => {
+  const studios = ['music', 'sounds', 'speech', 'dub'].map((id) => ({ id, modelIds: [id] }));
+  const models = studios.map(({ id }) => ({ id }));
+  const ids = (nav_) => visibleHubStudios(studios, models, true, nav_).map((s) => s.id);
+  assert.deepEqual(ids({ enabled: false, music: false }), ['music', 'sounds', 'speech', 'dub']);
+  assert.deepEqual(ids({ enabled: true, music: true }), ['music', 'sounds', 'speech', 'dub']);
+  assert.deepEqual(ids({ enabled: true, music: false }), ['speech', 'dub']);
+});
+
+test('every locale has the new words, and none is left in English', async () => {
+  for (const locale of ['es', 'zh', 'hi', 'ar', 'fr', 'pt', 'ru', 'ja', 'de', 'ko']) {
+    const m = await appMessagesFor(locale);
+    for (const key of ['app.nav.side.more', 'app.nav.editor', 'app.nav.musicHint', 'app.audio.empty']) {
+      assert.ok(m[key]?.trim(), `${locale} ${key}`);
+      if (key !== 'app.nav.editor') assert.notEqual(m[key], en[key], `${locale} ${key}`);
+    }
+  }
+});

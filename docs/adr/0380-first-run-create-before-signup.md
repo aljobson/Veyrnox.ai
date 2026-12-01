@@ -1,7 +1,7 @@
 # ADR-0380 — First run: see Create and the price before signing up
 
 **Status:** Accepted 2026-11-29 (owner): the four product decisions and the draft handover design.
-Web phases 1, 2, 4, 5 and 6 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off). Mobile phases 3, 4, 5 and 6 are built behind `EXPO_PUBLIC_FIRST_RUN_ENABLED` (off). Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
+Web phases 1, 2, 4, 5 and 6 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off). Mobile phases 3, 4, 5 and 6 are built behind `EXPO_PUBLIC_FIRST_RUN_ENABLED` (off). Web phase 7 is built behind the `sharedNav` key and mobile phase 7 behind `EXPO_PUBLIC_SHARED_NAV_ENABLED` (both off). Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
 
 ## Context
 
@@ -214,3 +214,25 @@ confirmation, AI consent, analytics consent and the hard paywall do not read the
   `depleted` still apply.
 
 No migration, route, ledger, pricing, string or switch change is part of this phase.
+
+## As built (phase 7)
+
+With each platform's switch on, the menu is Home, Create, Music, Editor, Library, with everything else under More. Off is
+the earlier menu, unchanged (`tests/fixtures/studioMenusOff.json` holds it as it was before this phase).
+
+- **Switches (owner, 2026-12-01).** Their own, not the first-run ones, because this changes every existing account's menu:
+  `sharedNav` in `APP_RUNTIME_FLAGS` (web) and `EXPO_PUBLIC_SHARED_NAV_ENABLED` (mobile). Either can be on without first
+  run. Web: remove the key and deploy. Mobile: unset it and publish an update; a phone changes at its next launch.
+- **Same rows.** Both menus regroup the existing table and registry, so a destination cannot be in one and missing from
+  the other, and a row added later joins the end of More. The main list has no heading and cannot be collapsed.
+- **Music** opens the Audio hub, named Music while on. First run's audio answer still opens Song. On web, while the Music
+  pages are closed, the hub leaves out Song and Sounds; with no card left it says so and offers Create. All Music pages
+  light Music, which they did not before. Home's Audio card says Music.
+- **Editor** is the timeline. Smart Cut stays under More.
+- **Mobile Publish** is one tap further (the drawer). Its screen stays in the tab group with only its button removed.
+  `href: null` is not used: expo-router 58 sends a hidden or undeclared tab's screen to Home.
+- **New screen file** `(tabs)/music-tab.tsx`, the hub inside the tab bar; `/audio` is unchanged. No web link maps to it, and
+  while the switch is off the router sends it to Home.
+- The public marketing header and the `/m` prototype do not change. No badge existed on a tab or row, so none moved.
+
+No server route, migration, ledger, billing, permission or switch change is part of this phase.
