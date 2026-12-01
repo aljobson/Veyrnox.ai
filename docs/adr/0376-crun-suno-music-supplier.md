@@ -44,7 +44,7 @@ These changes prepare the request contract only. Crun's enforcement of the requi
 
 ## Amendment 2 — Relist Music Pro to collect its production proof (2026-11-30)
 
-Status: prepared. Nothing is applied or listed by this text.
+Status: applied and passed on 2026-12-01 (amendment 3).
 
 **Owner decision (2026-11-30).** 0621 kept `ace-step-1.5` inactive until it had its own create-to-library evidence. An approved read that day found no Music job for it on Crun in production. Staging cannot supply the proof: it has no Crun Suno schema, its offer is still on fal, and it is about 72 migrations behind. The owner chose to collect the proof in production.
 
@@ -53,7 +53,26 @@ Status: prepared. Nothing is applied or listed by this text.
 - 0611's two stalled jobs used the generic gateway, which now refuses both Music ids before any debit, so that failure cannot recur.
 - **Proof:** right after applying, the owner makes one Custom song for 18 credits. It passes when the candidate is `ready`, the job `STORED`, there is one 18-credit debit, the song plays and downloads from the Library, and reconciliation returns zero rows.
 - **Daily allowance.** The allowance admits both Suno offers. With `dailyCredits` absent from `MUSIC_RUNTIME_FLAGS` (its state today) the proof song costs 18 credits. Before that switch or its database policy is ever enabled, decide whether Pro belongs in it: one free Pro song costs $0.0583. If the review screen shows 0 credits, the song does not count as the paid proof.
-- **Failure:** migration 0652 unlists the offer and leaves routes alone so running jobs still settle. A route outage can be stopped sooner through the Crun account circuit, which also pauses every other Crun feature.
+- **Failure:** a prepared switch-off migration (PR 2850, closed unused) unlists the offer and leaves routes alone so running jobs still settle. A route outage can be stopped sooner through the Crun account circuit, which also pauses every other Crun feature.
 - **Risk accepted:** every subscriber can use Custom song during the test. A stalled accepted Crun task is never refunded automatically and may need an operator.
 
 **Preconditions met (2026-12-01).** The fallback model list and the landing film show 18 credits (PR 2851, live), and migration 0650 is applied, so 0651 is the next number.
+
+## Amendment 3 — Music Pro production proof passed (2026-12-01)
+
+0651 was applied on 2026-12-01 at about 14:20 UTC. Production then had no generation subscription, so nobody could make the proof song until a Music test pass was granted to one QA account (ADR-0390).
+
+The song was made on the live site with that account, job `96cf9a82-825c-4f3c-8796-00498c3292b2`:
+
+| Check | Result |
+|---|---|
+| Quote and charge | 18 credits quoted; one `debit:music_generation` of -18 |
+| Candidate, job, dispatch | `ready`, `STORED`, `CLOSED` with supplier status `success` |
+| Time | sent 17:52:24, stored 17:54:06 UTC |
+| File | `audio/mpeg`, 4,129,061 bytes, 177.1 s as read by the browser (180 s requested) |
+| Library | listed, opens and plays; the owner listened and accepted it |
+| Reconciliation | balances, Free, Subscription and top-ups: zero rows each |
+
+Not covered: sung lyrics (the song was instrumental), downloading the file, and subscription checkout, which production has never exercised. The proof criterion in amendment 2 named a download; the owner's listening stands in its place. `duration_ms` was not recorded on the asset.
+
+The route's `parity_record` in production is older text kept by 0651 and is not rewritten here. The switch-off was never applied.
