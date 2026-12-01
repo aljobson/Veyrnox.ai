@@ -2066,6 +2066,8 @@ export default {
   "credits.unavailable": "Les packs de crédits sont indisponibles pour le moment.",
   "deleteCreation.aCinemauploadwasmadefromthis": "Un téléversement Cinema a été créé à partir de cet élément. Retirez-le d’abord de Cinema. Rien n’a été modifié.",
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "Un master de la bibliothèque de films a été créé à partir de cet élément ; il ne peut donc pas être supprimé. Rien n’a été modifié.",
+  "deleteCreation.usedByMusic": "Cet élément fait partie de ta bibliothèque musicale et ne peut pas être supprimé ici. Rien n’a été modifié.",
+  "deleteCreation.usedByMusicVideo": "Un clip musical utilise cet élément, il ne peut donc pas être supprimé pour le moment. Rien n’a été modifié.",
   "deleteCreation.aPublishpostusesthisfileRemove": "Une publication Publish utilise ce fichier. Supprimez ou terminez d’abord la publication, puis supprimez le fichier. Rien n’a été modifié.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "Impossible de supprimer cet élément. Rien n’a été modifié. Réessayez.",
   "deleteCreation.usedInEdits": "Utilisée dans {value1} de vos montages. Ils perdront ces images.",

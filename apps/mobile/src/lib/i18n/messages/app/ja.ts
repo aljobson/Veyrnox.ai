@@ -2018,6 +2018,8 @@ export default {
   "deleteaccount.youwilllosecreditsTheyarenot": "{value1}クレジット{value2}が失われます。返金はされません。",
   "deleteCreation.aCinemauploadwasmadefromthis": "この作品からCinemaへのアップロードが作成されています。まずCinemaから取り下げてください。変更は行われていません。",
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "この作品からFilm Libraryのマスターが作成されているため、削除できません。変更は行われていません。",
+  "deleteCreation.usedByMusic": "これはミュージックライブラリの一部のため、ここでは削除できません。何も変更されていません。",
+  "deleteCreation.usedByMusicVideo": "ミュージックビデオで使用されているため、現在は削除できません。何も変更されていません。",
   "deleteCreation.aPublishpostusesthisfileRemove": "Publishの投稿がこのファイルを使用しています。先に投稿を削除または完了してから削除してください。変更は行われていません。",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "削除できませんでした。変更は行われていません。もう一度お試しください。",
   "deleteCreation.usedInEdits": "{value1}件の編集で使われています。それらからこの映像が失われます。",

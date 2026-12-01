@@ -2018,6 +2018,8 @@ export default {
   "deleteaccount.youwilllosecreditsTheyarenot": "你将失去 {value1} 积分{value2}。这些积分不会退款。",
   "deleteCreation.aCinemauploadwasmadefromthis": "此内容已用于影院上传。请先从影院撤回。未作更改。",
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "此内容已用于制作 Film Library 母版，因此无法删除。未作更改。",
+  "deleteCreation.usedByMusic": "此内容属于你的音乐库，无法在这里删除。未做任何更改。",
+  "deleteCreation.usedByMusicVideo": "有音乐视频正在使用此内容，目前无法删除。未做任何更改。",
   "deleteCreation.aPublishpostusesthisfileRemove": "有 Publish 帖子使用此文件。请先移除或完成该帖子，再删除文件。未作更改。",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "无法删除。未作更改。请重试。",
   "deleteCreation.usedInEdits": "有 {value1} 个剪辑正在使用它。这些剪辑将失去此素材。",

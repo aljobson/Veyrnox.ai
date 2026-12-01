@@ -2052,6 +2052,8 @@ export default {
   "deleteaccount.youwilllosecreditsTheyarenot": "आप {value1} क्रेडिट{value2} खो देंगे। इनका रिफंड नहीं मिलता।",
   "deleteCreation.aCinemauploadwasmadefromthis": "इससे Cinema अपलोड बनाया गया था। पहले उसे Cinema से वापस लें। कुछ नहीं बदला गया।",
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "इससे Film Library मास्टर बनाया गया था, इसलिए इसे मिटाया नहीं जा सकता। कुछ नहीं बदला गया।",
+  "deleteCreation.usedByMusic": "यह आपकी संगीत लाइब्रेरी का हिस्सा है, इसलिए इसे यहाँ हटाया नहीं जा सकता। कुछ भी नहीं बदला गया।",
+  "deleteCreation.usedByMusicVideo": "एक संगीत वीडियो इसका उपयोग कर रहा है, इसलिए इसे अभी हटाया नहीं जा सकता। कुछ भी नहीं बदला गया।",
   "deleteCreation.aPublishpostusesthisfileRemove": "Publish पोस्ट इस फ़ाइल का इस्तेमाल करती है। पहले पोस्ट हटाएँ या पूरी करें, फिर इसे मिटाएँ। कुछ नहीं बदला गया।",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "इसे मिटाया नहीं जा सका। कुछ नहीं बदला गया। फिर कोशिश करें।",
   "deleteCreation.usedInEdits": "आपके {value1} एडिट में इस्तेमाल हो रहा है। उनसे यह फ़ुटेज हट जाएगा।",

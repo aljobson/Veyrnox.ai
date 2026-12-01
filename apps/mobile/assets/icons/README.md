@@ -39,3 +39,5 @@ Speech studio addition: wave-sine (Phosphor regular, same render steps), for pit
 Music P4c additions: broadcast (publish), globe-x (unpublish), share-network (native link sharing). Phosphor regular 2.1.1, cached package SVGs rendered white at 96 × 96 with rsvg-convert; no dependency install.
 
 Music Editor instrument additions: guitar and keyboard use Phosphor regular 2.1.1 (MIT), rendered white at 96 × 96 with rsvg-convert. Drum uses Lucide's drum icon (MIT, https://lucide.dev), rendered with the same white 96 × 96 process. These identify actual instrument families instead of reusing generic audio glyphs.
+
+Library delete: trash.png is drawn in the same 96 x 96 white, 6 px stroke style (not from the Phosphor package; no licence impact).

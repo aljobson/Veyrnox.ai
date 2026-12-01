@@ -2053,6 +2053,8 @@ export default {
   "deleteaccount.youwilllosecreditsTheyarenot": "Du verlierst {value1} Credits{value2}. Sie werden nicht erstattet.",
   "deleteCreation.aCinemauploadwasmadefromthis": "Daraus wurde ein Cinema-Upload erstellt. Ziehe ihn zuerst aus Cinema zurück. Es wurde nichts geändert.",
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "Daraus wurde ein Film-Bibliotheks-Master erstellt, daher kann es nicht gelöscht werden. Es wurde nichts geändert.",
+  "deleteCreation.usedByMusic": "Dies gehört zu deiner Musikbibliothek und kann hier nicht gelöscht werden. Es wurde nichts geändert.",
+  "deleteCreation.usedByMusicVideo": "Ein Musikvideo verwendet dies, daher kann es gerade nicht gelöscht werden. Es wurde nichts geändert.",
   "deleteCreation.aPublishpostusesthisfileRemove": "Ein Publish-Beitrag verwendet diese Datei. Entferne oder beende zuerst den Beitrag und lösche sie dann. Es wurde nichts geändert.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "Löschen fehlgeschlagen. Es wurde nichts geändert. Versuche es erneut.",
   "deleteCreation.usedInEdits": "In {value1} deiner Bearbeitungen verwendet. Sie verlieren dieses Material.",
