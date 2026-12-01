@@ -18,6 +18,7 @@ const BLOCKER_COPY: Record<string, string> = {
     cinema_content_present: t('accountDeletion.youhaveCinemacontentRemoveitfirst'),
     projects_present: t('accountDeletion.youhavesavedprojectsDeletethemon'),
     publish_team_present: t('accountDeletion.youarepartofaPublishteam'),
+    music_content_present: t('accountDeletion.youhaveMusiccontentContactsupport'),
 };
 const UNKNOWN_BLOCKER = t('accountDeletion.somethingonyouraccountstopsdeletionContact');
 

@@ -34,6 +34,7 @@ const imports = {
   '../../_lib/gateway': stub('export const gatewayFetch = async () => ({ songs: [] });'),
   '../../_lib/music/recentSongs.mjs': stub('export const recentSongs = () => [];'),
   '../../_lib/useMusicAudioSrc': stub('export function MusicPrivateAudio() { return null; }'),
+  '../MediaTape': stub('export function SongTape() { return null; }'),
   '../../../lib/authClient': stub('export function onSessionChange() {} export const getStoredUserId = () => globalThis.__recentSongsSession.account;'),
 };
 const wired = Object.entries(imports).reduce((out, [name, url]) => out.replace(`"${name}"`, `"${url}"`), code);

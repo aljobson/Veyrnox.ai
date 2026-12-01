@@ -11,6 +11,9 @@ import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
 import { PlayInBarButton } from './MusicMiniPlayer';
 import dynamic from 'next/dynamic';
 import { recordMusicListen } from './musicListen';
+import { SongTape } from '../MediaTape';
+import { PreviewToggle } from '../PreviewToggle';
+import { ShelfIcon } from '../ShelfIcon';
 
 // The Library tabs load only when the switch is on and a tab or the waveform view opens.
 const lazyTab = (name) => dynamic(() => import('./MusicLibraryTabs').then((module) => module[name]), { ssr: false });
@@ -24,7 +27,7 @@ function ServerSongRow({ song, checked, onToggle, onFeedback, onTrash, busy, wav
     <article className="rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">
       <div className="flex min-w-0 items-start gap-3">
         <input type="checkbox" checked={checked} onChange={() => onToggle(song.id)} aria-label={`Select ${song.title}`} className="mt-3 h-5 w-5 shrink-0 accent-vx-accent" />
-        <div aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel-raised font-vx text-xl font-black text-vx-accent">♪</div>
+        <SongTape id={song.job_id || song.id} moving className="h-20 w-20 rounded-xl sm:h-28 sm:w-28" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/app/music/songs/${song.id}`} className="break-words font-bold text-vx-fg underline-offset-4 hover:underline">{song.title}</Link>
@@ -51,7 +54,7 @@ function TrashedSongRow({ song, onRestore, busy }) {
   return (
     <article className="rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words font-bold text-vx-fg">{song.title}</h3><span className="rounded-full border border-vx-border px-2 py-1 text-xs text-vx-fg-muted">Trash</span></div><p className="mt-2 text-sm text-vx-fg-muted">{song.workspace_name} · original audio retained privately</p></div>
+        <div className="flex min-w-0 items-center gap-3"><SongTape id={song.job_id || song.id} className="h-14 w-14 rounded-xl opacity-60 grayscale" /><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words font-bold text-vx-fg">{song.title}</h3><span className="rounded-full border border-vx-border px-2 py-1 text-xs text-vx-fg-muted">Trash</span></div><p className="mt-2 text-sm text-vx-fg-muted">{song.workspace_name} · original audio retained privately</p></div></div>
         <button type="button" onClick={() => onRestore(song)} disabled={busy} className="min-h-11 shrink-0 rounded-full bg-vx-accent px-5 text-sm font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Restoring…' : 'Restore'}</button>
       </div>
     </article>
@@ -118,7 +121,7 @@ function MusicUploadsCollection({ active }) {
       ) : null}
       {!loading && !error && sources.length ? <div data-testid="music-upload-items" className="grid gap-3 md:grid-cols-2">{sources.map((source) => (
         <article key={source.id} className="min-w-0 rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">
-          <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate font-bold text-vx-fg">{source.filename}</h3><p className="mt-1 text-xs text-vx-fg-muted">{sourceDuration(source.duration_seconds)} · {sourceSize(source.size_bytes)} · rights verified</p></div><span className="rounded-full bg-vx-accent/15 px-2 py-1 text-xs font-bold text-vx-accent">Private</span></div>
+          <div className="flex items-start justify-between gap-3"><SongTape id={source.id} className="h-14 w-14 rounded-xl" /><div className="min-w-0 flex-1"><h3 className="truncate font-bold text-vx-fg">{source.filename}</h3><p className="mt-1 text-xs text-vx-fg-muted">{sourceDuration(source.duration_seconds)} · {sourceSize(source.size_bytes)} · rights verified</p></div><span className="rounded-full bg-vx-accent/15 px-2 py-1 text-xs font-bold text-vx-accent">Private</span></div>
           {source.preview_url ? <audio className="mt-4 w-full" controls preload="none" src={source.preview_url} aria-label={`Play owned upload ${source.filename}`} /> : <p className="mt-4 text-xs text-vx-fg-muted">Preview is temporarily unavailable.</p>}
           <p className="mt-3 text-xs text-vx-fg-muted">Original {source.mime_type === 'audio/wav' ? 'WAV' : 'MP3'} · immutable rights record</p>
         </article>
@@ -153,6 +156,19 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
   const allVisibleSelected = visible.length > 0 && visible.every((song) => library.selectedIds.includes(song.id));
   const selectedWorkspace = library.workspaces.find((workspace) => workspace.id === activeWorkspaceId);
 
+  const shelves = [
+    { value: 'all', icon: 'songs', label: 'All' },
+    { value: 'liked', icon: 'liked', label: 'Liked' },
+    { value: 'mixes', icon: 'mixes', label: 'Saved mixes' },
+    ...(sourcesEnabled ? [{ value: 'uploads', icon: 'uploads', label: 'Uploads' }] : []),
+    ...(tabsEnabled ? [
+      { value: 'history', icon: 'history', label: 'History' },
+      { value: 'hooks', icon: 'hooks', label: 'Hooks' },
+      { value: 'covers', icon: 'covers', label: 'Cover Art' },
+    ] : []),
+    { value: 'trash', icon: 'trash', label: 'Trash' },
+  ];
+
   async function create(event) {
     event.preventDefault();
     const created = await library.createWorkspace(newName.trim());
@@ -179,6 +195,14 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
 
       {library.error ? <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger"><span>{library.error}</span><button type="button" onClick={library.load} className="min-h-10 rounded-full border border-current px-4 font-bold">Reload Library</button></div> : null}
 
+      <div role="group" aria-label="Library collection" className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {shelves.map((item) => (
+          <button key={item.value} type="button" aria-pressed={collection === item.value} onClick={() => { setCollection(item.value); if (item.value === 'trash' && !library.trashLoaded) library.loadTrash(); }} className={`flex min-h-14 min-w-0 items-center gap-3 rounded-2xl border p-2 pe-4 text-start text-sm font-bold focus-visible:outline-2 focus-visible:outline-vx-accent ${collection === item.value ? 'border-vx-fg bg-vx-panel-raised text-vx-fg' : 'border-vx-border bg-vx-panel text-vx-fg-body hover:border-vx-fg-muted'}`}>
+            <ShelfIcon name={item.icon} size={40} />{item.label}
+          </button>
+        ))}
+      </div>
+
       {!PANEL_COLLECTIONS.includes(collection) ? <section aria-label="Private workspaces" className="mt-8 rounded-2xl border border-vx-border bg-vx-panel p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 flex-1">
@@ -202,23 +226,11 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
           <p className="text-xs text-vx-fg-muted">{collection === 'uploads' ? 'Original files only' : collection === 'mixes' ? 'Editable speed and layer recipes' : `${visible.length} shown`}</p>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:justify-end">
-          <div role="group" aria-label="Library collection" className="flex rounded-full border border-vx-border bg-vx-base p-1 text-sm font-bold">
-            <button type="button" aria-pressed={collection === 'all'} onClick={() => setCollection('all')} className={`rounded-full px-3 py-2 ${collection === 'all' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>All</button>
-            <button type="button" aria-pressed={collection === 'liked'} onClick={() => setCollection('liked')} className={`rounded-full px-3 py-2 ${collection === 'liked' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Liked</button>
-            <button type="button" aria-pressed={collection === 'mixes'} onClick={() => setCollection('mixes')} className={`rounded-full px-3 py-2 ${collection === 'mixes' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Saved mixes</button>
-            {sourcesEnabled ? <button type="button" aria-pressed={collection === 'uploads'} onClick={() => setCollection('uploads')} className={`rounded-full px-3 py-2 ${collection === 'uploads' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Uploads</button> : null}
-            {tabsEnabled ? <>
-              <button type="button" aria-pressed={collection === 'history'} onClick={() => setCollection('history')} className={`rounded-full px-3 py-2 ${collection === 'history' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>History</button>
-              <button type="button" aria-pressed={collection === 'hooks'} onClick={() => setCollection('hooks')} className={`rounded-full px-3 py-2 ${collection === 'hooks' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Hooks</button>
-              <button type="button" aria-pressed={collection === 'covers'} onClick={() => setCollection('covers')} className={`rounded-full px-3 py-2 ${collection === 'covers' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Cover Art</button>
-            </> : null}
-            <button type="button" aria-pressed={collection === 'trash'} onClick={() => { setCollection('trash'); if (!library.trashLoaded) library.loadTrash(); }} className={`rounded-full px-3 py-2 ${collection === 'trash' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Trash</button>
-          </div>
-          {!['uploads', 'mixes', 'history', 'hooks', 'covers'].includes(collection) ? <div role="group" aria-label="Library view" className="flex rounded-full border border-vx-border bg-vx-base p-1 text-sm font-bold">
+          {!['uploads', 'mixes', 'history', 'hooks', 'covers'].includes(collection) ? <><PreviewToggle className="self-start" /><div role="group" aria-label="Library view" className="flex rounded-full border border-vx-border bg-vx-base p-1 text-sm font-bold">
             <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} className={`rounded-full px-3 py-2 ${view === 'list' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>List</button>
             <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} className={`rounded-full px-3 py-2 ${view === 'grid' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Grid</button>
             {tabsEnabled ? <button type="button" aria-pressed={view === 'waveform'} onClick={() => setView('waveform')} className={`rounded-full px-3 py-2 ${view === 'waveform' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Waveform</button> : null}
-          </div> : null}
+          </div></> : null}
           {!['uploads', 'history', 'hooks', 'covers'].includes(collection) ? <><label className="sr-only" htmlFor="server-music-library-search">Search Music Library</label><input id="server-music-library-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={collection === 'mixes' ? 'Search saved mixes' : 'Search owned titles'} className="min-h-11 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none sm:max-w-xs" /></> : null}
         </div>
       </div>

@@ -39,6 +39,8 @@ test('every fixed SecureStore key is reset or kept with a reason', () => {
         'lib/aiConsentStore.ts:key': 'Per-user AI consent adapter.',
         'components/PaywallPrompt.tsx:seenKey(owner)': 'Per-user paywall seen flag.',
         'components/PaywallPrompt.tsx:depletedKey(owner)': 'Per-user paywall depleted flag.',
+        'lib/optionalPrompts.ts:openKey(owner)': 'Per-user first-result flag.',
+        'lib/optionalPrompts.ts:openKey(turn.owner)': 'Per-user first-result flag.',
         'lib/mfaCheck.ts:key': 'Per-install, per-user MFA enrolment.',
         'lib/beatNative/coachMarks.ts:secureTipKey(key)': 'Per-user beat editor tips seen flag (beatTipsSeenKey).',
     };

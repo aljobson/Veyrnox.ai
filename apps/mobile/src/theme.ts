@@ -239,6 +239,8 @@ export function vividHue(hue: VividHue, value: Scheme) {
         edge: alpha(primitive.glow, value === 'dark' ? 0.48 : 0.34),
     };
 }
+// The plastic, paper and tape of a library cassette or video tape. Objects, so they do not follow the theme.
+export const tapeParts = { case: '#2a2724', edge: '#0e0d0c', paper: '#f5f1e8', ink: '#1d1b17', spool: '#6b4a2f', foot: '#3a3632' } as const;
 export function vividFromFeatureHue(hue: FeatureHue): VividHue {
     if (hue === 'mint') return 'green';
     if (hue === 'iris') return 'purple';

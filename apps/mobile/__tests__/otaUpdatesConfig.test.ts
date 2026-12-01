@@ -7,9 +7,10 @@ test('app points at this project\'s EAS Update endpoint', () => {
     expect(expo.updates.url).toBe(`https://u.expo.dev/${expo.extra.eas.projectId}`);
 });
 test('updates target the current native app release', () => {
-    // Intentional cohort assertion: native dependency/plugin changes must advance this recorded release together.
-    expect(expo.version).toBe('1.0.23');
-    expect(expo.runtimeVersion).toEqual({ policy: 'appVersion' });
+    // ADR-0369 amendment 1: people see 1.0.0; the update cohort is its own number, and native dependency/plugin
+    // changes must advance that recorded cohort together. It never goes back to a cohort that older apps still use.
+    expect(expo.version).toBe('1.0.0');
+    expect(expo.runtimeVersion).toBe('1.0.24');
 });
 test('launch never waits on the network and nothing reloads the running app', () => {
     expect(expo.updates.checkAutomatically).toBe('ON_LOAD');
