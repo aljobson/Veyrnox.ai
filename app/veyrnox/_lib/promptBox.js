@@ -1,5 +1,6 @@
 import { helperEnglish, helperDiagnostic } from '../../../lib/helperMessages.mjs';
 import { STARTER_PROMPT } from './starterPrompt.mjs';
+import { CREATE_ARTWORK } from './createArtwork.mjs';
 // Pure helpers for the create page's prompt box (unit-tested).
 
 // A shot to try, shown until the user types. For pictures and clips only.
@@ -16,10 +17,13 @@ const usesOwnWords = (model) => !!model?.isSpeech || model?.kind === 'audio' || 
  * audio model or an Auto Short gets an empty box: speech would read the
  * starter aloud, music and sound effects would make audio about a shot, a
  * short would be written about one, and all of them charge for it.
+ * `exampleFor` is the translator, passed only on a first-run form (ADR-0380):
+ * a kind with a picture then offers the sample that matches it.
  */
-export function promptText(typed, model) {
+export function promptText(typed, model, exampleFor) {
   if (typeof typed === 'string') return typed;
-  return usesOwnWords(model) ? '' : STARTER_PROMPT;
+  if (usesOwnWords(model)) return '';
+  return exampleFor && Object.hasOwn(CREATE_ARTWORK, model?.kind) ? exampleFor(`app.create.firstGoal.example.${model.kind}`) : STARTER_PROMPT;
 }
 
 /**

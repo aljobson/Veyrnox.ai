@@ -3,6 +3,8 @@ import { publicModelId } from '../../../../lib/publicModelIds.js';
 import { useI18n } from '../../../../components/I18nProvider';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
+import { priceWordingKey } from '../../../../lib/i18n/priceWordingKeys.mjs';
+import { useReceiptLayout } from '../../_lib/useReceiptLayout';
 import { useCallback, useEffect, useState } from 'react';
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
@@ -32,6 +34,7 @@ const STATE_UI = {
 
 export default function Credits() {
   const { t, locale } = useI18n();
+  const receiptLayout = useReceiptLayout();
   const balanceLocale = localeTag(locale, 'en-US');
   const number = value => locale === 'en' ? String(value) : new Intl.NumberFormat(localeTag(locale)).format(value);
   const [balance, setBalance] = useState(null);
@@ -164,7 +167,7 @@ export default function Credits() {
             <h2 className="text-xl font-black">{t("app.credits.page.billing")}</h2>
             <ul className="mt-4 space-y-4 text-[15px] text-vx-fg-body leading-[1.55]">
               <li>{t("app.credits.page.balanceRule")}</li>
-              <li>{t("app.credits.page.priceRule")}</li>
+              <li>{t(priceWordingKey("app.credits.page.priceRule", receiptLayout))}</li>
               <li>{t("app.credits.page.refundRule")}</li>
               <li>{t("app.credits.page.packRule")}</li>
             </ul>
