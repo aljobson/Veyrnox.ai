@@ -203,7 +203,7 @@ export function FooterForest({ locale = 'en', t, flush = false }) {
             <Link href={localizedHref(locale, '/')} aria-label={t('ui.home')} className="inline-flex">
               <Logo size={28} wordmark />
             </Link>
-            <p className="mt-4 text-sm text-vx-fg-body max-w-[320px] leading-[1.6]">{t('footer.tagline')}</p>
+            <p className="mt-4 text-sm text-vx-fg-body max-w-[320px] leading-[1.6]">{t(priceCopyKey('footer.tagline'))}</p>
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
               className="mt-4 inline-block text-[13px] text-vx-accent underline underline-offset-4 hover:text-vx-accent-hover"

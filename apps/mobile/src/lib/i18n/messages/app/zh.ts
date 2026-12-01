@@ -8946,4 +8946,14 @@ export default {
   "tryCreate.useNew": "使用新草稿",
   "tryCreate.draftUnreadableTitle": "无法检查已保存的草稿",
   "tryCreate.draftUnreadableBody": "没有进行任何更改。新文字将在保存后的24小时内保留在此手机上。下次打开应用时，我们会再次检查。",
+  "musicVideo.storageBlocked": "此手机无法保存您的操作，因此没有发送。请解锁手机或重启应用，然后重试。",
+  "musicVideo.sessionEnded": "您的会话已结束。请重新登录以继续。",
+  "musicVideo.settledElsewhere": "该操作已在其他页面处理。请查看您的音乐视频。",
+  "musicVideo.characters": "{count}/{max} 个字符",
+  "musicVideo.off": "音乐视频目前不可用。您已制作的视频仍保留在这里。",
+  "musicVideo.joinUnsure": "此任务未完成。我们无法确认退还了哪些内容。请打开您的音乐视频和导出内容，或再次检查。",
+  "musicVideo.unreadable": "目前无法读取此手机上保存的购买记录，因此无法购买。请解锁手机或重启应用，然后重试。",
+  "musicVideo.leave": "您可以离开此页面。任务会继续进行，您可以在作品库中找到它。",
+  "musicVideo.less": "{name}：减少",
+  "musicVideo.more": "{name}：增加"
 } as const;

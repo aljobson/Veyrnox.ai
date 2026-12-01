@@ -10,6 +10,7 @@ import { OPEN_GRAPH_BASE } from '../../seo';
 import { JsonLd } from '../../seo';
 import { itemListLd } from '../../../lib/jsonLd';
 import { getT } from '../../../lib/i18n/server';
+import { priceCopyKey } from '../../../lib/i18n/serverPriceWording.js';
 import { pageAlternates, openGraphLocale } from '../../../lib/i18n/metadata.mjs';
 import { localizedHref } from '../../../lib/i18n/locales.mjs';
 import { rich } from '../../../lib/i18n/rich';
@@ -44,7 +45,7 @@ export default async function ModelsIndex() {
       <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-28">
         <h1 className="vx-display vx-title-index max-w-[12ch]">{t('models.title')}</h1>
         <p className="mt-6 mb-12 text-lg sm:text-xl text-vx-fg-body max-w-[46ch] leading-[1.5] text-pretty">
-          {t('models.lead', { n: models.length })}
+          {t(priceCopyKey('models.lead'), { n: models.length })}
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-12 gap-y-12">
           {groups.map((g) => (

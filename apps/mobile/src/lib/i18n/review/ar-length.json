@@ -2896,5 +2896,41 @@
     "english": "Sign in",
     "translation": "تسجيل الدخول",
     "ratio": 1.71
+  },
+  {
+    "id": "app.music.video.loading",
+    "english": "Loading…",
+    "translation": "جارٍ التحميل…",
+    "ratio": 1.63
+  },
+  {
+    "id": "app.music.video.home.title",
+    "english": "Music videos",
+    "translation": "الفيديوهات الموسيقية",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.receipt.sending",
+    "english": "Sending…",
+    "translation": "جارٍ الإرسال…",
+    "ratio": 1.63
+  },
+  {
+    "id": "app.music.video.redo.title",
+    "english": "Redo",
+    "translation": "إعادة الإنشاء",
+    "ratio": 3.25
+  },
+  {
+    "id": "app.music.video.redo.choose",
+    "english": "Shots to redo",
+    "translation": "اللقطات المراد إعادة إنشائها",
+    "ratio": 2.15
+  },
+  {
+    "id": "app.music.video.redo.shot",
+    "english": "Redo shot {n}",
+    "translation": "إعادة إنشاء اللقطة {n}",
+    "ratio": 1.69
   }
 ]

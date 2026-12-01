@@ -1,3 +1,4 @@
+import { LOOKS } from '../src/lib/music/video/shared';
 import { VIDEO_EFFECTS, TRANSITIONS, EFFECT_CATEGORIES, TRANSITION_CATEGORIES } from '../../../app/veyrnox/_lib/editorEffects.mjs';
 import { HSL_CHANNELS, CURVE_CHANNELS } from '../../../app/veyrnox/_lib/editorColour.mjs';
 import { BLENDS } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
@@ -14,6 +15,11 @@ const fs = require('fs'), path = require('path'), ts = require('typescript-legac
 // Fixed id domains for the dynamic t() families in production source. New families require a fixture;
 // these are input ids, deliberately independent of translated output and the current catalog contents.
 const domains: Record<string, readonly string[]> = {
+    'app.music.video.look.{}.text': LOOKS,
+    'app.music.video.look.{}.name': LOOKS,
+    'app.music.video.problem.{}': ['blank', 'long', 'characters'],
+    'app.music.video.phase.{}': ['shots', 'waiting', 'joining', 'stored', 'failed', 'cancelled'],
+    'app.music.video.shotState.{}': ['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'refundPending', 'cancelled'],
     'dialogue.{}': ['turnLimit', 'wordsRequired', 'speakerLimit', 'tooLong', 'invalid', 'castInvalid'],
     'musicExport.format.{}': ['mp3', 'wav', 'flac'],
     'musicExport.{}': ['loading', 'reviewing', 'confirming', 'saving'],

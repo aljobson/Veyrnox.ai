@@ -5452,5 +5452,53 @@
     "english": "Restyle",
     "translation": "Изменить стиль",
     "ratio": 2
+  },
+  {
+    "id": "app.music.video.retry",
+    "english": "Try again",
+    "translation": "Попробовать снова",
+    "ratio": 1.89
+  },
+  {
+    "id": "app.music.video.home.older",
+    "english": "Show older",
+    "translation": "Показать более ранние",
+    "ratio": 2.1
+  },
+  {
+    "id": "app.music.video.song.use",
+    "english": "Use this song",
+    "translation": "Использовать эту песню",
+    "ratio": 1.69
+  },
+  {
+    "id": "app.music.video.part.length",
+    "english": "Length",
+    "translation": "Длительность",
+    "ratio": 2
+  },
+  {
+    "id": "app.music.video.part.play",
+    "english": "Play this part",
+    "translation": "Воспроизвести этот фрагмент",
+    "ratio": 1.93
+  },
+  {
+    "id": "app.music.video.shotState.refunded",
+    "english": "Failed and refunded",
+    "translation": "Не удался, кредиты за него возвращены",
+    "ratio": 1.95
+  },
+  {
+    "id": "app.music.video.redo.title",
+    "english": "Redo",
+    "translation": "Переделать",
+    "ratio": 2.5
+  },
+  {
+    "id": "app.music.video.redo.choose",
+    "english": "Shots to redo",
+    "translation": "Какие кадры переделать",
+    "ratio": 1.69
   }
 ]

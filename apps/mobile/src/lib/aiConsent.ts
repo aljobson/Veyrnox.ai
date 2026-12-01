@@ -42,6 +42,8 @@ const CONTENT_POSTS: readonly RegExp[] = [
     /^\/api\/v1\/editor\/ai-edit\/?(\?|$)/,
     /^\/api\/v1\/generations(\?|$)/,
     /^\/api\/v1\/music\/generations(\?|$)/,
+    // A quote sends the look and every shot for the safety check; a submit sends them to the video provider.
+    /^\/api\/v1\/music\/videos\/(quote|redo-quote|submit)\/?(\?|$)/,
     /^\/api\/v1\/uploads(\/|\?|$)/,
     /^\/api\/v1\/montage\/plan(\?|$)/,
     /^\/api\/v1\/chat\/threads\/[^/?]+\/messages(\?|$)/,

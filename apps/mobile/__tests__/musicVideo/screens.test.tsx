@@ -1,0 +1,444 @@
+import { act, type ReactElement } from 'react';
+import * as RN from 'react-native';
+import { createRoot, type Root } from 'test-renderer';
+import MusicVideos from '../../src/app/(app)/music/videos/index';
+import NewMusicVideo from '../../src/app/(app)/music/videos/new';
+import MusicVideoScreen from '../../src/app/(app)/music/videos/[id]';
+import { LibraryItem } from '../../src/components/LibraryItem';
+import { ApiError } from '../../src/lib/api';
+import { bindCacheUser, resetCacheUser } from '../../src/lib/appCache';
+import { resetVideosState } from '../../src/lib/music/video/videosState';
+import { t } from '../../src/lib/i18n';
+import { ID, accepted, joinRefunded, quote, shot, video } from '../fixtures/musicVideo';
+
+const mockRequest = jest.fn(), mockPush = jest.fn(), mockReplace = jest.fn();
+const mockApi = { request: mockRequest, getBalance: async () => ({ balance: 321, free_credits: 0, free_expires_at: null }) };
+let mockParams: Record<string, string> = {};
+const mockKeychain = new Map<string, string>();
+jest.mock('../../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => ({ push: mockPush, replace: mockReplace }),
+    useLocalSearchParams: () => mockParams, useFocusEffect: (cb: () => void) => require('react').useEffect(() => { mockFocus.add(cb); const stop = cb() as any; mockBlur.set(cb, stop); return () => { mockFocus.delete(cb); stop?.(); }; }, [cb]) }));
+const mockFocus = new Set<() => void>(), mockBlur = new Map<() => void, (() => void) | undefined>();
+// Another screen comes to the front: every focus effect ends, and the screen stays mounted.
+const leave = () => { for (const cb of mockFocus) { mockBlur.get(cb)?.(); mockBlur.delete(cb); } };
+jest.mock('expo-secure-store', () => ({ getItem: (k: string) => mockKeychain.get(k) ?? null, setItem: (k: string, v: string) => { mockKeychain.set(k, v); }, getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
+let mockMounts = 0;
+let mockKeys = 0;
+jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockKeys).padStart(12, '0')}` }));
+jest.mock('expo-image', () => ({ Image: () => null }));
+jest.mock('../../src/components/music/MusicPlayer', () => ({ MusicPlayer: (p: any) => { require('react').useEffect(() => { mockMounts++; }, []); return require('react').createElement(require('react-native').View, { testID: 'player', accessibilityLabel: p.name, ...p }); } }));
+jest.mock('../../src/components/InlineMedia', () => ({ InlineMedia: (p: any) => require('react').createElement(require('react-native').View, { testID: 'clip', accessibilityLabel: p.label }) }));
+jest.mock('../../src/components/library/LibraryMedia', () => ({ LibraryMedia: () => null }));
+jest.mock('../../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
+jest.mock('../../src/lib/editsUsing', () => ({ editsUsing: async () => 0, deleteConfirmMessage: () => 'x' }));
+jest.mock('../../src/lib/output', () => ({ saveOutput: jest.fn(), shareOutput: jest.fn() }));
+void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.TextInput];
+
+let root: Root, n = 0, flag: 'on' | 'off' | 'down' = 'on';
+let route: (path: string, init?: any) => unknown = () => { throw new ApiError(404, 'not_found'); };
+const SONG = { id: ID(4), title: 'Salt', version_id: ID(5), audio_url: `/api/v1/jobs/${ID(6)}/asset`, job_id: ID(6) };
+const flush = async () => { for (let i = 0; i < 15; i++) await act(async () => { await Promise.resolve(); }); };
+const render = async (element: ReactElement) => { await act(async () => root.render(element)); await flush(); await act(async () => { await new Promise(r => setTimeout(r, 5)); }); await flush(); };
+const nodes = (test: (p: any) => boolean) => root.container.queryAll(node => test(node.props));
+const text = () => root.container.queryAll(node => node.children.some(c => typeof c === 'string')).flatMap(node => node.children.filter((c): c is string => typeof c === 'string')).join('\n');
+const button = (label: string) => nodes(p => p.accessibilityRole === 'button' && p.accessibilityLabel === label)[0];
+const click = async (label: string) => { await act(async () => button(label).props.onClick({ nativeEvent: {} })); await flush(); };
+const fields = () => nodes(p => typeof p.onChangeText === 'function');
+const posts = (name: string) => mockRequest.mock.calls.filter(([path]) => path === `/api/v1/music/videos/${name}`);
+beforeEach(async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    jest.clearAllMocks(); mockKeychain.clear(); mockParams = {}; flag = 'on'; resetCacheUser(); resetVideosState(); await bindCacheUser(`screens-${++n}`);
+    mockRequest.mockImplementation(async (path: string, init?: any) => {
+        if (path === '/api/v1/music/videos/song') throw flag === 'on' ? new ApiError(400, 'invalid_request') : flag === 'off' ? new ApiError(404, 'music_video_unavailable') : new ApiError(0, 'network');
+        const answer = await route(path, init);
+        if (answer !== undefined) return answer;
+        throw new ApiError(404, 'not_found');
+    });
+    root = createRoot();
+});
+afterEach(async () => { await act(async () => { root.unmount(); resetCacheUser(); }); jest.restoreAllMocks(); });
+// A name for every control: nothing that can be pressed or typed in is anonymous.
+const unnamed = () => nodes(p => ['button', 'checkbox', 'radio', 'adjustable', 'switch', 'link'].includes(p.accessibilityRole) || typeof p.onChangeText === 'function').filter(node => !node.props.accessibilityLabel?.trim());
+
+describe('the list', () => {
+    test('shows each video with its song, state and facts, and pages', async () => {
+        route = path => path.includes('before=') ? { videos: [video({ id: ID(7), song_title: null })], next_before: null } : { videos: [video(), joinRefunded()].map((v, i) => ({ ...v, id: ID(i + 1) })), next_before: ID(2) };
+        await render(<MusicVideos />);
+        expect(text()).toContain(t('app.music.video.progress.shots', { done: 1, total: 2 }));
+        expect(text()).toContain(t('app.music.video.phase.failed'));
+        expect(unnamed()).toEqual([]);
+        await click(t('app.music.video.home.older'));
+        expect(nodes(p => p.accessibilityRole === 'button' && /Salt|2026/.test(p.accessibilityLabel ?? ''))).toHaveLength(3);
+    });
+    test('with the feature off it still lists paid videos and offers no way to make one', async () => {
+        flag = 'off'; route = () => ({ videos: [video()], next_before: null });
+        await render(<MusicVideos />);
+        expect(text()).toContain('Salt');
+        expect(text()).toContain(t('musicVideo.off'));
+        expect(button(t('app.music.video.home.make'))).toBeUndefined();
+    });
+    test('while the switch is not known no way to make one is offered', async () => {
+        flag = 'down'; route = () => ({ videos: [], next_before: null });
+        await render(<MusicVideos />);
+        expect(button(t('app.music.video.home.make'))).toBeUndefined();
+        expect(text()).toContain(t('app.music.video.home.emptyTitle'));
+    });
+    test('a failed read says so and can be tried again', async () => {
+        route = () => { throw new ApiError(0, 'network'); };
+        await render(<MusicVideos />);
+        expect(text()).toContain(t('app.music.video.err.network_error'));
+        route = () => ({ videos: [video()], next_before: null });
+        await click(t('app.music.video.retry'));
+        expect(text()).toContain('Salt');
+    });
+});
+
+const songRoute = (more: (path: string, init?: any) => unknown = () => undefined) => (path: string, init?: any) => {
+    if (path.startsWith('/api/v1/music/songs')) return { songs: [SONG] };
+    if (path.startsWith('/api/v1/music/videos/song?')) return { duration_ms: 60_000, lyrics: 'one\ntwo\nthree\nfour' };
+    return more(path, init);
+};
+const chooseSong = async () => { await click(`Salt, ${t('app.music.video.song.use')}`); };
+describe('making one', () => {
+    const fill = async () => { await chooseSong(); await click(t('app.music.video.look.neon.name')); };
+    test('song, look, storyboard, receipt, one press; the look is not in the shots and the amounts are the server’s', async () => {
+        route = songRoute((path) => path.endsWith('/quote') ? quote() : path.endsWith('/submit') ? accepted : undefined);
+        await render(<NewMusicVideo />);
+        expect(unnamed()).toEqual([]);
+        await fill();
+        expect(unnamed()).toEqual([]);
+        await click(t('app.music.video.receipt.review'));
+        const body = JSON.parse(posts('quote')[0][1].body);
+        expect(body).toMatchObject({ version_id: ID(5), start_ms: 0, length_seconds: 15, aspect: '9:16', look: t('app.music.video.look.neon.text') });
+        expect(body.shots).toHaveLength(2);
+        for (const prompt of body.shots) expect(prompt).not.toContain(body.look);
+        expect(text()).toContain('41 Credits');
+        expect(nodes(p => p.accessibilityLabel === `${t('app.music.video.receipt.total')}, 41 Credits`)).not.toHaveLength(0);
+        await click(t('app.music.video.receipt.make'));
+        expect(posts('submit')).toHaveLength(1);
+        expect(mockReplace).toHaveBeenCalledWith({ pathname: '/music/videos/[id]', params: { id: ID(3) } });
+    });
+    const slide = async (id: string, name: string) => { const node = nodes(p => p.testID === id)[0]; await act(async () => node.props.onAccessibilityAction({ nativeEvent: { actionName: name } })); await flush(); };
+    const radio = async (label: string) => { const node = nodes(p => p.accessibilityRole === 'radio' && p.accessibilityLabel === label)[0]; await act(async () => node.props.onClick({ nativeEvent: {} })); await flush(); };
+    test.each<[string, () => Promise<void>]>([
+        ['the look', () => click(t('app.music.video.look.noir.name'))], ['the start', () => slide('video-start', 'increment')], ['the length', () => slide('video-length', 'increment')],
+        ['the shape', () => radio(t('app.music.video.part.landscape'))], ['a shot', async () => { const f = fields().filter(x => x.props.testID === 'video-shot-2')[0]; await act(async () => f.props.onChangeText('mine')); await flush(); }],
+        ['the song', () => click(t('app.music.video.song.change'))],
+    ])('changing %s drops the price', async (_name, change) => {
+        route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review'));
+        expect(button(t('app.music.video.receipt.make'))).toBeDefined();
+        await change();
+        expect(button(t('app.music.video.receipt.make'))).toBeUndefined();
+    });
+    test('the part moves by its buttons, and only by a sideways drag', async () => {
+        const create = jest.spyOn(RN.PanResponder, 'create');
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        await chooseSong();
+        const config = create.mock.calls.map(([c]) => c).filter(c => c.onMoveShouldSetPanResponder)[0];
+        const ask = (dx: number, dy: number) => config.onMoveShouldSetPanResponder!({} as never, { dx, dy } as never);
+        expect([ask(0, 0), ask(2, 1), ask(3, 80), ask(30, 40), ask(40, 5)]).toEqual([false, false, false, false, true]);
+        expect(config.onStartShouldSetPanResponder).toBeUndefined();
+        await click(t('musicVideo.more', { name: t('app.music.video.part.length') }));
+        expect(text()).toContain(t('app.music.video.part.seconds', { count: 16 }));
+        await click(t('musicVideo.less', { name: t('app.music.video.part.length') }));
+        expect(text()).toContain(t('app.music.video.part.seconds', { count: 15 }));
+        expect(unnamed()).toEqual([]);
+    });
+    test('a press that is accepted behind another screen does not navigate: it says so where it was made', async () => {
+        let release: (v: unknown) => void = () => undefined;
+        route = songRoute(path => path.endsWith('/quote') ? quote({ quote_id: ID('b') }) : path.endsWith('/submit') ? new Promise(r => { release = r; }) : undefined);
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        await act(async () => leave());
+        await act(async () => release({ ...accepted, request_id: ID('c') })); await flush();
+        expect(mockReplace).not.toHaveBeenCalled();
+        expect(nodes(p => p.testID === 'video-notice')).not.toHaveLength(0);
+        expect(button(t('app.music.video.receipt.make'))).toBeUndefined();
+    });
+    test('the keychain locks while a press is out: it stays pending, nothing is said to be not bought, and no new price can be asked for', async () => {
+        let fail: (e: unknown) => void = () => undefined;
+        route = songRoute(path => path.endsWith('/quote') ? quote({ quote_id: ID('f') }) : path.endsWith('/submit') ? new Promise((_, r) => { fail = r; }) : undefined);
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        const get = jest.spyOn(mockKeychain, 'get').mockImplementation(() => { throw new Error('locked'); });
+        const set = jest.spyOn(mockKeychain, 'set').mockImplementation(() => { throw new Error('locked'); });
+        await act(async () => fail(new ApiError(0, 'network'))); await flush();
+        expect(text()).not.toContain(t('app.music.video.pending.notBought'));
+        const shot2 = () => fields().filter(x => x.props.testID === 'video-shot-2')[0];
+        await act(async () => shot2().props.onChangeText('changed')); await flush();
+        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
+        get.mockRestore(); set.mockRestore();
+        expect(posts('submit')).toHaveLength(1);
+    });
+    test('a keychain that was never readable offers nothing to buy', async () => {
+        const get = jest.spyOn(mockKeychain, 'get').mockImplementation(() => { throw new Error('locked'); });
+        await bindCacheUser(`screens-cold-${n}`);
+        mockRequest.mockClear();
+        route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
+        await render(<NewMusicVideo />);
+        await fill();
+        // The mirror of this process has no read of this account's slot.
+        expect(text()).toContain(t('musicVideo.unreadable'));
+        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
+        get.mockRestore();
+    });
+    test('a form that the phone cannot keep is not sent', async () => {
+        const { userDocStorage } = require('../../src/lib/appCache');
+        route = songRoute(path => path.endsWith('/quote') ? quote({ quote_id: ID('1a') }) : path.endsWith('/submit') ? accepted : undefined);
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review'));
+        const set = jest.spyOn(userDocStorage, 'set').mockRejectedValue(new Error('full'));
+        await click(t('app.music.video.receipt.make'));
+        expect(posts('submit')).toHaveLength(0);
+        expect(text()).toContain(t('musicVideo.storageBlocked'));
+        set.mockRestore();
+    });
+    test('changing the part is another player', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        await chooseSong();
+        const player = () => nodes(p => p.testID === 'player')[0];
+        const before = mockMounts;
+        await click(t('musicVideo.more', { name: t('app.music.video.part.length') }));
+        expect(mockMounts).toBe(before + 1);
+        expect(player().props.input.end).toBe(16);
+    });
+    test('two quick presses are one request', async () => {
+        route = songRoute(path => path.endsWith('/quote') ? quote() : path.endsWith('/submit') ? new Promise(() => undefined) : undefined);
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review'));
+        const make = button(t('app.music.video.receipt.make'));
+        await act(async () => { make.props.onClick({ nativeEvent: {} }); make.props.onClick({ nativeEvent: {} }); });
+        await flush();
+        expect(posts('submit')).toHaveLength(1);
+    });
+    test('a lost reply: no new price while it is unknown, then found in the list, with the key that was sent', async () => {
+        let sent = '';
+        route = songRoute((path, init) => {
+            if (path.endsWith('/quote')) return quote();
+            if (path.endsWith('/submit')) { sent = JSON.parse(init.body).idempotency_key; throw new ApiError(0, 'network'); }
+            if (path.startsWith('/api/v1/music/videos?')) return { videos: [video({ id: ID(7), idempotency_key: sent })], next_before: null };
+            return undefined;
+        });
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        expect(nodes(p => p.testID === 'video-pending')).not.toHaveLength(0);
+        expect(text()).not.toContain('Nothing was charged');
+        expect(button(t('app.music.video.receipt.make')).props.accessibilityState.disabled).toBe(true);
+        await click(t('app.music.video.pending.check'));
+        expect(mockReplace).toHaveBeenCalledWith({ pathname: '/music/videos/[id]', params: { id: ID(7) } });
+        expect(posts('submit')).toHaveLength(1);
+    });
+    test('a lost reply that is not in the list is sent again with the same body', async () => {
+        let first = true;
+        route = songRoute(path => {
+            if (path.endsWith('/quote')) return quote({ quote_id: ID('e') });
+            if (path.endsWith('/submit')) { if (first) { first = false; throw new ApiError(503, 'music_video_acceptance_unknown'); } return accepted; }
+            if (path.startsWith('/api/v1/music/videos?')) return { videos: [], next_before: null };
+            return undefined;
+        });
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        await click(t('app.music.video.pending.check'));
+        expect(text()).toContain(t('app.music.video.pending.missing'));
+        await click(t('app.music.video.pending.retry'));
+        expect(posts('submit')).toHaveLength(2);
+        expect(posts('submit')[1][1].body).toBe(posts('submit')[0][1].body);
+        expect(mockReplace).toHaveBeenCalledWith({ pathname: '/music/videos/[id]', params: { id: ID(3) } });
+    });
+    test('a press left by an earlier run of the app is offered before anything else', async () => {
+        const owner = `screens-${n}`;
+        mockKeychain.set(`veyrnox.musicVideo.press.v1.${owner}`, JSON.stringify({ [ID('d')]: JSON.stringify({ quoteId: ID('d'), expires: null, key: 'mvp-left-over-0001', at: 1, state: 'unknown' }) }));
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        expect(text()).toContain(t('app.music.video.pending.title'));
+        await fill();
+        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
+    });
+    test.each([['shot', { field: 'shot', ordinal: 2 }], ['look', { field: 'look' }]])('refused text is marked at its own box: %s', async (_name, detail) => {
+        route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(422, 'text_refused', { error: 'text_refused', ...detail }); return undefined; });
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review'));
+        const marked = fields().filter(f => f.props.accessibilityLabel.includes(t('app.music.video.problem.refused')));
+        expect(marked.map(f => f.props.testID)).toEqual([detail.field === 'look' ? 'video-look' : 'video-shot-2']);
+    });
+    test('not enough Credits offers Credits, and no press', async () => {
+        route = songRoute(path => path.endsWith('/quote') ? quote({ affordable: false, balance: 3 }) : undefined);
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review'));
+        expect(button(t('app.music.video.receipt.make'))).toBeUndefined();
+        await click(t('app.music.video.receipt.buyCredits'));
+        expect(mockPush).toHaveBeenCalledWith('/credits');
+    });
+    test.each([['song_not_eligible', 404], ['song_too_large', 422], ['rate_limited', 429], ['song_read_unavailable', 503]])('a song the server refuses says why: %s', async (code, status) => {
+        route = path => path.startsWith('/api/v1/music/songs') ? { songs: [SONG] } : (() => { throw new ApiError(status, code); })();
+        await render(<NewMusicVideo />);
+        await chooseSong();
+        expect(text()).toContain(t(`app.music.video.err.${code}`));
+        expect(text()).toContain(t('app.music.video.locked'));
+    });
+    test('declining the AI question says so and charges nothing', async () => {
+        route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(400, 'consent_declined'); return undefined; });
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review'));
+        expect(text()).toContain(t('aiConsent.youneedtoaccepttouseAI'));
+    });
+    test('opened from a song it starts with that song; with the feature off it shows no form', async () => {
+        mockParams = { song: ID(4) };
+        route = songRoute();
+        const songs = route;
+        route = (path, init) => path === `/api/v1/music/songs/${ID(4)}` ? (() => { throw new ApiError(404, 'not_found'); })() : songs(path, init);
+        await render(<NewMusicVideo />);
+        expect(text()).toContain(t('app.music.video.err.not_found'));
+        await act(async () => root.unmount()); root = createRoot(); resetVideosState(); flag = 'off';
+        await render(<NewMusicVideo />);
+        expect(text()).toContain(t('musicVideo.off'));
+        expect(fields()).toHaveLength(0);
+    });
+});
+
+test('what one screen settles is told to the list that is still open under it', async () => {
+    const owner = `screens-${n}`;
+    const press = { quoteId: ID('0'), expires: null, key: 'mvp-two-screens-0001', at: 1, state: 'unknown' };
+    mockKeychain.set(`veyrnox.musicVideo.press.v1.${owner}`, JSON.stringify({ [press.quoteId]: JSON.stringify(press) }));
+    route = () => ({ videos: [], next_before: null });
+    await render(<MusicVideos />);
+    expect(nodes(p => p.testID === 'video-pending')).not.toHaveLength(0);
+    const { videoPressStore } = require('../../src/lib/music/video/pressStorage');
+    await act(async () => { videoPressStore(owner).settle(press, ID(3)); }); await flush();
+    expect(text()).toContain(t('app.music.video.pending.bought'));
+    expect(text()).not.toContain(t('app.music.video.pending.notBought'));
+});
+test('another account sees nothing of the first one', async () => {
+    route = () => ({ videos: [video()], next_before: null });
+    await render(<MusicVideos />);
+    expect(text()).toContain('Salt');
+    route = () => new Promise(() => undefined);
+    await act(async () => { await bindCacheUser(`other-${n}`); }); await flush();
+    expect(text()).not.toContain('Salt');
+});
+describe('one video', () => {
+    const show = async (v: ReturnType<typeof video>, more: (path: string, init?: any) => unknown = () => undefined) => {
+        mockParams = { id: v.id };
+        route = (path, init) => path === `/api/v1/music/videos/${v.id}` ? v : path.endsWith('/asset') ? { url: 'https://file', mime_type: 'video/mp4' } : more(path, init);
+        await render(<MusicVideoScreen />);
+    };
+    test('progress, receipt and cancel of one under way', async () => {
+        await show(video(), path => path.endsWith('/cancel') ? { cancelled: true, refunded: 1, still_running: 1 } : undefined);
+        expect(nodes(p => p.accessibilityRole === 'progressbar')[0].props.accessibilityValue).toMatchObject({ min: 0, max: 3, now: 1 });
+        expect(unnamed()).toEqual([]);
+        const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => undefined);
+        await click(t('app.music.video.cancel.open'));
+        expect(mockRequest.mock.calls.some(([path]) => String(path).endsWith('/cancel'))).toBe(false);
+        await act(async () => alert.mock.calls[0][2]![1].onPress!()); await flush();
+        expect(text()).toContain(t('app.music.video.cancel.doneRunning', { count: 1 }));
+    });
+    test('after a cancel the shots still running are counted from the video itself', async () => {
+        jest.spyOn(RN.Alert, 'alert').mockImplementation((_t, _m, buttons) => { buttons![1].onPress!(); });
+        let now = video();
+        mockParams = { id: now.id };
+        route = path => path.endsWith('/cancel') ? { still_running: 1 } : path === `/api/v1/music/videos/${now.id}` ? now : path.endsWith('/asset') ? { url: 'https://file', mime_type: 'video/mp4' } : undefined;
+        await render(<MusicVideoScreen />);
+        now = video({ status: 'cancelled', can_cancel: false, shots: [shot(1), shot(2)], join: { job_id: ID(8), state: 'failed', refunded: true } });
+        await click(t('app.music.video.cancel.open')); await flush();
+        expect(text()).toContain(t('app.music.video.cancel.done'));
+        expect(text()).not.toContain(t('app.music.video.cancel.doneRunning', { count: 1 }));
+    });
+    test('a look that is not sent does not block joining again', async () => {
+        await show(joinRefunded(), path => path.endsWith('/redo-quote') ? quote({ lines: [{ kind: 'join', credits: 27 }], total_credits: 27 }) : undefined);
+        const box = () => nodes(p => p.accessibilityRole === 'checkbox')[0];
+        await act(async () => box().props.onClick({ nativeEvent: {} })); await flush();
+        const look = fields().filter(f => f.props.accessibilityLabel.startsWith(t('app.music.video.redo.look')))[0];
+        await act(async () => look.props.onChangeText('   ')); await flush();
+        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
+        await act(async () => box().props.onClick({ nativeEvent: {} })); await flush();
+        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(false);
+    });
+    test('a refunded join: each refund and each kept charge is said, never that everything came back', async () => {
+        await show(joinRefunded());
+        expect(text()).toContain(t('app.music.video.out.joinFailed'));
+        expect(text()).toContain(t('app.music.video.out.kept', { shots: 'Shot 1, Shot 2' }));
+        expect(nodes(p => p.accessibilityLabel === `${t('app.music.video.ledger.charged')}, 41 Credits`)).not.toHaveLength(0);
+        expect(nodes(p => p.accessibilityLabel === `${t('app.music.video.ledger.refunded')}, 27 Credits`)).not.toHaveLength(0);
+        expect(text()).not.toMatch(/were refunded|all (your )?credits/i);
+        expect(nodes(p => p.testID === 'clip')).not.toHaveLength(0);
+    });
+    test('with the feature off everything paid is still there, and redo is not', async () => {
+        flag = 'off';
+        await show(joinRefunded());
+        expect(text()).toContain(t('app.music.video.detail.receipt'));
+        expect(nodes(p => p.testID === 'clip')).not.toHaveLength(0);
+        expect(nodes(p => p.testID === 'video-redo')).toHaveLength(0);
+    });
+    test('redo: a failed shot is fixed on, an empty box keeps the text, and a newly required shot is chosen', async () => {
+        let asked = 0;
+        const failed = video({ status: 'failed', shots: [shot(1, { state: 'failed', refunded: true }), shot(2)], join: { job_id: ID(8), state: 'failed', refunded: true }, can_redo: true, can_cancel: false });
+        await show(failed, path => { if (path.endsWith('/redo-quote')) { if (!asked++) throw new ApiError(409, 'redo_required', { ordinals: [2] }); return quote({ reused: [] }); } return undefined; });
+        const box = (i: number) => nodes(p => p.accessibilityRole === 'checkbox' && p.accessibilityLabel === t('app.music.video.redo.shot', { n: i }))[0];
+        expect(box(1).props.accessibilityState).toMatchObject({ checked: true, disabled: true });
+        expect(unnamed()).toEqual([]);
+        await click(t('app.music.video.receipt.review'));
+        expect(JSON.parse(posts('redo-quote')[0][1].body)).toEqual({ request_id: ID(9), ordinals: [1], prompts: {} });
+        expect(box(2).props.accessibilityState).toMatchObject({ checked: true, disabled: true });
+        await click(t('app.music.video.receipt.review'));
+        expect(JSON.parse(posts('redo-quote')[1][1].body).ordinals).toEqual([1, 2]);
+        expect(button(t('app.music.video.redo.make'))).toBeDefined();
+    });
+    test('join only: no shot chosen buys the join again', async () => {
+        await show(joinRefunded(), path => path.endsWith('/redo-quote') ? quote({ lines: [{ kind: 'join', credits: 27 }], total_credits: 27, reused: [1, 2] }) : undefined);
+        await click(t('app.music.video.receipt.review'));
+        expect(JSON.parse(posts('redo-quote')[0][1].body)).toEqual({ request_id: ID(9), ordinals: [], prompts: {} });
+        expect(button(t('app.music.video.redo.makeJoin'))).toBeDefined();
+        expect(text()).toContain(t('app.music.video.receipt.reused'));
+    });
+    test('delete asks first, says that nothing is refunded, and says when a file is in use', async () => {
+        const stored = video({ status: 'stored', shots: [shot(1), shot(2)], join: { job_id: ID(8), state: 'succeeded', refunded: false }, can_cancel: false });
+        let answer: () => unknown = () => { throw new ApiError(409, 'used_by_music_video'); };
+        await show(stored, (path, init) => init?.method === 'DELETE' && path === `/api/v1/jobs/${ID(8)}` ? answer() : undefined);
+        const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => undefined);
+        const label = t('app.music.video.clip.deleteLabel', { name: t('app.music.video.detail.player') });
+        await click(label);
+        expect(alert.mock.calls[0][1]).toBe(t('app.music.video.clip.deleteHelp'));
+        await act(async () => alert.mock.calls[0][2]![1].onPress!()); await flush();
+        expect(text()).toContain(t('app.music.video.clip.deleteInUse'));
+        answer = () => ({ deleted: true });
+        await click(label);
+        await act(async () => alert.mock.calls[1][2]![1].onPress!()); await flush();
+        expect(text()).toContain(t('app.music.video.clip.deleted'));
+    });
+    test.each([['held', new ApiError(423, 'held'), 'app.music.video.clip.held'], ['gone', new ApiError(404, 'not_found'), 'app.music.video.clip.gone']])('a file that is %s', async (_n, error, key) => {
+        const stored = video({ status: 'stored', shots: [shot(1)], join: { job_id: ID(8), state: 'succeeded', refunded: false }, can_cancel: false });
+        mockParams = { id: stored.id };
+        route = path => path === `/api/v1/music/videos/${stored.id}` ? stored : (() => { throw error; })();
+        await render(<MusicVideoScreen />);
+        expect(text()).toContain(t(key));
+    });
+    test('one that cannot be read says so; one of nobody says it was not found', async () => {
+        mockParams = { id: ID(9) };
+        route = () => { throw new ApiError(404, 'not_found'); };
+        await render(<MusicVideoScreen />);
+        expect(text()).toContain(t('app.music.video.err.not_found'));
+    });
+});
+
+test('a Library card of a video says no state of one shot, and reads its progress outside its own label', async () => {
+    const noop = () => undefined;
+    await render(<LibraryItem musicVideo facts={<RN.Text>2 of 3 ready</RN.Text>} job={{ job_id: 's', state: 'succeeded', credits: 7, model_id: 'veo-3.1-lite-kie', created_at: '2026-12-01', has_asset: false, music_video: { id: ID(9), part: 'shot', ordinal: 1, song_title: 'Salt' } }} retentionKnown now={0} name="Salt" kind="video" grid={false} starred={false} canSchedule={false} canReuse={false} onOpen={noop} onStar={noop} onSchedule={noop} onReuse={noop} />);
+    expect(text()).not.toContain(t('library.status.ready'));
+    expect(text()).not.toContain(t('library.fileUnavailable'));
+    const facts = root.container.queryAll(node => node.children.includes('2 of 3 ready'))[0];
+    let up = facts.parent;
+    while (up) { expect(up.props.accessibilityRole).not.toBe('button'); up = up.parent; }
+});
+test('a Library card of a failed video names the song, says Not finished and no cost, refund or delete', async () => {
+    const noop = () => undefined;
+    await render(<LibraryItem musicVideo job={{ job_id: 'j', state: 'failed', refunded: false, credits: 27, model_id: 'editor-server-render', created_at: '2026-12-01', has_asset: false }} retentionKnown now={0} name="Salt" kind="video" grid starred={false} canSchedule={false} canReuse={false} onOpen={noop} onStar={noop} onSchedule={noop} onReuse={noop} />);
+    const card = nodes(p => p.accessibilityRole === 'button' && p.accessibilityLabel?.startsWith('Salt'))[0].props.accessibilityLabel;
+    expect(card).toContain(t('app.music.video.title'));
+    expect(card).toContain(t('app.music.video.phase.failed'));
+    expect(card + text()).not.toMatch(/refund|credit|27/i);
+    expect(unnamed()).toEqual([]);
+});

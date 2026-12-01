@@ -8946,4 +8946,14 @@ export default {
   "tryCreate.useNew": "新しい方を使う",
   "tryCreate.draftUnreadableTitle": "保存済みの下書きを確認できませんでした",
   "tryCreate.draftUnreadableBody": "何も変更されていません。新しい文章は保存した時点から24時間、この端末に保管されます。次回アプリを開いたときに再確認します。",
+  "musicVideo.storageBlocked": "このスマートフォンで操作を保存できなかったため、送信していません。ロックを解除するかアプリを再起動して、もう一度お試しください。",
+  "musicVideo.sessionEnded": "セッションが終了しました。続けるにはもう一度サインインしてください。",
+  "musicVideo.settledElsewhere": "その操作は別の画面で処理されました。ミュージックビデオをご確認ください。",
+  "musicVideo.characters": "{max}文字中{count}文字",
+  "musicVideo.off": "ミュージックビデオは現在ご利用いただけません。作成済みの動画はここに残ります。",
+  "musicVideo.joinUnsure": "完了しませんでした。何が返金されたかを確認できませんでした。ミュージックビデオと書き出しを開くか、もう一度確認してください。",
+  "musicVideo.unreadable": "このスマートフォンに保存された購入記録を現在読み取れないため、購入できません。ロックを解除するかアプリを再起動して、もう一度お試しください。",
+  "musicVideo.leave": "この画面を離れても処理は続きます。ライブラリで確認できます。",
+  "musicVideo.less": "{name}を減らす",
+  "musicVideo.more": "{name}を増やす"
 } as const;

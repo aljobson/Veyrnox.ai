@@ -24,7 +24,7 @@ export function FilmLibraryMasters({ visible = true, fetcher = gatewayFetch }) {
   return <section aria-label={t("app.film.masters.title")} className="max-w-[1400px] mx-auto px-4 sm:px-8 py-6">
     <h2 className="text-xl font-semibold">{t("app.film.masters.title")}</h2>
     {error && <p role="alert" className="mt-3 text-sm">{error} <button type="button" className="underline" onClick={()=>setRevision(n=>n+1)}>{t("app.film.masters.retry")}</button></p>}
-    <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{masters.map(master => <MasterCard key={master.id} master={master} fetcher={fetcher}/>)}</div>
+    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:gap-4">{masters.map(master => <MasterCard key={master.id} master={master} fetcher={fetcher}/>)}</div>
   </section>;
 }
 function MasterCard({master,fetcher}) {
@@ -48,7 +48,7 @@ function MasterCard({master,fetcher}) {
     catch { setError(t("app.editor.saved.downloadFailed")); }
     finally { setBusy(false); }
   }
-  return <article id={`master-${master.id}`} aria-label={master.label} className="overflow-hidden rounded-xl border border-vx-border bg-vx-panel">
+  return <article id={`master-${master.id}`} aria-label={master.label} className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
     {!url && <VideoCover className="aspect-video w-full" />}
     {url && <video aria-label={t("app.editor.saved.preview", { name: master.label })} controls playsInline preload="metadata" src={url} className="aspect-video w-full bg-black" onError={()=>setError(t("app.film.masters.videoFailed"))}/>}
     <div className="p-4 space-y-2"><p className="text-xs font-semibold text-vx-accent">{t("app.film.masters.saved")}</p>

@@ -24,6 +24,8 @@ try {
   const currentOperations = (await query(`SELECT pg_get_functiondef(p.oid) AS sql FROM pg_proc p
     JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname=ANY($1::text[])`, [operationNames])).rows;
   assert.equal(currentOperations.length,8);
+  // 0651 serves 1.5 from Crun; 0549 copied its fal row, so restore that source before the replay.
+  await query("UPDATE public.model_catalog SET provider='fal',provider_endpoint='fal-ai/ace-step-1.5',provider_cost_per_unit=0.036,credits_5s=12 WHERE id='ace-step-1.5'");
   await query("UPDATE public.model_catalog l SET active=false, credits_5s=s.credits_5s FROM public.model_catalog s WHERE l.id='ace-step-loop' AND s.id='ace-step-1.5'");
   for (let replay = 0; replay < 2; replay++) for (const file of migrations) await query(await readFile(new URL(`../packages/db/schema/supabase/${file}`, import.meta.url), 'utf8'));
   // Keep current operation pricing for the held-source proofs below; the pair

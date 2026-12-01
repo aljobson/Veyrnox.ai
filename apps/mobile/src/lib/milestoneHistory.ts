@@ -22,9 +22,10 @@ export async function settleFirstMilestones(api: ApiClient, catalog?: readonly C
         for (let page = 0; page < PAGES && !(creation && clip); page++) {
             const body = await media.listJobs(cursor);
             for (const job of body.jobs) {
-                if (job.state !== 'succeeded' || isLocalSubmission(job.job_id)) continue;
+                // A shot is a part of a music video; its join is the creation.
+                if (job.music_video?.part === 'shot' || job.state !== 'succeeded' || isLocalSubmission(job.job_id)) continue;
                 creation = true;
-                if (video.has(job.model_id)) clip = true;
+                if (job.music_video || video.has(job.model_id)) clip = true;
             }
             if (!body.next) break;
             cursor = body.next;

@@ -18,6 +18,8 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { VeyCharacter } from '../../../components/VeyCharacter';
 import { JobProvenance } from '../../../components/JobProvenance';
 import { StemList } from '../../../components/StemList';
+import { videoGateway } from '../../../lib/music/video/client';
+import { findJoinedVideo, JOIN_MODEL_ID } from '../../../lib/music/video/jobLookup';
 import { deleteConfirmMessage, editsUsing } from '../../../lib/editsUsing';
 import { markCreationDeleted } from '../../../lib/deletedCreations';
 import { getCacheUser } from '../../../lib/appCache';
@@ -64,6 +66,20 @@ export default function JobScreen() {
     const routerRef = useRef(router);
     routerRef.current = router;
     const [state, setState] = useState<JobState>('queued');
+    // Set when this job joins, or may join, a music video: its refund is the join's alone, and the shots stay charged.
+    const [joinUnsure, setJoinUnsure] = useState(false);
+    // The look-up may end behind another screen, which must not be replaced: the video opens when this one is in front.
+    const joinedVideo = useRef<string | null>(null);
+    // The music video that a finished file is the join of: its shots and receipt are one tap away.
+    const [videoOf, setVideoOf] = useState<string | null>(null);
+    const inFront = useRef(true);
+    const openJoinedVideo = useCallback(() => {
+        if (!inFront.current || !joinedVideo.current) return;
+        const video = joinedVideo.current;
+        joinedVideo.current = null;
+        routerRef.current.replace({ pathname: '/music/videos/[id]', params: { id: video } });
+    }, []);
+    useRatingFocusEffect(useCallback(() => { inFront.current = true; openJoinedVideo(); return () => { inFront.current = false; }; }, [openJoinedVideo]));
     const [failedJob, setFailedJob] = useState<Pick<Job, 'error_code' | 'refunded'> | null>(null);
     const [asset, setAsset] = useState<{ url: string; mime: string } | null>(null);
     // A stem-splitting job has six tracks instead of one file.
@@ -113,7 +129,9 @@ export default function JobScreen() {
     useRatingFocusEffect(useCallback(() => () => ratingAbort.current?.abort(), []));
 
     useEffect(() => {
-        setError(false); setPollEnded(false);
+        setError(false); setPollEnded(false); setJoinUnsure(false);
+        joinedVideo.current = null;
+        setVideoOf(null);
         setFailedJob(null);
         setHeld(false); setAsset(null); setStems([]); setExpiresAt(null); setLookup('pending');
         setResultReady(false);
@@ -154,6 +172,18 @@ export default function JobScreen() {
                 // The model lets a failed job offer "Try again" on the same model.
                 const job = await media.getJob(id).catch(() => null);
                 if (controller.signal.aborted) return;
+                const owner = getCacheUser();
+                const lookUp = () => owner ? findJoinedVideo(videoGateway(api, owner), id) : Promise.resolve({ kind: 'unknown' as const });
+                // A finished file is true whatever the look-up says, so it never waits for it. Only a refund has to.
+                if (job?.model_id === JOIN_MODEL_ID && final === 'succeeded') {
+                    void lookUp().then(found => { if (!controller.signal.aborted && found.kind === 'video') setVideoOf(found.id); });
+                } else if (job?.model_id === JOIN_MODEL_ID) {
+                    const found = await lookUp();
+                    if (controller.signal.aborted) return;
+                    if (found.kind === 'video') { joinedVideo.current = found.id; openJoinedVideo(); return; }
+                    // The job record alone would say that everything was refunded, so nothing of a refund is said.
+                    if (found.kind === 'unknown') { setJoinUnsure(true); return; }
+                }
                 if (job) {
                     setModelId(job.model_id);
                     if (final === 'failed' && job.error_code !== 'user_cancelled') setFailedJob(job);
@@ -191,7 +221,7 @@ export default function JobScreen() {
             })
             .catch(() => { if (!controller.signal.aborted) { setError(true); setLookup('failed'); } });
         return () => { unsubscribe(); controller.abort(); ratingController.abort(); };
-    }, [api, id, attempt]);
+    }, [api, id, attempt, openJoinedVideo]);
 
     // Succeeded, but the file is still being fetched or no longer exists: never show a bare "Done".
     const hasFinishedWithoutFile = state === 'succeeded' && !asset && !held && !error && (lookup === 'pending' || lookup === 'missing');
@@ -342,13 +372,20 @@ export default function JobScreen() {
                     <Text accessibilityLiveRegion="polite" variant="body" tone="danger" style={state === 'failed' ? styles.error : styles.status}>{cancelledCredits !== null
                         ? cancelledCredits > 0 ? plural('jobCancel.cancelled', cancelledCredits) : t('jobCancel.cancelledFree')
                         : hasFinishedWithoutFile ? t(lookup === 'missing' ? 'library.fileUnavailable' : 'common.loading')
+                        : joinUnsure ? t('musicVideo.joinUnsure')
                         : pollEnded ? t('job.stillWorking') : state === 'failed' && failedJob
-                            ? failedJobMessage(failedJob.error_code, failedJob.refunded, t(LABEL[state])) : t(LABEL[state])}</Text>
+                            ? failedJobMessage(failedJob.error_code, failedJob.refunded, t(LABEL[state]))
+                                // Until the job record is read (and a music video ruled out) nothing is known of a refund.
+                                : t(state === 'failed' ? 'library.status.failed' : LABEL[state])}</Text>
                     {cancelNote ? <Text variant="body" tone="secondary" style={styles.note} accessibilityLiveRegion="polite">{cancelNote}</Text> : null}
                     {state === 'succeeded' && lookup === 'missing' ? <Button variant="secondary" accessibilityRole="button" onPress={() => router.replace('/library')} label={t('label.Library')} /> : null}
                     {(waiting || (pollEnded && !held)) && state === 'queued' && cancelStatus?.cancellable ? (
                         <Button variant="secondary" accessibilityRole="button" accessibilityLabel={t(cancelling ? 'jobCancel.cancelling' : 'jobCancel.confirm')} accessibilityState={{ busy: cancelling, disabled: cancelling }} disabled={cancelling} onPress={confirmCancel} label={t(cancelling ? 'jobCancel.cancelling' : 'jobCancel.confirm')} />
                     ) : null}
+                    {joinUnsure ? <>
+                        <Button variant="secondary" label={t('job.checkAgain')} onPress={() => setAttempt((n) => n + 1)} />
+                        <Button variant="secondary" label={t('app.music.video.back')} onPress={() => router.push('/music/videos' as never)} />
+                    </> : null}
                     {waiting ? (
                         <GenerationProgress key={id} jobId={id} modelId={modelId} />
                     ) : null}
@@ -382,6 +419,7 @@ export default function JobScreen() {
                             {retentionFooter}
                         </>
                     ) : null}
+                    {videoOf ? <Button variant="secondary" label={t('app.music.video.library.open')} onPress={() => router.push({ pathname: '/music/videos/[id]', params: { id: videoOf } })} /> : null}
                     {next.edit || next.publish || next.makeAnother || next.reuse ? (
                         <View style={styles.nextBlock}>
                             <Text variant="title3" tone="primary" style={styles.nextTitle} accessibilityRole="header">{t('job.next.title')}</Text>

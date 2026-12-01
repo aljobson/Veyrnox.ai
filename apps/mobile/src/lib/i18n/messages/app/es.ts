@@ -9183,4 +9183,15 @@ export default {
   "tryCreate.useNew": "Usar nuevo",
   "tryCreate.draftUnreadableTitle": "No se pudo comprobar tu borrador guardado",
   "tryCreate.draftUnreadableBody": "No se ha cambiado nada. Tu texto nuevo se conserva en este teléfono durante 24 horas desde que lo guardaste. Lo comprobaremos al volver a abrir la app.",
+  "musicVideo.storageBlocked": "Este teléfono no nos permite guardar tu pulsación, así que no se envió. Desbloquea el teléfono o reinicia la app e inténtalo de nuevo.",
+  "musicVideo.sessionEnded": "Tu sesión ha terminado. Inicia sesión de nuevo para continuar.",
+  "musicVideo.settledElsewhere": "Esa pulsación se resolvió en otra pantalla. Mira en tus videos musicales.",
+  "musicVideo.characters": "{count} de {max} caracteres",
+  "musicVideo.off": "Los videos musicales no están disponibles ahora. Los que hiciste siguen aquí.",
+  "musicVideo.joinUnsure": "No se terminó. No pudimos comprobar qué se reembolsó. Abre tus videos musicales y exportaciones, o comprueba de nuevo.",
+  "app.music.video.credits.many": "{count} créditos",
+  "musicVideo.unreadable": "Ahora no se pueden leer las compras guardadas en este teléfono, así que no se puede comprar nada. Desbloquea el teléfono o reinicia la app e inténtalo de nuevo.",
+  "musicVideo.leave": "Puedes salir de esta pantalla. El trabajo continúa y lo encontrarás en la Biblioteca.",
+  "musicVideo.less": "{name}: menos",
+  "musicVideo.more": "{name}: más"
 } as const;

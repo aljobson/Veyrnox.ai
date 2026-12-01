@@ -38,7 +38,7 @@ function RenderList({ actor }) {
     return <section aria-label={t("app.editor.saved.title")} className="max-w-[1400px] mx-auto px-4 sm:px-8 py-6">
         <h2 className="text-xl font-semibold">{t("app.editor.saved.title")}</h2>
         {error && <p role="alert" className="text-sm">{error} <button type="button" className="underline" onClick={() => setRefresh(n => n + 1)}>{t("app.editor.saved.retry")}</button></p>}
-        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{rows.slice(0, visible).map(row => <RenderCard key={row.id} actor={actor} row={row} onRemove={() => setConfirm(row)} />)}</div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:gap-4">{rows.slice(0, visible).map(row => <RenderCard key={row.id} actor={actor} row={row} onRemove={() => setConfirm(row)} />)}</div>
         {rows.length > visible && <button type="button" className="mt-4 text-sm text-vx-accent underline" onClick={() => setVisible(n => n + 12)}>{t("app.editor.saved.more")}</button>}
         {confirm && <ConfirmDialog title={t('app.editor.saved.removeTitle', { name: confirm.label })} body={t("app.editor.saved.removeBody")} confirmLabel={t("app.editor.saved.remove")} tone="danger" onCancel={() => setConfirm(null)} onConfirm={remove} />}
     </section>;
@@ -75,15 +75,17 @@ function RenderCard({ actor, row, onRemove }) {
         } catch (e) { if (alive.current && actor === getStoredUserId() && !abort.signal.aborted) setError(e.status ? t("app.editor.saved.publishFailed") : e.message); }
         finally { running.current = false; if (alive.current && actor === getStoredUserId()) setStatus(''); }
     }
-    return <article id={`render-${row.id}`} aria-label={row.label} className="overflow-hidden rounded-xl border border-vx-border bg-vx-panel">
+    return <article id={`render-${row.id}`} aria-label={row.label} className="flex flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
         {!url && <VideoCover className="aspect-video w-full" />}
     {url && <video aria-label={t('app.editor.saved.preview', { name: row.label })} controls playsInline preload="metadata" src={url} className="aspect-video w-full bg-black" />}
-        <div className="space-y-2 p-4"><h3 className="font-semibold">{row.label}</h3><p className="text-xs text-vx-fg-muted">{t('app.editor.saved.details', { width: num(row.width), height: num(row.height), seconds: locale === 'en' ? Number(row.seconds).toFixed(2) : Number(row.seconds).toLocaleString(localeTag(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), rate: num(row.frame_rate) })}</p>
+        <div className="flex flex-1 flex-col gap-2 p-3"><h3 className="font-semibold">{row.label}</h3><p className="text-xs text-vx-fg-muted">{t('app.editor.saved.details', { width: num(row.width), height: num(row.height), seconds: locale === 'en' ? Number(row.seconds).toFixed(2) : Number(row.seconds).toLocaleString(localeTag(locale), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), rate: num(row.frame_rate) })}</p>
             <p className="text-xs text-vx-fg-muted">{t('app.editor.saved.expires', { date: new Date(row.expires_at).toLocaleDateString(localeTag(locale)) })}</p>
-            <button type="button" className="text-sm text-vx-accent underline disabled:opacity-40" disabled={!!status} onClick={download}>{t("app.editor.saved.download")}</button>
-            <label className="flex gap-2 text-xs"><input aria-label={t('app.editor.saved.rightsLabel', { name: row.label })} type="checkbox" checked={consent} disabled={!!status} onChange={e => setConsent(e.target.checked)} /><span>{t("app.editor.saved.rights")}</span></label>
-            {uploaded ? <a className="block text-sm text-vx-accent underline" href={`/app/publish?upload=${encodeURIComponent(uploaded.id)}`}>{t("app.editor.delivery.choose")}</a> : <button type="button" className="text-sm text-vx-accent underline disabled:opacity-40" disabled={!consent || !!status} onClick={prepare}>{t("app.editor.saved.prepare")}</button>}
-            <button type="button" className="block text-sm underline" disabled={!!status} onClick={onRemove}>{t("app.editor.saved.remove")}</button>
+            <button type="button" className="self-start inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-40" disabled={!!status} onClick={download}>{t("app.editor.saved.download")}</button>
+            <label className="flex items-start gap-2 text-xs text-vx-fg-body"><input aria-label={t('app.editor.saved.rightsLabel', { name: row.label })} type="checkbox" className="mt-0.5 accent-vx-accent" checked={consent} disabled={!!status} onChange={e => setConsent(e.target.checked)} /><span>{t("app.editor.saved.rights")}</span></label>
+            <div className="mt-auto flex flex-wrap gap-x-4">
+                {uploaded ? <a className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-40" href={`/app/publish?upload=${encodeURIComponent(uploaded.id)}`}>{t("app.editor.delivery.choose")}</a> : <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-40" disabled={!consent || !!status} onClick={prepare}>{t("app.editor.saved.prepare")}</button>}
+                <button type="button" className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-danger hover:underline disabled:opacity-40" disabled={!!status} onClick={onRemove}>{t("app.editor.saved.remove")}</button>
+            </div>
             {status && <p role="status" className="text-xs">{status}</p>}{error && <p role="alert" className="text-xs">{error}</p>}
         </div>
     </article>;

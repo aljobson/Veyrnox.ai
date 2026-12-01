@@ -385,7 +385,7 @@ function CreateStudio() {
   // providers is a fresh custom run because a successful result can still miss the preview.
   const keptTemplate = !activeTemplate && presetParam && templateData?.id === presetParam ? templateData : null;
   const keptTemplateModel = keptTemplate ? models.find((m) => m.id === templateModelId(keptTemplate)) : null;
-  const prompt = promptText(typed, model); // a starter shot until then, on picture and clip models only (see promptBox)
+  const prompt = promptText(typed, model, receiptLayout && !presetParam && swapId === null && !oddlingTransfer ? t : null); // a sample until then, on picture and clip models only (see promptBox)
   const linkedTemplate = activeTemplate || keptTemplate;
   const linkedTemplateModel = linkedTemplate ? models.find((item) => item.id === templateModelId(linkedTemplate)) : null;
   const modelSwapIssue = (candidate) => templateModelSwapIssue({ template: linkedTemplate, templateModel: linkedTemplateModel, targetModel: candidate, prompt });

@@ -4,7 +4,7 @@ import { VideoShapeBadge } from './VideoShapeBadge';
 import { rawText } from '../lib/i18n/translate';
 import { Text, Button, Card, themedStyles, useThemedStyles } from './ui';
 import { useReducedMotion } from './ui/useReducedMotion';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import { formatLocale, plural, t } from '../lib/i18n';
@@ -23,6 +23,9 @@ interface Props {
     readonly audioSeek?: { position: number; duration: number; onSeek(seconds: number): void };
     readonly onLipSync?: () => void;
     readonly job: Job;
+    /** A music video's card: one press. Its cost, refunds and file are on its own screen, so the card claims none of them. */
+    readonly musicVideo?: boolean;
+    readonly facts?: ReactNode;
     readonly retentionKnown: boolean;
     readonly now: number;
     readonly media?: Omit<LibraryMediaProps, 'job' | 'kind'>;
@@ -48,13 +51,14 @@ const STAR_PULSE = 1.06;
 
 // One creation in the Library: what it is, its state, its price, when its file goes, and the actions that apply.
 // A failed job says how many credits came back; a file near the end of its life says when.
-export function LibraryItem({ models = [], job, retentionKnown, now, name, kind, grid, columns = 2, starred, canSchedule, canReuse, canAsk, onAsk, onOpen, onStar, onSchedule, onReuse, media, audioSeek, onLipSync, onDelete }: Props) {
+export function LibraryItem({ models = [], job, musicVideo = false, facts, retentionKnown, now, name, kind, grid, columns = 2, starred, canSchedule, canReuse, canAsk, onAsk, onOpen, onStar, onSchedule, onReuse, media, audioSeek, onLipSync, onDelete }: Props) {
     const styles = useThemedStyles(sheets);
     const status = rowStatus(job);
-    const retention = retentionKnown ? retentionOf(job, now) : { kind: 'none' } as const;
+    const shotOnly = musicVideo && job.music_video?.part === 'shot';
+    const retention = retentionKnown && !shotOnly && !(musicVideo && job.state !== 'succeeded') ? retentionOf(job, now) : { kind: 'none' } as const;
     const when = new Date(job.created_at).toLocaleDateString(formatLocale());
-    const cost = job.credits > 0 ? plural('library.cost', job.credits) : t('library.costFree');
-    const statusText =
+    const cost = musicVideo ? null : job.credits > 0 ? plural('library.cost', job.credits) : t('library.costFree');
+    const statusText = shotOnly && (status === 'ready' || status === 'failed') ? null : musicVideo && status === 'failed' ? t('app.music.video.phase.failed') :
         status === 'refunded' ? (job.credits > 0 ? plural('library.refunded', job.credits) : t('library.refundedFree')) : t(`library.status.${status}`);
     const retentionText = retention.kind === 'unavailable' ? t('library.fileUnavailable')
         : retention.kind === 'default' ? t('library.keptDefault')
@@ -81,22 +85,24 @@ export function LibraryItem({ models = [], job, retentionKnown, now, name, kind,
 
     return (
         <Card style={[styles.card, grid ? [styles.gridCard, columns > 2 && styles.small, { maxWidth: `${100 / columns}%` }] : styles.listRow]}>
-            <Card accessibilityRole="button" accessibilityLabel={rawText([name, statusText, cost, when, retentionText].filter(Boolean).join(', '))} style={[styles.main, !grid && styles.horizontal]} onPress={onOpen} onLongPress={onDelete}
+            <Card accessibilityRole="button" accessibilityLabel={rawText([name, musicVideo ? t('app.music.video.title') : null, statusText, cost, when, retentionText].filter(Boolean).join(', '))} style={[styles.main, !grid && styles.horizontal]} onPress={onOpen} onLongPress={onDelete}
                 accessibilityActions={onDelete ? [{ name: 'delete', label: t('job.delete') }] : undefined}
                 onAccessibilityAction={onDelete ? event => { if (event.nativeEvent.actionName === 'delete') onDelete(); } : undefined}>
                 <View style={grid ? styles.square : styles.thumbnail}>
                     <LibraryMedia job={job} kind={kind} {...media} labelOutside={!grid || columns > 2} />
-                    {grid && status !== 'ready' ? <View style={styles.statusChip}><Text variant="caption" tone={bad ? 'danger' : 'accent'}>{statusText}</Text></View> : null}
+                    {grid && status !== 'ready' && statusText ? <View style={styles.statusChip}><Text variant="caption" tone={bad ? 'danger' : 'accent'}>{statusText}</Text></View> : null}
                 </View>
                 <View style={styles.copy}>
                 <Text variant="bodyStrong" tone="primary" style={styles.name} numberOfLines={grid ? 2 : 1}>{name}</Text>
                 {(!grid || columns > 2) && shownFile(job, media?.link) ? <Text variant="caption" tone="secondary">{t('libraryCreate.generated')}</Text> : null}
                 <VideoShapeBadge item={job} />
-                {!grid ? <Text variant="body" tone="accent" style={[styles.status, bad && styles.statusBad]}>{statusText}</Text> : null}
-                <Text variant="footnote" tone="tertiary">{t('libraryCreate.costDate', { cost, date: when })}</Text>
+                {!grid && statusText ? <Text variant="body" tone="accent" style={[styles.status, bad && styles.statusBad]}>{statusText}</Text> : null}
+                <Text variant="footnote" tone="tertiary">{musicVideo ? [t('app.music.video.title'), when].join(' · ') : t('libraryCreate.costDate', { cost: cost ?? '', date: when })}</Text>
                 {retentionText && (columns < 3 || urgent) ? <Text variant="footnote" tone={urgent ? 'danger' : 'tertiary'}>{retentionText}</Text> : null}
                 </View>
             </Card>
+            {/* Outside the card's button, whose own label would hide it from a screen reader. */}
+            {facts}
             {!grid && kind === 'audio' && audioSeek ? <View style={styles.seek}>
                 <AudioSeekBar {...audioSeek} label={name} testID="library-audio-position" />
             </View> : null}
