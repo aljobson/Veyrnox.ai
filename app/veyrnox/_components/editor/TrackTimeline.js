@@ -31,7 +31,7 @@ function TimedClip({ clip, track, name, ppf, selected, disabled, onSelect, onTri
             onClick={e => { e.stopPropagation(); onSelect({ track: track.kind, id: clip.id }, e.shiftKey || e.metaKey || e.ctrlKey); }} className="h-full w-full truncate px-3 text-start text-xs font-bold">
             {media && <div className="absolute inset-0"><MediaArtwork compact media={media} clip={clip} pixels={clip.len * ppf} blobs={blobs} loaded={loaded} sourceRevision={sourceRevision} /></div>}<span className="relative">{name}</span>{' '}<span className="block text-[10px] font-normal opacity-70">{shown}</span>
         </button>
-        {selected && !track.locked && TRIM_EDGES.map(edge => <button key={edge} type="button" disabled={disabled} {...trim(edge)} aria-label={t(edge === 'in' ? 'app.editor.tracks.trimIn' : 'app.editor.tracks.trimOut', { name })} className={`absolute bottom-0 top-0 w-5 cursor-ew-resize touch-none bg-vx-accent/60 md:w-2 ${edge === 'in' ? 'start-0' : 'end-0'}`} />)}
+        {selected && !track.locked && TRIM_EDGES.map(edge => <button key={edge} type="button" disabled={disabled} {...trim(edge)} aria-label={t(edge === 'in' ? 'app.editor.tracks.trimIn' : 'app.editor.tracks.trimOut', { name })} className={`absolute bottom-0 top-0 w-5 cursor-ew-resize touch-none bg-vx-accent/60 md:w-3 before:absolute before:inset-y-0 before:-inset-x-1 ${edge === 'in' ? 'start-0' : 'end-0'}`} />)}
     </div>;
 }
 export function TrackTimeline({ previewMarks=[],height=420,onMediaDrop,tl, frame, selected, selection = [], ppf, disabled, snap, follow=false, onSelect, onTransition, onSeek, onZoom, onViewport, onTrim, onMove, onTrack, onReorder, onRemove, blobs, loaded }) {

@@ -36,7 +36,7 @@ test('the shared tool panel scrolls back to the top when the tool changes', () =
 // Review findings on the same change.
 test('picking a Library item returns to the bin, where the new file is listed', () => {
     const source = readEditorSource('app/veyrnox/_components/editor/AdvancedMediaBin.js');
-    assert.match(source, /await onIngest\(blob,item\.label,item\.mediaId\);\s*if\(isCurrent\(\)\)setLibrary\(null\);/);
+    assert.match(source, /await onIngest\(blob,item\.label,item\.mediaId\);\s*if\(isCurrent\(\)\)closeLibrary\(\);/);
 });
 
 test('restoring a draft reports progress without locking the editor, and the project bar hears about it', () => {
