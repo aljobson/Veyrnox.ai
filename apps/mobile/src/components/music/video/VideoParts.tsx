@@ -1,0 +1,55 @@
+import { View } from 'react-native';
+import { Button, Text, TextField, themedStyles, useThemedStyles } from '../../ui';
+import { t } from '../../../lib/i18n';
+import { number, videoErrorText } from '../../../lib/music/video/text';
+import type { VideoError as VideoErrorValue } from '../../../lib/music/video/types';
+import { ds } from '../../../theme';
+
+export const videoSheets = themedStyles(p => ({
+    screen: { flex: 1, backgroundColor: p.bg },
+    content: { gap: ds.space.lg },
+    group: { gap: ds.space.md },
+    tight: { gap: ds.space.xs },
+    row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
+    line: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: ds.space.md, rowGap: ds.space.xs, paddingVertical: ds.space.sm },
+    ruled: { borderTopWidth: 1, borderTopColor: p.borderSubtle },
+    grow: { flexShrink: 1 },
+    track: { height: 8, borderRadius: ds.radius.pill, backgroundColor: p.borderSubtle, overflow: 'hidden' },
+    fill: { height: 8, backgroundColor: p.accent },
+}));
+
+/** What went wrong and what to do; the wait a 429 or 503 asked for is said in seconds. */
+export function VideoError({ error, onRetry }: { error?: VideoErrorValue | null; onRetry?: () => void }) {
+    const s = useThemedStyles(videoSheets);
+    if (!error) return null;
+    return <View style={s.group}>
+        <Text variant="callout" tone="danger" accessibilityRole="alert">{videoErrorText(error)}</Text>
+        {onRetry ? <Button variant="secondary" size="md" label={t('app.music.video.retry')} onPress={onRetry} /> : null}
+    </View>;
+}
+
+/** A text box with its limit, and the problem said beside it. */
+export function VideoTextField({ label, help, value, max, onChange, onBlur, problem, placeholder, disabled, testID }: {
+    label: string; help?: string; value: string; max: number; onChange: (value: string) => void; onBlur?: () => void;
+    problem?: string | null; placeholder?: string; disabled?: boolean; testID?: string;
+}) {
+    const s = useThemedStyles(videoSheets);
+    const count = `${number([...value].length)}/${number(max)}`;
+    return <View style={s.tight}>
+        <TextField testID={testID} label={label} value={value} multiline editable={!disabled} placeholder={placeholder} error={problem ?? undefined}
+            accessibilityHint={help} onBlur={onBlur} onChangeText={text => onChange([...text].slice(0, max).join(''))} />
+        {help ? <Text variant="footnote" tone="secondary">{help}</Text> : null}
+        <Text variant="caption" tone="tertiary" accessibilityLabel={t('musicVideo.characters', { count: number([...value].length), max: number(max) })}>{count}</Text>
+    </View>;
+}
+
+export function MoneyLine({ label, amount, sub, strong, ruled = true }: { label: string; amount: string; sub?: string; strong?: boolean; ruled?: boolean }) {
+    const s = useThemedStyles(videoSheets);
+    return <View accessible accessibilityLabel={[label, amount, sub].filter(Boolean).join(', ')} style={[s.line, ruled && s.ruled]}>
+        <View style={s.grow}>
+            <Text variant={strong ? 'bodyStrong' : 'body'}>{label}</Text>
+            {sub ? <Text variant="caption" tone="tertiary">{sub}</Text> : null}
+        </View>
+        <Text variant={strong ? 'bodyStrong' : 'body'} tone="warning">{amount}</Text>
+    </View>;
+}

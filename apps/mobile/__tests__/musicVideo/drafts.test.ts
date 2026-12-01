@@ -1,0 +1,62 @@
+import { bindCacheUser, resetCacheUser, userDocStorage } from '../../src/lib/appCache';
+import { boughtWith, clearVideoDraft, loadVideoDraft, markDraftBought, markDraftPressed, pressedWith, readRedoDraft, readVideoDraft, redoPressedWith, saveRedoDraft, saveVideoDraft, type VideoDraft } from '../../src/lib/music/video/drafts';
+import { ID } from '../fixtures/musicVideo';
+
+const mockFiles = new Map<string, string>();
+jest.mock('expo-file-system', () => {
+    class Directory { uri: string; constructor(...parts: any[]) { this.uri = parts.map(p => p.uri ?? p).join('/'); } get exists() { return true; } create() {} list() { return []; } delete() {} }
+    class File { uri: string; constructor(...parts: any[]) { this.uri = parts.map(p => p.uri ?? p).join('/'); } get name() { return this.uri; } get exists() { return mockFiles.has(this.uri); }
+        create() {} async text() { return mockFiles.get(this.uri); } async write(v: string) { mockFiles.set(this.uri, v); } writeSync(v: string) { mockFiles.set(this.uri, v); } delete() { mockFiles.delete(this.uri); } }
+    return { Directory, File, Paths: { cache: 'cache', document: 'docs' } };
+});
+const draft = (over: Partial<VideoDraft> = {}): VideoDraft => ({ song: { versionId: ID(5), songId: ID(4), jobId: ID(6), title: 'Salt' }, part: { startMs: 0, lengthSeconds: 15, aspect: '9:16' }, lookId: 'neon', look: 'mine', board: { shots: ['a', 'b'], edited: [true, false] }, ...over });
+let n = 0, owner = '';
+const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); await new Promise(r => setTimeout(r, 5)); };
+beforeEach(async () => { mockFiles.clear(); resetCacheUser(); owner = `draft-${++n}`; await bindCacheUser(owner); });
+
+test('the form comes back after a restart, for its own account only', async () => {
+    saveVideoDraft(owner, draft()); await settle();
+    resetCacheUser(); await bindCacheUser(owner);
+    expect(readVideoDraft(owner)).toBeNull();
+    expect(await loadVideoDraft(owner)).toMatchObject({ look: 'mine', board: { shots: ['a', 'b'] } });
+    const file = await userDocStorage.get(`music-video-draft.${owner}`);
+    await bindCacheUser('intruder');
+    await userDocStorage.set('music-video-draft.intruder', file!);
+    expect(await loadVideoDraft('intruder')).toBeNull();
+});
+test('a form knows the quote it was sent with, also after a change that was undone, and that it was bought even when outcomes are gone', async () => {
+    await markDraftPressed(owner, draft(), ID(2));
+    expect(pressedWith(owner, draft())).toBe(ID(2));
+    saveVideoDraft(owner, draft({ look: 'other' }));
+    expect(pressedWith(owner, draft({ look: 'other' }))).toBeNull();
+    saveVideoDraft(owner, draft());
+    expect(pressedWith(owner, draft())).toBe(ID(2));
+    await markDraftBought(owner, ID(2), ID(3));
+    expect(boughtWith(owner, draft())).toBe(ID(3));
+    expect(boughtWith(owner, draft({ board: { shots: ['a', 'c'], edited: [true, true] } }))).toBeNull();
+    await settle(); resetCacheUser(); await bindCacheUser(owner);
+    expect((await loadVideoDraft(owner))?.bought).toBe(ID(3));
+    clearVideoDraft(owner); await settle();
+    expect(await loadVideoDraft(owner)).toBeNull();
+});
+test('the press of another quote does not mark this form as bought', async () => {
+    await markDraftPressed(owner, draft(), ID(2));
+    await markDraftBought(owner, ID(7), ID(3));
+    expect(boughtWith(owner, draft())).toBeNull();
+});
+test('the file knows the quote before the press may be sent', async () => {
+    await markDraftPressed(owner, draft(), ID(2));
+    expect((await userDocStorage.get(`music-video-draft.${owner}`))!).toContain(ID(2));
+});
+test('a form that was never pressed is not marked as bought', async () => {
+    saveVideoDraft(owner, draft()); await markDraftBought(owner, ID(2), ID(3));
+    expect(boughtWith(owner, draft())).toBeNull();
+});
+test('redo text is kept in memory for its video and account', async () => {
+    const redo = { chosen: [2, 1], texts: { 1: 'x' }, look: '' };
+    saveRedoDraft(owner, ID(9), { ...redo, pressed: ID(2) });
+    expect(redoPressedWith(owner, ID(9), { ...redo, chosen: [1, 2] })).toBe(ID(2));
+    expect(redoPressedWith(owner, ID(9), { ...redo, look: 'n' })).toBeNull();
+    await bindCacheUser('next');
+    expect(readRedoDraft('next', ID(9))).toBeNull();
+});

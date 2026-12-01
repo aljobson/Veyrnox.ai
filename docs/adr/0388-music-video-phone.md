@@ -1,0 +1,31 @@
+# ADR-0388: Music video on the phone
+
+Status: Proposed. Built, off by default (`musicVideo` absent from `APP_RUNTIME_FLAGS`). The owner approved the plan on 2026-12-01. Not approved: switching it on, a paid call, a store build.
+Date: 2026-12-01
+Related: ADR-0381 (music video), ADR-0374 (paid request retries), ADR-0128 (AI consent), ADR-0108 (hard paywall), ADR-0116 (deleting a creation).
+
+## Decision
+
+The phone gets the list, the form and the page of music video, and its Library shows one card per press. No server, web, database or native change.
+
+**The rules about money are shared, not copied.** `apps/mobile/src/lib/music/video/shared.ts` imports the website's `press.mjs`, `storyboard.mjs`, `view.mjs` and `errors.mjs`. The phone adds only what differs: where a press is saved, and how its API errors become theirs. An answer that is not a typed answer of the route (an edge page, an unreadable body, a timeout, no connection, another account) is unknown. A test runs the phone's adapter against the real `postMusicVideoSubmit`.
+
+**Where a press is saved.** SecureStore, one item per account, written and read back before the request leaves; a press that is not kept is not sent. Not the user documents, because sign-out wipes those and an unresolved key must outlive a session that ended. It holds random ids and times. It is readable after the first unlock, and the last good read is kept in memory: a read that fails never counts as "no press", and while the presses cannot be read nothing can be bought. Of the outcomes eight are kept, bought ones longest. Account deletion removes both items. The unsent form is in the user documents and is wiped on sign-out and when a session expires, unlike the website's. A form knows the quote it was sent with before the press leaves, and that it was bought wherever the press was settled.
+
+**Off.** No route hands the flag to a client. `GET /music/videos/song` without a version answers before the rate limit, the database and storage: 404 `music_video_unavailable` when off, 400 when on. Anything else is unknown, and unknown offers no way to make one. When off, the Music entry, the song action, the form and redo are hidden. The video page stays, and so does the list, which the website answers with 404 (owner's choice: a second way to paid work).
+
+**Guards.** Quote, redo quote and submit send the person's text, so the AI consent question comes first. Submit alone is a paid action for the hard paywall. A refusal by either is made before anything is sent: a first press is freed, an earlier unknown press stays unknown.
+
+**Library and Home.** `GET /jobs` `music_video` is collapsed by the website's own function over every loaded page. A card that only a shot stands for (its join is on an older page, or was deleted) claims no state or file of the video. A card has the song's title, is a video for the filter, is Running while shots are made, and offers no delete and never shows the join's refund as the video's. Home opens the page, and neither its first-creation check nor its celebration counts a shot.
+
+**The job page.** A notification carries only a job id, and `GET /jobs/:id` does not say that a job joins a video. For `editor-server-render` the page looks the job up in `GET /music/videos` (12 seconds, 25 pages) and opens the video. If it cannot be read it says that it could not check what was refunded. Until the job record is read a failed job now says "Failed": it used to say "Your credits were refunded" by default, for every kind of job.
+
+## Known limits
+
+- A music video past the 500th of an account is not found by the look-up, so its job page says that it could not check.
+- The look-up reads the list for every ordinary editor export that is opened by a notification or link.
+- Consent wording does not name the text screening provider. That is the owner's item of ADR-0381 and blocks switching on.
+- Pickers (Editor, Publish, Create, chat) still offer single clips, as on the website.
+- A clip left on screen for over 15 minutes needs the screen reopened to play; save and share ask for a new link.
+- If the press record on a phone is damaged, that phone can buy no music video until it is repaired; the website still can.
+- No waveform, and the part is chosen with sliders.

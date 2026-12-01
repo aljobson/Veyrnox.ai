@@ -135,7 +135,9 @@ test.each([true, false, undefined])('failed job shows the specific reason with r
 test('user_cancelled without a confirmed refund still shows the ordinary failed state', async () => {
     getJob.mockResolvedValue({ state: 'failed', credits: 17, model_id: 'model', error_code: 'user_cancelled', refunded: false });
     await render(); await act(async () => { onState('failed'); finish('failed'); });
-    expect(text(t('job.failed'))).toHaveLength(1);
+    // It must not say that credits were refunded: nothing confirmed it.
+    expect(text(t('library.status.failed'))).toHaveLength(1);
+    expect(text(t('job.failed'))).toHaveLength(0);
 });
 
 test('poll exhaustion shows still-working copy and stops the elapsed timer', async () => {

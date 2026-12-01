@@ -9181,4 +9181,15 @@ export default {
   "tryCreate.useNew": "Usar novo",
   "tryCreate.draftUnreadableTitle": "Não foi possível verificar seu rascunho salvo",
   "tryCreate.draftUnreadableBody": "Nada foi alterado. Seu texto novo fica neste telefone por 24 horas a partir do momento em que foi salvo. Vamos verificar novamente quando você abrir o app.",
+  "musicVideo.storageBlocked": "Este telefone não nos deixa guardar a sua confirmação, por isso ela não foi enviada. Desbloqueie o telefone ou reinicie o app e tente de novo.",
+  "musicVideo.sessionEnded": "Sua sessão terminou. Entre de novo para continuar.",
+  "musicVideo.settledElsewhere": "Essa confirmação foi resolvida em outra tela. Veja nos seus vídeos musicais.",
+  "musicVideo.characters": "{count} de {max} caracteres",
+  "musicVideo.off": "Os vídeos musicais não estão disponíveis agora. Os que você fez continuam aqui.",
+  "musicVideo.joinUnsure": "Isto não terminou. Não foi possível verificar o que foi reembolsado. Abra seus vídeos musicais e exportações ou verifique de novo.",
+  "app.music.video.credits.many": "{count} créditos",
+  "musicVideo.unreadable": "Não é possível ler agora as compras guardadas neste telefone, por isso nada pode ser comprado. Desbloqueie o telefone ou reinicie o app e tente de novo.",
+  "musicVideo.leave": "Você pode sair desta tela. O trabalho continua e você o encontra na Biblioteca.",
+  "musicVideo.less": "{name}: menos",
+  "musicVideo.more": "{name}: mais"
 } as const;

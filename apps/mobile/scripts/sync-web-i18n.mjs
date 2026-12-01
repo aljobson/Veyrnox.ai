@@ -101,6 +101,7 @@ export function syncWebI18n(check = false) {
             ...readCatalog(join(WEB, 'app', 'en', 'smart-cut.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'editor-sheet.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'account-mfa.mjs')),
+            ...readCatalog(join(WEB, 'app', code, 'music-video.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'account.mjs')) };
         const lines = [];
         const missing = [];

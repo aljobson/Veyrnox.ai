@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Button, Card, Chip, Text, useThemedStyles } from '../../ui';
+import { LoadingSkeleton } from '../../LoadingSkeleton';
+import { t } from '../../../lib/i18n';
+import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
+import { boughtWith, pressedWith } from '../../../lib/music/video/drafts';
+import { LOOKS, LOOK_MAX, SHOT_MAX, textProblem } from '../../../lib/music/video/shared';
+import { number, plainT, shotName } from '../../../lib/music/video/text';
+import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
+import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
+import { useVideoForm } from '../../../lib/music/video/useVideoForm';
+import { useVideoPress } from '../../../lib/music/video/useVideoPress';
+import { noteVideosOff } from '../../../lib/music/video/videosState';
+import { VideoPending } from './VideoPending';
+import { VideoReceipt } from './VideoReceipt';
+import { VideoSongStep, asDraftSong } from './VideoSongStep';
+import { VideoTextField, videoSheets } from './VideoParts';
+
+function Step({ n, title, locked, children }: { n: number; title: string; locked?: boolean; children: ReactNode }) {
+    const s = useThemedStyles(videoSheets);
+    return <Card style={s.group}>
+        <Text variant="title3">{`${number(n)}. ${title}`}</Text>
+        {locked ? <Text tone="secondary">{t('app.music.video.locked')}</Text> : children}
+    </Card>;
+}
+
+export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong: string | null }) {
+    const s = useThemedStyles(videoSheets);
+    const router = useRouter();
+    const { account, gateway } = who;
+    const form = useVideoForm(who, initialSong, asDraftSong);
+    const { song, part, lookId, look, board } = form;
+    const [quoted, setQuoted] = useState<{ body: string; quote: VideoQuote } | null>(null);
+    const [quoting, setQuoting] = useState(false);
+    const [quoteError, setQuoteError] = useState<VideoError | null>(null);
+    const [refused, setRefused] = useState<{ body: string; at: 'look' | number } | null>(null);
+    const [touched, setTouched] = useState(false);
+    const asked = useRef(0);
+    // Replaced, not pushed: going back must not land on a form that was just bought.
+    const press = useVideoPress(who, id => { router.replace({ pathname: '/music/videos/[id]', params: { id } }); });
+
+    const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look, shots: board.shots }) : null;
+    // A quote belongs to exactly the form it was asked for.
+    const quote = quoted && quoted.body === body ? quoted.quote : null;
+    const fresh = refused && refused.body === body && !press.held ? refused : null;
+    const problem = (p: ReturnType<typeof textProblem>) => (p ? t(`app.music.video.problem.${p}`) : null);
+    const lookProblem = textProblem(look, LOOK_MAX);
+    const shotProblems = (board?.shots ?? []).map(shot => textProblem(shot, SHOT_MAX));
+    const complete = Boolean(body) && !lookProblem && shotProblems.every(p => !p);
+    const { clearError } = press;
+    useEffect(() => { asked.current += 1; setQuoting(false); setQuoteError(null); clearError(); }, [body, clearError]);
+
+    const askQuote = async () => {
+        if (press.isHeld() || !body) return;
+        const mine = (asked.current += 1);
+        setQuoting(true); setQuoteError(null); setQuoted(null); setRefused(null); press.clearError();
+        try {
+            const answer = await askVideoQuote(gateway, 'quote', body);
+            if (asked.current === mine) setQuoted({ body, quote: answer });
+        } catch (reason) {
+            if (asked.current !== mine) return;
+            const error = asVideoError(reason);
+            setQuoteError(error);
+            if (error.code === 'music_video_unavailable') noteVideosOff();
+            if (error.code === 'text_refused') setRefused({ body, at: error.body?.field === 'look' ? 'look' : Number(error.body?.ordinal) - 1 });
+        } finally { if (asked.current === mine) setQuoting(false); }
+    };
+    const now = form.draft();
+    return <View style={s.content}>
+        <VideoPending press={press} />
+        <Step n={1} title={t('app.music.video.step.song')}>
+            {form.ready ? <VideoSongStep who={who} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong}
+                onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}
+        </Step>
+        <Step n={2} title={t('app.music.video.step.look')} locked={!song}>
+            <View style={s.row} accessibilityLabel={t('app.music.video.step.look')}>
+                {LOOKS.map(id => <Chip key={id} selected={lookId === id && look === plainT(`app.music.video.look.${id}.text`)} label={t(`app.music.video.look.${id}.name`)} onPress={() => form.chooseLook(id)} />)}
+            </View>
+            <VideoTextField testID="video-look" label={t('app.music.video.look.label')} help={t('app.music.video.look.help')} value={look} max={LOOK_MAX} onChange={form.setLook} onBlur={() => setTouched(true)}
+                problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : touched || look ? problem(lookProblem) : null} />
+        </Step>
+        <Step n={3} title={t('app.music.video.step.storyboard')} locked={!song}>
+            <Text tone="secondary">{t('app.music.video.storyboard.help')}</Text>
+            {(board?.shots ?? []).map((text, i) => <VideoTextField key={i} testID={`video-shot-${i + 1}`} label={shotName(i + 1)} value={text} max={SHOT_MAX} onChange={value => form.editShot(i, value)}
+                problem={fresh?.at === i ? t('app.music.video.problem.refused') : problem(shotProblems[i])} />)}
+            <Button variant="secondary" disabled={!board?.edited.some(Boolean)} label={t('app.music.video.storyboard.reset')} onPress={form.resetBoard} />
+        </Step>
+        <Step n={4} title={t('app.music.video.step.receipt')} locked={!song}>
+            {!complete && song ? <Text tone="secondary">{t('app.music.video.receipt.incomplete')}</Text> : null}
+            <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={now ? press.bought(pressedWith(account, now)) ?? boughtWith(account, now) : null}
+                onQuote={() => void askQuote()} onPress={() => { if (quote) void form.markPressed(quote.quote_id).then(() => press.press(quote)); }} pressLabel={t('app.music.video.receipt.make')} />
+        </Step>
+    </View>;
+}

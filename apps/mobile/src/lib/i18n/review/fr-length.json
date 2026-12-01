@@ -8176,5 +8176,101 @@
     "english": "Edit prompt",
     "translation": "Modifier le prompt",
     "ratio": 1.64
+  },
+  {
+    "id": "app.music.video.home.emptyTitle",
+    "english": "No music videos yet",
+    "translation": "Aucun clip musical pour le moment",
+    "ratio": 1.74
+  },
+  {
+    "id": "app.music.video.home.older",
+    "english": "Show older",
+    "translation": "Afficher les plus anciens",
+    "ratio": 2.5
+  },
+  {
+    "id": "app.music.video.step.look",
+    "english": "Look",
+    "translation": "Style visuel",
+    "ratio": 3
+  },
+  {
+    "id": "app.music.video.song.search",
+    "english": "Search your songs",
+    "translation": "Rechercher dans vos chansons",
+    "ratio": 1.65
+  },
+  {
+    "id": "app.music.video.song.noMatch",
+    "english": "No song matches “{query}”.",
+    "translation": "Aucune chanson ne correspond à « {query} ».",
+    "ratio": 1.65
+  },
+  {
+    "id": "app.music.video.song.clear",
+    "english": "Show all songs",
+    "translation": "Afficher toutes les chansons",
+    "ratio": 2
+  },
+  {
+    "id": "app.music.video.song.use",
+    "english": "Use this song",
+    "translation": "Utiliser cette chanson",
+    "ratio": 1.69
+  },
+  {
+    "id": "app.music.video.look.cinematic.name",
+    "english": "Cinematic",
+    "translation": "Cinématographique",
+    "ratio": 1.89
+  },
+  {
+    "id": "app.music.video.look.anime.name",
+    "english": "Hand-drawn",
+    "translation": "Dessiné à la main",
+    "ratio": 1.7
+  },
+  {
+    "id": "app.music.video.receipt.buyCredits",
+    "english": "Get Credits",
+    "translation": "Obtenir des crédits",
+    "ratio": 1.73
+  },
+  {
+    "id": "app.music.video.shotState.running",
+    "english": "Being made",
+    "translation": "En cours de création",
+    "ratio": 2
+  },
+  {
+    "id": "app.music.video.detail.library",
+    "english": "Open Library",
+    "translation": "Ouvrir la Bibliothèque",
+    "ratio": 1.83
+  },
+  {
+    "id": "app.music.video.redo.title",
+    "english": "Redo",
+    "translation": "Refaire",
+    "ratio": 1.75
+  },
+  {
+    "id": "app.music.video.redo.look",
+    "english": "New look",
+    "translation": "Nouveau style visuel",
+    "ratio": 2.5
+  },
+  {
+    "id": "app.music.video.redo.makeJoin",
+    "english": "Join again",
+    "translation": "Assembler à nouveau",
+    "ratio": 1.9
+  },
+  {
+    "id": "app.music.video.err.mfa_required",
+    "english": "Enter your two-step code to continue.",
+    "translation": "Saisissez votre code de validation en deux étapes pour continuer.",
+    "ratio": 1.76
   }
 ]

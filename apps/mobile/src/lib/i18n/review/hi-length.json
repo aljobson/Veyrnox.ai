@@ -3040,5 +3040,65 @@
     "english": "Edit prompt",
     "translation": "प्रॉम्प्ट संपादित करें",
     "ratio": 2
+  },
+  {
+    "id": "app.music.video.loading",
+    "english": "Loading…",
+    "translation": "लोड हो रहा है…",
+    "ratio": 1.75
+  },
+  {
+    "id": "app.music.video.home.emptyTitle",
+    "english": "No music videos yet",
+    "translation": "अभी कोई म्यूज़िक वीडियो नहीं है",
+    "ratio": 1.63
+  },
+  {
+    "id": "app.music.video.song.use",
+    "english": "Use this song",
+    "translation": "यह गाना इस्तेमाल करें",
+    "ratio": 1.62
+  },
+  {
+    "id": "app.music.video.song.checking",
+    "english": "Checking…",
+    "translation": "जाँच हो रही है…",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.receipt.sending",
+    "english": "Sending…",
+    "translation": "भेजा जा रहा है…",
+    "ratio": 1.88
+  },
+  {
+    "id": "app.music.video.pending.checking",
+    "english": "Checking…",
+    "translation": "जाँच हो रही है…",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.phase.joining",
+    "english": "Joining",
+    "translation": "जोड़ा जा रहा है",
+    "ratio": 2.14
+  },
+  {
+    "id": "app.music.video.out.shotsRefunded",
+    "english": "Refunded: {shots}.",
+    "translation": "क्रेडिट वापस किए गए: {shots}।",
+    "ratio": 1.61
+  },
+  {
+    "id": "app.music.video.redo.title",
+    "english": "Redo",
+    "translation": "दोबारा बनाएँ",
+    "ratio": 3
+  },
+  {
+    "id": "app.music.video.redo.choose",
+    "english": "Shots to redo",
+    "translation": "दोबारा बनाने के लिए शॉट",
+    "ratio": 1.77
   }
 ]

@@ -13,6 +13,7 @@ import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicPlayer } from '../../../components/music/MusicPlayer';
 import { MusicSecondTake } from '../../../components/music/MusicSecondTake';
 import { MusicShares } from '../../../components/music/MusicShares';
+import { useVideosState } from '../../../lib/music/video/useVideosAvailable';
 import { getSong } from '../../../lib/music/client';
 import { probeMusic, type MusicProbe } from '../../../lib/music/probe';
 import { changeLifecycle, findLifecycle, routeRevision, type LifecycleState } from '../../../lib/music/lifecycle';
@@ -27,6 +28,8 @@ export default function SongDetail() {
     const { id, revision } = useLocalSearchParams<{ id: string; revision?: string }>();
     const { api } = useAuth(); const s = useThemedStyles(sheets); const router = useRouter();
     const queue = usePersistentAudioQueue();
+    // Read here for the song's actions.
+    useVideosState();
     const [result, setResult] = useState<MusicProbe<MusicSongDetail> | null>(null);
     const [previous, setPrevious] = useState<MusicSongDetail | null>(null);
     const [lifecycle, setLifecycle] = useState<LifecycleState | null>(() => routeRevision(revision));

@@ -5260,5 +5260,41 @@
     "english": "Restyle",
     "translation": "Mudar estilo",
     "ratio": 1.71
+  },
+  {
+    "id": "app.music.video.retry",
+    "english": "Try again",
+    "translation": "Tentar novamente",
+    "ratio": 1.78
+  },
+  {
+    "id": "app.music.video.home.older",
+    "english": "Show older",
+    "translation": "Mostrar mais antigos",
+    "ratio": 2
+  },
+  {
+    "id": "app.music.video.song.clear",
+    "english": "Show all songs",
+    "translation": "Mostrar todas as músicas",
+    "ratio": 1.71
+  },
+  {
+    "id": "app.music.video.look.cinematic.name",
+    "english": "Cinematic",
+    "translation": "Cinematográfico",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.redo.title",
+    "english": "Redo",
+    "translation": "Refazer",
+    "ratio": 1.75
+  },
+  {
+    "id": "app.music.video.err.mfa_required",
+    "english": "Enter your two-step code to continue.",
+    "translation": "Digite seu código de verificação em duas etapas para continuar.",
+    "ratio": 1.7
   }
 ]

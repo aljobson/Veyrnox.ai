@@ -5392,5 +5392,59 @@
     "english": "Restyle",
     "translation": "Cambiar estilo",
     "ratio": 2
+  },
+  {
+    "id": "app.music.video.home.older",
+    "english": "Show older",
+    "translation": "Mostrar anteriores",
+    "ratio": 1.8
+  },
+  {
+    "id": "app.music.video.step.look",
+    "english": "Look",
+    "translation": "Estilo visual",
+    "ratio": 3.25
+  },
+  {
+    "id": "app.music.video.song.clear",
+    "english": "Show all songs",
+    "translation": "Mostrar todas las canciones",
+    "ratio": 1.93
+  },
+  {
+    "id": "app.music.video.part.play",
+    "english": "Play this part",
+    "translation": "Reproducir este fragmento",
+    "ratio": 1.79
+  },
+  {
+    "id": "app.music.video.look.cinematic.name",
+    "english": "Cinematic",
+    "translation": "Cinematográfico",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.look.nature.name",
+    "english": "Nature",
+    "translation": "Naturaleza",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.redo.title",
+    "english": "Redo",
+    "translation": "Rehacer",
+    "ratio": 1.75
+  },
+  {
+    "id": "app.music.video.redo.look",
+    "english": "New look",
+    "translation": "Nuevo estilo visual",
+    "ratio": 2.38
+  },
+  {
+    "id": "app.music.video.err.mfa_required",
+    "english": "Enter your two-step code to continue.",
+    "translation": "Introduce tu código de verificación en dos pasos para continuar.",
+    "ratio": 1.73
   }
 ]

@@ -38,7 +38,9 @@ export interface Filters {
 
 export function filterJobs(jobs: readonly Job[], f: Filters, kinds: ReadonlyMap<string, Kind>): Job[] {
     return jobs.filter(
-        (j) => (f.state === 'all' || j.state === (f.state as JobState)) && (f.kind === 'all' || kinds.get(j.model_id) === f.kind) && (f.kind !== 'video' || !f.shape || f.shape === 'all' || shapeOrientation(j) === f.shape) && (!f.favourites || f.favourites.includes(j.job_id)),
+        (j) => (f.state === 'all' || (j.state === (f.state as JobState)
+            // A video's card that only a shot stands for: one finished or failed shot is not the video's state.
+            && !(j.member_ids && j.music_video?.part === 'shot' && (j.state === 'succeeded' || j.state === 'failed')))) && (f.kind === 'all' || (j.music_video ? 'video' : kinds.get(j.model_id)) === f.kind) && (f.kind !== 'video' || !f.shape || f.shape === 'all' || shapeOrientation(j) === f.shape) && (!f.favourites || (j.member_ids ?? [j.job_id]).some(id => f.favourites!.includes(id))),
     );
 }
 

@@ -9183,4 +9183,15 @@ export default {
   "tryCreate.useNew": "Utiliser le nouveau",
   "tryCreate.draftUnreadableTitle": "Impossible de vérifier votre brouillon enregistré",
   "tryCreate.draftUnreadableBody": "Rien n’a été modifié. Votre nouveau texte reste sur ce téléphone pendant 24 heures à partir de son enregistrement. Nous vérifierons à la prochaine ouverture de l’app.",
+  "musicVideo.storageBlocked": "Ce téléphone ne nous permet pas d’enregistrer votre validation : elle n’a pas été envoyée. Déverrouillez le téléphone ou redémarrez l’app, puis réessayez.",
+  "musicVideo.sessionEnded": "Votre session a pris fin. Reconnectez-vous pour continuer.",
+  "musicVideo.settledElsewhere": "Cette validation a été réglée sur un autre écran. Regardez dans vos clips musicaux.",
+  "musicVideo.characters": "{count} caractères sur {max}",
+  "musicVideo.off": "Les clips musicaux ne sont pas disponibles pour le moment. Ceux que vous avez faits restent ici.",
+  "musicVideo.joinUnsure": "Ce travail ne s’est pas terminé. Nous n’avons pas pu vérifier ce qui a été remboursé. Ouvrez vos clips musicaux et vos exports, ou vérifiez à nouveau.",
+  "app.music.video.credits.many": "{count} crédits",
+  "musicVideo.unreadable": "Les achats enregistrés sur ce téléphone sont illisibles pour le moment : rien ne peut être acheté. Déverrouillez le téléphone ou redémarrez l’app, puis réessayez.",
+  "musicVideo.leave": "Vous pouvez quitter cet écran. Le travail continue et vous le retrouverez dans la Bibliothèque.",
+  "musicVideo.less": "{name} : moins",
+  "musicVideo.more": "{name} : plus"
 } as const;
