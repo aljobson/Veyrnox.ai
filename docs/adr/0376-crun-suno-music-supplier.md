@@ -56,4 +56,4 @@ Status: prepared. Nothing is applied or listed by this text.
 - **Failure:** migration 0652 unlists the offer and leaves routes alone so running jobs still settle. A route outage can be stopped sooner through the Crun account circuit, which also pauses every other Crun feature.
 - **Risk accepted:** every subscriber can use Custom song during the test. A stalled accepted Crun task is never refunded automatically and may need an operator.
 
-**Before applying.** The fallback model list and the landing film still show this offer at 3 credits. A test keeps the two equal and the film is a rendered file, so both change together with a re-render, separately from this migration. Listing at 18 while the film says 3 advertises a wrong price.
+**Preconditions met (2026-12-01).** The fallback model list and the landing film show 18 credits (PR 2851, live), and migration 0650 is applied, so 0651 is the next number.
