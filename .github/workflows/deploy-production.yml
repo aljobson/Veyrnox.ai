@@ -169,6 +169,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Reads only: a 5xx from GitHub is retried here.
+          . scripts/gh-retry.sh
           retained=false
           retained_bytes=0
           max_retained_bytes=2147483648

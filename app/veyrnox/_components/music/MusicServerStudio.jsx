@@ -875,11 +875,11 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
           <div className="mb-4"><p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">{mode === 'simple' ? 'Your track' : 'Revision-safe writing'}</p><h2 id="results-title" className="mt-1 font-vx text-2xl font-black">{mode === 'simple' ? 'Current creation' : 'Lyrics workspace'}</h2></div>
           {mode === 'custom' && !generations.length ? (
             <div className="rounded-2xl border border-dashed border-vx-border p-8 sm:p-12">
-              <p className="font-vx text-2xl font-black">{customReady ? 'Your saved lyrics can become a private track.' : 'Draft first. Generate only when verified.'}</p>
-              <p className="mt-3 max-w-xl text-vx-fg-muted">{customReady ? 'The selected paid model accepts exact saved lyrics and style direction. Nothing is quoted or spent until the ownership attestation and separate confirmation.' : 'This workspace keeps original lyrics, style direction and title with optimistic revisions. Choose a Custom-ready catalog model before any quote or spend.'}</p>
+              <p className="font-vx text-2xl font-black">{customReady ? 'Your draft can become a private track.' : 'Draft first. Generate only when verified.'}</p>
+              <p className="mt-3 max-w-xl text-vx-fg-muted">{customReady ? 'The selected paid model uses your saved style and, unless the track is instrumental, your lyrics. Lyrics need your ownership declaration. Nothing is spent until you review the price and confirm.' : 'This workspace keeps original lyrics, style direction and title with optimistic revisions. Choose a Custom-ready catalog model before any quote or spend.'}</p>
               <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">
                 <div className="rounded-2xl bg-vx-panel p-4"><dt className="text-vx-fg-muted">Current revision</dt><dd className="mt-1 font-vx-mono font-bold">{custom.draft.revision}</dd></div>
-                <div className="rounded-2xl bg-vx-panel p-4"><dt className="text-vx-fg-muted">Generation</dt><dd className="mt-1 font-bold">{customReady ? 'Quote available after attestation' : 'Catalog incompatible'}</dd></div>
+                <div className="rounded-2xl bg-vx-panel p-4"><dt className="text-vx-fg-muted">Generation</dt><dd className="mt-1 font-bold">{customReady ? 'Ready for price review' : 'Catalog incompatible'}</dd></div>
               </dl>
             </div>
           ) : !generations.length ? (
