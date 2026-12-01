@@ -15,7 +15,7 @@ const submitBody = { quote_id: A, idempotency_key: 'press-00000001' };
 const quoted = { ok: true, quote_id: C, shots: 2, shot_credits: 5, join_credits: 10, total_credits: 20, lines: [], balance: 50, affordable: true, expires_at: 'x' };
 const submitted = { ok: true, idempotent: false, request_id: B, shot_job_ids: [A, C], join_job_id: C, total_credits: 20, balance_after: 30 };
 const kept = { ok: true, look: 'kept look', shots: ['kept one', 'kept two'] };
-const video = { id: B, idempotency_key: 'press-00000001', status: 'failed', aspect: '9:16', length_seconds: 15, redo_of: null, created_at: 't',
+const video = { id: B, idempotency_key: 'press-00000001', status: 'failed', aspect: '9:16', length_seconds: 15, song_title: 'Salt', redo_of: null, created_at: 't',
     prompt: 'private', r2_key: 'music/secret',
     shots: [{ ordinal: 1, job_id: A, state: 'REFUNDED', error_code: 'PROVIDER weird', credits: 5, refunded: true, reused: false, prompt: 'private' },
         { ordinal: 2, job_id: C, state: 'STORED', error_code: null, credits: 0, refunded: false, reused: true }],
@@ -283,7 +283,7 @@ test('submit: one RPC with the body key; a malformed acceptance is never a refus
     }
 });
 test('list and detail pass ids and ledger facts only', async () => {
-    const expected = { id: B, idempotency_key: 'press-00000001', status: 'failed', aspect: '9:16', length_seconds: 15, redo_of: null, created_at: 't',
+    const expected = { id: B, idempotency_key: 'press-00000001', status: 'failed', aspect: '9:16', length_seconds: 15, song_title: 'Salt', redo_of: null, created_at: 't',
         shots: [{ ordinal: 1, job_id: A, state: 'failed', error_code: 'provider_error', credits: 5, refunded: true, reused: false },
             { ordinal: 2, job_id: C, state: 'succeeded', error_code: null, credits: 0, refunded: false, reused: true }],
         join: { job_id: C, state: 'failed', refunded: true }, receipt: [{ kind: 'shot', ordinal: 1, type: 'debit', credits: 5, created_at: 't' }],

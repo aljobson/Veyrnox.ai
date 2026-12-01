@@ -10,11 +10,15 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { BrandName } from '../BrandName';
 import { MusicPlayerProvider } from './MusicMiniPlayer';
 
+// The server page takes it from here: a client file it names itself is written into 135 route manifests (38 KiB).
+export { MusicVideoLoader } from './video/MusicVideoLoader';
+
 const LINKS = [
   { href: '/app/music/create', label: 'Create', key: 'create' },
   { href: '/app/music/discover', label: 'Discover', key: 'discover', discover: true },
   { href: '/app/music/instruments', label: 'Instruments', key: 'instruments', discover: true },
   { href: '/app/music/library', label: 'Music Library', key: 'library' },
+  { href: '/app/music/videos', label: 'Music video', key: 'videos', videos: true },
   { href: '/app/music/playlists', label: 'Playlists', key: 'playlists' },
   { href: '/app/music/albums', label: 'Albums', key: 'albums' },
   { href: '/app/music/beats', label: 'Beats', key: 'beats', beats: true },
@@ -36,7 +40,7 @@ const subscribePreview = (onChange) => {
   };
 };
 
-export function MusicPreviewShell({ children, initialEnabled = false, serverMode = false, libraryMode = false, playlistsMode = false, albumsMode = false, studioMode = false, beatsMode = false, labsMode = false }) {
+export function MusicPreviewShell({ children, initialEnabled = false, serverMode = false, libraryMode = false, playlistsMode = false, albumsMode = false, studioMode = false, beatsMode = false, labsMode = false, videosMode = false }) {
   const pathname = usePathname().replace(/^\/veyrnox/, '');
   const { t } = useI18n();
   const shell = (key) => t(`app.music.beat.shell.${key}`);
@@ -59,7 +63,10 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
     <MusicPlayerProvider>
     <div className="min-h-screen bg-vx-base text-vx-fg">
       <AppNav active="music" readAccount={false} />
-      {!(serverMode || enabled) ? (
+      {!(serverMode || enabled) && /^\/app\/music\/videos\/[0-9a-f-]{36}$/i.test(pathname) ? (
+        // A music video was paid for: its page stays reachable whatever is switched off.
+        <Main>{children}</Main>
+      ) : !(serverMode || enabled) ? (
         <Main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
           <section className="rounded-2xl border border-vx-border bg-vx-panel p-8 shadow-2xl">
             <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Development preview</p>
@@ -89,6 +96,7 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
               <nav aria-label={shell('nav')} className="flex max-w-full overflow-x-auto rounded-full border border-vx-border bg-vx-base p-1 text-sm font-bold">
                 {LINKS.filter((link) => {
                   if (link.beats) return beatsMode && !studioMode;
+                  if (link.videos) return videosMode;
                   if (link.labs) return labsMode;
                   if (link.studio) return studioMode;
                   if (link.discover) return true;
@@ -104,7 +112,7 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
                   const NavigationLink = (link.beats || link.studio) && !pathname.startsWith('/app/music/beats') ? 'a' : Link;
                   return (
                     <NavigationLink key={link.href} href={link.href} aria-current={active ? 'page' : undefined} className={`vx-press inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-4 py-2 ${active ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-body hover:text-vx-fg'}`}>
-                      {shell(link.key)}
+                      {link.videos ? t('app.music.video.title') : shell(link.key)}
                     </NavigationLink>
                   );
                 })}
