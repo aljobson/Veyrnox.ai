@@ -7,6 +7,7 @@ import { createAssetLinks, type AssetLink } from '../lib/libraryMedia';
 import { mediaApi } from '../lib/media';
 import { posterFor } from '../lib/videoPoster';
 import { colors } from '../theme';
+import { SongTape } from './library/MediaTape';
 
 export type AssetLinks = ReturnType<typeof createAssetLinks>;
 
@@ -25,9 +26,9 @@ interface Props {
 }
 
 const is = (mime: string | undefined, prefix: string): boolean => typeof mime === 'string' && mime.startsWith(prefix);
-const GLYPH = { video: '▶', audio: '♫', image: '▧' } as const;
+const GLYPH = { video: '▶', image: '▧' } as const;
 
-// The picture of one of the person's creations: the image itself, a frame from a video, or a note for audio.
+// The picture of one of the person's creations: the image itself, a frame from a video, or a cassette for audio.
 // Resolved only when the row is on screen, so a long list does not fetch every file.
 export function JobThumb({ links, jobId, size = 56, posterTimeSeconds }: Props) {
     const [link, setLink] = useState<AssetLink | undefined>(() => links.peek(jobId));
@@ -57,7 +58,8 @@ export function JobThumb({ links, jobId, size = 56, posterTimeSeconds }: Props) 
             {is(file?.mime, 'image/') ? <Image source={{ uri: file?.url }} cachePolicy="memory" contentFit="cover" style={styles.fill} />
                 : is(file?.mime, 'video/') && poster ? <Image source={poster} cachePolicy="memory" contentFit="cover" style={styles.fill} />
                 : !link || (is(file?.mime, 'video/') && !poster && !posterTried) ? <ActivityIndicator testID="job-thumb-loading" color={colors.muted} />
-                : <Text style={styles.glyph}>{is(file?.mime, 'audio/') ? GLYPH.audio : is(file?.mime, 'video/') ? GLYPH.video : GLYPH.image}</Text>}
+                : is(file?.mime, 'audio/') ? <SongTape id={jobId} />
+                : <Text style={styles.glyph}>{is(file?.mime, 'video/') ? GLYPH.video : GLYPH.image}</Text>}
             {is(file?.mime, 'video/') ? <View style={styles.play}><Text style={styles.playText}>▶</Text></View> : null}
         </View>
     );
