@@ -120,7 +120,7 @@ async function signingKey(secret, dateStamp) {
  * PUT an object to R2. Body must be a Uint8Array / ArrayBuffer / Blob.
  * Returns { ok, status, r2Key, size } or { ok:false, error }.
  */
-export async function putObject(key, body, contentType, cfg, { onlyIfAbsent = false } = {}) {
+export async function putObject(key, body, contentType, cfg, { onlyIfAbsent = false, fixedErrorCodes = false, signal } = {}) {
     if (!isConfigured(cfg)) {
         return { ok: false, error: 'R2 not configured' };
     }
@@ -157,7 +157,7 @@ export async function putObject(key, body, contentType, cfg, { onlyIfAbsent = fa
     let res;
     try {
         res = await fetchDeadline(`https://${host}${canonicalUri}`, {
-            method: 'PUT',
+            method: 'PUT', ...(signal ? { signal } : {}),
             headers: {
                 'content-type': contentType,
                 host,
@@ -169,11 +169,13 @@ export async function putObject(key, body, contentType, cfg, { onlyIfAbsent = fa
             body: bodyBytes,
         }, S3_TIMEOUT_MS);
     } catch (err) {
+        if (fixedErrorCodes) { console.error('audio_put_transport_failed'); return { ok: false, error: 'audio_put_transport_failed' }; }
         console.error('R2 PUT failed:', err && err.name);
         return { ok: false, error: `R2 PUT transport: ${err && err.name}` };
     }
     if (onlyIfAbsent && res.status === 412) return { ok: false, status: 412 };
     if (!res.ok) {
+        if (fixedErrorCodes) { console.error('audio_put_failed'); return { ok: false, error: 'audio_put_failed' }; }
         const text = await res.text().catch(() => '');
         console.error('R2 PUT non-ok:', res.status, text.slice(0, 200));
         return { ok: false, error: `R2 PUT ${res.status}: ${text.slice(0, 200)}` };
