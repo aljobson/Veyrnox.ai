@@ -97,6 +97,10 @@ await c.query('BEGIN');
 try {
     // 1. The whole of it goes in one call.
     const m = await musician();
+    // A stored second supplier take (0645) is a file too.
+    const take = `crun/task/${'a'.repeat(16)}-take2.audio`;
+    await c.query(`INSERT INTO public.music_supplier_tracks (job_id, ordinal, user_id, take_r2_key, take_upload_deadline)
+        VALUES ($1, 2, $2, $3, now())`, [m.track.job, m.u.userId, take]);
     await c.query(`INSERT INTO public.fal_dispatch (job_id, endpoint, payload) VALUES ($1, 'fal-ai/test', '{"prompt":"private"}')`, [m.track.job]);
     const pending = `music-sources/${randomUUID()}/${randomUUID()}.mp3`;
     await c.query(`INSERT INTO public.music_source_assets (id, user_id, rights_attestation_id, r2_key, filename, mime_type, size_bytes, idempotency_key, put_expires_at)
@@ -116,6 +120,9 @@ try {
 
     assert.deepEqual(await val('SELECT payload FROM public.fal_dispatch WHERE job_id = $1', [m.track.job]), {});
     assert.equal(await val(`SELECT not_before > now() + interval '19 minutes' FROM public.asset_reap_queue WHERE r2_key = $1`, [pending]), true);
+
+    assert.equal(await count('music_supplier_tracks', 'user_id', m.u.userId), 0);
+    assert.equal(await count('asset_reap_queue', 'r2_key', take), 1, 'second take queued');
 
     // Nothing public still resolves.
     for (const [fn, arg] of [['music_resolve_publication', m.slug], ['music_resolve_publication_asset', m.slug],

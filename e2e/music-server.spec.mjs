@@ -121,6 +121,17 @@ async function routeMusic(target, handler) {
     : handler(route)));
 }
 
+// The Library also reads collaboration. Answer that one read as "no profile yet" and leave every other
+// Music request to the case. F13-H1 mocks the read itself.
+async function routeLibrary(target, handler) {
+  return target.route('**/api/v1/music/**', (route) => {
+    const request = route.request();
+    return request.method() === 'GET' && new URL(request.url()).pathname === '/api/v1/music/collaboration'
+      ? route.fulfill({ json: { profile: null, invitations: [], workspaces: [] } })
+      : handler(route);
+  });
+}
+
 const oneTrack = (jobId, state = 'queued', extra = {}) => [{ ordinal: 1, label: 'Track', job_id: jobId, state, ...extra }];
 
 async function expectQuotedTrack(page, credits) {
@@ -260,11 +271,12 @@ test('F01-H2 phone onboarding requests and verifies one SMS code into the shared
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?auth=sign_up');
-  const storageNotice = page.getByRole('region', { name: 'Browser storage notice' });
-  await storageNotice.waitFor({ state: 'visible' });
-  await storageNotice.locator('[data-storage-dismiss]').click();
-  await expect(storageNotice).toBeHidden();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  // The notice is fixed over the dialog's buttons on a phone, so it steps aside while the dialog is open.
+  const storageNotice = page.locator('[data-storage-notice]');
+  await expect(storageNotice).toBeAttached();
+  await expect(storageNotice).toBeHidden();
   await dialog.getByRole('button', { name: 'Use phone instead' }).click();
   await expect(dialog.getByText('Continue with phone')).toBeVisible();
   await dialog.getByLabel('Mobile number').fill('+44 (7700) 900123');
@@ -275,6 +287,9 @@ test('F01-H2 phone onboarding requests and verifies one SMS code into the shared
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
   await dialog.getByRole('button', { name: 'Verify and continue' }).click();
   await expect(dialog).toBeHidden();
+  await expect(storageNotice).toBeVisible();
+  await storageNotice.locator('[data-storage-dismiss]').click();
+  await expect(storageNotice).toHaveCount(0);
 
   expect(authBodies).toEqual([
     { path: '/otp', body: { phone: '+447700900123', create_user: true } },
@@ -978,7 +993,7 @@ test('F03-H5 lyric co-writing saves first and opens an unsent priced Chat draft'
   let serverDraft = {
     id: null, model_id: 'ace-step', lyrics: '', styles: '', title: '', revision: 0, updated_at: null,
   };
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1039,7 +1054,7 @@ test('F03-H6 a delimited Chat reply returns for explicit revision-safe lyric rev
     id: 'e9ed2d0d-8276-4fbb-9c4f-39f401a3158f', model_id: 'ace-step',
     lyrics: '[Verse]\nHarbour lights hold still', styles: '', title: '', revision: 7, updated_at: new Date().toISOString(),
   };
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1103,7 +1118,7 @@ test('F03-H7 private Lyricist profiles require owned examples, delete cleanly an
   const prefix = 'Veyrnox Music lyricist profile v1.';
   let profiles = [{ id: LYRICIST_OLD, name: 'Lyricist · Archive', instructions: `${prefix}\nOld private example`, model_id: null, thinking: false, web: false }];
   const serverDraft = { id: 'e9ed2d0d-8276-4fbb-9c4f-39f401a3158f', model_id: 'ace-step', lyrics: '[Verse]\nHarbour light', styles: '', title: '', revision: 3, updated_at: new Date().toISOString() };
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request(); const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
     if (path.endsWith('/music/drafts/custom') && request.method() === 'GET') return route.fulfill({ json: { draft: serverDraft } });
@@ -1168,7 +1183,7 @@ test('F03-H8 selected lyric lines return from Chat and replace only the captured
     id: 'e9ed2d0d-8276-4fbb-9c4f-39f401a3158f', model_id: 'ace-step',
     lyrics: originalLyrics, styles: '', title: '', revision: 9, updated_at: new Date().toISOString(),
   };
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request(); const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
     if (path.endsWith('/music/drafts/custom') && request.method() === 'GET') return route.fulfill({ json: { draft: serverDraft } });
@@ -1448,7 +1463,7 @@ test('F04-H1 Music Sounds requests a provider-backed seamless loop without inven
   await installMockSession(page);
   let generation = null;
   await page.route('**/api/catalog', (route) => route.fulfill({ json: { models: [{
-    id: 'elevenlabs-sfx-v2', name: 'ElevenLabs Sound Effects', modality: 'text-to-audio', credits: 2, gated: false,
+    id: 'suno-sounds', name: 'Suno Sound Effects', modality: 'text-to-audio', credits: 2, gated: false,
     durations: [5], capabilities: { kind: 'audio', lengths: [5], inputs: { prompt: { type: 'string', max: 10_000 }, loop: { type: 'bool' } }, media: {} },
   }, {
     id: 'mmaudio-v2', name: 'MMAudio v2', modality: 'text-to-audio', credits: 1, gated: false,
@@ -1457,6 +1472,10 @@ test('F04-H1 Music Sounds requests a provider-backed seamless loop without inven
   await page.route('**/api/v1/balance', (route) => route.fulfill({ json: { balance: 23 } }));
   await page.route('**/api/v1/account', (route) => route.fulfill({ json: { balance: 23, asset_count: 0, email: 'sound@example.com' } }));
   await page.route('**/api/v1/free-allowance', (route) => route.fulfill({ json: { enabled: false, left: {} } }));
+  // Create also reads these. Unmocked, the dev server's 401 signs the page out; both switches are off here.
+  await page.route(/\/api\/v1\/(first-goal|library-sync)$/, (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ status: 404, json: { error: 'not_found' } })
+    : route.abort('failed')));
   await page.route('**/api/v1/generations', async (route) => {
     generation = route.request().postDataJSON();
     return route.fulfill({ status: 402, json: { error: 'insufficient_balance' } });
@@ -1464,17 +1483,17 @@ test('F04-H1 Music Sounds requests a provider-backed seamless loop without inven
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/music/sounds');
   await expect(page.getByRole('heading', { name: 'Create a sound or seamless loop.' })).toBeVisible();
-  const eleven = page.getByRole('link', { name: 'Open sound and loop generator' });
-  await expect(eleven).toHaveAttribute('href', '/app/create?model=elevenlabs-sfx-v2');
-  await expect(page.getByRole('link', { name: 'Open soundscape generator' })).toHaveAttribute('href', '/app/create?model=mmaudio-v2');
-  await expect(page.getByRole('heading', { name: 'Looping is available on ElevenLabs Sound Effects.' })).toBeVisible();
+  const suno = page.getByRole('link', { name: 'Open sound and loop generator' });
+  await expect(suno).toHaveAttribute('href', '/app/create?model=suno-sounds');
+  await expect(page.locator('a[href*="elevenlabs-sfx-v2"], a[href*="mmaudio-v2"]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Looping is available on Suno Sound Effects.' })).toBeVisible();
   await expect(page.getByText(/BPM and musical key are prompt directions/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
-  await eleven.click();
-  await expect(page).toHaveURL(/model=elevenlabs-sfx-v2/);
+  await suno.click();
+  await expect(page).toHaveURL(/model=suno-sounds/);
   const modelPicker = page.getByRole('combobox', { name: 'Generation model' });
-  await expect(modelPicker).toHaveValue('elevenlabs-sfx-v2');
+  await expect(modelPicker).toHaveValue('suno-sounds');
   await page.getByText('SETTINGS', { exact: true }).click();
   const loop = page.getByRole('checkbox', { name: /Seamless loop/ });
   await expect(loop).toBeVisible();
@@ -1483,7 +1502,7 @@ test('F04-H1 Music Sounds requests a provider-backed seamless loop without inven
   page.expectedConsoleText.add('Failed to load resource: the server responded with a status of 402 (Payment Required)');
   await page.getByRole('button', { name: 'Generate for 2 credits' }).click();
   await expect.poll(() => generation).not.toBeNull();
-  expect(generation.model_id).toBe('elevenlabs-sfx-v2');
+  expect(generation.model_id).toBe('suno-sounds');
   expect(generation.inputs).toEqual({ prompt: 'Soft rain on a canvas awning at night', loop: true });
   await expect(page.getByText(/Not enough credits for this generation/)).toBeVisible();
 
@@ -1504,7 +1523,7 @@ test('F05-H1 owned audio is rights-bound, verified privately and cannot reach an
     expect(route.request().headers()['content-type']).toBe('audio/mpeg');
     return route.fulfill({ status: 200, body: '' });
   });
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1601,7 +1620,7 @@ test('F05-H2 microphone permission starts only on intent and prepares a real WAV
     Object.defineProperty(window, 'MediaRecorder', { configurable: true, value: FakeMediaRecorder });
     Object.defineProperty(window, 'AudioContext', { configurable: true, value: FakeAudioContext });
   });
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1637,7 +1656,7 @@ test('F05-E1 ambiguous completion reuses one reservation and converges without o
     uploadPuts += 1;
     return route.fulfill({ status: uploadPuts === 1 ? 200 : 412, body: '' });
   });
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeMusic(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
@@ -1859,9 +1878,17 @@ test('F13-H1/F14-H1 owners invite by handle and collaborators accept in-app', as
     }
     return route.abort('failed');
   });
+  // The shared song's player asks for a signed address. Unmocked, the dev server's 401 signs the page out.
+  await page.route('**/api/v1/jobs/faed2d0d-8276-4fbb-9c4f-39f401a31580/asset', (route) => (route.request().method() === 'GET'
+    ? route.fulfill({ json: { url: 'data:audio/mpeg;base64,SUQz' } })
+    : route.abort('failed')));
   await page.setViewportSize({ width: 390, height: 844 });
+  // The old address redirects while streaming (a loading boundary is above it), so Next sends both a meta refresh
+  // and a client redirect. Whichever Library load starts second aborts the first; the address below still has to
+  // arrive, and on a cold dev server that takes longer than the default wait.
+  page.expectedRequestFailures.add('http://127.0.0.1:4402/app/music/library');
   await page.goto('/app/music/workspaces');
-  await expect(page).toHaveURL(/\/app\/music\/library$/);
+  await expect(page).toHaveURL(/\/app\/music\/library$/, { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'Workspace members' })).toBeVisible();
   await page.getByLabel('Invite handle to Film Cues').fill('guest_one');
   await page.getByRole('button', { name: 'Invite', exact: true }).click();
@@ -1891,7 +1918,7 @@ test('F12-E2 a stale atomic move preserves selection and moves no partial subset
     { id: songB, title: 'Tab-safe B', visibility: 'private', workspace_id: defaultId, workspace_name: 'My Workspace', revision: 1, status: 'ready', audio_url: null, created_at: '2026-11-10T11:00:00Z' },
   ];
   let moveCalls = 0;
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeLibrary(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.endsWith('/music/workspaces') && request.method() === 'GET') return route.fulfill({ json: { workspaces } });
@@ -1919,7 +1946,7 @@ test('F12-E3 a lost workspace-create acknowledgement retries the same key', asyn
   const filmId = 'b6ed2d0d-8276-4fbb-9c4f-39f401a3158c';
   const bodies = [];
   const workspaces = [{ id: defaultId, name: 'My Workspace', is_default: true, revision: 0, song_count: 0 }];
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeLibrary(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.endsWith('/music/workspaces') && request.method() === 'GET') return route.fulfill({ json: { workspaces } });
@@ -1962,7 +1989,7 @@ test('F12-E4 a lost atomic-move acknowledgement retries one durable move key', a
   ];
   const songs = [{ id: songId, title: 'Retry-safe move', visibility: 'private', workspace_id: defaultId, workspace_name: 'My Workspace', revision: 0, status: 'ready', audio_url: null, created_at: '2026-11-10T12:00:00Z' }];
   const bodies = [];
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeLibrary(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.endsWith('/music/workspaces') && request.method() === 'GET') return route.fulfill({ json: { workspaces } });
@@ -1998,7 +2025,7 @@ test('F12-E5 rapid workspace submission is synchronously deduplicated', async ({
   const filmId = 'b6ed2d0d-8276-4fbb-9c4f-39f401a3158c';
   const workspaces = [{ id: defaultId, name: 'My Workspace', is_default: true, revision: 0, song_count: 0 }];
   let creates = 0;
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeLibrary(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.endsWith('/music/workspaces') && request.method() === 'GET') return route.fulfill({ json: { workspaces } });
@@ -2037,7 +2064,7 @@ test('F12-N2 duplicate names and disappeared records fail closed without local m
     { id: filmId, name: 'Film Cues', is_default: false, revision: 0, song_count: 0 },
   ];
   const songs = [{ id: songId, title: 'Owner-only song', visibility: 'private', workspace_id: defaultId, workspace_name: 'My Workspace', revision: 0, status: 'ready', audio_url: null, created_at: '2026-11-10T12:00:00Z' }];
-  await page.route('**/api/v1/music/**', async (route) => {
+  await routeLibrary(page, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path.endsWith('/music/workspaces') && request.method() === 'GET') return route.fulfill({ json: { workspaces } });
@@ -2281,11 +2308,17 @@ test('F16-H3 publication creates a reversible profile listing with honest rights
       return route.fulfill({ status: 201, json: { publication: { slug, status: 'published', handle: 'night_signal', display_name: 'Night Signal', allow_comments: false, allow_remixes: true, commercial_status: 'plan_eligible_terms_apply', url: `/music/tracks/${slug}`, profile_url: '/music/creators/night_signal' } } });
     }
     if (path.endsWith(`/music/songs/${songId}/publication`) && request.method() === 'DELETE') { published = false; return route.fulfill({ json: { ok: true } }); }
-    if (path.endsWith(`/music/public/${slug}/asset`) && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'audio/mpeg', body: Buffer.from('ID3') });
-    if (path.endsWith(`/music/public/${slug}`) && request.method() === 'GET') return published
+    if (path.endsWith('/music/explore/creators/night_signal') && request.method() === 'GET') return route.fulfill({ json: { profile: { handle: 'night_signal', display_name: 'Night Signal' }, tracks: published ? [{ slug, title: 'Rights in daylight', published_at: '2026-11-10T12:00:00Z', commercial_status: 'plan_eligible_terms_apply' }] : [] } });
+    return route.abort('failed');
+  });
+
+  // The public track reads are outside the signed-in gateway.
+  await page.route('**/api/music/public/**', async (route) => {
+    const request = route.request(); const path = new URL(request.url()).pathname;
+    if (path === `/api/music/public/${slug}/asset` && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'audio/mpeg', body: Buffer.from('ID3') });
+    if (path === `/api/music/public/${slug}` && request.method() === 'GET') return published
       ? route.fulfill({ json: { track: { title: 'Rights in daylight', version_number: 1, published_at: '2026-11-10T12:00:00Z', allow_comments: false, allow_remixes: true, commercial_status: 'plan_eligible_terms_apply', handle: 'night_signal', display_name: 'Night Signal', audio_url: `/api/music/public/${slug}/asset` } } })
       : route.fulfill({ status: 404, json: { error: 'not_found' } });
-    if (path.endsWith('/music/profiles/night_signal') && request.method() === 'GET') return route.fulfill({ json: { profile: { handle: 'night_signal', display_name: 'Night Signal' }, tracks: published ? [{ slug, title: 'Rights in daylight', published_at: '2026-11-10T12:00:00Z', commercial_status: 'plan_eligible_terms_apply' }] : [] } });
     return route.abort('failed');
   });
 

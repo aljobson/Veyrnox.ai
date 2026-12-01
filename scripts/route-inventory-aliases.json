@@ -10,5 +10,14 @@
     { "path": "/api/v1/music/voices/:id", "methods": ["DELETE"], "gate": "v1" },
     { "path": "/api/v1/music/voices/:id/challenge", "methods": ["POST"], "gate": "v1" },
     { "path": "/api/v1/music/voices/:id/verify", "methods": ["POST"], "gate": "v1" }
+  ],
+  "/api/v1/music/videos/:videoPath*": [
+    { "path": "/api/v1/music/videos", "methods": ["GET"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/song", "methods": ["GET"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/quote", "methods": ["POST"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/redo-quote", "methods": ["POST"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/submit", "methods": ["POST"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/:id", "methods": ["GET"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/:id/cancel", "methods": ["POST"], "gate": "v1" }
   ]
 }

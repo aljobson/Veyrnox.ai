@@ -11,6 +11,12 @@
 
 BEGIN;
 
+-- The eraser looks these up by workspace alone, which no existing index leads with
+-- (the one on invitations covers pending rows only).
+CREATE INDEX IF NOT EXISTS music_workspace_invitations_workspace_idx ON public.music_workspace_invitations(workspace_id);
+CREATE INDEX IF NOT EXISTS music_workspace_moves_destination_idx ON public.music_workspace_moves(destination_workspace_id);
+CREATE INDEX IF NOT EXISTS music_songs_workspace_only_idx ON public.music_songs(workspace_id);
+
 CREATE OR REPLACE FUNCTION private.music_erase_account(p_user_id UUID)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
