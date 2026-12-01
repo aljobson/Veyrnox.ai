@@ -14,6 +14,7 @@ import { ApiError, type ApiClient } from '../lib/api';
 import { touchTarget } from '../lib/a11y';
 import { plural, t } from '../lib/i18n';
 import { checkinRouteEligible, holdCheckinDialog } from '../lib/checkinVisibility';
+import { useOptionalPromptsHeld } from '../lib/optionalPrompts';
 import { colors } from '../theme';
 import { modalSafePadding } from '../lib/modalLayout';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
@@ -38,7 +39,9 @@ function CheckInForUser({ owner, api }: { owner: string; api: ApiClient }) {
     const [due, setDue] = useState(false);
     const [asked, setAsked] = useState(false);
     const onRoute = checkinRouteEligible(usePathname());
-    const open = asked || (due && onRoute);
+    // Before a new account's first result only the invitation waits (ADR-0380). Opening it by hand and claiming never do.
+    const held = useOptionalPromptsHeld();
+    const open = asked || (due && onRoute && !held);
     const setOpen = (value: boolean) => { setDue(value); setAsked(value); };
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
