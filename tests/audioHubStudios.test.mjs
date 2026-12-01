@@ -26,5 +26,5 @@ test('a live catalog without a song model hides the Music card', () => {
 test('the hub marks Music live-only and passes the live flag', () => {
   const page = readFileSync('app/veyrnox/app/audio/page.js', 'utf8');
   assert.match(page, /id: 'music',[^}]*liveOnly: true/);
-  assert.match(page, /visibleStudios\(AUDIO_STUDIOS, models, live\)/);
+  assert.match(page, /visibleHubStudios\(AUDIO_STUDIOS, models, live, nav\)/);
 });

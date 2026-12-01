@@ -4,10 +4,13 @@ import { JobWatcher } from './_components/JobWatcher';
 import { GenerationStatusBar } from './_components/GenerationStatusBar';
 import { GenerationCelebration } from './_components/GenerationCelebration';
 import { AccountBoundary } from './_components/AccountBoundary';
-import { FirstRunFlagProvider } from './_components/FirstRunFlag';
+import { FirstRunFlagProvider, SharedNavProvider } from './_components/FirstRunFlag';
+import { FirstRunSinceProvider } from './_components/FirstRunSince';
+import { firstRunSince } from '../../lib/firstResult.js';
 import { appRuntimeFlag } from '../../lib/appRuntime.js';
 import { PublishFlagProvider } from './_components/PublishFlag';
 import { EditorFlagProvider } from './_components/EditorFlag';
+import { musicUiEnabled } from '../../lib/musicBackend.js';
 import { ProjectsFlagProvider } from './_components/ProjectsFlag';
 import { OddlingsPublicFlagProvider } from './_components/OddlingsPublicFlag';
 import MascotAssistant from './_components/MascotAssistant';
@@ -45,6 +48,8 @@ export default function VeyrnoxLayout({ children }) {
           <ProjectsFlagProvider enabled={process.env.TENANT_PROJECTS_ENABLED === 'true'}>
             <OddlingsPublicFlagProvider enabled={oddlingsPublicEnabled()}>
               <FirstRunFlagProvider enabled={appRuntimeFlag('firstRun')}>
+              <FirstRunSinceProvider since={firstRunSince()}>
+              <SharedNavProvider enabled={appRuntimeFlag('sharedNav')} music={musicUiEnabled()}>
               <AccountBoundary>
                 <MusicQueueProvider publicEnabled={musicRailsEnabled()} ownedEnabled={musicRuntimeFlag('persistentQueue')}>
                 <GenerationCelebration />
@@ -54,6 +59,8 @@ export default function VeyrnoxLayout({ children }) {
                 <HideWhileHardPaywall><MascotAssistant /></HideWhileHardPaywall>
                 </MusicQueueProvider>
               </AccountBoundary>
+              </SharedNavProvider>
+              </FirstRunSinceProvider>
               </FirstRunFlagProvider>
             </OddlingsPublicFlagProvider>
           </ProjectsFlagProvider>

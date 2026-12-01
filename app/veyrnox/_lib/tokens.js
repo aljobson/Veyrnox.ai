@@ -41,7 +41,7 @@ export const MODELS = [
   { id: 'upscale-2x-clean',   name: 'Upscale 2x Clean',    credits: 5,   tag: 'NEW',                            kind: 'image', durations: [5] },
   { id: 'bria-expand',        name: 'Bria Expand',         credits: 13,                                          kind: 'image', durations: [5] },
   { id: 'ace-step',           name: 'ACE Step',            credits: 18,                                          kind: 'audio', durations: [5], durationInput: { type: 'int', min: 5, max: 60, default: 60 } },
-  { id: 'ace-step-1.5',       name: 'ACE-Step 1.5',        credits: 3,                                          kind: 'audio', durations: [5], presentation: { fixedDurationLabel: '60s' } },
+  { id: 'ace-step-1.5',       name: 'ACE-Step 1.5',        credits: 18,                                         kind: 'audio', durations: [5], presentation: { fixedDurationLabel: '60s' } },
   { id: 'suno-sounds',        name: 'Suno Sound Effects', credits: 4,   tag: 'NEW',                             kind: 'audio', durations: [5], presentation: { fixedDurationLabel: 'about 8s' } },
 ];
 

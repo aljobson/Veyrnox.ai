@@ -10,6 +10,7 @@ export const STATIC_ROUTE_CRAWL_EXCLUSIONS: Readonly<Record<string, string>> = {
     'dev-b1-beat': 'Development-only beat engine harness, not a production route.',
     'dev-n0-beat': 'Development-only beat engine harness, not a production route.',
     'email-code': 'Passwordless email authentication is covered outside the signed-in route sweep.',
+    'music-tab': 'Shared navigation only (EXPO_PUBLIC_SHARED_NAV_ENABLED); it renders /audio, which is swept.',
     film: 'Retired Film Studio entry point is intentionally absent from production navigation.',
     'film/cloud': 'Retired Film Studio route is intentionally absent from production navigation.',
     'film/workspace': 'Retired Film Studio route is intentionally absent from production navigation.',
@@ -80,6 +81,12 @@ export const NAVIGATION_MENU_LABELS = [
     'Credits',
     'LLM Chat',
     'Help',
+] as const;
+
+/** The same drawer with EXPO_PUBLIC_SHARED_NAV_ENABLED (ADR-0380 phase 7), in order, after Home. */
+export const SHARED_NAVIGATION_MENU_LABELS = [
+    'Create', 'Music', 'Editor', 'Library',
+    'Publish', 'Creative tools', 'Smart Cut', 'Social Cinema', 'Brand kit', 'Credits', 'LLM Chat', 'Help',
 ] as const;
 
 export const LANDSCAPE_ORIENTATIONS = ['landscape-left', 'landscape-right'] as const;

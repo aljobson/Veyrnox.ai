@@ -14,7 +14,10 @@ const walk = (dir) => readdirSync(dir).flatMap((name) => {
     if (statSync(path).isDirectory()) return walk(path);
     return /\.(js|jsx)$/.test(name) ? [path] : [];
 });
-const routes = AUTO_PRODUCT_INVENTORY.map(({ route }) => route);
+// An optional catch-all page answers the paths scripts/route-inventory-aliases.json lists for it, and no others.
+const ALIASES = JSON.parse(readFileSync(new URL('../scripts/route-inventory-aliases.json', import.meta.url), 'utf8'));
+const routes = AUTO_PRODUCT_INVENTORY.flatMap(({ route }) => (/\/\[\[\.\.\.[^/]+\]\]$/.test(route)
+    ? ALIASES[route.replace(/\[\[\.\.\.([^/]+)\]\]$/, ':$1*')].map(({ path }) => path.replace(/:([a-z]+)/g, '[$1]')) : [route]));
 const matcher = (route) => new RegExp(`^${route.split('/').map((part) => (/^\[.+\]$/.test(part) ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`);
 const exact = routes.map(matcher);
 const hasChild = (prefix) => routes.some((route) => route.startsWith(prefix) && route.length > prefix.length);

@@ -13,6 +13,7 @@ import { accountLabel } from '../_lib/account';
 import { useProjectsEnabled } from './ProjectsFlag';
 import { usePublishEnabled } from './PublishFlag';
 import { useEditorEnabled } from './EditorFlag';
+import { useSharedNav } from './FirstRunFlag';
 import { NAV_CATEGORIES, PRIMARY_NAV_CATEGORIES } from '../_lib/tokens';
 import { AnnouncementBar } from './AnnouncementBar';
 import { ModelsMenu } from './ModelsMenu';
@@ -21,7 +22,7 @@ import { LanguageMenu } from './LanguageMenu';
 import { useI18n } from '../../../components/I18nProvider';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { pluralKey } from '../../../lib/i18n/translate.mjs';
-import { activeStudioDestination, studioActiveCandidates, studioMenuItems, studioSidebarSections } from '../_lib/studioNavigation';
+import { activeStudioDestination, sharedActiveKey, sharedMenuItems, sharedSidebarSections, studioActiveCandidates, studioMenuItems, studioSidebarSections } from '../_lib/studioNavigation';
 
 // Studio pages keep the making tools in the tab strip. This complementary
 // list makes the rest of the public site reachable from that same header,
@@ -307,10 +308,10 @@ function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref,
         </Link>
 
         {sections.map((section) => {
-          const open = !closed[section.id];
+          const open = section.fixed || !closed[section.id];
           return (
             <div key={section.id}>
-              <SectionHeading id={section.id} label={section.label} open={open} rail={rail} onToggle={() => toggleSection(section.id)} />
+              {!section.fixed && <SectionHeading id={section.id} label={section.label} open={open} rail={rail} onToggle={() => toggleSection(section.id)} />}
               {(open || rail) && (
                 <ul
                   id={`vx-side-${section.id}`}
@@ -364,17 +365,18 @@ export function AppNav({ balance, active, readAccount = true }) {
   const projectsEnabled = useProjectsEnabled();
   const publishEnabled = usePublishEnabled();
   const editorEnabled = useEditorEnabled();
+  const { enabled: sharedNav } = useSharedNav();
   const flags = { projects: projectsEnabled, publish: publishEnabled, editor: editorEnabled };
   const activeCandidates = studioActiveCandidates(flags);
-  const activeKey = active ?? activeStudioDestination(pathname, activeCandidates);
+  const activeKey = sharedNav ? sharedActiveKey(active, pathname, activeCandidates) : active ?? activeStudioDestination(pathname, activeCandidates);
   // The public taxonomy intentionally mentions some destinations in more
   // than one group. The compact app menu is one flat list, so keep the first
   // useful occurrence of each route instead of rendering duplicate links.
-  const menuItems = [...new Map([
+  const menuItems = sharedNav ? sharedMenuItems(t, flags, APP_BROWSE_CATEGORIES) : [...new Map([
     ...studioMenuItems(t, flags),
     ...APP_BROWSE_CATEGORIES,
   ].map((item) => [item.href, item])).values()];
-  const sidebarSections = studioSidebarSections(t, flags);
+  const sidebarSections = sharedNav ? sharedSidebarSections(t, flags) : studioSidebarSections(t, flags);
   // Stored identity is display metadata, not authorization. It needs no
   // network to draw the nav while the HttpOnly session restores. Google puts
   // one in user_metadata, and public.users has no such column. The endpoint
@@ -458,9 +460,10 @@ export function AppNav({ balance, active, readAccount = true }) {
       <MobileMenu
         items={menuItems}
         languageMenu
+        grouped={sharedNav}
         activeHref={activeCandidates.find((item) => item.key === activeKey)?.href}
         buttonLabel={t("app.nav.menu")}
-        navLabel={t("app.nav.studio")}
+        navLabel={t(sharedNav ? 'app.nav.menu' : 'app.nav.studio')}
         className="lg:hidden"
       />
       <span aria-hidden="true" className="flex-1" />

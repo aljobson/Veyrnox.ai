@@ -208,6 +208,9 @@ test('playback route and detail gate reads; auth, refusals, rate limits, no atta
     assert.equal(good.headers.get('Cache-Control'), 'no-store');
     assert.equal(body.expires_in, 900); assert.doesNotMatch(body.url, /disposition|attachment/);
     assert.equal((await GET(req('?download=1'), context)).status, 400);
+    process.env.MUSIC_SCHEMA_ENABLED = 'false'; calls = [];
+    assert.equal((await GET(req(), context)).status, 404); assert.deepEqual(calls, []);
+    process.env.MUSIC_SCHEMA_ENABLED = 'true';
     for (const code of ['NOT_FOUND', 'HELD', 'throw']) {
       refusal = code;
       assert.equal((await GET(req(), context)).status, code === 'throw' ? 502 : 404);

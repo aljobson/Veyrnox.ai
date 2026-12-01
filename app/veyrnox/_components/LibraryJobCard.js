@@ -1,5 +1,6 @@
 import { Seedance25Actions } from './Seedance25Actions';
 import { VideoShapeBadge, videoShapeLabel } from './VideoShapeBadge';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRef } from 'react';
 import { DeleteCreation } from './DeleteCreation';
@@ -18,6 +19,8 @@ import { libraryEditorHref } from '../_lib/editorMedia.mjs';
 import { useEditorEnabled } from './EditorFlag';
 import { MusicPrivateAudio } from '../_lib/useMusicAudioSrc';
 import { SongTape, VideoCover } from './MediaTape';
+
+const VideoLibraryFacts = dynamic(() => import('./music/video/VideoLibraryFacts').then((module) => module.VideoLibraryFacts), { ssr: false });
 
 // Account list is authoritative; local history supplies cached display names.
 const STATE_UI = {
@@ -51,7 +54,8 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   // (its allowance went back, there is no refund line to claim).
   const free = row.credits === 0;
   const creditCount = locale === 'en' ? row.credits : Number(row.credits).toLocaleString(localeTag(locale));
-  const delta = row.state === 'unknown' || refundPending ? ''
+  // A music video is several jobs: its own line says what the whole press cost (ADR-0381).
+  const delta = row.music_video || row.state === 'unknown' || refundPending ? ''
     : free ? (row.state === 'failed' ? '' : t('app.library.free'))
     : row.state === 'failed' ? `+${creditCount}` : `−${creditCount}`;
   const deltaCls = free || row.state === 'failed' ? 'text-vx-accent' : 'text-vx-fg-muted';
@@ -95,7 +99,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         <div className={`absolute ${small ? 'top-2 start-2' : 'top-3 start-3'}`}>
           <Chip tone={s.chip} noGlyph className={row.asset_url ? OVER_MEDIA : ''}>
             <span aria-hidden="true" className="text-[10px] me-1">{s.glyph}</span>
-            <span data-library-status={refundPending ? 'failed_pending' : row.state}>{tOr(t, `app.library.status.${refundPending ? 'failed_pending' : row.state}`, t('app.library.status.queued'))}</span>
+            <span data-library-status={refundPending ? 'failed_pending' : row.state}>{row.music_video && row.state === 'failed' ? t('app.music.video.phase.failed') : tOr(t, `app.library.status.${refundPending ? 'failed_pending' : row.state}`, t('app.library.status.queued'))}</span>
           </Chip>
         </div>
         {row.asset_url && (
@@ -116,9 +120,9 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
       </div>
       <div className={`px-4 py-3 flex ${small ? 'flex-col gap-1' : 'items-start justify-between gap-3'}`}>
         <div className="min-w-0 w-full">
-          <div className={`text-sm font-bold ${small ? 'line-clamp-2 break-words' : 'truncate'}`}>{row.name || row.prompt || row.job_id.slice(0, 8)}</div>
+          <div className={`text-sm font-bold ${small ? 'line-clamp-2 break-words' : 'truncate'}`}>{row.music_video ? <span dir="auto">{row.music_video.song_title || t('app.music.video.title')}</span> : row.name || row.prompt || row.job_id.slice(0, 8)}</div>
           <div className="text-xs text-vx-fg-muted mt-0.5 truncate">
-            {model?.name || row.model_id}
+            {row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : model?.name || row.model_id}
             {row.submitted_at ? ` · ${formatWhen(row.submitted_at, locale)}` : ''}
           </div>
         </div>
@@ -130,6 +134,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           </button>
         </div>
       </div>
+      {row.music_video && <VideoLibraryFacts id={row.music_video.id} part={row.music_video.part} state={row.state} />}
       {videoShapeLabel(row, t) && <div className="mx-4 mb-3"><VideoShapeBadge item={row} mismatch={shapeMismatch} /></div>}
       <ScheduleGeneration job={row} className="mx-4 mb-3" />
       {selectable && onSmartCut && row.mime_type?.startsWith('video/') && (

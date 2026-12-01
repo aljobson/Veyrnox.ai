@@ -105,7 +105,7 @@ test('the studio nav derives current page instead of defaulting to Explore', () 
         ['/app/account', null],
         ['/app/admin', null],
     ]) assert.equal(activeStudioDestination(path, candidates), expected, path);
-    assert.match(appNav, /const activeKey = active \?\? activeStudioDestination\(pathname,/);
+    assert.match(appNav, /const activeKey = sharedNav \? [^:]+ : active \?\? activeStudioDestination\(pathname,/);
     assert.doesNotMatch(appNav, /active = 'explore'/);
     assert.match(appNav, /activeKey=\{activeKey\}/, 'the desktop sidebar receives the derived destination');
     assert.match(appNav, /activeCandidates\.find\(\(item\) => item\.key === activeKey\)/,
@@ -132,7 +132,7 @@ test('public app pages do not open sign-in merely to draw their nav', () => {
 test('the studio nav exposes the rest of the public site on desktop and mobile', () => {
     assert.match(src, /const APP_BROWSE_CATEGORIES = NAV_CATEGORIES\.filter/,
         'the public destination list stays derived from the shared site nav');
-    assert.match(appNav, /const menuItems = \[\.\.\.new Map\(\[[\s\S]*studioMenuItems\(t, flags\),[\s\S]*\.\.\.APP_BROWSE_CATEGORIES,[\s\S]*\.map\(\(item\) => \[item\.href, item\]\)\)\.values\(\)\];/,
+    assert.match(appNav, /const menuItems = sharedNav \? sharedMenuItems\(t, flags, APP_BROWSE_CATEGORIES\) : \[\.\.\.new Map\(\[[\s\S]*studioMenuItems\(t, flags\),[\s\S]*\.\.\.APP_BROWSE_CATEGORIES,[\s\S]*\.map\(\(item\) => \[item\.href, item\]\)\)\.values\(\)\];/,
         'the phone menu combines studio tools with the public site and de-duplicates repeated routes');
     assert.match(tableSrc, /section: 'tools', key: 'cinema', href: '\/social-cinema'/,
         'the desktop sidebar carries Social Cinema as a pillar');

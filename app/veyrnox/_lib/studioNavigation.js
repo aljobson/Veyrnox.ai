@@ -85,3 +85,43 @@ export function studioMenuItems(t, flags) {
 export function studioActiveCandidates(flags) {
   return [STUDIO_HOME, ...openDestinations(flags)].filter((d) => d.key);
 }
+
+// ADR-0380 phase 7, behind the `sharedNav` runtime key: one main list on web and phone, the rest under More. The rows
+// are the ones above, regrouped, so a destination cannot be in one menu and missing from the other.
+const SHARED_MAIN = ['create', 'audio', 'editor', 'library'];
+const SHARED_MORE = ['publish', 'features', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat'];
+const SHARED_LABELS = {
+  audio: { labelKey: 'app.audio.music.title', hintKey: 'app.nav.musicHint' },
+  editor: { labelKey: 'app.nav.editor' },
+};
+
+export function sharedSidebarSections(t, flags) {
+  const shown = shownDestinations(flags);
+  const rows = (list) => list.map((d) => localise({ ...d, ...SHARED_LABELS[d.key] }, t));
+  const pick = (keys) => keys.flatMap((key) => shown.filter((d) => d.key === key));
+  const listed = new Set([...SHARED_MAIN, ...SHARED_MORE]);
+  return [
+    { id: 'main', label: t('app.nav.studio'), fixed: true, items: rows(pick(SHARED_MAIN)) },
+    // A destination added to the table later is never lost: it joins the end of More.
+    { id: 'more', label: t('app.nav.side.more'), items: rows([...pick(SHARED_MORE), ...shown.filter((d) => !listed.has(d.key))]) },
+  ];
+}
+
+export function sharedMenuItems(t, flags, browse) {
+  const [main, more] = sharedSidebarSections(t, flags);
+  const grouped = (items, group) => items.map((item) => ({ ...item, group }));
+  const studio = [
+    { ...STUDIO_HOME, label: t.label('Home'), group: main.label },
+    ...grouped(main.items, main.label),
+    ...grouped(more.items.filter((d) => d.menu !== false), more.label),
+  ];
+  // The public list repeats some routes (Models, Social Cinema): the first mention of each wins.
+  const seen = new Set();
+  return [...studio, ...grouped(browse, t('app.nav.browse'))].filter(({ href }) => !seen.has(href) && seen.add(href));
+}
+
+// Music pages pass different `active` values ("music", "create", "performance"); here they all light Music.
+export function sharedActiveKey(active, pathname, candidates) {
+  const byPath = activeStudioDestination(pathname, candidates);
+  return byPath === 'audio' ? byPath : active ?? byPath;
+}

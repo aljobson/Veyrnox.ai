@@ -172,6 +172,8 @@ export type MusicVersionCapabilities = Readonly<{
     replace_section?: boolean; add_section?: boolean;
 }>;
 export type MusicSongDetail = MusicSongRow & {
+    // A free second version of the same request (ADR-0387). Absent unless the server offers it.
+    readonly second_take?: { readonly audio_url: string; readonly duration_seconds: number | null } | null;
     readonly job_id: string;
     readonly version_id: string;
     readonly current_version: MusicVersion;
@@ -180,6 +182,7 @@ export type MusicSongDetail = MusicSongRow & {
     readonly provenance: Readonly<Record<string, unknown>>;
 };
 export type MusicSong = MusicSongDetail;
+export type MusicSecondTakeAudio = { url: string; mime_type: string; size_bytes: number; expires_in: number };
 export type MusicHook = {
     readonly id: string;
     readonly song_id: string;
