@@ -16,7 +16,7 @@ const MORE: readonly MobileFeatureId[] = ['publish', 'features', 'smartCut', 'ci
 const ALL: readonly MenuItem[] = MENU_SECTIONS.flatMap((section) => section.items);
 
 const row = (key: string): MenuItem[] => ALL.filter((item) => item.key === key).map((item) => key === 'audio'
-    ? { ...item, label: 'audioHub.music.title', href: MUSIC_TAB, icon: mobileFeature('music').icon as MenuIcon, hint: 'audioHub.home.body' }
+    ? { ...item, label: 'audioHub.music.title', href: MUSIC_TAB, icon: mobileFeature('music').icon as MenuIcon }
     : item);
 
 // A row added to the drawer later is never lost: it joins the end of More.
