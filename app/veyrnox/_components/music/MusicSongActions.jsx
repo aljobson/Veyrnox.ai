@@ -22,7 +22,7 @@ function LimitedMenuItem({ ref, action, label, sourceDurationSeconds, className,
 }
 
 export function MusicSongActions({
-  beatEditor = false,
+  videoHref = null, beatEditor = false,
   songId, jobId, title, actions = ['view_lineage', 'organize'], onViewLineage, onShare, onDownload, onPublish, onCover, onMashup, onSample, onExtend, onReplace, onAddSection, onReuse, onStems, onTargetStem, onAddTrack, onCrop, onRender, onReverse, onSpeed,
   externalTriggerRef, sourceDurationSeconds,
   capabilities = null,
@@ -251,6 +251,7 @@ export function MusicSongActions({
               Organize in Music Library
             </Link>
           ) : null}
+          {videoHref ? <Link role="menuitem" href={videoHref} className={itemClass}>{t('app.music.video.home.make')}</Link> : null}
           {hasFormatUnavailableEdits ? <p role="note" className="border-t border-vx-border px-3 py-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.suno.editUnavailable')}</p> : null}
         </div>
       ) : null}

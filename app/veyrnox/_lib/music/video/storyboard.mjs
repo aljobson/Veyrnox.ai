@@ -1,0 +1,62 @@
+// The storyboard of a music video (ADR-0381): fixed templates and the lyric lines. The look is not in them:
+// the server adds it to every shot. No model is called here. The bounds equal lib/musicVideoInput.js.
+export const LOOK_MAX = 200;
+export const SHOT_MAX = 800;
+export const MIN_SECONDS = 5;
+export const MAX_SECONDS = 30;
+export const LOOKS = Object.freeze(['cinematic', 'neon', 'film', 'nature', 'anime', 'abstract', 'retro', 'noir']);
+const SHOT_SECONDS = 8;
+const LINE_MAX = 120;
+const START_STEP_MS = 100;
+const BAD_TEXT = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]|\p{Surrogate}/u;
+
+export const shotCount = (seconds) => Math.ceil(seconds / SHOT_SECONDS);
+
+/** Why the server would refuse this text: 'blank', 'long', 'characters', or null. */
+export function textProblem(value, max) {
+  if (typeof value !== 'string' || value.trim() === '') return 'blank';
+  if ([...value].length > max) return 'long';
+  return BAD_TEXT.test(value) ? 'characters' : null;
+}
+
+/** Sung lines only: no [Verse] tags, no (stage directions) alone on a line. */
+export function lyricLines(lyrics) {
+  if (typeof lyrics !== 'string') return [];
+  return lyrics.split(/\r\n|\r|\n|\u2028|\u2029/)
+    .map((line) => line.replace(/[\u0000-\u001f\u007f-\u009f]|\p{Surrogate}/gu, '').replace(/\s+/g, ' ').trim())
+    .filter((line) => line && !/^[[(].*[\])]$/.test(line))
+    .map((line) => [...line].slice(0, LINE_MAX).join(''));
+}
+
+/** One line per shot, read at the middle of the shot as if the lines were spread evenly over the song. */
+export function pickLines(lines, { startMs, lengthSeconds, durationMs }, shots) {
+  return Array.from({ length: shots }, (_, i) => {
+    if (!lines.length) return null;
+    const middle = startMs + ((i + 0.5) * lengthSeconds * 1000) / shots;
+    return lines[Math.min(lines.length - 1, Math.floor((middle / durationMs) * lines.length))];
+  });
+}
+
+/** @returns {string[]} one description per shot, in the reader's language so it can be edited */
+export function buildStoryboard(t, { lyrics, part }) {
+  const shots = shotCount(part.lengthSeconds);
+  return pickLines(lyricLines(lyrics), part, shots).map((line, i) => {
+    const text = t(`app.music.video.frame.${i + 1}`);
+    return `${text} ${line ? t('app.music.video.frame.line', { line }) : t(`app.music.video.frame.scene.${i + 1}`)}`;
+  });
+}
+
+/** Keeps the boxes the person edited and refills the others. */
+export function refitStoryboard(current, fresh) {
+  const edited = fresh.map((_, i) => current?.edited?.[i] === true);
+  return { shots: fresh.map((text, i) => (edited[i] ? current.shots[i] : text)), edited };
+}
+
+/** The part, kept inside the song. null when the song is too short for any video. */
+export function partBounds(durationMs, startMs, lengthSeconds) {
+  const maxLength = Math.min(MAX_SECONDS, Math.floor(durationMs / 1000));
+  if (maxLength < MIN_SECONDS) return null;
+  const length = Math.max(MIN_SECONDS, Math.min(maxLength, lengthSeconds));
+  const maxStartMs = durationMs - length * 1000;
+  return { startMs: Math.max(0, Math.min(Math.floor(maxStartMs / START_STEP_MS) * START_STEP_MS, startMs)), lengthSeconds: length, maxStartMs, maxLength };
+}

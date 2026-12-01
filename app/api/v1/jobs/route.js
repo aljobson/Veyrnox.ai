@@ -24,6 +24,7 @@ import { jobCursorTimestamp } from '../../../../lib/jobListCursor.js';
 import { clientModelId } from '../../../../lib/privateModelIds.js';
 
 import { isUuidLoose } from '../../../../lib/validate.js';
+import { publicMusicVideoGroup } from '../../../../lib/musicVideoGroup.js';
 const PUBLIC_ERROR_RE = /^[a-z0-9_]{1,64}$/;
 const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 50;
@@ -106,6 +107,7 @@ export async function GET(req) {
         job_id: j.job_id,
         ...publicShapeFields(j),
         ...(j.output_type === 'editor-render' ? { output_type: j.output_type, render_id: j.render_id ?? null } : {}),
+        ...publicMusicVideoGroup(j.music_video),
         state: mapState(j.state),
         // FAILED is not REFUNDED; the Library shows the difference.
         refunded: j.state === 'REFUNDED',

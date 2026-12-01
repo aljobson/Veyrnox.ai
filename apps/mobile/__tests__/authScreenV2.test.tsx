@@ -268,7 +268,7 @@ const offerTitle = () => {
 const texts = () => root.container.queryAll((n) => n.type === 'Text' || n.type === 'RCTText').map((n) => n.props.children).flat(Infinity);
 test('the sign-in screen opens with the free-credit offer', async () => {
     await act(async () => root.render(<SignIn />));
-    expect(offerTitle()).toBe('10 free credits to start');
+    expect(offerTitle()).toBe('50 free credits to start');
     expect(texts()).toContain(offerTitle());
 });
 test('the email screen shows the offer for new accounts only', async () => {

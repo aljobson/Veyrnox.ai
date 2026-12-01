@@ -87,6 +87,21 @@ async function resolveImport(specifier, importer, productRoot) {
   return null;
 }
 
+// A client component that hands another one on (`export { X } from './X'`) does not render it: a page that imports X
+// renders X, and nothing else that loads the first file does. Server pages share one client file this way, because
+// each client file they name is written into every route manifest of the Worker (ADR-0353).
+const HANDED_ON = /^export \{ (\w+) \} from ['"]([^'"]+)['"];$/gm;
+const isClient = (source) => /^['"]use client['"]/.test(source);
+async function handedOn(statement, file, productRoot) {
+  const names = /^import \{([^}]+)\} from/.exec(statement)?.[1].split(',').map((name) => name.trim()).filter(Boolean);
+  if (!names || !file) return null;
+  const source = await readFile(file, 'utf8');
+  if (!isClient(source)) return null;
+  const targets = new Map([...source.matchAll(HANDED_ON)].map(([, name, from]) => [name, from]));
+  if (!names.every((name) => targets.has(name))) return null;
+  return Promise.all(names.map((name) => resolveImport(targets.get(name), file, productRoot)));
+}
+
 async function collectRouteSources(pageFile, productRoot, sourceCache) {
   const visited = new Set();
   const queue = [pageFile];
@@ -105,9 +120,12 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
     // A component loaded with next/dynamic or a bare import() is part of the
     // route too: the Library page renders its cards that way.
     const dynamicPattern = /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
-    for (const match of [...source.matchAll(importPattern), ...source.matchAll(dynamicPattern)]) {
+    const followed = isClient(source) ? source.replace(HANDED_ON, '') : source;
+    for (const match of [...followed.matchAll(importPattern), ...source.matchAll(dynamicPattern)]) {
       const resolved = await resolveImport(match[1], file, productRoot);
-      if (resolved && !visited.has(resolved)) queue.push(resolved);
+      for (const next of (await handedOn(match[0], resolved, productRoot)) ?? [resolved]) {
+        if (next && !visited.has(next)) queue.push(next);
+      }
     }
   }
   // Breadth-first insertion order deliberately keeps the page and its closest

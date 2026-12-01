@@ -38,6 +38,8 @@ test('the button asks first, and a deleted card cannot come back from a read in 
   assert.match(button, /onClick=\{\(\) => setAsking\(true\)\}/);
   assert.match(button, /<ConfirmDialog tone="danger"[\s\S]*onConfirm=\{remove\}/);
   const page = read('app/veyrnox/app/library/page.js');
-  assert.match(page, /useLibraryShapes\(rows[^;]*\.filter\(\(r\) => !deleted\.includes\(r\.job_id\)\)/);
+  assert.match(page, /useLibraryShapes\(items[^;]*\.filter\(\(r\) => !deleted\.includes\(r\.job_id\)\)/);
   assert.match(page, /removeFromJobHistory\(id\)/);
+  // A music video card stands for several jobs (ADR-0381): its own page deletes the join and each clip.
+  assert.match(page, /onDeleted=\{r\.music_video \? undefined : onDeleted\}/);
 });

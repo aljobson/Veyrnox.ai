@@ -15,6 +15,8 @@ export const VIEWS = ['grid', 'list'];
 export function kindOfRow(row, models) {
   const mime = String(row?.mime_type || '');
   for (const kind of ['image', 'video', 'audio']) if (mime.startsWith(`${kind}/`)) return kind;
+  // The join and the shots of a music video (ADR-0381) run as models the catalog does not call video here.
+  if (row?.music_video) return 'video';
   const model = Array.isArray(models) ? models.find((m) => m.id === row?.model_id) : null;
   return model?.kind || null;
 }
@@ -27,7 +29,7 @@ export function filterRows(rows, { state = 'all', kind = 'all', shape = 'all', f
   return rows.filter((r) => (state === 'all' || r.state === state)
     && (kind === 'all' || kindOfRow(r, models) === kind)
     && (kind !== 'video' || shape === 'all' || shapeOrientation(r) === shape || selected.includes(r.job_id))
-    && (!favourites || favourites.includes(r.job_id)));
+    && (!favourites || favourites.includes(r.job_id) || r.member_ids?.some((id) => favourites.includes(id))));
 }
 
 /** The saved layout, or 'grid' when storage is blocked or holds anything else. */

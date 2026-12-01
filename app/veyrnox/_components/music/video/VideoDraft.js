@@ -1,0 +1,51 @@
+'use client';
+
+import { LOOKS } from '../../../_lib/music/video/storyboard.mjs';
+
+// The unsent form, kept per account in this browser so leaving or an expired sign-in does not lose it. It holds no key and no price.
+const name = (account) => `veyrnox_music_video_draft_v1:${account}`;
+const text = (value) => typeof value === 'string';
+
+export function readVideoDraft(account) {
+  try {
+    const d = JSON.parse(window.localStorage.getItem(name(account)) || 'null');
+    if (!d || !text(d.song?.versionId) || !text(d.song?.title) || !text(d.song?.audioUrl)) return null;
+    if (!Array.isArray(d.board?.shots) || !d.board.shots.every(text) || !Array.isArray(d.board.edited)) return null;
+    if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
+    return { ...d, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: text(d.look) ? d.look : '' };
+  } catch { return null; }
+}
+const form = (d) => JSON.stringify([d.song?.versionId, d.part?.startMs, d.part?.lengthSeconds, d.part?.aspect, d.look, d.board?.shots]);
+/** The quote exactly this form was sent with, if it was. Read while rendering, so it must not lag behind an edit. */
+export function pressedWith(account, draft) {
+  const old = readVideoDraft(account);
+  return old?.pressed && form(old) === form(draft) ? old.pressed : null;
+}
+/** `pressed` is the quote this exact form was sent with. It stays until the form is changed, so a form that was bought is known as bought. */
+export function saveVideoDraft(account, draft) {
+  const pressed = draft.pressed ?? pressedWith(account, draft) ?? undefined;
+  try { window.localStorage.setItem(name(account), JSON.stringify({ ...draft, pressed })); } catch { /* not remembered */ }
+}
+export function clearVideoDraft(account) {
+  try { window.localStorage.removeItem(name(account)); } catch { /* nothing to clear */ }
+}
+const redoName = (account, id) => `veyrnox_music_video_redo_v1:${account}:${id}`;
+/** Unsent redo text, for this tab only: an expired sign-in must not lose it. */
+export function readRedoDraft(account, id) {
+  try {
+    const d = JSON.parse(window.sessionStorage.getItem(redoName(account, id)) || 'null');
+    return d && Array.isArray(d.chosen) && d.texts && typeof d.texts === 'object' && text(d.look) && Object.values(d.texts).every(text) ? d : null;
+  } catch { return null; }
+}
+const redoForm = (d) => JSON.stringify([[...d.chosen].sort(), d.texts, d.look]);
+export function redoPressedWith(account, id, draft) {
+  const old = readRedoDraft(account, id);
+  return old?.pressed && redoForm(old) === redoForm(draft) ? old.pressed : null;
+}
+export function saveRedoDraft(account, id, draft) {
+  const pressed = draft.pressed ?? redoPressedWith(account, id, draft) ?? undefined;
+  try { window.sessionStorage.setItem(redoName(account, id), JSON.stringify({ ...draft, pressed })); } catch { /* not remembered */ }
+}
+export function clearRedoDraft(account, id) {
+  try { window.sessionStorage.removeItem(redoName(account, id)); } catch { /* nothing to clear */ }
+}
