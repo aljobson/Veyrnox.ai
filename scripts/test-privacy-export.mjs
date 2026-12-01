@@ -332,6 +332,9 @@ try {
         // and are erased with the account. The generic export has no Music section yet.
         // Music actors and blocks (ADR-0367) follow the existing Music exclusion: no generic Music export section.
         // The own block list is available through the API; both tables are erased on account deletion.
+        // Music test pass (ADR-0390): an operator-granted dated pass and the operator's own reason, no content the person
+        // made. Erased with the account; follows the existing Music exclusion.
+        'paid_music_passes',
         'music_reference_links', 'music_actors', 'music_user_blocks', 'music_inspiration_requests',
         // Music Voice status/consent metadata is account-bound and available through its owner API;
         // raw recordings and challenge text are deliberately excluded and queued for deletion.
