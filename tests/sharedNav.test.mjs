@@ -120,6 +120,13 @@ test('every locale has the new words, and none is left in English', async () => 
   }
 });
 
+test('the assistant still knows the hub by its own name, not by a helper\u2019s heading', async () => {
+  const { AUTO_PRODUCT_INVENTORY } = await import('../lib/generatedProductInventory.js');
+  const hub = AUTO_PRODUCT_INVENTORY.find((entry) => entry.route === '/app/audio');
+  assert.equal(hub.title, 'Audio');
+  assert.ok(hub.headings.includes('Music'), 'and by the name it has with the switch on');
+});
+
 // The real components, rendered with the switch on and off.
 const require = createRequire(import.meta.url);
 function load(path, mocks) {

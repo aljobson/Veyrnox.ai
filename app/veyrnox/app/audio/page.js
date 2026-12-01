@@ -26,7 +26,10 @@ export default function AudioHubPage() {
       <AppNav active="audio" />
       <Main className="mx-auto max-w-[1320px] px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
         <header className="max-w-4xl">
-          <h1 className="vx-display text-[44px] leading-[0.94] sm:text-[68px]">{t(nav.enabled ? 'app.audio.music.title' : 'app.audio.title')}</h1>
+          {/* Two whole headings: the Vey knowledge scan reads a page's name from a plain h1, and takes the first. */}
+          {!nav.enabled
+            ? <h1 className="vx-display text-[44px] leading-[0.94] sm:text-[68px]">{t('app.audio.title')}</h1>
+            : <h1 className="vx-display text-[44px] leading-[0.94] sm:text-[68px]">{t('app.audio.music.title')}</h1>}
           <p className="mt-5 max-w-2xl text-base leading-7 text-vx-fg-muted">{t('app.audio.intro')}</p>
         </header>
         <ul className="mt-12 grid gap-3 sm:grid-cols-2" data-testid="audio-studios">
