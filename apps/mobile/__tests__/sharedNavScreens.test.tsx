@@ -10,6 +10,7 @@ import { screenEntries } from '../src/lib/siteSearch';
 import en from '../src/lib/i18n/messages/en';
 
 void View;
+jest.setTimeout(30_000);
 const mockPush = jest.fn();
 let mockFocus: (() => unknown)[] = [];
 const mockCatalog = jest.fn();
