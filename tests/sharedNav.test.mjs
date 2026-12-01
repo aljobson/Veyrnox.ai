@@ -6,6 +6,10 @@ import * as nav from '../app/veyrnox/_lib/studioNavigation.js';
 import { NAV_CATEGORIES } from '../app/veyrnox/_lib/tokens.js';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import { appRuntimeFlag } from '../lib/appRuntime.js';
+import { createRequire } from 'node:module';
+import ts from 'typescript';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { visibleHubStudios } from '../app/veyrnox/_lib/audioStudios.mjs';
 
 const en = await appMessagesFor('en');
@@ -109,9 +113,60 @@ test('the hub drops the songs and sounds cards only with the switch on and Music
 test('every locale has the new words, and none is left in English', async () => {
   for (const locale of ['es', 'zh', 'hi', 'ar', 'fr', 'pt', 'ru', 'ja', 'de', 'ko']) {
     const m = await appMessagesFor(locale);
-    for (const key of ['app.nav.side.more', 'app.nav.editor', 'app.nav.musicHint', 'app.audio.empty']) {
+    for (const key of ['app.nav.side.more', 'app.nav.editor', 'app.nav.musicHint', 'app.audio.empty', 'app.audio.song.title']) {
       assert.ok(m[key]?.trim(), `${locale} ${key}`);
-      if (key !== 'app.nav.editor') assert.notEqual(m[key], en[key], `${locale} ${key}`);
+      if (!['app.nav.editor', 'app.audio.song.title'].includes(key)) assert.notEqual(m[key], en[key], `${locale} ${key}`);
     }
+  }
+});
+
+// The real components, rendered with the switch on and off.
+const require = createRequire(import.meta.url);
+function load(path, mocks) {
+  const js = ts.transpileModule(read(path), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
+  const output = { exports: {} };
+  new Function('require', 'module', 'exports', js)((id) => mocks[id] ?? (id.startsWith('.') ? new Proxy({}, { get: (_, k) => (k === '__esModule' ? true : () => null) }) : require(id)), output, output.exports);
+  return output.exports;
+}
+function renderNav(value, pathname = '/app/music/create') {
+  const flag = load('app/veyrnox/_components/SharedNavFlag.js', {});
+  let menu;
+  const { AppNav } = load('app/veyrnox/_components/NavBar.js', {
+    'next/link': { __esModule: true, default: ({ href, children, ...p }) => React.createElement('a', { href, ...p }, children) },
+    'next/navigation': { usePathname: () => pathname },
+    './SharedNavFlag': flag,
+    './ProjectsFlag': { useProjectsEnabled: () => true }, './PublishFlag': { usePublishEnabled: () => true }, './EditorFlag': { useEditorEnabled: () => true },
+    './MobileMenu': { MobileMenu: (props) => { menu = props; return null; } },
+    '../_lib/tokens': { NAV_CATEGORIES, PRIMARY_NAV_CATEGORIES: [] },
+    '../_lib/studioNavigation': nav,
+    '../../../components/I18nProvider': { useI18n: () => ({ t, locale: 'en', href: (h) => h }) },
+    '../../../lib/i18n/locales.mjs': { localeTag: () => 'en-US' }, '../../../lib/i18n/translate.mjs': { pluralKey: () => 'app.nav.asset.other' },
+    '../_lib/gateway': { gatewayFetch: async () => ({}), GatewayError: class extends Error {} },
+    '../../lib/authClient': { getStoredSession: () => null, onSessionChange: () => () => {} }, '../_lib/account': { accountLabel: () => null },
+  });
+  const html = renderToStaticMarkup(React.createElement(flag.SharedNavProvider, value, React.createElement(AppNav, { active: 'music' })));
+  const aside = html.slice(html.indexOf('<aside'), html.indexOf('</aside>'));
+  return { aside, menu, hrefs: [...aside.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]).slice(1), current: [...aside.matchAll(/<a href="([^"]+)"[^>]*aria-current="page"/g)].map((m) => m[1]) };
+}
+
+test('rendered on: one heading, More; Music is current on a Music page; the phone menu is grouped', () => {
+  const { aside, menu, hrefs, current } = renderNav({ enabled: true, music: true });
+  assert.deepEqual(hrefs, ['/app', '/app/create', '/app/audio', '/app/editor', '/app/library', '/app/publish', '/app/features', '/app/library#smart-cut',
+    '/social-cinema', '/app/templates', '/app/brand-kit', '/app/credits', '/app/chat']);
+  assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['more']);
+  assert.deepEqual(current, ['/app/audio']);
+  assert.equal(menu.grouped, true);
+  assert.equal(menu.activeHref, '/app/audio');
+  assert.notEqual(menu.navLabel, menu.items[0].group, 'the menu and its first group do not share a name');
+});
+
+test('rendered off: the old groups, in the old order, with nothing current and a flat phone menu', () => {
+  for (const value of [{ enabled: false, music: true }, { enabled: 'true', music: true }, {}]) {
+    const { aside, menu, hrefs, current } = renderNav(value);
+    assert.deepEqual(hrefs, ['/app', ...OFF[7].sidebar.flatMap((s) => s.items.map((x) => x[1]))]);
+    assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['tools', 'assets']);
+    assert.deepEqual(current, []);
+    assert.equal(menu.grouped, false);
+    assert.deepEqual(menu.items.slice(0, OFF[7].menu.length).map((x) => [x.href, x.label]), OFF[7].menu);
   }
 });

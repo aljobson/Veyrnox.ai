@@ -33,7 +33,7 @@ export default function AudioHubPage() {
           {studios.map(({ id, href }) => (
             <li key={id}>
               <Link href={href} className="group flex min-h-11 h-full flex-col rounded-2xl border border-vx-border bg-vx-panel p-5 transition-colors hover:border-vx-accent">
-                <h2 className="text-lg font-black group-hover:text-vx-accent">{t(`app.audio.${id}.title`)}</h2>
+                <h2 className="text-lg font-black group-hover:text-vx-accent">{t(nav.enabled && id === 'music' ? 'app.audio.song.title' : `app.audio.${id}.title`)}</h2>
                 <p className="mt-3 text-sm leading-6 text-vx-fg-muted">{t(`app.audio.${id}.blurb`)}</p>
               </Link>
             </li>

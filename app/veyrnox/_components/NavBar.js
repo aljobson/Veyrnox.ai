@@ -463,7 +463,7 @@ export function AppNav({ balance, active, readAccount = true }) {
         grouped={sharedNav}
         activeHref={activeCandidates.find((item) => item.key === activeKey)?.href}
         buttonLabel={t("app.nav.menu")}
-        navLabel={t("app.nav.studio")}
+        navLabel={t(sharedNav ? 'app.nav.menu' : 'app.nav.studio')}
         className="lg:hidden"
       />
       <span aria-hidden="true" className="flex-1" />

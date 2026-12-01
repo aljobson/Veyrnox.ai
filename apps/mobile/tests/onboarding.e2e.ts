@@ -34,5 +34,8 @@ test('first run presents every colourful journey question and completes into the
   await expect(finish).toBeVisible();
   await app.screenshot('onboarding-personalised-recap');
   await finish.tap();
-  await expect(screen.getByRole('button', 'Publish', { selected: true })).toBeVisible({ timeout: 30_000 });
+  // With the shared menu Publish has no tab button, so its own heading says where we are.
+  await expect(process.env.EXPO_PUBLIC_SHARED_NAV_ENABLED === 'true'
+    ? screen.getByText('Plan. Create. Grow.')
+    : screen.getByRole('button', 'Publish', { selected: true })).toBeVisible({ timeout: 30_000 });
 });

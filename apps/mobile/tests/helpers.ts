@@ -42,7 +42,9 @@ type ReadyTarget = { isVisible(): Promise<boolean> };
 
 export async function openSignedIn(app: App, screen: Screen, alternativeReady?: ReadyTarget) {
   await app.open();
-  const explore = screen.getByRole('button', 'Explore', { selected: true });
+  // The first tab is Home in a build with the shared menu (ADR-0380 phase 7).
+  const firstTab = process.env.EXPO_PUBLIC_SHARED_NAV_ENABLED === 'true' ? 'Home' : 'Explore';
+  const explore = screen.getByRole('button', firstTab, { selected: true });
   const english = screen.getByRole('button', 'English');
   const agreement = screen.getByRole('checkbox', 'I am 18 or older and agree to the Terms and Privacy Policy.');
   const decline = screen.getByRole('button', 'Decline');
@@ -76,5 +78,5 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
     }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
-  throw new Error('Onboarding did not settle on the selected Explore tab within 60 seconds');
+  throw new Error(`Onboarding did not settle on the selected ${firstTab} tab within 60 seconds`);
 }

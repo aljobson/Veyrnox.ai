@@ -225,13 +225,14 @@ the earlier menu, unchanged (`tests/fixtures/studioMenusOff.json` holds it as it
   run. Web: remove the key and deploy. Mobile: unset it and publish an update; a phone changes at its next launch.
 - **Same rows.** Both menus regroup the existing table and registry, so a destination cannot be in one and missing from
   the other, and a row added later joins the end of More. The main list has no heading and cannot be collapsed.
-- **Music** opens the Audio hub, named Music while on. First run's audio answer still opens Song. On web, while the Music
+- **Music** opens the Audio hub, named Music while on (its song card says Song). First run's audio answer still opens Song. On web, while the Music
   pages are closed, the hub leaves out Song and Sounds; with no card left it says so and offers Create. All Music pages
-  light Music, which they did not before. Home's Audio card says Music.
+  light Music, which they did not before. Home's Audio card and the phone's search say Music.
 - **Editor** is the timeline. Smart Cut stays under More.
 - **Mobile Publish** is one tap further (the drawer). Its screen stays in the tab group with only its button removed.
   `href: null` is not used: expo-router 58 sends a hidden or undeclared tab's screen to Home.
-- **New screen file** `(tabs)/music-tab.tsx`, the hub inside the tab bar; `/audio` is unchanged. No web link maps to it, and
+- **New screen file** `(tabs)/music-tab.tsx`, the hub inside the tab bar; `/audio` is unchanged. The tab stays
+  mounted, so it reads the catalog on each visit. No web link maps to it, and
   while the switch is off the router sends it to Home.
 - The public marketing header and the `/m` prototype do not change. No badge existed on a tab or row, so none moved.
 
