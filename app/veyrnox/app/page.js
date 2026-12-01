@@ -3,6 +3,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import Link from 'next/link';
 import Image from 'next/image';
 import { AppNav } from '../_components/NavBar';
+import { useSharedNav } from '../_components/FirstRunFlag';
 import { Main } from '../_components/Main';
 import { SwapRow } from '../_components/SwapRow';
 import { HomeTemplateCatalog } from '../_components/HomeTemplateCatalog';
@@ -60,6 +61,7 @@ function StarterCard({ href, label, description, icon, suggested }) {
 
 export default function Explore() {
   const { t } = useI18n();
+  const { enabled: sharedNav } = useSharedNav();
   // The vibe check (ADR-0251): an invitation while no choice is on record, and the order of templates once there is one.
   const vibe = useVibe();
   // The first-run answers (ADR-0339) order the start options; with none on record the order is the default one.
@@ -81,7 +83,7 @@ export default function Explore() {
         <section aria-label={t('app.explore.start')} className="my-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {orderStarts(profile.ready ? profile.role : null, profile.ready ? profile.goal : null).filter((key) => FILM_STUDIO_ENABLED || key !== 'film').map((key, index) => (
             key === 'create' ? <StarterCard href="/app/create" key={key} label={t('label.Create')} description={t('app.explore.createStart')} icon="create" suggested={suggestedLabel(index)} />
-              : key === 'audio' ? <StarterCard href="/app/audio" key={key} label={t('app.audio.title')} description={t('app.explore.audioStart')} icon="audio" suggested={suggestedLabel(index)} />
+              : key === 'audio' ? <StarterCard href="/app/audio" key={key} label={t(sharedNav ? 'app.audio.music.title' : 'app.audio.title')} description={t('app.explore.audioStart')} icon="audio" suggested={suggestedLabel(index)} />
               : key === 'chat' ? <StarterCard href="/app/chat" key={key} label={t('label.LLM Chat')} description={t('app.explore.chat')} icon="chat" suggested={suggestedLabel(index)} />
               : key === 'film' ? <StarterCard href="/app/film-studio" key={key} label={t('label.Film Studio')} description={t('app.explore.filmStart')} icon="film" suggested={suggestedLabel(index)} />
               : <StarterCard href="/app/library#smart-cut" key={key} label={t('app.explore.smartCut')} description={t('app.explore.smartCutStart')} icon="smart-cut" suggested={suggestedLabel(index)} />

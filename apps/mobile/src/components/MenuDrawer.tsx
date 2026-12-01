@@ -11,6 +11,7 @@ import { fetchProfile, type Profile } from '../lib/auth/accountCalls';
 import { HEADER_MAX_FONT_SCALE, MIN_TARGET } from '../lib/a11y';
 import { t } from '../lib/i18n';
 import { HOME_ICON, MENU_FOOTER, MENU_SECTIONS, activeItemKey } from '../lib/menu';
+import { SHARED_MENU_SECTIONS, sharedNavEnabled } from '../lib/sharedNav';
 import { ThemeButton } from './HeaderChips';
 import { type MenuIcon } from '../lib/menuIcons';
 import { type Palette } from '../theme';
@@ -115,13 +116,13 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                     <ListRow accessibilityRole="button" accessibilityLabel={rawText(who)} accessibilityHint={t('menu.account')} style={styles.pill} title={<Text variant="bodyStrong" numberOfLines={1}>{who}</Text>} icon="user" onPress={() => go('/account')} />
                     <ScrollView contentContainerStyle={styles.list}>
                         <Row label={t('menu.home')} icon={HOME_ICON} active={active === 'home'} onPress={() => go('/')} />
-                        {MENU_SECTIONS.map((section) => {
+                        {(sharedNavEnabled() ? SHARED_MENU_SECTIONS : MENU_SECTIONS).map((section) => {
                             const collapsed = closed[section.id] === true;
-                            const name = t(section.label);
+                            const name = section.label ? t(section.label) : null;
                             const shown = section.items;
                             return (
                                 <View key={section.id}>
-                                    <Button label={name} variant="tertiary"
+                                    {name ? <Button label={name} variant="tertiary"
                                         accessibilityRole="button"
                                         accessibilityLabel={rawText(t(collapsed ? 'menu.sectionClosed' : 'menu.sectionOpen', { name }))}
                                         accessibilityState={{ expanded: !collapsed }}
@@ -130,7 +131,7 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                                     >
                                         <Icon name={collapsed ? 'caretRight' : 'caretDown'} tint={styles.mutedInk.color} size={16} />
                                         <Text variant="caption" style={styles.headingText} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{name}</Text>
-                                    </Button>
+                                    </Button> : null}
                                     {collapsed ? null : (
                                         <View style={twoColumns(section.id, shown.length) ? styles.grid : undefined}>
                                             {shown.map((item) => (

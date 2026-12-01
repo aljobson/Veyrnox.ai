@@ -1,3 +1,4 @@
+import { sharedNavEnabled } from './sharedNav';
 import { kindOf, type CatalogModel } from './media';
 import { FILM_STUDIO_ENABLED } from './filmStudioSwitch';
 import { CREATIVE_FEATURES, creativeFeatureOwner } from './creativeFeatures';
@@ -48,7 +49,7 @@ export function screenEntries(title: (key: string) => string, capabilities: Sear
     const registry = searchableFeatures({ filmStudio: FILM_STUDIO_ENABLED, musicAvailable: capabilities.musicAvailable }).map((s) => ({
         id: `screen:${s.id}`,
         kind: 'screen' as const,
-        title: title(s.titleKey),
+        title: title(s.id === 'audio' && sharedNavEnabled() ? 'audioHub.music.title' : s.titleKey),
         detail: '',
         href: s.href,
         keywords: `${s.keywords as string}${s.id === 'audio' ? ` ${audioAliases} ${audioFeatureWords}` : ''}`,
