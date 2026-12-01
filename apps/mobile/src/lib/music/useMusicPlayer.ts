@@ -5,7 +5,7 @@ import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { useAuth } from '../../auth/AuthProvider';
 import { subscribeCacheUser } from '../appCache';
 import { mediaApi } from '../media';
-import { recordListen, getTrackAddAudio } from './client';
+import { recordListen, getTrackAddAudio, getSecondTake } from './client';
 import { createMusicPlayer, type PlaybackInput, type PlayerState } from './player';
 import { claimAudioFocus, isAudioFocusOwner, releaseAudioFocus } from '../audioFocus';
 
@@ -20,6 +20,7 @@ export function useMusicPlayer() {
         const build = () => createMusicPlayer({
             getAsset: mediaApi(api).getAsset,
             getTrackAddAudio: id => getTrackAddAudio(api, id),
+            getSecondTake: songId => getSecondTake(api, songId),
             factory: url => createAudioPlayer({ uri: url }, { updateInterval: 100 }),
             setAudioMode: setAudioModeAsync,
             recordListen: songId => recordListen(api, songId),
