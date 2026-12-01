@@ -82,7 +82,11 @@ test('reopening the Library shows the last list immediately while it refreshes',
     await open();
     h.states[5](null);
     const second = open();
-    const shown = nodes(h.render(AdvancedMediaBin, props)).some(node => node.type === 'library-grid');
-    assert.equal(shown, true, 'the list is there before the second fetch answers');
+    const grid = () => nodes(h.render(AdvancedMediaBin, props)).find(node => node.type === 'library-grid');
+    assert.ok(grid(), 'the list is there before the second fetch answers');
+    assert.ok(!grid().props.disabled, 'and it can be picked from while it refreshes');
+    // Closed (or picked from) before the refresh ends: the refresh must not open it again.
+    nodes(h.render(AdvancedMediaBin, props)).find(node => node.type === 'button' && node.props.children === 'Close Library').props.onClick();
     release(); await second;
+    assert.equal(grid(), undefined, 'a late refresh does not reopen a closed Library');
 });
