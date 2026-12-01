@@ -14,7 +14,11 @@ import { EditorHelperHost } from './EditorHelperLauncher';
 import { OriginalAudioPanel } from './OriginalAudioPanel';
 import { restoreOriginalAudio } from '../../_lib/editorOriginalAudio.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { selectionMembers, linkedSelection, copySelection, pasteSelection, groupSelection, deleteSelection, moveSelection, reorderSequenceTrack } from '../../_lib/editorSelection.mjs';
+import { selectionMembers, linkedSelection, copySelection, pasteSelection, groupSelection, deleteSelection, moveSelection, reorderSequenceTrack, pasteFrame } from '../../_lib/editorSelection.mjs';
+import { restoreTimelineMedia } from '../../_lib/editorRestoreMedia.mjs';
+import { mediaToRelink } from '../../_lib/editorProject.mjs';
+import { loadProjectAssetBlob } from '../../_lib/editorProjectAssets.mjs';
+import { loadEditorLibraryItem } from '../../_lib/editorLibraryCollection.mjs';
 import { Button } from '../Button';
 import { GuidanceCard } from './GuidanceCard';
 import { timelineGuidance } from '../../_lib/editorGuidance.mjs';
@@ -112,6 +116,9 @@ export function MultitrackWorkspace({ onCredits }) {
     const [customCanvasWidth, setCustomCanvasWidth] = useState(() => String(initialCustomAspect?.width ?? 4));
     const [customCanvasHeight, setCustomCanvasHeight] = useState(() => String(initialCustomAspect?.height ?? 5));
     const addMediaInput = useRef(null), jobHandoffStarted = useRef(false);
+    // The tools share one scroll box, so a new tool must not inherit the last one's position.
+    const toolScroll = useRef(null);
+    useEffect(()=>{if(toolScroll.current)toolScroll.current.scrollTop=0;},[panel]);
     const [intentRequest, setIntentRequest] = useState(null), [moreTools, setMoreTools] = useState(false);
     const guidance = timelineGuidance(tl);
     const translatedGuidance = guidance && { ...guidance, title: tOr(t, `app.editor.workspace.guidance.${guidance.id}.title`, guidance.title), body: tOr(t, `app.editor.workspace.guidance.${guidance.id}.body`, guidance.body), action: t('app.editor.workspace.guidance.action') };
@@ -161,6 +168,23 @@ export function MultitrackWorkspace({ onCredits }) {
     function recoverDraft(){
         if(!draftCandidate)return;
         load(draftCandidate.timeline);setDraftCandidate(null);setDraftStatus('recovered');
+        void restoreDraftMedia(draftCandidate.timeline);
+    }
+    // The draft holds the timeline only. Fetch its files; anything unreachable stays listed as "Relink needed".
+    async function restoreDraftMedia(timeline){
+        const epoch=sourceGeneration.current,actor=getStoredUserId() || 'guest';
+        const isCurrent=()=>alive.current && epoch===sourceGeneration.current && actor===(getStoredUserId() || 'guest');
+        // Not "busy": the edit stays usable, as it already is with files still to relink.
+        const fetching=t('app.editor.project.fetching');
+        const need=mediaToRelink(timeline,new Set(blobs.current.keys()));
+        if(need.library.length || need.assets.length)setNotice(fetching);
+        const result=await restoreTimelineMedia(timeline,blobs.current,{isCurrent,
+            loadLibrary:item=>loadEditorLibraryItem(gatewayFetch,item,{actor,isCurrent}),
+            loadAsset:item=>loadProjectAssetBlob(gatewayFetch,{projectId:item.projectId,assetId:item.assetId})});
+        if(alive.current)setNotice(current=>current===fetching?'':current);
+        if(!result)return;
+        setLoaded([...blobs.current.keys()]);relinked();
+        if(result.missing.length)setNotice(t(pluralKey(t,locale,'app.editor.project.missing',result.missing.length),{count:number(result.missing.length)}));
     }
     function discardDraft(){
         if(draftIdentity.current)removeEditorDraft(window.localStorage,draftIdentity.current.actor,draftIdentity.current.scope);
@@ -253,7 +277,7 @@ export function MultitrackWorkspace({ onCredits }) {
     const members = selectionMembers(tl, selection), selectionLocked = members.some(c => trackFor(tl, c)?.locked);
     const duplicate = () => { if (members.length) insertCopies(copySelection(tl, selection), sequenceEnd(tl)); };
     const remove = () => { if (apply(sequence => deleteSelection(sequence, selection, ripple==='none'?false:ripple==='all'?'all':true))) { setSelected(null); setSelection([]); } };
-    const paste = () => insertCopies(clipboard, frame);
+    const paste = () => insertCopies(clipboard, pasteFrame(frame, total));
     const fitTimeline=()=>setPpf(fitTimelineZoom(total,timelineViewport));
     const openTransition = value => { selectClip(value); setPanel('Transitions'); setMobileStage('media'); };
     const clipCount=tl.video.length+tl.audio.length,[seenClips,setSeenClips]=useState(clipCount);
@@ -353,7 +377,7 @@ export function MultitrackWorkspace({ onCredits }) {
                 <span aria-hidden="true" className="h-5 w-px bg-vx-border" />
                 <span className="text-[11px] font-black uppercase tracking-[0.16em] text-vx-fg-body">Cut</span>
             </div>
-            <ProjectBar compact serverRenderEligible={serverRender !== 'off'} onContext={setProjectContext} tl={tl} blobs={blobs} onLoadTimeline={load} onRelinked={relinked} />
+            <ProjectBar compact serverRenderEligible={serverRender !== 'off'} onContext={setProjectContext} tl={tl} blobs={blobs} onLoadTimeline={load} onRelinked={relinked} filesRevision={tick} />
             <EditorHelperHost />
             {draftStatus&&draftStatus!=='recovery'&&<span role="status" className="hidden shrink-0 text-[10px] text-vx-fg-muted xl:inline">{tOr(t, `app.editor.workspace.draft.${draftStatus}`, draftStatus)}</span>}
             <div className="flex w-full shrink-0 items-center justify-end gap-1.5 border-t border-vx-border pt-2 sm:ms-auto sm:w-auto sm:gap-2 sm:border-t-0 sm:pt-0">
@@ -363,10 +387,10 @@ export function MultitrackWorkspace({ onCredits }) {
                 <Button className="px-3" size="sm" variant="ghost" aria-pressed={fitScreen} onClick={()=>setFitScreen(v=>!v)}><span className="sm:hidden">{fitScreen?t("app.editor.workspace.exit"):t("app.editor.workspace.full")}</span><span className="hidden sm:inline">{fitScreen?t("app.editor.workspace.exitFull"):t("app.editor.workspace.fullEditor")}</span></Button>
             </div>
         </header>
-        <EditorIntentBox tl={tl} flags={{ localInference, clipper, agent }} disabled={disabled} onOpen={openIntent} />
         <div aria-label={t("app.editor.workspace.commands")} data-testid="editor-core-commands" className={`flex min-h-11 shrink-0 flex-wrap items-center gap-1 border-b border-vx-border bg-vx-panel px-2 py-1.5 sm:px-3`}>
             <Button data-testid="editor-undo" aria-label={t("app.editor.workspace.undo")} title={t("app.editor.workspace.undo")} className="min-h-11 min-w-11 px-2" size="sm" disabled={!history.past.length || disabled} onClick={() => travel(undoHistory)}><CommandIcon name="Undo" /></Button><Button data-testid="editor-redo" aria-label={t("app.editor.workspace.redo")} title={t("app.editor.workspace.redo")} className="min-h-11 min-w-11 px-2" size="sm" disabled={!history.future.length || disabled} onClick={() => travel(redoHistory)}><CommandIcon name="Redo" /></Button>
             <Button aria-label={t("app.editor.workspace.duplicate")} title={t("app.editor.workspace.duplicate")} className="min-h-11 min-w-11 px-2" size="sm" disabled={!members.length || selectionLocked || disabled} onClick={duplicate}><CommandIcon name="Duplicate" /></Button><Button aria-label={t("app.editor.workspace.split")} title={t("app.editor.workspace.split")} className="min-h-11 min-w-11 px-2" size="sm" disabled={!item || locked || disabled} onClick={() => apply(sequence => splitSequenceClip(sequence, selected.track, item.id, frame))}><CommandIcon name="Split" /></Button><Button aria-label={t("app.publish.composer.delete")} title={t("app.publish.composer.delete")} className="min-h-11 min-w-11 px-2" size="sm" disabled={!members.length || selectionLocked || disabled} onClick={remove}><CommandIcon name="Delete" /></Button>
+            <EditorIntentBox tl={tl} flags={{ localInference, clipper, agent }} disabled={disabled} onOpen={openIntent} />
         </div>
         <div data-testid="editor-secondary-commands" className={`${moreTools ? 'flex' : 'hidden'} min-h-10 shrink-0 flex-wrap items-center gap-1 border-b border-vx-border bg-vx-panel px-2 py-1.5 sm:px-3`}>
             <Button aria-label={t("app.editor.workspace.copy")} title={t("app.editor.workspace.copy")} className="hidden px-2 sm:inline-flex" size="sm" variant="ghost" disabled={!members.length || disabled} onClick={() => setClipboard(copySelection(tl, selection))}><CommandIcon name="Copy" /></Button><Button aria-label={t("app.editor.workspace.paste")} title={t("app.editor.workspace.paste")} className="hidden px-2 sm:inline-flex" size="sm" variant="ghost" disabled={!clipboard || disabled} onClick={paste}><CommandIcon name="Paste at playhead" /></Button>
@@ -388,7 +412,7 @@ export function MultitrackWorkspace({ onCredits }) {
         {notice && <HelperNotice message={notice} className="mx-3 mt-2 rounded-lg border border-vx-border bg-vx-panel p-3 text-sm" />}
         <div className={`${mobileStage==='timeline'?'hidden lg:grid':'grid'} min-h-0 gap-px bg-vx-border lg:grid-cols-[var(--workspace-columns)] ${fitScreen?"flex-1 [container-type:size] [--panel-max-height:100%] lg:min-h-[max(12rem,28svh)]":""}`} style={{ '--workspace-columns':workspaceColumns(layout,binWidth) }}>
             <aside aria-label={t("app.editor.workspace.projectMedia")} hidden={layout.mediaDock==='hidden'} style={{order:layout.mediaDock==='right'?3:1,maxHeight:fitScreen?`var(--panel-max-height, ${layout.previewHeight+5}vh)`:`${layout.previewHeight+5}vh`}} className={`${mobileStage==='media'?'flex':'hidden'} flex-col gap-3 overflow-hidden bg-vx-panel p-2 md:flex-row lg:flex`}>
-                <EditorToolRail panel={panel} onPanel={setPanel} onExport={openExport} onMoreToggle={setMoreTools} disabled={disabled} sharedTools={sharedTools} scenes={scenes} clipper={clipper} agent={agent}/><div className="min-w-0 flex-1 space-y-3 overflow-y-auto py-1 pe-1">
+                <EditorToolRail panel={panel} onPanel={setPanel} onExport={openExport} onMoreToggle={setMoreTools} disabled={disabled} sharedTools={sharedTools} scenes={scenes} clipper={clipper} agent={agent}/><div ref={toolScroll} className="min-w-0 flex-1 space-y-3 overflow-y-auto py-1 pe-1">
                 {panel === 'Media' && <><AdvancedMediaBin tl={tl} blobs={blobs} loaded={loaded} disabled={disabled} selectedClip={item&&selected?.track!=='text'?{kind:selected.track,item}:null} apply={apply} onFiles={files} onIngest={ingest} onAdd={add} onReplace={mediaId=>apply(sequence=>replaceSequenceClipMedia(sequence,selected.track,item.id,mediaId))} onRemove={id => apply(sequence => removeSequenceMedia(sequence, id))} onRelink={relink} onDetails={(id,patch)=>apply(sequence=>updateMediaDetails(sequence,id,patch))} proxies={proxies} onProxy={createProxy} onRemoveProxy={removeProxy} onError={setNotice} />
                 {proxyJob && <div role="status" className="space-y-2 text-xs">{t("app.editor.workspace.proxyPreparing")}<progress aria-label={t("app.editor.workspace.proxyProgress")} max={1} value={proxyJob.progress} className="w-full" /><Button size="sm" onClick={()=>abort.current?.abort()}>{t("app.editor.workspace.proxyCancel")}</Button></div>}
                 <label className="block text-xs">{t("app.editor.workspace.panelWidth")}<input aria-label={t("app.editor.workspace.mediaPanelWidth")} type="range" min={180} max={360} value={binWidth} onChange={e => setBinWidth(Number(e.target.value))} className="w-full accent-vx-accent" /></label>

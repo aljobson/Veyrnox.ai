@@ -52,13 +52,20 @@ test('real prompt box dispatches all enabled panel entry points and never submit
         '../../_lib/useCatalog': { useCatalog: () => ({ live: true, models }) }, '../Button': { Button: 'button' },
     });
     const props = { tl, flags: features, onOpen: (...args) => calls.push(args) };
+    // Collapsed by default: one toggle, no form taking height from the workspace.
+    const closed = h.render(EditorIntentBox, props);
+    const toggle = nodes(closed).find(node => node.props?.['data-testid'] === 'editor-intent-toggle');
+    assert.equal(toggle.props['aria-expanded'], false);
+    assert.equal(nodes(closed).some(node => node.type === 'form'), false);
+    toggle.props.onClick();
+    const chips = tree => nodes(tree).filter(node => node.type === 'button' && node.props.type === 'button' && node.props['data-testid'] !== 'editor-intent-toggle');
     const tree = h.render(EditorIntentBox, props);
-    const buttons = nodes(tree).filter(node => node.type === 'button' && node.props.type === 'button');
+    const buttons = chips(tree);
     assert.equal(buttons.length, 7);
     for (const button of buttons) button.props.onClick();
     assert.deepEqual(calls.map(call => call[0]), Object.values(EDITOR_INTENTS).map(spec => spec.panel));
     const off = h.render(EditorIntentBox, { ...props, flags: { localInference: false, agent: false, clipper: false } });
-    assert.equal(nodes(off).filter(node => node.type === 'button' && node.props.type === 'button').length, 4);
+    assert.equal(chips(off).length, 4);
     h.states[0]('find clips');
     const blocked = h.render(EditorIntentBox, { ...props, flags: {} });
     nodes(blocked).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });

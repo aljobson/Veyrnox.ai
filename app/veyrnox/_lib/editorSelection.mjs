@@ -27,6 +27,8 @@ export function copySelection(tl, selection) {
     const items = selectionMembers(tl, selection);
     return { items, fonts:(tl.fonts||[]).filter(f=>items.some(c=>c.style?.font===f.family)), media: Object.fromEntries(items.filter(c => c.mediaId).flatMap(c => [c.mediaId,...backgroundMediaIds(c)].map(id => [id,tl.media[id]]))) };
 }
+// The playhead stops on the last frame, not after it; pasting there means "after everything".
+export const pasteFrame = (frame, total) => total && frame === total - 1 ? total : frame;
 export function pasteSelection(tl, clipboard, frame, rippleAll = false) {
     if (!clipboard?.items?.length) return { error: 'Copy clips first.' };
     if (locked(tl, clipboard.items)) return { error: 'Unlock the destination tracks first.' };

@@ -34,6 +34,8 @@ test('opening Export loads and displays its own balance without ever mounting Ge
     assert.deepEqual(panel.props.balanceInfo, { actor: 'owner', balance: 73 });
     const balance = nodes(f.body(panel.props)).find(node => node.props?.['data-testid'] === 'editor-export-balance');
     assert.match(balance.props.children, /73/);
+    // The shared key leads with a " · " separator for use after a price; on its own line it must not.
+    assert.match(balance.props.children, /^[^\s·]/);
     assert.equal(f.calls.some(call => call.path.includes('generation')), false); f.h.dispose();
 });
 test('export balance ignores a late response from a different account', async () => {

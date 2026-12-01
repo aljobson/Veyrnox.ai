@@ -241,7 +241,7 @@ function RenderSession({ actor, project, timeline, blobs, uploadCache, height, l
     return <section aria-label={t('app.editor.simple.highQuality')} className="mt-5 space-y-3 border-t border-vx-border pt-4 text-sm">
         <h3 className="font-bold">{t('app.editor.simple.highQuality')}</h3>
         <p className="text-xs text-vx-fg-muted">{t('app.editor.server.note')}</p>
-        {!quote && <p data-testid="editor-export-balance" role="status">{balanceCopy}</p>}
+        {!quote && <p data-testid="editor-export-balance" role="status">{balanceCopy.replace(/^\s*·\s*/, '')}</p>}
         {onRefreshBalance && <Button type="button" className="min-h-11" size="sm" variant="ghost" onClick={onRefreshBalance}>{t('app.editor.generation.refreshBalance')}</Button>}
         {reason && <p>{t(`app.editor.server.${reason}`)}</p>}
         {current?.uncertain && current.attempt && <div role="status" className="space-y-1 break-words">
