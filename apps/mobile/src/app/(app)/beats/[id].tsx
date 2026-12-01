@@ -635,7 +635,7 @@ export default function BeatEditor() {
     const compactStatusMessage = midiRecoveryMode ? t(midiRecoveryMode === 'restore' ? 'beat.midiRecord.recovery.pending'
         : midiRecoveryMode === 'retry' ? 'beat.midiRecord.status.failed'
             : midiRecoveryMode === 'conflict' ? 'beat.midiRecord.recovery.conflict' : 'beat.midiRecord.recovery.revoked')
-        : replacing ? t('beatTakes.replacing') : midiNotice || notice;
+        : replacing ? t('beatTakes.replacing') : midiNotice;
     const compactTimelineStatus = compactViewport || compactTimelineForTool;
     const compactEditorStatus = compactTimelineStatus && compactStatusMessage ? <View testID="beat-editor-compact-status" style={s.compactStatus}>
         <Text variant="footnote" tone="secondary" numberOfLines={1} accessibilityLiveRegion="polite" style={s.compactStatusText}>{compactStatusMessage}</Text>
@@ -840,7 +840,7 @@ export default function BeatEditor() {
                     </View> : null}
                 </View> : null}
                 {!compactViewport && !compactTimelineForTool && replacing ? <Text accessibilityLiveRegion="polite">{t('beatTakes.replacing')}</Text> : null}
-                {!compactViewport && !compactTimelineForTool && notice ? <MusicNotice message={notice} /> : null}
+                {notice ? <View style={s.notice}><MusicNotice message={notice} /></View> : null}
                 {!compactViewport && !compactTimelineForTool && midiNotice ? <MusicNotice message={midiNotice} announce={false} /> : null}
                 {!compactViewport && !compactTimelineForTool && midiRecoveryMode ? <BeatMidiRecoveryCard mode={midiRecoveryMode}
                     busy={midiView.status === 'finishing'}
@@ -929,7 +929,7 @@ export default function BeatEditor() {
                         ? <MusicInstrumentTray apply={apply} disabled={patternLocked || doc.tracks.length >= MAX_TRACKS} reason={addTrackDisabledReason} refusal={notice} compact={compactViewport}
                         onBack={backToTrackChoices} onAdded={closeBottomTools} />
                         : bottomTool === 'sounds' ? <BeatSoundsTray bpm={doc.tempo.bpm} onClose={backToTrackChoices}
-                            onAdd={(sound: BeatSound) => apply(current => addAudioAssetRegion(current, soundAsset(sound, current.tempo.bpm), undefined, arrangementLocator), t('beatLabs.added'))} />
+                            onAdd={(sound: BeatSound) => apply(current => addAudioAssetRegion(current, soundAsset(sound, current.tempo.bpm), current.tracks.find(track => track.kind === 'audio' && !track.regions.length)?.id, arrangementLocator), t('beatLabs.added'))} />
                         : <MusicAddTrackTray disabled={patternLocked || doc.tracks.length >= MAX_TRACKS} reason={addTrackDisabledReason} busy={deviceImportBusy} compact={compactViewport}
                         instrumentControlRef={addInstrumentTrigger}
                         onDevice={() => { closeBottomTools(); void importDeviceAudio(); }}
@@ -946,7 +946,7 @@ export default function BeatEditor() {
                         <BeatSaveControls id={doc.id} apply={apply} compact />
                     </View>
                     : bottomTool === 'mix' ? <MusicMixerTray doc={doc} selectedTrackId={resolvedEditTrackId}
-                        audio={audio.current} playing={playing} step={step} notice={notice} layout={layout}
+                        audio={audio.current} playing={playing} step={step} layout={layout}
                         compact={compactViewport}
                         mixDisabled={mixLocked} structuralDisabled={patternLocked}
                         lockReason={libraryDisabledReason ?? t('beat.local.busy')}
@@ -987,6 +987,7 @@ const sheets = themedStyles(p => ({
     contentConstrained: { paddingVertical: 0, paddingBottom: 0, gap: 0 },
     contentRegular: { width: '100%', maxWidth: 1180, alignSelf: 'center', paddingHorizontal: ds.space.xxxl },
     actions: { gap: 0, borderBottomWidth: 1, borderBottomColor: '#26262a' },
+    notice: { paddingHorizontal: ds.space.gutter, paddingVertical: ds.space.xs },
     actionsShort: { gap: ds.space.xs },
     quickSettings: { width: '100%', maxWidth: 820, minHeight: 48, alignSelf: 'center', flexDirection: 'row', alignItems: 'center',
         justifyContent: 'space-between', gap: ds.space.xs, paddingHorizontal: ds.space.xs },
