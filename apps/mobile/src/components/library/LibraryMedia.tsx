@@ -2,7 +2,10 @@ import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import type { VideoThumbnail } from 'expo-video';
 import { Text, Icon, themedStyles, useThemedStyles } from '../ui';
-import { SongTape, VideoSpine, VideoTape } from './MediaTape';
+import { SongTape, VideoCover } from './MediaTape';
+import { LibraryVideoPreview } from './LibraryVideoPreview';
+import { useReducedMotion } from '../ui/useReducedMotion';
+import { usePreviewsPaused } from '../../lib/previewMotion';
 import { GeneratedChip } from './GeneratedChip';
 import { LoadingState } from '../LoadingState';
 import { rowStatus, shownFile } from '../../lib/libraryView';
@@ -15,9 +18,13 @@ export interface LibraryMediaProps {
     audio?: { playing: boolean; toggle(): void };
     /** A thumbnail too small for the label: the row prints it beside the title instead. */
     labelOutside?: boolean;
+    /** On screen now: a video plays silently and a tape turns. */
+    moving?: boolean;
 }
-export function LibraryMedia({ job, kind, link, poster, audio, labelOutside = false }: LibraryMediaProps) {
+export function LibraryMedia({ job, kind, link, poster, audio, labelOutside = false, moving = false }: LibraryMediaProps) {
     const styles = useThemedStyles(sheets);
+    const still = useReducedMotion();
+    const paused = usePreviewsPaused();
     const status = rowStatus(job);
     const held = status === 'held' || link?.kind === 'held';
     const file = shownFile(job, link);
@@ -25,18 +32,18 @@ export function LibraryMedia({ job, kind, link, poster, audio, labelOutside = fa
         {held ? <><Text variant="caption" tone="secondary">{t('library.status.held')}</Text><Text variant="caption" tone="tertiary">{t('libraryCreate.heldBody')}</Text></>
             : status === 'creating' ? <LoadingState label={t('library.status.creating')} size="small" />
             : file?.mime.startsWith('image/') ? <Image source={{ uri: file.url }} cachePolicy="memory" contentFit="cover" style={styles.fill} accessibilityLabel={t('job.title')} />
-            : file?.mime.startsWith('video/') ? <>{poster ? <View style={styles.box}><VideoSpine id={job.job_id} /><Image source={poster} cachePolicy="memory" contentFit="cover" style={styles.picture} /></View> : <VideoTape id={job.job_id} />}<View style={styles.play}><Icon name="play" size={16} /></View></>
-            : status === 'ready' && (file?.mime.startsWith('audio/') || kind === 'audio') ? <><SongTape id={job.job_id} playing={audio?.playing} />
+            : file?.mime.startsWith('video/') ? <>{poster ? <Image source={poster} cachePolicy="memory" contentFit="cover" style={styles.fill} /> : <VideoCover />}{moving && !still && !paused ? <LibraryVideoPreview url={file.url} /> : null}<View style={styles.play}><Icon name="video" size={16} /></View></>
+            : status === 'ready' && (file?.mime.startsWith('audio/') || kind === 'audio') ? <><SongTape id={job.job_id} moving={moving || audio?.playing} />
                 {file && audio ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(t(audio.playing ? 'cinemaUpload.pause' : 'cinemaBrowse.play'))} style={styles.control}
                     onPress={event => { event.stopPropagation(); audio.toggle(); }}><View style={styles.dot}><Icon name={audio.playing ? 'pauseCircle' : 'play'} size={16} tint={styles.dotInk.color} /></View></Pressable> : null}</>
-            : status === 'ready' && kind === 'video' ? <VideoTape id={job.job_id} />
+            : status === 'ready' && kind === 'video' ? <VideoCover />
             : <Icon name={kind ?? 'image'} tint={status === 'failed' || status === 'refunded' ? styles.danger.color : styles.dim.color} />}
         {file && !labelOutside ? <GeneratedChip /> : null}
     </View>;
 }
 const sheets = themedStyles(p => ({
     frame: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bgElevated2, overflow: 'hidden', borderRadius: 8 },
-    fill: { width: '100%', height: '100%' }, box: { width: '100%', height: '100%', flexDirection: 'row' }, picture: { flex: 1, height: '100%' },
+    fill: { width: '100%', height: '100%' },
     control: { position: 'absolute', bottom: 0, end: 0, width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'flex-end', padding: 4 },
     dot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accent }, dotInk: { color: p.onAccent },
     play: { position: 'absolute', bottom: 4, end: 4, padding: 6, borderRadius: 20, backgroundColor: p.bgElevated1 },

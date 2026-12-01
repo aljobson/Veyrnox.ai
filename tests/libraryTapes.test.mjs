@@ -8,7 +8,7 @@ import { TAPE_HUES, TAPE_PATTERNS, tapeLook } from '../app/veyrnox/_lib/tapeLook
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const { code } = transformSync(read('app/veyrnox/_components/MediaTape.jsx'), { loader: 'jsx', jsx: 'automatic', format: 'esm' });
-const { SongTape, VideoTape, VideoSpine } = await import(`data:text/javascript,${encodeURIComponent(code
+const { SongTape, VideoCover } = await import(`data:text/javascript,${encodeURIComponent(code
   .replace('"react/jsx-runtime"', `"${import.meta.resolve('react/jsx-runtime')}"`)
   .replace('"../_lib/tapeLook.mjs"', `"${new URL('../app/veyrnox/_lib/tapeLook.mjs', import.meta.url)}"`))}`);
 
@@ -27,8 +27,15 @@ test('the phone uses the same colours in the same order', () => {
   assert.doesNotMatch(names.join(), /orange|amber/, 'amber is the money colour');
 });
 
-test('every tape is decoration, and only a playing song turns', () => {
-  for (const Tape of [SongTape, VideoTape, VideoSpine]) assert.match(renderToStaticMarkup(React.createElement(Tape, { id: 'a' })), /^<\w+ aria-hidden="true"/);
+test('every tape is decoration, and only a moving song turns', () => {
+  for (const Tape of [SongTape, VideoCover]) assert.match(renderToStaticMarkup(React.createElement(Tape, { id: 'a' })), /^<\w+ aria-hidden="true"/);
   assert.match(renderToStaticMarkup(React.createElement(SongTape, { id: 'a' })), /data-playing="false"/);
-  assert.match(renderToStaticMarkup(React.createElement(SongTape, { id: 'a', playing: true })), /data-playing="true"/);
+  assert.match(renderToStaticMarkup(React.createElement(SongTape, { id: 'a', moving: true })), /data-playing="true"/);
+});
+
+test('audio and video never share an icon', () => {
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(VideoCover, {})), /vx-reel|vx-cassette/);
+  const icons = read('app/veyrnox/_components/ShelfIcon.jsx');
+  assert.match(icons, /audio: 'songs'/);
+  assert.doesNotMatch(icons.match(/  video: .*/)[0], /circle/);
 });

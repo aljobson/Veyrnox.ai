@@ -62,6 +62,7 @@ export const MENU_ICONS = {
     sliders: require('../../assets/icons/sliders-horizontal.png'),
     houseFill: require('../../assets/icons/house-fill.png'),
     sparkleFill: require('../../assets/icons/sparkle-fill.png'),
+    trash: require('../../assets/icons/trash.png'),
     star: require('../../assets/icons/star.png'),
     starFill: require('../../assets/icons/star-fill.png'),
     arrowUp: require('../../assets/icons/arrow-up.png'),

@@ -3,11 +3,15 @@ import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { LibraryMedia } from '../src/components/library/LibraryMedia';
 import { LibraryItem } from '../src/components/LibraryItem';
+import { setPreviewsPaused } from '../src/lib/previewMotion';
 import { tapeLook } from '../src/lib/tapeLook';
 import { t } from '../src/lib/i18n';
 import type { Job } from '../src/lib/media';
 
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
+let mockReduced = false;
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced, useReducedMotionResolved: () => mockReduced }));
+jest.mock('expo-video', () => ({ useVideoPlayer: () => ({ play() {} }), VideoView: () => null }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 void [RN.View, RN.Text, RN.Pressable, RN.StyleSheet, RN.Animated];
 const job: Job = { job_id: 'a', state: 'succeeded', credits: 3, model_id: 'm', created_at: '2026-10-01', has_asset: true, asset_expires_at: '2099-01-01' };
@@ -27,12 +31,20 @@ test('a song shows its cassette and a named 44 pt play control', async () => {
     await act(async () => play.props.onClick({ nativeEvent: {}, stopPropagation() {} }));
     expect(toggle).toHaveBeenCalledTimes(1);
 });
-test('a video shows a tape until its frame exists, then the frame beside its spine', async () => {
+test('a video shows a clapperboard, never a tape, and plays silently only while on screen', async () => {
     await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} />);
-    expect(byId('video-tape')).toHaveLength(1);
-    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={{} as never} />);
-    expect(byId('video-tape')).toHaveLength(0);
-    expect(byId('video-spine')).toHaveLength(1);
+    expect(byId('video-cover')).toHaveLength(1);
+    expect(byId('song-tape')).toHaveLength(0);
+    expect(byId('library-video-preview')).toHaveLength(0);
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} moving />);
+    expect(byId('library-video-preview')).toHaveLength(1);
+    await act(async () => setPreviewsPaused(true));
+    expect(byId('library-video-preview')).toHaveLength(0);
+    await act(async () => setPreviewsPaused(false));
+    mockReduced = true;
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} moving />);
+    expect(byId('library-video-preview')).toHaveLength(0);
+    mockReduced = false;
 });
 test.each([[{ held: true, has_asset: false }], [{ state: 'failed', has_asset: false }]] as const)('held or failed work shows no tape: %p', async over => {
     await render(<LibraryMedia job={{ ...job, ...over } as Job} kind="audio" />);
@@ -50,5 +62,16 @@ test.each([[true, 1], [false, 0]] as const)('a list row prints the AI label only
     await render(<LibraryItem job={job} retentionKnown now={0} name="Song" kind="audio" grid={false} starred={false} canSchedule={false} canReuse={false}
         media={has ? { link: link('audio/mpeg') } : undefined} onOpen={noop} onStar={noop} onSchedule={noop} onReuse={noop} />);
     expect(root.container.queryAll(n => n.children.includes(t('libraryCreate.generated')))).toHaveLength(count);
+});
+test.each([true, false])('Delete is a visible button on a finished item only, grid %p', async grid => {
+    const noop = () => {}, onDelete = jest.fn();
+    const show = (handler?: () => void) => render(<LibraryItem job={job} retentionKnown now={0} name="Song" kind="audio" grid={grid} starred={false} canSchedule={false} canReuse={false}
+        onDelete={handler} onOpen={noop} onStar={noop} onSchedule={noop} onReuse={noop} />);
+    const button = () => root.container.queryAll(n => n.props.accessibilityLabel === `${t('job.delete')} Song`);
+    await show(onDelete);
+    await act(async () => button()[0].props.onClick({ nativeEvent: {} }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    await show();
+    expect(button()).toHaveLength(0);
 });
 test('an id keeps its tape', () => { expect(tapeLook('job-1')).toEqual(tapeLook('job-1')); });

@@ -6,6 +6,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { Button, ListRow, SegmentedControl, Text, TextField, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
 import { EmptyState } from '../../../components/EmptyState';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
+import { PreviewToggle } from '../../../components/library/PreviewToggle';
 import { SongTape } from '../../../components/library/MediaTape';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicPlayer } from '../../../components/music/MusicPlayer';
@@ -94,6 +95,7 @@ export default function MusicLibrary() {
                 options={(['songs', 'history', 'hooks'] as const).filter(value => value === 'songs' || results[value]?.state === 'on' || (results[value]?.state === 'error' && previous[value] !== undefined))
                     .map(value => ({ value, label: t(`music.tab.${value}`) }))} />
             <Text variant="footnote" tone="secondary">{t('music.bounded')}</Text>
+            <View style={s.toggle}><PreviewToggle /></View>
             {searchRejected ? <MusicNotice message={t('music.searchUnavailable', { query: applied })} /> : null}
             {searchOn && currentTab === 'songs' ? <View style={s.search}>
                 <TextField label={t('music.search')} value={query} onChangeText={setQuery} maxLength={100} returnKeyType="search" onSubmitEditing={() => setApplied(query.trim())} />
@@ -108,14 +110,14 @@ export default function MusicLibrary() {
                 {!applied || searchRejected ? <Button variant="secondary" label={t('music.refresh')} onPress={() => void load()} /> : null}
             </View> : null}
             {currentTab === 'hooks' ? (rows as readonly MusicHook[]).map(row => <View key={row.id} style={s.search}>
-                <ListRow title={row.title} leading={<View style={s.tape}><SongTape id={row.song_id} playing={hook?.id === row.id} /></View>} subtitle={row.song_title} accessibilityLabel={t('music.playNamed', { title: row.title })}
+                <ListRow title={row.title} leading={<View style={s.tape}><SongTape id={row.song_id} moving /></View>} subtitle={row.song_title} accessibilityLabel={t('music.playNamed', { title: row.title })}
                     onPress={() => setHook(row)} />
                 {hook?.id === row.id ? <MusicPlayer key={row.id} input={hookPlayback(row)} /> : null}
-            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} title={row.title} leading={<View style={s.tape}><SongTape id={row.job_id ?? row.id} /></View>}
+            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} title={row.title} leading={<View style={s.tape}><SongTape id={row.job_id ?? row.id} moving /></View>}
                 subtitle={row.workspace_name} accessibilityLabel={t('music.openNamed', { title: row.title })} onPress={() => open(row)} />)}
         </>}
     </SafeKeyboardFormScrollView>;
 }
-const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.lg }, search: { gap: ds.space.sm },
+const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.lg }, search: { gap: ds.space.sm }, toggle: { flexDirection: 'row' },
     shelves: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm }, shelf: { flexBasis: '47%', flexGrow: 1 },
     tape: { width: 72, height: 72, borderRadius: ds.radius.sm, overflow: 'hidden' } }));

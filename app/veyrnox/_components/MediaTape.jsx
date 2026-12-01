@@ -16,11 +16,11 @@ function Band({ look, x, y, width, height }) {
   return <><rect x={x} y={y} width={width} height={height} fill={look.glow} /><rect x={x} y={y} width={width * 0.62} height={height} fill={look.fill} /></>;
 }
 
-/** Decoration for one song: a cassette in the song's own colours. `playing` turns the reels. */
-export function SongTape({ id, className = '', playing = false }) {
+/** Decoration for one song: a cassette in the song's own colours. `moving` turns the reels and the level meter. */
+export function SongTape({ id, className = '', moving = false }) {
   const look = tapeLook(id);
   return (
-    <div aria-hidden="true" data-testid="song-tape" data-playing={playing} className={`vx-cassette grid shrink-0 place-items-center overflow-hidden ${className}`} style={{ background: tapeBackdrop(look) }}>
+    <div aria-hidden="true" data-testid="song-tape" data-playing={moving} className={`vx-cassette relative grid shrink-0 place-items-center overflow-hidden ${className}`} style={{ background: tapeBackdrop(look) }}>
       <svg viewBox="0 0 160 100" className="h-auto max-h-[84%] w-[86%]">
         <rect x="2" y="2" width="156" height="96" rx="9" fill={CASE} stroke={EDGE} strokeWidth="2" />
         <rect x="14" y="10" width="132" height="54" rx="5" fill={PAPER} />
@@ -40,35 +40,16 @@ export function SongTape({ id, className = '', playing = false }) {
         <path d="M30 98 38 76H122L130 98Z" fill={FOOT} stroke={EDGE} strokeWidth="1.5" />
         <circle cx="62" cy="87" r="3" fill={EDGE} /><circle cx="98" cy="87" r="3" fill={EDGE} />
       </svg>
+      {moving ? <span className="vx-meter">{[0, 1, 2, 3].map((bar) => <i key={bar} />)}</span> : null}
     </div>
   );
 }
 
-/** Decoration for a video with no picture yet: a video tape in the video's own colours. */
-export function VideoTape({ id, className = '' }) {
-  const look = tapeLook(id);
+/** Decoration for a video with no picture yet: a clapperboard, never a tape, so audio and video differ at a glance. */
+export function VideoCover({ className = '' }) {
   return (
-    <div aria-hidden="true" data-testid="video-tape" className={`grid shrink-0 place-items-center overflow-hidden ${className}`} style={{ background: tapeBackdrop(look) }}>
-      <svg viewBox="0 0 160 100" className="h-auto max-h-[84%] w-[86%]">
-        <rect x="2" y="8" width="156" height="84" rx="4" fill={CASE} stroke={EDGE} strokeWidth="2" />
-        <rect x="2" y="78" width="156" height="14" fill={FOOT} />
-        <rect x="12" y="22" width="36" height="42" rx="3" fill={INK} /><rect x="112" y="22" width="36" height="42" rx="3" fill={INK} />
-        {[30, 130].map((cx) => <g key={cx}><circle cx={cx} cy="43" r="15" fill={SPOOL} /><circle cx={cx} cy="43" r="8" fill={PAPER} />{TEETH.map((deg) => <rect key={deg} x={cx - 1} y="36" width="2" height="4" fill={INK} transform={`rotate(${deg} ${cx} 43)`} />)}</g>)}
-        <rect x="53" y="18" width="54" height="50" rx="3" fill={PAPER} />
-        <Band look={look} x={53} y={44} width={54} height={18} />
-        <rect x="59" y="25" width="36" height="3" rx="1.5" fill={INK} opacity="0.4" /><rect x="59" y="33" width="24" height="3" rx="1.5" fill={INK} opacity="0.4" />
-      </svg>
+    <div aria-hidden="true" data-testid="video-cover" className={`grid shrink-0 place-items-center bg-vx-panel-raised text-vx-fg-muted ${className}`}>
+      <svg viewBox="0 0 24 24" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M3 10h18v10H3zM3 10 2 6l17-4 1 4zM7 5l3 3.5M12 4l3 3.5M10 13l5 2.5-5 2.5z" /></svg>
     </div>
-  );
-}
-
-/** The printed spine of a video's box, beside its picture and never over it. */
-export function VideoSpine({ id, className = '' }) {
-  const look = tapeLook(id);
-  return (
-    <svg aria-hidden="true" data-testid="video-spine" viewBox="0 0 16 100" preserveAspectRatio="none" className={className}>
-      <rect width="16" height="100" fill={CASE} /><Band look={look} x={0} y={12} width={16} height={34} />
-      <rect y="62" width="16" height="22" fill={PAPER} /><rect x="15" width="1" height="100" fill={EDGE} />
-    </svg>
   );
 }

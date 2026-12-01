@@ -12,6 +12,7 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState, FlatList, RefreshControl, ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
+import { PreviewToggle } from '../../../components/library/PreviewToggle';
 import { LibraryItem } from '../../../components/LibraryItem';
 import { SwipeToDelete } from '../../../components/SwipeToDelete';
 import { deleteConfirmMessage, editsUsing } from '../../../lib/editsUsing';
@@ -306,6 +307,8 @@ export default function Library() {
         }
     }
 
+    // Videos are small thumbnails, three across; everything else is two.
+    const columns = view !== 'grid' ? 1 : kindFilter === 'video' ? 3 : 2;
     // Said once when the filters leave nothing to show.
     const noMatch = !failed && !!jobs && jobs.length > 0 && shown.length === 0;
     useAnnouncement(noMatch ? t(next ? 'library.noMatchOlder' : 'library.noMatch') : null, { everywhere: true });
@@ -315,9 +318,9 @@ export default function Library() {
             <Stack.Screen options={{ title: t('label.Library') }} />
             <Text variant="title2" tone="primary" style={styles.heading} accessibilityRole="header">{t('label.Library')}</Text>
             <View style={styles.headerActions}>
-                {musicAvailable ? <VividCard hue="purple" icon="vinylRecord" title={t('music.title')} layout="row" showChevron accessibilityLabel={t('music.title')} onPress={() => router.push('/music' as never)} /> : null}
-                <VividCard hue="orange" icon="scissors" title={t('app.library.openSmartCut')} detail={t('app.explore.smartCutStart')} layout="row" showChevron accessibilityLabel={t('app.library.openSmartCut')} accessibilityHint={t('app.explore.smartCutStart')} onPress={() => router.push('/smart-cut')} />
-                <VividCard hue="blue" icon="folder" title={t('library.videoFiles')} layout="row" showChevron accessibilityLabel={t('library.videoFilesLabel')} onPress={() => router.push('/library/files')} />
+                {musicAvailable ? <VividCard hue="purple" icon="vinylRecord" title={t('music.title')} layout="mini" accessibilityLabel={t('music.title')} onPress={() => router.push('/music' as never)} /> : null}
+                <VividCard hue="orange" icon="scissors" title={t('app.library.openSmartCut')} layout="mini" accessibilityLabel={t('app.library.openSmartCut')} accessibilityHint={t('app.explore.smartCutStart')} onPress={() => router.push('/smart-cut')} />
+                <VividCard hue="blue" icon="folder" title={t('library.videoFiles')} layout="mini" accessibilityLabel={t('library.videoFilesLabel')} onPress={() => router.push('/library/files')} />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.barScroll} contentContainerStyle={styles.bar} accessibilityLabel={t('library.filter.type')}>
                 {KIND_FILTERS.map((f) => (
@@ -328,6 +331,7 @@ export default function Library() {
                 {STATE_FILTERS.filter((f) => f !== 'all').map((f) => (
                     <Chip key={f} label={t(`library.state.${f}`)} selected={stateFilter === f} onPress={() => setStateFilter(stateFilter === f ? 'all' : f)} />
                 ))}
+                <PreviewToggle />
                 <Chip label={t(`library.view.${view === 'grid' ? 'list' : 'grid'}`)} selected={false} onPress={() => setView(view === 'grid' ? 'list' : 'grid')} />
             </ScrollView>
             {deleteNote ? <Text variant="body" tone="danger" accessibilityRole="alert">{deleteNote}</Text> : null}
@@ -342,8 +346,8 @@ export default function Library() {
             ) : (
                 <FlatList
                     contentContainerStyle={styles.list}
-                    key={view}
-                    numColumns={view === 'grid' ? 2 : 1}
+                    key={`${view}-${columns}`}
+                    numColumns={columns}
                     data={shown}
                     onViewableItemsChanged={onViewableItemsChanged}
                     viewabilityConfig={{ itemVisiblePercentThreshold: 10 }}
@@ -379,12 +383,13 @@ export default function Library() {
                             job={item}
                             retentionKnown={!retentionPending.current.has(item.job_id)}
                             now={now}
-                            media={{ ...media[item.job_id], audio: { playing: audio.playing === item.job_id, toggle: () => void audio.toggle(item.job_id) } }}
+                            media={{ ...media[item.job_id], moving: focused && active && visibleShapeIds.includes(item.job_id), audio: { playing: audio.playing === item.job_id, toggle: () => void audio.toggle(item.job_id) } }}
                             audioSeek={audio.loaded === item.job_id ? { position: audio.position, duration: audio.duration, onSeek: audio.seek } : undefined}
                             onLipSync={() => router.push(lipSyncSourceHref(item.job_id))}
                             name={name}
                             kind={kind}
                             grid={view === 'grid'}
+                            columns={columns}
                             starred={favourites.includes(item.job_id)}
                             canSchedule={canSchedule(item, kinds)}
                             canAsk={kind === 'image' && item.state === 'succeeded' && item.has_asset}
@@ -414,6 +419,6 @@ const sheets = themedStyles((p) => ({
     bar: { flexDirection: 'row', gap: ds.space.sm },
     screen: { flex: 1, backgroundColor: p.bg, paddingHorizontal: ds.space.gutter, paddingVertical: ds.space.lg },
     heading: { color: p.textPrimary, marginBottom: ds.space.xs },
-    headerActions: { gap: ds.space.sm },
+    headerActions: { flexDirection: 'row', gap: ds.space.sm, marginVertical: ds.space.sm },
     noMatch: { alignItems: 'flex-start', gap: ds.space.sm, paddingVertical: ds.space.md },
 }));

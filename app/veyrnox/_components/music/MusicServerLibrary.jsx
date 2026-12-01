@@ -12,6 +12,7 @@ import { PlayInBarButton } from './MusicMiniPlayer';
 import dynamic from 'next/dynamic';
 import { recordMusicListen } from './musicListen';
 import { SongTape } from '../MediaTape';
+import { PreviewToggle } from '../PreviewToggle';
 import { ShelfIcon } from '../ShelfIcon';
 
 // The Library tabs load only when the switch is on and a tab or the waveform view opens.
@@ -22,12 +23,11 @@ const MusicCoverArtCollection = lazyTab('MusicCoverArtCollection');
 const MusicWaveform = lazyTab('MusicWaveform');
 
 function ServerSongRow({ song, checked, onToggle, onFeedback, onTrash, busy, waveform = false, tabsEnabled = false, beatEditor = false }) {
-  const [playing, setPlaying] = useState(false);
   return (
     <article className="rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">
       <div className="flex min-w-0 items-start gap-3">
         <input type="checkbox" checked={checked} onChange={() => onToggle(song.id)} aria-label={`Select ${song.title}`} className="mt-3 h-5 w-5 shrink-0 accent-vx-accent" />
-        <SongTape id={song.job_id || song.id} playing={playing} className="h-20 w-20 rounded-xl sm:h-28 sm:w-28" />
+        <SongTape id={song.job_id || song.id} moving className="h-20 w-20 rounded-xl sm:h-28 sm:w-28" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/app/music/songs/${song.id}`} className="break-words font-bold text-vx-fg underline-offset-4 hover:underline">{song.title}</Link>
@@ -37,7 +37,7 @@ function ServerSongRow({ song, checked, onToggle, onFeedback, onTrash, busy, wav
           </div>
           <p className="mt-2 text-sm text-vx-fg-muted">{song.workspace_name}</p>
           {waveform && song.audio_url ? <MusicWaveform src={song.audio_url} label={song.title} /> : null}
-          {song.audio_url ? <MusicPrivateAudio className="mt-3 w-full" controls preload="none" src={song.audio_url} aria-label={`Play ${song.title}`} onPlay={() => { setPlaying(true); if (tabsEnabled) recordMusicListen(song.id); }} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} /> : null}
+          {song.audio_url ? <MusicPrivateAudio className="mt-3 w-full" controls preload="none" src={song.audio_url} aria-label={`Play ${song.title}`} onPlay={tabsEnabled ? () => recordMusicListen(song.id) : undefined} /> : null}
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Feedback for ${song.title}`}>
             <PlayInBarButton song={song} />
             <button type="button" aria-pressed={song.feedback === 'like'} onClick={() => onFeedback(song.id, song.feedback === 'like' ? null : 'like')} className={`min-h-10 rounded-full border px-4 text-sm font-bold ${song.feedback === 'like' ? 'border-vx-accent bg-vx-accent/15 text-vx-accent' : 'border-vx-border text-vx-fg-body'}`}>Like</button>
@@ -226,11 +226,11 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
           <p className="text-xs text-vx-fg-muted">{collection === 'uploads' ? 'Original files only' : collection === 'mixes' ? 'Editable speed and layer recipes' : `${visible.length} shown`}</p>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:justify-end">
-          {!['uploads', 'mixes', 'history', 'hooks', 'covers'].includes(collection) ? <div role="group" aria-label="Library view" className="flex rounded-full border border-vx-border bg-vx-base p-1 text-sm font-bold">
+          {!['uploads', 'mixes', 'history', 'hooks', 'covers'].includes(collection) ? <><PreviewToggle className="self-start" /><div role="group" aria-label="Library view" className="flex rounded-full border border-vx-border bg-vx-base p-1 text-sm font-bold">
             <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} className={`rounded-full px-3 py-2 ${view === 'list' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>List</button>
             <button type="button" aria-pressed={view === 'grid'} onClick={() => setView('grid')} className={`rounded-full px-3 py-2 ${view === 'grid' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Grid</button>
             {tabsEnabled ? <button type="button" aria-pressed={view === 'waveform'} onClick={() => setView('waveform')} className={`rounded-full px-3 py-2 ${view === 'waveform' ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-muted'}`}>Waveform</button> : null}
-          </div> : null}
+          </div></> : null}
           {!['uploads', 'history', 'hooks', 'covers'].includes(collection) ? <><label className="sr-only" htmlFor="server-music-library-search">Search Music Library</label><input id="server-music-library-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={collection === 'mixes' ? 'Search saved mixes' : 'Search owned titles'} className="min-h-11 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none sm:max-w-xs" /></> : null}
         </div>
       </div>

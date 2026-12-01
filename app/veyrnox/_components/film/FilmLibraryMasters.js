@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { gatewayFetch } from '../../_lib/gateway';
 import { getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
 import { AssetRetention } from '../AssetRetention';
-import { VideoTape } from '../MediaTape';
+import { VideoCover } from '../MediaTape';
 
 export function FilmLibraryMasters({ visible = true, fetcher = gatewayFetch }) {
   const { t } = useI18n();
@@ -49,7 +49,7 @@ function MasterCard({master,fetcher}) {
     finally { setBusy(false); }
   }
   return <article id={`master-${master.id}`} aria-label={master.label} className="overflow-hidden rounded-xl border border-vx-border bg-vx-panel">
-    {!url && <VideoTape id={master.id} className="aspect-video w-full" />}
+    {!url && <VideoCover className="aspect-video w-full" />}
     {url && <video aria-label={t("app.editor.saved.preview", { name: master.label })} controls playsInline preload="metadata" src={url} className="aspect-video w-full bg-black" onError={()=>setError(t("app.film.masters.videoFailed"))}/>}
     <div className="p-4 space-y-2"><p className="text-xs font-semibold text-vx-accent">{t("app.film.masters.saved")}</p>
       <h3 className="font-semibold">{master.label}</h3><p className="text-sm text-vx-fg-muted">{t("app.film.masters.dimensions", { width:number(master.width), height:number(master.height), seconds:number(master.seconds), rate:number(master.frame_rate) })}</p>

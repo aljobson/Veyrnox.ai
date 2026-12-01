@@ -1,10 +1,12 @@
 import { rawText } from '../../../lib/i18n/translate';
 import { t } from '../../../lib/i18n';
-import { Stack, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { VideoTape } from '../../../components/library/MediaTape';
+import { VideoCover } from '../../../components/library/MediaTape';
+import { PreviewToggle } from '../../../components/library/PreviewToggle';
+import { VideoFileThumb } from '../../../components/library/VideoFileThumb';
 import { touchTarget } from '../../../lib/a11y';
 import { FILM_STUDIO_ENABLED } from '../../../lib/filmStudioSwitch';
 import { expiryLabel, fetchFileLink, fetchMasters, fetchRenders, fileErrorMessage, lengthLabel, resolutionLabel, sizeLabel, type FileKind, type LibraryFile } from '../../../lib/libraryFiles';
@@ -24,6 +26,11 @@ export default function LibraryFiles() {
     const [problem, setProblem] = useState<string | null>(null);
     const [acting, setActing] = useState<string | null>(null);
     const [note, setNote] = useState<string | null>(null);
+
+    const [visible, setVisible] = useState<string[]>([]);
+    const [focused, setFocused] = useState(false);
+    useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
+    const onViewable = useRef(({ viewableItems }: { viewableItems: { item: LibraryFile }[] }) => setVisible(viewableItems.map(({ item }) => item.id))).current;
 
     const load = useCallback(async () => {
         setState(null);
@@ -88,6 +95,9 @@ export default function LibraryFiles() {
             ) : (
                 <FlatList
                     data={state.files}
+                    onViewableItemsChanged={onViewable}
+                    viewabilityConfig={VIEWABLE}
+                    ListHeaderComponent={state.files.length ? <View style={styles.toggle}><PreviewToggle /></View> : undefined}
                     keyExtractor={(f) => f.id}
                     ListEmptyComponent={<Text style={styles.muted}>{kind === 'masters' ? t('files.nofilmmastersyetTheyaremade') : t('files.nosavededitorrendersyetExportone')}</Text>}
                     renderItem={({ item }) => {
@@ -96,7 +106,7 @@ export default function LibraryFiles() {
                         const gone = !!item.expiresAt && Date.parse(item.expiresAt) <= Date.now();
                         return (
                             <View style={styles.row}>
-                                <View style={styles.tape}><VideoTape id={item.id} /></View>
+                                <View style={styles.tape}>{gone ? <VideoCover /> : <VideoFileThumb api={api} kind={kind} id={item.id} moving={focused && visible.includes(item.id)} />}</View>
                                 <View style={styles.copy}>
                                 <Text style={styles.name}>{item.label}</Text>
                                 {facts ? <Text style={styles.muted}>{facts}</Text> : null}
@@ -121,14 +131,17 @@ export default function LibraryFiles() {
     );
 }
 
+const VIEWABLE = { itemVisiblePercentThreshold: 10 };
+
 const styles = StyleSheet.create({
+    toggle: { flexDirection: 'row' },
     screen: { flex: 1, backgroundColor: colors.background, padding: 16, gap: 12 },
     tabs: { flexDirection: 'row', gap: 8 },
     tab: { flex: 1, minHeight: 44, justifyContent: 'center', borderRadius: 10, alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
     tabOn: { backgroundColor: colors.accent, borderColor: colors.accent },
     tabText: { color: colors.body, fontWeight: '600' },
     tabTextOn: { color: colors.accentInk },
-    tape: { width: 88, height: 72, borderRadius: 10, overflow: 'hidden' },
+    tape: { width: 88, height: 88, borderRadius: 10, overflow: 'hidden' },
     copy: { flex: 1, gap: 3 },
     row: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 14, borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth, gap: 12 },
     name: { color: colors.text, fontSize: 16 },
