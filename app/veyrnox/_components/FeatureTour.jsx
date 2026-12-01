@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
+import { useOptionalPromptsHeld } from '../_lib/optionalPrompts';
 import { addSeen, findVisible, isBlocked, parseSeen, seenKey, tourForPath, TOUR_REPLAY_EVENT } from '../../../lib/featureTours.js';
 
 const FIND_ATTEMPTS = 25;
@@ -138,7 +139,9 @@ export default function FeatureTour() {
   const [index, setIndex] = useState(0);
   const nextRef = useRef(null);
   const reset = useCallback(() => { setRun(null); setIndex(0); }, []);
-  useTourDiscovery(pathname, userId, replay, reset, setRun);
+  // ADR-0380: a tour does not start on its own before a new account's first result. Asking for it still works.
+  const held = useOptionalPromptsHeld() && replay === 0;
+  useTourDiscovery(pathname, held ? null : userId, replay, reset, setRun);
   const step = run?.steps[index];
   const paused = useTourGuard(run, index, setRun, setIndex);
   const box = useTargetBox(paused ? null : step);

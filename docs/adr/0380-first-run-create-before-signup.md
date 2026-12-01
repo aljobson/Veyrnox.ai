@@ -1,7 +1,7 @@
 # ADR-0380 — First run: see Create and the price before signing up
 
 **Status:** Accepted 2026-11-29 (owner): the four product decisions and the draft handover design.
-Web phases 1, 2, 4 and 5 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off). Mobile phases 3, 4 and 5 are built behind `EXPO_PUBLIC_FIRST_RUN_ENABLED` (off). Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
+Web phases 1, 2, 4, 5 and 6 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off). Mobile phases 3, 4, 5 and 6 are built behind `EXPO_PUBLIC_FIRST_RUN_ENABLED` (off). Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
 
 ## Context
 
@@ -183,3 +183,34 @@ Music at Song.
   and the pricing lead.
 
 No migrations, route, pricing or switch changes are part of this phase.
+
+## As built (phase 6)
+
+With each platform's switch on, a new account meets no optional pop-up before its first result. The daily check-in
+invitation, the pack prompt, the web page tours and the phone's notification explainer wait. The second factor, age
+confirmation, AI consent, analytics consent and the hard paywall do not read the wait and are unchanged.
+
+- **First result.** `GET /api/v1/account` says so: `assets` counts the stored files of the caller's own jobs (image,
+  video, song, speech, stems, editor exports). A failed or refunded job stores none; Chat makes none. Film masters count
+  where that switch is on. A result held for review counts. A phone-only export or a cancelled draft does not.
+- **New account.** Created on or after `firstRunSince` in `APP_RUNTIME_FLAGS` (web) or `EXPO_PUBLIC_FIRST_RUN_SINCE`
+  (mobile), a UTC date. **Set it to the day that platform's switch goes on.** Without a usable date nobody waits, and a
+  test refuses a repository configuration that turns the switch on without one. Older accounts keep today's prompts.
+- **When it is read.** On each page or screen change while waiting, never when a job finishes, so a prompt cannot cover
+  the result. One read serves every prompt; a released account is remembered per account on that device and not asked again,
+  so deleting the creation does not bring the wait back there. On a new device with no results left, it waits again.
+- **Slow or failed reads** show nothing and are retried after 2, 8 and 30 seconds, then on the next page or screen;
+  a read that takes over 10 seconds counts as failed. A new account is released only by the first read of the page or
+  screen it is on, never by a retry or an earlier page's late answer, which could cover the result shown. An
+  account from before the date is therefore delayed on a device until one read succeeds, not denied.
+- **Accounts.** An answer for an account that has left is dropped. The notification explainer's pending mark is per
+  phone, as before. A result made on a second device releases the first at its next page or screen change.
+- **Someone who never generates** gets no pop-up invitation to check in, no pack prompt, no tour and no explainer. They
+  can still check in on Credits (and, on the phone, Home), so no credits become unclaimable, but a person who does not look
+  there earns none and has no streak. Notifications stay in Account and packs in Credits; nothing offers a tour by hand today.
+- **No credits.** A new account at zero before a result gets no depleted prompt; Create says how many more credits it
+  needs. Where starter credits follow the first subscription (ADR-0313), weigh this before turning a switch on.
+- **`first` pack prompt.** It is for the first seven days, so a first result after that can skip it; `low` and
+  `depleted` still apply.
+
+No migration, route, ledger, pricing, string or switch change is part of this phase.

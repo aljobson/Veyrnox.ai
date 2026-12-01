@@ -8,6 +8,7 @@ import { abortPreparing, getPurchaseSnapshot } from '../billing/storePurchaseSto
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { LEGAL_LINKS } from '../lib/account';
 import { paywallReason, type PaywallReason } from '../lib/paywallPrompt';
+import { useOptionalPromptsHeld } from '../lib/optionalPrompts';
 import { useBalance } from '../lib/useBalance';
 import { PaywallSheet } from './paywall/PaywallSheet';
 
@@ -28,10 +29,12 @@ function sessionFor(owner: string, generation: number): PromptSession {
 export function PaywallPrompt() {
     const firstRunPending = useFirstRunPending();
     const { generation } = useAuth();
+    const held = useOptionalPromptsHeld();
     const [owner, setOwner] = useState(getCacheUser());
     useEffect(() => subscribeCacheUser(() => setOwner(getCacheUser())), []);
     // The hard paywall replaces the dismissible prompt (ADR-0108 amendment 2).
-    if (!owner || firstRunPending || hardPaywallEnabled()) return null;
+    // A new account's prompt waits for its first result, unspent (ADR-0380).
+    if (!owner || firstRunPending || held || hardPaywallEnabled()) return null;
     return <AccountPaywall key={`${owner}:${generation}`} owner={owner} session={sessionFor(owner, generation)} />;
 }
 

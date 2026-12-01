@@ -10,6 +10,7 @@ import { TopUpPacks } from './TopUpPacks';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { paywallReason } from '../_lib/paywallPrompt.mjs';
 import { useHardPaywallEnabled } from './HardPaywallFlag';
+import { useOptionalPromptsHeld } from '../_lib/optionalPrompts';
 
 const seenKey = (id) => `veyrnox_paywall_seen_${id}`;
 const sessionKey = (id) => `veyrnox_paywall_session_${id}`;
@@ -35,6 +36,7 @@ function write(store, key, on) {
 export function PaywallPrompt({ credits, createdAt }) {
   const pathname = usePathname();
   const hardPaywall = useHardPaywallEnabled();
+  const held = useOptionalPromptsHeld();
   const ready = useSyncExternalStore(subscribeClientReady, clientReady, serverNotReady);
   const [, setStorageRevision] = useState(0);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
@@ -42,6 +44,8 @@ export function PaywallPrompt({ credits, createdAt }) {
   const reason = (() => {
     // ADR-0314: the hard paywall replaces this dismissible prompt.
     if (hardPaywall || !ready || !accountId || pathname?.startsWith('/app/credits')) return null;
+    // ADR-0380: a new account's prompt waits for its first result, unspent.
+    if (held) return null;
     return paywallReason({
       credits,
       createdAt,
