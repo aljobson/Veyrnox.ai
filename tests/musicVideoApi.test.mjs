@@ -31,6 +31,10 @@ const ROUTES = {
     get: { fn: (r, d) => api.getMusicVideo(r, context, d), file: '[id]', method: 'GET', url: `${base}/${B}`, rpc: 'music_video_get', context },
     cancel: { fn: (r, d) => api.cancelMusicVideo(r, context, d), file: '[id]/cancel', method: 'POST', url: `${base}/${B}/cancel`, rpc: 'music_video_cancel', context },
 };
+// One file answers all seven addresses: each route file of its own costs about 18 KiB of the Worker.
+const ROUTE_FILE = '../app/api/v1/music/videos/[[...videoPath]]/route.js';
+const pathOf = (url) => new URL(url).pathname.slice(new URL(base).pathname.length).split('/').filter(Boolean);
+const at = (route) => ({ params: Promise.resolve(pathOf(route.url).length ? { videoPath: pathOf(route.url) } : {}) });
 const request = (route, { auth = A, body = route.body, url = route.url, raw } = {}) => new Request(url, {
     method: route.method, headers: { 'content-type': 'application/json', ...(auth === null ? {} : { 'x-veyrnox-auth-id': auth }) },
     ...(route.method === 'POST' ? { body: raw ?? JSON.stringify(body ?? {}) } : {}),
@@ -74,15 +78,14 @@ for (const [name, route] of Object.entries(ROUTES)) {
         }
     });
     test(`${name}: the real route file with the flag off`, async () => {
-        const handlers = await import(`../app/api/v1/music/videos/${route.file ? `${route.file}/` : ''}route.js`);
-        assert.deepEqual(Object.keys(handlers), [route.method]);
+        const handlers = await import(ROUTE_FILE);
         const keys = { APP_RUNTIME_FLAGS: undefined, SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test', NEXT_PUBLIC_SUPABASE_URL: 'https://db.test' };
         const saved = Object.fromEntries(Object.keys(keys).map((k) => [k, process.env[k]])), realFetch = globalThis.fetch, realError = console.error;
         for (const [k, v] of Object.entries(keys)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
         const calls = []; console.error = () => {};
         globalThis.fetch = async (url) => { calls.push(String(url)); return Response.json({ ok: false, code: 'NOT_FOUND' }); };
         try {
-            const req = request(route), response = await handlers[route.method](req, route.context);
+            const req = request(route), response = await handlers[route.method](req, at(route));
             if (route.flagged) {
                 assert.equal(response.status, 404); assert.deepEqual(await response.json(), { error: 'music_video_unavailable' });
                 assert.deepEqual(calls, []); assert.equal(req.bodyUsed, false, 'the body is not read');
@@ -318,4 +321,121 @@ test('only the module that screens first names the quote RPCs', () => {
         const body = source.slice(source.indexOf(`function ${fn}(`)); const call = body.indexOf(rpcName);
         assert.ok(body.indexOf('await screened(') > 0 && body.indexOf('if (unsafe) return unsafe;') < call && call < body.indexOf('\n}\n'), fn);
     }
+});
+
+// Which handler ran, and with what, is read from the database calls. `params` is what Next would pass; `raw` is the address.
+const decoded = (path) => (path.length && !(path.length === 1 && path[0] === 'index') ? { videoPath: path.map(decodeURIComponent) } : {});
+async function routed(method, path, { auth = A, body, flags = ON.APP_RUNTIME_FLAGS, params = decoded(path) } = {}) {
+    const handlers = await import(ROUTE_FILE);
+    const keys = { APP_RUNTIME_FLAGS: flags, SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test', NEXT_PUBLIC_SUPABASE_URL: 'https://db.test', OPENAI_API_KEY: 'k' };
+    const saved = Object.fromEntries(Object.keys(keys).map((k) => [k, process.env[k]])), realFetch = globalThis.fetch, realError = console.error;
+    Object.assign(process.env, keys);
+    const calls = []; console.error = () => {};
+    globalThis.fetch = async (url, init) => { calls.push([String(url).split('/').pop(), JSON.parse(init.body)]); return Response.json({ ok: false, code: 'NOT_FOUND' }); };
+    try {
+        const url = `${base}${path.length ? `/${path.join('/')}` : ''}${path[0] === 'song' ? `?version_id=${A}` : ''}`;
+        const req = new Request(url, { method, headers: { 'content-type': 'application/json', ...(auth === null ? {} : { 'x-veyrnox-auth-id': auth }) },
+            ...(['GET', 'HEAD'].includes(method) ? {} : { body: JSON.stringify(body ?? {}) }) });
+        const response = await handlers[method === 'HEAD' ? 'GET' : method](req, { params: Promise.resolve(params) });
+        const text = await response.text();
+        return { status: response.status, body: text ? JSON.parse(text) : null, calls, bodyUsed: req.bodyUsed, allow: response.headers.get('allow'), cache: response.headers.get('cache-control') };
+    } finally {
+        globalThis.fetch = realFetch; console.error = realError;
+        for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+}
+const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+const ADDRESSES = [
+    { path: [], method: 'GET', first: 'music_video_list', args: { p_auth_id: A } },
+    { path: ['song'], method: 'GET', first: 'consume_upload_request', args: { p_auth_id: A } },
+    { path: [B], method: 'GET', first: 'music_video_get', args: { p_auth_id: A, p_request_id: B } },
+    { path: ['quote'], method: 'POST', first: 'consume_upload_request', args: { p_auth_id: A }, body: quoteBody },
+    { path: ['redo-quote'], method: 'POST', first: 'consume_upload_request', args: { p_auth_id: A }, body: redoBody },
+    { path: ['submit'], method: 'POST', first: 'music_video_submit', args: { p_auth_id: A, p_quote_id: A, p_idempotency_key: 'press-00000001' }, body: submitBody },
+    { path: [B, 'cancel'], method: 'POST', first: 'music_video_cancel', args: { p_auth_id: A, p_request_id: B } },
+];
+const nothing = (r, status, error, where) => {
+    assert.equal(r.status, status, where); assert.deepEqual(r.body, { error }, where); assert.deepEqual(r.calls, [], where);
+    assert.equal(r.bodyUsed, false, where); assert.equal(r.cache, 'no-store', where);
+};
+const UNKNOWN = [[B, 'other'], [B, 'cancel', 'x'], [B, 'x', 'cancel'], [B, 'CANCEL'], ['submit', 'x'], ['quote', 'x', 'y'], ['song', 'x'], [B, 'constructor'], ['a', 'b', 'c', 'd']];
+
+test('one route file, and no other music video route file', async () => {
+    assert.deepEqual(Object.keys(await import(ROUTE_FILE)).sort(), [...METHODS].sort());
+    const dir = fileURLToPath(new URL('../app/api/v1/music/videos/', import.meta.url));
+    assert.deepEqual(readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.js')), [join('[[...videoPath]]', 'route.js')]);
+});
+test('every address reaches its own handler with its own values', async () => {
+    for (const a of ADDRESSES) {
+        const r = await routed(a.method, a.path, a), where = `${a.method} /${a.path.join('/')}`;
+        assert.equal(r.calls[0]?.[0], a.first, where);
+        for (const [k, v] of Object.entries(a.args)) assert.equal(r.calls[0][1][k], v, `${where} ${k}`);
+    }
+    // Quote and redo quote open with the same call; the next one tells them apart.
+    const second = async (path, body) => {
+        const handlers = await import(ROUTE_FILE); assert.ok(handlers.POST);
+        const saved = globalThis.fetch, calls = [], env = { ...process.env };
+        Object.assign(process.env, { APP_RUNTIME_FLAGS: ON.APP_RUNTIME_FLAGS, SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test', NEXT_PUBLIC_SUPABASE_URL: 'https://db.test' });
+        globalThis.fetch = async (url) => { calls.push(String(url).split('/').pop()); return Response.json(calls.length === 1 ? { ok: true } : { ok: false, code: 'NOT_FOUND' }); };
+        try {
+            await handlers.POST(new Request(`${base}/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-veyrnox-auth-id': A }, body: JSON.stringify(body) }), { params: Promise.resolve({ videoPath: [path] }) });
+            return calls[1];
+        } finally { globalThis.fetch = saved; for (const k of ['APP_RUNTIME_FLAGS', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'NEXT_PUBLIC_SUPABASE_URL']) { if (env[k] === undefined) delete process.env[k]; else process.env[k] = env[k]; } }
+    };
+    assert.equal(await second('quote', quoteBody), 'music_video_song_source');
+    assert.equal(await second('redo-quote', redoBody), 'music_video_redo_text');
+    for (const r of [await routed('GET', ['not-a-uuid']), await routed('POST', ['not-a-uuid', 'cancel'])]) nothing(r, 400, 'request_id_invalid');
+});
+test('HEAD answers where GET does', async () => {
+    assert.equal((await routed('HEAD', [B])).calls[0][0], 'music_video_get');
+    assert.equal((await routed('HEAD', [])).calls[0][0], 'music_video_list');
+    const r = await routed('HEAD', ['submit']); assert.equal(r.status, 405); assert.deepEqual(r.calls, []);
+});
+test('a known address with the wrong method is 405 and does nothing, with the flag on or off', async () => {
+    for (const flags of [ON.APP_RUNTIME_FLAGS, '{}']) for (const a of ADDRESSES) for (const method of METHODS.filter((m) => m !== a.method)) {
+        const r = await routed(method, a.path, { body: submitBody, flags });
+        nothing(r, 405, 'method_not_allowed', `${method} /${a.path.join('/')}`);
+        assert.equal(r.allow, a.method === 'GET' ? 'GET, HEAD' : 'POST');
+    }
+});
+test('an unknown address is 404 and does nothing, with the flag on or off', async () => {
+    for (const flags of [ON.APP_RUNTIME_FLAGS, '{}']) for (const method of METHODS) for (const path of UNKNOWN) {
+        nothing(await routed(method, path, { body: submitBody, flags }), 404, 'not_found', `${method} /${path.join('/')}`);
+    }
+    // A name every object has is an id, not a handler; names are matched exactly.
+    for (const name of ['constructor', 'toString', 'SONG', 'SUBMIT']) {
+        nothing(await routed('GET', [name]), 400, 'request_id_invalid', name);
+        nothing(await routed('POST', [name], { body: submitBody }), 405, 'method_not_allowed', name);
+    }
+    nothing(await routed('POST', ['', 'cancel']), 404, 'not_found');
+});
+test('only the plain spelling of an address reaches a handler', async () => {
+    // Next decodes the segments it passes, and drops a lone "index" (an optional catch-all then looks like the list).
+    for (const [method, path, params] of [['POST', ['%73ubmit']], ['POST', ['%71uote']], ['POST', ['redo%2Dquote']], ['GET', ['%73ong']],
+        ['POST', [B, '%63ancel']], ['GET', [`%32${B.slice(1)}`]], ['GET', ['index']], ['GET', ['%69ndex'], { videoPath: undefined }], ['POST', [`${B}%2Fcancel`]],
+        ['POST', ['%2e', 'submit'], { videoPath: ['.', 'submit'] }], ['POST', ['submit'], { videoPath: ['other'] }], ['GET', [B], {}],
+        ['POST', ['submit', ''], { videoPath: ['submit'] }], ['POST', [], { videoPath: ['submit'] }], ['GET', [], { videoPath: ['submit'] }],
+        ['POST', ['SUBMIT'], { videoPath: ['submit'] }], ['POST', ['submit'], { videoPath: ['SUBMIT'] }], ['POST', [B, 'cancel'], { videoPath: [B, 'other'] }]]) {
+        nothing(await routed(method, path, { body: submitBody, ...(params ? { params } : {}) }), 404, 'not_found', `${method} /${path.join('/')}`);
+    }
+    for (const url of ['https://veyrnox.test/api/v1/music/videosx', 'https://veyrnox.test/api/v1/other/submit']) {
+        const { POST } = await import(ROUTE_FILE);
+        const r = await POST(new Request(url, { method: 'POST', headers: { 'x-veyrnox-auth-id': A } }), { params: Promise.resolve({ videoPath: ['submit'] }) });
+        assert.equal(r.status, 404, url);
+    }
+});
+// tests/identityHeaders.test.mjs reaches only this file's refusal, so this is the caller check for all seven handlers.
+test('without a caller every address, method and unknown path is 401 first', async () => {
+    for (const method of METHODS) for (const auth of [null, '', 'nobody']) for (const path of [...ADDRESSES.map((a) => a.path), [B, 'other'], ['a', 'b', 'c'], ['%73ubmit'], ['index']]) {
+        nothing(await routed(method, path, { auth, body: submitBody }), 401, 'not_authenticated', `${method} /${path.join('/')}`);
+    }
+});
+test('the inventory aliases name exactly the addresses the route answers', () => {
+    const rows = JSON.parse(readFileSync(new URL('../scripts/route-inventory-aliases.json', import.meta.url), 'utf8'))['/api/v1/music/videos/:videoPath*'];
+    const wanted = ADDRESSES.map((a) => ({ path: ['/api/v1/music/videos', ...a.path.map((p) => (p === B ? ':id' : p))].join('/'), methods: [a.method], gate: 'v1' }));
+    const source = readFileSync(new URL(ROUTE_FILE, import.meta.url), 'utf8');
+    const named = [...source.matchAll(/case '([^']+)':/g)].map((m) => m[1]).sort();
+    assert.deepEqual(named, ADDRESSES.filter((a) => a.path.length === 1 && a.path[0] !== B).map((a) => a.path[0]).sort(), 'a new address needs a row here and an alias');
+    assert.deepEqual([...source.matchAll(/second === '([^']+)'/g)].map((m) => m[1]), ['cancel']);
+    const key = (r) => r.path; assert.deepEqual([...rows].sort((x, y) => key(x).localeCompare(key(y))), wanted.sort((x, y) => key(x).localeCompare(key(y))));
 });

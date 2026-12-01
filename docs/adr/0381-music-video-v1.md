@@ -305,3 +305,21 @@ Known limits. Every shot of one video starts with the look, so Library labels of
 Your Wins list each shot as a creation. Deleting one shot does not remove the look from its sibling jobs.
 
 **Still the owner's, and it blocks switching on:** the privacy page wording for sending prompt text to OpenAI.
+
+## Amendment: one route file for the seven addresses (2026-11-30)
+
+Each route file adds its own manifest to the Worker, and the seven of slice 5 took most of the space left under the
+size budget (ADR-0353). `app/api/v1/music/videos/[[...videoPath]]/route.js` now answers all seven. Addresses, bodies,
+the flag, the database functions and every successful answer are unchanged. What differs:
+
+- GET, POST, PUT, PATCH and DELETE on a known address with the wrong method answer 405 `method_not_allowed` with a JSON
+  body and `Allow`. It was an empty 405.
+- Every address, known or not, asks for a caller before it answers anything (401), and is `no-store`, apart from OPTIONS.
+- OPTIONS lists the methods of all seven addresses together.
+- An address is matched only as written. Next decodes the segments of a catch-all and drops a lone `index`, so the route
+  compares them with the request's own path and answers 404 when they differ: `%73ubmit` never reaches submit, and an
+  encoded id, which used to be decoded, is not found.
+
+The route inventory and the telemetry allowlist keep the seven patterns through
+`scripts/route-inventory-aliases.json`, so no migration is needed. A test holds those rows and the
+names in the route file to one list.
