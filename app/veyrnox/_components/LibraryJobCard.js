@@ -147,9 +147,10 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         {row.music_video && <div className="-mb-2 mt-2"><VideoLibraryFacts id={row.music_video.id} part={row.music_video.part} state={row.state} /></div>}
         {retentionOnCard ? <div className="-mx-1 -mb-2 mt-2"><AssetRetention row={row} /></div> : null}
         {/* Pushed to the bottom, so the controls of one row of cards line up whatever their titles do. */}
-        <div className="mt-auto flex items-center gap-1 p-1 ps-3">
-          <div className="min-w-0 flex-1">
-            <DownloadAsset row={row} className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-60" />
+        <div className="mt-auto flex flex-wrap items-center justify-end gap-x-1 p-1 ps-3">
+          {/* Two cards to a row on a phone leave no room beside the two icon buttons, so it has its own line there. */}
+          <div className={list ? 'min-w-0 flex-1' : 'min-w-0 basis-full sm:flex-1 sm:basis-0'}>
+            <DownloadAsset row={row} stemClassName="block pe-2 pt-2 text-xs [&_select]:ms-0 [&_select]:mt-1 [&_select]:block [&_select]:min-h-11 [&_select]:w-full" className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-60" />
           </div>
           <button onClick={onStar} aria-pressed={starred} data-testid="library-favourite" aria-label={t("app.library.favourite")} type="button"
             className={`grid size-11 shrink-0 place-items-center rounded-full text-lg leading-none hover:bg-vx-panel-raised ${starred ? 'text-vx-accent' : 'text-vx-fg-muted hover:text-vx-fg'}`}>
