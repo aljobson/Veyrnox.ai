@@ -34,8 +34,8 @@ export function afterWelcomeHref(hard: boolean, vibeAvailable: boolean): '/vibe?
 }
 
 // The first credits arrive when the person subscribes (owner, 2026-11-01), so the paywall quotes this fixed amount and
-// never the account balance. Keep it equal to the sign-up grant (ADR-0013).
-export const HARD_PAYWALL_STARTER_CREDITS = 10;
+// never the account balance. Keep it equal to the sign-up grant (ADR-0013, ADR-0386).
+export const HARD_PAYWALL_STARTER_CREDITS = 50;
 
 // ADR-0316: with a free trial on the chosen store plan the paywall is three screens (trial, control, plans). The trial
 // length is whatever the store product says, so no screen promises a trial the store will not give.
