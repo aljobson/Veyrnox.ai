@@ -19,7 +19,7 @@ import { SmartCutEntry } from '../../_components/SmartCutEntry';
 import { useCatalog } from '../../_lib/useCatalog';
 import { useOwnerProofCatalog } from '../../_lib/useOwnerProofModels.js';
 import { mergeHydrated, shouldPoll } from '../../_lib/jobWindow';
-import { STATE_TABS, KIND_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
+import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
 import { readFavourites, toggleFavourite, reconcileFavourites } from '../../_lib/favourites';
 import { fetchLibraryFavourites, pushFavourite } from '../../_lib/librarySync';
 import { collapseMusicVideos } from '../../_lib/musicVideoGroup.mjs';
@@ -48,6 +48,7 @@ const off = () => false;
 const on = () => true;
 const gridView = () => 'grid';
 const isVideo = (r) => !!r.asset_url && !!r.mime_type?.startsWith('video/');
+const PILL = 'vx-press inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-vx-border px-4 text-sm font-semibold text-vx-fg-body hover:border-vx-fg-muted pointer-coarse:min-h-11 aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base';
 const isAudio = (r) => !!r.asset_url && !!r.mime_type?.startsWith('audio/');
 
 export default function Library() {
@@ -313,69 +314,60 @@ export default function Library() {
 
       {smartCutIntent && <SmartCutEntry enabled={editorOn} selectedCount={pickedClips.length} onEnable={enableEditorPreview} />}
 
-      <section className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-10 pb-4">
-        {/* Smart Cut leads the page when it was asked for, so it holds the one h1. */}
-        {smartCutIntent
-          ? <h2 data-testid="library-title" className="vx-display text-[40px] sm:text-[56px]">{t("app.library.title")}</h2>
-          : <h1 data-testid="library-title" className="vx-display text-[40px] sm:text-[56px]">{t("app.library.title")}</h1>}
-        <p className="text-vx-fg-body mt-3">
-          {t("app.library.refundHelp")}</p>
+      <section className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-8 pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+          <div className="min-w-0">
+            {/* Smart Cut leads the page when it was asked for, so it holds the one h1. */}
+            {smartCutIntent
+              ? <h2 data-testid="library-title" className="vx-display text-[32px] sm:text-[40px]">{t("app.library.title")}</h2>
+              : <h1 data-testid="library-title" className="vx-display text-[32px] sm:text-[40px]">{t("app.library.title")}</h1>}
+            <p className="mt-2 text-sm text-vx-fg-muted">{t("app.library.refundHelp")}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <PreviewToggle />
+            <div className="flex rounded-full border border-vx-border p-1" role="group" data-testid="library-layout" aria-label={t("app.library.layout")}>
+              {VIEWS.map((v) => (
+                <button data-testid={`library-view-${v}`} key={v} onClick={() => chooseView(v)} aria-pressed={view === v} type="button"
+                  className="min-h-8 rounded-full px-3 text-sm font-semibold capitalize text-vx-fg-muted hover:text-vx-fg pointer-coarse:min-h-11 aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
+                  {t(`app.library.view.${v}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
 
-        <div className="mt-6 flex flex-wrap gap-2">
+        {/* Type first, as pills; state under it, as tabs: two ranks, so neither row reads as more of the other. */}
+        <div className="mt-6 -mx-4 flex max-w-[100vw] gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" data-testid="library-types" aria-label={t("app.library.typeFilter")}>
+          {KIND_TABS.map((k) => (
+            <button data-testid={`library-kind-${k}`} key={k} onClick={() => setKind(k)} aria-pressed={kind === k} type="button" className={PILL}>
+              <ShelfIcon name={k} size={24} />{t(`app.library.kind.${k}`)}
+            </button>
+          ))}
+          <button data-testid="library-favourites" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly} type="button" className={PILL}>
+            {t("app.library.favourites")}</button>
+        </div>
+        <div className="mt-3 flex gap-5 overflow-x-auto border-b border-vx-border">
           {STATE_TABS.map((state) => (
-            <button
-              key={state}
-              data-testid={`library-state-${state}`}
-              onClick={() => setTab(state)}
-              aria-pressed={tab === state}
-              type="button"
-              className="vx-press rounded-full border px-4 py-2 text-[14px] font-semibold capitalize pointer-coarse:min-h-11 border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base"
-            >
+            <button key={state} data-testid={`library-state-${state}`} onClick={() => setTab(state)} aria-pressed={tab === state} type="button"
+              className="min-h-11 shrink-0 border-b-2 border-transparent text-sm font-semibold capitalize text-vx-fg-muted -outline-offset-2 hover:text-vx-fg aria-pressed:border-vx-accent aria-pressed:text-vx-fg">
               {t(`app.library.tab.${state}`)}
             </button>
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2" role="group" data-testid="library-types" aria-label={t("app.library.typeFilter")}>
-            {KIND_TABS.map((k) => (
-              <button data-testid={`library-kind-${k}`} key={k} onClick={() => setKind(k)} aria-pressed={kind === k} type="button"
-                className="vx-press inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[14px] font-semibold pointer-coarse:min-h-11 border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
-                <ShelfIcon name={k} size={24} />{t(`app.library.kind.${k}`)}
-              </button>
-            ))}
-            <button data-testid="library-favourites" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly} type="button"
-              className="vx-press rounded-full border px-4 py-2 text-[14px] font-semibold pointer-coarse:min-h-11 border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
-              {t("app.library.favourites")}</button>
-          </div>
-          <PreviewToggle />
-          <div className="flex gap-2" role="group" data-testid="library-layout" aria-label={t("app.library.layout")}>
-            {VIEWS.map((v) => (
-              <button data-testid={`library-view-${v}`} key={v} onClick={() => chooseView(v)} aria-pressed={view === v} type="button"
-                className="vx-press rounded-full border px-4 py-2 text-[14px] font-semibold capitalize pointer-coarse:min-h-11 border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
-                {t(`app.library.view.${v}`)}
-              </button>
-            ))}
-          </div>
-        </div>
+        {kind === 'video' && <div className="mt-4 flex flex-wrap gap-2">
+          {SHAPE_TABS.map((s) => (
+            <button key={s} type="button" aria-pressed={shape === s} onClick={() => setShape(s)} className={PILL}>{t(`app.library.shape.${s}`)}</button>
+          ))}
+        </div>}
       </section>
 
-      {kind === 'video' && <div className="max-w-[1400px] mx-auto px-4 sm:px-8 pb-4 flex flex-wrap gap-2">
-        <button type="button" aria-pressed={shape === 'all'} onClick={() => setShape('all')} className="min-h-11 rounded-full border border-vx-border px-4 text-sm aria-pressed:bg-vx-fg aria-pressed:text-vx-base">{t('app.library.shape.all')}</button>
-        <button type="button" aria-pressed={shape === 'portrait'} onClick={() => setShape('portrait')} className="min-h-11 rounded-full border border-vx-border px-4 text-sm aria-pressed:bg-vx-fg aria-pressed:text-vx-base">{t('app.library.shape.portrait')}</button>
-        <button type="button" aria-pressed={shape === 'landscape'} onClick={() => setShape('landscape')} className="min-h-11 rounded-full border border-vx-border px-4 text-sm aria-pressed:bg-vx-fg aria-pressed:text-vx-base">{t('app.library.shape.landscape')}</button>
-        <button type="button" aria-pressed={shape === 'square'} onClick={() => setShape('square')} className="min-h-11 rounded-full border border-vx-border px-4 text-sm aria-pressed:bg-vx-fg aria-pressed:text-vx-base">{t('app.library.shape.square')}</button>
-      </div>}
       {mixed && <p role="alert" className="max-w-[1400px] mx-auto px-4 sm:px-8 pb-4 text-sm text-vx-danger">{t('app.editor.sheet.error.mixed_aspect')}</p>}
-      <DeviceLibrary visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && !favOnly} kind={kind} />
-      <EditorLibraryRenders visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
-      <FilmLibraryMasters visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
-
-      <section id="library-assets" className="max-w-[1400px] mx-auto scroll-mt-24 px-4 sm:px-8 pb-16">
+      <section id="library-assets" className="max-w-[1400px] mx-auto scroll-mt-24 px-4 sm:px-8 pb-12">
         {/* Nothing cached and the account list not answered yet is still loading, not an empty Library. */}
         {!historyLoaded || (listLive === null && rows.length === 0) ? <LibrarySkeleton view={view} /> : list.length === 0 ? <LibraryEmpty models={models} fresh={shapedRows.length === 0} filtered={filtered} onClear={clearFilters} /> : (
-          <div className={view === 'list' ? 'grid grid-cols-1 gap-3 max-w-[760px]' : kind === 'video' ? 'grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'}>
+          <div className={view === 'list' ? 'grid max-w-3xl grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 xl:gap-4'}>
             {list.map((r) => (
-              <LibraryJobCard key={r.job_id} onDeleted={r.music_video ? undefined : onDeleted} small={kind === 'video'} row={r} models={models} starred={favourites.includes(r.job_id) || !!r.member_ids?.some((id) => favourites.includes(id))} onStar={() => { const on = (r.member_ids ?? []).filter((id) => favourites.includes(id)); for (const id of on.length ? on : [r.job_id]) star(id); }}
+              <LibraryJobCard key={r.job_id} onDeleted={r.music_video ? undefined : onDeleted} list={view === 'list'} row={r} models={models} starred={favourites.includes(r.job_id) || !!r.member_ids?.some((id) => favourites.includes(id))} onStar={() => { const on = (r.member_ids ?? []).filter((id) => favourites.includes(id)); for (const id of on.length ? on : [r.job_id]) star(id); }}
                 shapeMismatch={shapeMismatch(r, pickedClips[0])} selectable={canSelect(r)} selected={selected.includes(r.job_id)} onToggle={() => toggle(r.job_id)} onSmartCut={() => { setSelected([r.job_id]); markSmartCutIntent(); setEditing(true); }} />
             ))}
           </div>
@@ -395,6 +387,11 @@ export default function Library() {
           </div>
         )}
       </section>
+
+      {/* What you made comes first; saved edits and this browser's own files follow it. */}
+      <EditorLibraryRenders visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
+      <FilmLibraryMasters visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
+      <DeviceLibrary visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && !favOnly} kind={kind} />
 
       {editorOn && selected.length > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-40 border-t border-vx-border bg-vx-panel sm:bottom-0">
