@@ -2161,6 +2161,8 @@ export default {
   "credits.unavailable": "حزم الرصيد غير متاحة حاليًا.",
   "deleteCreation.aCinemauploadwasmadefromthis": "استُخدم هذا في رفع إلى Cinema. اسحبه من Cinema أولًا. لم يتغير شيء.",
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "أُنشئت منه نسخة رئيسية في Film Library، لذا لا يمكن حذفه. لم يتغير شيء.",
+  "deleteCreation.usedByMusic": "هذا جزء من مكتبة الموسيقى لديك، لذا لا يمكن حذفه هنا. لم يتغير شيء.",
+  "deleteCreation.usedByMusicVideo": "يستخدم فيديو موسيقي هذا العنصر، لذا لا يمكن حذفه الآن. لم يتغير شيء.",
   "deleteCreation.aPublishpostusesthisfileRemove": "يستخدم منشور في Publish هذا الملف. أزل المنشور أو أكمله أولًا، ثم احذفه. لم يتغير شيء.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "تعذّر حذفه. لم يتغير شيء. حاول مجددًا.",
   "deleteCreation.usedInEdits": "مستخدم في {value1} من أعمال المونتاج لديك. ستفقد هذه اللقطات.",

@@ -336,7 +336,7 @@ Library shows one card per press, its join, and neither hydrates nor polls the s
 that bought it. `read_your_wins` leaves shots out: a joined video is one creation, one never joined is none, and a redo
 that finishes is another. Credits used is unchanged. The saved-export list skips music-video joins; reading one by id
 does not. A joined video counts against the saved-export limit, so the video page can delete it and each clip through
-`DELETE /jobs/:id` (nothing is refunded). A Library card never shows the join's own "refunded" state as the video's.
+`DELETE /jobs/:id` (nothing is refunded). The Library's own Delete is not on a music video's card, which stands for several jobs. A Library card never shows the join's own "refunded" state as the video's.
 Editor and Publish pickers still offer single clips. Mobile lists are unchanged until its own slice.
 
 **Prices (2026-11-30).** The 20 and 30 Credits in this record are no longer current. With the catalog reprice (PR 2824)

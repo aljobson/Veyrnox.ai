@@ -3,6 +3,7 @@ import { VideoShapeBadge, videoShapeLabel } from './VideoShapeBadge';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRef } from 'react';
+import { DeleteCreation } from './DeleteCreation';
 import { AssetFooter } from './AssetFooter';
 import { AssetLoadStatus } from './AssetLoadStatus';
 import { Chip } from './Chip';
@@ -17,6 +18,7 @@ import { useAssetUrl } from '../_lib/useAssetUrl';
 import { libraryEditorHref } from '../_lib/editorMedia.mjs';
 import { useEditorEnabled } from './EditorFlag';
 import { MusicPrivateAudio } from '../_lib/useMusicAudioSrc';
+import { SongTape, VideoCover } from './MediaTape';
 
 const VideoLibraryFacts = dynamic(() => import('./music/video/VideoLibraryFacts').then((module) => module.VideoLibraryFacts), { ssr: false });
 
@@ -36,7 +38,10 @@ const STATE_UI = {
   unknown:   { chip: 'neutral', glyph: '?' },
 };
 
-export function LibraryJobCard({ row, models, selectable, selected, onToggle, starred, onStar, onSmartCut, shapeMismatch }) {
+// A label on a picture is read against the picture, not the page, so it is the same in both themes.
+const OVER_MEDIA = '!border-transparent !bg-black/75 !text-white';
+
+export function LibraryJobCard({ row, models, selectable, selected, onToggle, starred, onStar, onSmartCut, shapeMismatch, small = false, onDeleted }) {
   const asset = useAssetUrl(row.job_id, row.asset_url);
   const { t, locale } = useI18n();
   const editorEnabled = useEditorEnabled();
@@ -72,14 +77,18 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   return (
     <div ref={card} className="rounded-2xl border border-vx-border bg-vx-panel overflow-hidden">
       <div
-        className={`h-48 relative ${row.state === 'running' ? 'vx-shimmer' : ''}`}
+        className={`${small ? 'h-36' : 'h-48'} relative ${row.state === 'running' ? 'vx-shimmer' : ''}`}
         style={{ background: row.asset_url ? 'black' : row.bg }}
       >
         {row.asset_url && row.mime_type?.startsWith('video/') && (
-          <LibraryClip cardRef={card} src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} />
+          <>
+            <VideoCover className="absolute inset-0" />
+            <LibraryClip cardRef={card} src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} />
+          </>
         )}
         {row.asset_url && row.mime_type?.startsWith('audio/') && (
-          <div className="absolute inset-0 flex items-end px-4 pb-4">
+          <div className="absolute inset-0 flex flex-col">
+            <SongTape id={row.job_id} moving className="min-h-0 w-full flex-1 pt-8" />
             <MusicPrivateAudio src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} controls className="w-full" />
           </div>
         )}
@@ -87,8 +96,8 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           <img loading="lazy" decoding="async" src={asset.url} onError={asset.onError} onLoad={asset.onLoad} alt={row.name || t("app.library.generation")} className="absolute inset-0 w-full h-full object-cover" />
         )}
         <AssetLoadStatus asset={asset} />
-        <div className="absolute top-3 start-3">
-          <Chip tone={s.chip} noGlyph>
+        <div className={`absolute ${small ? 'top-2 start-2' : 'top-3 start-3'}`}>
+          <Chip tone={s.chip} noGlyph className={row.asset_url ? OVER_MEDIA : ''}>
             <span aria-hidden="true" className="text-[10px] me-1">{s.glyph}</span>
             <span data-library-status={refundPending ? 'failed_pending' : row.state}>{row.music_video && row.state === 'failed' ? t('app.music.video.phase.failed') : tOr(t, `app.library.status.${refundPending ? 'failed_pending' : row.state}`, t('app.library.status.queued'))}</span>
           </Chip>
@@ -96,8 +105,8 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         {row.asset_url && (
           // Disclosure on every generated asset (ADR-0058 decision 8; provider
           // GenAI policies and EU AI Act Article 50 both ask for it).
-          <div className={`absolute top-3 ${selectable ? 'end-14' : 'end-3'}`}>
-            <Chip tone="neutral" noGlyph className="bg-black/50">{t("app.library.generated")}</Chip>
+          <div className={`absolute ${small ? 'bottom-2 start-2' : selectable ? 'top-3 end-14' : 'top-3 end-3'}`}>
+            <Chip tone="neutral" noGlyph className={OVER_MEDIA}>{t("app.library.generated")}</Chip>
           </div>
         )}
         {selectable && (
@@ -109,15 +118,15 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           </button>
         )}
       </div>
-      <div className="px-4 py-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-sm font-bold truncate">{row.music_video ? `${t('app.music.video.title')}${row.music_video.part === 'shot' ? ` · ${t('app.music.video.shot', { n: row.music_video.ordinal })}` : ''}` : row.name || row.prompt || row.job_id.slice(0, 8)}</div>
+      <div className={`px-4 py-3 flex ${small ? 'flex-col gap-1' : 'items-start justify-between gap-3'}`}>
+        <div className="min-w-0 w-full">
+          <div className={`text-sm font-bold ${small ? 'line-clamp-2 break-words' : 'truncate'}`}>{row.music_video ? `${t('app.music.video.title')}${row.music_video.part === 'shot' ? ` · ${t('app.music.video.shot', { n: row.music_video.ordinal })}` : ''}` : row.name || row.prompt || row.job_id.slice(0, 8)}</div>
           <div className="text-xs text-vx-fg-muted mt-0.5 truncate">
             {row.music_video ? '' : model?.name || row.model_id}
             {row.submitted_at ? `${row.music_video ? '' : ' · '}${formatWhen(row.submitted_at, locale)}` : ''}
           </div>
         </div>
-        <div className="shrink-0 flex items-center gap-3">
+        <div className={`shrink-0 flex items-center gap-3 ${small ? 'w-full justify-between' : ''}`}>
           <span dir="ltr" className={`font-vx-mono text-[13px] font-bold vx-num ${deltaCls}`}>{delta}{free || !delta ? '' : ' cr'}</span>
           <button onClick={onStar} aria-pressed={starred} data-testid="library-favourite" aria-label={t("app.library.favourite")} type="button"
             className={`text-[18px] leading-none ${starred ? 'text-vx-accent' : 'text-vx-fg-faint hover:text-vx-fg'}`}>
@@ -157,6 +166,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         </div>
       )}
       <AssetFooter row={row} />
+      {onDeleted ? <DeleteCreation row={row} onDeleted={onDeleted} /> : null}
     </div>
   );
 }

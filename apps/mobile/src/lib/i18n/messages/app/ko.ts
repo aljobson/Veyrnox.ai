@@ -1996,6 +1996,8 @@ export default {
   "credits.unavailable": "지금은 크레딧 팩을 이용할 수 없습니다.",
   "deleteCreation.aCinemauploadwasmadefromthis": "이 항목으로 Cinema에 업로드했습니다. 먼저 Cinema에서 철회하세요. 변경된 내용이 없습니다.",
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "이 항목으로 Film Library 마스터를 만들었으므로 삭제할 수 없습니다. 변경된 내용이 없습니다.",
+  "deleteCreation.usedByMusic": "음악 라이브러리에 포함된 항목이라 여기에서 삭제할 수 없습니다. 변경된 내용은 없습니다.",
+  "deleteCreation.usedByMusicVideo": "뮤직 비디오에서 사용 중이라 지금은 삭제할 수 없습니다. 변경된 내용은 없습니다.",
   "deleteCreation.aPublishpostusesthisfileRemove": "Publish 게시물에서 이 파일을 사용 중입니다. 먼저 게시물을 삭제하거나 완료한 후 삭제하세요. 변경된 내용이 없습니다.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "삭제하지 못했습니다. 변경된 내용이 없습니다. 다시 시도해 주세요.",
   "deleteCreation.usedInEdits": "내 편집 {value1}건에서 사용 중입니다. 해당 편집에서 이 영상이 사라집니다.",

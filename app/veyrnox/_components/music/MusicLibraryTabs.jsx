@@ -5,13 +5,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../_lib/gateway';
 import { MusicPrivateAudio, useMusicAudioSrc } from '../../_lib/useMusicAudioSrc';
 import { recordMusicListen } from './musicListen';
+import { SongTape } from '../MediaTape';
 
 const BARS = 48;
 
 
 /** A private image (cover art) through the same signed-URL route as private audio. */
-export function MusicPrivateImage({ src, alt, className }) {
+export function MusicPrivateImage({ src, alt, className, tapeId }) {
   const { url } = useMusicAudioSrc(src);
+  if (!url && tapeId) return <SongTape id={tapeId} className={className} />;
   if (!url) return <div aria-hidden="true" className={`grid place-items-center bg-vx-panel-raised font-vx text-xl font-black text-vx-accent ${className || ''}`}>♪</div>;
   return <img src={url} alt={alt} className={`object-cover ${className || ''}`} />;
 }
@@ -117,7 +119,7 @@ export function MusicHistoryCollection({ active }) {
       {state === 'ready' && items.length === 0 ? <div className="rounded-2xl border border-dashed border-vx-border p-10"><h3 className="font-vx text-2xl font-black">Nothing played yet.</h3><p className="mt-3 text-vx-fg-muted">Play any song in your Library and it will show here.</p></div> : null}
       {state === 'ready' && items.length ? <ol className="space-y-3">{items.map((song) => (
         <li key={song.id} className="flex min-w-0 items-start gap-3 rounded-2xl border border-vx-border bg-vx-panel p-4">
-          <MusicPrivateImage src={song.cover_url} alt="" className="h-14 w-14 shrink-0 rounded-xl" />
+          <MusicPrivateImage src={song.cover_url} tapeId={song.job_id || song.id} alt="" className="h-20 w-20 shrink-0 rounded-xl" />
           <div className="min-w-0 flex-1">
             <Link href={`/app/music/songs/${song.id}`} className="break-words font-bold text-vx-fg underline-offset-4 hover:underline">{song.title}</Link>
             <p className="mt-1 text-xs text-vx-fg-muted">Played {song.play_count} {song.play_count === 1 ? 'time' : 'times'} · last {new Date(song.last_played_at).toLocaleString()}</p>
@@ -182,7 +184,7 @@ export function MusicHooksCollection({ active, songs }) {
       {state === 'ready' && items.length === 0 ? <div className="rounded-2xl border border-dashed border-vx-border p-10"><h3 className="font-vx text-2xl font-black">No hooks yet.</h3><p className="mt-3 text-vx-fg-muted">Pick a song above and save its best moment.</p></div> : null}
       {state === 'ready' && items.length ? <ul className="grid gap-3 md:grid-cols-2">{items.map((hook) => (
         <li key={hook.id} className="rounded-2xl border border-vx-border bg-vx-panel p-4">
-          <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-bold text-vx-fg">{hook.title}</h3><p className="mt-1 text-xs text-vx-fg-muted">{hook.song_title} · {Number(hook.start_seconds).toFixed(0)}s–{Number(hook.end_seconds).toFixed(0)}s</p></div>
+          <div className="flex items-start justify-between gap-3"><SongTape id={hook.song_id} className="h-14 w-14 rounded-xl" /><div className="min-w-0 flex-1"><h3 className="break-words font-bold text-vx-fg">{hook.title}</h3><p className="mt-1 text-xs text-vx-fg-muted">{hook.song_title} · {Number(hook.start_seconds).toFixed(0)}s–{Number(hook.end_seconds).toFixed(0)}s</p></div>
             <button type="button" onClick={() => remove(hook.id)} disabled={busy === hook.id} className="min-h-11 shrink-0 rounded-full border border-vx-border px-4 text-sm font-bold text-vx-fg-muted disabled:opacity-40">{busy === hook.id ? 'Deleting…' : 'Delete'}</button></div>
           <MusicPrivateAudio className="mt-3 w-full" controls preload="none" src={`${hook.audio_url}#t=${Number(hook.start_seconds)},${Number(hook.end_seconds)}`} aria-label={`Play hook ${hook.title}`} />
         </li>
@@ -232,7 +234,7 @@ export function MusicCoverArtCollection({ active, songs, onChanged }) {
       {state === 'ready' && songs.length === 0 ? <div className="rounded-2xl border border-dashed border-vx-border p-10"><h3 className="font-vx text-2xl font-black">No songs to dress yet.</h3><p className="mt-3 text-vx-fg-muted">Create a song first, then come back to give it a cover.</p></div> : null}
       {state === 'ready' && songs.length ? <ul className="grid gap-3 md:grid-cols-2">{songs.map((song) => (
         <li key={song.id} className="flex min-w-0 gap-4 rounded-2xl border border-vx-border bg-vx-panel p-4">
-          <MusicPrivateImage src={covers[song.id]?.image_url} alt={`Cover of ${song.title}`} className="h-24 w-24 shrink-0 rounded-xl" />
+          <MusicPrivateImage src={covers[song.id]?.image_url} tapeId={song.job_id || song.id} alt={`Cover of ${song.title}`} className="h-24 w-24 shrink-0 rounded-xl" />
           <div className="min-w-0 flex-1">
             <h3 className="break-words font-bold text-vx-fg">{song.title}</h3>
             {images.length ? (

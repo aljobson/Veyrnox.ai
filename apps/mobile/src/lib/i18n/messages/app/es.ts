@@ -2065,6 +2065,8 @@ export default {
   "credits.unavailable": "Los paquetes de créditos no están disponibles ahora.",
   "deleteCreation.aCinemauploadwasmadefromthis": "Se creó una subida a Cinema a partir de esto. Retírala primero de Cinema. No se cambió nada.",
   "deleteCreation.aFilmLibrarymasterwasmadefrom": "Se creó un máster de la Biblioteca de películas a partir de esto, así que no se puede eliminar. No se cambió nada.",
+  "deleteCreation.usedByMusic": "Esto forma parte de tu biblioteca de música, así que no se puede eliminar aquí. No se ha cambiado nada.",
+  "deleteCreation.usedByMusicVideo": "Un videoclip usa esto, así que ahora no se puede eliminar. No se ha cambiado nada.",
   "deleteCreation.aPublishpostusesthisfileRemove": "Una publicación de Publish usa este archivo. Elimina o finaliza la publicación primero y después bórralo. No se cambió nada.",
   "deleteCreation.couldnotdeleteitNothingwaschanged": "No se pudo eliminar. No se cambió nada. Inténtalo de nuevo.",
   "deleteCreation.usedInEdits": "Se usa en {value1} de tus ediciones. Perderán este material.",
