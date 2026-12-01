@@ -10,7 +10,7 @@ test('updates target the current native app release', () => {
     // ADR-0369 amendment 1: people see 1.0.0; the update cohort is its own number, and native dependency/plugin
     // changes must advance that recorded cohort together. It never goes back to a cohort that older apps still use.
     expect(expo.version).toBe('1.0.0');
-    expect(expo.runtimeVersion).toBe('1.0.25');
+    expect(expo.runtimeVersion).toBe('1.0.26');
 });
 test('launch never waits on the network and nothing reloads the running app', () => {
     expect(expo.updates.checkAutomatically).toBe('ON_LOAD');
