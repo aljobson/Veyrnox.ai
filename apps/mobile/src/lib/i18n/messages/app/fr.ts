@@ -572,6 +572,7 @@ export default {
   "accountDeletion.youhaveanactiveplanCancelit": "Vous avez un forfait actif. Résiliez-le d’abord (les forfaits achetés dans l’App Store ou Google Play se résilient dans cette boutique).",
   "accountDeletion.youhavesavedprojectsDeletethemon": "Vous avez des projets enregistrés. Supprimez-les d’abord sur le site.",
   "accountDeletion.youhaveMusiccontentContactsupport": "Vous avez du contenu dans Music, ce compte ne peut donc pas encore être supprimé ici. Contactez support@veyrnox.com.",
+  "accountDeletion.areportonyourMusicisopen": "Un signalement concernant votre contenu Music est encore en cours d’examen, le compte ne peut donc pas encore être supprimé. Contactez support@veyrnox.com.",
   "accountDeletion.youraccountisfrozenContactsupportto": "Votre compte est gelé. Contactez d’abord l’assistance pour résoudre ce problème.",
   "accountDeletion.youraccountisonholdContactsupport": "Votre compte est suspendu. Contactez d’abord l’assistance pour résoudre ce problème.",
   "accounts.disconnect": "Déconnecter {name}",

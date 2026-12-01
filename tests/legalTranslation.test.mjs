@@ -54,10 +54,11 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // GDPR retains its ADR-0317 date. Copy changes bump dates, as in commits 20e0672c8 and 797884f91.
 // 14 November: product naming (Veyrnox.ai) in privacy, terms and cinema-content bumps their dates.
 // 30 November: chat messages go to third-party AI providers (b085, b086; ADR-0385). No supplier is named, as on 17 November.
+// 30 November: account deletion removes Music content (b087; ADR-0111 amendment 4).
 const amendments0317 = {
   terms: { keys: [], previousDate: '17 November 2026', currentDate: '30 November 2026' },
   refund: { keys: [], previousDate: '17 November 2026', currentDate: '30 November 2026' },
-  privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086'], previousDate: '28 October 2026', currentDate: '30 November 2026' },
+  privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087'], previousDate: '28 October 2026', currentDate: '30 November 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
 };
 for (const document of LEGAL_DOCUMENTS) {

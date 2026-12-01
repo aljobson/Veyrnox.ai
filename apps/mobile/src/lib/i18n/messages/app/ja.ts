@@ -559,6 +559,7 @@ export default {
   "accountDeletion.youhaveCinemacontentRemoveitfirst": "Cinemaコンテンツがあります。まず削除するか、サポートにお問い合わせください。",
   "accountDeletion.youhavesavedprojectsDeletethemon": "保存済みのプロジェクトがあります。まずWebサイトで削除してください。",
   "accountDeletion.youhaveMusiccontentContactsupport": "Music のコンテンツがあるため、このアカウントはまだここから削除できません。support@veyrnox.com に連絡してください。",
+  "accountDeletion.areportonyourMusicisopen": "Music のコンテンツに関する通報を確認中のため、アカウントはまだ削除できません。support@veyrnox.com に連絡してください。",
   "accountDeletion.youraccountisfrozenContactsupportto": "アカウントが凍結されています。まずサポートにお問い合わせのうえ、解決してください。",
   "accountDeletion.youraccountisonholdContactsupport": "アカウントが保留中です。まずサポートにお問い合わせのうえ、解決してください。",
   "accounts.disconnect": "{name}の接続を解除",
