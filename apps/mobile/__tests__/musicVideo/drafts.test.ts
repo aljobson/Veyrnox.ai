@@ -48,6 +48,19 @@ test('the file knows the quote before the press may be sent', async () => {
     await markDraftPressed(owner, draft(), ID(2));
     expect((await userDocStorage.get(`music-video-draft.${owner}`))!).toContain(ID(2));
 });
+test('a form that cannot be kept says so, forgets the quote, and does not hold up the next write', async () => {
+    saveVideoDraft(owner, draft()); await settle();
+    const set = jest.spyOn(userDocStorage, 'set').mockRejectedValueOnce(new Error('full'));
+    await expect(markDraftPressed(owner, draft(), ID(2))).rejects.toThrow('full');
+    expect(pressedWith(owner, draft())).toBeNull();
+    set.mockRestore();
+    await markDraftPressed(owner, draft(), ID(7));
+    expect(pressedWith(owner, draft())).toBe(ID(7));
+});
+test('a form of an account that is gone is not kept, and says so', async () => {
+    await bindCacheUser('gone-on');
+    await expect(markDraftPressed(owner, draft(), ID(2))).rejects.toThrow();
+});
 test('a form that was never pressed is not marked as bought', async () => {
     saveVideoDraft(owner, draft()); await markDraftBought(owner, ID(2), ID(3));
     expect(boughtWith(owner, draft())).toBeNull();

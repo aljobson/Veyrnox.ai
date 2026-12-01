@@ -91,6 +91,8 @@ export function useVideoPress({ account, gateway, api }: VideoAccount, onAccepte
         busy: Boolean(acting), error, missing, notice,
         /** The video bought with this quote, when one was. */
         bought: store.bought,
+        /** A refusal made on this phone, before anything was sent. */
+        refuse: useCallback((reason: VideoError) => setError(reason), []),
         clearError: useCallback(() => setError(null), []),
         /** No price may be asked for now. */
         isHeld: useCallback(() => blocked(), [blocked]),

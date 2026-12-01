@@ -22,10 +22,11 @@ const mockFocus = new Set<() => void>(), mockBlur = new Map<() => void, (() => v
 // Another screen comes to the front: every focus effect ends, and the screen stays mounted.
 const leave = () => { for (const cb of mockFocus) { mockBlur.get(cb)?.(); mockBlur.delete(cb); } };
 jest.mock('expo-secure-store', () => ({ getItem: (k: string) => mockKeychain.get(k) ?? null, setItem: (k: string, v: string) => { mockKeychain.set(k, v); }, getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
+let mockMounts = 0;
 let mockKeys = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `00000000-0000-4000-8000-${String(++mockKeys).padStart(12, '0')}` }));
 jest.mock('expo-image', () => ({ Image: () => null }));
-jest.mock('../../src/components/music/MusicPlayer', () => ({ MusicPlayer: (p: any) => require('react').createElement(require('react-native').View, { testID: 'player', accessibilityLabel: p.name, ...p }) }));
+jest.mock('../../src/components/music/MusicPlayer', () => ({ MusicPlayer: (p: any) => { require('react').useEffect(() => { mockMounts++; }, []); return require('react').createElement(require('react-native').View, { testID: 'player', accessibilityLabel: p.name, ...p }); } }));
 jest.mock('../../src/components/InlineMedia', () => ({ InlineMedia: (p: any) => require('react').createElement(require('react-native').View, { testID: 'clip', accessibilityLabel: p.label }) }));
 jest.mock('../../src/components/library/LibraryMedia', () => ({ LibraryMedia: () => null }));
 jest.mock('../../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
@@ -184,6 +185,27 @@ describe('making one', () => {
         expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
         get.mockRestore();
     });
+    test('a form that the phone cannot keep is not sent', async () => {
+        const { userDocStorage } = require('../../src/lib/appCache');
+        route = songRoute(path => path.endsWith('/quote') ? quote({ quote_id: ID('1a') }) : path.endsWith('/submit') ? accepted : undefined);
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review'));
+        const set = jest.spyOn(userDocStorage, 'set').mockRejectedValue(new Error('full'));
+        await click(t('app.music.video.receipt.make'));
+        expect(posts('submit')).toHaveLength(0);
+        expect(text()).toContain(t('musicVideo.storageBlocked'));
+        set.mockRestore();
+    });
+    test('changing the part is another player', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        await chooseSong();
+        const player = () => nodes(p => p.testID === 'player')[0];
+        const before = mockMounts;
+        await click(t('musicVideo.more', { name: t('app.music.video.part.length') }));
+        expect(mockMounts).toBe(before + 1);
+        expect(player().props.input.end).toBe(16);
+    });
     test('two quick presses are one request', async () => {
         route = songRoute(path => path.endsWith('/quote') ? quote() : path.endsWith('/submit') ? new Promise(() => undefined) : undefined);
         await render(<NewMusicVideo />);
@@ -313,6 +335,27 @@ describe('one video', () => {
         expect(mockRequest.mock.calls.some(([path]) => String(path).endsWith('/cancel'))).toBe(false);
         await act(async () => alert.mock.calls[0][2]![1].onPress!()); await flush();
         expect(text()).toContain(t('app.music.video.cancel.doneRunning', { count: 1 }));
+    });
+    test('after a cancel the shots still running are counted from the video itself', async () => {
+        jest.spyOn(RN.Alert, 'alert').mockImplementation((_t, _m, buttons) => { buttons![1].onPress!(); });
+        let now = video();
+        mockParams = { id: now.id };
+        route = path => path.endsWith('/cancel') ? { still_running: 1 } : path === `/api/v1/music/videos/${now.id}` ? now : path.endsWith('/asset') ? { url: 'https://file', mime_type: 'video/mp4' } : undefined;
+        await render(<MusicVideoScreen />);
+        now = video({ status: 'cancelled', can_cancel: false, shots: [shot(1), shot(2)], join: { job_id: ID(8), state: 'failed', refunded: true } });
+        await click(t('app.music.video.cancel.open')); await flush();
+        expect(text()).toContain(t('app.music.video.cancel.done'));
+        expect(text()).not.toContain(t('app.music.video.cancel.doneRunning', { count: 1 }));
+    });
+    test('a look that is not sent does not block joining again', async () => {
+        await show(joinRefunded(), path => path.endsWith('/redo-quote') ? quote({ lines: [{ kind: 'join', credits: 27 }], total_credits: 27 }) : undefined);
+        const box = () => nodes(p => p.accessibilityRole === 'checkbox')[0];
+        await act(async () => box().props.onClick({ nativeEvent: {} })); await flush();
+        const look = fields().filter(f => f.props.accessibilityLabel.startsWith(t('app.music.video.redo.look')))[0];
+        await act(async () => look.props.onChangeText('   ')); await flush();
+        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
+        await act(async () => box().props.onClick({ nativeEvent: {} })); await flush();
+        expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(false);
     });
     test('a refunded join: each refund and each kept charge is said, never that everything came back', async () => {
         await show(joinRefunded());

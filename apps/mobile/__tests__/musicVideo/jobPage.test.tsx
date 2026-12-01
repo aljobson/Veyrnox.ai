@@ -109,6 +109,22 @@ describe('every way to the job page of a refunded join leads to the same screen'
         await flush();
         expect(claims()).not.toMatch(REFUND);
     });
+    test('a finished export shows its file soon, even when the list never answers', async () => {
+        jest.useFakeTimers();
+        jest.mocked(waitForJob).mockImplementation(async (_media, _id, onState) => { onState('succeeded'); return 'succeeded'; });
+        mockRequest.mockImplementation(async (path: string) => {
+            if (path.startsWith('/api/v1/music/videos')) return new Promise(() => undefined);
+            if (path === `/api/v1/jobs/${mockJob}`) return { state: 'succeeded', model_id: 'editor-server-render', credits: 27 };
+            if (path.endsWith('/asset')) return { url: 'https://file', mime_type: 'video/mp4' };
+            throw new ApiError(404, 'not_found');
+        });
+        await act(async () => root.render(<JobScreen />)); await flush();
+        const shown = () => root.container.queryAll(node => node.props.testID === 'job-output').length;
+        expect(shown()).toBe(0);
+        await act(async () => { jest.advanceTimersByTime(1600); }); await flush();
+        expect(shown()).toBeGreaterThan(0);
+        expect(mockReplace).not.toHaveBeenCalled();
+    });
     test('an ordinary export that failed keeps its own words', async () => {
         await open(async () => ({ videos: [], next_before: null }));
         expect(mockReplace).not.toHaveBeenCalled();

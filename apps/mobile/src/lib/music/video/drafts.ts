@@ -27,10 +27,13 @@ function parse(raw: string | null, account: string): VideoDraft | null {
 }
 // Writes land in order, and never after the account is gone.
 let tail: Promise<unknown> = Promise.resolve();
-const queue = (account: string, work: () => Promise<unknown>) => {
-    tail = tail.then(() => (getCacheUser() === account ? work() : undefined)).catch(() => undefined);
-    return tail;
+// The caller learns that its own write failed; the next one is not held up by it.
+const queue = (account: string, work: () => Promise<unknown>): Promise<unknown> => {
+    const mineOnly = tail.then(() => { if (getCacheUser() !== account) throw new Error('account_changed'); return work(); });
+    tail = mineOnly.catch(() => undefined);
+    return mineOnly;
 };
+const ignore = () => undefined;
 
 /** Brings back the form of an earlier run of the app. */
 export async function loadVideoDraft(account: string): Promise<VideoDraft | null> {
@@ -63,20 +66,23 @@ function write(account: string, next: VideoDraft): Promise<unknown> {
 }
 export function saveVideoDraft(account: string, draft: VideoDraft): void {
     const old = readVideoDraft(account);
-    void write(account, { ...draft, pressed: old?.pressed, pressedForm: old?.pressedForm, bought: old?.bought });
+    // An unsent form that was not kept is only an unsent form.
+    write(account, { ...draft, pressed: old?.pressed, pressedForm: old?.pressedForm, bought: old?.bought }).catch(ignore);
 }
-/** Resolves when the form on this phone knows the quote it is about to be sent with. */
+/** Resolves when the form on this phone knows the quote it is about to be sent with. Rejects when it could not be kept: then nothing may be sent. */
 export async function markDraftPressed(account: string, draft: VideoDraft, quoteId: string): Promise<void> {
-    await write(account, { ...draft, pressed: quoteId, pressedForm: form(draft), bought: undefined });
+    const before = readVideoDraft(account), next = { ...draft, pressed: quoteId, pressedForm: form(draft), bought: undefined };
+    try { await write(account, next); }
+    catch (error) { if (mine(account).draft === next) mine(account).draft = before; throw error; }
 }
 /** The press of this quote was bought, wherever it was settled. Another quote's press says nothing of this form. */
 export async function markDraftBought(account: string, quoteId: string, requestId: string): Promise<void> {
     const draft = await loadVideoDraft(account);
-    if (draft?.pressed === quoteId && getCacheUser() === account) await write(account, { ...draft, bought: requestId });
+    if (draft?.pressed === quoteId && getCacheUser() === account) await write(account, { ...draft, bought: requestId }).catch(ignore);
 }
 export function clearVideoDraft(account: string): void {
     mine(account).draft = null;
-    void queue(account, () => userDocStorage.remove(slot(account)));
+    queue(account, () => userDocStorage.remove(slot(account))).catch(ignore);
 }
 
 const redoForm = (d: Pick<RedoDraft, 'chosen' | 'texts' | 'look'>) => JSON.stringify([[...d.chosen].sort(), d.texts, d.look]);

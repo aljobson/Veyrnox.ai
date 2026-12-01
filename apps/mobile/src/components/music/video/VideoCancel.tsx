@@ -3,6 +3,7 @@ import { Alert, View } from 'react-native';
 import { Button, Text, useThemedStyles } from '../../ui';
 import { rawText, t } from '../../../lib/i18n';
 import { asVideoError, cancelVideo } from '../../../lib/music/video/client';
+import { describeVideo } from '../../../lib/music/video/shared';
 import { number } from '../../../lib/music/video/text';
 import type { MusicVideo, VideoError as VideoErrorValue } from '../../../lib/music/video/types';
 import { refreshBalance, type VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -23,7 +24,9 @@ export function VideoCancel({ who, video, onDone }: { who: VideoAccount; video: 
         } catch (reason) { setError(asVideoError(reason)); }
         finally { setBusy(false); await onDone(); }
     };
-    if (left !== null) return <Text accessibilityLiveRegion="polite">{left > 0 ? t('app.music.video.cancel.doneRunning', { count: number(left) }) : t('app.music.video.cancel.done')}</Text>;
+    // The answer counts the shots of that moment; once the video was read again its own shots are counted.
+    const running = video.status === 'cancelled' ? describeVideo(video).runningShots.length : left ?? 0;
+    if (left !== null) return <Text accessibilityLiveRegion="polite">{running > 0 ? t('app.music.video.cancel.doneRunning', { count: number(running) }) : t('app.music.video.cancel.done')}</Text>;
     if (!video.can_cancel && !error) return null;
     return <View style={s.group}>
         <VideoError error={error} />

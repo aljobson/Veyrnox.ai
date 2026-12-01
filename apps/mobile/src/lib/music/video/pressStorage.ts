@@ -16,6 +16,13 @@ const mirrorOf = (secrets: SecretStore) => {
     return mirror;
 };
 const PRESS = 'veyrnox_music_video_press_v1:', OUTCOME = 'veyrnox_music_video_outcome_v1:';
+// What the shared store accepts as a press. It skips anything else in silence, which would read as "no press".
+const isPress = (id: string, text: unknown): boolean => {
+    try {
+        const p = JSON.parse(text as string);
+        return p.quoteId === id && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) && typeof p.key === 'string' && /^[A-Za-z0-9._-]{8,128}$/.test(p.key) && Number.isFinite(p.at);
+    } catch { return false; }
+};
 // A keychain item is meant for about 2 KB. A press is never dropped to make room; the oldest outcomes are.
 const MOST_OUTCOMES = 8;
 export const videoPressSlots = (owner: string): readonly [string, string] => [`veyrnox.musicVideo.press.v1.${owner}`, `veyrnox.musicVideo.outcome.v1.${owner}`];
@@ -32,7 +39,7 @@ export function createVideoPressStorage(owner: string, secrets: SecretStore = ke
         if (!raw) return {};
         try {
             const value: unknown = JSON.parse(raw);
-            if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, string>;
+            if (value && typeof value === 'object' && !Array.isArray(value) && (slot !== pressSlot || Object.entries(value).every(([id, text]) => isPress(id, text)))) return value as Record<string, string>;
         } catch { /* unreadable, below */ }
         // Presses that cannot be read must not be written over. Outcomes can: they only save a look-up.
         if (slot === pressSlot) throw new Error('press_slot_unreadable');

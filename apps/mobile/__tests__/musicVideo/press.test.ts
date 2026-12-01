@@ -117,6 +117,14 @@ test('a damaged press record is neither read as empty nor written over', async (
     expect(disk.getItem(slot)).toBe('{damaged');
     expect(request).not.toHaveBeenCalled();
 });
+test.each([['inner text', 'nonsense'], ['no key', '{"quoteId":"Q","at":1}'], ['a bad key', '{"quoteId":"Q","key":"x","at":1}'], ['no time', '{"quoteId":"Q","key":"mvp-something-here"}'], ['another quote', '{"quoteId":"other","key":"mvp-something-here","at":1}'], ['not text', null]])('a press with %s blocks buying instead of being skipped', async (_name, inner) => {
+    const [slot] = videoPressSlots(as()), raw = JSON.stringify({ [ID(6)]: inner?.replace('"Q"', `"${ID(6)}"`) ?? inner });
+    disk.setItem(slot, raw);
+    expect(store.unreadable()).toBe(true);
+    expect(await go()).toMatchObject({ kind: 'refused', error: { code: 'storage_blocked' } });
+    expect(disk.getItem(slot)).toBe(raw);
+    expect(request).not.toHaveBeenCalled();
+});
 test('what was bought is kept longest when outcomes are dropped', async () => {
     const p = (i: number) => ({ quoteId: `${10000000 + i}-1111-4111-8111-111111111111`, expires: null, key: `mvp-keep-${i}-0000`, at: Date.now(), state: 'sending' });
     store.settle(p(0), ID(3));

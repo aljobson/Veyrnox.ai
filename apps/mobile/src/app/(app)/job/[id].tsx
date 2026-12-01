@@ -55,6 +55,9 @@ const LABEL: Record<JobState, string> = {
     failed: 'job.failed',
 };
 
+// A finished file is true whatever the look-up says, so an ordinary export never waits long for it.
+const READY_FILE_WAIT_MS = 1500;
+
 export default function JobScreen() {
     const styles = useThemedStyles(sheets);
     const reduced = useReducedMotion();
@@ -171,7 +174,7 @@ export default function JobScreen() {
                 if (controller.signal.aborted) return;
                 if (job?.model_id === JOIN_MODEL_ID) {
                     const owner = getCacheUser();
-                    const found = owner ? await findJoinedVideo(videoGateway(api, owner), id) : { kind: 'unknown' as const };
+                    const found = owner ? await findJoinedVideo(videoGateway(api, owner), id, final === 'succeeded' ? READY_FILE_WAIT_MS : undefined) : { kind: 'unknown' as const };
                     if (controller.signal.aborted) return;
                     if (found.kind === 'video') { joinedVideo.current = found.id; openJoinedVideo(); return; }
                     // The job record alone would say that everything was refunded, so nothing of a refund is said.

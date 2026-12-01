@@ -40,7 +40,8 @@ export function VideoRedo({ who, video, press }: { who: VideoAccount; video: Mus
     const body = JSON.stringify({ request_id: video.id, ordinals, prompts, ...(filled(look) && ordinals.length ? { look } : {}) });
     const quote = quoted?.body === body ? quoted.quote : null;
     const problems = Object.fromEntries(Object.entries(prompts).map(([n, text]) => [n, textProblem(text, SHOT_MAX)]));
-    const lookProblem = filled(look) ? textProblem(look, LOOK_MAX) : null;
+    // The look is sent, and its box is there, only when a shot is redone.
+    const lookProblem = filled(look) && ordinals.length ? textProblem(look, LOOK_MAX) : null;
     const canQuote = !lookProblem && Object.values(problems).every(p => !p);
     const at = quoteError && quoteError.forBody === body && !press.held ? quoteError.error : null;
     const refused = (text: string | undefined) => t(filled(text) ? 'app.music.video.problem.refused' : 'app.music.video.problem.refusedKept');

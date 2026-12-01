@@ -75,7 +75,8 @@ function PartPicker({ song, durationMs, part, onPart }: { song: DraftSong; durat
         <PartSlider testID="video-length" label={t('app.music.video.part.length')} valueText={seconds} value={part.lengthSeconds} min={MIN_SECONDS} max={bounds.maxLength} step={1}
             disabled={bounds.maxLength === MIN_SECONDS} onChange={lengthSeconds => onPart({ lengthSeconds })} />
         <Text tone="secondary">{t('app.music.video.part.range', { from: timeText(part.startMs), to: timeText(end) })}</Text>
-        <MusicPlayer input={input} name={t('app.music.video.part.play')} />
+        {/* Another part is another player: what was playing must not go on beside the part that is bought. */}
+        <MusicPlayer key={`${song.jobId}:${part.startMs}:${end}`} input={input} name={t('app.music.video.part.play')} />
         <Text variant="bodyStrong">{t('app.music.video.part.shape')}</Text>
         <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel={t('app.music.video.part.shape')}>
             {(['9:16', '16:9'] as const).map(aspect => <Chip key={aspect} accessibilityRole="radio" accessibilityState={{ checked: part.aspect === aspect }} selected={part.aspect === aspect}

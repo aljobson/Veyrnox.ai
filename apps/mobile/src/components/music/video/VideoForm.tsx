@@ -67,6 +67,12 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
             if (error.code === 'text_refused') setRefused({ body, at: error.body?.field === 'look' ? 'look' : Number(error.body?.ordinal) - 1 });
         } finally { if (asked.current === mine) setQuoting(false); }
     };
+    const make = async () => {
+        if (!quote) return;
+        // Kept first: a form that forgets that it was sent could be bought again after a restart.
+        try { await form.markPressed(quote.quote_id); } catch { press.refuse({ code: 'storage_blocked' }); return; }
+        await press.press(quote);
+    };
     const now = form.draft();
     return <View style={s.content}>
         <VideoPending press={press} />
@@ -90,7 +96,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
         <Step n={4} title={t('app.music.video.step.receipt')} locked={!song}>
             {!complete && song ? <Text tone="secondary">{t('app.music.video.receipt.incomplete')}</Text> : null}
             <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={now ? press.bought(pressedWith(account, now)) ?? boughtWith(account, now) : null}
-                onQuote={() => void askQuote()} onPress={() => { if (quote) void form.markPressed(quote.quote_id).then(() => press.press(quote)); }} pressLabel={t('app.music.video.receipt.make')} />
+                onQuote={() => void askQuote()} onPress={() => void make()} pressLabel={t('app.music.video.receipt.make')} />
         </Step>
     </View>;
 }
