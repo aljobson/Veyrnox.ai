@@ -36,6 +36,26 @@ test('recovery stops writing once another timeline or account replaces it', asyn
     assert.equal(result, null);
 });
 
+// The editor stays usable during recovery, so a person can relink a file before its fetch ends.
+test('a file chosen by hand while its fetch is pending is kept', async () => {
+    const blobs = new Map();
+    const result = await restoreTimelineMedia({ media: { [device]: media(device), [gone]: media(gone) } }, blobs, {
+        loadLibrary: async item => {
+            blobs.set(item.id, 'chosen by hand');
+            if (item.id === gone) throw new Error('gone');
+            return { blob: 'fetched' };
+        },
+        loadAsset: async () => ({}),
+    });
+    assert.deepEqual([...blobs.values()], ['chosen by hand', 'chosen by hand']);
+    assert.deepEqual(result, { restored: 0, missing: [] });
+});
+
+test('the fetching notice also covers a draft that holds only project assets', () => {
+    const source = readEditorSource('app/veyrnox/_components/editor/MultitrackWorkspace.js');
+    assert.match(source, /need\.library\.length \|\| need\.assets\.length\)setNotice\(fetching\)/);
+});
+
 test('the Recover button restores the files, not just the timeline', () => {
     const source = readEditorSource('app/veyrnox/_components/editor/MultitrackWorkspace.js');
     assert.match(source, /function recoverDraft\(\)\{[\s\S]{0,400}restoreDraftMedia\(draftCandidate\.timeline\)/);

@@ -13,11 +13,13 @@ export async function restoreTimelineMedia(timeline, blobs, { loadLibrary, loadA
         try {
             const { blob } = await (item.assetId ? loadAsset(item) : loadLibrary(item));
             if (!isCurrent()) return null;
+            // Relinked by hand while this was loading: that choice wins.
+            if (blobs.has(item.id)) continue;
             blobs.set(item.id, blob);
             restored++;
         } catch {
             if (!isCurrent()) return null;
-            missing.push(item);
+            if (!blobs.has(item.id)) missing.push(item);
         }
     }
     return { restored, missing };

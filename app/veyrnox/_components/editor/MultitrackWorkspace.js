@@ -176,7 +176,8 @@ export function MultitrackWorkspace({ onCredits }) {
         const isCurrent=()=>alive.current && epoch===sourceGeneration.current && actor===(getStoredUserId() || 'guest');
         // Not "busy": the edit stays usable, as it already is with files still to relink.
         const fetching=t('app.editor.project.fetching');
-        if(mediaToRelink(timeline,new Set(blobs.current.keys())).library.length)setNotice(fetching);
+        const need=mediaToRelink(timeline,new Set(blobs.current.keys()));
+        if(need.library.length || need.assets.length)setNotice(fetching);
         const result=await restoreTimelineMedia(timeline,blobs.current,{isCurrent,
             loadLibrary:item=>loadEditorLibraryItem(gatewayFetch,item,{actor,isCurrent}),
             loadAsset:item=>loadProjectAssetBlob(gatewayFetch,{projectId:item.projectId,assetId:item.assetId})});
