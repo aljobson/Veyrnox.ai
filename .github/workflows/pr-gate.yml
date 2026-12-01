@@ -178,7 +178,8 @@ jobs:
 
       # Last fallback: the same instructions on GitHub Copilot CLI. It gets file-reading tools
       # only (no shell, write, web or MCP) and starts in a fresh directory outside the checkout,
-      # so nothing in the PR is loaded as configuration. The diff and the base rules are written
+      # so nothing in the PR is loaded as configuration. The model is `auto`: a named model is
+      # refused when the owner's plan does not offer it. The diff and the base rules are written
       # for it, because it cannot run git. Copilot has no schema option, so jq enforces it here.
       - name: Review (Copilot fallback)
         id: copilot
@@ -220,7 +221,7 @@ jobs:
           cd "$dir"
           rc=0
           copilot -p "$prompt" --silent \
-            --model claude-sonnet-4.6 \
+            --model auto \
             --available-tools='view,grep,rg,glob' \
             --deny-tool='shell' --deny-tool='write' \
             --disable-builtin-mcps --no-custom-instructions --no-ask-user \

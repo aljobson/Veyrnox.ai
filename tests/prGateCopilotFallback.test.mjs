@@ -118,6 +118,7 @@ test('Copilot gets read tools only, from a directory outside the checkout', (t) 
     assert.equal(done.status, 0, done.stdout + done.stderr);
     assert.deepEqual(result, PASS);
     const args = readFileSync(join(box.root, 'args'), 'utf8');
+    assert.match(args, /^--model\nauto$/m);
     assert.match(args, /^--available-tools=view,grep,rg,glob$/m);
     assert.match(args, /^--deny-tool=shell$/m);
     assert.match(args, /^--deny-tool=write$/m);

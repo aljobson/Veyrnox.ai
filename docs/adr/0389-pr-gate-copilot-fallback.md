@@ -23,8 +23,9 @@ the same instructions, verdict rules, protected-path notice and result comment.
   (https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/copilot-cli-in-github-actions).
 - **Cost:** AI credits, by tokens at the model's rate (1 credit = $0.01), from
   the plan's monthly allowance; further use depends on the owner's budget
-  setting. The model is Claude Sonnet 4.6 ($3 / $15 per million input / output
-  tokens at the time of writing).
+  setting.
+- **Model:** `auto`; Copilot picks it, and its rate applies. The first run on
+  #2857 asked for `claude-sonnet-4.6` and was refused as not available.
 - **Untrusted diff:** the CLI gets file-reading tools only. No shell, write,
   web or built-in MCP servers. It starts in a fresh directory outside the
   checkout with an empty `COPILOT_HOME`, so repository instructions, hooks,
