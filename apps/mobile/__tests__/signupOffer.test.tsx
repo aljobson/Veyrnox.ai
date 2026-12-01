@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import { StyleSheet } from 'react-native';
@@ -16,6 +18,14 @@ beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = c
 afterEach(async () => {
     await act(async () => root.unmount());
     if (flag === undefined) delete process.env.EXPO_PUBLIC_HARD_PAYWALL_ENABLED; else process.env.EXPO_PUBLIC_HARD_PAYWALL_ENABLED = flag;
+});
+
+// lib/creditUnit.js is the server's number (ADR-0386); the phone cannot import it, so this holds the two equal.
+test('both promised amounts equal the server sign-up grant', () => {
+    const server = readFileSync(join(__dirname, '../../../lib/creditUnit.js'), 'utf8').match(/SIGNUP_CREDITS = (\d+);/);
+    expect(server).not.toBeNull();
+    expect(SIGNUP_FREE_CREDITS).toBe(Number(server![1]));
+    expect(HARD_PAYWALL_STARTER_CREDITS).toBe(Number(server![1]));
 });
 
 test('without the hard paywall the offer is the confirm-email grant', () => {
