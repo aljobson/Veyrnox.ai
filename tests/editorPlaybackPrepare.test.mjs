@@ -56,3 +56,34 @@ test('the workspace prepares sound after edits and says so while Play waits', ()
     assert.match(source, /player\.current\?\.cancelPrepare\(\)/);
     assert.match(readEditorSource('app/veyrnox/_components/editor/EditorTransport.js'), /preparing&&<span role="status"[^>]*>\{t\("app\.editor\.transport\.preparing"\)\}/);
 });
+
+// Copilot review: pressing Play before the background timer fires, then the timer firing, mixed twice.
+test('the sound is not mixed twice when the background work starts while Play is already mixing', async () => {
+    const f = setup(), tl = f.tl();
+    f.log.hold = true;
+    const started = f.player.start(tl, f.blobs, 0);
+    await new Promise(resolve => setImmediate(resolve));
+    const prepared = f.player.prepare(tl, f.blobs);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.log.mixes, 1);
+    f.log.hold = false; f.log.release();
+    assert.equal(await started, true);
+    await prepared;
+    assert.equal(f.log.mixes, 1);
+});
+test('cancelling background work does not cancel the mix Play is waiting for', async () => {
+    const f = setup(), tl = f.tl();
+    f.log.hold = true;
+    const started = f.player.start(tl, f.blobs, 0);
+    await new Promise(resolve => setImmediate(resolve));
+    f.player.cancelPrepare();
+    assert.equal(f.log.signals[0].aborted, false);
+    f.log.hold = false; f.log.release();
+    assert.equal(await started, true);
+});
+test('the workspace waits while Play is preparing, and cancels background work only when the edit changes', () => {
+    const source = readEditorSource('app/veyrnox/_components/editor/MultitrackWorkspace.js');
+    assert.match(source, /if \(playing \|\| preparing \|\| !total/);
+    assert.match(source, /\[tl, total, loaded, tick, playing, preparing\]/);
+    assert.match(source, /useEffect\(\(\) => \(\) => player\.current\?\.cancelPrepare\(\), \[tl, loaded, tick\]\)/);
+});

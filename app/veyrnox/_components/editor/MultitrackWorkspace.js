@@ -210,10 +210,12 @@ export function MultitrackWorkspace({ onCredits }) {
     useEffect(() => { alive.current = true; return () => { alive.current = false; abort.current?.abort(); preview.current?.dispose(); preview.current = null; player.current?.dispose(); player.current = null; }; }, []);
     // Mix the sound for Play a moment after the last edit, so pressing Play does not wait for it. Short projects only.
     useEffect(() => {
-        if (playing || !total || total > 120 * 30 || !loaded.length) return undefined;
+        if (playing || preparing || !total || total > 120 * 30 || !loaded.length) return undefined;
         const timer = setTimeout(() => { player.current ||= createAudioPlayer(); player.current.prepare(tl, blobs.current).catch(() => {}); }, 1500);
-        return () => { clearTimeout(timer); player.current?.cancelPrepare(); };
-    }, [tl, total, loaded, tick, playing]);
+        return () => clearTimeout(timer);
+    }, [tl, total, loaded, tick, playing, preparing]);
+    // A different edit makes the background mix useless; pressing Play does not (Play joins it).
+    useEffect(() => () => player.current?.cancelPrepare(), [tl, loaded, tick]);
     useEffect(() => { exportBlocker().then(reason => alive.current && setBlocker(reason || '')); }, []);
     useEffect(() => { const ids = retainedMedia(history); for (const id of Object.keys(clipboard?.media || {})) ids.add(id); for (const id of blobs.current.keys()) if (!ids.has(id)) blobs.current.delete(id); preview.current?.retain(ids, new Set(history.now.video.map(c => c.id))); }, [history, clipboard]);
     useEffect(() => () => { if (result) URL.revokeObjectURL(result.url); }, [result]);

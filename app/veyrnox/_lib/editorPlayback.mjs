@@ -42,9 +42,16 @@ export function createAudioPlayer() {
             if (joined) return joined;
             if (signal.aborted) return null;
         }
-        return build(tl, blobs, signal);
+        // Visible to `prepare`, so background work that starts now joins this mix instead of doing it again.
+        const entry = { tl, files, controller: null, owner: 'play', promise: null };
+        entry.promise = build(tl, blobs, signal).catch(() => null);
+        preparing = entry;
+        const made = await entry.promise;
+        if (preparing === entry) preparing = null;
+        return made;
     }
-    const cancelPrepare = () => { preparing?.controller.abort(); preparing = null; };
+    // Only background work is cancelled here: a mix that Play is waiting for must finish.
+    const cancelPrepare = () => { if (preparing?.owner === 'prepare') { preparing.controller.abort(); preparing = null; } };
     return {
         async start(tl, blobs, frame) {
             stop();
@@ -66,11 +73,13 @@ export function createAudioPlayer() {
         },
         /** Mix the sound ahead of Play. Quiet on failure: Play reports a real problem when it is pressed. */
         prepare(tl, blobs) {
+            const files = filesOf(tl, blobs);
+            if (isCached(tl, files)) return Promise.resolve();
+            if (preparing && preparing.tl === tl && sameFiles(files, preparing.files)) return preparing.promise.then(() => {});
             cancelPrepare();
-            if (isCached(tl, filesOf(tl, blobs))) return Promise.resolve();
-            const controller = new AbortController(), files = filesOf(tl, blobs);
+            const controller = new AbortController();
             const promise = build(tl, blobs, controller.signal).catch(() => null);
-            const entry = { tl, files, controller, promise };
+            const entry = { tl, files, controller, owner: 'prepare', promise };
             preparing = entry;
             return promise.then(() => { if (preparing === entry) preparing = null; });
         },
