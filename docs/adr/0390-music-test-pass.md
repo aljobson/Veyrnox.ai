@@ -13,7 +13,7 @@ Custom song needs an active generation subscription. On 2026-12-01 production ha
 3. **Limits.** 1 to 14 days per grant, one live pass per account. A further grant after it ends is a new decision with its own key and reason. Refused for a Frozen, held or deleted account, and it stops working if the account is Frozen or held later. It lapses without a job. `revoke_music_plan_pass` ends the pass granted under a given key at once, and a replay never touches a later pass; a replayed key never revives it.
 4. **Who can grant.** Two service-role RPCs that no route, Worker or cron calls. The reason (20 to 500 characters) must name the human who decided.
 5. **Display.** The entitlements route reads `music_plan_pass_active`. If that read fails the screen hides the pass; quote and submit in the database still decide.
-6. **Deletion.** The rows go with the account (trigger on `users.deleted_at`). The table is not named `music_*` on purpose: the account deletion check treats every such table as content and would refuse the account.
+6. **Deletion.** The rows go with the account (trigger on `users.deleted_at`). The table is not named `music_*` on purpose: the account deletion check treats every such table as content and would refuse the account. It is not in the privacy export: it holds a date and the operator's reason, nothing the person made.
 
 ## Consequences
 
