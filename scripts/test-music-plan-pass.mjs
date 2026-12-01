@@ -59,13 +59,19 @@ try {
     await c.query('SAVEPOINT revoked');
     await one("SELECT public.ledger_grant($1,100,'grant:test_music_plan_pass',$2) r", [a.id, randomUUID()]);
     const stale = await quote(a);
-    assert.deepEqual(await one('SELECT public.revoke_music_plan_pass($1) r', [a.id]), { ok: true, revoked: 1 });
-    assert.deepEqual(await one('SELECT public.revoke_music_plan_pass($1) r', [a.id]), { ok: true, revoked: 0 });
+    const revoke = (key, id = a.id) => one('SELECT public.revoke_music_plan_pass($1,$2) r', [id, key]);
+    assert.equal((await revoke('pass-key-x')).code, 'PASS_NOT_FOUND');
+    assert.equal((await revoke('pass-key-1', b.id)).code, 'PASS_NOT_FOUND', 'another account cannot be named');
+    const ended = await revoke('pass-key-1');
+    assert.equal(ended.ok, true);
+    assert.deepEqual(await revoke('pass-key-1'), ended, 'a replay returns the same answer');
     assert.deepEqual([await gate(a), await shown(a)], [false, false]);
     assert.equal((await one('SELECT public.music_submit_pair($1,$2::uuid,$3) r', [a.auth, stale.quote_id, 'pass.submit.0002'])).code, 'PLAN_UNAVAILABLE');
     assert.equal((await grant(a.id, 'pass-key-1', 3)).revoked, true, 'a replayed key never revives a revoked pass');
     assert.equal(await gate(a), false);
     assert.equal((await grant(a.id, 'pass-key-3', 1)).ok, true);
+    assert.deepEqual(await revoke('pass-key-1'), ended);
+    assert.equal(await gate(a), true, 'a replayed revoke leaves a later pass alone');
     await c.query('ROLLBACK TO SAVEPOINT revoked');
 
     for (const [label, change] of [['expired', "UPDATE public.paid_music_passes SET expires_at=now()-interval '1 second' WHERE user_id=$1"],
@@ -92,7 +98,7 @@ try {
     await c.query('ROLLBACK TO SAVEPOINT erase');
 
     for (const role of ['anon', 'authenticated']) {
-        for (const fn of ['grant_music_plan_pass(uuid,text,integer,text)', 'revoke_music_plan_pass(uuid)', 'music_plan_pass_active(text)'])
+        for (const fn of ['grant_music_plan_pass(uuid,text,integer,text)', 'revoke_music_plan_pass(uuid,text)', 'music_plan_pass_active(text)'])
             assert.equal(await one("SELECT has_function_privilege($1,$2,'EXECUTE') r", [role, `public.${fn}`]), false, `${role} ${fn}`);
         assert.equal(await one("SELECT has_table_privilege($1,'public.paid_music_passes','SELECT,INSERT,UPDATE,DELETE,TRUNCATE') r", [role]), false);
     }

@@ -98,17 +98,19 @@ END $$;
 REVOKE ALL ON FUNCTION public.grant_music_plan_pass(UUID, TEXT, INTEGER, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.grant_music_plan_pass(UUID, TEXT, INTEGER, TEXT) TO service_role;
 
-CREATE OR REPLACE FUNCTION public.revoke_music_plan_pass(p_user_id UUID)
+-- Ends the one pass granted under this key, so a replay never touches a later pass.
+CREATE OR REPLACE FUNCTION public.revoke_music_plan_pass(p_user_id UUID, p_idempotency_key TEXT)
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
-DECLARE v_count INTEGER;
+DECLARE v_at TIMESTAMPTZ;
 BEGIN
-    UPDATE public.paid_music_passes SET revoked_at = now()
-     WHERE user_id = p_user_id AND revoked_at IS NULL AND expires_at > now();
-    GET DIAGNOSTICS v_count = ROW_COUNT;
-    RETURN jsonb_build_object('ok', true, 'revoked', v_count);
+    UPDATE public.paid_music_passes SET revoked_at = COALESCE(revoked_at, now())
+     WHERE user_id = p_user_id AND idempotency_key = p_idempotency_key
+    RETURNING revoked_at INTO v_at;
+    IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'code', 'PASS_NOT_FOUND'); END IF;
+    RETURN jsonb_build_object('ok', true, 'revoked_at', v_at);
 END $$;
-REVOKE ALL ON FUNCTION public.revoke_music_plan_pass(UUID) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.revoke_music_plan_pass(UUID) TO service_role;
+REVOKE ALL ON FUNCTION public.revoke_music_plan_pass(UUID, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.revoke_music_plan_pass(UUID, TEXT) TO service_role;
 
 -- Erased with the account: the reason can name a person.
 CREATE OR REPLACE FUNCTION private.forget_music_plan_passes()
