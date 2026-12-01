@@ -313,8 +313,6 @@ export default function BeatEditor() {
             docRef.current = getBeat(current.id)!;
             history.current = record(history.current ?? createHistory(current), docRef.current, { label: announce, key });
         }
-        // An edit that changes nothing (a split at the very start, say) used to pass in silence.
-        if (result.doc === current && !options.silentRefusal && !options.recordingCommit && !options.liveMix) return refuse(t('beat.refused', { reason: announce ?? '' }));
         setNotice(null);
         if (!options.silentAnnouncement) setSaid(announce ?? null);
         return true;
@@ -637,7 +635,7 @@ export default function BeatEditor() {
     const compactStatusMessage = midiRecoveryMode ? t(midiRecoveryMode === 'restore' ? 'beat.midiRecord.recovery.pending'
         : midiRecoveryMode === 'retry' ? 'beat.midiRecord.status.failed'
             : midiRecoveryMode === 'conflict' ? 'beat.midiRecord.recovery.conflict' : 'beat.midiRecord.recovery.revoked')
-        : replacing ? t('beatTakes.replacing') : midiNotice || notice;
+        : replacing ? t('beatTakes.replacing') : midiNotice;
     const compactTimelineStatus = compactViewport || compactTimelineForTool;
     const compactEditorStatus = compactTimelineStatus && compactStatusMessage ? <View testID="beat-editor-compact-status" style={s.compactStatus}>
         <Text variant="footnote" tone="secondary" numberOfLines={1} accessibilityLiveRegion="polite" style={s.compactStatusText}>{compactStatusMessage}</Text>
@@ -948,7 +946,7 @@ export default function BeatEditor() {
                         <BeatSaveControls id={doc.id} apply={apply} compact />
                     </View>
                     : bottomTool === 'mix' ? <MusicMixerTray doc={doc} selectedTrackId={resolvedEditTrackId}
-                        audio={audio.current} playing={playing} step={step} notice={notice} layout={layout}
+                        audio={audio.current} playing={playing} step={step} layout={layout}
                         compact={compactViewport}
                         mixDisabled={mixLocked} structuralDisabled={patternLocked}
                         lockReason={libraryDisabledReason ?? t('beat.local.busy')}
