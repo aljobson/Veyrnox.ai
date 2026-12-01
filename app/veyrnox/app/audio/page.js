@@ -5,7 +5,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
 import { useCatalog } from '../../_lib/useCatalog';
-import { useSharedNav } from '../../_components/SharedNavFlag';
+import { useSharedNav } from '../../_components/FirstRunFlag';
 import { visibleHubStudios } from '../../_lib/audioStudios.mjs';
 
 // The Audio pillar. Each card opens a studio that already exists; the hub owns no generation logic.

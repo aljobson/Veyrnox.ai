@@ -13,7 +13,7 @@ import { accountLabel } from '../_lib/account';
 import { useProjectsEnabled } from './ProjectsFlag';
 import { usePublishEnabled } from './PublishFlag';
 import { useEditorEnabled } from './EditorFlag';
-import { useSharedNav } from './SharedNavFlag';
+import { useSharedNav } from './FirstRunFlag';
 import { NAV_CATEGORIES, PRIMARY_NAV_CATEGORIES } from '../_lib/tokens';
 import { AnnouncementBar } from './AnnouncementBar';
 import { ModelsMenu } from './ModelsMenu';

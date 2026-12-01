@@ -136,12 +136,12 @@ function load(path, mocks) {
   return output.exports;
 }
 function renderNav(value, pathname = '/app/music/create') {
-  const flag = load('app/veyrnox/_components/SharedNavFlag.js', {});
+  const flag = load('app/veyrnox/_components/FirstRunFlag.js', {});
   let menu;
   const { AppNav } = load('app/veyrnox/_components/NavBar.js', {
     'next/link': { __esModule: true, default: ({ href, children, ...p }) => React.createElement('a', { href, ...p }, children) },
     'next/navigation': { usePathname: () => pathname },
-    './SharedNavFlag': flag,
+    './FirstRunFlag': flag,
     './ProjectsFlag': { useProjectsEnabled: () => true }, './PublishFlag': { usePublishEnabled: () => true }, './EditorFlag': { useEditorEnabled: () => true },
     './MobileMenu': { MobileMenu: (props) => { menu = props; return null; } },
     '../_lib/tokens': { NAV_CATEGORIES, PRIMARY_NAV_CATEGORIES: [] },

@@ -3,7 +3,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import Link from 'next/link';
 import Image from 'next/image';
 import { AppNav } from '../_components/NavBar';
-import { useSharedNav } from '../_components/SharedNavFlag';
+import { useSharedNav } from '../_components/FirstRunFlag';
 import { Main } from '../_components/Main';
 import { SwapRow } from '../_components/SwapRow';
 import { HomeTemplateCatalog } from '../_components/HomeTemplateCatalog';
