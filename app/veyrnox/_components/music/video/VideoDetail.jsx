@@ -62,6 +62,7 @@ function VideoBody({ account, id, enabled }) {
   const open = ['shots', 'waiting', 'joining'].includes(d.phase);
   return (
     <div className="mt-6 space-y-6">
+      {video.song_title ? <p dir="auto" className="break-words font-vx text-2xl font-black">{video.song_title}</p> : null}
       <p className="text-sm text-vx-fg-muted">{t('app.music.video.detail.facts', { seconds: number(video.length_seconds), shape: t(video.aspect === '9:16' ? 'app.music.video.part.portrait' : 'app.music.video.part.landscape'), when: date(video.created_at) })}</p>
       {video.redo_of ? <Link href={`/app/music/videos/${video.redo_of}`} className="inline-flex min-h-11 items-center text-sm font-bold text-vx-accent underline-offset-4 hover:underline">{t('app.music.video.detail.redoOf')}</Link> : null}
       <VideoError error={error} onRetry={reload} />

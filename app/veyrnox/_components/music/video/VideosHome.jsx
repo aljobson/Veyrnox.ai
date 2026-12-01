@@ -20,9 +20,9 @@ function VideoRow({ video }) {
   return (
     <li>
       <Link href={`/app/music/videos/${video.id}`} className={`${CARD} flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-1 p-4 hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent`}>
-        <span className="font-bold">{date(video.created_at)}</span>
+        <span dir="auto" className="min-w-0 break-words font-bold">{video.song_title || date(video.created_at)}</span>
         <span className={`text-sm ${d.phase === 'failed' ? 'text-vx-danger' : 'text-vx-fg-body'}`}>{state}</span>
-        <span className="w-full text-sm text-vx-fg-muted">{t('app.music.video.home.facts', { seconds: number(video.length_seconds), shape: t(video.aspect === '9:16' ? 'app.music.video.part.portrait' : 'app.music.video.part.landscape') })}</span>
+        <span className="w-full text-sm text-vx-fg-muted">{video.song_title ? `${date(video.created_at)} · ` : ''}{t('app.music.video.home.facts', { seconds: number(video.length_seconds), shape: t(video.aspect === '9:16' ? 'app.music.video.part.portrait' : 'app.music.video.part.landscape') })}</span>
       </Link>
     </li>
   );

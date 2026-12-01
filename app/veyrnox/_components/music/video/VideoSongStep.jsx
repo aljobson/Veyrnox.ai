@@ -83,13 +83,13 @@ function PartPicker({ song, part, onPart }) {
   return (
     <div className="mt-6 grid gap-6 sm:grid-cols-2">
       <label className="block text-sm font-bold text-vx-fg-body">
-        <span className="flex justify-between gap-3"><span>{t('app.music.video.part.start')}</span><output className="font-vx-mono text-vx-accent">{time(part.startMs)}</output></span>
-        <input data-testid="video-start" type="range" min="0" max={Math.max(0, bounds.maxStartMs)} step="100" value={part.startMs} disabled={bounds.maxStartMs < 100} aria-valuetext={time(part.startMs)}
+        <span className="flex justify-between gap-3"><span id="video-start-name">{t('app.music.video.part.start')}</span><span className="font-vx-mono text-vx-accent">{time(part.startMs)}</span></span>
+        <input data-testid="video-start" aria-labelledby="video-start-name" type="range" min="0" max={Math.max(0, bounds.maxStartMs)} step="100" value={part.startMs} disabled={bounds.maxStartMs < 100} aria-valuetext={time(part.startMs)}
           onChange={(event) => onPart({ startMs: Number(event.target.value) })} className="mt-2 min-h-11 w-full accent-vx-accent" />
       </label>
       <label className="block text-sm font-bold text-vx-fg-body">
-        <span className="flex justify-between gap-3"><span>{t('app.music.video.part.length')}</span><output className="font-vx-mono text-vx-accent">{t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })}</output></span>
-        <input data-testid="video-length" type="range" min={MIN_SECONDS} max={bounds.maxLength} step="1" value={part.lengthSeconds} disabled={bounds.maxLength === MIN_SECONDS} aria-valuetext={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })}
+        <span className="flex justify-between gap-3"><span id="video-length-name">{t('app.music.video.part.length')}</span><span className="font-vx-mono text-vx-accent">{t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })}</span></span>
+        <input data-testid="video-length" aria-labelledby="video-length-name" type="range" min={MIN_SECONDS} max={bounds.maxLength} step="1" value={part.lengthSeconds} disabled={bounds.maxLength === MIN_SECONDS} aria-valuetext={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })}
           onChange={(event) => onPart({ lengthSeconds: Number(event.target.value) })} className="mt-2 min-h-11 w-full accent-vx-accent" />
       </label>
       <div className="sm:col-span-2">

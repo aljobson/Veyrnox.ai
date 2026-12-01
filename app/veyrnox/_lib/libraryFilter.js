@@ -15,6 +15,8 @@ export const VIEWS = ['grid', 'list'];
 export function kindOfRow(row, models) {
   const mime = String(row?.mime_type || '');
   for (const kind of ['image', 'video', 'audio']) if (mime.startsWith(`${kind}/`)) return kind;
+  // The join and the shots of a music video (ADR-0381) run as models the catalog does not call video here.
+  if (row?.music_video) return 'video';
   const model = Array.isArray(models) ? models.find((m) => m.id === row?.model_id) : null;
   return model?.kind || null;
 }

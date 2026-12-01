@@ -10,6 +10,9 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { BrandName } from '../BrandName';
 import { MusicPlayerProvider } from './MusicMiniPlayer';
 
+// The server page takes it from here: a client file it names itself is written into 135 route manifests (38 KiB).
+export { MusicVideoLoader } from './video/MusicVideoLoader';
+
 const LINKS = [
   { href: '/app/music/create', label: 'Create', key: 'create' },
   { href: '/app/music/discover', label: 'Discover', key: 'discover', discover: true },

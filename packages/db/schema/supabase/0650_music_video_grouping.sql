@@ -1,10 +1,49 @@
 -- ADR-0381: a music video is one item in Library, one creation in Your Wins and absent from the saved-export list.
 -- Readers and the telemetry list only. No table, no ledger, quote, submit or sweep function changes, no new grant to a browser role.
 BEGIN;
+-- What the person calls the song a press was made from; nothing once the song is gone.
+CREATE OR REPLACE FUNCTION private.music_video_song_title(p_request UUID)
+RETURNS TEXT LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT s.title FROM public.music_video_requests r JOIN public.music_video_quotes q ON q.id=r.quote_id
+ JOIN public.music_song_versions v ON v.id=q.song_version_id
+ JOIN public.music_songs s ON s.id=v.song_id AND s.user_id=r.user_id WHERE r.id=p_request
+$$;
+REVOKE ALL ON FUNCTION private.music_video_song_title(UUID) FROM PUBLIC,anon,authenticated,service_role;
+
+-- 0644's body; only song_title is added.
+CREATE OR REPLACE FUNCTION private.music_video_view(p_request UUID)
+RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ WITH lines AS (
+  SELECT own.kind,own.ordinal,own.place,own.job_id,l.delta,l.created_at
+  FROM (SELECT 'shot' AS kind,s.ordinal,s.ordinal AS place,s.job_id FROM public.music_video_shots s WHERE s.request_id=p_request
+   UNION ALL SELECT 'join',NULL,5,r.join_job_id FROM public.music_video_requests r WHERE r.id=p_request) own
+  JOIN public.ledger_entries l ON l.job_id=own.job_id
+  WHERE (l.delta<0 AND l.reason LIKE 'debit:%') OR l.delta>0
+ )
+ SELECT jsonb_build_object('id',r.id,'idempotency_key',r.idempotency_key,'status',r.status,'aspect',q.aspect,
+  'length_seconds',q.length_seconds,'song_title',private.music_video_song_title(r.id),'redo_of',q.redo_of_request_id,'created_at',r.created_at,
+  'shots',(SELECT coalesce(jsonb_agg(jsonb_build_object('ordinal',s.ordinal,'job_id',s.job_id,'state',shot.state,
+   'error_code',shot.error_code,'credits',coalesce((SELECT sum(-l.delta) FROM lines l WHERE l.job_id=s.job_id AND l.delta<0),0),
+   'refunded',EXISTS(SELECT 1 FROM lines l WHERE l.job_id=s.job_id AND l.delta>0),'reused',s.reused) ORDER BY s.ordinal),'[]'::jsonb)
+   FROM private.music_video_request_shots(r.id) s JOIN public.jobs shot ON shot.id=s.job_id),
+  'join',jsonb_build_object('job_id',j.id,'state',j.state,'refunded',EXISTS(SELECT 1 FROM lines l WHERE l.job_id=j.id AND l.delta>0)),
+  'receipt',(SELECT coalesce(jsonb_agg(jsonb_build_object('kind',l.kind,'ordinal',l.ordinal,
+   'type',CASE WHEN l.delta<0 THEN 'debit' ELSE 'refund' END,'credits',abs(l.delta),'created_at',l.created_at)
+   ORDER BY l.place,l.delta>0),'[]'::jsonb) FROM lines l),
+  'charged_credits',(SELECT coalesce(sum(-l.delta) FILTER(WHERE l.delta<0),0) FROM lines l),
+  -- What the ledger returned. A part an ended subscription cycle paid for is expired again in the same call (ADR-0064).
+  'refunded_credits',(SELECT coalesce(sum(l.delta) FILTER(WHERE l.delta>0),0) FROM lines l),
+  'can_cancel',r.status IN ('debited','joining') AND j.state<>'SUBMITTED',
+  'can_redo',private.music_video_redo_source(r.user_id,r.id) IS NULL)
+ FROM public.music_video_requests r JOIN public.music_video_quotes q ON q.id=r.quote_id
+ JOIN public.jobs j ON j.id=r.join_job_id WHERE r.id=p_request;
+$$;
+REVOKE ALL ON FUNCTION private.music_video_view(UUID) FROM PUBLIC,anon,authenticated,service_role;
+
 -- The press a job was bought by. A reused shot belongs to the press that bought it, so a job has at most one group.
 CREATE OR REPLACE FUNCTION private.music_video_job_group(p_job UUID)
 RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
- SELECT jsonb_build_object('id',own.request_id,'part',own.part,'ordinal',own.ordinal)
+ SELECT jsonb_build_object('id',own.request_id,'part',own.part,'ordinal',own.ordinal,'song_title',private.music_video_song_title(own.request_id))
  FROM (SELECT s.request_id,'shot' AS part,s.ordinal FROM public.music_video_shots s WHERE s.job_id=p_job
   UNION ALL SELECT r.id,'join',NULL FROM public.music_video_requests r WHERE r.join_job_id=p_job) own LIMIT 1
 $$;

@@ -3,7 +3,7 @@ import { getT } from '../../../../../lib/i18n/server';
 import { appRuntimeFlag } from '../../../../../lib/appRuntime.js';
 import { musicUiEnabled } from '../../../../../lib/musicBackend.js';
 import { isUuid } from '../../../../../lib/validate.js';
-import { MusicVideoLoader } from '../../../_components/music/video/MusicVideoLoader';
+import { MusicVideoLoader } from '../../../_components/music/MusicPreviewShell';
 
 // /app/music sends to Create. The music video pages (/app/music/videos...) share its route and load in the browser only:
 // every page route carries about 90 KiB of manifest, and the Worker has a size budget (scripts/check-worker-size.mjs).

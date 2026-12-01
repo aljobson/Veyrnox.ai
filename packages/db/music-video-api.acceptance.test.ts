@@ -347,10 +347,15 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
   it('grouping: every job names the press that bought it, its part and its ordinal; other jobs name none', async () => {
     const f = await settled(), r = await redo(f, [2]), bought = await ownJobs(r), rows = await jobRows(f);
     const group = (id: string) => rows.find((row: any) => row.job_id === id)?.music_video;
-    f.shot_job_ids.forEach((id: string, i: number) => assert.deepEqual(group(id), { id: f.request_id, part: 'shot', ordinal: i + 1 }));
-    assert.deepEqual(group(f.join_job_id), { id: f.request_id, part: 'join', ordinal: null });
-    assert.equal(bought.length, 1); assert.deepEqual(group(bought[0]), { id: r.request_id, part: 'shot', ordinal: 2 });
-    assert.deepEqual(group(r.join_job_id), { id: r.request_id, part: 'join', ordinal: null });
+    const titleOf = async (q: string) => (await one('SELECT s.title FROM public.music_video_requests r JOIN public.music_video_quotes q ON q.id=r.quote_id JOIN public.music_song_versions v ON v.id=q.song_version_id JOIN public.music_songs s ON s.id=v.song_id WHERE r.id=$1', [q])).title;
+    const song_title = await titleOf(f.request_id); assert.ok(song_title);
+    f.shot_job_ids.forEach((id: string, i: number) => assert.deepEqual(group(id), { id: f.request_id, part: 'shot', ordinal: i + 1, song_title }));
+    assert.deepEqual(group(f.join_job_id), { id: f.request_id, part: 'join', ordinal: null, song_title });
+    assert.equal(bought.length, 1); assert.deepEqual(group(bought[0]), { id: r.request_id, part: 'shot', ordinal: 2, song_title });
+    assert.deepEqual(group(r.join_job_id), { id: r.request_id, part: 'join', ordinal: null, song_title });
+    assert.equal((await view(f)).song_title, song_title); assert.equal((await view(r)).song_title, song_title);
+    await c.query("UPDATE public.music_songs SET title='Renamed' WHERE id=(SELECT v.song_id FROM public.music_video_requests r JOIN public.music_video_quotes q ON q.id=r.quote_id JOIN public.music_song_versions v ON v.id=q.song_version_id WHERE r.id=$1)", [f.request_id]);
+    assert.equal((await view(f)).song_title, 'Renamed');
     assert.equal(group(f.job), null);
     assert.ok(!(await jobRows(await user())).length);
   });
@@ -377,8 +382,8 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     assert.deepEqual(await read(null), []); assert.deepEqual(await read(id), [id]);
     for (const [role, yes] of [['anon', false], ['authenticated', true]] as [string, boolean][])
       assert.equal((await one("SELECT has_function_privilege($1,'private.read_editor_library_renders(uuid)','EXECUTE') yes", [role])).yes, yes);
-    for (const role of ['anon', 'authenticated', 'service_role'])
-      assert.equal((await one("SELECT has_function_privilege($1,'private.music_video_job_group(uuid)','EXECUTE') yes", [role])).yes, false);
+    for (const fn of ['music_video_job_group', 'music_video_song_title']) for (const role of ['anon', 'authenticated', 'service_role'])
+      assert.equal((await one(`SELECT has_function_privilege($1,'private.${fn}(uuid)','EXECUTE') yes`, [role])).yes, false);
     for (const fn of ['public.list_user_jobs(text,integer,timestamptz,uuid)', 'public.read_your_wins(text)']) for (const role of ['anon', 'authenticated', 'service_role'])
       assert.equal((await one("SELECT has_function_privilege($1,$2,'EXECUTE') yes", [role, fn])).yes, role === 'service_role', fn);
   });

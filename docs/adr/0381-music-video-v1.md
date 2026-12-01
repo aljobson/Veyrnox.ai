@@ -345,7 +345,9 @@ the owner accepted what the catalog then gives: a shot 23, the join 67, so 113 f
 for a join-only redo. No screen holds a price; every amount is the server's quote or receipt line.
 
 **A song removed while its video is made.** A waiting join is refunded at its deadline and the stored shots stay charged.
-The video page says exactly that and never reads the song, so it does not depend on the song still being there.
+The video page says exactly that and needs nothing of the song. 0650 adds the song's title to the three reads (`song_title`); it is
+nothing once the song row is gone, and the screens then show the date. Library says Running, not Queued, for a video whose
+shots are being made.
 
 Keep the feature off until mobile groups the shots: its lists show each one separately today.
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { buildStoryboard, LOOKS, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { createPressStore, findPress, gatewayFor, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
-import { filterRows } from '../app/veyrnox/_lib/libraryFilter.js';
+import { filterRows, kindOfRow } from '../app/veyrnox/_lib/libraryFilter.js';
 import { errorKey, needsNewQuote, saysNothingOfPress } from '../app/veyrnox/_lib/music/video/errors.mjs';
 import { describeVideo, pollDelay, refreshOlder } from '../app/veyrnox/_lib/music/video/view.mjs';
 import { collapseMusicVideos } from '../app/veyrnox/_lib/musicVideoGroup.mjs';
@@ -235,8 +235,8 @@ test('Library shows one row per press: its join, else its first shot, where the 
 });
 test('GET /jobs passes the group on, and nothing else from the row', async () => {
   const { publicMusicVideoGroup } = await import('../lib/musicVideoGroup.js');
-  assert.deepEqual(publicMusicVideoGroup({ id: ID(1), part: 'shot', ordinal: 2, prompt: 'private' }), { music_video: { id: ID(1), part: 'shot', ordinal: 2 } });
-  assert.deepEqual(publicMusicVideoGroup({ id: ID(1), part: 'join', ordinal: null }), { music_video: { id: ID(1), part: 'join', ordinal: null } });
+  assert.deepEqual(publicMusicVideoGroup({ id: ID(1), part: 'shot', ordinal: 2, song_title: 'Salt', prompt: 'private' }), { music_video: { id: ID(1), part: 'shot', ordinal: 2, song_title: 'Salt' } });
+  assert.deepEqual(publicMusicVideoGroup({ id: ID(1), part: 'join', ordinal: null }), { music_video: { id: ID(1), part: 'join', ordinal: null, song_title: null } });
   for (const bad of [null, undefined, {}, { id: 'x', part: 'join' }, { id: ID(1), part: 'other' }, { id: ID(1), part: 'shot' }]) assert.deepEqual(publicMusicVideoGroup(bad), {});
 });
 test('the flag hides the list, the form, the tab and the song action; paid work stays reachable', () => {
@@ -245,6 +245,8 @@ test('the flag hides the list, the form, the tab and the song action; paid work 
   assert.match(page, /const enabled = appRuntimeFlag\('musicVideo'\) && musicUiEnabled\(\);/);
   assert.match(page, /if \(!view \|\| \(!enabled && view !== 'video'\)\) notFound\(\);/);
   assert.match(page, /<MusicVideoLoader [^>]*enabled=\{enabled\}/);
+  // A client component a server page names itself is written into every Music route's manifest: the Worker has no room for it.
+  assert.doesNotMatch(page, /components\/music\/video\//); assert.match(page, /MusicVideoLoader \} from '..\/..\/..\/_components\/music\/MusicPreviewShell'/);
   assert.match(read('_components/music/video/VideoDetail.jsx'), /enabled && video\.can_redo/);
   assert.match(read('app/music/layout.js'), /videosMode = serverMode && appRuntimeFlag\('musicVideo'\)/);
   assert.match(read('_components/music/MusicPreviewShell.jsx'), /if \(link\.videos\) return videosMode;/);
@@ -359,4 +361,52 @@ test('nothing asks for a price or speaks of charges while a press is unresolved;
   assert.match(read('VideoLibraryFacts.jsx'), /const done = part === 'join' && state === 'succeeded'/);
   assert.match(readFileSync(new URL('../app/veyrnox/_components/LibraryJobCard.js', import.meta.url), 'utf8'), /part=\{row\.music_video\.part\}/);
   assert.doesNotMatch(read('VideosHome.jsx'), /slice\(0, PAGE\)/);
+});
+
+test('the Video tab of Library has every music video, whatever state its join or shot is in', () => {
+  const group = (part, state) => ({ job_id: `${part}-${state}`, state, model_id: part === 'join' ? 'editor-server-render' : 'no-such-model', music_video: { id: ID(9), part, ordinal: part === 'join' ? null : 1 } });
+  for (const part of ['join', 'shot']) for (const state of ['queued', 'running', 'succeeded', 'failed']) {
+    assert.equal(kindOfRow(group(part, state), []), 'video', `${part} ${state}`);
+    assert.equal(filterRows([group(part, state)], { kind: 'video' }, []).length, 1);
+    assert.equal(filterRows([group(part, state)], { kind: 'audio' }, []).length, 0);
+  }
+  assert.equal(kindOfRow({ model_id: 'editor-server-render' }, []), null, 'another saved export is not touched');
+});
+test('each slider is named by its own words: nothing labelable stands before it in its label', () => {
+  const step = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoSongStep.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(step, /<output/);
+  for (const name of ['start', 'length']) { assert.match(step, new RegExp(`<span id="video-${name}-name">`)); assert.match(step, new RegExp(`data-testid="video-${name}" aria-labelledby="video-${name}-name"`)); }
+});
+
+test('a video whose shots are being made is running, not queued, for the chip and for the filter; a lone shot keeps its own state', () => {
+  const row = (part, ordinal, state) => ({ job_id: `${part}${ordinal}`, state, music_video: { id: ID(9), part, ordinal, song_title: 'Salt' } });
+  const rows = [row('join', null, 'queued'), row('shot', 1, 'running')], [card] = collapseMusicVideos(rows);
+  assert.equal(card.state, 'running'); assert.equal(rows[0].state, 'queued', 'the row that is polled is untouched');
+  assert.equal(filterRows([card], { state: 'running' }, []).length, 1); assert.equal(filterRows([card], { state: 'queued' }, []).length, 0);
+  assert.equal(collapseMusicVideos([row('shot', 1, 'queued')])[0].state, 'queued');
+  for (const state of ['succeeded', 'failed', 'running']) assert.equal(collapseMusicVideos([row('join', null, state)])[0].state, state);
+});
+test('the song names the video on the card, in the list and on its page, when it is known', () => {
+  const read = (path) => readFileSync(new URL(`../app/veyrnox/_components/${path}`, import.meta.url), 'utf8');
+  assert.match(read('LibraryJobCard.js'), /<span dir="auto">\{row\.music_video\.song_title \|\| t\('app\.music\.video\.title'\)\}/);
+  assert.match(read('music/video/VideosHome.jsx'), /video\.song_title \|\| date\(video\.created_at\)/);
+  assert.match(read('music/video/VideoDetail.jsx'), /video\.song_title \? <p dir="auto"/);
+});
+test('a screen handed on by a client file is known only to the page that takes it, not to every page under that layout', async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const { buildVeyKnowledgeArtifact } = await import('../scripts/lib/vey-knowledge-source.mjs');
+  const root = await mkdtemp('/tmp/vey-handed-on-');
+  try {
+    for (const dir of ['app/a', 'app/b']) await mkdir(`${root}/${dir}`, { recursive: true });
+    const put = (name, text) => writeFile(`${root}/app/${name}`, text);
+    await put('Screen.js', "'use client';\nexport function Screen() { return <h1>Only the video screen says this</h1>; }\n");
+    await put('Shell.js', "'use client';\nexport { Screen } from './Screen';\nexport function Shell({ children }) { return <div><h1>The shell says this</h1>{children}</div>; }\n");
+    await put('layout.js', "import { Shell } from './Shell';\nexport default function L({ children }) { return <Shell>{children}</Shell>; }\n");
+    await put('a/page.js', "import { Screen } from '../Shell';\nexport default function P() { return <Screen />; }\n");
+    await put('b/page.js', "export default function P() { return <h1>Plain page</h1>; }\n");
+    const { routes } = await buildVeyKnowledgeArtifact(root);
+    const text = (route) => JSON.stringify(routes.find((r) => r.route === route));
+    assert.match(text('/a'), /Only the video screen says this/); assert.doesNotMatch(text('/b'), /Only the video screen/);
+    for (const route of ['/a', '/b']) assert.match(text(route), /The shell says this/);
+  } finally { await rm(root, { recursive: true, force: true }); }
 });
