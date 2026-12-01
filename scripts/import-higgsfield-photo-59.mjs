@@ -19,8 +19,6 @@ import { referenceCount } from '../app/veyrnox/_lib/sourcePromptAudit.js';
 import { SOURCE_PROMPT_RECORDS } from '../app/veyrnox/_lib/sourcePromptRecords.js';
 import { IMAGE_TEMPLATES } from '../app/veyrnox/_lib/imageTemplates.js';
 import { SOURCE_TEMPLATES } from '../app/veyrnox/_lib/sourceTemplates.js';
-import { EFFECT_CONCEPT_TEMPLATES } from '../app/veyrnox/_lib/effectConceptTemplates.js';
-import { REFERENCE_TEMPLATES } from '../app/veyrnox/_lib/referenceTemplates.js';
 import { AUDIT_SHOWCASE_CLIPS } from '../app/veyrnox/_lib/showcase.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -73,7 +71,7 @@ for (const r of priorRecords.filter(r => r.prompt)) {
 }
 const historic = JSON.parse(readFileSync(resolve(root, 'tests/fixtures/higgsfield300Baseline.json')));
 for (const id of historic.documentedCommunityMediaIds) known.sourceMediaId.add(id);
-const knownNames = new Set([...SOURCE_TEMPLATES.filter(t => !own.has(t.id)), ...EFFECT_CONCEPT_TEMPLATES, ...REFERENCE_TEMPLATES, ...IMAGE_TEMPLATES].map(t => normalize(t.name)));
+const knownNames = new Set([...SOURCE_TEMPLATES.filter(t => !own.has(t.id)), ...IMAGE_TEMPLATES].map(t => normalize(t.name)));
 for (const [, clip] of Object.entries(AUDIT_SHOWCASE_CLIPS).filter(([id]) => !own.has(id))) {
   for (const [key, field] of [['video', 'localPreviewSha256'], ['poster', 'localPosterSha256']]) {
     known[field].add(sha(readFileSync(resolve(root, 'public', clip[key].replace(/^\//, '').replace(/-(?:higgs|syntx)-/, '-')))));

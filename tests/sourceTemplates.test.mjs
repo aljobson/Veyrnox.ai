@@ -468,16 +468,13 @@ test('removed Veyrnox Originals are no longer addressable', () => {
   assert.ok(ALL_TEMPLATES.every((preset) => preset.promptOrigin !== 'veyrnox-original'));
 });
 
-test('removed legacy recipes stay unavailable while effect recipes are addressable', () => {
+test('removed legacy and Veyrnox recipes stay unavailable', () => {
   assert.equal(new Set(ALL_TEMPLATES.map((p) => p.id)).size, ALL_TEMPLATES.length);
-  for (const id of ['cctv-night', 'warm-portrait']) {
+  for (const id of ['cctv-night', 'warm-portrait', 'effect-pet-press-conference', 'effect-voxel-world', 'ref-paper-landscape']) {
     assert.equal(templateById(id), null, id);
     assert.equal(isUnknownStaticPage(`/presets/${id}`), true, id);
   }
-  for (const id of ['effect-pet-press-conference', 'effect-voxel-world']) {
-    assert.ok(templateById(id), id);
-    assert.equal(isUnknownStaticPage(`/presets/${id}`), false, id);
-  }
+  assert.equal(ALL_TEMPLATES.filter((p) => p.promptOrigin === 'veyrnox-adaptation').length, 0);
 });
 
 test('source-backed generation prompts equal their captured published text', () => {

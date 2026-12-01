@@ -35,7 +35,7 @@ test('the client bundle carries English only; every other language loads per req
     const own = await publicCatalogFor(l.code);
     assert.deepEqual(own, CATALOGS[l.code], l.code);
     assert.deepEqual(await publicMessagesFor(l.code), messagesFor(l.code), l.code);
-    assert.ok(own['presets.needs.reference.video-two-pictures'], `${l.code} carries its preset copy`);
+    assert.ok(own['presets.needs.street-meeting-motorbike'], `${l.code} carries its preset copy`);
   }
 });
 
