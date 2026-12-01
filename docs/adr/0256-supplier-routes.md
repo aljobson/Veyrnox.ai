@@ -502,3 +502,9 @@ The four public functions are service-role-only. Both private breaker overloads 
 authenticated and service_role. All six functions use `SECURITY DEFINER` with an empty search path.
 The gate body is copied from 0591 with only the cooldown predicate and endpoint clause changed. Prices, catalog rows,
 routes, flags, refunds, ledger and Suno controls are unchanged. Veo image input remains dark pending separate work.
+
+## Amendment 2026-12-01: no template carries a negative prompt
+
+The 1,036 templates that had their own negative prompt were removed (owner, 2026-12-01). `lib/crunInputRefusal.js` no longer
+lets a template's own value through: every negative prompt on the Crun Kling offer is refused before the debit. A test fails if a
+template gains one.

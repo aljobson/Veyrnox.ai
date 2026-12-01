@@ -25,11 +25,13 @@ test('a typed negative prompt is refused on the Crun Kling offer, and only there
   assert.equal(crunInputRefusal({ id: 'kling-3.0-i2v-kie', provider: 'crun' }, { negative_prompt: 'blur' }, {}), null);
 });
 
-test('a negative prompt is refused on a template run', () => {
+test('a negative prompt is refused on a template run, and no template carries one of its own', () => {
   const refused = 'inputs_key_not_allowed:negative_prompt';
+  assert.equal(ALL_TEMPLATES.filter(t => t.negativePrompt?.trim()).length, 0, 'a template with one would be refused on Crun Kling');
   assert.equal(crunInputRefusal(crunRow, { prompt: template.prompt }, { preset: template.id }), null);
-  assert.equal(crunInputRefusal(crunRow, { prompt: template.prompt, negative_prompt: 'blurry' }, { preset: template.id }), refused);
+  for (const negative_prompt of ['blurry', ['x'], 7]) assert.equal(crunInputRefusal(crunRow, { prompt: template.prompt, negative_prompt }), refused);
 });
+
 test('web and mobile use the shared reference-priority contract', () => {
   for (const file of ['app/veyrnox/_lib/templateGenerate.js', 'apps/mobile/src/lib/templateGenerate.ts']) {
     assert.ok(readFileSync(file, 'utf8').includes('withTemplateReferencePriority'), file);

@@ -439,7 +439,7 @@ export async function POST(req) {
             return NextResponse.json({ error: `inputs_key_not_allowed:${key}` }, { status: 400 });
         }
     }
-    const crunRefusal = crunInputRefusal(modelRow, inputs, body);
+    const crunRefusal = crunInputRefusal(modelRow, inputs);
     if (crunRefusal) return NextResponse.json({ error: crunRefusal }, { status: 400 });
     const providerKey = provider.key();
     if (!providerKey) return NextResponse.json({ error: 'gateway_not_configured' }, { status: 503 });
