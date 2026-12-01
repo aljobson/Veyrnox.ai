@@ -103,9 +103,9 @@ export function LibraryItem({ models = [], job, retentionKnown, now, name, kind,
             {canReuse && kind === 'video' ? <Seedance25Actions models={models} assetId={job.job_id} /> : null}
             <View style={[styles.actions, grid && styles.tileActions]}>
                 <Animated.View style={popStyle}>
-                    <Button variant="tertiary" accessibilityRole="button" accessibilityLabel={rawText(t('library.favouriteLabel', { name }))} accessibilityState={{ selected: starred }} onPress={toggleStar} label={t('library.favouriteLabel', { name })} icon={starred ? 'starFill' : 'star'} iconOnly />
+                    <Button variant="tertiary" accessibilityRole="button" accessibilityLabel={rawText(t('library.favouriteLabel', { name }))} accessibilityState={{ selected: starred }} onPress={toggleStar} label={t('library.favouriteLabel', { name })} icon={starred ? 'starFill' : 'star'} iconOnly style={columns > 2 && grid ? styles.tight : undefined} />
                 </Animated.View>
-                {onDelete ? <Button variant="tertiary" accessibilityLabel={rawText(`${t('job.delete')} ${name}`)} onPress={onDelete} label={t('job.delete')} icon="trash" iconOnly /> : null}
+                {onDelete ? <Button variant="tertiary" accessibilityLabel={rawText(`${t('job.delete')} ${name}`)} onPress={onDelete} label={t('job.delete')} icon="trash" iconOnly style={columns > 2 && grid ? styles.tight : undefined} /> : null}
                 {/* A half-width tile keeps the star and Delete only; Schedule, Ask and Reuse are on the creation's own screen. */}
                 {canSchedule && !grid ? (
                     <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('library.scheduleLabel', { name }))} onPress={onSchedule} label={t('library.schedule')} />
@@ -141,6 +141,8 @@ const sheets = themedStyles((p) => ({
     lipSync: { maxWidth: '100%' },
     lipSyncText: { flexShrink: 1 },
     seek: { flexDirection: 'row', paddingStart: THUMBNAIL_SIZE + ds.space.md },
+    // Two 44 pt buttons fit a third of the narrowest phone only without their side padding.
+    tight: { paddingHorizontal: 0 },
     tileActions: { flexWrap: 'nowrap', justifyContent: 'space-between', gap: 0 },
     actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ds.space.sm },
 }));

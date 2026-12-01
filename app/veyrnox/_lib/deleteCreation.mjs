@@ -1,5 +1,5 @@
 // Deleting a creation (ADR-0116). The job id is the key, so a repeat is a success; a 404 means nothing is left to delete.
-const REFUSALS = ['job_in_progress', 'job_on_hold', 'account_frozen', 'used_by_post', 'used_by_cinema', 'used_by_library', 'rate_limited'];
+const REFUSALS = ['job_in_progress', 'job_on_hold', 'account_frozen', 'used_by_post', 'used_by_cinema', 'used_by_library', 'used_by_music', 'used_by_music_video', 'rate_limited'];
 
 export async function deleteCreation(call, jobId) {
   try {

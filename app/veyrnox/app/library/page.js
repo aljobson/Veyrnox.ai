@@ -5,7 +5,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useMemo } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppNav } from '../../_components/NavBar';
 import { PreviewToggle } from '../../_components/PreviewToggle';
 import { ShelfIcon } from '../../_components/ShelfIcon';
@@ -247,14 +247,14 @@ export default function Library() {
 
   // Kept apart from `rows`: a read already on its way back must not bring a deleted card back.
   const [deleted, setDeleted] = useState([]);
-  const keptRows = useMemo(() => rows.filter((r) => !deleted.includes(r.job_id)), [rows, deleted]);
   const onDeleted = (id) => {
     removeFromJobHistory(id);
     setDeleted((ids) => [...ids, id]);
     setSelected((ids) => ids.filter((x) => x !== id));
     document.querySelector(`[data-testid="library-kind-${kind}"]`)?.focus();
   };
-  const shapedRows = useLibraryShapes(keptRows, visible, actor, models, { state: tab, kind, shape, favourites: favOnly ? favourites : null });
+  const shapedRows = useLibraryShapes(rows, visible, actor, models, { state: tab, kind, shape, favourites: favOnly ? favourites : null })
+    .filter((r) => !deleted.includes(r.job_id));
   const shown = shapedRows.slice(0, visible);
   const list = filterRows(shown, { state: tab, kind, shape, favourites: favOnly ? favourites : null }, models, selected);
   const hasMore = rows.length > visible;
@@ -369,7 +369,7 @@ export default function Library() {
 
       <section id="library-assets" className="max-w-[1400px] mx-auto scroll-mt-24 px-4 sm:px-8 pb-16">
         {/* Nothing cached and the account list not answered yet is still loading, not an empty Library. */}
-        {!historyLoaded || (listLive === null && rows.length === 0) ? <LibrarySkeleton view={view} /> : list.length === 0 ? <LibraryEmpty models={models} fresh={keptRows.length === 0} filtered={filtered} onClear={clearFilters} /> : (
+        {!historyLoaded || (listLive === null && rows.length === 0) ? <LibrarySkeleton view={view} /> : list.length === 0 ? <LibraryEmpty models={models} fresh={shapedRows.length === 0} filtered={filtered} onClear={clearFilters} /> : (
           <div className={view === 'list' ? 'grid grid-cols-1 gap-3 max-w-[760px]' : kind === 'video' ? 'grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'}>
             {list.map((r) => (
               <LibraryJobCard key={r.job_id} onDeleted={onDeleted} small={kind === 'video'} row={r} models={models} starred={favourites.includes(r.job_id)} onStar={() => star(r.job_id)}

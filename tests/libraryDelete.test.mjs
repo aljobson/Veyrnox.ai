@@ -21,7 +21,10 @@ test('already gone is a success; an unconfirmed answer or any other error is not
 });
 
 test('every refusal has words in every language', async () => {
-  const keys = ['job_in_progress', 'job_on_hold', 'account_frozen', 'used_by_post', 'used_by_cinema', 'used_by_library', 'rate_limited', 'nonsense'].map((code) => deleteErrorKey({ code }));
+  for (const code of read('app/api/v1/jobs/[id]/route.js').match(/const DELETE_REFUSALS = \{[\s\S]*?\};/)[0].match(/'[a-z_]+'/g)) {
+    assert.notEqual(deleteErrorKey({ code: code.slice(1, -1) }), 'app.library.delete.failed', `${code} says why`);
+  }
+  const keys = ['job_in_progress', 'job_on_hold', 'account_frozen', 'used_by_post', 'used_by_cinema', 'used_by_library', 'used_by_music', 'used_by_music_video', 'rate_limited', 'nonsense'].map((code) => deleteErrorKey({ code }));
   assert.equal(keys.at(-1), 'app.library.delete.failed');
   for (const locale of LOCALES) {
     const id = typeof locale === 'string' ? locale : locale.code ?? locale.id;
@@ -35,6 +38,6 @@ test('the button asks first, and a deleted card cannot come back from a read in 
   assert.match(button, /onClick=\{\(\) => setAsking\(true\)\}/);
   assert.match(button, /<ConfirmDialog tone="danger"[\s\S]*onConfirm=\{remove\}/);
   const page = read('app/veyrnox/app/library/page.js');
-  assert.match(page, /rows\.filter\(\(r\) => !deleted\.includes\(r\.job_id\)\)/);
+  assert.match(page, /useLibraryShapes\(rows[^;]*\.filter\(\(r\) => !deleted\.includes\(r\.job_id\)\)/);
   assert.match(page, /removeFromJobHistory\(id\)/);
 });

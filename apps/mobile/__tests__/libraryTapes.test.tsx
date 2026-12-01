@@ -4,6 +4,9 @@ import { createRoot, type Root } from 'test-renderer';
 import { LibraryMedia } from '../src/components/library/LibraryMedia';
 import { LibraryItem } from '../src/components/LibraryItem';
 import { setPreviewsPaused } from '../src/lib/previewMotion';
+import { rowsInView } from '../src/lib/useRowsOnScreen';
+import { deleteMessage } from '../src/lib/deleteCreation';
+import { ApiError } from '../src/lib/api';
 import { tapeLook } from '../src/lib/tapeLook';
 import { t } from '../src/lib/i18n';
 import type { Job } from '../src/lib/media';
@@ -73,5 +76,20 @@ test.each([true, false])('Delete is a visible button on a finished item only, gr
     expect(onDelete).toHaveBeenCalledTimes(1);
     await show();
     expect(button()).toHaveLength(0);
+});
+test('three-across buttons drop their padding and keep 44 pt', async () => {
+    const noop = () => {};
+    await render(<LibraryItem job={job} retentionKnown now={0} name="Song" kind="video" grid columns={3} starred={false} canSchedule={false} canReuse={false}
+        onDelete={noop} onOpen={noop} onStar={noop} onSchedule={noop} onReuse={noop} />);
+    const button = root.container.queryAll(n => n.props.accessibilityLabel === `${t('job.delete')} Song`)[0];
+    expect(RN.StyleSheet.flatten(button.props.style)).toMatchObject({ minWidth: 44, paddingHorizontal: 0 });
+});
+test('only rows inside the scroll are on screen', () => {
+    const rows = new Map([['above', { y: 0, height: 80 }], ['part', { y: 80, height: 80 }], ['in', { y: 200, height: 80 }], ['below', { y: 500, height: 80 }]]);
+    expect(rowsInView(rows, 100, 400)).toEqual(['part', 'in']);
+    expect(rowsInView(rows, 0, 0)).toEqual([]);
+});
+test.each([['used_by_music', 'deleteCreation.usedByMusic'], ['used_by_music_video', 'deleteCreation.usedByMusicVideo']] as const)('%s says why', (code, key) => {
+    expect(deleteMessage(new ApiError(409, code))).toBe(t(key));
 });
 test('an id keeps its tape', () => { expect(tapeLook('job-1')).toEqual(tapeLook('job-1')); });

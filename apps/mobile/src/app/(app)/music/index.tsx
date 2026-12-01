@@ -12,6 +12,7 @@ import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicPlayer } from '../../../components/music/MusicPlayer';
 import { MusicOwnedSourcesCard } from '../../../components/music/MusicOwnedSourcesCard';
 import { listSongs, getEntitlements, getLibraryTab } from '../../../lib/music/client';
+import { useRowsOnScreen } from '../../../lib/useRowsOnScreen';
 import { probeMusic, type MusicProbe } from '../../../lib/music/probe';
 import { hookPlayback } from '../../../lib/music/player';
 import type { MusicHook, MusicSongRow } from '../../../lib/music/types';
@@ -30,6 +31,7 @@ export default function MusicLibrary() {
     const [previous, setPrevious] = useState<Partial<Record<Tab, Rows>>>({});
     const [searchOn, setSearchOn] = useState(false); const [query, setQuery] = useState('');
     const [applied, setApplied] = useState(''); const [searchRejected, setSearchRejected] = useState(false); const [loading, setLoading] = useState(false);
+    const onScreen = useRowsOnScreen();
     const [droppedHooks, setDroppedHooks] = useState(0);
     const [albumsOn, setAlbumsOn] = useState(false);
     const [voicesOn, setVoicesOn] = useState(false);
@@ -75,7 +77,7 @@ export default function MusicLibrary() {
     const partial = !off && (hooksPartial || Object.values(results).some(r => r.state === 'error'));
     const open = (row: MusicSongRow) => router.push({ pathname: '/music/[id]', params: { id: row.id,
         ...(typeof row.revision === 'number' ? { revision: String(row.revision) } : {}) } } as never);
-    return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg}
+    return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg} {...onScreen.scroll}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}>
         <Stack.Screen options={{ title: t('music.title') }} />
         {results.songs?.state === 'on' ? <>
@@ -109,11 +111,11 @@ export default function MusicLibrary() {
                 <EmptyState title={t('music.empty')} body={applied && !searchRejected ? t('music.noResults', { query: applied }) : t(`music.empty.${currentTab}`)} />
                 {!applied || searchRejected ? <Button variant="secondary" label={t('music.refresh')} onPress={() => void load()} /> : null}
             </View> : null}
-            {currentTab === 'hooks' ? (rows as readonly MusicHook[]).map(row => <View key={row.id} style={s.search}>
-                <ListRow title={row.title} leading={<View style={s.tape}><SongTape id={row.song_id} moving /></View>} subtitle={row.song_title} accessibilityLabel={t('music.playNamed', { title: row.title })}
+            {currentTab === 'hooks' ? (rows as readonly MusicHook[]).map(row => <View key={row.id} style={s.search} onLayout={onScreen.onRow(row.id)}>
+                <ListRow title={row.title} leading={<View style={s.tape}><SongTape id={row.song_id} moving={onScreen.isMoving(row.id)} /></View>} subtitle={row.song_title} accessibilityLabel={t('music.playNamed', { title: row.title })}
                     onPress={() => setHook(row)} />
                 {hook?.id === row.id ? <MusicPlayer key={row.id} input={hookPlayback(row)} /> : null}
-            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} title={row.title} leading={<View style={s.tape}><SongTape id={row.job_id ?? row.id} moving /></View>}
+            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} onLayout={onScreen.onRow(row.id)} title={row.title} leading={<View style={s.tape}><SongTape id={row.job_id ?? row.id} moving={onScreen.isMoving(row.id)} /></View>}
                 subtitle={row.workspace_name} accessibilityLabel={t('music.openNamed', { title: row.title })} onPress={() => open(row)} />)}
         </>}
     </SafeKeyboardFormScrollView>;
