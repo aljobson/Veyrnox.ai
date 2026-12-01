@@ -32,3 +32,15 @@ If an emergency 1.0.0 JavaScript-only hotfix is required before users upgrade, i
 - Mobile Dependabot PRs are held for owner review instead of being auto-merged, so the version guard can be satisfied deliberately.
 - Version 1.0.0 receives no later current-main OTA updates. Store adoption, rather than OTA, moves those users to the new runtime.
 - A JavaScript-only change may keep the same app version and publish an OTA update to that version's channel cohort.
+
+## Amendment 1 (2026-12-01): the app version stays 1.0.0 and the runtime has its own number
+
+Owner decision. Tying the runtime to the app version raised the number people see to 1.0.23 before any store release, once for each native change.
+
+- `expo.version` is `1.0.0` for every build until the owner changes it. It no longer selects OTA updates.
+- `expo.runtimeVersion` is an explicit string and replaces the `appVersion` policy. It starts at `1.0.24`, one past the last cohort under that policy, so no installed build shares it with a different native project. In particular it must never be `1.0.0`: the older 1.0.0 builds have different native code.
+- Every rule above that says to increment `expo.version` for a native change now means `expo.runtimeVersion`. `check-native-version-bump.mjs` compares the runtime and accepts only a higher one.
+- A publisher confirms the checked-out `expo.runtimeVersion`, not the app version, before publishing an update.
+- Build numbers are unchanged: EAS counts them, and they are how two 1.0.0 builds are told apart.
+
+Consequences: builds 1.0.1 to 1.0.23 keep their own cohorts and get no update published from here on. TestFlight and Android order builds by version or version code: a tester on a build numbered above 1.0.0 may not be offered 1.0.0 as an update and may have to choose it or reinstall. Nothing was live on the App Store at this date. Once a higher version has been released there, Apple does not accept a lower one.
