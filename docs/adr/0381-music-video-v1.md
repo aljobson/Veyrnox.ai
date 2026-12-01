@@ -308,7 +308,7 @@ Your Wins list each shot as a creation. Deleting one shot does not remove the lo
 
 ## Amendment: web screens and grouping (2026-11-30)
 
-Slice 6 adds three pages (served by the existing `/app/music` route and loaded in the browser only, because every new route costs the Worker about 90 KiB), behind the same `musicVideo` flag, and `0647_music_video_grouping.sql`. No configuration, activation,
+Slice 6 adds three pages (served by the existing `/app/music` route and loaded in the browser only, because every new route costs the Worker about 90 KiB), behind the same `musicVideo` flag, and `0650_music_video_grouping.sql`. No configuration, activation,
 ledger, quote, submit or sweep change. `/app/music/videos` and `/app/music/videos/new` answer 404 when the flag is off,
 and the Music tab and song action are absent. `/app/music/videos/:id` stays open, because paid work must be reachable;
 redo is hidden there when the flag is off.
@@ -331,7 +331,7 @@ unknown loses the key; the video, if it was bought, is in the list and in Librar
 **Wording.** Each refunded shot, the join, each kept charge and each shot still running has its own line. Amounts come
 from the receipt. A note says refunded Subscription Credits from an ended cycle expire again.
 
-**Grouping (0647).** `list_user_jobs` adds `music_video` (press, shot or join, ordinal), and `GET /jobs` passes it on.
+**Grouping (0650).** `list_user_jobs` adds `music_video` (press, shot or join, ordinal), and `GET /jobs` passes it on.
 Library shows one card per press, its join, and neither hydrates nor polls the shots. A reused shot belongs to the press
 that bought it. `read_your_wins` leaves shots out: a joined video is one creation, one never joined is none, and a redo
 that finishes is another. Credits used is unchanged. The saved-export list skips music-video joins; reading one by id
