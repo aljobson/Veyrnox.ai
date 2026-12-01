@@ -4,7 +4,9 @@ Songs are built to run on Crun's Suno (`suno/music-generate`) with fal as standb
 
 **Production status, 2026-11-26:** migration 0621 relists `ace-step` after proving the real Create Music path with six stored CRUN candidates, a clear dispatch-health result and a fresh successful worker heartbeat. The two timeout jobs that triggered 0611 were generic model-QA jobs: they had no Music candidate, request, quote or durable dispatch row, so they did not test this pipeline. `ace-step-1.5` remains inactive until it has separate create-to-library evidence. This status note supersedes the original all-dark activation wording above for the current production catalog.
 
-Project ids: production `xdxdzmsztyzbnzeforxx`, staging `nszlbcmcysftwyudthjz` (check `list_projects`: "Veyrnox PRODUCTION (live)" is not the live project).
+**Prices below are superseded by 0641 (2026-11-30).** Suno costs $0.0583 and sells at 18 credits; margin is `private.crun_suno_margin_ok`. Do not paste the section 3 or 4 SQL: it carries the old 4/3/2-credit prices and the $0.033 unit. `ace-step-1.5` is relisted by migration 0651 and unlisted by 0652 (ADR-0376 amendment 2).
+
+Project ids: production `xdxdzmsztyzbnzeforxx`, staging `yrqzwqywxfesmbvhzjgj` (check `list_projects`: "Veyrnox PRODUCTION (live)" is not the live project). An earlier version of this line named a project that belongs to a different business: see `docs/supabase-staging.md`.
 
 ## 1. Preconditions (all must be true)
 
