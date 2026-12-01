@@ -7,6 +7,7 @@ export default {
     "accountDeletion.youhaveCinemacontentRemoveitfirst": "You have Cinema content. Remove it first, or contact support.",
     "accountDeletion.youhavesavedprojectsDeletethemon": "You have saved projects. Delete them on the website first.",
     "accountDeletion.youhaveMusiccontentContactsupport": "You have Music content, so this account cannot be deleted from here yet. Contact support@veyrnox.com.",
+    "accountDeletion.areportonyourMusicisopen": "A report about your Music content is still being reviewed, so the account cannot be deleted yet. Contact support@veyrnox.com.",
     "accountDeletion.youarepartofaPublishteam": "You are part of a Publish team. Leave or remove the team on the website first.",
     "accountDeletion.somethingonyouraccountstopsdeletionContact": "Something on your account stops deletion. Contact support.",
 } as const;
