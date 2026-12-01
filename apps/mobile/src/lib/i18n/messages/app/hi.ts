@@ -565,6 +565,7 @@ export default {
   "accountDeletion.youhaveCinemacontentRemoveitfirst": "आपके पास Cinema कंटेंट है। पहले उसे हटाएँ या सहायता से संपर्क करें।",
   "accountDeletion.youhavesavedprojectsDeletethemon": "आपके प्रोजेक्ट सहेजे हुए हैं। पहले उन्हें वेबसाइट पर मिटाएँ।",
   "accountDeletion.youhaveMusiccontentContactsupport": "आपके पास Music की सामग्री है, इसलिए यह खाता अभी यहाँ से मिटाया नहीं जा सकता। support@veyrnox.com से संपर्क करें।",
+  "accountDeletion.areportonyourMusicisopen": "आपकी Music सामग्री से जुड़ी एक रिपोर्ट की अभी समीक्षा हो रही है, इसलिए खाता अभी मिटाया नहीं जा सकता। support@veyrnox.com से संपर्क करें।",
   "accountDeletion.youraccountisfrozenContactsupportto": "आपका खाता फ़्रीज़ है। पहले इसे सुलझाने के लिए सहायता से संपर्क करें।",
   "accountDeletion.youraccountisonholdContactsupport": "आपका खाता होल्ड पर है। पहले इसे सुलझाने के लिए सहायता से संपर्क करें।",
   "accounts.disconnect": "{name} डिस्कनेक्ट करें",
