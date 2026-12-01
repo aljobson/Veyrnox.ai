@@ -19,7 +19,7 @@ export function EditorHelperLauncher({ host, open, launcherRef, onToggle }) {
   const { t } = useI18n();
   if (!host) return null;
   // The accessible name starts with the visible text (WCAG 2.5.3 Label in Name) and keeps the fuller product name.
-  const visible = open ? t("app.editor.helper.close") : t("public.vey.ask");
+  const visible = open ? t("public.vey.closeEditor") : t("public.vey.ask");
   return createPortal(<button
     ref={launcherRef}
     type="button"
