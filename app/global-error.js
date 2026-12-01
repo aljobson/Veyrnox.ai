@@ -4,7 +4,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import ErrorRecovery from '../components/ErrorRecovery';
 import { I18nProvider } from '../components/I18nProvider';
 import { isLocalizedPath, localeInfo, splitLocalePath } from '../lib/i18n/locales.mjs';
-import { publicCatalogFor } from '../lib/i18n/publicMessages.mjs';
 import { translator, ENGLISH } from '../lib/i18n/translate.mjs';
 
 const subscribe = () => () => {};
@@ -23,7 +22,11 @@ export default function GlobalError({ retry }) {
   const [messages, setMessages] = useState(null);
   useEffect(() => {
     let current = true;
-    publicCatalogFor(locale).then(catalog => { if (current) setMessages(catalog); }, () => { /* English stays */ });
+    // The check lets the build drop this import, and the ten catalogs behind it, from the server copy.
+    if (typeof window !== 'undefined') {
+      import('../lib/i18n/publicMessages.mjs').then(({ publicCatalogFor }) => publicCatalogFor(locale))
+        .then(catalog => { if (current) setMessages(catalog); }, () => { /* English stays */ });
+    }
     return () => { current = false; };
   }, [locale]);
   const info = localeInfo(locale);
