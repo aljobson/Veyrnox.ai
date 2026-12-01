@@ -91,42 +91,45 @@
   },
   "private": true,
   "overrides": {
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.9"
+    },
     "@posthog/core": "1.63.1",
     "@posthog/types": "1.419.0",
     "@expo/cli": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "@expo/config": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "@expo/config-plugins": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "@expo/fingerprint": {
-      "glob": "14.0.2",
-      "minimatch": "11.0.1"
+      "glob": "14.0.6",
+      "minimatch": "11.0.9"
     },
     "@expo/metro-config": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "expo-updates": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "@jest/reporters": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "@sentry/bundler-plugins": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "jest-config": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "jest-runtime": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "test-exclude": {
-      "glob": "14.0.2",
-      "minimatch": "11.0.1"
+      "glob": "14.0.6",
+      "minimatch": "11.0.9"
     }
   }
 }
