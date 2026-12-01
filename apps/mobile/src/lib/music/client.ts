@@ -15,7 +15,7 @@ import type { MusicActionQuote, StemStart, StemRequest, StemArchive, CropInput, 
 import { isMusicActionQuote, isStemStart, isStemRequest, isStemArchive, isCropResult } from './validateActions';
 import { ApiError, type ApiClient } from '../api';
 import { isRecord } from '../responseShapes';
-import { isMusicDraft, isMusicGenerationView, isMusicEntitlements, isMusicGeneration, isMusicInspirationResult, isMusicQuote, isMusicSongRow, isMusicSongDetail, isPlayableMusicHook, isMusicLifecycle, isMusicReuseContext, isMusicOwnedSource } from './validate';
+import { isMusicDraft, isMusicGenerationView, isMusicEntitlements, isMusicGeneration, isMusicInspirationResult, isMusicQuote, isMusicSongRow, isMusicSongDetail, isSecondTakeAudio, isPlayableMusicHook, isMusicLifecycle, isMusicReuseContext, isMusicOwnedSource } from './validate';
 import { isMusicDailyChallenge } from './dailyChallenge';
 import type {
     MusicDraft, MusicDraftInput, MusicGenerationView, MusicCustomQuoteInput, MusicEntitlements, MusicGeneration, MusicInspirationResult, MusicLibraryTab, MusicLibraryTabData, MusicQuote,
@@ -186,6 +186,12 @@ export async function listSongs(api: ApiClient, query: MusicSongsQuery = {}): Pr
     return songs;
 }
 
+// Playback only: the route refuses a download parameter.
+export async function getSecondTake(api: ApiClient, songId: string) {
+    const v = await api.request<unknown>(`${BASE}/songs/${encodeURIComponent(songId)}/takes/second`);
+    if (!isSecondTakeAudio(v)) throw bad();
+    return v;
+}
 export async function getSong(api: ApiClient, id: string): Promise<MusicSong> {
     const v = await api.request<unknown>(`${BASE}/songs/${encodeURIComponent(id)}`);
     if (!isMusicSongDetail(v)) throw bad();
