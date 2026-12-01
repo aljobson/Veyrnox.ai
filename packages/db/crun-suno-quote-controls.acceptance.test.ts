@@ -42,6 +42,8 @@ describe('Crun Suno quote controls (0593)', { skip: !local && 'disposable localh
     await client.query('BEGIN');
     // 0611 unlists ACE in production; 0593's rolled-back quote fixtures opt it back in.
     await client.query("UPDATE public.model_catalog SET active=true WHERE id IN ('ace-step','ace-step-1.5')");
+    // 0651 serves 1.5 from Crun; these fal-contract cases start from fal and flip it themselves.
+    await client.query("UPDATE public.model_catalog SET provider='fal',provider_endpoint='fal-ai/ace-step-1.5',provider_cost_per_unit=0.036,credits_5s=12 WHERE id='ace-step-1.5'");
   });
   after(async () => {
     if (client) { await client.query('ROLLBACK'); client.release(); }

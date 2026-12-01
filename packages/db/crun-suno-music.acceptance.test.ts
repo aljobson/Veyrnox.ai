@@ -72,6 +72,8 @@ describe('Crun Suno music foundation (0591)', { skip: !local && 'disposable loca
     // 0611 unlists ACE after live provider SLA failures. This database is disposable, and the
     // committed fixture must be visible to the suite's dedicated concurrency connections.
     await pool.query("UPDATE public.model_catalog SET active=true WHERE id IN ('ace-step','ace-step-1.5')");
+    // 0651 serves 1.5 from Crun; these fal-contract cases start from fal and flip it themselves.
+    await pool.query("UPDATE public.model_catalog SET provider='fal',provider_endpoint='fal-ai/ace-step-1.5',provider_cost_per_unit=0.036,credits_5s=12 WHERE id='ace-step-1.5'");
     client = await pool.connect();
     await client.query("SET TIME ZONE 'UTC'");
     await client.query('BEGIN');
@@ -81,16 +83,16 @@ describe('Crun Suno music foundation (0591)', { skip: !local && 'disposable loca
     if (pool) await pool.end();
   });
 
-  it('ships one verified active route while the unproven 1.5 route stays on standby', async () => {
+  it('ships both Crun routes active, with 1.5 marked as still unproven (0651)', async () => {
     const rows = (await client.query(`SELECT model_id,state,provenance,parity_record,cost_per_unit
       FROM public.model_routes WHERE supplier='crun' AND endpoint='crun:suno/music-generate' ORDER BY model_id`)).rows;
     assert.deepEqual(rows.map((r: any) => r.model_id), ['ace-step', 'ace-step-1.5']);
     assert.equal(rows[0].state, 'active');
     assert.equal(rows[0].provenance, 'licensed_reseller');
     assert.ok(rows[0].parity_record);
-    assert.equal(rows[1].state, 'standby');
-    assert.equal(rows[1].provenance, 'unverified');
-    assert.equal(rows[1].parity_record, null);
+    assert.equal(rows[1].state, 'active');
+    assert.equal(rows[1].provenance, 'licensed_reseller');
+    assert.match(rows[1].parity_record, /create-to-library proof for this offer pending/);
     assert.ok(rows.every((r: any) => Number(r.cost_per_unit) === 0.0583));
   });
 
