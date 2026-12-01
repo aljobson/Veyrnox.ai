@@ -337,7 +337,7 @@ export default function Library() {
         </div>
 
         {/* Type first, as pills; state under it, as tabs: two ranks, so neither row reads as more of the other. */}
-        <div className="mt-6 -mx-4 flex max-w-[100vw] gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" data-testid="library-types" aria-label={t("app.library.typeFilter")}>
+        <div className="mt-6 flex flex-wrap gap-2 py-1" role="group" data-testid="library-types" aria-label={t("app.library.typeFilter")}>
           {KIND_TABS.map((k) => (
             <button data-testid={`library-kind-${k}`} key={k} onClick={() => setKind(k)} aria-pressed={kind === k} type="button" className={PILL}>
               <ShelfIcon name={k} size={24} />{t(`app.library.kind.${k}`)}
@@ -346,7 +346,7 @@ export default function Library() {
           <button data-testid="library-favourites" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly} type="button" className={PILL}>
             {t("app.library.favourites")}</button>
         </div>
-        <div className="mt-3 flex gap-5 overflow-x-auto border-b border-vx-border">
+        <div className="mt-3 flex flex-wrap gap-x-5 border-b border-vx-border">
           {STATE_TABS.map((state) => (
             <button key={state} data-testid={`library-state-${state}`} onClick={() => setTab(state)} aria-pressed={tab === state} type="button"
               className="min-h-11 shrink-0 border-b-2 border-transparent text-sm font-semibold capitalize text-vx-fg-muted -outline-offset-2 hover:text-vx-fg aria-pressed:border-vx-accent aria-pressed:text-vx-fg">

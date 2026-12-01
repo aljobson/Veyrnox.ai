@@ -34,7 +34,7 @@ export function LibrarySkeleton({ page = false, view = 'grid' }) {
           </div>
           <div className="flex gap-2">{pills(VIEW_PILLS)}</div>
         </div>
-        <div className="mt-6 flex gap-2 overflow-hidden py-1">{pills(KIND_PILLS)}</div>
+        <div className="mt-6 flex flex-wrap gap-2 py-1">{pills(KIND_PILLS)}</div>
         <div className="mt-3 h-11 border-b border-vx-border" />
       </section>
       <section className="max-w-[1400px] mx-auto px-4 sm:px-8 pb-16">
