@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { VEO_TEMPLATE_RECIPES } from '../app/veyrnox/_lib/veoTemplateRecipes.js';
 import { readyTemplateCatalog } from '../app/veyrnox/_lib/templateCatalogReady.js';
+import { internalModelId } from '../lib/publicModelIds.js';
 import { templateCatalogCredits } from '../app/veyrnox/_lib/templateCatalogPrice.js';
 import { MUSIC_DISCOVER_BEATS } from '../lib/musicDiscover.js';
 import { studioMenuItems, studioSidebarSections } from '../app/veyrnox/_lib/studioNavigation.js';
@@ -28,7 +28,7 @@ test('the signed-in catalog is visible in navigation and covers all five request
   assert.deepEqual(menuTemplates.map((item) => item.href), ['/app/templates']);
   assert.deepEqual(sidebarTemplates.map((item) => item.href), ['/app/templates']);
   assert.equal(SECONDARY_NAV_CATEGORIES.find((item) => item.label === 'Templates')?.href, '/app/templates');
-  for (const provider of ['kling', 'seedance', 'vidu', 'veo', 'suno']) assert.match(component, new RegExp(`id: '${provider}'`));
+  for (const provider of ['kling', 'seedance', 'vidu', 'suno']) assert.match(component, new RegExp(`id: '${provider}'`));
   assert.match(page, /TemplateCatalog/);
   assert.match(page, /readyTemplateCatalog\(\)/);
 });
@@ -51,11 +51,8 @@ test('ready cards use their routed model and duration-aware live price', () => {
   assert.equal(templateCatalogCredits({ modelId: 'seedance-2.0-photo-kie', credits: 58, durationSeconds: 10 }, { 'seedance-2.0-photo-kie': 58 }), 116);
 });
 
-test('Veo recipes are Veyrnox-owned runnable handoffs and SUNO exposes all 100 music starts', () => {
-  assert.ok(VEO_TEMPLATE_RECIPES.length >= 10);
-  assert.ok(VEO_TEMPLATE_RECIPES.every(item => item.model === 'veo-3.1-fast-kie' && item.prompt.length > 80));
+test('SUNO exposes all 100 music starts', () => {
   assert.equal(MUSIC_DISCOVER_BEATS.length, 100);
-  assert.match(component, /writeStudioDraft\(window\.sessionStorage, item\)/);
   assert.match(component, /\/app\/music\/create\?sample=/);
   assert.match(component, /scheduleMusicSamplePreview\(item/);
   assert.match(readyCatalog, /root: beat\.root/);
@@ -69,7 +66,6 @@ test('every catalog family has an in-card preview surface', () => {
   assert.match(cardPreview, /<video [\s\S]*?referrerPolicy="no-referrer"/);
   assert.match(cardPreview, /<video [\s\S]*?muted loop playsInline/);
   assert.match(component, /stillPreview \? <img.*referrerPolicy="no-referrer"/);
-  assert.match(component, /conceptPreviewLabel/);
   assert.match(component, /listenPreview/);
 });
 
@@ -77,10 +73,8 @@ test('every catalog family shows a fail-closed Veyrnox Credit price', () => {
   assert.match(readyCatalog, /credits: card\.credits/);
   assert.match(readyCatalog, /model: 'ace-step'/);
   assert.match(readyCatalog, /credits: 18/);
-  assert.ok(VEO_TEMPLATE_RECIPES.every(item => item.credits === 45));
   assert.match(component, /fetch\('\/api\/catalog'\)/);
   assert.match(component, /function ReadyCard\(\{ item, badge, credits, t \}\)/);
-  assert.match(component, /function VeoCard\(\{ item, credits, onUse, t \}\)/);
   assert.match(component, /function SunoCard\(\{ item, credits, playing, progress, onToggle, t \}\)/);
   assert.match(component, /price \? <p[^>]*>\{t\('app\.templates\.customerCredits',[\s\S]*: <p[^>]*>\{t\('app\.templates\.priceUnavailable'\)\}<\/p>/);
   assert.match(component, /price \? <CatalogTemplateRun[\s\S]*: <button type="button" disabled[^>]*>\{t\('app\.templates\.useTemplate'\)\}<\/button>/);
@@ -103,4 +97,10 @@ test('the catalog requests and displays the combined template count without supp
   for (const key of ['app.templates.intro', 'app.templates.crunSummary', 'app.templates.provider.viduDetail', 'app.templates.liveHelp']) {
     assert.doesNotMatch(appEnglish[key], /CRUN/i, key);
   }
+});
+
+test('ready cards price from the catalog when it publishes a supplier-neutral model id', () => {
+  assert.match(component, /\[internalModelId\(model\.id\), validCreditPrice/);
+  const item = { modelId: 'seedance-2.0-photo-kie', durationSeconds: 10, credits: 135 };
+  assert.equal(templateCatalogCredits(item, { [internalModelId('seedance-2.0-photo-a1')]: 317 }), 634);
 });

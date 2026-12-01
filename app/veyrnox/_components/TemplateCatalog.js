@@ -2,9 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider.jsx';
-import { writeStudioDraft } from '../_lib/landingDraft.js';
 import { CatalogTemplateRun } from './CatalogTemplateRun.js';
 import { TemplatePreview } from './TemplatePreview.js';
 import {
@@ -12,12 +10,12 @@ import {
   scheduleMusicSamplePreview,
 } from '../_lib/music/samplePreview.js';
 import { templateCatalogCredits } from '../_lib/templateCatalogPrice.js';
+import { internalModelId } from '../../../lib/publicModelIds.js';
 
 const PROVIDERS = [
   { id: 'kling', labelKey: 'app.templates.provider.kling', detailKey: 'app.templates.provider.klingDetail' },
   { id: 'seedance', labelKey: 'app.templates.provider.seedance', detailKey: 'app.templates.provider.seedanceDetail' },
   { id: 'vidu', labelKey: 'app.templates.provider.vidu', detailKey: 'app.templates.provider.viduDetail' },
-  { id: 'veo', labelKey: 'app.templates.provider.veo', detailKey: 'app.templates.provider.veoDetail' },
   { id: 'suno', labelKey: 'app.templates.provider.suno', detailKey: 'app.templates.provider.sunoDetail' },
 ];
 
@@ -94,30 +92,6 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
   );
 }
 
-function VeoCard({ item, credits, onUse, t }) {
-  return (
-    <li className="flex min-h-72 flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
-      <div role="img" aria-label={t('app.templates.conceptPreviewLabel', { name: item.name })} className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-cyan-200/60 via-violet-700/35 to-slate-950 p-5 text-white">
-        <span aria-hidden="true" className="absolute -end-12 -top-10 h-40 w-40 rounded-full border border-white/20 bg-white/10 blur-sm" />
-        <span aria-hidden="true" className="absolute -bottom-16 start-8 h-40 w-64 rotate-[-12deg] rounded-[50%] border border-white/15 bg-black/20" />
-        <span className="relative rounded-full border border-white/25 bg-black/25 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] backdrop-blur-sm">{t('app.templates.conceptPreview')}</span>
-        <div className="absolute inset-x-5 bottom-5">
-          <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] text-white/70">{item.aspect} · {item.category}</p>
-          <p className="mt-1 text-xl font-black leading-tight">{item.name}</p>
-        </div>
-      </div>
-      <div className="flex flex-1 flex-col p-5">
-        <span className="w-fit rounded-full bg-vx-hue-iris/10 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-vx-hue-iris">{t('app.templates.veoRecipe')}</span>
-        <h3 className="mt-4 text-lg font-black">{item.name}</h3>
-        <p className="mt-1 text-xs text-vx-fg-muted">{t('app.templates.veoMeta', { category: item.category })}</p>
-        <p className="mt-4 line-clamp-5 text-sm leading-6 text-vx-fg-body">{item.prompt}</p>
-        {credits ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.price', { count: credits })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{t('app.templates.priceUnavailable')}</p>}
-        <button type="button" disabled={!credits} onClick={() => onUse(item)} className="vx-press mt-auto inline-flex min-h-11 w-fit items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink disabled:opacity-50">{t('app.templates.useVeo')}</button>
-      </div>
-    </li>
-  );
-}
-
 function SunoCard({ item, credits, playing, progress, onToggle, t }) {
   return (
     <li className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
@@ -141,8 +115,7 @@ function SunoCard({ item, credits, playing, progress, onToggle, t }) {
   );
 }
 
-export function TemplateCatalog({ kling, seedance, veo, suno }) {
-  const router = useRouter();
+export function TemplateCatalog({ kling, seedance, suno }) {
   const { t } = useI18n();
   const [provider, setProvider] = useState('kling');
   const [query, setQuery] = useState('');
@@ -179,7 +152,7 @@ export function TemplateCatalog({ kling, seedance, veo, suno }) {
       .then(body => {
         if (!live || !Array.isArray(body?.models)) return;
         setModelPrices(Object.fromEntries(body.models
-          .map(model => [model.id, validCreditPrice(Number(model.credits))])
+          .map(model => [internalModelId(model.id), validCreditPrice(Number(model.credits))])
           .filter(([, credits]) => credits)));
       })
       .catch(() => {});
@@ -240,15 +213,10 @@ export function TemplateCatalog({ kling, seedance, veo, suno }) {
     }
   }, [playingPreview, stopSunoPreview, t]);
 
-  const local = provider === 'kling' ? kling : provider === 'seedance' ? seedance : provider === 'veo' ? veo : provider === 'suno' ? suno : EMPTY_TEMPLATES;
+  const local = provider === 'kling' ? kling : provider === 'seedance' ? seedance : provider === 'suno' ? suno : EMPTY_TEMPLATES;
   const visibleLocal = useMemo(() => local.filter(item => includesQuery(item, needle)), [local, needle]);
   const visibleRemote = (remote[provider]?.templates || []).filter(item => includesQuery(item, needle));
   const creditsFor = item => templateCatalogCredits(item, modelPrices);
-
-  const useVeo = item => {
-    const written = writeStudioDraft(window.sessionStorage, item);
-    if (written) router.push(`/app/create?model=${encodeURIComponent(item.model)}`);
-  };
 
   const info = PROVIDERS.find(item => item.id === provider);
   return (
@@ -302,7 +270,6 @@ export function TemplateCatalog({ kling, seedance, veo, suno }) {
         </>
       )}
 
-      {provider === 'veo' && (visibleLocal.length ? <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{visibleLocal.map(item => <VeoCard key={item.id} item={item} credits={creditsFor(item)} onUse={useVeo} t={t} />)}</ul> : <div className="mt-8"><Empty query={query} t={t} /></div>)}
       {provider === 'suno' && audioError ? <p role="alert" className="mt-6 rounded-xl border border-vx-danger/40 bg-vx-danger/5 px-4 py-3 text-sm text-vx-danger">{audioError}</p> : null}
       {provider === 'suno' && (visibleLocal.length ? <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{visibleLocal.map(item => <SunoCard key={item.id} item={item} credits={creditsFor(item)} playing={playingPreview === item.id} progress={playingPreview === item.id ? previewProgress : 0} onToggle={() => toggleSunoPreview(item)} t={t} />)}</ul> : <div className="mt-8"><Empty query={query} t={t} /></div>)}
     </section>

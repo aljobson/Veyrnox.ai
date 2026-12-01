@@ -50,9 +50,6 @@ test('Dashboard authenticated balance and the unified template catalogue remain 
   await expect(catalog.getByRole('heading', { name: firstTemplate.name, exact: true })).toBeVisible();
   await search.clear();
   await expect(catalog.getByRole('heading', { name: `Ready in Veyrnox · ${readyCount}`, exact: true })).toBeVisible();
-  await catalog.getByRole('tab', { name: 'Veo', exact: true }).click();
-  await expect(catalog.getByRole('heading', { name: 'Veo templates', exact: true })).toBeVisible();
-  await expect(catalog.getByRole('heading', { name: SYNTHETIC_READY_TEMPLATE_CATALOG.veo[0].name, exact: true })).toBeVisible();
   expect(writes(fixture)).toEqual([]);
 });
 
