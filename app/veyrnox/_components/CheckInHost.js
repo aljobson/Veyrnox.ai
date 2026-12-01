@@ -4,6 +4,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { gatewayFetch } from '../_lib/gateway';
 import { checkinStatusReader } from '../_lib/checkinStatus';
+import { useOptionalPromptsHeld } from '../_lib/optionalPrompts';
 import { CheckInDialog } from './CheckInDialog';
 
 const utcDay = () => new Date().toISOString().slice(0, 10);
@@ -32,13 +33,17 @@ function CheckInForUser({ user }) {
   const reader = useMemo(() => checkinStatusReader(user, () => gatewayFetch('/checkin')), [user]);
   const [status, setStatus] = useState(null);
   const [open, setOpen] = useState(false);
+  // Opened by hand, or today's invitation. Only the invitation waits for the first result (ADR-0380); claiming never does.
+  const [asked, setAsked] = useState(false);
+  const held = useOptionalPromptsHeld();
   useEffect(() => {
     let live = true;
     async function load(manual = false) {
       const next = await reader.read();
       if (!live || getStoredUserId() !== user) return;
       setStatus(next); announce(user, next);
-      setOpen(!!next && (manual || (!next.claimed_today && !wasDismissed(user))));
+      const show = !!next && (manual || (!next.claimed_today && !wasDismissed(user)));
+      setOpen(show); setAsked((was) => show && (manual || was));
     }
     void load();
     const reopen = () => void load(true);
@@ -56,16 +61,16 @@ function CheckInForUser({ user }) {
       window.removeEventListener('focus', poll);
     };
   }, [user, reader]);
-  if (!status || !open) return null;
+  if (!status || !open || (held && !asked)) return null;
   return <CheckInDialog key={user} status={status}
-    onClose={() => { remember(user); setOpen(false); }}
-    onDisabled={() => { reader.stop(); setStatus(null); setOpen(false); announce(user, null); }}
+    onClose={() => { remember(user); setOpen(false); setAsked(false); }}
+    onDisabled={() => { reader.stop(); setStatus(null); setOpen(false); setAsked(false); announce(user, null); }}
     onClaim={(r) => {
       if (getStoredUserId() !== user) return;
       remember(user);
       const next = { ...status, claimed_today: true, streak: r.streak };
       reader.update(next); setStatus(next); announce(user, next);
-      setOpen(false);
+      setOpen(false); setAsked(false);
     }} />;
 }
 
