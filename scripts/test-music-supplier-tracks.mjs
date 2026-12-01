@@ -70,8 +70,9 @@ try {
   assert.ok(original.every(row => row.user_id === f.user));
   assert.equal((await record(a, f, [{ title: 'changed' }])).ok, true);
   assert.deepEqual((await a.query('SELECT * FROM public.music_supplier_tracks WHERE job_id=$1 ORDER BY ordinal', [f.job])).rows, original);
-  const blocked = (await result(a, 'SELECT public.prepare_account_deletion($1) AS r', [f.auth])).r;
-  assert.equal(blocked.eligible, false); assert.ok(blocked.blockers.includes('music_content_present'));
+  // Supplier tracks no longer refuse the account (0649); its tombstone removes them.
+  const offered = (await result(a, 'SELECT public.prepare_account_deletion($1) AS r', [f.auth])).r;
+  assert.equal(offered.eligible, true, JSON.stringify(offered));
 
   for (const reason of ['wrong_task', 'non_crun', 'no_dispatch', 'dispatch_mismatch', 'deleted_job', 'erased_owner']) {
     const bad = await fixture();
@@ -88,11 +89,6 @@ try {
   const prepared = (await result(a, 'SELECT public.prepare_account_deletion($1) AS r', [preparedOwner.auth])).r;
   assert.equal(prepared.eligible, true, JSON.stringify(prepared));
   assert.equal((await record(a, preparedOwner)).ok, true);
-  const refusedErasure = (await result(a, 'SELECT public.erase_account($1,$2) AS r',
-    [preparedOwner.auth, prepared.confirmation_token])).r;
-  assert.equal(refusedErasure.error, 'deletion_blocked');
-  assert.ok(refusedErasure.blockers.includes('music_content_present'));
-  await erase(a, preparedOwner, 'job');
   const erased = (await result(a, 'SELECT public.erase_account($1,$2) AS r',
     [preparedOwner.auth, prepared.confirmation_token])).r;
   assert.equal(erased.ok, true, JSON.stringify(erased));

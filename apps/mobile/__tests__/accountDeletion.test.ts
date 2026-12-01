@@ -51,7 +51,7 @@ describe('confirmDeletion', () => {
 
 describe('blockerText', () => {
     test('has copy for every code the server can send and a safe fallback', () => {
-        for (const code of ['account_frozen', 'account_on_hold', 'active_subscription', 'generation_in_progress', 'top_up_in_progress', 'cinema_content_present', 'projects_present', 'publish_team_present', 'music_content_present']) {
+        for (const code of ['account_frozen', 'account_on_hold', 'active_subscription', 'generation_in_progress', 'top_up_in_progress', 'cinema_content_present', 'projects_present', 'publish_team_present', 'music_content_present', 'open_report']) {
             expect(blockerText(code)).not.toMatch(/stops deletion\. Contact support\.$/);
         }
         expect(blockerText('something_new')).toMatch(/Contact support/);
