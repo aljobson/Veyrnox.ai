@@ -242,7 +242,7 @@ jobs:
           if ! jq -s -e '
               def finding:
                 type == "object"
-                and ((keys - ["failure","file","line","rule","severity"]) == [])
+                and keys == ["failure","file","line","rule","severity"]
                 and (.severity | IN("CRITICAL","HIGH","MEDIUM"))
                 and (.file | type == "string")
                 and (.rule | type == "string")

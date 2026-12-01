@@ -154,6 +154,7 @@ test('anything that is not exactly the result schema fails closed', (t) => {
         'missing summary': JSON.stringify({ verdict: 'PASS', findings: [] }),
         'findings not an array': JSON.stringify({ ...PASS, findings: {} }),
         'bad severity': JSON.stringify({ ...PASS, findings: [{ ...finding, severity: 'LOW' }] }),
+        'no line key': JSON.stringify({ verdict: 'BLOCK', summary: 's', findings: [{ severity: 'CRITICAL', file: 'a.js', rule: 'r', failure: 'f' }] }),
         'line as text': JSON.stringify({ verdict: 'BLOCK', summary: 's', findings: [{ ...finding, line: '3' }] }),
         'extra finding key': JSON.stringify({ verdict: 'BLOCK', summary: 's', findings: [{ ...finding, x: 1 }] }),
         'PASS with a CRITICAL': JSON.stringify({ ...PASS, findings: [finding] }),
