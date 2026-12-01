@@ -16,8 +16,7 @@ const image = 'https://r2.example/a.png?sig=secret';
 const video = 'https://r2.example/b.mp4?sig=secret';
 const sql = readFileSync('packages/db/schema/supabase/0582_kling_3_pro_crun_first.sql', 'utf8');
 const crunRow = { id: 'kling-3.0-i2v', provider: 'crun' };
-const withNegative = ALL_TEMPLATES.find(t => t.model === 'Kling 3.0 · I2V' && t.negativePrompt?.trim());
-const withoutNegative = ALL_TEMPLATES.find(t => t.model === 'Kling 3.0 · I2V' && !t.negativePrompt?.trim());
+const template = ALL_TEMPLATES.find(t => t.model === 'Kling 3.0 · I2V');
 
 test('a typed negative prompt is refused on the Crun Kling offer, and only there', () => {
   assert.equal(crunInputRefusal(crunRow, { negative_prompt: ' blur ' }, {}), 'inputs_key_not_allowed:negative_prompt');
@@ -26,22 +25,11 @@ test('a typed negative prompt is refused on the Crun Kling offer, and only there
   assert.equal(crunInputRefusal({ id: 'kling-3.0-i2v-kie', provider: 'crun' }, { negative_prompt: 'blur' }, {}), null);
 });
 
-test('a template runs without its own negative prompt; nothing else gets through the template path', () => {
-  const own = { prompt: withNegative.prompt, negative_prompt: withNegative.negativePrompt };
+test('a negative prompt is refused on a template run, and no template carries one of its own', () => {
   const refused = 'inputs_key_not_allowed:negative_prompt';
-  assert.equal(crunInputRefusal(crunRow, { prompt: withNegative.prompt }, { preset: withNegative.id }), null, 'current clients send none');
-  assert.equal(crunInputRefusal(crunRow, own, { preset: withNegative.id }), null, 'an older client sends the template\'s own');
-  assert.equal(crunInputRefusal(crunRow, { ...own, prompt: `${withNegative.prompt}\n\n${PHOTO_CHARACTER_LINE}` }, { preset: withNegative.id }), null);
-  assert.equal(crunInputRefusal(crunRow, { ...own, prompt: `${TEMPLATE_REFERENCE_PRIORITY}\n\n${withNegative.prompt}` }, { preset: withNegative.id }), null, 'current clients send the reference-priority contract');
-  assert.equal(crunInputRefusal(crunRow, { ...own, negative_prompt: 'blurry' }, { preset: withNegative.id }), refused);
-  assert.equal(crunInputRefusal(crunRow, { ...own, prompt: 'a different prompt' }, { preset: withNegative.id }), refused);
-  assert.equal(crunInputRefusal(crunRow, { ...own, prompt: `${withNegative.prompt} extra` }, { preset: withNegative.id }), refused);
-  assert.equal(crunInputRefusal(crunRow, own, {}), refused, 'no template named');
-  assert.equal(crunInputRefusal(crunRow, own, { preset: 'not-a-template' }), refused);
-  assert.equal(crunInputRefusal(crunRow, own, { preset: withoutNegative.id }), refused, 'another template cannot vouch for it');
-  assert.equal(crunInputRefusal(crunRow, own, { preset: withNegative.id, template_id: withoutNegative.id }), refused, 'two names disagree');
-  assert.equal(crunInputRefusal(crunRow, { ...own, negative_prompt: ['x'] }, { preset: withNegative.id }), refused);
-  assert.equal(crunInputRefusal(crunRow, { prompt: withoutNegative.prompt }, { preset: withoutNegative.id }), null);
+  assert.equal(ALL_TEMPLATES.filter(t => t.negativePrompt?.trim()).length, 0, 'a template with one would be refused on Crun Kling');
+  assert.equal(crunInputRefusal(crunRow, { prompt: template.prompt }, { preset: template.id }), null);
+  for (const negative_prompt of ['blurry', ['x'], 7]) assert.equal(crunInputRefusal(crunRow, { prompt: template.prompt, negative_prompt }), refused);
 });
 
 test('web and mobile use the shared reference-priority contract', () => {

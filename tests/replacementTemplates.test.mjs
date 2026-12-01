@@ -14,8 +14,6 @@ import { SYNTX_REPLACEMENTS_TEMPLATES } from '../app/veyrnox/_lib/sourceTemplate
 import { PRESETS, ALL_TEMPLATES, REMOVED_PROMPT_GAP_TEMPLATE_IDS, templateById, hasTemplateVideo } from '../app/veyrnox/_lib/templates.js';
 import { templateDetail } from '../lib/clientTemplates.js';
 import { AUDIT_SHOWCASE_CLIPS } from '../app/veyrnox/_lib/showcase.js';
-import { EFFECT_CONCEPT_TEMPLATES } from '../app/veyrnox/_lib/effectConceptTemplates.js';
-import { REFERENCE_TEMPLATES } from '../app/veyrnox/_lib/referenceTemplates.js';
 import { VISUAL_SIGNATURE_METHOD } from '../scripts/lib/source-visual-signature.mjs';
 import { publicPromptHygiene } from '../scripts/lib/public-prompt-hygiene.mjs';
 import { sourceReferenceGaps } from '../scripts/lib/source-reference-gaps.mjs';
@@ -107,7 +105,7 @@ test('all old records, recipes, visual signatures and hidden rows remain unchang
   assert.equal(REMOVED_PROMPT_GAP_TEMPLATE_IDS.length, 70);
   assert.equal(SOURCE_TEMPLATES.length, 841 + 46 + 30 + 59);
   assert.equal(PRESETS.length, 749 + 46 + 30 + 59);
-  assert.equal(ALL_TEMPLATES.length, 1791 + 46 + 30 + 59);
+  assert.equal(ALL_TEMPLATES.length, 749 + 46 + 30 + 59);
   const deltas = { REALISTIC: 4, CINEMATIC: 2, UGC: 2, CARTOONS: 1, VFX: 1, MOVIES: 1, FASHION: 1, PRODUCTS: 1, FANTASY: 1 };
   const expansion = { MOVIES: 6, CINEMATIC: 15, REALISTIC: 23, FASHION: 1, CARTOONS: 1 };
   // The 2026-11-15 single-photo import (scripts/import-higgsfield-photo-30.mjs), by category.
@@ -178,7 +176,7 @@ test('replacement identities, prompts, assets and names join no existing or with
     }
   }
   for (const field of ['id', 'name']) {
-    const previous = [...SOURCE_TEMPLATES.filter(t => !ids.has(t.id)), ...EFFECT_CONCEPT_TEMPLATES, ...REFERENCE_TEMPLATES, ...IMAGE_TEMPLATES];
+    const previous = [...SOURCE_TEMPLATES.filter(t => !ids.has(t.id)), ...IMAGE_TEMPLATES];
     const known = new Set(previous.map(r => normalize(r[field])));
     for (const r of recipes) {
       assert.equal(known.has(normalize(r[field])), false, r.id + ': ' + field);

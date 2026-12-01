@@ -34,9 +34,9 @@ const JOB = '22222222-2222-4222-8222-222222222222';
 const SOURCE = `uploads/${AUTH}/33333333-3333-4333-8333-333333333333.png`;
 const model = { id: 'kling-3.0-i2v', provider: 'crun', provider_endpoint: 'crun:kling/v3', modality: 'image-to-video', credits_5s: 32, active: true, gated_flag: false };
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZQAAAABJRU5ErkJggg==', 'base64');
-const runnable = t => t.model === 'Kling 3.0 · I2V' && !templateContract(t.id) && t.prompt.length <= 2000
+const runnable = t => t.model === 'Kling 3.0 · I2V' && t.prompt.length <= 2000
     && checkTemplateRequest({ model_id: model.id, preset: t.id, inputs: { prompt: t.prompt } }).ok;
-const template = ALL_TEMPLATES.find(t => runnable(t) && !t.negativePrompt?.trim()) || ALL_TEMPLATES.find(runnable);
+const template = ALL_TEMPLATES.find(runnable);
 const own = ownTemplatePrompt(template);
 
 function network({ idempotent = false } = {}) {
