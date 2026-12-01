@@ -145,7 +145,7 @@ test('the catalog marks speech by its capability record, not by a list of ids', 
 test('the create page keeps the starter out of state, so a speech model cannot send it', () => {
     // null until the user types or a draft arrives; the starter is derived per model.
     assert.match(page, /const \[typed, setPrompt\] = useState\(null\);/);
-    assert.match(page, /const prompt = promptText\(typed, model\);/);
+    assert.match(page, /const prompt = promptText\(typed, model[,)]/);
     assert.doesNotMatch(page, /neon-lit/);
     assert.equal((page.match(/\bsetPrompt\(/g) || []).length, 8, 'typing, dictation, incoming drafts, recovered draft, account reset, a picked template and the Edit prompt swap of a private template are the only text setters');
     // Draft text is explicit input; image drafts deliberately carry no duration.

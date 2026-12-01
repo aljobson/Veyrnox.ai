@@ -82,6 +82,30 @@ test('wording that places the price on the button has a receipt variant in every
   }
 });
 
+test('every FAQ answer that places the price on the button is one with a receipt variant', async () => {
+  const { FAQ } = await import('../app/veyrnox/_lib/tokens.js');
+  const onButton = FAQ.flatMap((row, i) => /\bbutton\b/i.test(row.a) ? [i] : []);
+  assert.deepEqual(onButton, [0, 2]);
+  for (const i of onButton) assert.equal(faqAnswerKey(i, true), `home.faq.${i}.a.receipt`);
+});
+
+test('no page copy a person reads with the switch on still puts the price on the button', async () => {
+  const siteKeys = ['footer.tagline', 'home.models.lead', 'models.lead'];
+  for (const locale of LOCALES) {
+    const site = (await import(`../lib/i18n/messages/${locale}.mjs`)).default;
+    const credits = (await import(`../lib/i18n/messages/app/${locale}/credits-page.mjs`)).default;
+    for (const key of siteKeys) assert.ok(site[`${key}.receipt`], `${locale} ${key}`);
+    // The English footer already names the receipt.
+    for (const key of siteKeys.slice(locale === 'en' ? 1 : 0)) assert.notEqual(site[`${key}.receipt`], site[key], `${locale} ${key}`);
+    assert.ok(credits['app.credits.page.priceRule.receipt'] !== credits['app.credits.page.priceRule'] && credits['app.credits.page.priceRule.receipt'], locale);
+    if (locale === 'en') for (const text of [...siteKeys.map(key => site[`${key}.receipt`]), credits['app.credits.page.priceRule.receipt']]) assert.doesNotMatch(text, /button\b(?!.*press)/i);
+  }
+  assert.match(source('app/veyrnox/_sections/footer.js'), /t\(priceCopyKey\('footer\.tagline'\)\)/);
+  assert.match(source('app/veyrnox/_sections/showcase.js'), /t\(priceCopyKey\('home\.models\.lead'\), \{ total \}\)/);
+  assert.match(source('app/veyrnox/models/page.js'), /t\(priceCopyKey\('models\.lead'\), \{ n: models\.length \}\)/);
+  assert.match(source('app/veyrnox/app/credits/page.js'), /t\(priceWordingKey\("app\.credits\.page\.priceRule", receiptLayout\)\)/);
+});
+
 test('client files never ask the server for the wording, and the flag reaches every client that needs it', () => {
   for (const path of ['app/veyrnox/pricing/page.js', 'app/veyrnox/_components/SiteSearch.js']) {
     assert.match(source(path), /useReceiptLayout\(\)/, path);

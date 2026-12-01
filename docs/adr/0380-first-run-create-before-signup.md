@@ -184,6 +184,16 @@ Music at Song.
 
 No migrations, route, pricing or switch changes are part of this phase.
 
+### Before switch-on (2026-12-01)
+
+- **Studio sample.** With web `firstRun` on, an untouched studio form offers the translated example for the chosen
+  kind (the words under that picture) in place of the English street shot. Typed, restored and handed-over words are
+  unchanged, a form a template, swap or Oddling decided keeps the earlier sample, and the sample is not saved as a draft.
+  It stays after the picture gives way to a result, so the words do not change under the person.
+- **Wording.** The footer line, both model-list leads and the Credits price rule gained `.receipt` variants. The FAQ
+  answers already had them. The assistant's generated product inventory no longer lists the footer line or the two model-list sentences. The two "priced on the button" feature-card bodies
+  in `tokens.js` have no display site. The landing film still shows the price on the button; not re-rendered.
+
 ## As built (phase 6)
 
 With each platform's switch on, a new account meets no optional pop-up before its first result. The daily check-in
