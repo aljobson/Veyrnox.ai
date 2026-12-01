@@ -14,6 +14,7 @@ import { graphicCanvas } from './editorGraphics.mjs';
 //   - Cancel stops within a frame; the half-written output is discarded.
 import { Input, BlobSource, ALL_FORMATS, Output, BufferTarget, Mp4OutputFormat, MovOutputFormat, Quality, CanvasSink, CanvasSource, AudioBufferSource, canEncodeVideo, canEncodeAudio, QUALITY_HIGH } from 'mediabunny';
 import {registerLocalVp9AlphaDecoder} from './editorAlphaVideo.mjs';
+import { FrameCursor } from './editorFrameCursor.mjs';
 import { FPS, videoLayout, totalFrames, effectiveTransition } from './editorTimeline.mjs';
 import { frameLayers, resolvePictures, paintFrame, timelineSize } from './editorRender.mjs';
 export { EXPORT_HEIGHTS, outputSize } from './editorRender.mjs';
@@ -23,19 +24,6 @@ import { addVideoFrameWithTimeout, cancelExportWithTimeout, finalizeExportWithTi
 
 import { sequenceTransitionAfter } from './editorSequence.mjs';
 import { SAMPLE_RATE, mixAudio } from './editorAudio.mjs';
-class Reader {
-    constructor(sink, from, to) { this.it = sink.canvases(from, to); this.cur = null; this.nxt = null; this.done = false; }
-    async close() { await this.it.return?.(); this.cur = null; this.nxt = null; }
-    async at(t) {
-        if (!this.cur && !this.done) { const r = await this.it.next(); if (r.done) this.done = true; else this.cur = r.value; }
-        while (!this.done) {
-            if (!this.nxt) { const r = await this.it.next(); if (r.done) { this.done = true; break; } this.nxt = r.value; }
-            if (this.nxt.timestamp <= t + 1e-6) { this.cur = this.nxt; this.nxt = null; } else break;
-        }
-        return this.cur ? this.cur.canvas : null;
-    }
-}
-
 class SeekReader {
     constructor(sink) {this.sink=sink;this.time=null;this.picture=null;}
     async at(time) {if(time!==this.time){this.picture=(await this.sink.getCanvas(time))?.canvas ?? null;this.time=time;}return this.picture;}
@@ -102,7 +90,7 @@ export async function exportTimeline(tl, blobs, { signal = new AbortController()
             if(await track.canBeTransparent())await registerLocalVp9AlphaDecoder();
             // A clip keeps playing under the next clip's dissolve, so its reader runs that much further (never past the file).
             const sink=new CanvasSink(track,{poolSize:2,alpha:true}),range=sourceRange(clip,tl.schemaVersion===3?sequenceTransitionAfter(tl,clip):effectiveTransition(tl,k+1));
-            readers.push(clip.reverse || clip.freezeFrame!==undefined ? new SeekReader(sink) : new Reader(sink, Math.max(0,range.from)/FPS, Math.min(range.to+1,tl.media[clip.mediaId].frames)/FPS));
+            readers.push(clip.reverse || clip.freezeFrame!==undefined ? new SeekReader(sink) : new FrameCursor(sink, Math.max(0,range.from)/FPS, Math.min(range.to+1,tl.media[clip.mediaId].frames)/FPS));
         }
         for (const { clip } of layout) if (clip.semanticMask?.dynamic) {
             const id=clip.semanticMask.mediaId,track=await inputs.get(id)?.getPrimaryVideoTrack();
