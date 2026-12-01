@@ -1,6 +1,5 @@
 import { publicTemplateCards } from '../../../lib/clientTemplates.js';
 import { MUSIC_DISCOVER_BEATS } from '../../../lib/musicDiscover.js';
-import { VEO_TEMPLATE_RECIPES } from './veoTemplateRecipes.js';
 import { modelNameForId, templateModelId } from './tokens.js';
 
 // The local part of the unified Templates catalogue. Both /app and
@@ -37,5 +36,5 @@ export function readyTemplateCatalog() {
     credits: 18,
   }));
 
-  return { kling, seedance: [], veo: VEO_TEMPLATE_RECIPES, suno };
+  return { kling, seedance: [], suno };
 }

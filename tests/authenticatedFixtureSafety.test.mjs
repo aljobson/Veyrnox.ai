@@ -204,9 +204,8 @@ test('actual fixture serves the unified ready catalogue and fail-closed live ind
   const { fixture, request, response } = await installedRouting();
   assert.equal(await request('http://localhost:3100/api/template-catalog/ready'), 'fulfill');
   const ready = JSON.parse(response().body);
-  assert.deepEqual(Object.keys(ready), ['kling', 'seedance', 'veo', 'suno']);
+  assert.deepEqual(Object.keys(ready), ['kling', 'seedance', 'suno']);
   assert.ok(ready.kling.length > 0);
-  assert.ok(ready.veo.length > 0);
   assert.ok(ready.suno.length > 0);
   assert.equal(await request('http://localhost:3100/api/template-catalog?provider=seedance&page=1&page_size=50'), 'fulfill');
   assert.deepEqual(JSON.parse(response().body), { provider: 'seedance', page: 1, pageSize: 50, total: 0, templates: [] });

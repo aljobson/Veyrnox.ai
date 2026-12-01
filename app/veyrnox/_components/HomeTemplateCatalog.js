@@ -6,7 +6,7 @@ import { TemplateCatalog } from './TemplateCatalog';
 import { Bone, Bones, Skeleton } from './Skeleton';
 
 function validCatalog(value) {
-  return value && ['kling', 'seedance', 'veo', 'suno'].every(key => Array.isArray(value[key]));
+  return value && ['kling', 'seedance', 'suno'].every(key => Array.isArray(value[key]));
 }
 
 export function HomeTemplateCatalog() {

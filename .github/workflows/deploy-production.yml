@@ -235,8 +235,11 @@ jobs:
           # of merges: on 2026-10-20 the last real deploy (2026-10-19 04:53) sat at
           # position 106, every run then failed here, and with no new deploy the
           # window could never recover on its own.
-          done < <(gh run list --workflow deploy-production.yml --branch main --status completed --limit 300 \
-            --json databaseId,headSha --jq '.[] | [.databaseId, .headSha] | @tsv')
+          # Filter on status here, not with `--status completed`: GitHub's filtered
+          # list left out a successful run that had put the live build up, and every
+          # deploy then failed here (2026-12-01, deploy-failure #2861).
+          done < <(gh run list --workflow deploy-production.yml --branch main --limit 300 \
+            --json databaseId,headSha,status --jq '.[] | select(.status == "completed") | [.databaseId, .headSha] | @tsv')
           if [ -z "$latest_deployed_sha" ]; then
             echo "::error::Could not identify an earlier successful production deployment."
             exit 1
