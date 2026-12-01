@@ -9,15 +9,15 @@ export function firstRunSince(value: string | undefined = process.env.EXPO_PUBLI
     return enabled && typeof value === 'string' && ISO_DATE.test(value) && Number.isFinite(Date.parse(value)) ? value : null;
 }
 
-// open: from before the switch, or at least one stored result. held: new, and none (a failed or refunded job stores
+// older: from before the switch. made: new, with at least one stored result. held: new, and none (a failed or refunded job stores
 // nothing). unknown: missing or unreadable, so ask again and show nothing meanwhile.
-export type FirstResultState = 'open' | 'held' | 'unknown';
+export type FirstResultState = 'older' | 'made' | 'held' | 'unknown';
 
 export function firstResultState(account: unknown, since: string): FirstResultState {
     const { created_at, assets } = (typeof account === 'object' && account !== null ? account : {}) as { created_at?: unknown; assets?: unknown };
     const created = typeof created_at === 'string' ? Date.parse(created_at) : NaN;
     if (!Number.isFinite(created)) return 'unknown';
-    if (created < Date.parse(since)) return 'open';
+    if (created < Date.parse(since)) return 'older';
     if (!Number.isInteger(assets) || (assets as number) < 0) return 'unknown';
-    return (assets as number) > 0 ? 'open' : 'held';
+    return (assets as number) > 0 ? 'made' : 'held';
 }

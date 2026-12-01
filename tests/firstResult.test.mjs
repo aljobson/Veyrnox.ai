@@ -20,9 +20,9 @@ test('the wait needs firstRun on and a usable date; anything else leaves every a
 
 test('a new account is held until it has a stored result; an older account never is', () => {
   assert.equal(firstResultState({ created_at: NEW, assets: 0 }, SINCE), 'held');
-  assert.equal(firstResultState({ created_at: NEW, assets: 1 }, SINCE), 'open');
-  assert.equal(firstResultState({ created_at: '2026-12-09T23:59:59Z', assets: 0 }, SINCE), 'open');
-  assert.equal(firstResultState({ created_at: '2026-12-09T23:59:59Z', assets: null }, SINCE), 'open');
+  assert.equal(firstResultState({ created_at: NEW, assets: 1 }, SINCE), 'made');
+  assert.equal(firstResultState({ created_at: '2026-12-09T23:59:59Z', assets: 0 }, SINCE), 'older');
+  assert.equal(firstResultState({ created_at: '2026-12-09T23:59:59Z', assets: null }, SINCE), 'older');
 });
 
 test('a missing or failed count is unknown, never a result', () => {
@@ -48,14 +48,14 @@ function store(t, { owner = 'alice', since = SINCE, saved = {} } = {}) {
   t.after(() => { h.dispose(); if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; });
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const s = { owner, since, path: '/app', calls: 0, values, answer: async () => ({ created_at: NEW, assets: 0 }), session: new Set() };
-  const { useOptionalPromptsHeld, RETRY_MS } = h.load('app/veyrnox/_lib/optionalPrompts.js', {
+  const { useOptionalPromptsHeld, RETRY_MS, READ_MS } = h.load('app/veyrnox/_lib/optionalPrompts.js', {
     'next/navigation': { usePathname: () => s.path },
     '../../../lib/firstResult.js': { firstResultState },
     '../../lib/authClient': { getStoredUserId: () => s.owner, onSessionChange: (fn) => { s.session.add(fn); return () => s.session.delete(fn); } },
     '../_components/FirstRunSince': { useFirstRunSince: () => s.since },
-    './gateway': { gatewayFetch: (path) => { assert.equal(path, '/account'); s.calls++; return s.answer(); } },
+    './gateway': { gatewayFetch: (path, init) => { s.signal = init?.signal; assert.equal(path, '/account'); s.calls++; return s.answer(); } },
   });
-  s.RETRY_MS = RETRY_MS;
+  s.RETRY_MS = RETRY_MS; s.READ_MS = READ_MS;
   s.held = () => h.render(useOptionalPromptsHeld);
   s.go = async (path) => { s.path = path; s.held(); await flush(); return s.held(); };
   return s;
@@ -108,6 +108,40 @@ test('a late answer for the account that left never opens the one that is here',
   assert.equal(s.held(), true); assert.equal(s.values.size, 0);
   second({ created_at: NEW, assets: 0 }); await flush(); assert.equal(s.held(), true);
   s.owner = null; assert.equal(s.held(), true, 'signed out opens nothing');
+});
+
+test('a retry that finds the first result waits for the next page; an older account is released by it', async (t) => {
+  for (const [created_at, stillHeld] of [[NEW, true], ['2026-01-01T00:00:00Z', false]]) await t.test(created_at, async (t) => {
+    const s = store(t);
+    s.answer = async () => { throw new Error('offline'); };
+    await s.go('/app/create');
+    s.answer = async () => ({ created_at, assets: 1 });
+    t.mock.timers.tick(s.RETRY_MS[0]); await flush();
+    assert.equal(s.held(), stillHeld);
+    t.mock.timers.tick(600_000); await flush(); assert.equal(s.calls, 2);
+    assert.equal(await s.go('/app/library'), false);
+  });
+});
+
+test('an earlier page\'s slow answer does not release a new account over the page it is on now', async (t) => {
+  const s = store(t); let release;
+  s.answer = () => new Promise((resolve) => { release = resolve; });
+  s.path = '/app'; s.held(); const first = release;
+  s.answer = async () => ({ created_at: NEW, assets: 0 });
+  await s.go('/app/create');
+  first({ created_at: NEW, assets: 1 }); await flush();
+  assert.equal(s.held(), true); assert.equal(s.values.size, 0);
+});
+
+test('a stalled read is cut off and asked again with a new request of its own', async (t) => {
+  const s = store(t);
+  s.answer = () => new Promise(() => {});
+  s.held(); const first = s.signal;
+  t.mock.timers.tick(s.READ_MS); await flush();
+  assert.equal(first.aborted, true);
+  s.answer = async () => ({ created_at: '2026-01-01T00:00:00Z', assets: 0 });
+  t.mock.timers.tick(s.RETRY_MS[0]); await flush();
+  assert.equal(s.calls, 2); assert.notEqual(s.signal, first); assert.equal(s.held(), false);
 });
 
 test('a retry does not run for an account that has left', async (t) => {

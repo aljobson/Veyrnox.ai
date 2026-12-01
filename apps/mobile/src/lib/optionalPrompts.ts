@@ -10,6 +10,7 @@ import { firstResultState, firstRunSince, type FirstResultState } from './firstR
 // has a result. The answer is read again on each screen change, never when a job finishes, so a prompt cannot cover the
 // result itself. Mirrors app/veyrnox/_lib/optionalPrompts.js.
 export const RETRY_MS = [2000, 8000, 30000] as const;
+export const READ_MS = 10_000; // a read that stalls counts as failed
 const openKey = (owner: string) => `veyrnox.promptsOpen.${owner}`;
 interface Turn { readonly owner: string; readonly path: string }
 const opened = new Set<string>();
@@ -29,11 +30,14 @@ async function read(api: ApiClient, turn: Turn, since: string, attempt: number):
     if (attempt === 0 && await SecureStore.getItemAsync(openKey(turn.owner)).catch(() => null) === '1') { open(turn.owner); return; }
     if (getCacheUser() !== turn.owner) return;
     let state: FirstResultState = 'unknown';
-    try { state = firstResultState(await api.request<unknown>('/api/v1/account'), since); } catch { /* unknown: asked again below */ }
+    try { state = firstResultState(await api.request<unknown>('/api/v1/account', {}, { timeoutMs: READ_MS }), since); } catch { /* unknown: asked again below */ }
     // Another account or a sign-out: this answer belongs to nobody on screen.
     if (getCacheUser() !== turn.owner) return;
-    if (state === 'open') { open(turn.owner); return; }
-    if (last !== turn || state === 'held' || attempt >= RETRY_MS.length) return;
+    if (state === 'older') { open(turn.owner); return; }
+    if (last !== turn) return;
+    // Only the first read of a screen may release a new account: a retry can find the result this screen is showing.
+    if (state === 'made' && attempt === 0) { open(turn.owner); return; }
+    if (state !== 'unknown' || attempt >= RETRY_MS.length) return;
     timer = setTimeout(() => { if (last === turn && getCacheUser() === turn.owner) void read(api, turn, since, attempt + 1); }, RETRY_MS[attempt]);
 }
 

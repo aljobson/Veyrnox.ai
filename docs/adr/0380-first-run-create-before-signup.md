@@ -199,7 +199,9 @@ confirmation, AI consent, analytics consent and the hard paywall do not read the
 - **When it is read.** On each page or screen change while waiting, never when a job finishes, so a prompt cannot cover
   the result. One read serves every prompt; a released account is remembered per account on that device and not asked again,
   so deleting the creation does not bring the wait back there. On a new device with no results left, it waits again.
-- **Slow or failed reads** show nothing and are retried after 2, 8 and 30 seconds, then on the next page or screen. An
+- **Slow or failed reads** show nothing and are retried after 2, 8 and 30 seconds, then on the next page or screen;
+  a read that takes over 10 seconds counts as failed. A new account is released only by the first read of the page or
+  screen it is on, never by a retry or an earlier page's late answer, which could cover the result shown. An
   account from before the date is therefore delayed on a device until one read succeeds, not denied.
 - **Accounts.** An answer for an account that has left is dropped. The notification explainer's pending mark is per
   phone, as before. A result made on a second device releases the first at its next page or screen change.

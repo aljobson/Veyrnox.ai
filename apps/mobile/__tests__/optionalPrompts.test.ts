@@ -10,13 +10,13 @@ import { peekCheckin, requestCheckinOpen } from '../src/lib/checkinEntry';
 import { firstResultState, firstRunSince } from '../src/lib/firstResult';
 import { setFirstRunPending } from '../src/lib/firstRunPending';
 import { markNotificationPrimerPending, readNotificationPrimer } from '../src/lib/notificationPrimer';
-import { resetOptionalPrompts, RETRY_MS } from '../src/lib/optionalPrompts';
+import { READ_MS, resetOptionalPrompts, RETRY_MS } from '../src/lib/optionalPrompts';
 
 const SINCE = '2026-12-10', NEW = '2026-12-11T09:00:00Z';
 let mockPath = '/', mockAccount: () => Promise<unknown>;
 const mockPush = jest.fn(), mockRouter = { push: mockPush };
 const status = { ok: true, claimed_today: false, streak: 0, next_day: 1, next_credits: 1, rewards: [1, 1, 2, 2, 2, 3] };
-const mockRequest = jest.fn(async (path: string) => path === '/api/v1/account' ? mockAccount() : path === '/api/v1/checkin' ? status : {});
+const mockRequest = jest.fn(async (path: string, ..._rest: unknown[]) => path === '/api/v1/account' ? mockAccount() : path === '/api/v1/checkin' ? status : {});
 const mockApi = { request: mockRequest, getBalance: async () => ({ balance: 0, free_credits: 0, free_expires_at: null }) };
 const mockSecure = new Map<string, string>();
 jest.mock('expo-secure-store', () => ({
@@ -59,8 +59,8 @@ test('the wait needs the switch and a usable date', () => {
 });
 
 test.each([
-    [{ created_at: NEW, assets: 0 }, 'held'], [{ created_at: NEW, assets: 1 }, 'open'],
-    [{ created_at: '2026-12-09T23:59:59Z', assets: 0 }, 'open'], [{ created_at: '2026-12-09T23:59:59Z', assets: null }, 'open'],
+    [{ created_at: NEW, assets: 0 }, 'held'], [{ created_at: NEW, assets: 1 }, 'made'],
+    [{ created_at: '2026-12-09T23:59:59Z', assets: 0 }, 'older'], [{ created_at: '2026-12-09T23:59:59Z', assets: null }, 'older'],
     [null, 'unknown'], [{}, 'unknown'], [{ created_at: null, assets: 3 }, 'unknown'], [{ created_at: NEW, assets: null }, 'unknown'],
     [{ created_at: NEW, assets: '2' }, 'unknown'], [{ created_at: NEW, assets: -1 }, 'unknown'],
 ])('%j is %s', (value, expected) => { expect(firstResultState(value, SINCE)).toBe(expected); });
@@ -119,6 +119,30 @@ test('failed reads show nothing, retry three times, then ask again on the next s
     expect(accountReads()).toBe(4); expect(checkin()).toBe(false);
     account(2); await go('/credits', CheckInModal);
     expect(checkin()).toBe(true);
+});
+
+test.each([[NEW, false], ['2026-01-01T00:00:00Z', true]])('a retry that finds a result, account of %s: released at once is %s', async (created, shown) => {
+    mockAccount = async () => { throw new Error('offline'); };
+    await render(CheckInModal);
+    account(1, created);
+    await act(async () => { await jest.advanceTimersByTimeAsync(RETRY_MS[0]); });
+    expect(checkin()).toBe(shown);
+    await go('/credits', CheckInModal);
+    expect(checkin()).toBe(true);
+});
+
+test("an earlier screen's slow answer does not release a new account over the screen it is on now", async () => {
+    let release!: (value: unknown) => void;
+    mockAccount = () => new Promise(resolve => { release = resolve; });
+    await render(CheckInModal);
+    account(0); await go('/credits', CheckInModal);
+    await act(async () => release({ created_at: NEW, assets: 1 }));
+    expect(checkin()).toBe(false);
+});
+
+test('a read is bounded, so a stalled one reaches the retry', async () => {
+    await render(CheckInModal);
+    expect(mockRequest).toHaveBeenCalledWith('/api/v1/account', {}, { timeoutMs: READ_MS });
 });
 
 test('shared phone: a late answer for the account that left opens nothing for the next one', async () => {
