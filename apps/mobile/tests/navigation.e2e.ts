@@ -1,13 +1,20 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { NAVIGATION_MENU_LABELS } from '../e2e.contracts.js';
+import { NAVIGATION_MENU_LABELS, SHARED_NAVIGATION_MENU_LABELS } from '../e2e.contracts.js';
 import { openSignedIn } from './helpers.js';
+
+// Matches the app under test: a build with the shared menu has Home, Create, Music, Editor, Library (ADR-0380 phase 7).
+const SHARED = process.env.EXPO_PUBLIC_SHARED_NAV_ENABLED === 'true';
+const MENU_LABELS = SHARED ? SHARED_NAVIGATION_MENU_LABELS : NAVIGATION_MENU_LABELS;
+const TABS = SHARED
+  ? [['Create', 'create'], ['Music', 'music-tab'], ['Editor', 'editor'], ['Library', 'library']] as const
+  : [['Create', 'create'], ['Editor', 'editor'], ['Library', 'library'], ['Publish', 'publish']] as const;
 
 test('the signed-in shell exposes every primary workspace', { tags: ['smoke', 'navigation'] }, async ({ app, device, screen }) => {
   await openSignedIn(app, screen);
-  await expect(screen.getByRole('button', 'Explore', { selected: true })).toBeVisible();
+  await expect(screen.getByRole('button', SHARED ? 'Home' : 'Explore', { selected: true })).toBeVisible();
 
-  for (const [tab, route] of [['Create', 'create'], ['Editor', 'editor'], ['Library', 'library'], ['Publish', 'publish']] as const) {
+  for (const [tab, route] of TABS) {
     await device.openLink(`ai.veyrnox.app://${route}`);
     await expect(screen.getByRole('button', tab, { selected: true })).toBeVisible();
   }
@@ -19,7 +26,7 @@ test('the menu exposes tools, assets and Social Cinema', { tags: ['smoke', 'navi
 
   // The drawer is the production navigation contract. Retired Face Filters and build-disabled Film Studio stay out;
   // Editor and Smart Cut are the supported editing entries.
-  for (const destination of NAVIGATION_MENU_LABELS) {
+  for (const destination of MENU_LABELS) {
     await expect(screen.getByRole('link', destination)).toBeAttached();
   }
 

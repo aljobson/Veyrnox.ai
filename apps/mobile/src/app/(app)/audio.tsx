@@ -1,6 +1,6 @@
 import { useMusicAvailable } from '../../lib/music/useMusicAvailable';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { rawText } from '../../lib/i18n/translate';
 import { AUDIO_HUB_PERFORMANCES, AUDIO_ICONS, AUDIO_STUDIOS, audioTarget, fromCredits, type AudioHubId } from '../../lib/audioHub';
@@ -9,6 +9,7 @@ import { fetchCatalogCached, type CatalogModel } from '../../lib/media';
 import type { CacheMeta } from '../../lib/cache';
 import { ds } from '../../theme';
 import { Card, ListRow, Text, themedStyles, useThemedStyles } from '../../components/ui';
+import { sharedNavEnabled } from '../../lib/sharedNav';
 import { mobileFeature } from '../../lib/featureRegistry';
 
 const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
@@ -16,7 +17,7 @@ type AudioRowId = AudioHubId | 'musicEditor';
 
 const copy = (): Record<AudioHubId, { title: string; blurb: string }> => ({
     yourMusic: { title: t('music.title'), blurb: t('music.entryBody') },
-    music: { title: t('audioHub.music.title'), blurb: t('audioHub.music.blurb') },
+    music: { title: t(sharedNavEnabled() ? 'beat.view.song' : 'audioHub.music.title'), blurb: t('audioHub.music.blurb') },
     speech: { title: t('audioHub.speech.title'), blurb: t('audioHub.speech.blurb') },
     dialogue: { title: t('audioHub.dialogue.title'), blurb: t('audioHub.dialogue.blurb') },
     lipSync: { title: t('audioHub.lipSync.title'), blurb: t('audioHub.lipSync.blurb') },
@@ -26,7 +27,8 @@ const copy = (): Record<AudioHubId, { title: string; blurb: string }> => ({
 });
 
 // Each row opens an existing workflow; this hub owns no generation logic.
-export default function AudioHub() {
+// `reloadOnFocus`: the Music tab stays mounted, so it reads the catalog again on each visit. A pushed /audio mounts each time.
+export default function AudioHub({ reloadOnFocus = false }: { reloadOnFocus?: boolean }) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const params = useLocalSearchParams<{ templateModelId?: string | string[]; templatePrompt?: string | string[] }>();
@@ -37,10 +39,13 @@ export default function AudioHub() {
         router.replace({ pathname: '/create/[modelId]', params: { modelId: templateModelId.trim(), prompt: templatePrompt.trim() } } as never);
     }, [router, templateModelId, templatePrompt]);
     const text = copy();
+    const hubTitle = t(sharedNavEnabled() ? 'audioHub.music.title' : 'audioHub.title');
     const musicEditor = mobileFeature('beats');
     const musicAvailable = useMusicAvailable();
     const [catalog, setCatalog] = useState<{ models: CatalogModel[] | null; meta: CacheMeta | null }>({ models: null, meta: null });
-    useEffect(() => { void fetchCatalogCached((models, meta) => setCatalog({ models, meta })).catch(() => {}); }, []);
+    const load = useCallback(() => { void fetchCatalogCached((models, meta) => setCatalog({ models, meta })).catch(() => {}); }, []);
+    useEffect(() => { if (!reloadOnFocus) load(); }, [load, reloadOnFocus]);
+    useFocusEffect(useCallback(() => { if (reloadOnFocus) load(); }, [load, reloadOnFocus]));
     const fresh = catalog.meta !== null && !catalog.meta.stale;
     const studios: readonly AudioRowId[] = musicAvailable ? ['yourMusic', 'musicEditor', ...AUDIO_STUDIOS] : ['musicEditor', ...AUDIO_STUDIOS];
     const groups: { title: string; ids: readonly AudioRowId[] }[] = [
@@ -49,8 +54,8 @@ export default function AudioHub() {
     ].filter((group) => group.ids.length > 0);
     return (
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-            <Stack.Screen options={{ title: t('audioHub.title') }} />
-            <Text variant="title1" accessibilityRole="header">{t('audioHub.title')}</Text>
+            <Stack.Screen options={{ title: hubTitle }} />
+            <Text variant="title1" accessibilityRole="header">{hubTitle}</Text>
             <Text variant="body" tone="secondary">{t('audioHub.intro')}</Text>
             {groups.map((group) => (
                 <View key={group.title} style={styles.group}>

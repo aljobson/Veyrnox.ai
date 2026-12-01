@@ -11,7 +11,7 @@ test('the Audio hub lists only studios backed by a live catalog model', () => {
   assert.doesNotMatch(page, /id: 'dialogue'/);
   // Songs sell on `ace-step` (relisted by 0621); the card hides again if the catalog drops it.
   assert.match(page, /id: 'music', href: '\/app\/music\/create', modelIds: \['ace-step', 'ace-step-1\.5'\]/);
-  assert.match(page, /visibleStudios\(AUDIO_STUDIOS, models, live\)/);
+  assert.match(page, /visibleHubStudios\(AUDIO_STUDIOS, models, live, nav\)/);
   for (const { href } of studios) {
     const dir = `app/veyrnox${href}`;
     assert.ok(existsSync(`${dir}/page.js`), `${href} has a page`);
