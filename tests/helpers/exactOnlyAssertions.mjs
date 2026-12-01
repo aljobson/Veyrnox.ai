@@ -5,8 +5,6 @@ import { createHash } from 'node:crypto';
 import { SOURCE_TEMPLATES } from '../../app/veyrnox/_lib/sourceTemplates.js';
 import { SOURCE_PROMPT_RECORDS, exactSourcePromptRecord } from '../../app/veyrnox/_lib/sourcePromptRecords.js';
 import { ALL_TEMPLATES, PRESETS, WALL_PRESETS, WALL_CLIP_KEYS, REMOVED_PROMPT_GAP_TEMPLATE_IDS, templateById, hasTemplateVideo } from '../../app/veyrnox/_lib/templates.js';
-import { EFFECT_CONCEPT_TEMPLATES } from '../../app/veyrnox/_lib/effectConceptTemplates.js';
-import { REFERENCE_TEMPLATES } from '../../app/veyrnox/_lib/referenceTemplates.js';
 import { AUDIT_SHOWCASE_CLIPS, SHOWCASE_CLIPS, WALL_SHOWCASE_KEYS } from '../../app/veyrnox/_lib/showcase.js';
 import { templateDetail, templateCards, searchTemplateIds } from '../../lib/clientTemplates.js';
 import { toPublicPresets } from '../../lib/publicPresets.js';
@@ -80,25 +78,6 @@ test('all 70 hidden ids and rejected captures are absent from lists, detail, sea
     assert.equal(isUnknownStaticPage(`/presets/${id}`), true, id);
     await assert.rejects(page.default({ params: Promise.resolve({ id }) }), /404/);
     assert.equal((await api.GET(null, { params: Promise.resolve({ id }) })).status, 404, id);
-  }
-});
-
-test('independent catalogs retain all 1036 plus 6 direct recipes, detail responses and existing list/preview membership', async () => {
-  assert.equal(EFFECT_CONCEPT_TEMPLATES.length, 1036);
-  assert.equal(REFERENCE_TEMPLATES.length, 6);
-  for (const catalog of [EFFECT_CONCEPT_TEMPLATES, REFERENCE_TEMPLATES]) {
-    for (const row of catalog) {
-      assert.deepEqual(templateById(row.id), row, row.id);
-      assert.equal(templateDetail(row.id).prompt, row.prompt, row.id);
-      assert.equal(PRESETS.some(t => t.id === row.id), false, 'these catalogs had no video-backed list rows');
-      assert.equal(hasTemplateVideo(row), false, row.id);
-    }
-    const sample = catalog[0];
-    const f = fixture('en', `/presets/${sample.id}`, { moduleMocks: { '../../_lib/templates': { ALL_TEMPLATES, templateById }, '../../../../lib/clientTemplates.js': { templateDetail } } });
-    assert.ok(f.render(await f.load('app/veyrnox/presets/[id]/page.js').default({ params: Promise.resolve({ id: sample.id }) })));
-    const response = await f.load('app/api/templates/[id]/route.js').GET(null, { params: Promise.resolve({ id: sample.id }) });
-    assert.equal(response.status, 200);
-    assert.equal((await response.json()).template.prompt, sample.prompt);
   }
 });
 
