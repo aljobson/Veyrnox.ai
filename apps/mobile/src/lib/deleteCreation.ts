@@ -31,6 +31,10 @@ export function deleteMessage(err: unknown): string {
             return t('deleteCreation.aCinemauploadwasmadefromthis');
         case 'used_by_library':
             return t('deleteCreation.aFilmLibrarymasterwasmadefrom');
+        case 'used_by_music':
+            return t('deleteCreation.usedByMusic');
+        case 'used_by_music_video':
+            return t('deleteCreation.usedByMusicVideo');
         case 'rate_limited':
             return t('deleteCreation.toomanyrequestsWaitamomentand');
         case 'network':

@@ -10,6 +10,8 @@ export default {
     "deleteCreation.aPublishpostusesthisfileRemove": "A Publish post uses this file. Remove or finish the post first, then delete it. Nothing was changed.",
     "deleteCreation.aCinemauploadwasmadefromthis": "A Cinema upload was made from this. Withdraw it from Cinema first. Nothing was changed.",
     "deleteCreation.aFilmLibrarymasterwasmadefrom": "A Film Library master was made from this, so it cannot be deleted. Nothing was changed.",
+    "deleteCreation.usedByMusic": "This is part of your Music library, so it cannot be deleted here. Nothing was changed.",
+    "deleteCreation.usedByMusicVideo": "A music video uses this, so it cannot be deleted right now. Nothing was changed.",
     "deleteCreation.toomanyrequestsWaitamomentand": "Too many requests. Wait a moment and try again. Nothing was changed.",
     "deleteCreation.noconnectionCheckitandtryagain": "No connection. Check it and try again. Nothing was changed.",
 } as const;

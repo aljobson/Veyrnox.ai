@@ -7,6 +7,7 @@ import { getStoredUserId, onSessionChange } from '../../../lib/authClient';
 import { gatewayFetch } from '../../_lib/gateway';
 import { recentSongs } from '../../_lib/music/recentSongs.mjs';
 import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
+import { SongTape } from '../MediaTape';
 
 const signedOutOnServer = () => null;
 
@@ -49,9 +50,12 @@ function AccountSongs({ shownJobIds }) {
       ) : null}
       <ul className="mt-3 space-y-3">
         {songs.map((song) => (
-          <li key={song.id} className="rounded-2xl border border-vx-border bg-vx-panel p-4">
+          <li key={song.id} className="flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel p-4">
+            <SongTape id={song.job_id || song.id} className="h-20 w-20 rounded-xl" />
+            <div className="min-w-0 flex-1">
             <Link href={`/app/music/songs/${encodeURIComponent(song.id)}`} className="inline-flex min-h-11 items-center break-words font-bold underline-offset-4 hover:underline">{song.title}</Link>
             <MusicPrivateAudio className="mt-2 w-full" controls preload="none" src={song.audio_url} aria-label={song.title} />
+            </div>
           </li>
         ))}
       </ul>

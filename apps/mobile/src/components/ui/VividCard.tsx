@@ -8,7 +8,7 @@ import { Text } from './Text';
 import { useAppearance } from './AppearanceContext';
 import { usePressStyle } from './usePressStyle';
 
-export type VividCardLayout = 'tile' | 'wide' | 'row' | 'compact';
+export type VividCardLayout = 'tile' | 'wide' | 'row' | 'compact' | 'mini';
 
 export function VividCard({
     hue,
@@ -53,16 +53,18 @@ export function VividCard({
     const label = rawText(accessibilityLabel ?? [eyebrow, title, detail].filter(Boolean).join('. '));
     const row = layout === 'row' || layout === 'compact';
     const compact = layout === 'compact';
+    // Icon over a centred label, for three short destinations side by side.
+    const mini = layout === 'mini';
     const role = accessibilityRole ?? 'button';
     const content = (
         <>
-            <View pointerEvents="none" style={[styles.glow, row && styles.glowRow, glow]} />
-            <View style={[styles.icon, row ? styles.iconRow : styles.iconTile, compact && styles.iconCompact, iconSurface]}>
-                <Icon name={icon} size={compact ? 24 : row ? 28 : 40} tint={tone.foreground} />
+            <View pointerEvents="none" style={[styles.glow, row && styles.glowRow, mini && styles.glowMini, glow]} />
+            <View style={[styles.icon, row ? styles.iconRow : styles.iconTile, compact && styles.iconCompact, mini && styles.iconMini, iconSurface]}>
+                <Icon name={icon} size={compact || mini ? 24 : row ? 28 : 40} tint={tone.foreground} />
             </View>
-            <View style={[styles.copy, row && styles.copyRow]}>
+            <View style={[styles.copy, row && styles.copyRow, mini && styles.copyMini]}>
                 {eyebrow ? <Text variant="caption" style={[styles.eyebrow, { color: tone.foregroundMuted }]}>{eyebrow}</Text> : null}
-                <Text variant={row ? 'bodyStrong' : 'title3'} style={{ color: tone.foreground }}>{title}</Text>
+                <Text variant={mini ? 'footnote' : row ? 'bodyStrong' : 'title3'} numberOfLines={mini ? 2 : undefined} style={[{ color: tone.foreground }, mini && styles.titleMini]}>{title}</Text>
                 {detail ? <Text variant="footnote" style={{ color: tone.foregroundMuted }} numberOfLines={row ? 2 : 4}>{detail}</Text> : null}
             </View>
             {showChevron ? <View style={styles.chevron}><Icon name="caretRight" size={20} tint={tone.foreground} /></View> : null}
@@ -117,6 +119,15 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: ds.space.md,
     },
+    mini: {
+        flex: 1,
+        minHeight: 92,
+        paddingHorizontal: ds.space.xs,
+        paddingVertical: ds.space.md,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: ds.space.sm,
+    },
     glow: {
         position: 'absolute',
         width: 126,
@@ -126,6 +137,7 @@ const styles = StyleSheet.create({
         top: -36,
         opacity: 0.48,
     },
+    glowMini: { width: 72, height: 72, right: -30, top: -34, opacity: 0.34 },
     glowRow: { right: -46, top: -52, opacity: 0.34 },
     icon: { alignItems: 'center', justifyContent: 'center' },
     iconTile: {
@@ -138,6 +150,9 @@ const styles = StyleSheet.create({
     },
     iconRow: { width: 50, height: 50, borderRadius: ds.radius.md },
     iconCompact: { width: 40, height: 40, borderRadius: ds.radius.sm },
+    iconMini: { position: 'relative', right: 0, top: 0, width: 40, height: 40, borderRadius: ds.radius.sm },
+    copyMini: { paddingTop: 0, alignSelf: 'stretch' },
+    titleMini: { textAlign: 'center', fontWeight: '600' },
     copy: { gap: ds.space.xs, paddingTop: ds.space.xxxl },
     copyRow: { flex: 1, paddingTop: 0 },
     eyebrow: { fontWeight: '600' },
