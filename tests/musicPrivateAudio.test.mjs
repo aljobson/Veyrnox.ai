@@ -28,6 +28,7 @@ test('the web song page offers the second take and signs it only once asked', ()
     assert.match(take, /url !== `\/api\/v1\/music\/songs\/\$\{song\.id\}\/takes\/second`\) return null/);
     assert.match(take, /open \?[^]*<MusicPrivateAudio/);
     assert.doesNotMatch(take, /download=|<a /);
+    assert.match(take, /controlsList="nodownload"/);
     assert.match(take, /onError=\{\(\) => setFailed\(true\)\}/);
     assert.match(take, /onCanPlay=\{\(\) => setFailed\(false\)\}/);
     assert.match(take, /player\.current\?\.focus\(\)/);

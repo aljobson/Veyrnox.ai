@@ -34,7 +34,8 @@ beforeEach(async () => {
 afterEach(async () => { await act(async () => { root.unmount(); resetCacheUser(); }); });
 
 test('only the exact route of this song, on a song that is not trashed, can play', () => {
-    expect(secondTakePlayback(withTake)).toEqual({ songId: song.id, jobId: song.job_id, take: 'second', start: 0 });
+    expect(secondTakePlayback(withTake)).toEqual({ songId: song.id, jobId: '', take: 'second', start: 0 });
+    expect(secondTakePlayback({ ...withTake, job_id: 'a-later-version' })).toEqual(secondTakePlayback(withTake));
     expect(secondTakePlayback(song)).toBeNull();
     expect(secondTakePlayback({ ...withTake, lifecycle_status: 'trashed' })).toBeNull();
     for (const audio_url of ['https://other.test/a.mp3', '/api/v1/music/songs/other/takes/second', `${path}?download=1`]) {
@@ -70,7 +71,7 @@ test('a song refresh never restarts a take the person paused, and a play is not 
     await act(async () => { listenButton()[0].props.onClick({ nativeEvent: {} }); });
     await act(async () => { labelled('music.pause')[0]?.props.onClick({ nativeEvent: {} }); });
     const played = mockPort.play.mock.calls.length;
-    await render({ ...withTake, second_take: { audio_url: path, duration_seconds: 61 } });
+    await render({ ...withTake, job_id: 'a-later-version', second_take: { audio_url: path, duration_seconds: 61 } });
     expect(mockPort.play).toHaveBeenCalledTimes(played);
     expect(mockApi.request.mock.calls.map(c => c[0])).toEqual([path]);
 });

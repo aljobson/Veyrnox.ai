@@ -18,7 +18,8 @@ export function songPlayback(song: MusicSongDetail): PlaybackInput {
 // Only the server's own route for this song counts; anything else means there is no second take.
 export function secondTakePlayback(song: MusicSongDetail): PlaybackInput | null {
     if (song.lifecycle_status === 'trashed' || song.second_take?.audio_url !== `/api/v1/music/songs/${song.id}/takes/second`) return null;
-    return { songId: song.id, jobId: song.job_id, take: 'second', start: 0 };
+    // The take belongs to the original generation, so the current version's job must not identify it.
+    return { songId: song.id, jobId: '', take: 'second', start: 0 };
 }
 export function hookPlayback(hook: MusicHook): PlaybackInput {
     if (!isPlayableMusicHook(hook)) throw new ApiError(200, 'bad_response');

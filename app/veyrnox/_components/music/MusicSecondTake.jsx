@@ -22,7 +22,7 @@ export function MusicSecondTake({ song }) {
       <p className="mt-1 text-sm text-vx-fg-muted">A second version made from the same request, at no extra cost. Listen only for now.</p>
       {open ? (
         <>
-          <MusicPrivateAudio ref={player} key={attempt} className="mt-3 w-full" controls autoPlay preload="metadata" src={url} onSignError={() => setFailed(true)} onError={() => setFailed(true)} onCanPlay={() => setFailed(false)} aria-label={`Play the second take of ${song.title}`} />
+          <MusicPrivateAudio ref={player} key={attempt} className="mt-3 w-full" controls controlsList="nodownload" autoPlay preload="metadata" src={url} onSignError={() => setFailed(true)} onError={() => setFailed(true)} onCanPlay={() => setFailed(false)} aria-label={`Play the second take of ${song.title}`} />
           {failed ? <div role="alert" className="mt-2 text-sm text-vx-danger">The second take could not be loaded. <button type="button" onClick={retry} className="min-h-11 font-bold underline">Try again</button></div> : null}
         </>
       ) : <button type="button" onClick={() => setOpen(true)} className="mt-3 min-h-11 rounded-full border border-vx-border px-5 font-bold text-vx-fg">Listen to second take</button>}

@@ -14,7 +14,7 @@ export function MusicSecondTake({ song }: { song: MusicSongDetail }) {
     const [open, setOpen] = useState(false);
     // Keyed on what the take depends on: a reloaded song must not hand the player a new input and restart it.
     const url = song.second_take?.audio_url;
-    const input = useMemo(() => secondTakePlayback(song), [song.id, song.job_id, song.lifecycle_status, url]);
+    const input = useMemo(() => secondTakePlayback(song), [song.id, song.lifecycle_status, url]);
     if (!input) return null;
     return <View style={s.box}>
         <Text variant="title3" accessibilityRole="header">{t('music.secondTake.title')}</Text>
