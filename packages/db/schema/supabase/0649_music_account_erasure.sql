@@ -6,6 +6,7 @@
 -- The comment, follow, history, video, voice and other rows that earlier
 -- triggers on users.deleted_at already remove are not repeated here.
 -- erase_account is 0347's body with the Music call and the dispatch payload added. No ledger write.
+-- generation_in_progress now includes SUCCEEDED (finished, not stored yet); the stuck-job sweep clears it.
 --
 -- Idempotent: OR REPLACE, DROP IF EXISTS, explicit revokes.
 
@@ -30,6 +31,12 @@ BEGIN
    WHERE user_id=p_user_id;
 
   -- Files. The asset rows themselves are queued and removed by erase_account.
+  -- A mixdown's upload address may still be valid. Queued here first, so the immediate queue that
+  -- erase_account does for the asset rows leaves this later time in place.
+  INSERT INTO public.asset_reap_queue (r2_key,not_before)
+  SELECT m.r2_key,GREATEST(now(),m.upload_expires_at+interval '5 minutes')
+    FROM public.music_mixdown_reservations m WHERE m.user_id=p_user_id
+  ON CONFLICT (r2_key) DO UPDATE SET not_before=GREATEST(public.asset_reap_queue.not_before,EXCLUDED.not_before);
   DELETE FROM public.music_target_stem_assets WHERE user_id=p_user_id;
   UPDATE public.music_song_versions SET audio_asset_id=NULL WHERE user_id=p_user_id AND audio_asset_id IS NOT NULL;
   -- Not before an upload address that is still valid has expired, as the mixdown reaper does.
@@ -236,7 +243,7 @@ DECLARE v_blockers TEXT[]; v_auth UUID; v_ref RECORD; v_music_present BOOLEAN; B
      OR EXISTS(SELECT 1 FROM public.assets a JOIN public.jobs j ON j.id=a.job_id WHERE j.user_id=p_user_id AND a.held_at IS NOT NULL) THEN v_blockers:=array_append(v_blockers,'account_on_hold'); END IF;
   IF EXISTS(SELECT 1 FROM public.credit_subscriptions s WHERE s.user_id=p_user_id AND s.status IN('active','past_due'))
      OR EXISTS(SELECT 1 FROM public.social_publish_subscriptions s WHERE s.user_id=p_user_id AND s.status IN('active','past_due')) THEN v_blockers:=array_append(v_blockers,'active_subscription'); END IF;
-  IF EXISTS(SELECT 1 FROM public.jobs j WHERE j.user_id=p_user_id AND j.state IN('DEBITED','SUBMITTED','FAILOVER')) THEN v_blockers:=array_append(v_blockers,'generation_in_progress'); END IF;
+  IF EXISTS(SELECT 1 FROM public.jobs j WHERE j.user_id=p_user_id AND j.state IN('DEBITED','SUBMITTED','FAILOVER','SUCCEEDED')) THEN v_blockers:=array_append(v_blockers,'generation_in_progress'); END IF;
   IF EXISTS(SELECT 1 FROM public.top_ups t WHERE t.user_id=p_user_id AND t.status='pending' AND t.created_at>now()-interval '2 hours') THEN v_blockers:=array_append(v_blockers,'top_up_in_progress'); END IF;
   IF EXISTS(SELECT 1 FROM public.cinema_content c WHERE c.creator_id=p_user_id)
      OR EXISTS(SELECT 1 FROM public.cinema_uploads c WHERE c.creator_id=p_user_id AND c.deleted_at IS NULL) THEN v_blockers:=array_append(v_blockers,'cinema_content_present'); END IF;
@@ -345,6 +352,36 @@ CREATE TRIGGER music_refuse_erased_owner BEFORE INSERT ON public.music_workspace
 DROP TRIGGER IF EXISTS music_refuse_erased_owner ON public.music_creator_follows;
 CREATE TRIGGER music_refuse_erased_owner BEFORE INSERT ON public.music_creator_follows
   FOR EACH ROW EXECUTE FUNCTION private.music_refuse_erased_owner('creator_user_id');
+
+-- A report and an erasure of the person reported run one after the other: the report holds the
+-- owner's row until it commits, so the erasure then sees it; a report after the erasure is refused.
+CREATE OR REPLACE FUNCTION private.music_report_locks_owner()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_row JSONB := to_jsonb(NEW); v_owner UUID; v_deleted TIMESTAMPTZ;
+BEGIN
+  IF TG_TABLE_NAME='music_song_reports' THEN
+    SELECT p.user_id INTO v_owner FROM public.music_publications p WHERE p.id=(v_row->>'publication_id')::UUID;
+  ELSIF TG_TABLE_NAME='music_album_reports' THEN
+    SELECT a.user_id INTO v_owner FROM public.music_albums a WHERE a.id=(v_row->>'album_id')::UUID;
+  ELSE
+    SELECT m.author_id INTO v_owner FROM public.music_comments m WHERE m.id=(v_row->>'comment_id')::UUID;
+  END IF;
+  SELECT u.deleted_at INTO v_deleted FROM public.users u WHERE u.id=v_owner FOR KEY SHARE;
+  IF v_deleted IS NOT NULL THEN
+    RAISE EXCEPTION 'reported account erased' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION private.music_report_locks_owner() FROM PUBLIC,anon,authenticated,service_role;
+DROP TRIGGER IF EXISTS music_report_locks_owner ON public.music_song_reports;
+CREATE TRIGGER music_report_locks_owner BEFORE INSERT ON public.music_song_reports
+  FOR EACH ROW EXECUTE FUNCTION private.music_report_locks_owner();
+DROP TRIGGER IF EXISTS music_report_locks_owner ON public.music_album_reports;
+CREATE TRIGGER music_report_locks_owner BEFORE INSERT ON public.music_album_reports
+  FOR EACH ROW EXECUTE FUNCTION private.music_report_locks_owner();
+DROP TRIGGER IF EXISTS music_report_locks_owner ON public.music_comment_reports;
+CREATE TRIGGER music_report_locks_owner BEFORE INSERT ON public.music_comment_reports
+  FOR EACH ROW EXECUTE FUNCTION private.music_report_locks_owner();
 
 -- The eraser covers the empty default workspace, so 0648's own cleanup goes.
 DROP TRIGGER IF EXISTS users_music_empty_workspace_forget_erased ON public.users;

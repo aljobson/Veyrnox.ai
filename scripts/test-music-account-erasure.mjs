@@ -124,6 +124,10 @@ try {
     assert.equal(await count('music_supplier_tracks', 'user_id', m.u.userId), 0);
     assert.equal(await count('asset_reap_queue', 'r2_key', take), 1, 'second take queued');
 
+    // A mixdown's upload address may still be valid: neither a committed key nor its asset row reaps early.
+    assert.equal(await val(`SELECT not_before > now() + interval '19 minutes' FROM public.asset_reap_queue WHERE r2_key = $1`,
+        [m.track.r2Key]), true, 'committed mixdown waits for its upload address');
+
     // Nothing public still resolves.
     for (const [fn, arg] of [['music_resolve_publication', m.slug], ['music_resolve_publication_asset', m.slug],
         ['music_resolve_share_link', m.shareHash], ['music_resolve_shared_asset', m.shareHash],
@@ -205,6 +209,16 @@ try {
         assert.equal((await erase(x.u, (await prepare(x.u)).confirmation_token)).ok, true);
         assert.deepEqual(await one('SELECT title, description, status, slug FROM public.music_albums WHERE id = $1', [x.album]),
             { title: 'Deleted album', description: '', status: 'deleted', slug: null });
+    });
+
+    // A job the provider finished but nothing has stored yet is still in flight.
+    await rolledBack(async () => {
+        const x = await musician();
+        const token = (await prepare(x.u)).confirmation_token;
+        await c.query(`INSERT INTO public.jobs (user_id, idempotency_key, model_id, credits, state, inputs)
+            VALUES ($1, $2, 'test-model', 3, 'SUCCEEDED', '{}')`, [x.u.userId, randomUUID()]);
+        assert.deepEqual((await prepare(x.u)).blockers, ['generation_in_progress']);
+        assert.equal((await erase(x.u, token)).error, 'deletion_blocked');
     });
 
     // 4. A Music table nobody has classified still refuses the account.

@@ -76,7 +76,7 @@ Off until `ACCOUNT_DELETION_ENABLED` is `"true"`. Production vars are at the 77-
 | Publications | Unpublished; id and slug kept |
 | Generation, stem and track-add requests, quotes, download and export records, rights and publication attestations, lineage, voice audit, reports by others | Kept |
 
-The erasure also covers the prompt copy kept for dispatch (all of the person's jobs), gives the blanked creator profile a random handle, reaps a pending upload after its upload address expires, and refuses new Music rows for an erased account.
+The erasure also covers the prompt copy kept for dispatch (all of the person's jobs), gives the blanked creator profile a random handle, reaps a pending upload after its upload address expires, and refuses new Music rows for an erased account. A committed mixdown's file is reaped only after its upload address expires; a job the provider has finished but nothing has stored (`SUCCEEDED`) counts as `generation_in_progress`, for every kind of job, until the stuck-job sweep settles it; a report against the person and their erasure take the same row lock, so one sees the other.
 
 `music_content_present` now means only that a Music table the eraser does not know about holds a row for the person: a new table is added to the blocker's list together with what the eraser does with it. 0648's empty-workspace cleanup is dropped, covered by the eraser. Not covered: whether Music suppliers delete their own copies, and the privacy export, which still excludes Music (ADR-0384).
 
