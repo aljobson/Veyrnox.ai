@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const migration = await readFile(new URL('../packages/db/schema/supabase/0652_switch_off_music_pro.sql', import.meta.url), 'utf8');
+const migration = await readFile(new URL('../packages/db/schema/supabase/0653_switch_off_music_pro.sql', import.meta.url), 'utf8');
 const sql = migration.replace(/--.*$/gm, '');
 
 test('switches off only Music Pro and requires basic Music to stay on', () => {
