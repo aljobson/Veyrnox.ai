@@ -8,9 +8,9 @@ import { claimAudioFocus, releaseAudioFocus } from './audioFocus';
 // /api/v1/jobs/:id/asset. That route needs the Bearer token, which an <audio>
 // element cannot send, and it answers with { url } rather than audio, so using it
 // as a src never played. This asks the route for the short-lived signed URL and
-// hands that to the player instead.
+// hands that to the player instead. A song's second take is served the same way.
 
-const PRIVATE_ASSET = /^\/api\/v1(\/jobs\/[0-9a-f-]{36}\/asset)$/i;
+const PRIVATE_ASSET = /^\/api\/v1(\/jobs\/[0-9a-f-]{36}\/asset|\/music\/songs\/[0-9a-f-]{36}\/takes\/second)$/i;
 
 /** The gateway path to sign for a private Music audio_url, or null when it is already playable. */
 export function privateMusicAssetPath(audioUrl) {
@@ -22,7 +22,7 @@ export function privateMusicAssetPath(audioUrl) {
 // expired link after the page sat open), sign again, at most once every 30 seconds.
 const RESIGN_AFTER_MS = 30_000;
 
-/** @param {string | null | undefined} audioUrl  @returns {{ url: string | undefined, refresh: () => void }} */
+/** @param {string | null | undefined} audioUrl  @returns {{ url: string | undefined, refresh: () => void, failed: boolean }} */
 export function useMusicAudioSrc(audioUrl) {
   const path = privateMusicAssetPath(audioUrl);
   const [signed, setSigned] = useState({ path: null, url: undefined, at: 0 });
@@ -36,17 +36,21 @@ export function useMusicAudioSrc(audioUrl) {
     return () => { live = false; };
   }, [path, attempt]);
   const refresh = () => { if (path && Date.now() - signed.at >= RESIGN_AFTER_MS) setAttempt((n) => n + 1); };
-  if (!audioUrl) return { url: undefined, refresh };
-  if (!path) return { url: audioUrl, refresh };
-  return { url: signed.path === path ? signed.url : undefined, refresh };
+  const failed = Boolean(path) && signed.path === path && !signed.url;
+  if (!audioUrl) return { url: undefined, refresh, failed };
+  if (!path) return { url: audioUrl, refresh, failed };
+  return { url: signed.path === path ? signed.url : undefined, refresh, failed };
 }
 
 /** An <audio> for a Music audio_url; keeps a #t= media fragment on the signed URL. */
-export const MusicPrivateAudio = forwardRef(function MusicPrivateAudio({ src, onError, onPlay, onPause, onEnded, ...props }, forwardedRef) {
+export const MusicPrivateAudio = forwardRef(function MusicPrivateAudio({ src, onSignError, onError, onPlay, onPause, onEnded, ...props }, forwardedRef) {
   const id = useId();
   const localRef = useRef(null);
   const [base, fragment] = typeof src === 'string' ? [src.split('#')[0], src.includes('#') ? src.slice(src.indexOf('#')) : ''] : [src, ''];
-  const { url, refresh } = useMusicAudioSrc(base);
+  const { url, refresh, failed } = useMusicAudioSrc(base);
+  const signError = useRef(onSignError);
+  useEffect(() => { signError.current = onSignError; });
+  useEffect(() => { if (failed) signError.current?.(); }, [failed]);
   useEffect(() => () => releaseAudioFocus(id), [id]);
   const ref = (node) => { localRef.current = node; if (typeof forwardedRef === 'function') forwardedRef(node); else if (forwardedRef) forwardedRef.current = node; };
   return <audio {...props} ref={ref} src={url ? `${url}${fragment}` : undefined}

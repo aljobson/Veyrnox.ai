@@ -1,6 +1,7 @@
 import { rpc, envConfig } from '../../../../../../../../packages/db/supabase-client.js';
 import { presignGetUrl, isConfigured, envConfig as r2EnvConfig } from '../../../../../../../../packages/adapters/r2.js';
 import { musicRuntimeFlag } from '../../../../../../../../lib/musicRuntime.js';
+import { musicSchemaEnabled, validMusicAuthId } from '../../../../../../../../lib/musicBackend.js';
 import { isUuidLoose } from '../../../../../../../../lib/validate.js';
 
 const reply = (body, status = 200, headers = {}) => Response.json(body, {
@@ -9,8 +10,9 @@ const reply = (body, status = 200, headers = {}) => Response.json(body, {
 
 export async function GET(request, { params }) {
     const authId = request.headers.get('x-veyrnox-auth-id');
-    if (!authId) return reply({ error: 'not_authenticated' }, 401);
-    if (!musicRuntimeFlag('secondTake')) return reply({ error: 'not_found' }, 404);
+    if (!validMusicAuthId(authId)) return reply({ error: 'not_authenticated' }, 401);
+    // Same switches as the song detail that offers the take: Music off means no take either.
+    if (!musicSchemaEnabled() || !musicRuntimeFlag('secondTake')) return reply({ error: 'not_found' }, 404);
     const { id } = await params;
     if (!isUuidLoose(id || '')) return reply({ error: 'song_id_invalid' }, 400);
     // Playback only. Metered downloads are a separate, future endpoint.
