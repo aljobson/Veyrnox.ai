@@ -120,6 +120,15 @@ the previous definition so every earlier pattern is kept.
 All new RPCs are definers with empty search paths and service-role-only
 execute grants; private helpers are not callable by client roles.
 
+## Players (slice 4b)
+
+The web song page and the mobile song screen show a "Second take" block only when
+song detail carries `second_take` with that song's own route. Neither signs or
+loads anything until the person asks to listen. There is no download, queue,
+share or publish control for the take. The playback route now also requires the
+Music schema switch and a well-formed caller id, matching song detail. The block
+stays absent while `secondTake` is off.
+
 ## Verification
 
 `tests/musicSecondTake.test.mjs` exercises flags, cron/read separation,

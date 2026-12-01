@@ -11,6 +11,7 @@ import { VeyLoader } from '../../../components/VeyLoader';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicPlayer } from '../../../components/music/MusicPlayer';
+import { MusicSecondTake } from '../../../components/music/MusicSecondTake';
 import { MusicShares } from '../../../components/music/MusicShares';
 import { getSong } from '../../../lib/music/client';
 import { probeMusic, type MusicProbe } from '../../../lib/music/probe';
@@ -84,6 +85,7 @@ export default function SongDetail() {
             {!busy && playback ? <MusicPlayer input={playback} /> : !busy ? <MusicNotice message={t('music.player.error')} /> : null}
             {playback && queue?.ownedEnabled ? <Button variant="secondary" label={t('music.queue.add')}
                 onPress={() => queue.addOwned({ jobId: song.job_id, songId: song.id, title: song.title, source: 'music' })} /> : null}
+            {!busy ? <MusicSecondTake key={song.id} song={song} /> : null}
             <MusicSongActions song={song} />
             <Button variant="secondary" label={t('beatLabs.makeBeat')} onPress={() => router.push({ pathname: '/beats/new', params: { song: song.id } } as never)} />
             <MusicPublication song={song} />

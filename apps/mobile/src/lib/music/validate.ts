@@ -1,5 +1,5 @@
 import { isFiniteNumber, isRecord } from '../responseShapes';
-import type { MusicDraft, MusicCandidateView, MusicGenerationView, MusicEntitlements, MusicGeneration, MusicInspirationResult, MusicModel, MusicQuote, MusicSongRow, MusicSongDetail, MusicVersion, MusicHook, MusicShareLink, MusicLifecycle, MusicVersionCapabilities, MusicReuseContext, MusicOwnedSource } from './types';
+import type { MusicDraft, MusicCandidateView, MusicGenerationView, MusicEntitlements, MusicGeneration, MusicInspirationResult, MusicModel, MusicQuote, MusicSongRow, MusicSecondTakeAudio, MusicSongDetail, MusicVersion, MusicHook, MusicShareLink, MusicLifecycle, MusicVersionCapabilities, MusicReuseContext, MusicOwnedSource } from './types';
 import { isMusicDailyChallenge } from './dailyChallenge';
 
 // Boundary checks: every field the exported types promise is verified, so a screen never meets a
@@ -134,6 +134,11 @@ export const isMusicSongDetail = (v: unknown): v is MusicSongDetail => isRecord(
     && all(v, ['job_id', 'version_id'], str) && isMusicVersion(v.current_version)
     && Array.isArray(v.versions) && v.versions.every(x => isRecord(x) && bool(x.is_current) && isMusicVersion(x))
     && Array.isArray(v.actions) && v.actions.every(str) && isRecord(v.provenance) && isMusicSongRow(v);
+export const isSecondTakeAudio = (v: unknown): v is MusicSecondTakeAudio => {
+    if (!isRecord(v) || !str(v.url) || !str(v.mime_type) || !v.mime_type.startsWith('audio/')
+        || !isFiniteNumber(v.size_bytes) || v.size_bytes <= 0 || !isFiniteNumber(v.expires_in) || v.expires_in <= 0) return false;
+    try { const url = new URL(v.url); return url.protocol === 'https:' && !!url.hostname && !url.username && !url.password; } catch { return false; }
+};
 export const isMusicHook = (v: unknown): v is MusicHook => isRecord(v)
     && all(v, ['id', 'song_id', 'song_title', 'title', 'created_at', 'audio_url'], str)
     && all(v, ['start_seconds', 'end_seconds'], isFiniteNumber);
