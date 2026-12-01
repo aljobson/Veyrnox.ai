@@ -59,6 +59,10 @@ export interface Job {
     readonly held?: boolean;
     // When the stored file is removed (about 90 days after it was made). Absent or null: unknown.
     readonly asset_expires_at?: string | null;
+    // The music video press this job belongs to (ADR-0381).
+    readonly music_video?: { readonly id: string; readonly part: 'shot' | 'join'; readonly ordinal: number | null; readonly song_title: string | null };
+    // Set on a music video's card: every job it stands for.
+    readonly member_ids?: readonly string[];
 }
 
 export interface JobPage {

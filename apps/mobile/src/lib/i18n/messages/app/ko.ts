@@ -8946,4 +8946,14 @@ export default {
   "tryCreate.useNew": "새 초안 사용",
   "tryCreate.draftUnreadableTitle": "저장된 초안을 확인하지 못했어요",
   "tryCreate.draftUnreadableBody": "아무것도 변경되지 않았어요. 새 글은 저장한 시점부터 24시간 동안 이 휴대폰에 보관돼요. 다음에 앱을 열면 다시 확인할게요.",
+  "musicVideo.storageBlocked": "이 휴대폰에서 요청을 저장할 수 없어 전송하지 않았습니다. 휴대폰 잠금을 해제하거나 앱을 다시 시작한 뒤 다시 시도하세요.",
+  "musicVideo.sessionEnded": "세션이 종료되었습니다. 계속하려면 다시 로그인하세요.",
+  "musicVideo.settledElsewhere": "이 요청은 다른 화면에서 처리되었습니다. 뮤직비디오를 확인하세요.",
+  "musicVideo.characters": "{max}자 중 {count}자",
+  "musicVideo.off": "지금은 뮤직비디오를 만들 수 없습니다. 만든 영상은 여기에 그대로 있습니다.",
+  "musicVideo.joinUnsure": "완료되지 않았습니다. 무엇이 환불되었는지 확인할 수 없습니다. 뮤직비디오와 내보내기를 열거나 다시 확인하세요.",
+  "musicVideo.unreadable": "지금은 이 휴대폰에 저장된 구매 기록을 읽을 수 없어 구매할 수 없습니다. 휴대폰 잠금을 해제하거나 앱을 다시 시작한 뒤 다시 시도하세요.",
+  "musicVideo.leave": "이 화면을 나가도 됩니다. 작업은 계속되며 라이브러리에서 볼 수 있습니다.",
+  "musicVideo.less": "{name} 줄이기",
+  "musicVideo.more": "{name} 늘리기"
 } as const;

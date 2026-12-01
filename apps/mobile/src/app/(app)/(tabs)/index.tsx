@@ -1,4 +1,5 @@
 import { sharedNavEnabled } from '../../../lib/sharedNav';
+import { collapseMusicVideos, jobHref, withoutShots } from '../../../lib/music/video/library';
 import { YourWinsCard } from '../../../components/wins/YourWinsCard';
 import { categoryLabel } from '../../../lib/presetCategoryLabel';
 import { CheckInEntry } from '../../../components/credits/CheckInEntry';
@@ -155,8 +156,8 @@ export default function Explore() {
                 .then((page) => {
                     // A creation that finished while you were elsewhere gets its cheer and buzz now.
                     if (controller.signal.aborted) return;
-                    celebrateFinished(page.jobs, (id) => media.getAsset(id), controller.signal);
-                    setJobs(page.jobs);
+                    celebrateFinished(withoutShots(page.jobs), (id) => media.getAsset(id), controller.signal);
+                    setJobs(collapseMusicVideos(page.jobs));
                 })
                 .catch(() => {});
             return () => controller.abort();
@@ -206,8 +207,9 @@ export default function Explore() {
         setCategory(ALL_CATEGORIES);
     }
 
-    const label = (j: Job) => j.label || t('edit.untitled');
-    const cost = (j: Job) => (j.credits > 0 ? plural('library.cost', j.credits) : t('library.costFree'));
+    const label = (j: Job) => j.music_video ? j.music_video.song_title || t('app.music.video.title') : j.label || t('edit.untitled');
+    // A music video's row is its join, whose price is not the video's.
+    const cost = (j: Job) => j.music_video ? t('app.music.video.title') : (j.credits > 0 ? plural('library.cost', j.credits) : t('library.costFree'));
 
     const searchShown = searchOpen || query.length > 0;
 
@@ -349,10 +351,7 @@ export default function Explore() {
                                 size="md"
                                 label={t('explore.pickUp.making', { label: label(resume.job) })}
                                 onPress={() =>
-                                    router.push({
-                                        pathname: '/job/[id]',
-                                        params: { id: resume.job.job_id },
-                                    })
+                                    router.push(jobHref(resume.job))
                                 }
                             />
                         ) : null}
@@ -363,7 +362,7 @@ export default function Explore() {
                                     accessibilityRole="button"
                                     accessibilityLabel={rawText(`${label(j)}, ${cost(j)}`)}
                                     style={({ pressed }) => [styles.receiptLine, pressed && styles.receiptPressed]}
-                                    onPress={() => router.push({ pathname: '/job/[id]', params: { id: j.job_id } })}
+                                    onPress={() => router.push(jobHref(j))}
                                 >
                                     <Text numberOfLines={1} style={styles.receiptLabel}>{label(j)}</Text>
                                     <Text style={styles.receiptAmount}>{cost(j)}</Text>

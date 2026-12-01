@@ -9531,4 +9531,18 @@ export default {
   "tryCreate.useNew": "استخدام الجديدة",
   "tryCreate.draftUnreadableTitle": "تعذّر التحقق من مسودتك المحفوظة",
   "tryCreate.draftUnreadableBody": "لم يتغير شيء. يُحتفظ بنصك الجديد على هذا الهاتف لمدة 24 ساعة من وقت حفظه. سنتحقق مجددًا عند فتح التطبيق في المرة القادمة.",
+  "musicVideo.storageBlocked": "لا يسمح هذا الهاتف بحفظ طلبك، لذلك لم يُرسل. افتح قفل الهاتف أو أعد تشغيل التطبيق ثم حاول مرة أخرى.",
+  "musicVideo.sessionEnded": "انتهت جلستك. سجّل الدخول مرة أخرى للمتابعة.",
+  "musicVideo.settledElsewhere": "تمت معالجة ذلك الطلب في شاشة أخرى. انظر في فيديوهاتك الموسيقية.",
+  "musicVideo.characters": "{count} من {max} حرفًا",
+  "musicVideo.off": "الفيديو الموسيقي غير متاح الآن. تبقى الفيديوهات التي صنعتها هنا.",
+  "musicVideo.joinUnsure": "لم يكتمل هذا العمل. تعذّر التحقق مما أُعيد. افتح فيديوهاتك الموسيقية وعمليات التصدير، أو تحقق مرة أخرى.",
+  "app.music.video.credits.zero": "{count} رصيد",
+  "app.music.video.credits.two": "{count} رصيد",
+  "app.music.video.credits.few": "{count} رصيد",
+  "app.music.video.credits.many": "{count} رصيد",
+  "musicVideo.unreadable": "تعذّر الآن قراءة المشتريات المحفوظة على هذا الهاتف، لذلك لا يمكن شراء أي شيء. افتح قفل الهاتف أو أعد تشغيل التطبيق ثم حاول مرة أخرى.",
+  "musicVideo.leave": "يمكنك مغادرة هذه الشاشة. يستمر العمل ويمكنك العثور عليه في المكتبة.",
+  "musicVideo.less": "{name}: أقل",
+  "musicVideo.more": "{name}: أكثر"
 } as const;

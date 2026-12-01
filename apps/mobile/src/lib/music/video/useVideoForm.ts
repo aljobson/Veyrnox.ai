@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getSong } from '../client';
+import { asVideoError, readVideoSong } from './client';
+import { boughtWith, clearVideoDraft, markDraftPressed, pressedWith, loadVideoDraft, readVideoDraft, saveVideoDraft, type DraftSong, type VideoDraft } from './drafts';
+import { videoPressStore } from './pressStorage';
+import { buildStoryboard, partBounds, refitStoryboard, type Board, type Part } from './shared';
+import { plainT } from './text';
+import type { VideoError } from './types';
+import type { VideoAccount } from './useVideoAccount';
+
+export type FormSong = DraftSong & { readonly durationMs: number; readonly lyrics: string | null };
+const FIRST_PART: Part = { startMs: 0, lengthSeconds: 15, aspect: '9:16' };
+const refit = (song: FormSong, part: Part, current: Board | null): Board =>
+    refitStoryboard(current, buildStoryboard(plainT, { lyrics: song.lyrics, part: { ...part, durationMs: song.durationMs } }));
+/** The four steps of a new music video, kept per account so that leaving does not lose them. */
+export function useVideoForm({ account, gateway, api }: VideoAccount, initialSong: string | null, songOf: (song: Awaited<ReturnType<typeof getSong>>) => DraftSong | null) {
+    const [song, setSong] = useState<FormSong | null>(null);
+    const [part, setPart] = useState<Part>(FIRST_PART);
+    const [lookId, setLookId] = useState<string | null>(null);
+    const [look, setLook] = useState('');
+    const [board, setBoard] = useState<Board | null>(null);
+    const [picking, setPicking] = useState<string | null>(null);
+    const [songError, setSongError] = useState<VideoError | null>(null);
+    const [last, setLast] = useState<DraftSong | null>(null);
+    const [ready, setReady] = useState(false);
+    const asked = useRef(0);
+
+    // The server decides whether a song can be used and how long it is.
+    const choose = useCallback(async (picked: DraftSong) => {
+        const kept = readVideoDraft(account);
+        const draft = kept?.song.versionId === picked.versionId ? kept : null;
+        setLast(picked);
+        const mine = (asked.current += 1);
+        setPicking(picked.versionId); setSongError(null);
+        try {
+            const read = await readVideoSong(gateway, picked.versionId);
+            if (asked.current !== mine) return;
+            const wanted = draft?.part ?? FIRST_PART;
+            const bounds = partBounds(read.durationMs, wanted.startMs, wanted.lengthSeconds);
+            if (!bounds) { setSongError({ code: 'song_too_short' }); return; }
+            const next = { ...picked, ...read };
+            const nextPart = { startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds, aspect: wanted.aspect };
+            setSong(next); setPart(nextPart); setLookId(draft?.lookId ?? null); setLook(draft?.look ?? '');
+            setBoard(refit(next, nextPart, draft?.board ?? null));
+        } catch (reason) { if (asked.current === mine) setSongError(asVideoError(reason)); }
+        finally { if (asked.current === mine) setPicking(null); }
+    }, [account, gateway]);
+
+    const songOfRef = useRef(songOf);
+    songOfRef.current = songOf;
+    useEffect(() => {
+        let live = true;
+        void (async () => {
+            const kept = await loadVideoDraft(account);
+            if (!live) return;
+            // A form that was bought is finished: the screen starts empty.
+            const bought = Boolean(kept && (boughtWith(account, kept) ?? videoPressStore(account).bought(pressedWith(account, kept))));
+            if (bought) clearVideoDraft(account);
+            setReady(true);
+            if (initialSong) {
+                setPicking(initialSong);
+                try {
+                    const found = songOfRef.current(await getSong(api, initialSong));
+                    if (!live) return;
+                    setPicking(null);
+                    if (found) await choose(found); else setSongError({ code: 'song_not_eligible' });
+                } catch (reason) { if (live) { setPicking(null); setSongError(asVideoError(reason)); } }
+            } else if (kept && !bought) await choose(kept.song);
+        })();
+        return () => { live = false; asked.current += 1; };
+    }, [account, api, choose, initialSong]);
+
+    const draft = (): VideoDraft | null => (song && board
+        ? { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title }, part, lookId, look, board } : null);
+    useEffect(() => {
+        if (song && board) saveVideoDraft(account, { song: { versionId: song.versionId, songId: song.songId, jobId: song.jobId, title: song.title }, part, lookId, look, board });
+    }, [account, song, part, lookId, look, board]);
+
+    const changePart = (patch: Partial<Part>) => {
+        if (!song) return;
+        const merged = { ...part, ...patch };
+        const bounds = partBounds(song.durationMs, merged.startMs, merged.lengthSeconds);
+        if (!bounds) return;
+        const next = { ...merged, startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds };
+        if (next.startMs === part.startMs && next.lengthSeconds === part.lengthSeconds && next.aspect === part.aspect) return;
+        setPart(next); setBoard(current => refit(song, next, current));
+    };
+    return {
+        song, part, lookId, look, board, picking, songError, choose, ready, draft, changePart, setLook,
+        retrySong: last && songError && ![404, 422].includes(songError.status ?? 0) && songError.code !== 'song_too_short' ? () => void choose(last) : undefined,
+        markPressed: async (quoteId: string) => { const now = draft(); if (now) await markDraftPressed(account, now, quoteId); },
+        chooseLook: (id: string) => { setLookId(id); setLook(plainT(`app.music.video.look.${id}.text`)); },
+        editShot: (index: number, text: string) => setBoard(current => (current
+            ? { shots: current.shots.map((shot, i) => (i === index ? text : shot)), edited: current.edited.map((e, i) => (i === index ? true : e)) } : current)),
+        changeSong: () => { asked.current += 1; setPicking(null); setSong(null); setSongError(null); },
+        resetBoard: () => { if (song) setBoard(refit(song, part, null)); },
+    };
+}

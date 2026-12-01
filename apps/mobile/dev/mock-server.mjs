@@ -6,6 +6,7 @@ import { mockInbox } from './mockInbox.mjs';
 import { mockSocialUploads, uploadsEnabled, validateUploadMedia } from './mockSocialUploads.mjs';
 import { mockQaJobs, qaAsset } from './mockQaJobs.mjs';
 import { mockMusicRemix } from './mockMusicRemix.mjs';
+import { mockMusicVideo, musicVideoJob, musicVideoJobs } from './mockMusicVideo.mjs';
 import { mockSecurity } from './mockSecurityFixtures.mjs';
 import { mockWins } from './mockWins.mjs';
 import { mockCheckin } from './mockCheckin.mjs';
@@ -231,6 +232,7 @@ createServer(async (req, res) => {
     const body = req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT' || req.method === 'DELETE' ? await readBody(req) : {};
     console.log(req.method, path);
     if (mockMusicRemix(req, res, url, body, state)) return;
+    if (mockMusicVideo(req, res, url, body, send)) return;
     if (mockSecurity(req, res, url, body)) return;
 
     if (path.startsWith('/mock-upload/') && req.method === 'PUT') {
@@ -1077,7 +1079,7 @@ createServer(async (req, res) => {
         state.jobs.unshift(job);
         return send(res, 200, { job_id: job.id, state: 'SUBMITTED', balance_after: state.balance });
     }
-    if (path === '/api/v1/jobs') return send(res, 200, { jobs: state.jobs.map(jobView), next: null });
+    if (path === '/api/v1/jobs') return send(res, 200, { jobs: [...musicVideoJobs().filter(j => !state.deleted.has(j.job_id)), ...state.jobs.map(jobView)], next: null });
     // GET /api/v1/jobs/:id/media-info (server PR #1289): the real length of a finished video. A job whose prompt says
     // "nolength" answers 422 so the app's player fallback can be seen.
     m = path.match(/^\/api\/v1\/jobs\/([^/]+)\/media-info$/);
@@ -1092,6 +1094,7 @@ createServer(async (req, res) => {
     if (m) {
         // DELETE /api/v1/jobs/:id (ADR-0116): a repeat answers replayed; a job still running or whose prompt says "held" is refused.
         if (req.method === 'DELETE' && !m[2]) {
+            if (musicVideoJob(m[1])?.state === 'succeeded') { state.deleted.add(m[1]); return send(res, 200, { deleted: true, replayed: false }); }
             const target = state.jobs.find((x) => x.id === m[1]);
             if (!target) return state.deleted.has(m[1]) ? send(res, 200, { deleted: true, replayed: true }) : send(res, 404, { error: 'not_found' });
             if (jobState(target) !== 'succeeded') return send(res, 409, { error: 'job_in_progress' });
@@ -1100,6 +1103,9 @@ createServer(async (req, res) => {
             state.deleted.add(m[1]);
             return send(res, 200, { deleted: true, replayed: false });
         }
+        const part = !state.deleted.has(m[1]) && musicVideoJob(m[1]);
+        if (part && !m[2]) return send(res, 200, part);
+        if (part?.state === 'succeeded') return send(res, 200, qaAsset({ kind: 'text-to-video' }, url.origin));
         const j = state.jobs.find((x) => x.id === m[1]);
         if (!j) return send(res, 404, { error: 'not_found' });
         if (!m[2]) return send(res, 200, { state: jobState(j), credits: j.credits, model_id: j.model_id });

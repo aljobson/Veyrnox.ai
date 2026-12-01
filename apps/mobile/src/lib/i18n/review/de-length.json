@@ -5794,5 +5794,101 @@
     "english": "Couldn’t load the prompt. Sign in and try again.",
     "translation": "Der Prompt konnte nicht geladen werden. Melde dich an und versuche es erneut.",
     "ratio": 1.6
+  },
+  {
+    "id": "app.music.video.loading",
+    "english": "Loading…",
+    "translation": "Wird geladen…",
+    "ratio": 1.63
+  },
+  {
+    "id": "app.music.video.retry",
+    "english": "Try again",
+    "translation": "Erneut versuchen",
+    "ratio": 1.78
+  },
+  {
+    "id": "app.music.video.song.use",
+    "english": "Use this song",
+    "translation": "Diesen Song verwenden",
+    "ratio": 1.62
+  },
+  {
+    "id": "app.music.video.part.play",
+    "english": "Play this part",
+    "translation": "Diesen Abschnitt abspielen",
+    "ratio": 1.86
+  },
+  {
+    "id": "app.music.video.receipt.reused",
+    "english": "Kept, no charge",
+    "translation": "Beibehalten, keine Kosten",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.receipt.sending",
+    "english": "Sending…",
+    "translation": "Wird gesendet…",
+    "ratio": 1.75
+  },
+  {
+    "id": "app.music.video.phase.waiting",
+    "english": "Waiting to join",
+    "translation": "Wartet auf das Zusammenfügen",
+    "ratio": 1.87
+  },
+  {
+    "id": "app.music.video.phase.joining",
+    "english": "Joining",
+    "translation": "Wird zusammengefügt",
+    "ratio": 2.71
+  },
+  {
+    "id": "app.music.video.out.joinRefunded",
+    "english": "The join did not run and was refunded.",
+    "translation": "Das Zusammenfügen wurde nicht ausgeführt und wurde erstattet.",
+    "ratio": 1.61
+  },
+  {
+    "id": "app.music.video.out.joinPending",
+    "english": "The join failed. Its refund has not been made yet.",
+    "translation": "Das Zusammenfügen ist fehlgeschlagen. Die Erstattung dafür ist noch nicht erfolgt.",
+    "ratio": 1.64
+  },
+  {
+    "id": "app.music.video.shotState.failed",
+    "english": "Failed",
+    "translation": "Fehlgeschlagen",
+    "ratio": 2.33
+  },
+  {
+    "id": "app.music.video.redo.title",
+    "english": "Redo",
+    "translation": "Neu erstellen",
+    "ratio": 3.25
+  },
+  {
+    "id": "app.music.video.redo.choose",
+    "english": "Shots to redo",
+    "translation": "Neu zu erstellende Shots",
+    "ratio": 1.85
+  },
+  {
+    "id": "app.music.video.redo.shot",
+    "english": "Redo shot {n}",
+    "translation": "Shot {n} neu erstellen",
+    "ratio": 1.69
+  },
+  {
+    "id": "app.music.video.redo.makeJoin",
+    "english": "Join again",
+    "translation": "Erneut zusammenfügen",
+    "ratio": 2
+  },
+  {
+    "id": "app.music.video.err.mfa_required",
+    "english": "Enter your two-step code to continue.",
+    "translation": "Gib deinen Code für die Bestätigung in zwei Schritten ein, um fortzufahren.",
+    "ratio": 2.03
   }
 ]

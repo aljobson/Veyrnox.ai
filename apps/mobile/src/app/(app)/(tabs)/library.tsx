@@ -1,6 +1,8 @@
 import { useOwnerProofCatalog } from '../../../lib/useOwnerProofModels';
 import { useLibraryShapes } from '../../../lib/useLibraryShapes';
 import { SHAPE_FILTERS, shapeMeasurementIds, type ShapeFilter } from '../../../lib/libraryView';
+import { collapseMusicVideos, jobHref } from '../../../lib/music/video/library';
+import { MusicVideoFacts } from '../../../components/music/video/MusicVideoFacts';
 import { useMusicAvailable } from '../../../lib/music/useMusicAvailable';
 import { Image } from 'expo-image';
 import type { VideoThumbnail } from 'expo-video';
@@ -78,9 +80,9 @@ export default function Library() {
     const [focused, setFocused] = useState(false);
     const [shapeRefreshKey, setShapeRefreshKey] = useState(0);
     const [active, setActive] = useState(AppState.currentState === 'active');
-    const measurementIds = shapeMeasurementIds(jobs ?? [], { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, visibleShapeIds);
+    const measurementIds = shapeMeasurementIds(collapseMusicVideos(jobs ?? []), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds, visibleShapeIds);
     const shapedJobs = useLibraryShapes(api, jobs ?? [], measurementIds, kinds, getCacheUser(), focused && active, shapeRefreshKey);
-    const shown = useMemo(() => filterJobs(shapedJobs.filter(job => !deleted.includes(job.job_id)), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds), [deleted, shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds]);
+    const shown = useMemo(() => filterJobs(collapseMusicVideos(shapedJobs.filter(job => !deleted.includes(job.job_id))), { state: stateFilter, kind: kindFilter, shape: shapeFilter, favourites: favOnly ? favourites : null }, kinds), [deleted, shapedJobs, stateFilter, kindFilter, shapeFilter, favOnly, favourites, kinds]);
 
     const [unreachable, setUnreachable] = useState(false);
     const [olderFailed, setOlderFailed] = useState(false);
@@ -89,7 +91,7 @@ export default function Library() {
     const retentionPending = useRef(new Set<string>());
     const unresolved = useRef(new Map<string, number>());
     const [, wakePoll] = useState(0);
-    const hasWork = inFlightIds(jobs ?? []).length > 0 || unresolved.current.size > 0;
+    const hasWork = inFlightIds(collapseMusicVideos(jobs ?? [])).length > 0 || unresolved.current.size > 0;
     const failures = useRef(0);
     const version = useRef(0);
     const jobsRef = useRef(jobs); jobsRef.current = jobs;
@@ -144,7 +146,8 @@ export default function Library() {
             const outcomes: boolean[] = [];
             let changed = false;
             try {
-                await Promise.all(inFlightIds(jobsRef.current ?? []).map(async id => {
+                // One read for a music video, not one for each of its shots.
+                await Promise.all(inFlightIds(collapseMusicVideos(jobsRef.current ?? [])).map(async id => {
                     try {
                         const before = jobsRef.current?.find(j => j.job_id === id)?.state;
                         const status = await mediaApi(api).getJob(id);
@@ -153,7 +156,7 @@ export default function Library() {
                         outcomes.push(true);
                         if (status.state === 'succeeded') retentionPending.current.add(id);
                         setJobs(rows => applyStatus(rows ?? [], id, status));
-                        if (status.state === 'succeeded') unresolved.current.set(id, 0);
+                        if (status.state === 'succeeded' && jobsRef.current?.find(j => j.job_id === id)?.music_video?.part !== 'shot') unresolved.current.set(id, 0);
                     } catch { if (current()) outcomes.push(false); }
                 }));
                 if (!current()) return;
@@ -177,10 +180,14 @@ export default function Library() {
         return () => { live = false; if (timer) clearTimeout(timer); };
     }, [api, focused, active, unreachable, hasWork, resolveAsset]);
     function star(jobId: string) {
-        const nextList = toggled(favourites, jobId);
+        // A star on any job of a music video is a star on the video, so taking it off takes off all of them.
+        const members = shown.find(job => job.job_id === jobId)?.member_ids ?? [jobId];
+        const starred = members.filter(id => favourites.includes(id));
+        const changed = starred.length ? starred : [jobId];
+        const nextList = changed.reduce((list, id) => toggled(list, id), favourites);
         setFavourites(nextList);
         void writeFavourites(appCache, getCacheUser(), nextList);
-        void pushFavourite(api, jobId, nextList.includes(jobId));
+        for (const id of changed) void pushFavourite(api, id, nextList.includes(id));
     }
 
     async function remove(jobId: string) {
@@ -374,28 +381,32 @@ export default function Library() {
                         ) : undefined
                     }
                     renderItem={({ item }) => {
-                        const kind = kinds.get(item.model_id);
-                        const name = item.label || names.get(item.model_id) || item.model_id;
+                        const video = item.music_video;
+                        const kind = video ? 'video' : kinds.get(item.model_id);
+                        const name = video ? video.song_title || t('app.music.video.title') : item.label || names.get(item.model_id) || item.model_id;
                         // As on the creation's own screen (ADR-0119): only a finished creation that has a file.
-                        const onDelete = item.state === 'succeeded' && item.has_asset ? () => void confirmDelete(item.job_id) : undefined;
+                        // A music video's card stands for several jobs, so it is deleted on its own screen.
+                        const onDelete = !video && item.state === 'succeeded' && item.has_asset ? () => void confirmDelete(item.job_id) : undefined;
                         const row = <LibraryItem models={offers}
                             onDelete={onDelete}
                             job={item}
+                            musicVideo={!!video}
+                            facts={video && focused && active && visibleShapeIds.includes(item.job_id) ? <MusicVideoFacts id={video.id} done={video.part === 'join' && item.state === 'succeeded'} /> : undefined}
                             retentionKnown={!retentionPending.current.has(item.job_id)}
                             now={now}
-                            media={{ ...media[item.job_id], moving: focused && active && visibleShapeIds.includes(item.job_id), audio: { playing: audio.playing === item.job_id, toggle: () => void audio.toggle(item.job_id) } }}
+                            media={{ ...(video?.part === 'shot' ? {} : media[item.job_id]), moving: focused && active && visibleShapeIds.includes(item.job_id), audio: { playing: audio.playing === item.job_id, toggle: () => void audio.toggle(item.job_id) } }}
                             audioSeek={audio.loaded === item.job_id ? { position: audio.position, duration: audio.duration, onSeek: audio.seek } : undefined}
                             onLipSync={() => router.push(lipSyncSourceHref(item.job_id))}
                             name={name}
                             kind={kind}
                             grid={view === 'grid'}
                             columns={columns}
-                            starred={favourites.includes(item.job_id)}
-                            canSchedule={canSchedule(item, kinds)}
+                            starred={(item.member_ids ?? [item.job_id]).some(id => favourites.includes(id))}
+                            canSchedule={!video && canSchedule(item, kinds)}
                             canAsk={kind === 'image' && item.state === 'succeeded' && item.has_asset}
                             onAsk={() => router.push(askAboutHref(item.job_id))}
-                            canReuse={canReuse(item, kinds)}
-                            onOpen={() => router.push({ pathname: '/job/[id]', params: { id: item.job_id } })}
+                            canReuse={!video && canReuse(item, kinds)}
+                            onOpen={() => router.push(jobHref(item))}
                             onStar={() => star(item.job_id)}
                             onSchedule={() => router.push(publishHref(item.job_id))}
                             onReuse={() => { if (kind) router.push(creativeReuseHref(item.job_id, kind)); }}

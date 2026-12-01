@@ -41,6 +41,8 @@ test('every fixed SecureStore key is reset or kept with a reason', () => {
         'components/PaywallPrompt.tsx:depletedKey(owner)': 'Per-user paywall depleted flag.',
         'lib/optionalPrompts.ts:openKey(owner)': 'Per-user first-result flag.',
         'lib/optionalPrompts.ts:openKey(turn.owner)': 'Per-user first-result flag.',
+        'lib/music/video/pressStorage.ts:key': 'Per-user unresolved music video presses and their outcomes (videoPressSlots).',
+        'lib/music/video/pressStorage.ts:slot': 'The same two per-user slots, removed on account deletion.',
         'lib/mfaCheck.ts:key': 'Per-install, per-user MFA enrolment.',
         'lib/beatNative/coachMarks.ts:secureTipKey(key)': 'Per-user beat editor tips seen flag (beatTipsSeenKey).',
     };

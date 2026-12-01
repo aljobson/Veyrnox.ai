@@ -9,6 +9,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { PRIVACY_EMAIL } from '../../lib/account';
 import { getCacheUser } from '../../lib/appCache';
 import { eraseLocalBeats } from '../../lib/beatNative/eraseLocal';
+import { forgetVideoPresses } from '../../lib/music/video/pressStorage';
 import { blockerText, confirmDeletion, prepareDeletion, type Forfeit, type Prepared } from '../../lib/accountDeletion';
 import { colors, fonts } from '../../theme';
 import { KeyboardScreen } from '../../components/KeyboardScreen';
@@ -48,7 +49,7 @@ export default function DeleteAccount() {
             if (!task.current()) return;
             if (out.kind === 'deleted') {
                 // The server has removed the sign-in; this only clears what the app holds.
-                if (owner) await eraseLocalBeats(owner);
+                if (owner) { await eraseLocalBeats(owner); await forgetVideoPresses(owner); }
                 const done = signOut(task.gen);
                 const ended = sessionGeneration();
                 await done.catch(() => undefined);

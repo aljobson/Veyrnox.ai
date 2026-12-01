@@ -43,6 +43,7 @@ function readWebCatalog(code: string): Record<string, string> {
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'data-errors.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'create.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'account-mfa.mjs')),
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'music-video.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'account.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish.mjs')),
         // Smart Cut locale modules currently re-export the English-first catalog.
