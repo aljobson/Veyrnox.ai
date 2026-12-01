@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const workflow = read('.github/workflows/deploy-production.yml');
@@ -99,28 +97,17 @@ test('production bootstraps retention once, then enforces old references on ever
 test('the retention scan finds a live run that GitHub omits from its status-filtered list', () => {
     const command = workflow.match(/done < <\((gh run list --workflow deploy-production\.yml[\s\S]*?@tsv')\)\n/)?.[1];
     assert.ok(command, 'the retention loop reads its runs from gh run list');
-    const dir = mkdtempSync(join(tmpdir(), 'runs-'));
-    const runs = join(dir, 'runs.json');
-    writeFileSync(runs, JSON.stringify([
+    const query = command.match(/--jq '([^']+)'/)?.[1];
+    assert.ok(query, 'the run list is shaped by a --jq expression');
+    // What GitHub returned that day: the plain list has run 1, the status-filtered list does not.
+    // Only the jq expression is run, so no workflow text reaches a shell.
+    const plain = [
         { databaseId: 3, headSha: 'newest', status: 'in_progress' },
         { databaseId: 2, headSha: 'failed', status: 'completed' },
         { databaseId: 1, headSha: 'live', status: 'completed' },
-    ]));
-    // Stands in for gh: the filtered list omits run 1, the plain list has it.
-    const gh = join(dir, 'gh');
-    writeFileSync(gh, `#!/usr/bin/env bash
-filter=.
-query=.
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --status) filter='map(select(.databaseId != 1 and .status == "completed"))' ;;
-    --jq) query="$2" ;;
-  esac
-  shift
-done
-jq "$filter" "${runs}" | jq -r "$query"
-`);
-    chmodSync(gh, 0o755);
-    const out = execFileSync('bash', ['-c', command], { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, encoding: 'utf8' });
+    ];
+    const filtered = plain.filter((run) => run.status === 'completed' && run.databaseId !== 1);
+    const returned = /\s--status[\s=]/.test(command) ? filtered : plain;
+    const out = execFileSync('jq', ['-r', query], { input: JSON.stringify(returned), encoding: 'utf8' });
     assert.equal(out, '2\tfailed\n1\tlive\n');
 });
