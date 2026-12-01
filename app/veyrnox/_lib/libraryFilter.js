@@ -5,6 +5,7 @@ export const STATE_TABS = ['all', 'succeeded', 'running', 'queued', 'failed'];
 export const KIND_TABS = ['all', 'image', 'video', 'audio'];
 export const KIND_LABEL = { all: 'All types', image: 'Images', video: 'Video', audio: 'Audio' };
 export const VIEW_KEY = 'veyrnox_library_view';
+export const SHAPE_TABS = ['all', 'portrait', 'landscape', 'square'];
 export const VIEWS = ['grid', 'list'];
 
 /**

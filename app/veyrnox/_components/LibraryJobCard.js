@@ -4,7 +4,12 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRef } from 'react';
 import { DeleteCreation } from './DeleteCreation';
-import { AssetFooter } from './AssetFooter';
+import { AskAboutThis } from './AskAboutThis';
+import { AssetRetention } from './AssetRetention';
+import { DownloadAsset } from './DownloadAsset';
+import { ReportAsset } from './ReportAsset';
+import { LibraryCardMenu, MENU_ITEM } from './LibraryCardMenu';
+import { assetRetention } from '../_lib/assetRetention';
 import { AssetLoadStatus } from './AssetLoadStatus';
 import { Chip } from './Chip';
 import { LibraryClip } from './LibraryClip';
@@ -41,7 +46,7 @@ const STATE_UI = {
 // A label on a picture is read against the picture, not the page, so it is the same in both themes.
 const OVER_MEDIA = '!border-transparent !bg-black/75 !text-white';
 
-export function LibraryJobCard({ row, models, selectable, selected, onToggle, starred, onStar, onSmartCut, shapeMismatch, small = false, onDeleted }) {
+export function LibraryJobCard({ row, models, selectable, selected, onToggle, starred, onStar, onSmartCut, shapeMismatch, list = false, onDeleted }) {
   const asset = useAssetUrl(row.job_id, row.asset_url);
   const { t, locale } = useI18n();
   const editorEnabled = useEditorEnabled();
@@ -74,11 +79,19 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   // The whole card: hover or focus anywhere on it plays its clip (LibraryClip).
   const card = useRef(null);
 
+  const isAudio = !!row.mime_type?.startsWith('audio/');
+  const title = row.name || row.prompt || model?.name || row.job_id.slice(0, 8);
+  const shape = videoShapeLabel(row, t);
+  // How long the file is kept sits in the menu until it is urgent, or there is no file to show.
+  const retention = assetRetention(row);
+  const retentionOnCard = !!retention && (retention.urgent || !row.asset_url);
+
   return (
-    <div ref={card} className="rounded-2xl border border-vx-border bg-vx-panel overflow-hidden">
+    // Not overflow-hidden: the menu opens past the card's edge, so the picture rounds its own corners.
+    <div ref={card} className={`flex min-w-0 rounded-2xl border border-vx-border bg-vx-panel ${list ? 'items-stretch' : 'flex-col'}`}>
       <div
-        className={`${small ? 'h-36' : 'h-48'} relative ${row.state === 'running' ? 'vx-shimmer' : ''}`}
-        style={{ background: row.asset_url ? 'black' : row.bg }}
+        className={`relative shrink-0 overflow-hidden ${list ? 'w-32 rounded-s-2xl sm:w-48' : 'aspect-square rounded-t-2xl'} ${list && isAudio ? 'min-h-32' : ''} ${row.state === 'running' ? 'vx-shimmer' : ''} ${row.state === 'failed' ? 'bg-vx-panel-raised' : ''}`}
+        style={row.state === 'failed' ? undefined : { background: row.asset_url ? 'black' : row.bg }}
       >
         {row.asset_url && row.mime_type?.startsWith('video/') && (
           <>
@@ -96,7 +109,8 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           <img loading="lazy" decoding="async" src={asset.url} onError={asset.onError} onLoad={asset.onLoad} alt={row.name || t("app.library.generation")} className="absolute inset-0 w-full h-full object-cover" />
         )}
         <AssetLoadStatus asset={asset} />
-        <div className={`absolute ${small ? 'top-2 start-2' : 'top-3 start-3'}`}>
+        {/* A finished card shows its file, which says so; the word stays for a screen reader. */}
+        <div className={row.state === 'succeeded' && row.asset_url ? 'sr-only' : 'absolute top-3 start-3 end-3'}>
           <Chip tone={s.chip} noGlyph className={row.asset_url ? OVER_MEDIA : ''}>
             <span aria-hidden="true" className="text-[10px] me-1">{s.glyph}</span>
             <span data-library-status={refundPending ? 'failed_pending' : row.state}>{row.music_video && row.state === 'failed' ? t('app.music.video.phase.failed') : tOr(t, `app.library.status.${refundPending ? 'failed_pending' : row.state}`, t('app.library.status.queued'))}</span>
@@ -105,68 +119,69 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         {row.asset_url && (
           // Disclosure on every generated asset (ADR-0058 decision 8; provider
           // GenAI policies and EU AI Act Article 50 both ask for it).
-          <div className={`absolute ${small ? 'bottom-2 start-2' : selectable ? 'top-3 end-14' : 'top-3 end-3'}`}>
-            <Chip tone="neutral" noGlyph className={OVER_MEDIA}>{t("app.library.generated")}</Chip>
+          <div className={`absolute top-2 start-2 ${selectable ? 'end-12' : 'end-2'}`}>
+            <Chip tone="neutral" noGlyph className={`${OVER_MEDIA} !px-2 !py-1 !tracking-normal`}>{t("app.library.generated")}</Chip>
           </div>
         )}
         {selectable && (
           <button onClick={onToggle} aria-pressed={selected} data-testid="library-add-to-edit" aria-label={t("app.library.addToEdit")} type="button"
-            className={`absolute top-3 end-3 w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold ${
+            className="absolute top-0 end-0 grid size-11 place-items-center">
+            <span aria-hidden="true" className={`grid size-7 place-items-center rounded-full border-2 text-sm font-bold ${
               selected ? 'bg-vx-accent border-vx-accent text-vx-accent-ink' : 'bg-black/50 border-white/70 text-transparent'
-            }`}>
-            ✓
+            }`}>✓</span>
           </button>
         )}
       </div>
-      <div className={`px-4 py-3 flex ${small ? 'flex-col gap-1' : 'items-start justify-between gap-3'}`}>
-        <div className="min-w-0 w-full">
-          <div className={`text-sm font-bold ${small ? 'line-clamp-2 break-words' : 'truncate'}`}>{row.music_video ? <span dir="auto">{row.music_video.song_title || t('app.music.video.title')}</span> : row.name || row.prompt || row.job_id.slice(0, 8)}</div>
-          <div className="text-xs text-vx-fg-muted mt-0.5 truncate">
-            {row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : model?.name || row.model_id}
-            {row.submitted_at ? ` · ${formatWhen(row.submitted_at, locale)}` : ''}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="px-3 pt-3">
+          <div className="line-clamp-2 break-words text-sm font-bold">{row.music_video ? <span dir="auto">{row.music_video.song_title || t('app.music.video.title')}</span> : title}</div>
+          <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-vx-fg-muted">
+            <span className="min-w-0 truncate">
+              {row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : model?.name || row.model_id}
+              {row.submitted_at ? ` · ${formatWhen(row.submitted_at, locale)}` : ''}
+            </span>
+            <span dir="ltr" className={`shrink-0 font-vx-mono font-bold vx-num ${deltaCls}`}>{delta}{free || !delta ? '' : ' cr'}</span>
           </div>
+          {shape ? <div className="mt-1"><VideoShapeBadge item={row} mismatch={shapeMismatch} /></div> : null}
         </div>
-        <div className={`shrink-0 flex items-center gap-3 ${small ? 'w-full justify-between' : ''}`}>
-          <span dir="ltr" className={`font-vx-mono text-[13px] font-bold vx-num ${deltaCls}`}>{delta}{free || !delta ? '' : ' cr'}</span>
+        {row.music_video && <div className="-mb-2 mt-2"><VideoLibraryFacts id={row.music_video.id} part={row.music_video.part} state={row.state} /></div>}
+        {retentionOnCard ? <div className="-mx-1 -mb-2 mt-2"><AssetRetention row={row} /></div> : null}
+        {/* Pushed to the bottom, so the controls of one row of cards line up whatever their titles do. */}
+        <div className="mt-auto flex items-center gap-1 p-1 ps-3">
+          <div className="min-w-0 flex-1">
+            <DownloadAsset row={row} className="inline-flex min-h-11 items-center text-sm font-semibold text-vx-accent hover:underline disabled:opacity-60" />
+          </div>
           <button onClick={onStar} aria-pressed={starred} data-testid="library-favourite" aria-label={t("app.library.favourite")} type="button"
-            className={`text-[18px] leading-none ${starred ? 'text-vx-accent' : 'text-vx-fg-faint hover:text-vx-fg'}`}>
+            className={`grid size-11 shrink-0 place-items-center rounded-full text-lg leading-none hover:bg-vx-panel-raised ${starred ? 'text-vx-accent' : 'text-vx-fg-muted hover:text-vx-fg'}`}>
             {starred ? '★' : '☆'}
           </button>
+          {row.state === 'succeeded' ? (
+            <LibraryCardMenu name={title}>
+              {editorEnabled && editHref && (
+                <Link href={editHref} data-testid="library-open-editor" className={MENU_ITEM}>{t('app.library.openInEditor')}</Link>
+              )}
+              {selectable && onSmartCut && row.mime_type?.startsWith('video/') && (
+                <button type="button" onClick={onSmartCut} data-testid="library-smart-cut" className={MENU_ITEM}>{t('app.library.smartCutThis')}</button>
+              )}
+              {row.state === 'succeeded' && row.asset_url && row.mime_type?.startsWith('audio/') && (
+                <SaveToAudioShelfButton
+                  jobId={row.job_id}
+                  name={`Library · ${model?.name || 'Owned audio'}`}
+                  purpose={shelfPurpose}
+                  queueSource={queueSource}
+                  className={MENU_ITEM}
+                />
+              )}
+              <ScheduleGeneration job={row} bare className={MENU_ITEM} />
+              <AskAboutThis row={row} className={MENU_ITEM} />
+              {row.mime_type?.startsWith('video/') && <Seedance25Actions models={models} assetId={row.job_id} />}
+              <ReportAsset row={row} className={MENU_ITEM} />
+              {onDeleted ? <DeleteCreation row={row} onDeleted={onDeleted} bare /> : null}
+              {retention && !retentionOnCard ? <p className="mt-1 border-t border-vx-border px-3 py-2 text-xs text-vx-fg-muted">{retention.text}</p> : null}
+            </LibraryCardMenu>
+          ) : null}
         </div>
       </div>
-      {row.music_video && <VideoLibraryFacts id={row.music_video.id} part={row.music_video.part} state={row.state} />}
-      {videoShapeLabel(row, t) && <div className="mx-4 mb-3"><VideoShapeBadge item={row} mismatch={shapeMismatch} /></div>}
-      <ScheduleGeneration job={row} className="mx-4 mb-3" />
-      {selectable && onSmartCut && row.mime_type?.startsWith('video/') && (
-        <div className="mx-4 mb-3">
-          <button type="button" onClick={onSmartCut} data-testid="library-smart-cut"
-            className="inline-flex min-h-10 w-full items-center justify-center rounded-full border border-vx-border px-4 text-xs font-extrabold hover:border-vx-accent">
-            {t('app.library.smartCutThis')}
-          </button>
-        </div>
-      )}
-      {row.state === 'succeeded' && row.asset_url && row.mime_type?.startsWith('audio/') && (
-        <div className="mx-4 mb-3">
-          <SaveToAudioShelfButton
-            jobId={row.job_id}
-            name={`Library · ${model?.name || 'Owned audio'}`}
-            purpose={shelfPurpose}
-            queueSource={queueSource}
-            className="inline-flex min-h-10 w-full items-center justify-center rounded-full border border-vx-border px-4 text-xs font-extrabold disabled:opacity-60"
-          />
-        </div>
-      )}
-      {row.state === 'succeeded' && row.mime_type?.startsWith('video/') && <Seedance25Actions models={models} assetId={row.job_id} />}
-      {editorEnabled && editHref && (
-        <div className="mx-4 mb-3">
-          <Link href={editHref} data-testid="library-open-editor"
-            className="inline-flex min-h-10 w-full items-center justify-center rounded-full border border-vx-border px-4 text-xs font-extrabold hover:border-vx-fg-muted">
-            {t('app.library.openInEditor')}
-          </Link>
-        </div>
-      )}
-      <AssetFooter row={row} />
-      {onDeleted ? <DeleteCreation row={row} onDeleted={onDeleted} /> : null}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { getSession } from '../../lib/authClient';
  * Download on a Library card. The link a card shows its file with only displays it, so this asks for a fresh one
  * that tells the browser to save the file, then follows it. The page stays where it is while the file saves.
  */
-export function DownloadAsset({ row }) {
+export function DownloadAsset({ row, className = 'mx-4 mb-3 inline-block text-xs font-semibold text-vx-accent hover:underline disabled:opacity-60' }) {
   const { t } = useI18n();
   const [stem,setStem]=useState('vocals');
   const [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ export function DownloadAsset({ row }) {
     <>
       {isDemucsModel(row.model_id)&&<label className="mx-4 mb-2 block text-xs">{t("app.library.download.stem")}<select aria-label={t("app.library.download.label")} value={stem} onChange={e=>setStem(e.target.value)} disabled={busy} className="ms-2 rounded border border-vx-border bg-vx-base">{AUDIO_STEMS.map(name=><option key={name} value={name}>{tOr(t, `app.editor.stem.${name}`, name)}</option>)}</select></label>}
       <button type="button" data-testid="library-download" onClick={download} disabled={busy}
-        className="mx-4 mb-3 inline-block text-xs font-semibold text-vx-accent hover:underline disabled:opacity-60">
+        className={className}>
         {busy ? t("app.library.download.preparing") : t("label.Download")}
       </button>
       {error && <p role="alert" data-testid="library-download-error" className="px-4 pb-3 text-xs text-vx-danger">{error}</p>}
