@@ -17,6 +17,7 @@ export const BLOCKER_COPY = {
   cinema_content_present: 'You have Cinema titles or uploads. Contact support@veyrnox.com to have them withdrawn first.',
   projects_present: 'You own projects. Delete them from the Projects page first.',
   publish_team_present: 'One of your Publish brands has other members. Remove them or contact support@veyrnox.com first.',
+  music_content_present: 'You have Music content, so this account cannot be deleted from here yet. Contact support@veyrnox.com.',
 };
 
 /** @returns {Promise<{state:'unavailable'}|{state:'blocked',blockers:string[],credits:number}|{state:'ready',token:string,credits:number,expiresAt:string}>} */

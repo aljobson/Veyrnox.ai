@@ -573,6 +573,7 @@ export default {
   "accountDeletion.youhaveCinemacontentRemoveitfirst": "У вас есть контент в Cinema. Сначала удалите его или обратитесь в поддержку.",
   "accountDeletion.youhaveanactiveplanCancelit": "У вас активный тариф. Сначала отмените его (подписки из App Store или Google Play отменяются в соответствующем магазине).",
   "accountDeletion.youhavesavedprojectsDeletethemon": "У вас есть сохранённые проекты. Сначала удалите их на сайте.",
+  "accountDeletion.youhaveMusiccontentContactsupport": "У вас есть материалы в Music, поэтому этот аккаунт пока нельзя удалить отсюда. Напишите на support@veyrnox.com.",
   "accountDeletion.youraccountisfrozenContactsupportto": "Ваш аккаунт заморожен. Сначала обратитесь в поддержку для решения проблемы.",
   "accountDeletion.youraccountisonholdContactsupport": "Ваш аккаунт приостановлен. Сначала обратитесь в поддержку для решения проблемы.",
   "accounts.disconnect": "Отключить {name}",
