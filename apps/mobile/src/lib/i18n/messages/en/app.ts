@@ -486,4 +486,5 @@ export default {
     'app.music.video.pending.open': 'Open the video',
     'app.music.video.pending.notBought': 'That press was not bought.',
     'app.music.video.clip.deleteFailed': 'The file was not deleted. Try again.',
+    'app.music.video.library.open': 'Open shots and receipt',
 } as const;

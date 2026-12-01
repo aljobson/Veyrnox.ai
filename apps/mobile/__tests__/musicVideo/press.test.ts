@@ -125,6 +125,21 @@ test.each([['inner text', 'nonsense'], ['no key', '{"quoteId":"Q","at":1}'], ['a
     expect(disk.getItem(slot)).toBe(raw);
     expect(request).not.toHaveBeenCalled();
 });
+test('a damaged entry of a press that is known to be bought locks nobody out, and is dropped by the next write', async () => {
+    const [press, outcome] = videoPressSlots(as());
+    disk.setItem(press, JSON.stringify({ [ID(6)]: 'nonsense' }));
+    disk.setItem(outcome, JSON.stringify({ [ID(6)]: JSON.stringify({ quoteId: ID(6), requestId: ID(3), at: Date.now() }) }));
+    expect(store.unreadable()).toBe(false);
+    request.mockResolvedValue(accepted);
+    expect((await go()).kind).toBe('accepted');
+    expect(disk.getItem(press)).toBe('{}');
+});
+test('a refusal of the same quote is no proof that a damaged entry was settled: it may have been pressed again', () => {
+    const [press, outcome] = videoPressSlots(as());
+    disk.setItem(press, JSON.stringify({ [ID(6)]: 'nonsense' }));
+    disk.setItem(outcome, JSON.stringify({ [ID(6)]: JSON.stringify({ quoteId: ID(6), requestId: null, at: Date.now() }) }));
+    expect(store.unreadable()).toBe(true);
+});
 test('what was bought is kept longest when outcomes are dropped', async () => {
     const p = (i: number) => ({ quoteId: `${10000000 + i}-1111-4111-8111-111111111111`, expires: null, key: `mvp-keep-${i}-0000`, at: Date.now(), state: 'sending' });
     store.settle(p(0), ID(3));

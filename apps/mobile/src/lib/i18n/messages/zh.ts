@@ -708,6 +708,7 @@ const zh = {
     'app.music.video.pending.open': '打开视频',
     'app.music.video.pending.notBought': '该请求未购买。',
     'app.music.video.clip.deleteFailed': '文件未删除。请重试。',
+    'app.music.video.library.open': '打开镜头和收据',
 } as const;
 
 export default zh;

@@ -23,6 +23,7 @@ const isPress = (id: string, text: unknown): boolean => {
         return p.quoteId === id && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) && typeof p.key === 'string' && /^[A-Za-z0-9._-]{8,128}$/.test(p.key) && Number.isFinite(p.at);
     } catch { return false; }
 };
+const isBought = (outcome: string | undefined): boolean => { try { return Boolean(JSON.parse(outcome ?? 'null')?.requestId); } catch { return false; } };
 // A keychain item is meant for about 2 KB. A press is never dropped to make room; the oldest outcomes are.
 const MOST_OUTCOMES = 8;
 export const videoPressSlots = (owner: string): readonly [string, string] => [`veyrnox.musicVideo.press.v1.${owner}`, `veyrnox.musicVideo.outcome.v1.${owner}`];
@@ -39,7 +40,15 @@ export function createVideoPressStorage(owner: string, secrets: SecretStore = ke
         if (!raw) return {};
         try {
             const value: unknown = JSON.parse(raw);
-            if (value && typeof value === 'object' && !Array.isArray(value) && (slot !== pressSlot || Object.entries(value).every(([id, text]) => isPress(id, text)))) return value as Record<string, string>;
+            if (value && typeof value === 'object' && !Array.isArray(value)) {
+                const entries = value as Record<string, string>;
+                if (slot !== pressSlot) return entries;
+                const damaged = Object.keys(entries).filter(id => !isPress(id, entries[id]));
+                if (!damaged.length) return entries;
+                // Known to be bought: it is settled, whatever is left of it. A refusal proves nothing, the quote may have been pressed again.
+                const outcomes = read(outcomeSlot);
+                if (damaged.every(id => isBought(outcomes[id]))) return Object.fromEntries(Object.entries(entries).filter(([id]) => !damaged.includes(id)));
+            }
         } catch { /* unreadable, below */ }
         // Presses that cannot be read must not be written over. Outcomes can: they only save a look-up.
         if (slot === pressSlot) throw new Error('press_slot_unreadable');
@@ -61,8 +70,7 @@ export function createVideoPressStorage(owner: string, secrets: SecretStore = ke
             const { [id]: _old, ...others } = read(slot);
             const entries = Object.entries(others);
             // What was not bought goes first: forgetting what was bought could offer it again.
-            const isBought = ([, text]: [string, string]) => { try { return Boolean(JSON.parse(text)?.requestId); } catch { return false; } };
-            const kept = slot === outcomeSlot ? [...entries.filter(e => !isBought(e)), ...entries.filter(isBought)].slice(-(MOST_OUTCOMES - 1)) : entries;
+            const kept = slot === outcomeSlot ? [...entries.filter(([, text]) => !isBought(text)), ...entries.filter(([, text]) => isBought(text))].slice(-(MOST_OUTCOMES - 1)) : entries;
             save(slot, Object.fromEntries([...kept, [id, value]]));
         },
         removeItem(name) {

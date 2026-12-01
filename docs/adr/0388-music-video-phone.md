@@ -18,14 +18,14 @@ The phone gets the list, the form and the page of music video, and its Library s
 
 **Library and Home.** `GET /jobs` `music_video` is collapsed by the website's own function over every loaded page. A card that only a shot stands for (its join is on an older page, or was deleted) claims no state or file of the video. A card has the song's title, is a video for the filter, is Running while shots are made, and offers no delete and never shows the join's refund as the video's. Home opens the page, and neither its first-creation check nor its celebration counts a shot.
 
-**The job page.** A notification carries only a job id, and `GET /jobs/:id` does not say that a job joins a video. For `editor-server-render` the page looks the job up in `GET /music/videos` (25 pages; 12 seconds for a failed job, 1.5 for a finished one, whose file is then shown) and opens the video. If it cannot be read it says that it could not check what was refunded. Until the job record is read a failed job now says "Failed": it used to say "Your credits were refunded" by default, for every kind of job.
+**The job page.** A notification carries only a job id, and `GET /jobs/:id` does not say that a job joins a video. For `editor-server-render` the page looks the job up in `GET /music/videos` (25 pages, 12 seconds). A finished file is shown at once and the look-up adds the way to the shots and receipt. A failed job waits for it and opens the video. If it cannot be read it says that it could not check what was refunded. Until the job record is read a failed job now says "Failed": it used to say "Your credits were refunded" by default, for every kind of job.
 
 ## Known limits
 
 - A music video past the 500th of an account is not found by the look-up, so its job page says that it could not check.
-- The look-up reads the list for every ordinary editor export that is opened by a notification or link. An account with no music videos answers on the first page. On a slow connection a finished music video opens as a plain file.
+- The look-up reads the list for every ordinary editor export that is opened by a notification or link. An account with no music videos answers on the first page.
 - Consent wording does not name the text screening provider. That is the owner's item of ADR-0381 and blocks switching on.
 - Pickers (Editor, Publish, Create, chat) still offer single clips, as on the website.
 - A clip left on screen for over 15 minutes needs the screen reopened to play; save and share ask for a new link.
-- If the press record on a phone is damaged, that phone can buy no music video until it is repaired; the website still can.
+- If the press record on a phone is damaged, whole or in one entry not known to be bought, that phone can buy no music video until it is repaired; the website still can.
 - No waveform, and the part is chosen with sliders.

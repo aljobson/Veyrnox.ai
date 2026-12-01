@@ -708,6 +708,7 @@ const pt = {
     'app.music.video.pending.open': 'Abrir o vídeo',
     'app.music.video.pending.notBought': 'Esse pedido não foi comprado.',
     'app.music.video.clip.deleteFailed': 'O arquivo não foi excluído. Tente de novo.',
+    'app.music.video.library.open': 'Abrir tomadas e recibo',
 } as const;
 
 export default pt;

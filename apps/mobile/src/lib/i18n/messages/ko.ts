@@ -708,6 +708,7 @@ const ko = {
     'app.music.video.pending.open': '영상 열기',
     'app.music.video.pending.notBought': '그 요청은 구매되지 않았습니다.',
     'app.music.video.clip.deleteFailed': '파일이 삭제되지 않았습니다. 다시 시도해 주세요.',
+    'app.music.video.library.open': '샷과 영수증 열기',
 } as const;
 
 export default ko;

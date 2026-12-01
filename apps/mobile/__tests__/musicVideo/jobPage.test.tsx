@@ -109,21 +109,36 @@ describe('every way to the job page of a refunded join leads to the same screen'
         await flush();
         expect(claims()).not.toMatch(REFUND);
     });
-    test('a finished export shows its file soon, even when the list never answers', async () => {
-        jest.useFakeTimers();
+    const openDone = async (list: () => Promise<unknown>) => {
         jest.mocked(waitForJob).mockImplementation(async (_media, _id, onState) => { onState('succeeded'); return 'succeeded'; });
         mockRequest.mockImplementation(async (path: string) => {
-            if (path.startsWith('/api/v1/music/videos')) return new Promise(() => undefined);
+            if (path.startsWith('/api/v1/music/videos')) return list();
             if (path === `/api/v1/jobs/${mockJob}`) return { state: 'succeeded', model_id: 'editor-server-render', credits: 27 };
             if (path.endsWith('/asset')) return { url: 'https://file', mime_type: 'video/mp4' };
             throw new ApiError(404, 'not_found');
         });
         await act(async () => root.render(<JobScreen />)); await flush();
-        const shown = () => root.container.queryAll(node => node.props.testID === 'job-output').length;
-        expect(shown()).toBe(0);
-        await act(async () => { jest.advanceTimersByTime(1600); }); await flush();
-        expect(shown()).toBeGreaterThan(0);
+    };
+    const shown = () => root.container.queryAll(node => node.props.testID === 'job-output').length > 0;
+    const way = () => root.container.queryAll(node => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === t('app.music.video.library.open'));
+    test('a finished export shows its file at once, even when the list never answers', async () => {
+        await openDone(() => new Promise(() => undefined));
+        expect(shown()).toBe(true);
         expect(mockReplace).not.toHaveBeenCalled();
+    });
+    test('a finished export that the list does not know has no way to a video', async () => {
+        await openDone(async () => ({ videos: [], next_before: null }));
+        expect([shown(), way().length]).toEqual([true, 0]);
+    });
+    test('a finished music video shows its file at once and then the way to its shots and receipt, without leaving the page', async () => {
+        let found: (v: unknown) => void = () => undefined;
+        await openDone(() => new Promise(resolve => { found = resolve; }));
+        expect([shown(), way().length]).toEqual([true, 0]);
+        await act(async () => found({ videos: [joinRefunded()], next_before: null })); await flush();
+        expect([shown(), way().length]).toEqual([true, 1]);
+        expect(mockReplace).not.toHaveBeenCalled();
+        await act(async () => way()[0].props.onClick({ nativeEvent: {} }));
+        expect(mockPush).toHaveBeenCalledWith({ pathname: '/music/videos/[id]', params: { id: ID(9) } });
     });
     test('an ordinary export that failed keeps its own words', async () => {
         await open(async () => ({ videos: [], next_before: null }));

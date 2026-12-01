@@ -708,6 +708,7 @@ const hi = {
     'app.music.video.pending.open': 'वीडियो खोलें',
     'app.music.video.pending.notBought': 'वह अनुरोध नहीं खरीदा गया।',
     'app.music.video.clip.deleteFailed': 'फ़ाइल नहीं हटी। फिर कोशिश करें।',
+    'app.music.video.library.open': 'शॉट और रसीद खोलें',
 } as const;
 
 export default hi;

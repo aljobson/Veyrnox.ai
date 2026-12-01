@@ -708,6 +708,7 @@ const de = {
     'app.music.video.pending.open': 'Video öffnen',
     'app.music.video.pending.notBought': 'Dieser Klick wurde nicht gekauft.',
     'app.music.video.clip.deleteFailed': 'Die Datei wurde nicht gelöscht. Versuche es erneut.',
+    'app.music.video.library.open': 'Shots und Beleg öffnen',
 } as const;
 
 export default de;

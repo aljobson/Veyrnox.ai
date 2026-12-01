@@ -708,6 +708,7 @@ const ru = {
     'app.music.video.pending.open': 'Открыть видео',
     'app.music.video.pending.notBought': 'Этот запрос не оплачен.',
     'app.music.video.clip.deleteFailed': 'Файл не удалён. Попробуйте снова.',
+    'app.music.video.library.open': 'Открыть кадры и чек',
 } as const;
 
 export default ru;

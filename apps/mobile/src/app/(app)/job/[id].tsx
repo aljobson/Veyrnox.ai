@@ -55,9 +55,6 @@ const LABEL: Record<JobState, string> = {
     failed: 'job.failed',
 };
 
-// A finished file is true whatever the look-up says, so an ordinary export never waits long for it.
-const READY_FILE_WAIT_MS = 1500;
-
 export default function JobScreen() {
     const styles = useThemedStyles(sheets);
     const reduced = useReducedMotion();
@@ -73,6 +70,8 @@ export default function JobScreen() {
     const [joinUnsure, setJoinUnsure] = useState(false);
     // The look-up may end behind another screen, which must not be replaced: the video opens when this one is in front.
     const joinedVideo = useRef<string | null>(null);
+    // The music video that a finished file is the join of: its shots and receipt are one tap away.
+    const [videoOf, setVideoOf] = useState<string | null>(null);
     const inFront = useRef(true);
     const openJoinedVideo = useCallback(() => {
         if (!inFront.current || !joinedVideo.current) return;
@@ -132,6 +131,7 @@ export default function JobScreen() {
     useEffect(() => {
         setError(false); setPollEnded(false); setJoinUnsure(false);
         joinedVideo.current = null;
+        setVideoOf(null);
         setFailedJob(null);
         setHeld(false); setAsset(null); setStems([]); setExpiresAt(null); setLookup('pending');
         setResultReady(false);
@@ -172,13 +172,17 @@ export default function JobScreen() {
                 // The model lets a failed job offer "Try again" on the same model.
                 const job = await media.getJob(id).catch(() => null);
                 if (controller.signal.aborted) return;
-                if (job?.model_id === JOIN_MODEL_ID) {
-                    const owner = getCacheUser();
-                    const found = owner ? await findJoinedVideo(videoGateway(api, owner), id, final === 'succeeded' ? READY_FILE_WAIT_MS : undefined) : { kind: 'unknown' as const };
+                const owner = getCacheUser();
+                const lookUp = () => owner ? findJoinedVideo(videoGateway(api, owner), id) : Promise.resolve({ kind: 'unknown' as const });
+                // A finished file is true whatever the look-up says, so it never waits for it. Only a refund has to.
+                if (job?.model_id === JOIN_MODEL_ID && final === 'succeeded') {
+                    void lookUp().then(found => { if (!controller.signal.aborted && found.kind === 'video') setVideoOf(found.id); });
+                } else if (job?.model_id === JOIN_MODEL_ID) {
+                    const found = await lookUp();
                     if (controller.signal.aborted) return;
                     if (found.kind === 'video') { joinedVideo.current = found.id; openJoinedVideo(); return; }
                     // The job record alone would say that everything was refunded, so nothing of a refund is said.
-                    if (found.kind === 'unknown' && final === 'failed') { setJoinUnsure(true); return; }
+                    if (found.kind === 'unknown') { setJoinUnsure(true); return; }
                 }
                 if (job) {
                     setModelId(job.model_id);
@@ -415,6 +419,7 @@ export default function JobScreen() {
                             {retentionFooter}
                         </>
                     ) : null}
+                    {videoOf ? <Button variant="secondary" label={t('app.music.video.library.open')} onPress={() => router.push({ pathname: '/music/videos/[id]', params: { id: videoOf } })} /> : null}
                     {next.edit || next.publish || next.makeAnother || next.reuse ? (
                         <View style={styles.nextBlock}>
                             <Text variant="title3" tone="primary" style={styles.nextTitle} accessibilityRole="header">{t('job.next.title')}</Text>

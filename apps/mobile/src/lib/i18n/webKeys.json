@@ -704,5 +704,6 @@
   "app.music.video.pending.bought",
   "app.music.video.pending.open",
   "app.music.video.pending.notBought",
-  "app.music.video.clip.deleteFailed"
+  "app.music.video.clip.deleteFailed",
+  "app.music.video.library.open"
 ]

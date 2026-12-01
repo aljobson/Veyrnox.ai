@@ -708,6 +708,7 @@ const ja = {
     'app.music.video.pending.open': '動画を開く',
     'app.music.video.pending.notBought': 'その操作では購入されていません。',
     'app.music.video.clip.deleteFailed': 'ファイルは削除されませんでした。もう一度お試しください。',
+    'app.music.video.library.open': 'ショットと明細を開く',
 } as const;
 
 export default ja;

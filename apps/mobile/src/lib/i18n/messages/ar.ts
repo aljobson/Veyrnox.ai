@@ -708,6 +708,7 @@ const ar = {
     'app.music.video.pending.open': 'فتح الفيديو',
     'app.music.video.pending.notBought': 'لم يتم شراء هذا الطلب.',
     'app.music.video.clip.deleteFailed': 'لم يُحذف الملف. حاول مرة أخرى.',
+    'app.music.video.library.open': 'فتح اللقطات والإيصال',
 } as const;
 
 export default ar;
