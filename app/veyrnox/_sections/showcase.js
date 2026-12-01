@@ -17,6 +17,7 @@ import {
 } from '../_lib/tokens';
 import { rich } from '../../../lib/i18n/rich';
 import { getT } from '../../../lib/i18n/server';
+import { priceCopyKey } from '../../../lib/i18n/serverPriceWording.js';
 import { localizedHref } from '../../../lib/i18n/locales.mjs';
 
 /* ─── Preset wall: the real presets ─── */
@@ -99,7 +100,7 @@ export async function ModelShelf({ catalog }) {
     <section data-vey-perch id="models" className="px-4 sm:px-6 pt-20 sm:pt-24 max-w-[1300px] mx-auto">
       <h2 className="vx-display text-[40px] sm:text-[56px]">{t('home.models.title')}</h2>
       <p className="mt-4 text-lg text-vx-fg-body max-w-[48ch] leading-[1.5]">
-        {t('home.models.lead', { total })}
+        {t(priceCopyKey('home.models.lead'), { total })}
       </p>
       <div id="shelf" className="mt-12 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-12 gap-y-12">
         {groups.map((g) => {

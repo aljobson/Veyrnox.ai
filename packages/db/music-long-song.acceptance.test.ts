@@ -30,8 +30,10 @@ describe('music long-song pricing and ceiling (0563, 0567)', { skip: !DATABASE_U
     // after the current schema. Suspend only the current 0620 quote normalizer
     // inside this rolled-back fixture so the historical contract stays coherent.
     await client.query('ALTER TABLE public.music_generation_quotes DISABLE TRIGGER music_quote_aaa_single_generation');
+    // 0651 serves this offer from Crun. The historical 0563/0567 block pricing is fal's, so start there.
     const updated = await client.query(`UPDATE public.model_catalog
-      SET active=true, gated_flag=false, credits_5s=12
+      SET active=true, gated_flag=false, credits_5s=12,
+          provider='fal', provider_endpoint='fal-ai/ace-step-1.5', provider_cost_per_unit=0.036
       WHERE id='ace-step-1.5' RETURNING provider, provider_endpoint, modality`);
     assert.equal(updated.rowCount, 1);
     assert.deepEqual(updated.rows[0], {

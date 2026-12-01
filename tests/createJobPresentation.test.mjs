@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
+import * as promptBox from '../app/veyrnox/_lib/promptBox.js';
 import { sourceDurationLimit } from '../app/veyrnox/_lib/modelPricing.js';
 import { MODELS } from '../app/veyrnox/_lib/tokens.js';
 import { fallbackCapabilitiesFor } from '../lib/fallbackModelCapabilities.js';
@@ -21,7 +22,7 @@ const image = { id: 'nano-banana', name: 'Nano Banana', kind: 'image', credits: 
 const audio = { id: 'ace-step', name: 'ACE-Step', kind: 'audio', credits: 1 };
 const slow = { id: 'slow-video', name: 'Slow Video', kind: 'video', credits: 9 };
 
-function harness(initialJobs, selected = audio) {
+function harness(initialJobs, selected = audio, overrides = {}) {
   let jobs = initialJobs, cleared = 0, submitted = 0, cursor = 0;
   const models = [image, audio, slow];
   if (!models.some(model => model.id === selected.id)) models.push(selected);
@@ -63,6 +64,7 @@ function harness(initialJobs, selected = audio) {
     '../../_lib/gateway': { gatewayFetch: async () => { submitted++; return {}; }, GatewayError: class extends Error {} },
     '../../_lib/createErrors': { ERROR_COPY: {}, failedJobCopy: () => 'Failed' },
   };
+  Object.assign(stubs, overrides);
   const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
   const output = { exports: {} };
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -138,6 +140,15 @@ test('New generation remains a non-billable reset if the job finishes before the
   assert.equal(page.cleared(), 1);
   assert.equal(page.submitted(), 0);
   assert.doesNotMatch(text(button(page.render())), /New generation/);
+});
+
+test('the untouched box offers the sample under the picture only while first run is on', () => {
+  const box = firstRun => find(harness([], image, {
+    '../../_lib/promptBox': promptBox,
+    '../../_lib/useReceiptLayout': { useReceiptLayout: () => firstRun },
+  }).render(), node => node.type === 'textarea').props.value;
+  assert.equal(box(false), promptBox.STARTER_PROMPT);
+  assert.equal(box(true), t('app.create.firstGoal.example.image'));
 });
 
 test('every accepted job snapshots submitted presentation before any upload or request', () => {
