@@ -52,15 +52,19 @@ export function AdvancedMediaBin({ tl, blobs, loaded, disabled, selectedClip, ap
   const { t, locale } = useI18n();
     const {organization}=useEditorCompletionFlags();
     const [folder,setFolder]=useState('*'),[search, setSearch] = useState(''), [kind, setKind] = useState('all'),[view,setView]=useState('all'),[preferences,setPreferences]=useState(emptyMediaPreferences), [library, setLibrary] = useState(null), [source, setSource] = useState(null), [sourceUrl, setSourceUrl] = useState(null), [from, setFrom] = useState(0), [to, setTo] = useState(3), [busy, setBusy] = useState(false);
-    const alive=useRef(true);
-    useEffect(()=>{alive.current=true;let actor=getStoredUserId() || 'guest';queueMicrotask(()=>{if(alive.current)setPreferences(readMediaPreferences(window.localStorage,actor));});const unsubscribe=onSessionChange(session=>{const next=session?.user?.id || 'guest';if(next===actor)return;actor=next;setLibrary(null);setSource(null);setSourceUrl(null);setBusy(false);setPreferences(readMediaPreferences(window.localStorage,actor));});return()=>{alive.current=false;unsubscribe();};},[]);
+    const alive=useRef(true),cached=useRef(null);
+    useEffect(()=>{alive.current=true;let actor=getStoredUserId() || 'guest';queueMicrotask(()=>{if(alive.current)setPreferences(readMediaPreferences(window.localStorage,actor));});const unsubscribe=onSessionChange(session=>{const next=session?.user?.id || 'guest';if(next===actor)return;actor=next;cached.current=null;setLibrary(null);setSource(null);setSourceUrl(null);setBusy(false);setPreferences(readMediaPreferences(window.localStorage,actor));});return()=>{alive.current=false;unsubscribe();};},[]);
     const selected = tl.media[source], matched = matchingMedia(tl,{search,kind,folder}), entries = view==='favorites'?matched.filter(item=>preferences.favorites.includes(item.id)):view==='recent'?[...matched].sort((a,b)=>preferences.recent.indexOf(a.id)-preferences.recent.indexOf(b.id)).filter(item=>preferences.recent.includes(item.id)):matched;
     const changePreferences=operation=>setPreferences(value=>writeMediaPreferences(window.localStorage,getStoredUserId() || 'guest',operation(value)));
     const recordMediaUse=(id,operation)=>{changePreferences(value=>noteRecentMedia(value,id));operation(id);};
     useEffect(() => () => { if (sourceUrl) URL.revokeObjectURL(sourceUrl); }, [sourceUrl]);
     async function openLibrary(cursor=null) {
         const account=getStoredUserId() || 'guest';setBusy(true);
-        try {const page=await listEditorLibrary(gatewayFetch,{actor:account,cursor});if(alive.current && account===(getStoredUserId() || 'guest'))setLibrary(previous=>({...page,items:cursor?[...(previous?.items || []),...page.items.filter(item=>!previous?.items.some(old=>old.mediaId===item.mediaId))]:page.items}));}
+        // The list takes a request per item, so show the last one at once and refresh it behind.
+        if(!cursor && cached.current?.account===account)setLibrary(cached.current.page);
+        try {const page=await listEditorLibrary(gatewayFetch,{actor:account,cursor}),base=cursor?cached.current?.page:null;
+            const next=base?{...page,items:[...base.items,...page.items.filter(item=>!base.items.some(old=>old.mediaId===item.mediaId))]}:page;
+            if(alive.current && account===(getStoredUserId() || 'guest')){cached.current={account,page:next};setLibrary(next);}}
         catch(e){if(alive.current && account===(getStoredUserId() || 'guest'))onError(e.status===401?t("app.editor.media.signIn"):e.status===429?t("app.editor.media.busy"):t("app.editor.media.loadFailed"));}
         finally{if(alive.current && account===(getStoredUserId() || 'guest'))setBusy(false);}
     }

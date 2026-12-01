@@ -15,6 +15,7 @@ import { OriginalAudioPanel } from './OriginalAudioPanel';
 import { restoreOriginalAudio } from '../../_lib/editorOriginalAudio.mjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { selectionMembers, linkedSelection, copySelection, pasteSelection, groupSelection, deleteSelection, moveSelection, reorderSequenceTrack, pasteFrame } from '../../_lib/editorSelection.mjs';
+import { newAudioOverlap, rippleReachedOtherTracks } from '../../_lib/editorEditNotices.mjs';
 import { restoreTimelineMedia } from '../../_lib/editorRestoreMedia.mjs';
 import { mediaToRelink } from '../../_lib/editorProject.mjs';
 import { loadProjectAssetBlob } from '../../_lib/editorProjectAssets.mjs';
@@ -135,8 +136,8 @@ export function MultitrackWorkspace({ onCredits }) {
         if (abort.current) return null;
         const next = operation(ref.current.now); if (next?.error) { setNotice(next.error); return null; }
         const bad = validateSequence(next); if (bad) { setNotice(bad); return null; }
-        pause(); setNotice(''); setResult(null); replace(commitHistory(ref.current, next)); return next;
-    }, [pause, replace]);
+        pause(); setNotice(newAudioOverlap(ref.current.now, next) ? t('app.editor.workspace.audioOverlap') : ''); setResult(null); replace(commitHistory(ref.current, next)); return next;
+    }, [pause, replace, t]);
     const load = useCallback(next => { sourceGeneration.current++;privateSession.current=Object.values(next.media).some(m=>m.assetSource || m.id.startsWith('j-') || librarySourceFromId(m.id));restoreOriginalAudio(next,blobs.current);setLoaded([...blobs.current.keys()]); abort.current?.abort();proxyGeneration.current++;setProxies(new Map());setPreviewStatus({sources:[]}); pause(); preview.current?.dispose(); preview.current = null; replace(createHistory(upgradeSequence(next))); setSelected(null); setSelection([]); setClipboard(null); setFrame(0); setResult(null); }, [pause, replace]);
     useEffect(()=>{
         let actor=getStoredUserId() || 'guest';const scope=editorDraftScope(window.location.href);
@@ -240,7 +241,7 @@ export function MultitrackWorkspace({ onCredits }) {
         }).then(result=>{
             if(!result)return undefined;const {blob}=result;
             if(!current || actor!==(getStoredUserId() || 'guest'))return;
-            return ingest(blob,handoff.name || t('app.library.kind.audio'),libraryMediaId(handoff.jobId)).then(()=>{
+            return ingest(blob,handoff.name || t(`app.library.kind.${result.kind}`),libraryMediaId(handoff.jobId)).then(()=>{
                 if(!current)return;const url=new URL(window.location.href);url.searchParams.delete('job');url.searchParams.delete('name');
                 window.history.replaceState(window.history.state,'',`${url.pathname}${url.search}${url.hash}`);
             });
@@ -276,7 +277,13 @@ export function MultitrackWorkspace({ onCredits }) {
     }
     const members = selectionMembers(tl, selection), selectionLocked = members.some(c => trackFor(tl, c)?.locked);
     const duplicate = () => { if (members.length) insertCopies(copySelection(tl, selection), sequenceEnd(tl)); };
-    const remove = () => { if (apply(sequence => deleteSelection(sequence, selection, ripple==='none'?false:ripple==='all'?'all':true))) { setSelected(null); setSelection([]); } };
+    const remove = () => {
+        const before = ref.current.now, next = apply(sequence => deleteSelection(sequence, selection, ripple==='none'?false:ripple==='all'?'all':true));
+        if (!next) return;
+        setSelected(null); setSelection([]);
+        // Ripple on every track cuts the same stretch out of the other tracks: say so, since Undo is the way back.
+        if (ripple==='all' && rippleReachedOtherTracks(before, next, selectionMembers(before, selection).map(c => c.id))) setNotice(t('app.editor.workspace.rippleReached'));
+    };
     const paste = () => insertCopies(clipboard, pasteFrame(frame, total));
     const fitTimeline=()=>setPpf(fitTimelineZoom(total,timelineViewport));
     const openTransition = value => { selectClip(value); setPanel('Transitions'); setMobileStage('media'); };
