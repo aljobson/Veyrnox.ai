@@ -324,7 +324,8 @@ told apart from a lost one. A lost one can be looked up by key in the list or se
 quote can be pressed meanwhile. Repeating never makes a new key: if the saved press is gone it was settled elsewhere, so it
 is only looked up. After an unknown outcome only a refusal that ends the quote (expired, used, gone) is believed, and only
 once the list was read and does not have the key; every other answer leaves it unknown, and no wording beside it says that
-nothing was charged. Nothing is sent, and no answer is believed, as another account. The refusals the browser knows are
+nothing was charged. A bought press whose outcome the browser would not save keeps its key for the next page. While a
+press is unresolved no new price can be asked for. Nothing is sent, and no answer is believed, as another account. The refusals the browser knows are
 tested against what the API handler really answers. Clearing the browser's site data while an outcome is
 unknown loses the key; the video, if it was bought, is in the list and in Library.
 

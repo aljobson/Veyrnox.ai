@@ -5,7 +5,7 @@ import { buildStoryboard, LOOKS, lyricLines, partBounds, pickLines, refitStorybo
 import { createPressStore, findPress, gatewayFor, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
 import { filterRows } from '../app/veyrnox/_lib/libraryFilter.js';
 import { errorKey, needsNewQuote, saysNothingOfPress } from '../app/veyrnox/_lib/music/video/errors.mjs';
-import { describeVideo, pollDelay } from '../app/veyrnox/_lib/music/video/view.mjs';
+import { describeVideo, pollDelay, refreshOlder } from '../app/veyrnox/_lib/music/video/view.mjs';
 import { collapseMusicVideos } from '../app/veyrnox/_lib/musicVideoGroup.mjs';
 import { parseMusicVideoQuote, parseMusicVideoRedo } from '../lib/musicVideoInput.js';
 import { translator } from '../lib/i18n/translate.mjs';
@@ -319,4 +319,44 @@ test('a bought form is known by its exact content, and an edit makes it a new on
     d.saveRedoDraft('a', ID(9), { chosen: [2, 1], texts: {}, look: '', pressed: ID(2) });
     assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1, 2], texts: {}, look: '' }), ID(2)); assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1], texts: {}, look: '' }), null);
   } finally { delete globalThis.window; }
+});
+
+test('a bought press keeps its key until its outcome is saved, so a reload still finds the video', async () => {
+  const box = memory(); let full = false;
+  const storage = { get length() { return box.length; }, key: box.key, getItem: box.getItem, removeItem: box.removeItem, setItem: (k, v) => { if (full && k.includes('outcome')) throw new Error('quota'); box.setItem(k, v); } };
+  const q = { quote_id: ID(7) }; const s = store(storage, 'full');
+  const g = gate(() => { full = true; return accepted; });
+  assert.equal((await pressVideo({ quote: q, store: s, gateway: g })).kind, 'accepted');
+  const key = g.calls[0].body.idempotency_key;
+  assert.deepEqual(s.all(), [], 'this page knows it was bought');
+  assert.equal(store(storage, 'full').bought(ID(7)), ID(3));
+  assert.deepEqual(await pressVideo({ quote: q, store: s, gateway: gate() }), { kind: 'accepted', requestId: ID(3), quoteId: ID(7) });
+  // Another page: its own copy of the module.
+  const other = await import('../app/veyrnox/_lib/music/video/press.mjs?another-page');
+  const s2 = other.createPressStore(storage, 'full', () => 1_000_000);
+  assert.equal(s2.get(ID(7)).key, key); assert.equal(s2.bought(ID(7)), null);
+  full = false;
+  const found = await other.resolvePress({ press: s2.get(ID(7)), store: s2, gateway: gate({ videos: [{ id: ID(3), idempotency_key: key, created_at: '2026-11-30T00:00:00Z' }], next_before: null }) });
+  assert.equal(found.kind, 'accepted'); assert.equal(s2.bought(ID(7)), ID(3)); assert.deepEqual(s2.all(), []);
+});
+test('a refresh reads every older video that is still live, and keeps the rows it cannot read', async () => {
+  const join = { state: 'queued', refunded: false };
+  const live = (n) => ({ id: ID(n), status: 'debited', shots: [], join });
+  const reads = [];
+  const rows = await refreshOlder([live(1), live(2), { ...live(3), status: 'stored', join: { state: 'succeeded', refunded: false } }, live(4)], [live(1)],
+    async (id) => { reads.push(id); if (id === ID(4)) throw new Error('offline'); return { status: 'stored' }; });
+  assert.deepEqual(reads, [ID(2), ID(4)]);
+  assert.deepEqual(rows.map((r) => [r.id, r.status]), [[ID(2), 'stored'], [ID(3), 'stored'], [ID(4), 'debited']]);
+});
+test('nothing asks for a price or speaks of charges while a press is unresolved; the end and a lone shot are told rightly', () => {
+  const read = (name) => readFileSync(new URL(`../app/veyrnox/_components/music/video/${name}`, import.meta.url), 'utf8');
+  const receipt = read('VideoReceipt.jsx');
+  assert.equal(receipt.match(/onClick=\{onQuote\}/g).length, 3); assert.equal(receipt.match(/disabled=\{(!canQuote \|\| )?noQuote\}/g).length, 3);
+  assert.match(receipt, /const noQuote = quoting \|\| held \|\| press\.busy/);
+  assert.match(receipt, /held && quoteError && !saysNothingOfPress\(quoteError\) \? null/);
+  for (const file of ['VideoNew.jsx', 'VideoRedo.jsx']) { assert.match(read(file), /if \(press\.held\) return;/); assert.match(read(file), /=== body && !press\.held \?/); }
+  assert.match(read('VideoDetail.jsx'), /role="status" className="sr-only">\{open \? '' : t\(`app\.music\.video\.phase/);
+  assert.match(read('VideoLibraryFacts.jsx'), /const done = part === 'join' && state === 'succeeded'/);
+  assert.match(readFileSync(new URL('../app/veyrnox/_components/LibraryJobCard.js', import.meta.url), 'utf8'), /part=\{row\.music_video\.part\}/);
+  assert.doesNotMatch(read('VideosHome.jsx'), /slice\(0, PAGE\)/);
 });

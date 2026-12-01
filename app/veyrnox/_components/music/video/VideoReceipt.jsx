@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
-import { needsNewQuote } from '../../../_lib/music/video/errors.mjs';
+import { needsNewQuote, saysNothingOfPress } from '../../../_lib/music/video/errors.mjs';
 import { CARD, Money, PRIMARY, SECONDARY, VideoError, useVideoText } from './VideoParts';
 
 /** The server's own lines and total, then the one press. It computes no amount. */
@@ -10,8 +10,9 @@ export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPre
   const { t, credits, number } = useVideoText();
   // The server decides when a price has expired: this browser's clock may be wrong.
   const stale = !press.busy && needsNewQuote(press.error);
-  // While another press is unconfirmed or on its way, buying again could buy the same video twice, and nothing is said of charges.
-  const held = press.pending.length + press.sending.length > 0 && !(press.busy && !press.acting.press);
+  const { held } = press;
+  const noQuote = quoting || held || press.busy;
+  const heldWhy = held ? <p className="mt-4 text-sm text-vx-fg-body">{t(`app.music.video.pending.${press.pending.length ? 'title' : 'sending'}`)}</p> : null;
   const poor = !stale && !held && !press.busy && (!quote?.affordable || press.error?.code === 'insufficient_balance');
   const shown = held ? null : press.error?.code === 'not_found' ? { code: 'quote_expired' } : press.error;
   const titleRef = useRef(null);
@@ -30,8 +31,9 @@ export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPre
     return (
       <div>
         <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.receipt.before')}</p>
-        <VideoError error={quoteError ?? shown} className="mt-4" />
-        <button type="button" data-testid="video-quote" disabled={!canQuote || quoting} aria-busy={quoting} onClick={onQuote} className={`${PRIMARY} mt-4`}>
+        <VideoError error={held && quoteError && !saysNothingOfPress(quoteError) ? null : quoteError ?? shown} className="mt-4" />
+        {heldWhy}
+        <button type="button" data-testid="video-quote" disabled={!canQuote || noQuote} aria-busy={quoting} onClick={onQuote} className={`${PRIMARY} mt-4`}>
           {quoting ? t('app.music.video.receipt.quoting') : t('app.music.video.receipt.review')}
         </button>
         <p role="status" className="sr-only">{quoting ? t('app.music.video.receipt.quoting') : ''}</p>
@@ -59,11 +61,12 @@ export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPre
       </div>
       <p className="mt-4 text-sm leading-6 text-vx-fg-body">{t('app.music.video.receipt.rules')}</p>
       <VideoError error={poor && shown?.code === 'insufficient_balance' ? null : shown} className="mt-4" />
+      {heldWhy}
       <div className="mt-4 flex flex-wrap gap-3">
-        {stale ? <button type="button" onClick={onQuote} disabled={quoting} aria-busy={quoting} className={PRIMARY}>{quoting ? t('app.music.video.receipt.quoting') : t('app.music.video.receipt.again')}</button>
+        {stale ? <button type="button" onClick={onQuote} disabled={noQuote} aria-busy={quoting} className={PRIMARY}>{quoting ? t('app.music.video.receipt.quoting') : t('app.music.video.receipt.again')}</button>
           : poor ? <Link href="/app/credits" className={PRIMARY}>{t('app.music.video.receipt.buyCredits')}</Link>
             : <button type="button" data-testid="video-press" disabled={press.busy || held} aria-busy={press.busy} onClick={onPress} className={PRIMARY}>{press.busy ? t('app.music.video.receipt.sending') : pressLabel}</button>}
-        {poor ? <button type="button" onClick={onQuote} disabled={quoting} className={SECONDARY}>{t('app.music.video.receipt.again')}</button> : null}
+        {poor ? <button type="button" onClick={onQuote} disabled={noQuote} className={SECONDARY}>{t('app.music.video.receipt.again')}</button> : null}
       </div>
       {poor ? <p role="alert" className="mt-3 text-sm text-vx-danger">{t('app.music.video.err.insufficient_balance')}</p> : null}
     </div>

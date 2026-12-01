@@ -72,7 +72,10 @@ export function useVideoPress({ account, onAccepted }) {
   }, []);
 
   return {
-    ...saved, acting, busy: Boolean(acting), error, missing, notice,
+    ...saved, acting,
+    // Another press is unconfirmed or on its way: buying again could buy the same video twice, and nothing is said of charges.
+    held: saved.pending.length + saved.sending.length > 0 && !(acting && !acting.press),
+    busy: Boolean(acting), error, missing, notice,
     /** The video bought with this quote, when one was. */
     bought: store.bought,
     clearError: useCallback(() => setError(null), []),

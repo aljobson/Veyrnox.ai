@@ -134,7 +134,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           </button>
         </div>
       </div>
-      {row.music_video && <VideoLibraryFacts id={row.music_video.id} state={row.state} />}
+      {row.music_video && <VideoLibraryFacts id={row.music_video.id} part={row.music_video.part} state={row.state} />}
       {videoShapeLabel(row, t) && <div className="mx-4 mb-3"><VideoShapeBadge item={row} mismatch={shapeMismatch} /></div>}
       <ScheduleGeneration job={row} className="mx-4 mb-3" />
       {selectable && onSmartCut && row.mime_type?.startsWith('video/') && (

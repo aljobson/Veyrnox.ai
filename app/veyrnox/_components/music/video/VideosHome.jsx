@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
-import { describeVideo } from '../../../_lib/music/video/view.mjs';
+import { describeVideo, refreshOlder } from '../../../_lib/music/video/view.mjs';
 import { CARD, PRIMARY, SECONDARY, VideoError, VideoSignIn, useVideoText } from './VideoParts';
 import { VideoPending } from './VideoPending';
 import { useMusicVideoAccount } from './useMusicVideoAccount';
@@ -33,17 +33,22 @@ function VideoList({ account }) {
   const router = useRouter();
   const [state, setState] = useState({ status: 'loading', videos: [], next: null, error: null });
   const alive = useRef(true);
+  const shown = useRef([]);
+  useEffect(() => { shown.current = state.videos; }, [state.videos]);
   const press = useVideoPress({ account, onAccepted: (id) => router.push(`/app/music/videos/${id}`) });
   const load = useCallback(async (before = null) => {
     setState((s) => ({ ...s, status: before ? 'more' : s.videos.length ? 'refresh' : 'loading', error: null }));
     try {
       const page = await gatewayFetch(`/music/videos?limit=${PAGE}${before ? `&before=${encodeURIComponent(before)}` : ''}`);
+      const fresh = before || shown.current.length <= PAGE ? []
+        : await refreshOlder(shown.current, page.videos, (id) => gatewayFetch(`/music/videos/${encodeURIComponent(id)}`));
       if (!alive.current) return;
+      const newer = new Map(fresh.map((v) => [v.id, v]));
       setState((s) => {
         const known = new Map(page.videos.map((v) => [v.id, v]));
         if (before) return { status: 'ready', error: null, videos: [...s.videos, ...page.videos.filter((v) => !s.videos.some((x) => x.id === v.id))], next: page.next_before };
         // A refresh replaces the first page and keeps the older ones already shown.
-        const older = s.videos.filter((v) => !known.has(v.id)).filter(() => s.videos.length > PAGE);
+        const older = s.videos.filter((v) => !known.has(v.id)).filter(() => s.videos.length > PAGE).map((v) => newer.get(v.id) ?? v);
         return { status: 'ready', error: null, videos: [...page.videos, ...older], next: older.length ? s.next : page.next_before };
       });
     } catch (error) { if (alive.current) setState((s) => ({ ...s, status: 'error', error, failedBefore: before })); }
@@ -53,7 +58,7 @@ function VideoList({ account }) {
     const timer = window.setTimeout(() => load(), 0);
     return () => { alive.current = false; window.clearTimeout(timer); };
   }, [load]);
-  const live = state.status === 'ready' && state.videos.slice(0, PAGE).some((v) => describeVideo(v).live);
+  const live = state.status === 'ready' && state.videos.some((v) => describeVideo(v).live);
   useEffect(() => {
     if (!live) return undefined;
     const tick = () => { if (!document.hidden) void load(); };

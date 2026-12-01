@@ -120,7 +120,7 @@ function VideoForm({ account, initialSong }) {
   const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look, shots: board.shots }) : null;
   // A quote belongs to exactly the form it was asked for.
   const quote = quoted && quoted.body === body ? quoted.quote : null;
-  const fresh = refused && refused.body === body ? refused : null;
+  const fresh = refused && refused.body === body && !press.held ? refused : null;
   const lookProblem = textProblem(look, LOOK_MAX);
   const shotProblems = (board?.shots || []).map((shot) => textProblem(shot, SHOT_MAX));
   const complete = Boolean(body) && !lookProblem && shotProblems.every((p) => !p);
@@ -128,6 +128,7 @@ function VideoForm({ account, initialSong }) {
   useEffect(() => { asked.current += 1; setQuoting(false); setQuoteError(null); clearPressError(); }, [body, clearPressError]);
 
   const askQuote = async () => {
+    if (press.held) return;
     const mine = (asked.current += 1);
     setQuoting(true); setQuoteError(null); setQuoted(null); setRefused(null); press.clearError();
     try {

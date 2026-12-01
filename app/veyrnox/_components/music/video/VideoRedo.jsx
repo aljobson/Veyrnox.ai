@@ -37,7 +37,7 @@ export function VideoRedo({ account, video, press }) {
   const problems = Object.fromEntries(Object.entries(prompts).map(([n, text]) => [n, textProblem(text, SHOT_MAX)]));
   const lookProblem = filled(look) ? textProblem(look, LOOK_MAX) : null;
   const canQuote = !lookProblem && Object.values(problems).every((p) => !p);
-  const at = quoteError && quoteError.forBody === body ? quoteError.error : null;
+  const at = quoteError && quoteError.forBody === body && !press.held ? quoteError.error : null;
   const fieldError = (n) => {
     if (at?.code === 'text_refused' && at.body?.field === 'shot' && at.body.ordinal === n) return t(filled(texts[n]) ? 'app.music.video.problem.refused' : 'app.music.video.problem.refusedKept');
     if (at?.code === 'prompt_required' && at.body?.ordinal === n) return t('app.music.video.err.prompt_required');
@@ -50,6 +50,7 @@ export function VideoRedo({ account, video, press }) {
 
   const toggle = (n) => setChosen((list) => (list.includes(n) ? list.filter((x) => x !== n) : [...list, n]));
   const askQuote = async () => {
+    if (press.held) return;
     const mine = (asked.current += 1);
     setQuoting(true); setQuoteError(null); setQuoted(null); press.clearError();
     try {

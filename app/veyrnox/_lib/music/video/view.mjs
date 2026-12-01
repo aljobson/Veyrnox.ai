@@ -23,6 +23,16 @@ export function describeVideo(video) {
   };
 }
 
+/** The rows a refresh of the newest page does not reach: each one still live is read by itself. A failed read keeps its row. */
+export async function refreshOlder(videos, newest, read) {
+  const known = new Set(newest.map((v) => v.id));
+  const older = videos.filter((v) => !known.has(v.id));
+  return Promise.all(older.map(async (v) => {
+    if (!describeVideo(v).live) return v;
+    try { return { ...v, ...(await read(v.id)) }; } catch { return v; }
+  }));
+}
+
 const POLL_MS = 5000;
 const POLL_MAX_MS = 60000;
 /** Milliseconds until the next read, or null when nothing can change. */

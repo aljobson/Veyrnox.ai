@@ -6,11 +6,12 @@ import { Money, SECONDARY, useVideoText } from './VideoParts';
 import { useMusicVideo } from './useMusicVideo';
 
 /** What a Library card adds for a music video: how far it is, what it cost, and the way to its shots and receipt. */
-export function VideoLibraryFacts({ id, state }) {
+export function VideoLibraryFacts({ id, part, state }) {
   const { t, credits, number } = useVideoText();
-  // A finished video needs no second read: its page has the receipt.
-  const { video } = useMusicVideo(state === 'succeeded' ? null : id, { refreshKey: state });
-  const shown = state === 'succeeded' ? null : video;
+  // A finished video needs no second read: its page has the receipt. A finished shot says nothing of the video.
+  const done = part === 'join' && state === 'succeeded';
+  const { video } = useMusicVideo(done ? null : id, { refreshKey: state });
+  const shown = done ? null : video;
   const d = shown ? describeVideo(shown) : null;
   return (
     <div className="mx-4 mb-3 space-y-2 text-xs text-vx-fg-body">

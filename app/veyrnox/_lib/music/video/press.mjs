@@ -20,6 +20,8 @@ const SEND_TIMEOUT_MS = 45_000;
 // A request is made after its quote, and quotes live five minutes: both times are the server's.
 const LOOKUP_MARGIN_MS = 60 * 60_000;
 const removed = new Set();
+// Bought presses whose outcome this browser would not save: known here, and their saved press stays for the next page.
+const boughtHere = new Map();
 const sending = new Set();
 const listeners = new Set();
 const announce = () => { for (const listener of listeners) listener(); };
@@ -44,7 +46,7 @@ export function createPressStore(storage, owner, now = Date.now) {
     try { storage.setItem(name, text); return storage.getItem(name) === text; } catch { return false; }
   };
   const drop = (name) => { try { storage.removeItem(name); } catch { /* the tombstone holds for this page */ } };
-  const all = () => names(PRESS).map(read).filter((p) => validPress(p) && !removed.has(p.key)).sort((a, b) => a.at - b.at);
+  const all = () => names(PRESS).map(read).filter((p) => validPress(p) && !removed.has(p.key) && !boughtHere.has(lockName(owner, p.quoteId))).sort((a, b) => a.at - b.at);
   const outcome = (quoteId) => (quoteId ? read(`${OUTCOME}${owner}:${quoteId}`) : null);
   return {
     owner, all, outcome,
@@ -52,16 +54,21 @@ export function createPressStore(storage, owner, now = Date.now) {
     /** False when the browser did not keep it. */
     put: (press) => { const kept = write(`${PRESS}${owner}:${press.quoteId}`, press); announce(); return kept; },
     start: (quote) => ({ quoteId: quote.quote_id, expires: quote.expires_at ?? null, key: `mvp-${crypto.randomUUID()}`, at: now(), state: 'sending' }),
-    /** The press is known to be bought (`requestId`) or not. The outcome is saved before the key is forgotten. */
+    /** The press is known to be bought (`requestId`) or not. The key of a bought one is forgotten only once its outcome is saved. */
     settle: (press, requestId) => {
       for (const name of names(OUTCOME)) if (!(now() - read(name)?.at < OUTCOME_KEPT_MS)) drop(name);
       const kept = write(`${OUTCOME}${owner}:${press.quoteId}`, { quoteId: press.quoteId, requestId: requestId ?? null, at: now() });
+      if (requestId && !kept) {
+        boughtHere.set(lockName(owner, press.quoteId), requestId);
+        announce();
+        return false;
+      }
       removed.add(press.key);
       drop(`${PRESS}${owner}:${press.quoteId}`);
       announce();
       return kept;
     },
-    bought: (quoteId) => outcome(quoteId)?.requestId || null,
+    bought: (quoteId) => outcome(quoteId)?.requestId || boughtHere.get(lockName(owner, quoteId)) || null,
     /** Not lost: this tab is sending it now, or another page saved it moments ago. */
     isSending: (press) => sending.has(lockName(owner, press.quoteId))
       || (press.state === 'sending' && Math.abs(now() - press.at) < STILL_SENDING_MS),
