@@ -223,6 +223,17 @@ test('entitlements separate a paused supplier from a missing plan', () => {
   assert.equal(premium({ admission_open: false }).service_available, false);
 });
 
+test('a Music test pass unlocks the paid offer without a subscription', () => {
+  const premium = (planPass, crunAvailability = null) => musicEntitlementProjection({
+    models: [{ id: 'ace-step-1.5', name: 'Premium', modality: 'text-to-audio', credits: 18, gated: false, provider_contract: MUSIC_CRUN_CONTRACT }],
+    credits: { balance: 20 }, generationEnabled: true, subscription: null, planPass, crunAvailability,
+  }).models[0];
+  assert.equal(premium(true).available, true);
+  assert.equal(premium(true).total_credits, 18);
+  for (const value of [false, undefined, null, 'true', 1]) assert.equal(premium(value).available, false);
+  assert.equal(premium(true, { admission_open: false }).available, false);
+});
+
 test('entitlements fail closed for the shared account, endpoint and selected Suno-model breakers', () => {
   const models = [
     { id: 'ace-step', name: 'Base', modality: 'text-to-audio', credits: 4, gated: false, provider_contract: MUSIC_CRUN_CONTRACT },

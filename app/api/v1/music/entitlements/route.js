@@ -22,11 +22,16 @@ export async function GET(request) {
     const cfg = envConfig();
     if (!cfg.supabaseUrl || !cfg.serviceRoleKey) return reply({ error: 'gateway_not_configured' }, 503);
     try {
-        const [models, credits, subscription, crunAvailability] = await Promise.all([
+        const [models, credits, subscription, crunAvailability, planPass] = await Promise.all([
             readFreshMusicCatalog({ cfg }),
             rpc('read_user_credits', { p_auth_id: authId }, cfg),
             rpc('read_own_credit_subscription', { p_auth_id: authId }, cfg),
             rpc('music_get_crun_availability', {}, cfg),
+            // ADR-0390. A failed read only hides the pass; the quote and submit functions decide.
+            rpc('music_plan_pass_active', { p_auth_id: authId }, cfg).catch((error) => {
+                console.error('[music/entitlements] plan pass unavailable:', error?.message);
+                return false;
+            }),
         ]);
         const dailyCredits = musicDailyCreditsEnabled();
         let dailyAllowance;
@@ -52,6 +57,7 @@ export async function GET(request) {
                 generationEnabled: musicGenerationEnabled(),
                 longSongs: musicRuntimeFlag('longSongs'),
                 subscription: subscription?.ok ? subscription.subscription : null,
+                planPass: planPass === true,
                 crunAvailability: crunAvailability?.ok ? crunAvailability : {
                     admission_open: false, endpoint_open: false, suno_models: {},
                 },
