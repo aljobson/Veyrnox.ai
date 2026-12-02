@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from 'reac
 import { useAuth } from '../auth/AuthProvider';
 import { TurnstileView } from '../auth/TurnstileView';
 import type { TurnstileMessage } from '../lib/auth/turnstile';
+import { AuthError } from '../lib/auth/supabaseAuth';
 import { passkeyGate, passkeysServerAvailable, passkeySignInErrorKey } from '../lib/passkeys';
 import { touchTarget } from '../lib/a11y';
 import { t } from '../lib/i18n';
@@ -35,6 +36,9 @@ export default function PasskeyAuth() {
 
 function PasskeyAttempt() {
     const { signInWithPasskey } = useAuth();
+    // A passkey lives on the device, so the first try carries no captcha. The check
+    // appears only after the server refuses with captcha_failed.
+    const [needCaptcha, setNeedCaptcha] = useState(false);
     const [captcha, setCaptcha] = useState<string | null>(null);
     const [captchaError, setCaptchaError] = useState(false);
     const [resetKey, setResetKey] = useState(0);
@@ -44,10 +48,11 @@ function PasskeyAttempt() {
     const captchaReady = useRef(false);
 
     useEffect(() => {
+        if (!needCaptcha) return;
         captchaReady.current = false;
         const timer = setTimeout(() => { if (!captchaReady.current) setCaptchaError(true); }, 15000);
         return () => clearTimeout(timer);
-    }, [resetKey]);
+    }, [needCaptcha, resetKey]);
 
     function onCaptcha(m: TurnstileMessage) {
         if (m.type === 'interactive') return;
@@ -62,33 +67,40 @@ function PasskeyAttempt() {
     }
 
     async function submit() {
-        if (!passkeyGate() || !captcha || inFlight.current) return;
+        if (!passkeyGate() || inFlight.current || (needCaptcha && !captcha)) return;
         inFlight.current = true;
         setBusy(true);
         setMessage(null);
-        const token = captcha;
+        const token = needCaptcha ? captcha : null;
         try {
             if (!(await passkeysServerAvailable())) {
                 setMessage(t('passkey.err.off'));
                 return;
             }
-            await signInWithPasskey(token);
+            await signInWithPasskey(token ?? undefined);
         } catch (err) {
-            const key = passkeySignInErrorKey(err);
-            if (key) setMessage(t(key));
+            if (!token && err instanceof AuthError && err.code === 'captcha_failed') {
+                setNeedCaptcha(true);
+                setMessage(t('passkey.err.captcha'));
+            } else {
+                const key = passkeySignInErrorKey(err);
+                if (key) setMessage(t(key));
+            }
         } finally {
-            setCaptcha(null);
-            setCaptchaError(false);
-            setResetKey((k) => k + 1);
+            if (token) {
+                setCaptcha(null);
+                setCaptchaError(false);
+                setResetKey((k) => k + 1);
+            }
             inFlight.current = false;
             setBusy(false);
         }
     }
 
-    const ready = !busy && captcha !== null;
+    const ready = !busy && (!needCaptcha || captcha !== null);
     return <>
-        <TurnstileView resetKey={resetKey} onMessage={onCaptcha} />
-        {!captcha && !captchaError ? <Text style={styles.message}>{t('email.checking')}</Text> : null}
+        {needCaptcha ? <TurnstileView resetKey={resetKey} onMessage={onCaptcha} /> : null}
+        {needCaptcha && !captcha && !captchaError ? <Text style={styles.message}>{t('email.checking')}</Text> : null}
         {captchaError ? <StatusText variant="inherit" style={styles.error} accessibilityRole="alert">{t('email.captchaFailed')}</StatusText> : null}
         <Pressable accessibilityRole="button" accessibilityLabel={t('passkey.continue')} accessibilityState={{ busy, disabled: !ready }}
             disabled={!ready} style={[styles.submit, !ready && styles.off]} onPress={() => void submit()}>

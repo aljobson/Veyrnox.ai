@@ -80,7 +80,7 @@ interface AuthContextValue {
     verifyEmailSignInCode(email: string, code: string): Promise<void>;
     // Resolves true when signed in, false when the user must confirm their email first.
     signUpWithEmail(email: string, password: string, captchaToken: string): Promise<boolean>;
-    signInWithPasskey(captchaToken: string): Promise<boolean>;
+    signInWithPasskey(captchaToken?: string): Promise<boolean>;
     signOut(expected?: number): Promise<void>;
 }
 
@@ -422,7 +422,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         [finishSignIn],
     );
 
-    const signInWithPasskey = useCallback(async (captchaToken: string): Promise<boolean> => {
+    const signInWithPasskey = useCallback(async (captchaToken?: string): Promise<boolean> => {
         const gen = generationRef.current;
         if (!passkeyGate()) return false;
         const { challengeId, options } = validatePasskeyOptions(await passkeySignInOptions(captchaToken), false);
