@@ -247,3 +247,18 @@ the earlier menu, unchanged (`tests/fixtures/studioMenusOff.json` holds it as it
 - The public marketing header and the `/m` prototype do not change. No badge existed on a tab or row, so none moved.
 
 No server route, migration, ledger, billing, permission or switch change is part of this phase.
+
+## Amendment — 2026-12-02: a second tab after sign-up by email
+
+Sign-up by email opens the emailed link in a new tab while the sign-up tab stays open. Whichever tab recovers first
+claims the handover, and the other found an empty form and said nothing (switch-on walk, failure 2). A tab that ends
+recovery with no draft of its own and no link-named model, and finds a same-account marker from the last 60 seconds that
+it did not write itself, now re-reads the account draft up to four times, 1.5 s apart (the time the claiming tab needs to
+save it), and shows it through the ordinary recovery. This includes the tab that read the handover first and lost to the
+other tab. A first read that is unavailable, or draft sync that is off, is not retried: the tab keeps the notice and the write hold. If nothing arrives the tab
+says the words are open in the other tab and holds writes until the account copy arrives, including a superseded tab: editing its prompt does not release that hold.
+It only fills an empty form: a tab that holds a draft and a link-named model do not wait, no handover is read, nothing is
+submitted or charged, and no call is made while signed out. The supersession rules above are unchanged, but a superseded
+tab now stays on its restoring screen for up to 6 s longer when the account copy is empty (one existing supersession test
+ticks those polls). Browser-checked against a stub (tab opened in front, tab opened behind, switch on and off); a real email is not.
+Not covered: an account whose draft sync is off never sees the words in the new tab.

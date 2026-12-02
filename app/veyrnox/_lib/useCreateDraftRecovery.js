@@ -6,7 +6,7 @@ import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraf
 import { createDraftFollower, fetchLibrarySync, fetchLibrarySyncForHandover } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
-import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFirstRunHandoverAppliedAfter, firstRunHandoverResolutionAfter } from '../../../lib/firstRunHandover.js';
+import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFirstRunHandoverAppliedAfter, firstRunHandoverResolutionAfter, wasFirstRunHandoverResolvedRecently } from '../../../lib/firstRunHandover.js';
 import { useFirstRunEnabled } from '../_components/FirstRunFlag';
 import { useI18n } from '../../../components/I18nProvider';
 
@@ -14,6 +14,11 @@ const actorSnapshot = () => getStoredUserId() || 'signed-out';
 const REMOTE_SAVE_MS = 1500;
 // Replacement recovery keeps its existing stale-tab path; Keep holds live in tab storage instead.
 const supersededAccounts = new Map();
+// Another window of this account just claimed the handover: its words reach the account copy within seconds.
+const OTHER_TAB_POLL_MS = 1500, OTHER_TAB_POLLS = 4;
+const OTHER_TAB_NOTICE = 'Your words from before you signed up are open in your other tab. Nothing was generated.';
+// Accounts whose handover this tab itself applied: the marker is then ours, not another tab's.
+const appliedHere = new Set();
 const sameWords = (a, b) => a.prompt === b.prompt && a.modelId === b.modelId;
 const sameSharedDraft = (a, b) => {
   const kept = toSharedDraft(a), account = toSharedDraft(b);
@@ -82,11 +87,12 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
           else keptElsewhere = true;
         }
       }
-      let tabDraft = null, tabRevision = null, staleTabDraft = false, heldTabDraft = false;
+      let tabDraft = null, tabRevision = null, staleTabDraft = false, heldTabDraft = false, tabHold = null;
       if (!superseded) {
         try {
           tabDraft = readCreateDraft(sessionStorage, actor);
-          heldTabDraft = firstRun && !!tabDraft && !!readDraftAccountHold(sessionStorage, actor);
+          tabHold = firstRun && tabDraft ? readDraftAccountHold(sessionStorage, actor) : null;
+          heldTabDraft = !!tabHold;
           const savedAt = firstRun ? readCreateDraftAt(sessionStorage, actor) : null;
           tabRevision = firstRun ? readCreateDraftRevision(sessionStorage, actor) : null;
           const replacedAfterDraft = savedAt !== null && firstRunHandoverResolutionAfter(deviceStorage(), actor, savedAt) === 'replaced';
@@ -113,8 +119,10 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         remoteOk.current = remote.kind === 'ok';
       }
       // Keep the raw copies for conflicts; only a non-stale held tab draft bypasses the ordinary link filter.
+      const waitedAccountDraft = tabHold?.waitsForAccount && remote.kind === 'ok' ? fromSharedDraft(remote.draft) : null;
       const ordinaryDraft = () => {
         let value = incoming.current || ((!heldTabDraft || staleTabDraft) && !keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
+        if (waitedAccountDraft) value = waitedAccountDraft;
         if ((!value || staleTabDraft) && !incoming.current && !wanted && remote.kind === 'ok') value = fromSharedDraft(remote.draft) || value;
         return value;
       };
@@ -173,6 +181,25 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         }
         if (handover && resolution === 'replaced') saved = cleanCreateDraft({ modelId: handover.modelId, goal: handover.kind, prompt: handover.prompt });
       }
+      // A tab with no draft of its own, opened after another tab claimed the handover, waits briefly for the account
+      // copy that tab saves. It only fills an empty form: a draft here is never replaced, and nothing is submitted.
+      let otherTab = false;
+      if (!saved && !handover && !incoming.current && firstRun && !wanted && !appliedHere.has(actor)
+        && wasFirstRunHandoverResolvedRecently(deviceStorage(), actor, undefined, Date.now())) {
+        // The marker belongs to the other tab even when account-draft sync is off or temporarily unreadable. Poll only
+        // while reads work, but always keep the fallback notice and write hold when no account copy can be recovered.
+        // A tab that read the handover first and lost to the other tab polls too.
+        for (let poll = 0; remote.kind === 'ok' && poll < OTHER_TAB_POLLS && !saved; poll += 1) {
+          await new Promise(resolve => setTimeout(resolve, OTHER_TAB_POLL_MS));
+          if (inactive()) return;
+          remote = await fetchLibrarySync();
+          if (inactive()) return;
+          remoteOk.current = remote.kind === 'ok';
+          if (remote.kind !== 'ok') break;
+          saved = fromSharedDraft(remote.draft);
+        }
+        otherTab = !saved;
+      }
       if (saved) setStatus('Restoring this tab’s draft…');
       let sources = saved ? await reopenDraftSources(saved.sources, gatewayFetch) : null;
       if (inactive()) return;
@@ -185,19 +212,24 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         if (inactive()) return;
       }
       try { keptHold.current = readDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+      if (saved && waitedAccountDraft && keptHold.current?.waitsForAccount) {
+        keptHold.current = null;
+        try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+      }
       // A saved copy counts even when this form does not show it: an account copy that could not be read may be one.
       const restored = hasChoices(saved);
-      const foundDraft = () => setFound({ restored, keepsDraft: restored || !!unread || !!handover || !!keptHold.current || hasChoices(tabDraft) || !!remote.draftUnreadable
+      const foundDraft = () => setFound({ restored, keepsDraft: restored || otherTab || !!unread || !!handover || !!keptHold.current || hasChoices(tabDraft) || !!remote.draftUnreadable
         || (remote.kind === 'ok' ? hasCreateDraft(fromSharedDraft(remote.draft)) : remote.kind === 'unavailable' && !remote.off && !incoming.current && actor !== 'signed-out') });
       const holdPrompt = saved ? saved.prompt : latest.current.draft.prompt;
       // Skipped restoration makes the untouched form the hold baseline, not an edit.
-      if (keptElsewhere || (keptHold.current && !saved)) {
-        keptHold.current = { owner: actor, prompt: holdPrompt };
-        try { writeDraftAccountHold(sessionStorage, actor, holdPrompt); } catch { /* Storage disabled. */ }
+      if (keptElsewhere || otherTab || (keptHold.current && !saved)) {
+        const waitsForAccount = otherTab || keptHold.current?.waitsForAccount === true;
+        keptHold.current = { owner: actor, prompt: holdPrompt, ...(waitsForAccount ? { waitsForAccount: true } : {}) };
+        try { writeDraftAccountHold(sessionStorage, actor, holdPrompt, { waitsForAccount }); } catch { /* Storage disabled. */ }
       }
       if (!saved) {
         if (supersededAccounts.has(actor)) supersededAccounts.set(actor, latest.current.draft.prompt);
-        setStatus(unread ? 'app.create.draftChoice.waiting' : ''); foundDraft(); setLoaded(actor);
+        setStatus(unread ? 'app.create.draftChoice.waiting' : otherTab ? OTHER_TAB_NOTICE : ''); foundDraft(); setLoaded(actor);
         return;
       }
       const { restored: reopened, failed } = sources;
@@ -215,6 +247,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
           try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
         }
         markFirstRunHandoverApplied(deviceStorage(), actor, Date.now(), resolution, tabRevision);
+        appliedHere.add(actor);
       } else if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);
@@ -229,7 +262,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   }, [actor, retry, incoming, firstRun]);
   useEffect(() => {
     if (!actor || loaded !== actor) return;
-    if (keptHold.current && draft.prompt !== keptHold.current.prompt) {
+    if (keptHold.current && !keptHold.current.waitsForAccount && draft.prompt !== keptHold.current.prompt) {
       keptHold.current = null;
       try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
     }
