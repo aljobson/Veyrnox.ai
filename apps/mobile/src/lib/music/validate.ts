@@ -103,9 +103,10 @@ export const isMusicQuote = (v: unknown): v is MusicQuote => isRecord(v)
     && (v.provider_contract === undefined || isContract(v.provider_contract))
     && (v.suno_model === undefined || sunoModels.includes(v.suno_model as string))
     && (v.vocal_gender === undefined || genders.includes(v.vocal_gender as string))
-    && optional(v, ['style_weight', 'weirdness'], x => isFiniteNumber(x) && Number(x) >= 0 && Number(x) <= 1)
-    && optional(v, ['variety'], x => Number.isInteger(x) && Number(x) >= 0 && Number(x) <= 4)
-    && optional(v, ['exclude_styles_applied_chars'], x => Number.isSafeInteger(x) && Number(x) >= 0);
+    // A simple-mode quote has no style controls: the server may send these as null, which means "not set", same as absent.
+    && optionalOrNull(v, ['style_weight', 'weirdness'], x => isFiniteNumber(x) && Number(x) >= 0 && Number(x) <= 1)
+    && optionalOrNull(v, ['variety'], x => Number.isInteger(x) && Number(x) >= 0 && Number(x) <= 4)
+    && optionalOrNull(v, ['exclude_styles_applied_chars'], x => Number.isSafeInteger(x) && Number(x) >= 0);
 
 export const isMusicGeneration = (v: unknown): v is MusicGeneration => isRecord(v)
     && str(v.generation_id) && str(v.state) && isFiniteNumber(v.balance_after)
@@ -116,6 +117,8 @@ export const isMusicGeneration = (v: unknown): v is MusicGeneration => isRecord(
 
 const optional = (r: Rec, keys: readonly string[], test: (v: unknown) => boolean): boolean =>
     keys.every(k => r[k] === undefined || test(r[k]));
+const optionalOrNull = (r: Rec, keys: readonly string[], test: (v: unknown) => boolean): boolean =>
+    keys.every(k => r[k] === undefined || r[k] === null || test(r[k]));
 const nullableString = (v: unknown): boolean => v === null || str(v);
 export const MUSIC_ASSET_PATH = /^\/api\/v1\/jobs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/asset$(?![\s\S])/i;
 export const isMusicSongRow = (v: unknown): v is MusicSongRow => isRecord(v)

@@ -3,7 +3,8 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Button, ListRow, SegmentedControl, Text, TextField, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Button, Card, Icon, ListRow, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
+import type { MenuIcon } from '../../../lib/menuIcons';
 import { EmptyState } from '../../../components/EmptyState';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 import { PreviewToggle } from '../../../components/library/PreviewToggle';
@@ -86,13 +87,13 @@ export default function MusicLibrary() {
         {results.songs?.state === 'on' ? <>
             <Button label={t('music.create.title')} onPress={() => router.push('/music/create' as never)} />
             <View style={s.shelves}>
-                <VividCard hue="purple" layout="compact" style={s.shelf} icon="pianoKeys" title={t('beat.title')} accessibilityLabel={t('beat.title')} onPress={() => router.push('/beats' as never)} />
-                <VividCard hue="green" layout="compact" style={s.shelf} icon="playlist" title={t('musicPlaylists.title')} accessibilityLabel={t('musicPlaylists.title')} onPress={() => router.push('/music/playlists' as never)} />
-                {videosOn ? <VividCard hue="orange" layout="compact" style={s.shelf} icon="video" title={t('app.music.video.home.title')} accessibilityLabel={t('app.music.video.home.title')} onPress={() => router.push('/music/videos' as never)} /> : null}
-                {albumsOn ? <VividCard hue="pink" layout="compact" style={s.shelf} icon="vinylRecord" title={t('musicAlbums.title')} accessibilityLabel={t('musicAlbums.title')} onPress={() => router.push('/music/albums' as never)} /> : null}
-                {voicesOn ? <VividCard hue="teal" layout="compact" style={s.shelf} icon="microphone" title={t('musicVoices.title')} accessibilityLabel={t('musicVoices.title')} onPress={() => router.push('/music/voices' as never)} /> : null}
-                <VividCard hue="blue" layout="compact" style={s.shelf} icon="usersThree" title={t('musicPublic.explore')} accessibilityLabel={t('musicPublic.explore')} onPress={() => router.push('/music/explore' as never)} />
-                <VividCard hue="purple" layout="compact" style={s.shelf} icon="compass" title={t('musicDiscover.title')} accessibilityLabel={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
+                <ShelfTile icon="pianoKeys" title={t('beat.title')} onPress={() => router.push('/beats' as never)} />
+                <ShelfTile icon="playlist" title={t('musicPlaylists.title')} onPress={() => router.push('/music/playlists' as never)} />
+                {videosOn ? <ShelfTile icon="video" title={t('app.music.video.home.title')} onPress={() => router.push('/music/videos' as never)} /> : null}
+                {albumsOn ? <ShelfTile icon="vinylRecord" title={t('musicAlbums.title')} onPress={() => router.push('/music/albums' as never)} /> : null}
+                {voicesOn ? <ShelfTile icon="microphone" title={t('musicVoices.title')} onPress={() => router.push('/music/voices' as never)} /> : null}
+                <ShelfTile icon="usersThree" title={t('musicPublic.explore')} onPress={() => router.push('/music/explore' as never)} />
+                <ShelfTile icon="compass" title={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
             </View>
             {sourcesOn ? <MusicOwnedSourcesCard api={api} /> : null}
         </> : null}
@@ -124,6 +125,13 @@ export default function MusicLibrary() {
         </>}
     </SafeKeyboardFormScrollView>;
 }
+function ShelfTile({ icon, title, onPress }: { icon: MenuIcon; title: string; onPress: () => void }) {
+    const s = useThemedStyles(sheets);
+    return <Card style={s.shelf} onPress={onPress} accessibilityLabel={title}>
+        <Icon name={icon} size={24} />
+        <Text variant="bodyStrong">{title}</Text>
+    </Card>;
+}
 const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.lg }, search: { gap: ds.space.sm }, toggle: { flexDirection: 'row' },
-    shelves: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm }, shelf: { flexBasis: '47%', flexGrow: 1 },
+    shelves: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm }, shelf: { flexBasis: '47%', flexGrow: 1, gap: ds.space.sm },
     tape: { width: 72, height: 72, borderRadius: ds.radius.sm, overflow: 'hidden' } }));

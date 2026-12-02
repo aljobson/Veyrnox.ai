@@ -299,5 +299,6 @@
   "vibe.destination.tiktok": "Brand or product name retained as in the Portuguese website catalog.",
   "vibe.destination.youtube": "Brand or product name retained as in the Portuguese website catalog.",
   "whenPicker.hHMM": "Technical notation, unit, format example or typeface specimen; no translatable prose.",
-  "whenPicker.yYYYMMDD": "Technical notation, unit, format example or typeface specimen; no translatable prose."
+  "whenPicker.yYYYMMDD": "Technical notation, unit, format example or typeface specimen; no translatable prose.",
+  "musicLicensed.meta": "Placeholder-only label, identical in every language."
 }
