@@ -4,7 +4,7 @@ import { presetKind } from './explore';
 import { isKnownCategory } from './presetCategoryLabel';
 import type { AudioTemplate } from './audioTemplates';
 import type { ImageTemplate } from './imageTemplates';
-import type { CatalogModel } from './media';
+import { estimateCredits, type CatalogModel } from './media';
 import type { Preset } from './presets';
 
 // Explore lists image and audio templates beside video ones. They come from the same two sources as Create > Templates
@@ -79,4 +79,20 @@ export function mixKinds(presets: readonly Preset[]): Preset[] {
     const mixed: Preset[] = [];
     for (let at = 0; mixed.length < presets.length; at++) for (const row of rows) if (at < row.length) mixed.push(row[at]);
     return mixed;
+}
+
+// A video template's price follows the live catalog (the same estimate Create and the template page use), so a card never
+// quotes the number the server computed before the catalog changed. Without its model in the catalog the server price stays.
+export function withLiveCredits<T extends Preset>(list: readonly T[], models: ReadonlyMap<string, CatalogModel> | null): T[] {
+    if (!models || models.size === 0) return [...list];
+    return list.map((p) => {
+        const model = models.get(p.modelId);
+        if (!model || !p.available || isDirectTemplate(p.id)) return p;
+        // The length Create and the template page start with (templateOptions): the preset's own when the model supports
+        // it, else the model's first supported length.
+        const durations = model.durations ?? [];
+        const seconds = p.durationSeconds != null && durations.includes(p.durationSeconds) ? p.durationSeconds : durations[0] ?? p.durationSeconds;
+        const credits = estimateCredits(model, seconds);
+        return credits > 0 && (credits !== p.credits || seconds !== p.durationSeconds) ? { ...p, credits, durationSeconds: seconds } : p;
+    });
 }

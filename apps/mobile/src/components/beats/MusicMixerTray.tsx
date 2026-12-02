@@ -261,7 +261,7 @@ const sheets = themedStyles(p => ({
     utilityAction: { width: 44 },
     mixRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 2 },
     mixRowStacked: { flexDirection: 'column', alignItems: 'stretch' },
-    sliderCell: { flex: 1, minWidth: 0, alignItems: 'center' },
+    sliderCell: { flex: 1, minWidth: 0, alignItems: 'stretch' },
     lockReasons: { gap: 2, paddingHorizontal: ds.space.sm },
     toolsScroll: { flexGrow: 0, borderTopWidth: 1, borderTopColor: p.borderSubtle },
     toolsContent: { gap: ds.space.sm, padding: ds.space.sm, paddingBottom: ds.space.md },

@@ -110,7 +110,7 @@ export function BeatArrangement({ doc, apply, selectCurrentPattern, editTrackId,
     };
     return <View style={s.group} testID="beat-arrangement">
         {!compactHeight ? <View style={s.heading}>
-            <View style={s.headingCopy}><Text variant="caption" tone="secondary">{position(locator)}</Text></View>
+            <View style={s.headingCopy}><Text variant="caption" tone="secondary">{position(playing ? (step ?? 0) * 240 : locator)}</Text></View>
             <View style={s.controls}>
                 <Button size="md" variant="tertiary" icon="faders" iconOnly label={t('beatLabs.controls')}
                     accessibilityState={{ expanded: advancedOpen }} onPress={() => setAdvancedOpen(value => !value)} />

@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { Button, SegmentedControl, Text, themedStyles, useThemedStyles } from '../ui';
 import { ds } from '../../theme';
 import { t } from '../../lib/i18n';
@@ -25,10 +25,12 @@ function AudioControls({ region, apply, disabled }: Pick<Props, 'region' | 'appl
             change: (value: number) => ({ fadeOut: value === 0 && outAnchor === 0 ? null : { startBeforeEndSec: value / 1000, endBeforeEndSec: outAnchor } }) },
     ];
     return <>
-        {fields.map(field => <View key={field.label} style={s.group}>
-            <Text>{t('beat.audio.value', { field: field.label, value: field.value })}</Text>
-            {field.partial && <Text variant="footnote">{t('beat.audio.partialFade', { field: field.label })}</Text>}
-            <View style={s.row}>{[-1, 1].map(direction => <Button key={direction} size="md" variant="tertiary" iconOnly
+        {fields.map(field => <View key={field.label} style={s.field}>
+            <View style={s.fieldCopy}>
+                <Text variant="callout">{t('beat.audio.value', { field: field.label, value: field.value })}</Text>
+                {field.partial && <Text variant="footnote" tone="secondary">{t('beat.audio.partialFade', { field: field.label })}</Text>}
+            </View>
+            <View style={s.stepper}>{[-1, 1].map(direction => <Button key={direction} size="md" variant="tertiary" iconOnly
                 icon={direction < 0 ? 'arrowLeft' : 'arrowRight'}
                 label={t(direction < 0 ? 'beat.value.decrease' : 'beat.value.increase', { field: field.label })}
                 disabled={disabled || field.min > field.max || (direction < 0 ? field.value <= field.min : field.value >= field.max)}
@@ -36,7 +38,7 @@ function AudioControls({ region, apply, disabled }: Pick<Props, 'region' | 'appl
         </View>)}
         <Button size="md" variant="tertiary" icon="seekBack" iconOnly label={t('beat.audio.reverse')} accessibilityState={{ selected: !!region.reverse }} disabled={disabled}
             onPress={() => apply(d => setAudioRegion(d, region.id, { reverse: !region.reverse }), t('beat.region.changed'))} />
-        <Text variant="footnote">{t('beat.audio.webOnly')}</Text>
+        <Text variant="footnote" tone="secondary">{t('beat.audio.webOnly')}</Text>
     </>;
 }
 export function BeatRegionInspector({ doc, track, region, snap, locator, ripple, disabled, apply }: Props) {
@@ -47,18 +49,23 @@ export function BeatRegionInspector({ doc, track, region, snap, locator, ripple,
         split: 'waveSine', duplicate: 'squares', delete: 'close',
     };
     return <View style={s.group} testID="region-inspector">
-        <Text variant="bodyStrong" accessibilityRole="header">{t('beat.region.inspector')}</Text>
+        <Text variant="footnote" tone="secondary" accessibilityRole="header" style={s.heading}>{t('beat.region.inspector')}</Text>
         {region.pattern && <SegmentedControl accessibilityLabel={t('beat.region.pattern')} value={region.pattern} disabled={disabled}
             options={(['A', 'B', 'C', 'D'] as const).map(value => ({ value, label: value, accessibilityLabel: t('beat.region.patternNamed', { pattern: value }) }))}
             onChange={pattern => apply(d => selectPattern(setRegionPattern(d, region.id, pattern), pattern), t('beat.region.changed'))} />}
-        <View style={s.actions}>{regionActions(doc, track, region, snap, locator, ripple).map(action => <Button key={action.name} size="md"
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={s.actions}>
+            {regionActions(doc, track, region, snap, locator, ripple).map(action => <Button key={action.name} size="md"
             variant="tertiary" tone={action.name === 'delete' ? 'danger' : 'secondary'} icon={icons[action.name]} iconOnly
-            label={action.label} disabled={disabled} onPress={() => apply(action.operation, action.label)} />)}</View>
+            label={action.label} disabled={disabled} onPress={() => apply(action.operation, action.label)} />)}</ScrollView>
         {region.assetId && <AudioControls region={region} apply={apply} disabled={disabled} />}
     </View>;
 }
-const sheets = themedStyles(() => ({
-    group: { gap: ds.space.sm },
-    row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ds.space.xs },
+const sheets = themedStyles(p => ({
+    group: { gap: ds.space.xs, paddingHorizontal: ds.space.gutter, paddingVertical: ds.space.sm, backgroundColor: p.bgElevated1,
+        borderTopWidth: 1, borderTopColor: p.borderSubtle },
+    heading: { letterSpacing: 0.4 },
+    field: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm },
+    fieldCopy: { flex: 1, minWidth: 0 },
+    stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: ds.radius.pill, backgroundColor: p.surface },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs },
 }));

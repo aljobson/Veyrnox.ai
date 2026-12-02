@@ -34,6 +34,7 @@ export function EditorTransport({frame,total,playing,preparing,disabled,onPlay,o
             <label className="sr-only" htmlFor="editor-timecode">{t("app.editor.transport.timecode")}</label>
             <input id="editor-timecode" inputMode="numeric" spellCheck={false} aria-invalid={invalid} aria-describedby={invalid?'editor-timecode-error':undefined} value={draft??formatTimecode(frame)} onFocus={()=>{setDraft(formatTimecode(frame));setInvalid(false);}} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter')commit(event);}} onBlur={commit} className={`w-[106px] rounded-lg border bg-vx-panel px-2 py-1.5 text-center font-vx-mono text-xs tabular-nums outline-none focus:border-vx-accent ${invalid?'border-vx-danger':'border-vx-border'}`} />
             <span className="font-vx-mono text-[11px] tabular-nums text-vx-fg-muted">/ {locale === 'en' ? formatTime(total) : formatTime(total).replace(/\d+/g,value=>new Intl.NumberFormat(localeTag(locale),{useGrouping:false,minimumIntegerDigits:value.length}).format(Number(value)))}</span>
+            {preparing&&<span role="status" className="text-[11px] text-vx-fg-muted">{t("app.editor.transport.preparing")}</span>}
             {invalid&&<span id="editor-timecode-error" role="alert" className="sr-only">{t("app.editor.transport.invalid")}</span>}
         </form>
         <div className="ms-auto flex items-center gap-1">
