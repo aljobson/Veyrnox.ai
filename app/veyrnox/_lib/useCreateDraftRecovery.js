@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getFreshAccessToken, getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, readCreateDraftAt, readCreateDraftRevision, reopenDraftSources, toSharedDraft, writeCreateDraft,
-  hasCreateDraft, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
+  hasCreateDraft, compareDrafts, differsFromBlank, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
 import { sourceList } from '../../../lib/generationSourceSlots.mjs';
 import { createDraftFollower, fetchLibrarySync, fetchLibrarySyncForHandover } from './librarySync';
 import { gatewayFetch } from './gateway';
@@ -36,10 +36,8 @@ const hasOwnSources = value => value.needsUpload === true || Object.values(value
 // draft). A hold written before `base` existed has no baseline, so anything but a bare default form counts as a change:
 // asking once too often is safe, replacing a choice silently is not.
 const fullDraft = value => JSON.stringify(cleanCreateDraft(value));
-const notDefault = value => { const clean = cleanCreateDraft(value); return !!clean && (hasCreateDraft(clean) || clean.goal !== 'all' || clean.duration !== '5s' || clean.aspect !== '16:9'
-  || clean.count > 1 || clean.cinemaOn || clean.characterOn || Object.keys(clean.audioDurations).length > 0 || Object.keys(clean.cinema).length > 0 || Object.keys(clean.character).length > 0); };
-const changedSinceWait = (value, hold) => !!value && (hold.base?.goal ? fullDraft(value) !== JSON.stringify(hold.base) : value.prompt !== hold.prompt || hasOwnSources(value) || notDefault(value));
-const ownWords = (value, hold) => (hold.base?.goal || hasCreateDraft(value) || notDefault(value)) && changedSinceWait(value, hold);
+const changedSinceWait = (value, hold) => !!value && (hold.base?.goal ? fullDraft(value) !== JSON.stringify(hold.base) : value.prompt !== hold.prompt || hasOwnSources(value) || differsFromBlank(value));
+const ownWords = (value, hold) => (hold.base?.goal || hasCreateDraft(value) || differsFromBlank(value)) && changedSinceWait(value, hold);
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
@@ -138,7 +136,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       // On a retry in the same document the live form is the person's, not the possibly older stored snapshot.
       const ownTab = restoringRetry && tabDraft ? { ...tabDraft, ...latest.current.draft } : tabDraft;
       const waitedConflict = !!waitedAccountDraft && !handover && !staleTabDraft && ownWords(ownTab, tabHold)
-        && fullDraft(ownTab) !== fullDraft(waitedAccountDraft);
+        && !compareDrafts(ownTab, waitedAccountDraft).same;
       let waitedAnswer = null;
       const ordinaryDraft = () => {
         let value = incoming.current || ((!heldTabDraft || staleTabDraft) && !keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
