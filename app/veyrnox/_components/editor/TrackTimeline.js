@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { sequenceEnd, trackFor } from '../../_lib/editorSequence.mjs';
 import { transitionJunctions } from '../../_lib/editorGuidance.mjs';
 import { formatTime } from '../../_lib/editorTimeline.mjs';
+import { revealScrollDelta } from '../../_lib/editorReveal.mjs';
 const TRIM_EDGES = ['in', 'out'];
 const button = 'grid size-6 place-items-center rounded border border-vx-border text-vx-fg-muted transition-colors hover:border-vx-accent hover:text-vx-fg disabled:opacity-40';
 const controlPaths={lock:'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5z',unlock:'M8 10V7a4 4 0 0 1 7.5-2M5 10h14v11H5z',mute:'M4 10h4l5-4v12l-5-4H4zM17 9l4 6m0-6-4 6',sound:'M4 10h4l5-4v12l-5-4H4zM17 9a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10',solo:'M7 8c0-2 2-3 5-3s5 1 5 3-2 3-5 3-5 1-5 3 2 3 5 3 5-1 5-3',up:'m7 14 5-5 5 5',down:'m7 10 5 5 5-5',show:'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Zm9 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',hide:'m3 3 18 18M10.6 10.7A2 2 0 0 0 13.3 13.4M9.9 4.2A10 10 0 0 1 21 12a13 13 0 0 1-2.2 3.1M6.2 6.2A13 13 0 0 0 3 12s3.5 6 9 6c1 0 1.9-.2 2.8-.5',remove:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14'};
@@ -49,13 +50,33 @@ export function TrackTimeline({ previewMarks=[],height=420,onMediaDrop,tl, frame
         const x=frame*ppf,left=node.scrollLeft,right=left+node.clientWidth;
         if(x<left+node.clientWidth*.15||x>right-node.clientWidth*.15)node.scrollTo({left:Math.max(0,x-node.clientWidth*.35),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
     },[follow,frame,ppf]);
+    // A new title lands on the Text track and a new clip on the lane it was dropped in; either can be below the rows in view.
+    const rows = useRef(null);
+    useEffect(() => {
+        const node = rows.current;
+        if (!node || !selected?.id) return undefined;
+        const timer = setTimeout(() => {
+            // Compared as text, not put into a selector: a clip id is data.
+            const wanted = `clip-${selected.id}`, el = [...node.querySelectorAll('[data-testid]')].find(item => item.dataset.testid === wanted);
+            if (!el) return;
+            // This list and the timeline band around it can both scroll, and the list can sit partly below the band: reveal through each box in turn,
+            // inside out. Only content that stays over the top of a box is reserved: the list's own heading scrolls with it, the band's toolbar does not.
+            for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+                if (!/auto|scroll/.test(getComputedStyle(box).overflowY) || box.scrollHeight <= box.clientHeight + 1) continue;
+                const sticky = box === node ? 0 : box.firstElementChild?.offsetHeight || 0;
+                const delta = revealScrollDelta(box.getBoundingClientRect(), el.getBoundingClientRect(), sticky);
+                if (delta) box.scrollTop += delta;
+            }
+        }, 50);
+        return () => clearTimeout(timer);
+    }, [selected?.id]);
     const scrub={
         onPointerDown:e=>{if(disabled)return;scrubbing.current=true;e.currentTarget.setPointerCapture(e.pointerId);onSeek(Math.min(at(e),Math.max(0,total-1)));},
         onPointerMove:e=>{if(scrubbing.current)onSeek(Math.min(at(e),Math.max(0,total-1)));},
         onPointerUp:e=>{scrubbing.current=false;e.currentTarget.releasePointerCapture?.(e.pointerId);},
         onPointerCancel:()=>{scrubbing.current=false;},
     };
-    return <section aria-label={t("app.editor.tracks.title")} style={{height,maxHeight:height}} className="min-h-0 overflow-y-auto rounded-xl border border-vx-border">
+    return <section ref={rows} aria-label={t("app.editor.tracks.title")} style={{height,maxHeight:height}} className="min-h-0 overflow-y-auto rounded-xl border border-vx-border">
         <div className="flex"><div className="w-32 shrink-0 border-e border-vx-border bg-vx-panel sm:w-40">
             <div className="h-7 px-3 pt-1 text-[10px] text-vx-fg-muted">{t("app.editor.tracks.heading")}</div>
             {tl.tracks.map(track => <div key={track.id} className="h-20 border-t border-vx-border px-2 py-1">
