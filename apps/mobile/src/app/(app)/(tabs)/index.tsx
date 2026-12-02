@@ -28,7 +28,7 @@ import { fetchPresets, type Preset } from '../../../lib/presets';
 import { fetchImageTemplates, type ImageTemplate } from '../../../lib/imageTemplates';
 import { audioTemplateHref, fetchAudioTemplates, type AudioTemplate } from '../../../lib/audioTemplates';
 import { fetchCrunTemplateSummary } from '../../../lib/crunTemplateSummary';
-import { isDirectTemplate, listedTemplates, mixKinds } from '../../../lib/exploreTemplates';
+import { isDirectTemplate, listedTemplates, mixKinds, withLiveCredits } from '../../../lib/exploreTemplates';
 import { fetchPopularIds, templateChips, templatesFor, templatePageHref } from '../../../lib/templateFilters';
 import { colors, ds, LIST_END_PADDING } from '../../../theme';
 import { Button, Text, TextField, Chip, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
@@ -114,7 +114,7 @@ export default function Explore() {
         return () => { live = false; };
     }, []);
     const models = useMemo(() => new Map((catalog ?? []).map((m) => [m.id, m])), [catalog]);
-    const allTemplates = useMemo(() => presets && listedTemplates(presets, imageList, audioList, models, catalog && catalogConfirmed ? models : null), [presets, imageList, audioList, models, catalog, catalogConfirmed]);
+    const allTemplates = useMemo(() => presets && listedTemplates(withLiveCredits(presets, models), imageList, audioList, models, catalog && catalogConfirmed ? models : null), [presets, imageList, audioList, models, catalog, catalogConfirmed]);
 
     const vibe = useVibeAnswers();
     const owner = useSyncExternalStore(subscribeCacheUser, getCacheUser, getCacheUser);
