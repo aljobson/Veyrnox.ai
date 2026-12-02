@@ -31,7 +31,8 @@ export const MENU_FOOTER: MenuItem[] = menuFeatures('footer').map(asMenuItem);
 // lights its own section. Home is lit only on the home screen.
 export function activeItemKey(pathname: string): string | null {
     if (pathname === '/' || pathname === '') return 'home';
-    if (pathname === '/music-tab') return 'audio';
+    // Audio and Instruments are reached from Create, so they light Create (Audio has no drawer row of its own).
+    if (['/music-tab', '/audio', '/instruments'].some((p) => pathname === p || pathname.startsWith(`${p}/`))) return 'create';
     let best: { key: string; length: number } | null = null;
     for (const item of [...MENU_SECTIONS.flatMap((s) => s.items), ...MENU_FOOTER]) {
         if ((pathname === item.href || pathname.startsWith(`${item.href}/`)) && (!best || item.href.length > best.length)) best = { key: item.key, length: item.href.length };

@@ -388,5 +388,6 @@
   "whenPicker.hHMM": "Standard notation, unit, format example or typeface specimen.",
   "whenPicker.yYYYMMDD": "Standard notation, unit, format example or typeface specimen.",
   "wins.image": "Established fr term or conventional duration notation, identical to English.",
-  "tryCreate.kind.image": "Established word in this language, spelled as in English: Image."
+  "tryCreate.kind.image": "Established word in this language, spelled as in English: Image.",
+  "musicLicensed.meta": "Placeholder-only label, identical in every language."
 }

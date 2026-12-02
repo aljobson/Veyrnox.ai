@@ -206,6 +206,9 @@ export function editErrorKey(err: unknown): string {
             return 'edit.problem.audio_offset';
         case 'captions_unavailable':
             return 'edit.err.captionsOff';
+        // The server could not start the edit and has already refunded it: say so, not "too many edits".
+        case 'provider_submit_failed':
+            return 'app.create.error.provider_submit_failed';
         default:
             return err.status >= 500 ? 'edit.err.busy' : 'common.error';
     }

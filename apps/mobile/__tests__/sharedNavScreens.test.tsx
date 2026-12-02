@@ -1,10 +1,9 @@
-// The drawer and the Music tab as rendered, with the shared menu on and off (ADR-0380 phase 7).
+// The drawer and the Audio hub as rendered, with the shared menu on and off (ADR-0380 phase 7).
 import { act } from 'react';
 import { View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AudioHub from '../src/app/(app)/audio';
-import MusicTab from '../src/app/(app)/(tabs)/music-tab';
 import { MenuButton } from '../src/components/MenuDrawer';
 import { screenEntries } from '../src/lib/siteSearch';
 import en from '../src/lib/i18n/messages/en';
@@ -42,27 +41,20 @@ async function openDrawer() {
 
 test('the drawer with the switch off is today’s', async () => {
     await openDrawer();
-    expect(labels('link')).toEqual(['Home', 'Create', 'Creative tools', 'Audio', 'Smart Cut', 'Editor', 'Publish', 'Social Cinema', 'Library', 'Brand kit', 'Credits', 'LLM Chat', 'Help']);
+    expect(labels('link')).toEqual(['Home', 'Create', 'Creative tools', 'Smart Cut', 'Editor', 'Publish', 'Social Cinema', 'Library', 'Brand kit', 'Credits', 'LLM Chat', 'Help']);
     expect(labels('button').filter((l) => l.includes('expanded'))).toEqual(['Tools, expanded', 'Assets, expanded']);
 });
 
 test('the drawer with the switch on has the main five without a heading, then More', async () => {
     process.env[KEY] = 'true';
     await openDrawer();
-    expect(labels('link')).toEqual(['Home', 'Create', 'Music', 'Editor', 'Library', 'Publish', 'Creative tools', 'Smart Cut', 'Social Cinema', 'Brand kit', 'Credits', 'LLM Chat', 'Help']);
+    expect(labels('link')).toEqual(['Home', 'Create', 'Editor', 'Library', 'Publish', 'Creative tools', 'Smart Cut', 'Social Cinema', 'Brand kit', 'Credits', 'LLM Chat', 'Help']);
     expect(labels('button').filter((l) => l.includes('expanded'))).toEqual(['More, expanded']);
 });
 
-test('the Music tab reads the catalog again on every visit; /audio reads it once', async () => {
-    process.env[KEY] = 'true';
-    await render(<MusicTab />);
-    expect(mockCatalog).toHaveBeenCalledTimes(1);
-    await act(async () => { mockFocus.at(-1)!(); });
-    expect(mockCatalog).toHaveBeenCalledTimes(2);
-    await act(async () => root.unmount());
-    root = createRoot(); mockFocus = []; mockCatalog.mockClear();
+test('/audio reads the catalog once', async () => {
     await render(<AudioHub />);
-    await act(async () => { mockFocus.at(-1)!(); });
+    await act(async () => { mockFocus.at(-1)?.(); });
     expect(mockCatalog).toHaveBeenCalledTimes(1);
 });
 

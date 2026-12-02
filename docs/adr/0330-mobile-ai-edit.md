@@ -118,3 +118,12 @@ the specified localization layout. New code files stay below that maximum.
 ARTEMIS exploration was denied by the environment approval policy; ADB could not
 start its local listener under the sandbox. Device interaction proof is unverified.
 These limits do not authorize enabling the feature or applying its migration.
+
+## Amendment 1: the web editor calls the same route
+
+The web Editing assistant gains an "Ask the AI" button beside the free "Show the steps" dry run. It shows only when
+`GET /api/v1/editor/ai-edit/quote` answers with a price (the route answers 501 while `aiEdit` is off, and the section stays
+hidden). The page sends the same five fields as the phone, keeps one idempotency key per instruction and timeline, and reads an
+unclear outcome back by key instead of sending a second request. The plan it gets back goes through the same `checkPlan` and the
+same one-undo Apply as the dry run; nothing changes before Apply. A pending key is held in `sessionStorage` for the tab so a
+reload can still read the result. No server, price or migration change. The web client is `app/veyrnox/_lib/editorAiEditClient.mjs`.

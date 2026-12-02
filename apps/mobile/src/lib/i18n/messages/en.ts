@@ -163,6 +163,7 @@ import area_musicAlbums from './en/musicAlbums';
 import area_musicDiscover from './en/musicDiscover';
 import area_musicExport from './en/musicExport';
 import area_musicGenerationActions from './en/musicGenerationActions';
+import area_musicLicensed from './en/musicLicensed';
 import area_musicLyricist from './en/musicLyricist';
 import area_musicPlaylists from './en/musicPlaylists';
 import area_musicPublic from './en/musicPublic';
@@ -434,6 +435,7 @@ const catalog = {
     ...area_musicDiscover,
     ...area_musicExport,
     ...area_musicGenerationActions,
+    ...area_musicLicensed,
     ...area_musicLyricist,
     ...area_musicPlaylists,
     ...area_musicPublic,
