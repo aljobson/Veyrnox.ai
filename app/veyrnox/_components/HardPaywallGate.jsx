@@ -37,25 +37,44 @@ function Gate({ children }) {
   if (!hydrated) return <Checking />;
   if (!id || isHardPaywallExempt(pathname)) return children;
   // Keyed by account so a different sign-in never inherits the last account's plan.
-  return <Plans key={id} account={id}>{children}</Plans>;
+  return <Plans key={id} account={id} pathname={pathname}>{children}</Plans>;
 }
 
-function Plans({ account: id, children }) {
-  const [reads, setReads] = useState({ generation: undefined, publish: undefined, failed: false });
+const FRESH = { generation: undefined, publish: undefined, failed: false, balance: undefined };
+
+function Plans({ account: id, pathname, children }) {
+  const [reads, setReads] = useState(FRESH);
+  const stateRef = useRef('checking');
   const live = useRef(true);
   const latest = useRef(0);
+  const checking = useRef(0);
+  // ADR-0314 amendment 1: the balance comes from the account's own read and is judged on arrival, on a page change and
+  // on Retry. A spend never re-judges it, so the paywall cannot open over a result.
+  const checkBalance = useCallback(async () => {
+    const seq = ++checking.current;
+    let balance;
+    try {
+      const body = await gatewayFetch('/balance');
+      balance = typeof body?.balance === 'number' && Number.isFinite(body.balance) ? body.balance : null;
+    } catch { balance = null; }
+    if (!live.current || seq !== checking.current) return;
+    setReads((current) => ({ ...current, balance }));
+  }, []);
   const check = useCallback(async () => {
     const seq = ++latest.current;
+    // Coming back to a tab or finishing a checkout re-reads the balance only while the paywall is up (it may have been topped up elsewhere).
+    if (stateRef.current !== 'open') checkBalance();
     const [generation, publish] = await Promise.allSettled([gatewayFetch('/subscriptions'), gatewayFetch('/social/plan')]);
     // Overlapping checks (focus, checkout, retry): only the newest answer counts.
     if (!live.current || seq !== latest.current) return;
-    setReads({
+    setReads((current) => ({
+      ...current,
       generation: generation.status === 'fulfilled' ? generation.value.subscription ?? null : undefined,
       // Publish plans may be closed (503) or unreadable: that only means no Publish plan.
       publish: publish.status === 'fulfilled' ? publish.value.entitlement?.subscription ?? null : null,
       failed: generation.status === 'rejected',
-    });
-  }, []);
+    }));
+  }, [checkBalance]);
   useEffect(() => {
     live.current = true;
     check();
@@ -67,11 +86,19 @@ function Plans({ account: id, children }) {
       window.removeEventListener('veyrnox:balance-changed', check);
       window.removeEventListener('focus', check);
     };
-  }, [check]);
+  }, [check, checkBalance]);
+  // A page change is the only moment a balance that has run out is noticed while the person is using the app.
+  const firstPath = useRef(pathname);
+  useEffect(() => {
+    if (firstPath.current === pathname) return;
+    firstPath.current = pathname;
+    checkBalance();
+  }, [pathname, checkBalance]);
   const state = hardPaywallState({ enabled: true, signedIn: Boolean(id), ...reads });
+  stateRef.current = state;
   if (state === 'open') return children;
   if (state === 'checking') return <Checking />;
-  return <Locked unknown={state === 'unknown'} onRetry={() => { setReads({ generation: undefined, publish: undefined, failed: false }); check(); }} />;
+  return <Locked unknown={state === 'unknown'} onRetry={() => { setReads(FRESH); check(); }} />;
 }
 
 function Checking() {

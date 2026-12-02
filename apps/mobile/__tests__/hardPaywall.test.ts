@@ -3,7 +3,7 @@ import { HARD_PAYWALL_STEP_COUNT, afterWelcomeHref, hardPaywallEnabled, hardPayw
 import { freeTrialDays, gateTrialByEligibility } from '../src/lib/billing';
 
 describe('hard paywall (ADR-0108 amendment 2)', () => {
-    const base = { enabled: true, paidAccess: false, accessResolved: true, billingStatus: 'ready' as const };
+    const base = { enabled: true, paidAccess: false, accessResolved: true, billingStatus: 'ready' as const, balance: 0 as number | null | undefined };
 
     it('is on only for the exact string "true"', () => {
         expect(hardPaywallEnabled('true')).toBe(true);
@@ -22,6 +22,22 @@ describe('hard paywall (ADR-0108 amendment 2)', () => {
     it('locks an unsubscribed person once access is known, and when billing is unavailable', () => {
         expect(hardPaywallState(base)).toBe('locked');
         expect(hardPaywallState({ ...base, billingStatus: 'off', accessResolved: false })).toBe('locked');
+    });
+    it('"Let them spend": credits keep the app open, zero with no plan locks', () => {
+        expect(hardPaywallState({ ...base, balance: 1 })).toBe('open');
+        expect(hardPaywallState({ ...base, balance: 0 })).toBe('locked');
+        expect(hardPaywallState({ ...base, balance: 5, billingStatus: 'off', accessResolved: false })).toBe('open');
+    });
+    it('a balance that is not a positive number never opens the gate', () => {
+        for (const balance of [-1, Number.NaN, Infinity, '5' as unknown as number]) expect(hardPaywallState({ ...base, balance })).not.toBe('open');
+    });
+    it('a failed balance read asks to retry and a slow one waits; neither locks nor opens', () => {
+        expect(hardPaywallState({ ...base, balance: null })).toBe('unknown');
+        expect(hardPaywallState({ ...base, balance: undefined })).toBe('checking');
+    });
+    it('a paid plan opens whatever the balance read says; flag off is always open', () => {
+        for (const balance of [0, null, undefined]) expect(hardPaywallState({ ...base, paidAccess: true, balance })).toBe('open');
+        for (const balance of [0, null, undefined, 9]) expect(hardPaywallState({ ...base, enabled: false, balance })).toBe('open');
     });
     it('keeps account deletion and legal pages reachable', () => {
         expect(isHardPaywallExempt('/delete-account')).toBe(true);
