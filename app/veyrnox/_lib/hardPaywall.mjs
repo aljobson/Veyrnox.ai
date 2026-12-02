@@ -32,13 +32,6 @@ export function hardPaywallState({ enabled, signedIn, generation, publish, faile
   return 'locked';
 }
 
-/**
- * After a spend the next page change is the result flow (job, library, receipt): it is not judged. The one after is.
- * @param {boolean} spentSinceRead a spend (balance event) happened since the balance was last judged
- * @returns {{ judge: boolean, spentSinceRead: boolean }}
- */
-export const onNavigation = (spentSinceRead) => (spentSinceRead ? { judge: false, spentSinceRead: false } : { judge: true, spentSinceRead: false });
-
 // Admin tools carry their own Access and second-factor checks, and operators need them without a plan.
 const EXEMPT_PREFIXES = ['/app/admin'];
 export const isHardPaywallExempt = (pathname) =>
