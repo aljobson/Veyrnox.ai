@@ -88,7 +88,11 @@ export function withLiveCredits<T extends Preset>(list: readonly T[], models: Re
     return list.map((p) => {
         const model = models.get(p.modelId);
         if (!model || !p.available || isDirectTemplate(p.id)) return p;
-        const credits = estimateCredits(model, p.durationSeconds);
-        return credits > 0 && credits !== p.credits ? { ...p, credits } : p;
+        // The length Create and the template page start with (templateOptions): the preset's own when the model supports
+        // it, else the model's first supported length.
+        const durations = model.durations ?? [];
+        const seconds = p.durationSeconds != null && durations.includes(p.durationSeconds) ? p.durationSeconds : durations[0] ?? p.durationSeconds;
+        const credits = estimateCredits(model, seconds);
+        return credits > 0 && (credits !== p.credits || seconds !== p.durationSeconds) ? { ...p, credits, durationSeconds: seconds } : p;
     });
 }

@@ -13,3 +13,8 @@ test('without a catalog, an unknown model or an unavailable template the server 
     expect(withLiveCredits([preset({ modelId: 'x' })], new Map([['k', model]]))[0]?.credits).toBe(100);
     expect(withLiveCredits([preset({ available: false })], new Map([['k', model]]))[0]?.credits).toBe(100);
 });
+test('an unsupported preset length is priced and shown at the length Create would start with', () => {
+    const out = withLiveCredits([preset({ durationSeconds: 7 })], new Map([['k', model]]))[0];
+    expect(out?.credits).toBe(135);
+    expect(out?.durationSeconds).toBe(5);
+});

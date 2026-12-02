@@ -66,9 +66,9 @@ export default function Templates() {
         return () => { live = false; };
     }, [attempt]);
     useEffect(() => {
-        if (kind !== 'audio' && kind !== 'image') return;
+        if (kind !== 'audio' && kind !== 'image' && kind !== 'video') return;
         let live = true;
-        // Audio templates carry no price; the card shows the catalog price of the template's model when it is listed.
+        // Video cards are priced from it too. Audio templates carry no price; the card shows the catalog price of the template's model when it is listed.
         // The same catalog hides a template whose model is switched off, so Images needs it too. If it never arrives nothing is hidden.
         fetchCatalogCached((list, meta) => { if (live) { setCatalog(list); setCatalogConfirmed(!meta.stale); } }).catch(() => { /* Cards stay without a price. */ });
         return () => { live = false; };
