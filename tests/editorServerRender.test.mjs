@@ -428,3 +428,16 @@ test('closed finalize races and already FAILED/REFUNDED callbacks are processed 
         assert.equal(w.counts().refunds, 0);
     }
 });
+
+test('the runner image copies every lib file its signing imports reach (a missing one crashed the runner on start, 2 Dec 2026)', () => {
+    const read = rel => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+    const copied = new Set(read('services/concat-render/Dockerfile').match(/^COPY lib\/.*$/m)[0].split(/\s+/).slice(1, -1));
+    const needed = new Set(), queue = ['lib/editorServerRenderSigning.js'];
+    while (queue.length) {
+        const file = queue.pop();
+        if (needed.has(file)) continue;
+        needed.add(file);
+        for (const m of read(file).matchAll(/from '\.\/([^']+)'/g)) queue.push(`lib/${m[1]}`);
+    }
+    for (const file of needed) assert.ok(copied.has(file), `Dockerfile must COPY ${file}`);
+});
