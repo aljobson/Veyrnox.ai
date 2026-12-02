@@ -9,6 +9,21 @@ import { getStoredUserId } from '../../lib/authClient';
 import { captureProductEvent } from '../../lib/analyticsClient';
 import { deviceStorage, firstRunHandoverResolutionAfter, readFirstRunHandover } from '../../../lib/firstRunHandover';
 
+const MOTION_PREVIEWS = {
+  image: {
+    src: '/showcase/viral-flash-comic.mp4',
+    poster: '/showcase/viral-flash-comic.jpg',
+  },
+  video: {
+    src: '/showcase/viral-modern-montage.mp4',
+    poster: '/showcase/viral-modern-montage.jpg',
+  },
+  audio: {
+    src: '/showcase/creator-community-nightlife-dj-set.mp4',
+    poster: '/showcase/creator-community-nightlife-dj-set.jpg',
+  },
+};
+
 function createHandoverGuard() {
   const suppressed = new Set();
   return (owner) => {
@@ -28,8 +43,11 @@ export function FirstRunQuestion() {
   const profile = useFirstProfile();
   const [closedFor, setClosedFor] = useState(null);
   const [handoverGuard] = useState(createHandoverGuard);
+  const [previewGoal, setPreviewGoal] = useState('video');
+  const [motionAllowed, setMotionAllowed] = useState(true);
   const answered = useRef(new Set());
   const heading = useRef(null);
+  const previewVideo = useRef(null);
   const owner = profile.userId;
   const suppressed = useSyncExternalStore(subscribeHandover, () => handoverGuard(owner), () => false);
   const dismissed = closedFor === owner || isFirstRunDismissed(owner) || suppressed;
@@ -39,6 +57,24 @@ export function FirstRunQuestion() {
     heading.current?.focus();
     captureProductEvent('onboarding_step', { step: 'questions', action: 'view' });
   }, [open, owner]);
+  useEffect(() => {
+    if (!open || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncMotion = () => setMotionAllowed(!preference.matches);
+    syncMotion();
+    preference.addEventListener?.('change', syncMotion);
+    return () => preference.removeEventListener?.('change', syncMotion);
+  }, [open]);
+  useEffect(() => {
+    const video = previewVideo.current;
+    if (!video) return;
+    if (!motionAllowed) {
+      video.pause();
+      video.currentTime = 0;
+      return;
+    }
+    void video.play().catch(() => {});
+  }, [motionAllowed, previewGoal]);
 
   function answer(goal) {
     if (getStoredUserId() !== owner || answered.current.has(owner)) return;
@@ -57,23 +93,47 @@ export function FirstRunQuestion() {
   }
 
   if (!open) return null;
+  const preview = MOTION_PREVIEWS[previewGoal];
   return (
     <div role="dialog" aria-modal="true" aria-label={t('app.create.firstRun.label')} data-testid="first-run-flow"
       onKeyDown={(event) => { if (event.key === 'Escape') { dismissFirstRun(owner); setClosedFor(owner); } }}
-      className="vx-overlay vx-overlay-sheet fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center">
-      <div className="w-full max-w-[460px] rounded-[20px] border border-vx-border bg-vx-panel p-6 shadow-2xl">
-        <h2 ref={heading} tabIndex={-1} data-testid="first-run-title" className="vx-display text-balance text-[28px] outline-none">{t('app.create.firstRun.makeTitle')}</h2>
-        <p className="mt-2 text-sm text-vx-fg-muted">{t('app.create.firstRun.personalise')}</p>
-        <div className="mt-5 grid gap-2" role="group" aria-label={t('app.create.firstRun.makeTitle')}>
-          {ONE_QUESTION_GOALS.map((goal) => (
-            <button key={goal} type="button" data-testid={`first-run-goal-${goal}`} onClick={() => answer(goal)}
-              className="min-h-12 rounded-xl border border-vx-border px-4 py-3 text-start text-sm font-bold text-vx-fg-body vx-press hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent">
-              {t(`app.create.firstGoal.${goal}`)}
-            </button>
-          ))}
+      className="vx-overlay vx-overlay-sheet fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-6">
+      <div className="grid max-h-[calc(100dvh-1.5rem)] w-full max-w-[980px] overflow-y-auto rounded-[28px] border border-white/10 bg-vx-panel shadow-2xl sm:max-h-[calc(100dvh-3rem)] lg:grid-cols-[minmax(0,.86fr)_minmax(0,1.14fr)]">
+        <div className="flex flex-col justify-center p-6 sm:p-8 lg:p-10">
+          <p className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{t('app.create.firstRun.firstFrame')}</p>
+          <h2 ref={heading} tabIndex={-1} data-testid="first-run-title" className="vx-display mt-3 text-balance text-[32px] outline-none sm:text-[42px]">{t('app.create.firstRun.makeTitle')}</h2>
+          <p className="mt-3 max-w-[42ch] text-sm leading-6 text-vx-fg-muted">{t('app.create.firstRun.personalise')}</p>
+          <div className="mt-6 grid gap-2" role="group" aria-label={t('app.create.firstRun.makeTitle')}>
+            {ONE_QUESTION_GOALS.map((goal) => (
+              <button key={goal} type="button" data-testid={`first-run-goal-${goal}`} onClick={() => answer(goal)}
+                onPointerEnter={() => setPreviewGoal(goal)} onFocus={() => setPreviewGoal(goal)}
+                data-previewing={previewGoal === goal ? 'true' : undefined}
+                className="vx-onboarding-goal min-h-12 rounded-xl border border-vx-border px-4 py-3 text-start text-sm font-bold text-vx-fg-body vx-press hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent data-[previewing=true]:border-vx-accent data-[previewing=true]:bg-vx-accent/10 data-[previewing=true]:text-vx-fg">
+                {t(`app.create.firstGoal.${goal}`)}
+              </button>
+            ))}
+          </div>
+          <button type="button" data-testid="first-run-skip" onClick={() => answer('skipped')}
+            className="mt-5 min-h-11 w-fit px-3 text-sm font-bold text-vx-fg-muted hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent">{t('app.create.firstGoal.skip')}</button>
         </div>
-        <button type="button" data-testid="first-run-skip" onClick={() => answer('skipped')}
-          className="mt-5 min-h-11 px-3 text-sm font-bold text-vx-fg-muted hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent">{t('app.create.firstGoal.skip')}</button>
+        <div data-testid="first-run-motion-preview" className="vx-onboarding-stage relative order-first min-h-[260px] overflow-hidden bg-[#06100f] lg:order-none lg:min-h-[620px]">
+          <video key={preview.src} ref={previewVideo} src={preview.src} poster={preview.poster}
+            autoPlay={motionAllowed} muted loop playsInline preload="metadata" aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover opacity-80" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,12,11,.1),rgba(4,12,11,.62))]" />
+          <div aria-hidden="true" className="vx-onboarding-grid absolute inset-0" />
+          <div aria-hidden="true" className="vx-onboarding-wireframe pointer-events-none absolute start-1/2 top-1/2 h-[58%] w-[68%]">
+            <span className="vx-onboarding-frame vx-onboarding-frame-back" />
+            <span className="vx-onboarding-frame vx-onboarding-frame-mid" />
+            <span className="vx-onboarding-frame vx-onboarding-frame-front" />
+            <span className="vx-onboarding-orbit" />
+          </div>
+          <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
+            <p className="font-vx-mono text-[10px] font-bold tracking-[0.18em] text-[#7ff1dc]">{t('app.create.firstRun.motionStudy')}</p>
+            <p className="mt-2 text-2xl font-black tracking-[-0.03em] sm:text-3xl">{t(`app.create.firstGoal.${previewGoal}`)}</p>
+            <p className="mt-2 max-w-[34ch] text-sm leading-6 text-white/70">{t('app.create.firstRun.personalise')}</p>
+          </div>
+        </div>
       </div>
     </div>
   );

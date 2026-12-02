@@ -320,8 +320,9 @@ for (const [field, change] of Object.entries(FIELD_CHANGES)) if (NOT_SHARED.has(
     assert.ok(s.render().choice, `${field} change was not offered a choice`);
   });
 }
-// The account copy differs in words: every field alone.
-for (const [field, change] of Object.entries(FIELD_CHANGES)) {
+// The account copy differs in words: every field alone. The model alone is not an edit (the page swaps its default model
+// while the catalog loads); see the test at the end of this file.
+for (const [field, change] of Object.entries(FIELD_CHANGES)) if (field !== 'modelId') {
   test(`two tabs: changing only ${field} while the account words differ asks`, async t => {
     const s = await waiting(t);
     s.remote({ kind: 'unavailable' });
@@ -428,4 +429,14 @@ test('two tabs: a refusal long after the released tab\'s first write was accepte
   s.emitConflict(); await flush(); s.render(); await flush(); // a later refusal (the phone saved)
   assert.equal(s.render().choice, null);
   assert.deepEqual(applies(s), []);
+});
+
+// Found in the browser check after PR 2901 (reproduced again on main after PR 2903): the page swaps its default model when
+// its catalog loads, after the wait began. That is not the person's edit; it must neither release the wait nor write.
+test('two tabs: the default model changing after the wait began neither releases the hold nor writes', async t => {
+  const s = await waiting(t);
+  s.draft({ ...s.currentDraft(), modelId: 'catalog-default-model' }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render(); t.mock.timers.tick(3000); await flush();
+  assert.equal(recovery.readDraftAccountHold(s.tab, 'alice').waitsForAccount, true);
+  assert.deepEqual(writes(s), []);
 });

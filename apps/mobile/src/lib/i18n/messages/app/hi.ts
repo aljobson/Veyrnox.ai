@@ -6749,6 +6749,8 @@ export default {
     "music.create.songTitle": "गीत का शीर्षक",
     "music.create.styles": "शैलियाँ",
     "music.create.describe": "वर्णन करें",
+    "music.create.moreOptions.show": "बोल या उन्नत अनुकूलन जोड़ें",
+    "music.create.moreOptions.hide": "बोल और उन्नत अनुकूलन छिपाएँ",
     "music.create.track": "ट्रैक",
     "music.create.lyrics": "गीत के बोल",
     "music.create.smart.title": "स्मार्ट निर्देशन",

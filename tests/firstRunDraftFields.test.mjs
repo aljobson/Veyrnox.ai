@@ -30,7 +30,8 @@ function dialogText(choice) {
 }
 
 // A hold without a recorded base is discarded when read (firstRunHandoverTwoTabs.test.mjs), so every hold here has one.
-for (const field of recovery.DRAFT_FIELDS) {
+// The model alone is not an edit (the page swaps its default model while the catalog loads); see the two-tab test.
+for (const field of recovery.DRAFT_FIELDS) if (field !== 'modelId') {
   test(`${field}: changed alone, account equal on everything else, asks and shows the difference`, async t => {
     const s = setup(t, { handover: false });
     s.tab.removeItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`);
@@ -49,3 +50,29 @@ for (const field of recovery.DRAFT_FIELDS) {
     assert.match(dialogText(choice), new RegExp(messages[`app.create.draftChoice.field.${field}`]));
   });
 }
+
+// Found in the browser check: the choice listed "Type" and "Cinema settings" as things the account copy cannot hold. The
+// page filled those in itself; only what differs from the form the wait started from is the person's.
+test('settings the page filled in itself (the untouched form) are not reported as unheld', () => {
+  const untouched = recovery.cleanCreateDraft({ modelId: 'm', goal: 'image', cinema: { camera: 'Studio Digital S35' }, prompt: null });
+  const tab = { ...untouched, prompt: 'Words' };
+  assert.deepEqual(recovery.compareDrafts(tab, recovery.fromSharedDraft(recovery.toSharedDraft(tab)), untouched).notHeld, []);
+  assert.deepEqual(recovery.compareDrafts({ ...tab, characterOn: true }, recovery.fromSharedDraft(recovery.toSharedDraft(tab)), untouched).notHeld, ['characterOn']);
+});
+test('the choice for a waiting tab with typed words compares against the form the wait started from', async t => {
+  const s = setup(t, { handover: false });
+  s.tab.removeItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`);
+  handovers.markFirstRunHandoverApplied(s.device, 'alice', NOW - 1000, 'replaced', 'abcdefgh1234');
+  const baseline = s.currentDraft();
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  s.remote({ kind: 'unavailable' });
+  s.draft({ ...baseline, prompt: 'Typed while sync was down' }); s.render(); t.mock.timers.tick(1600); await flush();
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft({ ...baseline, prompt: 'Account words' }) });
+  s.freshDocument(); s.render(); await flush();
+  const choice = s.render().choice;
+  assert.ok(choice, 'asks');
+  assert.deepEqual(choice.untouched, recovery.cleanCreateDraft(baseline), 'the choice carries the form the wait started from');
+  assert.deepEqual(recovery.compareDrafts(choice.tab, choice.account, choice.untouched).notHeld, [], 'nothing the page filled in is listed');
+});

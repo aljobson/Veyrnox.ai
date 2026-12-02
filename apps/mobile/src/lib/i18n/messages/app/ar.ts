@@ -7084,6 +7084,8 @@ export default {
     "music.create.songTitle": "عنوان الأغنية",
     "music.create.styles": "الأنماط",
     "music.create.describe": "وصف",
+    "music.create.moreOptions.show": "إضافة كلمات أو تخصيص متقدم",
+    "music.create.moreOptions.hide": "إخفاء الكلمات والتخصيص المتقدم",
     "music.create.track": "مقطع",
     "music.create.lyrics": "كلمات الأغنية",
     "music.create.smart.title": "توجيه ذكي",

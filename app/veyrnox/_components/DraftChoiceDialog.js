@@ -17,7 +17,7 @@ export default function DraftChoiceDialog({ choice }) {
   const keepButton = useRef(null);
   if (!choice) return null;
   const { handover, tab, account, keep, useNew } = choice;
-  const compared = tab && account ? compareDrafts(tab, account) : null;
+  const compared = tab && account ? compareDrafts(tab, account, choice.untouched) : null;
   const copies = [
     ...(handover ? [['new', handover]] : []),
     ...(tab ? [['tab', tab]] : []),
