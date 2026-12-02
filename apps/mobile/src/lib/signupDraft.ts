@@ -169,7 +169,6 @@ export async function pendingSignupDraft(userId: string, modelId: string, curren
 export async function retireSignupDraft(userId: string, current: () => boolean, store?: CacheStorage): Promise<void> {
     if (!firstRunEnabled() || !current()) return;
     // Tombstone immediately, including readers already ahead of this removal in the queue.
-    keptRetired = userId;
     const retiringIdentity = identities.get(userId);
     if (retiringIdentity) retiring.add(retiringIdentity);
     if (![...pendingRetirements].some(pending => pending.userId === userId && pending.identity === retiringIdentity)) {
@@ -187,8 +186,10 @@ export const signupArrival = (userId: string): { modelId: string } | null =>
 // The model of the words this account's sign-up kept, for as long as this launch holds them. Unlike signupArrival it
 // stays after Create has opened, so the paywall can say the words are saved. Never the words themselves.
 export const signupKeptModel = (userId: string): string | null => (arrival?.userId === userId && keptRetired !== userId ? arrival.modelId : null);
-// A discard, edit or send retires the words: from then on the paywall must not say they are saved.
+// Choosing the saved draft over the incoming words discards them: from then on the paywall must not say they are saved.
+// Recovery into the ordinary draft, an edit or a match keeps them saved, so retireSignupDraft does not touch this.
 let keptRetired: string | null = null;
+export const discardKeptWords = (userId: string): void => { keptRetired = userId; };
 export const signupArrived = (userId: string): boolean => arrival?.userId === userId;
 export function setSignupArrival(userId: string, modelId: string): void {
     if (arrival?.userId !== userId || arrival.modelId !== modelId) { arrival = { userId, modelId, opened: false }; if (keptRetired === userId) keptRetired = null; }

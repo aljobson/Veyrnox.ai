@@ -35,15 +35,15 @@ describe('first-run paywall note', () => {
     });
 });
 
-describe('kept words after a discard or send', () => {
-    test('the paywall stops saying the words are saved once they are retired', async () => {
+describe('kept words after a discard', () => {
+    test('discarding the incoming words stops the paywall saying they are saved; retiring for recovery does not', async () => {
         const mod = require('../src/lib/signupDraft');
         mod.resetSignupArrival();
         mod.setSignupArrival('u1', 'm1');
-        expect(mod.signupKeptModel('u1')).toBe('m1');
-        await mod.retireSignupDraft('u1', () => true, undefined).catch(() => undefined);
         process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
         await mod.retireSignupDraft('u1', () => true);
+        expect(mod.signupKeptModel('u1')).toBe('m1');
+        mod.discardKeptWords('u1');
         expect(mod.signupKeptModel('u1')).toBeNull();
         mod.setSignupArrival('u1', 'm2');
         expect(mod.signupKeptModel('u1')).toBe('m2');

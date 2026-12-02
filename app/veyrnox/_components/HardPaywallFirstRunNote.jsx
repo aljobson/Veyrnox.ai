@@ -12,9 +12,22 @@ export function HardPaywallFirstRunNote({ account }) {
   const { t } = useI18n();
   const { models, live } = useCatalog();
   const [handover, setHandover] = useState(null);
+  // The handover can expire, be taken or be removed in another tab while this paywall stays open: read it again on
+  // focus, when the tab becomes visible and when storage changes.
   useEffect(() => {
-    const storage = deviceStorage();
-    setHandover(storage ? readFirstRunHandover(storage, account) : null);
+    const read = () => {
+      const storage = deviceStorage();
+      setHandover(storage ? readFirstRunHandover(storage, account) : null);
+    };
+    read();
+    window.addEventListener('focus', read);
+    window.addEventListener('storage', read);
+    document.addEventListener('visibilitychange', read);
+    return () => {
+      window.removeEventListener('focus', read);
+      window.removeEventListener('storage', read);
+      document.removeEventListener('visibilitychange', read);
+    };
   }, [account]);
   const note = firstRunPaywallNote({ enabled: true, handover, models, live });
   if (note.kind === 'none') return null;
