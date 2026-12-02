@@ -277,4 +277,8 @@ Not covered: an account whose draft sync is off never sees the words in the new 
    save can land between that read and this tab's first write (about 1.5 s). The server refuses the stale write
    (`draft_conflict`, the revision check of ADR-0340), so no write wins. `librarySync.js` tells the page, which puts the
    wait back and runs recovery again: the person is asked which copy to keep, and neither is overwritten. A hold written
-   without a recorded `base` is discarded when read (none can exist while the switch is off).
+   without a recorded `base` is discarded when read (none can exist while the switch is off). The model alone is not an
+   edit: the page swaps its default model when its catalog loads, after the wait began, and that must not release the
+   wait. A model chosen without words is therefore not protected (a draft needs words). The choice dialog compares the tab
+   with the account copy against the form the wait started from, so settings the page filled in itself are not listed as
+   things the account copy "cannot hold". Both found in a browser run after PR 2901 and again on main after PR 2903.
