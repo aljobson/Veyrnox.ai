@@ -29,6 +29,10 @@ export function hardPaywallState({ enabled, paidAccess, accessResolved, billingS
     return 'locked';
 }
 
+/** After a spend the next screen change is the result flow (job, library, receipt): it is not judged. The one after is. */
+export const onNavigation = (spentSinceRead: boolean): { judge: boolean; spentSinceRead: boolean } =>
+    spentSinceRead ? { judge: false, spentSinceRead: false } : { judge: true, spentSinceRead: false };
+
 // Store rules: the person can always read the terms and delete their account. First-run screens (welcome, the first-run questions, then the Vibe check) come before the paywall.
 const EXEMPT = ['/delete-account', '/welcome', '/first-run', '/vibe', '/analytics-consent', '/notification-primer'];
 export const isHardPaywallExempt = (pathname: string | null | undefined): boolean =>

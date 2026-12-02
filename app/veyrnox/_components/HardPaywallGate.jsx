@@ -7,7 +7,7 @@ import LegalLink from '../../../components/LegalLink';
 import { getStoredUserId, onSessionChange, signOut } from '../../lib/authClient';
 import { gatewayFetch } from '../_lib/gateway';
 import { useLockWhileMounted } from '../_lib/hardPaywallLock';
-import { HARD_PAYWALL_STARTER_CREDITS, hardPaywallState, hasIntroSteps, isHardPaywallExempt } from '../_lib/hardPaywall.mjs';
+import { HARD_PAYWALL_STARTER_CREDITS, hardPaywallState, hasIntroSteps, isHardPaywallExempt, onNavigation } from '../_lib/hardPaywall.mjs';
 import { PaywallStepHeader, initialStep, useTrialDays } from './HardPaywallSteps';
 import { Main } from './Main';
 import { CreditSubscriptions } from './CreditSubscriptions';
@@ -45,6 +45,7 @@ const FRESH = { generation: undefined, publish: undefined, failed: false, balanc
 function Plans({ account: id, pathname, children }) {
   const [reads, setReads] = useState(FRESH);
   const stateRef = useRef('checking');
+  const spent = useRef(false);
   const live = useRef(true);
   const latest = useRef(0);
   const checking = useRef(0);
@@ -79,11 +80,12 @@ function Plans({ account: id, pathname, children }) {
     live.current = true;
     check();
     // A finished checkout, a cancellation and a return to the tab all re-read the plan.
-    window.addEventListener('veyrnox:balance-changed', check);
+    const onBalance = () => { if (stateRef.current === 'open') spent.current = true; check(); };
+    window.addEventListener('veyrnox:balance-changed', onBalance);
     window.addEventListener('focus', check);
     return () => {
       live.current = false;
-      window.removeEventListener('veyrnox:balance-changed', check);
+      window.removeEventListener('veyrnox:balance-changed', onBalance);
       window.removeEventListener('focus', check);
     };
   }, [check, checkBalance]);
@@ -92,7 +94,9 @@ function Plans({ account: id, pathname, children }) {
   useEffect(() => {
     if (firstPath.current === pathname) return;
     firstPath.current = pathname;
-    checkBalance();
+    const step = onNavigation(spent.current);
+    spent.current = step.spentSinceRead;
+    if (step.judge) checkBalance();
   }, [pathname, checkBalance]);
   const state = hardPaywallState({ enabled: true, signedIn: Boolean(id), ...reads });
   stateRef.current = state;

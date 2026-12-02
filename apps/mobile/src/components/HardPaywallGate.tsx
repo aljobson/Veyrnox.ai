@@ -9,10 +9,11 @@ import { LEGAL_LINKS } from '../lib/account';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { gateTrialByEligibility, renewalTerms, toDisplayPackages } from '../lib/billing';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
-import { HARD_PAYWALL_STARTER_CREDITS, HARD_PAYWALL_STEP_COUNT, hardPaywallEnabled, hardPaywallState, hasIntroSteps, introTrialDays, isHardPaywallExempt, onLockedAttempt, setHardPaywallLocked } from '../lib/hardPaywall';
+import { HARD_PAYWALL_STARTER_CREDITS, HARD_PAYWALL_STEP_COUNT, hardPaywallEnabled, hardPaywallState, hasIntroSteps, introTrialDays, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { observe } from '../lib/network';
+import { subscribeBalance } from '../lib/balanceEvents';
 import { Button, Text, themedStyles, useThemedStyles } from './ui';
 import { PlanCards, initialCadence, type Cadence } from './credits/PlanCards';
 import { PlanCatalogNotice } from './credits/PlanCatalogNotice';
@@ -32,10 +33,11 @@ const INTRO_ELIGIBLE = 2;
 // gate opens, on a screen change, on Retry and on an account change, and never when a spend moves it, so the paywall does
 // not open over a result. A failed read is 'unknown' (retry), never a lock.
 function useGateBalance(pathname: string | null, enabled: boolean) {
-    const { api, status } = useAuth();
+    const { api, status, generation } = useAuth();
     const [balance, setBalance] = useState<number | null | undefined>(undefined);
     const [account, setAccount] = useState(getCacheUser());
     const read = useRef(0);
+    const spent = useRef(false);
     const refresh = useCallback(() => {
         const seq = ++read.current;
         const user = getCacheUser();
@@ -43,8 +45,22 @@ function useGateBalance(pathname: string | null, enabled: boolean) {
             if (seq === read.current && user === getCacheUser()) setBalance(typeof value === 'number' && Number.isFinite(value) ? value : null);
         });
     }, [api]);
-    useEffect(() => subscribeCacheUser(() => { read.current++; setBalance(undefined); setAccount(getCacheUser()); }), []);
-    useEffect(() => { if (enabled && status === 'signedIn') refresh(); }, [enabled, status, pathname, account, refresh]);
+    // A sign-in, sign-out or account switch bumps the session generation: drop the old answer and read again.
+    useEffect(() => { read.current++; spent.current = false; setBalance(undefined); }, [generation]);
+    useEffect(() => subscribeCacheUser(() => { read.current++; spent.current = false; setBalance(undefined); setAccount(getCacheUser()); }), []);
+    // A spend only marks that the next screen change is the result flow; it never re-judges the balance by itself.
+    useEffect(() => subscribeBalance(() => { spent.current = true; }), []);
+    const seen = useRef(pathname);
+    useEffect(() => {
+        if (!enabled || status !== 'signedIn') return;
+        if (seen.current !== pathname) {
+            seen.current = pathname;
+            const step = onNavigation(spent.current);
+            spent.current = step.spentSinceRead;
+            if (!step.judge) return;
+        }
+        refresh();
+    }, [enabled, status, pathname, account, generation, refresh]);
     return { balance: enabled ? balance : undefined, retry: () => { setBalance(undefined); refresh(); } };
 }
 
@@ -54,7 +70,7 @@ export function HardPaywallGate({ children }: { children: ReactNode }) {
     const [dismissed, setDismissed] = useState(false);
     const { balance, retry } = useGateBalance(pathname, ENABLED);
     const state = hardPaywallState({ enabled: ENABLED, paidAccess: billing.paidAccess, accessResolved: billing.accessResolved, billingStatus: billing.status, balance });
-    useEffect(() => { setHardPaywallLocked(state !== 'open'); return () => setHardPaywallLocked(false); }, [state]);
+    useEffect(() => { setHardPaywallLocked(state === 'locked' || state === 'unknown'); return () => setHardPaywallLocked(false); }, [state]);
     useEffect(() => onLockedAttempt(() => setDismissed(false)), []);
     const show = (state === 'locked' || state === 'unknown') && !dismissed && !isHardPaywallExempt(pathname);
     useEffect(() => { if (show) captureEvent('paywall_viewed', { mode: 'hard' }); }, [show]);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { hardPaywallEnabled } from '../lib/hardPaywall.js';
-import { hardPaywallState, isHardPaywallExempt, isLivePlan } from '../app/veyrnox/_lib/hardPaywall.mjs';
+import { hardPaywallState, isHardPaywallExempt, isLivePlan, onNavigation } from '../app/veyrnox/_lib/hardPaywall.mjs';
 
 const live = { status: 'active' };
 const base = { enabled: true, signedIn: true, generation: null, publish: null, failed: false, balance: 0 };
@@ -111,4 +111,16 @@ test('the gate reads the balance only at navigation, and keeps it keyed by accou
   assert.match(gate, /gatewayFetch\('\/balance'\)/);
   assert.match(gate, /pathname/);
   assert.match(gate, /key=\{id\}/);
+});
+
+test('the page change right after a spend is skipped once, then judging resumes', () => {
+  assert.deepEqual(onNavigation(true), { judge: false, spentSinceRead: false });
+  assert.deepEqual(onNavigation(false), { judge: true, spentSinceRead: false });
+});
+
+test('the web gate defers on a spend and the phone guard blocks only locked or unknown', () => {
+  const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
+  assert.match(gate, /onNavigation\(spent\.current\)/);
+  const phone = readFileSync(new URL('../apps/mobile/src/components/HardPaywallGate.tsx', import.meta.url), 'utf8');
+  assert.match(phone, /setHardPaywallLocked\(state === 'locked' \|\| state === 'unknown'\)/);
 });

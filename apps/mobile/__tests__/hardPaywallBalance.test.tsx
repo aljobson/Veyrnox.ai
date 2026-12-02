@@ -21,11 +21,12 @@ jest.mock('../src/billing/useStorePurchase', () => ({ useStorePurchase: () => ({
     actions: { buy: true, restore: true, manage: true, retry: false, close: true } }) }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
-jest.mock('expo-router', () => ({ usePathname: () => '/', useRouter: () => ({ push: jest.fn() }) }));
+let mockPath = '/';
+jest.mock('expo-router', () => ({ usePathname: () => mockPath, useRouter: () => ({ push: jest.fn() }) }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator, RN.Modal];
 let root: Root;
 const textOf = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); mockRequest.mockReset().mockImplementation(async () => ({ plans: [] })); root = createRoot(); mockGetBalance.mockReset().mockImplementation(async () => ({ balance: 0, free_credits: 0, free_expires_at: null })); });
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); mockRequest.mockReset().mockImplementation(async () => ({ plans: [] })); mockPath = '/'; root = createRoot(); mockGetBalance.mockReset().mockImplementation(async () => ({ balance: 0, free_credits: 0, free_expires_at: null })); });
 afterEach(async () => act(async () => root.unmount()));
 
 const paywall = () => root.container.queryAll(n => n.props.testID === 'hard-paywall').length;
@@ -58,4 +59,25 @@ test('spending to zero does not open the paywall over a result', async () => {
     mockGetBalance.mockResolvedValue({ balance: 0, free_credits: 0, free_expires_at: null });
     await act(async () => { publishBalance('u1', 0); });
     expect(paywall()).toBe(0);
+});
+
+test('the screen change right after a spend is not judged; the next one is', async () => {
+    mockGetBalance.mockResolvedValue({ balance: 5, free_credits: 0, free_expires_at: null });
+    await render();
+    mockGetBalance.mockResolvedValue({ balance: 0, free_credits: 0, free_expires_at: null });
+    await act(async () => { publishBalance('u1', 0); });
+    mockPath = '/result';
+    await render();
+    expect(paywall()).toBe(0);
+    mockPath = '/library';
+    await render();
+    expect(paywall()).toBeGreaterThan(0);
+});
+test('a screen change with no spend re-reads the balance', async () => {
+    mockGetBalance.mockResolvedValue({ balance: 5, free_credits: 0, free_expires_at: null });
+    await render();
+    mockGetBalance.mockResolvedValue({ balance: 0, free_credits: 0, free_expires_at: null });
+    mockPath = '/other';
+    await render();
+    expect(paywall()).toBeGreaterThan(0);
 });

@@ -1,5 +1,5 @@
 import { guardPaidAction, isPaidAction, setHardPaywallLocked } from '../src/lib/hardPaywall';
-import { HARD_PAYWALL_STEP_COUNT, afterWelcomeHref, hardPaywallEnabled, hardPaywallState, hasIntroSteps, introTrialDays, isHardPaywallExempt } from '../src/lib/hardPaywall';
+import { HARD_PAYWALL_STEP_COUNT, afterWelcomeHref, hardPaywallEnabled, hardPaywallState, hasIntroSteps, introTrialDays, isHardPaywallExempt, onNavigation } from '../src/lib/hardPaywall';
 import { freeTrialDays, gateTrialByEligibility } from '../src/lib/billing';
 
 describe('hard paywall (ADR-0108 amendment 2)', () => {
@@ -38,6 +38,10 @@ describe('hard paywall (ADR-0108 amendment 2)', () => {
     it('a paid plan opens whatever the balance read says; flag off is always open', () => {
         for (const balance of [0, null, undefined]) expect(hardPaywallState({ ...base, paidAccess: true, balance })).toBe('open');
         for (const balance of [0, null, undefined, 9]) expect(hardPaywallState({ ...base, enabled: false, balance })).toBe('open');
+    });
+    it('the screen change right after a spend is skipped once, then judging resumes', () => {
+        expect(onNavigation(true)).toEqual({ judge: false, spentSinceRead: false });
+        expect(onNavigation(false)).toEqual({ judge: true, spentSinceRead: false });
     });
     it('keeps account deletion and legal pages reachable', () => {
         expect(isHardPaywallExempt('/delete-account')).toBe(true);
