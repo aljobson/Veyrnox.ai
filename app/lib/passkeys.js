@@ -176,8 +176,9 @@ export function localSignInOptions(options) {
  * Sign in with a passkey. No email needed: the credential is discoverable, so
  * the authenticator picks the account. Persists the session on success, so
  * onSessionChange listeners fire exactly as they do for password sign-in.
- * @param {string} [captchaToken]  Turnstile token (ADR-0026) — required
- *                                 whenever Attack Protection is on
+ * @param {string | (() => string | null | undefined)} [captchaToken]
+ *        Turnstile token, or a getter for the current one (ADR-0026) — only
+ *        used if the server refuses the tokenless request
  * @returns {Promise<import("./authClient.js").VeyrnoxSession | null>} null if
  *          the request was explicitly aborted
  */
@@ -189,8 +190,12 @@ export async function signInWithPasskey(captchaToken) {
     try {
         started = await gotruePost(SIGNIN_OPTIONS, {});
     } catch (err) {
-        if (!isCaptchaRefusal(err) || !captchaToken) throw err;
-        started = await gotruePost(SIGNIN_OPTIONS, signInBody(captchaToken));
+        if (!isCaptchaRefusal(err)) throw err;
+        // Read the token now, not at click time: Turnstile may have finished
+        // while the first request was in flight.
+        const token = typeof captchaToken === "function" ? captchaToken() : captchaToken;
+        if (!token) throw err;
+        started = await gotruePost(SIGNIN_OPTIONS, signInBody(token));
     }
     let credential;
     try {

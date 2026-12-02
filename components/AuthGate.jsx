@@ -21,7 +21,7 @@ import {
     sendMagicLink,
     signInWithOAuth,
 } from "../app/lib/authClient.js";
-import { signInWithPasskey, passkeysSupported } from "../app/lib/passkeys.js";
+import { signInWithPasskey, passkeysSupported, isCaptchaRefusal } from "../app/lib/passkeys.js";
 import { configuredProviders, readAuthSettings, providerAvailable, passkeyUnavailableReason } from "../app/lib/authProviders.js";
 import { Turnstile, TURNSTILE_SITE_KEY } from "./Turnstile.jsx";
 import { AppleMark, PasskeyMark, GoogleMark } from "./AuthMarks.jsx";
@@ -56,6 +56,8 @@ export default function AuthGate() {
     // captchaReset and the widget issues a fresh one.
     const [captcha, setCaptcha] = useState(null);
     const [captchaReset, setCaptchaReset] = useState(0);
+    const captchaRef = useRef(null);
+    useEffect(() => { captchaRef.current = captcha; }, [captcha]);
     // The widget's last error code, CAPTCHA_WAITING while it waits for a
     // click, or CAPTCHA_UNSUPPORTED, so a submit without a token can say why.
     const [captchaFailure, setCaptchaFailure] = useState(null);
@@ -227,6 +229,7 @@ export default function AuthGate() {
         // WebAuthn prompt appears, which looks like a broken button.
         // Passkeys do not need Turnstile: signInWithPasskey asks without a
         // token and only uses one if the server refuses for lack of it.
+        let tokenUsed = false;
         setBusy(true);
         try {
             const unavailable = passkeyUnavailableReason(await settingsBeforeSignIn(), true, t);
@@ -234,14 +237,17 @@ export default function AuthGate() {
                 setNotice({ kind: "error", text: unavailable });
                 return;
             }
-            const session = await signInWithPasskey(captcha);
+            const session = await signInWithPasskey(() => { tokenUsed = true; return captchaRef.current; });
             if (session) close();
         } catch (err) {
-            setNotice({ kind: "error", text: humanAuthError(err, t) });
+            setNotice(isCaptchaRefusal(err) && TURNSTILE_SITE_KEY && !captchaRef.current
+                ? captchaNotice(captchaFailure, t)
+                : { kind: "error", text: humanAuthError(err, t) });
         } finally {
             setBusy(false);
-            // Turnstile tokens are single-use; a retry needs a fresh one.
-            if (TURNSTILE_SITE_KEY) setCaptchaReset((n) => n + 1);
+            // Turnstile tokens are single-use: reset only if one was sent, so a
+            // token that arrived meanwhile is not thrown away.
+            if (tokenUsed) setCaptchaReset((n) => n + 1);
         }
     }
 
