@@ -5,7 +5,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export function checkReleaseSourcemaps({ env, xcodeEnvLocal = "" }) {
-  const merged = { ...parseExports(xcodeEnvLocal), ...env };
+  // Xcode sources .xcode.env.local over the inherited shell, so the file wins.
+  const merged = { ...env, ...parseExports(xcodeEnvLocal) };
   const problems = [];
   if (!merged.SENTRY_AUTH_TOKEN) problems.push("SENTRY_AUTH_TOKEN is not set (shell or ios/.xcode.env.local)");
   if (merged.SENTRY_DISABLE_AUTO_UPLOAD === "true") problems.push("SENTRY_DISABLE_AUTO_UPLOAD=true skips the source-map upload");
@@ -16,7 +17,7 @@ export function checkReleaseSourcemaps({ env, xcodeEnvLocal = "" }) {
 function parseExports(text) {
   const out = {};
   for (const line of text.split("\n")) {
-    const match = /^\s*export\s+([A-Z_]+)=["']?([^"'\s]*)["']?\s*$/.exec(line);
+    const match = /^\s*(?:export\s+)?([A-Z_]+)=["']?([^"'\s#;]*)["']?\s*(?:#.*)?$/.exec(line);
     if (match) out[match[1]] = match[2];
   }
   return out;

@@ -22,7 +22,17 @@ test("fails when auto-upload is disabled or failures are allowed", () => {
   assert.equal(checkReleaseSourcemaps({ env }).problems.length, 2);
 });
 
-test("an env value overrides the file", () => {
-  const result = checkReleaseSourcemaps({ env: { SENTRY_DISABLE_AUTO_UPLOAD: "false" }, xcodeEnvLocal: "export SENTRY_AUTH_TOKEN=a\nexport SENTRY_DISABLE_AUTO_UPLOAD=true\n" });
+test("the .xcode.env.local value wins over the shell, as Xcode sources it last", () => {
+  const result = checkReleaseSourcemaps({ env: { SENTRY_AUTH_TOKEN: "x", SENTRY_DISABLE_AUTO_UPLOAD: "false" }, xcodeEnvLocal: "export SENTRY_DISABLE_AUTO_UPLOAD=true\n" });
+  assert.equal(result.valid, false);
+});
+
+test("a file value can turn a shell setting off", () => {
+  const result = checkReleaseSourcemaps({ env: { SENTRY_AUTH_TOKEN: "x", SENTRY_DISABLE_AUTO_UPLOAD: "true" }, xcodeEnvLocal: "export SENTRY_DISABLE_AUTO_UPLOAD=false\n" });
   assert.equal(result.valid, true);
+});
+
+test("a trailing shell comment does not hide an unsafe setting", () => {
+  const xcodeEnvLocal = "export SENTRY_AUTH_TOKEN=a\nexport SENTRY_DISABLE_AUTO_UPLOAD=true # simulator only\nSENTRY_ALLOW_FAILURE=\"true\" # x\n";
+  assert.equal(checkReleaseSourcemaps({ env: {}, xcodeEnvLocal }).problems.length, 2);
 });
