@@ -59,11 +59,11 @@ export function resetWelcomeRedirect(): void {
 // there are none, or the number is unreadable, it explains credits without a number rather than promising one.
 export interface CreditsCard { title: string; body: string; count: number | null; params?: { count: number } }
 
-// Under the hard paywall (hardStarter = the fixed starter amount) the first credits arrive when the person subscribes, so
-// the card says what the paywall says, with the paywall's own words and its fixed amount, never the account balance.
+// Under the hard paywall the recap explains that payment is required. Historical
+// free balances remain visible only when the hard paywall is off.
 export function creditsCardKeys(free: number | null | undefined, hardStarter: number | null = null): CreditsCard {
     const title = 'welcome.credits.title';
-    if (hardStarter !== null) return { title, body: 'credits.hardPaywall.bodyFree', count: null, params: { count: hardStarter } };
+    if (hardStarter !== null) return { title, body: 'credits.hardPaywall.paidBody', count: null };
     if (typeof free === 'number' && Number.isFinite(free) && free > 0) return { title, body: 'welcome.credits.free', count: Math.floor(free) };
     return { title, body: 'welcome.credits.generic', count: null };
 }

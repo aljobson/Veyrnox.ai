@@ -2670,6 +2670,12 @@
     "ratio": 2
   },
   {
+    "id": "signIn.offer.body",
+    "english": "Choose and pay for a plan before your first generation.",
+    "translation": "Se añaden cuando confirmas tu correo y duran 90 días. Ves el precio antes de que se cobre nada, y las creaciones que fallan se reembolsan.",
+    "ratio": 2.51
+  },
+  {
     "id": "smartlink.bio",
     "english": "Short bio",
     "translation": "Biografía breve",

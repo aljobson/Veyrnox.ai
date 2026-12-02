@@ -261,14 +261,14 @@ test('cooldown announces its start and zero, not every second', async () => {
 });
 
 const texts = () => root.container.queryAll((n) => n.type === 'Text' || n.type === 'RCTText').map((n) => n.props.children).flat(Infinity);
-test('the sign-in screen does not promise free credits', async () => {
+test('the sign-in screen makes no free-credit offer', async () => {
     await act(async () => root.render(<SignIn />));
-    expect(texts().join(' ')).not.toMatch(/free credits/i);
+    expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);
 });
-test('the email screen never promises free credits', async () => {
+test('the email screen makes no free-credit offer in either mode', async () => {
     await act(async () => root.render(<EmailAuth />));
-    expect(texts().join(' ')).not.toMatch(/free credits/i);
+    expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);
     const modes = () => root.container.queryAll((n) => Array.isArray(n.props.options))[0];
     await act(async () => modes().props.onChange('signUp'));
-    expect(texts().join(' ')).not.toMatch(/free credits/i);
+    expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);
 });

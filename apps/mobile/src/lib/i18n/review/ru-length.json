@@ -2718,6 +2718,12 @@
     "ratio": 1.67
   },
   {
+    "id": "signIn.offer.body",
+    "english": "Choose and pay for a plan before your first generation.",
+    "translation": "Зачисляются после подтверждения почты и действуют 90 дней. Цена видна до списания, а неудавшаяся генерация возвращается.",
+    "ratio": 2.18
+  },
+  {
     "id": "smartlink.name",
     "english": "Page name",
     "translation": "Название страницы",

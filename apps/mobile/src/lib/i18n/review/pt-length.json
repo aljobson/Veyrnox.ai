@@ -2718,6 +2718,12 @@
     "ratio": 1.7
   },
   {
+    "id": "signIn.offer.body",
+    "english": "Choose and pay for a plan before your first generation.",
+    "translation": "Adicionados quando seu e-mail é confirmado e válidos por 90 dias. Você vê o preço antes de qualquer cobrança, e uma criação que falha é reembolsada.",
+    "ratio": 2.69
+  },
+  {
     "id": "smartlink.bio",
     "english": "Short bio",
     "translation": "Biografia curta",

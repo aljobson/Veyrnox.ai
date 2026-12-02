@@ -9,11 +9,8 @@ import { LEGAL_LINKS } from '../lib/account';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { gateTrialByEligibility, renewalTerms, toDisplayPackages } from '../lib/billing';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
-import { HARD_PAYWALL_STARTER_CREDITS, HARD_PAYWALL_STEP_COUNT, hardPaywallEnabled, hardPaywallState, hasIntroSteps, hasSpendableBalance, introTrialDays, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
+import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
-import { firstRunEnabled, signupKeptModel } from '../lib/signupDraft';
-import { firstRunPaywallNote } from '../lib/hardPaywallFirstRun';
-import { fetchCatalogCached, type CatalogModel } from '../lib/media';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { observe } from '../lib/network';
 import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
@@ -108,18 +105,6 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     const [cadenceChoice, setCadence] = useState<Cadence | null>(null);
     const [chosenId, setChosenId] = useState<string | null>(null);
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
-    const accountId = getCacheUser();
-    const keptModelId = firstRunEnabled() && accountId ? signupKeptModel(accountId) : null;
-    const [models, setModels] = useState<CatalogModel[] | null>(null);
-    useEffect(() => {
-        if (!keptModelId) return;
-        let live = true;
-        // Only a catalog the network has just confirmed may quote a price; a saved copy never does.
-        fetchCatalogCached().then(result => { if (live) setModels(result.meta.fromCache || result.meta.stale ? null : result.value); }).catch(() => { if (live) setModels(null); });
-        return () => { live = false; };
-    }, [keptModelId]);
-    const note = firstRunPaywallNote({ enabled: firstRunEnabled(), keptModelId, models });
-    const [step, setStep] = useState(1);
     useEffect(() => { void billing.refreshSales(); }, [billing.refreshSales]);
     const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const rawPlans = useMemo(() => toDisplayPackages(packages).filter(plan => plan.generationPlan !== null && plan.interval !== null), [packages]);
@@ -141,9 +126,6 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
         ?? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence)
         ?? plans.find(plan => plan.interval === cadence) ?? null;
     const noPlans = !checking && plans.length === 0;
-    const trialDays = introTrialDays(plans, chosen);
-    const intro = hasIntroSteps(trialDays, step);
-    const stepValues = { days: trialDays, count: HARD_PAYWALL_STARTER_CREDITS, store: store === 'ios' ? 'App Store' : 'Google Play' };
     const canBuy = billing.canPurchase && billing.generationPurchaseReady && !!chosen && !purchase.busy;
     const message = purchase.operation.outcome?.kind === 'error' ? t('credits.error')
         : purchase.operation.outcome?.kind === 'cancelled' ? t('credits.cancelled')
@@ -152,34 +134,13 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
         const pkg = packages.find(item => item.identifier === chosen?.id);
         if (canBuy && pkg) purchase.start({ kind: 'plan', pkg });
     }
-    const inTrial = trialDays > 0;
     const safe = modalSafePadding(insets, 24);
     return <ScrollView style={s.screen} contentContainerStyle={[s.content, safe, { paddingTop: Math.max(64, insets.top + 24) }]}
         testID="hard-paywall" accessibilityViewIsModal onAccessibilityEscape={onClose}>
         <Button variant="tertiary" label={t('credits.paywall.later')} onPress={onClose} />
         <View style={s.vey}><VeyCharacter width={120} interactive mood="wave" /></View>
-        {inTrial ? <>
-            <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t('credits.hardPaywall.step', { current: step, total: HARD_PAYWALL_STEP_COUNT })}</Text>
-            <Text variant="title1" accessibilityRole="header">{step === 1 ? t('credits.hardPaywall.step1.title', stepValues) : step === 2 ? t('credits.hardPaywall.step2.title', stepValues) : t('credits.hardPaywall.step3.title', stepValues)}</Text>
-            <Text tone="secondary">{step === 1 ? t('credits.hardPaywall.step1.body', stepValues) : step === 2 ? t('credits.hardPaywall.step2.body', stepValues) : t('credits.hardPaywall.step3.body', stepValues)}</Text>
-            {step === 1 ? <>
-                <Text>{'✓  '}{t('credits.hardPaywall.step1.p1', stepValues)}</Text>
-                <Text>{'✓  '}{t('credits.hardPaywall.step1.p2', stepValues)}</Text>
-                <Text>{'✓  '}{t('credits.hardPaywall.step1.p3', stepValues)}</Text>
-            </> : null}
-            {step === 2 ? <>
-                <Text>{'✓  '}{t('credits.hardPaywall.step2.p1', stepValues)}</Text>
-                <Text>{'✓  '}{t('credits.hardPaywall.step2.p2', stepValues)}</Text>
-            </> : null}
-            {intro ? <>
-                <Button label={t('credits.hardPaywall.continue')} onPress={() => setStep(n => n + 1)} />
-                {step > 1 ? <Button variant="tertiary" label={t('credits.hardPaywall.back')} onPress={() => setStep(n => n - 1)} /> : null}
-            </> : <Button variant="tertiary" label={t('credits.hardPaywall.back')} onPress={() => setStep(n => n - 1)} />}
-        </> : <>
-            <Text variant="title1" accessibilityRole="header">{t('credits.hardPaywall.title')}</Text>
-            <Text tone="secondary">{t('credits.hardPaywall.bodyFree', { count: HARD_PAYWALL_STARTER_CREDITS })}</Text>
-        </>}
-        {!unknown && !intro && note.kind !== 'none' ? <Text tone="secondary" testID="hard-paywall-first-run-note">{note.kind === 'savedPrice' ? t('credits.hardPaywall.firstRun.savedPrice', { model: note.model, credits: note.credits }) : t('credits.hardPaywall.firstRun.saved')}</Text> : null}
+        <Text variant="title1" accessibilityRole="header">{t('credits.hardPaywall.title')}</Text>
+        <Text tone="secondary">{t('credits.hardPaywall.paidBody')}</Text>
         {checking ? <View style={s.row}><ActivityIndicator /><Text tone="secondary">{t('credits.hardPaywall.checking')}</Text></View> : null}
         {unknown ? <>
             <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>
@@ -189,7 +150,7 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
             <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>
             <Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={() => { void billing.refreshSales(); void billing.refreshGenerationAccess(); }} />
         </> : null}
-        {plans.length > 0 && !intro && !unknown ? <>
+        {plans.length > 0 && !unknown ? <>
             <PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} />
             <PlanCards plans={plans} packs={[]} credits={new Map(catalog.map(plan => [plan.id, plan.credits]))}
                 cadence={cadence} chosenId={chosen?.id} disabled={purchase.busy}
