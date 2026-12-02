@@ -55,13 +55,12 @@ export default function MusicCreate() {
     const lock = useRef(false);
     const [direction, setDirection] = useState<MusicSmartDirection>(EMPTY_MUSIC_SMART_DIRECTION);
     const [directionError, setDirectionError] = useState('');
-    const newestId = queue.entries[0]?.id;
-    const seenNewest = useRef(newestId);
+    // The chips are merged into the text, so an emptied text box (cleared after a generation) clears them too.
+    const emptyText = state.input.prompt === '' && state.input.styles === '';
     useEffect(() => {
-        if (seenNewest.current === newestId) return;
-        seenNewest.current = newestId;
+        if (!emptyText) return;
         setDirection(EMPTY_MUSIC_SMART_DIRECTION); setDirectionError('');
-    }, [newestId]);
+    }, [emptyText]);
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
         if (!pending || pending.phase === 'AMBIGUOUS') return;

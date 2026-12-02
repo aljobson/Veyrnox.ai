@@ -309,3 +309,11 @@ test.each([[409, 'quote_expired'], [409, 'quote_stale'], [409, 'quote_already_us
         request.mockRejectedValueOnce(new ApiError(status, code));
         await expect(attempts.confirm(quote)).rejects.toMatchObject({ code }); expect(attempts.snapshot()).toBeNull();
     });
+test('an accepted generation clears what it sent but keeps text typed while it was in flight', async () => {
+    flow.edit({ prompt: 'Song A' }); await flow.review();
+    const wait = deferred(); request.mockImplementationOnce(() => wait.promise);
+    const confirming = flow.confirm();
+    flow.edit({ prompt: 'Song B' });
+    wait.resolve(generation); await confirming;
+    expect(flow.snapshot().input.prompt).toBe('Song B');
+});
