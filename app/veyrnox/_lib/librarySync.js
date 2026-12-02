@@ -17,6 +17,13 @@ let seen = null; // { owner, revision: string | null } | { owner, unread: true }
 let lost = []; // saves (words) and deletes (null) whose answer never arrived: the account may hold them
 let writes = Promise.resolve(); // one write at a time, so each states the revision the one before it returned
 const owner = session => session()?.user?.id ?? null;
+// Who is told how a draft write ended: listener(accountId, accepted). A write the server refuses as stale and that is not
+// retried (draft_conflict) says accepted = false. The Create page uses it to read the account draft again and ask, instead
+// of leaving the two copies apart with no sign.
+const resultListeners = new Set();
+export const onDraftWriteResult = listener => { resultListeners.add(listener); return () => { resultListeners.delete(listener); }; };
+const told = (id, accepted) => { for (const listener of [...resultListeners]) { try { listener(id, accepted); } catch { /* A listener never breaks a write. */ } } return accepted; };
+const refused = id => told(id, false);
 // A hung write would otherwise hold back every later write and the next read.
 const WRITE_TIMEOUT_MS = 10000;
 
@@ -61,20 +68,20 @@ async function writeDraft(method, draft, fetcher, session, id, retried = false) 
       seen = typeof at === 'string' || at === null ? { owner: id, revision: at } : null;
     }
     lost = [];
-    return true;
+    return told(id, true);
   } catch (error) {
     if (error?.status !== 409 || error?.code !== 'draft_conflict') {
       lost.push(draft);
       return false;
     }
-    if (retried || !known || !lost.length) return false;
+    if (retried || !known || !lost.length) return refused(id);
     // Refused, but an earlier save of ours may be what the account holds. Adopt its revision only if so.
     try {
       const account = await getAccount(fetcher, { signal: AbortSignal.timeout(WRITE_TIMEOUT_MS) });
       const held = readSyncBody(account).draft;
-      if (!lost.some(sent => (sent ? !!held && sameWords(held, sent) : !held))) return false;
+      if (!lost.some(sent => (sent ? !!held && sameWords(held, sent) : !held))) return refused(id);
       seen = { owner: id, revision: account.draft_updated_at };
-    } catch { return false; }
+    } catch { return refused(id); }
     return writeDraft(method, draft, fetcher, session, id, true);
   }
 }
