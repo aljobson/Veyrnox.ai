@@ -183,6 +183,8 @@ describe('editErrorKey', () => {
         expect(editErrorKey(new ApiError(0, 'network'))).toBe('edit.err.network');
         expect(k(429, 'rate_limited')).toBe('edit.err.rate');
         expect(k(502, 'edit_lookup_failed')).toBe('edit.err.busy');
+        // A refused start (already refunded) is not a busy server.
+        expect(k(502, 'provider_submit_failed')).toBe('app.create.error.provider_submit_failed');
         expect(editErrorKey(new Error('x'))).toBe('common.error');
     });
 });
