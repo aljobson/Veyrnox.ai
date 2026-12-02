@@ -178,7 +178,9 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                 const result = await attempts.confirm(pending.quote);
                 if (disposed) return;
                 tracker.add(result, pending.input);
-                update({ entitlements: { ...state.entitlements!, balance: result.balance_after } });
+                // The generation owns the text now; leave a clean form for the next song.
+                update({ entitlements: { ...state.entitlements!, balance: result.balance_after },
+                    input: { ...state.input, prompt: '', title: '', lyrics: '', styles: '', excludeStyles: '' }, previousText: null });
                 void getEntitlements(api).then((fresh) => {
                     // The accepted generation owns the post-debit balance. A
                     // concurrent entitlement read may have started from an

@@ -29,9 +29,9 @@ const edit = async (key: string, value: string) => { await act(async () => field
 const mount = async () => { await act(async () => root.render(<MusicCreate />)); };
 const remount = async () => { await act(async () => root.unmount()); root = createRoot(); await mount(); };
 const mode = async (value: string) => {
-    const label = value === 'simple' ? 'music.create.describe' : 'music.create.lyrics';
-    const tab = root.container.queryAll(n => n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel === t(label))[0];
-    await act(async () => tab.props.onClick({ nativeEvent: {} }));
+    const label = value === 'simple' ? 'music.create.moreOptions.hide' : 'music.create.moreOptions.show';
+    const toggle = root.container.queryAll(n => n.props.accessibilityLabel === t(label) && typeof n.props.onClick === 'function')[0];
+    await act(async () => toggle.props.onClick({ nativeEvent: {} }));
 };
 const customVocal = async () => {
     await mode('custom');
@@ -117,7 +117,7 @@ test('a deferred submit cannot restore the old duration maximum or hint after a 
     expect(text(t('music.create.duration', { seconds: 60 })).length).toBeGreaterThan(0);
     expect(button(t('music.create.longer')).props.accessibilityState.disabled).toBe(true);
     expect(text(t('music.create.durationPriceHint'))).toHaveLength(0);
-    expect(field(t('music.create.prompt')).props.value).toBe('Quiet piano');
+    expect(field(t('music.create.prompt')).props.value).toBe('');
 });
 test.each([new ApiError(404, 'music_unavailable'), { ...entitlements, available: false }])('off does not request drafts or quotes: %p', async response => {
     mockApi.request.mockImplementation(async () => { if (response instanceof Error) throw response; return response; });
