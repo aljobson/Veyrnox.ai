@@ -274,4 +274,7 @@ Not covered: an account whose draft sync is off never sees the words in the new 
    tab reads the account draft fresh; empty releases the wait and normal syncing resumes, a read that fails or is
    unreadable keeps it, and a copy that has appeared is never overwritten: recovery runs again and asks (point 1).
    Reason: the wait must never block syncing for good when the other tab's save never lands. Residual race: the other tab's
-   save can land between that read and this tab's first write (about 1.5 s); the later write wins.
+   save can land between that read and this tab's first write (about 1.5 s). The server refuses the stale write
+   (`draft_conflict`, the revision check of ADR-0340), so no write wins. `librarySync.js` tells the page, which puts the
+   wait back and runs recovery again: the person is asked which copy to keep, and neither is overwritten. A hold written
+   without a recorded `base` is discarded when read (none can exist while the switch is off).

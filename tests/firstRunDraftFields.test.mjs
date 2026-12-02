@@ -29,8 +29,9 @@ function dialogText(choice) {
   } finally { h.dispose(); }
 }
 
-for (const withBase of [true, false]) for (const field of recovery.DRAFT_FIELDS) {
-  test(`${field}: changed alone, account equal on everything else, asks and shows the difference (${withBase ? 'with' : 'without'} base)`, async t => {
+// A hold without a recorded base is discarded when read (firstRunHandoverTwoTabs.test.mjs), so every hold here has one.
+for (const field of recovery.DRAFT_FIELDS) {
+  test(`${field}: changed alone, account equal on everything else, asks and shows the difference`, async t => {
     const s = setup(t, { handover: false });
     s.tab.removeItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`);
     handovers.markFirstRunHandoverApplied(s.device, 'alice', NOW - 1000, 'replaced', 'abcdefgh1234');
@@ -38,7 +39,6 @@ for (const withBase of [true, false]) for (const field of recovery.DRAFT_FIELDS)
     s.remote({ kind: 'ok', draft: null });
     s.render(); await flush();
     for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
-    if (!withBase) recovery.writeDraftAccountHold(s.tab, 'alice', baseline.prompt, { waitsForAccount: true });
     s.remote({ kind: 'unavailable' });
     s.draft({ ...baseline, ...CHANGES[field] }); s.render(); t.mock.timers.tick(1600); await flush();
     s.remote({ kind: 'ok', draft: recovery.toSharedDraft(baseline) });

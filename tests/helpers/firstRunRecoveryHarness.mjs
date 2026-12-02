@@ -10,7 +10,9 @@ export const old = { modelId: 'flux-schnell', prompt: 'Old tab words' };
 export const APPLIED_STORAGE = 'veyrnox_first_run_handover_applied_v1';
 export const NOW = 1700000000000;
 // The real follower over the stand-in writes; whether the account holds the words has its own tests.
-const withFollower = sync => ({ createDraftFollower: () => createDraftFollower(sync.pushDraft, () => sync.clearRemoteDraft()), ...sync });
+const conflictListeners = new Set();
+const withFollower = sync => ({ createDraftFollower: () => createDraftFollower(sync.pushDraft, () => sync.clearRemoteDraft()),
+  onDraftWriteResult: listener => { conflictListeners.add(listener); return () => conflictListeners.delete(listener); }, ...sync });
 export function setup(t, { hidden = false, handover = true, enabled = true, incoming = false, librarySync } = {}) {
   let h = hookHarness();
   t.after(() => h.dispose());
@@ -45,7 +47,10 @@ export function setup(t, { hidden = false, handover = true, enabled = true, inco
   let { default: useRecovery } = load();
   const props = { incoming: { current: incoming }, apply: value => { events.push(['apply', value.prompt]); draft = value; }, reset() {} };
   const render = () => h.render(useRecovery, { ...props, draft });
-  return { get h() { return h; }, useRecovery: () => useRecovery({ ...props, draft }), events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
+  // The account server refused a write of this tab as stale (draft_conflict), as librarySync reports it.
+  const emitConflict = id => { for (const fn of [...conflictListeners]) fn(id ?? actor, false); };
+  const emitSaved = id => { for (const fn of [...conflictListeners]) fn(id ?? actor, true); };
+  return { emitConflict, emitSaved, get h() { return h; }, useRecovery: () => useRecovery({ ...props, draft }), events, listeners, device, tab, render, actor: value => { actor = value; }, draft: value => { draft = value; },
     freshDocument() { h.dispose(); h = hookHarness(); useRecovery = load().default; draft = old; },
     currentDraft: () => draft, reopen: value => { reopen = value; },
     consume(resolution = 'replaced', revision = recovery.readCreateDraftRevision(tab, actor)) { t.mock.timers.tick(1); handovers.markFirstRunHandoverApplied(device, actor, Date.now(), resolution, revision); },

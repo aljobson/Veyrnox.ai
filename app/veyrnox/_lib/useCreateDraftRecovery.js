@@ -2,9 +2,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getFreshAccessToken, getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, readCreateDraftAt, readCreateDraftRevision, reopenDraftSources, toSharedDraft, writeCreateDraft,
-  hasCreateDraft, compareDrafts, differsFromBlank, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
-import { sourceList } from '../../../lib/generationSourceSlots.mjs';
-import { createDraftFollower, fetchLibrarySync, fetchLibrarySyncForHandover } from './librarySync';
+  hasCreateDraft, compareDrafts, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
+import { createDraftFollower, fetchLibrarySync, fetchLibrarySyncForHandover, onDraftWriteResult } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
 import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFirstRunHandoverAppliedAfter, firstRunHandoverResolutionAfter, wasFirstRunHandoverResolvedRecently } from '../../../lib/firstRunHandover.js';
@@ -30,14 +29,10 @@ const sameSharedDraft = (a, b) => {
 // Settings chosen without words are the person's too, though they are not a draft worth a conflict choice.
 const hasChoices = value => hasCreateDraft(value) || (!!value
   && !!(value.seed || value.negative?.trim() || value.voice || value.cinemaOn || value.characterOn || value.count > 1));
-// Words or sources the person put in this tab, not the untouched form the wait started from.
-const hasOwnSources = value => value.needsUpload === true || Object.values(value.sources || {}).some(slot => sourceList(slot).length > 0);
-// Anything the person changed since the wait began, in any field the draft holds (the recorded `base` is the whole clean
-// draft). A hold written before `base` existed has no baseline, so anything but a bare default form counts as a change:
-// asking once too often is safe, replacing a choice silently is not.
-const fullDraft = value => JSON.stringify(cleanCreateDraft(value));
-const changedSinceWait = (value, hold) => !!value && (hold.base?.goal ? fullDraft(value) !== JSON.stringify(hold.base) : value.prompt !== hold.prompt || hasOwnSources(value) || differsFromBlank(value));
-const ownWords = (value, hold) => (hold.base?.goal || hasCreateDraft(value) || differsFromBlank(value)) && changedSinceWait(value, hold);
+// Anything the person changed since the wait began, in any field the draft holds: the recorded `base` is the whole clean
+// draft the wait started from (a hold without one is discarded when read).
+const changedSinceWait = (value, hold) => !!value && !!hold?.base?.goal && JSON.stringify(cleanCreateDraft(value)) !== JSON.stringify(hold.base);
+const ownWords = changedSinceWait;
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
@@ -56,6 +51,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   const saveBlocked = useRef(false);
   const remoteOk = useRef(false);
   const keptHold = useRef(null);
+  const releasedHold = useRef(null); // the wait this tab let go of when the account looked empty, until its first write lands
   const askedFor = useRef(null); // the edit a found account copy already made us ask about, so a flaky read cannot loop
   const follower = useRef(null); // one per account, kept across a retry
   useEffect(() => { latest.current = { draft, apply, reset }; });
@@ -66,7 +62,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     let cancelChoice = () => {};
     const inactive = () => cancelled || actorSnapshot() !== actor;
     saveBlocked.current = false;
-    keptHold.current = null;
+    keptHold.current = null; releasedHold.current = null;
     remoteOk.current = false;
     setLoaded(null); setChoice(null);
     setSaved(false); setFailed(false); setBlocked(false);
@@ -258,7 +254,10 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       // Skipped restoration makes the untouched form the hold baseline, not an edit.
       if (keptElsewhere || otherTab || (keptHold.current && !saved)) {
         const waitsForAccount = otherTab || keptHold.current?.waitsForAccount === true;
-        const base = waitsForAccount ? (keptHold.current?.base ?? cleanCreateDraft(saved || latest.current.draft)) : null;
+        // A form with no model yet (the catalog has not answered) has no clean draft; a hold is never written without a base,
+        // because one without is discarded when read.
+        const formNow = saved || latest.current.draft;
+        const base = waitsForAccount ? (keptHold.current?.base ?? cleanCreateDraft(formNow) ?? cleanCreateDraft({ ...formNow, modelId: 'unset' })) : null;
         keptHold.current = { owner: actor, prompt: holdPrompt, ...(waitsForAccount ? { waitsForAccount: true, ...(base ? { base } : {}) } : {}) };
         try { writeDraftAccountHold(sessionStorage, actor, holdPrompt, { waitsForAccount, base }); } catch { /* Storage disabled. */ }
       }
@@ -329,13 +328,26 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       if (cancelled || actorSnapshot() !== actor || keptHold.current !== hold) return;
       if (read.kind !== 'ok' || read.draftUnreadable) return;
       if (fromSharedDraft(read.draft)) { askedFor.current = edit; setRetry(value => value + 1); return; }
-      keptHold.current = null;
+      releasedHold.current = hold; keptHold.current = null;
       try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
       remoteOk.current = true;
       setReleased(value => value + 1);
     }, RELEASE_READ_MS);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [actor, loaded, firstRun, draft]);
+  // The released wait raced: another tab saved between the empty read and this tab's first write, and the server refused
+  // the stale write. Put the wait back and run recovery again, so the person is asked and neither copy is overwritten.
+  useEffect(() => {
+    if (!actor || !firstRun) return undefined;
+    return onDraftWriteResult((id, accepted) => {
+      const hold = releasedHold.current;
+      if (id !== actor || !hold || actorSnapshot() !== actor) return;
+      releasedHold.current = null; // only the first write after a release can be the race
+      if (accepted) return;
+      try { writeDraftAccountHold(sessionStorage, actor, hold.prompt, { waitsForAccount: true, base: hold.base }); } catch { /* Storage disabled. */ }
+      setRetry(value => value + 1);
+    });
+  }, [actor, firstRun]);
   return { restoring: loaded !== actor || !actor, restored: found.restored, keepsDraft: found.keepsDraft, choice: choice?.actor === actor ? choice : null,
     status: status === 'app.create.draftChoice.waiting' ? t(status) : status, saved, failed, blocked,
     retry: () => setRetry(value => value + 1),

@@ -305,13 +305,12 @@ const FIELD_CHANGES = {
   character: { characterOn: true, character: { name: 'Mia' } }, sources: { sources: { image: { needsUpload: true, label: 'mine.png' } } },
 };
 // The account copy EQUALS the tab's shared fields (words, model, duration, aspect, count, seed, negative, voice), so only
-// a field the account copy cannot carry can make the difference. Holds with and without the recorded base.
+// a field the account copy cannot carry can make the difference. (A hold without a recorded base is discarded: see below.)
 // A shared field the account copy already equals loses nothing, so only fields it cannot carry must ask when it matches.
 const NOT_SHARED = new Set(['goal', 'audioDurations', 'cinema', 'character', 'sources']);
-for (const withBase of [true, false]) for (const [field, change] of Object.entries(FIELD_CHANGES)) if (NOT_SHARED.has(field)) {
-  test(`two tabs: changing only ${field} in a waiting tab asks instead of being replaced (${withBase ? 'with' : 'without'} recorded base)`, async t => {
+for (const [field, change] of Object.entries(FIELD_CHANGES)) if (NOT_SHARED.has(field)) {
+  test(`two tabs: changing only ${field} in a waiting tab asks instead of being replaced`, async t => {
     const s = await waiting(t);
-    if (!withBase) recovery.writeDraftAccountHold(s.tab, 'alice', s.currentDraft().prompt, { waitsForAccount: true });
     s.remote({ kind: 'unavailable' });
     const edited = { ...s.currentDraft(), ...change };
     s.draft(edited); s.render(); t.mock.timers.tick(1600); await flush();
@@ -321,11 +320,10 @@ for (const withBase of [true, false]) for (const [field, change] of Object.entri
     assert.ok(s.render().choice, `${field} change was not offered a choice`);
   });
 }
-// The account copy differs in words: every field alone, with and without the recorded base.
-for (const withBase of [true, false]) for (const [field, change] of Object.entries(FIELD_CHANGES)) {
-  test(`two tabs: changing only ${field} while the account words differ asks (${withBase ? 'with' : 'without'} recorded base)`, async t => {
+// The account copy differs in words: every field alone.
+for (const [field, change] of Object.entries(FIELD_CHANGES)) {
+  test(`two tabs: changing only ${field} while the account words differ asks`, async t => {
     const s = await waiting(t);
-    if (!withBase) recovery.writeDraftAccountHold(s.tab, 'alice', s.currentDraft().prompt, { waitsForAccount: true });
     s.remote({ kind: 'unavailable' });
     s.draft({ ...s.currentDraft(), ...change }); s.render(); t.mock.timers.tick(1600); await flush();
     s.remote({ kind: 'ok', draft: recovery.toSharedDraft({ ...words, prompt: 'Account words', modelId: words.modelId }) });
@@ -340,4 +338,94 @@ test('two tabs: a waiting tab with nothing changed still takes the account copy 
   s.freshDocument(); s.render(); await flush();
   assert.equal(s.render().choice, null);
   assert.deepEqual(applies(s).map(e => e[1]), ['Account words']);
+});
+
+// Gate finding 1 (PR 2901): a wait hold with no recorded base cannot say what the person changed (a blank prompt and
+// default settings with only the model changed looked untouched, so the arriving copy replaced it unasked). Such a hold
+// is discarded when read, so only the recorded-base rule remains. None exists in production while the switch is off.
+for (const [field, change] of Object.entries(FIELD_CHANGES)) {
+  test(`two tabs: a hold with no recorded base is discarded, so a ${field}-only change is never replaced unasked`, async t => {
+    const s = newTab(t);
+    const edited = { ...recovery.cleanCreateDraft({ modelId: 'flux-schnell', prompt: '' }), ...change };
+    recovery.writeCreateDraft(s.tab, 'alice', edited);
+    recovery.writeDraftAccountHold(s.tab, 'alice', '', { waitsForAccount: true });
+    s.remote({ kind: 'ok', draft: recovery.toSharedDraft({ ...words, prompt: 'Account words', modelId: 'flux-schnell' }) });
+    s.freshDocument(); s.render(); await flush();
+    assert.equal(s.render().choice, null);
+    assert.deepEqual(applies(s).map(e => e[1]), [edited.prompt], 'the tab keeps its own form; the account copy does not replace it');
+    assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
+  });
+}
+
+// Gate finding 2 (PR 2901): the strict read said the account was empty, the other tab saved before this tab's first
+// write, and the server refused that stale write (draft_conflict). Recovery runs again and asks; neither copy is lost.
+async function releasedThenRefused(t, accountNow) {
+  const s = await waiting(t);
+  s.draft({ ...s.currentDraft(), prompt: 'Typed after waiting' }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render();
+  assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null, 'the wait was released against an empty account');
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft(accountNow) }); // the other tab saved in the meantime
+  t.mock.timers.tick(1600); await flush();
+  assert.deepEqual(writes(s), [['PUT', 'Typed after waiting']]);
+  s.emitConflict(); await flush();
+  return s;
+}
+test('two tabs: a released tab whose first write is refused asks which copy to keep; nothing is overwritten', async t => {
+  const s = await releasedThenRefused(t, accountDraft);
+  const view = s.render(); await flush();
+  assert.equal(s.render().choice.tab.prompt, 'Typed after waiting');
+  assert.equal(s.render().choice.account.prompt, accountDraft.prompt);
+  assert.deepEqual(applies(s), []);
+  t.mock.timers.tick(5000); await flush();
+  assert.deepEqual(writes(s), [['PUT', 'Typed after waiting']], 'no second write while the question is open');
+  s.render().choice.useNew(); await flush();
+  assert.deepEqual(applies(s).map(e => e[1]), [accountDraft.prompt]);
+  assert.ok(view);
+});
+test('two tabs: keeping the typed words after a refused first write holds account writes', async t => {
+  const s = await releasedThenRefused(t, accountDraft);
+  s.render(); await flush();
+  s.render().choice.keep(); await flush();
+  s.render(); t.mock.timers.tick(5000); await flush();
+  assert.deepEqual(writes(s), [['PUT', 'Typed after waiting']]);
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: 'Typed after waiting' });
+});
+test('two tabs: a refusal in a tab that never released a wait starts no recovery', async t => {
+  const s = await waiting(t);
+  s.emitConflict(); await flush(); s.render(); await flush();
+  assert.equal(s.render().choice, null);
+  assert.deepEqual(applies(s), []);
+});
+test('two tabs: a refusal that names another account starts no recovery', async t => {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  s.draft({ ...s.currentDraft(), prompt: 'Typed after waiting' }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render();
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft(accountDraft) });
+  s.emitConflict('someone-else'); await flush(); s.render(); await flush();
+  assert.equal(s.render().choice, null);
+});
+
+test('two tabs: a wait begun before the catalog named a model still records a base, so the hold is not discarded', async t => {
+  const s = newTab(t);
+  s.draft({ ...s.currentDraft(), modelId: '' });
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  const raw = JSON.parse(s.tab.getItem('veyrnox_create_account_hold_v1:alice'));
+  assert.equal(raw.waitsForAccount, true);
+  assert.ok(raw.base?.goal, 'a base is recorded');
+});
+
+test('two tabs: a refusal long after the released tab\'s first write was accepted starts no recovery', async t => {
+  const s = await waiting(t);
+  s.draft({ ...s.currentDraft(), prompt: 'Typed after waiting' }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render();
+  t.mock.timers.tick(1600); await flush();
+  s.emitSaved(); await flush();           // the first write after the release landed
+  s.emitConflict(); await flush(); s.render(); await flush(); // a later refusal (the phone saved)
+  assert.equal(s.render().choice, null);
+  assert.deepEqual(applies(s), []);
 });

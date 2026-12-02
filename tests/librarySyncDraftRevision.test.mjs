@@ -7,7 +7,7 @@ register('data:text/javascript,' + encodeURIComponent(
 ));
 Object.assign(process.env, { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test-role' });
 const route = await import('../app/api/v1/library-sync/draft/route.js');
-const { fetchLibrarySync, fetchLibraryFavourites, pushDraft, clearRemoteDraft } = await import('../app/veyrnox/_lib/librarySync.js');
+const { fetchLibrarySync, fetchLibraryFavourites, pushDraft, clearRemoteDraft, onDraftWriteResult } = await import('../app/veyrnox/_lib/librarySync.js');
 
 const auth = '11111111-1111-4111-8111-111111111111';
 const R1 = '2026-11-29T10:00:00.123456+00:00';
@@ -124,6 +124,21 @@ test('a newer account draft is kept: the stale save and the stale delete are ref
     assert.equal(await pushDraft({ ...other, prompt: 'more typing' }, a.fetcher, session('u1')), false);
     assert.equal(await clearRemoteDraft(a.fetcher, session('u1')), false);
     assert.equal(a.draft.prompt, 'from the phone');
+});
+
+test('a stale write is reported as refused and a good one as accepted, once each, to the account that wrote', async () => {
+    const a = account(null, null);
+    await fetchLibrarySync(a.fetcher, session('u1'));
+    const told = [];
+    const stop = onDraftWriteResult((id, accepted) => told.push([id, accepted]));
+    assert.equal(await pushDraft(good, a.fetcher, session('u1')), true);
+    assert.deepEqual(told, [['u1', true]]);
+    a.elsewhere({ ...good, prompt: 'from the other tab' }); // the other tab saved after our read
+    assert.equal(await pushDraft(other, a.fetcher, session('u1')), false);
+    assert.deepEqual(told, [['u1', true], ['u1', false]]);
+    stop();
+    await pushDraft(other, a.fetcher, session('u1'));
+    assert.deepEqual(told, [['u1', true], ['u1', false]], 'an unsubscribed listener is not called');
 });
 
 test('saves made while one is in flight wait for its revision instead of refusing themselves', async () => {
