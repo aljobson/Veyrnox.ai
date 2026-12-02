@@ -169,6 +169,8 @@ for (const prompt of ['Account words', '', null]) {
       assert.equal(s.listeners.size, 1);
       s.consume();
       s.visible(); await flush();
+      // The winner's account copy may still be on its way: a tab that finds none waits for it (PR: second tab after sign-up).
+      for (let poll = 0; poll < 4; poll += 1) { t.mock.timers.tick(1500); await flush(); }
       assert.equal(s.tab.getItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`), null);
       assert.ok(s.events.includes('tab'), 'read the tab copy before proving the marker owns this exact revision');
       assert.equal(s.events.some(e => Array.isArray(e) && e[0] === 'apply'), prompt !== null);

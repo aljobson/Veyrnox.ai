@@ -91,3 +91,34 @@ test('two tabs: a tab that already holds its own draft never waits and is never 
   assert.equal(fetches(s), 1);
   assert.deepEqual(applies(s).map(e => e[1]), ['Old tab words']);
 });
+
+test('two tabs: the new tab read the handover first, lost to the other tab, and still gets the saved words', async t => {
+  const s = setup(t, { hidden: true });
+  s.tab.removeItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`);
+  let saved = false;
+  s.remote(() => ({ kind: 'ok', draft: saved ? recovery.toSharedDraft(accountDraft) : null }));
+  s.render(); await flush();
+  s.consume();
+  s.visible(); await flush();
+  assert.deepEqual(applies(s), []);
+  saved = true; t.mock.timers.tick(1600); await flush();
+  assert.deepEqual(applies(s).map(e => e[1]), [words.prompt]);
+  assert.equal(s.render().restoring, false);
+});
+
+test('two tabs: draft sync that is off is not waited for', async t => {
+  const off = newTab(t);
+  off.remote({ kind: 'unavailable', off: true });
+  off.render(); await flush();
+  assert.equal(fetches(off), 1);
+  assert.equal(off.render().restoring, false);
+});
+
+test('two tabs: with the switch off nothing waits and no notice appears', async t => {
+  const s = newTab(t, { options: { enabled: false } });
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  assert.equal(fetches(s), 1);
+  assert.equal(s.render().restoring, false);
+  assert.equal(s.render().status, '');
+});

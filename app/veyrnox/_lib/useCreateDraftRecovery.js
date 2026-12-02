@@ -181,10 +181,11 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       // A tab with no draft of its own, opened after another tab claimed the handover, waits briefly for the account
       // copy that tab saves. It only fills an empty form: a draft here is never replaced, and nothing is submitted.
       let otherTab = false;
-      if (!saved && !handover && !superseded && !lostHandover && !incoming.current && firstRun && !wanted && !appliedHere.has(actor)
+      if (!saved && !handover && !incoming.current && firstRun && !wanted && !appliedHere.has(actor)
         && wasFirstRunHandoverResolvedRecently(deviceStorage(), actor, undefined, Date.now())) {
         // The marker belongs to the other tab even when account-draft sync is off or temporarily unreadable. Poll only
         // while reads work, but always keep the fallback notice and write hold when no account copy can be recovered.
+        // A tab that read the handover first and lost to the other tab polls too.
         for (let poll = 0; remote.kind === 'ok' && poll < OTHER_TAB_POLLS && !saved; poll += 1) {
           await new Promise(resolve => setTimeout(resolve, OTHER_TAB_POLL_MS));
           if (inactive()) return;
