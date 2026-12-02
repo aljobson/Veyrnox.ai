@@ -150,7 +150,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
                 {state.note ? <Text variant="caption" accessibilityLiveRegion="polite">{state.note}</Text> : null}
                 {missing > 0 || state.lowBalance ? <Button label={t('lowBalance.buy')} variant="secondary" onPress={buy} /> : null}
                 <Button accessibilityRole="button" accessibilityLabel={rawText(label)} disabled={!ready} containerStyle={styles.go}
-                    onPress={() => { if (ready && request && model) void state.run(request, n, onJobStarted ? id => onJobStarted(id, model) : undefined, quote); }} variant="secondary" label={label}>
+                    onPress={() => { if (ready && request && model) void state.run(request, n, onJobStarted ? id => onJobStarted(id, model) : undefined, quote, async () => { const all = await fetchCatalog(); const again = all.find(m => m.id === model.id); if (!again) return null; setCatalog(all); return estimateCredits(again, length); }); }} variant="secondary" label={label}>
                     {state.submitting ? <ActivityIndicator color={styles.ink.color} /> : <Text tone={price !== null ? 'warning' : 'primary'}>{retry?.quote ? label : price === null ? t('chat.make.button') : price === 0 ? t('create.workspace.generateFree') : plural('chat.make.buttonPrice', price)}</Text>}
                 </Button>
                 <Button variant="tertiary" onPress={close} label={t('chat.make.close')} />

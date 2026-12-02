@@ -94,7 +94,7 @@ test.each([
 
 test('confirmation metadata, declined consent, offline and non-API failures are unchanged', () => {
     expect(generationMessage(new ApiError(409, 'credit_confirmation_mismatch', { expected_credits: 9 })))
-        .toBe(plural('form.err.priceChanged', 9));
+        .toBe(t('form.err.priceChangedUnknown')); // the receipt shows the figure, so the message does not repeat it
     expect(generationMessage(new ApiError(400, 'consent_declined'))).toBe(CONSENT_DECLINED_MESSAGE);
     expect(generationMessage(new OfflineError())).toBe(OFFLINE_PAID_MESSAGE);
     for (const value of [new Error('oops'), null, undefined, { code: 'provider_error' }]) {

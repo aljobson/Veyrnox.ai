@@ -8,6 +8,7 @@ import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
+import { ApiError } from '../src/lib/api';
 
 jest.setTimeout(20000);
 
@@ -26,6 +27,7 @@ jest.mock('../src/lib/createDraftStore', () => ({ connectDraftAccount: jest.fn()
 jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: () => null }));
 jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
 jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: () => null }));
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => {}, hasAgreed: async () => true } }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable];
 
 const image: CatalogModel = { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 338, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } };
@@ -85,4 +87,38 @@ test('a free run promises no refund', async () => {
     await act(async () => root.render(<PriceReceipt item="Nano Banana" credits={0} />));
     expect(texts()).toContain(t('library.costFree'));
     expect(texts()).not.toContain(t('create.receipt.refund'));
+});
+
+// Walk failure 1 (ADR-0380): after a refused price the receipt must show the new figure and "Try again" must confirm it.
+const generationPosts = () => mockRequest.mock.calls.filter(([path]) => String(path).includes('/generations')).map(([, init]) => JSON.parse(init.body));
+const pressButton = async (match: (label: string) => boolean) => {
+    const button = all().find(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && match(n.props.accessibilityLabel));
+    expect(button).toBeDefined();
+    await act(async () => { button!.props.onClick({ nativeEvent: {} }); });
+};
+
+test.each(['price_changed', 'credit_confirmation_mismatch'])('%s: the receipt shows the quoted price and the next press confirms exactly that', async (code) => {
+    mockRequest.mockImplementation(async (path: string) => {
+        if (!path.includes('/generations')) return {};
+        throw new ApiError(409, code, { expected_credits: 900 });
+    });
+    await open('nano-banana');
+    await pressButton(label => label.startsWith(`${t('slip.generate')}. `));
+    expect(texts().filter(s => s === plural('library.cost', 900))).toHaveLength(1);
+    expect(texts()).not.toContain(plural('library.cost', 338));
+    mockRequest.mockClear();
+    await pressButton(label => label === t('app.create.confirmPrice', { credits: '900' }));
+    const [again] = generationPosts();
+    expect(again.confirmed_credits).toBe(900);
+});
+
+test('credit_confirmation_mismatch without a quote re-reads the catalog and shows its price', async () => {
+    mockRequest.mockImplementation(async (path: string) => { if (!path.includes('/generations')) return {}; throw new ApiError(409, 'credit_confirmation_mismatch', {}); });
+    await open('nano-banana');
+    jest.mocked(fetchCatalog).mockResolvedValue([{ ...image, credits: 500 }, video, speech]);
+    await pressButton(label => label.startsWith(`${t('slip.generate')}. `));
+    expect(texts().filter(s => s === plural('library.cost', 500))).toHaveLength(1);
+    mockRequest.mockClear();
+    await pressButton(label => label === t('app.create.confirmPrice', { credits: '500' }));
+    expect(generationPosts()[0].confirmed_credits).toBe(500);
 });

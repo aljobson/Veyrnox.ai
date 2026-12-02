@@ -3,7 +3,7 @@ import { ApiError, type ApiClient } from './api';
 import { getCacheUser, subscribeCacheUser } from './appCache';
 import { publishBalance } from './balanceEvents';
 import { fetchFreeAllowance, type FreeLeft } from './freeAllowance';
-import { createGenerationSubmit, generationMessage, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, type SubmitRequest } from './generationSubmit';
+import { createGenerationSubmit, isPriceRefusal, quotedUnit, withConfirmedUnit, generationMessage, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, type SubmitRequest } from './generationSubmit';
 import { t } from './i18n';
 import { mediaApi, waitForJob, type JobState } from './media';
 
@@ -83,7 +83,8 @@ export function useMakePanelState(api: ApiClient, visible: boolean) {
             try { update({ asset: await media.getAsset(id) }); } catch { /* Status alone is useful. */ }
         }).catch(() => {});
     }
-    async function run(request: SubmitRequest, n: number, onStarted?: (jobId: string) => void, quote?: ChargeSnapshot) {
+    /** `rereadUnit` re-reads the catalog price when a refused price names none; it never computes a price of its own. */
+    async function run(request: SubmitRequest, n: number, onStarted?: (jobId: string) => void, quote?: ChargeSnapshot, rereadUnit?: () => Promise<number | null>) {
         if (active.current) return;
         const owner = getCacheUser();
         const signature = generationSignature(request, n);
@@ -96,7 +97,7 @@ export function useMakePanelState(api: ApiClient, visible: boolean) {
         allowanceRead.current++; setFreeMap({});
         setError(null); setNote(null); setLowBalance(false);
         try {
-            await submit.current.run(api, request, n, started => {
+            await submit.current.run(api, record.unit !== undefined ? withConfirmedUnit(request, record.unit) : request, n, started => {
                 if (retained.current === record && getCacheUser() === owner) record.started = Math.max(record.started, started);
             }, jobId => { if (getCacheUser() === owner) onStarted?.(jobId); addJob(jobId, id, owner, signal); }, quote);
             if (retained.current === record && getCacheUser() === owner) {
@@ -107,12 +108,17 @@ export function useMakePanelState(api: ApiClient, visible: boolean) {
             // Closing drops presentation callbacks, but the retained purchase must still
             // describe its real outcome when the same mounted panel opens again.
             if (retained.current === record && getCacheUser() === owner) {
-                record.blocked = unknownGenerationOutcome(err);
-                if (err instanceof ApiError && err.code === 'price_changed' && Number.isInteger(err.body.expected_credits) && Number(err.body.expected_credits) >= 0) {
+                // The current refusal can be definite while an earlier reply for the same retained
+                // key is still unknown (for example a price check may run before idempotency lookup).
+                // Keep form resets blocked until that key is reconciled successfully.
+                record.blocked = submit.current.hasUnknownOutcome(request, n);
+                let quoted = quotedUnit(err);
+                if (quoted === null && isPriceRefusal(err) && rereadUnit) quoted = await rereadUnit().catch(() => null);
+                if (quoted !== null) {
                     let fresh: FreeLeft = {};
                     try { fresh = await fetchFreeAllowance(api); } catch { /* paid estimate */ }
                     if (getCacheUser() !== owner || retained.current !== record) return;
-                    record.unit = Number(err.body.expected_credits);
+                    record.unit = quoted;
                     record.quote = submit.current.snapshot(request, n, record.unit, fresh[request.modelId] ?? 0);
                 } else record.quote = undefined;
                 if (mounted.current) setRetry({ ...record });

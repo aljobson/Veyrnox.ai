@@ -147,7 +147,7 @@ function CreateStudio() {
   const creditLabel = value => t(pluralKey(t, locale, 'app.create.credits', value), { count: number(value) });
   const receiptLayout = useReceiptLayout();
   const generationCostLabel = value => value === 0 ? t('publish.plan.colFree') : t('app.create.cost',{count:number(value)});
-  const { models: publicModels, live: catalogLive, loading: catalogLoading } = useCatalog();
+  const { models: publicModels, live: catalogLive, loading: catalogLoading, reload: reloadCatalog } = useCatalog();
   const catalogModels = useOwnerProofCatalog(publicModels);
   const freeMap = useFreeAllowance(); // ADR-0069: free jobs left today per model; empty while the feature is off
   const autoShortOn = useSyncExternalStore(never, autoShortFlag, off);
@@ -827,7 +827,9 @@ function CreateStudio() {
         const err = errorFor(failure);
         const code = submitErrorCode(err.code);
         failureCode = code;
-        if (code === 'price_changed' && Number.isInteger(err.expectedCredits) && err.expectedCredits >= 0) {
+        // A refused price (price_changed, or credit_confirmation_mismatch when the ceiling is off) means the catalog figure is stale: read it again.
+        if (code === 'price_changed' || code === 'credit_confirmation_mismatch') reloadCatalog();
+        if ((code === 'price_changed' || code === 'credit_confirmation_mismatch') && Number.isInteger(err.expectedCredits) && err.expectedCredits >= 0) {
           // Await a fresh allowance before freezing the confirmation; never reuse the stale banner.
           let fresh = {};
           try { const reply = await gatewayFetch('/free-allowance'); fresh = reply?.enabled ? reply.left : {}; } catch { /* paid quote is safe */ }
@@ -1159,7 +1161,7 @@ function CreateStudio() {
           <p className="mt-3 text-center text-[11px] leading-relaxed text-vx-fg-muted">
             {rich(t('app.create.commercial'),{terms:<LegalLink element="Link" href="/legal/terms" className="text-vx-accent underline underline-offset-2">{t('home.publish.terms')}</LegalLink>})}
           </p>
-          {activeBatch?.confirm && <button type="button" disabled={unsupportedSource || sending || generating || balance == null || payable > balance} onClick={onSubmit} className="vx-press mt-3 min-h-11 w-full rounded-lg border border-vx-border p-3 hover:border-vx-accent disabled:opacity-50">{t('app.create.confirmPrice', { credits: creditLabel(cost) })}</button>}
+          {activeBatch?.confirm && <button type="button" disabled={unsupportedSource || sending || generating || balance == null || payable > balance} onClick={onSubmit} className="vx-press mt-3 min-h-11 w-full rounded-lg border border-vx-border p-3 hover:border-vx-accent disabled:opacity-50">{t('app.create.confirmPrice', { credits: number(cost) })}</button>}
           {activeBatch && <button type="button" disabled={sending} onClick={cancel} className="mt-2 min-h-11 w-full p-2">{t('app.create.startNewBatch')}</button>}
           {balance != null && payable > balance && !model?.gated && (
             <div className="mt-4 rounded-xl border border-vx-money/40 bg-vx-money/[0.06] p-4 text-sm text-vx-fg-body">

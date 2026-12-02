@@ -144,7 +144,7 @@ test('price recovery refreshes allowance and freezes the server quote before exp
     assert.match(submit, /max_charge_credits: quote.ceilings\[i\]/);
     assert.match(submit, /}, run, makeIdempotencyKey\);/);
     assert.match(page, /disabled=\{[^\n]*\|\| !!activeBatch\?\.confirm\}/);
-    assert.match(read('../app/veyrnox/app/create/page.js'), /t\('app.create.confirmPrice', \{ credits: creditLabel\(cost\) \}\)/);
+    assert.match(read('../app/veyrnox/app/create/page.js'), /t\('app.create.confirmPrice', \{ credits: number\(cost\) \}\)/);
     assert.match(page, /const activeBatch = batchView\?\.identity === formIdentity/);
 });
 
@@ -185,7 +185,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
             return { job_id: `job-${body.idempotency_key}`, balance_after: 99 };
         },
         startJobs: result => accepted.push(result), addJob: result => accepted.push(result), trackJourneyJob: () => {}, pushJobHistory: () => {}, jobHistoryLabels: () => ({}), activeTemplate: null, keptTemplate: null, sourceFit: { blocked: false },
-        setBalance: () => {}, notifyBalanceChanged: () => {}, errorFor: value => value, submitErrorCode: code => code,
+        setBalance: () => {}, notifyBalanceChanged: () => {}, reloadCatalog: () => { events.push('catalog'); }, errorFor: value => value, submitErrorCode: code => code,
         freeLeftFor: (map, id) => map?.[id] ?? 0, batchNote: () => '', setBatchView: () => {},
     };
     // Execute the real handler with its browser dependencies replaced by this bounded harness.
@@ -196,13 +196,13 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     assert.equal(run.confirm, true);
     assert.deepEqual(run.quote, { ceilings: [null, 9], total: 9, payable: 9 });
     assert.equal(context.unitCost, 2, 'the cached catalog still quotes the old price');
-    assert.deepEqual(events, ['/generations', '/generations', '/free-allowance']);
+    assert.deepEqual(events, ['/generations', '/generations', 'catalog', '/free-allowance']);
     assert.equal(requests.length, 2, 'no automatic retry');
     context.activeBatch = run; context.quote = run.quote; context.cost = run.quote.total; context.payable = run.quote.payable;
     context.onSubmit = onSubmit;
     context.hasJobs = true;
     context.t = (key, values) => `${key}: ${values?.credits ?? ''}`;
-    context.creditLabel = value => `${value} credits`;
+    context.creditLabel = value => `${value} credits`; context.number = value => value;
     context.React = await import('react');
     const renderCode = ts.transpileModule(`const control = (${confirmControl});`, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ESNext } }).outputText;
     const renderConfirm = () => new Function('context', `with (context) { ${renderCode}; return control; }`)(context);
@@ -210,7 +210,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     assert.equal(new Function('context', `with (context) { return (${generateDisabled}); }`)(context), true, 'ordinary submit is blocked pending confirmation');
     assert.equal(button.type, 'button');
     assert.equal(button.props.disabled, false);
-    assert.equal(button.props.children, 'app.create.confirmPrice: 9 credits');
+    assert.equal(button.props.children, 'app.create.confirmPrice: 9');
     context.balance = 8;
     assert.equal(renderConfirm().props.disabled, true, 'confirmation cannot exceed the available balance');
     context.balance = 100;
@@ -256,7 +256,7 @@ async function retryHandlerHarness(count, replies) {
             return reply ?? { job_id: `job-${body.idempotency_key}` };
         },
         startJobs: job => jobs.push(job), addJob: job => jobs.push(job), trackJourneyJob: () => {}, pushJobHistory: entry => history.push(entry), jobHistoryLabels: () => ({}), activeTemplate: null, keptTemplate: null, sourceFit: { blocked: false },
-        setBalance: () => {}, notifyBalanceChanged: () => {}, errorFor: error => error,
+        setBalance: () => {}, notifyBalanceChanged: () => {}, reloadCatalog: () => {}, errorFor: error => error,
         freeLeftFor: () => 0, setBatchView: value => { context.activeBatch = value; },
     };
     const onSubmit = new Function('context', `with (context) { return (${handler}); }`)(context);
@@ -324,4 +324,11 @@ test('Create forwards replay and own-retry evidence for each batch slot', async 
     ]);
     const replay = await retryHandlerHarness(1, [{ job_id: 'old', idempotent: true }]);
     await replay.submit(); assert.equal(replay.history[0].recovering, false);
+});
+
+test('a refused price re-reads the catalog and the confirm button names the figure once (no doubled "credits")', () => {
+    assert.match(page, /reload: reloadCatalog \} = useCatalog\(\)/);
+    assert.match(page, /if \(code === 'price_changed' \|\| code === 'credit_confirmation_mismatch'\) reloadCatalog\(\);/);
+    assert.match(page, /\(code === 'price_changed' \|\| code === 'credit_confirmation_mismatch'\) && Number.isInteger\(err.expectedCredits\)/);
+    assert.doesNotMatch(page, /app\.create\.confirmPrice', \{ credits: creditLabel/);
 });
