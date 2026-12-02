@@ -332,20 +332,16 @@ export default function CreateWithModel() {
             else setComplete(true);
         } catch (err) {
             if (!current()) return;
-            // Either refused price (price_changed, or credit_confirmation_mismatch when the ceiling is off) means the shown figure is stale:
+            // A refused price (price_changed, or credit_confirmation_mismatch with the ceiling off) means the shown figure is stale:
             // take the server's quote, else re-read the catalog, show it in the receipt and confirm that figure on the next press.
             let unitNow = quotedUnit(err);
             if (unitNow === null && isPriceRefusal(err) && !swapScene) {
-                try {
-                    const all = await fetchCatalog();
-                    const again = all.find(m => m.id === model.id);
-                    if (again && current()) { setCatalog(all); setModel(again); unitNow = estimateCredits(again, duration, resolveTier(optionsFor(again), opts.tier)); }
-                } catch { /* the price stays unconfirmed; the message says it changed */ }
+                const all = await fetchCatalog().catch(() => null), again = all?.find(m => m.id === model.id);
+                if (all && again && current()) { setCatalog(all); setModel(again); unitNow = estimateCredits(again, duration, resolveTier(optionsFor(again), opts.tier)); }
             }
             if (!current()) return;
             if (unitNow !== null) {
-                let fresh = {};
-                try { fresh = await fetchFreeAllowance(api); } catch { /* paid estimate */ }
+                const fresh = await fetchFreeAllowance(api).catch(() => ({}));
                 if (!current()) return;
                 retry.current = { ...run, unit: unitNow, quote: pending.current.snapshot(run.request, run.count, unitNow, freeLeftFor(fresh, model.id)) };
             } else retry.current = { ...run, quote: undefined };
