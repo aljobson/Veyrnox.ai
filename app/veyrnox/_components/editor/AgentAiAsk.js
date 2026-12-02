@@ -3,14 +3,20 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
 import { getSession, onSessionChange } from '../../../lib/authClient.js';
 import { gatewayFetch, makeIdempotencyKey, notifyBalanceChanged } from '../../_lib/gateway';
-import { aiEditDigest, aiEditErrorKey, aiEditKeyFor, fetchAiEditQuote, recoverAiEdit, runAiEdit, timelineTooLarge } from '../../_lib/editorAiEditClient.mjs';
+import { aiEditDigest, aiEditErrorKey, aiEditKeyFor, fetchAiEditQuote, pendingAiEditFor, recoverAiEdit, runAiEdit, timelineTooLarge, updatePendingAiEdits } from '../../_lib/editorAiEditClient.mjs';
 import { Button } from '../Button';
 
 const PENDING_STORE = 'veyrnox:editor-ai-edit-pending';
 const POLL_MS = 5000;
+const readPendingStore = () => { try { return JSON.parse(sessionStorage.getItem(PENDING_STORE) || 'null'); } catch { return null; } };
 const store = {
-    read() { try { return JSON.parse(sessionStorage.getItem(PENDING_STORE) || 'null'); } catch { return null; } },
-    write(value) { try { value ? sessionStorage.setItem(PENDING_STORE, JSON.stringify(value)) : sessionStorage.removeItem(PENDING_STORE); } catch { /* storage may be blocked */ } },
+    read(owner) { return pendingAiEditFor(readPendingStore(), owner); },
+    write(owner, value) {
+        try {
+            const next = updatePendingAiEdits(readPendingStore(), owner, value);
+            next ? sessionStorage.setItem(PENDING_STORE, JSON.stringify(next)) : sessionStorage.removeItem(PENDING_STORE);
+        } catch { /* storage may be blocked */ }
+    },
 };
 
 // The paid route (the price shown always comes from the server). Credits are taken when the request is accepted and returned if it
@@ -48,7 +54,7 @@ export function AgentAiAsk({ tl, instruction, disabled, onPlan }) {
         if (!owner) return undefined;
         let current = true;
         void fetchAiEditQuote(gatewayFetch).then(value => { if (current && live.current && epoch.current === ownerEpoch) setQuote(value); });
-        const waiting = store.read();
+        const waiting = store.read(owner);
         if (waiting?.owner === owner && typeof waiting.key === 'string' && typeof waiting.instruction === 'string') {
             keyRef.current = { key: waiting.key, signature: null }; asked.current = { instruction: waiting.instruction, digest: waiting.digest, timeline: null };
             setState('pending');
@@ -56,13 +62,13 @@ export function AgentAiAsk({ tl, instruction, disabled, onPlan }) {
         return () => { current = false; };
     }, [owner]);
 
-    const done = (next, error = false) => { keyRef.current = null; asked.current = null; store.write(null); setState(next); if (!error) setMessage(''); };
-    const receive = async result => {
-        if (!live.current) return;
+    const done = (next, error = false) => { keyRef.current = null; asked.current = null; store.write(owner, null); setState(next); if (!error) setMessage(''); };
+    const receive = async (result, requestEpoch) => {
+        if (!live.current || epoch.current !== requestEpoch) return;
         if (result.status === 'completed' && result.plan) {
             const request = asked.current;
             const same = request?.timeline ? request.timeline === latest.current : !!request && request.digest === await aiEditDigest(latest.current);
-            if (!live.current) return;
+            if (!live.current || epoch.current !== requestEpoch) return;
             if (!same) { setMessage(t('app.editor.agent.ai.changed')); setState('stale'); return; }
             if (onPlan(result.plan, request.timeline || latest.current, request.instruction)) { notifyBalanceChanged(); done('idle'); setRefunded(false); }
             else { setMessage(t('app.editor.agent.ai.unusable')); setState('stale'); }
@@ -91,9 +97,9 @@ export function AgentAiAsk({ tl, instruction, disabled, onPlan }) {
         try {
             asked.current.digest = await aiEditDigest(tl);
             if (!live.current || epoch.current !== requestEpoch) return;
-            store.write({ owner, key: keyRef.current.key, instruction: text, digest: asked.current.digest });
+            store.write(owner, { key: keyRef.current.key, instruction: text, digest: asked.current.digest });
             const result = await runAiEdit(gatewayFetch, { instruction: text, timeline: tl, key: keyRef.current.key, expectedCredits: quote.credits });
-            if (live.current && epoch.current === requestEpoch) await receive(result);
+            if (live.current && epoch.current === requestEpoch) await receive(result, requestEpoch);
         } catch (error) { if (live.current && epoch.current === requestEpoch) failed(error); }
         finally { if (epoch.current === requestEpoch) busy.current = false; }
     };
@@ -103,7 +109,7 @@ export function AgentAiAsk({ tl, instruction, disabled, onPlan }) {
         busy.current = true;
         try {
             const result = await recoverAiEdit(gatewayFetch, keyRef.current.key);
-            if (live.current && epoch.current === requestEpoch) await receive(result);
+            if (live.current && epoch.current === requestEpoch) await receive(result, requestEpoch);
         }
         catch (error) { if (live.current && epoch.current === requestEpoch && error?.status === 410) failed(error); /* 404 and network errors: keep waiting */ }
         finally { if (epoch.current === requestEpoch) busy.current = false; }

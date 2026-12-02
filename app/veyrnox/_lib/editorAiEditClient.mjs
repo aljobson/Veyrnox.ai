@@ -20,6 +20,17 @@ const sorted = value => value && typeof value === 'object' && !Array.isArray(val
     ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value;
 const normal = text => String(text).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
 
+const pendingRecords = value => value?.version === 2 && Array.isArray(value.records)
+    ? value.records : value?.owner && value?.key ? [value] : [];
+
+/** Keep unresolved paid requests per account so a second account cannot overwrite the first account's recovery key. */
+export const pendingAiEditFor = (value, owner) => pendingRecords(value).find(record => record?.owner === owner) || null;
+export function updatePendingAiEdits(value, owner, next) {
+    const records = pendingRecords(value).filter(record => record?.owner && record.owner !== owner);
+    if (next) records.push({ ...next, owner });
+    return records.length ? { version: 2, records } : null;
+}
+
 /** Same instruction on the same timeline keeps the same key; anything else is a new request. */
 export function aiEditKeyFor(previous, instruction, timeline, make) {
     const signature = JSON.stringify({ instruction: normal(instruction), timeline }, (_key, value) => sorted(value));
