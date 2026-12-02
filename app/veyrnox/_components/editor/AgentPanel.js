@@ -5,6 +5,7 @@ import { pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import { useState } from 'react';
 import { Button } from '../Button';
+import { AgentAiAsk } from './AgentAiAsk';
 import { AGENT_LIMITS, buildAgentRequest, checkPlan, planSummaryDiagnostic as planSummary, stubModel } from '../../_lib/editorAgentPlan.mjs';
 import { transcriptText } from '../../_lib/editorTranscript.mjs';
 
@@ -25,6 +26,12 @@ export function AgentPanel({ tl, disabled, apply, onError, initialInstruction = 
         const plan = stubModel(request, tl);
         setAsked({ tl, request, plan, result: checkPlan(tl, plan) });
     }
+    // The paid route hands back a plan for the timeline as it was when asked; it goes through the same check and the same Apply.
+    function receivePlan(plan, captured) {
+        const request = buildAgentRequest(captured, instruction, transcriptText(captured));
+        if (request.error) { onError?.(request.error); return; }
+        setAsked({ tl: captured, request, plan, result: checkPlan(captured, plan) });
+    }
     function applyPlan() {
         const next = apply(current => { const r = checkPlan(current, asked.plan); return r.ok ? r.next : { error: r.error }; });
         if (next) { setAsked(null); setInstruction(''); }
@@ -39,6 +46,7 @@ export function AgentPanel({ tl, disabled, apply, onError, initialInstruction = 
             <label className="block text-xs">{t("app.editor.agent.question")}<input aria-label={t("app.editor.agent.input")} className="mt-1 w-full rounded border border-vx-border bg-vx-base p-2 text-xs" value={instruction} maxLength={AGENT_LIMITS.maxInstructionChars} disabled={disabled} onChange={e => setInstruction(e.target.value)} /></label>
             <Button size="sm" type="submit" disabled={disabled || !instruction.trim()}>{t("app.editor.agent.show")}</Button>
         </form>
+        <AgentAiAsk tl={tl} instruction={instruction} disabled={disabled} onPlan={receivePlan} />
         {asked && <div className="space-y-2" aria-label={t("app.editor.agent.plan")}>
             <p role="status" className="text-xs font-bold">{helperCopy(t, locale, planSummary(result))}</p>
             {result.ok && <ol aria-label={t("app.editor.agent.steps")} className="list-decimal space-y-1 ps-5 text-xs">{result.steps.map(step => <li key={step.index}>{step.text}{step.destructive && <span className="ms-1 rounded border border-vx-danger px-1 text-[10px] text-vx-danger">{t('app.editor.agent.destructive').trimStart()}</span>}</li>)}</ol>}
