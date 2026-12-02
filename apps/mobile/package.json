@@ -71,7 +71,6 @@
   },
   "scripts": {
     "postinstall": "node scripts/patch-expo-module-scan.mjs",
-    "check:release-sourcemaps": "node scripts/check-release-sourcemaps.mjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
