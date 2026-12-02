@@ -118,6 +118,8 @@ test('an unresolved request is only read back: no retry button, a 404 keeps the 
     assert.match(ask, /epoch\.current !== requestEpoch/, 'an old account response cannot mutate the next account request');
     assert.match(ask, /receive\(result, requestEpoch\)/, 'timeline digest recovery keeps the account epoch guard');
     assert.match(ask, /liveOwner\.current !== owner/, 'payment actions stop immediately when the session owner changes');
+    assert.match(ask, /if \(!store\.write\(owner,/, 'a paid POST is refused unless its recovery key was persisted');
+    assert.match(ask, /return value \? saved\?\.key === value\.key : saved === null/, 'the recovery write is verified by reading it back');
     assert.match(ask, /instruction: waiting\.instruction/);
     assert.match(ask, /digest === await aiEditDigest/);
     assert.match(panel, /function receivePlan\(plan, captured, text\)/);

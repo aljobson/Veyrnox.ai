@@ -15,7 +15,8 @@ const store = {
         try {
             const next = updatePendingAiEdits(readPendingStore(), owner, value);
             next ? sessionStorage.setItem(PENDING_STORE, JSON.stringify(next)) : sessionStorage.removeItem(PENDING_STORE);
-            return true;
+            const saved = store.read(owner);
+            return value ? saved?.key === value.key : saved === null;
         } catch { return false; } // storage blocked: the caller must not send a paid request it cannot recover
     },
 };
@@ -100,7 +101,9 @@ export function AgentAiAsk({ tl, instruction, disabled, onPlan }) {
             if (!live.current || epoch.current !== requestEpoch) return;
             // A paid request goes out only if its key is saved first; otherwise a reload could lose it and a retry could charge again.
             if (!store.write(owner, { key: keyRef.current.key, instruction: text, digest: asked.current.digest })) {
-                keyRef.current = null; asked.current = null; setMessage(t('app.editor.agent.ai.storage')); setState('error'); return;
+                keyRef.current = null; asked.current = null;
+                setMessage(t('app.editor.agent.ai.storage')); setState('error');
+                return;
             }
             const result = await runAiEdit(gatewayFetch, { instruction: text, timeline: tl, key: keyRef.current.key, expectedCredits: quote.credits });
             if (live.current && epoch.current === requestEpoch) await receive(result, requestEpoch);
