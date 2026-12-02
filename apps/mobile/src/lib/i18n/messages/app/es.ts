@@ -9218,5 +9218,6 @@ export default {
   "musicLicensed.beatTemplates": "Plantillas de beats",
   "musicLicensed.keptNotice": "Se conservó tu texto de música. ¿Reemplazarlo con la plantilla?",
   "musicLicensed.keptNoticeLyrics": "Se conservaron tu letra y estilos. Cambia a Describir para usar la plantilla.",
-  "musicLicensed.replace": "Reemplazar con la plantilla"
+  "musicLicensed.replace": "Reemplazar con la plantilla",
+  "music.progressUnknown": "{position} segundos"
 } as const;

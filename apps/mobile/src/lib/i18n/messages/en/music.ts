@@ -35,6 +35,7 @@ export default {
     'music.back10': 'Back 10 seconds',
     'music.forward10': 'Forward 10 seconds',
     'music.progress': '{position} of {duration} seconds',
+    'music.progressUnknown': '{position} seconds',
     'music.foreground': 'Playback pauses when you leave the app or this screen.',
     'music.player.idle': 'Ready to play',
     'music.player.loading': 'Preparing audio…',

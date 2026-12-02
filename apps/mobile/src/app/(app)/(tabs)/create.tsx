@@ -101,7 +101,6 @@ export default function Create() {
                     <View style={styles.entries}>
                         <EntryTile hue="pink" icon="headphones" label={t('menu.audio')} accessibilityLabel={`${t('menu.audio')}. ${t('audioHub.home.body')}`} onPress={() => router.push('/audio')} />
                         <EntryTile hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
-                        <EntryTile hue="orange" icon="pianoKeys" label={t('instruments.title')} accessibilityLabel={`${t('instruments.title')}. ${t('instruments.homeBody')}`} onPress={() => router.push('/instruments')} />
                     </View>
     </>);
 
