@@ -18,6 +18,16 @@ test('the flow is a modal dialog mounted on the app home, inside the age gate\'s
   assert.match(flow, /first-run-idea/);
   assert.match(flow, /first-run-chips/);
   assert.match(flow, /captureProductEvent\('onboarding_step'/);
+  const question = await read('app/veyrnox/_components/FirstRunQuestion.js');
+  assert.match(question, /data-testid="first-run-motion-preview"/);
+  assert.match(question, /autoPlay=\{motionAllowed\}/);
+  assert.match(question, /muted loop playsInline preload="metadata"/);
+  assert.match(question, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
+  assert.match(question, /vx-onboarding-wireframe/);
+  for (const clip of ['viral-flash-comic', 'viral-modern-montage', 'creator-community-nightlife-dj-set']) {
+    assert.match(question, new RegExp(`/showcase/${clip}\\.mp4`));
+    assert.match(question, new RegExp(`/showcase/${clip}\\.jpg`));
+  }
   const home = await read('app/veyrnox/app/page.js');
   assert.match(home, /<FirstRunFlow \/>/);
   const template = await read('app/veyrnox/app/template.js');
@@ -47,7 +57,7 @@ test('the web account read has a bounded fallback and retries again when connect
 
 test('every first-run word has copy in all 11 locales', async () => {
   const keys = [
-    'personalise', 'label', 'roleTitle', 'destTitle', 'suggested',
+    'personalise', 'label', 'roleTitle', 'destTitle', 'suggested', 'firstFrame', 'motionStudy',
     ...FIRST_ROLES.map((id) => `role.${id}`), ...FIRST_DESTINATIONS.map((id) => `dest.${id}`),
     'example.work.image', 'example.work.video', 'example.work.audio',
   ].map((k) => `app.create.firstRun.${k}`);
