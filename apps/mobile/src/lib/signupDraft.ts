@@ -169,6 +169,7 @@ export async function pendingSignupDraft(userId: string, modelId: string, curren
 export async function retireSignupDraft(userId: string, current: () => boolean, store?: CacheStorage): Promise<void> {
     if (!firstRunEnabled() || !current()) return;
     // Tombstone immediately, including readers already ahead of this removal in the queue.
+    keptRetired = userId;
     const retiringIdentity = identities.get(userId);
     if (retiringIdentity) retiring.add(retiringIdentity);
     if (![...pendingRetirements].some(pending => pending.userId === userId && pending.identity === retiringIdentity)) {
@@ -185,17 +186,19 @@ export const signupArrival = (userId: string): { modelId: string } | null =>
     arrival && arrival.userId === userId && !arrival.opened ? { modelId: arrival.modelId } : null;
 // The model of the words this account's sign-up kept, for as long as this launch holds them. Unlike signupArrival it
 // stays after Create has opened, so the paywall can say the words are saved. Never the words themselves.
-export const signupKeptModel = (userId: string): string | null => (arrival?.userId === userId ? arrival.modelId : null);
+export const signupKeptModel = (userId: string): string | null => (arrival?.userId === userId && keptRetired !== userId ? arrival.modelId : null);
+// A discard, edit or send retires the words: from then on the paywall must not say they are saved.
+let keptRetired: string | null = null;
 export const signupArrived = (userId: string): boolean => arrival?.userId === userId;
 export function setSignupArrival(userId: string, modelId: string): void {
-    if (arrival?.userId !== userId || arrival.modelId !== modelId) arrival = { userId, modelId, opened: false };
+    if (arrival?.userId !== userId || arrival.modelId !== modelId) { arrival = { userId, modelId, opened: false }; if (keptRetired === userId) keptRetired = null; }
 }
 export function markSignupArrivalOpened(userId: string): void {
     if (arrival?.userId === userId) arrival = { ...arrival, opened: true };
 }
 // For tests.
 export function resetSignupArrival(): void {
-    arrival = null;
+    arrival = null; keptRetired = null;
     identities.clear(); retiring.clear(); pendingRetirements.clear();
     knownHolds.clear(); settledAccounts.clear(); decisionGeneration++;
 }

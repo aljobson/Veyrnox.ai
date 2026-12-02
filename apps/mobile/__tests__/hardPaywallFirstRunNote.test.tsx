@@ -23,7 +23,7 @@ jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null })
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
 let mockPath = '/';
 let mockKept: string | null = 'm1';
-const mockCatalog = jest.fn(async () => ({ value: [{ id: 'm1', name: 'Model One', credits: 12 }] as unknown[] }));
+const mockCatalog = jest.fn(async () => ({ value: [{ id: 'm1', name: 'Model One', credits: 12 }] as unknown[], meta: { fromCache: false, stale: false } }));
 jest.mock('../src/lib/signupDraft', () => ({ ...jest.requireActual('../src/lib/signupDraft'), firstRunEnabled: () => true, signupKeptModel: () => mockKept }));
 jest.mock('../src/lib/appCache', () => ({ ...jest.requireActual('../src/lib/appCache'), getCacheUser: () => 'u1' }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalogCached: () => mockCatalog() }));
@@ -53,4 +53,10 @@ test('no kept words: the paywall is unchanged', async () => {
     mockKept = null;
     await render();
     expect(note()).toEqual([]);
+});
+test('a saved catalog copy never quotes a price', async () => {
+    mockCatalog.mockResolvedValueOnce({ value: [{ id: 'm1', name: 'Model One', credits: 12 }], meta: { fromCache: true, stale: true } });
+    await render();
+    expect(note().join(' ')).toContain('Your first prompt is saved');
+    expect(note().join(' ')).not.toContain('12 credits');
 });

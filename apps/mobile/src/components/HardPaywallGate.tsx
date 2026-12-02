@@ -114,7 +114,8 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     useEffect(() => {
         if (!keptModelId) return;
         let live = true;
-        fetchCatalogCached().then(result => { if (live) setModels(result.value); }).catch(() => { if (live) setModels(null); });
+        // Only a catalog the network has just confirmed may quote a price; a saved copy never does.
+        fetchCatalogCached().then(result => { if (live) setModels(result.meta.fromCache || result.meta.stale ? null : result.value); }).catch(() => { if (live) setModels(null); });
         return () => { live = false; };
     }, [keptModelId]);
     const note = firstRunPaywallNote({ enabled: firstRunEnabled(), keptModelId, models });
