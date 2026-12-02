@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // react-native-passkeys 0.4.2 puts a security-key request next to the platform
@@ -24,8 +24,13 @@ const replacement = `            let platformKeyAssertionRequest = try preparePl
 
 const path = process.argv[2]
     ?? fileURLToPath(new URL('../node_modules/react-native-passkeys/ios/ReactNativePasskeysModule.swift', import.meta.url));
-if (!existsSync(path)) process.exit(0); // not installed in this checkout
-const source = readFileSync(path, 'utf8');
+let source;
+try {
+    source = readFileSync(path, 'utf8');
+} catch (err) {
+    if (err?.code === 'ENOENT') process.exit(0); // not installed in this checkout
+    throw err;
+}
 if (!source.includes(replacement)) {
     if (!source.includes(original)) {
         throw new Error('react-native-passkeys iOS source changed; review the sign-in patch');
