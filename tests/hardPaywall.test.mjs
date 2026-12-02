@@ -5,7 +5,7 @@ import { hardPaywallEnabled } from '../lib/hardPaywall.js';
 import { hardPaywallState, isHardPaywallExempt, isLivePlan } from '../app/veyrnox/_lib/hardPaywall.mjs';
 
 const live = { status: 'active' };
-const base = { enabled: true, signedIn: true, generation: null, publish: null, failed: false };
+const base = { enabled: true, signedIn: true, generation: null, publish: null, failed: false, balance: 0 };
 
 test('the flag is on only for the exact string "true"', () => {
   assert.equal(hardPaywallEnabled({ HARD_PAYWALL_ENABLED: 'true' }), true);
@@ -72,4 +72,50 @@ test('the gate reads the Publish plan from entitlement, uses the stored identity
 test('the shared Vey assistant steps aside while the paywall is up', () => {
   const layout = readFileSync(new URL('../app/veyrnox/layout.js', import.meta.url), 'utf8');
   assert.match(layout, /<HideWhileHardPaywall><MascotAssistant \/><\/HideWhileHardPaywall>/);
+});
+
+// ADR-0314 amendment ("Let them spend", owner 2026-12-02): an account that holds credits is not locked.
+// balance: a number once read, undefined while loading, null when the read failed.
+test('a balance above zero with no plan stays open; zero with no plan locks', () => {
+  assert.equal(hardPaywallState({ ...base, balance: 1 }), 'open');
+  assert.equal(hardPaywallState({ ...base, balance: 250 }), 'open');
+  assert.equal(hardPaywallState({ ...base, balance: 0 }), 'locked');
+});
+
+test('a balance that is not a positive number never opens the gate', () => {
+  for (const balance of [-1, Number.NaN, Infinity, '5', 0.5 - 0.5]) {
+    assert.notEqual(hardPaywallState({ ...base, balance }), 'open', String(balance));
+  }
+});
+
+test('a failed or slow balance read never locks and never opens', () => {
+  assert.equal(hardPaywallState({ ...base, balance: null }), 'unknown');
+  assert.equal(hardPaywallState({ ...base, balance: undefined }), 'checking');
+});
+
+test('a live plan opens whatever the balance read says', () => {
+  for (const balance of [0, null, undefined]) assert.equal(hardPaywallState({ ...base, generation: live, balance }), 'open');
+});
+
+test('an unreadable plan with a positive balance is not a lock', () => {
+  assert.equal(hardPaywallState({ ...base, generation: undefined, failed: true, balance: 3 }), 'open');
+  assert.equal(hardPaywallState({ ...base, generation: undefined, failed: true, balance: 0 }), 'unknown');
+});
+
+test('flag off is open whatever the balance', () => {
+  for (const balance of [0, null, undefined, 9]) assert.equal(hardPaywallState({ ...base, enabled: false, balance }), 'open');
+});
+
+test('the gate reads the balance on mount (page load or page change), and keeps it keyed by account', () => {
+  const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
+  assert.match(gate, /gatewayFetch\('\/balance'\)/);
+  assert.match(gate, /key=\{id\}/);
+});
+
+test('the web gate carries a spend across the remount and the phone guard blocks only locked or unknown', () => {
+  const gate = readFileSync(new URL('../app/veyrnox/_components/HardPaywallGate.jsx', import.meta.url), 'utf8');
+  assert.match(gate, /carry\.spent/);
+  assert.match(gate, /startingReads/);
+  const phone = readFileSync(new URL('../apps/mobile/src/components/HardPaywallGate.tsx', import.meta.url), 'utf8');
+  assert.match(phone, /setHardPaywallLocked\(state === 'locked' \|\| state === 'unknown'\)/);
 });

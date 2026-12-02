@@ -7,7 +7,7 @@ import LegalLink from '../../../components/LegalLink';
 import { getStoredUserId, onSessionChange, signOut } from '../../lib/authClient';
 import { gatewayFetch } from '../_lib/gateway';
 import { useLockWhileMounted } from '../_lib/hardPaywallLock';
-import { HARD_PAYWALL_STARTER_CREDITS, hardPaywallState, hasIntroSteps, isHardPaywallExempt } from '../_lib/hardPaywall.mjs';
+import { HARD_PAYWALL_STARTER_CREDITS, hardPaywallState, hasIntroSteps, isHardPaywallExempt, hasSpendableBalance } from '../_lib/hardPaywall.mjs';
 import { PaywallStepHeader, initialStep, useTrialDays } from './HardPaywallSteps';
 import { Main } from './Main';
 import { CreditSubscriptions } from './CreditSubscriptions';
@@ -40,38 +40,72 @@ function Gate({ children }) {
   return <Plans key={id} account={id}>{children}</Plans>;
 }
 
+const FRESH = { generation: undefined, publish: undefined, failed: false, balance: undefined };
+
+// The app template remounts this gate on every page change, so a page change is a mount. What a mount needs to know
+// (did a spend just happen, and what was the balance before it) outlives the mount here, for one account.
+const carry = { id: '', balance: undefined, spent: false };
+// Read during render, without changing anything: the first mount after a spend is the result flow and is not judged.
+const startingReads = (id) => (carry.id === id && carry.spent && hasSpendableBalance(carry.balance) ? { ...FRESH, balance: carry.balance } : FRESH);
+
 function Plans({ account: id, children }) {
-  const [reads, setReads] = useState({ generation: undefined, publish: undefined, failed: false });
+  const [reads, setReads] = useState(() => startingReads(id));
+  const stateRef = useRef(hardPaywallState({ enabled: true, signedIn: true, ...reads }));
   const live = useRef(true);
   const latest = useRef(0);
-  const check = useCallback(async () => {
+  const checking = useRef(0);
+  // ADR-0314 amendment 1: the balance comes from the account's own read and is judged on arrival (a page load or a page
+  // change, both a mount) and on Retry. A spend never re-judges it, so the paywall cannot open over a result.
+  const checkBalance = useCallback(async () => {
+    const seq = ++checking.current;
+    let balance;
+    try {
+      const body = await gatewayFetch('/balance');
+      balance = typeof body?.balance === 'number' && Number.isFinite(body.balance) ? body.balance : null;
+    } catch { balance = null; }
+    if (!live.current || seq !== checking.current) return;
+    Object.assign(carry, { id, balance, spent: false });
+    setReads((current) => ({ ...current, balance }));
+  }, [id]);
+  const checkPlans = useCallback(async () => {
     const seq = ++latest.current;
     const [generation, publish] = await Promise.allSettled([gatewayFetch('/subscriptions'), gatewayFetch('/social/plan')]);
     // Overlapping checks (focus, checkout, retry): only the newest answer counts.
     if (!live.current || seq !== latest.current) return;
-    setReads({
+    setReads((current) => ({
+      ...current,
       generation: generation.status === 'fulfilled' ? generation.value.subscription ?? null : undefined,
       // Publish plans may be closed (503) or unreadable: that only means no Publish plan.
       publish: publish.status === 'fulfilled' ? publish.value.entitlement?.subscription ?? null : null,
       failed: generation.status === 'rejected',
-    });
+    }));
   }, []);
+  // Coming back to a tab or finishing a checkout re-reads the balance only while the paywall is up (it may have been topped up elsewhere).
+  const check = useCallback(() => {
+    if (stateRef.current !== 'open') checkBalance();
+    return checkPlans();
+  }, [checkBalance, checkPlans]);
   useEffect(() => {
     live.current = true;
-    check();
+    // A mount right after a spend is the result flow: keep the balance from before it and skip the read once.
+    const skipped = carry.id === id && carry.spent;
+    carry.spent = false;
+    if (skipped) checkPlans(); else check();
     // A finished checkout, a cancellation and a return to the tab all re-read the plan.
-    window.addEventListener('veyrnox:balance-changed', check);
+    const onBalance = () => { if (stateRef.current === 'open' && carry.id === id) carry.spent = true; check(); };
+    window.addEventListener('veyrnox:balance-changed', onBalance);
     window.addEventListener('focus', check);
     return () => {
       live.current = false;
-      window.removeEventListener('veyrnox:balance-changed', check);
+      window.removeEventListener('veyrnox:balance-changed', onBalance);
       window.removeEventListener('focus', check);
     };
-  }, [check]);
+  }, [check, checkPlans, id]);
   const state = hardPaywallState({ enabled: true, signedIn: Boolean(id), ...reads });
+  stateRef.current = state;
   if (state === 'open') return children;
   if (state === 'checking') return <Checking />;
-  return <Locked unknown={state === 'unknown'} onRetry={() => { setReads({ generation: undefined, publish: undefined, failed: false }); check(); }} />;
+  return <Locked unknown={state === 'unknown'} onRetry={() => { setReads(FRESH); check(); }} />;
 }
 
 function Checking() {

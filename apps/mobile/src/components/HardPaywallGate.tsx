@@ -1,7 +1,7 @@
 import { usePathname, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Purchases from 'react-native-purchases';
-import { ActivityIndicator, Modal, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, Platform, ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { useBilling } from '../billing/BillingProvider';
 import { useStorePurchase } from '../billing/useStorePurchase';
@@ -9,8 +9,11 @@ import { LEGAL_LINKS } from '../lib/account';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { gateTrialByEligibility, renewalTerms, toDisplayPackages } from '../lib/billing';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
-import { HARD_PAYWALL_STARTER_CREDITS, HARD_PAYWALL_STEP_COUNT, hardPaywallEnabled, hardPaywallState, hasIntroSteps, introTrialDays, isHardPaywallExempt, onLockedAttempt, setHardPaywallLocked } from '../lib/hardPaywall';
+import { HARD_PAYWALL_STARTER_CREDITS, HARD_PAYWALL_STEP_COUNT, hardPaywallEnabled, hardPaywallState, hasIntroSteps, hasSpendableBalance, introTrialDays, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
+import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
+import { observe } from '../lib/network';
+import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
 import { Button, Text, themedStyles, useThemedStyles } from './ui';
 import { PlanCards, initialCadence, type Cadence } from './credits/PlanCards';
 import { PlanCatalogNotice } from './credits/PlanCatalogNotice';
@@ -26,22 +29,73 @@ const INTRO_ELIGIBLE = 2;
 // ADR-0108 amendment 2: with the flag on, a signed-in person with no paid plan lands in the app and is shown this paywall,
 // which they can close. Nothing that costs credits runs until they subscribe (guardPaidAction in the API client); trying
 // one brings the paywall back.
+// "Let them spend": an account holding credits is not locked. The balance comes from the account read, is judged when the
+// gate opens, on a screen change, on Retry and on an account change, and never when a spend moves it, so the paywall does
+// not open over a result. A failed read is 'unknown' (retry), never a lock.
+function useGateBalance(pathname: string | null, enabled: boolean) {
+    const { api, status, generation } = useAuth();
+    const [balance, setBalance] = useState<number | null | undefined>(undefined);
+    const [account, setAccount] = useState(getCacheUser());
+    const read = useRef(0);
+    const spent = useRef(false);
+    const refresh = useCallback(() => {
+        const seq = ++read.current;
+        const user = getCacheUser();
+        observe(api.getBalance()).then(next => next.balance, () => null).then(value => {
+            if (seq === read.current && user === getCacheUser()) setBalance(typeof value === 'number' && Number.isFinite(value) ? value : null);
+        });
+    }, [api]);
+    // A sign-in, sign-out or account switch bumps the session generation: drop the old answer and read again.
+    useEffect(() => { read.current++; spent.current = false; setBalance(undefined); }, [generation]);
+    useEffect(() => subscribeCacheUser(() => { read.current++; spent.current = false; setBalance(undefined); setAccount(getCacheUser()); }), []);
+    // A spend marks that the next screen change is the result flow and drops any read that began before it; it never
+    // re-judges the balance by itself. Credit that arrives (a pack, a restore, credits added elsewhere) is not a spend: the
+    // balance is read again, because a cached zero would otherwise keep the paywall up.
+    const known = useRef<number | null | undefined>(undefined);
+    known.current = balance;
+    const spend = useCallback(() => { if (known.current !== undefined) read.current++; spent.current = true; }, []);
+    useEffect(() => subscribeSpend(spend), [spend]);
+    useEffect(() => subscribeBalance((_user, next) => {
+        const before = known.current;
+        if (hasSpendableBalance(before)) { if (next <= (before as number)) spend(); return; }
+        if (next > 0) refresh();
+    }), [refresh, spend]);
+    // Coming back to the app re-reads while the paywall is up, so credit added elsewhere clears it.
+    useEffect(() => {
+        const sub = AppState.addEventListener('change', next => { if (next === 'active' && enabled && !hasSpendableBalance(known.current)) refresh(); });
+        return () => sub.remove();
+    }, [enabled, refresh]);
+    const seen = useRef(pathname);
+    useEffect(() => {
+        if (!enabled || status !== 'signedIn') return;
+        if (seen.current !== pathname) {
+            seen.current = pathname;
+            const step = onNavigation(spent.current);
+            spent.current = step.spentSinceRead;
+            if (!step.judge) return;
+        }
+        refresh();
+    }, [enabled, status, pathname, account, generation, refresh]);
+    return { balance: enabled ? balance : undefined, retry: () => { setBalance(undefined); refresh(); } };
+}
+
 export function HardPaywallGate({ children }: { children: ReactNode }) {
     const billing = useBilling();
     const pathname = usePathname();
     const [dismissed, setDismissed] = useState(false);
-    const state = hardPaywallState({ enabled: ENABLED, paidAccess: billing.paidAccess, accessResolved: billing.accessResolved, billingStatus: billing.status });
-    useEffect(() => { setHardPaywallLocked(state !== 'open'); return () => setHardPaywallLocked(false); }, [state]);
+    const { balance, retry } = useGateBalance(pathname, ENABLED);
+    const state = hardPaywallState({ enabled: ENABLED, paidAccess: billing.paidAccess, accessResolved: billing.accessResolved, billingStatus: billing.status, balance });
+    useEffect(() => { setHardPaywallLocked(state === 'locked' || state === 'unknown'); return () => setHardPaywallLocked(false); }, [state]);
     useEffect(() => onLockedAttempt(() => setDismissed(false)), []);
-    const show = state === 'locked' && !dismissed && !isHardPaywallExempt(pathname);
+    const show = (state === 'locked' || state === 'unknown') && !dismissed && !isHardPaywallExempt(pathname);
     useEffect(() => { if (show) captureEvent('paywall_viewed', { mode: 'hard' }); }, [show]);
     return <>
         {children}
-        {show ? <Modal animationType="slide" onRequestClose={() => setDismissed(true)}><LockedScreen checking={false} onClose={() => setDismissed(true)} /></Modal> : null}
+        {show ? <Modal animationType="slide" onRequestClose={() => setDismissed(true)}><LockedScreen checking={false} unknown={state === 'unknown'} onRetry={retry} onClose={() => setDismissed(true)} /></Modal> : null}
     </>;
 }
 
-function LockedScreen({ checking, onClose }: { checking: boolean; onClose: () => void }) {
+function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boolean; unknown: boolean; onRetry: () => void; onClose: () => void }) {
     const s = useThemedStyles(styles);
     const insets = useOptionalSafeAreaInsets();
     const { api, signOut } = useAuth();
@@ -112,11 +166,15 @@ function LockedScreen({ checking, onClose }: { checking: boolean; onClose: () =>
             <Text tone="secondary">{t('credits.hardPaywall.bodyFree', { count: HARD_PAYWALL_STARTER_CREDITS })}</Text>
         </>}
         {checking ? <View style={s.row}><ActivityIndicator /><Text tone="secondary">{t('credits.hardPaywall.checking')}</Text></View> : null}
-        {noPlans ? <>
+        {unknown ? <>
+            <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>
+            <Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={onRetry} />
+        </> : null}
+        {noPlans && !unknown ? <>
             <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>
             <Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={() => { void billing.refreshSales(); void billing.refreshGenerationAccess(); }} />
         </> : null}
-        {plans.length > 0 && !intro ? <>
+        {plans.length > 0 && !intro && !unknown ? <>
             <PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} />
             <PlanCards plans={plans} packs={[]} credits={new Map(catalog.map(plan => [plan.id, plan.credits]))}
                 cadence={cadence} chosenId={chosen?.id} disabled={purchase.busy}

@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useAuth } from '../../../auth/AuthProvider';
 import { getCacheUser, subscribeCacheUser } from '../../appCache';
-import { publishBalance } from '../../balanceEvents';
+import { markSpend, publishBalance } from '../../balanceEvents';
 import type { ApiClient } from '../../api';
 import { videoGateway } from './client';
 import type { VideoGateway } from './types';
@@ -15,5 +15,7 @@ export function useVideoAccount(): VideoAccount | null {
 }
 /** Credits moved, or may have: every balance on screen reads again. */
 export function refreshBalance(api: Pick<ApiClient, 'getBalance'>, account: string): void {
+    // The action was accepted: the paywall gate must not judge the result screen before the read below lands, if ever.
+    markSpend();
     void api.getBalance().then(value => { if (getCacheUser() === account) publishBalance(account, value.balance); }).catch(() => undefined);
 }
