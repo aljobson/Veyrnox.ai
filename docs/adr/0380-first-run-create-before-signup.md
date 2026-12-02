@@ -256,7 +256,7 @@ recovery with no draft of its own and no link-named model, and finds a same-acco
 it did not write itself, now re-reads the account draft up to four times, 1.5 s apart (the time the claiming tab needs to
 save it), and shows it through the ordinary recovery. This includes the tab that read the handover first and lost to the
 other tab. A first read that is unavailable, or draft sync that is off, is not retried: the tab keeps the notice and the write hold. If nothing arrives the tab
-says the words are open in the other tab and holds writes until the account copy arrives (a superseded tab keeps its ordinary hold, released by editing the prompt, and shows no notice).
+says the words are open in the other tab and holds writes until the account copy arrives, including a superseded tab: editing its prompt does not release that hold.
 It only fills an empty form: a tab that holds a draft and a link-named model do not wait, no handover is read, nothing is
 submitted or charged, and no call is made while signed out. The supersession rules above are unchanged, but a superseded
 tab now stays on its restoring screen for up to 6 s longer when the account copy is empty (one existing supersession test
