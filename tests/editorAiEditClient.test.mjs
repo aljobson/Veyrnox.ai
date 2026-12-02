@@ -110,3 +110,11 @@ test('an unresolved request is only read back: no retry button, a 404 keeps the 
     assert.match(panel, /function receivePlan\(plan, captured, text\)/);
     assert.match(panel, /return true;/);
 });
+
+test('a pending key is kept per account and a result from another account is dropped', () => {
+    const ask = readFileSync(new URL('../app/veyrnox/_components/editor/AgentAiAsk.js', import.meta.url), 'utf8');
+    assert.match(ask, /read\(owner\) \{ const record = readAll\(\)\[owner\]/);
+    assert.match(ask, /store\.write\(forOwner, \{ key/);
+    assert.match(ask, /account\.current !== forOwner\) return; \/\/ the account changed/);
+    assert.doesNotMatch(ask, /store\.write\(null\)/);
+});
