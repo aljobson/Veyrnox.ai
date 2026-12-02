@@ -12,6 +12,7 @@ import { useI18n } from '../../../components/I18nProvider';
 
 const actorSnapshot = () => getStoredUserId() || 'signed-out';
 const REMOTE_SAVE_MS = 1500;
+const TOKEN_WAIT_MS = 8000; // the longest an ordinary restore waits for the session's access token
 const RELEASE_READ_MS = 800; // after the last keystroke, before the fresh account read that may release a wait
 // Replacement recovery keeps its existing stale-tab path; Keep holds live in tab storage instead.
 const supersededAccounts = new Map();
@@ -118,12 +119,20 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       const wanted = internalModelId(new URLSearchParams(location.search).get('model'));
       let remote = { kind: 'unavailable' };
       if (!incoming.current) {
-        if (handover) {
-          await getFreshAccessToken();
+        // A fresh tab holds only session metadata until the cookie refresh answers; reading before then finds nothing to ask.
+        // Without a handover the wait is bounded: a refresh that never answers must not hold the form back.
+        let tokenTimedOut = false;
+        if (handover || actor !== 'signed-out') {
+          const token = getFreshAccessToken();
+          if (handover) await token;
+          else tokenTimedOut = await Promise.race([token.then(() => false, () => false), new Promise(resolve => setTimeout(() => resolve(true), TOKEN_WAIT_MS))]);
           if (inactive()) return;
         }
-        remote = await (handover ? fetchLibrarySyncForHandover() : fetchLibrarySync());
-        if (inactive()) return;
+        // The read waits on that same token again, so once the wait gave up it is not started: the account stays unread.
+        if (!tokenTimedOut) {
+          remote = await (handover ? fetchLibrarySyncForHandover() : fetchLibrarySync());
+          if (inactive()) return;
+        }
         remoteOk.current = remote.kind === 'ok';
       }
       // Keep the raw copies for conflicts; only a non-stale held tab draft bypasses the ordinary link filter.

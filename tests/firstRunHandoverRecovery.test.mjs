@@ -298,13 +298,13 @@ test('B6: actor changes during token restoration cannot apply the previous accou
   assert.ok(!s.events.some(e => Array.isArray(e) && e[0] === 'apply'));
 });
 
-test('without a handover, with flag off, or with an incoming draft, no fresh-token wait is added', async t => {
+test('without a handover, with flag off, or with an incoming draft, no visibility wait is added (a signed-in read still waits for the token, an incoming draft does not)', async t => {
   for (const options of [{ handover: false }, { enabled: false }, { incoming: true }]) {
     await t.test(JSON.stringify(options), async t => {
       const s = setup(t, { hidden: true, ...options });
       s.render(); await flush();
       assert.equal(s.listeners.size, 0);
-      assert.ok(!s.events.includes('token'));
+      assert.equal(s.events.includes('token'), !options.incoming);
       assert.equal(s.render().restoring, false);
     });
   }
