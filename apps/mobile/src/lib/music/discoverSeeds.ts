@@ -9,6 +9,7 @@ export const DISCOVER_SEEDS = [
         "bpm": 84,
         "musicalKey": "C minor",
         "duration": "0:12",
+        "artwork": "/music-discover/samples/neon-rain.svg",
         "recipe": "Head-nod hip-hop instrumental at 84 BPM in C minor, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct neon rain arrangement built as a fresh original variation"
     },
     {
@@ -20,6 +21,7 @@ export const DISCOVER_SEEDS = [
         "bpm": 86,
         "musicalKey": "F minor",
         "duration": "0:12",
+        "artwork": "/music-discover/samples/pocket-theory.svg",
         "recipe": "Head-nod hip-hop instrumental at 86 BPM in F minor, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct pocket theory arrangement built as a fresh original variation"
     },
     {
@@ -31,6 +33,7 @@ export const DISCOVER_SEEDS = [
         "bpm": 88,
         "musicalKey": "D major",
         "duration": "0:12",
+        "artwork": "/music-discover/samples/eastbound-static.svg",
         "recipe": "Head-nod hip-hop instrumental at 88 BPM in D major, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct eastbound static arrangement built as a fresh original variation"
     },
     {
@@ -42,6 +45,7 @@ export const DISCOVER_SEEDS = [
         "bpm": 90,
         "musicalKey": "E minor",
         "duration": "0:12",
+        "artwork": "/music-discover/samples/low-key-cinema.svg",
         "recipe": "Head-nod hip-hop instrumental at 90 BPM in E minor, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct low key cinema arrangement built as a fresh original variation"
     },
     {
@@ -53,6 +57,7 @@ export const DISCOVER_SEEDS = [
         "bpm": 92,
         "musicalKey": "A minor",
         "duration": "0:12",
+        "artwork": "/music-discover/samples/corner-light.svg",
         "recipe": "Head-nod hip-hop instrumental at 92 BPM in A minor, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct corner light arrangement built as a fresh original variation"
     },
     {
@@ -64,6 +69,7 @@ export const DISCOVER_SEEDS = [
         "bpm": 114,
         "musicalKey": "C-sharp minor",
         "duration": "0:12",
+        "artwork": "/music-discover/samples/velvet-circuit.svg",
         "recipe": "Driving modern rock instrumental at 114 BPM in C-sharp minor, live-feeling drums, picked electric bass, wide guitars and an anthemic hook, and a distinct velvet circuit arrangement built as a fresh original variation"
     },
     {
@@ -75,6 +81,7 @@ export const DISCOVER_SEEDS = [
         "bpm": 116,
         "musicalKey": "E-flat major",
         "duration": "0:12",
+        "artwork": "/music-discover/samples/iron-harbour.svg",
         "recipe": "Driving modern rock instrumental at 116 BPM in E-flat major, live-feeling drums, picked electric bass, wide guitars and an anthemic hook, and a distinct iron harbour arrangement built as a fresh original variation"
     }
 ] as const;
