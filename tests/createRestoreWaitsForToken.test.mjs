@@ -39,8 +39,10 @@ test('a page that arrived with its own draft (incoming) does not read the accoun
 
 test('a refresh that never answers does not hold the form in "restoring" for good; the read is then tried as it was before', async t => {
   const s = setup(t, { handover: false });
-  s.token(() => new Promise(() => {}));
-  s.remote({ kind: 'unavailable' });
+  const stalled = new Promise(() => {});
+  s.token(() => stalled);
+  // The real read goes through gatewayFetch, which waits on the same token again: it must not be started once the wait gave up.
+  s.remote(() => stalled);
   s.render(); await flush();
   assert.equal(s.render().restoring, true, 'still waiting for the token');
   t.mock.timers.tick(10000); await flush();

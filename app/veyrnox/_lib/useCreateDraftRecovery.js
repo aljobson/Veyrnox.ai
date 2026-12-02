@@ -125,13 +125,18 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       if (!incoming.current) {
         // A fresh tab holds only session metadata until the cookie refresh answers; reading before then finds nothing to ask.
         // Without a handover the wait is bounded: a refresh that never answers must not hold the form back.
+        let tokenTimedOut = false;
         if (handover || actor !== 'signed-out') {
           const token = getFreshAccessToken();
-          await (handover ? token : Promise.race([token, new Promise(resolve => setTimeout(resolve, TOKEN_WAIT_MS))]));
+          if (handover) await token;
+          else tokenTimedOut = await Promise.race([token.then(() => false, () => false), new Promise(resolve => setTimeout(() => resolve(true), TOKEN_WAIT_MS))]);
           if (inactive()) return;
         }
-        remote = await (handover ? fetchLibrarySyncForHandover() : fetchLibrarySync());
-        if (inactive()) return;
+        // The read waits on that same token again, so once the wait gave up it is not started: the account stays unread.
+        if (!tokenTimedOut) {
+          remote = await (handover ? fetchLibrarySyncForHandover() : fetchLibrarySync());
+          if (inactive()) return;
+        }
         remoteOk.current = remote.kind === 'ok';
       }
       // Keep the raw copies for conflicts; only a non-stale held tab draft bypasses the ordinary link filter.
