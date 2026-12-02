@@ -58,16 +58,111 @@ test('two tabs: a failed account poll keeps writes blocked and still says where 
   assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true });
 });
 
-test('two tabs: a persisted wait accepts the account copy after reload and releases the hold', async t => {
+// A second tab that waited for the account copy, then had words typed into it, with the account write blocked.
+async function typedWhileWaiting(t) {
   const s = newTab(t);
   s.remote({ kind: 'ok', draft: null });
   s.render(); await flush();
   for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  // Typing releases only when the fresh account read is empty; here the read is unavailable, so the hold stays.
+  s.remote({ kind: 'unavailable' });
   s.draft({ ...s.currentDraft(), prompt: 'Typed too soon' }); s.render(); t.mock.timers.tick(1600); await flush();
+  assert.deepEqual(writes(s), []);
   s.remote({ kind: 'ok', draft: recovery.toSharedDraft(accountDraft) });
+  return s;
+}
+
+test('two tabs: a reload never replaces words typed in the second tab; it asks', async t => {
+  const s = await typedWhileWaiting(t);
   s.freshDocument(); s.render(); await flush();
+  assert.deepEqual(applies(s), [], 'nothing is replaced before the person answers');
+  const view = s.render();
+  assert.equal(view.restoring, true);
+  assert.equal(view.choice.tab.prompt, 'Typed too soon');
+  assert.equal(view.choice.account.prompt, accountDraft.prompt);
+  assert.deepEqual(writes(s), []);
+  view.choice.useNew(); await flush();
   assert.deepEqual(applies(s).map(e => e[1]), [accountDraft.prompt]);
   assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
+});
+
+test('two tabs: dismissing the choice keeps the words typed in the second tab and holds account writes', async t => {
+  const s = await typedWhileWaiting(t);
+  s.freshDocument(); s.render(); await flush();
+  s.render().choice.keep(); await flush();
+  assert.deepEqual(applies(s).map(e => e[1]), ['Typed too soon']);
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: 'Typed too soon' });
+  s.render(); t.mock.timers.tick(3000); await flush();
+  assert.deepEqual(writes(s), [], 'keeping does not write over the account copy');
+});
+
+test('two tabs: a retry asks too, and choosing the account copy is not overlaid by the typed words', async t => {
+  const s = await typedWhileWaiting(t);
+  s.render().retry(); s.render(); await flush();
+  assert.deepEqual(applies(s), []);
+  s.render().choice.useNew(); await flush();
+  assert.deepEqual(applies(s).map(e => e[1]), [accountDraft.prompt]);
+});
+
+test('two tabs: an untouched form still takes the arriving account copy without asking', async t => {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft(accountDraft) });
+  s.freshDocument(); s.render(); await flush();
+  assert.equal(s.render().choice, null);
+  assert.deepEqual(applies(s).map(e => e[1]), [accountDraft.prompt]);
+  assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
+});
+
+test('two tabs: editing while the account copy is still empty releases the wait, so syncing is never stuck', async t => {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  s.draft({ ...s.currentDraft(), prompt: 'Typed too soon' }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render(); t.mock.timers.tick(1600); await flush();
+  assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
+  assert.deepEqual(writes(s), [['PUT', 'Typed too soon']]);
+});
+
+test('two tabs: an account copy that appeared before the edit is never overwritten; the person is asked', async t => {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft(accountDraft) });
+  s.draft({ ...s.currentDraft(), prompt: 'Typed too soon' }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render(); await flush();
+  t.mock.timers.tick(3000); await flush();
+  assert.deepEqual(writes(s), []);
+  assert.equal(s.render().choice.account.prompt, accountDraft.prompt);
+  assert.deepEqual(applies(s), []);
+});
+
+test('two tabs: an unreadable account keeps the hold when the person edits', async t => {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  s.remote({ kind: 'unavailable' });
+  s.draft({ ...s.currentDraft(), prompt: 'Typed too soon' }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render(); t.mock.timers.tick(3000); await flush();
+  assert.equal(recovery.readDraftAccountHold(s.tab, 'alice').waitsForAccount, true);
+  assert.deepEqual(writes(s), []);
+});
+
+// Gate finding (HIGH, PR 2891): the other tab's claim could let this tab write its words over the claiming tab's
+// handover words. It cannot: until the account copy arrives or the person edits against an empty account read,
+// this tab writes nothing, and a non-empty account read always asks. Kept so nobody "fixes" it into a loop.
+test('two tabs: the gate HIGH scenario cannot happen; no write before the account read, none over a copy that exists', async t => {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft(accountDraft) });
+  s.render(); await flush();
+  t.mock.timers.tick(1600); await flush();
+  assert.deepEqual(writes(s), []);
+  assert.deepEqual(applies(s).map(e => e[1]), [accountDraft.prompt]);
 });
 
 for (const kind of ['off', 'unavailable']) test(`two tabs: ${kind} account sync still shows the other-tab notice`, async t => {

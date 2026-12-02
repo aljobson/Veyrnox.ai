@@ -256,9 +256,22 @@ recovery with no draft of its own and no link-named model, and finds a same-acco
 it did not write itself, now re-reads the account draft up to four times, 1.5 s apart (the time the claiming tab needs to
 save it), and shows it through the ordinary recovery. This includes the tab that read the handover first and lost to the
 other tab. A first read that is unavailable, or draft sync that is off, is not retried: the tab keeps the notice and the write hold. If nothing arrives the tab
-says the words are open in the other tab and holds writes until the account copy arrives, including a superseded tab: editing its prompt does not release that hold.
+says the words are open in the other tab and holds writes until the account copy arrives, including a superseded tab.
 It only fills an empty form: a tab that holds a draft and a link-named model do not wait, no handover is read, nothing is
 submitted or charged, and no call is made while signed out. The supersession rules above are unchanged, but a superseded
 tab now stays on its restoring screen for up to 6 s longer when the account copy is empty (one existing supersession test
 ticks those polls). Browser-checked against a stub (tab opened in front, tab opened behind, switch on and off); a real email is not.
 Not covered: an account whose draft sync is off never sees the words in the new tab.
+
+## Amendment — 2026-12-02 (b): two edge cases in the second-tab wait
+
+1. Words typed in a waiting tab are never replaced without asking. When the account copy arrives and this tab holds words
+   or sources of its own that differ from it, recovery (reload or retry) shows the Protect drafts choice (this tab's draft
+   and the account draft; “Use my account draft” replaces, “Keep my saved draft”, Escape and backdrop keep this tab's
+   words and hold account writes until they change). An untouched form still takes the arriving copy without asking.
+2. **This changes a written sentence.** The amendment above said editing a waiting tab's prompt does not release the
+   wait. It now does, but only when the account copy is still empty at that moment: 0.8 s after the last keystroke the
+   tab reads the account draft fresh; empty releases the wait and normal syncing resumes, a read that fails or is
+   unreadable keeps it, and a copy that has appeared is never overwritten: recovery runs again and asks (point 1).
+   Reason: the wait must never block syncing for good when the other tab's save never lands. Residual race: the other tab's
+   save can land between that read and this tab's first write (about 1.5 s); the later write wins.

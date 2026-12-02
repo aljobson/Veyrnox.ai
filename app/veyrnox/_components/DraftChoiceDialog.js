@@ -9,7 +9,7 @@ export default function DraftChoiceDialog({ choice }) {
   if (!choice) return null;
   const { handover, tab, account, keep, useNew } = choice;
   const copies = [
-    ['new', handover],
+    ...(handover ? [['new', handover]] : []),
     ...(tab ? [['tab', tab]] : []),
     ...(account && (!tab || account.prompt !== tab.prompt || account.modelId !== tab.modelId) ? [['account', account]] : []),
   ];
@@ -26,7 +26,7 @@ export default function DraftChoiceDialog({ choice }) {
         </section>)}
       </div>
       <div className="mt-6 flex shrink-0 flex-col gap-3">
-        <button type="button" onClick={useNew} className={`min-h-13 rounded-xl bg-vx-accent px-4 py-3 font-bold text-vx-accent-ink hover:bg-vx-accent-hover ${focus}`}>{t('app.create.draftChoice.useNew')}</button>
+        <button type="button" onClick={useNew} className={`min-h-13 rounded-xl bg-vx-accent px-4 py-3 font-bold text-vx-accent-ink hover:bg-vx-accent-hover ${focus}`}>{t(handover ? 'app.create.draftChoice.useNew' : 'app.create.draftChoice.useAccount')}</button>
         <button ref={keepButton} type="button" onClick={keep} className={`min-h-11 rounded-xl border border-vx-border px-4 py-3 font-bold text-vx-fg ${focus}`}>{t('app.create.draftChoice.keep')}</button>
       </div>
     </section>
