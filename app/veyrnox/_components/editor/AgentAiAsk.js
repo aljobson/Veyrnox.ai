@@ -15,7 +15,9 @@ const store = {
         try {
             const next = updatePendingAiEdits(readPendingStore(), owner, value);
             next ? sessionStorage.setItem(PENDING_STORE, JSON.stringify(next)) : sessionStorage.removeItem(PENDING_STORE);
-        } catch { /* storage may be blocked */ }
+            const saved = store.read(owner);
+            return value ? saved?.key === value.key : saved === null;
+        } catch { return false; }
     },
 };
 
@@ -97,7 +99,11 @@ export function AgentAiAsk({ tl, instruction, disabled, onPlan }) {
         try {
             asked.current.digest = await aiEditDigest(tl);
             if (!live.current || epoch.current !== requestEpoch) return;
-            store.write(owner, { key: keyRef.current.key, instruction: text, digest: asked.current.digest });
+            if (!store.write(owner, { key: keyRef.current.key, instruction: text, digest: asked.current.digest })) {
+                keyRef.current = null; asked.current = null;
+                setMessage(t('app.editor.agent.ai.unavailable')); setState('error');
+                return;
+            }
             const result = await runAiEdit(gatewayFetch, { instruction: text, timeline: tl, key: keyRef.current.key, expectedCredits: quote.credits });
             if (live.current && epoch.current === requestEpoch) await receive(result, requestEpoch);
         } catch (error) { if (live.current && epoch.current === requestEpoch) failed(error); }
