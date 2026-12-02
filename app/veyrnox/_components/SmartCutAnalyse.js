@@ -6,7 +6,7 @@ import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { gatewayFetch, makeIdempotencyKey, notifyBalanceChanged } from '../_lib/gateway';
 import { clipsOverLimit, fetchSpeechQuote, pollSpeech, speechErrorKey, speechTotal, startSpeech } from '../_lib/speechCutClient';
 
-const languageName = (locale, code) => new Intl.DisplayNames([localeTag(locale)], { type: 'language' }).of(code) || code;
+const languageName = (locale, code) => new Intl.DisplayNames([localeTag(locale, 'en')], { type: 'language' }).of(code) || code;
 
 /**
  * The paid half of Smart Cut: transcribe each clip so pauses can be cut where there is no speech.
