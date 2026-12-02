@@ -310,3 +310,21 @@ test('admission_unknown retains the key and never describes the failing item as 
     await press(paid(4));
     expect(mockCreate.mock.calls[1][0].idempotencyKey).toBe(mockCreate.mock.calls[0][0].idempotencyKey);
 });
+
+test('a network failure after a quoted price keeps confirming the figure the person was shown', async () => {
+    mockCreate.mockRejectedValueOnce(new ApiError(409, 'price_changed', { expected_credits: 9 }));
+    await press(paid());
+    mockCreate.mockRejectedValueOnce(new ApiError(0, 'network'));
+    await press(t('app.create.confirmPrice', { credits: '9' }));
+    await press(paid(9)); // the button shows 9 again without a frozen quote
+    expect(mockCreate.mock.calls.at(-1)![0].confirmedCredits).toBe(9);
+});
+
+test('a refused price that names no figure re-reads the catalog and shows its price', async () => {
+    mockCreate.mockRejectedValueOnce(new ApiError(409, 'credit_confirmation_mismatch', {}));
+    jest.mocked(fetchCatalog).mockResolvedValue([{ ...model, credits: 5 }]);
+    await press(paid());
+    expect(control(t('app.create.confirmPrice', { credits: '5' }))).toBeDefined();
+    await press(t('app.create.confirmPrice', { credits: '5' }));
+    expect(mockCreate.mock.calls.at(-1)![0].confirmedCredits).toBe(5);
+});
