@@ -5532,6 +5532,18 @@
     "ratio": 2.14
   },
   {
+    "id": "musicLicensed.empty",
+    "english": "No tracks match. Try another word or category.",
+    "translation": "Keine Titel gefunden. Versuche ein anderes Wort oder eine andere Kategorie.",
+    "ratio": 1.63
+  },
+  {
+    "id": "musicLicensed.credit",
+    "english": "Credit:",
+    "translation": "Quellenangabe:",
+    "ratio": 2
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Hinzufügen",

@@ -125,5 +125,6 @@
   "vibe.destination.tiktok": "Brand or product name retained as on the Arabic website: TikTok.",
   "vibe.destination.youtube": "Brand or product name retained as on the Arabic website: YouTube.",
   "whenPicker.hHMM": "Required time input syntax.",
-  "whenPicker.yYYYMMDD": "Required date input syntax."
+  "whenPicker.yYYYMMDD": "Required date input syntax.",
+  "musicLicensed.meta": "Placeholder-only label, identical in every language."
 }

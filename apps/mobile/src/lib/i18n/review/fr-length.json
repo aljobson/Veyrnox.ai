@@ -7854,6 +7854,18 @@
     "ratio": 2.71
   },
   {
+    "id": "musicLicensed.title",
+    "english": "Licensed music library",
+    "translation": "Bibliothèque de musique sous licence",
+    "ratio": 1.64
+  },
+  {
+    "id": "musicLicensed.entry",
+    "english": "Licensed music library",
+    "translation": "Bibliothèque de musique sous licence",
+    "ratio": 1.64
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Ajouter",

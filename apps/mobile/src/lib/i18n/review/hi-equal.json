@@ -142,5 +142,6 @@
   "vibe.destination.tiktok": "Brand or product name, retained as on the website.",
   "vibe.destination.youtube": "Brand or product name, retained as on the website.",
   "whenPicker.hHMM": "Standard notation, unit, format example or placeholder-only display.",
-  "whenPicker.yYYYMMDD": "Standard notation, unit, format example or placeholder-only display."
+  "whenPicker.yYYYMMDD": "Standard notation, unit, format example or placeholder-only display.",
+  "musicLicensed.meta": "Placeholder-only label, identical in every language."
 }

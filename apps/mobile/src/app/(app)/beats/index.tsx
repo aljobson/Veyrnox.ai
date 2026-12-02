@@ -1,5 +1,6 @@
-import { createMusicEdit } from '../../../lib/beatNative/templates';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { createMusicEdit, createTemplateBeat } from '../../../lib/beatNative/templates';
+import { BeatTemplatePicker } from '../../../components/beats/BeatTemplatePicker';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -14,6 +15,7 @@ import { userIdFromToken } from '../../../lib/appCache';
 import { isRemoved } from '../../../lib/beatNative/rules';
 import { probeBeats } from '../../../lib/beatNative/probe';
 import { t } from '../../../lib/i18n';
+import type { TemplateId } from '../../../lib/beatNative/labs';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { ds } from '../../../theme';
 
@@ -47,6 +49,15 @@ export default function MusicEditorHome() {
     useAnnouncement(state !== 'checking' && state !== 'off' ? t('beat.home.loaded', { count: beats.length }) : null, { everywhere: true });
     const open = (id: string) => router.push({ pathname: '/beats/[id]', params: { id } } as never);
     const [creating, setCreating] = useState(false), [creationFailed, setCreationFailed] = useState(false);
+    // The Audio hub's "Beat templates" row opens this screen with the picker already showing.
+    const { templates } = useLocalSearchParams<{ templates?: string }>();
+    const [picking, setPicking] = useState(templates === '1');
+    const startFromTemplate = async (id: TemplateId) => {
+        const label = t(`beatLabs.template.${id}`);
+        const doc = await createTemplateBeat(beatStore, id, `${label} ${beats.length + 1}`);
+        setPicking(false);
+        router.push({ pathname: '/beats/[id]', params: { id: doc.id } } as never);
+    };
     const create = async () => {
         if (creating) return;
         setCreating(true); setCreationFailed(false);
@@ -75,6 +86,8 @@ export default function MusicEditorHome() {
                 loading={creating}
                 onPress={() => void create()}
             />
+            <Button testID="music-editor-templates" variant="secondary" label={t('beatLabs.templates')} onPress={() => setPicking(true)} />
+            {picking ? <BeatTemplatePicker onPick={startFromTemplate} onClose={() => setPicking(false)} /> : null}
             {beats.length === 0 && beatStore.hydrationState() === 'loading' ? <LoadingSkeleton label={t('common.loading')} variant="list" /> : beats.length === 0 ? <EmptyState title={t('beat.home.empty')} body={t('beat.home.emptyBody')} /> : beats.map(beat => (
                     <View key={beat.id} style={s.row}>
                         <View style={s.grow}>

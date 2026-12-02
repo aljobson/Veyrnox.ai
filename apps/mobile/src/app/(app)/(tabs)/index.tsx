@@ -1,4 +1,3 @@
-import { sharedNavEnabled } from '../../../lib/sharedNav';
 import { collapseMusicVideos, jobHref, withoutShots } from '../../../lib/music/video/library';
 import { YourWinsCard } from '../../../components/wins/YourWinsCard';
 import { categoryLabel } from '../../../lib/presetCategoryLabel';
@@ -34,8 +33,6 @@ import { colors, ds, LIST_END_PADDING } from '../../../theme';
 import { Button, Text, TextField, Chip, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
 
 import { recordHomeStart } from '../../../lib/firstGoalStore';
-import { hasRealAnswer, phoneStarts } from '../../../lib/firstProfile';
-import { useFirstProfile } from '../../../lib/useFirstProfile';
 import { StartOption } from '../../../components/home/StartOption';
 import { EntryRow } from '../../../components/home/EntryRow';
 import { ExploreTemplateGrid } from '../../../components/home/ExploreTemplateGrid';
@@ -49,28 +46,13 @@ const PAGE = 50;
 // The type chips are always all four, so an empty type can say it is coming soon instead of vanishing.
 const TYPES: readonly TypeFilter[] = [ALL_TYPES, 'image', 'video', 'audio'];
 const RECENT = 6;
-// Longest the start rows wait for the first-run answers before showing in the default order.
-const START_ORDER_WAIT_MS = 1200;
 
 // Explore is the home: say what to make, or start from a template, or pick up what you were making.
 export default function Explore() {
     const styles = useThemedStyles(sheets);
     const { scheme } = useAppearance();
     const { api, generation, beginSessionTask } = useAuth();
-    const profile = useFirstProfile();
     const router = useRouter();
-    // The start order is decided once and then kept, so a row never moves under a finger: by the first-run answers when
-    // they arrive, or the default order if they take longer than START_ORDER_WAIT_MS.
-    const [timedOut, setTimedOut] = useState(false);
-    useEffect(() => {
-        if (profile.ready) return;
-        const timer = setTimeout(() => setTimedOut(true), START_ORDER_WAIT_MS);
-        return () => clearTimeout(timer);
-    }, [profile.ready]);
-    // Answers that land after the wait are ignored here, so the default order shown then stays put.
-    const starts = timedOut
-        ? { keys: phoneStarts(null, null), suggested: false }
-        : profile.ready ? { keys: phoneStarts(profile.role, profile.goal), suggested: hasRealAnswer(profile) } : null;
     // null until the catalog arrives; only a confirmed (not stale saved) catalog, even an empty one, decides which templates are listed.
     const [catalog, setCatalog] = useState<CatalogModel[] | null>(null), [catalogConfirmed, setCatalogConfirmed] = useState(false);
     const [presets, setPresets] = useState<Preset[] | null>(null);
@@ -227,19 +209,13 @@ export default function Explore() {
                 </View>
 
                 <YourWinsCard />
-                {/* Until the order is settled the rows hold their space unseen and untappable. */}
-                <View style={[styles.startGroup, !starts && styles.unsettled]} accessibilityLabel={t('explore.start.title')} accessibilityElementsHidden={!starts} importantForAccessibility={starts ? 'auto' : 'no-hide-descendants'} pointerEvents={starts ? 'auto' : 'none'}>
-                    {(starts?.keys ?? phoneStarts(null, null)).map((key, index) => {
-                        // The first-run answers (ADR-0339) set the order; the first option says it is suggested.
-                        const badge = index === 0 && starts?.suggested ? t('create.firstRun.suggested') : undefined;
-                        const onPress = () => void recordHomeStart(api, key);
-                        const divided = index > 0;
-                        if (key === 'create') return <StartOption href="/create" hue="mint" key={key} onPress={onPress} style={styles.startOption} icon="sparkle" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} divided={divided} badge={badge} />;
-                        if (key === 'audio') return <StartOption href="/audio" hue="rose" key={key} onPress={onPress} style={styles.startOption} icon="headphones" title={t(sharedNavEnabled() ? 'audioHub.music.title' : 'menu.audio')} body={t('audioHub.home.body')} hint={t('audioHub.home.hint')} divided={divided} badge={badge} />;
-                        if (key === 'chat') return <StartOption href="/chat" hue="sky" key={key} onPress={onPress} style={styles.startOption} icon="chat" title={t('menu.chat')} body={t('explore.start.chat.body')} hint={t('explore.chat.hint')} divided={divided} badge={badge} />;
-                        return <StartOption href="/film" hue="iris" key={key} onPress={onPress} style={styles.startOption} icon="slate" title={t('menu.film')} body={t('explore.start.film.body')} hint={t('explore.start.film.hint')} divided={divided} badge={badge} />;
-                    })}
-                    <StartOption href="/instruments" hue="amber" style={styles.startOption} icon="pianoKeys" title={t('instruments.title')} body={t('instruments.homeBody')} hint={t('instruments.homeHint')} divided />
+                {/* The five Home destinations, in a fixed order. Audio and Instruments live under Create. */}
+                <View style={styles.startGroup} accessibilityLabel={t('explore.start.title')}>
+                    <StartOption href="/create" hue="mint" onPress={() => void recordHomeStart(api, 'create')} style={styles.startOption} icon="sparkle" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} />
+                    <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} style={styles.startOption} icon="chat" title={t('menu.chat')} body={t('explore.start.chat.body')} hint={t('explore.chat.hint')} divided />
+                    <StartOption href="/cinema" hue="iris" style={styles.startOption} icon="slate" title={t('menu.cinema')} body={t('explore.start.cinema.body')} hint={t('explore.start.cinema.hint')} divided />
+                    <StartOption href="/publish" hue="rose" style={styles.startOption} icon="send" title={t('menu.publish')} body={t('explore.start.publish.body')} hint={t('explore.start.publish.hint')} divided />
+                    <StartOption href="/editor" hue="amber" style={styles.startOption} icon="scissors" title={t('editor.title')} body={t('explore.start.editor.body')} hint={t('explore.start.editor.hint')} divided />
                 </View>
                 <OddlingsBanner
                     href="/oddlings"
@@ -393,7 +369,6 @@ const sheets = themedStyles((p, ramp) => ({
     pageTitle: { color: p.textPrimary },
     pageIntro: { color: p.textSecondary, maxWidth: 520 },
     startGroup: { gap: ds.space.sm },
-    unsettled: { opacity: 0 },
     startOption: { minHeight: 80 },
     headerRow: {
         flexDirection: 'row',
