@@ -22,7 +22,7 @@ function ActionTile({ label, icon, index, onOpen }: { label: string; icon: MenuI
     const ink = scheme === 'dark' ? tone.glow : tone.fill;
     return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onOpen} style={s.tile}>
         <View style={[s.badge, { borderColor: ink }]}><Icon name={icon} size={24} tint={ink} /></View>
-        <Text variant="footnote" numberOfLines={2} style={s.label}>{label}</Text>
+        <Text variant="footnote" style={s.label}>{label}</Text>
     </Pressable>;
 }
 

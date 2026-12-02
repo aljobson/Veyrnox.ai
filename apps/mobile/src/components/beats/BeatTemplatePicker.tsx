@@ -28,8 +28,8 @@ export function BeatTemplatePicker({ onPick, onClose }: { onPick(id: TemplateId)
                     accessibilityHint={t(`beatLabs.template.${item.id}.description`)} accessibilityState={{ disabled: busy }}
                     disabled={busy} onPress={() => void pick(item.id)} style={[s.tile, busy && s.dim]}>
                     <View style={[s.badge, { borderColor: ink }]}><Icon name={ICONS[item.id]} size={28} tint={ink} /></View>
-                    <Text variant="bodyStrong" numberOfLines={1}>{t(`beatLabs.template.${item.id}`)}</Text>
-                    <Text variant="footnote" tone="secondary" numberOfLines={3} style={s.note}>{t(`beatLabs.template.${item.id}.description`)}</Text>
+                    <Text variant="bodyStrong" style={s.name}>{t(`beatLabs.template.${item.id}`)}</Text>
+                    <Text variant="footnote" tone="secondary" style={s.note}>{t(`beatLabs.template.${item.id}.description`)}</Text>
                 </Pressable>;
             })}
         </View>
@@ -42,5 +42,6 @@ const sheets = themedStyles((p) => ({
     tile: { width: '48.5%', minHeight: 150, alignItems: 'center', gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.surface },
     dim: { opacity: 0.5 },
     badge: { width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+    name: { textAlign: 'center' },
     note: { textAlign: 'center' },
 }));
