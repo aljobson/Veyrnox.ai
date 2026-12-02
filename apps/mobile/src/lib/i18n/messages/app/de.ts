@@ -9099,5 +9099,6 @@ export default {
   "musicLicensed.beatTemplates": "Beat-Vorlagen",
   "musicLicensed.keptNotice": "Dein Musiktext wurde beibehalten. Durch die Vorlage ersetzen?",
   "musicLicensed.keptNoticeLyrics": "Deine Lyrics und Stile wurden beibehalten. Wechsle zu Beschreiben, um die Vorlage zu nutzen.",
-  "musicLicensed.replace": "Durch Vorlage ersetzen"
+  "musicLicensed.replace": "Durch Vorlage ersetzen",
+  "music.progressUnknown": "{position} Sekunden"
 } as const;

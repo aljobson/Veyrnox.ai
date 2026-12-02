@@ -13,7 +13,7 @@ import { sharedNavEnabled } from '../../lib/sharedNav';
 import { mobileFeature } from '../../lib/featureRegistry';
 
 const upperFirst = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
-type AudioRowId = AudioHubId | 'musicEditor' | 'beatTemplates' | 'licensed';
+type AudioRowId = AudioHubId | 'musicEditor' | 'beatTemplates' | 'licensed' | 'instruments';
 
 const copy = (): Record<AudioHubId, { title: string; blurb: string }> => ({
     yourMusic: { title: t('music.title'), blurb: t('music.entryBody') },
@@ -47,7 +47,7 @@ export default function AudioHub({ reloadOnFocus = false }: { reloadOnFocus?: bo
     useEffect(() => { if (!reloadOnFocus) load(); }, [load, reloadOnFocus]);
     useFocusEffect(useCallback(() => { if (reloadOnFocus) load(); }, [load, reloadOnFocus]));
     const fresh = catalog.meta !== null && !catalog.meta.stale;
-    const studios: readonly AudioRowId[] = musicAvailable ? ['yourMusic', 'musicEditor', 'beatTemplates', 'licensed', ...AUDIO_STUDIOS] : ['musicEditor', 'beatTemplates', 'licensed', ...AUDIO_STUDIOS];
+    const studios: readonly AudioRowId[] = musicAvailable ? ['yourMusic', 'musicEditor', 'beatTemplates', 'licensed', 'instruments', ...AUDIO_STUDIOS] : ['musicEditor', 'beatTemplates', 'licensed', 'instruments', ...AUDIO_STUDIOS];
     const groups: { title: string; ids: readonly AudioRowId[] }[] = [
         { title: t('audioHub.groups.musicVoice'), ids: studios },
         { title: t('audioHub.groups.performance'), ids: AUDIO_HUB_PERFORMANCES },
@@ -77,6 +77,11 @@ export default function AudioHub({ reloadOnFocus = false }: { reloadOnFocus?: bo
                                 return <ListRow key={id} icon="waveform" accessibilityRole="button" accessibilityLabel={rawText(t('musicLicensed.beatTemplates'))}
                                     title={<Text variant="bodyStrong">{t('musicLicensed.beatTemplates')}</Text>} subtitle={t('musicLicensed.beatTemplatesBody')}
                                     onPress={() => router.push({ pathname: '/beats', params: { templates: '1' } } as never)} />;
+                            }
+                            if (id === 'instruments') {
+                                return <ListRow key={id} icon="pianoKeys" accessibilityRole="button" accessibilityLabel={rawText(t('instruments.title'))}
+                                    title={<Text variant="bodyStrong">{t('instruments.title')}</Text>} subtitle={t('instruments.homeBody')}
+                                    onPress={() => router.push('/instruments' as never)} />;
                             }
                             if (id === 'licensed') {
                                 return <ListRow key={id} icon="vinylRecord" accessibilityRole="button" accessibilityLabel={rawText(t('musicLicensed.entry'))}
