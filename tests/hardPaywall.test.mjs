@@ -57,9 +57,10 @@ test('the dismissible paywall prompt steps aside while the gate is on', () => {
   assert.match(prompt, /if \(hardPaywall \|\| !ready/);
 });
 
-test('the app template wraps the page and the check-in in the gate', () => {
+test('the app template wraps the page in the gate without a free-reward host', () => {
   const template = readFileSync(new URL('../app/veyrnox/app/template.js', import.meta.url), 'utf8');
-  assert.match(template, /<HardPaywallGate enabled=\{hardPaywallEnabled\(\)\}>\{children\}<CheckInHost \/><FeatureTour \/><\/HardPaywallGate>/);
+  assert.match(template, /<HardPaywallGate enabled=\{hardPaywallEnabled\(\)\}>\{children\}<FeatureTour \/><\/HardPaywallGate>/);
+  assert.doesNotMatch(template, /CheckInHost/);
 });
 
 test('the gate reads the Publish plan from entitlement, uses the stored identity and keeps only the newest check', () => {
@@ -67,6 +68,8 @@ test('the gate reads the Publish plan from entitlement, uses the stored identity
   assert.match(gate, /publish\.value\.entitlement\?\.subscription/);
   assert.match(gate, /getStoredUserId\(\)/);
   assert.match(gate, /seq !== latest\.current/);
+  assert.match(gate, /t\('app\.hardPaywall\.paidBody'\)/);
+  assert.doesNotMatch(gate, /HARD_PAYWALL_STARTER_CREDITS|bodyFree/);
 });
 
 test('the shared Vey assistant steps aside while the paywall is up', () => {

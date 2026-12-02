@@ -28,8 +28,8 @@ async function setup(fn) {
         }
     }
 }
-test('check-in flag accepts only the exact string true', () => {
-    assert.equal(checkinEnabled({ CHECKIN_ENABLED: 'true' }), true);
+test('check-in cannot be re-enabled by stale deployment flags', () => {
+    assert.equal(checkinEnabled({ CHECKIN_ENABLED: 'true' }), false);
     for (const value of [undefined, null, '', 'TRUE', '1', true, 'false']) assert.equal(checkinEnabled({ CHECKIN_ENABLED: value }), false);
     assert.equal(checkinEnabled(undefined), false);
 });
@@ -42,38 +42,6 @@ test('both methods require a verified UUID and hide feature when disabled', () =
         assert.deepEqual(await response.json(), { error: 'not_found' });
     }
     assert.equal(calls.length, 0);
-}));
-test('routes forward Auth UUID, reject every nonempty POST body and preserve results', () => setup(async ({ calls, result }) => {
-    for (const body of ['{}', ' ', 'null', '{"credits":999}']) assert.equal((await POST(req('POST', body))).status, 400);
-    assert.equal(calls.length, 0);
-    const status = { ok: true, claimed_today: false, streak: 2, next_day: 3, next_credits: 2, rewards: [1,1,2,2,2,3] };
-    result(status); assert.deepEqual(await (await GET(req('GET'))).json(), status);
-    const claim = { ok: true, already_claimed: false, streak: 3, day: 3, credits: 2, balance_after: 12 };
-    result(claim); assert.deepEqual(await (await POST(req('POST'))).json(), claim);
-    assert.deepEqual(calls, ['read_checkin_status', 'daily_checkin'].map(name => ({ name, body: { p_auth_id: auth } })));
-}));
-test('typed errors do not expose upstream details', () => setup(async ({ result }) => {
-    for (const handler of [GET, POST]) {
-        const method = handler === GET ? 'GET' : 'POST';
-        for (const [upstream, status, error] of [
-            [{ ok: false, code: 'CHECKIN_BUSY' }, 409, 'checkin_busy'],
-            [{ ok: false, code: 'ACCOUNT_UNAVAILABLE' }, 403, 'account_unavailable'],
-            [{ ok: false, code: 'secret-db-detail' }, 502, 'checkin_unavailable'],
-            [new Error('secret-db-detail'), 502, 'checkin_unavailable'],
-        ]) {
-            result(upstream); const response = await handler(req(method));
-            assert.equal(response.status, status); assert.deepEqual(await response.json(), { error });
-        }
-    }
-}));
-test('both reads and writes consume the existing rate bucket', () => setup(async ({ rate, calls }) => {
-    process.env.ACCOUNT_READ_RATE_LIMIT_ENABLED = 'true';
-    rate({ ok: false, code: 'RATE_LIMITED', retry_after_seconds: 12 });
-    assert.equal((await POST(req('POST'))).status, 429);
-    assert.equal((await GET(req('GET'))).status, 429);
-    assert.ok(calls.every(c => c.name === 'consume_account_read_request'));
-    rate({ ok: false, code: 'NOT_FOUND' });
-    assert.equal((await POST(req('POST'))).status, 403);
 }));
 test('development mock respects the flag, UTC streak amounts and daily replay', () => {
     const state = { balance: 10 }; const now = Date.parse('2026-10-01T23:59:00Z');

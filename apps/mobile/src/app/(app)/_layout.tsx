@@ -3,7 +3,6 @@ import { t } from '../../lib/i18n';
 import { useOfflineRecovery } from '../../lib/useOfflineRecovery';
 import { Text, useAppearance } from '../../components/ui';
 import { CelebrationHost } from '../../components/CelebrationHost';
-import { CheckInModal } from '../../components/CheckInModal';
 import { ReferralAttach } from '../../components/ReferralAttach';
 import { Redirect, Stack, useCanGoBack } from 'expo-router';
 import { useEffect } from 'react';
@@ -49,7 +48,6 @@ export default function AppLayout() {
                 <FirstRunGate />
                 <NotificationPrimerGate />
                 <ReferralAttach />
-                <CheckInModal />
                 <PaywallPrompt />
                 <HardPaywallGate>
                 <PersistentAudioQueueProvider>

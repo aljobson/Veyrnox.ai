@@ -9,7 +9,7 @@ import { LEGAL_LINKS } from '../lib/account';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { gateTrialByEligibility, renewalTerms, toDisplayPackages } from '../lib/billing';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
-import { HARD_PAYWALL_STARTER_CREDITS, HARD_PAYWALL_STEP_COUNT, hardPaywallEnabled, hardPaywallState, hasIntroSteps, introTrialDays, isHardPaywallExempt, onLockedAttempt, setHardPaywallLocked } from '../lib/hardPaywall';
+import { hardPaywallEnabled, hardPaywallState, isHardPaywallExempt, onLockedAttempt, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
 import { Button, Text, themedStyles, useThemedStyles } from './ui';
 import { PlanCards, initialCadence, type Cadence } from './credits/PlanCards';
@@ -51,7 +51,6 @@ function LockedScreen({ checking, onClose }: { checking: boolean; onClose: () =>
     const [cadenceChoice, setCadence] = useState<Cadence | null>(null);
     const [chosenId, setChosenId] = useState<string | null>(null);
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
-    const [step, setStep] = useState(1);
     useEffect(() => { void billing.refreshSales(); }, [billing.refreshSales]);
     const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const rawPlans = useMemo(() => toDisplayPackages(packages).filter(plan => plan.generationPlan !== null && plan.interval !== null), [packages]);
@@ -73,9 +72,6 @@ function LockedScreen({ checking, onClose }: { checking: boolean; onClose: () =>
         ?? plans.find(plan => plan.generationPlan === 'starter' && plan.interval === cadence)
         ?? plans.find(plan => plan.interval === cadence) ?? null;
     const noPlans = !checking && plans.length === 0;
-    const trialDays = introTrialDays(plans, chosen);
-    const intro = hasIntroSteps(trialDays, step);
-    const stepValues = { days: trialDays, count: HARD_PAYWALL_STARTER_CREDITS, store: store === 'ios' ? 'App Store' : 'Google Play' };
     const canBuy = billing.canPurchase && billing.generationPurchaseReady && !!chosen && !purchase.busy;
     const message = purchase.operation.outcome?.kind === 'error' ? t('credits.error')
         : purchase.operation.outcome?.kind === 'cancelled' ? t('credits.cancelled')
@@ -84,39 +80,19 @@ function LockedScreen({ checking, onClose }: { checking: boolean; onClose: () =>
         const pkg = packages.find(item => item.identifier === chosen?.id);
         if (canBuy && pkg) purchase.start({ kind: 'plan', pkg });
     }
-    const inTrial = trialDays > 0;
     const safe = modalSafePadding(insets, 24);
     return <ScrollView style={s.screen} contentContainerStyle={[s.content, safe, { paddingTop: Math.max(64, insets.top + 24) }]}
         testID="hard-paywall" accessibilityViewIsModal onAccessibilityEscape={onClose}>
         <Button variant="tertiary" label={t('credits.paywall.later')} onPress={onClose} />
         <View style={s.vey}><VeyCharacter width={120} interactive mood="wave" /></View>
-        {inTrial ? <>
-            <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite">{t('credits.hardPaywall.step', { current: step, total: HARD_PAYWALL_STEP_COUNT })}</Text>
-            <Text variant="title1" accessibilityRole="header">{step === 1 ? t('credits.hardPaywall.step1.title', stepValues) : step === 2 ? t('credits.hardPaywall.step2.title', stepValues) : t('credits.hardPaywall.step3.title', stepValues)}</Text>
-            <Text tone="secondary">{step === 1 ? t('credits.hardPaywall.step1.body', stepValues) : step === 2 ? t('credits.hardPaywall.step2.body', stepValues) : t('credits.hardPaywall.step3.body', stepValues)}</Text>
-            {step === 1 ? <>
-                <Text>{'✓  '}{t('credits.hardPaywall.step1.p1', stepValues)}</Text>
-                <Text>{'✓  '}{t('credits.hardPaywall.step1.p2', stepValues)}</Text>
-                <Text>{'✓  '}{t('credits.hardPaywall.step1.p3', stepValues)}</Text>
-            </> : null}
-            {step === 2 ? <>
-                <Text>{'✓  '}{t('credits.hardPaywall.step2.p1', stepValues)}</Text>
-                <Text>{'✓  '}{t('credits.hardPaywall.step2.p2', stepValues)}</Text>
-            </> : null}
-            {intro ? <>
-                <Button label={t('credits.hardPaywall.continue')} onPress={() => setStep(n => n + 1)} />
-                {step > 1 ? <Button variant="tertiary" label={t('credits.hardPaywall.back')} onPress={() => setStep(n => n - 1)} /> : null}
-            </> : <Button variant="tertiary" label={t('credits.hardPaywall.back')} onPress={() => setStep(n => n - 1)} />}
-        </> : <>
-            <Text variant="title1" accessibilityRole="header">{t('credits.hardPaywall.title')}</Text>
-            <Text tone="secondary">{t('credits.hardPaywall.bodyFree', { count: HARD_PAYWALL_STARTER_CREDITS })}</Text>
-        </>}
+        <Text variant="title1" accessibilityRole="header">{t('credits.hardPaywall.title')}</Text>
+        <Text tone="secondary">{t('credits.hardPaywall.paidBody')}</Text>
         {checking ? <View style={s.row}><ActivityIndicator /><Text tone="secondary">{t('credits.hardPaywall.checking')}</Text></View> : null}
         {noPlans ? <>
             <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>
             <Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={() => { void billing.refreshSales(); void billing.refreshGenerationAccess(); }} />
         </> : null}
-        {plans.length > 0 && !intro ? <>
+        {plans.length > 0 ? <>
             <PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} />
             <PlanCards plans={plans} packs={[]} credits={new Map(catalog.map(plan => [plan.id, plan.credits]))}
                 cadence={cadence} chosenId={chosen?.id} disabled={purchase.busy}

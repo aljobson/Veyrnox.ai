@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandIntro } from '../components/BrandIntro';
-import { SignupOffer } from '../components/SignupOffer';
 import { SignedInRedirect } from '../components/SignedInRedirect';
 import { Button, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
 import { ConsentRow } from '../components/ui/ConsentRow';
@@ -74,7 +73,6 @@ export default function SignIn() {
                         <Button variant="secondary" label={t('preview.browse')} accessibilityRole="link" accessibilityHint={t('preview.browseHint')} />
                     </Link>
                 ) : null}
-                {!compact ? <SignupOffer compact /> : null}
                 <ConsentRow agreed={agreed} onChange={setAgreed} />
                 {!compact && agreed ? (
                     <Text variant="footnote" tone="tertiary">

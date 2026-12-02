@@ -99,6 +99,7 @@ export default function Create() {
     const audioSection = (<>
                     <SectionLabel style={styles.sectionTop}>{t('menu.audio')}</SectionLabel>
                     <View style={styles.entries}>
+                        <EntryTile hue="purple" icon="waveform" label={t('menu.music')} accessibilityLabel={`${t('menu.music')}. ${t('music.home.entryHint')}`} onPress={() => router.push('/music')} />
                         <EntryTile hue="pink" icon="headphones" label={t('menu.audio')} accessibilityLabel={`${t('menu.audio')}. ${t('audioHub.home.body')}`} onPress={() => router.push('/audio')} />
                         <EntryTile hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
                     </View>

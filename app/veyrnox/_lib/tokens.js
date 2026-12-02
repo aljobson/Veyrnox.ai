@@ -306,8 +306,8 @@ export const FAQ = [
     link: { label: 'Pricing', href: '/pricing' } },
   { q: 'How do credits work?',
     a: 'Every generation names its cost on the button before you press it. Credits debit at submit. If the job fails at any point the credits return to your balance automatically.' },
-  { q: 'Do I get free credits when I sign up?',
-    a: 'Yes, 50 credits granted on sign-up. Each generation shows its credit price before you spend. No card required.' },
+  { q: 'Do I need to pay before generating?',
+    a: 'Yes. New accounts receive no free generation credits. Choose a paid plan or buy credits before your first generation.' },
   { q: 'What happens if a generation fails?',
     a: 'Automatic refund, ledger-backed. Provider safety rejects, provider timeouts and model errors all refund. Failed rows still show in your Library so you can retry.' },
   { q: 'Can I use the output commercially?',
@@ -321,7 +321,7 @@ export const FAQ = [
   { q: 'Are there rate limits?',
     a: '10 generations per 60 seconds per account. If you hit it, the API returns 429 with a Retry-After header and no credit debit.' },
   { q: 'Do credits expire?',
-    a: 'Purchased credits never expire. Free sign-up credits expire 90 days after grant if unused. Free credits are spent first.',
+    a: 'Purchased credit-pack credits never expire. Subscription credits expire at the end of their paid billing cycle and do not roll over.',
     link: { label: 'Refund Policy', href: '/legal/refund' } },
 ];
 

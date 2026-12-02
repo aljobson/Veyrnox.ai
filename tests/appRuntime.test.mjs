@@ -11,9 +11,9 @@ test('a key is on only when it is exactly true; a missing or broken binding is o
     }
 });
 
-test('check-in and push read the grouped binding as well as their legacy vars', () => {
-    assert.equal(checkinEnabled({ APP_RUNTIME_FLAGS: '{"checkin":true}' }), true);
-    assert.equal(checkinEnabled({ CHECKIN_ENABLED: 'true' }), true);
+test('check-in stays disabled while push reads grouped and legacy bindings', () => {
+    assert.equal(checkinEnabled({ APP_RUNTIME_FLAGS: '{"checkin":true}' }), false);
+    assert.equal(checkinEnabled({ CHECKIN_ENABLED: 'true' }), false);
     assert.equal(checkinEnabled({ APP_RUNTIME_FLAGS: '{"push":true}' }), false);
     assert.equal(pushEnabled({ APP_RUNTIME_FLAGS: '{"push":true}' }), true);
     assert.equal(pushEnabled({ PUSH_NOTIFICATIONS_ENABLED: 'true' }), true);

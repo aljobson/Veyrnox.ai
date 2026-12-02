@@ -130,7 +130,7 @@ export default function Pricing() {
           >
             {t('home.cta.open')}
           </Link>
-          <p className="text-[15px] text-vx-fg-muted">{t('pricing.free')}</p>
+          <p className="text-[15px] text-vx-fg-muted">{t('pricing.paidStart')}</p>
         </div>
       </section>
 

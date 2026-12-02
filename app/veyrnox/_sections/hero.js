@@ -38,7 +38,7 @@ export async function Hero({ models }) {
             <Link href={localizedHref(locale, '/pricing')} className="text-[15px] font-medium text-vx-fg-body underline decoration-vx-fg-faint decoration-2 underline-offset-[6px] hover:text-vx-fg hover:decoration-vx-accent">
               {t('home.hero.prices')}
             </Link>
-            <span>{t('home.cta.note')}</span>
+            <span>{t('home.cta.paidNote')}</span>
           </div>
         </div>
         {/* The fixed Contact / back-to-top rail (SiteChrome) is 44px wide, 8px from
