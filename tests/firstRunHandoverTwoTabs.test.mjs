@@ -304,9 +304,28 @@ const FIELD_CHANGES = {
   audioDurations: { audioDurations: { speech: '12s' } }, cinema: { cinemaOn: true, cinema: { lens: '35mm' } },
   character: { characterOn: true, character: { name: 'Mia' } }, sources: { sources: { image: { needsUpload: true, label: 'mine.png' } } },
 };
-for (const [field, change] of Object.entries(FIELD_CHANGES)) {
-  test(`two tabs: changing only ${field} in a waiting tab asks instead of being replaced`, async t => {
+// The account copy EQUALS the tab's shared fields (words, model, duration, aspect, count, seed, negative, voice), so only
+// a field the account copy cannot carry can make the difference. Holds with and without the recorded base.
+// A shared field the account copy already equals loses nothing, so only fields it cannot carry must ask when it matches.
+const NOT_SHARED = new Set(['goal', 'audioDurations', 'cinema', 'character', 'sources']);
+for (const withBase of [true, false]) for (const [field, change] of Object.entries(FIELD_CHANGES)) if (NOT_SHARED.has(field)) {
+  test(`two tabs: changing only ${field} in a waiting tab asks instead of being replaced (${withBase ? 'with' : 'without'} recorded base)`, async t => {
     const s = await waiting(t);
+    if (!withBase) recovery.writeDraftAccountHold(s.tab, 'alice', s.currentDraft().prompt, { waitsForAccount: true });
+    s.remote({ kind: 'unavailable' });
+    const edited = { ...s.currentDraft(), ...change };
+    s.draft(edited); s.render(); t.mock.timers.tick(1600); await flush();
+    s.remote({ kind: 'ok', draft: recovery.toSharedDraft(edited) });
+    s.freshDocument(); s.render(); await flush();
+    assert.deepEqual(applies(s), []);
+    assert.ok(s.render().choice, `${field} change was not offered a choice`);
+  });
+}
+// The account copy differs in words: every field alone, with and without the recorded base.
+for (const withBase of [true, false]) for (const [field, change] of Object.entries(FIELD_CHANGES)) {
+  test(`two tabs: changing only ${field} while the account words differ asks (${withBase ? 'with' : 'without'} recorded base)`, async t => {
+    const s = await waiting(t);
+    if (!withBase) recovery.writeDraftAccountHold(s.tab, 'alice', s.currentDraft().prompt, { waitsForAccount: true });
     s.remote({ kind: 'unavailable' });
     s.draft({ ...s.currentDraft(), ...change }); s.render(); t.mock.timers.tick(1600); await flush();
     s.remote({ kind: 'ok', draft: recovery.toSharedDraft({ ...words, prompt: 'Account words', modelId: words.modelId }) });

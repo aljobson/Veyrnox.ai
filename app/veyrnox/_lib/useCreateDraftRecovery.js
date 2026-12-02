@@ -33,10 +33,13 @@ const hasChoices = value => hasCreateDraft(value) || (!!value
 // Words or sources the person put in this tab, not the untouched form the wait started from.
 const hasOwnSources = value => value.needsUpload === true || Object.values(value.sources || {}).some(slot => sourceList(slot).length > 0);
 // Anything the person changed since the wait began, in any field the draft holds (the recorded `base` is the whole clean
-// draft). A hold without a `base` falls back to the prompt and sources.
+// draft). A hold written before `base` existed has no baseline, so anything but a bare default form counts as a change:
+// asking once too often is safe, replacing a choice silently is not.
 const fullDraft = value => JSON.stringify(cleanCreateDraft(value));
-const changedSinceWait = (value, hold) => !!value && (hold.base?.goal ? fullDraft(value) !== JSON.stringify(hold.base) : value.prompt !== hold.prompt || hasOwnSources(value));
-const ownWords = (value, hold) => (hold.base?.goal || hasCreateDraft(value)) && changedSinceWait(value, hold);
+const notDefault = value => { const clean = cleanCreateDraft(value); return !!clean && (hasCreateDraft(clean) || clean.goal !== 'all' || clean.duration !== '5s' || clean.aspect !== '16:9'
+  || clean.count > 1 || clean.cinemaOn || clean.characterOn || Object.keys(clean.audioDurations).length > 0 || Object.keys(clean.cinema).length > 0 || Object.keys(clean.character).length > 0); };
+const changedSinceWait = (value, hold) => !!value && (hold.base?.goal ? fullDraft(value) !== JSON.stringify(hold.base) : value.prompt !== hold.prompt || hasOwnSources(value) || notDefault(value));
+const ownWords = (value, hold) => (hold.base?.goal || hasCreateDraft(value) || notDefault(value)) && changedSinceWait(value, hold);
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
@@ -135,7 +138,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       // On a retry in the same document the live form is the person's, not the possibly older stored snapshot.
       const ownTab = restoringRetry && tabDraft ? { ...tabDraft, ...latest.current.draft } : tabDraft;
       const waitedConflict = !!waitedAccountDraft && !handover && !staleTabDraft && ownWords(ownTab, tabHold)
-        && (!sameSharedDraft(ownTab, waitedAccountDraft) || hasOwnSources(ownTab));
+        && fullDraft(ownTab) !== fullDraft(waitedAccountDraft);
       let waitedAnswer = null;
       const ordinaryDraft = () => {
         let value = incoming.current || ((!heldTabDraft || staleTabDraft) && !keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
