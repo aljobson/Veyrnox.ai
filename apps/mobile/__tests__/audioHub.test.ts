@@ -5,6 +5,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'test-renderer';
 import { creativeFeature } from '../src/lib/creativeFeatures';
 import { MENU_SECTIONS } from '../src/lib/menu';
+import { mobileFeature } from '../src/lib/featureRegistry';
 import { rawText } from '../src/lib/i18n/translate';
 import { MENU_ICONS } from '../src/lib/menuIcons';
 import { MusicSongActions } from '../src/components/music/MusicSongActions';
@@ -130,7 +131,9 @@ const source = (path: string) => readFileSync(resolve(__dirname, '..', path), 'u
 
 test('Audio exposes the native Music Editor as a first-class studio', () => {
     const audio = source('src/app/(app)/audio.tsx');
-    expect(audio).toContain("const studios: readonly AudioRowId[] = musicAvailable ? ['yourMusic', 'musicEditor', ...AUDIO_STUDIOS]");
+    expect(audio).toContain("const studios: readonly AudioRowId[] = musicAvailable ? ['yourMusic', 'musicEditor', 'beatTemplates', 'licensed', ...AUDIO_STUDIOS]");
+    expect(audio).toContain("pathname: '/beats', params: { templates: '1' }");
+    expect(audio).toContain("router.push('/music/licensed' as never)");
     expect(audio).toContain("ids: AUDIO_HUB_PERFORMANCES");
     expect(audio).toContain(".filter((group) => group.ids.length > 0)");
     expect(audio).toContain("const musicEditor = mobileFeature('beats')");
@@ -209,7 +212,8 @@ test('literal icon props and badge assignments in the affected screens all exist
     }
     expect(keys.size).toBeGreaterThan(10);
     for (const key of keys) expect(Object.hasOwn(MENU_ICONS, key)).toBe(true);
-    expect(MENU_SECTIONS.flatMap(section => section.items).find(item => item.key === 'audio')).toMatchObject({ href: '/audio', icon: 'headphones' });
+    expect(mobileFeature('audio')).toMatchObject({ href: '/audio', icon: 'headphones' });
+    expect(MENU_SECTIONS.flatMap(section => section.items).some(item => item.key === 'audio')).toBe(false);
     const file = 'src/components/music/MusicPlayer.tsx';
     const icon = new Function('state', `return ${propExpression(file, 'Button', 'icon')}`);
     const label = new Function('state', 't', `return ${propExpression(file, 'Button', 'label')}`);

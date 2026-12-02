@@ -30,6 +30,17 @@ test('validates the complete Crun projection, quote controls and immutable draft
     expect(isMusicDraft({ ...crunDraft, provider_contract: 'unknown' })).toBe(false);
 });
 
+test('a simple-mode quote with null style controls is valid (the server sent nulls and Review price failed with bad_response)', () => {
+    const simple = { ...crunQuote, mode: 'simple', style_weight: null, weirdness: null, variety: null, exclude_styles_applied_chars: 0 };
+    expect(isMusicQuote(simple)).toBe(true);
+    expect(isMusicQuote({ ...simple, style_weight: undefined, weirdness: undefined, variety: undefined })).toBe(true);
+    // A real value is still checked, and a null is not a way around the checks.
+    expect(isMusicQuote({ ...simple, weirdness: 2 })).toBe(false);
+    expect(isMusicQuote({ ...simple, variety: 9 })).toBe(false);
+    expect(isMusicQuote({ ...simple, exclude_styles_applied_chars: -1 })).toBe(false);
+    expect(isMusicQuote({ ...simple, balance: null })).toBe(false);
+});
+
 test('builds Crun simple/custom payloads from projection controls without tempo fields', () => {
     const simple = buildSimpleQuote({ ...crunCustom, mode: 'simple', prompt: '  warm synths  ', instrumental: false }, crunEntitlements);
     expect(simple).toEqual({ mode: 'simple', provider_contract: 'crun-suno-v1', model_id: 'ace-step-1.5',

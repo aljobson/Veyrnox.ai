@@ -28,6 +28,8 @@ export default function MusicCreate() {
     const router = useRouter();
     const { sample, challenge, lyricHandoff, templatePrompt, templateTitle } = useLocalSearchParams<{ sample?: string; challenge?: string; lyricHandoff?: string; templatePrompt?: string; templateTitle?: string }>();
     const [lyricRequest, setLyricRequest] = useState('');
+    // A template picked while the form already has text is offered, never applied silently or dropped silently.
+    const [offer, setOffer] = useState<null | { prompt: string; title: string }>(null);
     const [lyricReview, setLyricReview] = useState<null | { lyrics: string; sourceLyrics: string; draftId: string | null; draftRevision: number }>(null);
     const [lyricNotice, setLyricNotice] = useState<string | null>(null);
     const handledLyricTokens = useRef(new Set<string>());
@@ -39,6 +41,7 @@ export default function MusicCreate() {
         const handoff = resolveMusicCreateHandoff({ sampleId: sample, challengeId: challenge, templatePrompt, templateTitle, entitlements: state.entitlements,
             input: state.input, rights: state.rights, touched: touched.current === flow, pending: Boolean(pending), translate: t });
         if (handoff) flow.edit(handoff);
+        else if (templatePrompt?.trim() && !sample && !challenge) setOffer({ prompt: templatePrompt.trim().slice(0, 500), title: templateTitle?.trim().slice(0, 120) ?? '' });
     }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending]);
     const lock = useRef(false);
     const [direction, setDirection] = useState<MusicSmartDirection>(EMPTY_MUSIC_SMART_DIRECTION);
@@ -127,6 +130,12 @@ export default function MusicCreate() {
             disabled={disabled} value={input.instrumental} onValueChange={setInstrumentalDirection} />
     </View>;
     const actions = ready && e ? <View style={s.footer}>
+        {offer ? <View style={s.startFrom}>
+            <MusicNotice message={t(input.mode === 'simple' ? 'musicLicensed.keptNotice' : 'musicLicensed.keptNoticeLyrics')} />
+            {input.mode === 'simple' ? <Button size="sm" label={t('musicLicensed.replace')} disabled={Boolean(pending)}
+                onPress={() => { edit({ prompt: offer.prompt, title: offer.title }); setOffer(null); }} /> : null}
+            <Button size="sm" variant="tertiary" label={t('beatLabs.cancel')} onPress={() => setOffer(null)} />
+        </View> : null}
         {error ? <MusicNotice message={error} retry={input.mode === 'custom' && !state.draft ? () => void flow.loadDraft() : undefined} /> : null}
         {flow.tracker.activeCount() >= e.concurrency_limit ? <MusicNotice message={t('music.create.no_slot')} /> : null}
         {pending && !ambiguous ? <MusicQuoteCard quote={pending.quote} /> : null}
@@ -159,6 +168,10 @@ export default function MusicCreate() {
                                     time: new Date(e.daily_allowance.reset_at).toLocaleTimeString(formatLocale()),
                                 })}</Text> : null}
                             </View> : null}
+                        <View style={s.startFrom} accessibilityRole="toolbar">
+                            <Button size="sm" variant="secondary" icon="vinylRecord" label={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
+                            <Button size="sm" variant="secondary" icon="audio" label={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed' as never)} />
+                        </View>
                         <SegmentedControl value={input.mode} options={[
                             { value: 'simple' as const, label: t('music.create.describe'), icon: 'textSize' as const },
                             { value: 'custom' as const, label: t('music.create.lyrics'), icon: 'audio' as const },
@@ -282,6 +295,7 @@ export default function MusicCreate() {
 }
 const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.md }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: ds.space.sm },
+    startFrom: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     switchRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm, paddingRight: ds.space.xs },
     grow: { flex: 1 },
     prompt: { minHeight: 160, textAlignVertical: 'top' },
