@@ -279,5 +279,6 @@
   "vibe.destination.tiktok": "Brand or product name retained as on the Spanish website: TikTok.",
   "vibe.destination.youtube": "Brand or product name retained as on the Spanish website: YouTube.",
   "whenPicker.hHMM": "Technical notation, units or placeholder display, unchanged in Spanish: HH:MM.",
-  "whenPicker.yYYYMMDD": "Technical notation, units or placeholder display, unchanged in Spanish: YYYY-MM-DD."
+  "whenPicker.yYYYMMDD": "Technical notation, units or placeholder display, unchanged in Spanish: YYYY-MM-DD.",
+  "musicLicensed.meta": "Placeholder-only label, identical in every language."
 }

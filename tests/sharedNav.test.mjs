@@ -1,4 +1,4 @@
-// ADR-0380 phase 7: Home, Create, Music, Editor, Library, with everything else under More.
+// ADR-0380 phase 7: Home, Create, Editor, Library, with everything else under More.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -36,10 +36,10 @@ test('off: NavBar asks the original functions and the original active rule', () 
   assert.match(src, /sharedNav \? sharedMenuItems\(t, flags, APP_BROWSE_CATEGORIES\) : /);
 });
 
-test('on: the main list is Create, Music, Editor, Library after Home, and the rest is More', () => {
+test('on: the main list is Create, Editor, Library after Home, and the rest is More', () => {
   const [main, more] = nav.sharedSidebarSections(t, all);
   assert.deepEqual(main.items.map((x) => [x.label, x.href]), [
-    ['Create', '/app/create'], ['Music', '/app/audio'], ['Editor', '/app/editor'], ['Library', '/app/library'],
+    ['Create', '/app/create'], ['Editor', '/app/editor'], ['Library', '/app/library'],
   ]);
   assert.equal(main.fixed, true, 'the main list has no heading, so it cannot be collapsed');
   assert.deepEqual(more.items.map((x) => x.key), ['publish', 'features', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat']);
@@ -70,7 +70,7 @@ test('on: the flags still gate the same rows', () => {
 
 test('on: the phone menu is in the same order, Home first, with named groups', () => {
   const items = nav.sharedMenuItems(t, all, []);
-  assert.deepEqual(items.slice(0, 5).map((x) => x.label), ['Home', 'Create', 'Music', 'Editor', 'Library']);
+  assert.deepEqual(items.slice(0, 4).map((x) => x.label), ['Home', 'Create', 'Editor', 'Library']);
   assert.deepEqual([...new Set(items.map((x) => x.group))], ['Studio', 'More']);
 });
 
@@ -158,12 +158,11 @@ function renderNav(value, pathname = '/app/music/create') {
 
 test('rendered on: one heading, More; Music is current on a Music page; the phone menu is grouped', () => {
   const { aside, menu, hrefs, current } = renderNav({ enabled: true, music: true });
-  assert.deepEqual(hrefs, ['/app', '/app/create', '/app/audio', '/app/editor', '/app/library', '/app/publish', '/app/features', '/app/library#smart-cut',
+  assert.deepEqual(hrefs, ['/app', '/app/create', '/app/editor', '/app/library', '/app/publish', '/app/features', '/app/library#smart-cut',
     '/social-cinema', '/app/templates', '/app/brand-kit', '/app/credits', '/app/chat']);
   assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['more']);
-  assert.deepEqual(current, ['/app/audio']);
+  assert.deepEqual(current, [], 'Audio has no row of its own; it is reached from Create');
   assert.equal(menu.grouped, true);
-  assert.equal(menu.activeHref, '/app/audio');
   assert.notEqual(menu.navLabel, menu.items[0].group, 'the menu and its first group do not share a name');
 });
 

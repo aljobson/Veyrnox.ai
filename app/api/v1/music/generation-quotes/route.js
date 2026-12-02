@@ -155,10 +155,12 @@ export async function POST(request) {
         policy_version: policy.version,
         ...(result.suno_model ? { suno_model: result.suno_model } : {}),
         ...(result.vocal_gender ? { vocal_gender: result.vocal_gender } : {}),
-        ...(result.style_weight !== undefined ? { style_weight: result.style_weight } : {}),
-        ...(result.weirdness !== undefined ? { weirdness: result.weirdness } : {}),
-        ...(result.variety !== undefined ? { variety: result.variety } : {}),
-        ...(result.exclude_styles_applied_chars !== undefined
+        // A simple-mode quote has no style controls: the RPC returns null for them, and a null is left out of the body
+        // (the phone app reads a number or nothing; it rejected a null as a bad response).
+        ...(result.style_weight != null ? { style_weight: result.style_weight } : {}),
+        ...(result.weirdness != null ? { weirdness: result.weirdness } : {}),
+        ...(result.variety != null ? { variety: result.variety } : {}),
+        ...(result.exclude_styles_applied_chars != null
             ? { exclude_styles_applied_chars: result.exclude_styles_applied_chars } : {}),
     }, 201);
 }

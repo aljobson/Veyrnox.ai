@@ -1,0 +1,18 @@
+export default {
+    'musicLicensed.title': 'Licensed music library',
+    'musicLicensed.body': 'Listen to licensed tracks, then use one as the starting direction for a new instrumental. The recording itself is never copied.',
+    'musicLicensed.search': 'Search title or artist',
+    'musicLicensed.count': 'Showing {shown} of {total} tracks',
+    'musicLicensed.empty': 'No tracks match. Try another word or category.',
+    'musicLicensed.meta': '{creator} · {duration}',
+    'musicLicensed.play': 'Play {title}',
+    'musicLicensed.stop': 'Stop {title}',
+    'musicLicensed.use': 'Use as template: {title}',
+    'musicLicensed.credit': 'Credit:',
+    'musicLicensed.license': 'Licence: {license}',
+    'musicLicensed.more': 'Show {count} more',
+    'musicLicensed.entry': 'Licensed music library',
+    'musicLicensed.entryBody': '87 licensed tracks to preview and use as a starting direction.',
+    'musicLicensed.beatTemplatesBody': 'Start a beat from Hip-hop, Lo-fi, House or a blank drum pattern.',
+    'musicLicensed.beatTemplates': 'Beat templates',
+} as const;

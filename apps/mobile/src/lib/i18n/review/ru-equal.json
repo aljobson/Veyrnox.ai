@@ -134,5 +134,6 @@
   "vibe.destination.tiktok": "Brand or product name retained as on the website: TikTok.",
   "vibe.destination.youtube": "Brand or product name retained as on the website: YouTube.",
   "whenPicker.hHMM": "Literal input-format example, not translatable prose: HH:MM.",
-  "whenPicker.yYYYMMDD": "Literal input-format example, not translatable prose: YYYY-MM-DD."
+  "whenPicker.yYYYMMDD": "Literal input-format example, not translatable prose: YYYY-MM-DD.",
+  "musicLicensed.meta": "Placeholder-only label, identical in every language."
 }

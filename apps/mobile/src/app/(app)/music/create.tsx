@@ -159,6 +159,10 @@ export default function MusicCreate() {
                                     time: new Date(e.daily_allowance.reset_at).toLocaleTimeString(formatLocale()),
                                 })}</Text> : null}
                             </View> : null}
+                        <View style={s.startFrom} accessibilityRole="toolbar">
+                            <Button size="sm" variant="secondary" icon="vinylRecord" label={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
+                            <Button size="sm" variant="secondary" icon="audio" label={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed' as never)} />
+                        </View>
                         <SegmentedControl value={input.mode} options={[
                             { value: 'simple' as const, label: t('music.create.describe'), icon: 'textSize' as const },
                             { value: 'custom' as const, label: t('music.create.lyrics'), icon: 'audio' as const },
@@ -282,6 +286,7 @@ export default function MusicCreate() {
 }
 const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.md }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: ds.space.sm },
+    startFrom: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     switchRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm, paddingRight: ds.space.xs },
     grow: { flex: 1 },
     prompt: { minHeight: 160, textAlignVertical: 'top' },

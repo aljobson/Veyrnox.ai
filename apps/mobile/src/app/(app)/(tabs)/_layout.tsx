@@ -33,7 +33,7 @@ function tabIcon(name: MenuIcon) {
 
 // Five bottom tabs. Editor is a top-level destination at the stable /editor route; Cinema remains available from the main menu without
 // crowding the bar with a sixth item. The (tabs) folder is a group, so each tab keeps its short public URL.
-const TAB_HUES: Record<string, VividHue> = { index: 'blue', create: 'purple', editor: 'orange', library: 'green', publish: 'pink', 'music-tab': 'teal' };
+const TAB_HUES: Record<string, VividHue> = { index: 'blue', create: 'purple', editor: 'orange', library: 'green', publish: 'pink' };
 
 export default function TabsLayout() {
     const { settings, scheme } = useAppearance();
@@ -42,18 +42,11 @@ export default function TabsLayout() {
     const { width, fontScale } = useWindowDimensions();
     // While the side menu is open the screens behind it are hidden from screen readers (QA-A1).
     const menuOpen = useMenuOpen();
-    // ADR-0380 phase 7. Off: Explore, Create, Editor, Library, Publish. On: Home, Create, Music, Editor, Library, and Publish
+    // ADR-0380 phase 7. Off: Explore, Create, Editor, Library, Publish. On: Home, Create, Editor, Library, and Publish
     // keeps its screen with its button taken out of the bar. Not `href: null`: expo-router sends a hidden or undeclared
     // tab's screen to Home, which would make Publish unreachable.
     const sharedNav = sharedNavEnabled();
     const home = sharedNav ? 'menu.home' : 'tabs.explore';
-    const musicTab = (
-        <Tabs.Screen
-            key="music-tab"
-            name="music-tab"
-            options={{ tabBarIcon: tabIcon('audio'), title: t('audioHub.music.title'), tabBarLabel: tabLabel('audioHub.music.title'), tabBarAccessibilityLabel: t('audioHub.music.title') }}
-        />
-    );
     return (
         <View style={styles.fill} importantForAccessibility={menuOpen ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={menuOpen}>
         <Tabs
@@ -84,7 +77,6 @@ export default function TabsLayout() {
                 name="create"
                 options={{ tabBarIcon: tabIcon('sparkle'), title: t('tabs.create'), tabBarLabel: tabLabel('tabs.create'), tabBarAccessibilityLabel: t('tabs.create') }}
             />
-            {sharedNav ? [musicTab] : []}
             <Tabs.Screen
                 name="editor"
                 options={{ tabBarIcon: tabIcon('scissors'), title: t('editor.title'), tabBarLabel: tabLabel('editor.title'), tabBarAccessibilityLabel: t('editor.title') }}

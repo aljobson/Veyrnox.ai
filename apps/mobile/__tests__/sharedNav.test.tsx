@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import TabsLayout from '../src/app/(app)/(tabs)/_layout';
-import MusicTab from '../src/app/(app)/(tabs)/music-tab';
 import en from '../src/lib/i18n/messages/en';
 import { MENU_FOOTER, MENU_SECTIONS, activeItemKey } from '../src/lib/menu';
 import { MENU_ICONS } from '../src/lib/menuIcons';
@@ -48,19 +47,14 @@ test('off: the five tabs of today, in today’s order and words', async () => {
     expect(rows.every((r) => !r.hidden && !r.href)).toBe(true);
 });
 
-test('on: Home, Create, Music, Editor, Library; Publish keeps its screen without a button', async () => {
+test('on: Home, Create, Editor, Library; Publish keeps its screen without a button', async () => {
     process.env[KEY] = 'true';
     const rows = await tabs();
-    expect(shown(rows)).toEqual([['index', 'Home'], ['create', 'Create'], ['music-tab', 'Music'], ['editor', 'Editor'], ['library', 'Library']]);
+    expect(shown(rows)).toEqual([['index', 'Home'], ['create', 'Create'], ['editor', 'Editor'], ['library', 'Library']]);
     expect(rows.filter((r) => r.hidden).map((r) => r.name)).toEqual(['publish']);
     // `href: null` would make expo-router send /publish to Home (useVisibleTabsWithRedirect), so nothing may set it.
     expect(rows.every((r) => !r.href)).toBe(true);
     for (const row of rows) expect(row.spoken).toBe(row.title);
-});
-
-test('the Music tab is the Audio hub', async () => {
-    await act(async () => root.render(<MusicTab />));
-    expect(root.container.queryAll((n) => n.type === 'hub')).toHaveLength(1);
 });
 
 test('the switch is its own: first run neither turns it on nor needs it', () => {
@@ -72,7 +66,7 @@ test('the switch is its own: first run neither turns it on nor needs it', () => 
 
 test('on: the drawer lists the main five, then More', () => {
     expect(SHARED_MENU_SECTIONS.map((s) => [s.id, s.items.map((i) => i.key)])).toEqual([
-        ['main', ['create', 'audio', 'editor', 'library']],
+        ['main', ['create', 'editor', 'library']],
         ['more', ['publish', 'features', 'smartCut', 'cinema', 'brandKit', 'credits', 'chat']],
     ]);
     const labels = [...SHARED_MENU_SECTIONS.flatMap((s) => s.items), ...MENU_FOOTER].map((i) => catalog[i.label]);
@@ -88,18 +82,18 @@ test('on: every screen the drawer and the tab bar open today is still opened by 
     process.env[KEY] = 'true';
     const items = SHARED_MENU_SECTIONS.flatMap((s) => s.items);
     const reach = new Set([...items.map((i) => i.href), ...shown(await tabs()).map(([name]) => `/${name}`)]);
-    for (const item of MENU_SECTIONS.flatMap((s) => s.items)) expect(reach.has(item.key === 'audio' ? '/music-tab' : item.href)).toBe(true);
+    for (const item of MENU_SECTIONS.flatMap((s) => s.items)) expect(reach.has(item.href)).toBe(true);
     for (const tab of ['/index', '/create', '/editor', '/library', '/publish']) expect(reach.has(tab)).toBe(true);
     expect(new Set(items.map((i) => i.href)).size).toBe(items.length);
     expect(items).toHaveLength(MENU_SECTIONS.flatMap((s) => s.items).length);
 });
 
-test('on: both editors stay named, and Music lights on its tab', () => {
+test('on: both editors stay named, and Audio and Instruments light Create', () => {
     const items = SHARED_MENU_SECTIONS.flatMap((s) => s.items);
     expect(items).toContainEqual(expect.objectContaining({ key: 'smartCut', href: '/smart-cut', hint: 'menu.smartCutHint' }));
     expect(items).toContainEqual(expect.objectContaining({ key: 'editor', href: '/editor' }));
-    expect(activeItemKey('/music-tab')).toBe('audio');
-    expect(activeItemKey('/audio')).toBe('audio');
+    expect(activeItemKey('/audio')).toBe('create');
+    expect(activeItemKey('/instruments')).toBe('create');
     expect(activeItemKey('/publish/calendar')).toBe('publish');
 });
 

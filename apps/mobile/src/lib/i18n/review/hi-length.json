@@ -2856,6 +2856,12 @@
     "ratio": 2.43
   },
   {
+    "id": "musicLicensed.use",
+    "english": "Use as template: {title}",
+    "translation": "टेम्पलेट के रूप में उपयोग करें: {title}",
+    "ratio": 1.63
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "जोड़ें",

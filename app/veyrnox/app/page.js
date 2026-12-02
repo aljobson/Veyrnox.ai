@@ -3,7 +3,6 @@ import { useI18n } from '../../../components/I18nProvider';
 import Link from 'next/link';
 import Image from 'next/image';
 import { AppNav } from '../_components/NavBar';
-import { useSharedNav } from '../_components/FirstRunFlag';
 import { Main } from '../_components/Main';
 import { SwapRow } from '../_components/SwapRow';
 import { HomeTemplateCatalog } from '../_components/HomeTemplateCatalog';
@@ -11,9 +10,9 @@ import { VibeOffer } from '../_components/VibeOffer';
 import { YourWinsCard } from '../_components/YourWinsCard';
 import { useVibe } from '../_lib/creatorProfile';
 import { recordHomeStart } from '../_lib/firstGoalSync';
-import { FILM_STUDIO_ENABLED } from '../_lib/filmStudioSwitch';
+import { tOr } from '../../../lib/i18n/translate.mjs';
 import { FirstRunFlow } from '../_components/FirstRunFlow';
-import { hasRealAnswer, orderStarts } from '../_lib/firstProfile';
+import { hasRealAnswer } from '../_lib/firstProfile';
 import { useFirstProfile } from '../_lib/useFirstProfile';
 
 function StarterIcon({ name }) {
@@ -23,6 +22,9 @@ function StarterIcon({ name }) {
       {name === 'audio' && <><path d="M9 18V6l11-2v12" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></>}
       {name === 'chat' && <><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" /><path d="M8 9h8M8 13h5" /></>}
       {name === 'film' && <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 4v16M16 4v16M4 9h4m8 0h4M4 15h4m8 0h4" /></>}
+      {name === 'cinema' && <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="m3 11 18-5M7 7l2 4M12 5.5l2 4M17 4l2 3" /></>}
+      {name === 'publish' && <><path d="m21 3-9 18-3-8-8-3 20-7Z" /><path d="m21 3-12 10" /></>}
+      {name === 'editor' && <><path d="m4 4 7 7M4 20l7-7" /><circle cx="4" cy="4" r="2" /><circle cx="4" cy="20" r="2" /><path d="M13 12h8" /></>}
       {name === 'smart-cut' && <><path d="m4 4 7 7M4 20l7-7" /><circle cx="4" cy="4" r="2" /><circle cx="4" cy="20" r="2" /><path d="m13 12 7-4M13 12l7 4" /></>}
     </svg>
   );
@@ -37,6 +39,9 @@ const STARTER_HUE = {
   chat: 'bg-vx-hue-sky/10 text-vx-hue-sky',
   film: 'bg-vx-hue-iris/10 text-vx-hue-iris',
   'smart-cut': 'bg-vx-hue-rose/10 text-vx-hue-rose',
+  cinema: 'bg-vx-hue-iris/10 text-vx-hue-iris',
+  publish: 'bg-vx-hue-rose/10 text-vx-hue-rose',
+  editor: 'bg-vx-fg/10 text-vx-fg',
 };
 
 function StarterCard({ href, label, description, icon, suggested }) {
@@ -61,7 +66,6 @@ function StarterCard({ href, label, description, icon, suggested }) {
 
 export default function Explore() {
   const { t } = useI18n();
-  const { enabled: sharedNav } = useSharedNav();
   // The vibe check (ADR-0251): an invitation while no choice is on record, and the order of templates once there is one.
   const vibe = useVibe();
   // The first-run answers (ADR-0339) order the start options; with none on record the order is the default one.
@@ -80,14 +84,13 @@ export default function Explore() {
           <p className="mt-3 max-w-[62ch] text-pretty leading-[1.6] text-vx-fg-body">{t('app.explore.startIntro')}</p>
         </header>
 
-        <section aria-label={t('app.explore.start')} className="my-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {orderStarts(profile.ready ? profile.role : null, profile.ready ? profile.goal : null).filter((key) => FILM_STUDIO_ENABLED || key !== 'film').map((key, index) => (
-            key === 'create' ? <StarterCard href="/app/create" key={key} label={t('label.Create')} description={t('app.explore.createStart')} icon="create" suggested={suggestedLabel(index)} />
-              : key === 'audio' ? <StarterCard href="/app/audio" key={key} label={t(sharedNav ? 'app.audio.music.title' : 'app.audio.title')} description={t('app.explore.audioStart')} icon="audio" suggested={suggestedLabel(index)} />
-              : key === 'chat' ? <StarterCard href="/app/chat" key={key} label={t('label.LLM Chat')} description={t('app.explore.chat')} icon="chat" suggested={suggestedLabel(index)} />
-              : key === 'film' ? <StarterCard href="/app/film-studio" key={key} label={t('label.Film Studio')} description={t('app.explore.filmStart')} icon="film" suggested={suggestedLabel(index)} />
-              : <StarterCard href="/app/library#smart-cut" key={key} label={t('app.explore.smartCut')} description={t('app.explore.smartCutStart')} icon="smart-cut" suggested={suggestedLabel(index)} />
-          ))}
+        <section aria-label={t('app.explore.start')} className="my-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {/* The five Home destinations, in a fixed order. Audio and Instruments are reached from Create. */}
+          <StarterCard href="/app/create" label={t('label.Create')} description={t('app.explore.createStart')} icon="create" suggested={suggestedLabel(0)} />
+          <StarterCard href="/app/chat" label={t('label.LLM Chat')} description={t('app.explore.chat')} icon="chat" suggested={null} />
+          <StarterCard href="/social-cinema" label={t.label('Social Cinema')} description={tOr(t, 'app.explore.cinemaStart', 'Watch, vote on and share films made by the community.')} icon="cinema" suggested={null} />
+          <StarterCard href="/app/publish" label={t('app.nav.publish')} description={tOr(t, 'app.explore.publishStart', 'Schedule and post your creations to your social accounts.')} icon="publish" suggested={null} />
+          <StarterCard href="/app/editor" label={t('app.nav.editor')} description={tOr(t, 'app.explore.editorStart', 'Trim, join and caption clips on a timeline.')} icon="editor" suggested={null} />
         </section>
 
         <YourWinsCard />

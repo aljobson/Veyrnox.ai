@@ -371,5 +371,6 @@
   "whenPicker.hHMM": "Standard notation, unit, format example or typeface specimen.",
   "whenPicker.yYYYMMDD": "Standard notation, unit, format example or typeface specimen.",
   "wins.videoType": "Established de term or conventional duration notation, identical to English.",
-  "tryCreate.kind.video": "Established word in this language, spelled as in English: Video."
+  "tryCreate.kind.video": "Established word in this language, spelled as in English: Video.",
+  "musicLicensed.meta": "Placeholder-only label, identical in every language."
 }

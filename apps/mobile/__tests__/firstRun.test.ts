@@ -75,8 +75,7 @@ describe('where the welcome shows', () => {
         const edit = read('lib', 'i18n', 'messages', 'en', 'edit.ts');
         expect(copy).toContain('Make images and video in Create. Songs start in Music, with speech and sound in Audio.');
         expect(copy).not.toContain('Make images, video and audio from a few words.');
-        expect(explore).toContain('Generate one image or video asset. Songs start in Music; speech and sound start in Audio.');
-        expect(explore).not.toContain('image, video or audio asset');
+        expect(explore).toContain('Images, video, music, speech, sound and instruments.');
         expect(edit).toContain('No sounds yet. Make one in Audio first.');
         expect(edit).not.toContain('Make audio in Create first.');
         const catalogs = ['ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh']

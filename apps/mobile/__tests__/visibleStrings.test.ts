@@ -13,6 +13,7 @@ const exceptions = new Set([
     'app/(app)/dev-b1-beat.tsx',
     'app/(app)/dev-n0-beat.tsx',
     'lib/editorMedia/probe.ts',
+    'lib/music/licensedTracks.ts', // Licensed track titles, artists and credit lines, verbatim; web parity is enforced by licensedTracks.test.ts.
     'lib/music/discoverSeeds.ts', // Canonical first-party sample names/recipes; exact web parity is enforced by musicDiscover.test.ts.
     'lib/cinemaEditorialData.ts', // Imported film/episode names are creator content, not app copy.
 ]);
