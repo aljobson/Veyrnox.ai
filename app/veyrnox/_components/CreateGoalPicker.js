@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../components/I18nProvider';
 
@@ -30,15 +29,6 @@ export function CreateGoalPicker({ goal, onChange }) {
         ))}
       </div>
       <p className="mt-2 text-xs text-vx-fg-muted">{t("app.create.goal.help")}</p>
-      {/* Audio and Instruments live under Create, each in its own colour. */}
-      <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label={t("app.audio.title")}>
-        <Link href="/app/audio" data-testid="create-audio-link" className="min-h-11 rounded-xl border border-vx-hue-rose/40 bg-vx-hue-rose/10 px-3 py-2 text-start text-sm font-bold text-vx-hue-rose">
-          {t("app.audio.title")}
-        </Link>
-        <Link href="/app/music/instruments" data-testid="create-instruments-link" className="min-h-11 rounded-xl border border-vx-hue-sky/40 bg-vx-hue-sky/10 px-3 py-2 text-start text-sm font-bold text-vx-hue-sky">
-          {tOr(t, "app.create.goal.instruments", "Instruments")}
-        </Link>
-      </div>
     </div>
   );
 }

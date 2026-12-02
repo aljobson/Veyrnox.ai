@@ -20,8 +20,7 @@ import { FILM_STUDIO_ENABLED } from './filmStudioSwitch.js';
 export const STUDIO_DESTINATIONS = [
   { section: 'tools', key: 'create', href: '/app/create', labelKey: 'label.Create', icon: 'image' },
   { section: 'tools', key: 'features', href: '/app/features', labelKey: 'app.create.creativeTools', icon: 'wand' },
-  // Audio and Instruments are reached from Create (its goal picker), so the row stays routable but is not in the nav.
-  { section: 'tools', key: 'audio', href: '/app/audio', labelKey: 'app.audio.title', icon: 'music', nav: false },
+  { section: 'tools', key: 'audio', href: '/app/audio', labelKey: 'app.audio.title', icon: 'music' },
   // Two editors: Smart Cut opens the Library in its clip-picking mode
   // (the #smart-cut hash the Library already reads); Professional is the timeline.
   { section: 'tools', key: 'smartCut', href: '/app/library#smart-cut', labelKey: 'app.nav.smartCut', hintKey: 'app.nav.smartCutHint', icon: 'wand' },

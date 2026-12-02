@@ -5,14 +5,12 @@ import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 
 const page = await readFile(new URL('../app/veyrnox/app/page.js', import.meta.url), 'utf8');
 
-test('Explore starts with Create, LLM Chat, Social Cinema, Publish and the video editor', () => {
+test('Explore starts with the core creation workspaces and Smart Cut', () => {
   const launchpad = page.slice(page.indexOf('<section aria-label={t(\'app.explore.start\')}'), page.indexOf('<VibeOffer'));
   assert.match(launchpad, /<StarterCard href="\/app\/create"/);
   assert.match(launchpad, /<StarterCard href="\/app\/chat"/);
-  assert.match(launchpad, /<StarterCard href="\/social-cinema"/);
-  assert.match(launchpad, /<StarterCard href="\/app\/publish"/);
-  assert.match(launchpad, /<StarterCard href="\/app\/editor"/);
-  assert.doesNotMatch(launchpad, /href="\/app\/audio"/, 'Audio and Instruments are reached from Create');
+  assert.match(launchpad, /<StarterCard href="\/app\/film-studio"/);
+  assert.match(launchpad, /<StarterCard href="\/app\/library#smart-cut"/);
   assert.equal((page.match(/data-testid=\{`explore-starter-/g) || []).length, 1,
     'the shared card template gives every starter a stable test id');
   assert.ok(page.indexOf('<StarterCard href="/app/create"') < page.indexOf('href="/app/oddlings"'),
@@ -20,7 +18,7 @@ test('Explore starts with Create, LLM Chat, Social Cinema, Publish and the video
 });
 
 test('the launchpad is usable at narrow widths and names the template gallery', () => {
-  assert.match(page, /className="my-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-5"/,
+  assert.match(page, /className="my-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"/,
     'cards stack by default and become columns only when space allows');
   assert.match(page, /aria-labelledby="explore-presets-title"/);
   assert.match(page, /id="explore-presets-title"/);
