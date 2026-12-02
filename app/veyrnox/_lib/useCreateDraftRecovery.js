@@ -180,19 +180,21 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       }
       // A tab with no draft of its own, opened after another tab claimed the handover, waits briefly for the account
       // copy that tab saves. It only fills an empty form: a draft here is never replaced, and nothing is submitted.
-      let otherTab = false, unreadable = false;
-      if (!saved && !handover && !superseded && !lostHandover && !incoming.current && firstRun && remote.kind === 'ok' && !wanted && !appliedHere.has(actor)
+      let otherTab = false;
+      if (!saved && !handover && !superseded && !lostHandover && !incoming.current && firstRun && !wanted && !appliedHere.has(actor)
         && wasFirstRunHandoverResolvedRecently(deviceStorage(), actor, undefined, Date.now())) {
-        for (let poll = 0; poll < OTHER_TAB_POLLS && !saved; poll += 1) {
+        // The marker belongs to the other tab even when account-draft sync is off or temporarily unreadable. Poll only
+        // while reads work, but always keep the fallback notice and write hold when no account copy can be recovered.
+        for (let poll = 0; remote.kind === 'ok' && poll < OTHER_TAB_POLLS && !saved; poll += 1) {
           await new Promise(resolve => setTimeout(resolve, OTHER_TAB_POLL_MS));
           if (inactive()) return;
-          const again = await fetchLibrarySync();
+          remote = await fetchLibrarySync();
           if (inactive()) return;
-          if (again.kind !== 'ok') { unreadable = true; break; }
-          remote = again;
+          remoteOk.current = remote.kind === 'ok';
+          if (remote.kind !== 'ok') break;
           saved = fromSharedDraft(remote.draft);
         }
-        otherTab = !saved && !unreadable;
+        otherTab = !saved;
       }
       if (saved) setStatus('Restoring this tab’s draft…');
       let sources = saved ? await reopenDraftSources(saved.sources, gatewayFetch) : null;
@@ -208,7 +210,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       try { keptHold.current = readDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
       // A saved copy counts even when this form does not show it: an account copy that could not be read may be one.
       const restored = hasChoices(saved);
-      const foundDraft = () => setFound({ restored, keepsDraft: restored || !!unread || !!handover || !!keptHold.current || hasChoices(tabDraft) || !!remote.draftUnreadable
+      const foundDraft = () => setFound({ restored, keepsDraft: restored || otherTab || !!unread || !!handover || !!keptHold.current || hasChoices(tabDraft) || !!remote.draftUnreadable
         || (remote.kind === 'ok' ? hasCreateDraft(fromSharedDraft(remote.draft)) : remote.kind === 'unavailable' && !remote.off && !incoming.current && actor !== 'signed-out') });
       const holdPrompt = saved ? saved.prompt : latest.current.draft.prompt;
       // Skipped restoration makes the untouched form the hold baseline, not an edit.

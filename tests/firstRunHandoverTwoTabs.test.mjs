@@ -40,6 +40,30 @@ test('two tabs: when the account copy never arrives the new tab says where the w
   assert.match(view.status, /other tab/i);
 });
 
+test('two tabs: a failed account poll keeps writes blocked and still says where the words are', async t => {
+  const s = newTab(t);
+  let reads = 0;
+  s.remote(() => ++reads === 1 ? { kind: 'ok', draft: null } : { kind: 'unavailable' });
+  s.render(); await flush();
+  t.mock.timers.tick(1600); await flush();
+  const view = s.render();
+  assert.equal(fetches(s), 2);
+  assert.equal(view.restoring, false);
+  assert.equal(view.keepsDraft, true);
+  assert.match(view.status, /other tab/i);
+});
+
+for (const kind of ['off', 'unavailable']) test(`two tabs: ${kind} account sync still shows the other-tab notice`, async t => {
+  const s = newTab(t);
+  s.remote({ kind });
+  s.render(); await flush();
+  const view = s.render();
+  assert.equal(fetches(s), 1);
+  assert.equal(view.restoring, false);
+  assert.equal(view.keepsDraft, true);
+  assert.match(view.status, /other tab/i);
+});
+
 test('two tabs: no recent marker means no waiting and no notice', async t => {
   const s = newTab(t, { marker: false });
   s.remote({ kind: 'ok', draft: null });
