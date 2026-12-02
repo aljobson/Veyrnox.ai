@@ -39,7 +39,7 @@ test('two tabs: when the account copy never arrives the new tab says where the w
   const view = s.render();
   assert.equal(view.restoring, false);
   assert.match(view.status, /other tab/i);
-  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true, base: recovery.toSharedDraft(s.currentDraft()) });
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true, base: recovery.cleanCreateDraft(s.currentDraft()) });
   s.draft({ ...s.currentDraft(), prompt: 'Typed too soon' }); s.render(); t.mock.timers.tick(1600); await flush();
   assert.deepEqual(writes(s), [], 'editing this tab cannot overwrite the account while the handover copy is still missing');
 });
@@ -55,7 +55,7 @@ test('two tabs: a failed account poll keeps writes blocked and still says where 
   assert.equal(view.restoring, false);
   assert.equal(view.keepsDraft, true);
   assert.match(view.status, /other tab/i);
-  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true, base: recovery.toSharedDraft(s.currentDraft()) });
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true, base: recovery.cleanCreateDraft(s.currentDraft()) });
 });
 
 // A second tab that waited for the account copy, then had words typed into it, with the account write blocked.
@@ -296,3 +296,29 @@ test('two tabs: adding a source without touching the prompt still releases the w
   assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
 });
 function old(s) { return s.currentDraft(); }
+
+// One change at a time, in every field the draft holds: the person's change in a waiting tab is never replaced unasked.
+const FIELD_CHANGES = {
+  prompt: { prompt: 'Different words' }, modelId: { modelId: 'other-model' }, goal: { goal: 'video' }, duration: { duration: '10s' },
+  aspect: { aspect: '9:16' }, count: { count: 3 }, seed: { seed: '4242' }, negative: { negative: 'no blur' }, voice: { voice: 'calm' },
+  audioDurations: { audioDurations: { speech: '12s' } }, cinema: { cinemaOn: true, cinema: { lens: '35mm' } },
+  character: { characterOn: true, character: { name: 'Mia' } }, sources: { sources: { image: { needsUpload: true, label: 'mine.png' } } },
+};
+for (const [field, change] of Object.entries(FIELD_CHANGES)) {
+  test(`two tabs: changing only ${field} in a waiting tab asks instead of being replaced`, async t => {
+    const s = await waiting(t);
+    s.remote({ kind: 'unavailable' });
+    s.draft({ ...s.currentDraft(), ...change }); s.render(); t.mock.timers.tick(1600); await flush();
+    s.remote({ kind: 'ok', draft: recovery.toSharedDraft({ ...words, prompt: 'Account words', modelId: words.modelId }) });
+    s.freshDocument(); s.render(); await flush();
+    assert.deepEqual(applies(s), []);
+    assert.ok(s.render().choice, `${field} change was not offered a choice`);
+  });
+}
+test('two tabs: a waiting tab with nothing changed still takes the account copy without asking', async t => {
+  const s = await waiting(t);
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft({ ...words, prompt: 'Account words' }) });
+  s.freshDocument(); s.render(); await flush();
+  assert.equal(s.render().choice, null);
+  assert.deepEqual(applies(s).map(e => e[1]), ['Account words']);
+});

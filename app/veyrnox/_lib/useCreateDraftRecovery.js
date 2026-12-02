@@ -32,10 +32,11 @@ const hasChoices = value => hasCreateDraft(value) || (!!value
   && !!(value.seed || value.negative?.trim() || value.voice || value.cinemaOn || value.characterOn || value.count > 1));
 // Words or sources the person put in this tab, not the untouched form the wait started from.
 const hasOwnSources = value => value.needsUpload === true || Object.values(value.sources || {}).some(slot => sourceList(slot).length > 0);
-// Anything the person changed since the wait began: words, settings (against the recorded base) or sources.
-const sameAsBase = (value, base) => { const shared = toSharedDraft(value); return !!shared && Object.keys(shared).length === Object.keys(base).length && Object.entries(base).every(([key, val]) => shared[key] === val); };
-const changedSinceWait = (value, hold) => !!value && (value.prompt !== hold.prompt || hasOwnSources(value) || (!!hold.base && !sameAsBase(value, hold.base)));
-const ownWords = (value, hold) => hasCreateDraft(value) && changedSinceWait(value, hold);
+// Anything the person changed since the wait began, in any field the draft holds (the recorded `base` is the whole clean
+// draft). A hold without a `base` falls back to the prompt and sources.
+const fullDraft = value => JSON.stringify(cleanCreateDraft(value));
+const changedSinceWait = (value, hold) => !!value && (hold.base?.goal ? fullDraft(value) !== JSON.stringify(hold.base) : value.prompt !== hold.prompt || hasOwnSources(value));
+const ownWords = (value, hold) => (hold.base?.goal || hasCreateDraft(value)) && changedSinceWait(value, hold);
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
@@ -256,7 +257,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       // Skipped restoration makes the untouched form the hold baseline, not an edit.
       if (keptElsewhere || otherTab || (keptHold.current && !saved)) {
         const waitsForAccount = otherTab || keptHold.current?.waitsForAccount === true;
-        const base = waitsForAccount ? (keptHold.current?.base ?? toSharedDraft(saved || latest.current.draft)) : null;
+        const base = waitsForAccount ? (keptHold.current?.base ?? cleanCreateDraft(saved || latest.current.draft)) : null;
         keptHold.current = { owner: actor, prompt: holdPrompt, ...(waitsForAccount ? { waitsForAccount: true, ...(base ? { base } : {}) } : {}) };
         try { writeDraftAccountHold(sessionStorage, actor, holdPrompt, { waitsForAccount, base }); } catch { /* Storage disabled. */ }
       }
