@@ -14,7 +14,7 @@ function dismiss(t, choice, action) {
   t.after(() => h.dispose());
   const { default: Dialog } = h.load('app/veyrnox/_components/DraftChoiceDialog.js', {
     '../../../components/I18nProvider': { useI18n: () => ({ t: key => key }) },
-    './Modal': { Modal: 'modal' },
+    './Modal': { Modal: 'modal' }, '../../../lib/createDraftRecovery': recovery,
   });
   // Exercise the real modal's event handlers; mounting/focus needs a browser.
   const { Modal } = h.load('app/veyrnox/_components/Modal.js', {

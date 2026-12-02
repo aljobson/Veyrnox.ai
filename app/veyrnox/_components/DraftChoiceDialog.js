@@ -3,15 +3,25 @@ import { useRef } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { Modal } from './Modal';
 
+import { compareDrafts, draftFieldValue } from '../../../lib/createDraftRecovery';
+// A field's value in plain words. The list of fields comes from the draft itself (lib/createDraftRecovery), so a new
+// field is compared and shown without anyone remembering to add it here.
+function show(field, value) {
+  if (value === null || value === undefined || value === '' || value === false) return '—';
+  if (field === 'sources') return `${Object.values(value.sources || {}).flat().length || (value.needsUpload ? 1 : 0)}`;
+  if (typeof value === 'object') return Object.entries(value).map(([key, val]) => `${key}: ${val}`).join(', ') || '—';
+  return String(value);
+}
 export default function DraftChoiceDialog({ choice }) {
   const { t } = useI18n();
   const keepButton = useRef(null);
   if (!choice) return null;
   const { handover, tab, account, keep, useNew } = choice;
+  const compared = tab && account ? compareDrafts(tab, account) : null;
   const copies = [
-    ['new', handover],
+    ...(handover ? [['new', handover]] : []),
     ...(tab ? [['tab', tab]] : []),
-    ...(account && (!tab || account.prompt !== tab.prompt || account.modelId !== tab.modelId) ? [['account', account]] : []),
+    ...(account && (!tab || !compared.same) ? [['account', account]] : []),
   ];
   const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent focus-visible:ring-offset-2 focus-visible:ring-offset-vx-panel';
   return <Modal onCancel={keep} initialFocusRef={keepButton} aria-labelledby="draft-choice-title" aria-describedby="draft-choice-help" className="items-center justify-center p-4">
@@ -25,8 +35,20 @@ export default function DraftChoiceDialog({ choice }) {
           <p dir="auto" className="ph-no-capture mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-sm text-vx-fg-body">{value.prompt}</p>
         </section>)}
       </div>
+      {compared && !compared.same && <div className="mt-4 shrink-0 rounded-xl border border-vx-border p-4 text-sm text-vx-fg-body">
+        {compared.differs.length > 0 && <>
+          <h3 className="font-bold">{t('app.create.draftChoice.differs')}</h3>
+          <ul className="mt-1 space-y-1">{compared.differs.map(field => <li key={field} className="break-words">
+            <span className="font-bold">{t(`app.create.draftChoice.field.${field}`)}</span>: {t('app.create.draftChoice.tab')} “{show(field, draftFieldValue(tab, field))}” · {t('app.create.draftChoice.account')} “{show(field, draftFieldValue(account, field))}”</li>)}</ul>
+        </>}
+        {compared.notHeld.length > 0 && <>
+          <h3 className="mt-2 font-bold">{t('app.create.draftChoice.notHeld')}</h3>
+          <ul className="mt-1 space-y-1">{compared.notHeld.map(field => <li key={field} className="break-words">
+            <span className="font-bold">{t(`app.create.draftChoice.field.${field}`)}</span>: “{show(field, draftFieldValue(tab, field))}”</li>)}</ul>
+        </>}
+      </div>}
       <div className="mt-6 flex shrink-0 flex-col gap-3">
-        <button type="button" onClick={useNew} className={`min-h-13 rounded-xl bg-vx-accent px-4 py-3 font-bold text-vx-accent-ink hover:bg-vx-accent-hover ${focus}`}>{t('app.create.draftChoice.useNew')}</button>
+        <button type="button" onClick={useNew} className={`min-h-13 rounded-xl bg-vx-accent px-4 py-3 font-bold text-vx-accent-ink hover:bg-vx-accent-hover ${focus}`}>{t(handover ? 'app.create.draftChoice.useNew' : 'app.create.draftChoice.useAccount')}</button>
         <button ref={keepButton} type="button" onClick={keep} className={`min-h-11 rounded-xl border border-vx-border px-4 py-3 font-bold text-vx-fg ${focus}`}>{t('app.create.draftChoice.keep')}</button>
       </div>
     </section>
