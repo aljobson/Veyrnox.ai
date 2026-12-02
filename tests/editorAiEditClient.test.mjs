@@ -105,6 +105,8 @@ test('an unresolved request is only read back: no retry button, a 404 keeps the 
     assert.match(ask, /error\?\.status === 410/);
     assert.doesNotMatch(ask, /status === 404/);
     assert.match(ask, /onSessionChange/);
+    assert.match(ask, /epoch\.current !== requestEpoch/, 'an old account response cannot mutate the next account request');
+    assert.match(ask, /liveOwner\.current !== owner/, 'payment actions stop immediately when the session owner changes');
     assert.match(ask, /instruction: waiting\.instruction/);
     assert.match(ask, /digest === await aiEditDigest/);
     assert.match(panel, /function receivePlan\(plan, captured, text\)/);

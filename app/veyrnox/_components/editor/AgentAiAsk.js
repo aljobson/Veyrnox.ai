@@ -25,16 +25,29 @@ export function AgentAiAsk({ tl, instruction, disabled, onPlan }) {
     const [message, setMessage] = useState('');
     const [refunded, setRefunded] = useState(false);
     const live = useRef(true), busy = useRef(false), keyRef = useRef(null), asked = useRef(null), latest = useRef(tl);
+    const liveOwner = useRef(getSession()?.user?.id ?? null), epoch = useRef(0);
     useEffect(() => { latest.current = tl; }, [tl]);
-    useEffect(() => { live.current = true; const off = onSessionChange(session => setOwner(session?.user?.id ?? null)); setOwner(getSession()?.user?.id ?? null); return () => { live.current = false; off(); }; }, []);
+    useEffect(() => {
+        live.current = true;
+        const updateOwner = session => {
+            liveOwner.current = session?.user?.id ?? null;
+            epoch.current += 1; // invalidate paid reads or writes before React commits the owner change
+            setOwner(liveOwner.current);
+        };
+        const off = onSessionChange(updateOwner);
+        updateOwner(getSession());
+        return () => { live.current = false; epoch.current += 1; off(); };
+    }, []);
 
     // Everything here belongs to one signed-in account: a different or missing account starts clean.
     useEffect(() => {
+        const ownerEpoch = ++epoch.current;
+        liveOwner.current = owner;
         keyRef.current = null; asked.current = null; busy.current = false;
         setQuote(null); setState('idle'); setMessage(''); setRefunded(false);
         if (!owner) return undefined;
         let current = true;
-        void fetchAiEditQuote(gatewayFetch).then(value => { if (current && live.current) setQuote(value); });
+        void fetchAiEditQuote(gatewayFetch).then(value => { if (current && live.current && epoch.current === ownerEpoch) setQuote(value); });
         const waiting = store.read();
         if (waiting?.owner === owner && typeof waiting.key === 'string' && typeof waiting.instruction === 'string') {
             keyRef.current = { key: waiting.key, signature: null }; asked.current = { instruction: waiting.instruction, digest: waiting.digest, timeline: null };
@@ -68,25 +81,32 @@ export function AgentAiAsk({ tl, instruction, disabled, onPlan }) {
     };
     const send = async () => {
         const text = instruction.trim();
-        if (busy.current || !text || !quote || state === 'pending' || state === 'stale' || state === 'sending') return;
+        if (busy.current || !owner || liveOwner.current !== owner || !text || !quote || state === 'pending' || state === 'stale' || state === 'sending') return;
         if (timelineTooLarge(tl)) { setRefunded(false); setMessage(t('app.editor.agent.ai.tooLarge')); setState('error'); return; }
+        const requestEpoch = epoch.current;
         busy.current = true; setMessage(''); setRefunded(false);
         keyRef.current = aiEditKeyFor(keyRef.current, text, tl, makeIdempotencyKey);
         asked.current = { instruction: text, timeline: tl, digest: null };
         setState('sending');
         try {
             asked.current.digest = await aiEditDigest(tl);
+            if (!live.current || epoch.current !== requestEpoch) return;
             store.write({ owner, key: keyRef.current.key, instruction: text, digest: asked.current.digest });
-            await receive(await runAiEdit(gatewayFetch, { instruction: text, timeline: tl, key: keyRef.current.key, expectedCredits: quote.credits }));
-        } catch (error) { failed(error); }
-        finally { busy.current = false; }
+            const result = await runAiEdit(gatewayFetch, { instruction: text, timeline: tl, key: keyRef.current.key, expectedCredits: quote.credits });
+            if (live.current && epoch.current === requestEpoch) await receive(result);
+        } catch (error) { if (live.current && epoch.current === requestEpoch) failed(error); }
+        finally { if (epoch.current === requestEpoch) busy.current = false; }
     };
     const check = async () => {
-        if (busy.current || !keyRef.current) return;
+        if (busy.current || !owner || liveOwner.current !== owner || !keyRef.current) return;
+        const requestEpoch = epoch.current;
         busy.current = true;
-        try { await receive(await recoverAiEdit(gatewayFetch, keyRef.current.key)); }
-        catch (error) { if (error?.status === 410) failed(error); /* 404 and network errors: the request may still land, so keep the key and keep waiting */ }
-        finally { busy.current = false; }
+        try {
+            const result = await recoverAiEdit(gatewayFetch, keyRef.current.key);
+            if (live.current && epoch.current === requestEpoch) await receive(result);
+        }
+        catch (error) { if (live.current && epoch.current === requestEpoch && error?.status === 410) failed(error); /* 404 and network errors: keep waiting */ }
+        finally { if (epoch.current === requestEpoch) busy.current = false; }
     };
     useEffect(() => {
         if (state !== 'pending') return undefined;
