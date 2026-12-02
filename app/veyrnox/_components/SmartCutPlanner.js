@@ -91,7 +91,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
     const parsed = parseSmartCutAnalysis(analysisOf(analyses, clip.job_id), { assetId: clip.job_id });
     return parsed.ok ? parsed.analysis.language || 'und' : 'und';
   }))] : [], [analysisReady, analyses, clips]);
-  const languageName = (code) => new Intl.DisplayNames([localeTag(locale)], { type: 'language' }).of(code) || code;
+  const languageName = (code) => new Intl.DisplayNames([localeTag(locale, 'en')], { type: 'language' }).of(code) || code;
   const detectedLanguageText = detectedLanguages.includes('und')
     ? t('app.smartCut.language.autoUnknown')
     : detectedLanguages.length > 1
