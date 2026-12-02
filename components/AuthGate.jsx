@@ -223,12 +223,8 @@ export default function AuthGate() {
             setNotice({ kind: "error", text: unsupported });
             return;
         }
-        // GoTrue treats the passkey challenge as a sign-in, so Attack
-        // Protection applies to it exactly as it does to password sign-in.
-        // Without this the request is refused with captcha_failed before any
-        // WebAuthn prompt appears, which looks like a broken button.
-        // Passkeys do not need Turnstile: signInWithPasskey asks without a
-        // token and only uses one if the server refuses for lack of it.
+        // No Turnstile up front: signInWithPasskey sends a token only if the
+        // server refuses for lack of one.
         let tokenUsed = false;
         setBusy(true);
         try {
