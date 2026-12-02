@@ -6664,6 +6664,8 @@ export default {
     "music.create.songTitle": "歌曲标题",
     "music.create.styles": "风格",
     "music.create.describe": "描述",
+    "music.create.moreOptions.show": "添加歌词或高级自定义",
+    "music.create.moreOptions.hide": "隐藏歌词和高级自定义",
     "music.create.track": "曲目",
     "music.create.lyrics": "歌词",
     "music.create.smart.title": "智能编排",

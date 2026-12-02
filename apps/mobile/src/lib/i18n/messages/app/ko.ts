@@ -6664,6 +6664,8 @@ export default {
     "music.create.songTitle": "곡 제목",
     "music.create.styles": "스타일",
     "music.create.describe": "설명",
+    "music.create.moreOptions.show": "가사 또는 고급 맞춤 설정 추가",
+    "music.create.moreOptions.hide": "가사 및 고급 맞춤 설정 숨기기",
     "music.create.track": "트랙",
     "music.create.lyrics": "가사",
     "music.create.smart.title": "스마트 방향",

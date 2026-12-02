@@ -6750,6 +6750,8 @@ export default {
     "music.create.songTitle": "Songtitel",
     "music.create.styles": "Stile",
     "music.create.describe": "Beschreiben",
+    "music.create.moreOptions.show": "Songtext oder erweiterte Anpassung hinzufügen",
+    "music.create.moreOptions.hide": "Songtext und erweiterte Anpassung ausblenden",
     "music.create.track": "Musikstück",
     "music.create.lyrics": "Songtext",
     "music.create.smart.title": "Intelligente Ausrichtung",

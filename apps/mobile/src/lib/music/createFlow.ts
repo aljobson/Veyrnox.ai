@@ -178,7 +178,14 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                 const result = await attempts.confirm(pending.quote);
                 if (disposed) return;
                 tracker.add(result, pending.input);
-                update({ entitlements: { ...state.entitlements!, balance: result.balance_after } });
+                // The generation owns the text it was sent with; clear only that, never edits made while it was in flight.
+                const same = (a: string, b: string) => a.trim() === b.trim();
+                const sent = pending.input, now = state.input;
+                const clear = (k: 'prompt' | 'title' | 'lyrics' | 'styles' | 'excludeStyles') => same(now[k], sent[k]) ? '' : now[k];
+                const next = { ...now, prompt: clear('prompt'), title: clear('title'), lyrics: clear('lyrics'),
+                    styles: clear('styles'), excludeStyles: clear('excludeStyles') };
+                update({ entitlements: { ...state.entitlements!, balance: result.balance_after },
+                    input: next.prompt === '' && next.styles === '' ? { ...next, vocalGender: 'auto' } : next, previousText: null });
                 void getEntitlements(api).then((fresh) => {
                     // The accepted generation owns the post-debit balance. A
                     // concurrent entitlement read may have started from an

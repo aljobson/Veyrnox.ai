@@ -111,7 +111,8 @@ test('a refresh during submission preserves the attempt and acknowledgement upda
     expect(flow.snapshot()).toEqual({ ...before, entitlements, input: { ...before.input, duration: 60 } });
     const refreshed = flow.snapshot();
     wait.resolve(generation); await confirming;
-    expect(flow.snapshot()).toEqual({ ...refreshed, busy: false, entitlements: { ...entitlements, balance: generation.balance_after } });
+    expect(flow.snapshot()).toEqual({ ...refreshed, busy: false, entitlements: { ...entitlements, balance: generation.balance_after },
+        input: { ...refreshed.input, prompt: '', title: '', lyrics: '', styles: '', excludeStyles: '' } });
     expect(flow.snapshot().entitlements?.models.find(model => model.id === custom.model_id)?.controls).toMatchObject({ duration_seconds: { max: 60 } });
     expect(flow.snapshot().entitlements?.models.find(model => model.id === custom.model_id)?.controls).not.toHaveProperty('duration_price_block_seconds');
     expect(flow.attempts.snapshot()).toBeNull();
@@ -308,3 +309,11 @@ test.each([[409, 'quote_expired'], [409, 'quote_stale'], [409, 'quote_already_us
         request.mockRejectedValueOnce(new ApiError(status, code));
         await expect(attempts.confirm(quote)).rejects.toMatchObject({ code }); expect(attempts.snapshot()).toBeNull();
     });
+test('an accepted generation clears what it sent but keeps text typed while it was in flight', async () => {
+    flow.edit({ prompt: 'Song A' }); await flow.review();
+    const wait = deferred(); request.mockImplementationOnce(() => wait.promise);
+    const confirming = flow.confirm();
+    flow.edit({ prompt: 'Song B' });
+    wait.resolve(generation); await confirming;
+    expect(flow.snapshot().input.prompt).toBe('Song B');
+});

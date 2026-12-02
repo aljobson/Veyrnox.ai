@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Keyboard, Switch, View } from 'react-native';
-import { Button, Chip, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Button, Chip, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
 import { MusicQuoteCard } from '../../../components/music/MusicQuoteCard';
 import { MusicQueue } from '../../../components/music/MusicQueue';
 import { MusicLyricsPanel } from '../../../components/music/MusicLyricsPanel';
@@ -12,6 +12,7 @@ import { MusicInspirationCard } from '../../../components/music/MusicInspiration
 import { MusicLyricistProfiles } from '../../../components/music/MusicLyricistProfiles';
 import { useAuth } from '../../../auth/AuthProvider';
 import { canMergeSmartDirectionText, EMPTY_MUSIC_SMART_DIRECTION, mergeSmartDirectionText, MusicSmartDirectionControls, type MusicSmartDirection } from '../../../components/music/MusicSmartDirectionControls';
+import { terminalGeneration } from '../../../lib/music/queue';
 import { useMusicCreate } from '../../../lib/music/useMusicCreate';
 import { effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quoteBlockers } from '../../../lib/music/createForm';
 import { formatLocale, t } from '../../../lib/i18n';
@@ -34,7 +35,15 @@ export default function MusicCreate() {
     const [lyricNotice, setLyricNotice] = useState<string | null>(null);
     const handledLyricTokens = useRef(new Set<string>());
     const seeded = useRef<typeof flow | null>(null), touched = useRef<typeof flow | null>(null);
-    const edit: typeof flow.edit = (...args) => { touched.current = flow; flow.edit(...args); };
+    // Finished results stay until the person starts a new song, then they clear away.
+    // Coming back to the screen starts clean: results finished before this visit are not shown again.
+    const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set(queue.entries.filter(entry => terminalGeneration(entry.view.state) || entry.missing).map(entry => entry.id)));
+    const edit: typeof flow.edit = (...args) => {
+        touched.current = flow;
+        const finished = queue.entries.filter(entry => terminalGeneration(entry.view.state) || entry.missing).map(entry => entry.id);
+        if (finished.some(id => !hidden.has(id))) setHidden(new Set([...hidden, ...finished]));
+        flow.edit(...args);
+    };
     useEffect(() => {
         if (seeded.current === flow || state.status !== 'on' || (!sample && !challenge && !templatePrompt)) return;
         seeded.current = flow;
@@ -46,6 +55,12 @@ export default function MusicCreate() {
     const lock = useRef(false);
     const [direction, setDirection] = useState<MusicSmartDirection>(EMPTY_MUSIC_SMART_DIRECTION);
     const [directionError, setDirectionError] = useState('');
+    // The chips are merged into the text, so an emptied text box (cleared after a generation) clears them too.
+    const emptyText = state.input.prompt === '' && state.input.styles === '';
+    useEffect(() => {
+        if (!emptyText) return;
+        setDirection(EMPTY_MUSIC_SMART_DIRECTION); setDirectionError('');
+    }, [emptyText]);
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
         if (!pending || pending.phase === 'AMBIGUOUS') return;
@@ -123,6 +138,16 @@ export default function MusicCreate() {
         { ...direction, voice: instrumental ? 'Instrumental' : '' },
         instrumental,
     );
+    const switchMode = (mode: 'simple' | 'custom') => {
+        if (!e) return;
+        const prompt = mergeSmartDirectionText(input.prompt, EMPTY_MUSIC_SMART_DIRECTION, 500);
+        const styles = mergeSmartDirectionText(input.styles, EMPTY_MUSIC_SMART_DIRECTION, e.custom_drafts.styles_max);
+        edit({ mode, prompt, styles });
+        setDirection(EMPTY_MUSIC_SMART_DIRECTION);
+    };
+    const advancedToggle = <Button variant="secondary" accessibilityRole="button" accessibilityState={{ expanded: input.mode === 'custom' }}
+        label={t(input.mode === 'custom' ? 'music.create.moreOptions.hide' : 'music.create.moreOptions.show')}
+        onPress={() => switchMode(input.mode === 'custom' ? 'simple' : 'custom')} />;
     const ready = state.status === 'on' && Boolean(e && e.models.length);
     const showReview = !pending || (!ambiguous && blockers.length > 0);
     const instrumentalRow = (disabled?: boolean) => <View style={s.switchRow}>
@@ -172,15 +197,6 @@ export default function MusicCreate() {
                             <Button size="sm" variant="secondary" icon="vinylRecord" label={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
                             <Button size="sm" variant="secondary" icon="audio" label={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed' as never)} />
                         </View>
-                        <SegmentedControl value={input.mode} options={[
-                            { value: 'simple' as const, label: t('music.create.describe'), icon: 'textSize' as const },
-                            { value: 'custom' as const, label: t('music.create.lyrics'), icon: 'audio' as const },
-                        ]} onChange={mode => {
-                            const prompt = mergeSmartDirectionText(input.prompt, EMPTY_MUSIC_SMART_DIRECTION, 500);
-                            const styles = mergeSmartDirectionText(input.styles, EMPTY_MUSIC_SMART_DIRECTION, e.custom_drafts.styles_max);
-                            edit({ mode, prompt, styles });
-                            setDirection(EMPTY_MUSIC_SMART_DIRECTION);
-                        }} />
                         <View style={s.chips}>
                             {suno ? <Text variant="footnote" tone="secondary">{t('music.create.suno.offer')}</Text> : null}
                             {e.models.filter(m => m.generation_modes.includes(input.mode)).map(m => {
@@ -195,20 +211,23 @@ export default function MusicCreate() {
                             })}
                         </View>
                         {input.mode === 'simple' ? <>
-                            <TextField label={t('music.create.prompt')} value={input.prompt} multiline style={s.prompt}
+                            <TextField label={t('music.create.prompt')} value={input.prompt} multiline scrollEnabled={false} style={s.prompt}
                                 footer={suno && model?.controls.instrumental ? instrumentalRow(model.controls.instrumental === 'required') : undefined}
                                 maxLength={suno && model ? modelCounterLimit(model, 'prompt') ?? undefined : 500} onChangeText={prompt => edit({ prompt })} />
                             {inspirationSources.length ? <MusicInspirationCard api={api} sources={inspirationSources}
                                 onApply={prompt => edit({ prompt: prompt.slice(0, model ? modelCounterLimit(model, 'prompt') ?? 500 : 500) })} /> : null}
                             <MusicSmartDirectionControls value={direction} onChange={updateDirection}
                                 voiceLocked={model?.controls.instrumental === 'required'} />
+                            {advancedToggle}
                         </> : suno && model ? <>
+                            {advancedToggle}
                             <MusicSunoControls input={input} model={model} rights={state.rights} onChange={edit} showVocalGender={false} instrumentalRow={instrumentalRow()}
                                 onRights={rights => edit({}, rights)} />
                             <MusicSmartDirectionControls value={direction} onChange={updateDirection} />
                             {!input.instrumental && !input.lyrics.trim() ? <MusicNotice message={t('music.create.lyrics_required')} /> : null}
                             {!input.instrumental && !state.rights ? <MusicNotice message={t('music.create.rights_required')} /> : null}
                         </> : <>
+                                {advancedToggle}
                                 <MusicLyricsPanel value={input.lyrics} max={Math.min(3000, e.custom_drafts.lyrics_max)} onChange={lyrics => edit({ lyrics })} />
                                 <TextField label={t('music.create.styles')} value={input.styles} maxLength={Math.min(500, e.custom_drafts.styles_max)} onChangeText={styles => edit({ styles })} />
                                 <MusicSmartDirectionControls value={direction} onChange={updateDirection}
@@ -288,7 +307,7 @@ export default function MusicCreate() {
                             <Text>{t('music.create.discardBody')}</Text>
                             <Button variant="secondary" label={t('music.create.discard')} disabled={state.busy} onPress={() => flow.attempts.dismiss()} />
                         </> : null}
-                        <MusicQueue entries={queue.entries} activeCount={flow.tracker.activeCount()} limit={e.concurrency_limit}
+                        <MusicQueue entries={queue.entries.filter(entry => !hidden.has(entry.id))} activeCount={flow.tracker.activeCount()} limit={e.concurrency_limit}
                             api={api} refresh={flow.tracker.refresh} afterCancel={flow.refreshEntitlements} />
                     </> : null}
     </SafeKeyboardFormScrollView>;
@@ -298,6 +317,6 @@ const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, 
     startFrom: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     switchRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm, paddingRight: ds.space.xs },
     grow: { flex: 1 },
-    prompt: { minHeight: 160, textAlignVertical: 'top' },
+    prompt: { minHeight: 160, textAlignVertical: 'top', paddingBottom: ds.space.md },
     footer: { gap: ds.space.sm },
     assistant: { gap: ds.space.sm, padding: ds.space.md, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.md } }));

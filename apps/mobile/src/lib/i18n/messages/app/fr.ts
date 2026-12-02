@@ -6835,6 +6835,8 @@ export default {
     "music.create.songTitle": "Titre du morceau",
     "music.create.styles": "Styles",
     "music.create.describe": "Décrire",
+    "music.create.moreOptions.show": "Ajouter des paroles ou une personnalisation avancée",
+    "music.create.moreOptions.hide": "Masquer les paroles et la personnalisation avancée",
     "music.create.track": "Morceau",
     "music.create.lyrics": "Paroles",
     "music.create.smart.title": "Direction intelligente",
