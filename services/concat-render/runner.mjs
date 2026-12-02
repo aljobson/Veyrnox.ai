@@ -111,7 +111,7 @@ export function runnerHandler({ env = process.env, execute = renderJob, fetchImp
         }
         return null;
     };
-    return async (path, raw, headers) => {
+    const handler = async (path, raw, headers) => {
         if (!await verifyEditorRenderBody(env.EDITOR_RENDER_SIGNING_SECRET, path, raw, headers.get(TIMESTAMP_HEADER), headers.get(SIGNATURE_HEADER), Math.floor(now() / 1000))) return { status: 401, body: { error: 'invalid_signature' } };
         let body;
         try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return { status: 400, body: { error: 'invalid_json' } }; }
@@ -131,12 +131,17 @@ export function runnerHandler({ env = process.env, execute = renderJob, fetchImp
             .finally(() => { clearTimeout(timeout); ended.set(body.job_id, now()); if (ended.size > 1000) ended.delete(ended.keys().next().value); active = null; });
         return { status: 202, body: { ok: true } };
     };
+    /** True while a render runs. Idle exit must never fire then. */
+    handler.busy = () => !!active;
+    return handler;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     if (!process.env.EDITOR_RENDER_SIGNING_SECRET || !process.env.EDITOR_RENDER_CALLBACK_URL) throw new Error('runner_not_configured');
     const handle = runnerHandler();
+    let lastRequestAt = Date.now();
     http.createServer(async (req, res) => {
+        lastRequestAt = Date.now();
         try {
             if (req.method !== 'POST') { res.writeHead(405).end(); return; }
             const chunks = []; let size = 0;
@@ -145,4 +150,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
             res.writeHead(result.status, { 'content-type': 'application/json' }).end(JSON.stringify(result.body));
         } catch { res.writeHead(500).end('{"error":"internal"}'); }
     }).listen(Number(process.env.PORT || 8080), '0.0.0.0');
+    // Scale to zero (ADR-0261 amendment 2026-12-02): exit 0 after CONCAT_IDLE_EXIT_MS with no request and no render.
+    // The restart policy is on-failure, so the Machine stays stopped and Fly's proxy starts it on the next signed
+    // request. The Worker's sweep polls /runs each minute while a job is SUBMITTED, which keeps it up until it settles.
+    const idleExitMs = Number(process.env.CONCAT_IDLE_EXIT_MS || 0);
+    if (idleExitMs > 0) setInterval(() => { if (!handle.busy() && Date.now() - lastRequestAt > idleExitMs) process.exit(0); }, 30000);
 }

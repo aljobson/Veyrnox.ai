@@ -517,12 +517,16 @@ The owner approved opening phone and web export to all signed-in users. In `wran
 - Rollback: set `serverRender` back to `"preview"` (allowlist only) or `"false"` (off) and deploy. Existing jobs stay readable and cancellable only with `"preview"`: with `"false"` the editor hides `ServerRenderPanel`, which owns status polling and cancel, so a job still in `SUBMITTED` is recovered and refunded by the sweep but cannot be seen or cancelled in the editor (amendment of 2 Dec 2026).
 - Check after deploy: one real export from the phone and one from the web; confirm the file lands in Library, a failed export refunds, and `reconcile_balances()` returns zero rows.
 
-## Amendment (2026-12-02): admission off in production, Fly cost
+## Amendment (2026-12-02): scale to zero, Fly cost
 
-The Fly app `veyrnox-concat-render` runs one performance-4x machine around the clock (auto-stop is off by design), about $137 of the $166.12 November Fly bill. The owner asked to stop paying for it. Production `serverRender` is now `"false"`; `serverRenderRecovery` stays `"true"` until outstanding jobs settle and cleanup is queued (see rollback above). Phone export used this path (amendment of 16 Nov), so it answers "Export isn't available yet." while admission is off.
+The Fly app `veyrnox-concat-render` ran one performance-4x machine around the clock (auto-stop off by design), about $137 of the $166.12 November Fly bill, with no customers yet. `serverRender` and `serverRenderRecovery` stay `"true"`; the machine now runs only while there is work.
 
-- Order: merge and deploy this change, confirm no job is in `SUBMITTED` (users cannot see or cancel one once the panel is hidden, so wait for the recovery sweep to settle it), then remove the machine with `fly scale count 0 -a veyrnox-concat-render` (this destroys it; bring it back with `fly deploy -c fly.concat-render.toml --ha=false`).
-- Do not remove the machine while admission is on: on 2 Dec 2026 it was removed first by mistake and exports failed until it was redeployed.
+- Fly's proxy auto-stop stays off: a render sends no inbound traffic, so it would stop the Machine mid-render. Instead the wrapper exits 0 after `CONCAT_IDLE_EXIT_MS` (600000, ten minutes) with no request and no render in progress. The restart policy is `on-failure`, so the Machine stays stopped, and `auto_start_machines` starts it on the next signed request. `min_machines_running = 0`. Still exactly one Machine, no autoscaler.
+- Keep-alive: the Worker's sweep polls `/runs` every minute while a job is `SUBMITTED`, and each poll resets the idle clock, so a Machine is not stopped before its job settles. A running render also blocks the exit (`handler.busy()`).
+- Cost: a stopped Machine bills only root-filesystem storage. A render adds about $0.19 an hour of compute while running, plus the ten idle minutes (about 3 cents) after the last request.
+- Trade-offs: the first export after an idle period waits for the Machine to start and the wrapper to boot; this has not been measured. Run state is in memory, so after an exit `/runs` answers `unknown` for jobs that ended; a job whose completion callback failed all four times would then be refunded as lost. The ten-minute idle window and the sweep's polling make this unlikely, not impossible.
+- Restart: the Machine was destroyed on 2 Dec 2026 (`fly scale count 0` destroys rather than stops). Redeploy with `fly deploy -c fly.concat-render.toml --ha=false`; after that it stops itself when idle.
+- Check after deploy: `fly machines list` shows one Machine that moves to `stopped` about ten minutes after the last request, then one real export wakes it and completes.
 
 ## Amendment (2026-11-22): the flat export price is 10 credits, not 3
 

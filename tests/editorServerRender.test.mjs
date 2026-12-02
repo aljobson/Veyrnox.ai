@@ -245,8 +245,11 @@ test('runner authenticates, admits one render, and suppresses replay', async () 
         assert.equal((await send(ID)).status, 200);
         assert.equal((await send(AUTH)).status, 429);
         assert.equal(executions, 1);
+        assert.equal(handle.busy(), true);
         assert.equal((await handle('/run', new Uint8Array(), new Headers())).status, 401);
     } finally { release(); }
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(handle.busy(), false, 'idle exit may fire once the render has settled');
 });
 
 test('an issued strict grant cannot replace bytes before or after finalization', async () => {
