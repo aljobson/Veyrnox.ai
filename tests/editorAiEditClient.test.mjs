@@ -125,3 +125,10 @@ test('an unresolved request is only read back: no retry button, a 404 keeps the 
     assert.match(panel, /function receivePlan\(plan, captured, text\)/);
     assert.match(panel, /return true;/);
 });
+
+test('a paid request is not sent unless its recovery key was saved first', () => {
+    const ask = readFileSync(new URL('../app/veyrnox/_components/editor/AgentAiAsk.js', import.meta.url), 'utf8');
+    assert.match(ask, /catch \{ return false; \}/);
+    assert.match(ask, /if \(!store\.write\(owner, \{ key: keyRef\.current\.key/);
+    assert.ok(ask.indexOf('if (!store.write(owner, { key') < ask.indexOf('await runAiEdit(gatewayFetch'), 'the save comes before the send');
+});
