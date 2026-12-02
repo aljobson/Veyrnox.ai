@@ -93,7 +93,7 @@ export async function renderJob(body, { env = process.env, signal, callback }) {
 }
 
 /** One authenticated job at a time. Dependencies make the HTTP boundary testable without listening. */
-export function runnerHandler({ env = process.env, execute = renderJob, fetchImpl = fetch, now = Date.now } = {}) {
+export function runnerHandler({ env = process.env, execute = renderJob, fetchImpl = fetch, now = Date.now, onAuthenticated = () => {} } = {}) {
     let active;
     const ended = new Map();
     const callback = async (jobId, payload) => {
@@ -113,6 +113,7 @@ export function runnerHandler({ env = process.env, execute = renderJob, fetchImp
     };
     const handler = async (path, raw, headers) => {
         if (!await verifyEditorRenderBody(env.EDITOR_RENDER_SIGNING_SECRET, path, raw, headers.get(TIMESTAMP_HEADER), headers.get(SIGNATURE_HEADER), Math.floor(now() / 1000))) return { status: 401, body: { error: 'invalid_signature' } };
+        onAuthenticated(); // Only a verified signature may reset the idle-exit clock.
         let body;
         try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return { status: 400, body: { error: 'invalid_json' } }; }
         if (path === '/runs') return { status: 200, body: { runs: Object.fromEntries((Array.isArray(body.job_ids) ? body.job_ids.slice(0, 100) : []).map(id => [id, active?.id === id ? 'running' : ended.has(id) ? 'ended' : 'unknown'])) } };
@@ -138,10 +139,9 @@ export function runnerHandler({ env = process.env, execute = renderJob, fetchImp
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     if (!process.env.EDITOR_RENDER_SIGNING_SECRET || !process.env.EDITOR_RENDER_CALLBACK_URL) throw new Error('runner_not_configured');
-    const handle = runnerHandler();
     let lastRequestAt = Date.now();
+    const handle = runnerHandler({ onAuthenticated: () => { lastRequestAt = Date.now(); } });
     http.createServer(async (req, res) => {
-        lastRequestAt = Date.now();
         try {
             if (req.method !== 'POST') { res.writeHead(405).end(); return; }
             const chunks = []; let size = 0;

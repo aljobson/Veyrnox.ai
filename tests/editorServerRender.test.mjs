@@ -252,6 +252,16 @@ test('runner authenticates, admits one render, and suppresses replay', async () 
     assert.equal(handle.busy(), false, 'idle exit may fire once the render has settled');
 });
 
+test('only a verified request resets the idle-exit clock', async () => {
+    let touched = 0;
+    const handle = runnerHandler({ env: { EDITOR_RENDER_SIGNING_SECRET: secret, EDITOR_RENDER_CALLBACK_URL: 'https://app.test/callback' }, execute: async () => {}, onAuthenticated: () => { touched++; } });
+    assert.equal((await handle('/run', new Uint8Array(), new Headers())).status, 401);
+    assert.equal(touched, 0);
+    const r = await signed({ job_ids: [] }, true, '/runs');
+    assert.equal((await handle('/runs', new Uint8Array(await r.arrayBuffer()), r.headers)).status, 200);
+    assert.equal(touched, 1);
+});
+
 test('an issued strict grant cannot replace bytes before or after finalization', async () => {
     const w = world(); await w.handlers.create(request());
     const hook = editorServerRenderWebhook(w.deps);
