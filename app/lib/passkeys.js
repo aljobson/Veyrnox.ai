@@ -151,22 +151,56 @@ export function signInBody(captchaToken) {
     return withCaptcha({}, captchaToken);
 }
 
+/** True when GoTrue refused the challenge only because no captcha token came with it. */
+export function isCaptchaRefusal(err) {
+    const text = `${err?.code || ""} ${err?.errorCode || ""} ${err?.message || ""}`;
+    return /captcha/i.test(text);
+}
+
+/**
+ * Sign-in uses the passkeys already on this device (or synced to the account's
+ * password manager), so the browser should offer those directly. Drop any
+ * `hints` and credential `transports` so the sheet is never steered to the
+ * cross-device QR code, and send no allowList: the credential is discoverable.
+ * @param {any} options decoded request options
+ */
+export function localSignInOptions(options) {
+    const out = { ...options };
+    delete out.hints;
+    out.allowCredentials = [];
+    if (!out.userVerification) out.userVerification = "preferred";
+    return out;
+}
+
 /**
  * Sign in with a passkey. No email needed: the credential is discoverable, so
  * the authenticator picks the account. Persists the session on success, so
  * onSessionChange listeners fire exactly as they do for password sign-in.
- * @param {string} [captchaToken]  Turnstile token (ADR-0026) — required
- *                                 whenever Attack Protection is on
+ * @param {string | (() => string | null | undefined)} [captchaToken]
+ *        Turnstile token, or a getter for the current one (ADR-0026) — only
+ *        used if the server refuses the tokenless request
  * @returns {Promise<import("./authClient.js").VeyrnoxSession | null>} null if
  *          the request was explicitly aborted
  */
 export async function signInWithPasskey(captchaToken) {
     if (!passkeysSupported()) throw new Error("This browser cannot use passkeys.");
-    const started = await gotruePost(SIGNIN_OPTIONS, signInBody(captchaToken));
+    // Ask without Turnstile first: a passkey is already a strong, device-bound
+    // check. Only when the server insists on a captcha do we retry with a token.
+    let started;
+    try {
+        started = await gotruePost(SIGNIN_OPTIONS, {});
+    } catch (err) {
+        if (!isCaptchaRefusal(err)) throw err;
+        // Read the token now, not at click time: Turnstile may have finished
+        // while the first request was in flight.
+        const token = typeof captchaToken === "function" ? captchaToken() : captchaToken;
+        if (!token) throw err;
+        started = await gotruePost(SIGNIN_OPTIONS, signInBody(token));
+    }
     let credential;
     try {
         credential = await navigator.credentials.get({
-            publicKey: decodeOptions(started.options),
+            publicKey: localSignInOptions(decodeOptions(started.options)),
         });
     } catch (err) {
         if (err && err.name === "AbortError") return null;
