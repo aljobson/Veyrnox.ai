@@ -198,7 +198,8 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
           if (remote.kind !== 'ok') break;
           saved = fromSharedDraft(remote.draft);
         }
-        otherTab = !saved;
+        // A superseded tab keeps its own hold (released by editing the prompt), not the account-wait hold.
+        otherTab = !saved && !superseded;
       }
       if (saved) setStatus('Restoring this tab’s draft…');
       let sources = saved ? await reopenDraftSources(saved.sources, gatewayFetch) : null;
