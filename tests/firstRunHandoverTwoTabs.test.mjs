@@ -322,7 +322,7 @@ for (const withBase of [true, false]) for (const [field, change] of Object.entri
   });
 }
 // The account copy differs in words: every field alone, with and without the recorded base.
-for (const withBase of [true, false]) for (const [field, change] of Object.entries(FIELD_CHANGES)) {
+for (const withBase of [true, false]) for (const [field, change] of Object.entries(FIELD_CHANGES)) if (field !== 'modelId') {
   test(`two tabs: changing only ${field} while the account words differ asks (${withBase ? 'with' : 'without'} recorded base)`, async t => {
     const s = await waiting(t);
     if (!withBase) recovery.writeDraftAccountHold(s.tab, 'alice', s.currentDraft().prompt, { waitsForAccount: true });
@@ -340,4 +340,14 @@ test('two tabs: a waiting tab with nothing changed still takes the account copy 
   s.freshDocument(); s.render(); await flush();
   assert.equal(s.render().choice, null);
   assert.deepEqual(applies(s).map(e => e[1]), ['Account words']);
+});
+
+// Found in the browser check: the page swaps its default model while the catalog loads, after the wait began. That is not
+// the person's edit; it must neither release the wait nor write to the account.
+test('two tabs: the default model changing after the wait began neither releases the hold nor writes', async t => {
+  const s = await waiting(t);
+  s.draft({ ...s.currentDraft(), modelId: 'catalog-default-model' }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render(); t.mock.timers.tick(3000); await flush();
+  assert.equal(recovery.readDraftAccountHold(s.tab, 'alice').waitsForAccount, true);
+  assert.deepEqual(writes(s), []);
 });

@@ -29,7 +29,8 @@ function dialogText(choice) {
   } finally { h.dispose(); }
 }
 
-for (const withBase of [true, false]) for (const field of recovery.DRAFT_FIELDS) {
+// The model alone is not an edit (the page swaps its default model while the catalog loads); see the two-tab test.
+for (const withBase of [true, false]) for (const field of recovery.DRAFT_FIELDS) if (field !== 'modelId') {
   test(`${field}: changed alone, account equal on everything else, asks and shows the difference (${withBase ? 'with' : 'without'} base)`, async t => {
     const s = setup(t, { handover: false });
     s.tab.removeItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`);
@@ -49,3 +50,10 @@ for (const withBase of [true, false]) for (const field of recovery.DRAFT_FIELDS)
     assert.match(dialogText(choice), new RegExp(messages[`app.create.draftChoice.field.${field}`]));
   });
 }
+
+test('settings the page filled in itself (the untouched form) are not reported as unheld', () => {
+  const untouched = recovery.cleanCreateDraft({ modelId: 'm', goal: 'image', cinema: { camera: 'Studio Digital S35' }, prompt: null });
+  const tab = { ...untouched, prompt: 'Words' };
+  assert.deepEqual(recovery.compareDrafts(tab, recovery.fromSharedDraft(recovery.toSharedDraft(tab)), untouched).notHeld, []);
+  assert.deepEqual(recovery.compareDrafts({ ...tab, characterOn: true }, recovery.fromSharedDraft(recovery.toSharedDraft(tab)), untouched).notHeld, ['characterOn']);
+});

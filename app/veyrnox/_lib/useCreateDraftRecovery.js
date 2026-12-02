@@ -35,8 +35,10 @@ const hasOwnSources = value => value.needsUpload === true || Object.values(value
 // Anything the person changed since the wait began, in any field the draft holds (the recorded `base` is the whole clean
 // draft). A hold written before `base` existed has no baseline, so anything but a bare default form counts as a change:
 // asking once too often is safe, replacing a choice silently is not.
-const fullDraft = value => JSON.stringify(cleanCreateDraft(value));
-const changedSinceWait = (value, hold) => !!value && (hold.base?.goal ? fullDraft(value) !== JSON.stringify(hold.base) : value.prompt !== hold.prompt || hasOwnSources(value) || differsFromBlank(value));
+// The model is left out of "did the person edit": the page itself swaps the default model while its catalog loads (found in
+// the browser check), which must not look like an edit or it would release a wait the person never touched.
+const withoutModel = value => { const clean = cleanCreateDraft(value); if (clean) delete clean.modelId; return JSON.stringify(clean); };
+const changedSinceWait = (value, hold) => !!value && (hold.base?.goal ? withoutModel(value) !== withoutModel(hold.base) : value.prompt !== hold.prompt || hasOwnSources(value) || differsFromBlank(value));
 const ownWords = (value, hold) => (hold.base?.goal || hasCreateDraft(value) || differsFromBlank(value)) && changedSinceWait(value, hold);
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled();
@@ -136,7 +138,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       // On a retry in the same document the live form is the person's, not the possibly older stored snapshot.
       const ownTab = restoringRetry && tabDraft ? { ...tabDraft, ...latest.current.draft } : tabDraft;
       const waitedConflict = !!waitedAccountDraft && !handover && !staleTabDraft && ownWords(ownTab, tabHold)
-        && !compareDrafts(ownTab, waitedAccountDraft).same;
+        && !compareDrafts(ownTab, waitedAccountDraft, tabHold.base?.goal ? tabHold.base : null).same;
       let waitedAnswer = null;
       const ordinaryDraft = () => {
         let value = incoming.current || ((!heldTabDraft || staleTabDraft) && !keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
@@ -150,7 +152,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
           let answered = false;
           const finish = value => { if (!answered) { answered = true; resolve(value); } };
           cancelChoice = () => finish(null);
-          setChoice({ actor, tab: ownTab, account: waitedAccountDraft, handover: null,
+          setChoice({ actor, tab: ownTab, account: waitedAccountDraft, handover: null, untouched: tabHold.base?.goal ? tabHold.base : null,
             keep: () => finish('kept'), useNew: () => finish('replaced') });
         });
         if (inactive() || !waitedAnswer) return;
