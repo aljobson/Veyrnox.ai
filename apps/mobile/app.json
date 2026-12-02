@@ -300,7 +300,7 @@
       ]
     ],
     "scheme": "ai.veyrnox.app",
-    "runtimeVersion": "1.0.26",
+    "runtimeVersion": "1.0.27",
     "updates": {
       "url": "https://u.expo.dev/92f5cecd-0926-48d7-a292-a8510b43e1d8",
       "checkAutomatically": "ON_LOAD",
