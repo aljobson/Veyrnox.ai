@@ -454,6 +454,18 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
 - Every PR touching the money spine (ledger, jobs, webhooks) needs an ADR
   update if behavior visible to the user or auditor changes.
 
+## Troubleshooting with pstack
+
+The `pstack` plugin (`pstack@pstack-claude`) is optional. If it is installed, use these skills; otherwise follow the project rules above.
+
+- Failing build or test: `/pstack:poteto-mode <symptom>`. Fix the first place the system went wrong, not the symptom. Check the three bundler traps first.
+- Failing PR checks: `/pstack:fix-ci`. Merge conflicts: `/pstack:fix-merge-conflicts`. An open PR to shepherd: `/pstack:babysit`.
+- Unknown behaviour: `/pstack:how` for runtime flow, `/pstack:why` for the reason it was built that way.
+- Before calling it fixed: prove it on the real artifact (run it, read the value). A bug in ledger, jobs or webhooks also needs the idempotency and refund-path tests from Testing & CI.
+- Three failed fixes on the same gate: stop, state the shared premise, and test it directly (`/pstack:principle-attack-the-premise`).
+
+pstack never overrides the rules in this file; money-spine and security rules win.
+
 ## HARD WALL vs. the Veyrnox wallet product
 
 **Veyrnox.ai and Veyrnox are separate businesses in separate repos.** This
