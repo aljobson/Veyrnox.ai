@@ -152,3 +152,42 @@ test('a browser refusal is surfaced and never sent to verification', async () =>
         globalThis.fetch = oldFetch;
     }
 });
+
+test('sign-in options drop hints and allowList so the browser offers on-device passkeys, not the QR code', async () => {
+    const { localSignInOptions } = await import('../app/lib/passkeys.js');
+    const out = localSignInOptions({
+        challenge: new Uint8Array([1]),
+        hints: ['hybrid'],
+        allowCredentials: [{ id: new Uint8Array([2]), type: 'public-key', transports: ['hybrid'] }],
+    });
+    assert.equal(out.hints, undefined);
+    assert.deepEqual(out.allowCredentials, []);
+    assert.equal(out.userVerification, 'preferred');
+});
+
+test('sign-in asks without a captcha first and retries with one only when refused for it', async () => {
+    const oldFetch = globalThis.fetch;
+    const oldWindow = globalThis.window;
+    const oldNavigator = globalThis.navigator;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://auth.test';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon';
+    globalThis.window = { PublicKeyCredential: function PublicKeyCredential() {}, isSecureContext: true };
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { credentials: {
+        get: async () => { throw Object.assign(new Error('x'), { name: 'NotAllowedError' }); },
+    } } });
+    const bodies = [];
+    globalThis.fetch = async (url, init) => {
+        bodies.push(JSON.parse(init.body));
+        if (bodies.length === 1) return new Response(JSON.stringify({ error_code: 'captcha_failed', msg: 'captcha protection' }), { status: 400 });
+        return new Response(JSON.stringify({ challenge_id: 'c', options: { challenge: 'AQ' } }), { status: 200 });
+    };
+    try {
+        await assert.rejects(signInWithPasskey('tok'), { name: 'NotAllowedError' });
+        assert.deepEqual(bodies[0], {});
+        assert.deepEqual(bodies[1], { gotrue_meta_security: { captcha_token: 'tok' } });
+    } finally {
+        globalThis.fetch = oldFetch;
+        globalThis.window = oldWindow;
+        Object.defineProperty(globalThis, 'navigator', { configurable: true, value: oldNavigator });
+    }
+});

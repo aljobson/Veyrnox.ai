@@ -151,6 +151,27 @@ export function signInBody(captchaToken) {
     return withCaptcha({}, captchaToken);
 }
 
+/** True when GoTrue refused the challenge only because no captcha token came with it. */
+export function isCaptchaRefusal(err) {
+    const text = `${err?.code || ""} ${err?.errorCode || ""} ${err?.message || ""}`;
+    return /captcha/i.test(text);
+}
+
+/**
+ * Sign-in uses the passkeys already on this device (or synced to the account's
+ * password manager), so the browser should offer those directly. Drop any
+ * `hints` and credential `transports` so the sheet is never steered to the
+ * cross-device QR code, and send no allowList: the credential is discoverable.
+ * @param {any} options decoded request options
+ */
+export function localSignInOptions(options) {
+    const out = { ...options };
+    delete out.hints;
+    out.allowCredentials = [];
+    if (!out.userVerification) out.userVerification = "preferred";
+    return out;
+}
+
 /**
  * Sign in with a passkey. No email needed: the credential is discoverable, so
  * the authenticator picks the account. Persists the session on success, so
@@ -162,11 +183,19 @@ export function signInBody(captchaToken) {
  */
 export async function signInWithPasskey(captchaToken) {
     if (!passkeysSupported()) throw new Error("This browser cannot use passkeys.");
-    const started = await gotruePost(SIGNIN_OPTIONS, signInBody(captchaToken));
+    // Ask without Turnstile first: a passkey is already a strong, device-bound
+    // check. Only when the server insists on a captcha do we retry with a token.
+    let started;
+    try {
+        started = await gotruePost(SIGNIN_OPTIONS, {});
+    } catch (err) {
+        if (!isCaptchaRefusal(err) || !captchaToken) throw err;
+        started = await gotruePost(SIGNIN_OPTIONS, signInBody(captchaToken));
+    }
     let credential;
     try {
         credential = await navigator.credentials.get({
-            publicKey: decodeOptions(started.options),
+            publicKey: localSignInOptions(decodeOptions(started.options)),
         });
     } catch (err) {
         if (err && err.name === "AbortError") return null;

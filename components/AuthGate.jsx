@@ -225,10 +225,8 @@ export default function AuthGate() {
         // Protection applies to it exactly as it does to password sign-in.
         // Without this the request is refused with captcha_failed before any
         // WebAuthn prompt appears, which looks like a broken button.
-        if (TURNSTILE_SITE_KEY && !captcha) {
-            setNotice(captchaNotice(captchaFailure, t));
-            return;
-        }
+        // Passkeys do not need Turnstile: signInWithPasskey asks without a
+        // token and only uses one if the server refuses for lack of it.
         setBusy(true);
         try {
             const unavailable = passkeyUnavailableReason(await settingsBeforeSignIn(), true, t);
