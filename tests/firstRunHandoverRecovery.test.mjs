@@ -157,7 +157,7 @@ async function supersede(s) {
 
 for (const prompt of ['Account words', '', null]) {
   for (const replay of [false, true]) {
-    test(`superseded prompt ${JSON.stringify(prompt)} blocks settings until edited (effect replay: ${replay})`, async t => {
+    test(`superseded prompt ${JSON.stringify(prompt)} ${prompt === null ? 'keeps waiting through edits' : 'blocks settings until edited'} (effect replay: ${replay})`, async t => {
       const s = setup(t, { hidden: true });
       if (prompt === null) {
         s.draft({ ...old, prompt: null });
@@ -188,12 +188,14 @@ for (const prompt of ['Account words', '', null]) {
       }
       s.draft({ ...old, prompt: 'Newer intent' }); s.render();
       t.mock.timers.tick(1499); assert.deepEqual(writes(s), []);
-      t.mock.timers.tick(1); assert.deepEqual(writes(s), [['PUT', 'Newer intent']]);
+      t.mock.timers.tick(1); assert.deepEqual(writes(s), prompt === null ? [] : [['PUT', 'Newer intent']]);
       // Returning to the recovery words must not re-arm the block.
       s.draft({ ...old, prompt }); s.render(); t.mock.timers.tick(1500);
-      assert.deepEqual(writes(s).at(-1), prompt ? ['PUT', prompt] : 'DELETE');
+      if (prompt === null) assert.deepEqual(writes(s), [], 'the missing handover copy still cannot be overwritten');
+      else assert.deepEqual(writes(s).at(-1), prompt ? ['PUT', prompt] : 'DELETE');
       s.draft({ ...old, prompt: '' }); s.render(); t.mock.timers.tick(1500);
-      assert.equal(writes(s).at(-1), 'DELETE');
+      if (prompt === null) assert.deepEqual(writes(s), []);
+      else assert.equal(writes(s).at(-1), 'DELETE');
       assert.equal(recovery.readCreateDraft(s.tab, 'alice').prompt, '');
     });
   }
