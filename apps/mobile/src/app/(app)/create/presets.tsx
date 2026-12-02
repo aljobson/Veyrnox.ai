@@ -11,7 +11,7 @@ import { CrunTemplateCard } from '../../../components/templates/CrunTemplateCard
 import { fetchImageTemplates, imageCategoriesOf, imageTemplatesIn, type ImageTemplate } from '../../../lib/imageTemplates';
 import { audioCategoriesOf, audioTemplateHref, audioTemplatesIn, fetchAudioTemplates, type AudioTemplate } from '../../../lib/audioTemplates';
 import { promptHref } from '../../../lib/explore';
-import { templatesWithCatalogModel } from '../../../lib/exploreTemplates';
+import { templatesWithCatalogModel, withLiveCredits } from '../../../lib/exploreTemplates';
 import { priceLines } from '../../../lib/catalogPages';
 import { fetchCatalogCached, type CatalogModel } from '../../../lib/media';
 import { plural, t } from '../../../lib/i18n';
@@ -97,7 +97,8 @@ export default function Templates() {
     useEffect(() => { const sub = AppState.addEventListener('change', state => { if (state !== 'active') setPlaying(null); }); return () => sub.remove(); }, []);
     useEffect(() => { setLimit(50); setPlaying(null); }, [chip, query, kind, audioChip]);
     const chips = useMemo(() => templateChips(presets ?? [], popular), [presets, popular]);
-    const shown = useMemo(() => searchPresets(templatesFor(rankPresets(presets ?? [], vibe), chip, popular), query), [presets, vibe, chip, popular, query]);
+    const liveModels = useMemo(() => catalog ? new Map(catalog.map(m => [m.id, m])) : null, [catalog]);
+    const shown = useMemo(() => searchPresets(templatesFor(rankPresets(withLiveCredits(presets ?? [], liveModels), vibe), chip, popular), query), [presets, liveModels, vibe, chip, popular, query]);
     const unavailableId = Array.isArray(params.unavailable) ? params.unavailable[0] : params.unavailable;
     useSwapRedirect(unavailableId);
     const unavailablePreset = presets?.find(p => p.id === unavailableId);
