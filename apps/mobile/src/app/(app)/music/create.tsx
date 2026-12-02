@@ -36,7 +36,8 @@ export default function MusicCreate() {
     const handledLyricTokens = useRef(new Set<string>());
     const seeded = useRef<typeof flow | null>(null), touched = useRef<typeof flow | null>(null);
     // Finished results stay until the person starts a new song, then they clear away.
-    const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+    // Coming back to the screen starts clean: results finished before this visit are not shown again.
+    const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set(queue.entries.filter(entry => terminalGeneration(entry.view.state) || entry.missing).map(entry => entry.id)));
     const edit: typeof flow.edit = (...args) => {
         touched.current = flow;
         const finished = queue.entries.filter(entry => terminalGeneration(entry.view.state) || entry.missing).map(entry => entry.id);
