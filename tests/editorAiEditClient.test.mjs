@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AI_EDIT_PATH, aiEditDigest, aiEditErrorKey, aiEditKeyFor, ambiguousAiEditError, fetchAiEditQuote, recoverAiEdit, runAiEdit, timelineTooLarge } from '../app/veyrnox/_lib/editorAiEditClient.mjs';
+import { AI_EDIT_PATH, aiEditDigest, aiEditErrorKey, aiEditKeyFor, ambiguousAiEditError, fetchAiEditQuote, pendingAiEditFor, recoverAiEdit, runAiEdit, timelineTooLarge, updatePendingAiEdits } from '../app/veyrnox/_lib/editorAiEditClient.mjs';
 
 const failure = (status, code, body = {}) => Object.assign(new Error(code), { status, code, body });
 const tl = { schemaVersion: 3, video: [], audio: [], text: [], media: {}, tracks: [] };
@@ -98,6 +98,16 @@ test('the timeline fingerprint ignores key order and changes with content', asyn
     assert.notEqual(await aiEditDigest(tl), await aiEditDigest({ ...tl, seq: 5 }));
 });
 
+test('pending paid requests remain recoverable per account', () => {
+    let stored = updatePendingAiEdits(null, 'account-a', { key: 'key-a', instruction: 'trim', digest: 'digest-a' });
+    stored = updatePendingAiEdits(stored, 'account-b', { key: 'key-b', instruction: 'crop', digest: 'digest-b' });
+    assert.equal(pendingAiEditFor(stored, 'account-a').key, 'key-a');
+    assert.equal(pendingAiEditFor(stored, 'account-b').key, 'key-b');
+    stored = updatePendingAiEdits(stored, 'account-b', null);
+    assert.equal(pendingAiEditFor(stored, 'account-a').key, 'key-a');
+    assert.equal(pendingAiEditFor(stored, 'account-b'), null);
+});
+
 test('an unresolved request is only read back: no retry button, a 404 keeps the key, a plan needs its own instruction and timeline', () => {
     const ask = readFileSync(new URL('../app/veyrnox/_components/editor/AgentAiAsk.js', import.meta.url), 'utf8');
     const panel = readFileSync(new URL('../app/veyrnox/_components/editor/AgentPanel.js', import.meta.url), 'utf8');
@@ -105,16 +115,11 @@ test('an unresolved request is only read back: no retry button, a 404 keeps the 
     assert.match(ask, /error\?\.status === 410/);
     assert.doesNotMatch(ask, /status === 404/);
     assert.match(ask, /onSessionChange/);
+    assert.match(ask, /epoch\.current !== requestEpoch/, 'an old account response cannot mutate the next account request');
+    assert.match(ask, /receive\(result, requestEpoch\)/, 'timeline digest recovery keeps the account epoch guard');
+    assert.match(ask, /liveOwner\.current !== owner/, 'payment actions stop immediately when the session owner changes');
     assert.match(ask, /instruction: waiting\.instruction/);
     assert.match(ask, /digest === await aiEditDigest/);
     assert.match(panel, /function receivePlan\(plan, captured, text\)/);
     assert.match(panel, /return true;/);
-});
-
-test('a pending key is kept per account and a result from another account is dropped', () => {
-    const ask = readFileSync(new URL('../app/veyrnox/_components/editor/AgentAiAsk.js', import.meta.url), 'utf8');
-    assert.match(ask, /read\(owner\) \{ const record = readAll\(\)\[owner\]/);
-    assert.match(ask, /store\.write\(forOwner, \{ key/);
-    assert.match(ask, /account\.current !== forOwner\) return; \/\/ the account changed/);
-    assert.doesNotMatch(ask, /store\.write\(null\)/);
 });
