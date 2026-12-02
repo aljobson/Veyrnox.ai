@@ -56,13 +56,15 @@ export function TrackTimeline({ previewMarks=[],height=420,onMediaDrop,tl, frame
         const node = rows.current;
         if (!node || !selected?.id) return undefined;
         const timer = setTimeout(() => {
-            const el = node.querySelector(`[data-testid="clip-${selected.id}"]`);
+            // Compared as text, not put into a selector: a clip id is data.
+            const wanted = `clip-${selected.id}`, el = [...node.querySelectorAll('[data-testid]')].find(item => item.dataset.testid === wanted);
             if (!el) return;
-            // This list and the timeline band around it can both scroll, and the list can sit partly below the band: reveal through each box in turn, inside out.
+            // This list and the timeline band around it can both scroll, and the list can sit partly below the band: reveal through each box in turn,
+            // inside out. Only content that stays over the top of a box is reserved: the list's own heading scrolls with it, the band's toolbar does not.
             for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
                 if (!/auto|scroll/.test(getComputedStyle(box).overflowY) || box.scrollHeight <= box.clientHeight + 1) continue;
                 const sticky = box === node ? 0 : box.firstElementChild?.offsetHeight || 0;
-                const delta = revealScrollDelta(box.getBoundingClientRect(), el.getBoundingClientRect(), 28 + sticky);
+                const delta = revealScrollDelta(box.getBoundingClientRect(), el.getBoundingClientRect(), sticky);
                 if (delta) box.scrollTop += delta;
             }
         }, 50);
