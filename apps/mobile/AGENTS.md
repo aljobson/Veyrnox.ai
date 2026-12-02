@@ -26,6 +26,7 @@ Run lint and typecheck before declaring any task done.
 ## Simulator builds
 
 Build the iOS simulator app with `npm run build:ios-simulator`, not plain `eas build`: it gives the build the current TestFlight/production build number. Check the installed app with `npm run sim:verify`. Details: `docs/mobile/SIMULATOR-BUILD-NUMBER.md`.
+Before a TestFlight/App Store archive run `node scripts/check-release-sourcemaps.mjs`: it fails unless `SENTRY_AUTH_TOKEN` is set (shell or `ios/.xcode.env.local`) and auto-upload is on, so the build ships with a readable crash map. Never set `SENTRY_DISABLE_AUTO_UPLOAD=true` on a Release archive (simulator builds may).
 
 ## Navigation & Routing
 
