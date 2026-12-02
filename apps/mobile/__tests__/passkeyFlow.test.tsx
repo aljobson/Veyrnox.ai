@@ -167,24 +167,39 @@ test('direct passkey route protects landscape side insets and the home indicator
     expect(RN.StyleSheet.flatten(scroll.props.contentContainerStyle)).toMatchObject({ paddingLeft: 83, paddingRight: 83, paddingBottom: 45 });
 });
 
-test.each(['failed', 'cancelled', 'success', 'disabled'])('route consumes captcha after %s attempt', async outcome => {
+test.each(['failed', 'cancelled', 'success', 'disabled'])('route signs in with no captcha after %s attempt', async outcome => {
     if (outcome === 'failed') signIn.mockRejectedValueOnce(new AuthError(403, 'origin_rejected'));
     if (outcome === 'success') signIn.mockResolvedValueOnce(true);
     if (outcome === 'disabled') jest.mocked(passkeysServerAvailable).mockResolvedValueOnce(false);
     await render(<PasskeyAuth />);
+    expect(TurnstileView).not.toHaveBeenCalled();
+    expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(false);
+    await press(t('passkey.continue'));
+    expect(passkeysServerAvailable).toHaveBeenCalledTimes(1);
+    if (outcome === 'disabled') expect(signIn).not.toHaveBeenCalled();
+    else expect(signIn).toHaveBeenCalledWith(undefined);
+    expect(TurnstileView).not.toHaveBeenCalled();
+    expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(false);
+    if (outcome === 'failed') expect(texts(t('passkey.err.refused'))).toHaveLength(1);
+    if (outcome === 'disabled') expect(texts(t('passkey.err.off'))).toHaveLength(1);
+    if (outcome === 'cancelled') expect(root.container.queryAll(node => node.props.accessibilityLiveRegion === 'polite')).toHaveLength(0);
+});
+
+test('route asks for the captcha only after the server refuses, then spends it once', async () => {
+    signIn.mockRejectedValueOnce(new AuthError(400, 'captcha_failed')).mockResolvedValueOnce(false);
+    await render(<PasskeyAuth />);
+    await press(t('passkey.continue'));
+    expect(signIn).toHaveBeenLastCalledWith(undefined);
+    expect(TurnstileView).toHaveBeenCalled();
+    expect(texts(t('passkey.err.captcha'))).toHaveLength(1);
     expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(true);
     expect(captchaProps().resetKey).toBe(0);
     await token();
     expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(false);
     await press(t('passkey.continue'));
-    expect(passkeysServerAvailable).toHaveBeenCalledTimes(1);
-    if (outcome === 'disabled') expect(signIn).not.toHaveBeenCalled();
-    else expect(signIn).toHaveBeenCalledWith('single-use');
+    expect(signIn).toHaveBeenLastCalledWith('single-use');
     expect(captchaProps().resetKey).toBe(1);
     expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(true);
-    if (outcome === 'failed') expect(texts(t('passkey.err.refused'))).toHaveLength(1);
-    if (outcome === 'disabled') expect(texts(t('passkey.err.off'))).toHaveLength(1);
-    if (outcome === 'cancelled') expect(root.container.queryAll(node => node.props.accessibilityLiveRegion === 'polite')).toHaveLength(0);
 });
 
 function Probe() { context = auth.useAuth(); return null; }
@@ -242,6 +257,14 @@ test('provider cancellation sends no verification and stores no session', async 
     expect(passkeySignInVerify).not.toHaveBeenCalled();
     expect(writeRefreshToken).not.toHaveBeenCalled();
     expect(context.status).toBe('signedOut');
+});
+
+test('provider asks for sign-in options with no captcha when none is given', async () => {
+    jest.mocked(passkeySignInOptions).mockResolvedValue({ challenge_id: 'id', options: { challenge: 'c' } });
+    jest.mocked(native.get).mockResolvedValue(null);
+    await provider();
+    expect(await context.signInWithPasskey()).toBe(false);
+    expect(passkeySignInOptions).toHaveBeenCalledWith(undefined);
 });
 
 test('provider rejects malformed sign-in options before ceremony', async () => {
