@@ -39,7 +39,7 @@ test('two tabs: when the account copy never arrives the new tab says where the w
   const view = s.render();
   assert.equal(view.restoring, false);
   assert.match(view.status, /other tab/i);
-  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true });
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true, base: recovery.toSharedDraft(s.currentDraft()) });
   s.draft({ ...s.currentDraft(), prompt: 'Typed too soon' }); s.render(); t.mock.timers.tick(1600); await flush();
   assert.deepEqual(writes(s), [], 'editing this tab cannot overwrite the account while the handover copy is still missing');
 });
@@ -55,7 +55,7 @@ test('two tabs: a failed account poll keeps writes blocked and still says where 
   assert.equal(view.restoring, false);
   assert.equal(view.keepsDraft, true);
   assert.match(view.status, /other tab/i);
-  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true });
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true, base: recovery.toSharedDraft(s.currentDraft()) });
 });
 
 // A second tab that waited for the account copy, then had words typed into it, with the account write blocked.
@@ -270,3 +270,29 @@ test('two tabs: release needs the strict account read; a lenient ok/empty is not
   assert.equal(calls.some(c => Array.isArray(c)), false);
   assert.equal(recovery.readDraftAccountHold(s.tab, 'alice').waitsForAccount, true);
 });
+
+async function waiting(t) {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  return s;
+}
+
+test('two tabs: a settings-only change in a waiting tab is the person\'s too; the arriving copy asks', async t => {
+  const s = await waiting(t);
+  s.remote({ kind: 'unavailable' });
+  s.draft({ ...s.currentDraft(), seed: '4242' }); s.render(); t.mock.timers.tick(1600); await flush();
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft({ ...old(s), prompt: 'Account words' }) });
+  s.freshDocument(); s.render(); await flush();
+  assert.deepEqual(applies(s), []);
+  assert.equal(s.render().choice.tab.seed, '4242');
+});
+
+test('two tabs: adding a source without touching the prompt still releases the wait when the account is empty', async t => {
+  const s = await waiting(t);
+  s.draft({ ...s.currentDraft(), sources: { image: { needsUpload: true, label: 'mine.png' } } }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render(); t.mock.timers.tick(1600); await flush();
+  assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
+});
+function old(s) { return s.currentDraft(); }
