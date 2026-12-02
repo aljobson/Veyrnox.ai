@@ -3,7 +3,7 @@ import { ApiError, type ApiClient } from './api';
 import { getCacheUser, subscribeCacheUser } from './appCache';
 import { publishBalance } from './balanceEvents';
 import { fetchFreeAllowance, type FreeLeft } from './freeAllowance';
-import { createGenerationSubmit, generationMessage, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, type SubmitRequest } from './generationSubmit';
+import { createGenerationSubmit, quotedUnit, withConfirmedUnit, generationMessage, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, type SubmitRequest } from './generationSubmit';
 import { t } from './i18n';
 import { mediaApi, waitForJob, type JobState } from './media';
 
@@ -96,7 +96,7 @@ export function useMakePanelState(api: ApiClient, visible: boolean) {
         allowanceRead.current++; setFreeMap({});
         setError(null); setNote(null); setLowBalance(false);
         try {
-            await submit.current.run(api, request, n, started => {
+            await submit.current.run(api, record.quote && record.unit !== undefined ? withConfirmedUnit(request, record.unit) : request, n, started => {
                 if (retained.current === record && getCacheUser() === owner) record.started = Math.max(record.started, started);
             }, jobId => { if (getCacheUser() === owner) onStarted?.(jobId); addJob(jobId, id, owner, signal); }, quote);
             if (retained.current === record && getCacheUser() === owner) {
@@ -108,11 +108,12 @@ export function useMakePanelState(api: ApiClient, visible: boolean) {
             // describe its real outcome when the same mounted panel opens again.
             if (retained.current === record && getCacheUser() === owner) {
                 record.blocked = unknownGenerationOutcome(err);
-                if (err instanceof ApiError && err.code === 'price_changed' && Number.isInteger(err.body.expected_credits) && Number(err.body.expected_credits) >= 0) {
+                const quoted = quotedUnit(err);
+                if (quoted !== null) {
                     let fresh: FreeLeft = {};
                     try { fresh = await fetchFreeAllowance(api); } catch { /* paid estimate */ }
                     if (getCacheUser() !== owner || retained.current !== record) return;
-                    record.unit = Number(err.body.expected_credits);
+                    record.unit = quoted;
                     record.quote = submit.current.snapshot(request, n, record.unit, fresh[request.modelId] ?? 0);
                 } else record.quote = undefined;
                 if (mounted.current) setRetry({ ...record });

@@ -35,7 +35,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-
 import { useAuth } from '../../../auth/AuthProvider';
 import { API_BASE, ApiError } from '../../../lib/api';
 import { canDraw } from '../../../lib/drawOnImage';
-import { createGenerationSubmit, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, generationMessage, type SubmitRequest } from '../../../lib/generationSubmit';
+import { createGenerationSubmit, isPriceRefusal, quotedUnit, withConfirmedUnit, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, generationMessage, type SubmitRequest } from '../../../lib/generationSubmit';
 import { CameraPanel } from '../../../components/CameraPanel';
 import { CharacterPanel } from '../../../components/CharacterPanel';
 import { CreateOptions, type OptionValues } from '../../../components/CreateOptions';
@@ -315,7 +315,7 @@ export default function CreateWithModel() {
         let started = matchingRetry ? confirmed : 0;
         let firstId: string | null = null;
         try {
-            await pending.current.run(api, run.request, run.count, count => { started = count; if (current()) setConfirmed(previous => Math.max(previous, count)); }, (id, index) => {
+            await pending.current.run(api, withConfirmedUnit(run.request, run.unit), run.count, count => { started = count; if (current()) setConfirmed(previous => Math.max(previous, count)); }, (id, index) => {
                 firstId = firstId ?? id;
                 if (!current()) return;
                 if (owner) void retireSignupDraft(owner, current);
@@ -332,12 +332,22 @@ export default function CreateWithModel() {
             else setComplete(true);
         } catch (err) {
             if (!current()) return;
-            if (err instanceof ApiError && err.code === 'price_changed' && Number.isInteger(err.body.expected_credits) && Number(err.body.expected_credits) >= 0) {
+            // Either refused price (price_changed, or credit_confirmation_mismatch when the ceiling is off) means the shown figure is stale:
+            // take the server's quote, else re-read the catalog, show it in the receipt and confirm that figure on the next press.
+            let unitNow = quotedUnit(err);
+            if (unitNow === null && isPriceRefusal(err) && !swapScene) {
+                try {
+                    const all = await fetchCatalog();
+                    const again = all.find(m => m.id === model.id);
+                    if (again && current()) { setCatalog(all); setModel(again); unitNow = estimateCredits(again, duration, resolveTier(optionsFor(again), opts.tier)); }
+                } catch { /* the price stays unconfirmed; the message says it changed */ }
+            }
+            if (!current()) return;
+            if (unitNow !== null) {
                 let fresh = {};
                 try { fresh = await fetchFreeAllowance(api); } catch { /* paid estimate */ }
                 if (!current()) return;
-                const quotedUnit = Number(err.body.expected_credits);
-                retry.current = { ...run, unit: quotedUnit, quote: pending.current.snapshot(run.request, run.count, quotedUnit, freeLeftFor(fresh, model.id)) };
+                retry.current = { ...run, unit: unitNow, quote: pending.current.snapshot(run.request, run.count, unitNow, freeLeftFor(fresh, model.id)) };
             } else retry.current = { ...run, quote: undefined };
             setError(generationMessage(err));
             if (run.count > 1) setNote(t(unknownGenerationOutcome(err) ? 'opt.startedUnknown' : 'opt.started', { started: String(started), count: String(run.count), next: String(started + 1) }));

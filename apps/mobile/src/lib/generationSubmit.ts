@@ -23,6 +23,18 @@ export const unknownGenerationOutcome = (err: unknown) => !(err instanceof ApiEr
     || (err.code === 'unknown' && err.status >= 500);
 export const REFUNDED_REFUSALS = new Set(['provider_moderation', 'provider_input_rejected', 'provider_submit_failed']);
 export const NO_JOB_REFUSALS = new Set(['price_changed', 'insufficient_balance', 'insufficient_credits']);
+// Both answers mean the shown price is stale: `price_changed` (a charge ceiling was sent) and
+// `credit_confirmation_mismatch` (the ceiling is off, so the confirmed figure was checked instead).
+export const PRICE_REFUSALS = new Set(['price_changed', 'credit_confirmation_mismatch']);
+export const isPriceRefusal = (err: unknown): err is ApiError => err instanceof ApiError && PRICE_REFUSALS.has(err.code);
+/** The per-item price the server quoted in a refused price, or null when it named none. Never computed here. */
+export function quotedUnit(err: unknown): number | null {
+    if (!isPriceRefusal(err)) return null;
+    const value = err.body.expected_credits;
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+/** The request that goes out for a retry: it confirms the figure the person is now shown, never the first one. */
+export const withConfirmedUnit = (request: SubmitRequest, unit: number): SubmitRequest => ({ ...request, confirmedCredits: unit });
 export type ChargeSnapshot = { ceilings: (number | null)[]; total: number; payable: number };
 export function createGenerationSubmit() {
     let pending: { signature: string; keys: string[]; accepted: (string | null)[]; unknown: Set<number> } | null = null;

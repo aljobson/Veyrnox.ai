@@ -285,7 +285,8 @@ test('stale free allowance refreshes before price confirmation and the paid quot
     await press(confirm);
     expect(mockCreate).toHaveBeenCalledTimes(2);
     expect(mockCreate.mock.calls[1][0]).toMatchObject({ maxCharge: 9, idempotencyKey: mockCreate.mock.calls[0][0].idempotencyKey });
-    expect(mockCreate.mock.calls[1][0].confirmedCredits).toBe(2);
+    // The retry confirms the quoted figure the person was shown, not the catalog one it replaced.
+    expect(mockCreate.mock.calls[1][0].confirmedCredits).toBe(9);
 });
 
 test('partial price rejection allocates a refreshed free slot to the outstanding item and never resubmits the prefix', async () => {
