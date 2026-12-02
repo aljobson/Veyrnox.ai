@@ -9333,5 +9333,6 @@ export default {
   "musicLicensed.beatTemplates": "Шаблоны битов",
   "musicLicensed.keptNotice": "Ваш текст сохранён. Заменить его шаблоном?",
   "musicLicensed.keptNoticeLyrics": "Ваш текст песни и стили сохранены. Переключитесь на «Описание», чтобы использовать шаблон.",
-  "musicLicensed.replace": "Заменить шаблоном"
+  "musicLicensed.replace": "Заменить шаблоном",
+  "music.progressUnknown": "{position} с"
 } as const;

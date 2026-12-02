@@ -13,5 +13,5 @@ test('Home groups, celebrates no shot, opens the video and shows no price of its
 test('the entries to make one are there only while the feature is on', () => {
     expect(read('app/(app)/music/index.tsx')).toMatch(/const videosOn = useVideosState\(\) === 'on'/);
     expect(read('app/(app)/music/[id].tsx')).toContain('useVideosState();');
-    expect(read('components/music/MusicSongActions.tsx')).toMatch(/videosOn \? <Button/);
+    expect(read('components/music/MusicSongActions.tsx')).toMatch(/if \(videosOn\) actions\.push/);
 });

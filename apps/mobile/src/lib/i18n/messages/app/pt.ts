@@ -9216,5 +9216,6 @@ export default {
   "musicLicensed.beatTemplates": "Modelos de beats",
   "musicLicensed.keptNotice": "Seu texto de música foi mantido. Substituir pelo modelo?",
   "musicLicensed.keptNoticeLyrics": "Sua letra e estilos foram mantidos. Mude para Descrever para usar o modelo.",
-  "musicLicensed.replace": "Substituir pelo modelo"
+  "musicLicensed.replace": "Substituir pelo modelo",
+  "music.progressUnknown": "{position} segundos"
 } as const;

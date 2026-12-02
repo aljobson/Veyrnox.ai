@@ -27,7 +27,8 @@ export function MusicPlayer({ input, onDuration, autoPlay = false, name }: { inp
         <Text variant="callout">{message}</Text>
         {state.state === 'loading' ? <VeyLoader label={message} showLabel /> : null}
         {state.retryAt ? <Text variant="footnote">{t('music.cooldown')}</Text> : null}
-        <Text variant="footnote" tone="secondary">{t('music.progress', { position: Math.floor(Math.max(0, state.position - input.start)), duration: Math.floor(Math.max(0, (input.end ?? state.duration) - input.start)) })}</Text>
+        {(() => { const position = Math.floor(Math.max(0, state.position - input.start)), duration = Math.floor(Math.max(0, (input.end ?? state.duration) - input.start));
+            return <Text variant="footnote" tone="secondary">{duration > 0 ? t('music.progress', { position, duration }) : t('music.progressUnknown', { position })}</Text>; })()}
         <Button icon={state.state === 'playing' ? 'pauseCircle' : state.state === 'error' || state.state === 'held' ? undefined : 'play'} label={t(state.state === 'playing' ? 'music.pause' : state.state === 'error' || state.state === 'held' ? 'music.retry' : 'music.play')} accessibilityLabel={named(toggle)}
             disabled={state.state === 'loading'} onPress={() => state.state === 'playing' ? player.pause() : void player.play(input)} />
         <View style={s.controls}>

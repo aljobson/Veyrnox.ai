@@ -18,6 +18,7 @@ import { plural, t } from '../src/lib/i18n';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('../src/components/ui', () => ({ Button: 'Button' }));
+jest.mock('../src/components/ui/Icon', () => ({ Icon: 'Icon' }));
 
 const model = (id: string, name: string, credits: number, modality = 'text-to-audio'): CatalogModel =>
     ({ id, name, modality, credits, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } }) as unknown as CatalogModel;
@@ -131,9 +132,10 @@ const source = (path: string) => readFileSync(resolve(__dirname, '..', path), 'u
 
 test('Audio exposes the native Music Editor as a first-class studio', () => {
     const audio = source('src/app/(app)/audio.tsx');
-    expect(audio).toContain("const studios: readonly AudioRowId[] = musicAvailable ? ['yourMusic', 'musicEditor', 'beatTemplates', 'licensed', ...AUDIO_STUDIOS]");
+    expect(audio).toContain("const studios: readonly AudioRowId[] = musicAvailable ? ['yourMusic', 'musicEditor', 'beatTemplates', 'licensed', 'instruments', ...AUDIO_STUDIOS]");
     expect(audio).toContain("pathname: '/beats', params: { templates: '1' }");
     expect(audio).toContain("router.push('/music/licensed' as never)");
+    expect(audio).toContain("router.push('/instruments' as never)");
     expect(audio).toContain("ids: AUDIO_HUB_PERFORMANCES");
     expect(audio).toContain(".filter((group) => group.ids.length > 0)");
     expect(audio).toContain("const musicEditor = mobileFeature('beats')");
@@ -235,7 +237,9 @@ test('song-action buttons pin the eight semantic icons without changing their la
         await act(async () => root.render(createElement(MusicSongActions, {
             song: { id: 'song', lifecycle_status: 'active', actions } as unknown as MusicSongDetail,
         })));
-        const buttons = root.container.queryAll(node => typeof node.props.label === 'string');
+        const labels = root.container.queryAll(node => node.props.accessibilityRole === 'button').map(node => node.props.accessibilityLabel);
+        const icons = root.container.queryAll(node => node.type === 'Icon').map(node => node.props.name);
+        const buttons = labels.map((label, index) => ({ props: { label, icon: icons[index] } }));
         expect(buttons.map(button => [button.props.label, button.props.icon])).toEqual([
             ['musicExport.title', 'arrowDown'], ['musicSectionActions.add_section.title', 'plus'], ['musicSectionActions.replace_section.title', 'swap'],
             ['musicActions.stems.title', 'faders'], ['musicActions.crop.title', 'scissors'],
