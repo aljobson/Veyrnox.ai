@@ -514,14 +514,14 @@ The owner approved opening phone and web export to all signed-in users. In `wran
 
 - Why: on the iOS simulator (build 59) the phone sent a real export request and the server answered "Export isn't available yet." because the signed-in account was not on the preview allowlist. The three secrets (`EDITOR_RENDER_RUNNER_BASE`, `EDITOR_RENDER_SIGNING_SECRET`, `EDITOR_SERVER_RENDER_PREVIEW_USER_IDS`) exist on the live Worker and the Fly runner `veyrnox-concat-render` was running with a passing check.
 - Price is unchanged: the flat catalog rate (3 credits, migration 0530), one `ledger_debit`, refund on runner failure, cancel or timeout.
-- Rollback: set `serverRender` back to `"preview"` (allowlist only) or `"false"` (off) and deploy; existing jobs stay readable and cancellable.
+- Rollback: set `serverRender` back to `"preview"` (allowlist only) or `"false"` (off) and deploy. Existing jobs stay readable and cancellable only with `"preview"`: with `"false"` the editor hides `ServerRenderPanel`, which owns status polling and cancel, so a job still in `SUBMITTED` is recovered and refunded by the sweep but cannot be seen or cancelled in the editor (amendment of 2 Dec 2026).
 - Check after deploy: one real export from the phone and one from the web; confirm the file lands in Library, a failed export refunds, and `reconcile_balances()` returns zero rows.
 
 ## Amendment (2026-12-02): admission off in production, Fly cost
 
 The Fly app `veyrnox-concat-render` runs one performance-4x machine around the clock (auto-stop is off by design), about $137 of the $166.12 November Fly bill. The owner asked to stop paying for it. Production `serverRender` is now `"false"`; `serverRenderRecovery` stays `"true"` until outstanding jobs settle and cleanup is queued (see rollback above). Phone export used this path (amendment of 16 Nov), so it answers "Export isn't available yet." while admission is off.
 
-- Order: merge and deploy this change, confirm no job is in `SUBMITTED`, then remove the machine with `fly scale count 0 -a veyrnox-concat-render` (this destroys it; bring it back with `fly deploy -c fly.concat-render.toml --ha=false`).
+- Order: merge and deploy this change, confirm no job is in `SUBMITTED` (users cannot see or cancel one once the panel is hidden, so wait for the recovery sweep to settle it), then remove the machine with `fly scale count 0 -a veyrnox-concat-render` (this destroys it; bring it back with `fly deploy -c fly.concat-render.toml --ha=false`).
 - Do not remove the machine while admission is on: on 2 Dec 2026 it was removed first by mistake and exports failed until it was redeployed.
 
 ## Amendment (2026-11-22): the flat export price is 10 credits, not 3
