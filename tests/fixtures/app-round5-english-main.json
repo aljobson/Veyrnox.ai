@@ -62,7 +62,7 @@
   {
     "area": "catalog",
     "name": "CatalogPanel",
-    "text": "EffectsPreview-safe looks and local body tools.Video effectsBody effectsEffect intensityAllBasicLightRetroGlitchStyleBasicNoneRemove the clip effect.BasicVignetteDarken the frame edges.BasicPixelateCreate a blocky low-resolution look.BasicFilm grainAdd animated fine grain.LightSoft glowBloom highlights over the source.LightLight leakSweep a warm light flare across the frame.LightExposure pulsePulse the exposure with the clip time.LightStrobeFlash the picture at a bounded rate.RetroOld filmWarm the picture with grain, flicker and scratches.RetroScanlinesAdd animated display scanlines.RetroMonochromeBlend the picture toward black and white.RetroSepiaBlend in a warm archival tone.GlitchChromatic shiftOffset red and cyan image channels.GlitchNegativeInvert the source colours.GlitchMirror splitReflect half the frame.GlitchMotion tilesRepeat the picture in a moving tile grid.StyleDuotoneMap the picture into teal and violet light.StylePosterizeReduce the picture to bold colour bands."
+    "text": "EffectsPreview-safe looks and local body tools.Video effectsBody effectsSelect a video clip on the timeline first, then choose an effect.Effect intensityAllBasicLightRetroGlitchStyleBasicNoneRemove the clip effect.BasicVignetteDarken the frame edges.BasicPixelateCreate a blocky low-resolution look.BasicFilm grainAdd animated fine grain.LightSoft glowBloom highlights over the source.LightLight leakSweep a warm light flare across the frame.LightExposure pulsePulse the exposure with the clip time.LightStrobeFlash the picture at a bounded rate.RetroOld filmWarm the picture with grain, flicker and scratches.RetroScanlinesAdd animated display scanlines.RetroMonochromeBlend the picture toward black and white.RetroSepiaBlend in a warm archival tone.GlitchChromatic shiftOffset red and cyan image channels.GlitchNegativeInvert the source colours.GlitchMirror splitReflect half the frame.GlitchMotion tilesRepeat the picture in a moving tile grid.StyleDuotoneMap the picture into teal and violet light.StylePosterizeReduce the picture to bold colour bands."
   },
   {
     "area": "catalog",
@@ -72,7 +72,7 @@
   {
     "area": "catalog",
     "name": "CatalogPanel",
-    "text": "EffectsPreview-safe looks and local body tools.Video effectsBody effectsEffect intensityAllBasicLightRetroGlitchStyleNo presets match “unlikely user query”."
+    "text": "EffectsPreview-safe looks and local body tools.Video effectsBody effectsSelect a video clip on the timeline first, then choose an effect.Effect intensityAllBasicLightRetroGlitchStyleNo presets match “unlikely user query”."
   },
   {
     "area": "catalog",

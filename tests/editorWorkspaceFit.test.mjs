@@ -29,7 +29,7 @@ test('an open Library replaces the media bin controls instead of being appended 
 
 test('the shared tool panel scrolls back to the top when the tool changes', () => {
     const source = readEditorSource('app/veyrnox/_components/editor/MultitrackWorkspace.js');
-    assert.match(source, /toolScroll\.current\)\s*toolScroll\.current\.scrollTop\s*=\s*0;?\s*\},\s*\[panel\]\)/);
+    assert.match(source, /box\.scrollTop=0;[\s\S]{0,260}\},\[panel\]\)/);
     assert.match(source, /<div ref=\{toolScroll\}[^>]*overflow-y-auto/);
 });
 
