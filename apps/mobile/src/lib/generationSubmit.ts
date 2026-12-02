@@ -149,7 +149,8 @@ export function generationMessage(err: unknown): string {
             return (createErrorMessage(err.code) ?? t('form.err.rate'))
                 + (err.retryAfterSeconds === undefined ? '' : t('app.create.retryIn', { seconds: err.retryAfterSeconds }));
         case 'credit_confirmation_mismatch':
-            return err.body.expected_credits === undefined ? t('form.err.priceChangedUnknown') : plural('form.err.priceChanged', Number(err.body.expected_credits));
+            // The new figure is in the receipt; the message does not repeat it.
+            return t('form.err.priceChangedUnknown');
         case 'network':
             return t('form.err.network');
         case 'source_not_found':
