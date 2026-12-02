@@ -15,4 +15,7 @@ export default {
     'musicLicensed.entryBody': '87 licensed tracks to preview and use as a starting direction.',
     'musicLicensed.beatTemplatesBody': 'Start a beat from Hip-hop, Lo-fi, House or a blank drum pattern.',
     'musicLicensed.beatTemplates': 'Beat templates',
+    'musicLicensed.keptNotice': 'Your music text was kept. Replace it with the template?',
+    'musicLicensed.keptNoticeLyrics': 'Your lyrics and styles were kept. Switch to Describe to use the template.',
+    'musicLicensed.replace': 'Replace with template',
 } as const;

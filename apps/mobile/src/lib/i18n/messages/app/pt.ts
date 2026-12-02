@@ -9213,5 +9213,8 @@ export default {
   "musicLicensed.entry": "Biblioteca de música licenciada",
   "musicLicensed.entryBody": "87 faixas licenciadas para ouvir e usar como direção inicial.",
   "musicLicensed.beatTemplatesBody": "Comece um beat com hip-hop, lo-fi, house ou um padrão de bateria vazio.",
-  "musicLicensed.beatTemplates": "Modelos de beats"
+  "musicLicensed.beatTemplates": "Modelos de beats",
+  "musicLicensed.keptNotice": "Seu texto de música foi mantido. Substituir pelo modelo?",
+  "musicLicensed.keptNoticeLyrics": "Sua letra e estilos foram mantidos. Mude para Descrever para usar o modelo.",
+  "musicLicensed.replace": "Substituir pelo modelo"
 } as const;

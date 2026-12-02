@@ -9330,5 +9330,8 @@ export default {
   "musicLicensed.entry": "Библиотека лицензированной музыки",
   "musicLicensed.entryBody": "87 лицензированных треков: слушайте и используйте как исходное направление.",
   "musicLicensed.beatTemplatesBody": "Начните бит с хип-хопа, lo-fi, хауса или пустого драм-паттерна.",
-  "musicLicensed.beatTemplates": "Шаблоны битов"
+  "musicLicensed.beatTemplates": "Шаблоны битов",
+  "musicLicensed.keptNotice": "Ваш текст сохранён. Заменить его шаблоном?",
+  "musicLicensed.keptNoticeLyrics": "Ваш текст песни и стили сохранены. Переключитесь на «Описание», чтобы использовать шаблон.",
+  "musicLicensed.replace": "Заменить шаблоном"
 } as const;

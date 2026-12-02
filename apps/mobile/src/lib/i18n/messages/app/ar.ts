@@ -9566,5 +9566,8 @@ export default {
   "musicLicensed.entry": "مكتبة الموسيقى المرخّصة",
   "musicLicensed.entryBody": "87 مقطعًا مرخّصًا للاستماع واستخدامها كاتجاه ابتدائي.",
   "musicLicensed.beatTemplatesBody": "ابدأ إيقاعًا من الهيب هوب أو اللو-فاي أو الهاوس أو نمط طبول فارغ.",
-  "musicLicensed.beatTemplates": "قوالب الإيقاعات"
+  "musicLicensed.beatTemplates": "قوالب الإيقاعات",
+  "musicLicensed.keptNotice": "تم الاحتفاظ بنص موسيقاك. هل تريد استبداله بالقالب؟",
+  "musicLicensed.keptNoticeLyrics": "تم الاحتفاظ بكلماتك وأنماطك. انتقل إلى الوصف لاستخدام القالب.",
+  "musicLicensed.replace": "استبدل بالقالب"
 } as const;

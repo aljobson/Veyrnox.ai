@@ -8977,5 +8977,8 @@ export default {
   "musicLicensed.entry": "授权音乐库",
   "musicLicensed.entryBody": "87 首授权曲目，可试听并作为起点。",
   "musicLicensed.beatTemplatesBody": "从嘻哈、Lo-fi、浩室或空白鼓点模式开始制作节拍。",
-  "musicLicensed.beatTemplates": "节拍模板"
+  "musicLicensed.beatTemplates": "节拍模板",
+  "musicLicensed.keptNotice": "已保留你的音乐文本。要用模板替换吗？",
+  "musicLicensed.keptNoticeLyrics": "已保留你的歌词和风格。切换到“描述”即可使用模板。",
+  "musicLicensed.replace": "用模板替换"
 } as const;

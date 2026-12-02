@@ -8977,5 +8977,8 @@ export default {
   "musicLicensed.entry": "라이선스 음악 라이브러리",
   "musicLicensed.entryBody": "듣고 출발점으로 쓸 수 있는 라이선스 트랙 87곡.",
   "musicLicensed.beatTemplatesBody": "힙합, 로파이, 하우스 또는 빈 드럼 패턴으로 비트를 시작하세요.",
-  "musicLicensed.beatTemplates": "비트 템플릿"
+  "musicLicensed.beatTemplates": "비트 템플릿",
+  "musicLicensed.keptNotice": "입력한 음악 텍스트를 유지했습니다. 템플릿으로 바꿀까요?",
+  "musicLicensed.keptNoticeLyrics": "가사와 스타일을 유지했습니다. 템플릿을 쓰려면 설명으로 전환하세요.",
+  "musicLicensed.replace": "템플릿으로 바꾸기"
 } as const;

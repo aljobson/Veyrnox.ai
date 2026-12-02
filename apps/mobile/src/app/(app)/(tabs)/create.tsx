@@ -95,17 +95,31 @@ export default function Create() {
     }, [api, router, starters]);
     const skipFirstGoal = useCallback(() => { setAsked('done'); void writeFirstGoal('skipped'); void pushFirstGoal(api, 'skipped'); }, [api]);
 
+    // Audio, the licensed library and Instruments are local workflows: they stay reachable when the visual catalog is loading or failed.
+    const audioSection = (<>
+                    <SectionLabel style={styles.sectionTop}>{t('menu.audio')}</SectionLabel>
+                    <View style={styles.entries}>
+                        <EntryTile hue="pink" icon="headphones" label={t('menu.audio')} accessibilityLabel={`${t('menu.audio')}. ${t('audioHub.home.body')}`} onPress={() => router.push('/audio')} />
+                        <EntryTile hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
+                        <EntryTile hue="orange" icon="pianoKeys" label={t('instruments.title')} accessibilityLabel={`${t('instruments.title')}. ${t('instruments.homeBody')}`} onPress={() => router.push('/instruments')} />
+                    </View>
+    </>);
+
     return (
         <View style={styles.screen}>
             <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
             <Stack.Screen options={{ title: t('label.Create') }} />
             {failed ? (
-                <View style={styles.body}>
+                <ScrollView contentContainerStyle={styles.list}>
                     <Text variant="body" tone="danger" style={styles.error}>{t('create.loadError')}</Text>
                     <Button label={t('recovery.retry')} onPress={loadCatalog} />
-                </View>
+                    {audioSection}
+                </ScrollView>
             ) : publicModels === null ? (
-                <LoadingSkeleton variant="tiles" />
+                <ScrollView contentContainerStyle={styles.list}>
+                    {audioSection}
+                    <LoadingSkeleton variant="tiles" />
+                </ScrollView>
             ) : (
                 <ScrollView contentContainerStyle={styles.list}>
                     <View style={styles.intro}>
@@ -126,12 +140,7 @@ export default function Create() {
                     </View>
                     </>) : null}
 
-                    <SectionLabel style={styles.sectionTop}>{t('menu.audio')}</SectionLabel>
-                    <View style={styles.entries}>
-                        <EntryTile hue="pink" icon="headphones" label={t('menu.audio')} accessibilityLabel={`${t('menu.audio')}. ${t('audioHub.home.body')}`} onPress={() => router.push('/audio')} />
-                        <EntryTile hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
-                        <EntryTile hue="orange" icon="pianoKeys" label={t('instruments.title')} accessibilityLabel={`${t('instruments.title')}. ${t('instruments.homeBody')}`} onPress={() => router.push('/instruments')} />
-                    </View>
+                    {audioSection}
 
                     <SectionLabel style={styles.sectionTop}>{t('create.startFrom')}</SectionLabel>
                     <View style={styles.entries}>

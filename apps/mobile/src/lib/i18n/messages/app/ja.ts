@@ -8977,5 +8977,8 @@ export default {
   "musicLicensed.entry": "ライセンス音楽ライブラリ",
   "musicLicensed.entryBody": "聴いて出発点に使える、ライセンス済みの 87 トラック。",
   "musicLicensed.beatTemplatesBody": "ヒップホップ、ローファイ、ハウス、または空のドラムパターンからビートを始めます。",
-  "musicLicensed.beatTemplates": "ビートテンプレート"
+  "musicLicensed.beatTemplates": "ビートテンプレート",
+  "musicLicensed.keptNotice": "入力済みの音楽テキストを残しました。テンプレートで置き換えますか？",
+  "musicLicensed.keptNoticeLyrics": "歌詞とスタイルを残しました。テンプレートを使うには「説明」に切り替えてください。",
+  "musicLicensed.replace": "テンプレートで置き換える"
 } as const;

@@ -9095,5 +9095,8 @@ export default {
   "musicLicensed.entry": "लाइसेंस प्राप्त संगीत लाइब्रेरी",
   "musicLicensed.entryBody": "सुनने और शुरुआती दिशा के रूप में उपयोग करने के लिए 87 लाइसेंस प्राप्त ट्रैक।",
   "musicLicensed.beatTemplatesBody": "हिप-हॉप, लो-फ़ाई, हाउस या खाली ड्रम पैटर्न से बीट शुरू करें।",
-  "musicLicensed.beatTemplates": "बीट टेम्पलेट"
+  "musicLicensed.beatTemplates": "बीट टेम्पलेट",
+  "musicLicensed.keptNotice": "आपका संगीत टेक्स्ट रखा गया है। इसे टेम्पलेट से बदलें?",
+  "musicLicensed.keptNoticeLyrics": "आपके बोल और शैलियाँ रखी गई हैं। टेम्पलेट इस्तेमाल करने के लिए वर्णन पर जाएँ।",
+  "musicLicensed.replace": "टेम्पलेट से बदलें"
 } as const;

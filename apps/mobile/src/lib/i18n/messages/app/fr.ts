@@ -9215,5 +9215,8 @@ export default {
   "musicLicensed.entry": "Bibliothèque de musique sous licence",
   "musicLicensed.entryBody": "87 morceaux sous licence à écouter et à utiliser comme direction de départ.",
   "musicLicensed.beatTemplatesBody": "Démarrez un beat avec hip-hop, lo-fi, house ou un pattern de batterie vide.",
-  "musicLicensed.beatTemplates": "Modèles de beats"
+  "musicLicensed.beatTemplates": "Modèles de beats",
+  "musicLicensed.keptNotice": "Votre texte musical a été conservé. Le remplacer par le modèle ?",
+  "musicLicensed.keptNoticeLyrics": "Vos paroles et styles ont été conservés. Passez à Décrire pour utiliser le modèle.",
+  "musicLicensed.replace": "Remplacer par le modèle"
 } as const;
