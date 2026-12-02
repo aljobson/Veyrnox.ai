@@ -234,3 +234,39 @@ test('two tabs: with the switch off nothing waits and no notice appears', async 
   assert.equal(s.render().restoring, false);
   assert.equal(s.render().status, '');
 });
+
+test('two tabs: matching words but an attached source in the tab still asks, so the source is never dropped', async t => {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  s.remote({ kind: 'unavailable' });
+  s.draft({ ...accountDraft, sources: { image: { needsUpload: true, label: 'mine.png' } } }); s.render(); t.mock.timers.tick(1600); await flush();
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft(accountDraft) });
+  s.freshDocument(); s.render(); await flush();
+  assert.deepEqual(applies(s), []);
+  assert.ok(s.render().choice);
+});
+
+test('two tabs: a retry asks about the live form, not the older stored snapshot', async t => {
+  const s = await typedWhileWaiting(t);
+  s.draft({ ...s.currentDraft(), prompt: 'Typed after the snapshot' }); // live edit not yet saved to the tab
+  const view = s.render();
+  view.retry(); s.render(); await flush();
+  assert.equal(s.render().choice.tab.prompt, 'Typed after the snapshot');
+});
+
+test('two tabs: release needs the strict account read; a lenient ok/empty is not enough', async t => {
+  const calls = [];
+  const s = newTab(t, { options: { librarySync: {
+    fetchLibrarySync: async () => ({ kind: 'ok', draft: null }),
+    fetchLibrarySyncForHandover: async () => { calls.push('strict'); return { kind: 'unavailable' }; },
+    pushDraft: async value => { calls.push(['PUT', value.prompt]); return true; }, clearRemoteDraft: async () => {} } } });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  s.draft({ ...s.currentDraft(), prompt: 'Typed too soon' }); s.render();
+  t.mock.timers.tick(1000); await flush(); s.render(); t.mock.timers.tick(3000); await flush();
+  assert.ok(calls.includes('strict'));
+  assert.equal(calls.some(c => Array.isArray(c)), false);
+  assert.equal(recovery.readDraftAccountHold(s.tab, 'alice').waitsForAccount, true);
+});

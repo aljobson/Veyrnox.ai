@@ -31,8 +31,8 @@ const sameSharedDraft = (a, b) => {
 const hasChoices = value => hasCreateDraft(value) || (!!value
   && !!(value.seed || value.negative?.trim() || value.voice || value.cinemaOn || value.characterOn || value.count > 1));
 // Words or sources the person put in this tab, not the untouched form the wait started from.
-const ownWords = (value, hold) => hasCreateDraft(value) && (value.prompt !== hold.prompt || value.needsUpload === true
-  || Object.values(value.sources || {}).some(slot => sourceList(slot).length > 0));
+const hasOwnSources = value => value.needsUpload === true || Object.values(value.sources || {}).some(slot => sourceList(slot).length > 0);
+const ownWords = (value, hold) => hasCreateDraft(value) && (value.prompt !== hold.prompt || hasOwnSources(value));
 export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
@@ -128,7 +128,10 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       // Keep the raw copies for conflicts; only a non-stale held tab draft bypasses the ordinary link filter.
       const waitedAccountDraft = tabHold?.waitsForAccount && remote.kind === 'ok' ? fromSharedDraft(remote.draft) : null;
       // Words typed into this tab while it waited are the person's: an arriving account copy that differs asks first.
-      const waitedConflict = !!waitedAccountDraft && !handover && !staleTabDraft && ownWords(tabDraft, tabHold) && !sameSharedDraft(tabDraft, waitedAccountDraft);
+      // On a retry in the same document the live form is the person's, not the possibly older stored snapshot.
+      const ownTab = restoringRetry && tabDraft ? { ...tabDraft, ...latest.current.draft } : tabDraft;
+      const waitedConflict = !!waitedAccountDraft && !handover && !staleTabDraft && ownWords(ownTab, tabHold)
+        && (!sameSharedDraft(ownTab, waitedAccountDraft) || hasOwnSources(ownTab));
       let waitedAnswer = null;
       const ordinaryDraft = () => {
         let value = incoming.current || ((!heldTabDraft || staleTabDraft) && !keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
@@ -142,7 +145,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
           let answered = false;
           const finish = value => { if (!answered) { answered = true; resolve(value); } };
           cancelChoice = () => finish(null);
-          setChoice({ actor, tab: tabDraft, account: waitedAccountDraft, handover: null,
+          setChoice({ actor, tab: ownTab, account: waitedAccountDraft, handover: null,
             keep: () => finish('kept'), useNew: () => finish('replaced') });
         });
         if (inactive() || !waitedAnswer) return;
@@ -236,8 +239,8 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       try { keptHold.current = readDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
       if (waitedAnswer === 'kept') {
         // Keep is the ordinary Keep: the account copy stays as it is until this tab's words change.
-        keptHold.current = { owner: actor, prompt: tabDraft.prompt };
-        try { writeDraftAccountHold(sessionStorage, actor, tabDraft.prompt); } catch { /* Storage disabled. */ }
+        keptHold.current = { owner: actor, prompt: ownTab.prompt };
+        try { writeDraftAccountHold(sessionStorage, actor, ownTab.prompt); } catch { /* Storage disabled. */ }
       } else if (saved && waitedAccountDraft && keptHold.current?.waitsForAccount) {
         keptHold.current = null;
         try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
@@ -259,7 +262,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         return;
       }
       const { restored: reopened, failed } = sources;
-      const recovered = restoringRetry && !lostHandover && !handover && !waitedAnswer ? { ...saved, ...latest.current.draft } : saved;
+      const recovered = restoringRetry && !lostHandover && !handover && waitedAnswer !== 'replaced' ? { ...saved, ...latest.current.draft } : saved;
       latest.current.apply(recovered, reopened);
       follower.current.restored(toSharedDraft(recovered));
       if (handover) {
@@ -314,7 +317,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     if (!hold?.waitsForAccount || draft.prompt === hold.prompt || askedFor.current === `${actor}:${draft.prompt}`) return undefined;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const read = await fetchLibrarySync();
+      const read = await fetchLibrarySyncForHandover(); // the strict reader: only a well-formed empty account counts as empty
       if (cancelled || actorSnapshot() !== actor || keptHold.current !== hold) return;
       if (read.kind !== 'ok' || read.draftUnreadable) return;
       if (fromSharedDraft(read.draft)) { askedFor.current = `${actor}:${draft.prompt}`; setRetry(value => value + 1); return; }
