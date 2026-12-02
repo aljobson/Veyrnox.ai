@@ -440,4 +440,6 @@ test('the runner image copies every lib file its signing imports reach (a missin
         for (const m of read(file).matchAll(/from '\.\/([^']+)'/g)) queue.push(`lib/${m[1]}`);
     }
     for (const file of needed) assert.ok(copied.has(file), `Dockerfile must COPY ${file}`);
+    const ignore = read('services/concat-render/Dockerfile.dockerignore');
+    for (const file of needed) assert.ok(ignore.includes(`!${file}`), `Dockerfile.dockerignore must allow ${file}`);
 });
