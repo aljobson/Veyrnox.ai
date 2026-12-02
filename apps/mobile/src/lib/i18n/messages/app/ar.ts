@@ -6649,6 +6649,8 @@ export default {
   "publishHome.postsFailed": "تعذّر تحميل منشوراتك، لذا قد تكون الأعداد أدناه قديمة.",
   "credits.hardPaywall.title": "اشترك لتبدأ الإبداع",
   "credits.hardPaywall.bodyFree": "رصيدك المجاني ({count} نقطة) في انتظارك. اختر خطة لفتحه وابدأ الإبداع.",
+  "credits.hardPaywall.firstRun.saved": "تم حفظ أول وصف كتبته. سيكون بانتظارك في «إنشاء» بمجرد اختيارك خطة.",
+  "credits.hardPaywall.firstRun.savedPrice": "تم حفظ أول وصف كتبته. يبدأ أول توليد باستخدام {model} من {credits} نقطة، وتعرض كل خطة أدناه النقاط التي تتضمنها.",
   "credits.hardPaywall.body": "اختر خطة لفتح رصيدك المجاني وابدأ الإبداع.",
   "credits.hardPaywall.checking": "جارٍ التحقق من خطتك…",
   "credits.hardPaywall.unavailable": "الخطط غير متاحة حاليًا. تحقق من اتصالك وأعد المحاولة، أو استعد عملية شراء سابقة.",

@@ -183,6 +183,9 @@ let arrival: { readonly userId: string; readonly modelId: string; readonly opene
 
 export const signupArrival = (userId: string): { modelId: string } | null =>
     arrival && arrival.userId === userId && !arrival.opened ? { modelId: arrival.modelId } : null;
+// The model of the words this account's sign-up kept, for as long as this launch holds them. Unlike signupArrival it
+// stays after Create has opened, so the paywall can say the words are saved. Never the words themselves.
+export const signupKeptModel = (userId: string): string | null => (arrival?.userId === userId ? arrival.modelId : null);
 export const signupArrived = (userId: string): boolean => arrival?.userId === userId;
 export function setSignupArrival(userId: string, modelId: string): void {
     if (arrival?.userId !== userId || arrival.modelId !== modelId) arrival = { userId, modelId, opened: false };

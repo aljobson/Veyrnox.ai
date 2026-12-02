@@ -13,6 +13,7 @@ import { Main } from './Main';
 import { CreditSubscriptions } from './CreditSubscriptions';
 import { DeleteAccountPanel } from './DeleteAccountPanel';
 import { HardPaywallFlagProvider } from './HardPaywallFlag';
+import { HardPaywallFirstRunNote } from './HardPaywallFirstRunNote';
 
 // The stored identity outlives an expired access token and a cookie restore; gatewayFetch refreshes behind the check.
 const account = () => getStoredUserId() || '';
@@ -24,20 +25,20 @@ const link = 'underline';
 
 // ADR-0314: with the flag on, a signed-in account with no paid plan sees the paywall and nothing else in the app.
 // UI-level only; the server enforces nothing on this flag.
-export function HardPaywallGate({ enabled, children }) {
+export function HardPaywallGate({ enabled, firstRun = false, children }) {
   return <HardPaywallFlagProvider enabled={enabled}>
-    {enabled ? <Gate>{children}</Gate> : children}
+    {enabled ? <Gate firstRun={firstRun}>{children}</Gate> : children}
   </HardPaywallFlagProvider>;
 }
 
-function Gate({ children }) {
+function Gate({ firstRun, children }) {
   const hydrated = useSyncExternalStore(subscribeReady, ready, notReady);
   const id = useSyncExternalStore(onSessionChange, account, noAccount);
   const pathname = usePathname();
   if (!hydrated) return <Checking />;
   if (!id || isHardPaywallExempt(pathname)) return children;
   // Keyed by account so a different sign-in never inherits the last account's plan.
-  return <Plans key={id} account={id}>{children}</Plans>;
+  return <Plans key={id} account={id} firstRun={firstRun}>{children}</Plans>;
 }
 
 const FRESH = { generation: undefined, publish: undefined, failed: false, balance: undefined };
@@ -48,7 +49,7 @@ const carry = { id: '', balance: undefined, spent: false };
 // Read during render, without changing anything: the first mount after a spend is the result flow and is not judged.
 const startingReads = (id) => (carry.id === id && carry.spent && hasSpendableBalance(carry.balance) ? { ...FRESH, balance: carry.balance } : FRESH);
 
-function Plans({ account: id, children }) {
+function Plans({ account: id, firstRun, children }) {
   const [reads, setReads] = useState(() => startingReads(id));
   const stateRef = useRef(hardPaywallState({ enabled: true, signedIn: true, ...reads }));
   const live = useRef(true);
@@ -105,7 +106,7 @@ function Plans({ account: id, children }) {
   stateRef.current = state;
   if (state === 'open') return children;
   if (state === 'checking') return <Checking />;
-  return <Locked unknown={state === 'unknown'} onRetry={() => { setReads(FRESH); check(); }} />;
+  return <Locked unknown={state === 'unknown'} account={id} firstRun={firstRun} onRetry={() => { setReads(FRESH); check(); }} />;
 }
 
 function Checking() {
@@ -121,7 +122,7 @@ function CheckingText() {
   </Main>;
 }
 
-function Locked({ unknown, onRetry }) {
+function Locked({ unknown, account: id, firstRun, onRetry }) {
   const { t } = useI18n();
   useLockWhileMounted();
   const [leaving, setLeaving] = useState(false);
@@ -145,6 +146,7 @@ function Locked({ unknown, onRetry }) {
           <button type="button" className={link} onClick={onRetry}>{t('app.hardPaywall.retry')}</button>
         </p>}
       </div>}
+    {firstRun && !unknown && <div className="mx-auto max-w-[1200px] px-4 sm:px-8" hidden={hasIntroSteps(trialDays, step)}><HardPaywallFirstRunNote account={id} /></div>}
     {/* Kept mounted behind the introduction so checkout recovery and its retry survive Back and Continue. */}
     {!unknown && <div hidden={hasIntroSteps(trialDays, step)}><CreditSubscriptions /></div>}
     <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
