@@ -8980,5 +8980,6 @@ export default {
   "musicLicensed.beatTemplates": "ビートテンプレート",
   "musicLicensed.keptNotice": "入力済みの音楽テキストを残しました。テンプレートで置き換えますか？",
   "musicLicensed.keptNoticeLyrics": "歌詞とスタイルを残しました。テンプレートを使うには「説明」に切り替えてください。",
-  "musicLicensed.replace": "テンプレートで置き換える"
+  "musicLicensed.replace": "テンプレートで置き換える",
+  "music.progressUnknown": "{position} 秒"
 } as const;

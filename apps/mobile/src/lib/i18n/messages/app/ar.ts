@@ -9569,5 +9569,6 @@ export default {
   "musicLicensed.beatTemplates": "قوالب الإيقاعات",
   "musicLicensed.keptNotice": "تم الاحتفاظ بنص موسيقاك. هل تريد استبداله بالقالب؟",
   "musicLicensed.keptNoticeLyrics": "تم الاحتفاظ بكلماتك وأنماطك. انتقل إلى الوصف لاستخدام القالب.",
-  "musicLicensed.replace": "استبدل بالقالب"
+  "musicLicensed.replace": "استبدل بالقالب",
+  "music.progressUnknown": "{position} ثانية"
 } as const;
