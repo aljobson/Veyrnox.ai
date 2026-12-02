@@ -8,6 +8,7 @@ import * as handovers from '../lib/firstRunHandover.js';
 import { setup, flush, words, NOW } from './helpers/firstRunRecoveryHarness.mjs';
 
 const applies = s => s.events.filter(e => Array.isArray(e) && e[0] === 'apply');
+const writes = s => s.events.filter(e => e === 'DELETE' || (Array.isArray(e) && e[0] === 'PUT'));
 const fetches = s => s.events.filter(e => e === 'fetch').length;
 // The new tab: shared device storage already carries the other tab's "applied" marker, its own sessionStorage is empty.
 function newTab(t, { marker = true, options = {} } = {}) {
@@ -38,6 +39,9 @@ test('two tabs: when the account copy never arrives the new tab says where the w
   const view = s.render();
   assert.equal(view.restoring, false);
   assert.match(view.status, /other tab/i);
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true });
+  s.draft({ ...s.currentDraft(), prompt: 'Typed too soon' }); s.render(); t.mock.timers.tick(1600); await flush();
+  assert.deepEqual(writes(s), [], 'editing this tab cannot overwrite the account while the handover copy is still missing');
 });
 
 test('two tabs: a failed account poll keeps writes blocked and still says where the words are', async t => {
@@ -51,6 +55,19 @@ test('two tabs: a failed account poll keeps writes blocked and still says where 
   assert.equal(view.restoring, false);
   assert.equal(view.keepsDraft, true);
   assert.match(view.status, /other tab/i);
+  assert.deepEqual(recovery.readDraftAccountHold(s.tab, 'alice'), { owner: 'alice', prompt: s.currentDraft().prompt, waitsForAccount: true });
+});
+
+test('two tabs: a persisted wait accepts the account copy after reload and releases the hold', async t => {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  s.draft({ ...s.currentDraft(), prompt: 'Typed too soon' }); s.render(); t.mock.timers.tick(1600); await flush();
+  s.remote({ kind: 'ok', draft: recovery.toSharedDraft(accountDraft) });
+  s.freshDocument(); s.render(); await flush();
+  assert.deepEqual(applies(s).map(e => e[1]), [accountDraft.prompt]);
+  assert.equal(recovery.readDraftAccountHold(s.tab, 'alice'), null);
 });
 
 for (const kind of ['off', 'unavailable']) test(`two tabs: ${kind} account sync still shows the other-tab notice`, async t => {

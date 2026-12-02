@@ -87,11 +87,12 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
           else keptElsewhere = true;
         }
       }
-      let tabDraft = null, tabRevision = null, staleTabDraft = false, heldTabDraft = false;
+      let tabDraft = null, tabRevision = null, staleTabDraft = false, heldTabDraft = false, tabHold = null;
       if (!superseded) {
         try {
           tabDraft = readCreateDraft(sessionStorage, actor);
-          heldTabDraft = firstRun && !!tabDraft && !!readDraftAccountHold(sessionStorage, actor);
+          tabHold = firstRun && tabDraft ? readDraftAccountHold(sessionStorage, actor) : null;
+          heldTabDraft = !!tabHold;
           const savedAt = firstRun ? readCreateDraftAt(sessionStorage, actor) : null;
           tabRevision = firstRun ? readCreateDraftRevision(sessionStorage, actor) : null;
           const replacedAfterDraft = savedAt !== null && firstRunHandoverResolutionAfter(deviceStorage(), actor, savedAt) === 'replaced';
@@ -118,8 +119,10 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         remoteOk.current = remote.kind === 'ok';
       }
       // Keep the raw copies for conflicts; only a non-stale held tab draft bypasses the ordinary link filter.
+      const waitedAccountDraft = tabHold?.waitsForAccount && remote.kind === 'ok' ? fromSharedDraft(remote.draft) : null;
       const ordinaryDraft = () => {
         let value = incoming.current || ((!heldTabDraft || staleTabDraft) && !keptElsewhere && wanted && tabDraft?.modelId !== wanted) ? null : tabDraft;
+        if (waitedAccountDraft) value = waitedAccountDraft;
         if ((!value || staleTabDraft) && !incoming.current && !wanted && remote.kind === 'ok') value = fromSharedDraft(remote.draft) || value;
         return value;
       };
@@ -209,15 +212,20 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         if (inactive()) return;
       }
       try { keptHold.current = readDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+      if (saved && waitedAccountDraft && keptHold.current?.waitsForAccount) {
+        keptHold.current = null;
+        try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
+      }
       // A saved copy counts even when this form does not show it: an account copy that could not be read may be one.
       const restored = hasChoices(saved);
       const foundDraft = () => setFound({ restored, keepsDraft: restored || otherTab || !!unread || !!handover || !!keptHold.current || hasChoices(tabDraft) || !!remote.draftUnreadable
         || (remote.kind === 'ok' ? hasCreateDraft(fromSharedDraft(remote.draft)) : remote.kind === 'unavailable' && !remote.off && !incoming.current && actor !== 'signed-out') });
       const holdPrompt = saved ? saved.prompt : latest.current.draft.prompt;
       // Skipped restoration makes the untouched form the hold baseline, not an edit.
-      if (keptElsewhere || (keptHold.current && !saved)) {
-        keptHold.current = { owner: actor, prompt: holdPrompt };
-        try { writeDraftAccountHold(sessionStorage, actor, holdPrompt); } catch { /* Storage disabled. */ }
+      if (keptElsewhere || otherTab || (keptHold.current && !saved)) {
+        const waitsForAccount = otherTab || keptHold.current?.waitsForAccount === true;
+        keptHold.current = { owner: actor, prompt: holdPrompt, ...(waitsForAccount ? { waitsForAccount: true } : {}) };
+        try { writeDraftAccountHold(sessionStorage, actor, holdPrompt, { waitsForAccount }); } catch { /* Storage disabled. */ }
       }
       if (!saved) {
         if (supersededAccounts.has(actor)) supersededAccounts.set(actor, latest.current.draft.prompt);
@@ -254,7 +262,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   }, [actor, retry, incoming, firstRun]);
   useEffect(() => {
     if (!actor || loaded !== actor) return;
-    if (keptHold.current && draft.prompt !== keptHold.current.prompt) {
+    if (keptHold.current && !keptHold.current.waitsForAccount && draft.prompt !== keptHold.current.prompt) {
       keptHold.current = null;
       try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
     }
