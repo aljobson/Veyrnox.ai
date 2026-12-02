@@ -13,6 +13,7 @@ import { useI18n } from '../../../components/I18nProvider';
 
 const actorSnapshot = () => getStoredUserId() || 'signed-out';
 const REMOTE_SAVE_MS = 1500;
+const TOKEN_WAIT_MS = 8000; // the longest an ordinary restore waits for the session's access token
 const RELEASE_READ_MS = 800; // after the last keystroke, before the fresh account read that may release a wait
 // Replacement recovery keeps its existing stale-tab path; Keep holds live in tab storage instead.
 const supersededAccounts = new Map();
@@ -122,8 +123,11 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       const wanted = internalModelId(new URLSearchParams(location.search).get('model'));
       let remote = { kind: 'unavailable' };
       if (!incoming.current) {
-        if (handover) {
-          await getFreshAccessToken();
+        // A fresh tab holds only session metadata until the cookie refresh answers; reading before then finds nothing to ask.
+        // Without a handover the wait is bounded: a refresh that never answers must not hold the form back.
+        if (handover || actor !== 'signed-out') {
+          const token = getFreshAccessToken();
+          await (handover ? token : Promise.race([token, new Promise(resolve => setTimeout(resolve, TOKEN_WAIT_MS))]));
           if (inactive()) return;
         }
         remote = await (handover ? fetchLibrarySyncForHandover() : fetchLibrarySync());
