@@ -517,6 +517,13 @@ The owner approved opening phone and web export to all signed-in users. In `wran
 - Rollback: set `serverRender` back to `"preview"` (allowlist only) or `"false"` (off) and deploy; existing jobs stay readable and cancellable.
 - Check after deploy: one real export from the phone and one from the web; confirm the file lands in Library, a failed export refunds, and `reconcile_balances()` returns zero rows.
 
+## Amendment (2026-12-02): admission off in production, Fly cost
+
+The Fly app `veyrnox-concat-render` runs one performance-4x machine around the clock (auto-stop is off by design), about $137 of the $166.12 November Fly bill. The owner asked to stop paying for it. Production `serverRender` is now `"false"`; `serverRenderRecovery` stays `"true"` until outstanding jobs settle and cleanup is queued (see rollback above). Phone export used this path (amendment of 16 Nov), so it answers "Export isn't available yet." while admission is off.
+
+- Order: merge and deploy this change, confirm no job is in `SUBMITTED`, then remove the machine with `fly scale count 0 -a veyrnox-concat-render` (this destroys it; bring it back with `fly deploy -c fly.concat-render.toml --ha=false`).
+- Do not remove the machine while admission is on: on 2 Dec 2026 it was removed first by mistake and exports failed until it was redeployed.
+
 ## Amendment (2026-11-22): the flat export price is 10 credits, not 3
 
 Migration 0547 (owner decision 2026-11-16) moved the flat price of a server export from 3 to 10 credits, together with the typed AI edit and Speech Cut. Amendment 2 above still says 3; read it as superseded for the price only. The catalog row `editor-server-render` (`editor_render_rates->>'flat_credits'`) is the source of truth, and the quote and consent flow are unchanged. Seen live on 2026-11-22: the quote showed 10 credits, the debit was 10, and the render finished with a progress bar and landed in Library.

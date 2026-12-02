@@ -66,9 +66,9 @@ test('Oddlings stays off in production and staging and requires its grouped opt-
     assert.equal(editorFeatureEnabled('PROJECT_ODDLINGS_ENABLED', env({oddlings:'true'})), true);
 });
 
-test('server render is open to everyone in production (owner-approved 16 Nov 2026), recovery on; both off in staging', () => {
+test('server render is off in production (2 Dec 2026, Fly cost) with recovery on until jobs drain; both off in staging', () => {
     const config = parseJsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
-    for (const [vars, render, recovery, mode] of [[config.vars, 'true', 'true', 'on'], [config.env.staging.vars, 'false', 'false', 'off']]) {
+    for (const [vars, render, recovery, mode] of [[config.vars, 'false', 'true', 'off'], [config.env.staging.vars, 'false', 'false', 'off']]) {
         assert.equal(JSON.parse(vars.EDITOR_RUNTIME_FLAGS).serverRender, render);
         assert.equal(JSON.parse(vars.EDITOR_RUNTIME_FLAGS).serverRenderRecovery, recovery);
         // The literal 'true' means open to everyone: the grouped flag turns the render feature on.
