@@ -108,7 +108,10 @@ export function useMakePanelState(api: ApiClient, visible: boolean) {
             // Closing drops presentation callbacks, but the retained purchase must still
             // describe its real outcome when the same mounted panel opens again.
             if (retained.current === record && getCacheUser() === owner) {
-                record.blocked = unknownGenerationOutcome(err);
+                // The current refusal can be definite while an earlier reply for the same retained
+                // key is still unknown (for example a price check may run before idempotency lookup).
+                // Keep form resets blocked until that key is reconciled successfully.
+                record.blocked = submit.current.hasUnknownOutcome(request, n);
                 let quoted = quotedUnit(err);
                 if (quoted === null && isPriceRefusal(err) && rereadUnit) quoted = await rereadUnit().catch(() => null);
                 if (quoted !== null) {

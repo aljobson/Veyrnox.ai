@@ -320,6 +320,19 @@ test('a network failure after a quoted price keeps confirming the figure the per
     expect(mockCreate.mock.calls.at(-1)![0].confirmedCredits).toBe(9);
 });
 
+test('a price refusal after a lost response cannot discard the unresolved key', async () => {
+    mockCreate.mockResolvedValueOnce({ job_id: 'accepted' })
+        .mockRejectedValueOnce(new ApiError(0, 'network'))
+        .mockRejectedValueOnce(new ApiError(409, 'credit_confirmation_mismatch', { expected_credits: 9 }));
+    await press('2'); await press(paid(4));
+    const key = mockCreate.mock.calls[1][0].idempotencyKey;
+    await press(paid(2));
+    expect(mockCreate.mock.calls[2][0].idempotencyKey).toBe(key);
+    expect(disabled(t('job.next.makeAnother'))).toBe(true);
+    await press(t('app.create.confirmPrice', { credits: '9' }));
+    expect(mockCreate.mock.calls[3][0].idempotencyKey).toBe(key);
+});
+
 test('a refused price that names no figure re-reads the catalog and shows its price', async () => {
     mockCreate.mockRejectedValueOnce(new ApiError(409, 'credit_confirmation_mismatch', {}));
     jest.mocked(fetchCatalog).mockResolvedValue([{ ...model, credits: 5 }]);
