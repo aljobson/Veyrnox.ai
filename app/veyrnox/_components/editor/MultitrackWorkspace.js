@@ -121,6 +121,13 @@ export function MultitrackWorkspace({ onCredits }) {
     // share one scrolling panel, so a newly chosen tool is brought into view instead of opening unseen below the list.
     const toolScroll = useRef(null), toolsOpened = useRef(false);
     useEffect(()=>{const box=toolScroll.current;if(!box)return;box.scrollTop=0;if(toolsOpened.current&&typeof matchMedia==='function'&&matchMedia('(max-width: 767px)').matches)box.scrollIntoView({block:'start'});toolsOpened.current=true;},[panel]);
+    const selectPanel = useCallback(next => {
+        if (next === panel) {
+            const box = toolScroll.current;
+            if (box) { box.scrollTop = 0; if (typeof matchMedia === 'function' && matchMedia('(max-width: 767px)').matches) box.scrollIntoView({ block: 'start' }); }
+        }
+        setPanel(next);
+    }, [panel]);
     const [intentRequest, setIntentRequest] = useState(null), [moreTools, setMoreTools] = useState(false);
     const guidance = timelineGuidance(tl);
     const translatedGuidance = guidance && { ...guidance, title: tOr(t, `app.editor.workspace.guidance.${guidance.id}.title`, guidance.title), body: tOr(t, `app.editor.workspace.guidance.${guidance.id}.body`, guidance.body), action: t('app.editor.workspace.guidance.action') };
@@ -428,7 +435,7 @@ export function MultitrackWorkspace({ onCredits }) {
         {notice && <HelperNotice message={notice} className="mx-3 mt-2 rounded-lg border border-vx-border bg-vx-panel p-3 text-sm" />}
         <div className={`${mobileStage==='timeline'?'hidden lg:grid':'grid'} min-h-0 gap-px bg-vx-border lg:grid-cols-[var(--workspace-columns)] ${fitScreen?"flex-1 [container-type:size] [--panel-max-height:100%] lg:min-h-[max(12rem,28svh)]":""}`} style={{ '--workspace-columns':workspaceColumns(layout,binWidth) }}>
             <aside aria-label={t("app.editor.workspace.projectMedia")} hidden={layout.mediaDock==='hidden'} style={{order:layout.mediaDock==='right'?3:1,maxHeight:fitScreen?`var(--panel-max-height, ${layout.previewHeight+5}vh)`:`${layout.previewHeight+5}vh`}} className={`${mobileStage==='media'?'flex':'hidden'} flex-col gap-3 overflow-y-auto bg-vx-panel p-2 md:flex-row md:overflow-hidden lg:flex`}>
-                <EditorToolRail panel={panel} onPanel={setPanel} onExport={openExport} onMoreToggle={setMoreTools} disabled={disabled} sharedTools={sharedTools} scenes={scenes} clipper={clipper} agent={agent}/><div ref={toolScroll} className="min-w-0 shrink-0 space-y-3 py-1 pe-1 md:flex-1 md:shrink md:overflow-y-auto">
+                <EditorToolRail panel={panel} onPanel={selectPanel} onExport={openExport} onMoreToggle={setMoreTools} disabled={disabled} sharedTools={sharedTools} scenes={scenes} clipper={clipper} agent={agent}/><div ref={toolScroll} className="min-w-0 shrink-0 space-y-3 py-1 pe-1 md:flex-1 md:shrink md:overflow-y-auto">
                 {panel === 'Media' && <><AdvancedMediaBin tl={tl} blobs={blobs} loaded={loaded} disabled={disabled} selectedClip={item&&selected?.track!=='text'?{kind:selected.track,item}:null} apply={apply} onFiles={files} onIngest={ingest} onAdd={add} onReplace={mediaId=>apply(sequence=>replaceSequenceClipMedia(sequence,selected.track,item.id,mediaId))} onRemove={id => apply(sequence => removeSequenceMedia(sequence, id))} onRelink={relink} onDetails={(id,patch)=>apply(sequence=>updateMediaDetails(sequence,id,patch))} proxies={proxies} onProxy={createProxy} onRemoveProxy={removeProxy} onError={setNotice} />
                 {proxyJob && <div role="status" className="space-y-2 text-xs">{t("app.editor.workspace.proxyPreparing")}<progress aria-label={t("app.editor.workspace.proxyProgress")} max={1} value={proxyJob.progress} className="w-full" /><Button size="sm" onClick={()=>abort.current?.abort()}>{t("app.editor.workspace.proxyCancel")}</Button></div>}
                 <label className="block text-xs">{t("app.editor.workspace.panelWidth")}<input aria-label={t("app.editor.workspace.mediaPanelWidth")} type="range" min={180} max={360} value={binWidth} onChange={e => setBinWidth(Number(e.target.value))} className="w-full accent-vx-accent" /></label>
