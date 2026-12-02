@@ -26,6 +26,12 @@ export function aiEditKeyFor(previous, instruction, timeline, make) {
     return previous?.signature === signature ? previous : { key: make(), signature };
 }
 
+/** A short fingerprint of what was asked, so a result read back after a reload is only applied to the same timeline. */
+export async function aiEditDigest(timeline) {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(timeline, (_key, value) => sorted(value))));
+    return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export async function fetchAiEditQuote(fetcher) {
     try {
         const quote = await fetcher(`${AI_EDIT_PATH}/quote`);
@@ -40,7 +46,7 @@ export const ambiguousAiEditError = error => !Number.isInteger(error?.status) ||
 
 export async function runAiEdit(fetcher, { instruction, timeline, key, expectedCredits }) {
     try {
-        const result = await fetcher(AI_EDIT_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        const result = await fetcher(AI_EDIT_PATH, { method: 'POST', // gatewayFetch adds the JSON content type; a second spelling would merge into an invalid value (415)
             body: JSON.stringify({ instruction, timeline, idempotencyKey: key, expectedCredits }) });
         if (!['pending', 'completed', 'failed'].includes(result?.status)) throw Object.assign(new Error('bad_response'), { status: 200, code: 'bad_response' });
         return result;

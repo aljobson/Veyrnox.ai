@@ -27,10 +27,12 @@ export function AgentPanel({ tl, disabled, apply, onError, initialInstruction = 
         setAsked({ tl, request, plan, result: checkPlan(tl, plan) });
     }
     // The paid route hands back a plan for the timeline as it was when asked; it goes through the same check and the same Apply.
-    function receivePlan(plan, captured) {
-        const request = buildAgentRequest(captured, instruction, transcriptText(captured));
-        if (request.error) { onError?.(request.error); return; }
+    function receivePlan(plan, captured, text) {
+        const request = buildAgentRequest(captured, text, transcriptText(captured));
+        if (request.error) { onError?.(request.error); return false; }
+        setInstruction(text);
         setAsked({ tl: captured, request, plan, result: checkPlan(captured, plan) });
+        return true;
     }
     function applyPlan() {
         const next = apply(current => { const r = checkPlan(current, asked.plan); return r.ok ? r.next : { error: r.error }; });

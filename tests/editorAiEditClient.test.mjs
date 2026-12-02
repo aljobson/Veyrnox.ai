@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AI_EDIT_PATH, aiEditErrorKey, aiEditKeyFor, ambiguousAiEditError, fetchAiEditQuote, recoverAiEdit, runAiEdit, timelineTooLarge } from '../app/veyrnox/_lib/editorAiEditClient.mjs';
+import { AI_EDIT_PATH, aiEditDigest, aiEditErrorKey, aiEditKeyFor, ambiguousAiEditError, fetchAiEditQuote, recoverAiEdit, runAiEdit, timelineTooLarge } from '../app/veyrnox/_lib/editorAiEditClient.mjs';
 
 const failure = (status, code, body = {}) => Object.assign(new Error(code), { status, code, body });
 const tl = { schemaVersion: 3, video: [], audio: [], text: [], media: {}, tracks: [] };
@@ -85,4 +85,28 @@ test('the panel asks for the price first, shows the steps before Apply, and only
     assert.match(ask, /expectedCredits: quote\.credits/);
     assert.match(ask, /notifyBalanceChanged\(\)/);
     assert.doesNotMatch(ask, /dangerouslySetInnerHTML/);
+});
+
+test('the POST leaves the content type to the gateway, so it is not sent twice (415)', async () => {
+    let init;
+    await runAiEdit(async (_path, options) => { init = options; return { status: 'pending', credits: 10 }; }, { instruction: 'x', timeline: tl, key: 'vx-abc12345', expectedCredits: 10 });
+    assert.equal(Object.keys(init.headers || {}).length, 0);
+});
+
+test('the timeline fingerprint ignores key order and changes with content', async () => {
+    assert.equal(await aiEditDigest({ a: 1, b: 2 }), await aiEditDigest({ b: 2, a: 1 }));
+    assert.notEqual(await aiEditDigest(tl), await aiEditDigest({ ...tl, seq: 5 }));
+});
+
+test('an unresolved request is only read back: no retry button, a 404 keeps the key, a plan needs its own instruction and timeline', () => {
+    const ask = readFileSync(new URL('../app/veyrnox/_components/editor/AgentAiAsk.js', import.meta.url), 'utf8');
+    const panel = readFileSync(new URL('../app/veyrnox/_components/editor/AgentPanel.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(ask, /ai\.retry/);
+    assert.match(ask, /error\?\.status === 410/);
+    assert.doesNotMatch(ask, /status === 404/);
+    assert.match(ask, /onSessionChange/);
+    assert.match(ask, /instruction: waiting\.instruction/);
+    assert.match(ask, /digest === await aiEditDigest/);
+    assert.match(panel, /function receivePlan\(plan, captured, text\)/);
+    assert.match(panel, /return true;/);
 });
