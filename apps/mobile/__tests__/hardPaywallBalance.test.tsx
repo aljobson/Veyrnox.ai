@@ -3,7 +3,7 @@ import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { HardPaywallGate } from '../src/components/HardPaywallGate';
 import { setLocaleFromDevice, t } from '../src/lib/i18n';
-import { publishBalance } from '../src/lib/balanceEvents';
+import { markSpend, publishBalance } from '../src/lib/balanceEvents';
 
 const pkg = (id: string, product: string, price: number) => ({ identifier: id, product: { identifier: product, title: id, price, priceString: `£${price}.00`, currencyCode: 'GBP' } });
 const mockRequest = jest.fn(async (_path: string): Promise<unknown> => ({ plans: [] }));
@@ -80,4 +80,32 @@ test('a screen change with no spend re-reads the balance', async () => {
     mockPath = '/other';
     await render();
     expect(paywall()).toBeGreaterThan(0);
+});
+
+test('credit that arrives while locked is not a spend: the balance is read again and the paywall clears', async () => {
+    await render();
+    expect(paywall()).toBeGreaterThan(0);
+    mockGetBalance.mockResolvedValue({ balance: 30, free_credits: 0, free_expires_at: null });
+    await act(async () => { publishBalance('u1', 30); });
+    expect(paywall()).toBe(0);
+});
+test('a read that began before a spend cannot open the paywall over the result', async () => {
+    mockGetBalance.mockResolvedValue({ balance: 5, free_credits: 0, free_expires_at: null });
+    await render();
+    let finish: (value: unknown) => void = () => undefined;
+    mockGetBalance.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    mockPath = '/slow';
+    await render();
+    await act(async () => { markSpend(); });
+    await act(async () => { finish({ balance: 0, free_credits: 0, free_expires_at: null }); });
+    expect(paywall()).toBe(0);
+});
+test('an accepted spend with no balance event still defers the next screen change', async () => {
+    mockGetBalance.mockResolvedValue({ balance: 5, free_credits: 0, free_expires_at: null });
+    await render();
+    mockGetBalance.mockResolvedValue({ balance: 0, free_credits: 0, free_expires_at: null });
+    await act(async () => { markSpend(); });
+    mockPath = '/job/1';
+    await render();
+    expect(paywall()).toBe(0);
 });

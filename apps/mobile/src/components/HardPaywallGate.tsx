@@ -1,7 +1,7 @@
 import { usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Purchases from 'react-native-purchases';
-import { ActivityIndicator, Modal, Platform, ScrollView, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, Platform, ScrollView, View } from 'react-native';
 import { useAuth } from '../auth/AuthProvider';
 import { useBilling } from '../billing/BillingProvider';
 import { useStorePurchase } from '../billing/useStorePurchase';
@@ -9,11 +9,11 @@ import { LEGAL_LINKS } from '../lib/account';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { gateTrialByEligibility, renewalTerms, toDisplayPackages } from '../lib/billing';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
-import { HARD_PAYWALL_STARTER_CREDITS, HARD_PAYWALL_STEP_COUNT, hardPaywallEnabled, hardPaywallState, hasIntroSteps, introTrialDays, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
+import { HARD_PAYWALL_STARTER_CREDITS, HARD_PAYWALL_STEP_COUNT, hardPaywallEnabled, hardPaywallState, hasIntroSteps, hasSpendableBalance, introTrialDays, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { observe } from '../lib/network';
-import { subscribeBalance } from '../lib/balanceEvents';
+import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
 import { Button, Text, themedStyles, useThemedStyles } from './ui';
 import { PlanCards, initialCadence, type Cadence } from './credits/PlanCards';
 import { PlanCatalogNotice } from './credits/PlanCatalogNotice';
@@ -48,8 +48,23 @@ function useGateBalance(pathname: string | null, enabled: boolean) {
     // A sign-in, sign-out or account switch bumps the session generation: drop the old answer and read again.
     useEffect(() => { read.current++; spent.current = false; setBalance(undefined); }, [generation]);
     useEffect(() => subscribeCacheUser(() => { read.current++; spent.current = false; setBalance(undefined); setAccount(getCacheUser()); }), []);
-    // A spend only marks that the next screen change is the result flow; it never re-judges the balance by itself.
-    useEffect(() => subscribeBalance(() => { spent.current = true; }), []);
+    // A spend marks that the next screen change is the result flow and drops any read that began before it; it never
+    // re-judges the balance by itself. Credit that arrives (a pack, a restore, credits added elsewhere) is not a spend: the
+    // balance is read again, because a cached zero would otherwise keep the paywall up.
+    const known = useRef<number | null | undefined>(undefined);
+    known.current = balance;
+    const spend = useCallback(() => { if (known.current !== undefined) read.current++; spent.current = true; }, []);
+    useEffect(() => subscribeSpend(spend), [spend]);
+    useEffect(() => subscribeBalance((_user, next) => {
+        const before = known.current;
+        if (hasSpendableBalance(before)) { if (next <= (before as number)) spend(); return; }
+        if (next > 0) refresh();
+    }), [refresh, spend]);
+    // Coming back to the app re-reads while the paywall is up, so credit added elsewhere clears it.
+    useEffect(() => {
+        const sub = AppState.addEventListener('change', next => { if (next === 'active' && enabled && !hasSpendableBalance(known.current)) refresh(); });
+        return () => sub.remove();
+    }, [enabled, refresh]);
     const seen = useRef(pathname);
     useEffect(() => {
         if (!enabled || status !== 'signedIn') return;
