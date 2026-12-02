@@ -6,7 +6,7 @@ import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraf
 import { createDraftFollower, fetchLibrarySync, fetchLibrarySyncForHandover } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
-import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFirstRunHandoverAppliedAfter, firstRunHandoverResolutionAfter } from '../../../lib/firstRunHandover.js';
+import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFirstRunHandoverAppliedAfter, firstRunHandoverResolutionAfter, wasFirstRunHandoverResolvedRecently } from '../../../lib/firstRunHandover.js';
 import { useFirstRunEnabled } from '../_components/FirstRunFlag';
 import { useI18n } from '../../../components/I18nProvider';
 
@@ -14,6 +14,11 @@ const actorSnapshot = () => getStoredUserId() || 'signed-out';
 const REMOTE_SAVE_MS = 1500;
 // Replacement recovery keeps its existing stale-tab path; Keep holds live in tab storage instead.
 const supersededAccounts = new Map();
+// Another window of this account just claimed the handover: its words reach the account copy within seconds.
+const OTHER_TAB_POLL_MS = 1500, OTHER_TAB_POLLS = 4;
+const OTHER_TAB_NOTICE = 'Your words from before you signed up are open in your other tab. Nothing was generated.';
+// Accounts whose handover this tab itself applied: the marker is then ours, not another tab's.
+const appliedHere = new Set();
 const sameWords = (a, b) => a.prompt === b.prompt && a.modelId === b.modelId;
 const sameSharedDraft = (a, b) => {
   const kept = toSharedDraft(a), account = toSharedDraft(b);
@@ -173,6 +178,22 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
         }
         if (handover && resolution === 'replaced') saved = cleanCreateDraft({ modelId: handover.modelId, goal: handover.kind, prompt: handover.prompt });
       }
+      // A tab with no draft of its own, opened after another tab claimed the handover, waits briefly for the account
+      // copy that tab saves. It only fills an empty form: a draft here is never replaced, and nothing is submitted.
+      let otherTab = false, unreadable = false;
+      if (!saved && !handover && !superseded && !lostHandover && !incoming.current && firstRun && remote.kind === 'ok' && !wanted && !appliedHere.has(actor)
+        && wasFirstRunHandoverResolvedRecently(deviceStorage(), actor, undefined, Date.now())) {
+        for (let poll = 0; poll < OTHER_TAB_POLLS && !saved; poll += 1) {
+          await new Promise(resolve => setTimeout(resolve, OTHER_TAB_POLL_MS));
+          if (inactive()) return;
+          const again = await fetchLibrarySync();
+          if (inactive()) return;
+          if (again.kind !== 'ok') { unreadable = true; break; }
+          remote = again;
+          saved = fromSharedDraft(remote.draft);
+        }
+        otherTab = !saved && !unreadable;
+      }
       if (saved) setStatus('Restoring this tab’s draft…');
       let sources = saved ? await reopenDraftSources(saved.sources, gatewayFetch) : null;
       if (inactive()) return;
@@ -197,7 +218,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       }
       if (!saved) {
         if (supersededAccounts.has(actor)) supersededAccounts.set(actor, latest.current.draft.prompt);
-        setStatus(unread ? 'app.create.draftChoice.waiting' : ''); foundDraft(); setLoaded(actor);
+        setStatus(unread ? 'app.create.draftChoice.waiting' : otherTab ? OTHER_TAB_NOTICE : ''); foundDraft(); setLoaded(actor);
         return;
       }
       const { restored: reopened, failed } = sources;
@@ -215,6 +236,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
           try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
         }
         markFirstRunHandoverApplied(deviceStorage(), actor, Date.now(), resolution, tabRevision);
+        appliedHere.add(actor);
       } else if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);

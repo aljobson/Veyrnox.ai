@@ -1,0 +1,69 @@
+// Walk failure 2 (ADR-0380): the emailed link opens a NEW tab while the sign-up tab is still open. The tab
+// that was already open claimed the handover, so the new tab met an empty form and no word about where the
+// words went. The new tab has no draft of its own, so reading the account copy the other tab saves replaces nothing.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as recovery from '../lib/createDraftRecovery.js';
+import * as handovers from '../lib/firstRunHandover.js';
+import { setup, flush, words, NOW } from './helpers/firstRunRecoveryHarness.mjs';
+
+const applies = s => s.events.filter(e => Array.isArray(e) && e[0] === 'apply');
+const fetches = s => s.events.filter(e => e === 'fetch').length;
+// The new tab: shared device storage already carries the other tab's "applied" marker, its own sessionStorage is empty.
+function newTab(t, { marker = true, options = {} } = {}) {
+  const s = setup(t, { handover: false, ...options });
+  s.tab.removeItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`);
+  if (marker) handovers.markFirstRunHandoverApplied(s.device, 'alice', NOW - 1000, 'replaced', 'abcdefgh1234');
+  return s;
+}
+const accountDraft = { ...words, goal: 'image', modelId: words.modelId };
+
+test('two tabs: the new tab shows the words the other tab saved to the account', async t => {
+  const s = newTab(t);
+  let saved = false;
+  s.remote(() => ({ kind: 'ok', draft: saved ? recovery.toSharedDraft(accountDraft) : null }));
+  s.render(); await flush();
+  assert.deepEqual(applies(s), []);
+  saved = true; t.mock.timers.tick(1600); await flush();
+  assert.deepEqual(applies(s).map(e => e[1]), [words.prompt]);
+  assert.equal(s.render().restoring, false);
+});
+
+test('two tabs: when the account copy never arrives the new tab says where the words are', async t => {
+  const s = newTab(t);
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1600); await flush(); }
+  assert.deepEqual(applies(s), []);
+  const view = s.render();
+  assert.equal(view.restoring, false);
+  assert.match(view.status, /other tab/i);
+});
+
+test('two tabs: no recent marker means no waiting and no notice', async t => {
+  const s = newTab(t, { marker: false });
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  assert.equal(fetches(s), 1);
+  assert.equal(s.render().restoring, false);
+  assert.equal(s.render().status, '');
+});
+
+test('two tabs: a stale marker is not waited for', async t => {
+  const s = setup(t, { handover: false });
+  s.tab.removeItem(`${recovery.CREATE_DRAFT_STORAGE}:alice`);
+  handovers.markFirstRunHandoverApplied(s.device, 'alice', NOW - 3600000, 'replaced');
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  assert.equal(fetches(s), 1);
+  assert.equal(s.render().restoring, false);
+});
+
+test('two tabs: a tab that already holds its own draft never waits and is never replaced', async t => {
+  const s = setup(t, { handover: false });
+  handovers.markFirstRunHandoverApplied(s.device, 'alice', NOW - 1000, 'replaced', 'abcdefgh1234');
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush();
+  assert.equal(fetches(s), 1);
+  assert.deepEqual(applies(s).map(e => e[1]), ['Old tab words']);
+});
