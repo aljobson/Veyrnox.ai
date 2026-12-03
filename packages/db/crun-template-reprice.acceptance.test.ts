@@ -104,12 +104,16 @@ describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, ()
         // for the replay. Keep the old migration inside a rollback so it cannot overwrite
         // newer hard-paywall functions in the shared acceptance database.
         try {
-            await client.query('BEGIN');
-            await client.query("UPDATE public.model_catalog SET active=true WHERE id='ace-step'");
-            await client.query(transactional);
-            await client.query(transactional);
+            for (let replay = 0; replay < 2; replay += 1) {
+                await client.query('BEGIN');
+                try {
+                    await client.query("UPDATE public.model_catalog SET active=true WHERE id='ace-step'");
+                    await client.query(transactional);
+                } finally {
+                    await client.query('ROLLBACK');
+                }
+            }
         } finally {
-            await client.query('ROLLBACK');
             client.release();
         }
     });
