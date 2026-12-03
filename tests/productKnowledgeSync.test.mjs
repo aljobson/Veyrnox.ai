@@ -42,6 +42,11 @@ const retiredEditorKnowledge = { links: new Set(['/legal/aup']), controls: new S
 const retiredLegalKnowledge = {
     '/legal/aup': new Set(['Before you upload a photo, a video or a recording of a voice, you must either own it or have the permission of everyone identifiable in it. When a generation takes an upload, we ask you to confirm that, and we record the confirmation against that job. Confirming it falsely is a breach of these terms.']),
     '/legal/terms': new Set(['You keep whatever rights you hold in the prompts and reference files you upload. You grant us a licence to process them solely to run the service.']),
+    '/legal/refund': new Set([
+        'Free credits',
+        'The 10 credits granted on sign-up have no cash value, are not refundable in money, and expire 90 days after they are granted if unused. Purchased credits never expire.',
+        'Refund requests that indicate abuse of the free-credit grant or the service may be declined.',
+    ]),
 };
 // 17 November 2026: the legal pages stopped naming suppliers, hosting layers and regions and dropped system-internals detail.
 // These are the English paragraphs and headings they replaced or removed; the remaining wording is pinned by legalTranslation.test.mjs.
@@ -158,7 +163,7 @@ test('phase B retains every app route knowledge item from origin/main', async ()
                 if (entry.route === '/app/chat' && retiredChatKnowledge[field]?.has(value)) continue;
                 if (entry.route === '/app/create' && retiredCreateKnowledge[field]?.has(value)) continue;
                 if (entry.route === '/app/editor' && retiredEditorKnowledge[field]?.has(value)) continue;
-                if (field === 'descriptions' && retiredLegalKnowledge[entry.route]?.has(value)) continue;
+                if (retiredLegalKnowledge[entry.route]?.has(value)) continue;
                 assert.ok(actual.has(normal(repriceKnowledge(value))), `${entry.route} ${field}: ${value}`);
             }
         }
@@ -242,7 +247,7 @@ test('all main route knowledge survives localization except the retired unknown-
                 if (route === '/app/chat' && retiredChatKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/create' && retiredCreateKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/editor' && retiredEditorKnowledge[field]?.has(expected)) continue;
-                if (field === 'descriptions' && retiredLegalKnowledge[route]?.has(expected)) continue;
+                if (retiredLegalKnowledge[route]?.has(expected)) continue;
                 if (['/app', '/presets'].includes(route) && field === 'descriptions' && retiredTemplateCountKnowledge.has(expected)) continue;
                 if (route === '/app' && retiredHomeTemplateKnowledge[field]?.has(expected)) continue;
                 if (isRetiredSupplierDisclosure(route, field, expected)) continue;

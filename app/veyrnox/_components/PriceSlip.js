@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { AFFORDABLE_START_MODEL_ID, distinctShelfNames } from '../_lib/tokens';
-import { affordableStarterModel, affordableVideoModel } from '../_lib/starterModels';
+import { catalogStarterModel, starterVideoModel } from '../_lib/starterModels';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { creditLabel, sourceDurationLimit } from '../_lib/modelPricing';
 import { useI18n } from '../../../components/I18nProvider';
@@ -22,7 +22,6 @@ import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
 // Shown as one-tap chips when the live catalog has them. Everything else is
 // one select away.
 const FEATURED = ['wan-2.5-kie', 'kling-2.6-pro-kie', 'seedance-2.0-fast', 'flux-2-pro'];
-import { SIGNUP_CREDITS } from '../../../lib/creditUnit.js';
 
 const KIND_KEY = { video: 'home.models.video', image: 'home.models.image' };
 
@@ -32,11 +31,11 @@ export function PriceSlip({ models }) {
   const creationModels = useMemo(() => models.filter((m) => m.kind === 'image' || m.kind === 'video'), [models]);
   const open = useMemo(() => creationModels.filter((m) => !m.gated), [creationModels]);
   const starter = useMemo(
-    () => affordableStarterModel(open, AFFORDABLE_START_MODEL_ID, SIGNUP_CREDITS),
+    () => catalogStarterModel(open, AFFORDABLE_START_MODEL_ID),
     [open],
   );
-  // Keep one approachable video near the front of the paid catalog.
-  const starterVideo = useMemo(() => affordableVideoModel(open, SIGNUP_CREDITS), [open]);
+  // Keep the lowest-priced prompt-only video near the front of the paid catalog.
+  const starterVideo = useMemo(() => starterVideoModel(open), [open]);
   const chips = useMemo(
     () => [starter?.id, starterVideo?.id, ...FEATURED]
       .filter((id, index, ids) => id && ids.indexOf(id) === index)
