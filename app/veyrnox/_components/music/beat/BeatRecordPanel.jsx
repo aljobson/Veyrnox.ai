@@ -30,7 +30,7 @@ export default function BeatRecordPanel({ recorder, playback, announce, bpm = 12
         {recorder.monitor.on && <><label className="flex items-center gap-2 text-sm">{t('app.music.beat.rec.monitorLevel')}<input className="min-h-11 w-32 accent-vx-accent focus-visible:outline-vx-accent" type="range" min="0" max="100" value={Math.round(recorder.monitor.level * 100)} onChange={e => recorder.setMonitor({ level: Number(e.target.value) / 100 })} /></label>
           <p className="text-sm text-vx-fg-muted">{t('app.music.beat.rec.monitorWarn')}</p></>}
       </div>
-      <fieldset className="space-y-2 rounded-lg border border-vx-border p-3" disabled={recorder.status === 'recording' || recorder.status === 'finishing'}>
+      <fieldset className="space-y-2 border-t border-vx-border pt-3" disabled={recorder.status === 'recording' || recorder.status === 'finishing'}>
         <legend className="px-1 text-sm font-bold">{t('app.music.beat.rec.punch')}</legend>
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex min-h-11 items-center gap-2"><input className="size-5 accent-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent" type="checkbox" checked={recorder.punch.on} onChange={e => recorder.setPunch({ on: e.target.checked })} />{t('app.music.beat.rec.punch')}</label>
