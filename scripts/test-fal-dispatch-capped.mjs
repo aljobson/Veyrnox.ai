@@ -46,6 +46,10 @@ async function seedUser() {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
     user = (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id;
+    await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+        VALUES($1,50,50,'grant:signup',NULL)`, [user]);
+    await q(`UPDATE public.credit_balances
+        SET balance=balance+50,free_balance=free_balance+50,updated_at=now() WHERE user_id=$1`, [user]);
     assert.equal((await one("SELECT public.ledger_grant($1,100,'grant:capped-fixture',$2) r", [user, randomUUID()])).r.ok, true);
 }
 
