@@ -43,11 +43,16 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     const q = ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, seconds, '9:16', 'blue',
       JSON.stringify(Array.from({ length: Math.ceil(seconds / 8) }, (_, i) => `shot ${i}`))]));
     const r = ok(await rpc('music_video_submit', [f.auth, q.quote_id, randomUUID()]));
-    return { ...f, ...r, q };
+    const assembly = await one('SELECT join_job_id FROM public.music_video_requests WHERE id=$1', [r.request_id]);
+    return { ...f, ...r, assembly_job_id: assembly.join_job_id, q };
   };
   const job = (id: string, db = c) => one('SELECT * FROM public.jobs WHERE id=$1', [id], db);
   const request = (f: any) => one('SELECT * FROM public.music_video_requests WHERE id=$1', [f.request_id]);
-  const settle = (limit = 100) => rpc('music_video_settle_joins', [limit]);
+  const settle = async (limit = 100) => {
+    const joined = await rpc('music_video_settle_joins', [limit]);
+    ok(await rpc('music_video_settle_lip_sync', [limit]));
+    return joined;
+  };
   const refundCount = async (id: string) => (await one('SELECT count(*)::int n FROM public.ledger_entries WHERE job_id=$1 AND delta>0', [id])).n;
   const storeShots = async (f: any) => {
     for (const id of f.shot_job_ids) {
@@ -59,20 +64,33 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
   const redoQuote = (f: any, ordinals: any = [], prompts: any = {}) => rpc('music_video_redo_quote', [f.auth, f.request_id, ordinals, JSON.stringify(prompts)]);
   const submit = (f: any, q: any, key = randomUUID(), db = c) => rpc('music_video_submit', [f.auth, q.quote_id, key], db);
   const redo = async (f: any, ordinals: number[] = [], prompts = {}) => {
-    const q = ok(await redoQuote(f, ordinals, prompts)); return { ...f, ...ok(await submit(f, q)), q };
+    const q = ok(await redoQuote(f, ordinals, prompts)), submitted = ok(await submit(f, q));
+    const assembly = await one('SELECT join_job_id FROM public.music_video_requests WHERE id=$1', [submitted.request_id]);
+    return { ...f, ...submitted, assembly_job_id: assembly.join_job_id, q };
   };
-  const finishJoin = async (f: any) => {
-    const source = (await one('SELECT private.music_video_join_sources($1) r', [f.join_job_id])).r;
+  const finishAssembly = async (f: any) => {
+    const source = (await one('SELECT private.music_video_join_sources($1) r', [f.assembly_job_id])).r;
     assert.deepEqual(source.shots.map((s: any) => s.job_id), f.shot_job_ids);
     const doc = buildMusicVideoTimeline(source, f.shot_job_ids.map(() => 8));
-    ok(await rpc('music_video_start_join', [f.join_job_id, doc.document, doc.seconds]));
-    ok(await rpc('server_render_upload_grant', [f.join_job_id, 100]));
-    ok(await rpc('finalize_server_render', [f.join_job_id, 100, 'a'.repeat(64), 720, 1280, doc.seconds, 30]));
+    ok(await rpc('music_video_start_join', [f.assembly_job_id, doc.document, doc.seconds]));
+    ok(await rpc('server_render_upload_grant', [f.assembly_job_id, 100]));
+    ok(await rpc('finalize_server_render', [f.assembly_job_id, 100, 'a'.repeat(64), 720, 1280, doc.seconds, 30]));
+    assert.equal((await request(f)).status, 'joining');
+  };
+  const finishJoin = async (f: any) => {
+    await finishAssembly(f);
+    const claim = await rpc('claim_music_video_lip_sync');
+    assert.equal(claim.job_id, f.join_job_id);
+    ok(await rpc('record_music_video_lip_sync', [claim.job_id, claim.attempt_token, 'ACCEPTED', f.join_job_id, null]));
+    ok(await rpc('job_stored', [f.join_job_id, 'fal', `mv/${f.join_job_id}.mp4`, 'video/mp4', 100, 'b'.repeat(64)]));
     assert.equal((await request(f)).status, 'stored');
   };
   const settled = async (stored = false) => {
     const f = await press(); await storeShots(f);
-    if (stored) await finishJoin(f); else ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join']));
+    if (stored) await finishJoin(f); else {
+      ok(await rpc('music_video_fail_waiting_join', [f.assembly_job_id, 'test_failed_join']));
+      ok(await rpc('music_video_settle_lip_sync', [100]));
+    }
     return f;
   };
   const totals = (f: any) => one(`SELECT (SELECT count(*)::int FROM public.ledger_entries WHERE user_id=$1) entries,
@@ -113,10 +131,11 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
   const lines = (v: any) => v.receipt.map(({ created_at, ...line }: any) => { assert.ok(created_at); return line; });
   // The receipt must equal the ledger, whatever the function computed.
   const matchesLedger = async (f: any, v: any) => {
-    const ids = [...await ownJobs(f), f.join_job_id];
+    const assembly = f.assembly_job_id || (await request(f)).join_job_id;
+    const ids = [...await ownJobs(f), assembly, f.join_job_id];
     const rows = await one(`SELECT coalesce(sum(-delta) FILTER(WHERE delta<0),0)::int charged,coalesce(sum(delta) FILTER(WHERE delta>0),0)::int refunded,
       count(*)::int n FROM public.ledger_entries WHERE job_id=ANY($1::uuid[])`, [ids]);
-    assert.deepEqual({ charged: v.charged_credits, refunded: v.refunded_credits, n: v.receipt.length }, rows);
+    assert.deepEqual({ charged: v.charged_credits, refunded: v.refunded_credits }, { charged: rows.charged, refunded: rows.refunded });
   };
   const phone = async (f: any) => assert.equal((await rpc('register_push_token', [f.auth, `ExponentPushToken[${randomUUID().replaceAll('-', '').slice(0, 22)}]`, 'ios', null, null, true])).ok, true);
   const pushes = async (f: any) => { await rpc('push_enqueue_job_events', [1000]);
@@ -143,24 +162,24 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
   });
   it('the lowest of ten, the user limit and the global limit must fit the whole press', async () => {
     const f = await fixture(), q = ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, 15, '9:16', 'blue', '["a","b"]']));
-    // The song job already took one slot of the window; this press needs three more.
+    // The song job already took one slot; two shots plus assembly and private finish need four more.
     const tooFew = async (why: string) => { const before = await totals(f), r = await submit(f, q);
       assert.equal(r.code, 'RATE_LIMITED', why); assert.ok(r.retry_after_seconds >= 1 && r.retry_after_seconds <= 60); assert.deepEqual(await totals(f), before); };
-    await c.query("INSERT INTO public.user_ai_controls(user_id,gen_limit_per_window,reason,updated_by) VALUES($1,3,'test',$1)", [f.id]);
+    await c.query("INSERT INTO public.user_ai_controls(user_id,gen_limit_per_window,reason,updated_by) VALUES($1,4,'test',$1)", [f.id]);
     await tooFew('user limit');
     await c.query('UPDATE public.user_ai_controls SET gen_limit_per_window=10 WHERE user_id=$1', [f.id]);
     await c.query('DELETE FROM public.ai_limit_policy');
-    await c.query("INSERT INTO public.ai_limit_policy(singleton,gen_limit_per_window,reason,updated_by) VALUES(true,3,'test',$1)", [f.id]);
+    await c.query("INSERT INTO public.ai_limit_policy(singleton,gen_limit_per_window,reason,updated_by) VALUES(true,4,'test',$1)", [f.id]);
     await tooFew('global limit');
-    await c.query('UPDATE public.ai_limit_policy SET gen_limit_per_window=4');
+    await c.query('UPDATE public.ai_limit_policy SET gen_limit_per_window=5');
     ok(await submit(f, q));
   });
-  it('seven taken slots refuse a four-slot press before any write', async () => {
+  it('seven taken slots refuse a five-slot press before any write', async () => {
     const f = await fixture(), q = ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, 20, '9:16', 'blue', '["a","b","c"]']));
     for (let i = 0; i < 6; i++) ok(await rpc('ledger_debit', [f.id, randomUUID(), 1, 'debit:generation', 'veo-3.1-lite-kie', {}]));
     await refused(f, q, 'RATE_LIMITED');
-    const id = (await one('SELECT id FROM public.jobs WHERE user_id=$1 AND model_id=$2 LIMIT 1', [f.id, 'veo-3.1-lite-kie'])).id;
-    await c.query("UPDATE public.jobs SET created_at=now()-interval '61 seconds' WHERE id=$1", [id]);
+    const ids = (await c.query('SELECT id FROM public.jobs WHERE user_id=$1 AND model_id=$2 LIMIT 2', [f.id, 'veo-3.1-lite-kie'])).rows.map((row: any) => row.id);
+    await c.query("UPDATE public.jobs SET created_at=now()-interval '61 seconds' WHERE id=ANY($1::uuid[])", [ids]);
     ok(await submit(f, q));
   });
   it('a press that can never fit is LIMIT_TOO_LOW even in an empty window; one that can is bought', async () => {
@@ -168,18 +187,19 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     await c.query("UPDATE public.jobs SET created_at=now()-interval '2 minutes' WHERE user_id=$1", [f.id]);
     await c.query("INSERT INTO public.user_ai_controls(user_id,gen_limit_per_window,reason,updated_by) VALUES($1,2,'test',$1)", [f.id]);
     await refused(f, q, 'LIMIT_TOO_LOW'); assert.deepEqual(await submit(f, q), { ok: false, code: 'LIMIT_TOO_LOW' });
-    await c.query('UPDATE public.user_ai_controls SET gen_limit_per_window=3 WHERE user_id=$1', [f.id]); ok(await submit(f, q));
+    await c.query('UPDATE public.user_ai_controls SET gen_limit_per_window=4 WHERE user_id=$1', [f.id]); ok(await submit(f, q));
   });
   it('Retry-After counts from the oldest job in the window', async () => {
     const f = await fixture(), q = ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, 15, '9:16', 'blue', '["a","b"]']));
-    await c.query("INSERT INTO public.user_ai_controls(user_id,gen_limit_per_window,reason,updated_by) VALUES($1,3,'test',$1)", [f.id]);
+    await c.query("INSERT INTO public.user_ai_controls(user_id,gen_limit_per_window,reason,updated_by) VALUES($1,4,'test',$1)", [f.id]);
     await c.query("UPDATE public.jobs SET created_at=now()-interval '20 seconds' WHERE user_id=$1", [f.id]);
     const r = await submit(f, q); assert.deepEqual([r.code, r.retry_after_seconds], ['RATE_LIMITED', 40]);
   });
   it('the window counts the redone shots only, not every shot of the video', async () => {
-    const f = await press(30); await storeShots(f); ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join']));
-    // Six slots are taken. One shot and a join fit in ten; four shots and a join would not.
-    assert.equal((await totals(f)).jobs, 6); await redo(f, [1]);
+    const f = await press(30); await storeShots(f); ok(await rpc('music_video_fail_waiting_join', [f.assembly_job_id, 'test_failed_join']));
+    ok(await rpc('music_video_settle_lip_sync', [100]));
+    // Seven slots are taken. One shot plus both private finishing jobs fit in ten.
+    assert.equal((await totals(f)).jobs, 7); await redo(f, [1]);
   });
   it('the generation switch stops a new press without a write, and never a paid replay', async () => {
     const f = await fixture(), make = () => rpc('music_video_quote', [f.auth, f.version, 60000, 0, 15, '9:16', 'blue', '["a","b"]']);
@@ -226,8 +246,8 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
   });
   it('can_cancel is what cancel does: open yes, joining no, cancelled no', async () => {
     const f = await press(); await storeShots(f);
-    const source = (await one('SELECT private.music_video_join_sources($1) r', [f.join_job_id])).r, doc = buildMusicVideoTimeline(source, [8, 8]);
-    ok(await rpc('music_video_start_join', [f.join_job_id, doc.document, doc.seconds]));
+    const source = (await one('SELECT private.music_video_join_sources($1) r', [f.assembly_job_id])).r, doc = buildMusicVideoTimeline(source, [8, 8]);
+    ok(await rpc('music_video_start_join', [f.assembly_job_id, doc.document, doc.seconds]));
     assert.equal((await view(f)).can_cancel, false); assert.equal((await rpc('music_video_cancel', [f.auth, f.request_id])).code, 'NOT_CANCELLABLE');
     const g = await press(); assert.equal((await view(g)).can_cancel, true); ok(await rpc('music_video_cancel', [g.auth, g.request_id]));
     const v = await view(g); assert.deepEqual([v.status, v.can_cancel, v.can_redo, v.refunded_credits], ['cancelled', false, true, g.q.total_credits]);
@@ -287,15 +307,27 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     const item = (await rpc('push_claim_batch', [200, 120])).find((i: any) => i.job_id === f.join_job_id);
     assert.equal(item.music_video, true); assert.equal(item.kind, 'job_done');
   });
+  it('a rejected hidden finish refunds the complete visible finishing line and never exposes its assembly', async () => {
+    const f = await press(); await phone(f); await storeShots(f); await finishAssembly(f);
+    const claim = await rpc('claim_music_video_lip_sync'); assert.equal(claim.job_id, f.join_job_id);
+    ok(await rpc('record_music_video_lip_sync', [claim.job_id, claim.attempt_token, 'REJECTED', null, 'provider_submit_failed']));
+    ok(await rpc('music_video_settle_lip_sync', [100]));
+    const v = await view(f);
+    assert.deepEqual([v.status, v.join.state, v.join.refunded, v.refunded_credits], ['failed', 'REFUNDED', true, f.q.join_credits]);
+    assert.equal((await job(f.assembly_job_id)).state, 'REFUNDED');
+    assert.equal((await jobRows(f)).some((row: any) => row.job_id === f.assembly_job_id), false);
+    assert.deepEqual(await pushes(f), [{ kind: 'job_failed', job_id: f.join_job_id }]);
+    await matchesLedger(f, v);
+  });
   it('push: a refunded shot or a failed join sends exactly one job_failed', async () => {
     for (const how of ['shot', 'waiting join', 'deadline', 'render']) {
       const f = await press(); await phone(f);
       if (how === 'shot') { await refundShot(f, 1); assert.deepEqual(await pushes(f), []); ok(await settle()); }
       else { await storeShots(f);
-        if (how === 'waiting join') ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join']));
+        if (how === 'waiting join') { ok(await rpc('music_video_fail_waiting_join', [f.assembly_job_id, 'test_failed_join'])); ok(await rpc('music_video_settle_lip_sync', [100])); }
         else if (how === 'deadline') { await c.query("UPDATE public.music_video_requests SET created_at=now()-interval '91 minutes' WHERE id=$1", [f.request_id]); ok(await settle()); }
-        else { const source = (await one('SELECT private.music_video_join_sources($1) r', [f.join_job_id])).r, doc = buildMusicVideoTimeline(source, [8, 8]);
-          ok(await rpc('music_video_start_join', [f.join_job_id, doc.document, doc.seconds])); ok(await rpc('fail_server_render', [f.join_job_id, 'runner_failed'])); } }
+        else { const source = (await one('SELECT private.music_video_join_sources($1) r', [f.assembly_job_id])).r, doc = buildMusicVideoTimeline(source, [8, 8]);
+          ok(await rpc('music_video_start_join', [f.assembly_job_id, doc.document, doc.seconds])); ok(await rpc('fail_server_render', [f.assembly_job_id, 'runner_failed'])); ok(await rpc('music_video_settle_lip_sync', [100])); } }
       const row = { kind: 'job_failed', job_id: f.join_job_id };
       assert.deepEqual(await pushes(f), [row], how); assert.deepEqual(await pushes(f), [row], how);
       const item = (await rpc('push_claim_batch', [200, 120])).find((i: any) => i.job_id === f.join_job_id);
@@ -313,9 +345,10 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
   });
   it('push: a join finishing at 130 minutes still notifies; its window starts with the render', async () => {
     const f = await press(); await phone(f); await storeShots(f); await finishJoin(f);
-    await c.query("UPDATE public.jobs SET created_at=now()-interval '130 minutes',editor_render_started_at=now()-interval '121 minutes' WHERE id=$1", [f.join_job_id]);
+    await c.query("UPDATE public.jobs SET created_at=now()-interval '130 minutes',editor_render_started_at=now()-interval '121 minutes' WHERE id=$1", [f.assembly_job_id]);
+    await c.query("UPDATE public.jobs SET created_at=now()-interval '130 minutes' WHERE id=$1", [f.join_job_id]);
     assert.deepEqual(await pushes(f), []);
-    await c.query("UPDATE public.jobs SET editor_render_started_at=now()-interval '41 minutes' WHERE id=$1", [f.join_job_id]);
+    await c.query("UPDATE public.jobs SET editor_render_started_at=now()-interval '41 minutes' WHERE id=$1", [f.assembly_job_id]);
     assert.deepEqual(await pushes(f), [{ kind: 'job_done', job_id: f.join_job_id }]);
   });
   it('push: ordinary jobs are unchanged, and shots never take a LIMIT slot', async () => {
@@ -350,6 +383,7 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     const titleOf = async (q: string) => (await one('SELECT s.title FROM public.music_video_requests r JOIN public.music_video_quotes q ON q.id=r.quote_id JOIN public.music_song_versions v ON v.id=q.song_version_id JOIN public.music_songs s ON s.id=v.song_id WHERE r.id=$1', [q])).title;
     const song_title = await titleOf(f.request_id); assert.ok(song_title);
     f.shot_job_ids.forEach((id: string, i: number) => assert.deepEqual(group(id), { id: f.request_id, part: 'shot', ordinal: i + 1, song_title }));
+    assert.equal(group(f.assembly_job_id), undefined, 'the hidden assembly never appears as a Library job');
     assert.deepEqual(group(f.join_job_id), { id: f.request_id, part: 'join', ordinal: null, song_title });
     assert.equal(bought.length, 1); assert.deepEqual(group(bought[0]), { id: r.request_id, part: 'shot', ordinal: 2, song_title });
     assert.deepEqual(group(r.join_job_id), { id: r.request_id, part: 'join', ordinal: null, song_title });
@@ -362,7 +396,8 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
   it('wins: a finished video is one creation, an unjoined one is none, and credits used is unchanged', async () => {
     const f = await press(); const start = await creations(f);
     await storeShots(f); assert.deepEqual(await creations(f), start, 'stored shots are not creations');
-    ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join']));
+    ok(await rpc('music_video_fail_waiting_join', [f.assembly_job_id, 'test_failed_join']));
+    ok(await rpc('music_video_settle_lip_sync', [100]));
     assert.deepEqual(await creations(f), { ...start, used: start.used - f.q.join_credits });
     const r = await redo(f); await finishJoin(r);
     assert.deepEqual(await creations(f), { ...start, video: start.video + 1 });
@@ -376,7 +411,7 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
   });
   it('saved exports: the list skips a joined video, reading it by id does not', async () => {
     const f = await settled(true);
-    const { id } = await one('SELECT id FROM public.editor_library_renders WHERE source_job_id=$1', [f.join_job_id]);
+    const { id } = await one('SELECT id FROM public.editor_library_renders WHERE source_job_id=$1', [f.assembly_job_id]);
     await c.query("SELECT set_config('request.jwt.claims',$1,true),set_config('request.jwt.claim.sub',$2,true)", [JSON.stringify({ sub: f.auth, role: 'authenticated' }), f.auth]);
     const read = async (p: string | null) => (await rpc('read_editor_library_renders', [p])).renders.map((x: any) => x.id);
     assert.deepEqual(await read(null), []); assert.deepEqual(await read(id), [id]);

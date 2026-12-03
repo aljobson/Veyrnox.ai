@@ -1,4 +1,4 @@
-import { PHONE_ONLY, TOOL_TASKS, isTool, requiresSource, toolGroups, toolNeeds, toolQualifiers } from '../src/lib/toolDirectory';
+import { DEFAULT_CREATE_EXCLUDED_IDS, PHONE_ONLY, TOOL_DIRECTORY_EXCLUDED_IDS, TOOL_TASKS, isTool, requiresSource, toolGroups, toolNeeds, toolQualifiers } from '../src/lib/toolDirectory';
 import type { CatalogModel } from '../src/lib/media';
 
 declare const require: (id: string) => any;
@@ -17,7 +17,7 @@ describe('the tasks match the web /tools page', () => {
         key: m[1], label: m[2].replace(/\\'/g, "'"), blurb: m[3].replace(/\\'/g, "'"), ids: [...(m[4] as string).matchAll(/'([^']+)'/g)].map((x) => x[1]),
     }));
     test('same tasks, labels, blurbs, models and order', () => {
-        expect(theirs.length).toBe(10);
+        expect(theirs.length).toBe(7);
         expect(TOOL_TASKS.map((t) => ({ key: t.key, label: t.label, blurb: t.blurb, ids: t.ids.filter((id) => !PHONE_ONLY.includes(id)) }))).toEqual(theirs);
     });
     test('no phone-only models and no Face filters task', () => {
@@ -52,6 +52,14 @@ describe('tool groups', () => {
         expect(g).toHaveLength(1);
         expect(g[0]).toMatchObject({ key: 'other', label: 'More tools' });
         expect(g[0].tools[0].id).toBe('brand-new-tool');
+    });
+    test('Make Video and Audio Performance models are excluded instead of falling through to More tools', () => {
+        const mediaById = (id: string) => model(id, { image: { required: true }, video: { required: true }, audio: { required: true } });
+        const removed = [...TOOL_DIRECTORY_EXCLUDED_IDS].map(mediaById);
+        expect(toolGroups(removed)).toEqual([]);
+        expect(DEFAULT_CREATE_EXCLUDED_IDS.has('kling-3.0-i2v')).toBe(false);
+        expect(DEFAULT_CREATE_EXCLUDED_IDS.has('kling-avatar-v2')).toBe(true);
+        expect(DEFAULT_CREATE_EXCLUDED_IDS.has('latentsync')).toBe(true);
     });
     test('nothing in the catalog is no groups', () => expect(toolGroups([])).toEqual([]));
     // QA 4.T6 / 4.T12: Relight is a Face filter and Video Upscale a task of its own. Both are catalog rows that are

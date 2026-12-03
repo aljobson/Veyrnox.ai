@@ -25,12 +25,15 @@ const models = [
   { id: 'image-no-prompt', name: 'Image no prompt', kind: 'image', credits: 0, media: {}, takesPrompt: false },
   { id: 'audio-gated', name: 'Audio gated', kind: 'audio', credits: 0, media: {}, takesPrompt: true, gated: true },
   { id: 'audio-open', name: 'Audio open', kind: 'audio', credits: 2, media: {}, takesPrompt: true },
+  { id: 'topaz-upscale', name: 'Upscale', kind: 'image', credits: 4, media: { image: { required: true } }, takesPrompt: false },
+  { id: 'kling-3.0-i2v', name: 'Photo to video', kind: 'video', credits: 4, media: { image: { required: true } }, takesPrompt: true },
+  { id: 'latentsync', name: 'Lip sync', kind: 'video', credits: 4, media: { video: { required: true }, audio: { required: true } }, takesPrompt: false },
 ];
 
 test('Create goals expose image and video while the internal audio filter remains available to dedicated tools', () => {
   assert.deepEqual(CREATE_GOALS.map(({ id }) => id), ['image', 'video']);
-  assert.deepEqual(modelsForGoal(models, 'video').map(({ id }) => id), ['video-cheap']);
-  assert.deepEqual(modelsForGoal(models, 'all').map(({ id }) => id), ['video-cheap', 'image-expensive', 'image-cheap', 'image-upload', 'image-no-prompt']);
+  assert.deepEqual(modelsForGoal(models, 'video').map(({ id }) => id), ['video-cheap', 'kling-3.0-i2v']);
+  assert.deepEqual(modelsForGoal(models, 'all').map(({ id }) => id), ['video-cheap', 'image-expensive', 'image-cheap', 'image-upload', 'image-no-prompt', 'kling-3.0-i2v']);
   assert.deepEqual(modelsForGoal(models, 'audio').map(({ id }) => id), ['audio-gated', 'audio-open']);
 });
 
@@ -40,6 +43,12 @@ test('starter selection chooses the cheapest open prompt-only model without muta
   assert.equal(starterModel(models, 'audio')?.id, 'audio-open');
   assert.equal(starterModel(models, 'all')?.id, 'image-cheap');
   assert.deepEqual(models.map(({ id }) => id), before);
+});
+
+test('generic Create hides utility and performance models but Make Video keeps photo animation', () => {
+  assert.ok(modelsForGoal(models, 'video').some(({ id }) => id === 'kling-3.0-i2v'));
+  assert.ok(!modelsForGoal(models, 'image').some(({ id }) => id === 'topaz-upscale'));
+  assert.ok(!modelsForGoal(models, 'video').some(({ id }) => id === 'latentsync'));
 });
 
 test('starter selection refuses gated, upload-dependent and non-prompt models', () => {

@@ -1,11 +1,14 @@
+import { DEFAULT_CREATE_EXCLUDED_IDS } from './tools.js';
+
 export const CREATE_GOALS = [
   { id: 'image', label: 'Make an image' },
   { id: 'video', label: 'Make a video' },
 ];
 
 export function modelsForGoal(models, goal) {
-  if (goal === 'all') return models.filter((model) => model.kind === 'image' || model.kind === 'video');
-  return models.filter((model) => model.kind === goal);
+  const ownedByAnotherWorkflow = (model) => DEFAULT_CREATE_EXCLUDED_IDS.has(model.id);
+  if (goal === 'all') return models.filter((model) => (model.kind === 'image' || model.kind === 'video') && !ownedByAnotherWorkflow(model));
+  return models.filter((model) => model.kind === goal && !ownedByAnotherWorkflow(model));
 }
 
 function hasRequiredMedia(model) {

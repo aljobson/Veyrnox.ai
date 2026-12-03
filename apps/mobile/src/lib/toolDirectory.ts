@@ -22,13 +22,20 @@ export const TOOL_TASKS: readonly ToolTask[] = [
     { key: 'background', label: t('toolDirectory.removebackground'), blurb: t('toolDirectory.cutthesubjectoutofaphoto'), ids: ['bria-bg-remove', 'background-remove-fast'] },
     { key: 'expand', label: t('toolDirectory.expand'), blurb: t('toolDirectory.extendanimagebeyonditsedges'), ids: ['bria-expand'] },
     { key: 'edit', label: t('toolDirectory.editwithaprompt'), blurb: t('toolDirectory.changeanimagebydescribingthechange'), ids: ['nano-banana-pro-edit', 'nano-banana-pro-edit-grsai'] },
-    { key: 'animate', label: t('toolDirectory.phototovideo'), blurb: t('toolDirectory.turnastillimageintoamoving'), ids: ['kling-3.0-i2v', 'kling-3.0-standard-i2v', 'kling-3.0-i2v-kie'] },
-    { key: 'avatar', label: t('toolDirectory.talkingavatar'), blurb: t('toolDirectory.makeaphotospeakavoiceclip'), ids: ['kling-avatar-v2'] },
-    { key: 'lipsync', label: t('toolDirectory.lipsync'), blurb: t('toolDirectory.matchavideoslipstonew'), ids: ['latentsync'] },
     { key: 'audio-separation', label: t('toolDirectory.separatevocalsandinstruments'), blurb: t('toolDirectory.splityourownaudiointosixseparate'), ids: ['demucs-stems'] },
     { key: 'video-sound', label: t('toolDirectory.addsoundtoavideo'), blurb: t('toolDirectory.generatesoundthatfitsashortclip'), ids: ['mmaudio-v2-video'] },
     { key: 'video-upscale', label: t('toolDirectory.upscalevideo'), blurb: t('toolDirectory.makeashortcliplargerandsharper'), ids: ['topaz-upscale-video'] },
 ];
+
+export const TOOL_DIRECTORY_EXCLUDED_IDS: ReadonlySet<string> = new Set([
+    'kling-3.0-i2v', 'kling-3.0-standard-i2v', 'kling-3.0-i2v-kie',
+    'kling-avatar-v2', 'latentsync',
+]);
+
+export const DEFAULT_CREATE_EXCLUDED_IDS: ReadonlySet<string> = new Set([
+    ...TOOL_TASKS.flatMap((task) => task.ids),
+    'kling-avatar-v2', 'latentsync',
+]);
 
 const OTHER: Omit<ToolTask, 'ids'> = { key: 'other', label: t('toolDirectory.moretools'), blurb: t('toolDirectory.othermodelsthatstartfromyourown') };
 
@@ -58,10 +65,11 @@ export interface ToolGroup {
     readonly tools: readonly CatalogModel[];
 }
 
-// Non-empty groups in TOOL_TASKS order. A tool the table does not name still shows, under "More tools", so a model
-// added to the catalog is never hidden.
+// Non-empty groups in TOOL_TASKS order. A tool the table does not name still shows under "More tools", unless its
+// journey is explicitly owned by Make Video or Audio Performance.
 export function toolGroups(models: readonly CatalogModel[], includeOptional = false): ToolGroup[] {
-    const tools = includeOptional ? models.filter(m => !m.gated) : models.filter(isTool);
+    const tools = (includeOptional ? models.filter(m => !m.gated) : models.filter(isTool))
+        .filter((model) => !TOOL_DIRECTORY_EXCLUDED_IDS.has(model.id));
     const named = new Set(TOOL_TASKS.flatMap((t) => t.ids));
     const groups: ToolGroup[] = TOOL_TASKS.map((t) => ({ key: t.key, label: t.label, blurb: t.blurb, tools: tools.filter((m) => t.ids.includes(m.id)) }));
     groups.push({ ...OTHER, tools: tools.filter((m) => !named.has(m.id)) });
