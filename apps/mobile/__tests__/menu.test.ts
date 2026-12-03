@@ -26,7 +26,7 @@ describe('grouped menu', () => {
 
     test('each drawer item opens its mobile screen', () => {
         expect(Object.fromEntries(ALL_ITEMS.map((i) => [i.key, i.href]))).toEqual({
-            create: '/create', features: '/features', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
+            create: '/create', tools: '/create/tools', features: '/features', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
             library: '/library', brandKit: '/brand-kit', credits: '/credits', chat: '/chat', help: '/help',
         });
     });
