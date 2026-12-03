@@ -15,7 +15,7 @@ export function useChatMusicGeneration({ active, prompt }) {
   const { entitlements, quote, busy, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote } = server;
   const sunoModels = useMemo(() => (entitlements?.models || []).filter(isSunoContract), [entitlements]);
   const customModel = sunoModels.find((item) => item.generation_modes?.includes('custom'));
-  const [offerId, setOfferId] = useState('ace-step');
+  const [offerId, setOfferId] = useState('ace-step-1.5');
   const [customMode, setCustomMode] = useState(false);
   const [controls, setControls] = useState(SUNO_CONTROL_DEFAULTS);
   const model = customMode

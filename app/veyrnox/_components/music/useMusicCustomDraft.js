@@ -6,13 +6,18 @@ import { gatewayFetch } from '../../_lib/gateway';
 const blankDraft = (modelId, providerContract = null) => ({
   id: null,
   provider_contract: providerContract,
-  model_id: modelId || 'ace-step',
+  model_id: modelId || 'ace-step-1.5',
   lyrics: '',
   styles: '',
   title: '',
   revision: 0,
   updated_at: null,
 });
+
+// Music Pro is the only Custom target. A draft saved against the retired base offer is moved
+// to Pro here and marked dirty so the change is saved; text, id and revision are kept.
+const CUSTOM_MODEL_ID = 'ace-step-1.5';
+const retargeted = (draft) => (draft.model_id === CUSTOM_MODEL_ID ? draft : { ...draft, model_id: CUSTOM_MODEL_ID });
 
 const MERGE_FIELDS = ['model_id', 'lyrics', 'styles', 'title'];
 
@@ -36,7 +41,7 @@ function draftError(reason) {
   return 'The draft could not be saved. Your text remains on this page.';
 }
 
-export function useMusicCustomDraft({ active, defaultModelId = 'ace-step', providerContract = null, onContractStale = null }) {
+export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', providerContract = null, onContractStale = null }) {
   const [draft, setDraft] = useState(() => blankDraft(defaultModelId));
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -61,12 +66,13 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step', provi
       const next = result.draft
         ? { ...result.draft, provider_contract: result.draft.provider_contract || result.provider_contract }
         : blankDraft(defaultModelId, result.provider_contract || providerContract);
+      const target = retargeted(next);
       baseDraft.current = next;
-      draftRef.current = next;
-      setDraft(next);
+      draftRef.current = target;
+      setDraft(target);
       setLoaded(true);
       setLoadFailed(false);
-      setDirty(false);
+      setDirty(target !== next);
       setConflict(null);
       setStatus('saved');
     } catch (reason) {
@@ -85,20 +91,21 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step', provi
       const server = result.draft
         ? { ...result.draft, provider_contract: result.draft.provider_contract || result.provider_contract }
         : blankDraft(defaultModelId, result.provider_contract || providerContract);
+      const target = retargeted(server);
       baseDraft.current = server;
-      draftRef.current = server;
+      draftRef.current = target;
       editSerial.current += 1;
-      setDraft(server);
+      setDraft(target);
       setLoaded(true);
       setLoadFailed(false);
       setConflict(null);
-      setDirty(false);
+      setDirty(target !== server);
       setNeedsReview(true);
       setPreviousText({ title: local.title, lyrics: local.lyrics, styles: local.styles });
       setNotice('draft_refreshed');
       setStatus('saved');
       if (notifyContractChange) await onContractStale?.();
-      return server;
+      return target;
     } catch {
       setError('contract_refresh_failed');
       setStatus('error');
