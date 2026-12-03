@@ -189,19 +189,19 @@ describe('beat editor', () => {
 
         const tickSeconds = 60 / (doc.tempo.bpm * 960);
         mockAudio.now.mockReturnValue(1 + 240 * tickSeconds);
-        const c4 = testId('beat-key-60').find(node => typeof node.props.onAccessibilityTap === 'function');
-        const e4 = testId('beat-key-64').find(node => typeof node.props.onAccessibilityTap === 'function');
+        const c4 = testId('beat-key-60').find(node => typeof node.props.onPressIn === 'function');
+        const e4 = testId('beat-key-64').find(node => typeof node.props.onPressIn === 'function');
         expect(c4).toBeDefined(); expect(e4).toBeDefined();
         await act(async () => {
-            c4!.props.onAccessibilityTap();
-            e4!.props.onAccessibilityTap();
+            c4!.props.onPressIn();
+            e4!.props.onPressIn();
         });
         expect(mockAudio.noteOn).toHaveBeenCalledWith('touch:60', expect.anything(), 60, 100);
         expect(text(t('beat.midiRecord.recorded', { count: 2 })).length).toBeGreaterThan(0);
         mockAudio.now.mockReturnValue(1 + 360 * tickSeconds);
-        await act(async () => { testId('beat-key-60')[0].props.onBlur(); });
+        await act(async () => { c4!.props.onPressOut(); });
         mockAudio.now.mockReturnValue(1 + 480 * tickSeconds);
-        await act(async () => { testId('beat-key-64')[0].props.onBlur(); });
+        await act(async () => { e4!.props.onPressOut(); });
         await press(t('beat.midiRecord.stop'));
         await act(async () => { await tick(); });
 
