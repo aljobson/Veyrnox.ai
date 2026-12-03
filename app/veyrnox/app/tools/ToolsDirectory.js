@@ -6,7 +6,7 @@ import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { useCatalog } from '../../_lib/useCatalog';
 import { toolGroups, toolNeeds } from '../../_lib/tools';
 
-const SOURCE_LABELS = { image: 'public.library.images', video: 'public.library.videos', audio: 'app.audio.title' };
+const SOURCE_TITLES = { image: 'tools.title.image', video: 'tools.title.video', audio: 'tools.title.audio' };
 
 function sourceModels(models, source) {
   return models
@@ -26,10 +26,13 @@ export function ToolsDirectory({ source }) {
   return (
     <>
       <header className="max-w-3xl">
-        <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.16em] text-vx-accent">{t(SOURCE_LABELS[source])}</p>
-        <h1 className="vx-display mt-3 text-[40px] leading-none sm:text-[58px]">{t('label.Tools')}</h1>
+        <h1 className="vx-display text-[40px] leading-none sm:text-[58px]">{t(SOURCE_TITLES[source])}</h1>
         <p className="mt-4 max-w-2xl text-sm leading-6 text-vx-fg-muted">{t('tools.lead')}</p>
       </header>
+
+      <nav aria-label={t('label.Tools')} className="mt-6 flex flex-wrap gap-2">
+        {Object.entries(SOURCE_TITLES).map(([id, key]) => <Link key={id} href={`/app/tools?source=${id}`} data-testid={`app-tools-tab-${id}`} aria-current={source === id ? 'page' : undefined} className={`min-h-11 rounded-xl border px-4 py-2.5 text-sm font-bold transition-colors ${source === id ? 'border-vx-accent bg-vx-accent/[0.07] text-vx-fg' : 'border-vx-border text-vx-fg-body hover:border-vx-fg-muted hover:text-vx-fg'}`}>{t(key)}</Link>)}
+      </nav>
 
       {loading && <p role="status" className="mt-8 text-sm text-vx-fg-muted">{t('chrome.toolsLoading')}</p>}
       {!loading && !live && <button type="button" onClick={reload} className="mt-6 min-h-11 rounded-xl border border-vx-border px-4 text-sm font-bold hover:border-vx-accent">{t('recovery.retry')}</button>}
