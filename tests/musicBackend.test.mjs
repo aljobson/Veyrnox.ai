@@ -254,7 +254,7 @@ test('the proof quote accepts only bounded simple instrumental requests', () => 
     prompt: 'harbour lights',
     title: null,
     mode: 'simple',
-    modelId: 'ace-step',
+    modelId: 'ace-step-1.5',
     instrumental: true,
     variety: null,
     styleInfluence: null,
@@ -263,6 +263,7 @@ test('the proof quote accepts only bounded simple instrumental requests', () => 
     bpm: null, keyScale: null, timeSignature: null,
   });
   assert.equal(parseMusicQuote({ prompt: 'harbour lights', model_id: 'ace-step-1.5' }).modelId, 'ace-step-1.5');
+  assert.equal(parseMusicQuote({ prompt: 'harbour lights' }).modelId, 'ace-step-1.5');
   assert.equal(parseMusicQuote({ prompt: 'harbour lights', model_id: 'ace-step-1.5', variety: 0 }).variety, 0);
   assert.equal(parseMusicQuote({ prompt: 'harbour lights', model_id: 'ace-step-1.5', variety: 100 }).variety, 100);
   assert.equal(parseMusicQuote({ prompt: 'harbour lights', model_id: 'ace-step', variety: 50 }).error, 'advanced_controls_invalid');
