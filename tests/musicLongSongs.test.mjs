@@ -25,7 +25,7 @@ const fixture = paid => ({
 
 // Frozen pre-longSongs response, including property order for serialized compatibility.
 const previousEntitlements = paid => ({
-  available: paid, mode: 'simple', output_count: 1, concurrency_limit: 4,
+  available: true, mode: 'simple', output_count: 1, concurrency_limit: 4,
   balance: 23, free_credits: 4, free_expires_at: '2026-11-20T00:00:00Z',
   models: [{
     generation_modes: ['simple', 'custom'],

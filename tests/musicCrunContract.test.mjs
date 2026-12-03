@@ -221,6 +221,21 @@ test('entitlements separate a paused supplier from a missing plan', () => {
   assert.equal(premium({ admission_open: false }).service_available, false);
 });
 
+test('an account without a plan keeps the feature on with Music Pro locked', () => {
+  const result = musicEntitlementProjection({
+    models: [{ id: 'ace-step-1.5', name: 'Premium', modality: 'text-to-audio', credits: 18, gated: false, provider_contract: MUSIC_CRUN_CONTRACT }],
+    credits: { balance: 20 }, generationEnabled: true, subscription: null,
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.models[0].available, false);
+  assert.equal(result.models[0].requires_paid_plan, true);
+  const paused = musicEntitlementProjection({
+    models: [{ id: 'ace-step-1.5', name: 'Premium', modality: 'text-to-audio', credits: 18, gated: false, provider_contract: MUSIC_CRUN_CONTRACT }],
+    credits: { balance: 20 }, generationEnabled: true, subscription: null, crunAvailability: { admission_open: false },
+  });
+  assert.equal(paused.available, false);
+});
+
 test('a Music test pass unlocks the paid offer without a subscription', () => {
   const premium = (planPass, crunAvailability = null) => musicEntitlementProjection({
     models: [{ id: 'ace-step-1.5', name: 'Premium', modality: 'text-to-audio', credits: 18, gated: false, provider_contract: MUSIC_CRUN_CONTRACT }],
