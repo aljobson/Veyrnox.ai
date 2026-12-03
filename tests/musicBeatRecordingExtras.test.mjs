@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLivePeaks } from '../app/veyrnox/_lib/music/beat/beatLivePeaks.mjs';
-import { audioRecordingRange, recordingLeadTicks } from '../app/veyrnox/_lib/music/beat/beatAudioRecordingSession.js';
+import { audioRecordingRange, recordingLeadTicks, ticksForSamples } from '../app/veyrnox/_lib/music/beat/beatAudioRecordingSession.js';
 
 const doc = { tempo: { bpm: 120 }, cycle: { on: false, start: 0, end: 7680 } };
 
@@ -37,8 +37,8 @@ test('punch records a fixed range with pre-roll', () => {
 });
 
 test('punch refuses a backwards or oversized range', () => {
-  assert.throws(() => audioRecordingRange(doc, 0, { on: true, start: 7680, end: 3840, preroll: 0 }), /Punch out/);
-  assert.throws(() => audioRecordingRange(doc, 0, { on: true, start: 0, end: 600 * 3840, preroll: 0 }), /Punch out/);
+  assert.throws(() => audioRecordingRange(doc, 0, { on: true, start: 7680, end: 3840, preroll: 0 }), { code: 'punch-range' });
+  assert.throws(() => audioRecordingRange(doc, 0, { on: true, start: 0, end: 600 * 3840, preroll: 0 }), { code: 'punch-range' });
 });
 
 test('an active cycle takes priority over punch', () => {
@@ -52,5 +52,11 @@ test('punch bar limit follows the 600 second and 512 bar song limits', async () 
   assert.equal(punchMaxBar(120), 300); assert.equal(punchMaxBar(240), 512); assert.equal(punchMaxBar(40), 100);
   const d = { tempo: { bpm: 120 }, cycle: { on: false, start: 0, end: 7680 } };
   assert.doesNotThrow(() => audioRecordingRange(d, 0, { on: true, start: 0, end: 300 * 3840, preroll: 0 }));
-  assert.throws(() => audioRecordingRange(d, 0, { on: true, start: 0, end: 301 * 3840, preroll: 0 }), /Punch out/);
+  assert.throws(() => audioRecordingRange(d, 0, { on: true, start: 0, end: 301 * 3840, preroll: 0 }), { code: 'punch-range' });
+});
+
+test('a completed four-bar punch keeps its full length despite sample rounding', () => {
+  assert.equal(ticksForSamples(336350, 48000, 137), 15360);
+  assert.equal(ticksForSamples(336349, 48000, 137), 15360);
+  assert.ok(ticksForSamples(334350, 48000, 137) < 15360);
 });

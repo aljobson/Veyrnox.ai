@@ -1,4 +1,5 @@
 import { assertBeatWritable, beatReadOnly, BEAT_READ_ONLY_MESSAGE, capabilityGeneration, assertBeatGeneration, subscribeBeatWrites } from './beatCompatibility.mjs';
+import { beatFailure } from './beatErrors.mjs';
 import { beatEnglish } from './beatDisplay.mjs';
 import { drainCapture } from './beatCapture.js';
 import { splitPasses } from './beatTakeCapture.mjs';
@@ -16,6 +17,8 @@ export function recordingDurationLimit(range, bpm, sampleRate, maxPasses) {
   return { seconds, cloud: seconds === cloudSeconds && laneSeconds < 600, passes: range.cycle && seconds === passLimit };
 }
 const BAR = 3840;
+// Whole 240-tick units in a take. Two samples of slack absorb the rounding of a completed, fixed-length take.
+export const ticksForSamples = (samples, sr, bpm) => Math.floor((samples + 2) / sr / tickSeconds(240, bpm)) * 240;
 // Last bar a punch can end on: the song limit is 512 bars or 600 seconds, whichever is shorter.
 export const punchMaxBar = bpm => Math.max(1, Math.floor(Math.min(512 * BAR, 600 * bpm * 16) / BAR));
 // Punch in/out is a fixed range recorded as one take. A cycle that is on takes priority.
@@ -26,7 +29,7 @@ export function audioRecordingRange(doc, locator, punch = null) {
   if (cycle && doc.cycle.end - doc.cycle.start < 3840) throw new Error('Cycle recording needs a cycle of at least 1 bar');
   if (!cycle && punch?.on) {
     const pStart = Math.round(punch.start), pEnd = Math.round(punch.end), songEnd = Math.min(512 * BAR, 600 * doc.tempo.bpm * 16);
-    if (![pStart, pEnd].every(n => Number.isSafeInteger(n) && n % 240 === 0) || pStart < 0 || pEnd - pStart < 240 || pEnd > songEnd) throw new Error('Punch out must be after punch in.');
+    if (![pStart, pEnd].every(n => Number.isSafeInteger(n) && n % 240 === 0) || pStart < 0 || pEnd - pStart < 240 || pEnd > songEnd) throw beatFailure('punch-range', { p0: punchMaxBar(doc.tempo.bpm) });
     return { start: pStart, length: pEnd - pStart, cycle: false, punch: true, preroll: Math.max(0, Math.min(2, Math.round(punch.preroll || 0))) * BAR };
   }
   return { start, length: end - start, cycle };
@@ -68,7 +71,7 @@ export function createAudioRecording({ doc, trackId, range, capture, rtt, contex
     });
     const parts = splitPasses(fresh, windows, { sr, rtt, groupStartSec: startSec, groupEndSec: endSec, cycle: range.cycle, endContextTime: until, maxPasses, compact: true });
     for (const part of parts) {
-      const length = range.cycle ? range.length : Math.floor((part.offset + part.samples.length) / sr / tickSeconds(240, bpm) + 1e-6) * 240;
+      const length = range.cycle ? range.length : ticksForSamples(part.offset + part.samples.length, sr, bpm);
       const row = rowFor(part, length);
       writing = writing.then(() => { if (!failure && !revoked) { writable(); return checkpointPersist(row, part.offset, writable); } }).catch(failed);
     }
@@ -138,7 +141,7 @@ export function createAudioRecording({ doc, trackId, range, capture, rtt, contex
           unsubscribe(); unsubscribeWrites(); await writing;
           const parts = split(end), kept = parts.filter(p => !range.cycle || p.complete || p.samples.length >= sr);
           if (kept.length < parts.length) announce(t('app.music.beat.details.d38'));
-          readyRows = kept.map(p => rowFor(p, range.cycle ? range.length : Math.floor(p.samples.length / sr / tickSeconds(240, bpm) + 1e-6) * 240)).filter(r => r.pending.length >= 240);
+          readyRows = kept.map(p => rowFor(p, range.cycle ? range.length : ticksForSamples(p.samples.length, sr, bpm))).filter(r => r.pending.length >= 240);
           chunks.length = 0; windows.length = 0;
           await discard([...ids.values()].filter(id => !readyRows.some(r => r.id === id)));
           const result = await commit();

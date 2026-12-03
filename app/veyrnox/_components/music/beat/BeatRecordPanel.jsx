@@ -25,7 +25,7 @@ export default function BeatRecordPanel({ recorder, playback, announce, bpm = 12
       {capture && <BeatMeter engine={meterEngine} trackId="input" name={t('app.music.beat.shared.microphoneInput')} />}</div>}
     {capture && <>
       <BeatLiveWaveform capture={capture} recording={recorder.status === 'recording'} />
-      <div className="flex flex-wrap items-center gap-3">
+      <div data-beat-live className="flex flex-wrap items-center gap-3">
         <label className="flex min-h-11 items-center gap-2"><input className="size-5 accent-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent" type="checkbox" checked={recorder.monitor.on} onChange={e => recorder.setMonitor({ on: e.target.checked })} />{t('app.music.beat.rec.monitor')}</label>
         {recorder.monitor.on && <><label className="flex items-center gap-2 text-sm">{t('app.music.beat.rec.monitorLevel')}<input className="min-h-11 w-32 accent-vx-accent focus-visible:outline-vx-accent" type="range" min="0" max="100" value={Math.round(recorder.monitor.level * 100)} onChange={e => recorder.setMonitor({ level: Number(e.target.value) / 100 })} /></label>
           <p className="text-sm text-vx-fg-muted">{t('app.music.beat.rec.monitorWarn')}</p></>}

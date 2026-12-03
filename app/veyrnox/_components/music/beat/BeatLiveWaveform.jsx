@@ -1,14 +1,20 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../../../components/I18nProvider';
 import { createLivePeaks } from '../../../_lib/music/beat/beatLivePeaks.mjs';
 // Scrolling picture of what the microphone hears, newest on the right. It is a display only:
 // the recorded take is built from the same samples elsewhere and never reads this canvas.
 export default function BeatLiveWaveform({ capture, recording }) {
   const { t } = useI18n();
-  const canvas = useRef(null);
+  const canvas = useRef(null), [reduced, setReduced] = useState(false);
+  // The scrolling trace is continuous motion, so it is hidden for reduced motion; the input meter stays.
   useEffect(() => {
-    if (!capture) return;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const preference = () => setReduced(motion.matches); preference(); motion.addEventListener('change', preference);
+    return () => motion.removeEventListener('change', preference);
+  }, []);
+  useEffect(() => {
+    if (!capture || reduced) return;
     const peaks = createLivePeaks({ sampleRate: capture.context.sampleRate });
     const off = capture.subscribe(chunk => peaks.push(chunk.samples));
     let frame = 0;
@@ -26,6 +32,7 @@ export default function BeatLiveWaveform({ capture, recording }) {
     };
     frame = requestAnimationFrame(draw);
     return () => { off(); cancelAnimationFrame(frame); };
-  }, [capture]);
+  }, [capture, reduced]);
+  if (reduced) return null;
   return <canvas ref={canvas} role="img" aria-label={t('app.music.beat.rec.live')} className={`h-14 w-full rounded-lg border border-vx-border bg-vx-panel ${recording ? 'text-vx-hue-rose' : 'text-vx-hue-sky'}`} />;
 }
