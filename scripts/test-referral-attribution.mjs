@@ -57,7 +57,7 @@ try {
     await c.query(`UPDATE public.users SET created_at = now() - interval '3 days' WHERE id = $1`, [old.id]);
     assert.equal((await attach(old, code)).code, 'NOT_NEW');
     const busy = await account();
-    const funded = await rpc(`public.ledger_grant($1,5,'grant:test-referral-attribution')`, [busy.id]);
+    const funded = await rpc(`public.ledger_grant($1,5,'grant:test-explicit-paid-fixture')`, [busy.id]);
     assert.equal(funded.ok, true, JSON.stringify(funded));
     const debit = await rpc(`public.ledger_debit($1, $2, 1, 'debit:generation', 'seedance-2.0-fast', '{}'::jsonb)`, [busy.id, randomUUID()]);
     assert.equal(debit.ok, true, JSON.stringify(debit));
