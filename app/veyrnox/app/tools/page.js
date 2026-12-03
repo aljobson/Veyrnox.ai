@@ -9,7 +9,7 @@ export default async function AppToolsPage({ searchParams }) {
   const source = SOURCES.has(params?.source) ? params.source : 'image';
   return (
     <div className="min-h-dvh bg-vx-base text-vx-fg">
-      <AppNav active="create" />
+      <AppNav active="tools" />
       <Main className="mx-auto max-w-[1200px] px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
         <ToolsDirectory source={source} />
       </Main>
