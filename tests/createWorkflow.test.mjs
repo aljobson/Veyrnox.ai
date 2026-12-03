@@ -9,13 +9,12 @@ test('Create presents the complete media workflow with separate destinations', (
   const workflow = read('app/veyrnox/_components/CreateWorkflow.js');
   assert.match(page, /<CreateWorkflow onGoal=/);
   for (const testid of [
-    'create-workflow-image', 'create-workflow-image-tools',
-    'create-workflow-video', 'create-workflow-music-video', 'create-workflow-video-tools',
-    'create-workflow-song', 'create-workflow-instruments', 'create-workflow-audio-tools',
+    'create-workflow-image', 'create-workflow-video',
+    'create-workflow-music-video', 'create-workflow-song',
   ]) assert.match(workflow, new RegExp(`testid="${testid}"`), testid);
+  assert.doesNotMatch(workflow, /Tools|instruments/);
   for (const href of [
-    '/app/tools?source=image', '/app/tools?source=video', '/app/tools?source=audio',
-    '/app/music/videos/new', '/app/music/create', '/app/music/instruments',
+    '/app/music/videos/new', '/app/music/create',
   ]) assert.match(workflow, new RegExp(`href="${href.replaceAll('?', '\\?')}"`), href);
   assert.doesNotMatch(workflow, /\/app\/create\?model=mmaudio-v2/);
 });
@@ -26,6 +25,7 @@ test('the signed-in Tools surface accepts one explicit media source', () => {
   assert.match(page, /new Set\(\['image', 'video', 'audio'\]\)/);
   assert.match(directory, /model\.media\?\.\[source\]\?\.required === true/);
   assert.match(directory, /data-testid={`app-tools-\$\{source\}`}/);
+  for (const key of ['image', 'video', 'audio']) assert.match(directory, new RegExp(`<h1[^>]*>\\{t\\('tools\\.title\\.${key}'\\)\\}</h1>`), key);
 });
 
 test('mobile Create mirrors the workflow with compact icon surfaces', () => {
