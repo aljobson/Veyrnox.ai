@@ -26,7 +26,7 @@ export async function POST(request) {
         return reply({ error: 'beat_ai_unavailable' }, 404);
     }
     const requestedModel = decoded.value?.mode === 'custom'
-        ? 'ace-step-1.5' : decoded.value?.model_id ?? 'ace-step';
+        ? 'ace-step-1.5' : decoded.value?.model_id ?? 'ace-step-1.5';
     if (requestedModel !== MUSIC_BEAT_MODEL_ID && !MUSIC_MODEL_IDS.includes(requestedModel)) {
         return reply({ error: 'model_not_supported' }, 400);
     }

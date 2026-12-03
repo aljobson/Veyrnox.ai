@@ -28,16 +28,6 @@ const previousEntitlements = paid => ({
   available: true, mode: 'simple', output_count: 1, concurrency_limit: 4,
   balance: 23, free_credits: 4, free_expires_at: '2026-11-20T00:00:00Z',
   models: [{
-    generation_modes: ['simple'],
-    controls: {
-      description: true, seed: true, variety: false, style_influence: false,
-      exclude_styles: false, tempo_key_meter: false,
-      duration_seconds: { min: 10, max: 60, default: 60 },
-      lyrics: false, styles: false, instrumental: 'required',
-    },
-    id: 'ace-step', name: 'ACE-Step', credits_per_candidate: 5, total_credits: 5,
-    instrumental_only: true, requires_paid_plan: false, available: true,
-  }, {
     generation_modes: ['simple', 'custom'],
     controls: {
       description: true, seed: false, variety: true, style_influence: true,
@@ -101,8 +91,8 @@ for (const paid of [false, true]) {
 
   test(`flag on changes only premium duration controls for ${paid ? 'paid' : 'unpaid'} entitlements`, () => {
     const expected = previousEntitlements(paid);
-    expected.models[1].controls.duration_seconds.max = 135;
-    expected.models[1].controls.duration_price_block_seconds = 60;
+    expected.models[0].controls.duration_seconds.max = 135;
+    expected.models[0].controls.duration_price_block_seconds = 60;
     assert.deepEqual(musicEntitlementProjection({ ...fixture(paid), longSongs: true }), expected);
   });
 }
