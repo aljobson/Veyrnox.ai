@@ -25,6 +25,7 @@ test('the signed-in Tools surface accepts one explicit media source', () => {
   assert.match(page, /new Set\(\['image', 'video', 'audio'\]\)/);
   assert.match(directory, /model\.media\?\.\[source\]\?\.required === true/);
   assert.match(directory, /data-testid={`app-tools-\$\{source\}`}/);
+  for (const key of ['image', 'video', 'audio']) assert.match(directory, new RegExp(`<h1[^>]*>\\{t\\('tools\\.title\\.${key}'\\)\\}</h1>`), key);
 });
 
 test('mobile Create mirrors the workflow with compact icon surfaces', () => {

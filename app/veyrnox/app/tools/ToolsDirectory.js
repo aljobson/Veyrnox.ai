@@ -26,7 +26,9 @@ export function ToolsDirectory({ source }) {
   return (
     <>
       <header className="max-w-3xl">
-        <h1 className="vx-display text-[40px] leading-none sm:text-[58px]">{t(SOURCE_TITLES[source])}</h1>
+        {source === 'image' && <h1 className="vx-display text-[40px] leading-none sm:text-[58px]">{t('tools.title.image')}</h1>}
+        {source === 'video' && <h1 className="vx-display text-[40px] leading-none sm:text-[58px]">{t('tools.title.video')}</h1>}
+        {source === 'audio' && <h1 className="vx-display text-[40px] leading-none sm:text-[58px]">{t('tools.title.audio')}</h1>}
         <p className="mt-4 max-w-2xl text-sm leading-6 text-vx-fg-muted">{t('tools.lead')}</p>
       </header>
 
