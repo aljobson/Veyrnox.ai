@@ -48,11 +48,10 @@ describe('the native Create dashboard mirrors the website Studio', () => {
         expect(tabs).toContain('const palette = paletteForScheme(scheme, settings)');
     });
 
-    test('separates Image, Video and Audio workflows, with no model list and no prices', () => {
+    test('Create is four plain entries, with no model list and no prices', () => {
         expect(create).toContain("t('create.startFrom')");
-        expect(create).toContain("t('library.type.image')");
-        expect(create).toContain("t('library.type.video')");
-        expect(create).toContain("t('library.type.audio')");
+        expect(create).toContain("t('create.goal.image')");
+        expect(create).toContain("t('create.goal.video')");
         expect(create).toContain('starterModel(');
         expect(create).not.toContain("t('create.model')");
         expect(create).not.toContain("t('create.livePrices')");
@@ -60,7 +59,7 @@ describe('the native Create dashboard mirrors the website Studio', () => {
         expect(create).toContain("pathname: '/create/[modelId]'");
         expect(create).toContain("router.push('/music/videos/new')");
         expect(create).toContain("router.push('/music/create')");
-        expect(create).toContain("router.push('/instruments')");
-        expect(create).toContain("pathname: '/create/tools'");
+        expect(create).not.toContain("router.push('/instruments')");
+        expect(create).not.toContain("pathname: '/create/tools'");
     });
 });
