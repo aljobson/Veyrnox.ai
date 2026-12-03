@@ -3,7 +3,7 @@ import { useOwnerProofCatalog } from '../../../lib/useOwnerProofModels';
 import { rawText } from '../../../lib/i18n/translate';
 import { createTileColumns } from '../../../lib/createLayout';
 import { SectionLabel } from '../../../components/create/SectionLabel';
-import { Button, Text, VividCard, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
+import { Button, Text, VividCard, themedStyles, useThemedStyles, useAppearance, type VividCardLayout } from '../../../components/ui';
 
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -20,15 +20,15 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { fetchAgentListing } from '../../../lib/montage';
 import { type MenuIcon } from '../../../lib/menuIcons';
 import { type FeatureIcon } from '../../../lib/featureIcons';
-import { ds, TEXT_SCALE, LIST_END_PADDING, vividFromFeatureHue, type VividHue } from '../../../theme';
+import { ds, TEXT_SCALE, LIST_END_PADDING, type VividHue } from '../../../theme';
 import { t } from '../../../lib/i18n';
 
-export function EntryTile({ icon, label, hue = 'blue', accessibilityLabel, onPress }: { readonly icon: MenuIcon; readonly label: string; readonly hue?: VividHue; readonly accessibilityLabel?: string; readonly onPress: () => void }) {
+export function EntryTile({ icon, label, hue = 'blue', layout = 'compact', accessibilityLabel, onPress }: { readonly icon: MenuIcon; readonly label: string; readonly hue?: VividHue; readonly layout?: VividCardLayout; readonly accessibilityLabel?: string; readonly onPress: () => void }) {
     const styles = useThemedStyles(sheets);
     const { width, fontScale } = useWindowDimensions();
     const { settings } = useAppearance();
     const single = createTileColumns(width, fontScale, TEXT_SCALE[settings.textSize]) === 1;
-    return <VividCard hue={hue} icon={icon} title={label} accessibilityLabel={rawText(accessibilityLabel ?? label)} onPress={onPress} style={[styles.entry, { width: single ? '100%' : '48.7%' }]} />;
+    return <VividCard hue={hue} icon={icon} title={label} layout={layout} showChevron accessibilityLabel={rawText(accessibilityLabel ?? label)} onPress={onPress} style={[styles.entry, { width: single ? '100%' : '48.7%' }]} />;
 }
 
 // Create's goal tiles are visual generation. Audio (music, speech, sound) and Instruments sit in their own section below.
@@ -95,13 +95,30 @@ export default function Create() {
     }, [api, router, starters]);
     const skipFirstGoal = useCallback(() => { setAsked('done'); void writeFirstGoal('skipped'); void pushFirstGoal(api, 'skipped'); }, [api]);
 
-    // Audio, the licensed library and Instruments are local workflows: they stay reachable when the visual catalog is loading or failed.
-    const audioSection = (<>
-                    <SectionLabel style={styles.sectionTop}>{t('menu.audio')}</SectionLabel>
-                    <View style={styles.entries}>
-                        <EntryTile hue="pink" icon="headphones" label={t('menu.audio')} accessibilityLabel={`${t('menu.audio')}. ${t('audioHub.home.body')}`} onPress={() => router.push('/audio')} />
-                        <EntryTile hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
-                    </View>
+    const openStarter = (kind: Kind) => {
+        const model = starters.find((starter) => starter.kind === kind)?.model;
+        if (model) router.push({ pathname: '/create/[modelId]', params: { modelId: model.id } });
+    };
+    const workflow = (<>
+        <SectionLabel style={styles.sectionTop}>{t('library.type.image')}</SectionLabel>
+        <View style={styles.entries}>
+            {starters.some((starter) => starter.kind === 'image') ? <EntryTile hue="blue" icon="image" label={t('create.goal.image')} onPress={() => openStarter('image')} /> : null}
+            <EntryTile hue="teal" icon="wrench" label={t('menu.tools')} accessibilityLabel={`${t('library.type.image')}. ${t('menu.tools')}`} onPress={() => router.push({ pathname: '/create/tools', params: { source: 'image' } })} />
+        </View>
+
+        <SectionLabel style={styles.sectionTop}>{t('library.type.video')}</SectionLabel>
+        <View style={styles.entries}>
+            {starters.some((starter) => starter.kind === 'video') ? <EntryTile hue="purple" icon="video" label={t('create.goal.video')} onPress={() => openStarter('video')} /> : null}
+            <EntryTile hue="pink" icon="filmReel" label={t('app.music.video.home.make')} onPress={() => router.push('/music/videos/new')} />
+            <EntryTile hue="teal" icon="wrench" label={t('menu.tools')} accessibilityLabel={`${t('library.type.video')}. ${t('menu.tools')}`} onPress={() => router.push({ pathname: '/create/tools', params: { source: 'video' } })} />
+        </View>
+
+        <SectionLabel style={styles.sectionTop}>{t('library.type.audio')}</SectionLabel>
+        <View style={styles.entries}>
+            <EntryTile hue="pink" icon="audio" label={t('app.music.video.song.create')} onPress={() => router.push('/music/create')} />
+            <EntryTile hue="purple" icon="pianoKeys" label={t('instruments.title')} onPress={() => router.push('/instruments')} />
+            <EntryTile hue="teal" icon="wrench" label={t('menu.tools')} accessibilityLabel={`${t('library.type.audio')}. ${t('menu.tools')}`} onPress={() => router.push({ pathname: '/create/tools', params: { source: 'audio' } })} />
+        </View>
     </>);
 
     return (
@@ -112,11 +129,11 @@ export default function Create() {
                 <ScrollView contentContainerStyle={styles.list}>
                     <Text variant="body" tone="danger" style={styles.error}>{t('create.loadError')}</Text>
                     <Button label={t('recovery.retry')} onPress={loadCatalog} />
-                    {audioSection}
+                    {workflow}
                 </ScrollView>
             ) : publicModels === null ? (
                 <ScrollView contentContainerStyle={styles.list}>
-                    {audioSection}
+                    {workflow}
                     <LoadingSkeleton variant="tiles" />
                 </ScrollView>
             ) : (
@@ -128,25 +145,15 @@ export default function Create() {
 
                     {!oneQuestion && asked === 'ask' ? <FirstGoalCard onChoose={chooseFirstGoal} onSkip={skipFirstGoal} /> : null}
 
-                    {oneQuestion || asked !== 'ask' ? (<>
-                    <SectionLabel style={styles.sectionTop}>{t('create.what')}</SectionLabel>
-                    <View style={styles.goals}>
-                        {starters.map((goal) => (
-                            <EntryTile key={goal.kind} hue={vividFromFeatureHue(goal.badge.hue)} icon={goal.badge.icon} label={t(goal.label)}
-                                onPress={() => goal.model && router.push({ pathname: '/create/[modelId]', params: { modelId: goal.model.id } })} />
-                        ))}
-                        {starters.length === 0 ? <Text variant="body" tone="tertiary">{t('create.noModels', { kind: t('library.type.all') })}</Text> : null}
-                    </View>
-                    </>) : null}
-
-                    {audioSection}
+                    {oneQuestion || asked !== 'ask' ? workflow : null}
+                    {starters.length === 0 ? <Text variant="body" tone="tertiary">{t('create.noModels', { kind: t('library.type.all') })}</Text> : null}
 
                     <SectionLabel style={styles.sectionTop}>{t('create.startFrom')}</SectionLabel>
                     <View style={styles.entries}>
                         <EntryTile hue="green" icon="squares" label={`${t('templates.kind.video')} ${t('label.Templates')}`} onPress={() => router.push('/create/presets')} />
                         <EntryTile hue="blue" icon="squares" label={`${t('templates.kind.image')} ${t('label.Templates')}`} onPress={() => router.push({ pathname: '/create/presets', params: { kind: 'image' } })} />
                         <EntryTile hue="purple" icon="squares" label={t('label.Templates')} onPress={() => router.push({ pathname: '/create/presets', params: { kind: 'crun' } })} />
-                        <EntryTile hue="orange" icon="wrench" label={t('menu.tools')} accessibilityLabel={t('toolsDir.entry')} onPress={() => router.push('/create/tools')} />
+                        <EntryTile hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
                         {models.some(m => m.id === 'wan-2.5-kie' && !m.gated) ? <EntryTile hue="pink" icon="film" label={t('facelessReel.chip')} onPress={() => router.push('/faceless-reel')} /> : null}
                         {agent ? <EntryTile hue="teal" icon="filmReel" label={t('create.agentTitle')} accessibilityLabel={rawText(`${t('create.agentTitle')}. ${t('create.agentHint')}`)} onPress={() => router.push('/create/agent')} /> : null}
                         <EntryTile hue="green" icon="chat" label={t('chat.skills.title')} onPress={() => router.push('/chat/skills')} />
@@ -165,8 +172,7 @@ const sheets = themedStyles((p) => ({
     heading: { color: p.textPrimary },
     introText: { color: p.textSecondary, maxWidth: 520 },
     sectionTop: { marginTop: ds.space.md },
-    goals: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: ds.space.sm },
     entries: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: ds.space.sm },
-    entry: { minHeight: 150 },
+    entry: { minHeight: 64 },
     error: { color: p.danger },
 }));

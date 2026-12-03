@@ -22,7 +22,7 @@ export default function CreateTools() {
         fetchCatalogCached((list) => setModels(list)).catch(() => setFailed(true));
     }, []);
 
-    const source = params.source === 'image' || params.source === 'video' ? params.source : null;
+    const source = params.source === 'image' || params.source === 'video' || params.source === 'audio' ? params.source : null;
     const groups = useMemo(() => toolGroups(inputTools(models ?? [], source, params.mode), params.mode === 'reference'), [models, source, params.mode]);
     const lead = params.mode === 'reference'
         ? t('tools.choosewhatyourreferenceshouldguideYou')
