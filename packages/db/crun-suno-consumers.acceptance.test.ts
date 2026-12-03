@@ -17,6 +17,8 @@ describe('Crun Suno shared consumers (0592)', { skip: !local && 'disposable loca
   const user = async () => {
     const auth = randomUUID();
     const id = (await one('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@0592.accept.test`])).id;
+    const grant = (await one("SELECT public.ledger_grant($1,500,'grant:test_crun_consumers',$2) r", [id, randomUUID()])).r;
+    assert.equal(grant.ok, true);
     return { auth, id: id as string };
   };
   const debit = async (userId: string) => {
@@ -135,6 +137,8 @@ describe('Crun Suno shared consumers (0592)', { skip: !local && 'disposable loca
     // retains the random-id fixture; users are never deleted.
     const auth = randomUUID();
     const userId = (await pool.query('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@race.accept.test`])).rows[0].id;
+    const grant = (await pool.query("SELECT public.ledger_grant($1,500,'grant:test_crun_consumers',$2) r", [userId, randomUUID()])).rows[0].r;
+    assert.equal(grant.ok, true);
     const debitResult = (await pool.query(`SELECT public.ledger_debit($1,$2,1,'debit:generation','ace-step',$3::jsonb) r`,
       [userId, `race.${randomUUID()}`, JSON.stringify({ kind: 'music' })])).rows[0].r;
     const job = debitResult.job_id;

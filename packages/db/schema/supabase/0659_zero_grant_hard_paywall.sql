@@ -145,6 +145,18 @@ ALTER TABLE public.model_catalog
     ADD CONSTRAINT model_catalog_zero_free_budget_check
     CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0);
 
+-- Music used a separate daily allowance policy. Keep its historical ledger
+-- records for audit/export, but make the live policy impossible to re-enable.
+UPDATE public.music_daily_allowance_policy
+SET enabled = false
+WHERE singleton;
+
+ALTER TABLE public.music_daily_allowance_policy
+    DROP CONSTRAINT IF EXISTS music_daily_allowance_policy_hard_paywall_check;
+ALTER TABLE public.music_daily_allowance_policy
+    ADD CONSTRAINT music_daily_allowance_policy_hard_paywall_check
+    CHECK (enabled = false);
+
 CREATE OR REPLACE FUNCTION public.daily_checkin(p_auth_id UUID)
 RETURNS JSONB
 LANGUAGE sql

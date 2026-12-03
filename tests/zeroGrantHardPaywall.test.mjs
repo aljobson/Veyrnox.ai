@@ -10,6 +10,8 @@ test('the database migration provisions accounts without minting free value', ()
   assert.match(sql, /'granted', 0/);
   assert.match(sql, /CHECK \(grant_on_first_subscription = false\)/);
   assert.match(sql, /CHECK \(free_allowance_per_day IS NOT DISTINCT FROM 0\)/);
+  assert.match(sql, /UPDATE public\.music_daily_allowance_policy\s+SET enabled = false/);
+  assert.match(sql, /CHECK \(enabled = false\)/);
   assert.match(sql, /'code', 'FEATURE_DISABLED'/);
   assert.match(sql, /'credits', 0/);
   assert.doesNotMatch(sql, /DELETE FROM public\.(credit_ledger|credit_balances)/);

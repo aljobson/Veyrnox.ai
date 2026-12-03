@@ -17,6 +17,8 @@ describe('Crun Suno music foundation (0591)', { skip: !local && 'disposable loca
   const debit = async (kind = 'music') => {
     const auth = randomUUID();
     const user = (await one('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@crun.accept.test`])).id;
+    const grant = (await one("SELECT public.ledger_grant($1,500,'grant:test_crun_music',$2) r", [user, randomUUID()])).r;
+    assert.equal(grant.ok, true);
     const result = (await one(`SELECT public.ledger_debit($1,$2,1,'debit:generation','ace-step',$3::jsonb) r`,
       [user, `crun.${randomUUID()}`, JSON.stringify({ kind })])).r;
     assert.equal(result.ok, true);
@@ -35,6 +37,8 @@ describe('Crun Suno music foundation (0591)', { skip: !local && 'disposable loca
   const mkUser = async () => {
     const auth = randomUUID();
     const user = (await one('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@crun.accept.test`])).id;
+    const grant = (await one("SELECT public.ledger_grant($1,500,'grant:test_crun_music',$2) r", [user, randomUUID()])).r;
+    assert.equal(grant.ok, true);
     return { auth, user: user as string };
   };
   const debitFor = async (user: string, kind = 'music') => {
@@ -119,7 +123,9 @@ describe('Crun Suno music foundation (0591)', { skip: !local && 'disposable loca
   it('serializes simultaneous single-track submissions and rejects key reuse for another quote', { timeout: 15_000 }, async () => {
     const auth = randomUUID();
     const email = `${randomUUID()}@pair.accept.test`;
-    await pool.query('SELECT public.signup_grant($1,$2)', [auth, email]);
+    const user = (await pool.query('SELECT public.signup_grant($1,$2) id', [auth, email])).rows[0].id;
+    const grant = (await pool.query("SELECT public.ledger_grant($1,500,'grant:test_crun_music',$2) r", [user, randomUUID()])).rows[0].r;
+    assert.equal(grant.ok, true);
     const quote = (await pool.query("SELECT public.music_create_quote($1,'pair race',NULL,'ace-step') r", [auth])).rows[0].r;
     assert.equal(quote.ok, true);
     const key = `pair.${randomUUID()}`;
@@ -143,6 +149,8 @@ describe('Crun Suno music foundation (0591)', { skip: !local && 'disposable loca
   it('lets one of two concurrent submits with different keys through when the user already has three active requests', { timeout: 15_000 }, async () => {
     const auth = randomUUID();
     const user = (await pool.query('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@limit.accept.test`])).rows[0].id;
+    const grant = (await pool.query("SELECT public.ledger_grant($1,500,'grant:test_crun_music',$2) r", [user, randomUUID()])).rows[0].r;
+    assert.equal(grant.ok, true);
     const quote = async () => {
       const q = (await pool.query("SELECT public.music_create_quote($1,'limit race',NULL,'ace-step') r", [auth])).rows[0].r;
       assert.equal(q.ok, true);
@@ -298,7 +306,9 @@ describe('Crun Suno music foundation (0591)', { skip: !local && 'disposable loca
     await client.query('SAVEPOINT crun_pair_branch');
     try {
       const auth = randomUUID();
-      await one('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@crun-pair.accept.test`]);
+      const user = (await one('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@crun-pair.accept.test`])).id;
+      const grant = (await one("SELECT public.ledger_grant($1,500,'grant:test_crun_music',$2) r", [user, randomUUID()])).r;
+      assert.equal(grant.ok, true);
       await client.query(`UPDATE public.model_catalog SET provider='crun',provider_endpoint='crun:suno/music-generate',
         credits_5s=18,provider_cost_per_unit=0.0583,updated_at=clock_timestamp() WHERE id='ace-step'`);
       await client.query("UPDATE public.provider_spend_provider_policy SET admission_open=true WHERE provider='crun'");
