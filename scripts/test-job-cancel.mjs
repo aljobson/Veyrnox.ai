@@ -173,7 +173,16 @@ try {
     await check('free allowance returned to today or its original day, without a ledger row', async () => {
         for (const yesterday of [false, true]) {
             await clearIntents();
-            const u = await user(false), id = await admit(u, true), j = await job(id);
+            const u = await user(false);
+            // This case preserves cancellation compatibility for a claim created
+            // before the hard paywall. Current signups mint nothing; seed the
+            // smallest historical Free Credit marker directly in this disposable
+            // database so paid admission still cannot succeed as a fallback.
+            await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason)
+                VALUES($1,1,1,'grant:signup')`, [u.id]);
+            await q(`UPDATE public.credit_balances
+                SET balance=1,free_balance=1,updated_at=now() WHERE user_id=$1`, [u.id]);
+            const id = await admit(u, true), j = await job(id);
             assert.equal(j.credits, 0); assert.equal(j.free_allowance, true);
             if (yesterday) await q("UPDATE public.model_free_allowance_claims SET day=(now() AT TIME ZONE 'UTC')::date-1 WHERE user_id=$1 AND idempotency_key=$2", [u.id, j.idempotency_key]);
             const original = await one('SELECT day FROM public.model_free_allowance_claims WHERE user_id=$1 AND idempotency_key=$2', [u.id, j.idempotency_key]);
