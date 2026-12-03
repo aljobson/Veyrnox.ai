@@ -8962,7 +8962,7 @@ export default {
   "musicVideo.more": "{name} 늘리기",
   "explore.start.create.body": "이미지, 영상, 음악, 음성, 사운드, 악기.",
   "explore.start.cinema.body": "커뮤니티 영화를 보고 투표하고 공유하세요.",
-  "explore.start.cinema.hint": "AI Social Streaming를 엽니다.",
+  "explore.start.cinema.hint": "AI Social Streaming을 엽니다.",
   "explore.start.publish.body": "작품을 예약하고 소셜 계정에 게시하세요.",
   "explore.start.publish.hint": "Publish를 엽니다.",
   "explore.start.editor.body": "타임라인에서 클립을 자르고 이어 붙이고 자막을 넣으세요.",
