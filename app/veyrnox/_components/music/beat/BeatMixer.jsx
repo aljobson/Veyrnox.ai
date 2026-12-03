@@ -17,7 +17,7 @@ export default function BeatMixer({ doc, edit, engine, close, onAutomation, reco
   useEffect(() => {
     const inline = panel.current;
     if (mobile || !inline) return;
-    inline.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    inline.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     inline.focus({ preventScroll: true });
   }, [mobile]);
   useEffect(() => { const sheet = dialog.current; if (mobile && sheet && !sheet.open) sheet.showModal(); return () => sheet?.close(); }, [mobile]);
