@@ -401,21 +401,27 @@ try {
     const second = (await b.query("SELECT public.start_privacy_export($1,'aal1') AS r", [auth])).rows[0].r;
     assert.equal(second.export_id, first.export_id); assert.equal(second.resumed, true);
     assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, moneyBefore.rows);
-    // Separate committed RPC transactions give a real post-as_of claim timestamp.
+    // Separate committed writes give a real post-as_of streak timestamp.
     const profileRead = async () => (await a.query(
         "SELECT public.read_privacy_export_page($1,'aal1',$2,'profile',NULL,NULL,NULL,NULL) AS r",
         [auth, first.export_id],
     )).rows[0].r;
     assert.equal((await profileRead()).rows[0].checkin_streak, null);
     const claim = (await a.query('SELECT public.daily_checkin($1) AS r', [auth])).rows[0].r;
-    assert.equal(claim.ok, true); assert.equal(claim.credits, 1);
-    const afterClaim = (await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows;
+    assert.deepEqual([claim.ok, claim.code, claim.credits], [false, 'FEATURE_DISABLED', 0]);
+    assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, moneyBefore.rows);
+    // Historical streaks remain exportable after the hard paywall disables new
+    // claims. Seed one directly in this disposable database to test visibility.
+    const userId = (await a.query('SELECT id FROM public.users WHERE auth_id=$1', [auth])).rows[0].id;
+    await a.query(`INSERT INTO public.checkin_streaks(user_id,streak,last_checkin_date,updated_at)
+        VALUES($1,1,(now() AT TIME ZONE 'utc')::date,now())`, [userId]);
+    const afterStreak = (await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows;
     const streak = (await profileRead()).rows[0].checkin_streak;
     keys(streak, 'streak last_checkin_date updated_at');
     assert.equal(streak.streak, 1);
     assert.ok(Date.parse(streak.updated_at) > Date.parse(first.as_of), 'current streak remains visible after export start');
-    assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, afterClaim);
-    console.log('Privacy export: two-client lock and post-start check-in visibility passed');
+    assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, afterStreak);
+    console.log('Privacy export: two-client lock, disabled check-in and post-start historical streak visibility passed');
 } finally {
     await a?.end(); await b?.end();
     if (created) await admin.query('DROP DATABASE privacy_export_lock_check');
