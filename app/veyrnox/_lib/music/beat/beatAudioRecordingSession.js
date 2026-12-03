@@ -49,7 +49,6 @@ export function createAudioRecording({ doc, trackId, range, capture, rtt, contex
   const sr = capture.context.sampleRate, bpm = doc.tempo.bpm, recordingId = crypto.randomUUID();
   const startSec = tickSeconds(range.start, bpm), endSec = tickSeconds(range.start + range.length, bpm);
   const c0 = contextStart + tickSeconds((countIn ? 3840 : 0) + (range.preroll || 0), bpm);
-  assertPunchClear(doc.tracks.find(t => t.id === trackId), range);
   const capacity = recordingCapacity(doc, trackId, { start: range.start, length: range.cycle || range.punch ? range.length : 240, single: !range.cycle, preflight: !range.cycle && !range.punch });
   if (!capacity.lanes) throw new Error(capacity.reason);
   const unsubscribeWrites = subscribeBeatWrites(revoke);

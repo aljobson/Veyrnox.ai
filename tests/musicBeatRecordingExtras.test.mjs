@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createLivePeaks } from '../app/veyrnox/_lib/music/beat/beatLivePeaks.mjs';
 import { assertPunchClear, audioRecordingRange, recordingLeadTicks, ticksForSamples } from '../app/veyrnox/_lib/music/beat/beatAudioRecordingSession.js';
 
@@ -77,4 +78,13 @@ test('a punch may match or avoid a take group but never partly overlap one', () 
   assert.throws(() => assertPunchClear(track, punch(3840 * 2, 3840)), { code: 'punch-overlap' });
   assert.throws(() => assertPunchClear(track, punch(0, 3840 * 2)), { code: 'punch-overlap' });
   assert.doesNotThrow(() => assertPunchClear(track, { start: 3840 * 2, length: 3840 }));
+});
+
+test('the punch overlap check runs in prepare, before the recorder state changes', () => {
+  const hook = readFileSync(new URL('../app/veyrnox/_components/music/beat/useBeatAudioRecording.js', import.meta.url), 'utf8');
+  const prepare = hook.slice(hook.indexOf('async function prepare('), hook.indexOf('function sequence('));
+  assert.match(prepare, /assertPunchClear\(/);
+  const session = readFileSync(new URL('../app/veyrnox/_lib/music/beat/beatAudioRecordingSession.js', import.meta.url), 'utf8');
+  const create = session.slice(session.indexOf('export function createAudioRecording'));
+  assert.doesNotMatch(create, /assertPunchClear\(/);
 });
