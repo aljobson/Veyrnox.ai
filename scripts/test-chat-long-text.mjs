@@ -25,7 +25,9 @@ const EXTRA_TOKENS = 5500; // 7,500 tokens at most against 2,000 before
 async function user() {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    assert.equal((await rpc(`public.ledger_grant($1,10,'grant:test-chat-long-text')`, [u.id])).ok, true);
+    return u;
 }
 const model = async (id) => {
     await q(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, active)
@@ -74,7 +76,7 @@ try {
     const m = await model(`chat-long-${randomUUID().slice(0, 8)}`);
     const t = (await rpc('public.chat_create_thread($1, $2)', [u.auth, m])).thread.id;
     const start = await balance(u);
-    assert.ok(start >= 5, `the signup grant (${start}) covers the 5 Credits these turns spend`);
+    assert.ok(start >= 5, `the explicit test grant (${start}) covers the 5 Credits these turns spend`);
     let job = await startTurn(u, t, m, 3, { long_text: true });
     assert.equal((await complete(job, t, 'x'.repeat(30001))).code, 'INVALID_TEXT');
     assert.equal((await complete(job, t, 'x'.repeat(30000))).ok, true);
