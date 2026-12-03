@@ -62,6 +62,8 @@ export default {
     'credits.hardPaywall.title': 'Subscribe to start creating',
     'credits.hardPaywall.paidBody': 'Choose and pay for a plan before your first generation. No free credits are added to new accounts.',
     'credits.hardPaywall.bodyFree': 'Choose and pay for a plan before your first generation. No free credits are added to new accounts.',
+    'credits.hardPaywall.firstRun.saved': 'Your first prompt is saved. It will be waiting on Create as soon as you choose a plan.',
+    'credits.hardPaywall.firstRun.savedPrice': 'Your first prompt is saved. A first generation with {model} starts at {credits} credits, and each plan below shows the credits it includes.',
     'credits.hardPaywall.body': 'Choose and pay for a plan before your first generation. No free credits are added to new accounts.',
     'credits.hardPaywall.checking': 'Checking your plan…',
     'credits.hardPaywall.unavailable': 'Plans are not available right now. Check your connection and try again, or restore a previous purchase.',
