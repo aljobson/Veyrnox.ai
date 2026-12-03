@@ -57,6 +57,14 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     for (const fn of ['reconcile_balances', 'reconcile_free_credits', 'reconcile_subscription_credits'])
       assert.equal((await c.query(`SELECT * FROM public.${fn}()`)).rowCount, 0, fn);
   };
+  const seedLegacyFreeCredits = async (userId: string) => {
+    // The hard paywall no longer grants signup credits. This mixed-bucket test
+    // models an existing account whose earlier free balance is preserved.
+    await c.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+      VALUES($1,50,50,'grant:signup',NULL)`, [userId]);
+    await c.query(`UPDATE public.credit_balances
+      SET balance=balance+50,free_balance=free_balance+50,updated_at=now() WHERE user_id=$1`, [userId]);
+  };
   const store = async (id: string) => {
     ok(await rpc('job_submitted', [id, 'crun', id]));
     ok(await rpc('job_stored', [id, 'crun', `mv/${id}.mp4`, 'video/mp4', 100, 'a'.repeat(64)]));
@@ -225,7 +233,8 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     assert.equal((await cancel(stored)).code, 'NOT_CANCELLABLE');
   });
   it('refunds restore Free and Subscription buckets and all three reconciliation functions stay empty', async () => {
-    const f = await fixture(); ok(await rpc('subscription_grant', [f.id, 5, new Date(Date.now() + 86400000), randomUUID().replaceAll('-', '')]));
+    const f = await fixture(); await seedLegacyFreeCredits(f.id);
+    ok(await rpc('subscription_grant', [f.id, 5, new Date(Date.now() + 86400000), randomUUID().replaceAll('-', '')]));
     const before = await one('SELECT balance,free_balance,subscription_balance FROM public.credit_balances WHERE user_id=$1', [f.id]);
     const q = ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, 15, '9:16', 'blue', '["one","two"]']));
     const r = ok(await rpc('music_video_submit', [f.auth, q.quote_id, randomUUID()]));

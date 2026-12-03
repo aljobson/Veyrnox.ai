@@ -1,4 +1,4 @@
-import { faqCopyKey, priceCopyKey } from '../../../lib/i18n/serverPriceWording.js';
+import { faqCopyKey, faqQuestionCopyKey, priceCopyKey } from '../../../lib/i18n/serverPriceWording.js';
 import LegalLink from '../../../components/LegalLink';
 import Link from 'next/link';
 import { Logo } from '../_components/Logo';
@@ -19,7 +19,7 @@ import {
 
 // Built from live catalog rows, so the example never quotes a price the
 // shelf above contradicts. Labelled as an example on the slip itself.
-import { SIGNUP_CREDITS } from '../../../lib/creditUnit.js';
+const EXAMPLE_PACK_CREDITS = 1050;
 
 function exampleLines(catalog, t) {
   const images = catalog
@@ -27,8 +27,8 @@ function exampleLines(catalog, t) {
     .sort((a, b) => a.credits - b.credits);
   const audio = catalog.find((m) => m.kind === 'audio' && !m.gated);
   const nameOf = distinctShelfNames(catalog);
-  const lines = [{ label: t('home.ledger.signup'), delta: SIGNUP_CREDITS }];
-  let balance = SIGNUP_CREDITS;
+  const lines = [{ label: t('home.ledger.purchase'), delta: EXAMPLE_PACK_CREDITS }];
+  let balance = EXAMPLE_PACK_CREDITS;
   // A line the running balance cannot cover is left out: the example never
   // prints a charge the account could not have paid.
   const charge = (row, extra = []) => {
@@ -115,7 +115,7 @@ export function FAQBlock({ locale = 'en', t }) {
           {FAQ.map((row, i) => (
             <details key={row.q} className="vx-details group border-b border-vx-border">
               <summary className="cursor-pointer list-none flex items-center justify-between gap-6 py-5">
-                <span className="text-[17px] font-bold">{t(`home.faq.${i}.q`)}</span>
+                <span className="text-[17px] font-bold">{t(faqQuestionCopyKey(i))}</span>
                 <span
                   aria-hidden="true"
                   className="shrink-0 text-2xl leading-none text-vx-fg-muted transition-transform duration-200 group-open:rotate-45 group-open:text-vx-accent group-hover:text-vx-fg"
@@ -163,21 +163,21 @@ export function ClosingCTA({ locale = 'en', t }) {
               {t('home.hero.prices')}
             </Link>
           </div>
-          <p className="mt-6 text-vx-fg-muted text-[15px]">{t('home.cta.note')}</p>
+          <p className="mt-6 text-vx-fg-muted text-[15px]">{t('home.cta.paidNote')}</p>
         </div>
         {/* Decorative: the note above says the same thing in words. */}
         <div aria-hidden="true" className="hidden lg:block w-72 rotate-2 vx-paper-shadow">
           <div className="vx-paper px-6 pt-8 pb-9">
             <PrintOnView>
               <div className="vx-feed-line flex items-baseline gap-2 font-vx-mono text-[13.5px] vx-num" style={{ '--vx-i': 0 }}>
-                <span className="min-w-0 truncate">{t('home.ledger.signup')}</span>
+                <span className="min-w-0 truncate">{t('home.ledger.purchase')}</span>
                 <span className="vx-leader flex-1" />
-                <span className="shrink-0 font-bold text-vx-accent">{fmt(SIGNUP_CREDITS)}</span>
+                <span className="shrink-0 font-bold text-vx-accent">{fmt(EXAMPLE_PACK_CREDITS)}</span>
               </div>
               <div className="vx-feed-line vx-perf mt-4" style={{ '--vx-i': 1 }} />
               <div className="vx-feed-line mt-4 flex items-baseline justify-between font-vx-mono text-[15px] font-bold vx-num" style={{ '--vx-i': 2 }}>
                 <span>{t('home.ledger.balance')}</span>
-                <span className="text-vx-money">{SIGNUP_CREDITS} cr</span>
+                <span className="text-vx-money">{EXAMPLE_PACK_CREDITS} cr</span>
               </div>
             </PrintOnView>
           </div>

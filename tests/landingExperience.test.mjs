@@ -21,25 +21,25 @@ test('the landing page samples its exhaustive catalogs', () => {
   assert.doesNotMatch(forest, /catalog\.map|models\.map/, 'the footer must not duplicate the whole catalog');
 });
 
-test('the first featured option fits within the free-credit balance', () => {
+test('the first featured option names its paid catalog price', () => {
   const firstModelId = new URL(FEATURE_CARDS[0].href, 'https://veyrnox.ai').searchParams.get('model');
   const row = MODELS.find((model) => model.id === internalModelId(firstModelId));
   assert.ok(row, 'first feature must point to a catalog model');
-  assert.ok(row.credits <= 50, `${row.name} costs more than the 50-credit starter balance`);
+  assert.ok(row.credits > 0, `${row.name} must have a paid catalog price`);
   assert.match(FEATURE_CARDS[0].body, new RegExp(`\\b${row.credits} credits?\\b`, 'i'));
 });
 
-test('the working hero price slip starts on the shared affordable model', () => {
+test('the working hero price slip starts on the paid catalog models', () => {
   const page = read('app/veyrnox/page.js');
   const slip = read('app/veyrnox/_components/PriceSlip.js');
   assert.match(page, /media: m\.capabilities\?\.media \|\| \{\}/);
   assert.match(page, /takesPrompt: !!m\.capabilities\?\.inputs\?\.prompt/);
   assert.match(page, /takesPlan: !!m\.capabilities\?\.inputs\?\.plan_id/);
-  assert.match(slip, /affordableStarterModel\(open, AFFORDABLE_START_MODEL_ID, SIGNUP_CREDITS\)/);
+  assert.match(slip, /catalogStarterModel\(open, AFFORDABLE_START_MODEL_ID\)/);
   assert.match(slip, /useState\(starter\?\.id/);
-  assert.match(slip, /affordableVideoModel\(open, SIGNUP_CREDITS\)/);
+  assert.match(slip, /starterVideoModel\(open\)/);
   assert.match(slip, /\[starter\?\.id, starterVideo\?\.id, \.\.\.FEATURED\]/);
-  assert.match(slip, /freeCreditLine\(cost, SIGNUP_CREDITS\)/);
+  assert.doesNotMatch(slip, /SIGNUP_CREDITS|freeCreditLine/);
 });
 
 test('the featured carousel is named and explains horizontal scrolling', () => {

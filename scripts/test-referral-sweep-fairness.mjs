@@ -16,7 +16,14 @@ const reward = (referee) => one('SELECT * FROM public.referral_rewards WHERE ref
 async function account() {
     const auth = randomUUID();
     await c.query('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    // The fairness cases model already-eligible historical referrals; current
+    // signup remains a zero-grant path.
+    await c.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason)
+        VALUES($1,1,1,'grant:signup')`, [u.id]);
+    await c.query(`UPDATE public.credit_balances
+        SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1`, [u.id]);
+    return u;
 }
 async function referredWithPack(credits) {
     const r = await account(), f = await account();

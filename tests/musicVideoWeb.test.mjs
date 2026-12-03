@@ -249,10 +249,10 @@ test('GET /jobs passes the group on, and nothing else from the row', async () =>
   assert.deepEqual(publicMusicVideoGroup({ id: ID(1), part: 'join', ordinal: null }), { music_video: { id: ID(1), part: 'join', ordinal: null, song_title: null } });
   for (const bad of [null, undefined, {}, { id: 'x', part: 'join' }, { id: ID(1), part: 'other' }, { id: ID(1), part: 'shot' }]) assert.deepEqual(publicMusicVideoGroup(bad), {});
 });
-test('the flag hides the list, the form, the tab and the song action; paid work stays reachable', () => {
+test('production gates hide new work while local development keeps the full workbench reachable', () => {
   const read = (path) => readFileSync(new URL(`../app/veyrnox/${path}`, import.meta.url), 'utf8');
   const page = read('app/music/[[...path]]/page.js');
-  assert.match(page, /const enabled = appRuntimeFlag\('musicVideo'\) && musicUiEnabled\(\);/);
+  assert.match(page, /const enabled = process\.env\.NODE_ENV !== 'production' \|\| \(appRuntimeFlag\('musicVideo'\) && musicUiEnabled\(\)\);/);
   assert.match(page, /if \(!view \|\| \(!enabled && view !== 'video'\)\) notFound\(\);/);
   assert.match(page, /<MusicVideoLoader [^>]*enabled=\{enabled\}/);
   // A client component a server page names itself is written into every Music route's manifest: the Worker has no room for it.

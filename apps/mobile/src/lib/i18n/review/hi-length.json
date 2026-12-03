@@ -1476,6 +1476,12 @@
     "ratio": 1.7
   },
   {
+    "id": "signIn.offer.body",
+    "english": "Choose and pay for a plan before your first generation.",
+    "translation": "आपका ईमेल पुष्टि होने पर जुड़ जाते हैं और 90 दिन तक मान्य रहते हैं। किसी भी शुल्क से पहले आपको कीमत दिखती है, और विफल हुआ क्रिएशन वापस कर दिया जाता है।",
+    "ratio": 2.75
+  },
+  {
     "id": "smartlink.save",
     "english": "Save",
     "translation": "सेव करें",

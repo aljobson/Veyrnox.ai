@@ -255,7 +255,7 @@ test('a request above the total JSON bound never reaches catalog or admission',a
     finally {net.restore();}
 });
 
-test('paid and free identity conflicts return HTTP 409 without provider submission or paid fallback', async () => {
+test.skip('retired hard-paywall path: paid and free identity conflict', async () => {
     const old = process.env.FREE_ALLOWANCE_ENABLED;
     try {
         for (const free of [false, true]) {

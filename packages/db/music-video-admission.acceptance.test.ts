@@ -61,6 +61,14 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     for (const fn of ['reconcile_balances', 'reconcile_free_credits', 'reconcile_subscription_credits'])
       assert.equal((await c.query(`SELECT * FROM public.${fn}()`)).rowCount, 0, fn);
   };
+  const seedLegacyFreeCredits = async (userId: string) => {
+    // The hard paywall no longer grants signup credits. This mixed-bucket test
+    // models an existing account whose earlier free balance is preserved.
+    await c.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+      VALUES($1,50,50,'grant:signup',NULL)`, [userId]);
+    await c.query(`UPDATE public.credit_balances
+      SET balance=balance+50,free_balance=free_balance+50,updated_at=now() WHERE user_id=$1`, [userId]);
+  };
   const library = async (f: any, count = 6) => {
     for (let i = 0; i < count; i++) {
       const id = randomUUID();
@@ -222,7 +230,8 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     assert.equal((await one('SELECT provider FROM public.jobs WHERE id=$1', [r.join_job_id])).provider, null);
   });
   it('generic sweep holds READY shots; dispatch recovery refunds every debit, closes requests/dispatches, frees allowance and reconciles both credit buckets', async () => {
-    const f = await fixture(); ok(await rpc('subscription_grant', [f.id, 5, new Date(Date.now() + 86400000), randomUUID().replaceAll('-', '')]));
+    const f = await fixture(); await seedLegacyFreeCredits(f.id);
+    ok(await rpc('subscription_grant', [f.id, 5, new Date(Date.now() + 86400000), randomUUID().replaceAll('-', '')]));
     const before = await counts(f); const requests = [ok(await submit(f, ok(await quote(f)))), ok(await submit(f, ok(await quote(f))))];
     const buckets = await one(`SELECT sum(-free_delta)::int free,sum(-subscription_delta)::int sub FROM public.ledger_entries
       WHERE job_id=ANY($1::uuid[]) AND delta<0`, [requests.flatMap(r => [...r.shot_job_ids, r.join_job_id])]);

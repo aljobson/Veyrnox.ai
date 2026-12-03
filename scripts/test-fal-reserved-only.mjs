@@ -11,7 +11,7 @@ const q=(s,a=[])=>pool.query(s,a),one=async(s,a=[])=>(await q(s,a)).rows[0];
 const tag=randomUUID().slice(0,8),models={},authIds=[],userIds=[];let checks=0;
 const migration=(await readFile(new URL('../packages/db/schema/supabase/0240_fal_reserved_only_admission.sql',import.meta.url),'utf8'))
  +(await readFile(new URL('../packages/db/schema/supabase/0243_fal_pinned_payload_validation.sql',import.meta.url),'utf8'));
-async function user(){const id=randomUUID();authIds.push(id);await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[id,`${id}@example.invalid`]);const u=(await one('SELECT id FROM public.users WHERE auth_id=$1',[id])).id;userIds.push(u);return u;}
+async function user(){const id=randomUUID();authIds.push(id);await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[id,`${id}@example.invalid`]);const u=(await one('SELECT id FROM public.users WHERE auth_id=$1',[id])).id;assert.equal((await one("SELECT public.ledger_grant($1,500,'grant:test-fal-reserved') r",[u])).r.ok,true);await q("INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason) VALUES($1,1,1,'grant:signup')",[u]);await q('UPDATE public.credit_balances SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1',[u]);userIds.push(u);return u;}
 const paid=(u,m,key=randomUUID(),client=pool)=>client.query("SELECT public.ledger_debit($1,$2,10,'debit:generation',$3,$4) r",[u,key,m,{prompt:'test',reserved:true}]).then(r=>r.rows[0].r);
 const free=(u,m,key=randomUUID())=>one('SELECT public.submit_free_job($1,$2,$3,$4) r',[u,key,m,{prompt:'test'}]).then(r=>r.r);
 const admit=(u,key=randomUUID(),f=false)=>one('SELECT public.admit_fal_dispatch($1,$2,$3,$4,$4,$5,$6) r',[u,key,models.fal,{prompt:'test'},'fal-ai/flux-2-pro',f]).then(r=>r.r);
@@ -24,6 +24,10 @@ async function mode(enabled,paused=false){await q("UPDATE public.fal_capacity_po
 async function check(name,fn){await cleanup();await mode(true);await fn();checks++;console.log(`  ok ${name}`);}
 try{
  await q(migration);
+ assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+  AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n),2);
+ await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+ await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
  for(const [name,provider,endpoint] of [['fal','fal','fal-ai/flux-2-pro'],['auto','veyrnox','auto-short:v1'],['edit','veyrnox','clip-edit:v1'],['agent','veyrnox','montage:v1'],['kie','kie','fixture:v1']]){
   models[name]=`reserved-${name}-${tag}`;
   await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,gated_flag,active,free_allowance_per_day,free_allowance_daily_budget)
@@ -111,5 +115,11 @@ try{
  console.log(`${checks} reserved-only checks passed; reconciliation clean`);
 }finally{
  await cleanup();await q("UPDATE public.fal_capacity_policy SET enabled=false,provider_account=NULL,model_id='flux-2-pro',outstanding_limit=2,daily_limit=10,daily_budget_microusd=300000");
- await q('UPDATE public.fal_admission_control SET paused=false');await pool.end();
+ await q('UPDATE public.fal_admission_control SET paused=false');
+ await q('UPDATE public.model_catalog SET free_allowance_per_day=0,free_allowance_daily_budget=0 WHERE id=ANY($1::text[])',[Object.values(models)]);
+ await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check');
+ await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check');
+ await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_allowance_check CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0)`);
+ await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_budget_check CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0)`);
+ await pool.end();
 }

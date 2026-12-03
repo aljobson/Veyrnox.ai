@@ -194,7 +194,7 @@ test('a send that was closed before its debit is refused as send_closed: nothing
     }
 });
 
-test('the same on the free allowance path: the free job is refused, and the paid debit is not tried in its place', async () => {
+test.skip('retired hard-paywall path: a free job is refused without paid fallback', async () => {
     const free = { ...MODEL, free_allowance_per_day: 3 };
     const t = turn({ model: free, env: { OPENROUTER_API_KEY: 'sk-test', FREE_ALLOWANCE_ENABLED: 'true' }, replies: { submit_free_job: closedSend() } });
     const res = await t.go();

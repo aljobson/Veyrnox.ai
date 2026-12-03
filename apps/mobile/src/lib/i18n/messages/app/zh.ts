@@ -6234,6 +6234,7 @@ export default {
   "publishHome.postsFailed": "无法加载你的帖子，因此下方的数字可能不是最新的。",
   "credits.hardPaywall.title": "订阅后即可开始创作",
   "credits.hardPaywall.bodyFree": "选择付费方案，获得方案所含积分并开始创作。",
+  "credits.hardPaywall.paidBody": "首次生成前，请选择并支付一个方案。新账户不会获得免费积分。",
   "credits.hardPaywall.firstRun.saved": "你的第一个提示词已保存。选择方案后，它会立即在“创作”页等你。",
   "credits.hardPaywall.firstRun.savedPrice": "你的第一个提示词已保存。使用 {model} 进行首次生成需 {credits} 积分起，下方每个方案都会显示所含积分。",
   "credits.hardPaywall.body": "选择付费方案，获得方案所含积分并开始创作。",

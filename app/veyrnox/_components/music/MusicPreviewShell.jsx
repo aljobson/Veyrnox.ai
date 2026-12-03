@@ -9,21 +9,22 @@ import { MUSIC_PREVIEW_FLAG } from '../../_lib/music/previewStore';
 import { useI18n } from '../../../../components/I18nProvider';
 import { BrandName } from '../BrandName';
 import { MusicPlayerProvider } from './MusicMiniPlayer';
+import { MusicCreateIcon } from './MusicCreateIcon';
 
 // The server page takes it from here: a client file it names itself is written into 135 route manifests (38 KiB).
 export { MusicVideoLoader } from './video/MusicVideoLoader';
 
 const LINKS = [
-  { href: '/app/music/create', label: 'Create', key: 'create' },
-  { href: '/app/music/discover', label: 'Discover', key: 'discover', discover: true },
-  { href: '/app/music/instruments', label: 'Instruments', key: 'instruments', discover: true },
-  { href: '/app/music/library', label: 'Music Library', key: 'library' },
-  { href: '/app/music/videos', label: 'Music video', key: 'videos', videos: true },
-  { href: '/app/music/playlists', label: 'Playlists', key: 'playlists' },
-  { href: '/app/music/albums', label: 'Albums', key: 'albums' },
-  { href: '/app/music/beats', label: 'Beats', key: 'beats', beats: true },
-  { href: '/app/music/labs', label: 'Labs', key: 'labs', labs: true },
-  { href: '/app/music/studio', label: 'Studio', key: 'studio', studio: true },
+  { href: '/app/music/create', label: 'Create', key: 'create', icon: 'song' },
+  { href: '/app/music/videos', label: 'Music video', key: 'videos', icon: 'video', videos: true },
+  { href: '/app/music/discover', label: 'Discover', key: 'discover', icon: 'discover', discover: true },
+  { href: '/app/music/instruments', label: 'Instruments', key: 'instruments', icon: 'instruments', discover: true },
+  { href: '/app/music/library', label: 'Music Library', key: 'library', icon: 'library' },
+  { href: '/app/music/playlists', label: 'Playlists', key: 'playlists', icon: 'playlists' },
+  { href: '/app/music/albums', label: 'Albums', key: 'albums', icon: 'albums' },
+  { href: '/app/music/beats', label: 'Beats', key: 'beats', icon: 'beats', beats: true },
+  { href: '/app/music/labs', label: 'Labs', key: 'labs', icon: 'labs', labs: true },
+  { href: '/app/music/studio', label: 'Studio', key: 'studio', icon: 'studio', studio: true },
 ];
 
 const previewEvent = 'veyrnox:music-preview-gate';
@@ -87,14 +88,23 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
         </Main>
       ) : (
         <>
-          <div className="border-b border-vx-border bg-vx-panel/80">
-            <div className="mx-auto flex max-w-7xl flex-col items-start gap-2 px-4 py-2 sm:gap-3 sm:py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div>
-                <p className="font-vx text-lg font-black tracking-tight"><BrandName>Veyrnox.ai Music</BrandName></p>
-                <p className="hidden text-xs text-vx-fg-muted sm:block">{shell(libraryMode ? 'subtitleLibrary' : serverMode ? 'subtitleServer' : 'subtitleLocal')}</p>
+          <div className="border-b border-vx-border bg-vx-panel/80 backdrop-blur-xl">
+            <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-2 sm:px-6">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-base text-vx-accent"><MusicCreateIcon name="song" className="h-4 w-4" /></span>
+                <div className="min-w-0">
+                  <p className="truncate font-vx text-base font-black tracking-tight"><BrandName>Veyrnox.ai Music</BrandName></p>
+                  <p className="hidden truncate text-xs text-vx-fg-muted md:block">{shell(libraryMode ? 'subtitleLibrary' : serverMode ? 'subtitleServer' : 'subtitleLocal')}</p>
+                </div>
               </div>
-              <nav aria-label={shell('nav')} className="flex max-w-full overflow-x-auto rounded-full border border-vx-border bg-vx-base p-1 text-sm font-bold">
-                {LINKS.filter((link) => {
+              <Link href="/app/credits" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-vx-border bg-vx-base px-3 text-xs font-bold text-vx-fg-body hover:border-vx-accent hover:text-vx-fg">
+                <span className="h-2 w-2 rounded-full bg-vx-money" aria-hidden="true" /> Credits
+              </Link>
+            </div>
+          </div>
+          <div className="mx-auto grid min-h-[calc(100dvh-8rem)] max-w-[1600px] lg:grid-cols-[76px_minmax(0,1fr)]">
+            <nav aria-label={shell('nav')} className="sticky top-0 z-20 flex max-w-full gap-1 overflow-x-auto border-b border-vx-border bg-vx-panel/95 p-2 text-sm font-bold backdrop-blur-xl lg:top-16 lg:h-[calc(100dvh-4rem)] lg:flex-col lg:border-b-0 lg:border-r lg:px-2 lg:py-4">
+              {LINKS.filter((link) => {
                   if (link.beats) return beatsMode && !studioMode;
                   if (link.videos) return videosMode;
                   if (link.labs) return labsMode;
@@ -103,23 +113,24 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
                   if (link.href.endsWith('/playlists')) return playlistsMode;
                   if (link.href.endsWith('/albums')) return albumsMode;
                   return !serverMode || libraryMode || link.href.endsWith('/create');
-                }).map((entry) => {
+              }).map((entry) => {
                   const link = entry.studio && beatsMode ? { ...entry, href: '/app/music/beats', label: 'Beats', key: 'beats', beats: true } : entry;
                   const active = pathname === link.href
                     || pathname.startsWith(`${link.href}/`)
                     || (link.key === 'create' && pathname === '/app/music/sounds')
                     || (link.href.includes('library') && pathname.includes('/songs/'));
                   const NavigationLink = (link.beats || link.studio) && !pathname.startsWith('/app/music/beats') ? 'a' : Link;
+                  const label = link.videos ? t('app.music.video.title') : shell(link.key);
                   return (
-                    <NavigationLink key={link.href} href={link.href} aria-current={active ? 'page' : undefined} className={`vx-press inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-4 py-2 ${active ? 'bg-vx-fg text-vx-base' : 'text-vx-fg-body hover:text-vx-fg'}`}>
-                      {link.videos ? t('app.music.video.title') : shell(link.key)}
+                    <NavigationLink key={link.href} href={link.href} aria-current={active ? 'page' : undefined} aria-label={label} title={label} className={`vx-press group inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 lg:w-full lg:flex-col lg:gap-1 lg:px-1 lg:text-[10px] ${active ? 'bg-vx-accent/12 text-vx-accent ring-1 ring-inset ring-vx-accent/35' : 'text-vx-fg-muted hover:bg-vx-base hover:text-vx-fg'}`}>
+                      <MusicCreateIcon name={link.icon} className="h-[18px] w-[18px]" />
+                      <span className="max-w-16 truncate">{label}</span>
                     </NavigationLink>
                   );
-                })}
-              </nav>
-            </div>
+              })}
+            </nav>
+            <Main className="min-w-0">{children}</Main>
           </div>
-          <Main>{children}</Main>
         </>
       )}
     </div>

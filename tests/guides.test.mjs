@@ -25,10 +25,9 @@ test('every guide has a slug, steps and links to real pages', () => {
 test('the numbers a guide quotes match the app', () => {
     const text = GUIDES.flatMap((g) => g.steps.map((s) => s.body)).join(' ');
     const faq = FAQ.map((f) => f.a).join(' ');
-    assert.match(faq, /50 credits granted on sign-up/);
-    assert.match(text, /50 free credits/);
-    assert.match(faq, /expire 90 days after grant/);
-    assert.match(text, /expire 90 days after they are granted/);
+    assert.match(faq, /New accounts receive no free generation credits/);
+    assert.match(text, /Credit-pack credits never expire/);
+    assert.doesNotMatch(`${faq} ${text}`, /50 (?:free )?credits|expire 90 days after/);
     assert.match(faq, /10 generations per 60 seconds/);
     assert.match(text, /10 generations per minute/);
     const mb = (type) => ALLOWED_UPLOAD_TYPES[type].maxBytes / (1024 * 1024);

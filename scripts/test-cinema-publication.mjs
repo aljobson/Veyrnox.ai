@@ -43,6 +43,8 @@ try {
   await c.query('BEGIN'); await c.query(migration); await c.query(migration); await c.query('ROLLBACK');
 
   const creator = await person('creator'), admin = await person('administrator'), viewer = await person(), stranger = await person('creator');
+  const viewerId = await value('SELECT id AS value FROM public.users WHERE auth_id=$1', [viewer]);
+  assert.equal((await value("SELECT public.ledger_grant($1,20,'grant:test-publication') AS value", [viewerId])).ok, true);
   const series = await save(creator, draft());
   const season = await save(creator, draft({ content_type: 'SEASON', parent_id: series, position: 1 }));
   const eps = [];

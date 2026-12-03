@@ -21,6 +21,7 @@ const expected = [
     { id: ids[0], per_account: 3, global_jobs: 100 },
     { id: ids[1], per_account: 3, global_jobs: 40 },
 ];
+const hardPaywallExpected = ids.map(id => ({ id, per_account: 0, global_jobs: 0 }));
 let passed = 0;
 async function check(name, fn) {
     await db.query('SAVEPOINT test_case');
@@ -36,6 +37,15 @@ await db.connect();
 try {
     await db.query('BEGIN');
     await historicalCreditFloor(db);
+    assert.deepEqual(await state(), hardPaywallExpected);
+    assert.equal(Number((await db.query(`SELECT count(*) n FROM pg_constraint
+        WHERE conrelid='public.model_catalog'::regclass
+          AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).rows[0].n), 2);
+    // The released schema keeps these zero-only constraints. Drop them only in
+    // this rollback-only fixture so the historical 0222/0262 migrations remain
+    // replay-tested without reopening an allowance in the final database.
+    await db.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await db.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     // Exercise the historical 0222/0262 contract even after later migrations
     // move this stable public product to a different wholesale supplier.
     await db.query(`UPDATE public.model_catalog
@@ -44,6 +54,10 @@ try {
     // 0519 re-recorded Mistral Small's worst case ($0.0020 -> $0.0022); 0222/0262 pin the cost they were written against.
     // 0553 later moved it from 1 to 2 credits a reply; the same pinning applies to the price.
     await db.query("UPDATE public.model_catalog SET provider_cost_per_unit=0.0020, credits_5s=1 WHERE id='chat-mistral-small'");
+    await db.query(`UPDATE public.model_catalog
+        SET free_allowance_per_day=3,
+            free_allowance_daily_budget=CASE id WHEN 'chat-mistral-small' THEN 100 ELSE 40 END
+        WHERE id=ANY($1)`, [ids]);
     await check('0222 rejects its own already-applied target; 0262 repeats without changing it', async () => {
         assert.deepEqual(await state(), expected);
         await refuses(original, /Expected one chat-mistral-small row, updated 0/);
@@ -51,7 +65,7 @@ try {
         await db.query(repair);
         assert.deepEqual(await state(), expected);
     });
-    await check('zero starting values reach the identical intended allowances', async () => {
+    await check('zero historical values reach the identical legacy allowances', async () => {
         await db.query('UPDATE public.model_catalog SET free_allowance_per_day=0, free_allowance_daily_budget=0 WHERE id=ANY($1)', [ids]);
         await db.query(repair);
         assert.deepEqual(await state(), expected);

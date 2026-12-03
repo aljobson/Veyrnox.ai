@@ -1,7 +1,6 @@
 import { collapseMusicVideos, jobHref, withoutShots } from '../../../lib/music/video/library';
 import { YourWinsCard } from '../../../components/wins/YourWinsCard';
 import { categoryLabel } from '../../../lib/presetCategoryLabel';
-import { CheckInEntry } from '../../../components/credits/CheckInEntry';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -226,7 +225,6 @@ export default function Explore() {
                     body={t('explore.heroBody')}
                     action={t('explore.heroAction')}
                 />
-                <CheckInEntry unclaimedOnly />
                 {balance !== null && isLowBalance(balance, cheapestCredits(presets?.filter((p) => p.available))) ? <LowBalanceNote balance={balance} /> : null}
                 <View style={styles.headerRow}>
                     <View style={styles.templateHeading}>

@@ -25,18 +25,22 @@ const val = async (sql, args = []) => Object.values(await one(sql, args))[0];
 // acceptance tests' fixture).
 const CREDITS = 300, PRICE = 2500, TOTAL = 3000;
 
-/** A signed-up user (50 Free Credits) holding a credited 300-credit Top-up. */
+/** A preserved pre-hard-paywall user holding 50 Free Credits and a credited 300-credit Top-up. */
 async function creditedTopUp() {
     const authId = randomUUID(); // the tenant trigger casts auth_id to uuid
     const userId = await val('SELECT public.signup_grant($1, $2)', [authId, `${randomUUID()}@test.veyrnox.ai`]);
+    // Current signups mint nothing. This refund test specifically needs a
+    // historical mixed Free/Pack balance to prove bucket-ordering behavior.
+    await db.query(`INSERT INTO public.ledger_entries(user_id, delta, free_delta, reason)
+        VALUES($1, 50, 50, 'grant:signup')`, [userId]);
+    await db.query('UPDATE public.credit_balances SET balance=50, free_balance=50, updated_at=now() WHERE user_id=$1', [userId]);
     const packId = `test-${randomUUID().slice(0, 8)}`;
     await db.query(`INSERT INTO public.credit_packs (id, sales_channel, credits, price_usd_cents, active) VALUES ($1, 'web', $2, $3, true)`, [packId, CREDITS, PRICE]);
     const pending = await val(`SELECT public.create_pending_top_up($1, $2, $3, '2026-09-13', 10, 600)`, [authId, packId, `test-${randomUUID()}`]);
     const order = `pi_${randomInt(1e9, 2e9)}`;
     const credited = await val(`SELECT public.credit_top_up($1, $2, $3, 'USD', NULL)`, [pending.top_up_id, order, PRICE]);
     assert.equal(credited.ok, true, JSON.stringify(credited));
-    // The sign-up grant is whatever signup_grant gives today (10 at the time
-    // of writing); every expectation below is relative to it.
+    // Every expectation below is relative to the preserved historical grant.
     // Everything here runs in one transaction, so now() is frozen: date the
     // purchase a minute back so a job created next counts as "since purchase".
     await db.query("UPDATE public.top_ups SET created_at = now() - interval '1 minute' WHERE id = $1", [pending.top_up_id]);

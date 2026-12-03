@@ -2628,6 +2628,12 @@
     "ratio": 1.61
   },
   {
+    "id": "signIn.offer.body",
+    "english": "Choose and pay for a plan before your first generation.",
+    "translation": "Wird gutgeschrieben, sobald deine E-Mail bestätigt ist, und gilt 90 Tage. Du siehst den Preis, bevor etwas berechnet wird, und eine fehlgeschlagene Kreation wird erstattet.",
+    "ratio": 3.13
+  },
+  {
     "id": "smartlink.addItem",
     "english": "Add a button",
     "translation": "Schaltfläche hinzufügen",

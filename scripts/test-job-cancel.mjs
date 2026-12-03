@@ -24,10 +24,11 @@ const refunds = id => q("SELECT * FROM public.ledger_entries WHERE job_id=$1 AND
 const claim = id => call('claim_fal_dispatch', id);
 const record = (c, state, handle = null) => call('record_fal_dispatch', c.job_id, c.attempt_token, state, handle);
 const recover = () => call('recover_fal_dispatch', 25);
-async function user() {
+async function user(funded = true) {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
     const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id };
+    if (funded) assert.equal((await call('ledger_grant', u.id, 500, 'grant:test-job-cancel')).ok, true);
     users.push(u); return u;
 }
 async function admit(u, free = false, inputs = { prompt: 'test' }) {
@@ -71,6 +72,10 @@ try {
     await q(migration); await q(migration);
     policy = await one('SELECT * FROM public.fal_capacity_policy');
     control = await one('SELECT * FROM public.fal_admission_control');
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n),2);
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     await q(`INSERT INTO public.model_catalog
         (id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,gated_flag,active,free_allowance_per_day,free_allowance_daily_budget)
         VALUES($1,'Cancel test','fal','fal-ai/flux-2-pro','text-to-image',10,0.03,'per_generation',false,true,1,10)`, [model]);
@@ -168,7 +173,16 @@ try {
     await check('free allowance returned to today or its original day, without a ledger row', async () => {
         for (const yesterday of [false, true]) {
             await clearIntents();
-            const u = await user(), id = await admit(u, true), j = await job(id);
+            const u = await user(false);
+            // This case preserves cancellation compatibility for a claim created
+            // before the hard paywall. Current signups mint nothing; seed the
+            // smallest historical Free Credit marker directly in this disposable
+            // database so paid admission still cannot succeed as a fallback.
+            await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason)
+                VALUES($1,1,1,'grant:signup')`, [u.id]);
+            await q(`UPDATE public.credit_balances
+                SET balance=1,free_balance=1,updated_at=now() WHERE user_id=$1`, [u.id]);
+            const id = await admit(u, true), j = await job(id);
             assert.equal(j.credits, 0); assert.equal(j.free_allowance, true);
             if (yesterday) await q("UPDATE public.model_free_allowance_claims SET day=(now() AT TIME ZONE 'UTC')::date-1 WHERE user_id=$1 AND idempotency_key=$2", [u.id, j.idempotency_key]);
             const original = await one('SELECT day FROM public.model_free_allowance_claims WHERE user_id=$1 AND idempotency_key=$2', [u.id, j.idempotency_key]);
@@ -277,6 +291,10 @@ try {
     if (policy) await q('UPDATE public.fal_capacity_policy SET enabled=$1,provider_account=$2,model_id=$3 WHERE singleton', [policy.enabled, policy.provider_account, policy.model_id]);
     if (control) await q('UPDATE public.fal_admission_control SET paused=$1 WHERE singleton', [control.paused]);
     await q('DELETE FROM auth.users WHERE id=ANY($1::uuid[])', [users.map(u => u.auth)]);
-    await q('UPDATE public.model_catalog SET active=false WHERE id=$1', [model]);
+    await q('UPDATE public.model_catalog SET active=false,free_allowance_per_day=0,free_allowance_daily_budget=0 WHERE id=$1', [model]);
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check');
+    await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_allowance_check CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0)`);
+    await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_budget_check CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0)`);
     await pool.end();
 }

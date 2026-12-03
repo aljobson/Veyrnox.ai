@@ -6318,6 +6318,7 @@ export default {
   "publishHome.postsFailed": "आपकी पोस्ट लोड नहीं हो सकीं, इसलिए नीचे की गिनती पुरानी हो सकती है।",
   "credits.hardPaywall.title": "बनाना शुरू करने के लिए सब्सक्राइब करें",
   "credits.hardPaywall.bodyFree": "शामिल क्रेडिट पाने और बनाना शुरू करने के लिए सशुल्क प्लान चुनें।",
+  "credits.hardPaywall.paidBody": "अपनी पहली जनरेशन से पहले कोई प्लान चुनकर भुगतान करें। नए खातों को मुफ़्त क्रेडिट नहीं मिलते।",
   "credits.hardPaywall.firstRun.saved": "आपका पहला प्रॉम्प्ट सेव है। प्लान चुनते ही वह Create में आपका इंतज़ार करेगा।",
   "credits.hardPaywall.firstRun.savedPrice": "आपका पहला प्रॉम्प्ट सेव है। {model} के साथ पहली जनरेशन {credits} क्रेडिट से शुरू होती है, और नीचे हर प्लान में शामिल क्रेडिट दिखते हैं।",
   "credits.hardPaywall.body": "शामिल क्रेडिट पाने और बनाना शुरू करने के लिए सशुल्क प्लान चुनें।",

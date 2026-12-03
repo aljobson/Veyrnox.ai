@@ -1560,6 +1560,12 @@
     "ratio": 1.7
   },
   {
+    "id": "signIn.offer.body",
+    "english": "Choose and pay for a plan before your first generation.",
+    "translation": "تُضاف بعد تأكيد بريدك الإلكتروني وتبقى صالحة لمدة 90 يومًا. ترى السعر قبل أي خصم، ويُسترد المبلغ إذا فشل الإنشاء.",
+    "ratio": 2.05
+  },
+  {
     "id": "smartlink.theme.sunset",
     "english": "Sunset",
     "translation": "غروب الشمس",

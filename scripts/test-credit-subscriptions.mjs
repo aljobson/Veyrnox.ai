@@ -24,7 +24,13 @@ const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
 async function user() {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const id = (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id;
+    // Preserve the historical mixed-bucket cases without re-enabling grants
+    // for current signups.
+    await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+        VALUES($1,50,50,'grant:signup',NULL)`, [id]);
+    await q('UPDATE public.credit_balances SET balance=50,free_balance=50,updated_at=now() WHERE user_id=$1', [id]);
+    return { auth, id };
 }
 const buckets = async (u) => {
     const b = await one('SELECT balance, free_balance, subscription_balance FROM public.credit_balances WHERE user_id = $1', [u.id]);

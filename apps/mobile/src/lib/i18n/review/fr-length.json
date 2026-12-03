@@ -4242,6 +4242,12 @@
     "ratio": 1.88
   },
   {
+    "id": "signIn.offer.body",
+    "english": "Choose and pay for a plan before your first generation.",
+    "translation": "Ajoutés dès que votre e-mail est confirmé, valables 90 jours. Vous voyez le prix avant tout débit, et une création qui échoue est remboursée.",
+    "ratio": 2.56
+  },
+  {
     "id": "signIn.openPrivacy",
     "english": "Open the Privacy Policy",
     "translation": "Ouvrir la politique de confidentialité",

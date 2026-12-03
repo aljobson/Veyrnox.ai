@@ -9,9 +9,10 @@ export default {
     'signIn.photo': 'Photos that move',
     'signIn.video': 'Videos that transform',
     'signIn.idea': 'Ideas into scenes',
-    'signIn.offer.title.one': '{count} free credit to start',
-    'signIn.offer.title.other': '{count} free credits to start',
-    'signIn.offer.body': 'Added once your email is confirmed and good for 90 days. You see the price before anything is charged, and a creation that fails is refunded.',
+    // Compatibility-only keys for older bundles. Current auth screens do not render an offer.
+    'signIn.offer.title.one': '{count} starter credit is not included',
+    'signIn.offer.title.other': '{count} starter credits are not included',
+    'signIn.offer.body': 'Choose and pay for a plan before your first generation.',
     'signIn.choose': 'Choose how to continue',
     'signIn.agree': 'I am {age} or older and agree to the {terms} and {privacy}.',
     'signIn.tickFirst': 'Tick the box above to turn on the sign-in buttons.',

@@ -20,7 +20,6 @@ import { ds } from '../../theme';
 import { VeyCardPeek } from '../../components/VeyCardPeek';
 import { ReceiptSlip } from '../../components/ReceiptSlip';
 import { BalanceCard } from '../../components/credits/BalanceCard';
-import { CheckInEntry } from '../../components/credits/CheckInEntry';
 import { PackCard, PackTaxNote } from '../../components/credits/PackCard';
 import { PlanCards, initialCadence, type Cadence } from '../../components/credits/PlanCards';
 import { PlanCatalogNotice } from '../../components/credits/PlanCatalogNotice';
@@ -191,7 +190,6 @@ export default function Credits() {
             <Text variant="callout" tone="secondary" style={styles.lead}>{t('credits.lead')}</Text>
 
             <BalanceCard details={balance.details} failed={balance.failed}>
-                <CheckInEntry />
                 <Link href="/history" asChild><Button variant="tertiary" label={t('credits.history')} /></Link>
             </BalanceCard>
             {!billing.canPurchase && billing.status !== 'loading' && !storeUnavailable ? <Text variant="body" tone="secondary" style={styles.notice}>{t('credits.notOpen')}</Text> : null}

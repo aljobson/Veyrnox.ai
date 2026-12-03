@@ -19,7 +19,15 @@ const newKey = () => `vx-${randomUUID()}`;
 async function user() {
     const auth = randomUUID();
     await pool.query('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    assert.equal((await rpc(`public.ledger_grant($1,500,'grant:test-chat-close-send')`, [u.id])).ok, true);
+    // This suite deliberately preserves the retired allowance race. Current
+    // signups mint nothing, so add the smallest historical marker only here.
+    await pool.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason)
+        VALUES($1,1,1,'grant:signup')`, [u.id]);
+    await pool.query(`UPDATE public.credit_balances
+        SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1`, [u.id]);
+    return u;
 }
 const close = (u, key) => rpc('public.chat_close_send($1, $2)', [u.auth, key]);
 // The debit the chat turn makes (lib/chatTurn.js): `kind: chat` in the job's inputs.
@@ -51,6 +59,11 @@ try {
     // Safe to apply twice, and a replay keeps what was closed.
     const migration = await readFile(new URL('../packages/db/schema/supabase/0242_chat_close_send.sql', import.meta.url), 'utf8');
     await pool.query(migration); await pool.query(migration);
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n), 2);
+    // Exercise the retired free-send path only in this disposable compatibility test.
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     for (const id of [CHAT, FREE]) {
         await pool.query(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, active)
             VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 2, 0.0004, true)`, [id]);
@@ -226,7 +239,7 @@ try {
         const rounds = 40; let closedFirst = 0; let debitFirst = 0;
         for (let i = 0; i < rounds; i += 1) {
             // A person and a key of their own each round, the paid debit and the free job in turn, and either may start first.
-            const u = await user(); const key = newKey();
+            const u = await user(); const key = newKey(); const initial = await balance(u);
             const job = () => (i % 4 < 2 ? debit(u, key) : freeJob(u, key)).then((r) => ['job', r], (err) => ['refused', err]);
             const results = await Promise.all(i % 2 ? [close(u, key), job()] : [job(), close(u, key)]);
             const answer = results.find((r) => !Array.isArray(r)); const [how, made] = results.find(Array.isArray);
@@ -235,7 +248,7 @@ try {
                 closedFirst += 1;
                 assert.equal(jobs, 0, `round ${i}: "closed" was said and a job exists`);
                 assert.deepEqual([how, made.code, made.message], ['refused', 'PT409', 'CHAT_SEND_CLOSED'], `round ${i}`);
-                assert.equal(await balance(u), 50, `round ${i}: nothing was debited`);
+                assert.equal(await balance(u), initial, `round ${i}: nothing was debited`);
             } else {
                 debitFirst += 1;
                 assert.deepEqual([how, jobs, answer.job_id, made.ok], ['job', 1, made.job_id, true], `round ${i}`);
@@ -315,6 +328,12 @@ try {
     // Leave no drift behind for the scripts that run after this one.
     await pool.query('UPDATE public.model_catalog SET active = false, free_allowance_per_day = 0, free_allowance_daily_budget = 0 WHERE id = ANY($1::text[])', [[CHAT, FREE]]).catch(() => {});
     await pool.query('DELETE FROM public.model_free_allowance_claims WHERE model_id = ANY($1::text[])', [[CHAT, FREE]]).catch(() => {});
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check');
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check');
+    await pool.query(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_allowance_check
+        CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0)`);
+    await pool.query(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_budget_check
+        CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0)`);
     await pool.end();
 }
 if (failed > 0) { console.error(`\n${failed} failed`); process.exit(1); }

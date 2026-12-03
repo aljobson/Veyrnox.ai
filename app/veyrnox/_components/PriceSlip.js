@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { AFFORDABLE_START_MODEL_ID, distinctShelfNames } from '../_lib/tokens';
-import { affordableStarterModel, affordableVideoModel, freeCreditLine } from '../_lib/starterModels';
+import { catalogStarterModel, starterVideoModel } from '../_lib/starterModels';
 import { outputDurationLabel } from '../_lib/chatMedia';
 import { creditLabel, sourceDurationLimit } from '../_lib/modelPricing';
 import { useI18n } from '../../../components/I18nProvider';
@@ -22,7 +22,6 @@ import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
 // Shown as one-tap chips when the live catalog has them. Everything else is
 // one select away.
 const FEATURED = ['wan-2.5-kie', 'kling-2.6-pro-kie', 'seedance-2.0-fast', 'flux-2-pro'];
-import { SIGNUP_CREDITS } from '../../../lib/creditUnit.js';
 
 const KIND_KEY = { video: 'home.models.video', image: 'home.models.image' };
 
@@ -32,11 +31,11 @@ export function PriceSlip({ models }) {
   const creationModels = useMemo(() => models.filter((m) => m.kind === 'image' || m.kind === 'video'), [models]);
   const open = useMemo(() => creationModels.filter((m) => !m.gated), [creationModels]);
   const starter = useMemo(
-    () => affordableStarterModel(open, AFFORDABLE_START_MODEL_ID, SIGNUP_CREDITS),
+    () => catalogStarterModel(open, AFFORDABLE_START_MODEL_ID),
     [open],
   );
-  // A video the welcome credits pay for, so the chips are not all past the grant.
-  const starterVideo = useMemo(() => affordableVideoModel(open, SIGNUP_CREDITS), [open]);
+  // Keep the lowest-priced prompt-only video near the front of the paid catalog.
+  const starterVideo = useMemo(() => starterVideoModel(open), [open]);
   const chips = useMemo(
     () => [starter?.id, starterVideo?.id, ...FEATURED]
       .filter((id, index, ids) => id && ids.indexOf(id) === index)
@@ -67,7 +66,6 @@ export function PriceSlip({ models }) {
   const unit = sourceDurationMax ? t('slip.unitSource', { n: sourceDurationMax })
     : isVideo ? t('slip.unitClip', { length: outputDurationLabel(model, seconds) }) : model.kind === 'audio' ? t('slip.unitAudio') : t('slip.unitImage');
   const inChips = chips.some((c) => c.id === model.id);
-  const free = freeCreditLine(cost, SIGNUP_CREDITS);
 
   function onSubmit(e) {
     e.preventDefault();
@@ -168,13 +166,6 @@ export function PriceSlip({ models }) {
         <dl className="mt-4 space-y-1.5 font-vx-mono text-[13px] vx-num">
           <SlipLine label={`${nameOf(model)}, ${unit}`} value={`${cost} cr`} />
           <SlipLine label={t('slip.fails')} value={t('slip.back', { n: cost })} muted />
-          {!model.gated && (
-            <SlipLine
-              label={free.fits ? t('slip.freeAfter') : t('slip.freeCover')}
-              value={free.fits ? t('slip.freeLeft', { n: free.left }) : t('slip.freeOf', { free: free.covered, cost: free.cost })}
-              muted
-            />
-          )}
           {model.gated && <SlipLine label={t('slip.premium')} value={t('slip.signupNeeded')} muted />}
         </dl>
 

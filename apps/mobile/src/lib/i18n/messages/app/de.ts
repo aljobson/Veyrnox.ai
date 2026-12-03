@@ -6319,6 +6319,7 @@ export default {
   "publishHome.postsFailed": "Deine Beiträge konnten nicht geladen werden, daher sind die Zahlen unten möglicherweise nicht aktuell.",
   "credits.hardPaywall.title": "Abonniere, um loszulegen",
   "credits.hardPaywall.bodyFree": "Wähle ein kostenpflichtiges Abo, um die enthaltenen Credits zu erhalten und loszulegen.",
+  "credits.hardPaywall.paidBody": "Wähle und bezahle vor deiner ersten Generierung einen Tarif. Neue Konten erhalten keine kostenlosen Credits.",
   "credits.hardPaywall.firstRun.saved": "Dein erster Prompt ist gespeichert. Er wartet auf Create, sobald du ein Abo wählst.",
   "credits.hardPaywall.firstRun.savedPrice": "Dein erster Prompt ist gespeichert. Eine erste Generierung mit {model} beginnt bei {credits} Credits, und jedes Abo unten zeigt die enthaltenen Credits.",
   "credits.hardPaywall.body": "Wähle ein kostenpflichtiges Abo, um die enthaltenen Credits zu erhalten und loszulegen.",

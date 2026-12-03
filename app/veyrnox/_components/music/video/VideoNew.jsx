@@ -12,14 +12,16 @@ import { VideoReceipt } from './VideoReceipt';
 import { VideoSongStep } from './VideoSongStep';
 import { useMusicVideoAccount } from './useMusicVideoAccount';
 import { useVideoPress, videoPressStore } from './useVideoPress';
+import { MusicCreationTypeNav } from '../MusicCreationTypeNav';
+import { MusicCreateIcon } from '../MusicCreateIcon';
 
 const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16' };
 
 function Step({ n, title, children, locked }) {
   const { number, t } = useVideoText();
   return (
-    <section aria-labelledby={`video-step-${n}`} className={`${CARD} p-4 sm:p-8`}>
-      <h2 id={`video-step-${n}`} className="flex items-baseline gap-3 font-vx text-xl font-black sm:text-2xl"><span aria-hidden="true" className="font-vx-mono text-base text-vx-fg-muted">{number(n)}</span>{title}</h2>
+    <section aria-labelledby={`video-step-${n}`} data-step={n} className={`${CARD} bg-vx-panel/90 p-4 sm:p-5`}>
+      <h2 id={`video-step-${n}`} className="flex items-center gap-3 font-vx text-lg font-black sm:text-xl"><span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-lg border border-vx-border bg-vx-base font-vx-mono text-xs text-vx-accent">{number(n)}</span>{title}</h2>
       <div className="mt-4">{locked ? <p className="text-sm text-vx-fg-muted">{t('app.music.video.locked')}</p> : children}</div>
     </section>
   );
@@ -156,12 +158,13 @@ function VideoForm({ account, initialSong }) {
   };
 
   return (
-    <div className="mt-8 space-y-6">
-      <VideoPending press={press} />
-      <Step n={1} title={t('app.music.video.step.song')}>
-        <VideoSongStep song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
-      </Step>
-      <Step n={2} title={t('app.music.video.step.look')} locked={!song}>
+    <div className="mt-5 grid gap-4 xl:grid-cols-12">
+      <div className="xl:col-span-7"><VideoPending press={press} /></div>
+      <div className="space-y-4 xl:col-span-7">
+        <Step n={1} title={t('app.music.video.step.song')}>
+          <VideoSongStep song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
+        </Step>
+        <Step n={2} title={t('app.music.video.step.look')} locked={!song}>
         <p className="text-sm font-bold text-vx-fg">{t('app.music.video.mode.title')}</p>
         <div role="group" aria-label={t('app.music.video.mode.title')} className="mt-2 flex flex-wrap gap-2">
           {MUSIC_VIDEO_MODES.map((id) => (
@@ -174,7 +177,7 @@ function VideoForm({ account, initialSong }) {
           <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.ideas.help')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {MUSIC_VIDEO_IDEAS.map((idea) => (
-              <button key={idea.id} type="button" onClick={() => form.chooseIdea(idea)} className="vx-press min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-body hover:border-vx-accent hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.idea.${idea.id}`)}</button>
+            <button key={idea.id} type="button" onClick={() => form.chooseIdea(idea)} className="vx-press min-h-10 rounded-xl border border-vx-border px-3 text-xs font-bold text-vx-fg-body hover:border-vx-accent hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.idea.${idea.id}`)}</button>
             ))}
           </div>
         </div>
@@ -182,7 +185,7 @@ function VideoForm({ account, initialSong }) {
         <div role="group" aria-label={t('app.music.video.style.title')} className="mt-2 flex flex-wrap gap-2">
           {LOOKS.map((id) => (
             <button key={id} type="button" aria-pressed={lookId === id && look === t(`app.music.video.look.${id}.text`)} onClick={() => form.chooseLook(id)}
-              className="vx-press min-h-11 rounded-full border border-vx-border-boost px-4 text-sm font-bold aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.look.${id}.name`)}</button>
+              className="vx-press min-h-10 rounded-xl border border-vx-border-boost px-3 text-sm font-bold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/12 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.look.${id}.name`)}</button>
           ))}
         </div>
         <div className="mt-4">
@@ -201,8 +204,8 @@ function VideoForm({ account, initialSong }) {
           <span>720p</span><span>{part.aspect}</span><span>{t('app.music.video.output.noWatermark')}</span><span>{t('app.music.video.output.noText')}</span>
         </div>
         <p className="mt-5 border-l-2 border-vx-accent pl-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.private')}</p>
-      </Step>
-      <Step n={3} title={t('app.music.video.step.storyboard')} locked={!song}>
+        </Step>
+        <Step n={3} title={t('app.music.video.step.storyboard')} locked={!song}>
         <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.storyboard.help')}</p>
         <div className="mt-4 space-y-6">
           {(board?.shots || []).map((text, i) => (
@@ -211,11 +214,27 @@ function VideoForm({ account, initialSong }) {
           ))}
         </div>
         <button type="button" onClick={form.resetBoard} disabled={!board?.edited.some(Boolean)} className={`${SECONDARY} mt-4`}>{t('app.music.video.storyboard.reset')}</button>
-      </Step>
-      <Step n={4} title={t('app.music.video.step.receipt')} locked={!song}>
-        {!complete && song ? <p className="mb-4 text-sm text-vx-fg-muted">{t('app.music.video.receipt.incomplete')}</p> : null}
-        <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={body ? press.bought(pressedWith(account, { song, part, look, mvMode, character, lyricGuide, board })) : null} onQuote={askQuote} onPress={() => { form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} />
-      </Step>
+        </Step>
+      </div>
+      <aside className="self-start space-y-4 xl:sticky xl:top-20 xl:col-span-5">
+        <section aria-label="Music video preview" className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel/90">
+          <div className="flex items-center justify-between border-b border-vx-border px-4 py-3">
+            <div><p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.18em] text-vx-accent">Preview</p><h2 className="mt-1 font-vx text-lg font-black">{song?.title || 'Choose a song'}</h2></div>
+            <span className="rounded-lg border border-vx-border bg-vx-base px-2 py-1 font-vx-mono text-[10px] uppercase text-vx-fg-muted">Private</span>
+          </div>
+          <div className="grid min-h-72 place-items-center bg-[radial-gradient(circle_at_50%_35%,rgba(44,226,197,0.14),transparent_38%),linear-gradient(145deg,rgba(255,255,255,0.035),transparent)] p-8 text-center">
+            <div>
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-vx-border bg-vx-base/80 text-vx-accent"><MusicCreateIcon name="video" className="h-6 w-6" /></span>
+              <p className="mt-4 font-vx text-xl font-black">{song ? `${board?.shots?.length || 0} planned shots` : 'Your video plan starts here'}</p>
+              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-vx-fg-muted">{song ? `${part.lengthSeconds}s · ${part.aspect} · 720p · no watermark` : 'Select an owned song, direct the look, then review the exact paid quote.'}</p>
+            </div>
+          </div>
+        </section>
+        <Step n={4} title={t('app.music.video.step.receipt')} locked={!song}>
+          {!complete && song ? <p className="mb-4 text-sm text-vx-fg-muted">{t('app.music.video.receipt.incomplete')}</p> : null}
+          <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={body ? press.bought(pressedWith(account, { song, part, look, mvMode, character, lyricGuide, board })) : null} onQuote={askQuote} onPress={() => { form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} />
+        </Step>
+      </aside>
     </div>
   );
 }
@@ -224,10 +243,12 @@ export function VideoNew({ initialSong = null }) {
   const { t } = useVideoText();
   const account = useMusicVideoAccount();
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
-      <Link href="/app/music/videos" className="inline-flex min-h-11 items-center text-sm font-bold text-vx-fg-muted underline-offset-4 hover:text-vx-fg hover:underline">{t('app.music.video.back')}</Link>
-      <h1 className="mt-2 font-vx text-3xl font-black tracking-tight sm:text-5xl">{t('app.music.video.new.title')}</h1>
-      <p className="mt-3 text-vx-fg-body">{t('app.music.video.new.intro')}</p>
+    <div data-testid="music-video-workbench" className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-5">
+      <MusicCreationTypeNav active="music-video" />
+      <div className="mt-5 flex items-start gap-3">
+        <Link href="/app/music/videos" aria-label={t('app.music.video.back')} title={t('app.music.video.back')} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-fg-muted hover:border-vx-accent hover:text-vx-accent"><MusicCreateIcon name="back" className="h-4 w-4" /></Link>
+        <div><p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">Music Video Studio</p><h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1><p className="mt-2 max-w-3xl text-sm text-vx-fg-body">{t('app.music.video.new.intro')}</p></div>
+      </div>
       {account ? <VideoForm key={account} account={account} initialSong={initialSong} />
         : account === null ? <div className="mt-8"><VideoSignIn /></div>
           : <div aria-hidden="true" className="vx-shimmer mt-8 h-96 rounded-2xl bg-vx-panel" />}

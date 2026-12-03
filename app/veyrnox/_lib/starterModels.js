@@ -35,6 +35,14 @@ export function starterModel(models, goal = 'image') {
   ))[0] || null;
 }
 
+// The paid catalog's preferred starting row, falling back to its least-cost
+// prompt-only model. This deliberately has no free-balance threshold.
+export function catalogStarterModel(models, preferredId) {
+  const available = models.filter(canStartFromPrompt);
+  return available.find((model) => model.id === preferredId)
+    || starterModel(available, 'all');
+}
+
 export function affordableStarterModel(models, preferredId, maxCredits) {
   const affordable = models
     .filter(canStartFromPrompt)
@@ -62,6 +70,16 @@ export function affordableVideoModel(models, maxCredits) {
   return modelsForGoal(models, 'video')
     .filter(canStartFromPrompt)
     .filter((model) => defaultLengthCredits(model) <= maxCredits)
+    .sort((a, b) => (
+      defaultLengthCredits(a) - defaultLengthCredits(b)
+      || String(a.name || a.id).localeCompare(String(b.name || b.id))
+      || String(a.id).localeCompare(String(b.id))
+    ))[0] || null;
+}
+
+export function starterVideoModel(models) {
+  return modelsForGoal(models, 'video')
+    .filter(canStartFromPrompt)
     .sort((a, b) => (
       defaultLengthCredits(a) - defaultLengthCredits(b)
       || String(a.name || a.id).localeCompare(String(b.name || b.id))

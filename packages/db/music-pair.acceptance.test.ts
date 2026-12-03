@@ -56,6 +56,8 @@ describe('music pair foundation (0250)', { skip: !DATABASE_URL && 'DATABASE_URL 
   async function user() {
     const authId = randomUUID();
     const row = await one('SELECT public.signup_grant($1, $2) AS id', [authId, `${authId}@test.veyrnox.ai`]);
+    const grant = (await one("SELECT public.ledger_grant($1,500,'grant:test_music_pair',$2) AS r", [row.id, randomUUID()])).r;
+    assert.equal(grant.ok, true);
     return { authId, id: row.id as string };
   }
 
