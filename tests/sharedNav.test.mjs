@@ -175,6 +175,6 @@ test('rendered off: the old groups, in the old order, with nothing current and a
     assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['tools', 'assets']);
     assert.deepEqual(current, []);
     assert.equal(menu.grouped, false);
-    assert.deepEqual(menu.items.slice(0, OFF[7].menu.length).map((x) => [x.href, x.label]), OFF[7].menu);
+    assert.deepEqual(menu.items.slice(0, OFF[7].menu.length).map((x) => [x.href, t.label(x.label)]), OFF[7].menu);
   }
 });
