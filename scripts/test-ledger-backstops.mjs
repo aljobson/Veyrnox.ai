@@ -41,6 +41,7 @@ try {
 
     // One refund per job: the RPC stays idempotent, a second raw row is impossible.
     const a = await user();
+    assert.equal((await one(`SELECT public.ledger_grant($1, 10, 'grant:test') AS r`, [a.id])).r.ok, true);
     const debit = (await one(`SELECT public.ledger_debit($1, $2, 3, 'debit:generation', 'seedance-2.0-fast', '{}'::jsonb) AS r`,
         [a.id, randomUUID()])).r;
     assert.equal(debit.ok, true, JSON.stringify(debit));
@@ -50,10 +51,12 @@ try {
     await unique(`INSERT INTO public.ledger_entries (user_id, delta, free_delta, reason, job_id)
                   VALUES ($1, 3, 0, 'refund:duplicate', $2)`, [a.id, debit.job_id]);
 
-    // One signup grant per user (the trigger granted it on the confirmed insert).
-    assert.equal(Number((await one(`SELECT count(*) FROM public.ledger_entries WHERE user_id = $1 AND reason = 'grant:signup'`, [a.id])).count), 1);
+    // The hard paywall never creates this legacy row, but its historical
+    // one-per-user backstop remains intact for preserved account history.
+    assert.equal(Number((await one(`SELECT count(*) FROM public.ledger_entries WHERE user_id = $1 AND reason = 'grant:signup'`, [a.id])).count), 0);
     await one('SELECT public.signup_grant($1, $2)', [a.auth, `${a.auth}@example.invalid`]);
-    assert.equal(Number((await one(`SELECT count(*) FROM public.ledger_entries WHERE user_id = $1 AND reason = 'grant:signup'`, [a.id])).count), 1);
+    assert.equal(Number((await one(`SELECT count(*) FROM public.ledger_entries WHERE user_id = $1 AND reason = 'grant:signup'`, [a.id])).count), 0);
+    await q(`INSERT INTO public.ledger_entries (user_id, delta, free_delta, reason) VALUES ($1, 10, 10, 'grant:signup')`, [a.id]);
     await unique(`INSERT INTO public.ledger_entries (user_id, delta, free_delta, reason) VALUES ($1, 10, 10, 'grant:signup')`, [a.id]);
 
     // One Cinema unlock per ledger entry, and one per reversal entry.
@@ -72,6 +75,7 @@ try {
     // A duplicate already in the table stops the migration with a readable message.
     await c.query('BEGIN');
     const b = await user();
+    assert.equal((await one(`SELECT public.ledger_grant($1, 10, 'grant:test') AS r`, [b.id])).r.ok, true);
     const d2 = (await one(`SELECT public.ledger_debit($1, $2, 3, 'debit:generation', 'seedance-2.0-fast', '{}'::jsonb) AS r`,
         [b.id, randomUUID()])).r;
     await q('DROP INDEX public.ledger_entries_one_refund_per_job');

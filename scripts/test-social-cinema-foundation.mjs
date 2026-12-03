@@ -34,17 +34,17 @@ try {
     const migration = await readFile(new URL('../packages/db/schema/supabase/0132_social_cinema_foundation.sql', import.meta.url), 'utf8');
     await c.query(migration);
     await c.query(migration);
-    // Existing identity trigger is the only provisioning path. An unconfirmed
-    // user stays unfunded; repeated confirmation still grants exactly once.
+    // Identity triggers provision profiles only. Creation and repeated
+    // confirmation stay unfunded under the permanent hard paywall.
     for (const id of actors) await c.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [id, `${id}@example.invalid`]);
     const users = await q('SELECT id,auth_id FROM public.users WHERE auth_id=ANY($1::text[])', [actors]);
     const ids = users.map((u) => u.id);
     assert.equal(users.length, 5);
     assert.equal(await scalar('SELECT sum(balance)::int AS result FROM public.credit_balances WHERE user_id=ANY($1::uuid[])', [ids]), 0);
     for (let i = 0; i < 2; i++) await c.query('UPDATE auth.users SET email_confirmed_at=now() WHERE id=ANY($1::uuid[])', [actors]);
-    assert.equal(await scalar("SELECT count(*)::int AS result FROM public.ledger_entries WHERE user_id=ANY($1::uuid[]) AND reason='grant:signup'", [ids]), 5);
+    assert.equal(await scalar("SELECT count(*)::int AS result FROM public.ledger_entries WHERE user_id=ANY($1::uuid[]) AND reason='grant:signup'", [ids]), 0);
     const before = await q('SELECT user_id,balance,free_balance FROM public.credit_balances WHERE user_id=ANY($1::uuid[]) ORDER BY user_id', [ids]);
-    assert.ok(before.every((x) => x.balance === 50 && x.free_balance === 50));
+    assert.ok(before.every((x) => x.balance === 0 && x.free_balance === 0));
     const ledgerBefore = await scalar('SELECT count(*)::int AS result FROM public.ledger_entries WHERE user_id=ANY($1::uuid[])', [ids]);
     const pa = profile('alice'), pb = profile('bob'), key = randomUUID();
     const made = await scalar(createSql, [actors[0], key, pa]);
