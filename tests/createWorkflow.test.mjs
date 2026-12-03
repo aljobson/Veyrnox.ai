@@ -9,12 +9,13 @@ test('Create presents the complete media workflow with separate destinations', (
   const workflow = read('app/veyrnox/_components/CreateWorkflow.js');
   assert.match(page, /<CreateWorkflow onGoal=/);
   for (const testid of [
-    'create-workflow-image', 'create-workflow-video',
-    'create-workflow-music-video', 'create-workflow-song',
+    'create-workflow-image', 'create-workflow-image-tools',
+    'create-workflow-video', 'create-workflow-music-video', 'create-workflow-video-tools',
+    'create-workflow-song', 'create-workflow-instruments', 'create-workflow-audio-tools',
   ]) assert.match(workflow, new RegExp(`testid="${testid}"`), testid);
-  assert.doesNotMatch(workflow, /Tools|instruments/);
   for (const href of [
-    '/app/music/videos/new', '/app/music/create',
+    '/app/tools?source=image', '/app/tools?source=video', '/app/tools?source=audio',
+    '/app/music/videos/new', '/app/music/create', '/app/music/instruments',
   ]) assert.match(workflow, new RegExp(`href="${href.replaceAll('?', '\\?')}"`), href);
   assert.doesNotMatch(workflow, /\/app\/create\?model=mmaudio-v2/);
 });
