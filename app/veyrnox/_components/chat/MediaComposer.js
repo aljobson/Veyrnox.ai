@@ -147,7 +147,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
             <label htmlFor="chat-media-voice" className="sr-only">{t("app.editor.generation.voiceDescription")}</label>
             <input id="chat-media-voice" value={voice} maxLength={500} onChange={(event) => setVoice(event.target.value)}
               placeholder={t("app.chat.media.voiceExample")}
-              className="w-full rounded-lg bg-vx-base/60 px-3 py-2 text-sm text-vx-fg outline-hidden placeholder:text-vx-fg-faint" />
+              className="w-full rounded-lg bg-vx-base/60 px-3 py-2 text-sm text-vx-fg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-vx-accent placeholder:text-vx-fg-faint" />
           </div>
         )}
         <div className="px-3 pt-3">
@@ -155,7 +155,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
           <textarea id="chat-media-prompt" rows={3} value={prompt} placeholder={placeholder}
             onChange={(event) => onPrompt(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (canGenerate) generate(prompt); } }}
-            className="max-h-56 min-h-[4.5rem] w-full resize-none bg-transparent px-1 py-1 text-[15px] text-vx-fg outline-hidden placeholder:text-vx-fg-faint" />
+            className="max-h-56 min-h-[4.5rem] w-full resize-none bg-transparent px-1 py-1 text-[15px] text-vx-fg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-vx-accent placeholder:text-vx-fg-faint" />
         </div>
         <SpeechSongNudge model={model} prompt={prompt} className="px-4 pb-2" />
         {promptTooLong && <p role="alert" className="px-4 pb-2 text-xs text-vx-danger">{t(promptLimitKey, { count: number(prompt.trim().length), max: number(promptLimit) })}</p>}
@@ -185,7 +185,7 @@ export function MediaComposer({ kind, media, prompt, onPrompt }) {
               <input data-testid="chat-media-audio-duration" aria-label={t("app.create.audioDuration")} type="number" inputMode="numeric" step="1"
                 min={audioDurationControl.min} max={audioDurationControl.max} value={audioDuration}
                 aria-invalid={invalidAudioDuration} onChange={(event) => setAudioDuration(event.target.value)}
-                className="w-8 bg-transparent text-end font-vx-mono text-vx-fg outline-hidden" />
+                className="w-8 bg-transparent text-end font-vx-mono text-vx-fg outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-vx-accent" />
               <span>{t("app.create.seconds")}</span>
             </label>
           )}
