@@ -58,6 +58,9 @@ try {
 
     const alice = await signUp();
     const bob = await signUp();
+    // Current accounts start at zero under the hard paywall. Fund the debit
+    // path explicitly; deletion must preserve this paid/admin test balance.
+    assert.equal((await call('ledger_grant', alice.userId, 10, 'grant:test-job-deletion')).ok, true);
 
     // 1. Ownership, and nothing to learn from a wrong guess.
     const bobsJob = await job(bob.userId);

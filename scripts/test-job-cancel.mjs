@@ -28,6 +28,7 @@ async function user() {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
     const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id };
+    assert.equal((await call('ledger_grant', u.id, 500, 'grant:test-job-cancel')).ok, true);
     users.push(u); return u;
 }
 async function admit(u, free = false, inputs = { prompt: 'test' }) {
