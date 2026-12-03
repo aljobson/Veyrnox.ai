@@ -6,7 +6,7 @@ import { beatErrorMessage, beatFailure } from '../../../_lib/music/beat/beatErro
 import { useEffect, useRef, useState } from 'react';
 import { openBeatCapture } from '../../../_lib/music/beat/beatCapture.js';
 import { readLatency } from '../../../_lib/music/beat/beatLatency.mjs';
-import { createAudioRecording, audioRecordingRange, recordingLeadTicks, takeAsset } from '../../../_lib/music/beat/beatAudioRecordingSession.js';
+import { assertPunchClear, createAudioRecording, audioRecordingRange, recordingLeadTicks, takeAsset } from '../../../_lib/music/beat/beatAudioRecordingSession.js';
 import { commitRecording, recordingCapacity } from '../../../_lib/music/beat/beatTakeOps.mjs';
 import { BEAT_TAKE_BYTES, beatTakeBytes, hydrateBeatTakes, documentHasTake, pendingBeatTakes, reconcileBeatTakes, discardBeatTakes } from '../../../_lib/music/beat/beatTakeStore.js';
 import { tickSeconds } from '../../../_lib/music/beat/beatAudioSegments.mjs';
@@ -109,6 +109,7 @@ export function useBeatAudioRecording(current, edit, announce, audio, stop, play
     if (availableSeconds < 1) throw beatFailure('recovery-r16');
     const p = punchRef.current;
     const range = audioRecordingRange(current.current, locator, p.on ? { on: true, start: (p.inBar - 1) * 3840, end: p.outBar * 3840, preroll: p.preroll } : null);
+    assertPunchClear(current.current.tracks.find(t => t.id === armed.current), range);
     const capacity = recordingCapacity(current.current, armed.current, { start: range.start, length: range.cycle || range.punch ? range.length : 240, single: !range.cycle, preflight: !range.cycle && !range.punch });
     if (!capacity.lanes) throw new Error(capacity.reason);
     return { ...range, maxSeconds: Math.min(600, availableSeconds) };
@@ -119,6 +120,8 @@ export function useBeatAudioRecording(current, edit, announce, audio, stop, play
   }
   function begin(range, contextStart, countIn) {
     assertBeatWritable(current.current);
+    // Edits and arming stay available while assets load, so recheck the live document before the status changes.
+    assertPunchClear(current.current.tracks?.find(t => t.id === armed.current), range);
     const input = capture.current, latency = readLatency(input.deviceId);
     const rtt = latency ? latency.ms / 1000 : (input.context.outputLatency || 0) + (input.context.baseLatency || 0);
     show({ status: 'recording', seconds: 0, pass: 1, error: '' });
