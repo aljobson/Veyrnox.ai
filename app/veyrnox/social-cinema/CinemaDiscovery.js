@@ -11,16 +11,16 @@ import { cinemaDescription } from '../_lib/cinemaDescription';
 import { editorialSeriesCards } from './editorialSeries';
 import { Bone, Skeleton } from '../_components/Skeleton';
 const labels = (t) => ({ all: t("cinema.discovery.nowShowing"), series: t("cinema.discovery.publishedSeries"), voting: t("cinema.discovery.openCompetitions") });
-export function CinemaDiscovery({ mode = 'all', onAvailability }) {
+export function CinemaDiscovery({ mode = 'all', onAvailability, fixedCategory = '', heading = '' }) {
   // Switching tabs remounts the inventory: a late response cannot populate another tab.
-  return <Inventory key={mode} mode={mode} onAvailability={onAvailability} />;
+  return <Inventory key={`${mode}:${fixedCategory}`} mode={mode} onAvailability={onAvailability} fixedCategory={fixedCategory} heading={heading} />;
 }
-function Inventory({ mode, onAvailability }) {
+function Inventory({ mode, onAvailability, fixedCategory, heading }) {
   const { t, href: localize, locale } = useI18n();
 
-  const [titles, setTitles] = useState([]), [categories, setCategories] = useState([]), [category, setCategory] = useState('');
+  const [titles, setTitles] = useState([]), [categories, setCategories] = useState([]), [category, setCategory] = useState(fixedCategory);
   const [state, setState] = useState('loading'), [next, setNext] = useState(null), [moreError, setMoreError] = useState(false);
-  const generation = useRef(0), pending = useRef(false), filter = useRef('');
+  const generation = useRef(0), pending = useRef(false), filter = useRef(fixedCategory);
   const load = useCallback(async (cursor = null, slug = filter.current) => {
     if (cursor && pending.current) return;
     const seq = ++generation.current;
@@ -51,9 +51,9 @@ function Inventory({ mode, onAvailability }) {
   useEffect(() => { load(); return () => { generation.current++; }; }, [load]);
   const choose = slug => { filter.current = slug; setCategory(slug); void load(null, slug); };
   return <section className="py-10" aria-labelledby="discovery-title" aria-busy={state === 'loading' || state === 'more'}>
-    <h2 id="discovery-title" className="text-2xl font-extrabold">{labels(t)[mode]}</h2>
+    <h2 id="discovery-title" className="text-2xl font-extrabold">{heading || labels(t)[mode]}</h2>
     {mode === 'voting' && <p className="mt-3 max-w-2xl text-sm text-vx-fg-body">{t("cinema.discovery.exploreTitlesEligibleForAnOpen")}</p>}
-    {categories.length > 0 && state !== 'closed' && <nav aria-label={t("cinema.discovery.cinemaCategories")} className="mt-4 flex gap-2 overflow-x-auto pb-2">
+    {!fixedCategory && categories.length > 0 && state !== 'closed' && <nav aria-label={t("cinema.discovery.cinemaCategories")} className="mt-4 flex gap-2 overflow-x-auto pb-2">
       {[['', t("cinema.discovery.allCategories")], ...categories.map(c => [c.slug, tOr(t, `cinema.category.${c.slug}`, c.label || c.slug)])].map(([slug, label]) => <button key={slug || 'all'} type="button" aria-pressed={category === slug} onClick={() => choose(slug)}
         className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent ${category === slug ? 'bg-vx-accent text-vx-accent-ink' : 'border border-vx-border text-vx-fg-muted hover:bg-vx-panel'}`}>{label}</button>)}
     </nav>}

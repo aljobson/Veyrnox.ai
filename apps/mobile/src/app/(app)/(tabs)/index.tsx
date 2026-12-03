@@ -208,7 +208,7 @@ export default function Explore() {
                 </View>
 
                 <YourWinsCard />
-                {/* The five Home destinations, in a fixed order. Audio and Instruments live under Create. */}
+                {/* Home destinations stay outcome-led. Audio and Instruments live under Create; completed opted-in work lives in AI Social Streaming. */}
                 <View style={styles.startGroup} accessibilityLabel={t('explore.start.title')}>
                     <StartOption href="/create" hue="mint" onPress={() => void recordHomeStart(api, 'create')} style={styles.startOption} icon="sparkle" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} />
                     <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} style={styles.startOption} icon="chat" title={t('menu.chat')} body={t('explore.start.chat.body')} hint={t('explore.chat.hint')} divided />

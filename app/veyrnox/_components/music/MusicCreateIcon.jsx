@@ -31,6 +31,13 @@ export function MusicCreateIcon({ name, className = 'h-5 w-5' }) {
       {name === 'back' && <path d="m15 6-6 6 6 6"/>}
       {name === 'spark' && <><path d="m12 3 1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/><path d="m18 15 .8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></>}
       {name === 'chevron' && <path d="m7 9 5 5 5-5"/>}
+      {name === 'aspect' && <><path d="M8 4H4v4M16 4h4v4M20 16v4h-4M4 16v4h4"/><path d="M8 12h8"/></>}
+      {name === 'quality' && <><path d="M5 5h14v14H5z"/><path d="M8 15.5V8.5h3a2 2 0 0 1 0 4H8M16 8.5v7M14.5 10l1.5-1.5L17.5 10"/></>}
+      {name === 'captions' && <><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M10 10H8.5a2 2 0 0 0 0 4H10M16 10h-1.5a2 2 0 0 0 0 4H16"/></>}
+      {name === 'privacy' && <><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16"/></>}
+      {name === 'timer' && <><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M9 3h6"/></>}
+      {name === 'character' && <><circle cx="12" cy="8" r="3"/><path d="M6 20a6 6 0 0 1 12 0"/></>}
+      {name === 'shots' && <><rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/><path d="M6 9h2M16 9h2M6 13h2M16 13h2"/></>}
     </svg>
   );
 }

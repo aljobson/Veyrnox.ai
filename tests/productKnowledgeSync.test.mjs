@@ -22,6 +22,11 @@ const retiredOddlingsKnowledge = {
         'Local moodboard preview; describe what to borrow below.',
     ]),
 };
+const retiredSocialCinemaKnowledge = {
+    headings: new Set(['Stories worth coming back for.']),
+    controls: new Set(['Social Cinema']),
+    descriptions: new Set(['Original episodes. Ongoing series. An audience with a say in what happens next.']),
+};
 // The chat settings sidebar was folded into the message box: Thinking, Web search, Deep research and image
 // attachment are controls in its setup row, which simply hides an option a model does not offer.
 const retiredChatKnowledge = {
@@ -243,6 +248,7 @@ test('all main route knowledge survives localization except the retired unknown-
                 if (route === '/social-cinema/series/[slug]' && field === 'descriptions' && expected === 'This series is not available.') continue;
                 if (route === '/app/film-studio' && retiredFilmStudioKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/oddlings' && retiredOddlingsKnowledge[field]?.has(expected)) continue;
+                if (route === '/social-cinema' && retiredSocialCinemaKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/publish' && retiredPublishKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/chat' && retiredChatKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/create' && retiredCreateKnowledge[field]?.has(expected)) continue;

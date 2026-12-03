@@ -5268,6 +5268,12 @@
     "ratio": 1.75
   },
   {
+    "id": "cinemaBrowse.songs.loading",
+    "english": "Loading opted-in songs…",
+    "translation": "Загружаем песни, разрешённые к публикации…",
+    "ratio": 1.83
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Добавить",

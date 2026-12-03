@@ -11,31 +11,58 @@ import { Button } from '../_components/Button';
 import { getSession, onSessionChange } from '../../lib/authClient';
 import { gatewayFetch } from '../_lib/gateway';
 import { useCinemaPreview } from './preview';
+import { MusicBestOf } from '../_components/music/MusicBestOf';
 
 const identity = () => getSession()?.user?.id || '';
 const noIdentity = () => '';
 
 const sections = (t) => [[t("cinema.socialCinema.series")], [t("cinema.socialCinema.vote")], [t("cinema.socialCinema.saved")], [t("cinema.socialCinema.following")], [t("cinema.socialCinema.winners")]];
+const streams = [
+  ['cinema', 'streaming.tab.cinema', 'film'],
+  ['videos', 'streaming.tab.videos', 'video'],
+  ['songs', 'streaming.tab.songs', 'music'],
+];
+
+function StreamIcon({ kind }) {
+  if (kind === 'music') return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>;
+  if (kind === 'video') return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="5" width="14" height="14" rx="3"/><path d="m17 10 4-2v8l-4-2z"/></svg>;
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16M16 4v16M3 9h5M16 9h5M3 15h5M16 15h5"/></svg>;
+}
 
 export function SocialCinema() {
   const { t } = useI18n();
+  const [stream, setStream] = useState('cinema');
   const [section, setSection] = useState(0);
   const [viewingOpen, setViewingOpen] = useState(false);
   const account = useSyncExternalStore(onSessionChange, identity, noIdentity);
   const preview = useCinemaPreview();
   return <div className="mx-auto max-w-[1300px] px-4 py-10 pb-40 sm:px-6 sm:py-16 sm:pb-32"><div className="max-w-[1052px]">
     <header className="max-w-2xl">
-      <p className="mb-4 font-vx-mono text-xs tracking-widest text-vx-accent">{t('cinema.kicker')}{viewingOpen ? '' : t("cinema.socialCinema.inDevelopment")}</p>
-      <h1 className="vx-display vx-title-detail">{t("cinema.socialCinema.storiesWorth")}<br />{t("cinema.socialCinema.comingBackFor")}</h1>
-      <p className="mt-6 text-lg leading-relaxed text-vx-fg-body">{t("cinema.socialCinema.originalEpisodesOngoingSeriesAnAudience")}</p>
-      <p className="mt-3 text-sm text-vx-fg-muted">{viewingOpen ? t("cinema.socialCinema.chooseASeriesAndWatchEvery") : t("cinema.socialCinema.weReBuildingSocialCinemaOn")}</p>
+      <p className="mb-4 font-vx-mono text-xs tracking-widest text-vx-accent">{t('streaming.kicker')}{viewingOpen ? '' : t("cinema.socialCinema.inDevelopment")}</p>
+      <h1 className="vx-display vx-title-detail">{t('streaming.title.first')}<br />{t('streaming.title.second')}</h1>
+      <p className="mt-6 text-lg leading-relaxed text-vx-fg-body">{t('streaming.description')}</p>
+      <p className="mt-3 text-sm text-vx-fg-muted">{t('streaming.privateByDefault')}</p>
     </header>
-    <nav aria-label={t("label.Social Cinema")} className="mt-10 flex gap-1 overflow-x-auto border-b border-vx-border pb-3">
-      {sections(t).map(([label], index) => <button key={label} type="button"
-        aria-current={section === index ? 'page' : undefined} onClick={() => setSection(index)}
-        className={`shrink-0 rounded-full px-5 py-3 text-sm font-bold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent ${section === index ? 'bg-vx-accent text-vx-accent-ink' : 'text-vx-fg-muted hover:bg-vx-panel'}`}>{label}</button>)}
+    <nav aria-label={t("label.Social Cinema")} className="mt-10 flex gap-2 overflow-x-auto border-b border-vx-border pb-3">
+      {streams.map(([key, label, icon]) => <button key={key} type="button" data-testid={`stream-${key}`}
+        aria-current={stream === key ? 'page' : undefined} onClick={() => setStream(key)}
+        className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-4 text-sm font-bold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent ${stream === key ? 'border-vx-accent bg-vx-accent/10 text-vx-accent' : 'border-vx-border text-vx-fg-muted hover:bg-vx-panel'}`}><StreamIcon kind={icon}/>{t(label)}</button>)}
     </nav>
-    {section === 4 ? <CinemaWinners /> : section === 2 ? <CinemaCollection kind="saved" /> : section === 3 ? <Following /> : <CinemaDiscovery mode={section === 1 ? 'voting' : 'series'} onAvailability={section === 1 ? undefined : setViewingOpen} />}
+    {stream === 'cinema' ? <>
+      <nav aria-label={t('streaming.cinemaSections')} className="mt-6 flex gap-1 overflow-x-auto border-b border-vx-border pb-3">
+        {sections(t).map(([label], index) => <button key={label} type="button"
+          aria-current={section === index ? 'page' : undefined} onClick={() => setSection(index)}
+          className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent ${section === index ? 'bg-vx-accent text-vx-accent-ink' : 'text-vx-fg-muted hover:bg-vx-panel'}`}>{label}</button>)}
+      </nav>
+      {section === 4 ? <CinemaWinners /> : section === 2 ? <CinemaCollection kind="saved" /> : section === 3 ? <Following /> : <CinemaDiscovery mode={section === 1 ? 'voting' : 'series'} onAvailability={section === 1 ? undefined : setViewingOpen} />}
+    </> : stream === 'videos' ? <>
+      <p className="mt-6 max-w-2xl text-sm text-vx-fg-muted">{t('streaming.videos.optIn')}</p>
+      <CinemaDiscovery mode="all" fixedCategory="music-video" heading={t('streaming.tab.videos')} />
+    </> : <section className="py-10" aria-labelledby="ai-songs-title">
+      <h2 id="ai-songs-title" className="text-2xl font-extrabold">{t('streaming.tab.songs')}</h2>
+      <p className="mt-3 max-w-2xl text-sm text-vx-fg-muted">{t('streaming.songs.published')}</p>
+      <MusicBestOf emptyMessage={t('streaming.songs.empty')} />
+    </section>}
     {preview && <section className="border-t border-vx-border pt-8" aria-labelledby="profile-title">
       <h2 id="profile-title" className="text-xl font-extrabold">{t("cinema.socialCinema.yourSocialCinemaProfile")}</h2>
       {account ? <Profile key={account} /> : <div className="mt-4"><p className="mb-4 text-vx-fg-body">{t("cinema.socialCinema.useYourVeyrnoxAiAccountTo")}</p><Button onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</Button></div>}

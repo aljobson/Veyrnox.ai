@@ -59,10 +59,9 @@ describe('the native Create dashboard mirrors the website Studio', () => {
         expect(create).toContain("pathname: '/create/[modelId]'");
         expect(create).toContain("router.push('/music/videos/new')");
         expect(create).toContain("router.push('/music/create')");
-        expect(create).toContain("router.push('/instruments')");
-        expect(create).toContain("pathname: '/create/tools'");
-        expect(create).toContain("source: 'image'");
-        expect(create).toContain("source: 'video'");
-        expect(create).toContain("source: 'audio'");
+        expect(create).toContain("t('create.goal.musicVideo')");
+        expect(create).toContain("t('create.goal.song')");
+        expect(create).not.toContain("router.push('/instruments')");
+        expect(create).not.toContain("pathname: '/create/tools'");
     });
 });

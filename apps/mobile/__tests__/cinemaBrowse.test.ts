@@ -6,14 +6,15 @@ const ID = '11111111-1111-4111-8111-111111111111';
 const ROW = { id: ID, content_type: 'SERIES', title: 'Night shift', synopsis: 's', display_name: 'Studio', username: 'st', episode_count: 40, duration_seconds: null, published_at: '2026-10-01T00:00:00Z', categories: ['drama', 'thriller', 'x'] };
 const res = (status: number, body: unknown) => ({ status, ok: status < 400, json: async () => body }) as unknown as Response;
 
-test('the 12 categories match the server list', () => {
-    expect(CATEGORIES.map((c) => c.slug)).toEqual(['romance', 'drama', 'thriller', 'comedy', 'horror', 'sci-fi', 'fantasy', 'action', 'mystery', 'documentary', 'animation', 'kids']);
+test('the categories match the server list, including opted-in music videos', () => {
+    expect(CATEGORIES.map((c) => c.slug)).toEqual(['romance', 'drama', 'thriller', 'comedy', 'horror', 'sci-fi', 'fantasy', 'action', 'mystery', 'documentary', 'animation', 'kids', 'music-video']);
 });
 
 describe('discovery', () => {
     test('builds the URL with mode, category and cursor', () => {
         expect(discoveryUrl('series', null, null, 'https://x')).toBe('https://x/api/cinema/discovery?mode=series');
         expect(discoveryUrl('voting', 'sci-fi', { at: '2026-10-01T00:00:00Z', id: ID }, 'https://x')).toBe(`https://x/api/cinema/discovery?mode=voting&category=sci-fi&before=2026-10-01T00%3A00%3A00Z&before_id=${ID}`);
+        expect(discoveryUrl('all', 'music-video', null, 'https://x')).toBe('https://x/api/cinema/discovery?mode=all&category=music-video');
         expect(titlesUrl(null, 'https://x', 'kids')).toBe('https://x/api/cinema/titles?limit=24&category=kids');
     });
     test('parses titles, categories (max two), competitions and the cursor', () => {

@@ -10,10 +10,11 @@ export const CATEGORIES = [
     { slug: 'comedy', label: t('cinemaBrowse.comedy') }, { slug: 'horror', label: t('cinemaBrowse.horror') }, { slug: 'sci-fi', label: t('cinemaBrowse.sciFi') },
     { slug: 'fantasy', label: t('cinemaBrowse.fantasy') }, { slug: 'action', label: t('cinemaBrowse.action') }, { slug: 'mystery', label: t('cinemaBrowse.mystery') },
     { slug: 'documentary', label: t('cinemaBrowse.documentary') }, { slug: 'animation', label: t('cinemaBrowse.animation') }, { slug: 'kids', label: t('cinemaBrowse.kids') },
+    { slug: 'music-video', label: t('cinemaBrowse.musicVideo') },
 ] as const;
 export const categoryKey = (slug: string): string => `cinemaBrowse.cat.${slug}`;
 
-export type BrowseMode = 'series' | 'voting';
+export type BrowseMode = 'all' | 'series' | 'voting';
 export interface Competition {
     readonly id: string;
     readonly name: string;

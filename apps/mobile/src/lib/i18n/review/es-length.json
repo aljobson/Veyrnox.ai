@@ -5190,6 +5190,24 @@
     "ratio": 1.8
   },
   {
+    "id": "cinemaBrowse.stream.songs",
+    "english": "AI Songs",
+    "translation": "Canciones con IA",
+    "ratio": 2
+  },
+  {
+    "id": "cinemaBrowse.songs.loading",
+    "english": "Loading opted-in songs…",
+    "translation": "Cargando canciones publicadas con permiso…",
+    "ratio": 1.83
+  },
+  {
+    "id": "cinemaBrowse.songs.failed",
+    "english": "Could not load AI Songs. Tap to retry.",
+    "translation": "No se pudieron cargar las canciones con IA. Toca para reintentar.",
+    "ratio": 1.71
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Añadir",

@@ -3387,7 +3387,7 @@ export default {
   "menu.assets": "Assets",
   "menu.brandKit": "Markenkit",
   "menu.chat": "LLM-Chat",
-  "menu.cinema": "Social Cinema",
+  "menu.cinema": "AI Social Streaming",
   "menu.close": "Menü schließen",
   "menu.create": "Erstellen",
   "menu.credits": "Credits",
@@ -9126,5 +9126,18 @@ export default {
   "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "Kein Wasserzeichen",
   "app.music.video.output.noText": "Kein eingebrannter Text",
-  "app.music.video.private": "Standardmäßig privat. Ein fertiges Video erscheint nur in AI Social Streaming, wenn du es anschließend veröffentlichst."
+  "app.music.video.private": "Standardmäßig privat. Ein fertiges Video erscheint nur in AI Social Streaming, wenn du es anschließend veröffentlichst.",
+  "create.goal.musicVideo": "Ein KI-Video erstellen",
+  "create.goal.song": "Einen Song erstellen",
+  "cinemaBrowse.cat.music-video": "Musikvideo",
+  "cinemaBrowse.musicVideo": "Musikvideo",
+  "cinemaBrowse.stream.cinema": "KI-Kino",
+  "cinemaBrowse.stream.videos": "KI-Musikvideos",
+  "cinemaBrowse.stream.songs": "KI-Songs",
+  "cinemaBrowse.songs.loading": "Freigegebene Songs werden geladen…",
+  "cinemaBrowse.songs.empty": "Noch keine freigegebenen Songs verfügbar.",
+  "cinemaBrowse.songs.failed": "KI-Songs konnten nicht geladen werden. Tippe zum Wiederholen.",
+  "app.music.video.publish.title": "Privat lassen oder veröffentlichen.",
+  "app.music.video.publish.help": "In AI Social Streaming erscheint nichts, bis du der Veröffentlichung zustimmst und die Creator-Prüfung abschließt.",
+  "app.music.video.publish.action": "In AI Social Streaming veröffentlichen"
 } as const;

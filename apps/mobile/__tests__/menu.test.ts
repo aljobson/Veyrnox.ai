@@ -73,8 +73,8 @@ describe('grouped menu', () => {
         expect(new Set(hrefs).size).toBe(hrefs.length);
     });
 
-    test('Social Cinema is named and directly available from the drawer', () => {
-        expect((en as Record<string, string>)['menu.cinema']).toBe('Social Cinema');
+    test('AI Social Streaming is named and directly available from the drawer', () => {
+        expect((en as Record<string, string>)['menu.cinema']).toBe('AI Social Streaming');
         expect(MENU_SECTIONS.find((section) => section.id === 'tools')?.items).toContainEqual(
             expect.objectContaining({ key: 'cinema', href: '/cinema', label: 'menu.cinema', icon: 'slate' }),
         );

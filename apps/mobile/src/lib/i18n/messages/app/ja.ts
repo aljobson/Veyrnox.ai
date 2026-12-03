@@ -3317,7 +3317,7 @@ export default {
   "menu.assets": "アセット",
   "menu.brandKit": "ブランドキット",
   "menu.chat": "LLM Chat",
-  "menu.cinema": "Social Cinema",
+  "menu.cinema": "AI Social Streaming",
   "menu.close": "メニューを閉じる",
   "menu.create": "作成",
   "menu.credits": "クレジット",
@@ -9007,5 +9007,18 @@ export default {
   "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "透かしなし",
   "app.music.video.output.noText": "焼き付けテキストなし",
-  "app.music.video.private": "初期設定は非公開です。完成した動画は、後から投稿を選んだ場合にのみ AI Social Streaming に表示されます。"
+  "app.music.video.private": "初期設定は非公開です。完成した動画は、後から投稿を選んだ場合にのみ AI Social Streaming に表示されます。",
+  "create.goal.musicVideo": "AI動画を作る",
+  "create.goal.song": "曲を作る",
+  "cinemaBrowse.cat.music-video": "ミュージックビデオ",
+  "cinemaBrowse.musicVideo": "ミュージックビデオ",
+  "cinemaBrowse.stream.cinema": "AIシネマ",
+  "cinemaBrowse.stream.videos": "AIミュージックビデオ",
+  "cinemaBrowse.stream.songs": "AIソング",
+  "cinemaBrowse.songs.loading": "公開に同意された曲を読み込み中…",
+  "cinemaBrowse.songs.empty": "公開に同意された曲はまだありません。",
+  "cinemaBrowse.songs.failed": "AIソングを読み込めませんでした。タップして再試行してください。",
+  "app.music.video.publish.title": "非公開のままにするか、投稿を選んでください。",
+  "app.music.video.publish.help": "投稿に同意してクリエイター審査を完了するまで、AI Social Streamingには表示されません。",
+  "app.music.video.publish.action": "AI Social Streamingに投稿"
 } as const;

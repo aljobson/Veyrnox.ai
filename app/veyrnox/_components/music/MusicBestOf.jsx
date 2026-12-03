@@ -10,7 +10,7 @@ import { tOr } from '../../../../lib/i18n/translate.mjs';
  * reactions first. The route answers 404 while the switch is off, and then
  * nothing renders.
  */
-export function MusicBestOf() {
+export function MusicBestOf({ emptyMessage = '' }) {
   const { t } = useI18n();
   const [playlists, setPlaylists] = useState(null);
   useEffect(() => {
@@ -21,7 +21,8 @@ export function MusicBestOf() {
       .catch(() => { if (live) setPlaylists([]); });
     return () => { live = false; };
   }, []);
-  if (!playlists?.length) return null;
+  if (playlists === null) return emptyMessage ? <p role="status" className="mt-6 text-vx-fg-muted">Loading opted-in songs…</p> : null;
+  if (!playlists.length) return emptyMessage ? <p role="status" className="mt-6 text-vx-fg-muted">{emptyMessage}</p> : null;
   return (
     <section aria-label={tOr(t, 'music.bestOf.eyebrow', 'Best of')} className="mt-10 space-y-8">
       {playlists.map((playlist) => {

@@ -17,12 +17,11 @@ import { MusicCreateIcon } from '../MusicCreateIcon';
 
 const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16' };
 
-function Step({ n, title, children, locked }) {
-  const { number, t } = useVideoText();
+function Panel({ title, icon, children, className = '' }) {
   return (
-    <section aria-labelledby={`video-step-${n}`} data-step={n} className={`${CARD} bg-vx-panel/90 p-4 sm:p-5`}>
-      <h2 id={`video-step-${n}`} className="flex items-center gap-3 font-vx text-lg font-black sm:text-xl"><span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-lg border border-vx-border bg-vx-base font-vx-mono text-xs text-vx-accent">{number(n)}</span>{title}</h2>
-      <div className="mt-4">{locked ? <p className="text-sm text-vx-fg-muted">{t('app.music.video.locked')}</p> : children}</div>
+    <section className={`${CARD} bg-vx-panel/90 p-4 sm:p-5 ${className}`}>
+      <h2 className="flex items-center gap-3 font-vx text-lg font-black sm:text-xl"><span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-xl border border-vx-border bg-vx-base text-vx-accent"><MusicCreateIcon name={icon} className="h-4 w-4" /></span>{title}</h2>
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
@@ -157,84 +156,121 @@ function VideoForm({ account, initialSong }) {
     } finally { if (asked.current === mine) setQuoting(false); }
   };
 
+  const modeIcons = { story: 'shots', 'sing-story': 'spark', sing: 'character', scenery: 'discover' };
+  const boughtAs = body ? press.bought(pressedWith(account, { song, part, look, mvMode, character, lyricGuide, board })) : null;
+
   return (
-    <div className="mt-5 grid gap-4 xl:grid-cols-12">
-      <div className="xl:col-span-7"><VideoPending press={press} /></div>
-      <div className="space-y-4 xl:col-span-7">
-        <Step n={1} title={t('app.music.video.step.song')}>
-          <VideoSongStep song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
-        </Step>
-        <Step n={2} title={t('app.music.video.step.look')} locked={!song}>
-        <p className="text-sm font-bold text-vx-fg">{t('app.music.video.mode.title')}</p>
-        <div role="group" aria-label={t('app.music.video.mode.title')} className="mt-2 flex flex-wrap gap-2">
-          {MUSIC_VIDEO_MODES.map((id) => (
-            <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.setMvMode(id)}
-              className="vx-press min-h-11 rounded-xl border border-vx-border-boost px-3 text-sm font-bold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.mode.${id}`)}</button>
-          ))}
+    <div className="mt-5 space-y-4">
+      <VideoPending press={press} />
+
+      <section data-testid="music-video-composer" aria-label={t('app.music.video.new.title')} className="overflow-hidden rounded-[1.75rem] border border-vx-border bg-[radial-gradient(circle_at_8%_100%,rgba(44,226,197,0.12),transparent_38%),radial-gradient(circle_at_100%_100%,rgba(88,105,255,0.16),transparent_42%),rgba(20,24,29,0.94)] p-3 shadow-2xl shadow-black/20 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-4">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => { if (song) form.changeSong(); else document.getElementById('video-song-search')?.focus(); }} className={SECONDARY}>
+              <MusicCreateIcon name="song" className="mr-2 h-4 w-4 text-vx-accent" />
+              {song ? t('app.music.video.song.change') : t('app.music.video.step.song')}
+            </button>
+            <Link href="/app/music/create" className={SECONDARY}><MusicCreateIcon name="spark" className="mr-2 h-4 w-4" />{t('app.music.video.song.create')}</Link>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-vx-border bg-vx-base/70 px-3 py-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-fg-muted"><span className="h-1.5 w-1.5 rounded-full bg-vx-accent" />Paid creation</span>
         </div>
-        <div className="mt-5 rounded-2xl border border-vx-border bg-vx-base/50 p-4">
-          <p className="text-sm font-bold text-vx-fg">{t('app.music.video.ideas.title')}</p>
-          <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.ideas.help')}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {MUSIC_VIDEO_IDEAS.map((idea) => (
-            <button key={idea.id} type="button" onClick={() => form.chooseIdea(idea)} className="vx-press min-h-10 rounded-xl border border-vx-border px-3 text-xs font-bold text-vx-fg-body hover:border-vx-accent hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.idea.${idea.id}`)}</button>
+
+        <div className="rounded-2xl border border-vx-border bg-vx-panel/80 p-3 sm:p-4">
+          <VideoSongStep compact song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
+
+          {song ? (
+            <>
+              <div data-testid="music-video-direction" className="mt-3 rounded-2xl border border-vx-border bg-vx-base/70 p-3 sm:p-4">
+                <VideoTextField id="video-look" rows={7} label={t('app.music.video.look.label')} help={t('app.music.video.look.help')} placeholder={t('app.music.video.look.help')} value={look} max={LOOK_INPUT_MAX} onChange={form.setLook} onBlur={() => setTouched((x) => ({ ...x, look: true }))}
+                  problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />
+
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-vx-border pt-3" aria-label={t('app.music.video.output.title')}>
+                  <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body"><MusicCreateIcon name="aspect" className="h-4 w-4" />{part.aspect}</span>
+                  <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body"><MusicCreateIcon name="quality" className="h-4 w-4" />720p</span>
+                  <label className="vx-press inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body has-checked:border-vx-accent has-checked:text-vx-accent focus-within:outline-2 focus-within:outline-vx-accent">
+                    <MusicCreateIcon name="captions" className="h-4 w-4" />
+                    <span>{t('app.music.video.lyrics.title')}</span>
+                    <input type="checkbox" checked={lyricGuide} onChange={(event) => form.changeLyricGuide(event.target.checked)} className="sr-only" />
+                  </label>
+                  <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body"><MusicCreateIcon name="spark" className="h-4 w-4" />{t('app.music.video.output.noWatermark')}</span>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-vx-border bg-vx-base/45 p-3">
+                <div className="flex flex-wrap gap-2 text-xs font-bold text-vx-fg-muted">
+                  <span className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-vx-border px-3 text-vx-accent"><MusicCreateIcon name="spark" className="h-4 w-4" />Auto storyboard</span>
+                  <span className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-vx-border px-3"><MusicCreateIcon name="privacy" className="h-4 w-4" />Private</span>
+                </div>
+                <VideoReceipt compact quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} />
+              </div>
+              {!complete ? <p className="mt-3 px-1 text-xs text-vx-fg-muted">{t('app.music.video.receipt.incomplete')}</p> : null}
+            </>
+          ) : null}
+        </div>
+      </section>
+
+      {song ? (
+        <>
+          <section data-testid="music-video-mode-rail" aria-labelledby="music-video-mode-title" className="flex gap-2 overflow-x-auto pb-1">
+            <h2 id="music-video-mode-title" className="sr-only">{t('app.music.video.mode.title')}</h2>
+            {MUSIC_VIDEO_MODES.map((id) => (
+              <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.setMvMode(id)}
+                className="vx-press inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl border border-vx-border bg-vx-panel px-4 text-sm font-black text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
+                <MusicCreateIcon name={modeIcons[id]} className="h-4 w-4" />{t(`app.music.video.mode.${id}`)}
+              </button>
             ))}
-          </div>
-        </div>
-        <p className="mt-5 text-sm font-bold text-vx-fg">{t('app.music.video.style.title')}</p>
-        <div role="group" aria-label={t('app.music.video.style.title')} className="mt-2 flex flex-wrap gap-2">
-          {LOOKS.map((id) => (
-            <button key={id} type="button" aria-pressed={lookId === id && look === t(`app.music.video.look.${id}.text`)} onClick={() => form.chooseLook(id)}
-              className="vx-press min-h-10 rounded-xl border border-vx-border-boost px-3 text-sm font-bold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/12 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.look.${id}.name`)}</button>
-          ))}
-        </div>
-        <div className="mt-4">
-          <VideoTextField id="video-look" label={t('app.music.video.look.label')} help={t('app.music.video.look.help')} value={look} max={LOOK_INPUT_MAX} onChange={form.setLook} onBlur={() => setTouched((x) => ({ ...x, look: true }))}
-            problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />
-        </div>
-        <div className="mt-4">
-          <VideoTextField id="video-character" label={t('app.music.video.character.label')} help={t('app.music.video.character.help')} value={character} max={CHARACTER_MAX} onChange={form.setCharacter} onBlur={() => setTouched((x) => ({ ...x, character: true }))}
-            problem={problemText(t, touched.character || character ? characterProblem : null)} />
-        </div>
-        <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-vx-border px-3 text-sm font-bold text-vx-fg-body">
-          <input type="checkbox" checked={lyricGuide} onChange={(event) => form.changeLyricGuide(event.target.checked)} className="h-5 w-5 accent-vx-accent" />
-          <span><span className="block text-vx-fg">{t('app.music.video.lyrics.title')}</span><span className="mt-0.5 block text-xs font-normal leading-5 text-vx-fg-muted">{t('app.music.video.lyrics.help')}</span></span>
-        </label>
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs font-bold text-vx-fg-muted" aria-label={t('app.music.video.output.title')}>
-          <span>720p</span><span>{part.aspect}</span><span>{t('app.music.video.output.noWatermark')}</span><span>{t('app.music.video.output.noText')}</span>
-        </div>
-        <p className="mt-5 border-l-2 border-vx-accent pl-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.private')}</p>
-        </Step>
-        <Step n={3} title={t('app.music.video.step.storyboard')} locked={!song}>
-        <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.storyboard.help')}</p>
-        <div className="mt-4 space-y-6">
-          {(board?.shots || []).map((text, i) => (
-            <VideoTextField key={i} id={`video-shot-${i + 1}`} rows={4} label={t('app.music.video.shot', { n: number(i + 1) })} value={text} max={SHOT_MAX} onChange={(value) => form.editShot(i, value)}
-              problem={fresh?.at === i ? t('app.music.video.problem.refused') : problemText(t, shotProblems[i])} />
-          ))}
-        </div>
-        <button type="button" onClick={form.resetBoard} disabled={!board?.edited.some(Boolean)} className={`${SECONDARY} mt-4`}>{t('app.music.video.storyboard.reset')}</button>
-        </Step>
-      </div>
-      <aside className="self-start space-y-4 xl:sticky xl:top-20 xl:col-span-5">
-        <section aria-label="Music video preview" className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel/90">
-          <div className="flex items-center justify-between border-b border-vx-border px-4 py-3">
-            <div><p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.18em] text-vx-accent">Preview</p><h2 className="mt-1 font-vx text-lg font-black">{song?.title || 'Choose a song'}</h2></div>
-            <span className="rounded-lg border border-vx-border bg-vx-base px-2 py-1 font-vx-mono text-[10px] uppercase text-vx-fg-muted">Private</span>
-          </div>
-          <div className="grid min-h-72 place-items-center bg-[radial-gradient(circle_at_50%_35%,rgba(44,226,197,0.14),transparent_38%),linear-gradient(145deg,rgba(255,255,255,0.035),transparent)] p-8 text-center">
-            <div>
-              <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-vx-border bg-vx-base/80 text-vx-accent"><MusicCreateIcon name="video" className="h-6 w-6" /></span>
-              <p className="mt-4 font-vx text-xl font-black">{song ? `${board?.shots?.length || 0} planned shots` : 'Your video plan starts here'}</p>
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-vx-fg-muted">{song ? `${part.lengthSeconds}s · ${part.aspect} · 720p · no watermark` : 'Select an owned song, direct the look, then review the exact paid quote.'}</p>
+          </section>
+
+          <div className="grid gap-4 xl:grid-cols-12">
+            <div className="space-y-4 xl:col-span-5">
+              <Panel title={t('app.music.video.step.look')} icon="spark">
+                <div className="rounded-2xl border border-vx-border bg-vx-base/45 p-4">
+                  <p className="text-sm font-bold text-vx-fg">{t('app.music.video.ideas.title')}</p>
+                  <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.ideas.help')}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {MUSIC_VIDEO_IDEAS.map((idea) => (
+                      <button key={idea.id} type="button" onClick={() => form.chooseIdea(idea)} className="vx-press min-h-10 rounded-xl border border-vx-border px-3 text-xs font-bold text-vx-fg-body hover:border-vx-accent hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.idea.${idea.id}`)}</button>
+                    ))}
+                  </div>
+                </div>
+                <p className="mt-5 text-sm font-bold text-vx-fg">{t('app.music.video.style.title')}</p>
+                <div role="group" aria-label={t('app.music.video.style.title')} className="mt-2 flex flex-wrap gap-2">
+                  {LOOKS.map((id) => (
+                    <button key={id} type="button" aria-pressed={lookId === id && look === t(`app.music.video.look.${id}.text`)} onClick={() => form.chooseLook(id)}
+                      className="vx-press min-h-10 rounded-xl border border-vx-border-boost px-3 text-sm font-bold aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/12 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.look.${id}.name`)}</button>
+                  ))}
+                </div>
+                <div className="mt-5">
+                  <VideoTextField id="video-character" label={t('app.music.video.character.label')} help={t('app.music.video.character.help')} value={character} max={CHARACTER_MAX} onChange={form.setCharacter} onBlur={() => setTouched((x) => ({ ...x, character: true }))}
+                    problem={problemText(t, touched.character || character ? characterProblem : null)} />
+                </div>
+                <p className="mt-5 border-l-2 border-vx-accent pl-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.private')}</p>
+              </Panel>
+
+              <section aria-label="Music video preview" className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel/90">
+                <div className="flex items-center justify-between border-b border-vx-border px-4 py-3">
+                  <div><p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.18em] text-vx-accent">Plan preview</p><h2 className="mt-1 font-vx text-lg font-black">{song.title}</h2></div>
+                  <span className="rounded-lg border border-vx-border bg-vx-base px-2 py-1 font-vx-mono text-[10px] uppercase text-vx-fg-muted">Private</span>
+                </div>
+                <div className="grid min-h-56 place-items-center bg-[radial-gradient(circle_at_50%_35%,rgba(44,226,197,0.14),transparent_38%),linear-gradient(145deg,rgba(255,255,255,0.035),transparent)] p-8 text-center">
+                  <div><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-vx-border bg-vx-base/80 text-vx-accent"><MusicCreateIcon name="video" className="h-5 w-5" /></span><p className="mt-4 font-vx text-lg font-black">{`${board?.shots?.length || 0} planned shots`}</p><p className="mt-2 text-sm text-vx-fg-muted">{`${part.lengthSeconds}s · ${part.aspect} · 720p · no watermark`}</p></div>
+                </div>
+              </section>
             </div>
+
+            <Panel title={t('app.music.video.step.storyboard')} icon="shots" className="xl:col-span-7">
+              <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.storyboard.help')}</p>
+              <div className="mt-4 grid gap-5 md:grid-cols-2">
+                {(board?.shots || []).map((text, i) => (
+                  <VideoTextField key={i} id={`video-shot-${i + 1}`} rows={5} label={t('app.music.video.shot', { n: number(i + 1) })} value={text} max={SHOT_MAX} onChange={(value) => form.editShot(i, value)}
+                    problem={fresh?.at === i ? t('app.music.video.problem.refused') : problemText(t, shotProblems[i])} />
+                ))}
+              </div>
+              <button type="button" onClick={form.resetBoard} disabled={!board?.edited.some(Boolean)} className={`${SECONDARY} mt-5`}>{t('app.music.video.storyboard.reset')}</button>
+            </Panel>
           </div>
-        </section>
-        <Step n={4} title={t('app.music.video.step.receipt')} locked={!song}>
-          {!complete && song ? <p className="mb-4 text-sm text-vx-fg-muted">{t('app.music.video.receipt.incomplete')}</p> : null}
-          <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={body ? press.bought(pressedWith(account, { song, part, look, mvMode, character, lyricGuide, board })) : null} onQuote={askQuote} onPress={() => { form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} />
-        </Step>
-      </aside>
+        </>
+      ) : null}
     </div>
   );
 }

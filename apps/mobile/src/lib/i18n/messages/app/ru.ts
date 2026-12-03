@@ -3521,7 +3521,7 @@ export default {
   "menu.assets": "Материалы",
   "menu.brandKit": "Бренд-кит",
   "menu.chat": "LLM Chat",
-  "menu.cinema": "Social Cinema",
+  "menu.cinema": "AI Social Streaming",
   "menu.close": "Закрыть меню",
   "menu.create": "Создать",
   "menu.credits": "Кредиты",
@@ -9360,5 +9360,18 @@ export default {
   "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "Без водяного знака",
   "app.music.video.output.noText": "Без встроенного текста",
-  "app.music.video.private": "По умолчанию видео приватное. Оно появится в AI Social Streaming, только если вы решите опубликовать его позже."
+  "app.music.video.private": "По умолчанию видео приватное. Оно появится в AI Social Streaming, только если вы решите опубликовать его позже.",
+  "create.goal.musicVideo": "Создать ИИ-видео",
+  "create.goal.song": "Создать песню",
+  "cinemaBrowse.cat.music-video": "Музыкальное видео",
+  "cinemaBrowse.musicVideo": "Музыкальное видео",
+  "cinemaBrowse.stream.cinema": "ИИ-кино",
+  "cinemaBrowse.stream.videos": "ИИ-музыкальные видео",
+  "cinemaBrowse.stream.songs": "ИИ-песни",
+  "cinemaBrowse.songs.loading": "Загружаем песни, разрешённые к публикации…",
+  "cinemaBrowse.songs.empty": "Пока нет песен, разрешённых к публикации.",
+  "cinemaBrowse.songs.failed": "Не удалось загрузить ИИ-песни. Нажмите, чтобы повторить.",
+  "app.music.video.publish.title": "Оставьте приватным или выберите публикацию.",
+  "app.music.video.publish.help": "Ничего не появится в AI Social Streaming, пока вы не согласитесь на публикацию и не завершите проверку автора.",
+  "app.music.video.publish.action": "Опубликовать в AI Social Streaming"
 } as const;
