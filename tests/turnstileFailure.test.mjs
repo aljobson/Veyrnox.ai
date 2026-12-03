@@ -328,7 +328,7 @@ test('a submit without a token gives the reason when there is one', () => {
     // without a token and only needs one if the server refuses for lack of it.
     const guards = authGate.match(/if \(TURNSTILE_SITE_KEY && !captcha\) \{\s*setNotice\(captchaNotice\(captchaFailure, t\)\);\s*return;/g) || [];
     assert.equal(guards.length, 1);
-    const passkey = between(authGate, 'async function startPasskey()', 'async function handleSubmit');
+    const passkey = between(authGate, 'async function startPasskey(', 'async function handleSubmit');
     assert.doesNotMatch(passkey, /TURNSTILE_SITE_KEY && !captcha\)/);
     assert.match(passkey, /signInWithPasskey\(\(\) =>/);
     assert.doesNotMatch(authGate, /Complete the security check first/, 'the wording lives in app/lib/turnstileFailure.js');
