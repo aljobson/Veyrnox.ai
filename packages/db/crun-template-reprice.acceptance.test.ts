@@ -98,16 +98,18 @@ describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, ()
 
     it('replays without changing anything', async () => {
         const sql = (await readFile(new URL('./schema/supabase/0641_credit_unit_reprice.sql', import.meta.url), 'utf8'));
+        const transactional = sql.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
         const client = await pool.connect();
         // 0641 counts the base Music offer among its 61 active rows; 0656 unlists it. List it
-        // for the replay and put it back, so the replay still proves 0641 changes nothing.
-        const baseOfferWasActive = (await client.query("SELECT active FROM public.model_catalog WHERE id='ace-step'")).rows[0]?.active;
+        // for the replay. Keep the old migration inside a rollback so it cannot overwrite
+        // newer hard-paywall functions in the shared acceptance database.
         try {
+            await client.query('BEGIN');
             await client.query("UPDATE public.model_catalog SET active=true WHERE id='ace-step'");
-            await client.query(sql);
-            await client.query(sql);
+            await client.query(transactional);
+            await client.query(transactional);
         } finally {
-            if (baseOfferWasActive === false) await client.query("UPDATE public.model_catalog SET active=false WHERE id='ace-step'");
+            await client.query('ROLLBACK');
             client.release();
         }
     });
