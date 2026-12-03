@@ -62,6 +62,9 @@ test('the database prepays a private final job and exposes only that finished as
   assert.match(sql, /join_job_id=NEW\.id OR lip_sync_job_id=NEW\.id/);
   assert.match(sql, /WHERE r\.join_job_id=b\.id AND r\.lip_sync_job_id IS NOT NULL/);
   assert.match(sql, /refund:music_video_finish_failed/);
+  assert.match(sql, /state='STARTED' AND d\.started_at<statement_timestamp\(\)-interval '2 minutes'/);
+  assert.match(sql, /state='UNKNOWN' AND d\.updated_at<statement_timestamp\(\)-interval '30 minutes'/);
+  assert.match(sql, /refund:provider_outcome_unknown/);
   assert.match(sql, /'music_video',private\.music_video_job_group\(o\.job_id\) IS NOT NULL/);
   assert.doesNotMatch(sql, /GRANT .*music_video_lip_sync_dispatch.*authenticated/);
 });

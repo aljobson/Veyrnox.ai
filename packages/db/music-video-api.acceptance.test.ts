@@ -319,6 +319,28 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     assert.deepEqual(await pushes(f), [{ kind: 'job_failed', job_id: f.join_job_id }]);
     await matchesLedger(f, v);
   });
+  it('an interrupted hidden finish never submits twice and eventually refunds the complete finishing line', async () => {
+    const resolved = await press(); await storeShots(resolved); await finishAssembly(resolved);
+    const late = await rpc('claim_music_video_lip_sync'); assert.equal(late.job_id, resolved.join_job_id);
+    await c.query("UPDATE public.music_video_lip_sync_dispatch SET started_at=now()-interval '3 minutes' WHERE job_id=$1", [late.job_id]);
+    ok(await rpc('music_video_settle_lip_sync', [100]));
+    assert.equal((await one('SELECT state FROM public.music_video_lip_sync_dispatch WHERE job_id=$1', [late.job_id])).state, 'UNKNOWN');
+    assert.equal(await rpc('claim_music_video_lip_sync'), null, 'an ambiguous provider boundary is never submitted twice');
+    ok(await rpc('record_music_video_lip_sync', [late.job_id, late.attempt_token, 'ACCEPTED', resolved.join_job_id, null]));
+    ok(await rpc('job_stored', [resolved.join_job_id, 'fal', `mv/${resolved.join_job_id}.mp4`, 'video/mp4', 100, 'b'.repeat(64)]));
+    assert.equal((await request(resolved)).status, 'stored', 'late durable evidence completes the same hidden attempt');
+
+    const refunded = await press(); await storeShots(refunded); await finishAssembly(refunded);
+    const lost = await rpc('claim_music_video_lip_sync'); assert.equal(lost.job_id, refunded.join_job_id);
+    await c.query("UPDATE public.music_video_lip_sync_dispatch SET started_at=now()-interval '3 minutes' WHERE job_id=$1", [lost.job_id]);
+    ok(await rpc('music_video_settle_lip_sync', [100]));
+    await c.query("UPDATE public.music_video_lip_sync_dispatch SET updated_at=now()-interval '31 minutes' WHERE job_id=$1", [lost.job_id]);
+    ok(await rpc('music_video_settle_lip_sync', [100]));
+    const v = await view(refunded);
+    assert.deepEqual([v.status, v.join.state, v.refunded_credits], ['failed', 'REFUNDED', refunded.q.join_credits]);
+    assert.equal((await job(refunded.assembly_job_id)).state, 'REFUNDED');
+    await matchesLedger(refunded, v);
+  });
   it('push: a refunded shot or a failed join sends exactly one job_failed', async () => {
     for (const how of ['shot', 'waiting join', 'deadline', 'render']) {
       const f = await press(); await phone(f);
