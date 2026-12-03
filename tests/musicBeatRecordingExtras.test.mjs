@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLivePeaks } from '../app/veyrnox/_lib/music/beat/beatLivePeaks.mjs';
-import { audioRecordingRange, recordingLeadTicks, ticksForSamples } from '../app/veyrnox/_lib/music/beat/beatAudioRecordingSession.js';
+import { assertPunchClear, audioRecordingRange, recordingLeadTicks, ticksForSamples } from '../app/veyrnox/_lib/music/beat/beatAudioRecordingSession.js';
 
 const doc = { tempo: { bpm: 120 }, cycle: { on: false, start: 0, end: 7680 } };
 
@@ -59,4 +59,22 @@ test('a completed four-bar punch keeps its full length despite sample rounding',
   assert.equal(ticksForSamples(336350, 48000, 137), 15360);
   assert.equal(ticksForSamples(336349, 48000, 137), 15360);
   assert.ok(ticksForSamples(334350, 48000, 137) < 15360);
+});
+
+test('an enabled cycle beats punch even when the locator is outside the cycle', () => {
+  const looping = { ...doc, cycle: { on: true, start: 3840, end: 3840 * 3 } };
+  const range = audioRecordingRange(looping, 3840 * 6, { on: true, start: 3840, end: 7680, preroll: 0 });
+  assert.equal(range.punch, undefined);
+  assert.equal(range.cycle, false);
+});
+
+test('a punch may match or avoid a take group but never partly overlap one', () => {
+  const track = { takeGroups: [{ start: 3840, length: 3840 * 4 }] };
+  const punch = (start, length) => ({ punch: true, start, length });
+  assert.doesNotThrow(() => assertPunchClear(track, punch(3840, 3840 * 4)));
+  assert.doesNotThrow(() => assertPunchClear(track, punch(0, 3840)));
+  assert.doesNotThrow(() => assertPunchClear(track, punch(3840 * 5, 3840)));
+  assert.throws(() => assertPunchClear(track, punch(3840 * 2, 3840)), { code: 'punch-overlap' });
+  assert.throws(() => assertPunchClear(track, punch(0, 3840 * 2)), { code: 'punch-overlap' });
+  assert.doesNotThrow(() => assertPunchClear(track, { start: 3840 * 2, length: 3840 }));
 });

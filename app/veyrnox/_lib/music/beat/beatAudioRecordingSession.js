@@ -27,12 +27,16 @@ export function audioRecordingRange(doc, locator, punch = null) {
   const start = cycle ? doc.cycle.start : Math.floor(locator / 240) * 240;
   const end = cycle ? doc.cycle.end : Math.floor(Math.min(512 * 3840, 600 * doc.tempo.bpm * 16) / 240) * 240;
   if (cycle && doc.cycle.end - doc.cycle.start < 3840) throw new Error('Cycle recording needs a cycle of at least 1 bar');
-  if (!cycle && punch?.on) {
+  if (!doc.cycle.on && punch?.on) {
     const pStart = Math.round(punch.start), pEnd = Math.round(punch.end), songEnd = Math.min(512 * BAR, 600 * doc.tempo.bpm * 16);
     if (![pStart, pEnd].every(n => Number.isSafeInteger(n) && n % 240 === 0) || pStart < 0 || pEnd - pStart < 240 || pEnd > songEnd) throw beatFailure('punch-range', { p0: punchMaxBar(doc.tempo.bpm) });
     return { start: pStart, length: pEnd - pStart, cycle: false, punch: true, preroll: Math.max(0, Math.min(2, Math.round(punch.preroll || 0))) * BAR };
   }
   return { start, length: end - start, cycle };
+}
+// A punch fills one range as its own take group; it must not swallow part of another group's takes.
+export function assertPunchClear(track, range) {
+  if (range.punch && track?.takeGroups?.some(g => g.start < range.start + range.length && g.start + g.length > range.start && !(g.start === range.start && g.length === range.length))) throw beatFailure('punch-overlap');
 }
 // Ticks of lead-in before the recorded range: the count-in bar plus any punch pre-roll.
 export const recordingLeadTicks = (range, countIn) => (countIn ? BAR : 0) + (range.preroll || 0);
@@ -45,6 +49,7 @@ export function createAudioRecording({ doc, trackId, range, capture, rtt, contex
   const sr = capture.context.sampleRate, bpm = doc.tempo.bpm, recordingId = crypto.randomUUID();
   const startSec = tickSeconds(range.start, bpm), endSec = tickSeconds(range.start + range.length, bpm);
   const c0 = contextStart + tickSeconds((countIn ? 3840 : 0) + (range.preroll || 0), bpm);
+  assertPunchClear(doc.tracks.find(t => t.id === trackId), range);
   const capacity = recordingCapacity(doc, trackId, { start: range.start, length: range.cycle || range.punch ? range.length : 240, single: !range.cycle, preflight: !range.cycle && !range.punch });
   if (!capacity.lanes) throw new Error(capacity.reason);
   const unsubscribeWrites = subscribeBeatWrites(revoke);
