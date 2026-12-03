@@ -218,7 +218,7 @@ export const SECONDARY_NAV_CATEGORIES = [
   { href: '/app/chat',  label: 'LLM Chat', group: 'Build' },
   { href: '/app/skills', label: 'Studio skills', group: 'Build' },
   { href: '/#faq',       label: 'FAQ', group: 'Learn' },
-  { href: '/social-cinema', label: 'AI Social Streaming', group: 'Discover' },
+  { href: '/social-cinema', label: 'Social Cinema', group: 'Discover' },
 ];
 
 export const NAV_CATEGORIES = [...PRIMARY_NAV_CATEGORIES, ...SECONDARY_NAV_CATEGORIES];
@@ -226,7 +226,7 @@ export const NAV_CATEGORIES = [...PRIMARY_NAV_CATEGORIES, ...SECONDARY_NAV_CATEG
 // Every public route, with the blurb search and the 404 page reuse.
 export const SITE_PAGES = [
   { href: '/oddlings', studioHref: '/app/oddlings', label: 'Oddlings', description: 'Create funny, repeatable AI characters with distinctive bodies, outfits, hair and movement.' },
-  { href: '/social-cinema', label: 'AI Social Streaming', description: 'Episodic stories, community voting and upcoming series.' },
+  { href: '/social-cinema', label: 'Social Cinema', description: 'Episodic stories, community voting and upcoming series.' },
   { href: '/',                  label: 'Home',               description: 'Credit-metered AI image, video and audio generation.' },
   { href: '/pricing',           label: 'Pricing',            description: 'Every model, every credit price, one balance.' },
   { href: '/presets',           label: 'Templates',          description: 'Ready-made looks with their prompt and price up front.' },
