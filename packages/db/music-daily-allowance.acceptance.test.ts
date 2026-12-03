@@ -18,6 +18,12 @@ describe('Music daily allowance (0601)', { skip: !local && 'disposable localhost
   const user = async () => {
     const auth = randomUUID();
     const id = (await one('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@daily.accept.test`])).id;
+    // Production can no longer mint or enable this allowance. The historical
+    // compatibility cases below model a preserved pre-hard-paywall account.
+    await pool.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+      VALUES($1,50,50,'grant:signup',NULL)`, [id]);
+    await pool.query(`UPDATE public.credit_balances
+      SET balance=balance+50,free_balance=free_balance+50,updated_at=now() WHERE user_id=$1`, [id]);
     return { auth, id: id as string };
   };
   const quote = async (auth: string, prompt: string) => (await one(`SELECT public.music_create_quote_with_daily_allowance(
