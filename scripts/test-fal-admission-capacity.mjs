@@ -20,7 +20,14 @@ const counts = () => one('SELECT count(*)::int n, count(*) FILTER (WHERE release
 async function user() {
     const id = randomUUID(); users.push(id);
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[id,`${id}@example.invalid`]);
-    return (await one('SELECT id FROM public.users WHERE auth_id=$1',[id])).id;
+    const userId=(await one('SELECT id FROM public.users WHERE auth_id=$1',[id])).id;
+    const funded=(await one("SELECT public.ledger_grant($1,500,'grant:test-fal-capacity') r",[userId])).r;
+    assert.equal(funded.ok,true,JSON.stringify(funded));
+    // Free-capacity cases preserve the retired allowance path in this disposable
+    // database only; current signups remain zero-grant.
+    await q("INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason) VALUES($1,1,1,'grant:signup')",[userId]);
+    await q('UPDATE public.credit_balances SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1',[userId]);
+    return userId;
 }
 async function cleanup() {
     await q('DELETE FROM public.fal_capacity_reservations WHERE job_id IN (SELECT id FROM public.jobs WHERE model_id=$1) OR id=ANY($2::uuid[])',[model,orphans]);

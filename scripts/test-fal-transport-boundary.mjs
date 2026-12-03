@@ -72,6 +72,9 @@ try {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
     user = (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id;
+    assert.equal((await one("SELECT public.ledger_grant($1,500,'grant:test-fal-transport') r", [user])).r.ok, true);
+    await q("INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason) VALUES($1,1,1,'grant:signup')", [user]);
+    await q('UPDATE public.credit_balances SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1', [user]);
     await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,active,free_allowance_per_day,free_allowance_daily_budget)
         VALUES($1,'Transport fixture','fal','fal-ai/flux-2-pro','text-to-image',10,0.03,'per_generation',true,2,2)`, [model]);
     await q('UPDATE public.fal_capacity_policy SET enabled=true,provider_account=$1,model_id=$2', ['local-transport-fixture', model]);

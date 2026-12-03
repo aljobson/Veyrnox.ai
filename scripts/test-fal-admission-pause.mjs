@@ -35,6 +35,9 @@ try {
     await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[auth,`${auth}@example.invalid`]);
     user=(await one('SELECT id FROM public.users WHERE auth_id=$1',[auth])).id;
+    assert.equal((await one("SELECT public.ledger_grant($1,500,'grant:test-fal-pause') r",[user])).r.ok,true);
+    await q("INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason) VALUES($1,1,1,'grant:signup')",[user]);
+    await q('UPDATE public.credit_balances SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1',[user]);
     for (const provider of ['fal','veyrnox','kie']) {
         models[provider]=`pause-${provider}-${tag}`;
         await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,
