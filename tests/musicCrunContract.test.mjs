@@ -123,7 +123,7 @@ test('Crun quote validation rejects fal-only controls and validates each frozen 
   const simple = parseCrunMusicQuote({ prompt: 'Harbour lights', instrumental: true });
   assert.equal(simple.ok, true);
   assert.equal(simple.providerMode, 'simple');
-  assert.equal(parseCrunMusicQuote({ prompt: 'x', instrumental: false }).error, 'instrumental_required');
+  assert.equal(parseCrunMusicQuote({ prompt: 'x', model_id: 'ace-step', instrumental: false }).error, 'instrumental_required');
   assert.equal(parseCrunMusicQuote({ prompt: 'x', bpm: 120 }).error, 'advanced_controls_invalid');
   assert.equal(parseCrunMusicQuote({ prompt: 'x', model_id: 'ace-step-1.5', duration_seconds: 20 }).providerMode, 'custom');
   assert.equal(parseCrunMusicQuote({ prompt: 'x', model_id: 'ace-step-1.5', vocal_gender: 'female' }).error, 'vocal_gender_invalid');
@@ -197,19 +197,17 @@ test('fresh music catalog reads observe activation and rollback on the first res
   assert.deepEqual([rolledBack[0].provider_contract, rolledBack[0].credits], ['fal-ace-v1', 2]);
 });
 
-test('entitlements use the active contract table and catalog price', () => {
+test('entitlements no longer offer Veyrnox Music; Music Pro is the only offer', () => {
   const result = musicEntitlementProjection({
-    models: [{ id: 'ace-step', name: 'ACE-Step', modality: 'text-to-audio', credits: 4,
-      gated: false, provider_contract: MUSIC_CRUN_CONTRACT }],
-    credits: { balance: 20 }, generationEnabled: true, subscription: null,
+    models: [
+      { id: 'ace-step', name: 'ACE-Step', modality: 'text-to-audio', credits: 4, gated: false, provider_contract: MUSIC_CRUN_CONTRACT },
+      { id: 'ace-step-1.5', name: 'ACE-Step 1.5', modality: 'text-to-audio', credits: 18, gated: false, provider_contract: MUSIC_CRUN_CONTRACT },
+    ],
+    credits: { balance: 20 }, generationEnabled: true, subscription: { status: 'active', current_period_end: '2099-01-01T00:00:00Z' },
   });
-  assert.equal(result.models[0].provider_contract, MUSIC_CRUN_CONTRACT);
-  assert.equal(result.models[0].credits_per_candidate, 4);
-  assert.equal(result.models[0].total_credits, 4);
-  assert.equal(result.models[0].controls.tempo_key_meter, false);
-  assert.equal(result.models[0].name, 'Veyrnox Music');
-  assert.deepEqual(result.models[0].controls.suno_model_labels, { v6: 'Balanced' });
-  assert.equal(result.models[0].id, 'ace-step');
+  assert.deepEqual(result.models.map((model) => model.id), ['ace-step-1.5']);
+  assert.equal(result.models[0].name, 'Veyrnox Music Pro');
+  assert.equal(result.models[0].total_credits, 18);
 });
 
 test('entitlements separate a paused supplier from a missing plan', () => {
@@ -236,7 +234,6 @@ test('a Music test pass unlocks the paid offer without a subscription', () => {
 
 test('entitlements fail closed for the shared account, endpoint and selected Suno-model breakers', () => {
   const models = [
-    { id: 'ace-step', name: 'Base', modality: 'text-to-audio', credits: 4, gated: false, provider_contract: MUSIC_CRUN_CONTRACT },
     { id: 'ace-step-1.5', name: 'Premium', modality: 'text-to-audio', credits: 4, gated: false, provider_contract: MUSIC_CRUN_CONTRACT },
   ];
   const project = (crunAvailability) => musicEntitlementProjection({ models, credits: { balance: 20 },
@@ -248,11 +245,10 @@ test('entitlements fail closed for the shared account, endpoint and selected Sun
 
   const perModel = project({ admission_open: true, endpoint_open: true,
     suno_models: { v6: false, v6_mini: true, v6_wild: false } });
-  assert.equal(perModel.models[0].available, false);
-  assert.equal(perModel.models[1].available, true);
-  assert.deepEqual(perModel.models[1].controls.suno_model, ['v6_mini']);
-  assert.deepEqual(perModel.models[1].controls.suno_model_labels, { v6_mini: 'Fast' });
-  assert.deepEqual(Object.keys(perModel.models[1].controls.suno_model_labels), perModel.models[1].controls.suno_model);
+  assert.equal(perModel.models[0].available, true);
+  assert.deepEqual(perModel.models[0].controls.suno_model, ['v6_mini']);
+  assert.deepEqual(perModel.models[0].controls.suno_model_labels, { v6_mini: 'Fast' });
+  assert.deepEqual(Object.keys(perModel.models[0].controls.suno_model_labels), perModel.models[0].controls.suno_model);
 });
 
 test('song projection keeps an asset-less row and makes every capability null-safe', async () => {

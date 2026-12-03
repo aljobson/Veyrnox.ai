@@ -198,12 +198,12 @@ function SunoSimpleFields({ entitlements, model, modelId, setModelId, descriptio
   return (
     <>
       <MusicSampleSeedCard seed={sampleSeed} mix={sampleMix} onRemove={onRemoveSample} />
-      <fieldset>
+      {(entitlements?.models || []).length > 1 ? <fieldset>
         <legend className="sr-only text-sm font-bold text-vx-fg-body sm:not-sr-only">{t('app.music.suno.offer')}</legend>
         <div className="mt-2 flex flex-wrap gap-2">
           {(entitlements?.models || []).map((item) => <button key={item.id} type="button" aria-pressed={(model?.id || modelId) === item.id} disabled={item.available === false} onClick={() => { setModelId(item.id); setInstrumental(Boolean(item.instrumental_only) || direction.voice === 'Instrumental'); clearQuote(); }} className={`min-h-11 rounded-xl px-3 text-sm font-bold disabled:opacity-40 ${(model?.id || modelId) === item.id ? 'bg-vx-panel-raised text-vx-fg' : 'text-vx-fg-muted hover:bg-vx-base'}`}>{item.name}</button>)}
         </div>
-      </fieldset>
+      </fieldset> : null}
       <div>
         <label htmlFor="music-brief" className="flex items-center justify-between gap-3 text-sm font-bold text-vx-fg-body"><span>{t('app.music.suno.brief')}</span><span aria-live="polite" className="font-vx-mono text-xs font-normal text-vx-fg-faint">{Array.from(description).length}/{promptMax}</span></label>
         <div className="mt-2 rounded-2xl border border-vx-border-boost bg-vx-base focus-within:border-vx-accent focus-within:ring-2 focus-within:ring-vx-accent">
@@ -669,7 +669,7 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
   const [activeSeed, setActiveSeed] = useState(sampleSeed);
   const [activeMix, setActiveMix] = useState(sampleMix);
   const [title, setTitle] = useState(() => challengeTitle.slice(0, 80));
-  const [modelId, setModelId] = useState('ace-step');
+  const [modelId, setModelId] = useState('ace-step-1.5');
   const [variety, setVariety] = useState(50);
   const [styleInfluence, setStyleInfluence] = useState(0);
   const [excludeStyles, setExcludeStyles] = useState('');

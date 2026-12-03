@@ -90,28 +90,8 @@ test('music entitlements expose verified single-track models and fail closed on 
     subscription: { status: 'active', current_period_end: '2026-11-09T00:00:00Z' },
     now: Date.parse('2026-11-10T00:00:00Z'),
   });
+  // Veyrnox Music (ace-step) is no longer offered; Music Pro is the only listed model.
   assert.deepEqual(result.models, [{
-    id: 'ace-step',
-    name: 'ACE-Step',
-    credits_per_candidate: 5,
-    total_credits: 5,
-    instrumental_only: true,
-    generation_modes: ['simple'],
-    controls: {
-      description: true,
-      seed: true,
-      variety: false,
-      style_influence: false,
-      exclude_styles: false,
-      tempo_key_meter: false,
-      duration_seconds: { min: 10, max: 60, default: 60 },
-      lyrics: false,
-      styles: false,
-      instrumental: 'required',
-    },
-    requires_paid_plan: false,
-    available: true,
-  }, {
     id: 'ace-step-1.5',
     name: 'ACE-Step 1.5',
     credits_per_candidate: 3,

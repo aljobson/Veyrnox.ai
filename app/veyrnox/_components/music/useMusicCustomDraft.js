@@ -6,7 +6,7 @@ import { gatewayFetch } from '../../_lib/gateway';
 const blankDraft = (modelId, providerContract = null) => ({
   id: null,
   provider_contract: providerContract,
-  model_id: modelId || 'ace-step',
+  model_id: modelId || 'ace-step-1.5',
   lyrics: '',
   styles: '',
   title: '',
@@ -36,7 +36,7 @@ function draftError(reason) {
   return 'The draft could not be saved. Your text remains on this page.';
 }
 
-export function useMusicCustomDraft({ active, defaultModelId = 'ace-step', providerContract = null, onContractStale = null }) {
+export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', providerContract = null, onContractStale = null }) {
   const [draft, setDraft] = useState(() => blankDraft(defaultModelId));
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
