@@ -24,6 +24,7 @@ export type PressResult = { kind: 'accepted'; requestId: string; quoteId: string
 export interface PressStorage { readonly length: number; key(i: number): string | null; getItem(name: string): string | null; setItem(name: string, value: string): void; removeItem(name: string): void }
 export interface Part { readonly startMs: number; readonly lengthSeconds: number; readonly aspect: '9:16' | '16:9' }
 export interface Board { readonly shots: string[]; readonly edited: boolean[] }
+export type MusicVideoMode = 'story' | 'sing-story' | 'sing' | 'scenery';
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
 const press = pressRules as unknown as {
@@ -36,13 +37,17 @@ const press = pressRules as unknown as {
 export const { createPressStore, pressVideo, resolvePress, gatewayFor, onPressChange } = press;
 
 const board = boardRules as unknown as {
-    LOOKS: readonly string[]; LOOK_MAX: number; SHOT_MAX: number; MIN_SECONDS: number; MAX_SECONDS: number;
+    LOOKS: readonly string[]; LOOK_MAX: number; LOOK_INPUT_MAX: number; CHARACTER_MAX: number; SHOT_MAX: number; MIN_SECONDS: number; MAX_SECONDS: number;
+    MUSIC_VIDEO_MODES: readonly MusicVideoMode[];
+    MUSIC_VIDEO_IDEAS: readonly { readonly id: string; readonly mode: MusicVideoMode; readonly lookId: string }[];
     textProblem(value: unknown, max: number): 'blank' | 'long' | 'characters' | null;
+    validMusicVideoMode(value: unknown): MusicVideoMode;
+    buildProductionLook(input: { mode: MusicVideoMode; character: string; look: string }): string;
     buildStoryboard(t: Translate, input: { lyrics: string | null; part: Part & { durationMs: number } }): string[];
     refitStoryboard(current: Board | null, fresh: string[]): Board;
     partBounds(durationMs: number, startMs: number, lengthSeconds: number): { startMs: number; lengthSeconds: number; maxStartMs: number; maxLength: number } | null;
 };
-export const { LOOKS, LOOK_MAX, SHOT_MAX, MIN_SECONDS, textProblem, buildStoryboard, refitStoryboard, partBounds } = board;
+export const { LOOKS, LOOK_MAX, LOOK_INPUT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, buildStoryboard, refitStoryboard, partBounds } = board;
 
 const view = viewRules as unknown as {
     describeVideo(video: MusicVideo): VideoFacts;

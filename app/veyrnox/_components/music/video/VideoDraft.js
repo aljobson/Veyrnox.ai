@@ -1,6 +1,6 @@
 'use client';
 
-import { LOOKS } from '../../../_lib/music/video/storyboard.mjs';
+import { LOOKS, validMusicVideoMode } from '../../../_lib/music/video/storyboard.mjs';
 
 // The unsent form, kept per account in this browser so leaving or an expired sign-in does not lose it. It holds no key and no price.
 const name = (account) => `veyrnox_music_video_draft_v1:${account}`;
@@ -12,10 +12,17 @@ export function readVideoDraft(account) {
     if (!d || !text(d.song?.versionId) || !text(d.song?.title) || !text(d.song?.audioUrl)) return null;
     if (!Array.isArray(d.board?.shots) || !d.board.shots.every(text) || !Array.isArray(d.board.edited)) return null;
     if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
-    return { ...d, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: text(d.look) ? d.look : '' };
+    return {
+      ...d,
+      lookId: LOOKS.includes(d.lookId) ? d.lookId : null,
+      look: text(d.look) ? d.look : '',
+      mvMode: validMusicVideoMode(d.mvMode),
+      character: text(d.character) ? d.character : '',
+      lyricGuide: d.lyricGuide !== false,
+    };
   } catch { return null; }
 }
-const form = (d) => JSON.stringify([d.song?.versionId, d.part?.startMs, d.part?.lengthSeconds, d.part?.aspect, d.look, d.board?.shots]);
+const form = (d) => JSON.stringify([d.song?.versionId, d.part?.startMs, d.part?.lengthSeconds, d.part?.aspect, validMusicVideoMode(d.mvMode), text(d.character) ? d.character : '', d.lyricGuide !== false, d.look, d.board?.shots]);
 /** The quote exactly this form was sent with, if it was. Read while rendering, so it must not lag behind an edit. */
 export function pressedWith(account, draft) {
   const old = readVideoDraft(account);
