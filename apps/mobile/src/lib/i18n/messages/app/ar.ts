@@ -6649,6 +6649,7 @@ export default {
   "publishHome.postsFailed": "تعذّر تحميل منشوراتك، لذا قد تكون الأعداد أدناه قديمة.",
   "credits.hardPaywall.title": "اشترك لتبدأ الإبداع",
   "credits.hardPaywall.bodyFree": "اختر خطة مدفوعة لتحصل على الرصيد المتضمن وتبدأ الإنشاء.",
+  "credits.hardPaywall.paidBody": "اختر خطة وادفع ثمنها قبل أول عملية إنشاء. لا تحصل الحسابات الجديدة على رصيد مجاني.",
   "credits.hardPaywall.firstRun.saved": "تم حفظ أول وصف كتبته. سيكون بانتظارك في «إنشاء» بمجرد اختيارك خطة.",
   "credits.hardPaywall.firstRun.savedPrice": "تم حفظ أول وصف كتبته. يبدأ أول توليد باستخدام {model} من {credits} نقطة، وتعرض كل خطة أدناه النقاط التي تتضمنها.",
   "credits.hardPaywall.body": "اختر خطة مدفوعة لتحصل على الرصيد المتضمن وتبدأ الإنشاء.",

@@ -12,6 +12,7 @@ import { Main } from './Main';
 import { CreditSubscriptions } from './CreditSubscriptions';
 import { DeleteAccountPanel } from './DeleteAccountPanel';
 import { HardPaywallFlagProvider } from './HardPaywallFlag';
+import { HardPaywallFirstRunNote } from './HardPaywallFirstRunNote';
 
 // The stored identity outlives an expired access token and a cookie restore; gatewayFetch refreshes behind the check.
 const account = () => getStoredUserId() || '';
@@ -120,7 +121,7 @@ function CheckingText() {
   </Main>;
 }
 
-function Locked({ unknown, onRetry }) {
+function Locked({ unknown, account: id, firstRun, onRetry }) {
   const { t } = useI18n();
   useLockWhileMounted();
   const [leaving, setLeaving] = useState(false);
@@ -132,6 +133,7 @@ function Locked({ unknown, onRetry }) {
     <div className="mx-auto max-w-[1200px] px-4 sm:px-8">
       <h1 className="vx-display text-[32px] sm:text-[44px]">{t('app.hardPaywall.title')}</h1>
       <p className="mt-3 max-w-2xl text-vx-fg-body">{t('app.hardPaywall.paidBody')}</p>
+      {firstRun && !unknown && <HardPaywallFirstRunNote account={id} />}
       {unknown && <p role="alert" className="mt-4">
         {t('app.hardPaywall.unavailable')}{' '}
         <button type="button" className={link} onClick={onRetry}>{t('app.hardPaywall.retry')}</button>

@@ -6401,6 +6401,7 @@ export default {
   "publishHome.postsFailed": "Não foi possível carregar suas publicações, então as contagens abaixo podem estar desatualizadas.",
   "credits.hardPaywall.title": "Assine para começar a criar",
   "credits.hardPaywall.bodyFree": "Escolha um plano pago para receber os créditos incluídos e começar a criar.",
+  "credits.hardPaywall.paidBody": "Escolha e pague um plano antes da primeira geração. Contas novas não recebem créditos grátis.",
   "credits.hardPaywall.firstRun.saved": "Seu primeiro prompt está salvo. Ele estará esperando em Criar assim que você escolher um plano.",
   "credits.hardPaywall.firstRun.savedPrice": "Seu primeiro prompt está salvo. Uma primeira geração com {model} começa em {credits} créditos, e cada plano abaixo mostra os créditos incluídos.",
   "credits.hardPaywall.body": "Escolha um plano pago para receber os créditos incluídos e começar a criar.",

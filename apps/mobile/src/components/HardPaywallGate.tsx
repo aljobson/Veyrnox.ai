@@ -10,6 +10,9 @@ import { renewalTerms, toDisplayPackages } from '../lib/billing';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
 import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
+import { firstRunPaywallNote } from '../lib/hardPaywallFirstRun';
+import { firstRunEnabled, signupKeptModel } from '../lib/signupDraft';
+import { fetchCatalogCached, type CatalogModel } from '../lib/media';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { observe } from '../lib/network';
 import { subscribeBalance, subscribeSpend } from '../lib/balanceEvents';
@@ -101,6 +104,19 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     const [cadenceChoice, setCadence] = useState<Cadence | null>(null);
     const [chosenId, setChosenId] = useState<string | null>(null);
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
+    const accountId = getCacheUser();
+    const keptModelId = firstRunEnabled() && accountId ? signupKeptModel(accountId) : null;
+    const [models, setModels] = useState<CatalogModel[] | null>(null);
+    useEffect(() => {
+        if (!keptModelId) return;
+        let live = true;
+        // Only a catalog the network has just confirmed may quote a price; a saved copy never does.
+        fetchCatalogCached().then(result => {
+            if (live) setModels(result.meta.fromCache || result.meta.stale ? null : result.value);
+        }).catch(() => { if (live) setModels(null); });
+        return () => { live = false; };
+    }, [keptModelId]);
+    const note = firstRunPaywallNote({ enabled: firstRunEnabled(), keptModelId, models });
     useEffect(() => { void billing.refreshSales(); }, [billing.refreshSales]);
     const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const rawPlans = useMemo(() => toDisplayPackages(packages).filter(plan => plan.generationPlan !== null && plan.interval !== null), [packages]);
@@ -127,6 +143,11 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
         <View style={s.vey}><VeyCharacter width={120} interactive mood="wave" /></View>
         <Text variant="title1" accessibilityRole="header">{t('credits.hardPaywall.title')}</Text>
         <Text tone="secondary">{t('credits.hardPaywall.paidBody')}</Text>
+        {!unknown && note.kind !== 'none' ? <Text tone="secondary" testID="hard-paywall-first-run-note">
+            {note.kind === 'savedPrice'
+                ? t('credits.hardPaywall.firstRun.savedPrice', { model: note.model, credits: note.credits })
+                : t('credits.hardPaywall.firstRun.saved')}
+        </Text> : null}
         {checking ? <View style={s.row}><ActivityIndicator /><Text tone="secondary">{t('credits.hardPaywall.checking')}</Text></View> : null}
         {unknown ? <>
             <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>

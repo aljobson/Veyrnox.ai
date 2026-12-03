@@ -59,7 +59,7 @@ test('the dismissible paywall prompt steps aside while the gate is on', () => {
 
 test('the app template wraps the page in the gate without a free-reward host', () => {
   const template = readFileSync(new URL('../app/veyrnox/app/template.js', import.meta.url), 'utf8');
-  assert.match(template, /<HardPaywallGate enabled=\{hardPaywallEnabled\(\)\}>\{children\}<FeatureTour \/><\/HardPaywallGate>/);
+  assert.match(template, /<HardPaywallGate enabled=\{hardPaywallEnabled\(\)\} firstRun=\{appRuntimeFlag\('firstRun'\)\}>\{children\}<FeatureTour \/><\/HardPaywallGate>/);
   assert.doesNotMatch(template, /CheckInHost/);
 });
 

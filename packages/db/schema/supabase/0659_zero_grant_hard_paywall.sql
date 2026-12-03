@@ -1,4 +1,4 @@
--- 0654: zero-grant hard paywall.
+-- 0659: zero-grant hard paywall.
 --
 -- New accounts are provisioned with a zero balance. Subscriptions and trials
 -- grant only the credits included in the paid product; they do not add starter
@@ -113,14 +113,37 @@ BEGIN
     EXECUTE 'REVOKE ALL ON FUNCTION public.handle_auth_user_confirmed() FROM PUBLIC, anon, authenticated';
 END $$;
 
-UPDATE public.model_catalog SET free_allowance_per_day = 0
-WHERE free_allowance_per_day IS DISTINCT FROM 0;
+-- Update one catalog row at a time so the migration is replay-safe across
+-- production and fresh databases while retaining the catalog row-count guard.
+-- Both values move together to satisfy model_catalog_free_allowance_check.
+DO $$
+DECLARE
+    affected BIGINT;
+    target RECORD;
+BEGIN
+    FOR target IN SELECT id FROM public.model_catalog ORDER BY id LOOP
+        UPDATE public.model_catalog
+           SET free_allowance_per_day = 0,
+               free_allowance_daily_budget = 0,
+               updated_at = statement_timestamp()
+         WHERE id = target.id;
+        GET DIAGNOSTICS affected = ROW_COUNT;
+        IF affected <> 1 THEN
+            RAISE EXCEPTION 'Expected one model catalog row for %, updated %', target.id, affected;
+        END IF;
+    END LOOP;
+END $$;
 
 ALTER TABLE public.model_catalog
     DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check;
 ALTER TABLE public.model_catalog
     ADD CONSTRAINT model_catalog_zero_free_allowance_check
     CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0);
+ALTER TABLE public.model_catalog
+    DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check;
+ALTER TABLE public.model_catalog
+    ADD CONSTRAINT model_catalog_zero_free_budget_check
+    CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0);
 
 CREATE OR REPLACE FUNCTION public.daily_checkin(p_auth_id UUID)
 RETURNS JSONB

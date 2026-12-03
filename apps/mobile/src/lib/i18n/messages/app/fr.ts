@@ -6403,6 +6403,7 @@ export default {
   "publishHome.postsFailed": "Impossible de charger vos publications ; les totaux ci-dessous peuvent être obsolètes.",
   "credits.hardPaywall.title": "Abonnez-vous pour commencer à créer",
   "credits.hardPaywall.bodyFree": "Choisissez un abonnement payant pour recevoir les crédits inclus et commencer à créer.",
+  "credits.hardPaywall.paidBody": "Choisissez et payez un forfait avant votre première génération. Aucun crédit gratuit n’est ajouté aux nouveaux comptes.",
   "credits.hardPaywall.firstRun.saved": "Votre premier prompt est enregistré. Il vous attendra dans Créer dès que vous aurez choisi un forfait.",
   "credits.hardPaywall.firstRun.savedPrice": "Votre premier prompt est enregistré. Une première génération avec {model} commence à {credits} crédits, et chaque forfait ci-dessous indique les crédits inclus.",
   "credits.hardPaywall.body": "Choisissez un abonnement payant pour recevoir les crédits inclus et commencer à créer.",
