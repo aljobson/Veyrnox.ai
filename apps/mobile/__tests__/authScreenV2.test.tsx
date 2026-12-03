@@ -260,21 +260,15 @@ test('cooldown announces its start and zero, not every second', async () => {
     announce.mockRestore();
 });
 
-const offerTitle = () => {
-    const { plural } = require('../src/lib/i18n');
-    const { SIGNUP_FREE_CREDITS } = require('../src/lib/signupOffer');
-    return plural('signIn.offer.title', SIGNUP_FREE_CREDITS);
-};
 const texts = () => root.container.queryAll((n) => n.type === 'Text' || n.type === 'RCTText').map((n) => n.props.children).flat(Infinity);
-test('the sign-in screen opens with the free-credit offer', async () => {
+test('the sign-in screen does not promise free credits', async () => {
     await act(async () => root.render(<SignIn />));
-    expect(offerTitle()).toBe('50 free credits to start');
-    expect(texts()).toContain(offerTitle());
+    expect(texts().join(' ')).not.toMatch(/free credits/i);
 });
-test('the email screen shows the offer for new accounts only', async () => {
+test('the email screen never promises free credits', async () => {
     await act(async () => root.render(<EmailAuth />));
-    expect(texts()).not.toContain(offerTitle());
+    expect(texts().join(' ')).not.toMatch(/free credits/i);
     const modes = () => root.container.queryAll((n) => Array.isArray(n.props.options))[0];
     await act(async () => modes().props.onChange('signUp'));
-    expect(texts()).toContain(offerTitle());
+    expect(texts().join(' ')).not.toMatch(/free credits/i);
 });

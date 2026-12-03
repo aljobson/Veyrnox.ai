@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TOOL_TASKS, isTool, toolNeeds, toolGroups } from '../app/veyrnox/_lib/tools.js';
+import { DEFAULT_CREATE_EXCLUDED_IDS, TOOL_DIRECTORY_EXCLUDED_IDS, TOOL_TASKS, isTool, toolNeeds, toolGroups } from '../app/veyrnox/_lib/tools.js';
 
 const m = (id, media) => ({ id, capabilities: { media } });
 const MODELS = [
@@ -26,9 +26,19 @@ test('needs lists only the required uploads, in words', () => {
 test('tools group by task, empty tasks are dropped, and an unlisted tool is never hidden', () => {
     const groups = toolGroups(MODELS);
     assert.deepEqual(groups.map((g) => [g.key, g.tools.map((t) => t.id).join(',')]), [
-        ['upscale', 'topaz-upscale'], ['animate', 'kling-3.0-i2v'], ['avatar', 'kling-avatar-v2'], ['other', 'brand-new-tool'],
+        ['upscale', 'topaz-upscale'], ['other', 'brand-new-tool'],
     ]);
     assert.deepEqual(toolGroups([]), []);
+});
+
+test('Make Video and Audio Performance models never fall through into More tools', () => {
+    assert.deepEqual(TOOL_DIRECTORY_EXCLUDED_IDS, [
+        'kling-3.0-i2v', 'kling-3.0-standard-i2v', 'kling-3.0-i2v-kie', 'kling-avatar-v2', 'latentsync',
+    ]);
+    assert.deepEqual(toolGroups(MODELS).flatMap((group) => group.tools).map((tool) => tool.id), ['topaz-upscale', 'brand-new-tool']);
+    assert.equal(DEFAULT_CREATE_EXCLUDED_IDS.has('kling-3.0-i2v'), false, 'photo-to-video remains in Make Video');
+    assert.equal(DEFAULT_CREATE_EXCLUDED_IDS.has('kling-avatar-v2'), true);
+    assert.equal(DEFAULT_CREATE_EXCLUDED_IDS.has('latentsync'), true);
 });
 
 test('no model id is listed under two tasks', () => {

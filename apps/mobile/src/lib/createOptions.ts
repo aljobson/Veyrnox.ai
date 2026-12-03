@@ -2,6 +2,7 @@ import { sanitizeCinema, type Cinema } from './cinemaCamera';
 import { GENERATION_PROMPT_MAX } from './promptLimits';
 import { sanitizePicks, type Picks } from './oddlingsBuilder';
 import { estimateCredits, kindOf, textInput, type CatalogModel, type Kind } from './media';
+import { DEFAULT_CREATE_EXCLUDED_IDS } from './toolDirectory';
 
 // ADR-0153: the web Create page's option set, as pure helpers. The catalog (`capabilities.inputs`) says which
 // options a model takes; the server checks each value again against the same record, so this is a form, not a guard.
@@ -20,7 +21,8 @@ export const GOALS: readonly { readonly goal: Goal; readonly label: string }[] =
 export function modelsForGoal(models: readonly CatalogModel[], goal: Goal): CatalogModel[] {
     return models.filter((m) => {
         const kind = kindOf(m.modality);
-        return goal === 'all' ? kind === 'image' || kind === 'video' : kind === goal;
+        const matches = goal === 'all' ? kind === 'image' || kind === 'video' : kind === goal;
+        return matches && !DEFAULT_CREATE_EXCLUDED_IDS.has(m.id);
     });
 }
 
@@ -60,7 +62,9 @@ export function modelChoices(models: readonly CatalogModel[], current: CatalogMo
     const family = kind === 'audio' ? audioFamily(current) : null;
     const from = (m: CatalogModel) => estimateCredits(m, m.durations[0] ?? null);
     const sameJob = (m: CatalogModel) => (needsUpload(current) ? needsUpload(m) : hasInput || !needsUpload(m)) && (family === null || audioFamily(m) === family);
-    return models.filter((m) => m.id === current.id || (!m.gated && kindOf(m.modality) === kind && sameJob(m)))
+    const utilityFlow = DEFAULT_CREATE_EXCLUDED_IDS.has(current.id);
+    return models.filter((m) => m.id === current.id || (!m.gated && kindOf(m.modality) === kind && sameJob(m)
+        && (utilityFlow || !DEFAULT_CREATE_EXCLUDED_IDS.has(m.id))))
         .sort((a, b) => from(a) - from(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 

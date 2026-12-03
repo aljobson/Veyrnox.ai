@@ -1,5 +1,4 @@
 import { canReuse } from '../src/lib/libraryView';
-import { lipSyncSourceHref } from '../src/lib/creativeReuse';
 import type { ComponentProps } from 'react';
 import { act } from 'react';
 import * as RN from 'react-native';
@@ -56,13 +55,11 @@ test('a polling promotion with unknown retention hides the absent file notice', 
 });
 
 const kinds = new Map([['m', 'audio' as const]]);
-const lipSync = jest.fn();
 const seek = jest.fn();
 async function renderAudio(props: Partial<ComponentProps<typeof LibraryItem>> = {}, over: Partial<Job> = {}) {
     const item = { ...job, ...over };
     await act(async () => root.render(<LibraryItem job={item} retentionKnown now={NOW} name="Recording" kind="audio" grid={false} starred={false}
-        canSchedule={false} canReuse={canReuse(item, kinds, NOW)} onOpen={() => {}} onStar={() => {}} onSchedule={() => {}} onReuse={() => {}}
-        onLipSync={() => lipSync(lipSyncSourceHref(item.job_id))} {...props} />));
+        canSchedule={false} canReuse={canReuse(item, kinds, NOW)} onOpen={() => {}} onStar={() => {}} onSchedule={() => {}} onReuse={() => {}} {...props} />));
 }
 test.each([false, true])('loaded audio shows seeking while playing=%s', async playing => {
     await renderAudio({ audioSeek: { position: 30, duration: 90, onSeek: seek }, media: { audio: { playing, toggle() {} } } });
@@ -77,11 +74,9 @@ test('inactive rows, grid tiles and non-audio rows hide the rail', async () => {
         expect(root.container.queryAll(n => n.props.testID === 'library-audio-position')).toHaveLength(0);
     }
 });
-test('eligible audio has the direct lip-sync action and retains generic reuse', async () => {
+test('eligible audio keeps generic reuse without exposing the hidden Music Video finisher', async () => {
     await renderAudio();
-    const button = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('library.useForLipSyncLabel', { name: 'Recording' }))[0];
-    await act(async () => button.props.onClick({ nativeEvent: {} }));
-    expect(lipSync).toHaveBeenCalledWith({ pathname: '/features/[slug]', params: { slug: 'lip-sync', sourceJobId: 'a', sourceKind: 'audio' } });
+    expect(text(t('library.useForLipSync'))).toHaveLength(0);
     expect(text(t('library.reuse'))).toHaveLength(1);
 });
 test.each([{ held: true }, { state: 'failed' as const }, { has_asset: false }, { asset_expires_at: new Date(NOW - 1).toISOString() }])('ineligible audio hides lip sync: %p', async over => {

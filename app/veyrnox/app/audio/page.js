@@ -13,7 +13,6 @@ export const AUDIO_STUDIOS = [
   { id: 'music', href: '/app/music/create', modelIds: ['ace-step', 'ace-step-1.5'], liveOnly: true },
   { id: 'sounds', href: '/app/music/sounds', modelIds: ['suno-sounds'] },
   { id: 'speech', href: '/app/text-to-speech', modelIds: ['qwen3-tts'] },
-  { id: 'dub', href: '/app/lip-sync', modelIds: ['kling-avatar-v2', 'sync-lipsync-v3', 'latentsync', 'sync-lipsync-1.9-long'] },
 ];
 
 export default function AudioHubPage() {

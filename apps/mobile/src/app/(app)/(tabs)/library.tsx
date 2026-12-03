@@ -28,7 +28,7 @@ import { KIND_FILTERS, STATE_FILTERS, expiryOf, canReuse, canSchedule, filterJob
 import { fetchLibrarySync, pushFavourite, reconcileFavourites } from '../../../lib/librarySync';
 import { fetchAllCatalog, fetchCatalogCached, mediaApi, type CatalogModel, type Job, type JobPage } from '../../../lib/media';
 import { publishHref, askAboutHref } from '../../../lib/nextSteps';
-import { creativeReuseHref, lipSyncSourceHref } from '../../../lib/creativeReuse';
+import { creativeReuseHref } from '../../../lib/creativeReuse';
 import { ds, LIST_END_PADDING } from '../../../theme';
 import { t } from '../../../lib/i18n';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
@@ -396,7 +396,6 @@ export default function Library() {
                             now={now}
                             media={{ ...(video?.part === 'shot' ? {} : media[item.job_id]), moving: focused && active && visibleShapeIds.includes(item.job_id), audio: { playing: audio.playing === item.job_id, toggle: () => void audio.toggle(item.job_id) } }}
                             audioSeek={audio.loaded === item.job_id ? { position: audio.position, duration: audio.duration, onSeek: audio.seek } : undefined}
-                            onLipSync={() => router.push(lipSyncSourceHref(item.job_id))}
                             name={name}
                             kind={kind}
                             grid={view === 'grid'}

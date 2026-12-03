@@ -304,7 +304,7 @@ what was refunded", because stored shots stay charged.
 Known limits. Every shot of one video starts with the look, so Library labels of its shots look alike; Library and
 Your Wins list each shot as a creation. Deleting one shot does not remove the look from its sibling jobs.
 
-**Still the owner's, and it blocks switching on:** the privacy page wording for sending prompt text to OpenAI.
+**Launch condition completed 3 December 2026:** the privacy page now explains that the look and shot text, including lyric lines used in a shot, is sent to OpenAI's moderation API before a purchase. It also states the default abuse-monitoring retention and training policy. The production `musicVideo` switch can now be enabled.
 
 ## Amendment: web screens and grouping (2026-11-30)
 

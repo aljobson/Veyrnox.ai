@@ -113,7 +113,8 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     for (const seconds of [5, 8, 9, 15, 30]) {
       const q = ok(await quote(f, seconds)); const n = Math.ceil(seconds / 8);
       const shot = (await one("SELECT credits_5s FROM public.model_catalog WHERE id='veo-3.1-lite-kie'")).credits_5s;
-      const join = (await rpc('quote_server_render', [seconds, '720p'])).credits;
+      const join = (await rpc('quote_server_render', [seconds, '720p'])).credits
+        + (await one('SELECT private.music_video_lip_sync_price() credits')).credits;
       assert.deepEqual(q.lines, [...Array.from({ length: n }, (_, i) => ({ kind: 'shot', ordinal: i + 1, credits: shot })), { kind: 'join', credits: join }]);
       assert.equal(q.total_credits, shot * n + join); assert.equal(q.shots, n);
       assert.equal(q.affordable, q.balance >= q.total_credits);
@@ -152,10 +153,10 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     const source = ok(await rpc('music_video_song_source', [f.auth, f.version]));
     assert.deepEqual(source, { ok: true, r2_key: `music/${f.job}.mp3`, mime_type: 'audio/mpeg', size_bytes: 1000, lyrics: null });
   });
-  it('creates exactly shots+1 debits, pins payloads, replays once and refuses conflicting keys/quotes', async () => {
+  it('creates one visible finishing line backed by two private debits, pins payloads and replays once', async () => {
     const f = await fixture(); const q = ok(await quote(f)); const before = await counts(f); const key = randomUUID();
     const r = ok(await submit(f, q, key)); const after = await counts(f);
-    assert.deepEqual(after, { jobs: before.jobs + 3, ledger: before.ledger + 3, requests: 1, shots: 2, dispatch: 2, balance: before.balance - q.total_credits });
+    assert.deepEqual(after, { jobs: before.jobs + 4, ledger: before.ledger + 4, requests: 1, shots: 2, dispatch: 2, balance: before.balance - q.total_credits });
     assert.equal(r.balance_after, after.balance); assert.equal(r.total_credits, q.total_credits);
     const rows = (await c.query(`SELECT j.inputs,j.credits,d.payload,d.state FROM public.music_video_shots s
       JOIN public.jobs j ON j.id=s.job_id JOIN public.music_video_dispatch d ON d.job_id=j.id WHERE s.request_id=$1 ORDER BY s.ordinal`, [r.request_id])).rows;
@@ -167,7 +168,7 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     assert.deepEqual(await one('SELECT state,provider FROM public.jobs WHERE id=$1', [r.join_job_id]), { state: 'DEBITED', provider: null });
     const replay = ok(await submit(f, q, key)); assert.deepEqual(replay, { ...r, idempotent: true }); assert.deepEqual(await counts(f), after);
     await refused(f, ok(await quote(f)), 'IDEMPOTENCY_CONFLICT', key); await refused(f, q, 'QUOTE_USED');
-    assert.equal((await rpc('delete_user_job', [f.auth, r.join_job_id])).code, 'USED_BY_MUSIC_VIDEO');
+    assert.equal((await rpc('delete_user_job', [f.auth, r.join_job_id])).code, 'IN_PROGRESS');
     await store(r.shot_job_ids[0]); assert.equal((await rpc('delete_user_job', [f.auth, r.shot_job_ids[0]])).code, 'USED_BY_MUSIC_VIDEO');
     await reconcile();
   });
@@ -255,7 +256,8 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
   it('settled deletion scrubs all shot prompt copies and quotes otherwise stay immutable', async () => {
     const f = await fixture(); const q = ok(await quote(f)); const r = ok(await submit(f, q));
     await c.query("UPDATE public.music_video_dispatch SET state='REJECTED' WHERE job_id=$1", [r.shot_job_ids[1]]);
-    for (const job of [...r.shot_job_ids, r.join_job_id]) await store(job);
+    const assembly = (await one('SELECT join_job_id FROM public.music_video_requests WHERE id=$1', [r.request_id])).join_job_id;
+    for (const job of [...r.shot_job_ids, assembly, r.join_job_id]) await store(job);
     assert.equal((await one('SELECT status FROM public.music_video_requests WHERE id=$1', [r.request_id])).status, 'stored');
     assert.equal((await one('SELECT state FROM public.music_video_dispatch WHERE job_id=$1', [r.shot_job_ids[1]])).state, 'REJECTED');
     ok(await rpc('delete_user_job', [f.auth, r.shot_job_ids[0]]));
@@ -367,14 +369,17 @@ describe('music video admission (0634)', { skip: !local && 'MUSIC_VIDEO_TEST_DAT
     const results = await pair(db => submit(f, q, key, db), db => submit(f, q, key, db));
     results.forEach(ok); assert.equal(results[0].request_id, results[1].request_id);
     assert.deepEqual(results.map(r => r.idempotent).sort(), [false, true]);
-    assert.equal((await counts(f)).ledger, before.ledger + 3); await sweep(f); await c.query('COMMIT');
+    assert.equal((await counts(f)).ledger, before.ledger + 4); await sweep(f); await c.query('COMMIT');
   });
   it('the final two sibling completions race and still make the request terminal', async () => {
     const f = await fixture(); const r = ok(await submit(f, ok(await quote(f)))); await store(r.shot_job_ids[0]);
-    const last = [r.shot_job_ids[1], r.join_job_id];
+    const assembly = (await one('SELECT join_job_id FROM public.music_video_requests WHERE id=$1', [r.request_id])).join_job_id;
+    const last = [r.shot_job_ids[1], assembly];
     for (const job of last) ok(await rpc('job_submitted', [job, 'crun', job]));
     const complete = (job: string, db: any) => rpc('job_stored', [job, 'crun', `mv/${job}.mp4`, 'video/mp4', 100, 'a'.repeat(64)], db);
     (await pair(db => complete(last[0], db), db => complete(last[1], db), r.request_id)).forEach(ok);
+    assert.equal((await one('SELECT status FROM public.music_video_requests WHERE id=$1', [r.request_id])).status, 'debited');
+    await store(r.join_job_id);
     assert.equal((await one('SELECT status FROM public.music_video_requests WHERE id=$1', [r.request_id])).status, 'stored');
     assert.equal((await one("SELECT count(*)::int n FROM public.music_video_dispatch WHERE job_id=ANY($1::uuid[]) AND state='CLOSED'", [r.shot_job_ids])).n, 2);
     await reconcile();

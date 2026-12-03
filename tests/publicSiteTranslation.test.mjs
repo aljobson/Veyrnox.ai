@@ -149,7 +149,7 @@ test('Cinema, OAuth, auth and template families and policy quantities survive al
   const policySamples = {
     'oauth.limit': [],
     'oauth.video': [],
-    'authGate.newUsersGet10FreeCredits': ['50'],
+    'authGate.paidPlanRequired': [],
     'cinema.passPanel.aCinemaPassUnlocksEveryPublished': ['1,500'],
     'cinema.creatorAnalytics.completionMeansAtLeast90Of': ['90%'],
     'cinema.winners.votesCountFor40Completion25': ['40%', '25%', '15%', '10%', '10%'],
@@ -207,7 +207,7 @@ test('offline SSR: authenticated public controls and Arabic sign-in dialog use c
   const ar = fixture('ar', '/', { states: { [authFile]: [true] } });
   const modal = ar.render(React.createElement(ar.load(authFile).default));
   assert.ok(modal.includes('dir="rtl"'));
-  assert.ok(modal.includes(CATALOGS.ar['authGate.newUsersGet10FreeCredits']));
+  assert.ok(modal.includes(CATALOGS.ar['authGate.paidPlanRequired']));
   assert.doesNotMatch(modal, /Create your account|New users get|Continue with|Show password/);
   const scenarios = [
     ['CinemaComments.js', 'CinemaComments', [ { comments: [], own_comments: [] }, '', '', false, false, '', '' ], { contentId: 'test' }],
@@ -308,7 +308,7 @@ test('new credit, library and preset copy uses the established catalog terminolo
   };
   for (const [locale, [credit, library, preset]] of Object.entries(terms)) {
     const m = CATALOGS[locale];
-    for (const key of ['oauth.limit', 'cinema.title.balance', 'authGate.newUsersGet10FreeCredits', 'search.page.pricing']) assert.match(m[key], credit, `${locale} ${key}`);
+    for (const key of ['oauth.limit', 'cinema.title.balance', 'search.page.pricing']) assert.match(m[key], credit, `${locale} ${key}`);
     for (const key of ['label.Library', 'cinema.videoUpload.fromLibrary', 'public.library.label']) assert.match(m[key], library, `${locale} ${key}`);
     assert.match(m['label.Preset gallery'], preset, locale);
   }

@@ -12,8 +12,7 @@ export function visibleHubStudios(studios, models, live, { enabled, music }) {
   return enabled && !music ? shown.filter((studio) => studio.id !== 'music' && studio.id !== 'sounds') : shown;
 }
 
-// The voice options in the Music creation switch. Same model lists as the Audio hub's speech and dub cards.
+// The voice options in the Music creation switch. Music Video owns lip sync privately.
 export const VOICE_TYPES = [
   { key: 'speech', href: '/app/text-to-speech', modelIds: ['qwen3-tts'], liveOnly: true },
-  { key: 'dub', href: '/app/lip-sync', modelIds: ['kling-avatar-v2', 'sync-lipsync-v3', 'latentsync', 'sync-lipsync-1.9-long'], liveOnly: true },
 ];

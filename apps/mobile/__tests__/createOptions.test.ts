@@ -24,6 +24,14 @@ describe('goals and tiers', () => {
         expect(modelsForGoal(list, 'audio').map((m) => m.id)).toEqual(['d']);
         expect(modelsForGoal(list, 'all').map((m) => m.id)).toEqual(['a', 'b', 'c']);
     });
+    test('default Create keeps photo animation but excludes utility and performance workflows', () => {
+        const photo = model({ id: 'kling-3.0-i2v', modality: 'image-to-video', capabilities: { inputs: { prompt: {} }, media: { image: { required: true } } } });
+        const upscale = model({ id: 'topaz-upscale', modality: 'image-to-image', capabilities: { inputs: {}, media: { image: { required: true } } } });
+        const lip = model({ id: 'latentsync', modality: 'video-to-video', capabilities: { inputs: {}, media: { video: { required: true }, audio: { required: true } } } });
+        expect(modelsForGoal([photo, upscale, lip], 'all').map((m) => m.id)).toEqual(['kling-3.0-i2v']);
+        expect(modelChoices([model({ id: 'prompt' }), upscale], model({ id: 'prompt' }), true).map((m) => m.id)).toEqual(['prompt']);
+        expect(modelChoices([upscale, model({ id: 'other-tool', modality: 'image-to-image', capabilities: { inputs: {}, media: { image: { required: true } } } })], upscale).map((m) => m.id)).toContain('topaz-upscale');
+    });
     test('tiers are thirds of the distinct prices, equal prices share a tier', () => {
         const six = [1, 1, 2, 3, 4, 5].map((c, i) => model({ id: `x${i}`, credits: c }));
         const tiers = tierById(six);
