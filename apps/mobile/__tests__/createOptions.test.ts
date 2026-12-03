@@ -1,4 +1,4 @@
-import { hasAnyOption, resolveAudio, resolveResolution, audioLengthInvalid, voiceIsMissing, SAVED_DRAFT_VERSION, batchCost, draftIsEmpty, filterByTier, freeLeftFor, imageCount, inputsForIndex, modelsForGoal, optionsFor, pickerModels, starterModel, parseDraft, seedIsInvalid, settingsInputs, takesImageCount, tierById } from '../src/lib/createOptions';
+import { audioFamily, GOALS, hasAnyOption, resolveTier, resolveAudio, resolveResolution, audioLengthInvalid, voiceIsMissing, SAVED_DRAFT_VERSION, batchCost, draftIsEmpty, filterByTier, freeLeftFor, imageCount, inputsForIndex, modelsForGoal, optionsFor, pickerModels, modelChoices, starterModel, parseDraft, seedIsInvalid, settingsInputs, takesImageCount, tierById } from '../src/lib/createOptions';
 import { DEFAULT_CINEMA } from '../src/lib/cinemaCamera';
 import { loadDraft, saveDraft, clearDraft } from '../src/lib/createDraftStore';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
@@ -18,10 +18,19 @@ const rich = model({
 
 describe('goals and tiers', () => {
     const list = [model({ id: 'a', credits: 1 }), model({ id: 'b', credits: 2, modality: 'text-to-video' }), model({ id: 'c', credits: 3 }), model({ id: 'd', credits: 9, modality: 'text-to-speech' })];
-    test('goal filters by kind and All keeps everything', () => {
+    test('Create exposes image and video goals while dedicated audio filtering still works', () => {
+        expect(GOALS.map(({ goal }) => goal)).toEqual(['image', 'video']);
         expect(modelsForGoal(list, 'image').map((m) => m.id)).toEqual(['a', 'c']);
         expect(modelsForGoal(list, 'audio').map((m) => m.id)).toEqual(['d']);
-        expect(modelsForGoal(list, 'all')).toHaveLength(4);
+        expect(modelsForGoal(list, 'all').map((m) => m.id)).toEqual(['a', 'b', 'c']);
+    });
+    test('default Create keeps photo animation but excludes utility and performance workflows', () => {
+        const photo = model({ id: 'kling-3.0-i2v', modality: 'image-to-video', capabilities: { inputs: { prompt: {} }, media: { image: { required: true } } } });
+        const upscale = model({ id: 'topaz-upscale', modality: 'image-to-image', capabilities: { inputs: {}, media: { image: { required: true } } } });
+        const lip = model({ id: 'latentsync', modality: 'video-to-video', capabilities: { inputs: {}, media: { video: { required: true }, audio: { required: true } } } });
+        expect(modelsForGoal([photo, upscale, lip], 'all').map((m) => m.id)).toEqual(['kling-3.0-i2v']);
+        expect(modelChoices([model({ id: 'prompt' }), upscale], model({ id: 'prompt' }), true).map((m) => m.id)).toEqual(['prompt']);
+        expect(modelChoices([upscale, model({ id: 'other-tool', modality: 'image-to-image', capabilities: { inputs: {}, media: { image: { required: true } } } })], upscale).map((m) => m.id)).toContain('topaz-upscale');
     });
     test('tiers are thirds of the distinct prices, equal prices share a tier', () => {
         const six = [1, 1, 2, 3, 4, 5].map((c, i) => model({ id: `x${i}`, credits: c }));
@@ -36,8 +45,8 @@ describe('goals and tiers', () => {
 
 describe('model options from the catalog', () => {
     test('reads seed, negative prompt limit and aspect ratios', () => {
-        expect(optionsFor(rich)).toEqual({ seed: true, negativeMax: 500, aspects: ['16:9', '1:1'], voice: false, audioLength: null, resolutions: [], audioChoice: false });
-        expect(optionsFor(model())).toEqual({ seed: false, negativeMax: null, aspects: [], voice: false, audioLength: null, resolutions: [], audioChoice: false });
+        expect(optionsFor(rich)).toEqual({ seed: true, negativeMax: 500, aspects: ['16:9', '1:1'], voice: false, audioLength: null, resolutions: [], audioChoice: false, tiers: [], tierBase: null });
+        expect(optionsFor(model())).toEqual({ seed: false, negativeMax: null, aspects: [], voice: false, audioLength: null, resolutions: [], audioChoice: false, tiers: [], tierBase: null });
     });
     test('negative prompt defaults to the 2000 character limit', () => {
         expect(optionsFor(model({ capabilities: { inputs: { negative_prompt: {} }, media: {} } })).negativeMax).toBe(2000);
@@ -229,5 +238,26 @@ describe('starter and picker models', () => {
         const list = [prompt('dear', 9), prompt('cheap', 2), upload('edit', 1), upload('edit-2', 4), prompt('clip', 1, 'text-to-video'), prompt('locked', 1, 'text-to-image', { gated: true })];
         expect(pickerModels(list, list[0]).map(m => m.id)).toEqual(['cheap', 'dear']);
         expect(pickerModels(list, list[2]).map(m => m.id)).toEqual(['edit', 'edit-2']);
+    });
+    test('the model row lists open models of the kind that start the same way, cheapest catalog price first', () => {
+        const list = [prompt('dear', 9), prompt('cheap', 2), upload('edit', 1), prompt('clip', 1, 'text-to-video'), prompt('locked', 1, 'text-to-image', { gated: true })];
+        // Make an image: edit tools that need a picture are not offered...
+        expect(modelChoices(list, list[0]).map(m => m.id)).toEqual(['cheap', 'dear']);
+        // ...until a file is attached.
+        expect(modelChoices(list, list[0], true).map(m => m.id)).toEqual(['edit', 'cheap', 'dear']);
+        expect(modelChoices(list, list[3]).map(m => m.id)).toEqual(['clip']);
+        // A locked current model is still listed.
+        expect(modelChoices(list, list[4]).map(m => m.id)).toEqual(['locked', 'cheap', 'dear']);
+        expect(modelChoices(list, list[2]).map(m => m.id)).toEqual(['edit']);
+    });
+    test('an audio picker lists only the same job: music, effects, speech, voice clone or stems', () => {
+        const a = (id: string, name: string, modality = 'text-to-audio') => ({ ...prompt(id, 3, modality), name });
+        const list = [a('suno', 'Suno'), a('lyria', 'Lyria'), a('eleven-tts', 'Eleven speech', 'text-to-speech'), a('voice-clone', 'Voice clone', 'audio'), a('demucs', 'Stem splitter', 'audio-to-audio'), a('mmaudio', 'Sound effects', 'audio')];
+        expect(modelChoices(list, list[0]).map(m => m.id)).toEqual(['lyria', 'suno']);
+        expect(audioFamily(list[2])).toBe('speech');
+        expect(audioFamily(list[3])).toBe('clone');
+        expect(audioFamily(list[4])).toBe('stems');
+        expect(audioFamily(list[5])).toBe('effects');
+        expect(modelChoices(list, list[2]).map(m => m.id)).toEqual(['eleven-tts']);
     });
 });

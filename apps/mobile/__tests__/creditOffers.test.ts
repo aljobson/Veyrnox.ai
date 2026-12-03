@@ -1,7 +1,8 @@
 import { bestPackId, packRates, packSavingPercent, subscriptionSavingPercent, typicalCosts, yearlySaving } from '../src/lib/creditOffers';
 import { toDisplayPackages } from '../src/lib/billing';
 import type { CatalogModel } from '../src/lib/media';
-const packs = toDisplayPackages([100, 300, 1000].map((credits, i) => ({ identifier: String(credits), product: { identifier: `ai.veyrnox.credits.${credits}`, title: 'Pack', priceString: 'store price', price: [10, 25, 70][i], currencyCode: 'GBP' } })));
+const packs = toDisplayPackages([100, 300, 1000].map((credits, i) => ({ identifier: String(credits), product: { identifier: `ai.veyrnox.credits.${credits}`, title: 'Pack', priceString: 'store price', price: [10, 25, 70][i], currencyCode: 'GBP' } })),
+    [100, 300, 1000].map(credits => ({ store_product_id: `ai.veyrnox.credits.${credits}`, credits })));
 test('best value is strict, requires multiple packs, and savings are floored', () => {
     expect(bestPackId(packs)).toBe('1000'); expect(bestPackId(packs.slice(0, 1))).toBeNull();
     expect(bestPackId([packs[0], { ...packs[1], price: 30 }])).toBeNull();

@@ -14,7 +14,7 @@ const one = async(sql,args=[]) => (await q(sql,args)).rows[0];
 const tag=randomUUID().slice(0,8), models={}, auth=randomUUID();
 let user, cases=0;
 const pause = value => q('UPDATE public.fal_admission_control SET paused=$1',[value]);
-const paid = (model,key=randomUUID(),client=pool) => client.query('SELECT public.ledger_debit($1,$2,2,$3,$4,$5) r',
+const paid = (model,key=randomUUID(),client=pool) => client.query('SELECT public.ledger_debit($1,$2,10,$3,$4,$5) r',
     [user,key,'debit:generation',model,{prompt:'test'}]).then(r=>r.rows[0].r);
 const free = (model,key=randomUUID()) => one('SELECT public.submit_free_job($1,$2,$3,$4) r',[user,key,model,{prompt:'test'}]).then(r=>r.r);
 const tally = () => one(`SELECT (SELECT balance FROM public.credit_balances WHERE user_id=$1) balance,
@@ -29,13 +29,20 @@ try {
     await q(migration);
     await q(reservedMigration);
     assert.equal((await one('SELECT paused FROM public.fal_admission_control')).paused,false);
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n),2);
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[auth,`${auth}@example.invalid`]);
     user=(await one('SELECT id FROM public.users WHERE auth_id=$1',[auth])).id;
+    assert.equal((await one("SELECT public.ledger_grant($1,500,'grant:test-fal-pause') r",[user])).r.ok,true);
+    await q("INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason) VALUES($1,1,1,'grant:signup')",[user]);
+    await q('UPDATE public.credit_balances SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1',[user]);
     for (const provider of ['fal','veyrnox','kie']) {
         models[provider]=`pause-${provider}-${tag}`;
         await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,
             provider_cost_per_unit,cost_unit,gated_flag,active,free_allowance_per_day,free_allowance_daily_budget)
-            VALUES($1,'Pause fixture',$2,$3,'text-to-image',2,0.03,'per_generation',false,true,3,10)`,
+            VALUES($1,'Pause fixture',$2,$3,'text-to-image',10,0.03,'per_generation',false,true,3,10)`,
             [models[provider],provider,provider==='fal'?'fal-ai/flux-2-pro':'fixture:v1']);
     }
     await check('inactive control preserves admission; migration replay preserves operator pause',async()=>{
@@ -127,5 +134,11 @@ try {
     await q('DELETE FROM public.fal_capacity_reservations WHERE job_id IN (SELECT id FROM public.jobs WHERE user_id=$1)',[user]);
     await q('DELETE FROM public.fal_dispatch WHERE job_id IN (SELECT id FROM public.jobs WHERE user_id=$1)',[user]);
     await q("UPDATE public.fal_capacity_policy SET enabled=false,provider_account=NULL,model_id='flux-2-pro',outstanding_limit=2,daily_limit=10,daily_budget_microusd=300000");
-    await pause(false);await q('DELETE FROM auth.users WHERE id=$1',[auth]);await pool.end();
+    await pause(false);await q('DELETE FROM auth.users WHERE id=$1',[auth]);
+    await q('UPDATE public.model_catalog SET free_allowance_per_day=0,free_allowance_daily_budget=0 WHERE id=ANY($1::text[])',[Object.values(models)]);
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check');
+    await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_allowance_check CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0)`);
+    await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_budget_check CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0)`);
+    await pool.end();
 }

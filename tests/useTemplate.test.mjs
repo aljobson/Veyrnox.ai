@@ -1,4 +1,6 @@
+import { ornament, ornamentModel } from './helpers/imageTemplatePhoto.mjs';
 import test from 'node:test';
+import { fromFallback as imageFallbackCatalog } from '../app/veyrnox/_lib/useCatalog.js';
 import assert from 'node:assert/strict';
 import * as React from 'react';
 import { fixture } from './helpers/publicSiteRender.mjs';
@@ -17,7 +19,7 @@ const select = (tree, label) => nodes(tree).find(node => node.type === 'select' 
 const button = tree => nodes(tree).find(node => node.type === 'button');
 const options = node => nodes(node.props.children).filter(child => child.type === 'option').map(child => child.props.value);
 const launchButton = tree => nodes(tree).find(node => node.type === 'button' && String(node.props.className).includes('bg-vx-accent'));
-function harness({ models = [other, original], live = true, template = preset, prompt = template.prompt, prepare } = {}) {
+function harness({ models = [other, original], live = true, template = preset, prompt = template.prompt, prepare, templateClip = null } = {}) {
   const states = [];
   let index = 0;
   const pushed = [];
@@ -34,10 +36,11 @@ function harness({ models = [other, original], live = true, template = preset, p
     '../../../components/I18nProvider.jsx': { useI18n: () => ({ t: (key, values) => values ? `${key}:${JSON.stringify(values)}` : key }) },
     '../_lib/useCatalog': { useCatalog: () => ({ models, live, loading: !live }) },
     'next/navigation': { useRouter: () => ({ push: href => pushed.push(href) }) },
+    './TemplateSwapBoundary.js': { useResolvedSwap: () => null, TemplateSwapBoundary: ({ children }) => children, TemplateSwapSummary: ({ children }) => children, TemplateSwapLegacy: ({ children }) => children },
     ...(prepare ? { '../_lib/uploadConvert.mjs': { prepareUpload: prepare } } : {}),
   } });
-  const { UseTemplate } = f.load('app/veyrnox/_components/UseTemplate.js');
-  return { render: () => { index = 0; return UseTemplate({ preset: template, prompt }); }, pushed };
+  const { LegacyUseTemplate } = f.load('app/veyrnox/_components/UseTemplate.js');
+  return { render: () => { index = 0; return LegacyUseTemplate({ preset: template, prompt, templateClip }); }, pushed };
 }
 
 test('UseTemplate renders an enabled button and defaults for a non-runnable exact prompt', () => {
@@ -49,6 +52,19 @@ test('UseTemplate renders an enabled button and defaults for a non-runnable exac
   assert.equal(select(tree, 'presets.use.clipLength').props.value, 10);
   assert.deepEqual(options(select(tree, 'presets.use.clipLength')), [5, 10]);
   assert.match(JSON.stringify(button(tree)), /34/);
+});
+
+test('film handoff is hidden (ADR-0344), for ordinary video, image and clip mode alike', async () => {
+  const { IMAGE_TEMPLATES } = await import('../app/veyrnox/_lib/imageTemplates.js');
+  const image = IMAGE_TEMPLATES[0];
+  const imageModel = { ...imageFallbackCatalog().find(model => model.id === image.model), modality: 'text-to-image' };
+  const hasFilm = tree => nodes(tree).some(node => node.type === 'button' && node.props.children === 'presets.use.build');
+  assert.equal(hasFilm(harness().render()), false);
+  assert.equal(hasFilm(harness({ template: image, models: [imageModel] }).render()), false);
+  const clipTree = harness({ templateClip: { id: preset.id, model: original.id, credits: 17 } }).render();
+  assert.equal(hasFilm(clipTree), false);
+  assert.equal(launchButton(clipTree), undefined);
+  assert.ok(JSON.stringify(clipTree).includes('app.create.referenceLikenessNotice'));
 });
 
 test('changing model updates ratio, seconds and live catalog cost; switching back restores template defaults', () => {
@@ -180,4 +196,114 @@ test('catalog normalization retains full modality and fallback does not guess it
   assert.deepEqual(models.map(model => model.kind), ['video', 'video']);
   assert.equal(models[1].gated, true);
   assert.ok(fromFallback().every(model => Object.hasOwn(model, 'modality')));
+});
+
+
+// Real registry rows exercise the same hooks, pricing and handoff as video recipes.
+test('image registry flows through UseTemplate model selection, catalog prices and duration-free handoff', async () => {
+  const { IMAGE_TEMPLATES } = await import('../app/veyrnox/_lib/imageTemplates.js');
+  const { presetCredits, presetHref } = await import('../app/veyrnox/_lib/tokens.js');
+  const models = imageFallbackCatalog().filter(model => ['nano-banana-kie', 'nano-banana-pro-grsai', 'seedream-4'].includes(model.id)).map((model, i) => ({ ...model, modality: 'text-to-image', credits: 71 + i }));
+  const oldWindow = globalThis.window;
+  try {
+    const storage = new Map();
+    globalThis.window = { sessionStorage: { setItem: (key, value) => storage.set(key, value) } };
+    for (const template of IMAGE_TEMPLATES.filter(p => !p.photo)) {
+      const h = harness({ template, models: [...models, original] });
+      const picker = select(h.render(), 'label.Model picker');
+      assert.equal(picker.props.value, template.model);
+      assert.ok(options(picker).every(id => models.some(model => model.id === id)));
+      assert.equal(select(h.render(), 'presets.use.clipLength'), undefined);
+      const chosen = models.find(model => model.id !== template.model);
+      picker.props.onChange({ target: { value: chosen.id } });
+      const tree = h.render();
+      assert.ok(JSON.stringify(tree).includes(String(chosen.credits)));
+      assert.equal(presetCredits(template, models), models.find(model => model.id === template.model).credits);
+      assert.equal(new URL(presetHref(template, 10), 'https://test').searchParams.has('duration'), false);
+      button(tree).props.onClick();
+      const draft = JSON.parse(storage.get(LANDING_DRAFT_KEY));
+      assert.equal(draft.model, chosen.id);
+      assert.equal(draft.prompt, template.prompt);
+      assert.equal(draft.aspect, template.aspect);
+      assert.equal('durationSeconds' in draft, false);
+      const params = new URL(h.pushed[0], 'https://test').searchParams;
+      assert.equal(params.has('duration'), false);
+      const arrival = templateArrival(template, models, params, draft);
+      assert.equal(arrival.modelId, chosen.id);
+      assert.equal('durationSeconds' in arrival.draft, false);
+    }
+  } finally { globalThis.window = oldWindow; }
+});
+
+
+test('ornament requires a photo, uses catalog price, and hands its exact prompt and photo to Create', async () => {
+  const savedWindow = globalThis.window;
+  const photo = new File(['photo'], 'portrait.png', { type: 'image/png' });
+  const storage = new Map();
+  globalThis.window = { sessionStorage: { setItem: (key, value) => storage.set(key, value) } };
+  try {
+    const h = harness({ template: ornament, models: [ornamentModel], prepare: async file => file });
+    let tree = h.render();
+    assert.equal(launchButton(tree).props.disabled, true);
+    assert.match(JSON.stringify(tree), /presets.use.photoRequired/);
+    launchButton(tree).props.onClick();
+    assert.deepEqual(h.pushed, []);
+    const picker = nodes(tree).find(n => n.type === 'input' && n.props.type === 'file');
+    await picker.props.onChange({ target: { files: [photo], value: '' } });
+    tree = h.render();
+    assert.equal(launchButton(tree).props.disabled, false);
+    assert.match(JSON.stringify(launchButton(tree)), /37/);
+    assert.equal(select(tree, 'presets.use.clipLength'), undefined);
+    launchButton(tree).props.onClick();
+    const params = new URL(h.pushed[0], 'https://test').searchParams;
+    assert.equal(params.get('model'), ornamentModel.id);
+    assert.equal(params.get('preset'), ornament.id);
+    assert.equal(params.has('duration'), false);
+    assert.equal(params.has('template_id'), false);
+    assert.equal(takeTemplateMediaHandoff(window, ornament.id, ornamentModel.id).image, photo);
+    const draft = JSON.parse(storage.get(LANDING_DRAFT_KEY));
+    assert.equal(draft.prompt, ornament.prompt);
+    assert.equal('durationSeconds' in draft, false);
+  } finally { globalThis.window = savedWindow; }
+});
+
+test('ornament never offers an absent, fallback-only, or photo-incompatible model', () => {
+  for (const config of [
+    { models: imageFallbackCatalog() },
+    { models: [ornamentModel], live: false },
+    { models: [{ ...ornamentModel, media: {} }] },
+    { models: [{ ...ornamentModel, gated: true }] },
+  ]) {
+    const tree = harness({ template: ornament, ...config }).render();
+    assert.equal(launchButton(tree).props.disabled, true);
+    assert.equal(select(tree, 'label.Model picker'), undefined);
+    assert.match(JSON.stringify(tree), /presets.fidelity.blocked/);
+  }
+});
+
+test('an image template that needs no photo offers an optional reference image and runs it on the edit model', async () => {
+  const { IMAGE_TEMPLATES } = await import('../app/veyrnox/_lib/imageTemplates.js');
+  const template = IMAGE_TEMPLATES.find(p => !p.photo);
+  const base = { ...imageFallbackCatalog().find(model => model.id === template.model), modality: 'text-to-image', credits: 3 };
+  const savedWindow = globalThis.window;
+  try {
+    const storage = new Map();
+    globalThis.window = { sessionStorage: { setItem: (key, value) => storage.set(key, value) } };
+    const h = harness({ template, models: [base, ornamentModel] });
+    const tree = h.render();
+    assert.match(JSON.stringify(tree), /label\.Optional reference/);
+    assert.doesNotMatch(JSON.stringify(tree), /presets\.use\.photoRequired/);
+    assert.match(JSON.stringify(tree), /"3 cr"|3 cr/);
+    const picker = nodes(tree).find(node => node.type === 'input' && node.props.type === 'file');
+    assert.ok(picker, 'a file input is offered');
+    const photo = Object.assign(new Blob(['photo'], { type: 'image/png' }), { name: 'ref.png' });
+    await picker.props.onChange({ target: { files: [photo], value: 'ref.png' } });
+    const withPhoto = h.render();
+    assert.match(JSON.stringify(withPhoto), new RegExp(`${ornamentModel.credits} cr`));
+    launchButton(withPhoto).props.onClick();
+    assert.equal(takeTemplateMediaHandoff(globalThis.window, template.id, ornamentModel.id).image.name, 'ref.png');
+    // Without the edit model in the catalog there is no reference picker.
+    const none = harness({ template, models: [base] });
+    assert.equal(nodes(none.render()).find(node => node.type === 'input' && node.props.type === 'file'), undefined);
+  } finally { globalThis.window = savedWindow; }
 });

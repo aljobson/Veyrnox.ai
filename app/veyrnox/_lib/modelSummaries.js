@@ -1,9 +1,11 @@
 import { MODELS } from './tokens.js';
 
 const SUMMARY = {
+  'qwen3-tts': 'A script, read aloud in the voice you pick.',
   'wan-2.5-kie': 'Balanced text-to-video for flexible cinematic shots.',
   'kling-2.6-pro-kie': 'Polished motion and controlled cinematic scenes.',
   'kling-3.0-i2v': 'Animate a source image with strong motion control.',
+  'kling-3.0-standard-i2v': 'Animate a source image faster, at a lower resolution than Kling 3.0 Pro.',
   'seedance-2.0-fast': 'Fast multi-shot concepts with image guidance.',
   'kling-avatar-v2': 'Talking avatar from a portrait and supplied audio.',
   latentsync: 'Synchronise a source video to supplied audio.',
@@ -19,9 +21,12 @@ const SUMMARY = {
   'seedream-4': 'High-resolution image concepts and artwork.',
   'topaz-upscale': 'Upscale an existing image by 2×.',
   'bria-bg-remove': 'Remove the background from an existing image.',
+  'background-remove-fast': 'Quickly cut the subject out of an existing image.',
+  'upscale-2x-clean': 'Double the size of a small image with a clean, sharp result.',
   'bria-expand': 'Expand an image into a new aspect ratio.',
   'ace-step': 'Generate a full music track from a prompt.',
   'ace-step-1.5': 'Higher-quality music with deeper prompt reasoning.',
+  'suno-sounds': 'Create a focused sound effect from words.',
   'elevenlabs-sfx-v2': 'Create a focused sound effect from words.',
   'mmaudio-v2': 'Add matching sound to a short source video.',
   'elevenlabs-tts-turbo': 'Fast natural speech from a script.',
@@ -32,11 +37,14 @@ const SUMMARY = {
 
 const BADGES = {
   'kling-3.0-i2v': ['IMAGE REF', '5 / 10S'],
+  'kling-3.0-standard-i2v': ['IMAGE REF', '5 / 10S'],
   'kling-avatar-v2': ['IMAGE + AUDIO', '5S'],
   latentsync: ['VIDEO + AUDIO', 'LIP SYNC'],
   'nano-banana-pro-edit': ['IMAGE REF', 'EDIT'],
   'topaz-upscale': ['IMAGE REF', '2×'],
   'bria-bg-remove': ['IMAGE REF', 'CUTOUT'],
+  'background-remove-fast': ['IMAGE REF', 'CUTOUT'],
+  'upscale-2x-clean': ['IMAGE REF', '2×'],
   'bria-expand': ['IMAGE REF', 'OUTPAINT'],
   'mmaudio-v2': ['VIDEO REF', 'SOUND'],
   'elevenlabs-dialogue': ['SCRIPT', 'MULTI-VOICE'],
@@ -51,7 +59,7 @@ export const FEATURED_MODEL_IDS = [
   'nano-banana-pro-grsai',
   'flux-2-pro',
   'ace-step-1.5',
-  'elevenlabs-dialogue',
+  'suno-sounds',
   'bria-bg-remove',
 ];
 

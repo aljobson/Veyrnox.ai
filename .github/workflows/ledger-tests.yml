@@ -17,10 +17,18 @@ on:
       - "scripts/test-social-carousel.mjs"
       - "scripts/test-social-free-multi-account.mjs"
       - "scripts/test-publish-comp-grant.mjs"
+      - "scripts/test-music-plan-pass.mjs"
       - "scripts/test-cinema-creators.mjs"
       - "scripts/test-tenant-foundation.mjs"
       - "scripts/test-project-documents.mjs"
       - "scripts/test-film-studio-cloud.mjs"
+      - "scripts/test-music-beat-cloud.mjs"
+      - "scripts/test-music-beat-v5.mjs"
+      - "scripts/test-music-beat-v5-rest.mjs"
+      - "scripts/test-music-beat-ai.mjs"
+      - "scripts/test-music-beat-ai-concurrency.mjs"
+      - "scripts/test-music-mixdowns.mjs"
+      - "scripts/test-music-mixdown-concurrency.mjs"
       - "scripts/test-project-document-timeline.mjs"
       - "scripts/test-project-document-multitrack.mjs"
       - "scripts/test-project-document-oddlings.mjs"
@@ -54,6 +62,10 @@ on:
       - "scripts/test-default-privileges.mjs"
       - "scripts/test-disposable-email-block.mjs"
       - "scripts/test-account-deletion.mjs"
+      - "scripts/test-music-account-erasure.mjs"
+      - "scripts/test-music-account-erasure-concurrency.mjs"
+      - "scripts/test-music-supplier-tracks.mjs"
+      - "scripts/test-music-reference-links.mjs"
       - "scripts/test-mfa-recovery.mjs"
       - "scripts/test-privacy-export.mjs"
       - "scripts/test-job-deletion.mjs"
@@ -64,6 +76,8 @@ on:
       - "scripts/test-supplier-route-breaker.mjs"
       - "scripts/test-push-tokens.mjs"
       - "scripts/test-creator-profile.mjs"
+      - "scripts/test-first-goal.mjs"
+      - "scripts/test-library-sync.mjs"
       - "scripts/test-fk-indexes.mjs"
       - "scripts/test-append-only.mjs"
       - "scripts/test-checkin.mjs"
@@ -75,6 +89,8 @@ on:
       - "scripts/test-starter-credits.mjs"
       - "scripts/test-subscription-renewal.mjs"
       - "scripts/test-chat-turns.mjs"
+      - "scripts/test-chat-long-text.mjs"
+      - "scripts/test-chat-prices-margin.mjs"
       - "scripts/test-chat-close-send.mjs"
       - "scripts/test-chat-folders.mjs"
       - "scripts/test-free-allowance-jobs.mjs"
@@ -144,9 +160,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
-    # Was 5. "Rebuild from scratch" replays every migration and had grown past it: main's own runs were
-    # cancelled at the limit on 2026-11-03 with no test failing.
-    timeout-minutes: 10
+    # The schema is replayed once, then PostgreSQL template clones provide the
+    # isolated databases needed by mutation-heavy acceptance suites. This keeps
+    # full replay coverage without paying for the same 621 migrations four times.
+    # The retained acceptance inventory still exceeds 30 minutes on hosted
+    # runners, so give the exhaustive gate enough time to report a real verdict.
+    timeout-minutes: 60
 
     services:
       postgres:
@@ -194,14 +213,41 @@ jobs:
               await c.connect();
               await c.query('DROP DATABASE IF EXISTS rebuild_check');
               await c.query('DROP DATABASE IF EXISTS supplier_spend_check');
+              await c.query('DROP DATABASE IF EXISTS editor_speech_check');
+              await c.query('DROP DATABASE IF EXISTS crun_suno_check');
+              await c.query('DROP DATABASE IF EXISTS music_video_check');
               await c.query('CREATE DATABASE rebuild_check');
-              await c.query('CREATE DATABASE supplier_spend_check');
               await c.end();
             })();
           "
-          DATABASE_URL="${DATABASE_URL%/*}/supplier_spend_check" node scripts/replay-migrations.mjs
-          DATABASE_URL="${DATABASE_URL%/*}/supplier_spend_check" npx tsx --test --test-concurrency=1 packages/db/provider-spend-limits.acceptance.test.ts packages/db/user-inflight-cap.acceptance.test.ts
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/replay-migrations.mjs
+          # Clone the fully replayed schema so mutation-heavy suites stay isolated
+          # without replaying every migration three more times.
+          node -e "
+            const pg = require('pg');
+            (async () => {
+              const c = new pg.Client({ connectionString: process.env.DATABASE_URL });
+              await c.connect();
+              await c.query('CREATE DATABASE supplier_spend_check TEMPLATE rebuild_check');
+              await c.query('CREATE DATABASE editor_speech_check TEMPLATE rebuild_check');
+              await c.query('CREATE DATABASE crun_suno_check TEMPLATE rebuild_check');
+              await c.query('CREATE DATABASE music_video_check TEMPLATE rebuild_check');
+              await c.end();
+            })();
+          "
+          MUSIC_VIDEO_TEST_DATABASE_URL="${DATABASE_URL%/*}/music_video_check" npx tsx --test --test-concurrency=1 packages/db/music-video-admission.acceptance.test.ts packages/db/music-video-shots.acceptance.test.ts packages/db/music-video-join.acceptance.test.ts packages/db/music-video-redo.acceptance.test.ts packages/db/music-video-api.acceptance.test.ts
+          DATABASE_URL="${DATABASE_URL%/*}/supplier_spend_check" npx tsx --test --test-concurrency=1 packages/db/provider-spend-limits.acceptance.test.ts packages/db/user-inflight-cap.acceptance.test.ts
+          # AI edit and speech analysis (0450-0452) need a fully replayed database of their own.
+          DATABASE_URL="${DATABASE_URL%/*}/editor_speech_check" EDITOR_AI_EDIT_TEST_DATABASE_URL="${DATABASE_URL%/*}/editor_speech_check" npx tsx --test --test-concurrency=1 packages/db/editorAiEdit.acceptance.test.ts packages/db/speechAnalysis.acceptance.test.ts
+          # Crun Suno music (0591-0593) needs a fully replayed database of its own: its concurrency cases commit rows,
+          # which must not reach rebuild_check (they would fill the fal capacity the dispatch script below measures).
+          DATABASE_URL="${DATABASE_URL%/*}/crun_suno_check" CRUN_SUNO_MUSIC_TEST_DATABASE_URL="${DATABASE_URL%/*}/crun_suno_check" npx tsx --test --test-concurrency=1 packages/db/crun-suno-music.acceptance.test.ts packages/db/crun-suno-consumers.acceptance.test.ts packages/db/crun-suno-quote-controls.acceptance.test.ts packages/db/music-daily-allowance.acceptance.test.ts
+          # Music pair depends on the current catalog route and subscription-credit columns,
+          # so exercise it against the fully replayed schema rather than the legacy fixture below.
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" npx tsx --test --test-concurrency=1 packages/db/music-pair.acceptance.test.ts packages/db/music-long-song.acceptance.test.ts packages/db/music-blocks.acceptance.test.ts packages/db/music-publication-takedown.acceptance.test.ts packages/db/music-content-removal.acceptance.test.ts packages/db/music-freeze-visibility.acceptance.test.ts
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" npx tsx --test --test-concurrency=1 packages/db/credit-unit-reprice.acceptance.test.ts
+          # CRUN template pricing (0641) needs the replayed catalog rows.
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" npx tsx --test --test-concurrency=1 packages/db/crun-template-reprice.acceptance.test.ts
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-fal-dispatch-capped.mjs
           # These legacy fixtures exercise accounting with deliberately huge
           # synthetic jobs, not supplier dispatch. Keep their disposable DB
@@ -223,6 +269,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-reconciliation-snapshot.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-social-free-multi-account.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-publish-comp-grant.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-plan-pass.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-recovery-health.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-video-agent-sweep-health.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-video-agent-inflight.mjs
@@ -233,6 +280,19 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-tenant-foundation.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-project-documents.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-film-studio-cloud.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-beat-cloud.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-beat-v5.mjs
+          # PostgREST overload parity needs a running PostgREST and its test JWT secret, which this job does not provide.
+          # It runs wherever MUSIC_BEAT_TEST_REST_URL and MUSIC_BEAT_TEST_JWT_SECRET are set (see ADR 0361); here it is reported as skipped, never silently.
+          if [ -n "${MUSIC_BEAT_TEST_REST_URL:-}" ] && [ -n "${MUSIC_BEAT_TEST_JWT_SECRET:-}" ]; then
+            DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-beat-v5-rest.mjs
+          else
+            echo "test-music-beat-v5-rest SKIPPED: no PostgREST configured in CI; run it locally per ADR 0361."
+          fi
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-beat-ai.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-beat-ai-concurrency.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-mixdowns.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-mixdown-concurrency.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-project-document-timeline.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-project-document-multitrack.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-project-document-oddlings.mjs
@@ -242,6 +302,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-tiktok-submission-fence.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-tenant-write-caps.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-project-assets.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-project-files.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-cinema-content.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-cinema-uploads.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-cinema-upload-recovery.mjs
@@ -274,16 +335,26 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-default-privileges.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-disposable-email-block.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-account-deletion.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-account-erasure.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-account-erasure-concurrency.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-supplier-tracks.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-second-take.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-reference-links.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-albums.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-mfa-recovery.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" PRIVACY_EXPORT_SERVER_URL="$DATABASE_URL" node scripts/test-privacy-export.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-smart-cut-feedback.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-job-deletion.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-job-cancel.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-supplier-route-failover.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-seedance25.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-supplier-aware-recovery.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-supplier-route-reorder.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-supplier-route-breaker.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-push-tokens.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-creator-profile.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-first-goal.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-library-sync.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-fk-indexes.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-append-only.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-checkin.mjs
@@ -295,6 +366,8 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-subscription-renewal.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-subscription-webhook-ordering.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-chat-turns.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-chat-long-text.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-chat-prices-margin.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-chat-close-send.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-chat-folders.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-free-allowance-jobs.mjs
@@ -325,5 +398,5 @@ jobs:
       # database, which must not land mid-way through another file's run.
       - name: Run ledger acceptance tests
         run: |
-          mapfile -t acceptance_files < <(find packages/db -maxdepth 1 -name '*.acceptance.test.ts' ! -name 'provider-spend-limits.acceptance.test.ts' ! -name 'user-inflight-cap.acceptance.test.ts' | sort)
+          mapfile -t acceptance_files < <(find packages/db -maxdepth 1 -name '*.acceptance.test.ts' ! -name 'music-video-admission.acceptance.test.ts' ! -name 'music-video-shots.acceptance.test.ts' ! -name 'music-video-join.acceptance.test.ts' ! -name 'music-video-redo.acceptance.test.ts' ! -name 'music-video-api.acceptance.test.ts' ! -name 'provider-spend-limits.acceptance.test.ts' ! -name 'user-inflight-cap.acceptance.test.ts' ! -name 'editorAiEdit.acceptance.test.ts' ! -name 'speechAnalysis.acceptance.test.ts' ! -name 'crun-suno-music.acceptance.test.ts' ! -name 'crun-suno-consumers.acceptance.test.ts' ! -name 'crun-suno-quote-controls.acceptance.test.ts' ! -name 'music-pair.acceptance.test.ts' ! -name 'music-long-song.acceptance.test.ts' ! -name 'music-blocks.acceptance.test.ts' ! -name 'music-publication-takedown.acceptance.test.ts' ! -name 'music-content-removal.acceptance.test.ts' ! -name 'crun-template-reprice.acceptance.test.ts' ! -name 'credit-unit-reprice.acceptance.test.ts' ! -name 'music-freeze-visibility.acceptance.test.ts' | sort)
           npx tsx --test --test-concurrency=1 "${acceptance_files[@]}"

@@ -1,5 +1,6 @@
 import { fetchWithTimeout } from '../fetchWithTimeout';
-import { config } from '../config';
+import { config, OAUTH_BRIDGE_URL } from '../config';
+import { beginEmailConfirm, challengeForResend } from './confirmStore';
 
 export interface Session {
     readonly accessToken: string;
@@ -65,6 +66,20 @@ export function signInWithPassword(email: string, password: string, captchaToken
     return tokenRequest('password', withCaptcha({ email, password }, captchaToken));
 }
 
+/**
+ * Ask GoTrue to send the existing account a six-digit email OTP. `create_user`
+ * is deliberately false: the sign-in surface must never create an account by
+ * accident, and the captcha is consumed by Supabase on this request.
+ */
+export async function requestEmailCode(email: string, captchaToken: string): Promise<void> {
+    await authPost('/auth/v1/otp', withCaptcha({ email, create_user: false }, captchaToken));
+}
+
+/** Exchange the six-digit email OTP for the same durable session as other sign-in methods. */
+export function verifyEmailCode(email: string, code: string): Promise<Session> {
+    return tokenRequest('email', { email, token: code, type: 'email' });
+}
+
 // With email confirmation on (production), sign-up returns no session: the user confirms by email first.
 export async function signUpWithPassword(
     email: string,
@@ -72,12 +87,24 @@ export async function signUpWithPassword(
     captchaToken: string,
     now = Date.now(),
 ): Promise<Session | null> {
-    const body = await authPost('/auth/v1/signup', withCaptcha({ email, password }, captchaToken));
+    // The confirmation link must come back to the app, not open the website: it returns through our own bridge
+    // (the one origin Supabase always allows), which hands the PKCE code to the app (ADR-0106).
+    const challenge = await beginEmailConfirm();
+    const body = await authPost(confirmPath('/auth/v1/signup'), withCaptcha({ email, password, ...pkceFields(challenge) }, captchaToken));
     return body.access_token ? toSession(body, now) : null;
 }
 
 export async function resendSignupEmail(email: string, captchaToken: string): Promise<void> {
-    await authPost('/auth/v1/resend', withCaptcha({ type: 'signup', email }, captchaToken));
+    const challenge = await challengeForResend();
+    await authPost(confirmPath('/auth/v1/resend'), withCaptcha({ type: 'signup', email, ...pkceFields(challenge) }, captchaToken));
+}
+
+function confirmPath(path: string): string {
+    return `${path}?redirect_to=${encodeURIComponent(OAUTH_BRIDGE_URL)}`;
+}
+
+function pkceFields(challenge: string): Record<string, string> {
+    return { code_challenge: challenge, code_challenge_method: 's256' };
 }
 
 // Sign-in starts on our own site so iOS names veyrnox.ai in its sign-in prompt, not the
@@ -111,8 +138,10 @@ export async function revokeSession(accessToken: string): Promise<void> {
     }
 }
 
-export function passkeySignInOptions(captchaToken: string): Promise<unknown> {
-    return authPost<unknown>('/auth/v1/passkeys/authentication/options', withCaptcha({}, captchaToken));
+// A passkey lives on the device, so the first request carries no captcha. The caller
+// adds one only after the server refuses with captcha_failed.
+export function passkeySignInOptions(captchaToken?: string): Promise<unknown> {
+    return authPost<unknown>('/auth/v1/passkeys/authentication/options', captchaToken ? withCaptcha({}, captchaToken) : {});
 }
 
 export async function passkeySignInVerify(challengeId: string, credential: Record<string, unknown>, now = Date.now()): Promise<Session> {

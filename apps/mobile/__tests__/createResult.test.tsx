@@ -23,21 +23,28 @@ let mockOwner = 'owner'; const mockSubscribers = new Set<() => void>();
 let mockOptions: any;
 const mockModel: CatalogModel = { id: 'm', name: 'Model', modality: 'text-to-image', credits: 10, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } };
 const mockSound: CatalogModel = { ...mockModel, id: 'mmaudio-v2-video', capabilities: { media: { video: { maxSeconds: 8 } } } };
-jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ beginSessionTask: () => ({ user: 'A', current: () => true }), api: mockApi }) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => ({ modelId: 'm', prompt: 'words' }), useRouter: () => mockRouter, useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]) }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: (cb: () => void) => { mockSubscribers.add(cb); return () => mockSubscribers.delete(cb); } }));
-jest.mock('../src/lib/celebrate', () => ({ celebrateOutput: jest.fn(), afterCelebration: jest.fn(() => () => {}), noteLocalSubmission: jest.fn() }));
+jest.mock('../src/lib/celebrate', () => ({
+    captureCelebrationAccount: () => jest.requireActual('../src/lib/celebrate').captureCelebrationAccount(),
+    isCelebrationAccountCurrent: (token: unknown) => jest.requireActual('../src/lib/celebrate').isCelebrationAccountCurrent(token),
+    celebrateOutput: jest.fn(), afterCelebration: jest.fn(() => () => {}), noteLocalSubmission: jest.fn() }));
 jest.mock('../src/lib/analytics/generations', () => ({ noteGenerationSubmitted: jest.fn(), noteGenerationFinished: jest.fn() }));
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => {}, hasAgreed: async () => true } }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [mockModel, mockSound] }));
 jest.mock('../src/lib/creatorProfileStore', () => ({ loadVibe: async () => null }));
-jest.mock('../src/lib/createDraftStore', () => ({ clearDraft: async () => {}, loadDraft: async () => null, saveDraft: async () => {} }));
+jest.mock('../src/lib/createDraftStore', () => ({ restoreSignupDraft: jest.fn().mockResolvedValue(null), clearDraft: async () => {}, loadDraft: async () => null, saveDraft: async () => {} }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => {
     const React = require('react'); const [balance, setBalance] = React.useState(20);
     React.useEffect(() => require('../src/lib/balanceEvents').subscribeBalance((_owner: string, next: number) => setBalance(next)), []); return balance;
 } }));
 jest.mock('../src/components/KeyboardScreen', () => ({ KeyboardScreen: jest.requireActual('react-native').View }));
-jest.mock('../src/components/KeyboardFormScrollView', () => ({ KeyboardFormScrollView: jest.requireActual('react-native').View }));
+const mockScroll = { scrollTo: jest.fn() };
+jest.mock('../src/components/KeyboardFormScrollView', () => ({ KeyboardFormScrollView: ({ ref, ...props }: any) => {
+    const React = jest.requireActual('react'); React.useImperativeHandle(ref, () => mockScroll, []);
+    return React.createElement(jest.requireActual('react-native').View, props);
+} }));
 jest.mock('../src/components/CreateOptions', () => ({ CreateOptions: (props: any) => { mockOptions = props; return null; } }));
 jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
 jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: () => null }));
@@ -56,7 +63,17 @@ const generate = () => root.container.queryAll(n => n.props.accessibilityRole ==
 async function click(control: any) { await act(async () => control.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
 async function render() { await act(async () => root.render(<Create />)); }
 async function count(n: number) { await act(async () => mockOptions.onChange({ ...mockOptions.values, count: n })); }
+async function settleJobs() { mockJob.mockResolvedValue({ state: 'succeeded', credits: 10, model_id: 'm', refunded: false }); await tick(30_000); }
 async function tick(ms: number) { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); }
+test('N1: a running two-picture batch keeps full-width cards with the whole progress text; finished pictures form the grid', async () => {
+    const two: ResultBatch = { ...batch, ids: ['a', 'b'], count: 2 };
+    const halfWidth = () => root.container.queryAll(n => (RN.StyleSheet.flatten(n.props.style) as any)?.width === '48%');
+    mockJob.mockResolvedValue({ state: 'running', credits: 10, model_id: 'm', refunded: false });
+    await act(async () => root.render(<CreateResult api={mockApi as unknown as ApiClient} batch={two} catalog={[]} onTerminal={() => {}} />));
+    expect(halfWidth()).toHaveLength(0);
+    expect(text(t('job.keepsRunning'))).toHaveLength(2);
+    expect(text(t('job.patient')).length).toBeGreaterThan(0);
+});
 const batch: ResultBatch = { ids: ['job'], count: 1, modelId: 'm', kind: 'image', aspect: null, duration: null };
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks(); mockOwner = 'owner';
@@ -71,7 +88,16 @@ afterEach(async () => { await act(async () => root.unmount()); publication.mockR
 test('Generate stays in place, shows a tile and re-reads balance; New generation clears without POST', async () => {
     await render(); await click(generate()); expect(mockRouter.replace).not.toHaveBeenCalled(); expect(controls(t('publishReporting.open'))).toHaveLength(1);
     expect(mockApi.getBalance).toHaveBeenCalled(); expect(publication).toHaveBeenCalledWith('owner', 20); expect(publication).not.toHaveBeenCalledWith('owner', 999);
-    await click(controls(t('libraryCreate.newNoCharge'))[0]); expect(mockPost).toHaveBeenCalledTimes(1); expect(controls(t('publishReporting.open'))).toHaveLength(0);
+    await settleJobs(); await click(controls(t('libraryCreate.newNoCharge'))[0]); expect(mockPost).toHaveBeenCalledTimes(1); expect(controls(t('publishReporting.open'))).toHaveLength(0);
+});
+test('the button stays disabled "Creating…" while the job runs and turns into New generation once it finishes', async () => {
+    await render(); await click(generate());
+    const busy = () => controls(t('job.running'))[0];
+    expect(busy().props.accessibilityState.disabled).toBe(true);
+    expect(controls(t('libraryCreate.newNoCharge'))).toHaveLength(0);
+    await settleJobs();
+    expect(controls(t('job.running'))).toHaveLength(0);
+    expect(controls(t('libraryCreate.newNoCharge'))).toHaveLength(1);
 });
 test.each([true, false, undefined])('failed result shows the specific reason with refund state %s', async refunded => {
     mockJob.mockResolvedValue({ state: 'failed', model_id: 'm', refunded, credits: 3, error_code: 'provider_timeout' });
@@ -87,7 +113,7 @@ test.each([true, false, undefined])('cancelled Create result retains its existin
 test('free allowance is refreshed after a run and Generate is disabled until the fresh answer', async () => {
     const fresh = deferred<any>(); mockFree.mockResolvedValueOnce({ enabled: true, left: { m: 1 } }).mockReturnValueOnce(fresh.promise);
     await render(); expect(text(t('create.workspace.generateFree')).length).toBeGreaterThan(0); await click(generate());
-    await click(controls(t('libraryCreate.newNoCharge'))[0]); expect(generate().props.accessibilityState.disabled).toBe(true);
+    await settleJobs(); await click(controls(t('libraryCreate.newNoCharge'))[0]); expect(generate().props.accessibilityState.disabled).toBe(true);
     expect(text(t('create.workspace.generate', { credits: '10' })).length).toBeGreaterThan(0);
     await act(async () => fresh.resolve({ enabled: true, left: {} })); expect(generate().props.accessibilityState.disabled).toBe(false);
 });
@@ -100,7 +126,7 @@ test('partial 2x10 batch retries at most ten with the same keys and two deduplic
     expect(mockPost.mock.calls[1][0].idempotency_key).toBe(mockPost.mock.calls[2][0].idempotency_key);
     expect(mockPost.mock.calls.slice(2).some(([request]) => request.idempotency_key === mockPost.mock.calls[0][0].idempotency_key)).toBe(false);
     expect(mockPost.mock.calls[2][0].max_charge_credits).toBe(10);
-    await click(controls(t('libraryCreate.newNoCharge'))[0]); await count(1); await click(generate()); expect(mockPost.mock.calls[3][0].idempotency_key).not.toBe(mockPost.mock.calls[0][0].idempotency_key);
+    await settleJobs(); await click(controls(t('libraryCreate.newNoCharge'))[0]); await count(1); await click(generate()); expect(mockPost.mock.calls[3][0].idempotency_key).not.toBe(mockPost.mock.calls[0][0].idempotency_key);
 });
 test('editing the prompt after zero jobs start submits the new prompt with a fresh key', async () => {
     mockPost.mockRejectedValueOnce(new ApiError(0, 'network'));
@@ -147,7 +173,7 @@ test('delayed refund changes wording and refreshes an exhausted balance', async 
     expect(text(t('library.status.failed'))).toHaveLength(1);
     mockJob.mockResolvedValue({ state: 'failed', model_id: 'm', refunded: true, credits: 10 }); mockApi.getBalance.mockResolvedValue(balance(10));
     await tick(5000); expect(text(plural('library.refunded', 10))).toHaveLength(1); expect(publication).toHaveBeenLastCalledWith('owner', 10);
-    await click(controls(t('libraryCreate.newNoCharge'))[0]); expect(generate().props.accessibilityState.disabled).toBe(false);
+    await settleJobs(); await click(controls(t('libraryCreate.newNoCharge'))[0]); expect(generate().props.accessibilityState.disabled).toBe(false);
 });
 test('overlapping balance reads publish only the newest; account and batch changes reject pending reads', async () => {
     const first = deferred<Balance>(), second = deferred<Balance>(); const seq = { current: 0 };
@@ -198,4 +224,31 @@ test('QA-4: shortening an over-long prompt re-enables Generate', async () => {
     expect(generate().props.accessibilityState.disabled).toBe(true);
     await act(async () => promptField().props.onChangeText('a'.repeat(100)));
     expect(generate().props.accessibilityState.disabled).toBe(false);
+});
+
+test('QA create-result: a prompt that arrived with the link is ready, so the stage does not ask for one', async () => {
+    await render();
+    expect(text(t('create.workspace.stagePrompt'))).toHaveLength(1);
+    expect(text(t('create.workspace.stageEmpty'))).toHaveLength(0);
+});
+test('QA create-result: a started job lowers the keyboard and scrolls its card into view once', async () => {
+    const dismiss = jest.spyOn(RN.Keyboard, 'dismiss');
+    await render(); await click(generate());
+    const holder = root.container.queryAll(n => typeof n.props.onLayout === 'function' && n.queryAll(c => c.props.accessibilityLabel === t('publishReporting.open')).length > 0).at(-1)!;
+    await act(async () => holder.props.onLayout({ nativeEvent: { layout: { x: 0, y: 300, width: 300, height: 200 } } }));
+    expect(dismiss).toHaveBeenCalled();
+    expect(mockScroll.scrollTo).toHaveBeenCalledTimes(1);
+    expect(mockScroll.scrollTo.mock.calls[0][0]).toMatchObject({ y: 288 });
+    await act(async () => holder.props.onLayout({ nativeEvent: { layout: { x: 0, y: 300, width: 300, height: 500 } } }));
+    expect(mockScroll.scrollTo).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
+});
+test('QA create-result: the progress card says Library once, with the refund promise', async () => {
+    mockJob.mockResolvedValue({ state: 'running', credits: 10, model_id: 'm', refunded: false });
+    await act(async () => root.render(<CreateResult api={mockApi as unknown as ApiClient} batch={batch} catalog={[]} onTerminal={() => {}} />));
+    // The bar's own clock runs from the job start, so match the line's wording, not its number.
+    const soFar = t('job.elapsedSoFar', { elapsed: '' }).trim();
+    expect(root.container.queryAll(n => n.children.some(c => typeof c === 'string' && c.endsWith(soFar)))).toHaveLength(1);
+    expect(text(t('job.keepsRunning'))).toHaveLength(1);
+    expect(root.container.queryAll(n => n.children.some(c => typeof c === 'string' && /library/i.test(c)))).toHaveLength(1);
 });

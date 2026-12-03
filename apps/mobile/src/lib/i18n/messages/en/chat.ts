@@ -1,5 +1,6 @@
 // English strings for chat. Add keys here; keep their original wording and placeholders.
 export default {
+  "chat.priceChanged": "The price changed. Review the updated price and send again. No Credits were used.",
     // Chat reply options and prices (ADR-0154)
     'chat.opt.group': 'Reply options',
     'chat.opt.standard': 'Standard',
@@ -16,10 +17,12 @@ export default {
     'chat.sendPrice.other': 'Send, {count} credits',
     'chat.sendPriceShort.one': '{count} credit',
     'chat.sendPriceShort.other': '{count} credits',
-    'chat.composer.label': 'Create with Veyrnox',
+    'chat.composer.label': 'Create with Veyrnox.ai',
     'chat.composer.setup': 'Reply setup',
     'chat.composer.chat': 'Chat',
     'chat.composer.message': 'Message',
+    'chat.composer.longMessage': 'Long message: +{price}',
+    'chat.composer.tooLong': 'Too long for this model. Shorten it or pick another model.',
     'chat.composer.ask': 'Ask anything…',
     'chat.composer.policy': 'for this reply. Stop after text appears and you keep it and the price. If nothing arrives, the Credits come back.',
     'chat.workspace.title': 'What do you want to work on?',
@@ -55,9 +58,11 @@ export default {
     'chat.updateFailed': 'Could not update this chat. Try again.',
     // Chat image attachments and Studio skills (ADR-0167)
     'chat.attach.library': 'Library',
-    'chat.attach.libraryLabel': 'Choose an image from your Veyrnox Library',
+    'chat.attach.libraryLabel': 'Choose an image from your Veyrnox.ai Library',
     'chat.attach.photos': 'Photos',
     'chat.attach.photosLabel': 'Attach photos from this device',
+    'chat.attach.files': 'Files',
+    'chat.attach.filesLabel': 'Attach image files from this device',
     'chat.attach.extra.one': 'Images add {count} credit',
     'chat.attach.extra.other': 'Images add {count} credits',
     'chat.attach.hint.one': 'Attach images: adds {count} credit',
@@ -70,6 +75,8 @@ export default {
     'chat.attach.done': 'Done',
     'chat.attach.needsUpdate': 'Photos from your phone need the latest app version before they can be sent. Choose from your Library instead.',
     'chat.attach.uploadFailed': 'An image could not be uploaded. Nothing was sent and you were not charged.',
+    'chat.attach.modelImages': 'This model cannot read images. Remove them or choose a model that can.',
+    'chat.attach.photoFailed': 'A photo could not be read. Try another, or check that Veyrnox.ai can open your photos.',
     'chat.draft.open': 'Open in Create',
     'chat.draft.price.one': '{count} credit',
     'chat.draft.price.other': '{count} credits',
@@ -229,4 +236,5 @@ export default {
     "chat.folderCount.other": "{count} chats",
     "chat.newChatFallback": "New chat",
     "chat.chatFallback": "Chat",
+    'chat.pinFailed': 'Could not change the pin. Try again.',
 } as const;

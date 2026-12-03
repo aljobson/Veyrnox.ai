@@ -17,7 +17,7 @@ async function scenario(name, run) {
     // from the original kie-first, 2-credit shape and builds its own routes, inside the transaction that is rolled back.
     await c.query(`DELETE FROM public.model_routes WHERE model_id = 'nano-banana-kie' AND supplier = 'crun';
         UPDATE public.model_routes SET priority = 1 WHERE model_id = 'nano-banana-kie' AND supplier = 'kie';
-        UPDATE public.model_catalog SET provider = 'kie', provider_endpoint = 'market:google/nano-banana', provider_cost_per_unit = 0.0200, credits_5s = 2
+        UPDATE public.model_catalog SET provider = 'kie', provider_endpoint = 'market:google/nano-banana', provider_cost_per_unit = 0.0200, credits_5s = 7
          WHERE id = 'nano-banana-kie';
         DELETE FROM public.model_routes WHERE model_id = 'nano-banana-kie' AND priority > 1;`);
     try {

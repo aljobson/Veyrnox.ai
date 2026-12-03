@@ -15,6 +15,7 @@ import { FollowersChart } from './FollowersChart';
 import { PostingInsights } from './PostingInsights';
 import NetworkLogo from '../NetworkLogo';
 import BrandSwitcher from '../BrandSwitcher';
+import { BrandName } from '../../../_components/BrandName';
 
 const currentAccount = () => getSession()?.user?.id || '';
 const noAccount = () => '';
@@ -71,7 +72,7 @@ export default function PublishAnalytics() {
   const { t } = useAnalyticsFormats();
   const account = useSyncExternalStore(onSessionChange, currentAccount, noAccount);
   return <><AppNav /><Main className="max-w-[900px] mx-auto px-4 sm:px-8 py-10">
-    <p className="text-sm mb-2"><Link href="/app/publish" className="text-vx-accent underline">Veyrnox.ai Publish</Link></p>
+    <p className="text-sm mb-2"><Link href="/app/publish" className="text-vx-accent underline"><BrandName>Veyrnox.ai Publish</BrandName></Link></p>
     <h1 className="text-3xl font-black mb-2">{t("publish.f7.name")}</h1>
     <p className="text-sm text-vx-fg-muted mb-4">{t("app.publish.analytics.intro")}</p>
     {account && <BrandSwitcher />}
@@ -124,7 +125,7 @@ function DashboardView({ report }) {
     <p className="text-xs font-bold uppercase tracking-widest text-vx-accent">{t("publish.plan.colPlan")}</p>
     <h2 className="mt-2 text-2xl font-black">{t("app.publish.analytics.unlock")}</h2>
     <p className="mt-3 text-sm text-vx-fg-body">{t("app.publish.analytics.planIncludes")}</p>
-    <Link href="/app/publish/plan" className="mt-5 inline-block rounded-full bg-vx-accent px-5 py-2.5 text-sm font-bold text-black">{t("app.publish.smartlink.viewPlan")}</Link>
+    <Link href="/app/publish/plan" className="mt-5 inline-block rounded-full bg-vx-accent px-5 py-2.5 text-sm font-bold text-vx-accent-ink">{t("app.publish.smartlink.viewPlan")}</Link>
   </section>;
 
   const selected = accounts.find((a) => a.id === chosenId) || accounts[0];
@@ -155,7 +156,7 @@ function DashboardView({ report }) {
             key={r.days}
             type="button"
             aria-pressed={presetDays === r.days}
-            className={`${button} ${presetDays === r.days ? 'bg-vx-accent text-black border-vx-accent' : ''}`}
+            className={`${button} ${presetDays === r.days ? 'bg-vx-accent text-vx-accent-ink border-vx-accent' : ''}`}
             onClick={() => { setRange(rangeForDays(r.days)); setPresetDays(r.days); }}
           >{t(r.key)}</button>
         ))}

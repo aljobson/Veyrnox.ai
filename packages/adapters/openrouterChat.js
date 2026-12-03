@@ -23,7 +23,7 @@ export class ChatProviderError extends Error {
     }
 }
 
-function codeFor(status) {
+export function codeFor(status) {
     if (status === 402) return 'provider_payment_required';
     if (status === 401 || status === 403) return 'provider_auth_failed';
     if (status === 404) return 'provider_model_unavailable';
@@ -66,7 +66,18 @@ export async function* streamChat({ apiKey, model, messages, maxTokens, reasonin
         throw new ChatProviderError('provider_unavailable');
     }
     if (!res.ok || !res.body) throw new ChatProviderError(codeFor(res.status));
+    yield* readChatStream(res, signal);
+}
 
+/**
+ * The server-sent events of an OpenAI-style streamed completion, as `{ delta }` and `{ source }` pieces. Shared with the CRUN
+ * chat adapter (ADR-0385).
+ *
+ * @param {Response} res a 2xx response with a body
+ * @param {AbortSignal} [signal]
+ * @param {{requireDone?:boolean}} [opts] requireDone: a stream that closes without [DONE] is a dropped reply
+ */
+export async function* readChatStream(res, signal, { requireDone = false } = {}) {
     const cited = new Set();
     const reader = res.body.getReader();
     const dec = new TextDecoder();
@@ -80,7 +91,10 @@ export async function* streamChat({ apiKey, model, messages, maxTokens, reasonin
                 if (signal && signal.aborted) throw err;
                 throw new ChatProviderError('provider_dropped');
             }
-            if (chunk.done) return;
+            if (chunk.done) {
+                if (requireDone) throw new ChatProviderError('provider_dropped');
+                return;
+            }
             buf += dec.decode(chunk.value, { stream: true });
             let i;
             while ((i = buf.indexOf('\n')) >= 0) {

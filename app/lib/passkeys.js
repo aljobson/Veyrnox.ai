@@ -97,10 +97,18 @@ export function encodeCredential(credential) {
     return out;
 }
 
-// A cancelled prompt is a NotAllowedError, same as a genuine timeout. It is
-// the single most common outcome and is not an error worth shouting about.
+// Registration can be abandoned without leaving an error behind. Sign-in is
+// different: browsers also use NotAllowedError when no matching credential is
+// available or the request times out, so swallowing it makes a broken sign-in
+// look like a button that did nothing.
 function isUserCancelled(err) {
     return err && (err.name === "NotAllowedError" || err.name === "AbortError");
+}
+
+function noCredentialSelected() {
+    const error = new Error("No passkey was selected.");
+    error.name = "NotAllowedError";
+    return error;
 }
 
 /**
@@ -143,28 +151,68 @@ export function signInBody(captchaToken) {
     return withCaptcha({}, captchaToken);
 }
 
+/** True when GoTrue refused the challenge only because no captcha token came with it. */
+export function isCaptchaRefusal(err) {
+    const text = `${err?.code || ""} ${err?.errorCode || ""} ${err?.message || ""}`;
+    return /captcha/i.test(text);
+}
+
+/**
+ * Sign-in uses the passkeys already on this device (or synced to the account's
+ * password manager), so the browser should offer those directly. Drop any
+ * `hints` and credential `transports` so the sheet is never steered to the
+ * cross-device QR code, and send no allowList: the credential is discoverable.
+ * With `phoneFirst` (the "Use a passkey from my phone" button) the sheet is
+ * steered to the phone instead: the one `hybrid` hint opens the QR code, for a
+ * person whose passkey is on their phone and not in this computer's provider.
+ * @param {any} options decoded request options
+ * @param {{ phoneFirst?: boolean }} [choice]
+ */
+export function localSignInOptions(options, choice = {}) {
+    const out = { ...options };
+    delete out.hints;
+    if (choice.phoneFirst) out.hints = ["hybrid"];
+    out.allowCredentials = [];
+    if (!out.userVerification) out.userVerification = "preferred";
+    return out;
+}
+
 /**
  * Sign in with a passkey. No email needed: the credential is discoverable, so
  * the authenticator picks the account. Persists the session on success, so
  * onSessionChange listeners fire exactly as they do for password sign-in.
- * @param {string} [captchaToken]  Turnstile token (ADR-0026) — required
- *                                 whenever Attack Protection is on
+ * @param {string | (() => string | null | undefined)} [captchaToken]
+ *        Turnstile token, or a getter for the current one (ADR-0026) — only
+ *        used if the server refuses the tokenless request
+ * @param {{ phoneFirst?: boolean }} [choice] steer the sheet to the phone (QR)
  * @returns {Promise<import("./authClient.js").VeyrnoxSession | null>} null if
- *          the user dismissed the prompt
+ *          the request was explicitly aborted
  */
-export async function signInWithPasskey(captchaToken) {
+export async function signInWithPasskey(captchaToken, choice = {}) {
     if (!passkeysSupported()) throw new Error("This browser cannot use passkeys.");
-    const started = await gotruePost(SIGNIN_OPTIONS, signInBody(captchaToken));
+    // Ask without Turnstile first: a passkey is already a strong, device-bound
+    // check. Only when the server insists on a captcha do we retry with a token.
+    let started;
+    try {
+        started = await gotruePost(SIGNIN_OPTIONS, {});
+    } catch (err) {
+        if (!isCaptchaRefusal(err)) throw err;
+        // Read the token now, not at click time: Turnstile may have finished
+        // while the first request was in flight.
+        const token = typeof captchaToken === "function" ? captchaToken() : captchaToken;
+        if (!token) throw err;
+        started = await gotruePost(SIGNIN_OPTIONS, signInBody(token));
+    }
     let credential;
     try {
         credential = await navigator.credentials.get({
-            publicKey: decodeOptions(started.options),
+            publicKey: localSignInOptions(decodeOptions(started.options), choice),
         });
     } catch (err) {
-        if (isUserCancelled(err)) return null;
+        if (err && err.name === "AbortError") return null;
         throw err;
     }
-    if (!credential) return null;
+    if (!credential) throw noCredentialSelected();
     const data = await gotruePost(SIGNIN_VERIFY, {
         challenge_id: started.challenge_id,
         credential: encodeCredential(credential),

@@ -1,0 +1,95 @@
+import { act, type ReactElement } from 'react';
+import * as RN from 'react-native';
+import { createRoot, type Root } from 'test-renderer';
+import { LibraryMedia } from '../src/components/library/LibraryMedia';
+import { LibraryItem } from '../src/components/LibraryItem';
+import { setPreviewsPaused } from '../src/lib/previewMotion';
+import { rowsInView } from '../src/lib/useRowsOnScreen';
+import { deleteMessage } from '../src/lib/deleteCreation';
+import { ApiError } from '../src/lib/api';
+import { tapeLook } from '../src/lib/tapeLook';
+import { t } from '../src/lib/i18n';
+import type { Job } from '../src/lib/media';
+
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
+let mockReduced = false;
+jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced, useReducedMotionResolved: () => mockReduced }));
+jest.mock('expo-video', () => ({ useVideoPlayer: () => ({ play() {} }), VideoView: () => null }));
+jest.mock('expo-image', () => ({ Image: () => null }));
+void [RN.View, RN.Text, RN.Pressable, RN.StyleSheet, RN.Animated];
+const job: Job = { job_id: 'a', state: 'succeeded', credits: 3, model_id: 'm', created_at: '2026-10-01', has_asset: true, asset_expires_at: '2099-01-01' };
+const link = (mime: string) => ({ kind: 'file' as const, url: 'https://a', mime, expiresAt: null });
+let root: Root;
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); });
+afterEach(async () => { await act(async () => root.unmount()); });
+const render = (element: ReactElement) => act(async () => root.render(element));
+const byId = (id: string) => root.container.queryAll(n => n.props.testID === id);
+
+test('a song shows its cassette and a named 44 pt play control', async () => {
+    const toggle = jest.fn();
+    await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} audio={{ playing: false, toggle }} />);
+    expect(byId('song-tape')).toHaveLength(1);
+    const play = root.container.queryAll(n => n.props.accessibilityLabel === t('cinemaBrowse.play'))[0];
+    expect(RN.StyleSheet.flatten(play.props.style)).toMatchObject({ width: 44, height: 44 });
+    await act(async () => play.props.onClick({ nativeEvent: {}, stopPropagation() {} }));
+    expect(toggle).toHaveBeenCalledTimes(1);
+});
+test('a video shows a clapperboard, never a tape, and plays silently only while on screen', async () => {
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} />);
+    expect(byId('video-cover')).toHaveLength(1);
+    expect(byId('song-tape')).toHaveLength(0);
+    expect(byId('library-video-preview')).toHaveLength(0);
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} moving />);
+    expect(byId('library-video-preview')).toHaveLength(1);
+    await act(async () => setPreviewsPaused(true));
+    expect(byId('library-video-preview')).toHaveLength(0);
+    await act(async () => setPreviewsPaused(false));
+    mockReduced = true;
+    await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} moving />);
+    expect(byId('library-video-preview')).toHaveLength(0);
+    mockReduced = false;
+});
+test.each([[{ held: true, has_asset: false }], [{ state: 'failed', has_asset: false }]] as const)('held or failed work shows no tape: %p', async over => {
+    await render(<LibraryMedia job={{ ...job, ...over } as Job} kind="audio" />);
+    expect(byId('song-tape')).toHaveLength(0);
+});
+test('the AI label is over a large tile and outside a small one', async () => {
+    const label = () => root.container.queryAll(n => n.children.includes(t('libraryCreate.generated')));
+    await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} />);
+    expect(label()).toHaveLength(1);
+    await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} labelOutside />);
+    expect(label()).toHaveLength(0);
+});
+test.each([[true, 1], [false, 0]] as const)('a list row prints the AI label only with a file: %p', async (has, count) => {
+    const noop = () => {};
+    await render(<LibraryItem job={job} retentionKnown now={0} name="Song" kind="audio" grid={false} starred={false} canSchedule={false} canReuse={false}
+        media={has ? { link: link('audio/mpeg') } : undefined} onOpen={noop} onStar={noop} onSchedule={noop} onReuse={noop} />);
+    expect(root.container.queryAll(n => n.children.includes(t('libraryCreate.generated')))).toHaveLength(count);
+});
+test.each([true, false])('Delete is a visible button on a finished item only, grid %p', async grid => {
+    const noop = () => {}, onDelete = jest.fn();
+    const show = (handler?: () => void) => render(<LibraryItem job={job} retentionKnown now={0} name="Song" kind="audio" grid={grid} starred={false} canSchedule={false} canReuse={false}
+        onDelete={handler} onOpen={noop} onStar={noop} onSchedule={noop} onReuse={noop} />);
+    const button = () => root.container.queryAll(n => n.props.accessibilityLabel === `${t('job.delete')} Song`);
+    await show(onDelete);
+    await act(async () => button()[0].props.onClick({ nativeEvent: {} }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    await show();
+    expect(button()).toHaveLength(0);
+});
+test('three-across buttons drop their padding and keep 44 pt', async () => {
+    const noop = () => {};
+    await render(<LibraryItem job={job} retentionKnown now={0} name="Song" kind="video" grid columns={3} starred={false} canSchedule={false} canReuse={false}
+        onDelete={noop} onOpen={noop} onStar={noop} onSchedule={noop} onReuse={noop} />);
+    const button = root.container.queryAll(n => n.props.accessibilityLabel === `${t('job.delete')} Song`)[0];
+    expect(RN.StyleSheet.flatten(button.props.style)).toMatchObject({ minWidth: 44, paddingHorizontal: 0 });
+});
+test('only rows inside the scroll are on screen', () => {
+    const rows = new Map([['above', { y: 0, height: 80 }], ['part', { y: 80, height: 80 }], ['in', { y: 200, height: 80 }], ['below', { y: 500, height: 80 }]]);
+    expect(rowsInView(rows, 100, 400)).toEqual(['part', 'in']);
+    expect(rowsInView(rows, 0, 0)).toEqual([]);
+});
+test.each([['used_by_music', 'deleteCreation.usedByMusic'], ['used_by_music_video', 'deleteCreation.usedByMusicVideo']] as const)('%s says why', (code, key) => {
+    expect(deleteMessage(new ApiError(409, code))).toBe(t(key));
+});
+test('an id keeps its tape', () => { expect(tapeLook('job-1')).toEqual(tapeLook('job-1')); });

@@ -30,15 +30,16 @@ import { tiktokConnectionConfig, wrapTiktokToken } from '../../../../../../../li
 import { rpc, envConfig, SupabaseError } from '../../../../../../../packages/db/supabase-client.js';
 import { exchangeCodeForToken, fetchConnectedAccount } from '../../../../../../../packages/adapters/social/tiktok.js';
 import { consumeOAuthState } from '../../../../../../../lib/social/oauthStateStore.js';
+import { oauthStateSecretValid } from '../../../../../../../lib/social/oauthState.js';
 import { tokenCryptoConfig, encryptToken } from '../../../../../../../lib/social/tokenCrypto.js';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuidLoose } from '../../../../../../../lib/validate.js';
 // Must match the connect route's CALLBACK_PATH exactly — this is the
 // redirect_uri the token exchange authenticates against.
 
 export async function POST(req) {
     const authId = req.headers.get('x-veyrnox-auth-id');
-    if (!authId || !UUID_RE.test(authId)) {
+    if (!authId || !isUuidLoose(authId)) {
         return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
     }
 
@@ -49,7 +50,7 @@ export async function POST(req) {
     const stateSecret = process.env.SOCIAL_OAUTH_STATE_SECRET;
     const cryptoCfg = tokenCryptoConfig();
     const publicHost = process.env.PUBLIC_HOST;
-    if (!cfg.supabaseUrl || !cfg.serviceRoleKey || !ttCfg || !stateSecret || !cryptoCfg || !publicHost) {
+    if (!cfg.supabaseUrl || !cfg.serviceRoleKey || !ttCfg || !oauthStateSecretValid() || !cryptoCfg || !publicHost) {
         return NextResponse.json({ error: 'tiktok_not_configured' }, { status: 503 });
     }
 

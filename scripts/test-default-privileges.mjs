@@ -16,12 +16,36 @@ const can = async (role, fn) => (await q('SELECT has_function_privilege($1, $2, 
 // Every function the browser roles may call, each granted explicitly by the
 // migration named. A new entry here is a deliberate decision, not a default.
 const BROWSER_CALLABLE = new Set([
+    // ADR-0362: deliberate tenant-JWT wrappers and their private implementations.
+    'public.reserve_project_file(uuid,text,bigint,text)',
+    'private.reserve_project_file(uuid,text,bigint,text)',
+    'public.consume_project_file_inspection(uuid,uuid)',
+    'private.consume_project_file_inspection(uuid,uuid)',
+    'public.set_pro_project_head(uuid,integer,uuid,text)',
+    'private.set_pro_project_head(uuid,integer,uuid,text)',
+
     'public.applied_migration_names()',         // 0034, anon: migration-ledger CI check
     'public.catalog_watch()',                   // 0030, anon: fal-catalog-watch; active fal rows only since 0256
     'public.reconcile_status()',                // 0128, anon: reconcile-watch
     'public.spend_watch_status()',              // 0444, anon: spend-watch; verdict only, no figures (ADR-0328)
     'public.recovery_status()',                 // 0131, anon: recovery-health
     // ADR-0245 film studio cloud
+    // ADR-0361 required client-version overloads; legacy signatures delegate with 4.
+    'public.save_music_beat_project(uuid,integer,text,text,text,text,integer)',
+    'public.remove_music_beat_project(uuid,integer,integer)',
+    'private.save_music_beat_project(uuid,integer,text,text,text,text,integer)',
+    'private.remove_music_beat_project(uuid,integer,integer)',
+    // ADR-0345 music beat cloud
+    'public.save_music_beat_project(uuid,integer,text,text,text,text)',
+    'private.save_music_beat_project(uuid,integer,text,text,text,text)',
+    'public.remove_music_beat_project(uuid,integer)',
+    'private.remove_music_beat_project(uuid,integer)',
+    'public.reserve_music_beat_take(uuid,text,bigint,numeric)',
+    'private.reserve_music_beat_take(uuid,text,bigint,numeric)',
+    'public.confirm_music_beat_take(uuid,uuid,bigint)',
+    'private.confirm_music_beat_take(uuid,uuid,bigint)',
+    'public.read_music_beat_take(uuid,uuid)',
+    'private.read_music_beat_take(uuid,uuid)',
     'public.save_film_studio(uuid,integer,text,text,text)',
     'public.remove_film_studio(uuid,integer)',
     'private.save_film_studio(uuid,integer,text,text,text)',
@@ -29,10 +53,30 @@ const BROWSER_CALLABLE = new Set([
     'public.create_project(uuid,text,text)',    // 0135+, authenticated: tenant wrappers (ADR-0051)
     'public.mutate_project(uuid,integer,text,boolean)',
     'public.save_project_document(uuid,integer,jsonb,text,integer)',
+    // 0622: authenticated manual-editor reserve/finalize/cancel/status wrappers. Their
+    // private implementations repeat the same actor/project role checks.
+    'public.quote_manual_editor_commit(uuid,jsonb)',
+    'public.save_paid_project_document(uuid,integer,jsonb,text,integer)',
+    'public.manual_editor_commit_status(uuid,text)',
+    'public.finalize_manual_editor_commit(uuid,text)',
+    'public.begin_manual_editor_delivery(uuid,text)',
+    'public.cancel_manual_editor_commit(uuid,text)',
+    'private.quote_manual_editor_commit(uuid,jsonb)',
+    'private.save_paid_project_document(uuid,integer,jsonb,text,integer)',
+    'private.manual_editor_commit_status(uuid,text)',
+    'private.finalize_manual_editor_commit(uuid,text)',
+    'private.begin_manual_editor_delivery(uuid,text)',
+    'private.cancel_manual_editor_commit(uuid,text)',
     'public.reserve_project_asset(uuid,text,bigint,text)',
     'public.consume_project_asset_inspection(uuid,uuid)',
     'private.create_project(uuid,text,text)',
     'private.mutate_project(uuid,integer,text,boolean)',
+    'public.create_project_folder(uuid,uuid,text,text)',
+    'public.mutate_project_folder(uuid,integer,text,boolean)',
+    'public.move_project_to_folder(uuid,integer,uuid)',
+    'private.create_project_folder(uuid,uuid,text,text)',
+    'private.mutate_project_folder(uuid,integer,text,boolean)',
+    'private.move_project_to_folder(uuid,integer,uuid)',
     'private.save_project_document(uuid,integer,jsonb,text,integer)',
     'private.reserve_project_asset(uuid,text,bigint,text)',
     'private.org_role(uuid)',
@@ -46,6 +90,7 @@ const BROWSER_CALLABLE = new Set([
     'private.editor_render_available(uuid,uuid,text)',
     'public.remove_editor_library_render(uuid)',
     'private.remove_editor_library_render(uuid)',
+    'private.music_owns_user(uuid)',            // 0457: authenticated, RLS-only Music ownership helper
     // 0280: authenticated, RLS-scoped brand/review invokers and their private operations.
     'public.read_editor_brand_kit(uuid)',
     'public.save_editor_brand_kit(uuid,integer,jsonb,text)',

@@ -21,7 +21,7 @@ written 2026-10-02 at `2da81dc`). Flag and route statements amended 2026-10-16 a
 | 5. Distribute | scheduling posts — **on in production** (`PUBLISH_ENABLED`; four networks released) | `/app/publish` |
 | 6. Manage | security, data, referrals | `/app/account` |
 | (7. Watch / publish series) | Cinema viewer or creator — creator onboarding, publishing, viewing and the free ceiling **on in production**; paid unlocks and the Pass **off** | `/social-cinema/*` |
-| (8. Video agent) | brief → plan → approve — **on in production**, 165 Credits | `/app/video-agent` |
+| (8. Video agent) | brief → plan → approve — **on in production**, 841 Credits | `/app/video-agent` |
 
 ## 2. Route map
 
@@ -46,7 +46,7 @@ is client-side; the API is the authority.
 | `/app/library` | past generations, 90-day retention | signed in | Clip Editor: `veyrnox_editor=1`; captions: `veyrnox_editor_captions=1` |
 | `/app/credits` | balance, packs, usage meters, statement, top-up history | buy needs sign-in | — |
 | `/app/account` | 2FA, passkeys, password, sessions, referral panel, data requests | signed in | — |
-| `/app/publish`, `/app/publish/calendar`, `/app/publish/analytics`, `/app/publish/plan` | Veyrnox.ai Publish and its plan/billing surface | signed in | `PUBLISH_ENABLED` (**on in prod**; 503 `publish_not_open` when off); one account and Post now are free. `PUBLISH_RUNTIME_FLAGS.plans` adds the $4.99/week, $15/month or $126/year Publish Plan for five accounts, full analytics history and best-time recommendations; the annual option is 30% off twelve monthly payments. Analytics, insights and device uploads keep their own flags. Facebook, Threads, Pinterest, Bluesky, Twitch and Business Profile also need `PUBLISH_EXTENDED_NETWORKS_ENABLED` |
+| `/app/publish`, `/app/publish/calendar`, `/app/publish/analytics`, `/app/publish/plan` | Veyrnox.ai Publish and its plan/billing surface | signed in | `PUBLISH_ENABLED` (**on in prod**; 503 `publish_not_open` when off); one account and Post now are free. `PUBLISH_RUNTIME_FLAGS.plans` adds the $4.99/week, $15/month or $125.99/year Publish Plan for five accounts, full analytics history and best-time recommendations; the annual option is 30% off twelve monthly payments. Analytics, insights and device uploads keep their own flags. Facebook, Threads, Pinterest, Bluesky, Twitch and Business Profile also need `PUBLISH_EXTENDED_NETWORKS_ENABLED` |
 | `/app/video-agent` | video agent brief → plan → approve | signed in | `AGENT_VIDEO_ENABLED` (on in production since 2026-10-09); its own tab in the studio nav, no browser switch |
 | `/app/projects`, `/app/projects/[id]` | workspaces, project document editor | signed in | `TENANT_PROJECTS_ENABLED` (on in prod; the browser switch is gone) |
 | `/app/editor`, `/app/editor/review` | browser timeline editor and frame-comment review (ADR-0080, 0088) | signed in | `EDITOR_TIMELINE_ENABLED` and the `EDITOR_*` switches (on in prod) |
@@ -95,7 +95,7 @@ modal ─┬─ Continue with Google / Apple ─► Supabase authorize (PKCE)
        │      ─► /auth/callback ─► code exchange ─► /  (signed in)
        ├─ email + password + Turnstile ─► signed in
        ├─ sign up + Turnstile ─► "Check your email" ─► confirm link
-       │      ─► 10 Free Credits granted ─► sign in
+       │      ─► 50 Free Credits granted ─► sign in
        ├─ magic link + Turnstile ─► "Check your email" ─► link ─► signed in
        └─ passkey + Turnstile ─► signed in
 ```
@@ -317,3 +317,7 @@ in the Library. Any failure, timeout, cancel or ceiling hit refunds once.
 | CAPTCHA blocked by an extension | "security check couldn't load… or sign in with Google" | — |
 | CAPTCHA does not pass in this browser | "security check didn't pass in this browser… Continue with Google doesn't need the check", shown when it fails | — |
 | session expired mid-flow | 401 → modal → retry | none moved |
+
+### Veo start image availability
+
+Veo Lite, Fast and 3.1 can show one optional start-image picker when that individual offer has been enabled and is available. Use an uploaded image or an image from Library. Output is eight seconds at 720p, in landscape 16:9 or portrait 9:16, at the offer's existing price. The image option stays hidden until that offer's verification is complete. If image input becomes unavailable before submission, nothing is charged; retry later or use text only. Text-only creation keeps its existing controls. Two images, four-second output, 1080p and automatic aspect are not offered.

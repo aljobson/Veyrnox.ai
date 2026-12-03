@@ -1,6 +1,9 @@
 // The menu's icons: Phosphor (regular), rendered to white PNGs in assets/icons and tinted by the image component, so no
 // icon package or native module is needed. See assets/icons/README.md for the source and licence.
 export const MENU_ICONS = {
+    broadcast: require('../../assets/icons/broadcast.png'),
+    broadcastOff: require('../../assets/icons/globe-x.png'),
+    shareNetwork: require('../../assets/icons/share-network.png'),
     house: require('../../assets/icons/house.png'),
     chat: require('../../assets/icons/chat-circle.png'),
     sparkle: require('../../assets/icons/sparkle.png'),
@@ -22,6 +25,10 @@ export const MENU_ICONS = {
     close: require('../../assets/icons/x.png'),
     video: require('../../assets/icons/video-camera.png'),
     audio: require('../../assets/icons/music-notes.png'),
+    pianoKeys: require('../../assets/icons/piano-keys.png'),
+    guitar: require('../../assets/icons/guitar.png'),
+    drum: require('../../assets/icons/drum.png'),
+    keyboard: require('../../assets/icons/keyboard.png'),
     wrench: require('../../assets/icons/wrench.png'),
     smiley: require('../../assets/icons/smiley.png'),
     thumbsUp: require('../../assets/icons/thumbs-up.png'),
@@ -55,6 +62,7 @@ export const MENU_ICONS = {
     sliders: require('../../assets/icons/sliders-horizontal.png'),
     houseFill: require('../../assets/icons/house-fill.png'),
     sparkleFill: require('../../assets/icons/sparkle-fill.png'),
+    trash: require('../../assets/icons/trash.png'),
     star: require('../../assets/icons/star.png'),
     starFill: require('../../assets/icons/star-fill.png'),
     arrowUp: require('../../assets/icons/arrow-up.png'),
@@ -85,9 +93,24 @@ export const MENU_ICONS = {
     listChecks: require('../../assets/icons/list-checks.png'),
     pushPin: require('../../assets/icons/push-pin.png'),
     idCard: require('../../assets/icons/identification-card.png'),
+    waveSine: require('../../assets/icons/wave-sine.png'),
     gauge: require('../../assets/icons/gauge.png'),
     aperture: require('../../assets/icons/aperture.png'),
     googleG: require('../../assets/icons/google-g.png'),
+    playlist: require('../../assets/icons/playlist.png'),
+    usersThree: require('../../assets/icons/users-three.png'),
+    compass: require('../../assets/icons/compass.png'),
+    vinylRecord: require('../../assets/icons/vinyl-record.png'),
+    microphone: require('../../assets/icons/microphone.png'),
+    headphones: require('../../assets/icons/headphones.png'),
+    chatsCircle: require('../../assets/icons/chats-circle.png'),
+    swap: require('../../assets/icons/swap.png'),
+    crosshair: require('../../assets/icons/crosshair.png'),
+    scissors: require('../../assets/icons/scissors.png'),
+    arrowsHorizontal: require('../../assets/icons/arrows-horizontal.png'),
+    pauseCircle: require('../../assets/icons/pause-circle.png'),
+    seekBack: require('../../assets/icons/arrow-counter-clockwise.png'),
+    seekForward: require('../../assets/icons/arrow-clockwise.png'),
 } as const;
 
 export type MenuIcon = keyof typeof MENU_ICONS;

@@ -58,16 +58,28 @@ export interface DisplayPackage {
     readonly trialDays?: number | null;
 }
 
-export type GenerationPlan = 'lite' | 'starter' | 'plus' | 'ultra';
+export type GenerationPlan = 'lite' | 'starter' | 'plus';
+export const RETIRED_GENERATION_PLANS: readonly string[] = ['ultra'];
 
-export const WEB_PARITY_PACK_CREDITS = [209, 523, 1571] as const;
+/** Product IDs are permanent store identifiers; the server supplies their current credits. */
+export interface PackCatalogRow { readonly store_product_id: string; readonly credits: number; }
+export function parsePackCatalog(value: unknown): PackCatalogRow[] {
+    if (!value || typeof value !== 'object' || !('packs' in value) || !Array.isArray(value.packs)) return [];
+    return value.packs.flatMap((pack: unknown) => {
+        if (!pack || typeof pack !== 'object' || !('store_product_id' in pack) || !('credits' in pack)) return [];
+        return typeof pack.store_product_id === 'string' && Number.isSafeInteger(pack.credits) && Number(pack.credits) > 0
+            ? [{ store_product_id: pack.store_product_id, credits: Number(pack.credits) }] : [];
+    });
+}
+/** The tier we point people to (owner, 2026-11-16): every tier costs about the same per credit, so the middle one is recommended. */
+export const RECOMMENDED_GENERATION_PLAN: GenerationPlan = 'starter';
+export const isRecommendedPlan = (plan: Pick<DisplayPackage, 'generationPlan'>): boolean => plan.generationPlan === RECOMMENDED_GENERATION_PLAN;
 
 export interface GenerationCatalogPlan {
     readonly id: string;
     readonly credits: number;
 }
 
-const CREDITS_RE = /^ai\.veyrnox\.credits\.(\d{1,6})$/;
 const PUBLISH_RE = /^ai\.veyrnox\.publish\.(weekly|monthly|annual)(?::(weekly|monthly|annual))?$/;
 const GENERATION_RE = /^ai\.veyrnox\.generation\.(lite|starter|plus|ultra)\.(monthly|annual)(?::(monthly|annual))?$/;
 
@@ -82,9 +94,8 @@ function publishInterval(productId: string): Interval | null {
     return match[1] === 'weekly' ? 'week' : match[1] === 'monthly' ? 'month' : 'year';
 }
 
-export function creditsFor(productId: string): number | null {
-    const m = CREDITS_RE.exec(productId);
-    return m ? Number(m[1]) : null;
+export function creditsFor(productId: string, catalog: readonly PackCatalogRow[] = []): number | null {
+    return catalog.find(pack => pack.store_product_id === productId)?.credits ?? null;
 }
 
 export function intervalFor(productId: string): Interval | null {
@@ -92,8 +103,16 @@ export function intervalFor(productId: string): Interval | null {
     return publishInterval(productId) ?? (generation?.[2] === 'monthly' ? 'month' : generation?.[2] === 'annual' ? 'year' : null);
 }
 
+export function isRetiredGenerationProduct(productId: string): boolean {
+    return RETIRED_GENERATION_PLANS.some(plan => productId.startsWith(`ai.veyrnox.generation.${plan}.`));
+}
+
+export function hasRetiredGenerationPackages(packages: readonly RcPackage[]): boolean {
+    return packages.some(pkg => isRetiredGenerationProduct(pkg.product.identifier));
+}
+
 export function generationPlanFor(productId: string): GenerationPlan | null {
-    return generationParts(productId)?.[1] as GenerationPlan | undefined ?? null;
+    return isRetiredGenerationProduct(productId) ? null : generationParts(productId)?.[1] as GenerationPlan | undefined ?? null;
 }
 
 export function generationCatalogId(productId: string): string | null {
@@ -102,7 +121,14 @@ export function generationCatalogId(productId: string): string | null {
 }
 
 export function isWebParityPack(pkg: DisplayPackage): boolean {
-    return pkg.credits !== null && (WEB_PARITY_PACK_CREDITS as readonly number[]).includes(pkg.credits);
+    return pkg.credits !== null && Number.isSafeInteger(pkg.credits) && pkg.credits > 0;
+}
+
+/**
+ * Only packs resolved from the active server catalog. Never infer units from a product ID.
+ */
+export function webParityPacks(packs: readonly DisplayPackage[]): DisplayPackage[] {
+    return packs.filter(isWebParityPack);
 }
 
 export function parseGenerationCatalog(value: unknown): GenerationCatalogPlan[] {
@@ -118,12 +144,13 @@ export function parseGenerationCatalog(value: unknown): GenerationCatalogPlan[] 
 }
 
 export function isPaidSubscriptionProduct(productId: string): boolean {
-    return publishInterval(productId) !== null || generationPlanFor(productId) !== null;
+    return publishInterval(productId) !== null || generationParts(productId) !== null;
 }
 
 // App Store price points are localized and may not land on exactly 15%. Only advertise the
 // retention offer when the configured price is within one percentage point of the promised saving.
 export function stayDiscountFor(pkg: RcPackage, identifier = 'stay15'): RcDiscount | null {
+    if (isRetiredGenerationProduct(pkg.product.identifier)) return null;
     const full = pkg.product.price;
     if (!full || full <= 0) return null;
     const discount = pkg.product.discounts?.find((item) => item.identifier === identifier) ?? null;
@@ -133,10 +160,11 @@ export function stayDiscountFor(pkg: RcPackage, identifier = 'stay15'): RcDiscou
 }
 
 const INTERVAL_ORDER: Record<Interval, number> = { week: 0, month: 1, year: 2 };
-const GENERATION_PLAN_ORDER: Record<GenerationPlan, number> = { lite: 0, starter: 1, plus: 2, ultra: 3 };
+const GENERATION_PLAN_ORDER: Record<GenerationPlan, number> = { lite: 0, starter: 1, plus: 2 };
 
-export function toDisplayPackages(packages: readonly RcPackage[]): DisplayPackage[] {
+export function toDisplayPackages(packages: readonly RcPackage[], packCatalog: readonly PackCatalogRow[] = []): DisplayPackage[] {
     return packages
+        .filter(p => !isRetiredGenerationProduct(p.product.identifier))
         .map((p) => ({
             id: p.identifier,
             productId: p.product.identifier,
@@ -145,7 +173,7 @@ export function toDisplayPackages(packages: readonly RcPackage[]): DisplayPackag
             price: p.product.price ?? null,
             currencyCode: p.product.currencyCode,
             pricePerMonthString: p.product.pricePerMonthString,
-            credits: creditsFor(p.product.identifier),
+            credits: creditsFor(p.product.identifier, packCatalog),
             interval: intervalFor(p.product.identifier),
             generationPlan: generationPlanFor(p.product.identifier),
             trialDays: freeTrialDays(p.product),

@@ -31,11 +31,28 @@ test('a simple shortened edit constrains visual coverage; nonzero/empty starts a
   }
 });
 
+test('an edit rounded up to the next movie tick keeps the proven frame time; a longer edit stays unknown', async () => {
+  const clip = edit => info(lipSyncMp4({ video: 5.022, movie: 5.03, movieScale: 100, edit: { seconds: edit } }));
+  assert.equal((await clip(5.03)).videoSeconds, 5.022);
+  assert.equal((await clip(5.04)).videoSeconds ?? null, null);
+});
+
 test('a constant presentation offset is supported only when its plain edit exactly cancels it', async () => {
   assert.equal((await info(lipSyncMp4({ compositionOffset: 0.2, edit: { seconds: 7.2, start: 0.2 } }))).videoSeconds, 7.2);
   for (const edit of [null, { seconds: 7.2, start: 0 }, { seconds: 7.2, start: 0.3 }]) {
     assert.equal((await info(lipSyncMp4({ compositionOffset: 0.2, edit }))).videoSeconds, null);
   }
+});
+
+test('a gap-free reordered H.264 timeline is supported when its edit starts on the first presented frame', async () => {
+  const frame = 1;
+  const options = { video: 4, movie: 4, sampleCount: 4, compositionOffsets: [2, 3, 1, 2].map(value => value * frame) };
+  assert.equal((await info(lipSyncMp4({ ...options, edit: { seconds: 4, start: 2 } }))).videoSeconds, 4);
+  for (const edit of [null, { seconds: 4, start: 0 }, { seconds: 4, start: 1 }]) {
+    assert.equal((await info(lipSyncMp4({ ...options, edit }))).videoSeconds, null);
+  }
+  assert.equal((await info(lipSyncMp4({ ...options, compositionOffsets: [2, 4, 1, 2], edit: { seconds: 4, start: 2 } }))).videoSeconds, null, 'a presentation gap is not accepted');
+  assert.equal((await info(lipSyncMp4({ ...options, compositionOffsets: [2, 2, 1, 2], edit: { seconds: 4, start: 2 } }))).videoSeconds, null, 'overlapping frames are not accepted');
 });
 
 test('LatentSync refuses speech longer than proven visual coverage and unknown lengths before payment', () => {
@@ -47,4 +64,11 @@ test('LatentSync refuses speech longer than proven visual coverage and unknown l
   for (const seconds of [7.2, 5]) assert.deepEqual(checkSource(latent, sources(7.2, seconds)), { ok: true });
   assert.deepEqual(shapePayload(latent, { video_url: 'https://media.test/video.mp4', audio_url: 'https://media.test/audio.wav' }), { video_url: 'https://media.test/video.mp4', audio_url: 'https://media.test/audio.wav' });
   assert.deepEqual(checkSource(capabilityFor('fal-ai/mmaudio-v2'), { video_url: { seconds: 5, videoSeconds: null } }), { ok: true });
+});
+
+test('mp4Info says whether the file carries an audio track (true, false, or null when a track cannot be read)', async () => {
+  assert.equal((await info(lipSyncMp4({ video: 5, audio: 5 }))).audio, true);
+  assert.equal((await info(lipSyncMp4({ video: 5 }))).audio, false);
+  assert.equal((await info(lipSyncMp4({ video: 5, handler: 'soun' }))).audio, true);
+  assert.equal((await info(lipSyncMp4({ video: 5, duplicateHandler: true }))).audio, null);
 });

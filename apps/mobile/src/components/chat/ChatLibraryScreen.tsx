@@ -5,12 +5,13 @@ import { Link, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
-import { chatApi, pinnedFirst, searchThreads, type ChatThread } from '../../lib/chat';
+import { chatApi, pinnedFirst, searchThreads, threadSubtitle, type ChatModel, type ChatThread } from '../../lib/chat';
 import { fetchFolders, type Folder } from '../../lib/chatLibrary';
-import { t } from '../../lib/i18n';
+import { formatLocale, t } from '../../lib/i18n';
 
 import { Text, TextField, Button, Card, Chip, Icon, themedStyles, useThemedStyles } from '../ui';
 import { radius } from '../../theme';
+import { SwipeRow, type SwipeAction } from '../SwipeRow';
 
 export function ChatLibraryScreen() {
     const styles = useThemedStyles(sheets);
@@ -19,6 +20,7 @@ export function ChatLibraryScreen() {
     const [threads, setThreads] = useState<ChatThread[] | null>(null);
     const [failed, setFailed] = useState(false);
     const [folders, setFolders] = useState<Folder[]>([]);
+    const [models, setModels] = useState<ChatModel[]>([]);
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState<string | null | undefined>(undefined);
 
@@ -27,6 +29,7 @@ export function ChatLibraryScreen() {
         try {
             setThreads(await chatApi(api).listThreads());
             fetchFolders(api).then(setFolders, () => undefined);
+            chatApi(api).listModels().then(setModels, () => undefined);
         } catch {
             setFailed(true);
         }
@@ -51,6 +54,25 @@ export function ChatLibraryScreen() {
                 },
             },
         ]);
+    }
+
+    async function togglePin(thread: ChatThread) {
+        const next = !thread.pinned;
+        setThreads((current) => (current ?? []).map((candidate) => (candidate.id === thread.id ? { ...candidate, pinned: next } : candidate)));
+        try {
+            await chatApi(api).updateThread(thread.id, { pinned: next });
+        } catch {
+            setThreads((current) => (current ?? []).map((candidate) => (candidate.id === thread.id ? { ...candidate, pinned: thread.pinned } : candidate)));
+            Alert.alert(t('chat.pinFailed'));
+        }
+    }
+
+    function swipeActions(thread: ChatThread): SwipeAction[] {
+        const name = thread.title || t('chat.newChatFallback');
+        return [
+            { key: 'delete', label: t('chat.delete.button'), accessibilityLabel: rawText(t('chat.delete.label', { name })), tone: 'danger', onPress: () => confirmDelete(thread) },
+            { key: 'pin', label: thread.pinned ? t('chat.unpin') : t('chat.pin'), accessibilityLabel: rawText(`${thread.pinned ? t('chat.unpin') : t('chat.pin')}, ${name}`), tone: 'accent', onPress: () => void togglePin(thread) },
+        ];
     }
 
     useFocusEffect(useCallback(() => { void load(); }, [load]));
@@ -89,18 +111,20 @@ export function ChatLibraryScreen() {
                     contentContainerStyle={styles.list}
                     ListEmptyComponent={<Text style={styles.muted}>{query.trim() && (threads ?? []).length > 0 ? t('chat.search.none') : t('chat.nochatsyet')}</Text>}
                     renderItem={({ item }) => (
+                        <SwipeRow actions={swipeActions(item)} fullSwipe>
                         <View style={styles.itemRow}>
                             <Card accessibilityRole="button" style={[styles.row, styles.rowMain]} onPress={() => router.replace({ pathname: '/chat/[id]', params: { id: item.id } })}>
                                 <View style={styles.badge}><Icon name="chat" /></View>
                                 <View style={styles.rowText}>
                                     <Text variant="bodyStrong" style={styles.rowTitle} numberOfLines={1}>{item.pinned ? `${t('chat.pinned')} · ` : ''}{item.title || t('chat.newchat')}</Text>
-                                    <Text style={styles.muted} numberOfLines={1}>{item.model_id}</Text>
+                                    <Text style={styles.muted} numberOfLines={1}>{threadSubtitle(item, models, formatLocale())}</Text>
                                 </View>
                             </Card>
                             <Button accessibilityRole="button" accessibilityLabel={rawText(t('chat.delete.label', { name: item.title || t('chat.newChatFallback') }))} containerStyle={styles.deleteButton} onPress={() => confirmDelete(item)} variant="tertiary" size="md" label={t('chat.delete.label', { name: item.title || t('chat.newChatFallback') })}>
                                 <Text style={styles.deleteText}>{t('chat.delete.button')}</Text>
                             </Button>
                         </View>
+                        </SwipeRow>
                     )}
                 />
             )}

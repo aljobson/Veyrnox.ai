@@ -1,5 +1,6 @@
 import { rawText } from '../../../lib/i18n/translate';
 import { Text as StatusText } from '../../../components/ui/Text';
+import { usePressStyle } from '../../../components/ui/usePressStyle';
 import { directionalStyle } from '../../../lib/rtl';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
@@ -12,6 +13,7 @@ import { LibraryChooser } from '../../../components/LibraryChooser';
 import { touchTarget } from '../../../lib/a11y';
 import { ApiError, type ApiClient } from '../../../lib/api';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
+import { decodeCuts, encodeCuts } from '../../../lib/smartCutHandoff';
 import { MEDIA_ID } from '../../../lib/editorBridge';
 import { EDITOR_ENABLED } from '../../../lib/editorFlag';
 import { createProject, defaultWorkspace, editorErrorKey } from '../../../lib/editorProjects';
@@ -26,8 +28,9 @@ export default function NewEditorRoute() {
 }
 
 function Choice({ icon, title, body, disabled, onPress }: { readonly icon: MenuIcon; readonly title: string; readonly body: string; readonly disabled: boolean; readonly onPress: () => void }) {
+    const pressStyle = usePressStyle();
     return (
-        <Pressable accessibilityRole="button" accessibilityLabel={rawText(title)} accessibilityState={{ disabled }} disabled={disabled} style={({ pressed }) => [styles.choice, touchTarget, disabled && styles.disabled, pressed && styles.pressed]} onPress={onPress}>
+        <Pressable accessibilityRole="button" accessibilityLabel={rawText(title)} accessibilityState={{ disabled }} disabled={disabled} style={({ pressed }) => [styles.choice, touchTarget, disabled && styles.disabled, pressed && pressStyle]} onPress={onPress}>
             <View style={styles.iconBox}>
                 <Image source={MENU_ICONS[icon]} style={styles.icon} tintColor={colors.accent} contentFit="contain" alt="" accessibilityElementsHidden />
             </View>
@@ -43,7 +46,8 @@ function Choice({ icon, title, body, disabled, onPress }: { readonly icon: MenuI
 function NewEditor() {
     const { api } = useAuth();
     const router = useRouter();
-    const { jobId, blank } = useLocalSearchParams<{ jobId?: string; blank?: string }>();
+    const { jobId, blank, add, cuts } = useLocalSearchParams<{ jobId?: string; blank?: string; add?: string; cuts?: string }>();
+    const planned = useMemo(() => decodeCuts(cuts), [cuts]);
     const key = useRef<string | null>(null);
     key.current ??= randomUUID();
     const owner = useRef(getCacheUser());
@@ -70,18 +74,19 @@ function NewEditor() {
             if (!run.workspaceId) throw new ApiError(404, 'unavailable');
             if (!current()) return;
             const project = await createProject(api, run.workspaceId, run.name, key.current!);
-            if (current()) router.replace({ pathname: '/editor/[projectId]', params: { projectId: project.id, ...(run.jobId ? { jobId: run.jobId } : {}) } });
+            if (current()) router.replace({ pathname: '/editor/[projectId]', params: { projectId: project.id, ...(planned ? { cuts: encodeCuts(planned) } : run.jobId ? { jobId: run.jobId } : {}), ...(add === '1' ? { add: '1' } : {}) } });
         } catch (err) {
             if (current()) { setProblem(err instanceof OfflineError || (err as ApiError).status === 0 ? 'editor.createOffline' : editorErrorKey((err as ApiError).status)); setProblemStatus(typeof (err as ApiError).status === 'number' ? (err as ApiError).status : null); }
         } finally { busy.current = false; if (current()) setPending(false); }
     }
     useEffect(() => {
-        if (jobId || blank === '1') void create(jobId);
+        if (planned) void create(planned[0].jobId, t('app.smartCut.name'));
+        else if (jobId || blank === '1') void create(jobId);
         const unsub = subscribeCacheUser(() => { if (owner.current !== getCacheUser()) { alive.current = false; setChoosing(false); router.back(); } });
         return () => { alive.current = false; unsub(); };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-    const automatic = Boolean(jobId || blank === '1');
+    const automatic = Boolean(planned || jobId || blank === '1');
     return <View style={styles.screen}>
         <Stack.Screen options={{ title: t('editor.new') }} />
         <StatusBar style={isDark ? 'light' : 'dark'} />
@@ -123,5 +128,4 @@ const styles = StyleSheet.create({
     retry: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, borderRadius: 13, backgroundColor: colors.accent },
     retryText: { color: colors.accentInk, fontSize: 16, fontWeight: '800' },
     disabled: { opacity: 0.4 },
-    pressed: { opacity: 0.76, transform: [{ scale: 0.992 }] },
 });

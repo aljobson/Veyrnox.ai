@@ -1,12 +1,15 @@
+import { noteJobStarted } from './generationProgress';
 import { noteGenerationSubmitted, noteGenerationFinished } from './analytics/generations';
 import { noteLocalSubmission } from './celebrate';
 import type { GenerationReference } from './sources';
 import { aiConsent } from './aiConsentStore';
-import { appCache } from './appCache';
+import { appCache, getCacheUser } from './appCache';
 import { POLICIES, type CacheMeta } from './cache';
 import { ensureOnline, observe, markOnline, markOffline } from './network';
 import { ApiError, API_BASE, type ApiClient } from './api';
 import { GENERATION_PROMPT_MAX } from './promptLimits';
+import { internalModelId } from './publicModelIds';
+import { markNotificationPrimerPending } from './notificationPrimer';
 
 export interface CatalogModel {
     readonly id: string;
@@ -26,6 +29,8 @@ export interface CatalogModel {
             readonly audioIncluded?: boolean;
         };
         readonly inputs?: Record<string, unknown>;
+        // Output tiers beyond the catalog price: the base tier and each tier's price multiplier (server-owned).
+        readonly resolutionTiers?: { readonly base: string; readonly options: readonly { readonly id: string; readonly multiplier: number }[] };
         readonly media?: Record<string, { readonly required?: boolean; readonly label?: string; readonly maxFiles?: number; readonly maxSeconds?: number; readonly minSeconds?: number; readonly minSide?: number; readonly maxSide?: number; readonly maxPixels?: number }>;
         // Present on stem-splitting models (six labelled files from one audio file). The server marks the model
         // gated in the catalog while its flag is off, so the gated check already hides it.
@@ -36,6 +41,9 @@ export interface CatalogModel {
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed';
 
 export interface Job {
+    readonly video_width?: number;
+    readonly video_height?: number;
+    readonly shape_ambiguous?: boolean;
     readonly job_id: string;
     readonly state: JobState;
     readonly refunded?: boolean;
@@ -51,6 +59,10 @@ export interface Job {
     readonly held?: boolean;
     // When the stored file is removed (about 90 days after it was made). Absent or null: unknown.
     readonly asset_expires_at?: string | null;
+    // The music video press this job belongs to (ADR-0381).
+    readonly music_video?: { readonly id: string; readonly part: 'shot' | 'join'; readonly ordinal: number | null; readonly song_title: string | null };
+    // Set on a music video's card: every job it stands for.
+    readonly member_ids?: readonly string[];
 }
 
 export interface JobPage {
@@ -71,9 +83,11 @@ const UNIT_SECONDS = 5;
 
 // Display estimate only. Create sends its net per-item ceiling separately;
 // the server prices from the catalog and rejects any excess.
-export function estimateCredits(model: CatalogModel, durationSeconds: number | null): number {
+export function estimateCredits(model: CatalogModel, durationSeconds: number | null, tier: string | null = null): number {
     const seconds = kindOf(model.modality) === 'video' ? durationSeconds ?? model.durations[0] ?? UNIT_SECONDS : UNIT_SECONDS;
-    return model.credits * Math.ceil(seconds / UNIT_SECONDS);
+    const multiplier = model.capabilities?.resolutionTiers?.options.find((o) => o.id === tier)?.multiplier ?? 1;
+    const unit = Math.max(model.credits, Math.ceil(model.credits * multiplier - 1e-9));
+    return unit * Math.ceil(seconds / UNIT_SECONDS);
 }
 
 const KNOWN_SLOTS = ['image', 'endImage', 'video', 'audio'];
@@ -97,6 +111,7 @@ export function textInput(model: CatalogModel): { readonly key: string; readonly
 // and something to send (a text input, or at least one required file). Stem splitting is included (ADR-0157): the
 // server gates it in the catalog and answers audio_stems_unavailable (503) before any charge while its flag is off.
 export function isSupported(model: CatalogModel): boolean {
+    if (['seedance-2.5-edit', 'seedance-2.5-extend'].includes(model.id)) return false; // Own measured quote/confirmation surface.
     if (model.gated || kindOf(model.modality) === null) return false;
     const caps = model.capabilities;
     if (!caps) return false;
@@ -121,7 +136,19 @@ export async function fetchCatalog(): Promise<CatalogModel[]> {
     return (await fetchAllCatalog()).filter(isSupported);
 }
 
-export async function fetchAllCatalog(): Promise<CatalogModel[]> {
+// Screens that mount together (a tab and the sheet over it) each ask for the catalog. Calls that overlap share one
+// request; nothing is kept once it settles, so the next call reads fresh data.
+let catalogInFlight: Promise<CatalogModel[]> | null = null;
+
+export function fetchAllCatalog(): Promise<CatalogModel[]> {
+    if (!catalogInFlight) {
+        const request = requestCatalog().finally(() => { if (catalogInFlight === request) catalogInFlight = null; });
+        catalogInFlight = request;
+    }
+    return catalogInFlight;
+}
+
+async function requestCatalog(): Promise<CatalogModel[]> {
     let res: Response;
     try {
         res = await fetch(`${API_BASE}/api/catalog`);
@@ -132,10 +159,15 @@ export async function fetchAllCatalog(): Promise<CatalogModel[]> {
     }
     if (!res.ok) throw new ApiError(res.status, 'catalog_unavailable');
     const body = (await res.json()) as { models?: CatalogModel[] };
-    return (body.models ?? []).filter(model => kindOf(model.modality) !== null);
+    return (body.models ?? []).filter(model => kindOf(model.modality) !== null).map(model => ({ ...model, id: internalModelId(model.id) }));
 }
 
 export interface GenerationRequest {
+    readonly templateId?: string;
+    readonly swap?: string;
+    readonly templateClip?: string;
+    readonly catalogTemplate?: { readonly provider: string; readonly catalog_id: string; readonly resolution?: string };
+    readonly template_swap?: string;
     readonly preset?: string;
     readonly analyticsKind?: Kind | null;
     // Explicit per-run rights for curated source flows; undefined preserves existing Create behavior.
@@ -161,6 +193,7 @@ export interface GenerationRequest {
 
 export const mediaApi = (api: ApiClient) => ({
     createGeneration: async (r: GenerationRequest) => {
+        const owner = getCacheUser();
         if (r.sourceRights === false) throw new ApiError(400, 'consent_required');
         await ensureOnline();
         // Ask first, so the consent sent with a file below is the person's stored agreement and never assumed.
@@ -171,6 +204,11 @@ export const mediaApi = (api: ApiClient) => ({
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 model_id: r.modelId,
+                ...(r.templateClip !== undefined ? { template_clip: r.templateClip } : {}),
+                ...(r.template_swap !== undefined ? { template_swap: r.template_swap } : {}),
+                ...(r.swap !== undefined ? { swap: r.swap } : {}),
+                ...(r.catalogTemplate ? { catalog_template: r.catalogTemplate } : {}),
+                ...(r.templateId ? { template_id: r.templateId } : {}),
                 ...(r.preset && /^[a-z0-9-]{1,40}$/.test(r.preset) ? { preset: r.preset } : {}),
                 idempotency_key: r.idempotencyKey,
                 confirmed_credits: r.confirmedCredits,
@@ -181,7 +219,13 @@ export const mediaApi = (api: ApiClient) => ({
                 ...(!r.references && r.assets?.length ? { source_assets: r.assets.map((a) => ({ asset_id: a.assetId, slot: a.slot })) } : {}),
                 ...(r.references?.length || r.sources?.length || r.assets?.length ? { consent: r.sourceRights === undefined ? agreed : r.sourceRights && agreed } : {}),
             }),
-        }).then(result => { noteLocalSubmission(result.job_id); void noteGenerationSubmitted(result.job_id, r.modelId, r.analyticsKind); return result; });
+        }, owner === undefined ? undefined : { owner }).then(result => {
+            noteLocalSubmission(result.job_id);
+            noteJobStarted(result.job_id, Date.now(), r.modelId);
+            void noteGenerationSubmitted(result.job_id, r.modelId, r.analyticsKind);
+            void markNotificationPrimerPending(r.analyticsKind);
+            return result;
+        });
     },
     getJob: (id: string) =>
         api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; output_type?: 'editor-render'; render_id?: string | null }>(`/api/v1/jobs/${encodeURIComponent(id)}`),

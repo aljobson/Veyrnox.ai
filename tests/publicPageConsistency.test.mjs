@@ -47,7 +47,9 @@ test('there is one public nav, in one order', () => {
     assert.match(marketing, /const Item = section \? 'a' : Link;/);
     assert.match(read('app/veyrnox/_components/MobileMenu.js'), /const Item = it\.href\.includes\('#'\) \|\| isAppLocalePath\(pathname\) !== isAppLocalePath\(href\) \? 'a' : Link;/);
     assert.deepEqual(PRIMARY_NAV_CATEGORIES.map((c) => c.label),
-        ['Models', 'Create', 'Edit', 'Make a film', 'Publish', 'Pricing']);
+        ['Models', 'Create', 'Tools', 'Editors', 'Publish', 'Pricing']);
+    assert.ok(!SECONDARY_NAV_CATEGORIES.some((item) => item.href === '/editors'),
+        'Editors is a visible desktop destination rather than More-only');
     assert.deepEqual(NAV_CATEGORIES, [...PRIMARY_NAV_CATEGORIES, ...SECONDARY_NAV_CATEGORIES]);
     // The public gallery once ODDLINGS_PUBLIC_ENABLED is on; the studio until then (navHref).
     assert.ok(SECONDARY_NAV_CATEGORIES.some((item) => item.href === '/oddlings' && item.studioHref === '/app/oddlings'),
@@ -86,7 +88,7 @@ test('a page title is one of two sizes', () => {
     }
     // On the home page the visible hero H1 and the closing line share the
     // index size, and nothing is set larger.
-    assert.match(read('app/veyrnox/_sections/hero.js'), /<h1 className="vx-display vx-title-index vx-title-glow">\s*\{t\('home\.hero\.title'\)\}\s*<\/h1>/);
+    assert.match(read('app/veyrnox/_sections/hero.js'), /<h1 className="vx-display vx-title-index">\s*\{t\('home\.hero\.title'\)\}\s*<\/h1>/);
     const closing = read('app/veyrnox/_sections/footer.js');
     assert.match(closing.slice(closing.indexOf('export function ClosingCTA')), /<h2 className="vx-display vx-title-index /);
     for (const s of ['hero', 'film', 'showcase', 'footer']) {

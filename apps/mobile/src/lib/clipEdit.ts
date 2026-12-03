@@ -1,3 +1,5 @@
+import { mixedShapes, shapeValue, type ShapeItem } from './videoShape';
+export { sameShape, SAME_SHAPE_TOLERANCE, mixedShapes } from './videoShape';
 import { noteLocalSubmission } from './celebrate';
 import { ApiError, type ApiClient } from './api';
 import { ensureOnline } from './network';
@@ -21,13 +23,15 @@ export const CAPTION_PRESETS = [
 ] as const;
 export const DEFAULT_CAPTION_PRESET = 'simple';
 
-export interface Clip {
+export interface Clip extends ShapeItem {
     readonly jobId: string;
     readonly label: string;
     // The video's real length in seconds, read from the video itself; null when it could not be read.
     readonly length: number | null;
     readonly start: number;
     readonly end: number;
+    // Width / height from the stored file; absent or null when it could not be read.
+    readonly aspect?: number | null;
 }
 
 // A sound laid under the video: one of the person's own audio creations, starting `offset` seconds in (ADR-0157).
@@ -68,6 +72,21 @@ export async function fetchClipLength(api: ApiClient, jobId: string): Promise<nu
     }
 }
 
+// The video's width / height from GET /api/v1/jobs/:id/media-info, or null on any failure (the server checks again).
+export async function fetchClipDimensions(api: ApiClient, jobId: string): Promise<{ width: number; height: number } | null> {
+    try {
+        const res = await api.request<{ width: number; height: number } | null>(`/api/v1/jobs/${encodeURIComponent(jobId)}/media-info`);
+        return res && shapeValue(res.width, res.height) ? { width: res.width, height: res.height } : null;
+    } catch {
+        return null;
+    }
+}
+export async function fetchClipShape(api: ApiClient, jobId: string): Promise<number | null> {
+    const info = await fetchClipDimensions(api, jobId);
+    const value = shapeValue(info?.width, info?.height);
+    return value ? Number(value) : null;
+}
+
 export function stepStart(c: Clip, delta: number): Clip {
     return { ...c, start: round2(clamp(c.start + delta, 0, Math.max(0, c.end - MIN_CLIP_S))) };
 }
@@ -89,7 +108,7 @@ export function moveClip(clips: readonly Clip[], index: number, dir: -1 | 1): Cl
 export const clipSeconds = (c: Clip): number => Math.max(0, round2(c.end - c.start));
 export const totalSeconds = (clips: readonly Clip[]): number => round2(clips.reduce((n, c) => n + clipSeconds(c), 0));
 
-export type EditProblem = 'audio_offset' | 'no_clips' | 'too_many' | 'unknown_length' | 'bad_range' | 'too_long' | 'nothing_to_do';
+export type EditProblem = 'audio_offset' | 'no_clips' | 'too_many' | 'unknown_length' | 'bad_range' | 'too_long' | 'nothing_to_do' | 'mixed_shape';
 
 export function validateEdit(clips: readonly Clip[], captions: string | null, audio: AudioTrack | null = null): EditProblem | null {
     if (clips.length === 0) return 'no_clips';
@@ -100,6 +119,7 @@ export function validateEdit(clips: readonly Clip[], captions: string | null, au
     }
     if (totalSeconds(clips) > MAX_OUTPUT_S + EPSILON) return 'too_long';
     if (audio && !(audio.offset >= 0 && audio.offset < totalSeconds(clips))) return 'audio_offset';
+    if (mixedShapes(clips)) return 'mixed_shape';
     const only = clips[0] as Clip;
     if (clips.length === 1 && !captions && !audio && only.start === 0 && (only.length as number) - only.end < 0.15) return 'nothing_to_do';
     return null;
@@ -171,7 +191,9 @@ export function editErrorKey(err: unknown): string {
         case 'nothing_to_do':
             return 'edit.err.nothingToDo';
         case 'mixed_aspect':
-            return 'edit.err.mixedAspect';
+            return 'edit.err.serverMixedAspect';
+        case 'mixed_audio':
+            return 'edit.err.mixedAudio';
         case 'clip_not_video':
             return 'edit.err.notVideo';
         case 'clip_unreadable':
@@ -184,6 +206,9 @@ export function editErrorKey(err: unknown): string {
             return 'edit.problem.audio_offset';
         case 'captions_unavailable':
             return 'edit.err.captionsOff';
+        // The server could not start the edit and has already refunded it: say so, not "too many edits".
+        case 'provider_submit_failed':
+            return 'app.create.error.provider_submit_failed';
         default:
             return err.status >= 500 ? 'edit.err.busy' : 'common.error';
     }

@@ -14,7 +14,7 @@ export function bestPackId(packs: readonly DisplayPackage[]): string | null {
     const rates = packRates(packs);
     if (!rates || packs.length < 2) return null;
     const sorted = [...rates].sort((a, b) => a[1] - b[1]);
-    return sorted[0][1] < sorted[1][1] ? sorted[0][0] : null;
+    return sorted[0][1] < sorted[1][1] && 1 - sorted[0][1] / sorted.at(-1)![1] >= 0.01 ? sorted[0][0] : null;
 }
 export function packSavingPercent(pack: DisplayPackage, packs: readonly DisplayPackage[]): number | null {
     const rates = packRates(packs);

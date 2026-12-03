@@ -1,31 +1,42 @@
+import { usePackCatalog } from '../../lib/usePackCatalog';
 import { Stack } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { CatalogList, kindTitleKey } from '../../components/CatalogList';
 import { PlanCards } from '../../components/credits/PlanCards';
+import { PlanCatalogNotice } from '../../components/credits/PlanCatalogNotice';
+import { PurchaseState } from '../../components/credits/PurchaseState';
 import { PackCard, PackTaxNote } from '../../components/credits/PackCard';
-import { Chip, Text, themedStyles, useThemedStyles } from '../../components/ui';
+import { Button, Chip, Text, themedStyles, useThemedStyles } from '../../components/ui';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBilling } from '../../billing/BillingProvider';
-import { isWebParityPack, parseGenerationCatalog, toDisplayPackages, type GenerationCatalogPlan } from '../../lib/billing';
+import { webParityPacks, toDisplayPackages } from '../../lib/billing';
+import { usePlanCatalog } from '../../lib/usePlanCatalog';
 import { bestPackId, packSavingPercent } from '../../lib/creditOffers';
 import { priceLines } from '../../lib/catalogPages';
-import { t } from '../../lib/i18n';
+import { plural, t } from '../../lib/i18n';
 import { ds } from '../../theme';
 
 // What each model costs, in credits, from the public catalogue (read-only). It shows prices only: credits are
 // bought in the store, and nothing on this screen links anywhere to buy them.
 export default function Pricing() {
     const styles = useThemedStyles(sheets), billing = useBilling(), { api } = useAuth();
-    const [catalog, setCatalog] = useState<GenerationCatalogPlan[]>([]);
+    const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
     const plans = useMemo(() => toDisplayPackages(billing.offerings?.all.generation?.availablePackages ?? []).filter(p => p.generationPlan), [billing.offerings]);
-    const packs = useMemo(() => toDisplayPackages(billing.offerings?.all.credits?.availablePackages ?? []).filter(isWebParityPack), [billing.offerings]);
-    useEffect(() => { let live = true; void api.request<unknown>('/api/credit-subscription-plans').then(value => { if (live) setCatalog(parseGenerationCatalog(value)); }).catch(() => {}); return () => { live = false; }; }, [api]);
+    const { catalog: packCatalog, status: packCatalogStatus, retry: retryPackCatalog } = usePackCatalog(api);
+    const packs = useMemo(() => webParityPacks(toDisplayPackages(billing.offerings?.all.credits?.availablePackages ?? [], packCatalog)), [billing.offerings, packCatalog]);
+    const offersUnavailable = billing.status === 'unavailable' || (billing.status === 'ready' && packCatalogStatus === 'error') || (billing.status === 'ready' && packCatalogStatus === 'ready' && plans.length === 0 && packs.length === 0);
+    const retryOffers = () => { retryPackCatalog(); billing.retryOfferings(); void billing.refreshSales(); };
     return <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <Stack.Screen options={{ title: t('prc.title') }} />
         <Text variant="body" tone="secondary">{t('prc.intro')}</Text>
+        {billing.status === 'loading' || (billing.status === 'ready' && packCatalogStatus === 'loading') ? <PurchaseState kind="loading" text={t('common.loading')} /> : null}
+        {offersUnavailable ? <PurchaseState kind="unavailable" text={`${t('credits.subscriptions.unavailable')} ${t('credits.unavailable')}`}>
+            <Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={retryOffers} />
+        </PurchaseState> : null}
         {billing.status === 'ready' && plans.length > 0 ? <View style={styles.section}>
             <Text variant="title2" accessibilityRole="header">{t('creditsPage.subscriptions')}</Text>
+            <PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} />
             <PlanCards readOnly plans={plans} packs={packs} credits={new Map(catalog.map(p => [p.id, p.credits]))} />
         </View> : null}
         {billing.status === 'ready' && packs.length > 0 ? <View style={styles.section}>
@@ -38,7 +49,7 @@ export default function Pricing() {
             {g.models.map(m => <View key={m.id} style={styles.row}>
                 <View style={styles.name}><Text variant="bodyStrong">{m.name}</Text>{m.gated ? <Chip label={t('creditsPage.premium')} /> : null}</View>
                 <View style={styles.prices}>{priceLines(m).map(p => <Text key={p.seconds ?? 'one'} variant="footnote" tone="warning">
-                    {p.seconds ? t('prc.perClip', { seconds: p.seconds, credits: p.credits }) : t('prc.each', { credits: p.credits })}
+                    {p.seconds ? plural('prc.perClip', p.credits, { seconds: p.seconds }) : plural('prc.each', p.credits)}
                 </Text>)}</View>
             </View>)}
         </>} />

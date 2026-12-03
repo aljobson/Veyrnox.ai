@@ -58,6 +58,7 @@ const creation = { challenge_id: 'challenge-id', options: { challenge: 'challeng
 const originalOS = Platform.OS;
 const originalIosFlag = process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED;
 const originalAndroidFlag = process.env.EXPO_PUBLIC_PASSKEYS_ANDROID_ENABLED;
+const iosGateCases: [string | undefined, boolean][] = [[undefined, true], ['', true], ['false', false], ['TRUE', true], ['1', true]];
 
 afterAll(() => {
     Object.defineProperty(Platform, 'OS', { configurable: true, value: originalOS });
@@ -87,11 +88,12 @@ describe('native passkey contract', () => {
     test('drops non-string optional binary fields', () => {
         expect(toGoTrueCredential({ ...registration, authenticatorAttachment: 1, response: { clientDataJSON: 'client', signature: 23 } })).toEqual({ ...registration, authenticatorAttachment: undefined, response: { clientDataJSON: 'client' } });
     });
-    test.each([undefined, '', 'false', 'TRUE', '1'])('gate defaults off for %s', (flag) => {
+    test.each(iosGateCases)('iOS gate with %s resolves to %s', (flag, expected) => {
         if (flag === undefined) delete process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED;
         else process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED = flag;
-        expect(passkeyGate()).toBe(false);
-        expect(native.isSupported).not.toHaveBeenCalled();
+        expect(passkeyGate()).toBe(expected);
+        if (expected) expect(native.isSupported).toHaveBeenCalled();
+        else expect(native.isSupported).not.toHaveBeenCalled();
     });
     test('platform flags are independent; support alone never enables Android or web', () => {
         expect(passkeyGate()).toBe(true);
@@ -111,7 +113,7 @@ describe('native passkey contract', () => {
     test.each([
         ['UserCancelledException', 'cancelled'], ['ERR_USER_CANCELLED', 'cancelled'], ['UserCancelled', 'cancelled'], ['user canceled', 'cancelled'],
         ['NoCredentials', 'no_credential'], ['NotConfigured', 'setup'], ['ERR_NOT_CONFIGURED', 'setup'],
-        ['NotSupported', 'unsupported'], ['NotSupportedError', 'unsupported'], ['ERR_NOT_SUPPORTED', 'unsupported'], ['ERR_BIOMETRIC', 'unsupported'],
+        ['NotSupported', 'unsupported'], ['NotSupportedError', 'unsupported'], ['ERR_NOT_SUPPORTED', 'unsupported'], ['ERR_BIOMETRIC', 'biometry'],
         ['ERR_PENDING_PASSKEY_REQUEST', 'busy'], ['Interrupted', 'busy'], ['UnknownError', 'failed'], ['DomError: detail', 'failed'],
     ])('classifies native %s without exposing it', (value, expected) => {
         expect(classifyNativeError({ message: value })).toBe(expected);
@@ -185,6 +187,7 @@ test.each([
     [new AuthError(403, 'passkey_disabled'), 'off'], [new AuthError(404, 'anything'), 'off'],
     [new AuthError(400, 'webauthn_credential_not_found'), 'noCredential'], [new PasskeyCeremonyError('no_credential'), 'noCredential'],
     [new AuthError(400, 'webauthn_challenge_expired'), 'expired'], [new PasskeyCeremonyError('unsupported'), 'unsupported'],
+    [new PasskeyCeremonyError('biometry'), 'biometry'],
     [new PasskeyCeremonyError('setup'), 'setup'], [new PasskeyCeremonyError('busy'), 'busy'],
     [new AuthError(403, 'origin_rejected'), 'refused'], [new AuthError(429, 'rate_limited'), 'busy'],
     [new AuthError(502, 'bad_response'), 'failed'], [new PasskeyCeremonyError('failed'), 'failed'], [new Error('private detail'), 'failed'],

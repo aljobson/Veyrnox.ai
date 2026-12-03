@@ -1,4 +1,10 @@
+import * as createAttach from '../lib/createAttach.mjs';
+import * as ownerProofOverlay from '../lib/ownerProofOverlay.mjs';
+import { IMAGE_TEMPLATES } from '../app/veyrnox/_lib/imageTemplates.js';
+import { registerPhotoArrivalTests, registerSyntxOverrideArrivalTests } from './helpers/imageTemplatePhotoChecks.mjs';
+import * as imageTemplateModels from '../app/veyrnox/_lib/imageTemplateModels.js';
 import test from 'node:test';
+import { fromFallback as imageFallbackCatalog } from '../app/veyrnox/_lib/useCatalog.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -16,6 +22,7 @@ import * as generationSlots from '../lib/generationSourceSlots.mjs';
 import * as aspectShapes from '../lib/aspectShapes.mjs';
 import * as templateStart from '../lib/templateStartCheck.js';
 import * as promptLimits from '../lib/generationPromptLimits.js';
+import * as publicModelIds from '../lib/publicModelIds.js';
 
 const jsxRuntime = {
   Fragment: Symbol('Fragment'),
@@ -24,12 +31,14 @@ const jsxRuntime = {
 };
 const original = { id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', kind: 'video', modality: 'image-to-video', credits: 17, durations: [5, 10], aspects: ['16:9', '9:16'], takesNegative: true };
 const other = { ...original, id: 'wan-2.5-kie', name: 'Wan 2.5', credits: 31, aspects: ['1:1', '4:5'] };
+const audio = { ...original, id: 'ace-step-1-5', name: 'ACE-Step 1.5', kind: 'audio', modality: 'text-to-audio', durations: [] };
 const preset = { id: 'exact-template', name: 'Exact template', model: original.name, prompt: 'Exact community prompt with reference images.', sourcePromptOrigin: 'community-source-exact', sourcePromptRunnable: false, aspect: '9:16', durationSeconds: 10, negativePrompt: 'No distortion' };
 const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
 assert.match(source, /takeTemplateMediaHandoff\(window, preset\.id, wanted\)/);
 assert.match(source, /previewUrl: URL\.createObjectURL\(file\)/);
 const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
 const HandoffCard = () => null;
+const TemplatePicker = () => null;
 const SourcePickers = () => null;
 const AddFilesDialog = () => null;
 function find(tree, predicate) {
@@ -48,7 +57,7 @@ const addFilesDialog = tree => find(tree, node => node.type === AddFilesDialog);
 
 // Execute the real page's hooks/effects and event handlers offline. Only I/O
 // and unrelated child components are stubbed; recipe and submit logic is real.
-function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = preset.id, fetchedPreset = preset, blocked = false, models = [original, other], loading = false } = {}) {
+function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = preset.id, fetchedPreset = preset, blocked = false, models = [original, other], loading = false, upload } = {}) {
   const values = new Map();
   const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
   if (saved) landingDraft.writeStudioDraft(storage, saved);
@@ -58,7 +67,8 @@ function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = p
     addEventListener() {}, removeEventListener() {},
   };
   if (handoff) templateMediaHandoff.writeTemplateMediaHandoff(globalThis.window, { templateId: handoffTemplateId, modelId: handoffModelId || params.model || original.id, image: handoff });
-  const slots = [], effects = [], requests = [];
+  const slots = [], effects = [], requests = [], navigations = [];
+  let draftActions;
   let cursor = 0, dirty = true, tree, catalog = { models, loading, live: !loading };
   const changed = (before, after) => !before || !after || before.length !== after.length || before.some((value, index) => !Object.is(value, after[index]));
   const react = {
@@ -74,26 +84,34 @@ function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = p
     useSyncExternalStore: () => false,
   };
   const stubs = {
+    '../../_lib/useSourceFit': { useSourceFit: () => ({ blocked: false, trimmed: false, min: '', max: '' }) },
+    '../../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) },
+    '../../_lib/templatePromptVisibility': { jobHistoryLabels: (_template, prompt) => ({ prompt: prompt.slice(0, 60), name: prompt.slice(0, 40) }) },
     react,
     '../../../../lib/i18n/locales.mjs': { localeTag: () => 'en-GB' },
     '../../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => values ? `${key}:${JSON.stringify(values)}` : key, locale: 'en' }) },
     '../../../../lib/i18n/translate.mjs': { tOr: (t, key, fallback) => fallback, pluralKey: (t, locale, key) => key },
+    '../../../../lib/ownerProofOverlay.mjs': ownerProofOverlay,
     '../../../../lib/generationSourceSlots.mjs': generationSlots,
     '../../../../lib/generationPromptLimits.js': promptLimits,
     '../../../../lib/aspectShapes.mjs': aspectShapes,
     '../../../../lib/templateStartCheck': templateStart,
     '../../_lib/templateDraft': templateDraft,
+    '../../_lib/imageTemplateModels.js': imageTemplateModels,
     '../../_lib/templateMediaHandoff': templateMediaHandoff,
     '../../_lib/landingDraft': landingDraft,
+    '../../../../lib/publicModelIds.js': publicModelIds,
     '../../_lib/tokens': tokens,
     '../../_lib/generationSettings': generationSettings,
     '../../_lib/imageBatch': imageBatch,
     '../../_lib/freeAllowance': freeAllowance,
     '../../_lib/promptBox': promptBox,
     '../../_lib/generateHint': generateHint,
+    '../../_lib/useOwnerProofModels.js': { useOwnerProofCatalog: models => models },
     '../../_lib/useCatalog': { useCatalog: () => catalog },
     '../../_lib/useTemplates': { fetchTemplate: async () => fetchedPreset },
-    '../../_lib/useCreateDraftRecovery': { __esModule: true, default: () => ({ restoring: false, blocked: false, sourceEdited() {} }) },
+    '../../_lib/useCreateDraftRecovery': { __esModule: true, default: options => { draftActions = options; return { restoring: false, blocked: false, sourceEdited() {} }; } },
+    '../../../../lib/createAttach.mjs': createAttach,
     '../../_lib/useFreeAllowance': { useFreeAllowance: () => ({}) },
     '../../_lib/useStudioJobs': { useStudioJobs: () => ({ jobs: [], generating: false, startJobs() {}, addJob() {} }) },
     '../../_lib/starterModels': { starterModel: () => original, modelsForGoal: models => models },
@@ -102,29 +120,60 @@ function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = p
       if (path === '/balance') return { balance: 1000 };
       assert.equal(path, '/generations'); requests.push(JSON.parse(options.body)); return { job_id: 'test-job' };
     }, makeIdempotencyKey: () => 'test-key', notifyBalanceChanged() {}, GatewayError: class extends Error {} },
-    '../../_lib/chatMedia': { ...chatMedia, mediaGenerationSources: async () => ({ references: [], source_keys: [], source_assets: [] }) },
+    '../../_lib/chatMedia': { ...chatMedia, mediaGenerationSources: upload ? (model, sources, _uploadSource, options) => chatMedia.mediaGenerationSources(model, sources, upload, options) : async () => ({ references: [], source_keys: [], source_assets: [] }) },
     '../../_lib/veyJourneyStore': { getJourney: () => ({}), trackJourneyJob() {} },
+    '../../_components/TemplatePicker': { TemplatePicker },
     '../../_components/TemplateHandoffCard': { TemplateHandoffCard: HandoffCard },
     '../../_components/SourcePickers': { SourcePickers },
     '../../_components/AddFilesDialog': { AddFilesDialog },
+    'next/navigation': { useRouter: () => ({ push: path => navigations.push(path) }) },
   };
   const output = { exports: {} };
   new Function('require', 'module', 'exports', code)(id => stubs[id] || (id === 'react/jsx-runtime' ? jsxRuntime : new Proxy({}, { get: () => () => null })), output, output.exports);
   return {
     requests,
+    navigations,
+    restore(saved, sources) { draftActions.apply(saved, sources); },
     async settle() {
       for (let i = 0; i < 20; i++) {
-        if (dirty) { cursor = 0; dirty = false; tree = output.exports.default(); }
+        if (dirty) { cursor = 0; dirty = false; // The availability boundary is covered by templateSwapRender; this harness exercises its legacy child.
+          const entry = output.exports.default(); tree = entry.props.children.type(entry.props.children.props); }
         while (effects.length) effects.shift()();
         await new Promise(resolve => setImmediate(resolve));
         if (!dirty && !effects.length) return tree;
       }
       throw Error('Page failed to settle');
     },
-    catalogReady() { catalog = { models, live: true, loading: false }; dirty = true; },
+    catalogReady(nextModels = models) { models = nextModels; catalog = { models, live: true, loading: false }; dirty = true; },
     close() { for (const slot of slots) slot?.cleanup?.(); globalThis.window = previousWindow; },
   };
 }
+
+test('Create opens audio templates in-page and leaves the current draft mounted', async () => {
+  const h = harness({ preset: '', model: audio.id }, { fetchedPreset: null, models: [original, audio] });
+  try {
+    const tree = await h.settle();
+    const button = find(tree, node => node.props?.['data-testid'] === 'create-open-templates');
+    assert.equal(button.props.children, 'app.create.templates.open');
+    button.props.onClick();
+    const after = await h.settle();
+    assert.deepEqual(h.navigations, []);
+    assert.ok(find(after, node => node.type === TemplatePicker));
+  } finally { h.close(); }
+});
+
+test('Create keeps image template browsing in its picker with the generic label', async () => {
+  const h = harness({ preset: '', model: original.id }, { fetchedPreset: null, models: [original, audio] });
+  try {
+    let tree = await h.settle();
+    const button = find(tree, node => node.props?.['data-testid'] === 'create-open-templates');
+    assert.equal(button.props.children, 'app.create.templates.open');
+    button.props.onClick();
+    tree = await h.settle();
+    assert.ok(find(tree, node => node.type === TemplatePicker));
+    assert.deepEqual(h.navigations, []);
+  } finally { h.close(); }
+});
 
 test('Create arrival applies URL recipe and submits original-model attribution only on the original model', async () => {
   for (const model of [original, other]) for (const durationSeconds of [5, 10]) for (const blocked of [false, true]) {
@@ -328,9 +377,9 @@ test('ordinary Create drafts still arrive before the catalog and do not replay w
   } finally { h.close(); }
 });
 
-test('Create still refuses missing required sources, missing consent and prompts over 30,000', async () => {
+test('Create still refuses missing required sources and prompts over 30,000', async () => {
   const withMedia = { ...original, media: { image: { required: true, maxFiles: 1 } } };
-  for (const saved of [undefined, { prompt: preset.prompt, model: original.id, templateId: preset.id, sources: { image: { assetId: 'test-asset' } }, consent: false }]) {
+  for (const saved of [undefined]) {
     const h = harness({ model: original.id }, { models: [withMedia], saved });
     try {
       const tree = await h.settle();
@@ -380,7 +429,7 @@ test('Create consumes the one-time template photo into the required source slot'
     assert.equal(sourcePickers(tree).props.sources.image.file, photo);
     assert.match(sourcePickers(tree).props.sources.image.previewUrl, /^blob:/);
     assert.equal(card(tree).props.settings.sourceLabel, 'portrait.jpg');
-    assert.equal(generate(tree).props.disabled, true, 'the existing rights confirmation still applies');
+    assert.equal(generate(tree).props.disabled, false, 'no rights tick is asked for: the Terms carry the statement');
     assert.equal(templateMediaHandoff.takeTemplateMediaHandoff(globalThis.window, preset.id, original.id), null);
   } finally { h.close(); }
 });
@@ -413,4 +462,123 @@ test('Create silently clears a one-time photo for another or missing template', 
       assert.equal(templateMediaHandoff.hasTemplateMediaHandoff(globalThis.window), false);
     } finally { h.close(); }
   }
+});
+
+
+test('real image templates arrive and submit image inputs without a video duration', async () => {
+  const { IMAGE_TEMPLATES } = await import('../app/veyrnox/_lib/imageTemplates.js');
+  const models = imageFallbackCatalog().filter(model => ['nano-banana-kie', 'nano-banana-pro-grsai', 'seedream-4'].includes(model.id)).map(model => ({ ...model, modality: 'text-to-image', credits: 7 }));
+  for (const image of IMAGE_TEMPLATES.filter(p => !p.photo)) {
+    const h = harness({ preset: image.id, model: image.model, duration: '10s' }, { fetchedPreset: image, models });
+    try {
+      const tree = await h.settle();
+      assert.equal(prompt(tree).props.value, image.prompt);
+      assert.equal(generate(tree).props.disabled, false);
+      await generate(tree).props.onClick();
+      assert.equal(h.requests[0].model_id, image.model);
+      assert.equal(h.requests[0].inputs.prompt, image.prompt);
+      assert.equal(h.requests[0].inputs.aspect_ratio, image.aspect);
+      assert.equal('duration_seconds' in h.requests[0].inputs, false);
+      assert.equal('durationSeconds' in h.requests[0].inputs, false);
+      assert.equal(h.requests[0].template_id, undefined);
+      assert.equal(h.requests[0].preset, undefined);
+    } finally { h.close(); }
+  }
+});
+
+
+test('selecting a real image card inside Create replaces a video recipe and submits no duration', async () => {
+  const { IMAGE_TEMPLATES } = await import('../app/veyrnox/_lib/imageTemplates.js');
+  const image = IMAGE_TEMPLATES.find((template) => !template.photo);
+  const model = { id: image.model, name: image.model, kind: 'image', modality: 'text-to-image', credits: 7, aspects: [image.aspect] };
+  const h = harness({ preset: '', model: original.id }, { fetchedPreset: image, models: [original, model] });
+  try {
+    let tree = await h.settle();
+    find(tree, node => node.props?.['data-testid'] === 'create-open-templates').props.onClick();
+    tree = await h.settle();
+    await find(tree, node => node.type === TemplatePicker).props.onPick({ id: image.id });
+    tree = await h.settle();
+    assert.equal(prompt(tree).props.value, image.prompt);
+    assert.equal(card(tree).props.preset.id, image.id);
+    assert.equal(generate(tree).props.disabled, false);
+    await generate(tree).props.onClick();
+    assert.equal(h.requests[0].model_id, image.model);
+    assert.equal(h.requests[0].inputs.aspect_ratio, image.aspect);
+    assert.equal('duration_seconds' in h.requests[0].inputs, false);
+  } finally { h.close(); }
+});
+
+registerPhotoArrivalTests({ harness, generate, prompt, sourcePickers });
+
+registerSyntxOverrideArrivalTests({ harness, generate, sourcePickers, templates: IMAGE_TEMPLATES });
+
+
+test('public model switch keeps ordinary Generate available and ignores the old undeclared photo',async()=>{
+  const withImage={...original,media:{image:{required:false,maxFiles:1}}};
+  const textOnly={...other,media:{}};
+  const h=harness({preset:'',model:original.id},{fetchedPreset:null,models:[withImage,textOnly],upload:()=>assert.fail('Library image must not upload')});
+  try {
+    let tree=await h.settle();
+    prompt(tree).props.onChange({target:{value:'Public custom prompt'}});
+    sourcePickers(tree).props.onPick('image',null,{id:'public-photo',url:'https://fixture.test/photo.png'});
+    tree=await h.settle();
+    find(tree,node=>node.props?.id==='studio-model').props.onChange({target:{value:other.id}});
+    tree=await h.settle();
+    assert.equal(generate(tree).props.disabled,false);
+    await generate(tree).props.onClick();
+    assert.equal(h.requests.length,1);assert.equal(h.requests[0].model_id,other.id);
+    assert.deepEqual(h.requests[0].references,[]);
+  } finally {h.close();}
+});
+test('private-slot withdrawal blocks only its attached image and offers removal',async()=>{
+  const privateModel={...original,ownerProofImage:true,media:{image:{required:false,maxFiles:1}}};
+  const publicModel={...original,media:{}};
+  const h=harness({preset:'',model:original.id},{fetchedPreset:null,models:[privateModel],upload:()=>assert.fail('Library image must not upload')});
+  try {
+    let tree=await h.settle();prompt(tree).props.onChange({target:{value:'Owner proof prompt'}});
+    sourcePickers(tree).props.onPick('image',null,{id:'owner-photo',url:'https://fixture.test/photo.png'});
+    await h.settle();h.catalogReady([publicModel]);tree=await h.settle();
+    assert.equal(generate(tree).props.disabled,true);
+    await generate(tree).props.onClick();assert.equal(h.requests.length,0);
+    const remove=find(tree,node=>node.type==='button'&&node.props?.children==='app.create.sources.image.remove');
+    assert.ok(remove);remove.props.onClick();tree=await h.settle();
+    assert.equal(generate(tree).props.disabled,false);
+  } finally {h.close();}
+});
+
+for (const placement of ['Switch', 'draft restore', 'carried image']) test(`${placement}: a private image slot followed by withdrawal sends no request`, async () => {
+  const privateModel = { ...other, ownerProofImage: true, media: { image: { required: false, maxFiles: 1 } } };
+  const publicModel = { ...other, media: {} };
+  const firstModel = { ...original, media: placement === 'carried image' ? { image: { required: false, maxFiles: 1 } } : {} };
+  const h = harness({ preset: '', model: original.id }, { fetchedPreset: null, models: [firstModel, privateModel], upload: () => assert.fail('must not upload') });
+  const asset = { id: 'owned-photo', url: 'https://fixture.test/image.png', mimeType: 'image/png' };
+  try {
+    let tree = await h.settle();
+    prompt(tree).props.onChange({ target: { value: 'Move slowly' } });
+    if (placement === 'Switch') {
+      find(tree, node => node.props?.['data-testid'] === 'create-add-files').props.onClick();
+      tree = await h.settle();
+      await addFilesDialog(tree).props.onAdd([{ asset }]);
+      tree = await h.settle();
+      const switchButton = find(tree, node => node.type === 'button' && String(node.props?.children).startsWith('app.create.attach.switchTo'));
+      assert.ok(switchButton); switchButton.props.onClick();
+    } else if (placement === 'draft restore') {
+      h.restore({ modelId: other.id, goal: 'video', prompt: 'Restored image', duration: '5s', aspect: '16:9', count: 1,
+        seed: '', negative: '', voice: '', audioDurations: {}, cinemaOn: false, cinema: {}, characterOn: false, character: {} },
+        { image: { assetId: asset.id, previewUrl: asset.url } });
+    } else {
+      sourcePickers(tree).props.onPick('image', null, asset);
+      tree = await h.settle();
+      find(tree, node => node.props?.id === 'studio-model').props.onChange({ target: { value: other.id } });
+    }
+    tree = await h.settle();
+    assert.ok(sourcePickers(tree).props.media.image);
+    assert.equal(sourcePickers(tree).props.sources.image.assetId, asset.id);
+    h.catalogReady([firstModel, publicModel]); tree = await h.settle();
+    assert.equal(generate(tree).props.disabled, true);
+    await generate(tree).props.onClick(); assert.equal(h.requests.length, 0);
+    const remove = find(tree, node => node.type === 'button' && node.props?.children === 'app.create.sources.image.remove');
+    assert.ok(remove); remove.props.onClick(); tree = await h.settle();
+    assert.equal(generate(tree).props.disabled, false);
+  } finally { h.close(); }
 });

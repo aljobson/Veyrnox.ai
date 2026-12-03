@@ -1,4 +1,5 @@
 import { flushInstallResetIssue } from '../lib/installReset';
+import { isListenRoute } from '../lib/secretRoutes';
 import { revokeDiscardedSession } from '../lib/auth/discardedSession';
 export { ErrorFallback as ErrorBoundary } from '../components/ErrorFallback';
 import { AnalyticsHost } from '../components/AnalyticsHost';
@@ -7,15 +8,16 @@ import { typefaceFonts } from '../components/ui/FontCatalog';
 import { useFonts } from 'expo-font';
 import { Slot, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo } from 'react';
-import { useColorScheme } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
 import { AuthProvider } from '../auth/AuthProvider';
 import { BillingProvider } from '../billing/BillingProvider';
 import { PushProvider } from '../push/PushProvider';
 import { captureIssue, initCrashReporting, withCrashReporting } from '../lib/crash';
 import { LanguageGate } from '../components/LanguageGate';
 import { setIssueReporter } from '../lib/requestGuard';
-import { getAppearance, getThemePreference, resolveScheme, takeThemeReturnPath } from '../theme';
+import { getAppearance, takeThemeReturnPath } from '../theme';
+import { useAppearance } from '../components/ui/AppearanceContext';
+import { restoreReturnRoute } from '../lib/restoreReturnRoute';
 
 if (initCrashReporting()) flushInstallResetIssue(captureIssue);
 setIssueReporter(captureIssue);
@@ -25,8 +27,7 @@ function RootLayout() {
     // The headings use Archivo; a failed load (error) falls back to the system font rather than blocking the app.
     const [loaded, error] = useFonts(typefaceFonts[getAppearance().typeface]);
     const loadedFonts = useMemo(() => new Set(loaded ? Object.keys(typefaceFonts[getAppearance().typeface]) : []), [loaded]);
-    const systemScheme = useColorScheme();
-    const dark = resolveScheme(getThemePreference(), systemScheme) === 'dark';
+    const dark = useAppearance().scheme === 'dark';
     // Font failure or a slow load never blocks startup. Text checks the loaded-font context before using a face.
     void loaded;
     void error;
@@ -48,10 +49,25 @@ function RootLayout() {
 function ThemeRouteRestorer() {
     const router = useRouter();
     const pathname = usePathname();
+    const pending = useRef<string | null>(null);
+    const taking = useRef<Promise<void> | null>(null);
     useEffect(() => {
-        void takeThemeReturnPath().then((next) => {
-            if (next && next !== pathname) router.replace(next as never);
-        }).catch(() => captureIssue('theme_return_failed', {}));
+        if (isListenRoute(pathname)) return;
+        let live = true;
+        function restore() {
+            if (!live || !pending.current) return;
+            const next = pending.current;
+            pending.current = null;
+            if (next !== pathname) restoreReturnRoute(router, next);
+        }
+        if (pending.current) restore();
+        else {
+            // Keep a taken path in memory if navigation changes while storage resolves.
+            taking.current ??= takeThemeReturnPath().then(next => { pending.current = next; })
+                .finally(() => { taking.current = null; });
+            void taking.current.then(restore).catch(() => captureIssue('theme_return_failed', {}));
+        }
+        return () => { live = false; };
     }, [pathname, router]);
     return null;
 }

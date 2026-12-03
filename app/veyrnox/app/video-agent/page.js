@@ -1,4 +1,6 @@
 'use client';
+import { ChipSelect } from '../../_components/ChipSelect';
+import { PromptBox } from '../../_components/PromptBox';
 import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
@@ -9,6 +11,7 @@ import { Main } from '../../_components/Main';
 import { JobAssetPreview } from '../../_components/JobAssetPreview';
 import { gatewayFetch, notifyBalanceChanged, GatewayError } from '../../_lib/gateway';
 import { ERROR_COPY, failedJobCopy } from '../../_lib/createErrors';
+import useVeyErrorMood from '../../_lib/useVeyErrorMood';
 import { pushJobHistory, readJobHistory, jobsToWatch } from '../../_lib/jobHistory';
 import { pickResumable } from '../../_lib/videoAgentResume';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
@@ -38,9 +41,11 @@ export default function VideoAgent() {
   const [plan, setPlan] = useState(null); // { plan_id, idempotency_key, plan, credits, expires_at, brief, aspect }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  useVeyErrorMood(error?.code);
   const [narrationText, setNarrationText] = useState('');
   const [approving, setApproving] = useState(false);
   const inFlight = useRef(false);
+  const approvalAttempt = useRef(null);
   const balanceRequest = useRef(0);
   const draftVersion = useRef(0);
   const mounted = useRef(true);
@@ -120,12 +125,13 @@ export default function VideoAgent() {
     setBusy(true); setApproving(true); setError(null);
     try {
       const inputs = { brief: plan.brief, plan_id: plan.plan_id, aspect_ratio: plan.aspect, ...(plan.narrationText ? { narration_text: plan.narrationText } : {}) };
+      const recovering = approvalAttempt.current === plan; approvalAttempt.current = plan;
       const sent = await gatewayFetch('/generations', {
         method: 'POST',
         body: JSON.stringify({ model_id: MODEL_ID, idempotency_key: plan.idempotency_key, inputs }),
       });
       startJobs({ job_id: sent.job_id, state: 'queued', credits: plan.credits, model_id: MODEL_ID });
-      pushJobHistory({ job_id: sent.job_id, model_id: MODEL_ID, credits: plan.credits, prompt: plan.brief.slice(0, 60), name: plan.brief.slice(0, 40) });
+      pushJobHistory({ idempotent: sent.idempotent, recovering, job_id: sent.job_id, model_id: MODEL_ID, credits: plan.credits, prompt: plan.brief.slice(0, 60), name: plan.brief.slice(0, 40) });
       if (sent.balance_after != null) setBalance(sent.balance_after);
       notifyBalanceChanged();
       setPlan(null);
@@ -156,32 +162,24 @@ export default function VideoAgent() {
 
         <div className="rounded-2xl border border-vx-border bg-vx-panel p-5">
           <label htmlFor="brief" className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.videoAgent.brief")}</label>
-          <textarea
+          <PromptBox enhance
             id="brief" data-testid="agent-brief" rows={4} maxLength={MAX_BRIEF} value={brief} disabled={approving || generating}
             onChange={(e) => editDraft(setBrief, e.target.value)}
             placeholder={t("app.videoAgent.briefPlaceholder")}
-            className="mt-2 w-full rounded-lg border border-vx-border bg-vx-bg p-3 text-sm"
-          />
+          >
+            <ChipSelect aria-label={t("label.Aspect ratio")} options={ASPECTS} value={aspect} disabled={approving || generating} onChange={(a) => editDraft(setAspect, a)} />
+            <button
+              data-testid="agent-plan" type="button" onClick={onPlan} disabled={!briefOk || !narration.ok || busy || generating}
+              className="ms-auto rounded-full bg-vx-accent px-4 py-2 text-sm font-bold text-black disabled:opacity-40"
+            >{busy && !plan ? t("app.videoAgent.planning") : plan ? t("app.videoAgent.replan") : t("app.videoAgent.makePlan")}</button>
+          </PromptBox>
           <label htmlFor="narration-text" className="mt-4 block text-sm font-bold">{t("app.videoAgent.narration")}</label>
-          <textarea id="narration-text" data-testid="agent-narration" rows={3} maxLength={MAX_NARRATION_LENGTH} value={narrationText}
+          <PromptBox id="narration-text" data-testid="agent-narration" rows={3} maxLength={MAX_NARRATION_LENGTH} value={narrationText}
             disabled={approving || generating} onChange={e => editDraft(setNarrationText, e.target.value)}
-            aria-describedby="narration-help" className="mt-2 w-full rounded-lg border border-vx-border bg-vx-bg p-3 text-sm"
+            aria-describedby="narration-help"
             placeholder={t("app.videoAgent.narrationPlaceholder")} />
           <p id="narration-help" data-testid="agent-narration-help" className="mt-2 text-xs text-vx-fg-muted">{t("app.videoAgent.narrationHelp")}</p>
           {!narration.ok && <p role="alert" className="mt-2 text-xs text-vx-danger">{t("app.videoAgent.narrationLimit")}</p>}
-          <div className="mt-3 flex items-center gap-1.5" role="group" aria-label={t("label.Aspect ratio")}>
-            {ASPECTS.map((a) => (
-              <button
-                key={a} type="button" aria-pressed={aspect === a} disabled={approving || generating}
-                onClick={() => editDraft(setAspect, a)}
-                className={`rounded-lg border px-3 py-1.5 font-vx-mono text-[11px] ${aspect === a ? 'border-vx-accent text-vx-accent' : 'border-vx-border text-vx-fg-muted'}`}
-              >{a}</button>
-            ))}
-            <button
-              data-testid="agent-plan" type="button" onClick={onPlan} disabled={!briefOk || !narration.ok || busy || generating}
-              className="ms-auto rounded-lg bg-vx-accent px-4 py-2 text-sm font-bold text-black disabled:opacity-40"
-            >{busy && !plan ? t("app.videoAgent.planning") : plan ? t("app.videoAgent.replan") : t("app.videoAgent.makePlan")}</button>
-          </div>
           <p className="mt-2 text-xs text-vx-fg-muted">{t("app.videoAgent.freePlanning")}</p>
         </div>
 
@@ -224,7 +222,7 @@ export default function VideoAgent() {
 
         {job && (
           <div className={`mt-4 relative rounded-2xl border border-vx-border bg-vx-panel overflow-hidden ${generating ? 'vx-shimmer' : ''}`} style={{ aspectRatio: aspect.replace(':', '/') }}>
-            {job.asset_url ? <JobAssetPreview job={job} /> : (
+            {(job?.asset_url || job?.state === 'succeeded') ? <JobAssetPreview job={job} /> : (
               <div className="absolute inset-0 flex items-center justify-center text-center px-6">
                 <div>
                   <div className={`font-vx-mono text-[11px] tracking-[0.14em] ${job.state === 'failed' ? 'text-vx-danger' : 'text-vx-accent'}`}>

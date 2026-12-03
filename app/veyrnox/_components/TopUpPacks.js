@@ -11,6 +11,7 @@ import { retryTopUpReturn } from '../_lib/topUpReturnRetry';
 import { useCatalog } from '../_lib/useCatalog';
 import { VeyCardPeek } from './VeyCardPeek';
 import { ReceiptPrinter } from './ReceiptPrinter';
+import { Bones, Skeleton } from './Skeleton';
 
 // Supply Consent (CONTEXT.md), approved as v1 in #99: keep the text verbatim.
 // Changing it needs a new sign-off and a new version, here and in
@@ -170,7 +171,7 @@ export function TopUpPacks({ signedIn }) {
   const [error, setError] = useState(null);
   const typical = useTypicalCosts();
   const rate = (p) => p.price_usd_cents / 100 / p.credits;
-  const perCredit = new Intl.NumberFormat(localeTag(locale, 'en-US'), { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 3 });
+  const perCredit = new Intl.NumberFormat(localeTag(locale, 'en-US'), { style: 'currency', currency: 'USD', minimumFractionDigits: 5, maximumFractionDigits: 5 });
 
   useEffect(() => {
     if (!signedIn) return;
@@ -217,7 +218,9 @@ export function TopUpPacks({ signedIn }) {
   return (
     <div className="mt-6">
       {packs == null && !error && (
-        <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">{t("app.credits.packs.loading")}</div>
+        <Skeleton label={t("app.credits.packs.loading")}>
+          <Bones count={4} className="mt-[4.5rem] grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3" itemClassName="h-64 rounded-2xl" />
+        </Skeleton>
       )}
       {packs && packs.length === 0 && (
         <div className="text-sm text-vx-fg-muted">{t("app.credits.packs.empty")}</div>
@@ -229,7 +232,7 @@ export function TopUpPacks({ signedIn }) {
             {packs.map((p) => {
               const on = selected === p.id;
               // Best value: strictly the lowest catalog rate, and only when packs differ.
-              const best = packs.length > 1 && packs.every((o) => o === p || rate(p) < rate(o));
+              const best = packs.length > 1 && packs.every((o) => o === p || rate(p) < rate(o) * 0.99);
               // Measured against the dearest pack in the list; never a typed list price.
               const saving = Math.floor((1 - rate(p) / Math.max(...packs.map(rate))) * 100);
               const videos = typical?.video && Math.floor(p.credits / typical.video);

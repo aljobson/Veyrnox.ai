@@ -148,3 +148,26 @@ Migration 0446 rechecks source eligibility and held material under the existing 
 The lock order is `pg_advisory_xact_lock(278, key)` (clawback only) → `credit_balances` by `user_id` ascending → `users` by id → `jobs` → `social_post_targets` → `assets` by id ascending → `content_scans` → `evidence_holds` / `content_reports` / `asset_reap_queue`. The clawback adds a plain target read, not another lock: frozen-state writers and account erasure hold that target balance lock. Scan recording uses assets → scans → reports; release and report resolution use assets → reports; dispatch uses target → assets; escalation uses balance → users → assets → holds; scan deferral locks scans only. Expiry skips contended assets. Existing `erase_account` deviations remain: users before balances, and assets before posts/targets. These can produce a detected, retryable `40P01`; this change does not alter erasure's lock order. Two-connection tests observe actual lock waits; the repeated concurrent pairs are a regression guard, not a proof of all schedules.
 
 Not changed: the post-authorization provider-call window, the grant eligibility gap, account erasure, adapters and production flags. Migration 0446 is not applied to staging or production by this change (ADR-0023); local disposable replays are verification only. Apply it before relying on the Worker behavior. Until then, an absent defer RPC retains lease-expiry recovery and the failed heartbeat. Number 0445 was reserved by an open catalog PR when this amendment was built.
+
+## Amendment 5 (2026-11-30): content removal covers Music
+
+Migration 0640. A `takedown` or `csam_escalation` of a job also acts on Music in the same transaction, from a trigger on `account_actions`; the two removal functions are unchanged and no ledger row is written.
+
+- Publications of a version whose file belongs to the job are blocked, which by the 0576 rule blocks the song's live publication, and its share links are revoked.
+- The version keeps its row and lineage with `audio_asset_id` NULL. That is the only update `music_song_versions` now accepts, and the foreign key still refuses every other deletion of a referenced file.
+- A target-stem pair made of the job's files is dropped.
+- A publication or share link created later for such a version is born blocked or revoked.
+- A version with no file cannot be cropped, rendered, reordered or mixed into a new one, so an in-flight edit cannot commit a fresh copy after removal. Every new version must name a file.
+- Scope stays per job, as for other media: audio derived from the removed file by another job (crop, remix, stems, export) is taken down on its own job.
+
+## Amendment 6 (2026-11-30): what a Freeze does to Music
+
+Migration 0642. Owner decision, 2026-11-30.
+
+- Any Frozen account is refused a new publication, share link or published album, and any change to an already published album (`ACCOUNT_FROZEN`). A replay of an earlier request answers as before, and unpublish, revoke and delete still work.
+- Frozen over content, what the account already shares is also not served: public pages, audio, lyrics, creator page, share links, albums, listings, comments and ranking. The owner still sees their own library.
+- A Freeze over a payment leaves what is already shared in place. A Chargeback is a billing dispute, not a finding about the songs.
+- "Over content" means that since the last unfreeze there is a `csam_escalation`, a `content:` Freeze, or a takedown with three strikes standing. It counts when the account was Frozen already, when no second Freeze row is written.
+- Nothing is changed in any row, so an unfreeze, or an appeal that brings the strikes under three, restores what was shared.
+- An upheld appeal never lifts the Freeze while a `csam_escalation` since the last unfreeze stands: that tier is not appealable, and only an operator unfreeze ends it.
+- The migration patches the current function bodies and stops if a fragment is not found exactly once. A later restatement of one of those functions must keep its line (`music-freeze-visibility.acceptance.test.ts`).

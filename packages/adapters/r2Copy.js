@@ -5,8 +5,10 @@
  * which is the SSRF-sensitive half: host allowlist, no redirects, size cap.
  */
 
+import { readBoundedBody } from '../../lib/boundedBody.js';
 import { putObject, sha256Hex } from './r2.js';
 import { sniffProviderOutputType } from '../../lib/providerOutputType.js';
+import { flacToWav, looksLikeFlac } from '../../lib/flacToWav.js';
 
 // Hosts each provider serves generated assets from. Anything else is refused
 // by copyUrlToR2 — the URL arrives in a provider payload, never trusted
@@ -30,6 +32,9 @@ const SOURCE_HOSTS = {
     // the sweep copies at once. Exact hosts only. Nothing fetches from them unless CRUN_ENABLED is "true" and a
     // Crun route is active.
     crun: { hosts: ['tempfile.mediaoss.bar', 'static.mediaoss.bar'], suffixes: [] },
+    // Suno audio is its own allowlist, separate from video. The paid probe (2026-11-23, task 838759d0) saw the MP3 served
+    // straight from audiostream.kie.ai/stream/<id>.mp3: HTTP 200, no redirect, audio/mpeg, ID3 tag, no-store. Exact host only.
+    crunAudio: { hosts: ['audiostream.kie.ai'], suffixes: [] },
 };
 // Providers whose output download carries our API key. The key may only go to
 // a host in that provider's list above, which for these is its own API host.
@@ -37,7 +42,7 @@ const AUTHENTICATED_SOURCES = new Set(['openrouter']);
 // ponytail: 100 MB cap, the Worker holds the body in memory. Stream to R2 multipart if outputs grow.
 const COPY_MAX_BYTES = 100 * 1024 * 1024;
 
-function isAllowedSourceHost(hostname, provider) {
+export function isAllowedSourceHost(hostname, provider) {
     const allow = Object.prototype.hasOwnProperty.call(SOURCE_HOSTS, provider) ? SOURCE_HOSTS[provider] : null;
     if (!allow) return false;
     const h = String(hostname || '').toLowerCase();
@@ -74,19 +79,36 @@ async function readCapped(stream, maxBytes) {
  */
 /** ISO base media (MP4/MOV): bytes 4..8 are 'ftyp'. */
 const isMp4 = (b) => b.length >= 8 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
+// A ZIP archive opens with a local file header, 'PK' 03 04 (APPNOTE 4.3.7).
+const isZip = (b) => b.length >= 30 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
 
 /**
  * `expectMp4`: the output must be an MP4 whatever its Content-Type says. fal's
  * compose serves application/octet-stream (Auto Short slice 0), so the type is
  * taken from the bytes and anything else is refused.
+ *
+ * `expectZip`: the same for an archive. The generic sniffer serves media only, so a
+ * ZIP would otherwise be stored as application/octet-stream, and the Music stem
+ * readers, which ask for application/zip, would never find it (0480).
+ *
+ * `expectAudio`: the magic-byte result must be an audio MIME.
+ *
+ * `totalDeadline`: `timeoutMs` bounds the whole copy, the PUT included, and a
+ * failure is returned rather than thrown (ADR-0387's second take). Without it
+ * the deadline covers the source fetch and body only, and the PUT keeps its own.
+ *
+ * `flacToWav`: a FLAC output is stored as the PCM WAV it decodes to (lossless, same
+ * format), so Music editing and local renders can read it. Anything else is stored
+ * as it is, and a FLAC that fails to decode is stored as FLAC.
  */
-export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, maxBytes = COPY_MAX_BYTES, provider = 'fal', authorization, expectMp4 = false } = {}) {
+export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, maxBytes = COPY_MAX_BYTES, provider = 'fal', authorization, expectMp4 = false, expectZip = false, expectAudio = false, flacToWav: convertFlac = false, totalDeadline = false } = {}) {
     // Outbound fetch targets must be constants or provider CDNs (CLAUDE.md
     // OWASP #10). The URL comes from a provider payload, so pin the host.
     let parsed;
     try { parsed = new URL(sourceUrl); } catch { return { ok: false, error: 'source url invalid' }; }
     if (parsed.protocol !== 'https:' || !isAllowedSourceHost(parsed.hostname, provider)) {
-        console.error('R2 copy source host not allowed:', parsed.hostname);
+        if (provider === 'crunAudio') console.error('R2 copy audio source host not verified');
+        else console.error('R2 copy source host not allowed:', parsed.hostname);
         return { ok: false, error: 'source host not allowed' };
     }
     if (authorization && !AUTHENTICATED_SOURCES.has(provider)) return { ok: false, error: 'source auth not allowed' };
@@ -106,12 +128,13 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
                 headers: authorization ? { Authorization: authorization } : undefined,
             });
         } catch (err) {
-            const msg = err && err.message;
+            const msg = provider === 'crunAudio' ? 'audio_source_fetch_failed' : err && err.message;
             console.error('R2 copy source fetch failed:', msg);
             return { ok: false, error: `fetch source: ${msg}` };
         }
         if (!src.ok) {
-            console.error('R2 copy source non-ok:', src.status);
+            if (provider === 'crunAudio') console.error('audio_source_http_failed');
+            else console.error('R2 copy source non-ok:', src.status);
             return { ok: false, error: `source ${src.status}` };
         }
         const declared = Number(src.headers.get('content-length'));
@@ -128,9 +151,12 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
         // Body read is kept inside the timeout window so a hung stream still aborts.
         let bytes;
         try {
-            bytes = await readCapped(src.body, maxBytes);
+            bytes = totalDeadline
+                ? await readBoundedBody(src.body, maxBytes, controller.signal)
+                : await readCapped(src.body, maxBytes);
         } catch (err) {
-            const msg = err && err.message;
+            if (totalDeadline && err?.status === 413) return { ok: false, error: 'source too large' };
+            const msg = provider === 'crunAudio' ? 'audio_source_body_failed' : err && err.message;
             console.error('R2 copy source body read failed:', msg);
             return { ok: false, error: `read source: ${msg}` };
         }
@@ -138,11 +164,23 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
         if (expectMp4) {
             if (!isMp4(bytes)) return { ok: false, error: 'source not mp4' };
             contentType = 'video/mp4';
+        } else if (expectZip) {
+            if (!isZip(bytes)) return { ok: false, error: 'source not zip' };
+            contentType = 'application/zip';
         } else {
             // One of the media types we actually serve, or nothing: an unknown
             // format is stored as a download rather than as something a
             // browser will render.
             contentType = sniffProviderOutputType(bytes) || 'application/octet-stream';
+            if (convertFlac && looksLikeFlac(bytes)) {
+                try {
+                    bytes = flacToWav(bytes).wav;
+                    contentType = 'audio/wav';
+                } catch (err) {
+                    console.error('R2 copy FLAC to WAV failed, storing FLAC:', provider === 'crunAudio' ? 'audio_conversion_failed' : err && err.message);
+                }
+            }
+            if (expectAudio && !contentType.startsWith('audio/')) return { ok: false, error: 'source not audio' };
         }
         // Hash the provider's bytes before they are stored, so the digest
         // describes what the user receives (ADR-0025 option E). The delivery
@@ -151,10 +189,18 @@ export async function copyUrlToR2(sourceUrl, r2Key, cfg, { timeoutMs = 30000, ma
         // record instead of taking our word for it.
         const sha256 = await sha256Hex(bytes);
         // putObject carries its own S3_TIMEOUT_MS deadline; this function's
-        // controller only ever covered the source fetch and body read.
-        const put = await putObject(r2Key, bytes, contentType, cfg);
+        // controller covers it only when the caller asked for `totalDeadline`.
+        if (totalDeadline) controller.signal.throwIfAborted();
+        const put = await putObject(r2Key, bytes, contentType, cfg, {
+            fixedErrorCodes: provider === 'crunAudio',
+            signal: totalDeadline ? controller.signal : undefined,
+        });
         if (!put.ok) return put;
         return { ok: true, r2Key: put.r2Key, size: put.size, mimeType: contentType, sha256 };
+    } catch (error) {
+        if (!totalDeadline) throw error;
+        console.error('audio_copy_failed');
+        return { ok: false, error: 'audio_copy_failed' };
     } finally {
         clearTimeout(timer);
     }

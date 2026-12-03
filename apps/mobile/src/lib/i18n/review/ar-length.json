@@ -1,5 +1,95 @@
 [
   {
+    "id": "editorAudioTools.low",
+    "english": "Low",
+    "translation": "منخفض",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorAudioTools.mid",
+    "english": "Mid",
+    "translation": "متوسط",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorAudioTools.pitch",
+    "english": "Pitch",
+    "translation": "طبقة الصوت",
+    "ratio": 2
+  },
+  {
+    "id": "editorAudioTools.off",
+    "english": "Off",
+    "translation": "إيقاف",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatLabs.audition",
+    "english": "Audition",
+    "translation": "استماع تجريبي",
+    "ratio": 1.63
+  },
+  {
+    "id": "beatLabs.add",
+    "english": "Add",
+    "translation": "إضافة",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatLabs.makeBeat",
+    "english": "Edit with AI",
+    "translation": "تحرير بالذكاء الاصطناعي",
+    "ratio": 1.92
+  },
+  {
+    "id": "beatLabs.touch.help",
+    "english": "Tap Controls.",
+    "translation": "اضغط على عناصر التحكم.",
+    "ratio": 1.69
+  },
+  {
+    "id": "beatLabs.touch.undo",
+    "english": "Tap Undo.",
+    "translation": "اضغط على تراجع.",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatLabs.touch.redo",
+    "english": "Tap Redo.",
+    "translation": "اضغط على إعادة.",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatLabs.category.FX",
+    "english": "FX",
+    "translation": "مؤثرات",
+    "ratio": 3
+  },
+  {
+    "id": "editorCaptionTools.align",
+    "english": "Align lyrics",
+    "translation": "محاذاة كلمات الأغنية",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorCaptionTools.lyrics",
+    "english": "Lyrics",
+    "translation": "كلمات الأغنية",
+    "ratio": 2.17
+  },
+  {
+    "id": "editorTools.colourHex",
+    "english": "{label} hex colour",
+    "translation": "لون {label} بالنظام الست عشري",
+    "ratio": 1.61
+  },
+  {
+    "id": "bestCut.tryAnyway",
+    "english": "Try Anyway",
+    "translation": "المحاولة على أي حال",
+    "ratio": 1.9
+  },
+  {
     "id": "recovery.home",
     "english": "Go home",
     "translation": "العودة إلى الرئيسية",
@@ -1470,6 +1560,12 @@
     "ratio": 1.7
   },
   {
+    "id": "signIn.offer.body",
+    "english": "Choose and pay for a plan before your first generation.",
+    "translation": "تُضاف بعد تأكيد بريدك الإلكتروني وتبقى صالحة لمدة 90 يومًا. ترى السعر قبل أي خصم، ويُسترد المبلغ إذا فشل الإنشاء.",
+    "ratio": 2.05
+  },
+  {
     "id": "smartlink.theme.sunset",
     "english": "Sunset",
     "translation": "غروب الشمس",
@@ -1534,6 +1630,12 @@
     "english": "Aspect ratio",
     "translation": "نسبة العرض إلى الارتفاع",
     "ratio": 1.92
+  },
+  {
+    "id": "welcome.toGo.one",
+    "english": "One to go",
+    "translation": "متبقّ خطوة واحدة",
+    "ratio": 1.78
   },
   {
     "id": "publishDepth.suggestions.use",
@@ -1752,16 +1854,976 @@
     "ratio": 1.67
   },
   {
-    "id": "editorSimple.aiEdit",
-    "english": "AI Edit",
-    "translation": "تحرير بالذكاء الاصطناعي",
-    "ratio": 3.29
+    "id": "editorAi.edge.out",
+    "english": "end",
+    "translation": "النهاية",
+    "ratio": 2.33
   },
   {
-    "id": "editorSimple.aiTitle",
-    "english": "AI Edit",
-    "translation": "تحرير بالذكاء الاصطناعي",
-    "ratio": 3.29
+    "id": "editorSpeech.queued",
+    "english": "Analysis queued…",
+    "translation": "التحليل في قائمة الانتظار…",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorSpeech.keep",
+    "english": "Keep {time}",
+    "translation": "الاحتفاظ بـ {time}",
+    "ratio": 1.64
+  },
+  {
+    "id": "liveEdit.blush",
+    "english": "Blush",
+    "translation": "أحمر الخدود",
+    "ratio": 2.2
+  },
+  {
+    "id": "liveEdit.tint",
+    "english": "Tint",
+    "translation": "صبغة خفيفة",
+    "ratio": 2.5
+  },
+  {
+    "id": "liveEdit.ombre",
+    "english": "Ombre",
+    "translation": "تدرج لوني",
+    "ratio": 1.8
+  },
+  {
+    "id": "liveEdit.wig",
+    "english": "Wig",
+    "translation": "باروكة",
+    "ratio": 2
+  },
+  {
+    "id": "liveEdit.wigNone",
+    "english": "No wig",
+    "translation": "بدون باروكة",
+    "ratio": 1.83
+  },
+  {
+    "id": "liveEdit.wig3d.pixie",
+    "english": "3D pixie crop",
+    "translation": "قصة بيكسي ثلاثية الأبعاد",
+    "ratio": 1.85
+  },
+  {
+    "id": "liveEdit.wig3d.bob",
+    "english": "3D bob",
+    "translation": "بوب ثلاثي الأبعاد",
+    "ratio": 2.83
+  },
+  {
+    "id": "liveEdit.wig3d.long",
+    "english": "3D long hair",
+    "translation": "شعر طويل ثلاثي الأبعاد",
+    "ratio": 1.83
+  },
+  {
+    "id": "liveEdit.wig3dLegend",
+    "english": "3D wigs (new)",
+    "translation": "باروكات ثلاثية الأبعاد (جديد)",
+    "ratio": 2.23
+  },
+  {
+    "id": "liveEdit.tool.aiWig",
+    "english": "AI wig",
+    "translation": "باروكة بالذكاء الاصطناعي",
+    "ratio": 4
+  },
+  {
+    "id": "liveEdit.wigLoading",
+    "english": "Fitting the 3D wig…",
+    "translation": "جارٍ ضبط الباروكة ثلاثية الأبعاد…",
+    "ratio": 1.74
+  },
+  {
+    "id": "notFound.action",
+    "english": "Go to Home",
+    "translation": "الذهاب إلى الصفحة الرئيسية",
+    "ratio": 2.6
+  },
+  {
+    "id": "music.tab.hooks",
+    "english": "Hooks",
+    "translation": "المقاطع المميزة",
+    "ratio": 3
+  },
+  {
+    "id": "music.retry",
+    "english": "Try again",
+    "translation": "المحاولة مجددًا",
+    "ratio": 1.67
+  },
+  {
+    "id": "music.pause",
+    "english": "Pause",
+    "translation": "إيقاف مؤقت",
+    "ratio": 2
+  },
+  {
+    "id": "music.player.paused",
+    "english": "Paused",
+    "translation": "متوقف مؤقتًا",
+    "ratio": 2
+  },
+  {
+    "id": "music.create.lyrics",
+    "english": "Lyrics",
+    "translation": "كلمات الأغنية",
+    "ratio": 2.17
+  },
+  {
+    "id": "music.create.smart.genre",
+    "english": "Genre",
+    "translation": "النوع الموسيقي",
+    "ratio": 2.8
+  },
+  {
+    "id": "music.create.advanced.key",
+    "english": "Key",
+    "translation": "المقام",
+    "ratio": 2
+  },
+  {
+    "id": "music.create.keepMine",
+    "english": "Keep mine",
+    "translation": "الاحتفاظ بنسختي",
+    "ratio": 1.67
+  },
+  {
+    "id": "music.create.queued",
+    "english": "Queued",
+    "translation": "في الانتظار",
+    "ratio": 1.83
+  },
+  {
+    "id": "music.create.suno.variety.0",
+    "english": "Off",
+    "translation": "متوقف",
+    "ratio": 1.67
+  },
+  {
+    "id": "musicActions.action.reload",
+    "english": "Reload song",
+    "translation": "إعادة تحميل الأغنية",
+    "ratio": 1.73
+  },
+  {
+    "id": "musicActions.stems.title",
+    "english": "Stems",
+    "translation": "المسارات المنفصلة",
+    "ratio": 3.4
+  },
+  {
+    "id": "musicActions.stems.status",
+    "english": "Stem archive",
+    "translation": "أرشيف المسارات المنفصلة",
+    "ratio": 1.92
+  },
+  {
+    "id": "musicActions.stems.zip",
+    "english": "Get ZIP",
+    "translation": "الحصول على ZIP",
+    "ratio": 2
+  },
+  {
+    "id": "musicTargetStems.instrument.brass",
+    "english": "Brass",
+    "translation": "آلات نفخ نحاسية",
+    "ratio": 3
+  },
+  {
+    "id": "musicGenerationActions.state.queued",
+    "english": "Queued",
+    "translation": "في قائمة الانتظار",
+    "ratio": 2.83
+  },
+  {
+    "id": "musicSectionActions.position.end",
+    "english": "End",
+    "translation": "النهاية",
+    "ratio": 2.33
+  },
+  {
+    "id": "audioHub.lipSync.title",
+    "english": "Lip sync",
+    "translation": "مزامنة الشفاه",
+    "ratio": 1.63
+  },
+  {
+    "id": "musicPlaylists.next",
+    "english": "Next song",
+    "translation": "الأغنية التالية",
+    "ratio": 1.67
+  },
+  {
+    "id": "musicPublic.unfollow",
+    "english": "Unfollow",
+    "translation": "إلغاء المتابعة",
+    "ratio": 1.75
+  },
+  {
+    "id": "musicPublic.reaction.hot",
+    "english": "Hot",
+    "translation": "حماسي",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.pattern.on",
+    "english": "On",
+    "translation": "تشغيل",
+    "ratio": 2.5
+  },
+  {
+    "id": "beat.pattern.off",
+    "english": "Off",
+    "translation": "إيقاف",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.midiRecord.status.countIn",
+    "english": "Count-in",
+    "translation": "العد التمهيدي",
+    "ratio": 1.63
+  },
+  {
+    "id": "beat.midiRecord.recovery.retry",
+    "english": "Retry save",
+    "translation": "إعادة محاولة الحفظ",
+    "ratio": 1.8
+  },
+  {
+    "id": "beat.pad.kick",
+    "english": "Kick",
+    "translation": "الطبل الكبير",
+    "ratio": 3
+  },
+  {
+    "id": "beat.pad.snare",
+    "english": "Snare",
+    "translation": "الطبل الصغير",
+    "ratio": 2.4
+  },
+  {
+    "id": "beat.pad.openhat",
+    "english": "Open hat",
+    "translation": "هاي هات مفتوح",
+    "ratio": 1.63
+  },
+  {
+    "id": "beat.pad.rim",
+    "english": "Rim",
+    "translation": "الحافة",
+    "ratio": 2
+  },
+  {
+    "id": "beat.pan",
+    "english": "Pan, {track}",
+    "translation": "التوزيع الصوتي، {track}",
+    "ratio": 1.92
+  },
+  {
+    "id": "beat.solo",
+    "english": "Solo {track}",
+    "translation": "عزف منفرد لـ {track}",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.soloOn",
+    "english": "{track} solo on",
+    "translation": "تفعيل العزف المنفرد لـ {track}",
+    "ratio": 2
+  },
+  {
+    "id": "beat.soloOff",
+    "english": "{track} solo off",
+    "translation": "إيقاف العزف المنفرد لـ {track}",
+    "ratio": 1.88
+  },
+  {
+    "id": "musicTrackAdd.lyrics",
+    "english": "Lyrics",
+    "translation": "كلمات الأغنية",
+    "ratio": 2.17
+  },
+  {
+    "id": "beat.saveNote",
+    "english": "Saved on this phone",
+    "translation": "لم يُحفظ بعد. سيضيع هذا الإيقاع عند إغلاق التطبيق.",
+    "ratio": 2.63
+  },
+  {
+    "id": "beat.retry",
+    "english": "Retry",
+    "translation": "إعادة المحاولة",
+    "ratio": 2.8
+  },
+  {
+    "id": "beat.local.saving",
+    "english": "Saving",
+    "translation": "جارٍ الحفظ",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.conflict.mine",
+    "english": "Keep mine",
+    "translation": "الاحتفاظ بنسختي",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatPiano.off",
+    "english": "Off",
+    "translation": "إيقاف",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatPiano.cursorLeft",
+    "english": "Cursor earlier",
+    "translation": "نقل المؤشر إلى وقت أسبق",
+    "ratio": 1.64
+  },
+  {
+    "id": "beatPiano.cursorRight",
+    "english": "Cursor later",
+    "translation": "نقل المؤشر إلى وقت لاحق",
+    "ratio": 1.92
+  },
+  {
+    "id": "beatTakes.arm",
+    "english": "Arm {track}",
+    "translation": "تجهيز {track} للتسجيل",
+    "ratio": 1.91
+  },
+  {
+    "id": "beatTakes.latency",
+    "english": "Latency: {ms} ms",
+    "translation": "زمن التأخير: {ms} مللي ثانية",
+    "ratio": 1.75
+  },
+  {
+    "id": "beatTakes.crossfade",
+    "english": "Crossfade: {ms} ms",
+    "translation": "تلاشي متداخل: {ms} مللي ثانية",
+    "ratio": 1.61
+  },
+  {
+    "id": "speech.volume",
+    "english": "Volume",
+    "translation": "مستوى الصوت",
+    "ratio": 1.83
+  },
+  {
+    "id": "speech.pitch",
+    "english": "Pitch",
+    "translation": "حدة الصوت",
+    "ratio": 1.8
+  },
+  {
+    "id": "speech.cue.sniffs",
+    "english": "Sniff",
+    "translation": "استنشاق بالأنف",
+    "ratio": 2.8
+  },
+  {
+    "id": "speech.cue.humming",
+    "english": "Hum",
+    "translation": "همهمة",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorText.shadowX",
+    "english": "Shadow X",
+    "translation": "إزاحة الظل أفقيًا",
+    "ratio": 2.13
+  },
+  {
+    "id": "editorText.shadowY",
+    "english": "Shadow Y",
+    "translation": "إزاحة الظل عموديًا",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorText.in",
+    "english": "In",
+    "translation": "بداية",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorText.out",
+    "english": "Out",
+    "translation": "نهاية",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorText.preset4",
+    "english": "Serif quote",
+    "translation": "اقتباس بخط ذي زوائد",
+    "ratio": 1.73
+  },
+  {
+    "id": "editorText.animationName4",
+    "english": "Slide up",
+    "translation": "انزلاق للأعلى",
+    "ratio": 1.63
+  },
+  {
+    "id": "beatAi.magic",
+    "english": "Magic Bar",
+    "translation": "المازورة السحرية",
+    "ratio": 1.78
+  },
+  {
+    "id": "beatAi.key",
+    "english": "Key",
+    "translation": "المقام",
+    "ratio": 2
+  },
+  {
+    "id": "speech.audition.generate.zero",
+    "english": "Generate {count} auditions",
+    "translation": "عدد اختبارات الصوت المطلوب إنشاؤها: {count}",
+    "ratio": 1.65
+  },
+  {
+    "id": "speech.audition.generate.two",
+    "english": "Generate {count} auditions",
+    "translation": "عدد اختبارات الصوت المطلوب إنشاؤها: {count}",
+    "ratio": 1.65
+  },
+  {
+    "id": "speech.audition.generate.many",
+    "english": "Generate {count} auditions",
+    "translation": "عدد اختبارات الصوت المطلوب إنشاؤها: {count}",
+    "ratio": 1.65
+  },
+  {
+    "id": "speech.audition.generate.other",
+    "english": "Generate {count} auditions",
+    "translation": "عدد اختبارات الصوت المطلوب إنشاؤها: {count}",
+    "ratio": 1.65
+  },
+  {
+    "id": "beat.region.later",
+    "english": "Move later",
+    "translation": "تحريك إلى وقت لاحق",
+    "ratio": 1.8
+  },
+  {
+    "id": "beat.library.retry",
+    "english": "Retry",
+    "translation": "إعادة المحاولة",
+    "ratio": 2.8
+  },
+  {
+    "id": "beat.snap.label",
+    "english": "Snap",
+    "translation": "محاذاة للشبكة",
+    "ratio": 3.25
+  },
+  {
+    "id": "beat.snap.bar",
+    "english": "Bar",
+    "translation": "مازورة",
+    "ratio": 2
+  },
+  {
+    "id": "beat.snap.sixteenth",
+    "english": "1/16 note",
+    "translation": "نغمة جزء من ستة عشر",
+    "ratio": 2.11
+  },
+  {
+    "id": "beat.ruler.next",
+    "english": "Next bar",
+    "translation": "المازورة التالية",
+    "ratio": 2
+  },
+  {
+    "id": "beat.ruler.end",
+    "english": "End",
+    "translation": "النهاية",
+    "ratio": 2.33
+  },
+  {
+    "id": "beat.cycle.on",
+    "english": "Cycle on",
+    "translation": "التكرار مفعّل",
+    "ratio": 1.63
+  },
+  {
+    "id": "beat.audio.fadeIn",
+    "english": "Fade in (ms)",
+    "translation": "تلاشي الدخول (مللي ثانية)",
+    "ratio": 2.08
+  },
+  {
+    "id": "beat.audio.fadeOut",
+    "english": "Fade out (ms)",
+    "translation": "تلاشي الخروج (مللي ثانية)",
+    "ratio": 1.92
+  },
+  {
+    "id": "beatMix.dock.ai",
+    "english": "AI",
+    "translation": "الذكاء",
+    "ratio": 3
+  },
+  {
+    "id": "beatMix.master.feedback",
+    "english": "Delay feedback",
+    "translation": "التغذية الراجعة للتأخير",
+    "ratio": 1.64
+  },
+  {
+    "id": "beatMix.limiter",
+    "english": "Limiter",
+    "translation": "محدد المستوى",
+    "ratio": 1.71
+  },
+  {
+    "id": "beatMix.fx.eq",
+    "english": "EQ",
+    "translation": "معادل الصوت",
+    "ratio": 5.5
+  },
+  {
+    "id": "beatMix.param.low",
+    "english": "Low",
+    "translation": "منخفض",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatMix.param.mid",
+    "english": "Mid",
+    "translation": "متوسط",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatMix.param.feedback",
+    "english": "Feedback",
+    "translation": "التغذية الراجعة",
+    "ratio": 1.88
+  },
+  {
+    "id": "beatMix.param.mix",
+    "english": "Mix",
+    "translation": "المزج",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatMix.lane.show.pan",
+    "english": "Show pan lane",
+    "translation": "إظهار خط التحريك المجسم",
+    "ratio": 1.77
+  },
+  {
+    "id": "beatMix.lane.pan",
+    "english": "Pan",
+    "translation": "التحريك المجسم",
+    "ratio": 4.67
+  },
+  {
+    "id": "beatMix.curve.out",
+    "english": "Ease out",
+    "translation": "نهاية تدريجية",
+    "ratio": 1.63
+  },
+  {
+    "id": "beatExport.mix",
+    "english": "Mix",
+    "translation": "المزج",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatExport.stems",
+    "english": "Stems",
+    "translation": "المسارات المفصولة",
+    "ratio": 3.4
+  },
+  {
+    "id": "beatExport.save",
+    "english": "Save to Music",
+    "translation": "حفظ في مكتبة الموسيقى",
+    "ratio": 1.62
+  },
+  {
+    "id": "dialogue.turnLimit",
+    "english": "Use 2 to 12 turns.",
+    "translation": "استخدم من مقطعين إلى 12 مقطعًا.",
+    "ratio": 1.72
+  },
+  {
+    "id": "editorLook.hsl",
+    "english": "HSL",
+    "translation": "تدرج اللون والتشبع والإضاءة",
+    "ratio": 9
+  },
+  {
+    "id": "editorLook.resetCrop",
+    "english": "Reset crop",
+    "translation": "إعادة ضبط الاقتصاص",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorLook.parameter.hue",
+    "english": "Hue",
+    "translation": "درجة اللون",
+    "ratio": 3.33
+  },
+  {
+    "id": "editorLook.parameter.blur",
+    "english": "Blur",
+    "translation": "التمويه",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorLook.parameter.tint",
+    "english": "Tint",
+    "translation": "صبغة اللون",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorLook.channel.cyan",
+    "english": "Cyan",
+    "translation": "السماوي",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorLook.effect.strobe",
+    "english": "Strobe",
+    "translation": "وميض متكرر",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorLook.effect.posterize",
+    "english": "Posterize",
+    "translation": "تقليل درجات اللون",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorLook.transition.slide-up",
+    "english": "Slide up",
+    "translation": "انزلاق للأعلى",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorLook.transition.blinds",
+    "english": "Blinds",
+    "translation": "ستائر شرائح",
+    "ratio": 1.83
+  },
+  {
+    "id": "editorLook.transition.spin",
+    "english": "Spin in",
+    "translation": "دوران للداخل",
+    "ratio": 1.71
+  },
+  {
+    "id": "editorLook.background.blur",
+    "english": "Blur",
+    "translation": "التمويه",
+    "ratio": 1.75
+  },
+  {
+    "id": "musicRender.title",
+    "english": "Edit master",
+    "translation": "تعديل النسخة الرئيسية",
+    "ratio": 1.91
+  },
+  {
+    "id": "musicRender.reorder",
+    "english": "Reorder",
+    "translation": "إعادة الترتيب",
+    "ratio": 1.86
+  },
+  {
+    "id": "musicRender.remaster",
+    "english": "Remaster",
+    "translation": "إعادة الإتقان",
+    "ratio": 1.63
+  },
+  {
+    "id": "musicRender.saving",
+    "english": "Saving new master…",
+    "translation": "جارٍ حفظ النسخة الرئيسية الجديدة…",
+    "ratio": 1.83
+  },
+  {
+    "id": "editorMotion.picture",
+    "english": "Picture keys",
+    "translation": "إطارات الصورة الرئيسية",
+    "ratio": 1.83
+  },
+  {
+    "id": "editorMotion.pan-right",
+    "english": "Pan right",
+    "translation": "تحريك أفقي لليمين",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorMotion.go",
+    "english": "Go to point",
+    "translation": "الانتقال إلى النقطة",
+    "ratio": 1.73
+  },
+  {
+    "id": "editorMotion.ease-out",
+    "english": "Ease out",
+    "translation": "نهاية تدريجية",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorFont.inUse",
+    "english": "In use",
+    "translation": "قيد الاستخدام",
+    "ratio": 2.17
+  },
+  {
+    "id": "editorPack.category.Avatars",
+    "english": "Avatars",
+    "translation": "الصور الرمزية",
+    "ratio": 1.86
+  },
+  {
+    "id": "editorLocalExport.codec",
+    "english": "Video codec",
+    "translation": "برنامج ترميز الفيديو",
+    "ratio": 1.82
+  },
+  {
+    "id": "editorPersonMask.category",
+    "english": "Keep",
+    "translation": "الإبقاء على",
+    "ratio": 2.75
+  },
+  {
+    "id": "editor.safeArea.off",
+    "english": "Off",
+    "translation": "إيقاف",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.smartCut.feedback.sending",
+    "english": "Sending…",
+    "translation": "جارٍ الإرسال…",
+    "ratio": 1.63
+  },
+  {
+    "id": "projectCloud.title",
+    "english": "Cloud sync",
+    "translation": "المزامنة السحابية",
+    "ratio": 1.7
+  },
+  {
+    "id": "editorCaptionTools.stylePicker",
+    "english": "Caption preset",
+    "translation": "إعداد مسبق للتسميات التوضيحية",
+    "ratio": 2.07
+  },
+  {
+    "id": "projects.smartCutBatch.fail",
+    "english": "Needs retry",
+    "translation": "يحتاج إلى إعادة المحاولة",
+    "ratio": 2.18
+  },
+  {
+    "id": "projects.smartCutBatch.retry",
+    "english": "Retry",
+    "translation": "إعادة المحاولة",
+    "ratio": 2.8
+  },
+  {
+    "id": "projects.smartCutBatch.state.pending",
+    "english": "Pending",
+    "translation": "قيد الانتظار",
+    "ratio": 1.71
+  },
+  {
+    "id": "projects.smartCutBatch.state.failed",
+    "english": "Needs retry",
+    "translation": "يحتاج إلى إعادة المحاولة",
+    "ratio": 2.18
+  },
+  {
+    "id": "email.codeCta",
+    "english": "Email me a 6-digit code",
+    "translation": "إرسال رمز من 6 أرقام بالبريد الإلكتروني",
+    "ratio": 1.7
+  },
+  {
+    "id": "editorParity.aiEditApplied",
+    "english": "AI Edit applied",
+    "translation": "تم تطبيق تعديل الذكاء الاصطناعي",
+    "ratio": 2.07
+  },
+  {
+    "id": "editorParity.aiEditPaused",
+    "english": "AI Edit paused",
+    "translation": "تم إيقاف تعديل الذكاء الاصطناعي مؤقتاً",
+    "ratio": 2.71
+  },
+  {
+    "id": "editorParity.aiEditReview",
+    "english": "AI Edit review",
+    "translation": "مراجعة تعديل الذكاء الاصطناعي",
+    "ratio": 2.07
+  },
+  {
+    "id": "editorParity.audioExportMeta",
+    "english": "WAV · 48 kHz · ~{size} MB",
+    "translation": "WAV · 48 كيلوهرتز · حوالي {size} ميغابايت",
+    "ratio": 1.64
+  },
+  {
+    "id": "editorParity.batchAiEdit",
+    "english": "Batch AI Edit",
+    "translation": "تعديل الذكاء الاصطناعي المجمّع",
+    "ratio": 2.31
+  },
+  {
+    "id": "editorParity.closeAiEditReview",
+    "english": "Close AI Edit review",
+    "translation": "إغلاق مراجعة تعديل الذكاء الاصطناعي",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorParity.closeBatchAiEdit",
+    "english": "Close Batch AI Edit",
+    "translation": "إغلاق تعديل الذكاء الاصطناعي المجمّع",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorParity.fadeIn",
+    "english": "Fade in",
+    "translation": "تلاشٍ تدريجي للدخول",
+    "ratio": 2.71
+  },
+  {
+    "id": "editorParity.fadeOut",
+    "english": "Fade out",
+    "translation": "تلاشٍ تدريجي للخروج",
+    "ratio": 2.38
+  },
+  {
+    "id": "editorParity.fit",
+    "english": "Fit",
+    "translation": "ملاءمة",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.fps",
+    "english": "{n} FPS",
+    "translation": "{n} إطار/ثانية",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.inPoint",
+    "english": "In",
+    "translation": "بداية",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorParity.minutesApprox",
+    "english": "~{n} min",
+    "translation": "حوالي {n} دقيقة",
+    "ratio": 1.88
+  },
+  {
+    "id": "editorParity.moreAiEditSettings",
+    "english": "More AI Edit settings",
+    "translation": "المزيد من إعدادات تعديل الذكاء الاصطناعي",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorParity.moveLeft",
+    "english": "Move left",
+    "translation": "انقل إلى اليسار",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.notesPlaceholder",
+    "english": "Tell AI Edit what to keep or avoid",
+    "translation": "أخبر تعديل الذكاء الاصطناعي بما تريد الاحتفاظ به أو تجنبه",
+    "ratio": 1.68
+  },
+  {
+    "id": "editorParity.outPoint",
+    "english": "Out",
+    "translation": "نهاية",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.restartAiEdit",
+    "english": "Restart AI Edit",
+    "translation": "إعادة تشغيل تعديل الذكاء الاصطناعي",
+    "ratio": 2.27
+  },
+  {
+    "id": "editorParity.reviewAiEdit",
+    "english": "Review AI Edit",
+    "translation": "مراجعة تعديل الذكاء الاصطناعي",
+    "ratio": 2.07
+  },
+  {
+    "id": "editorParity.tenMax",
+    "english": "10 max",
+    "translation": "10 كحد أقصى",
+    "ratio": 1.83
+  },
+  {
+    "id": "editorParity.volume",
+    "english": "Volume",
+    "translation": "مستوى الصوت",
+    "ratio": 1.83
+  },
+  {
+    "id": "tryCreate.useNew",
+    "english": "Use new",
+    "translation": "استخدام الجديدة",
+    "ratio": 2.14
+  },
+  {
+    "id": "musicAlbums.addTrack",
+    "english": "Add",
+    "translation": "إضافة",
+    "ratio": 1.67
+  },
+  {
+    "id": "musicAlbums.missing",
+    "english": "Album not found",
+    "translation": "لم يتم العثور على الألبوم",
+    "ratio": 1.67
+  },
+  {
+    "id": "musicRemix.sample.title",
+    "english": "Sample this song",
+    "translation": "استخدم عينة من هذه الأغنية",
+    "ratio": 1.63
+  },
+  {
+    "id": "musicLyricist.retry",
+    "english": "Retry",
+    "translation": "إعادة المحاولة",
+    "ratio": 2.8
+  },
+  {
+    "id": "music.lyricAssistant.retry",
+    "english": "Try again",
+    "translation": "المحاولة مجددًا",
+    "ratio": 1.67
+  },
+  {
+    "id": "studioAssistant.value_on",
+    "english": "on",
+    "translation": "تشغيل",
+    "ratio": 2.5
+  },
+  {
+    "id": "studioAssistant.value_off",
+    "english": "off",
+    "translation": "إيقاف",
+    "ratio": 1.67
   },
   {
     "id": "oauth.signIn",
@@ -1822,5 +2884,59 @@
     "english": " Retry in {seconds}s.",
     "translation": " أعد المحاولة بعد {seconds} ثوانٍ.",
     "ratio": 1.62
+  },
+  {
+    "id": "presets.swap.frontal",
+    "english": "Full photo cut-out",
+    "translation": "الصورة الكاملة بعد إزالة الخلفية",
+    "ratio": 1.78
+  },
+  {
+    "id": "presets.swap.retry",
+    "english": "Retry",
+    "translation": "إعادة المحاولة",
+    "ratio": 2.8
+  },
+  {
+    "id": "presets.swap.signin",
+    "english": "Sign in",
+    "translation": "تسجيل الدخول",
+    "ratio": 1.71
+  },
+  {
+    "id": "app.music.video.loading",
+    "english": "Loading…",
+    "translation": "جارٍ التحميل…",
+    "ratio": 1.63
+  },
+  {
+    "id": "app.music.video.home.title",
+    "english": "Music videos",
+    "translation": "الفيديوهات الموسيقية",
+    "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.receipt.sending",
+    "english": "Sending…",
+    "translation": "جارٍ الإرسال…",
+    "ratio": 1.63
+  },
+  {
+    "id": "app.music.video.redo.title",
+    "english": "Redo",
+    "translation": "إعادة الإنشاء",
+    "ratio": 3.25
+  },
+  {
+    "id": "app.music.video.redo.choose",
+    "english": "Shots to redo",
+    "translation": "اللقطات المراد إعادة إنشائها",
+    "ratio": 2.15
+  },
+  {
+    "id": "app.music.video.redo.shot",
+    "english": "Redo shot {n}",
+    "translation": "إعادة إنشاء اللقطة {n}",
+    "ratio": 1.69
   }
 ]

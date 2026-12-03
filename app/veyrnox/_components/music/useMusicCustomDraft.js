@@ -1,0 +1,303 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { gatewayFetch } from '../../_lib/gateway';
+
+const blankDraft = (modelId, providerContract = null) => ({
+  id: null,
+  provider_contract: providerContract,
+  model_id: modelId || 'ace-step-1.5',
+  lyrics: '',
+  styles: '',
+  title: '',
+  revision: 0,
+  updated_at: null,
+});
+
+// Music Pro is the only Custom target. A draft saved against the retired base offer is moved
+// to Pro here and marked dirty so the change is saved; text, id and revision are kept.
+const CUSTOM_MODEL_ID = 'ace-step-1.5';
+const retargeted = (draft) => (draft.model_id === CUSTOM_MODEL_ID ? draft : { ...draft, model_id: CUSTOM_MODEL_ID });
+
+const MERGE_FIELDS = ['model_id', 'lyrics', 'styles', 'title'];
+
+function mergeDraft(base, local, server) {
+  const merged = { ...server };
+  const overlap = [];
+  for (const field of MERGE_FIELDS) {
+    const localChanged = local[field] !== base[field];
+    const serverChanged = server[field] !== base[field];
+    if (localChanged && serverChanged && local[field] !== server[field]) overlap.push(field);
+    merged[field] = localChanged ? local[field] : server[field];
+  }
+  return { merged, overlap };
+}
+
+function draftError(reason) {
+  if (reason?.code === 'no_token' || reason?.code === 'unauthenticated') return 'Sign in to keep this Custom draft across devices.';
+  if (reason?.code === 'music_unavailable') return 'Custom draft storage is paused. Your text remains on this page.';
+  if (reason?.code === 'model_unavailable') return 'That draft target is no longer available. Choose a current model.';
+  if (reason?.code === 'network_error') return 'The draft could not reach the server. Your text remains on this page.';
+  return 'The draft could not be saved. Your text remains on this page.';
+}
+
+export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', providerContract = null, onContractStale = null }) {
+  const [draft, setDraft] = useState(() => blankDraft(defaultModelId));
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [status, setStatus] = useState('idle');
+  const [error, setError] = useState('');
+  const [conflict, setConflict] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [needsReview, setNeedsReview] = useState(false);
+  const [previousText, setPreviousText] = useState(null);
+  const editSerial = useRef(0);
+  const saving = useRef(false);
+  const baseDraft = useRef(blankDraft(defaultModelId));
+  const draftRef = useRef(blankDraft(defaultModelId));
+
+  const load = useCallback(async () => {
+    setStatus('loading');
+    setLoadFailed(false);
+    setError('');
+    try {
+      const result = await gatewayFetch('/music/drafts/custom');
+      const next = result.draft
+        ? { ...result.draft, provider_contract: result.draft.provider_contract || result.provider_contract }
+        : blankDraft(defaultModelId, result.provider_contract || providerContract);
+      const target = retargeted(next);
+      baseDraft.current = next;
+      draftRef.current = target;
+      setDraft(target);
+      setLoaded(true);
+      setLoadFailed(false);
+      setDirty(target !== next);
+      setConflict(null);
+      setStatus('saved');
+    } catch (reason) {
+      setLoaded(true);
+      setLoadFailed(true);
+      setStatus('error');
+      setError('draft_load_failed');
+    }
+  }, [defaultModelId, providerContract]);
+
+  const refresh = useCallback(async (notifyContractChange = true) => {
+    const local = draftRef.current;
+    setError('');
+    try {
+      const result = await gatewayFetch('/music/drafts/custom');
+      const server = result.draft
+        ? { ...result.draft, provider_contract: result.draft.provider_contract || result.provider_contract }
+        : blankDraft(defaultModelId, result.provider_contract || providerContract);
+      const target = retargeted(server);
+      baseDraft.current = server;
+      draftRef.current = target;
+      editSerial.current += 1;
+      setDraft(target);
+      setLoaded(true);
+      setLoadFailed(false);
+      setConflict(null);
+      setDirty(target !== server);
+      setNeedsReview(true);
+      setPreviousText({ title: local.title, lyrics: local.lyrics, styles: local.styles });
+      setNotice('draft_refreshed');
+      setStatus('saved');
+      if (notifyContractChange) await onContractStale?.();
+      return target;
+    } catch {
+      setError('contract_refresh_failed');
+      setStatus('error');
+      setDirty(true);
+      return null;
+    }
+  }, [defaultModelId, onContractStale, providerContract]);
+
+  useEffect(() => {
+    if (!active || loaded) return undefined;
+    const timer = window.setTimeout(load, 0);
+    return () => window.clearTimeout(timer);
+  }, [active, load, loaded]);
+
+  const savePayload = useCallback(async (payload, serial) => {
+    if (saving.current) return false;
+    saving.current = true;
+    setStatus('saving');
+    setError('');
+    try {
+      const result = await gatewayFetch('/music/drafts/custom', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+      const savedDraft = { ...result.draft, provider_contract: result.draft.provider_contract || payload.provider_contract };
+      baseDraft.current = savedDraft;
+      setDraft((current) => {
+        const next = {
+          ...current,
+          id: savedDraft.id,
+          provider_contract: savedDraft.provider_contract || current.provider_contract,
+          revision: savedDraft.revision,
+          updated_at: savedDraft.updated_at,
+        };
+        draftRef.current = next;
+        return next;
+      });
+      if (serial === editSerial.current) {
+        setDirty(false);
+        setNeedsReview(false);
+        setStatus('saved');
+      } else {
+        setDirty(true);
+        setStatus('unsaved');
+      }
+      return savedDraft;
+    } catch (reason) {
+      if (['contract_stale', 'draft_stale'].includes(String(reason?.code || '').toLowerCase())) {
+        draftRef.current = serial === editSerial.current ? payload : draftRef.current;
+        await refresh();
+      } else if (reason?.code === 'revision_conflict' && reason?.body?.draft) {
+        const server = reason.body.draft;
+        const local = serial === editSerial.current ? payload : draftRef.current;
+        const resolution = mergeDraft(baseDraft.current, local, server);
+        baseDraft.current = server;
+        if (resolution.overlap.length === 0) {
+          editSerial.current += 1;
+          draftRef.current = resolution.merged;
+          setDraft(resolution.merged);
+          setConflict(null);
+          setDirty(true);
+          setStatus('unsaved');
+        } else {
+          setConflict({ local, server, overlap: resolution.overlap });
+          setDirty(false);
+          setStatus('conflict');
+        }
+      } else {
+        setError(draftError(reason));
+        setStatus('error');
+        setDirty(false);
+      }
+      return false;
+    } finally {
+      saving.current = false;
+    }
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!loaded || !dirty || needsReview || conflict || saving.current) return undefined;
+    const payload = {
+      provider_contract: draft.provider_contract,
+      draft_id: draft.id,
+      revision: draft.revision,
+      model_id: draft.model_id,
+      lyrics: draft.lyrics,
+      styles: draft.styles,
+      title: draft.title,
+    };
+    const serial = editSerial.current;
+    const timer = window.setTimeout(() => savePayload(payload, serial), 650);
+    return () => window.clearTimeout(timer);
+  }, [conflict, dirty, draft, loaded, needsReview, savePayload, status]);
+
+  const update = useCallback((field, value) => {
+    editSerial.current += 1;
+    setNotice('');
+    setDraft((current) => {
+      const next = { ...current, [field]: value };
+      draftRef.current = next;
+      return next;
+    });
+    setConflict((current) => current ? {
+      ...current,
+      local: { ...current.local, [field]: value },
+    } : null);
+    setDirty(true);
+    setNeedsReview(false);
+    setError('');
+    setStatus((current) => current === 'conflict' ? current : 'unsaved');
+  }, []);
+
+  const copyPreviousText = useCallback(() => {
+    if (!previousText) return false;
+    editSerial.current += 1;
+    setDraft((current) => {
+      const next = { ...current, ...previousText };
+      draftRef.current = next;
+      return next;
+    });
+    setPreviousText(null);
+    setNotice('');
+    setNeedsReview(false);
+    setDirty(true);
+    setStatus('unsaved');
+    return true;
+  }, [previousText]);
+
+  const saveNow = useCallback(() => {
+    if (!loaded || saving.current || conflict) return false;
+    const payload = {
+      provider_contract: draft.provider_contract,
+      draft_id: draft.id,
+      revision: draft.revision,
+      model_id: draft.model_id,
+      lyrics: draft.lyrics,
+      styles: draft.styles,
+      title: draft.title,
+    };
+    return savePayload(payload, editSerial.current);
+  }, [conflict, draft, loaded, savePayload]);
+
+  const saveBeforeLeave = useCallback(async () => {
+    if (!loaded || saving.current || conflict) return false;
+    const serial = editSerial.current;
+    const current = draftRef.current;
+    const saved = await savePayload({
+      provider_contract: current.provider_contract,
+      draft_id: current.id,
+      revision: current.revision,
+      model_id: current.model_id,
+      lyrics: current.lyrics,
+      styles: current.styles,
+      title: current.title,
+    }, serial);
+    return Boolean(saved && serial === editSerial.current);
+  }, [conflict, loaded, savePayload]);
+
+  const loadNewer = useCallback(() => {
+    if (!conflict) return;
+    baseDraft.current = conflict.server;
+    draftRef.current = conflict.server;
+    setDraft(conflict.server);
+    setConflict(null);
+    setDirty(false);
+    setError('');
+    setStatus('saved');
+  }, [conflict]);
+
+  const keepMine = useCallback(() => {
+    if (!conflict) return;
+    editSerial.current += 1;
+    baseDraft.current = conflict.server;
+    const next = { ...conflict.local, revision: conflict.server.revision, id: conflict.server.id };
+    draftRef.current = next;
+    setDraft(next);
+    setConflict(null);
+    setDirty(true);
+    setError('');
+    setStatus('unsaved');
+  }, [conflict]);
+
+  const retry = useCallback(() => {
+    if (loadFailed) return load();
+    if (!loaded) return load();
+    setError('');
+    setDirty(true);
+    setStatus('unsaved');
+  }, [load, loadFailed, loaded]);
+
+  return {
+    draft, loaded, loadFailed, dirty, status, error, conflict, notice, needsReview, previousText,
+    update, saveNow, saveBeforeLeave, refresh, loadNewer, keepMine, copyPreviousText, retry,
+  };
+}

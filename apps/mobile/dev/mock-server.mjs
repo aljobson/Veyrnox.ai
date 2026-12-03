@@ -5,9 +5,12 @@ import { mockInbox } from './mockInbox.mjs';
 // previewed in the simulator without an account. Development only: `node dev/mock-server.mjs` (port 8799).
 import { mockSocialUploads, uploadsEnabled, validateUploadMedia } from './mockSocialUploads.mjs';
 import { mockQaJobs, qaAsset } from './mockQaJobs.mjs';
+import { mockMusicRemix } from './mockMusicRemix.mjs';
+import { mockMusicVideo, musicVideoJob, musicVideoJobs } from './mockMusicVideo.mjs';
 import { mockSecurity } from './mockSecurityFixtures.mjs';
 import { mockWins } from './mockWins.mjs';
 import { mockCheckin } from './mockCheckin.mjs';
+import { mockBestCut } from './mockBestCut.mjs';
 import { createServer } from 'node:http';
 import { deflateSync } from 'node:zlib';
 import { createHash, randomUUID } from 'node:crypto';
@@ -22,7 +25,53 @@ const depthAccountId = '7c1f0d7e-2b4a-4c55-9a8e-3f1d2c6b5a40';
 const reportFlags = { scheduledReportsEnabled: process.env.MOCK_REPORT_FLAGS !== 'noschedule',
     reportDeliveryEnabled: process.env.MOCK_REPORT_FLAGS !== 'nodelivery', reportExportsEnabled: true };
 const reportRole = process.env.MOCK_REPORT_ROLE || 'owner';
+const MUSIC_DRAFT_ID = '4ca1c8a9-d2fd-4590-a799-0801fbe288c1';
+const MUSIC_ENTITLEMENTS = Object.freeze({
+    available: true, mode: 'custom', output_count: 1, concurrency_limit: 4,
+    balance: 240, free_credits: 0, free_expires_at: null,
+    models: [{
+        id: 'ace-step-1.5', name: 'Veyrnox Music', provider_contract: 'crun-suno-v1',
+        generation_modes: ['simple', 'custom'],
+        controls: {
+            description: true, variety: ['Off', 'Normal', 'High', 'Extra', 'Max'], style_influence: true,
+            exclude_styles: true, tempo_key_meter: false, duration_seconds: { min: 1, max: 135, default: 60, custom_only: true },
+            lyrics: true, lyrics_required_for_custom_vocal: true, styles: true, title: true,
+            vocal_gender: ['auto', 'male', 'female'], suno_model: ['v6', 'v6_mini', 'v6_wild'],
+            weirdness: true, instrumental: 'optional',
+        },
+        limits: {
+            prompt: 500, title: 80, lyrics: 5000, styles: 1000, exclude_styles: 1000,
+            duration_seconds: { min: 1, max: 135, default: 60, custom_only: true },
+            variety: { min: 0, max: 100, provider_min: 0, provider_max: 4 },
+            style_weight: { min: 0, max: 1 }, weirdness: { min: 0, max: 1 },
+        },
+        counters: { prompt: { max: 500 }, title: { max: 80 }, lyrics: { max: 5000 }, styles: { max: 1000 }, exclude_styles: { max: 1000 } },
+        credits_per_candidate: 18, total_credits: 18, instrumental_only: false, requires_paid_plan: false, available: true,
+    }],
+    custom_drafts: { available: true, autosave: true, generation_supported: true, lyrics_max: 5000, styles_max: 1000, title_max: 80, provider_contract: 'crun-suno-v1' },
+    features: { albums: false, inspiration: false, studioChat: false, dailyChallenge: false, persistentQueue: false },
+    daily_allowance: { enabled: false }, policy: { version: 'music-v1', pre_debit: true },
+});
+const MUSIC_SONGS = [
+    { id: '66666666-6666-4666-8666-666666666661', title: 'Midnight Keys', job_id: '77777777-7777-4777-8777-777777777771', version_id: '55555555-5555-4555-8555-555555555551', lifecycle_status: 'active', revision: 1 },
+    { id: '66666666-6666-4666-8666-666666666662', title: 'Neon Guitar', job_id: '77777777-7777-4777-8777-777777777772', version_id: '55555555-5555-4555-8555-555555555552', lifecycle_status: 'active', revision: 1 },
+];
+const MUSIC_SONG_DETAILS = new Map(MUSIC_SONGS.map((song) => {
+    const version = {
+        id: song.version_id, version_number: 1, operation: 'generate', parent_version_id: null,
+        created_at: '2026-11-26T12:00:00.000Z', mime_type: 'audio/mpeg',
+        capabilities: { playback: true, download: true, render: true, crop: true, stems: true, target_stem: true, extend: true, replace_section: true },
+    };
+    return [song.id, {
+        ...song, audio_url: `/api/v1/jobs/${song.job_id}/asset`, current_version: version,
+        versions: [{ ...version, is_current: true }], actions: ['stems', 'target_stems', 'extend', 'replace'],
+        provenance: { source: 'development_fixture' },
+    }];
+}));
 const state = {
+    musicLibraryFixture: 'default',
+    musicQuotes: new Map(),
+    musicGenerations: new Map(),
     reports: ['manual', 'weekly', 'weekly'].map((cadence, i) => ({
         id: `ab000000-0000-4000-8000-00000000000${i + 1}`, brand_id: 'b1',
         name: ['Portfolio snapshot', 'Weekly summary', 'Legacy weekly summary'][i], account_id: null,
@@ -38,8 +87,10 @@ const state = {
     personas: [{ id: randomUUID(), name: 'Editor', instructions: 'Be concise. Tighten every sentence and keep the brand voice.', model_id: 'claude-sonnet', thinking: false, web: false }],
     folders: [{ id: randomUUID(), name: 'Launch' }],
     jobs: [
-        { id: '99999999-9999-4999-8999-999999999991', model_id: 'nano-banana', credits: 4, created: Date.now() - 20_000, label: 'A glossy product portrait in soft studio light', kind: 'text-to-image' },
-        { id: '99999999-9999-4999-8999-999999999992', model_id: 'kling-3', credits: 9, created: Date.now() - 20_000, label: 'A cinematic product reveal with a slow camera move', kind: 'text-to-video' },
+        { id: '77777777-7777-4777-8777-777777777771', model_id: 'ace-step-loop', credits: 12, created: Date.now() - 20_000, label: 'Midnight Keys', kind: 'text-to-audio' },
+        { id: '77777777-7777-4777-8777-777777777772', model_id: 'ace-step-loop', credits: 12, created: Date.now() - 20_000, label: 'Neon Guitar', kind: 'text-to-audio' },
+        { id: '99999999-9999-4999-8999-999999999991', model_id: 'nano-banana', credits: 5, created: Date.now() - 20_000, label: 'A glossy product portrait in soft studio light', kind: 'text-to-image' },
+        { id: '99999999-9999-4999-8999-999999999992', model_id: 'kling-3', credits: 135, created: Date.now() - 20_000, label: 'A cinematic product reveal with a slow camera move', kind: 'text-to-video' },
     ],
     agentPlans: new Map(),
     socialPlan: process.env.MOCK_SOCIAL_PLAN === 'free' ? 'free' : 'publish',
@@ -63,6 +114,11 @@ const state = {
     brandKits: new Map(),
     retention: new Map(),
     progress: new Map([['11111111-1111-4111-8111-111111111111', 24]]),
+    musicRemixGenerations: new Map(),
+    musicRemixQuotes: new Map(),
+    musicRemixConfirmations: new Map(),
+    musicDraft: { id: MUSIC_DRAFT_ID, updated_at: new Date().toISOString(), revision: 0,
+        provider_contract: 'crun-suno-v1', model_id: 'ace-step-1.5', lyrics: '', styles: '', title: '' },
 };
 state.messages.set(state.threads[0].id, [
     { id: randomUUID(), role: 'user', content: 'Give me three angles for a spring launch video.' },
@@ -120,14 +176,14 @@ function ensureClip() {
 }
 
 const CATALOG = [
-    { id: 'video-agent', name: 'Video Agent', modality: 'brief-to-video', credits: 165, gated: false, durations: [], capabilities: { inputs: { brief: { type: 'string' } }, media: {} } },
-    { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 4, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'seedream-4', name: 'Seedream 4', modality: 'text-to-image', credits: 3, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'veo-fast', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 12, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'kling-3', name: 'Kling 3', modality: 'text-to-video', credits: 9, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
+    { id: 'video-agent', name: 'Video Agent', modality: 'brief-to-video', credits: 841, gated: false, durations: [], capabilities: { inputs: { brief: { type: 'string' } }, media: {} } },
+    { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 5, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
+    { id: 'seedream-4', name: 'Seedream 4', modality: 'text-to-image', credits: 5, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
+    { id: 'veo-fast', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 45, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
+    { id: 'kling-3', name: 'Kling 3', modality: 'text-to-video', credits: 135, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
     { id: 'sfx-v2', name: 'ElevenLabs Sound Effects', modality: 'text-to-audio', credits: 2, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'nano-banana-pro-edit-grsai', name: 'Veyrnox Image Edit', modality: 'image-to-image', credits: 2, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { required: true, label: 'Image' } } } },
-    { id: 'kling-avatar-v2', name: 'Veyrnox Avatar', modality: 'image-to-video', credits: 32, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { required: true, label: 'Image' }, audio: { required: true, label: 'Audio', maxSeconds: 10 } } } },
+    { id: 'nano-banana-pro-edit-grsai', name: 'Veyrnox Image Edit', modality: 'image-to-image', credits: 9, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { required: true, label: 'Image' } } } },
+    { id: 'kling-avatar-v2', name: 'Veyrnox Avatar', modality: 'image-to-video', credits: 98, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { required: true, label: 'Image' }, audio: { required: true, label: 'Audio', maxSeconds: 10 } } } },
     { id: 'latentsync', name: 'Veyrnox Lip Sync', modality: 'video-to-video', credits: 12, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { video: { required: true, label: 'Video', maxSeconds: 40 }, audio: { required: true, label: 'Audio', maxSeconds: 40 } } } },
     { id: 'inworld-tts', name: 'Veyrnox Speech', modality: 'text-to-speech', credits: 2, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
     { id: 'zonos2-voice-clone', name: 'Veyrnox Voice Clone', modality: 'text-to-speech', credits: 2, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { audio: { required: true, label: 'Audio' } } } },
@@ -175,11 +231,20 @@ createServer(async (req, res) => {
     if (await mockSocialUploads(req, res, `http://${req.headers.host || `localhost:${PORT}`}`, state.socialPosts)) return;
     const body = req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT' || req.method === 'DELETE' ? await readBody(req) : {};
     console.log(req.method, path);
+    if (mockMusicRemix(req, res, url, body, state)) return;
+    if (mockMusicVideo(req, res, url, body, send)) return;
     if (mockSecurity(req, res, url, body)) return;
 
     if (path.startsWith('/mock-upload/') && req.method === 'PUT') {
         res.writeHead(200, { etag: '"mock-upload"' });
         return res.end();
+    }
+
+    if (path === '/__mock/music-library' && ['GET', 'POST'].includes(req.method)) {
+        const fixture = url.searchParams.get('fixture') || body.fixture || 'default';
+        if (!['default', 'empty'].includes(fixture)) return send(res, 400, { error: 'invalid_fixture' });
+        state.musicLibraryFixture = fixture;
+        return send(res, 200, { fixture });
     }
 
     if (path.startsWith('/auth/v1/token') || path === '/auth/v1/signup') return send(res, 200, tokens());
@@ -211,6 +276,45 @@ createServer(async (req, res) => {
         return res.end(buf);
     }
     if (path === '/asset.png') { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(PNG); }
+    if (path === '/api/v1/music/songs' && req.method === 'GET') return send(res, 200, { songs: state.musicLibraryFixture === 'empty' ? [] : MUSIC_SONGS });
+    if ((m = path.match(/^\/api\/v1\/music\/songs\/([0-9a-f-]+)$/i)) && req.method === 'GET') {
+        const song = MUSIC_SONG_DETAILS.get(m[1].toLowerCase());
+        return song ? send(res, 200, song) : send(res, 404, { error: 'not_found' });
+    }
+    if (path === '/api/v1/music/generation-quotes' && req.method === 'POST') {
+        if (Object.keys(body).length === 1 && body.model_id === 'ace-step-loop') return send(res, 400, { error: 'prompt_required' });
+        // One create is one track at one catalog unit (ADR-0379).
+        const model = MUSIC_ENTITLEMENTS.models[0], credits = model.credits_per_candidate, quote_id = randomUUID();
+        state.musicQuotes.set(quote_id, { credits, prompt: String(body.prompt || ''), title: String(body.title || '') || null });
+        return send(res, 201, { quote_id, mode: body.mode === 'custom' ? 'custom' : 'simple', model_id: model.id,
+            provider_contract: model.provider_contract, output_count: 1, credits_per_candidate: credits, total_credits: credits,
+            balance: state.balance, balance_after: state.balance - credits, affordable: state.balance >= credits,
+            expires_at: new Date(Date.now() + 10 * 60_000).toISOString(), policy_version: MUSIC_ENTITLEMENTS.policy.version });
+    }
+    // The finished track plays the library fixture's audio, so its job and asset path must match that song.
+    if (path === '/api/v1/music/generations' && req.method === 'POST') {
+        const key = String(body.idempotency_key || '');
+        const replay = [...state.musicGenerations.entries()].find(([, g]) => g.key === key);
+        const quote = state.musicQuotes.get(body.quote_id);
+        if (!replay && !quote) return send(res, 404, { error: 'not_found' });
+        if (!replay && state.balance < quote.credits) return send(res, 402, { error: 'insufficient_balance' });
+        const [generation_id, made] = replay ?? [randomUUID(), { ...quote, key, created_at: new Date().toISOString() }];
+        if (!replay) {
+            state.balance -= quote.credits;
+            state.musicQuotes.delete(body.quote_id);
+            state.musicGenerations.set(generation_id, made);
+        }
+        return send(res, replay ? 200 : 202, { generation_id, state: 'queued', balance_after: state.balance,
+            candidates: [{ ordinal: 1, label: 'Track', job_id: MUSIC_SONGS[0].job_id, state: 'queued' }], ...(replay ? { idempotent: true } : {}) });
+    }
+    if ((m = path.match(/^\/api\/v1\/music\/generations\/([0-9a-f-]+)$/i)) && req.method === 'GET') {
+        const made = state.musicGenerations.get(m[1]), song = MUSIC_SONGS[0];
+        if (!made) return send(res, 404, { error: 'not_found' });
+        return send(res, 200, { id: m[1], state: 'succeeded', model_id: MUSIC_ENTITLEMENTS.models[0].id, prompt: made.prompt,
+            title: made.title, total_credits: made.credits, created_at: made.created_at,
+            candidates: [{ ordinal: 1, label: 'Track', state: 'ready', job_id: song.job_id, song_id: song.id,
+                version_id: song.version_id, error_code: null, credits: made.credits, audio_url: `/api/v1/jobs/${song.job_id}/asset` }] });
+    }
     if (path === '/api/cinema/titles') {
         const limit = Number(url.searchParams.get('limit') || 24), beforeId = url.searchParams.get('before_id');
         const start = beforeId ? CINEMA.findIndex((t) => t.id === beforeId) + 1 : 0;
@@ -583,21 +687,23 @@ createServer(async (req, res) => {
     if (path === '/api/presets')
         return send(res, 200, {
             presets: [
-                { id: 'mock-hero', title: 'Studio Product Shot', category: 'PRODUCTS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A glossy product on black acrylic, soft rim light, 4k.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-orbit', title: 'Orbit Reveal', category: 'PRODUCTS', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A smooth 360-degree orbit around the product, cinematic lighting.', needs: null, durationSeconds: 10, credits: 18, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-lookbook', title: 'Lookbook Spread', category: 'FASHION', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A fashion lookbook spread, warm studio light.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-runway', title: 'Runway Walk', category: 'FASHION', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A model walks a runway, slow motion.', needs: null, durationSeconds: 5, credits: 12, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-neon', title: 'Neon Portrait', category: 'PORTRAITS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A neon-lit portrait at night.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-drone', title: 'Drone Sunrise', category: 'CINEMATIC', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A drone rises over a misty valley at sunrise.', needs: null, durationSeconds: 8, credits: 15, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-sneaker', title: 'Sneaker Drop', category: 'PRODUCTS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A sneaker floating over a pastel gradient.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-latte', title: 'Latte Pour', category: 'FOOD', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'Milk poured into espresso, macro shot.', needs: null, durationSeconds: 5, credits: 12, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-poster', title: 'Event Poster', category: 'DESIGN', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A bold event poster, big type.', needs: null, durationSeconds: null, credits: 4, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
-                { id: 'mock-copy-only', title: 'Copy Only Dance', category: 'CINEMATIC', modelId: 'kling-3', modelName: 'Kling 3', modality: 'image-to-video', prompt: 'Image 1 dances with Image 2.', promptOrigin: 'community-source-exact', sourcePrompt: 'Image 1 dances with Image 2.', sourcePromptOrigin: 'community-source-exact', sourcePromptStatus: 'exact', sourcePromptRunnable: false, sourcePromptIssues: ['more-than-one-reference-image', 'source-input-contract-not-wired'], needs: null, durationSeconds: 5, credits: 12, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
-                { id: 'mock-gated', title: 'Hidden Gated One', category: 'CINEMATIC', modelId: 'veo-fast', modelName: 'Veo', modality: 'text-to-video', prompt: 'x', needs: null, durationSeconds: 5, credits: 12, gated: true, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-hero', title: 'Studio Product Shot', category: 'PRODUCTS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A glossy product on black acrylic, soft rim light, 4k.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-orbit', title: 'Orbit Reveal', category: 'PRODUCTS', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A smooth 360-degree orbit around the product, cinematic lighting.', needs: null, durationSeconds: 10, credits: 135, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-lookbook', title: 'Lookbook Spread', category: 'FASHION', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A fashion lookbook spread, warm studio light.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-runway', title: 'Runway Walk', category: 'FASHION', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A model walks a runway, slow motion.', needs: null, durationSeconds: 5, credits: 135, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-neon', title: 'Neon Portrait', category: 'PORTRAITS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A neon-lit portrait at night.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-drone', title: 'Drone Sunrise', category: 'CINEMATIC', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'A drone rises over a misty valley at sunrise.', needs: null, durationSeconds: 8, credits: 135, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-sneaker', title: 'Sneaker Drop', category: 'PRODUCTS', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A sneaker floating over a pastel gradient.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-latte', title: 'Latte Pour', category: 'FOOD', modelId: 'kling-3', modelName: 'Kling 3', modality: 'text-to-video', prompt: 'Milk poured into espresso, macro shot.', needs: null, durationSeconds: 5, credits: 135, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-poster', title: 'Event Poster', category: 'DESIGN', modelId: 'nano-banana', modelName: 'Nano Banana', modality: 'text-to-image', prompt: 'A bold event poster, big type.', needs: null, durationSeconds: null, credits: 5, gated: false, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '1 / 1' },
+                { id: 'mock-copy-only', title: 'Copy Only Dance', category: 'CINEMATIC', modelId: 'kling-3', modelName: 'Kling 3', modality: 'image-to-video', prompt: 'Image 1 dances with Image 2.', promptOrigin: 'community-source-exact', sourcePrompt: 'Image 1 dances with Image 2.', sourcePromptOrigin: 'community-source-exact', sourcePromptStatus: 'exact', sourcePromptRunnable: false, sourcePromptIssues: ['more-than-one-reference-image', 'source-input-contract-not-wired'], needs: null, durationSeconds: 5, credits: 135, gated: false, isNew: true, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
+                { id: 'mock-gated', title: 'Hidden Gated One', category: 'CINEMATIC', modelId: 'veo-fast', modelName: 'Veo', modality: 'text-to-video', prompt: 'x', needs: null, durationSeconds: 5, credits: 45, gated: true, isNew: false, previewUrl: null, posterUrl: null, previewAspect: '9 / 16' },
             ],
         });
 
     if (!req.headers.authorization?.startsWith('Bearer ')) return send(res, 401, { error: 'not_authenticated' });
+    const bestCut = mockBestCut(req.method, path, url.search || '', body, state, process.env.MOCK_BEST_CUT);
+    if (bestCut) return send(res, bestCut.status, bestCut.body);
     if (path === '/api/v1/uploads' && req.method === 'POST') {
         const allowed = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'audio/mpeg', 'audio/wav'];
         if (!allowed.includes(body.content_type)) return send(res, 400, { error: 'upload_type_not_allowed' });
@@ -614,6 +720,11 @@ createServer(async (req, res) => {
         const result = mockWins(req.method, process.env.YOUR_WINS_ENABLED === 'true');
         return send(res, result.status, result.body);
     }
+    if (path === '/api/credit-packs') return send(res, 200, { packs: [
+        { id: 'ios-156', store_product_id: 'ai.veyrnox.credits.156', credits: 1050, price_usd_cents: 999 },
+        { id: 'ios-392', store_product_id: 'ai.veyrnox.credits.392', credits: 2620, price_usd_cents: 2499 },
+        { id: 'ios-1177', store_product_id: 'ai.veyrnox.credits.1177', credits: 7870, price_usd_cents: 7499 },
+    ] });
     if (path === '/api/v1/checkin') {
         const result = mockCheckin(req.method, req.headers.authorization || 'dev', state, process.env.CHECKIN_ENABLED === 'true');
         return send(res, result.status, result.body);
@@ -778,6 +889,23 @@ createServer(async (req, res) => {
         return send(res, 200, { plan: { message: credits ? 'Your balance is in the credits chip. Every paid action shows its price first.' : 'Open Create, pick a model and describe what you want. The price shows before you start.', target: credits ? 'nav.credits' : 'nav.create', action: 'show_target' } });
     }
     if (path === '/api/v1/chat/models') return send(res, 200, { models: CHAT_MODELS });
+    // Development-only native Music contract. It never quotes, spends credits or calls a provider.
+    if (path === '/api/v1/music/entitlements' && req.method === 'GET') return send(res, 200, { ...MUSIC_ENTITLEMENTS, balance: state.balance });
+    if (path === '/api/v1/music/drafts/custom' && req.method === 'GET') {
+        return send(res, 200, { provider_contract: 'crun-suno-v1', draft: state.musicDraft });
+    }
+    if (path === '/api/v1/music/drafts/custom' && req.method === 'PUT') {
+        if (body.provider_contract !== 'crun-suno-v1' || body.draft_id !== state.musicDraft.id) {
+            return send(res, 409, { error: 'contract_stale' });
+        }
+        if (body.revision !== state.musicDraft.revision) {
+            return send(res, 409, { error: 'revision_conflict', draft: state.musicDraft });
+        }
+        state.musicDraft = { ...state.musicDraft, model_id: String(body.model_id || 'ace-step-1.5'),
+            lyrics: String(body.lyrics || ''), styles: String(body.styles || ''), title: String(body.title || ''),
+            revision: state.musicDraft.revision + 1, updated_at: new Date().toISOString() };
+        return send(res, 200, { provider_contract: 'crun-suno-v1', draft: state.musicDraft });
+    }
     // Personas and folders (stateful), with the real routes' limits and error codes.
     const count = (fid) => state.threads.filter((t) => t.folder_id === fid).length;
     if (path === '/api/v1/chat/personas' && req.method === 'GET') return send(res, 200, { enabled: true, personas: state.personas });
@@ -852,7 +980,10 @@ createServer(async (req, res) => {
         const t = state.threads.find((x) => x.id === m[1]);
         if (!t) return send(res, 404, { error: 'thread_not_found' });
         if (!m[2]) return send(res, 200, { thread: t, messages: state.messages.get(t.id) ?? [] });
-        const reply = `Here is a quick take on “${String(body.text || '').slice(0, 60)}”: lead with the strongest visual, keep it under ten seconds, and end on the product name.`;
+        const requestText = String(body.text || '');
+        const reply = requestText.includes('BEGIN REVISED LYRICS') && requestText.includes('END REVISED LYRICS')
+            ? 'BEGIN REVISED LYRICS\nThrough the longest night, a spark becomes a flame\nMorning finds us brighter, calling out our name\nStep into the daylight, leave the dark behind\nWe were always made to shine\nEND REVISED LYRICS'
+            : `Here is a quick take on “${requestText.slice(0, 60)}”: lead with the strongest visual, keep it under ten seconds, and end on the product name.`;
         // Priced like lib/chat.js replyPrice: the catalog base plus the extra for each option chosen; an option the model does not offer is refused.
         const model = CHAT_MODELS.find((x) => x.id === t.model_id) ?? CHAT_MODELS[0];
         const chosen = body.options ?? {};
@@ -860,6 +991,7 @@ createServer(async (req, res) => {
         const price = model.credits_per_reply + (chosen.thinking ? model.options.thinking.extra_credits : 0) + (chosen.web ? model.options.web.extra_credits : 0) + (Array.isArray(body.attachments) && body.attachments.length ? (model.options.images?.extra_credits ?? 0) : 0);
         res.writeHead(200, { 'content-type': 'text/event-stream' });
         const ev = (e, d) => res.write(`event: ${e}\ndata: ${JSON.stringify(d)}\n\n`);
+        if (body.max_charge_credits !== undefined && price > body.max_charge_credits) return send(res, 409, { error: 'price_changed', expected_credits: price, max_charge_credits: body.max_charge_credits });
         state.balance -= price;
         ev('start', { job_id: randomUUID(), credits: price, balance_after: state.balance });
         let i = 0;
@@ -884,7 +1016,7 @@ createServer(async (req, res) => {
         if (narration.length > 300 || /[\u0000-\u001F\u007F-\u009F]/.test(narration)) return send(res, 400, { error: 'inputs_invalid:narration_text' });
         const planId = `mock-agent-plan-${randomUUID()}`;
         const idempotencyKey = `agent_${randomUUID()}`;
-        const plan = { brief, narration, aspect, credits: 165, idempotencyKey, expiresAt: Math.floor(Date.now() / 1000) + 1800 };
+        const plan = { brief, narration, aspect, credits: 841, idempotencyKey, expiresAt: Math.floor(Date.now() / 1000) + 1800 };
         state.agentPlans.set(planId, plan);
         return send(res, 200, {
             plan_id: planId,
@@ -927,6 +1059,7 @@ createServer(async (req, res) => {
         const credits = 3 * Math.ceil(total / 10) + (body.inputs?.captions ? 4 : 0);
         if (body.confirmed_credits !== credits) return send(res, 409, { error: 'credit_confirmation_mismatch', expected_credits: credits });
         if (state.balance < credits) return send(res, 402, { error: 'insufficient_credits' });
+        if (body.max_charge_credits !== undefined && credits > body.max_charge_credits) return send(res, 409, { error: 'price_changed', expected_credits: credits, max_charge_credits: body.max_charge_credits });
         state.balance -= credits;
         const job = { id: randomUUID(), model_id: 'veo-fast', credits, created: Date.now(), label: `Edit of ${clips.length} clip${clips.length > 1 ? 's' : ''}`, kind: 'text-to-video' };
         state.jobs.unshift(job);
@@ -940,12 +1073,13 @@ createServer(async (req, res) => {
         const credits = model.credits * Math.ceil(seconds / 5);
         if (body.confirmed_credits !== undefined && body.confirmed_credits !== credits) return send(res, 409, { error: 'credit_confirmation_mismatch', expected_credits: credits });
         if (state.balance < credits) return send(res, 402, { error: 'insufficient_credits' });
+        if (body.max_charge_credits !== undefined && credits > body.max_charge_credits) return send(res, 409, { error: 'price_changed', expected_credits: credits, max_charge_credits: body.max_charge_credits });
         state.balance -= credits;
         const job = { id: randomUUID(), model_id: model.id, credits, created: Date.now(), label: String(body.inputs?.prompt || '').slice(0, 60), kind: model.modality };
         state.jobs.unshift(job);
         return send(res, 200, { job_id: job.id, state: 'SUBMITTED', balance_after: state.balance });
     }
-    if (path === '/api/v1/jobs') return send(res, 200, { jobs: state.jobs.map(jobView), next: null });
+    if (path === '/api/v1/jobs') return send(res, 200, { jobs: [...musicVideoJobs().filter(j => !state.deleted.has(j.job_id)), ...state.jobs.map(jobView)], next: null });
     // GET /api/v1/jobs/:id/media-info (server PR #1289): the real length of a finished video. A job whose prompt says
     // "nolength" answers 422 so the app's player fallback can be seen.
     m = path.match(/^\/api\/v1\/jobs\/([^/]+)\/media-info$/);
@@ -960,6 +1094,7 @@ createServer(async (req, res) => {
     if (m) {
         // DELETE /api/v1/jobs/:id (ADR-0116): a repeat answers replayed; a job still running or whose prompt says "held" is refused.
         if (req.method === 'DELETE' && !m[2]) {
+            if (musicVideoJob(m[1])?.state === 'succeeded') { state.deleted.add(m[1]); return send(res, 200, { deleted: true, replayed: false }); }
             const target = state.jobs.find((x) => x.id === m[1]);
             if (!target) return state.deleted.has(m[1]) ? send(res, 200, { deleted: true, replayed: true }) : send(res, 404, { error: 'not_found' });
             if (jobState(target) !== 'succeeded') return send(res, 409, { error: 'job_in_progress' });
@@ -968,6 +1103,9 @@ createServer(async (req, res) => {
             state.deleted.add(m[1]);
             return send(res, 200, { deleted: true, replayed: false });
         }
+        const part = !state.deleted.has(m[1]) && musicVideoJob(m[1]);
+        if (part && !m[2]) return send(res, 200, part);
+        if (part?.state === 'succeeded') return send(res, 200, qaAsset({ kind: 'text-to-video' }, url.origin));
         const j = state.jobs.find((x) => x.id === m[1]);
         if (!j) return send(res, 404, { error: 'not_found' });
         if (!m[2]) return send(res, 200, { state: jobState(j), credits: j.credits, model_id: j.model_id });

@@ -1,0 +1,29 @@
+{
+  "/app/music/:path*": [
+    { "path": "/app/music", "methods": ["GET"], "gate": "page" },
+    { "path": "/app/music/videos", "methods": ["GET"], "gate": "page" },
+    { "path": "/app/music/videos/new", "methods": ["GET"], "gate": "page" },
+    { "path": "/app/music/videos/:id", "methods": ["GET"], "gate": "page" }
+  ],
+  "/api/v1/admin/music/voices/:voicePath*": [
+    { "path": "/api/v1/admin/music/voices", "methods": ["GET"], "gate": "admin" },
+    { "path": "/api/v1/admin/music/voices/:id/evidence", "methods": ["POST"], "gate": "admin" },
+    { "path": "/api/v1/admin/music/voices/:id/evidence/ack", "methods": ["POST"], "gate": "admin" },
+    { "path": "/api/v1/admin/music/voices/:id/review", "methods": ["POST"], "gate": "admin" }
+  ],
+  "/api/v1/music/voices/:voicePath*": [
+    { "path": "/api/v1/music/voices", "methods": ["GET", "POST"], "gate": "v1" },
+    { "path": "/api/v1/music/voices/:id", "methods": ["DELETE"], "gate": "v1" },
+    { "path": "/api/v1/music/voices/:id/challenge", "methods": ["POST"], "gate": "v1" },
+    { "path": "/api/v1/music/voices/:id/verify", "methods": ["POST"], "gate": "v1" }
+  ],
+  "/api/v1/music/videos/:videoPath*": [
+    { "path": "/api/v1/music/videos", "methods": ["GET"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/song", "methods": ["GET"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/quote", "methods": ["POST"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/redo-quote", "methods": ["POST"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/submit", "methods": ["POST"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/:id", "methods": ["GET"], "gate": "v1" },
+    { "path": "/api/v1/music/videos/:id/cancel", "methods": ["POST"], "gate": "v1" }
+  ]
+}

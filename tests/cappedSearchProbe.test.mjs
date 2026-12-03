@@ -23,10 +23,10 @@ test('every catalog model has an input rate, and the extra is fee plus tokens at
         'chat-grok-4.7', 'chat-llama-4-maverick', 'chat-ministral-14b', 'chat-mistral-small']);
     const rows = Object.fromEntries(extraCosts(0.017).map((r) => [r.id, r]));
     assert.equal(rows['chat-claude-opus-5.5'].cost, 0.045, '0.017 + 7000 x 4e-6');
-    assert.equal(rows['chat-claude-opus-5.5'].credits, 3, 'ceil(0.045 / 0.01796)');
+    assert.equal(rows['chat-claude-opus-5.5'].credits, 14, 'ceil(0.045 / 0.003245)');
     assert.equal(rows['chat-gpt-6-luna'].cost, 0.0177);
-    assert.equal(rows['chat-gpt-6-luna'].credits, 1);
-    for (const r of Object.values(rows)) assert.ok(r.credits >= Math.ceil(Math.round((r.cost / 0.01796) * 1e6) / 1e6) && r.credits >= 1, r.id);
+    assert.equal(rows['chat-gpt-6-luna'].credits, 6);
+    for (const r of Object.values(rows)) assert.ok(r.credits >= Math.ceil(Math.round((r.cost / 0.003245) * 1e6) / 1e6) && r.credits >= 1, r.id);
 });
 
 test('a dearer fee never lowers a price', () => {
@@ -52,11 +52,11 @@ test('when some searches worked it measures from those, and says how many failed
     assert.equal(outcome([0.008], 1).failed, 0);
 });
 
-test('with the measured fee ($0.007 a search, so a bound of $0.011) most models are one Credit, Sonnet-class two, Opus three', () => {
+test('with the measured fee ($0.007 a search, so a bound of $0.011) the current credit floor prices every model', () => {
     assert.equal(feeBound([0.007, 0.007, 0.007, 0.007, 0.007]), 0.011);
     const credits = Object.fromEntries(extraCosts(0.011).map((r) => [r.id, r.credits]));
     assert.deepEqual(credits, {
-        'chat-claude-opus-5.5': 3, 'chat-claude-sonnet-5.5': 2, 'chat-deepseek-v4.1-flash': 1, 'chat-gemini-3.8-flash': 1, 'chat-gpt-6-luna': 1,
-        'chat-gpt-6.1-sol': 2, 'chat-grok-4.7': 2, 'chat-llama-4-maverick': 1, 'chat-ministral-14b': 1, 'chat-mistral-small': 1,
+        'chat-claude-opus-5.5': 13, 'chat-claude-sonnet-5.5': 8, 'chat-deepseek-v4.1-flash': 5, 'chat-gemini-3.8-flash': 6, 'chat-gpt-6-luna': 4,
+        'chat-gpt-6.1-sol': 8, 'chat-grok-4.7': 8, 'chat-llama-4-maverick': 4, 'chat-ministral-14b': 4, 'chat-mistral-small': 4,
     });
 });

@@ -1,5 +1,8 @@
+import type { AssetLink } from './libraryMedia';
+import { shapeOrientation } from './videoShape';
 import { formatNumber } from './i18n';
 import { POLICIES, type Cache } from './cache';
+import { publicModelId, publicModelName } from './publicModelIds';
 import { kindOf, type CatalogModel, type Job, type JobState, type Kind } from './media';
 
 // ADR-0156: what the Library screen shows and how it is filtered. Mirrors app/veyrnox/_lib/{libraryFilter,favourites}.js.
@@ -23,7 +26,10 @@ export function kindMap(models: readonly CatalogModel[]): Map<string, Kind> {
     return out;
 }
 
+export const SHAPE_FILTERS = ['all', 'portrait', 'landscape', 'square'] as const;
+export type ShapeFilter = (typeof SHAPE_FILTERS)[number];
 export interface Filters {
+    readonly shape?: ShapeFilter;
     readonly state: StateFilter;
     readonly kind: KindFilter;
     // Job ids, when only starred creations should show.
@@ -32,8 +38,17 @@ export interface Filters {
 
 export function filterJobs(jobs: readonly Job[], f: Filters, kinds: ReadonlyMap<string, Kind>): Job[] {
     return jobs.filter(
-        (j) => (f.state === 'all' || j.state === (f.state as JobState)) && (f.kind === 'all' || kinds.get(j.model_id) === f.kind) && (!f.favourites || f.favourites.includes(j.job_id)),
+        (j) => (f.state === 'all' || (j.state === (f.state as JobState)
+            // A video's card that only a shot stands for: one finished or failed shot is not the video's state.
+            && !(j.member_ids && j.music_video?.part === 'shot' && (j.state === 'succeeded' || j.state === 'failed')))) && (f.kind === 'all' || (j.music_video ? 'video' : kinds.get(j.model_id)) === f.kind) && (f.kind !== 'video' || !f.shape || f.shape === 'all' || shapeOrientation(j) === f.shape) && (!f.favourites || (j.member_ids ?? [j.job_id]).some(id => f.favourites!.includes(id))),
     );
+}
+
+// A shape filter hides unknown rows, so measure the loaded window before applying it.
+export function shapeMeasurementIds(jobs: readonly Job[], filters: Filters, kinds: ReadonlyMap<string, Kind>, visibleIds: readonly string[]): string[] {
+    const shapeActive = filters.kind === 'video' && filters.shape && filters.shape !== 'all';
+    return filterJobs(jobs, { ...filters, shape: 'all' }, kinds)
+        .filter(job => shapeActive || visibleIds.includes(job.job_id)).map(job => job.job_id);
 }
 
 export const RETENTION_URGENT_MS = 7 * 86_400_000;
@@ -120,9 +135,10 @@ export function parseProvenance(body: unknown): Provenance | null {
     const content = isObject(body.content) ? body.content : {};
     const name = typeof model.name === 'string' && model.name ? model.name : typeof model.id === 'string' ? model.id : null;
     if (!name) return null;
+    const shown = publicModelName(name) || publicModelId(name);
     const sha = typeof content.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(content.sha256) ? content.sha256.toLowerCase() : null;
     return {
-        model: name,
+        model: shown,
         madeAt: typeof body.completed_at === 'string' ? body.completed_at : typeof body.created_at === 'string' ? body.created_at : null,
         credits: typeof body.credits === 'number' && Number.isFinite(body.credits) ? body.credits : null,
         mime: typeof content.mime_type === 'string' ? content.mime_type : null,
@@ -136,4 +152,10 @@ export function sizeLabel(bytes: number | null): string | null {
     if (bytes < 1024) return `${formatNumber(bytes)} B`;
     if (bytes < 1024 * 1024) return `${formatNumber(bytes / 1024, 0)} KB`;
     return `${formatNumber(bytes / (1024 * 1024), 1)} MB`;
+}
+
+/** The file a Library row may show: never one under review, and never one past its time. */
+export function shownFile(job: Job, link?: AssetLink): Extract<AssetLink, { kind: 'file' }> | null {
+    if (rowStatus(job) === 'held' || expiryOf(job).kind === 'gone') return null;
+    return link?.kind === 'file' ? link : null;
 }

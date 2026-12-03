@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { createTelemetry,telemetryDimensions,telemetryPattern,refreshTelemetryControl } from '../lib/telemetry.js';
 import { createRuntimeSwitchCache } from '../lib/runtimeSwitchCache.js';
 import { prepareRuntimeAdmission } from '../lib/runtimeAdmission.js';
@@ -79,8 +79,16 @@ test('SQL and code allowlists agree for all inventory patterns; telemetry has no
  const sql=await readFile(new URL('../packages/db/schema/supabase/0431_admin_telemetry.sql',import.meta.url),'utf8');
  const inventory=JSON.parse(await readFile(new URL('../lib/adminRouteInventory.json',import.meta.url),'utf8'));
  const expected=[...new Set([...inventory.map(r=>r.path.replace(/:[A-Za-z0-9_]+/g,':id')).filter(p=>p!=='/api/v1/:id*'),'other'])].sort();
- const replacement=await readFile(new URL('../packages/db/schema/supabase/0443_user_ai_controls.sql',import.meta.url),'utf8');
- const actual=replacement.match(/SELECT p_path = ANY \(ARRAY\[([^\]]+)\]::text\[\]\)/)[1].split(',').map(p=>p.slice(1,-1)).sort();
+ const replacement=await readFile(new URL('../packages/db/schema/supabase/0455_best_cut.sql',import.meta.url),'utf8');
+ const names=(await readdir(new URL('../packages/db/schema/supabase/',import.meta.url))).filter(n=>/^\d{4}_.*\.sql$/.test(n)&&n>'0455').sort();
+ const base=replacement.match(/SELECT p_path = ANY \(ARRAY\[([^\]]+)\]::text\[\]\)/)[1].split(',').map(p=>p.slice(1,-1));
+ const added=[];const removed=new Set();
+ for(const name of names){const sqlText=await readFile(new URL('../packages/db/schema/supabase/'+name,import.meta.url),'utf8');const m=sqlText.match(/SELECT (p_path (?:= '[^']+'|IN \([^)]+\)))\s+OR public\.telemetry_path_allowed_pre_\d{4}\(p_path\)/);if(m){const routes=[...m[1].matchAll(/'([^']+)'/g)].map(x=>x[1]);added.push(...routes);for(const route of routes)removed.delete(route);}
+  // A route that moved is dropped by the same wrapper: `... AND p_path NOT IN (...)` (0507).
+  const gone=sqlText.match(/telemetry_path_allowed_pre_\d{4}\(p_path\)\s+AND p_path NOT IN \(([^)]+)\)/);
+  if(gone)for(const x of gone[1].matchAll(/'([^']+)'/g))removed.add(x[1]);}
+ assert.ok(added.includes('/app/music/instruments'),'route migrations must extend the prior telemetry allowlist');
+ const actual=[...new Set([...base,...added])].filter(p=>!removed.has(p)).sort();
  assert.deepEqual(actual,expected,'update SQL patterns with inventory; the generic 404 catch-all never emits');
  assert.doesNotMatch(sql,/REFERENCES (?:public\.)?users|user_id|user_agent|ip_address/);
 });

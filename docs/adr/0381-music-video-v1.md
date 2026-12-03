@@ -1,0 +1,370 @@
+# ADR-0381: Music video version 1, one quote and one press, each shot refunds on its own
+
+Status: Accepted by the owner on 2026-11-29: design approved to build, off by default. Nothing here is implemented. Not approved: switching it on, or paid test calls. Open items are listed at the end.
+Date: 2026-11-29
+Related: ADR-0029 (composite jobs), ADR-0261 (server render), ADR-0374 (paid request retries), ADR-0376 (Crun Suno), ADR-0379 (one track per quote), [design brief](../design/video-music-plan.md).
+
+## Context
+
+On 2026-11-29 the owner accepted five decisions for a first music video: Veyrnox songs only, up to 30 seconds, no performer photo and no lip sync, one quote and one press, and each shot refunds on its own if it fails. A video is several paid supplier calls. Price, supplier terms and a charging design had to exist before any build.
+
+## Song rights: published terms are silent, the owner has cleared Crun
+
+Read on 2026-11-29 from the public pages, signed out. This is a reading of published text, not legal advice.
+
+| Source | What it says | What it does not say |
+|---|---|---|
+| Crun, [Terms of Service](https://crun.ai/terms-of-service), last updated 2026-10-08 | 4.1: the user keeps rights in content they generate. 6.2: credits may be used for generating images and videos. | Nothing on music, Suno, commercial use, publishing, sync to video, or resale of output. Its [Suno API page](https://crun.ai/models/suno-api) and [content policy](https://crun.ai/content-policy) showed no licence wording either. |
+| Suno, [Terms of Service](https://suno.com/terms), effective 2026-09-03 | Governs people using Suno's own service. Bars commercial use of Output, including publishing and derivative works, except as the terms allow. Commercial use needs a paid-tier account and a Download through Suno's approved channel; other ways of getting a copy are prohibited. Paid-tier subscribers are assigned Suno's rights in their Output. | Any grant to a customer of a reseller's reseller. Neither Veyrnox nor our user holds the Suno account. |
+| kie.ai (probable upstream), [Terms of Use](https://kie.ai/terms-of-use), last updated 2026-10-26 | Users keep ownership of content they upload or submit. | Nothing on music, Suno, generated output, commercial use or publishing. |
+| fal, [Terms of Service](https://fal.ai/legal/terms-of-service), last updated 2026-09-08 (standby route) | Output must be used lawfully and without infringing; third-party model terms may also apply (section 14). The [ace-step model page](https://fal.ai/models/fal-ai/ace-step) is labelled for commercial use. | An express assignment of output to the customer was not found. The ACE-Step model licence was not read. |
+
+The chain for a Crun song: Veyrnox, Crun, what the 2026-11-23 probe suggests is kie.ai (audio came from `audiostream.kie.ai`), then Suno. No published document in that chain was found that lets our user put the song in a published video. Crun's written answer, a precondition in `docs/runbooks/crun-suno-music-activation.md`, was recorded as still pending at the 2026-11-23 activation and is not in the repository.
+
+**Owner statement, 2026-11-29:** asked about Crun's rights position, the owner answered: "yes they are ok to use for Suno". Version 1 therefore does not wait on this point and may use Crun Suno songs.
+
+What that rests on is not recorded here: no written answer from Crun is in the repository or was seen when this ADR was written. Keep it with the activation record, as the runbook requires, and check that it covers sync into video, publication by our users and the upstream Suno licence. The published terms above still do not show any of the three.
+
+## Decision
+
+### Scope
+
+1. **Song.** The caller's own stored Veyrnox song version, from a song-create offer (`ace-step`, `ace-step-1.5`), `operation = 'generation'` only, made without an uploaded source, a recorded voice or a custom voice profile. Covers, mashups, samples and mixdowns are excluded because their lineage can contain uploads. The server checks this and the serving supplier from our rows, never from the client.
+2. **Length.** The user picks a part of 5 to 30 seconds.
+3. **No performer photo, no lip sync, no start images, no uploads.** Shots are text to video.
+4. **Format.** 9:16 or 16:9, 720p.
+5. **No text burned into the video.** Lyric lines only pre-fill shot descriptions, which the user can edit.
+6. **No paid call before the press.** The storyboard is built from the chosen look and the lyric lines by fixed templates, not by a language model.
+7. **Off by default** behind `musicVideo` in `APP_RUNTIME_FLAGS` (the Worker is at its binding cap).
+
+### Shots
+
+Recommended: `veo-3.1-lite-kie`, 5 Credits for one 8 second clip. Shots run `ceil(seconds / 8)`; the last is trimmed in the join and costs the same. Its own audio is muted. Picture quality for this use has not been judged: the owner should see samples first (a paid call, not made here).
+
+### Price
+
+Values are the end state of replaying every migration on `main` at `3347eee3b` into a throwaway local database. Production was not read. All files are in `packages/db/schema/supabase/`.
+
+| Row | Credits | Recorded supplier cost | Last set by |
+|---|---|---|---|
+| `veo-3.1-lite-kie` (8 s) | 5 | $0.0728 | `0380_veo_lite_crun_price.sql` |
+| `veo-3.1-fast-kie` (8 s) | 9 | $0.1456 | `0386_crun_veo_fast_first.sql` |
+| `kling-2.6-pro-kie` (5 s) | 18 | $0.2670 | `0584_kling_26_crun_first_again.sql` |
+| `seedance-2.0-fast` (5 s) | 19 | $0.3246 | `0387_crun_seedance_fast_first.sql` |
+| `kling-3.0-standard-i2v` (5 s) | 24 | $0.3398 | `0558_kling_standard_crun_first_active.sql` |
+| `flux-2-pro` (still) | 2 | $0.0243 | `0581_crun_first_flux_avatar.sql` |
+| `editor-server-render` (join) | 10 flat | $0.01 per rate unit | flat 10: `0547_editor_flat_10_credits.sql`; 720p unit of 15 s: `0396_editor_server_render.sql`; cost: `0400_editor_server_render_provider_cost.sql` (`0617_editor_render_4k60.sql` only added 4K) |
+| `clip-edit` (per unit) | 2 | $0.0010 | `0545_one_credit_models_now_two.sql` |
+| `ace-step` (the song, bought earlier) | 4 | $0.0536 | `0621_reactivate_verified_music_offer.sql` |
+
+Whole video, shots plus the 10 Credit join, song not included:
+
+| Shot model | 15 s | 30 s |
+|---|---|---|
+| **Veo 3.1 Lite (recommended)** | 2 shots, **20** | 4 shots, **30** |
+| Veo 3.1 Fast | 2 shots, 28 | 4 shots, 46 |
+| Kling 2.6 Pro | 3 shots, 64 | 6 shots, 118 |
+| Seedance 2.0 Fast | 3 shots, 67 | 6 shots, 124 |
+| Kling 3.0 Standard with a Flux still per shot (not version 1) | 3 shots, 88 | 6 shots, 166 |
+
+For Veo Lite, recorded supplier cost is about $0.17 for 15 s and $0.31 for 30 s, against $0.66 and $0.99 at the $0.033 reference Credit. These are catalog figures, not invoices. One exception: the Veo Lite standby route (kie) costs $0.15 a shot, over the 50% floor for 5 Credits ($0.0898), so version 1 either does not fail over to it or the owner accepts that (open decision 5).
+
+The app computes no price. A quote RPC reads the catalog rows in SQL, stores each line and the total, and the receipt shows those lines.
+
+### Ledger design
+
+A music video is **one request that owns several ordinary jobs**: one per shot and one for the join.
+
+This departs from ADR-0029 (one debit, all-or-nothing refund) on purpose. Per-shot refunds cannot be done on one job: the ledger allows one refund per job (`ledger_entries_one_refund_per_job`) and `ledger_refund` locks and closes the job. Separate jobs use `ledger_debit` and `ledger_refund` unchanged, as the two-candidate song pair did before ADR-0379.
+
+- **Tables** (RLS forced, service-role only, classified in `scripts/test-account-deletion.mjs`): `music_video_quotes` (song version, part, look, shots, line prices, total, expiry), `music_video_requests` (quote, `UNIQUE (user_id, idempotency_key)`, status, join job), `music_video_shots` (request, ordinal, job).
+- **One press, one transaction** (`music_video_submit`): lock the user, return the existing request on replay, refuse a changed price (`PRICE_CHANGED`), a Frozen account, an ineligible song or too many open requests, then `ledger_debit` once per shot and once for the join, with keys derived from the request and the standard rate limit on every call. Any refused debit raises and rolls all of them back. The user is never partly charged.
+- **Limits count jobs, not presses.** Both limiters count job rows, so a 30 second press uses five of the ten generation slots per 60 seconds and five of the 30 in-flight slots (`0434_abuse_cost_guards.sql`), the waiting join included. Too few slots refuses the whole press before anything is charged. No limiter is changed.
+- **Dispatch** is durable and fenced, as `crun_dispatch` is: the payload is frozen in the debit transaction, a paid submit is never retried, and an unknown outcome is held for an operator. Provider spend limits apply per shot.
+- **A shot fails** (refusal, supplier failure, never sent by its deadline, or still pending 45 minutes after the press): `ledger_refund` that job only. The 45 minute rule is the one every Crun video job already follows (`lib/crunSweep.js`, which would pick shots up). It is not the song rule of ADR-0376, which holds accepted tasks. A supplier that finishes late may still bill us.
+- **An unknown submit outcome** stays with the dispatch record and an operator; neither sweep may refund it on its own.
+- **The join** starts only when every shot is stored. Its job waits in `DEBITED`, so `sweep_stuck_jobs` (15 minutes today) must skip it, and a request deadline refunds a join that was never started. A busy render service delays until that deadline.
+- **The join has two clocks.** The render sweep (`lib/editorServerRenderSweep.js`) and the upload grant (`0617_editor_render_4k60.sql`) both time a render from the job's `created_at`, allowing 45 minutes. A join created at the press could start with little or none left. For music video joins both must time from a stored render start.
+- **If any shot ends refunded:** the join is not run and its job is refunded. Stored shots stay in Library and stay charged. The user can redo the missing shot: a new quote for the missing shot plus a new join, reusing stored shots. Nothing is redone or charged automatically.
+- **The join fails** (render failure or timeout): refund the join only. Shots stay. A new join is a new quote.
+- **A shot the user dislikes** but that succeeded: redo is a new paid shot and a new join. No refund.
+- **Cancel:** unsent jobs are refunded; accepted supplier tasks are not.
+- **Retries from the client** follow ADR-0374: one idempotency key belongs to one request body until its outcome is known.
+- **Deletion:** `delete_user_job` refuses a song or shot job that an open request uses.
+- Free and Subscription Credits follow the existing bucket rules per job. No free allowance. `reconcile_balances()`, `reconcile_free_credits()` and `reconcile_subscription_credits()` need no change and must return zero rows.
+
+Tests required before the flag: all-or-nothing admission, a press refused by each limit, replay, one shot failing, a shot pending past 45 minutes, an unknown submit, join failing, cancel during dispatch, both sweeps running while the join waits, a join started late that still uploads, and price change between quote and press, all against a real Postgres.
+
+### Moderation
+
+- **Text in** (look, every shot description, lyric lines used): screened before any debit; a refusal charges nothing and names the shot. Recommended: OpenAI's moderation endpoint, already used for image scans, failing closed. Sending prompt text there is a new use that needs a privacy page check.
+- **Shots out:** the supplier's own filter applies; its refusal is the typed `provider_moderation` and refunds that shot. Our `content_scans` queue takes images only (`0289_content_scans.sql`), so **no Veyrnox scan sees a video**. This matches other video generation today.
+- **Publishing:** the feature adds no publish button, but shots and the joined video are ordinary video Assets, so the existing Publish API accepts them (`create_social_post` takes any owned video job). They are not private-only, and no scan runs before they are posted (open decision 7).
+- **Lyrics:** not drawn on screen in version 1. Burned-in lyrics need their own text screening and review.
+- **Real people:** no photo input, but a description can name a person. The acceptable use policy, supplier filter, reports and holds apply. The result and its shots honour holds like any Asset.
+
+### Joining shots to the song
+
+| | Browser | Server (ADR-0261) |
+|---|---|---|
+| Cost | No render charge | 10 Credits, flat |
+| Phones | Weak; the app must stay open; mobile needs native work | Same result on web and mobile |
+| Leave and come back | No | Yes |
+| One press | The user must return to finish | Yes |
+
+**Recommended: server.** The repository's production config has `serverRender` on since the ADR-0261 amendment of 16 November 2026; the design brief's "production flag off" is out of date. The live Worker was not checked. `clip-edit` is not used: its audio input places a soundtrack in the output but does not pick a part of the song.
+
+Needed before build, none verified: a render with four muted 8 second clips and a trimmed part of an MP3 song through the translator; a service path that attaches the document to the already-debited join job without a second debit (`admit_server_render` debits itself); queue behaviour with one render at a time. ADR-0261 also lists Concat's AGPL licence as undecided; its amendment opening export does not record a legal read.
+
+## Consequences
+
+- A 30 second video shows up to five debit lines (four shots and the join) and any refunds separately. The receipt and Library must group them.
+- A failed shot can leave a user paying for clips and no finished video until they redo it.
+- Shots with no shared start image may not look like one video.
+- More supplier calls per press means more partial failures than any current product.
+
+## Alternatives rejected
+
+| Option | Why not |
+|---|---|
+| One job, partial refunds | Changes `ledger_refund` and a ledger uniqueness rule |
+| ADR-0029 all-or-nothing | Contradicts the accepted per-shot refund |
+| Debit the join after the shots | A second charge after one press, and the balance may be gone |
+| Start image per shot | Roughly three to five times the price; not needed to prove the flow |
+
+## Owner decisions (2026-11-29, all recommendations accepted)
+
+1. Rights: Crun is OK for Suno (owner).
+2. Shot model: Veo 3.1 Lite at 20 / 30 Credits. Samples are still to be seen before activation.
+3. A failed shot: stop and offer a redo.
+4. A user who gets clips but no video: shots stay charged.
+5. Veo Lite standby route: no failover.
+6. Text screening: OpenAI's moderation endpoint, failing closed.
+7. Videos no scan has seen can be posted through Publish, as for other generated video.
+8. Join on the server at 10 Credits.
+
+## Still open
+
+- File Crun's written answer with the activation record, and read the fal standby route's own model licence.
+- Check the privacy page wording for sending prompt text to the screening provider.
+- Whether Concat's licence question must be closed first. No recommendation was recorded, so it was not part of the acceptance.
+- Paid sample calls need the owner's separate approval.
+
+Accepting this ADR approved the design. It does not turn anything on or approve paid test calls.
+
+
+## Amendment: admission pre-build checks (2026-11-29)
+
+Slice 3 must prepare the existing join job before `finalize_server_render` can store it. Set `inputs.kind` to `editor-render`. Set the inputs `document`, `resolution`, `seconds`, `prompt` (the library label), `output_id`, and `output_key`. The document needs `canvas.aspect_ratio` and `canvas.frame_rate`. Set the column `editor_render_output_key` to the same output key. Call `job_submitted(id,'concat-render','er_'||id::text)` to set `provider`, `state='SUBMITTED'`, and `provider_job_id`. The upload grant supplies `inputs.upload_size`. Pre-build checks showed that this prepared job can be stored without a second debit. It keeps one ledger row. A busy render service can return a SUBMITTED job to waiting.
+
+Unused quotes and their prompts are only removed on the user's next quote or at account deletion. Slice 2 owes a periodic cleanup.
+
+There is a third render clock. `observe_server_render` takes its three-minute launch grace from `created_at`. Slice 3 moves all three clocks to a stored render start.
+
+`crun_dispatch` accepts only Suno. Shots use their own `music_video_dispatch` table. The Suno path is untouched.
+
+No table stores song length. The Worker measures the stored audio.
+
+Each user may have at most two open requests. Slice 3 refunds a join that has not started 90 minutes after the press.
+
+Songs prompted from an uploaded recording through audio inspiration (0608) cannot be distinguished from other generated songs by their rows. They carry no uploaded audio. The eligibility check accepts them. This remains open for the owner.
+
+## Amendment: shot dispatch and cancellation (2026-11-30)
+
+Slice 2 adds service-only fenced shot dispatch: one CreateTask per claim, no failover, unknown outcomes held for fenced operator reconciliation. Unsent shots expire after 20 minutes or five deferrals; cancellation refunds only unsent shots and the unsubmitted join, including a boundary call that later confirms it was not sent. Recovery and expired, unreferenced quote cleanup run even with Crun disabled and quietly skip before the migration exists. Accepted shots use the existing video completion path and its 45-minute clock from the press; projected shots retain the 120-minute generic backstop. Polling depends on the `veo-3.1-lite-kie` route to `crun:google/veo3-1-lite-t2v` being present in the sweep's `model_routes` query (`supplier=crun`, `limit=50`). The host verified an active route and 27 Crun route rows in the replayed database; if the route disappears or the Crun route count grows beyond 50, shot discovery needs review. A failed async task is failed and refunded, never resubmitted or failed over. The waiting join retains today's generic sweep behaviour until slice 3 supplies its request deadline. No route, UI or activation is added.
+
+## Amendment: prepaid join and independent render clocks (2026-11-30)
+
+Slice 3 adds the service-only join path, with no route, UI, configuration or activation change. The minute Worker always settles waiting joins when database credentials exist. Launch requires both editor render admission and recovery enabled and a configured runner. It selects at most one eligible join per tick, measures the stored shots sequentially (50 MiB maximum per source), validates the document, signs sources through the existing signer, and transitions the already-debited job before launching Concat. There is no second debit and no redo quote in this slice.
+
+Every shot must be STORED with exactly one available asset; the song, shots and account are checked again under the job locks at start. The Worker declares each shot's real video frame count, mutes it, and takes at most 240 frames per shot at 30 fps. Picture and song end together at the smaller of requested length, available shot coverage and remaining song frames. More than one second missing, unmeasurable footage or an invalid document refunds only the waiting join. Storage configuration, credential, transport and unrecognised read errors defer instead; only definite missing objects or verified size/shape mismatches refund immediately. A GET body size mismatch requires one HEAD check confirming a stored length different from the recorded size; otherwise it defers. The measured host Concat proof accepted a single trailing black frame within the existing 0.1 second inspection tolerance.
+
+A waiting join refunds once if a shot is REFUNDED, or after 90 minutes from the press. FAILED shots await their own refund. Selection excludes expired requests even when settlement has a backlog; locked start rechecks wall-clock expiry and returns JOIN_EXPIRED without changes. Failed settlement rows back off independently. Submitted joins belong to normal editor recovery. Upload's 45-minute deadline, observation's three-minute launch grace (both branches), and Worker recovery age use `coalesce(editor_render_started_at, created_at)`; ordinary renders retain their original clocks.
+
+The service-only `music_video_defer_join` RPC sets `join_retry_at` for a still-DEBITED, provider-NULL join. The Worker defers unsuccessful waiting start attempts for 120 seconds, including storage/signing errors and admission refusals. Selection skips that join during the deferral so younger eligible joins, including other users' joins, can start on subsequent ticks. The 90-minute deadline still applies.
+
+Only `render_busy` releases a submitted join with no upload grants for a 120-second retry. Restart keeps its immutable output UUID/key and resets render observations, grants and start time. Other launch/render failures use existing refund and cleanup. Known gap: a render submit failure other than busy refunds the join, while this release has no redo path. Joining cannot be cancelled: both request cancellation and `fail_server_render('user_cancelled')` refuse it; the editor DELETE handler already maps that refusal to 409 before cancellation or cleanup.
+
+The owner-approved join cap is 52,428,800 bytes. Admission reserves it, and capacity, callback, upload grant and finalization recognize music joins. Audit found the original `editor_library_renders_size_bytes_check` still capped every row at 25 MiB; 0632 widens it only for a linked music-video join, using an immutable render-row provenance bit validated at insertion so later request cleanup cannot invalidate stored rows. Its library readers and `server_render_source` impose no additional 25 MiB read limit. Ordinary admission/upload/finalization limits remain unchanged, including the pre-existing 4K table-cap inconsistency outside this slice.
+
+Cancellation audit: `get_user_job_cancel` and `cancel_user_job` require a fal or Suno dispatch record, which these shots/joins do not have, so the generic jobs route already refuses them. Generic unknown-submit reconciliation now refuses join IDs as well as fenced shots. The generic stuck sweep additionally skips provider-NULL DEBITED joins; its existing protection for unprojected shots remains. Provider pollers select submitted provider jobs, and editor recovery selects `concat-render`, so neither starts or refunds an unsubmitted join. Accepted shots keep the existing provider timeout/backstop; genuine submitted render failures still refund only the join.
+
+## Amendment: explicit redo and shared-shot lifecycle (2026-11-30)
+
+Slice 4 adds database-only redo in `0643_music_video_redo.sql`. A settled source
+can quote selected replacement ordinals and one new join. A successful disliked
+shot stays charged; a refunded shot must be replaced; a failed join can reuse all
+shots. Reuse requires an owned, undeleted STORED job with exactly one unheld asset,
+no unreleased job/key evidence hold, and either no expiry or one more than
+24 hours away. Cancelled sources with running
+or unresolved shot dispatches cannot be quoted or submitted again.
+
+Normal and redo quotes call the same private quote writer: validation, catalog
+pricing, advisory lock 627, cleanup and the twenty-quotes/ten-minute window have
+one definition. Source provenance and replacement ordinals are immutable. Submit
+keeps the existing owner fence 261, admission/capacity/spend/rate limits and atomic
+ledger calls, rechecks reusable jobs/assets under locks before its balance lock,
+and rejects erased prompt/look text before any debit. Replay returns the same
+ordered shot IDs. The new request owns only replacement shot jobs and its join;
+`music_video_reused_shots` holds the other ordinals without unique job ownership.
+No-shot redo is immediately eligible for the existing join selector.
+
+Latest-definition shot-reader audit (0634–0636, plus repository-wide search):
+
+| Function | Meaning and decision |
+|---|---|
+| `music_video_submit` | Insert only bought shots/dispatches; replay and returned IDs use all shots in ordinal order. Redo inserts separate reuse rows. |
+| `claim_music_video_dispatch` | Bought shots; unchanged selection and cancellation recheck. |
+| `record_music_video_dispatch` | Bought shots; unchanged job-to-owning-request cancellation lookup. |
+| `recover_music_video_dispatch` | Bought shots; unchanged selection and cancellation lookup. |
+| `music_video_cancel` | Bought shots; unchanged lock/refund/dispatch loops. Never cancels reused jobs. |
+| `private.music_video_job_settled` | Job-to-request mapping remains bought shots or own join. Completion check now reads all shots. Reused jobs were already terminal at admission. |
+| `private.music_video_join_sources` | All shots; changed asset projection, completeness and availability checks to the combined reader. |
+| `music_video_next_join` | All shots through `music_video_join_sources`; no body change needed, including zero-replacement redo. |
+| `music_video_start_join` | All shot job locks now use the combined reader; availability recheck uses `music_video_join_sources`. |
+| `music_video_settle_joins` | All shots; both refunded-shot checks use the combined reader. Only refunds the new join. |
+| `delete_user_job` | All own/reused/join memberships and their descendant requests; changed refusal and text erasure. |
+| `private.music_video_quote_immutable` | Bought-shot provenance identifies erased text; permits only blanking matching text in that quote or descendant quotes. New provenance columns remain immutable. |
+| `private.music_video_forget_erased_user` | Physical ownership cleanup; remove reused rows before owned shots, requests and quotes. Deferred source FK permits the quote/request cycle. |
+| `private.music_video_render_guard`, `private.music_video_join_job` | Join provenance only; no shot reader and no change needed. |
+| `private.refund_music_video_dispatch`, `reconcile_music_video_dispatch_unknown` | Individual bought job/dispatch only; no request-shot expansion. |
+| `private.music_video_refund_join`, `music_video_fail_waiting_join`, `music_video_release_join`, `music_video_defer_join` | Own join only; unchanged. |
+| `sweep_stuck_jobs`, `reconcile_provider_submit_unknown` | Job/dispatch and join identity checks; unchanged, never redispatch reused shots. |
+| `purge_music_video_quotes` | Unused quote deletion only; new outgoing source FK does not obstruct cleanup. Unchanged. |
+
+The new combined reader is `private.music_video_request_shots`. Redo source and
+usability helpers use it; new membership/live helpers combine own, reused and
+join jobs. A live request is open, has a nonterminal participating job, or has an
+own READY/STARTED/UNKNOWN/ACCEPTED dispatch, irrespective of request status.
+Deletion refuses any job with a live own/reused request or live descendant along
+quote provenance, including replaced ordinals and cancelled descendants. It
+reads membership without locking, takes fence 261 only for music video jobs,
+then locks the job and rechecks membership/liveness. Manual editor accounting
+jobs never gain this fence while their callers hold job locks.
+
+Deletion walks quote descendants deepest first, blanks each matching ordinal's
+prompt and look, and clears matching bought-shot dispatch payloads. Distinct
+replacement text is retained. Unused quotes are included; a subsequently
+submitted scrubbed quote refuses before charging. The immutability trigger
+checks deleted-job provenance rather than accepting an arbitrary text update.
+Erasure classifies reuse rows as ERASED and NOT_EXPORTED and leaves the ledger
+untouched.
+
+No Worker change is needed: `lib/musicVideoJoin.js` consumes the ordered `shots`
+array from the selector without querying ownership tables; the timeline builder
+uses that same array. This slice adds no routes, UI, flags, configuration or
+supplier calls. Each earlier music-video suite reapplies every migration after
+0636 following its historical replay, and asserts that submit and join-source
+bodies use the redo definitions before behavioural tests. The new suite applies
+0643 twice and covers billing, reuse, cancellation, deletion races, manual-editor
+lock isolation, erasure, privileges and reconciliation on real Postgres.
+
+Two limits of redo are deliberate. Deleting a shot blanks its prompt and the look
+only in quotes that carry that shot's text: a redo that replaced the text keeps
+its own look. A redo that buys no shot still needs the shot model to be on sale.
+
+## Amendment: API, text screening and one notification (2026-11-30)
+
+Slice 5 adds seven routes under `/api/v1/music/videos` and `0644_music_video_api.sql`. No UI, configuration or
+activation. `musicVideo` in `APP_RUNTIME_FLAGS` gates song, quote, redo quote and submit with 404
+`music_video_unavailable` before the body is read. List, detail and cancel stay open, so paid work is always
+reachable, and the shot and join cron work is not tied to the flag.
+
+**The look reaches the supplier.** It was stored but never sent. `music_video_submit` now sends the look, a line
+break and the shot text (at most 1,001 characters) in the job and in the frozen dispatch payload. The request
+builder sets no shorter limit; the supplier's own limit has not been tried.
+
+**Screening.** OpenAI's moderation endpoint receives the look, each shot text and each composed prompt as separate
+strings in one request before the quote exists. It fails closed, refuses any flagged input naming only the field,
+and logs only the outcome and the field. A redo screens the look and every redone text, kept or new; kept text is
+read by the server and never sent back. Stored text can only be blanked between screening and quoting, and blank
+text cannot be bought. Only `lib/musicVideoApi.js` names the quote RPCs, and a test holds it to that. Submit takes a
+quote id and no text, so it cannot buy text that was not screened.
+
+**Length.** The server measures the stored song: an MP3 frame by frame (25 MiB at most), a WAV from its header and
+verified object size. Other types are refused. A failed transfer is 503. A redo reuses the measured length.
+
+**Admission.** After the replay branch and before any debit, submit refuses an account with AI disabled, and applies
+the lower of ten, the account limit and the global limit to the purchased shots and the join. A press the limit can
+never hold is 403 `generation_limit_too_low`. The `generation` runtime switch stops a new press (`feature_paused`),
+never a replay. Whitespace-only text cannot be bought. `check_generation_rate_limit` is not
+called, because it would refuse a paid replay. Song and quote routes take one slot of the upload window (0116) first.
+
+**Unknown acceptance.** A thrown, empty or malformed submit answer is 503 `music_video_acceptance_unknown`: repeat
+the same key and body. List and detail return the key, so a committed press can be found with the flag off.
+
+**Receipt.** Lines come from the ledger, in SQL. A reused shot costs the redo nothing and has no line in it.
+`refunded_credits` is the ledger refund: the part an ended subscription cycle paid for is expired again in the same
+call (ADR-0064), so it may not be spendable.
+
+**Notification.** The join speaks for the video, once: shots never notify, a refunded join sends one failure, a
+cancelled request sends nothing. A join's two hour window starts with its render. A failure says "Open Veyrnox to see
+what was refunded", because stored shots stay charged.
+
+Known limits. Every shot of one video starts with the look, so Library labels of its shots look alike; Library and
+Your Wins list each shot as a creation. Deleting one shot does not remove the look from its sibling jobs.
+
+**Launch condition completed 3 December 2026:** the privacy page now explains that the look and shot text, including lyric lines used in a shot, is sent to OpenAI's moderation API before a purchase. It also states the default abuse-monitoring retention and training policy. The production `musicVideo` switch can now be enabled.
+
+## Amendment: web screens and grouping (2026-11-30)
+
+Slice 6 adds three pages (served by the existing `/app/music` route and loaded in the browser only, because every new route costs the Worker about 90 KiB), behind the same `musicVideo` flag, and `0650_music_video_grouping.sql`. No configuration, activation,
+ledger, quote, submit or sweep change. `/app/music/videos` and `/app/music/videos/new` answer 404 when the flag is off,
+and the Music tab and song action are absent. `/app/music/videos/:id` stays open, because paid work must be reachable;
+redo is hidden there when the flag is off.
+
+**Storyboard.** Four framing templates, in the reader's language, filled with lyric lines spread evenly over the song, or
+with fixed scenes for an instrumental. The look is not in them, because the server adds it to every shot. Eight looks fill
+the look box. Nothing is sent before the person asks for the price. An edited box is kept when the part changes.
+
+**Press.** One key belongs to one quote. It is saved per account in the browser, one record per press, before the request
+leaves; a press that cannot be saved is not sent. It is removed only when the outcome is known, and the outcome is saved
+first, so a form still open in another page or tab knows it was bought and does not offer it again. A press on its way is
+told apart from a lost one. A lost one can be looked up by key in the list or sent again with the same body, and no other
+quote can be pressed meanwhile. Repeating never makes a new key: if the saved press is gone it was settled elsewhere, so it
+is only looked up. After an unknown outcome only a refusal that ends the quote (expired, used, gone) is believed, and only
+once the list was read and does not have the key; every other answer leaves it unknown, and no wording beside it says that
+nothing was charged. A bought press whose outcome the browser would not save keeps its key for the next page. While a
+press is unresolved no new price can be asked for. Nothing is sent, and no answer is believed, as another account. The refusals the browser knows are
+tested against what the API handler really answers. Clearing the browser's site data while an outcome is
+unknown loses the key; the video, if it was bought, is in the list and in Library.
+
+**Wording.** Each refunded shot, the join, each kept charge and each shot still running has its own line. Amounts come
+from the receipt. A note says refunded Subscription Credits from an ended cycle expire again.
+
+**Grouping (0650).** `list_user_jobs` adds `music_video` (press, shot or join, ordinal), and `GET /jobs` passes it on.
+Library shows one card per press, its join, and neither hydrates nor polls the shots. A reused shot belongs to the press
+that bought it. `read_your_wins` leaves shots out: a joined video is one creation, one never joined is none, and a redo
+that finishes is another. Credits used is unchanged. The saved-export list skips music-video joins; reading one by id
+does not. A joined video counts against the saved-export limit, so the video page can delete it and each clip through
+`DELETE /jobs/:id` (nothing is refunded). The Library's own Delete is not on a music video's card, which stands for several jobs. A Library card never shows the join's own "refunded" state as the video's.
+Editor and Publish pickers still offer single clips. Mobile lists are unchanged until its own slice.
+
+**Prices (2026-11-30).** The 20 and 30 Credits in this record are no longer current. With the catalog reprice (PR 2824)
+the owner accepted what the catalog then gives: a shot 23, the join 67, so 113 for 15 seconds, 159 for 30 seconds and 67
+for a join-only redo. No screen holds a price; every amount is the server's quote or receipt line.
+
+**A song removed while its video is made.** A waiting join is refunded at its deadline and the stored shots stay charged.
+The video page says exactly that and needs nothing of the song. 0650 adds the song's title to the three reads (`song_title`); it is
+nothing once the song row is gone, and the screens then show the date. Library says Running, not Queued, for a video whose
+shots are being made.
+
+Keep the feature off until mobile groups the shots: its lists show each one separately today.
+
+## Amendment: one route file for the seven addresses (2026-11-30)
+
+Each route file adds its own manifest to the Worker, and the seven of slice 5 took most of the space left under the
+size budget (ADR-0353). `app/api/v1/music/videos/[[...videoPath]]/route.js` now answers all seven. Addresses, bodies,
+the flag, the database functions and every successful answer are unchanged. What differs:
+
+- GET, POST, PUT, PATCH and DELETE on a known address with the wrong method answer 405 `method_not_allowed` with a JSON
+  body and `Allow`. It was an empty 405.
+- Every address, known or not, asks for a caller before it answers anything (401), and is `no-store`, apart from OPTIONS.
+- OPTIONS lists the methods of all seven addresses together.
+- An address is matched only as written. Next decodes the segments of a catch-all and drops a lone `index`, so the route
+  compares them with the request's own path and answers 404 when they differ: `%73ubmit` never reaches submit, and an
+  encoded id, which used to be decoded, is not found.
+
+The route inventory and the telemetry allowlist keep the seven patterns through
+`scripts/route-inventory-aliases.json`, so no migration is needed. A test holds those rows and the
+names in the route file to one list.

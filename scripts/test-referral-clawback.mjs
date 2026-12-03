@@ -21,7 +21,14 @@ const grantRows = async (u) => (await c.query(`SELECT * FROM public.ledger_entri
 async function account() {
     const auth = randomUUID();
     await c.query('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    // Preserve the historical eligibility/bucket used by this compatibility
+    // suite without restoring signup grants for current accounts.
+    await c.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason)
+        VALUES($1,1,1,'grant:signup')`, [u.id]);
+    await c.query(`UPDATE public.credit_balances
+        SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1`, [u.id]);
+    return u;
 }
 async function buyPack(u, credits) {
     const packId = `rf-${randomUUID().slice(0, 8)}`, variant = String(randomInt(1e9, 2e9)), price = credits * 10;
@@ -91,7 +98,7 @@ try {
     assert.deepEqual(await problems(), []);
 
     // ── A referrer who has already spent the Credits: only Pack Credits that remain are taken, never below zero, never Free Credits. ──
-    const sp = await released(100);                                  // reward 10 on top of the signup Free Credits
+    const sp = await released(100);                                  // reward 10 on top of a historical Free Credit
     const before = await base(sp.r);
     const spend = before.free_balance + 5;                          // free first, then 5 of the 10 reward Credits
     const dr = await rpc(`public.ledger_debit($1, $2, $3, 'debit:generation', 'test-model', '{}'::jsonb)`, [sp.r.id, randomUUID(), spend]);

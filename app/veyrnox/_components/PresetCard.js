@@ -1,7 +1,12 @@
 'use client';
 import { useI18n } from '../../../components/I18nProvider';
+import { TemplateImage } from './TemplateImage';
 import { MediaTile } from './MediaTile';
+import { FILM_STUDIO_ENABLED } from '../_lib/filmStudioSwitch';
 import { templateHref, presetCredits, presetTitle } from '../_lib/tokens.js';
+import { isVideoTemplate } from '../_lib/templatePromptVisibility.js';
+
+const DURATION_KEY = FILM_STUDIO_ENABLED ? 'mobile.templateDuration' : 'mobile.templateDurationNoFilm';
 
 // Preset card: credited viral preview, monochrome chrome around it.
 //
@@ -27,36 +32,50 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
   const href = templateHref(preset);
   const roller = variant === 'roller';
   const title = presetTitle(preset.name);
+  // The theme (or category) label: on the clip's corner badge when the card has a clip, else in the caption line.
+  const categoryLabel = t.messages?.[`presets.cat.${preset.category}`] ?? null;
+  const badge = clip ? categoryLabel : null;
   return (
     <MediaTile
       href={href}
       clip={clip && { ...clip, objectFit: 'contain' }}
       onClick={onClick}
+      playLabel={!roller && clip?.video ? t('mobile.templatePlay', { name: title }) : undefined}
+      badge={badge}
       ariaLabel={t('mobile.templateOpen', { name: title })}
       className={`${roller ? 'h-full min-h-0' : 'block w-full'} text-start ${className}`}
       mediaClassName={`${roller ? 'h-full' : ''} rounded-2xl`}
       mediaStyle={{ background: preset.bg, ...(roller ? {} : { aspectRatio: clip?.aspectRatio || preset.previewAspect || '4 / 5' }) }}
       imageSizes={roller ? '(max-width: 639px) 45vw, 220px' : undefined}
       footer={!roller &&
-        <div className="pt-3 flex items-baseline gap-2">
-          <div className="min-w-0">
-            <div className={`font-extrabold tracking-tight truncate ${s.title}`}>{title}</div>
-            <div className="mt-0.5 text-vx-fg-muted text-xs truncate">{preset.model}{preset.durationSeconds ? t('mobile.templateDuration', { n: preset.durationSeconds }) : ''}</div>
-            <div className="mt-1 line-clamp-1 text-[11px] text-vx-fg-muted">{preset.promptPreview ?? preset.prompt}</div>
+        <div className="pt-3">
+          <div className="flex items-baseline gap-2">
+            <div className={`min-w-0 font-extrabold tracking-tight truncate ${s.title}`}>{title}</div>
+            <span aria-hidden className="vx-leader flex-1 text-vx-fg-muted" />
+            <div className="shrink-0 font-vx-mono text-[14px] font-bold text-vx-money vx-num">{presetCredits(preset, catalog) ?? '—'} cr</div>
           </div>
-          <span aria-hidden className="vx-leader flex-1 self-start mt-3 text-vx-fg-muted" />
-          <div className="shrink-0 self-start font-vx-mono text-[14px] font-bold text-vx-money vx-num pt-0.5">{presetCredits(preset, catalog)} cr</div>
+          <div className="mt-0.5 text-vx-fg-muted text-xs truncate">{categoryLabel && !badge ? `${categoryLabel} · ` : ''}{preset.model}{preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : ''}</div>
+          {!isVideoTemplate(preset) && <div className="mt-1 line-clamp-1 text-[11px] text-vx-fg-muted">{preset.promptPreview ?? preset.prompt}</div>}
         </div>
       }
     >
-      {preset.isNew && <span className="absolute end-3 top-3 rounded-full bg-vx-base/80 px-2 py-0.5 font-vx-mono text-[10px] font-bold tracking-[0.12em]">{t('mobile.new')}</span>}
+      {preset.kind === 'image' && <TemplateImage preset={preset} className="h-full w-full" />}
+      {/* A roller tile is 128-144px wide: the source disclosure on the left
+          and this chip on the right overlapped there (the "N" was cut off),
+          so on the roller the flag moves into the caption instead. */}
+      {preset.isNew && !roller && <span className="absolute end-3 top-3 rounded-full bg-vx-base/80 px-2 py-0.5 font-vx-mono text-[10px] font-bold tracking-[0.12em]">{t('mobile.new')}</span>}
+      {/* The caption is black in both themes, so the price keeps the dark
+          theme's amber here: the light theme's reads 1.8:1 on it. */}
       {roller && (
-        <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-black/75 p-2.5 text-white backdrop-blur-sm">
+        <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-black/75 p-2.5 text-white backdrop-blur-sm [--vx-money:228_169_60]">
           <span className="min-w-0">
             <span className="block truncate text-[12px] font-extrabold tracking-tight">{title}</span>
-            <span className="mt-0.5 block truncate font-vx-mono text-[9px] text-white/70">{preset.durationSeconds ? t('mobile.templateDuration', { n: preset.durationSeconds }) : preset.model}</span>
+            <span className="mt-0.5 block truncate font-vx-mono text-[11px] text-white/70">
+              {preset.isNew && <span className="me-1.5 font-bold tracking-[0.12em] text-white">{t('mobile.new')}</span>}
+              {preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : preset.model}
+            </span>
           </span>
-          <span className="shrink-0 font-vx-mono text-[11px] font-bold text-vx-money">{presetCredits(preset, catalog)} cr</span>
+          <span className="shrink-0 font-vx-mono text-[11px] font-bold text-vx-money">{presetCredits(preset, catalog) ?? '—'} cr</span>
         </span>
       )}
     </MediaTile>

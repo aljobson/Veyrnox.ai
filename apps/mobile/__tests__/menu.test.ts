@@ -1,6 +1,8 @@
 // The grouped drawer menu: every entry opens a screen that exists and is named in the English catalog.
 import en from '../src/lib/i18n/messages/en';
-import { MENU_SECTIONS } from '../src/lib/menu';
+import { MENU_FOOTER, MENU_SECTIONS } from '../src/lib/menu';
+
+const ALL_ITEMS = [...MENU_SECTIONS.flatMap((s) => s.items), ...MENU_FOOTER];
 declare const require: (id: string) => any;
 declare const __dirname: string;
 const fs = require('fs') as { existsSync: (p: string) => boolean; readFileSync: (p: string, e: 'utf8') => string };
@@ -13,8 +15,29 @@ const ROUTE_FILES = (href: string) => {
 };
 
 describe('grouped menu', () => {
-    test('has the four web sections in order', () => {
-        expect(MENU_SECTIONS.map((s) => s.id)).toEqual(['agents', 'tools', 'assets', 'inspire']);
+    test('matches the web sidebar: same groups, same order, Help at the foot', () => {
+        expect(MENU_SECTIONS.map((s) => s.id)).toEqual(['tools', 'assets']);
+        expect(MENU_SECTIONS.map((s) => [s.id, s.items.map((i) => i.key)])).toEqual([
+            ['tools', ['create', 'tools', 'features', 'smartCut', 'editor', 'publish', 'cinema']],
+            ['assets', ['library', 'brandKit', 'credits', 'chat']],
+        ]);
+        expect(MENU_FOOTER.map((i) => i.key)).toEqual(['help']);
+    });
+
+    test('each drawer item opens its mobile screen', () => {
+        expect(Object.fromEntries(ALL_ITEMS.map((i) => [i.key, i.href]))).toEqual({
+            create: '/create', tools: '/create/tools', features: '/features', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
+            library: '/library', brandKit: '/brand-kit', credits: '/credits', chat: '/chat', help: '/help',
+        });
+    });
+
+    test('keeps the web key order inside each group', () => {
+        // Audio and Instruments are reached from Create on both web and phone, so neither drawer lists them.
+        const web = { tools: ['create', 'tools', 'features', 'smartCut', 'editor', 'publish', 'cinema'], assets: ['library', 'brandKit', 'credits', 'chat'] };
+        for (const section of MENU_SECTIONS) {
+            const keys = section.items.map((i) => i.key);
+            expect(web[section.id as 'tools' | 'assets'].filter((k) => keys.includes(k))).toEqual(keys);
+        }
     });
 
     test('every entry and heading is in the English catalog', () => {
@@ -23,51 +46,36 @@ describe('grouped menu', () => {
             expect(catalog[section.label]).toEqual(expect.any(String));
             for (const item of section.items) expect(catalog[item.label]).toEqual(expect.any(String));
         }
+        for (const item of MENU_FOOTER) expect(catalog[item.label]).toEqual(expect.any(String));
+        expect(catalog['menu.videoEditor']).toBe('Video editor');
+        expect(catalog['menu.smartCut']).toBe('Smart Cut');
+        expect(catalog['menu.professional']).toBe('Professional');
+        for (const key of ['menu.smartCutHint', 'menu.professionalHint']) expect(catalog[key]).toEqual(expect.any(String));
         for (const key of ['menu.open', 'menu.close', 'menu.home', 'menu.sectionOpen', 'menu.sectionClosed']) {
             expect(catalog[key]).toEqual(expect.any(String));
         }
     });
 
+    test('the two editors are named in the drawer with a one-line description each', () => {
+        const tools = MENU_SECTIONS.find((section) => section.id === 'tools')?.items ?? [];
+        expect(tools).toContainEqual(expect.objectContaining({ key: 'smartCut', href: '/smart-cut', label: 'menu.smartCut', hint: 'menu.smartCutHint' }));
+        expect(tools).toContainEqual(expect.objectContaining({ key: 'editor', href: '/editor', label: 'editor.title', icon: 'scissors' }));
+    });
+
     test('every entry opens a screen that exists', () => {
-        for (const item of MENU_SECTIONS.flatMap((s) => s.items)) {
+        for (const item of ALL_ITEMS) {
             expect(ROUTE_FILES(item.href).some((f) => fs.existsSync(f))).toBe(true);
         }
     });
 
     test('entries are unique', () => {
-        const hrefs = MENU_SECTIONS.flatMap((s) => s.items.map((i) => i.href));
+        const hrefs = ALL_ITEMS.map((i) => i.href);
         expect(new Set(hrefs).size).toBe(hrefs.length);
     });
 
-    test('Quick edit is retired from Tools', () => {
-        const tools = MENU_SECTIONS.find((s) => s.id === 'tools')!.items;
-        expect(tools.some((i) => i.href === '/edit')).toBe(false);
-    });
-
-    test('the full Editor is directly available from the left Tools navigation', () => {
-        expect(MENU_SECTIONS.find((section) => section.id === 'tools')?.items).toContainEqual(
-            expect.objectContaining({ key: 'editor', href: '/editor', icon: 'slate' }),
-        );
-    });
-
-    test('the previously hidden tools, face filters and MCP surfaces are direct destinations', () => {
-        const tools = MENU_SECTIONS.find((section) => section.id === 'tools')?.items ?? [];
-        expect(tools).toEqual(expect.arrayContaining([
-            expect.objectContaining({ key: 'tools', href: '/create/tools' }),
-            expect.objectContaining({ key: 'faceFilters', href: '/face-filters' }),
-            expect.objectContaining({ key: 'mcp', href: '/mcp' }),
-        ]));
-    });
-
-    test('the guided creative feature suite is directly available from Tools', () => {
-        expect(MENU_SECTIONS.find((section) => section.id === 'tools')?.items).toContainEqual(
-            expect.objectContaining({ key: 'features', href: '/features', label: 'menu.features' }),
-        );
-    });
-
-    test('Social Cinema is named and directly available from Inspire', () => {
+    test('Social Cinema is named and directly available from the drawer', () => {
         expect((en as Record<string, string>)['menu.cinema']).toBe('Social Cinema');
-        expect(MENU_SECTIONS.find((section) => section.id === 'inspire')?.items).toContainEqual(
+        expect(MENU_SECTIONS.find((section) => section.id === 'tools')?.items).toContainEqual(
             expect.objectContaining({ key: 'cinema', href: '/cinema', label: 'menu.cinema', icon: 'slate' }),
         );
     });
@@ -88,17 +96,23 @@ describe('the current screen in the menu', () => {
         expect(activeItemKey('/library')).toBe('library');
     });
 
-    test('a screen inside a section lights its own item, not the parent', () => {
-        expect(activeItemKey('/create')).toBe('create');
-        expect(activeItemKey('/create/agent')).toBe('videoAgent');
-        expect(activeItemKey('/create/presets')).toBe('templates');
-        expect(activeItemKey('/features/talking-avatar')).toBe('features');
-        expect(activeItemKey('/chat/skills')).toBe('skills');
+    test('a screen inside a section lights its own item', () => {
+        expect(activeItemKey('/cinema/watch/abc')).toBe('cinema');
+        expect(activeItemKey('/chat/abc-123')).toBe('chat');
+        expect(activeItemKey('/credits')).toBe('credits');
+        expect(activeItemKey('/create/agent')).toBe('create');
+        expect(activeItemKey('/features/ai-avatar-generator')).toBe('features');
+        expect(activeItemKey('/editor/p-1')).toBe('editor');
+        expect(activeItemKey('/publish/compose')).toBe('publish');
+        expect(activeItemKey('/library/files')).toBe('library');
+        expect(activeItemKey('/brand-kit')).toBe('brandKit');
+        expect(activeItemKey('/help')).toBe('help');
     });
 
-    test('a deeper screen lights the item it belongs to', () => {
-        expect(activeItemKey('/chat/abc-123')).toBe('chat');
-        expect(activeItemKey('/oddlings/some-character')).toBe('oddlings');
+    test('screens not in the drawer light nothing but stay routable', () => {
+        for (const href of ['/oddlings/x', '/projects', '/models', '/faceless-reel']) {
+            expect(activeItemKey(href)).toBeNull();
+        }
     });
 
     test('a screen that is not in the menu lights nothing', () => {
@@ -108,11 +122,10 @@ describe('the current screen in the menu', () => {
 
     test('every menu icon has an image', () => {
         const { MENU_ICONS } = require('../src/lib/menuIcons') as { MENU_ICONS: Record<string, unknown> };
-        for (const item of MENU_SECTIONS.flatMap((s) => s.items)) expect(MENU_ICONS[item.icon]).toBeDefined();
+        for (const item of ALL_ITEMS) expect(MENU_ICONS[item.icon]).toBeDefined();
     });
 });
 
-test('Faceless reel follows Features in Tools', () => {
-    const items = MENU_SECTIONS.find(s => s.id === 'tools')!.items;
-    expect(items[items.findIndex(i => i.key === 'features') + 1]).toMatchObject({ key: 'facelessReel', href: '/faceless-reel', label: 'facelessReel.chip' });
+test('Faceless reel is not repeated in the drawer', () => {
+    expect(ALL_ITEMS.some(i => i.href === '/faceless-reel')).toBe(false);
 });

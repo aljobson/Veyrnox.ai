@@ -1,15 +1,18 @@
+import { collapseMusicVideos, jobHref, withoutShots } from '../../../lib/music/video/library';
 import { YourWinsCard } from '../../../components/wins/YourWinsCard';
 import { categoryLabel } from '../../../lib/presetCategoryLabel';
-import { CheckInEntry } from '../../../components/credits/CheckInEntry';
-import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { celebrateFinished } from '../../../lib/celebrate';
-import { ALL_CATEGORIES, ALL_TYPES, filterPresets, firstModelFor, pickUp, promptHref, recentCreations, type TypeFilter } from '../../../lib/explore';
-import { t } from '../../../lib/i18n';
-import { fetchCatalogCached, mediaApi, type CatalogModel, type Job, type Kind } from '../../../lib/media';
+import { ALL_CATEGORIES, ALL_TYPES, filterPresets, pickUp, presetKind, promptHref, recentCreations, type TypeFilter } from '../../../lib/explore';
+import { formatNumber, plural, t } from '../../../lib/i18n';
+import { templateCountLabel } from '../../../lib/templateCountLabel';
+import { rawText } from '../../../lib/i18n/translate';
+import { useAnnouncement } from '../../../lib/useAnnouncement';
+import { fetchCatalogCached, mediaApi, type CatalogModel, type Job } from '../../../lib/media';
 import { LowBalanceNote } from '../../../components/LowBalanceNote';
 import { CREATOR_PROFILE_ENABLED } from '../../../lib/creatorProfile';
 import { runVibeSync, vibeOffered } from '../../../lib/creatorProfileStore';
@@ -19,16 +22,22 @@ import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { rankPresets } from '../../../lib/creatorTaste';
 import { cheapestCredits, isLowBalance } from '../../../lib/lowBalance';
 import { useBalance } from '../../../lib/useBalance';
-import { fetchPresets, presetPrice, type Preset } from '../../../lib/presets';
+import { fetchPresets, type Preset } from '../../../lib/presets';
+import { fetchImageTemplates, type ImageTemplate } from '../../../lib/imageTemplates';
+import { audioTemplateHref, fetchAudioTemplates, type AudioTemplate } from '../../../lib/audioTemplates';
+import { fetchCrunTemplateSummary } from '../../../lib/crunTemplateSummary';
+import { isDirectTemplate, listedTemplates, mixKinds, withLiveCredits } from '../../../lib/exploreTemplates';
 import { fetchPopularIds, templateChips, templatesFor, templatePageHref } from '../../../lib/templateFilters';
 import { colors, ds, LIST_END_PADDING } from '../../../theme';
-import { Button, Card, Text, TextField, Chip, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
+import { Button, Text, TextField, Chip, themedStyles, useThemedStyles, useAppearance } from '../../../components/ui';
 
+import { recordHomeStart } from '../../../lib/firstGoalStore';
 import { StartOption } from '../../../components/home/StartOption';
 import { EntryRow } from '../../../components/home/EntryRow';
-import { PresetCard } from '../../../components/home/PresetCard';
+import { ExploreTemplateGrid } from '../../../components/home/ExploreTemplateGrid';
+import { SwapRow } from '../../../components/home/SwapRow';
 import { OddlingsBanner } from '../../../components/home/OddlingsBanner';
-import { VeyLoader } from '../../../components/VeyLoader';
+import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 
 // How many templates the home shows; the rest are on the Templates screen.
 // Templates shown at once on Home; Show more adds the next page (the gallery behind See all pages the same way).
@@ -37,29 +46,14 @@ const PAGE = 50;
 const TYPES: readonly TypeFilter[] = [ALL_TYPES, 'image', 'video', 'audio'];
 const RECENT = 6;
 
-
 // Explore is the home: say what to make, or start from a template, or pick up what you were making.
 export default function Explore() {
     const styles = useThemedStyles(sheets);
     const { scheme } = useAppearance();
     const { api, generation, beginSessionTask } = useAuth();
     const router = useRouter();
-    const { focusIdea } = useLocalSearchParams<{ focusIdea?: string }>();
-    const ideaField = useRef<ComponentRef<typeof TextInput>>(null);
-    const page = useRef<ComponentRef<typeof ScrollView>>(null);
-    const ideaY = useRef(0);
-    useFocusEffect(useCallback(() => {
-        if (focusIdea !== '1') return;
-        const timer = setTimeout(() => {
-            page.current?.scrollTo({ y: ideaY.current, animated: true });
-            ideaField.current?.focus();
-            router.setParams({ focusIdea: undefined });
-        }, 350);
-        return () => clearTimeout(timer);
-    }, [focusIdea, router]));
-    const [prompt, setPrompt] = useState('');
-    const [catalog, setCatalog] = useState<CatalogModel[]>([]);
-    const [note, setNote] = useState<string | null>(null);
+    // null until the catalog arrives; only a confirmed (not stale saved) catalog, even an empty one, decides which templates are listed.
+    const [catalog, setCatalog] = useState<CatalogModel[] | null>(null), [catalogConfirmed, setCatalogConfirmed] = useState(false);
     const [presets, setPresets] = useState<Preset[] | null>(null);
     const [popularIds, setPopularIds] = useState<string[]>([]);
     const [presetsFailed, setPresetsFailed] = useState(false);
@@ -73,7 +67,7 @@ export default function Explore() {
     const [jobs, setJobs] = useState<Job[]>([]);
 
     useEffect(() => {
-        void fetchCatalogCached((models) => setCatalog(models)).catch(() => {});
+        void fetchCatalogCached((models, meta) => { setCatalog(models); setCatalogConfirmed(!meta.stale); }).catch(() => {});
     }, []);
 
     const loadPresets = useCallback(() => {
@@ -88,6 +82,20 @@ export default function Explore() {
         void fetchPopularIds().then(ids => { if (live) setPopularIds(ids); });
         return () => { live = false; };
     }, []);
+
+    // Image and audio templates come from the same lists as Create > Templates; if one fails, Explore keeps the rest.
+    const [imageList, setImageList] = useState<ImageTemplate[]>([]);
+    const [audioList, setAudioList] = useState<AudioTemplate[]>([]);
+    const [crunPreviewCount, setCrunPreviewCount] = useState<number | null>(null);
+    useEffect(() => {
+        let live = true;
+        fetchImageTemplates().then((list) => live && setImageList(list)).catch(() => {});
+        fetchAudioTemplates().then((list) => live && setAudioList(list)).catch(() => {});
+        fetchCrunTemplateSummary().then((summary) => live && setCrunPreviewCount(summary.total)).catch(() => {});
+        return () => { live = false; };
+    }, []);
+    const models = useMemo(() => new Map((catalog ?? []).map((m) => [m.id, m])), [catalog]);
+    const allTemplates = useMemo(() => presets && listedTemplates(withLiveCredits(presets, models), imageList, audioList, models, catalog && catalogConfirmed ? models : null), [presets, imageList, audioList, models, catalog, catalogConfirmed]);
 
     const vibe = useVibeAnswers();
     const owner = useSyncExternalStore(subscribeCacheUser, getCacheUser, getCacheUser);
@@ -129,21 +137,25 @@ export default function Explore() {
                 .then((page) => {
                     // A creation that finished while you were elsewhere gets its cheer and buzz now.
                     if (controller.signal.aborted) return;
-                    celebrateFinished(page.jobs, (id) => media.getAsset(id), controller.signal);
-                    setJobs(page.jobs);
+                    celebrateFinished(withoutShots(page.jobs), (id) => media.getAsset(id), controller.signal);
+                    setJobs(collapseMusicVideos(page.jobs));
                 })
                 .catch(() => {});
             return () => controller.abort();
         }, [api]),
     );
 
-    const typedPresets = useMemo(() => filterPresets(presets ?? [], { type, category: ALL_CATEGORIES, query: '' }), [presets, type]);
+    const typedPresets = useMemo(() => filterPresets(allTemplates ?? [], { type, category: ALL_CATEGORIES, query: '' }), [allTemplates, type]);
     const categories = useMemo(() => templateChips(typedPresets, popularIds), [typedPresets, popularIds]);
+    // A chosen category the catalog later removed (its templates are gone) falls back to All instead of an empty list with no chip selected.
+    const activeCategory = category === ALL_CATEGORIES || categories.length === 0 || categories.includes(category) ? category : ALL_CATEGORIES;
     const [limit, setLimit] = useState(PAGE);
-    const matching = useMemo(() => rankPresets(filterPresets(templatesFor(typedPresets, category, popularIds), { type, category: ALL_CATEGORIES, query }), vibe), [typedPresets, type, category, popularIds, query, vibe]);
-    useEffect(() => setLimit(PAGE), [type, category, query]);
+    const matching = useMemo(() => {
+        const ranked = rankPresets(filterPresets(templatesFor(typedPresets, activeCategory, popularIds), { type, category: ALL_CATEGORIES, query }), vibe);
+        return type === ALL_TYPES && activeCategory === ALL_CATEGORIES ? mixKinds(ranked) : ranked;
+    }, [typedPresets, type, activeCategory, popularIds, query, vibe]);
+    useEffect(() => setLimit(PAGE), [type, activeCategory, query]);
     const shown = useMemo(() => matching.slice(0, limit), [matching, limit]);
-    const modelCount = useMemo(() => new Set((presets ?? []).map((preset) => preset.modelId)).size, [presets]);
 
     function pickType(next: TypeFilter) {
         setType(next);
@@ -153,26 +165,39 @@ export default function Explore() {
     const resume = useMemo(() => pickUp(jobs), [jobs]);
     const recent = useMemo(() => recentCreations(jobs, RECENT), [jobs]);
 
-    function make(kind: Kind) {
-        const model = firstModelFor(catalog, kind);
-        if (!model) return setNote(t('explore.noModel'));
-        setNote(null);
-        router.push(promptHref(model.id, prompt));
-    }
-
     function openPreset(p: Preset) {
-        router.push(templatePageHref(p));
+        // Audio discovery belongs to the Audio/Music workspaces; generic Create owns only visual template prompts.
+        if (presetKind(p) === 'audio') {
+            router.push(audioTemplateHref({ category: p.category, modelId: p.modelId, name: p.title, prompt: p.prompt }));
+            return;
+        }
+        // Direct image templates have no template page, so they open Create with their prompt.
+        if (!isDirectTemplate(p.id)) { router.push(templatePageHref(p)); return; }
+        const href = promptHref(p.modelId, p.prompt);
+        router.push(p.modality.endsWith('-to-image') ? { ...href, params: { ...href.params, photoGuide: 'scene' } } : href);
     }
 
-    const empty = prompt.trim().length === 0;
-    const label = (j: Job) => j.label || t('edit.untitled');
+    const search = query.trim();
+    const filtered = search.length > 0 || type !== ALL_TYPES || activeCategory !== ALL_CATEGORIES;
+    // Said once when the list empties. The line on screen echoes the query; this one does not, so typing on does not repeat it.
+    const noResults = !presetsFailed && presets !== null && shown.length === 0;
+    useAnnouncement(noResults ? (t('explore.noMatch')) : null, { everywhere: true });
+    function clearFilters() {
+        setQuery('');
+        setType(ALL_TYPES);
+        setCategory(ALL_CATEGORIES);
+    }
+
+    const label = (j: Job) => j.music_video ? j.music_video.song_title || t('app.music.video.title') : j.label || t('edit.untitled');
+    // A music video's row is its join, whose price is not the video's.
+    const cost = (j: Job) => j.music_video ? t('app.music.video.title') : (j.credits > 0 ? plural('library.cost', j.credits) : t('library.costFree'));
 
     const searchShown = searchOpen || query.length > 0;
 
     return (
         <>
             <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-            <ScrollView ref={page} automaticallyAdjustKeyboardInsets style={styles.scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+            <ScrollView automaticallyAdjustKeyboardInsets style={styles.scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
                 <View style={styles.intro}>
                     <Text variant="title1" style={styles.pageTitle} accessibilityRole="header">
                         {t('explore.start.title')}
@@ -183,33 +208,14 @@ export default function Explore() {
                 </View>
 
                 <YourWinsCard />
-                <Card style={styles.startGroup} accessibilityLabel={t('explore.start.title')}>
-                    <StartOption href="/create" style={styles.startOption} icon="sparkle" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} />
-                    <StartOption href="/chat" style={styles.startOption} icon="chat" title={t('menu.chat')} body={t('explore.start.chat.body')} hint={t('explore.chat.hint')} divided />
-                    <StartOption href="/film" style={styles.startOption} icon="slate" title={t('menu.film')} body={t('explore.start.film.body')} hint={t('explore.start.film.hint')} divided />
-                </Card>
-
-
-                <Card style={styles.composer} onLayout={event => { ideaY.current = event.nativeEvent.layout.y; }}>
-                    <Text variant="title3" style={styles.composerTitle}>
-                        {t('explore.ideaTitle')}
-                    </Text>
-                    <TextField
-                        ref={ideaField}
-                        accessibilityLabel={t('explore.ideaTitle')}
-                        placeholder={t('explore.promptPlaceholder')}
-                        placeholderTextColor={colors.muted}
-                        style={styles.prompt}
-                        multiline
-                        value={prompt}
-                        onChangeText={setPrompt}
-                    />
-                    <View style={styles.actions}>
-                        <Button variant="secondary" size="md" label={t('explore.makeVideo')} disabled={empty} onPress={() => make('video')} />
-                        <Button size="md" label={t('explore.makeImage')} disabled={empty} onPress={() => make('image')} />
-                    </View>
-                </Card>
-
+                {/* The five Home destinations, in a fixed order. Audio and Instruments live under Create. */}
+                <View style={styles.startGroup} accessibilityLabel={t('explore.start.title')}>
+                    <StartOption href="/create" hue="mint" onPress={() => void recordHomeStart(api, 'create')} style={styles.startOption} icon="sparkle" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} />
+                    <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} style={styles.startOption} icon="chat" title={t('menu.chat')} body={t('explore.start.chat.body')} hint={t('explore.chat.hint')} divided />
+                    <StartOption href="/cinema" hue="iris" style={styles.startOption} icon="slate" title={t('menu.cinema')} body={t('explore.start.cinema.body')} hint={t('explore.start.cinema.hint')} divided />
+                    <StartOption href="/publish" hue="rose" style={styles.startOption} icon="send" title={t('menu.publish')} body={t('explore.start.publish.body')} hint={t('explore.start.publish.hint')} divided />
+                    <StartOption href="/editor" hue="amber" style={styles.startOption} icon="scissors" title={t('editor.title')} body={t('explore.start.editor.body')} hint={t('explore.start.editor.hint')} divided />
+                </View>
                 <OddlingsBanner
                     href="/oddlings"
                     accessibilityLabel={t('explore.oddlings.title')}
@@ -219,14 +225,7 @@ export default function Explore() {
                     body={t('explore.heroBody')}
                     action={t('explore.heroAction')}
                 />
-                <CheckInEntry unclaimedOnly />
                 {balance !== null && isLowBalance(balance, cheapestCredits(presets?.filter((p) => p.available))) ? <LowBalanceNote balance={balance} /> : null}
-                {note ? (
-                    <Text style={styles.note} accessibilityLiveRegion="polite">
-                        {note}
-                    </Text>
-                ) : null}
-
                 <View style={styles.headerRow}>
                     <View style={styles.templateHeading}>
                         <Text variant="title2" style={styles.heading} accessibilityRole="header">
@@ -234,10 +233,7 @@ export default function Explore() {
                         </Text>
                         {presets ? (
                             <Text variant="footnote" style={styles.count}>
-                                {t('explore.templateCount', {
-                                    templates: presets.length,
-                                    models: modelCount,
-                                })}
+                                {templateCountLabel({ t, plural, formatNumber }, allTemplates?.length ?? presets.length, crunPreviewCount)}
                             </Text>
                         ) : null}
                     </View>
@@ -255,12 +251,15 @@ export default function Explore() {
                     </View>
                 </View>
                 {presetsFailed ? (
-                    <Button variant="tertiary" label={t('explore.templatesError')} onPress={loadPresets} />
+                    <View style={styles.notice}>
+                        <Text tone="danger" accessibilityRole="alert">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text>
+                        <Button variant="secondary" size="md" label={t('recovery.retry')} onPress={loadPresets} />
+                    </View>
                 ) : presets === null ? (
-                    <VeyLoader />
+                    <LoadingSkeleton variant="grid" />
                 ) : (
                     <>
-                        {searchShown ? (
+                        <SwapRow />{searchShown ? (
                             <TextField
                                 label={t('explore.search')}
                                 accessibilityLabel={t('explore.search')}
@@ -283,10 +282,10 @@ export default function Explore() {
                                 <Button
                                     size="md"
                                     variant="tertiary"
-                                    label={category !== ALL_CATEGORIES ? categoryLabel(category) : t('explore.categories')}
+                                    label={activeCategory !== ALL_CATEGORIES ? categoryLabel(activeCategory) : t('explore.categories')}
                                     accessibilityState={{
                                         expanded: categoriesOpen,
-                                        selected: category !== ALL_CATEGORIES,
+                                        selected: activeCategory !== ALL_CATEGORIES,
                                     }}
                                     onPress={() => setCategoriesOpen((open) => !open)}
                                 />
@@ -295,20 +294,19 @@ export default function Explore() {
                         {categories.length > 1 && categoriesOpen ? (
                             <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
                                 {categories.map((c) => (
-                                    <Chip key={c} label={c === ALL_CATEGORIES ? t('explore.categoryAll') : categoryLabel(c)} selected={c === category} onPress={() => setCategory(c)} />
+                                    <Chip key={c} label={c === ALL_CATEGORIES ? t('explore.categoryAll') : categoryLabel(c)} selected={c === activeCategory} onPress={() => setCategory(c)} />
                                 ))}
                             </ScrollView>
                         ) : null}
                         {shown.length === 0 ? (
-                            <Text style={styles.empty} accessibilityLiveRegion="polite">
-                                {type === 'audio' && !query.trim() ? t('explore.audioSoon') : t('explore.noMatch')}
-                            </Text>
-                        ) : (
-                            <View style={styles.grid}>
-                                {shown.map((preset) => (
-                                    <PresetCard key={preset.id} preset={preset} price={presetPrice(preset)} onOpen={openPreset} />
-                                ))}
+                            <View style={styles.notice}>
+                                <Text tone="tertiary">
+                                    {search ? t('explore.noMatchQuery', { query: search }) : t('explore.noMatch')}
+                                </Text>
+                                {filtered ? <Button variant="secondary" size="md" label={t('common.clearFilters')} onPress={clearFilters} /> : null}
                             </View>
+                        ) : (
+                            <ExploreTemplateGrid shown={shown} audio={audioList} models={models} onOpen={openPreset} />
                         )}
                         {matching.length > shown.length ? (
                             <Button variant="secondary" label={t('libraryCreate.showMore')} onPress={() => setLimit((n) => n + PAGE)} />
@@ -321,35 +319,30 @@ export default function Explore() {
                         <Text variant="title3" style={styles.subheading} accessibilityRole="header">
                             {t('explore.recent')}
                         </Text>
-                        <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                            {resume ? (
-                                <Button
-                                    variant="secondary"
-                                    size="md"
-                                    label={t(resume.kind === 'making' ? 'explore.pickUp.making' : 'explore.pickUp.latest', { label: label(resume.job) })}
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: '/job/[id]',
-                                            params: { id: resume.job.job_id },
-                                        })
-                                    }
-                                />
-                            ) : null}
+                        {resume?.kind === 'making' ? (
+                            <Button
+                                variant="secondary"
+                                size="md"
+                                label={t('explore.pickUp.making', { label: label(resume.job) })}
+                                onPress={() =>
+                                    router.push(jobHref(resume.job))
+                                }
+                            />
+                        ) : null}
+                        <View accessibilityRole="list">
                             {recent.map((j) => (
-                                <Button
+                                <Pressable
                                     key={j.job_id}
-                                    variant="secondary"
-                                    size="md"
-                                    label={label(j)}
-                                    onPress={() =>
-                                        router.push({
-                                            pathname: '/job/[id]',
-                                            params: { id: j.job_id },
-                                        })
-                                    }
-                                />
+                                    accessibilityRole="button"
+                                    accessibilityLabel={rawText(`${label(j)}, ${cost(j)}`)}
+                                    style={({ pressed }) => [styles.receiptLine, pressed && styles.receiptPressed]}
+                                    onPress={() => router.push(jobHref(j))}
+                                >
+                                    <Text numberOfLines={1} style={styles.receiptLabel}>{label(j)}</Text>
+                                    <Text style={styles.receiptAmount}>{cost(j)}</Text>
+                                </Pressable>
                             ))}
-                        </ScrollView>
+                        </View>
                     </>
                 ) : null}
 
@@ -373,20 +366,8 @@ const sheets = themedStyles((p, ramp) => ({
     intro: { gap: 8, marginBottom: 4 },
     pageTitle: { color: p.textPrimary },
     pageIntro: { color: p.textSecondary, maxWidth: 520 },
-    startGroup: { overflow: 'hidden', padding: 0 },
+    startGroup: { gap: ds.space.sm },
     startOption: { minHeight: 80 },
-    composer: { gap: ds.space.md },
-    composerTitle: { color: p.textPrimary },
-    prompt: {
-        ...ramp.body,
-        minHeight: 62,
-        textAlignVertical: 'top',
-        color: p.textPrimary,
-        paddingHorizontal: 0,
-        paddingTop: 2,
-    },
-    actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
-    note: { color: p.textSecondary },
     headerRow: {
         flexDirection: 'row',
         alignItems: 'flex-end',
@@ -398,7 +379,20 @@ const sheets = themedStyles((p, ramp) => ({
     heading: { color: p.textPrimary },
     count: { color: p.textTertiary },
     subheading: { color: p.textTertiary, marginTop: 8 },
-    chips: { flexDirection: 'row', gap: 6, paddingVertical: 2 },
+    receiptLine: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
+        justifyContent: 'space-between',
+        gap: ds.space.lg,
+        minHeight: 44,
+        paddingVertical: ds.space.md,
+        borderBottomColor: p.borderSubtle,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    receiptLabel: { flex: 1, color: p.textPrimary },
+    receiptAmount: { color: p.textSecondary, fontVariant: ['tabular-nums'], textAlign: 'right' },
+    receiptPressed: { backgroundColor: p.surfacePressed },
+    chips: { flexDirection: 'row', gap: ds.space.sm, paddingVertical: ds.space.xxs },
     // Only the chosen chip is a pill; the rest are plain words, so one thing in the row is lit.
     search: {
         ...ramp.body,
@@ -407,14 +401,8 @@ const sheets = themedStyles((p, ramp) => ({
         backgroundColor: p.bgElevated1,
         borderColor: p.borderStrong,
         borderWidth: 1,
-        borderRadius: 12,
-        paddingHorizontal: 14,
+        borderRadius: ds.radius.sm,
+        paddingHorizontal: ds.space.md,
     },
-    empty: { color: p.textTertiary, paddingVertical: 12 },
-    grid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        rowGap: 12,
-    },
+    notice: { alignItems: 'flex-start', gap: ds.space.sm, paddingVertical: ds.space.md },
 }));

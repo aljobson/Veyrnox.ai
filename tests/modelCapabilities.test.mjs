@@ -17,16 +17,24 @@ import * as openrouter from '../packages/adapters/openrouter.js';
 // kie twins staged inactive by migration 0105 (a row with no record can never
 // be listed or bought, so the record ships before the row is switched on).
 const CATALOG = [
+    'crun:bytedance/seedance2-5-r2v:edit', 'crun:bytedance/seedance2-5-r2v:extend',
+    'crun:qwen3-tts/speech-synthesis',
     // Swap offers ship inactive (ADR-0329).
     'fal-ai/minimax-h3-max-recast', 'crun:wan/2-2-animate-replace',
-    'bytedance/seedance-2.0/reference-to-video',
+    'bytedance/seedance-2.0/reference-to-video', 'market:bytedance/seedance-2',
     'fal-ai/kling-video/o1/video-to-video/reference',
+    // ADR-0342 candidates staged inactive by migration 0520.
+    'market:kling-3.0/video-std', 'market:bytedance/seedance-2-mini',
+    'market:wan/2-6-flash-image-to-video', 'market:seedream/5-flash-text-to-image',
     'fal-ai/sana/v1.5/4.8b',
-    'fal-ai/ace-step', 'fal-ai/ace-step-1.5', 'fal-ai/elevenlabs/sound-effects/v2', 'fal-ai/inworld-tts',
+    'fal-ai/ace-step', 'fal-ai/ace-step-1.5', 'crun:suno/music-generate', 'crun:suno/sounds-generate',
+    'fal-ai/elevenlabs/sound-effects/v2', 'fal-ai/inworld-tts',
     'fal-ai/flux-2-pro', 'fal-ai/bytedance/seedream/v4/text-to-image', 'fal-ai/nano-banana',
     'fal-ai/kling-video/v2.6/pro/text-to-video', 'fal-ai/minimax/hailuo-02/standard/text-to-video',
     'fal-ai/wan-25-preview/text-to-video', 'fal-ai/veo3.1/fast', 'fal-ai/veo3.1',
     'fal-ai/kling-video/v3/pro/image-to-video', 'fal-ai/nano-banana-pro', 'fal-ai/nano-banana-pro/edit',
+    // Kling 3.0 Standard image-to-video, staged inactive by migration 0556 (ADR-0350).
+    'fal-ai/kling-video/v3/standard/image-to-video',
     'fal-ai/elevenlabs/tts/turbo-v2.5', 'fal-ai/minimax/speech-2.6-hd', 'fal-ai/mmaudio-v2/text-to-audio', 'fal-ai/bria/background/remove',
     'fal-ai/topaz/upscale/image', 'fal-ai/bria/expand', 'fal-ai/latentsync', 'fal-ai/kling-video/ai-avatar/v2/standard',
     'fal-ai/mmaudio-v2', 'fal-ai/topaz/upscale/video',
@@ -45,7 +53,13 @@ const CATALOG = [
     // Crun text-to-image, added with the image adapter (ADR-0256).
     'crun:google/nano-banana', 'crun:bytedance/seedream-4',
     // Crun Kling, staged standby (2026-11-03).
-    'crun:kling/v3', 'crun:kling/v2-6',
+    'crun:kling/v3', 'crun:kling/v3-std', 'crun:kling/v2-6', 'crun:kling/o1-r2v', 'crun:kling/o1-r2v-1080', 'crun:kling/o1-r2v-ref', 'crun:image-background-remove', 'crun:image-upscale', 'crun:image-upscale-pro',
+    // Private dispatch rows for the customer-facing template catalogue (0622).
+    'crun:kling/template', 'crun:bytedance/template', 'crun:vidu/template',
+    // Crun first for FLUX.2 Pro and Kling Avatar (0581).
+    'crun:flux-2-pro', 'crun:kling/avatar',
+    // Staged on no route until a paid audio-on proof (ADR-0256 amendment 2026-11-22).
+    'crun:bytedance/seedance2-0-r2v',
     'higgsfield:kling-video/v3.0/pro/image-to-video', 'higgsfield:kling-video/v2.6/pro/text-to-video',
     // Qwen 3 TTS Voice Design, staged inactive by migration 0235.
     'fal-ai/qwen-3-tts/voice-design/1.7b', 'fal-ai/demucs',
@@ -60,7 +74,7 @@ const CATALOG = [
 
 // Endpoints the pre-registry snapshot does not cover: corrected on purpose
 // (Kling 3.0), or added after the old builder was deleted.
-const CORRECTED = new Set(['fal-ai/minimax-h3-max-recast', 'bytedance/seedance-2.0/reference-to-video', 'fal-ai/kling-video/o1/video-to-video/reference', 'fal-ai/sana/v1.5/4.8b', 'fal-ai/flux-2-pro', 'fal-ai/kling-video/v3/pro/image-to-video', 'fal-ai/nano-banana-pro', 'fal-ai/nano-banana-pro/edit',
+const CORRECTED = new Set(['fal-ai/kling-video/v3/standard/image-to-video', 'fal-ai/minimax-h3-max-recast', 'bytedance/seedance-2.0/reference-to-video', 'fal-ai/kling-video/o1/video-to-video/reference', 'fal-ai/sana/v1.5/4.8b', 'fal-ai/flux-2-pro', 'fal-ai/kling-video/v3/pro/image-to-video', 'fal-ai/nano-banana-pro', 'fal-ai/nano-banana-pro/edit',
     'fal-ai/ace-step', 'fal-ai/elevenlabs/tts/turbo-v2.5', 'fal-ai/minimax/speech-2.6-hd', 'fal-ai/mmaudio-v2/text-to-audio', 'fal-ai/bria/background/remove',
     'fal-ai/topaz/upscale/image', 'fal-ai/bria/expand', 'fal-ai/latentsync', 'fal-ai/kling-video/ai-avatar/v2/standard',
     'fal-ai/mmaudio-v2', 'fal-ai/topaz/upscale/video',
@@ -213,6 +227,7 @@ test('the public view carries no provider field names or editable pins', () => {
             aspect_ratio: { type: 'enum', values: ['16:9', '9:16'] } },
         media: {},
         presentation: { resolutionLabel: '720p', audioIncluded: true, fixedDurationLabel: '4s' },
+        resolutionTiers: { base: '720p', options: [{ id: '720p', multiplier: 1 }, { id: '1080p', multiplier: 1 }, { id: '4k', multiplier: 2.34 }] },
     });
 });
 
@@ -247,8 +262,10 @@ test('the tokens.js fallback offers the lengths the live catalog does', () => {
 });
 
 test('every fallback model derives all public capabilities from the gateway registry', () => {
-    assert.deepEqual(Object.keys(FALLBACK_MODEL_ENDPOINTS).sort(), MODELS.map((model) => model.id).sort(),
-        'each fallback row has exactly one registry join');
+    assert.deepEqual(Object.keys(FALLBACK_MODEL_ENDPOINTS).filter(id => id !== 'ace-step-loop').sort(), MODELS.map((model) => model.id).sort(),
+        'each public fallback row has exactly one registry join');
+    assert.equal(MODELS.some(m => m.id === 'ace-step-loop'), false);
+    assert.deepEqual(fallbackCapabilitiesFor('ace-step-loop'), fallbackCapabilitiesFor('ace-step-1.5'));
     for (const model of MODELS) {
         const endpoint = FALLBACK_MODEL_ENDPOINTS[model.id];
         assert.ok(capabilityFor(endpoint), `${model.id} has a registered endpoint`);
@@ -267,8 +284,9 @@ test('Nano Banana Pro pins every billed parameter, and Edit sends its source as 
     const pins = { resolution: '2K', num_images: 1, enable_web_search: false, sync_mode: false };
     const pro = capabilityFor('fal-ai/nano-banana-pro');
     assert.deepEqual(shapePayload(pro, { prompt: 'p', aspect_ratio: '16:9' }), { prompt: 'p', aspect_ratio: '16:9', ...pins });
-    // A client cannot lift the resolution to the 4K rate: the key is dropped.
-    assert.deepEqual(declaredInputs(pro, { prompt: 'p', resolution: '4K', enable_web_search: true }), { prompt: 'p' });
+    // A client chooses a tier by our id ('4k'), never the provider's value, and the web-search upcharge stays dropped.
+    assert.deepEqual(declaredInputs(pro, { prompt: 'p', resolution: '4k', enable_web_search: true }), { prompt: 'p', resolution: '4k' });
+    assert.equal(shapePayload(pro, { prompt: 'p', resolution: '4k' }).resolution, '4K');
 
     const edit = capabilityFor('fal-ai/nano-banana-pro/edit');
     assert.equal(checkInputs(edit, { prompt: 'p' }).ok, false, 'a source image is required');

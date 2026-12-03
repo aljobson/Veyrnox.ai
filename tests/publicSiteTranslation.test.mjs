@@ -149,7 +149,7 @@ test('Cinema, OAuth, auth and template families and policy quantities survive al
   const policySamples = {
     'oauth.limit': [],
     'oauth.video': [],
-    'authGate.newUsersGet10FreeCredits': ['10'],
+    'authGate.paidPlanRequired': [],
     'cinema.passPanel.aCinemaPassUnlocksEveryPublished': ['1,500'],
     'cinema.creatorAnalytics.completionMeansAtLeast90Of': ['90%'],
     'cinema.winners.votesCountFor40Completion25': ['40%', '25%', '15%', '10%', '10%'],
@@ -207,7 +207,7 @@ test('offline SSR: authenticated public controls and Arabic sign-in dialog use c
   const ar = fixture('ar', '/', { states: { [authFile]: [true] } });
   const modal = ar.render(React.createElement(ar.load(authFile).default));
   assert.ok(modal.includes('dir="rtl"'));
-  assert.ok(modal.includes(CATALOGS.ar['authGate.newUsersGet10FreeCredits']));
+  assert.ok(modal.includes(CATALOGS.ar['authGate.paidPlanRequired']));
   assert.doesNotMatch(modal, /Create your account|New users get|Continue with|Show password/);
   const scenarios = [
     ['CinemaComments.js', 'CinemaComments', [ { comments: [], own_comments: [] }, '', '', false, false, '', '' ], { contentId: 'test' }],
@@ -308,7 +308,7 @@ test('new credit, library and preset copy uses the established catalog terminolo
   };
   for (const [locale, [credit, library, preset]] of Object.entries(terms)) {
     const m = CATALOGS[locale];
-    for (const key of ['oauth.limit', 'cinema.title.balance', 'authGate.newUsersGet10FreeCredits', 'search.page.pricing']) assert.match(m[key], credit, `${locale} ${key}`);
+    for (const key of ['oauth.limit', 'cinema.title.balance', 'search.page.pricing']) assert.match(m[key], credit, `${locale} ${key}`);
     for (const key of ['label.Library', 'cinema.videoUpload.fromLibrary', 'public.library.label']) assert.match(m[key], library, `${locale} ${key}`);
     assert.match(m['label.Preset gallery'], preset, locale);
   }
@@ -320,6 +320,23 @@ test('public copy audit classifies every literal; it rejects new untranslated UI
   for (const row of rows.filter(row => row.status === 'allowlisted')) assert.ok(row.reason);
   const probe = candidates('app/veyrnox/example/page.js', `<button title="English title">Untranslated button {ok ? 'Retry' : 'Continue'}</button>`);
   assert.equal(probe.filter(row => row.status === 'unresolved').length, 4);
+});
+
+test('image recipe audit exceptions cover only canonical names and prompts, never new UI prose', () => {
+  for (const [file, owner] of [
+    ['app/veyrnox/_lib/imageTemplates.js', 'IMAGE_TEMPLATES'],
+    ['app/veyrnox/_lib/imageTemplates.js', 'CHRISTMAS_IMAGE_TEMPLATES'],
+    ['app/veyrnox/_lib/imageTemplatesSyntx100.js', 'SYNTX_100_IMAGE_TEMPLATES'],
+    ['app/veyrnox/_lib/syntx100ImageRecords.js', 'SYNTX_100_IMAGE_RECORDS'],
+    ['app/veyrnox/_lib/syntx100VideoRecords.js', 'SYNTX_100_VIDEO_RECORDS'],
+    ['app/veyrnox/_lib/imageSourcePromptRecords.js', 'IMAGE_SOURCE_PROMPT_RECORDS'],
+  ]) {
+    const titleField = owner.endsWith('_RECORDS') ? 'sourceTitle' : 'name';
+    const rows = candidates(file, `export const ${owner} = [{ ${titleField}: 'Canonical Christmas scene title', prompt: 'Canonical image generation prompt.', description: 'New untranslated user interface prose.' }];`);
+    assert.equal(rows.filter(row => row.status === 'allowlisted').length, 2, file);
+    assert.deepEqual(rows.filter(row => row.status === 'unresolved').map(row => row.text), ['New untranslated user interface prose.'], file);
+    assert.equal(candidates(file, '<button>New untranslated action label</button>').filter(row => row.status === 'unresolved').length, 1, file);
+  }
 });
 
 test('public helper questions, destination labels and actions have every translation', () => {
@@ -407,7 +424,7 @@ test('offline SSR: version-bound legal declarations remain exact English inside 
   const unlock = 'Unlock now and add it to my account for good. I understand this spends credits straight away and that my right to cancel ends once I press play.';
   const rights = 'I own or hold the rights to everything in this title, including any real people, voices, music and footage, and I have declared its AI use truthfully.';
   const safety = 'This title contains no nudity, pornography, explicit sexual content, sexualised minors, non-consensual intimate imagery, sexual violence, or sexual deepfake of a real person. I have read the Cinema Content Policy.';
-  const malware = 'I have not intentionally included malware, executable code, disguised files or links intended to compromise viewers or Veyrnox.';
+  const malware = 'I have not intentionally included malware, executable code, disguised files or links intended to compromise viewers or Veyrnox.ai.';
   const title = { id: '12345678-1234-1234-1234-123456789abc', title: 'Catalog title', content_type: 'FILM', access: 'locked', credits: 5, duration_seconds: 120, ai_disclosures: ['generated_video'] };
   for (const locale of ['de', 'ar']) {
     for (const [file, component, states, props, legal] of [

@@ -7,15 +7,18 @@ import { isAppLocalePath } from '../../../lib/i18n/localeCookie.mjs';
 import { ThemeToggle } from './ThemeToggle';
 import { Icon } from './Icon';
 import { useOddlingsPublic } from './OddlingsPublicFlag';
-import { navHref } from '../_lib/tokens';
+import { navHref, SUPPORT_EMAIL } from '../_lib/tokens';
 import { LanguageMenu } from './LanguageMenu';
 import { useI18n } from '../../../components/I18nProvider';
 
 // A visible menu keeps every destination reachable on a narrow screen.
-export function MobileMenu({ items, className = '', buttonLabel = 'Menu', buttonText = '', navLabel = 'Site', activeHref, grouped = false, languageMenu = false }) {
+export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Menu', buttonText = '', navLabel = 'Site', activeHref, grouped = false, languageMenu = false }) {
   const pathname = usePathname() || '/';
+  // A route listed twice (Models is primary and in More) appears once.
+  const items = [...new Map(allItems.map((it) => [it.href, it])).values()];
   const [open, setOpen] = useState(false);
   const triggerRef = useRef(null);
+  const wrapRef = useRef(null);
   const oddlingsPublic = useOddlingsPublic();
   const { t, href: localHref } = useI18n();
 
@@ -28,15 +31,21 @@ export function MobileMenu({ items, className = '', buttonLabel = 'Menu', button
     // than the page moving.
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    // Move focus into the panel so keyboard and screen-reader users start on the first destination.
+    document.querySelector('#vx-mobile-menu a')?.focus();
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
       setOpen(false);
       triggerRef.current?.focus();
     };
+    // Tabbing past the last link leaves the panel: close it, or focus goes on behind an open menu.
+    const onFocusIn = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
     window.addEventListener('keydown', onKey);
+    document.addEventListener('focusin', onFocusIn);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKey);
+      document.removeEventListener('focusin', onFocusIn);
     };
   }, [open]);
 
@@ -44,15 +53,16 @@ export function MobileMenu({ items, className = '', buttonLabel = 'Menu', button
     // Home-page sections use a plain link, as on the marketing bar.
     // A public page that is still behind its flag links to the studio instead.
     const href = localHref(navHref(it, oddlingsPublic));
+    const current = Boolean(activeHref) && href === localHref(activeHref);
     const Item = it.href.includes('#') || isAppLocalePath(pathname) !== isAppLocalePath(href) ? 'a' : Link;
     return (
       <li key={it.href}>
         <Item
           href={href}
           onClick={() => setOpen(false)}
-          aria-current={href === activeHref ? 'page' : undefined}
+          aria-current={current ? 'page' : undefined}
           className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-[15px] font-bold transition-colors ${
-            href === activeHref
+            current
               ? it.featured ? 'border-vx-accent bg-vx-accent text-vx-accent-ink' : 'vx-side-row border-transparent'
               : it.featured
                 ? 'border-vx-accent/50 bg-vx-accent/10 text-vx-accent hover:bg-vx-accent/20'
@@ -69,7 +79,7 @@ export function MobileMenu({ items, className = '', buttonLabel = 'Menu', button
   });
 
   return (
-    <div className={className} data-print="hide">
+    <div ref={wrapRef} className={className} data-print="hide">
       <button
         ref={triggerRef}
         type="button"
@@ -114,6 +124,17 @@ export function MobileMenu({ items, className = '', buttonLabel = 'Menu', button
             ) : (
               <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{renderLinks(items)}</ul>
             )}
+            {/* The floating mail button is hidden on phones (it covered
+                prices and text), so the menu carries the support address. */}
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              onClick={() => setOpen(false)}
+              data-menu-contact
+              className="vx-side-row mt-2 flex items-center gap-2 rounded-xl border border-transparent px-3 py-3 text-[15px] font-bold text-vx-fg-body"
+            >
+              <Icon name="mail" size={16} />
+              {t('chrome.contactTitle')}
+            </a>
             <div className="mt-2 flex items-center justify-between border-t border-vx-border pt-3">
               <span className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-faint">{t('ui.theme')}</span>
               <div className="flex items-center gap-2">{languageMenu && <LanguageMenu id="vx-studio-language-menu" />}<ThemeToggle /></div>

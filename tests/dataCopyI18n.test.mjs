@@ -1,3 +1,6 @@
+import { fromFallback } from '../app/veyrnox/_lib/useCatalog.js';
+import { beforeCreditReprice } from './helpers/templateCreditReprice.mjs';
+import { HF_REPLACEMENTS_TEMPLATES } from '../app/veyrnox/_lib/sourceTemplateExpansion17.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -26,14 +29,14 @@ const tree = (file, source) => ts.createSourceFile(file, source, ts.ScriptTarget
 
 test('all template needs and 16 distinct steps have exact English and ten translated display entries', () => {
   const original = JSON.stringify(ALL_TEMPLATES);
-  assert.equal(ALL_TEMPLATES.length, 1799);
+  assert.equal(ALL_TEMPLATES.length, 749 + 46 + 30 + 59);
   const audit = JSON.parse(readFileSync(new URL('../docs/product/source-audit/seedance-200-exact-2026-10-29.json', import.meta.url)));
   const syntxAudit = JSON.parse(readFileSync(new URL('../docs/product/source-audit/syntx-64-exact-2026-11-05.json', import.meta.url)));
   const syntxTextOnlyIds = syntxAudit.records.filter(r => r.referenceImageCount === 0 && r.referenceVideoCount === 0 && !/\b(audio|music|soundtrack|speech|lip[ -]?sync|voice|dialogue)\b/i.test(r.prompt) && r.prompt.length <= 30000).map(r => r.id);
   const textOnlyIds = audit.records.filter(r => !r.existing && r.referenceImageCount === 0 && sourcePromptAuditRecord(r.id).runnable).map(r => publicTemplateId(r.id));
   assert.equal(textOnlyIds.length, 78);
   assert.ok(textOnlyIds.every(id => !/higgs|syntx/.test(id)), 'template ids name no source platform');
-  assert.deepEqual(ALL_TEMPLATES.filter(p => !p.needs).map(p => p.id).sort(), [...textOnlyIds, ...syntxTextOnlyIds, 'a-moment-between-strangers', 'blood-moon-dance', 'dreamworks-castle', 'epic-train-doorway-scene', 'meal-together', 'red-thread-story', 'tentacle-breakout', 'the-last-stagecoach', 'the-push'].sort());
+  assert.deepEqual(ALL_TEMPLATES.filter(p => !p.needs).map(p => p.id).sort(), [...HF_REPLACEMENTS_TEMPLATES.filter(t => !t.needs).map(t => t.id), ...textOnlyIds, ...syntxTextOnlyIds, 'a-moment-between-strangers', 'blood-moon-dance', 'dreamworks-castle', 'epic-train-doorway-scene', 'meal-together', 'red-thread-story', 'tentacle-breakout', 'the-push'].sort());
   assert.equal(Object.keys(PRESET_STEP_KEYS).length, 16);
   for (const code of codes) {
     const t = translator(code, messagesFor(code));
@@ -142,7 +145,8 @@ test('Genjutsu recipe SSR shows only the exact source prompt and hands that same
   assert.ok(html.includes('EXACT COMMUNITY PROMPT'));
   assert.ok(!html.includes('GENERATION PROMPT'));
   assert.ok(!html.includes(template.prompt.slice(0, 80)) || sourcePrompt.includes(template.prompt.slice(0, 80)));
-  assert.ok(html.includes(sourcePrompt.slice(0, 80)));
+  assert.ok(!html.includes(sourcePrompt.slice(0, 80)), 'hidden until Edit');
+  assert.ok(html.includes('template-prompt-ready'));
   assert.doesNotMatch(html, /readonly=""/i);
 });
 
@@ -163,7 +167,8 @@ test('Syntx recipe SSR hands its exact prompt to Create even when references can
     } },
   } });
   const exactHtml = exactFixture.render(React.createElement(exactFixture.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset: exactPreset }));
-  assert.ok(exactHtml.includes(exactPrompt.slice(0, 80)));
+  assert.ok(!exactHtml.includes(exactPrompt.slice(0, 80)), 'hidden until Edit');
+  assert.ok(exactHtml.includes('template-prompt-ready'));
   assert.equal(exactTemplate.prompt, exactPrompt);
   assert.ok(!exactHtml.includes('GENERATION PROMPT'));
   assert.doesNotMatch(exactHtml, /readonly=""|data-source-prompt-runnable/i);
@@ -188,7 +193,7 @@ test('a runnable community prompt is the only prompt shown and handed off, with 
   assert.equal(handoff.generationBlocked, undefined);
 });
 
-test('an exact source prompt over the former limit is shown whole and stays copyable when its source contract is unsupported', () => {
+test('an exact source prompt over the former limit is hidden until Edit and still handed off whole when its source contract is unsupported', () => {
   const template = ALL_TEMPLATES.find((preset) => (SYNTX_SOURCE_PROMPT_RECORDS[preset.id]?.prompt?.length ?? 0) > 2000);
   const exactPrompt = SYNTX_SOURCE_PROMPT_RECORDS[template.id].prompt;
   const preset = { ...template, sourcePrompt: exactPrompt, sourcePromptOrigin: 'community-source-exact' };
@@ -200,7 +205,8 @@ test('an exact source prompt over the former limit is shown whole and stays copy
     } },
   } });
   const html = f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset }));
-  assert.ok(html.includes(exactPrompt.slice(-60).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#x27;')) || html.includes(String(exactPrompt.length)));
+  assert.ok(!html.includes(exactPrompt.slice(-60).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#x27;')), 'hidden until Edit');
+  assert.ok(html.includes('template-prompt-ready'));
   assert.ok(!html.includes(`This prompt is ${exactPrompt.length} characters`));
   assert.doesNotMatch(html, /data-source-prompt-runnable="false"/);
   assert.doesNotMatch(html, /data-runnable-adaptation/);
@@ -272,7 +278,7 @@ test('smart-link SSR preserves creator data and translates only chrome and defau
       assert.ok(html.includes(creator.title)); assert.ok(html.includes('Creator’s own label'));
       assert.ok(html.includes('/s/test-slug/go/item-id')); assert.ok(html.includes(t('smartlink.madeWith')));
       const metadata = await page.generateMetadata({ params: Promise.resolve({ slug: 'test-slug' }) });
-      assert.equal(metadata.title, 'My Creator Title — Veyrnox'); assert.equal(metadata.description, t('smartlink.description'));
+      assert.equal(metadata.title, 'My Creator Title — Veyrnox.ai'); assert.equal(metadata.description, t('smartlink.description'));
       creator.bio = 'Creator bio stays exact.';
       assert.equal((await page.generateMetadata({ params: Promise.resolve({ slug: 'test-slug' }) })).description, creator.bio);
       creator.bio = '';
@@ -294,8 +300,14 @@ test('English recipe and detail markup match the reviewed baseline', async () =>
   const hash = value => createHash('sha256').update(value).digest('hex');
   const old = process.env.LOCALES_ENABLED; process.env.LOCALES_ENABLED = 'true';
   try {
-    const f = fixture('en', '/presets/community-parking-lot-recast');
-    const preset = ALL_TEMPLATES.find(p => p.id === 'community-parking-lot-recast');
+    // The baseline is the revealed prompt box; the hidden state has its own assertions above.
+    const preset = beforeCreditReprice(ALL_TEMPLATES.find(p => p.id === 'community-parking-lot-recast'));
+    const templates = { ALL_TEMPLATES: ALL_TEMPLATES.map(beforeCreditReprice), templateById: id => { const found = templateById(id); return found ? beforeCreditReprice(found) : found; } };
+    const f = fixture('en', '/presets/community-parking-lot-recast', { moduleMocks: {
+      '../../_lib/templates': templates,
+      '../_lib/useCatalog': { useCatalog: () => ({ live: false, loading: true, models: fromFallback().map(model => model.id === 'kling-3.0-i2v' ? { ...model, credits: beforeCreditReprice({ id:model.id, model:'Kling 3.0 · I2V', credits:model.credits }).credits } : model) }) },
+      '../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) },
+    } });
     assert.equal(hash(f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset }))), baseline.recipe);
     assert.equal(hash(f.render(await f.load('app/veyrnox/presets/[id]/page.js').default({ params: Promise.resolve({ id: preset.id }) }))), baseline.detail);
   } finally { if (old === undefined) delete process.env.LOCALES_ENABLED; else process.env.LOCALES_ENABLED = old; }

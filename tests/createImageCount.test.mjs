@@ -17,8 +17,8 @@ const submit = page.slice(page.indexOf('async function onSubmit()'), page.indexO
 const sendOne = submit.slice(submit.indexOf('await sendInOrder('));
 
 test('the IMAGES control is shown for image models only', () => {
-    assert.match(page, /\{takesImageCount\(model\) && \(\s*<ControlRow assistantTarget="create.count" label="IMAGES" options=\{IMAGE_COUNTS\} value=\{count\} onChange=\{setCount\} \/>/);
-    assert.equal((page.match(/label="IMAGES"/g) || []).length, 1);
+    assert.match(page, /\{takesImageCount\(model\) && <ChipSelect assistantTarget="create.count" aria-label="IMAGES" options=\{IMAGE_COUNTS\} value=\{count\} onChange=\{setCount\}/);
+    assert.equal((page.match(/assistantTarget="create.count"/g) || []).length, 1);
     assert.match(page, /const n = imageCount\(model, count\);/);
 });
 
@@ -36,7 +36,7 @@ test('the total drives the price, the balance guard and the button', () => {
 
 test('each source is uploaded once, before any request, and reused by all', async () => {
     assert.ok(submit.length > 0 && sendOne.length > 0, 'submit and its sendInOrder found');
-    assert.equal((submit.match(/mediaGenerationSources\(model, sources, uploadSource\)/g) || []).length, 1);
+    assert.equal((submit.match(/mediaGenerationSources\(model, sources, uploadSource, \{ strict: strictOwnerProofSources \}\)/g) || []).length, 1);
     assert.ok(submit.indexOf('mediaGenerationSources(') < submit.indexOf('await sendInOrder('));
     assert.equal(sendOne.includes('uploadSource('), false);
 
@@ -100,9 +100,9 @@ test('one interval polls every in-flight job and keeps the give-up', () => {
     assert.equal((hook.match(/setInterval\(/g) || []).length, 1);
     assert.match(hook, /export const POLL_GIVE_UP_AFTER = 30;/);
     assert.match(hook, /const POLL_MS = 2000;/);
-    assert.match(hook, /markJobSettled\(id, next\.state\);/);
+    assert.match(hook, /markJobSettled\(id, next\.state, next\.error_code, next\.credits, next\.refunded\);/);
     assert.match(hook, /notifyBalanceChanged\(\);/);
-    assert.match(hook, /gatewayFetch\(`\/jobs\/\$\{id\}\/asset`\)/);
+    assert.match(hook, /gatewayFetch\(`\/jobs\/\$\{id\}\/asset`, \{ signal: read.controller.signal \}\)/);
     assert.match(page, /setError\(LOCAL_ERRORS\.poll_unreachable\)/);
 });
 
@@ -119,8 +119,8 @@ test('one job keeps the single canvas; more get the grid', () => {
 
 test('a new click replaces the last click\'s jobs instead of piling onto them', () => {
     // The hook appends; only startJobs resets the list, and it is the hook's only other setter.
-    assert.match(hook, /const startJobs = useCallback\(\(job\) => setJobs\(\[job\]\), \[\]\);/);
-    assert.match(hook, /return \{ jobs, generating, startJobs, addJob, clearJobs \};/);
+    assert.match(hook, /const startJobs = useCallback\(\(job\) => \{ stopAssetReads\(\); setJobs\(\[job\]\); \}, \[stopAssetReads\]\);/);
+    assert.match(hook, /return \{ jobs: results, generating, startJobs, addJob, clearJobs \};/);
     // onSubmit only runs once every earlier job has settled, and its first
     // accepted job resets the list, so one image keeps the single canvas.
     assert.match(page, /onClick=\{hasJobs && !activeBatch \? cancel : onSubmit\}/);
@@ -144,7 +144,7 @@ test('price recovery refreshes allowance and freezes the server quote before exp
     assert.match(submit, /max_charge_credits: quote.ceilings\[i\]/);
     assert.match(submit, /}, run, makeIdempotencyKey\);/);
     assert.match(page, /disabled=\{[^\n]*\|\| !!activeBatch\?\.confirm\}/);
-    assert.match(read('../app/veyrnox/app/create/page.js'), /t\('app.create.confirmPrice', \{ credits: creditLabel\(cost\) \}\)/);
+    assert.match(read('../app/veyrnox/app/create/page.js'), /t\('app.create.confirmPrice', \{ credits: number\(cost\) \}\)/);
     assert.match(page, /const activeBatch = batchView\?\.identity === formIdentity/);
 });
 
@@ -167,14 +167,14 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     const context = {
         draftRecovery: {}, attachConverting: false, sourcesConverting: false, inFlight: { current: false },
         sending: false, generating: false, model: { id: modelId, name: 'Image', kind: 'image' }, modelId,
-        balance: 100, cost: 0, payable: 0, catalogStatus: 'live', sourceBlocked: false, animationMismatch: false, needsReattach: false, overLimit: false,
+        balance: 100, cost: 0, payable: 0, catalogStatus: 'live', sourceBlocked: false, unsupportedSource: false, strictOwnerProofSources: false, animationMismatch: false, needsReattach: false, overLimit: false,
         missingSource: false, missingConsent: false, missingPrompt: false, promptTooLong: false, missingVoice: false,
         invalidAudioDuration: false, setError: value => { error = value; }, setSending: () => {},
         getJourney: () => ({}), duration: '5s', isShort: false, aspectOptions: [], aspect: '1:1',
-        activeBatch: null, continuation: { current: null }, formIdentity: identity, unitCost: 2, n: 2,
+        activeBatch: null, continuation: { current: null }, formIdentity: identity, activeTier: null, unitCost: 2, n: 2,
         createBatch, makeIdempotencyKey: () => `key-${++sequence}`, allocationSnapshot,
         quote: allocationSnapshot({ accepted: [null, null], unknown: new Set() }, 2, 2),
-        prompt: 'lake', finalPrompt: () => 'lake', settingsInputs: () => ({ seed: 7 }), seed: '7', negative: '', voice: '', audioDuration: null,
+        prompt: 'lake', finalPrompt: () => 'lake', settingsInputs: () => ({ seed: 7 }), seed: '7', negative: '', loop: false, voice: '', audioDuration: null,
         sources: {}, uploadSource: () => {}, mediaGenerationSources: async () => { uploads++; return { references: [], source_keys: [], source_assets: [] }; },
         sendInOrder, inputsForIndex, presetParam: null, templateData: null, templateStartIdFor: () => null,
         gatewayFetch: async (path, init) => {
@@ -184,8 +184,8 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
             if (requests.length === 2) throw { code: 'price_changed', expectedCredits: 9 };
             return { job_id: `job-${body.idempotency_key}`, balance_after: 99 };
         },
-        startJobs: result => accepted.push(result), addJob: result => accepted.push(result), trackJourneyJob: () => {}, pushJobHistory: () => {},
-        setBalance: () => {}, notifyBalanceChanged: () => {}, errorFor: value => value, submitErrorCode: code => code,
+        startJobs: result => accepted.push(result), addJob: result => accepted.push(result), trackJourneyJob: () => {}, pushJobHistory: () => {}, jobHistoryLabels: () => ({}), activeTemplate: null, keptTemplate: null, sourceFit: { blocked: false },
+        setBalance: () => {}, notifyBalanceChanged: () => {}, reloadCatalog: () => { events.push('catalog'); }, errorFor: value => value, submitErrorCode: code => code,
         freeLeftFor: (map, id) => map?.[id] ?? 0, batchNote: () => '', setBatchView: () => {},
     };
     // Execute the real handler with its browser dependencies replaced by this bounded harness.
@@ -196,13 +196,13 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     assert.equal(run.confirm, true);
     assert.deepEqual(run.quote, { ceilings: [null, 9], total: 9, payable: 9 });
     assert.equal(context.unitCost, 2, 'the cached catalog still quotes the old price');
-    assert.deepEqual(events, ['/generations', '/generations', '/free-allowance']);
+    assert.deepEqual(events, ['/generations', '/generations', 'catalog', '/free-allowance']);
     assert.equal(requests.length, 2, 'no automatic retry');
     context.activeBatch = run; context.quote = run.quote; context.cost = run.quote.total; context.payable = run.quote.payable;
     context.onSubmit = onSubmit;
     context.hasJobs = true;
     context.t = (key, values) => `${key}: ${values?.credits ?? ''}`;
-    context.creditLabel = value => `${value} credits`;
+    context.creditLabel = value => `${value} credits`; context.number = value => value;
     context.React = await import('react');
     const renderCode = ts.transpileModule(`const control = (${confirmControl});`, { compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ESNext } }).outputText;
     const renderConfirm = () => new Function('context', `with (context) { ${renderCode}; return control; }`)(context);
@@ -210,7 +210,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     assert.equal(new Function('context', `with (context) { return (${generateDisabled}); }`)(context), true, 'ordinary submit is blocked pending confirmation');
     assert.equal(button.type, 'button');
     assert.equal(button.props.disabled, false);
-    assert.equal(button.props.children, 'app.create.confirmPrice: 9 credits');
+    assert.equal(button.props.children, 'app.create.confirmPrice: 9');
     context.balance = 8;
     assert.equal(renderConfirm().props.disabled, true, 'confirmation cannot exceed the available balance');
     context.balance = 100;
@@ -235,17 +235,17 @@ async function retryHandlerHarness(count, replies) {
     }
     visit(ast);
     let sequence = 0;
-    const requests = [], jobs = [];
+    const requests = [], jobs = [], history = [];
     const context = {
         ...helpers, draftRecovery: {}, attachConverting: false, sourcesConverting: false, inFlight: { current: false },
         sending: false, generating: false, model: { id: 'image', name: 'Image', kind: 'image' }, modelId: 'image',
-        balance: 100, catalogStatus: 'live', sourceBlocked: false, animationMismatch: false, needsReattach: false, overLimit: false,
+        balance: 100, catalogStatus: 'live', sourceBlocked: false, unsupportedSource: false, strictOwnerProofSources: false, animationMismatch: false, needsReattach: false, overLimit: false,
         missingSource: false, missingConsent: false, missingPrompt: false, promptTooLong: false, missingVoice: false,
         invalidAudioDuration: false, setError: value => { context.error = value; }, setSending: () => {},
         getJourney: () => ({}), duration: '5s', isShort: false, aspectOptions: [], aspect: '1:1',
-        activeBatch: null, continuation: { current: null }, formIdentity: {}, unitCost: 2, n: count,
+        activeBatch: null, continuation: { current: null }, formIdentity: {}, activeTier: null, unitCost: 2, n: count,
         makeIdempotencyKey: () => `retry-key-${++sequence}`,
-        prompt: 'lake', finalPrompt: () => 'lake', settingsInputs: () => ({ seed: 7 }), seed: '7', negative: '', voice: '', audioDuration: null,
+        prompt: 'lake', finalPrompt: () => 'lake', settingsInputs: () => ({ seed: 7 }), seed: '7', negative: '', loop: false, voice: '', audioDuration: null,
         sources: {}, uploadSource: () => {}, mediaGenerationSources: async () => ({ references: [], source_keys: [], source_assets: [] }),
         presetParam: null, templateData: null, templateStartIdFor: () => null,
         gatewayFetch: async (path, init) => {
@@ -255,12 +255,12 @@ async function retryHandlerHarness(count, replies) {
             if (reply?.code) throw reply;
             return reply ?? { job_id: `job-${body.idempotency_key}` };
         },
-        startJobs: job => jobs.push(job), addJob: job => jobs.push(job), trackJourneyJob: () => {}, pushJobHistory: () => {},
-        setBalance: () => {}, notifyBalanceChanged: () => {}, errorFor: error => error,
+        startJobs: job => jobs.push(job), addJob: job => jobs.push(job), trackJourneyJob: () => {}, pushJobHistory: entry => history.push(entry), jobHistoryLabels: () => ({}), activeTemplate: null, keptTemplate: null, sourceFit: { blocked: false },
+        setBalance: () => {}, notifyBalanceChanged: () => {}, reloadCatalog: () => {}, errorFor: error => error,
         freeLeftFor: () => 0, setBatchView: value => { context.activeBatch = value; },
     };
     const onSubmit = new Function('context', `with (context) { return (${handler}); }`)(context);
-    return { context, requests, jobs, async submit() {
+    return { context, requests, jobs, history, async submit() {
         const run = context.continuation.current;
         context.quote = run?.quote ?? helpers.allocationSnapshot(run ?? { accepted: Array(count).fill(null), unknown: new Set() }, run?.unit ?? 2, 0);
         context.cost = context.quote.total; context.payable = context.quote.payable;
@@ -314,4 +314,21 @@ test('actual web partial retry rotates only the definitively refused item and ke
     ]);
     assert.equal(h.jobs.length, 3);
     assert.equal(h.context.continuation.current, null);
+});
+
+test('Create forwards replay and own-retry evidence for each batch slot', async () => {
+    const h = await retryHandlerHarness(2, [{ job_id: 'one', idempotent: false }, { code: 'network_error' }, { job_id: 'two', idempotent: true }]);
+    await h.submit(); await h.submit();
+    assert.deepEqual(h.history.map(({ job_id, idempotent, recovering }) => ({ job_id, idempotent, recovering })), [
+        { job_id: 'one', idempotent: false, recovering: false }, { job_id: 'two', idempotent: true, recovering: true },
+    ]);
+    const replay = await retryHandlerHarness(1, [{ job_id: 'old', idempotent: true }]);
+    await replay.submit(); assert.equal(replay.history[0].recovering, false);
+});
+
+test('a refused price re-reads the catalog and the confirm button names the figure once (no doubled "credits")', () => {
+    assert.match(page, /reload: reloadCatalog \} = useCatalog\(\)/);
+    assert.match(page, /if \(code === 'price_changed' \|\| code === 'credit_confirmation_mismatch'\) reloadCatalog\(\);/);
+    assert.match(page, /\(code === 'price_changed' \|\| code === 'credit_confirmation_mismatch'\) && Number.isInteger\(err.expectedCredits\)/);
+    assert.doesNotMatch(page, /app\.create\.confirmPrice', \{ credits: creditLabel/);
 });

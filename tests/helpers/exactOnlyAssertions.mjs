@@ -5,8 +5,6 @@ import { createHash } from 'node:crypto';
 import { SOURCE_TEMPLATES } from '../../app/veyrnox/_lib/sourceTemplates.js';
 import { SOURCE_PROMPT_RECORDS, exactSourcePromptRecord } from '../../app/veyrnox/_lib/sourcePromptRecords.js';
 import { ALL_TEMPLATES, PRESETS, WALL_PRESETS, WALL_CLIP_KEYS, REMOVED_PROMPT_GAP_TEMPLATE_IDS, templateById, hasTemplateVideo } from '../../app/veyrnox/_lib/templates.js';
-import { EFFECT_CONCEPT_TEMPLATES } from '../../app/veyrnox/_lib/effectConceptTemplates.js';
-import { REFERENCE_TEMPLATES } from '../../app/veyrnox/_lib/referenceTemplates.js';
 import { AUDIT_SHOWCASE_CLIPS, SHOWCASE_CLIPS, WALL_SHOWCASE_KEYS } from '../../app/veyrnox/_lib/showcase.js';
 import { templateDetail, templateCards, searchTemplateIds } from '../../lib/clientTemplates.js';
 import { toPublicPresets } from '../../lib/publicPresets.js';
@@ -37,7 +35,8 @@ test('every public community projection serves one exact prompt and no removed a
   assert.equal(removed.size, 793);
   for (const record of Object.values(SOURCE_PROMPT_RECORDS)) if (record.prompt) assert.equal(removed.has(sha(record.prompt)), false);
   const communityIds = new Set(SOURCE_TEMPLATES.map(t => publicTemplateId(t.id)));
-  const rows = toPublicPresets([]);
+  // Serialize every preview-backed template, not only the capped gallery (2026-11-14) the route lists.
+  const rows = toPublicPresets([], PRESETS);
   for (const t of ALL_TEMPLATES.filter(t => communityIds.has(t.id))) {
     for (const p of [t, templateDetail(t.id), rows.find(p => p.id === t.id)]) {
       assert.ok(p, t.id);
@@ -70,7 +69,7 @@ test('all 70 hidden ids and rejected captures are absent from lists, detail, sea
   const api = f.load('app/api/templates/[id]/route.js');
   const sitemap = await f.load('app/sitemap.js').default();
   const collections = [PRESETS, ALL_TEMPLATES, WALL_PRESETS, rows, mobile, templateCards(), runnableTemplates(templateCards(), MODELS).map(r => r.preset)];
-  const rejectedIds = ['higgsfield-300-exact', 'syntx-64-exact', 'higgsfield-category-fill-30'].flatMap(name => json('../../docs/product/source-audit/' + name + '-2026-11-05.json').rejected.map(r => r.id));
+  const rejectedIds = ['higgsfield-300-exact', 'syntx-64-exact', 'higgsfield-category-fill-30'].flatMap(name => json('../../docs/product/source-audit/' + name + '-2026-11-05.json').rejected.map(r => r.id)).concat(['higgsfield-replacements-12', 'syntx-replacements-4'].flatMap(name => json('../../docs/product/source-audit/' + name + '-2026-11-07.json').rejected.map(r => r.id)));
   for (const id of [...REMOVED_PROMPT_GAP_TEMPLATE_IDS, ...rejectedIds]) {
     for (const list of collections) assert.equal(list.some(t => t.id === publicTemplateId(id)), false, id);
     assert.equal(templateDetail(id), null, id);
@@ -79,25 +78,6 @@ test('all 70 hidden ids and rejected captures are absent from lists, detail, sea
     assert.equal(isUnknownStaticPage(`/presets/${id}`), true, id);
     await assert.rejects(page.default({ params: Promise.resolve({ id }) }), /404/);
     assert.equal((await api.GET(null, { params: Promise.resolve({ id }) })).status, 404, id);
-  }
-});
-
-test('independent catalogs retain all 1036 plus 6 direct recipes, detail responses and existing list/preview membership', async () => {
-  assert.equal(EFFECT_CONCEPT_TEMPLATES.length, 1036);
-  assert.equal(REFERENCE_TEMPLATES.length, 6);
-  for (const catalog of [EFFECT_CONCEPT_TEMPLATES, REFERENCE_TEMPLATES]) {
-    for (const row of catalog) {
-      assert.deepEqual(templateById(row.id), row, row.id);
-      assert.equal(templateDetail(row.id).prompt, row.prompt, row.id);
-      assert.equal(PRESETS.some(t => t.id === row.id), false, 'these catalogs had no video-backed list rows');
-      assert.equal(hasTemplateVideo(row), false, row.id);
-    }
-    const sample = catalog[0];
-    const f = fixture('en', `/presets/${sample.id}`, { moduleMocks: { '../../_lib/templates': { ALL_TEMPLATES, templateById }, '../../../../lib/clientTemplates.js': { templateDetail } } });
-    assert.ok(f.render(await f.load('app/veyrnox/presets/[id]/page.js').default({ params: Promise.resolve({ id: sample.id }) })));
-    const response = await f.load('app/api/templates/[id]/route.js').GET(null, { params: Promise.resolve({ id: sample.id }) });
-    assert.equal(response.status, 200);
-    assert.equal((await response.json()).template.prompt, sample.prompt);
   }
 });
 
@@ -135,6 +115,7 @@ test('63 accepted records lock raw text, shipped hashes, silent five-second medi
   assert.deepEqual(unexpectedDuplicateGroups('normalizedPrompt', records.map(([id,r]) => [id, r.prompt.trim().replace(/\s+/g, ' ').toLowerCase()])), []);
   for (const field of ['id', 'name']) assert.deepEqual(duplicateGroups(SOURCE_TEMPLATES.map(t => [t.id, t[field].toLowerCase()])), [], field);
   for (const r of audit.records) {
+    if (!templateById(r.id)) continue; // withdrawn as broken (brokenTemplateIds.js)
     assert.equal(r.sourceVideoSignature, visual.placements[r.id].signature, r.id);
     assert.equal(r.signatureFrameCount, 5, r.id);
     assert.equal(templateById(r.id).sourceModel, r.sourceModel, r.id);
@@ -143,7 +124,7 @@ test('63 accepted records lock raw text, shipped hashes, silent five-second medi
     const key = incompatible ? 'community.copyOnly' : null;
     const template = templateById(r.id);
     assert.equal(template.model, 'Seedance 2.0 Fast', r.id);
-    assert.equal(template.credits, 19, r.id);
+    assert.equal(template.credits, 101, r.id);
     assert.equal(template.durationSeconds, 5, r.id);
     assert.equal(template.needsKey, key, r.id);
     assert.deepEqual(template.steps, incompatible
@@ -171,14 +152,13 @@ test('63 accepted records lock raw text, shipped hashes, silent five-second medi
 });
 
 // Literal scene typography is preserved by the documented whitespace-only stripping rule.
-const PLATFORM_SCENE_TEXT_ALLOWLIST = ['frozen-time'];
+const PLATFORM_SCENE_TEXT_ALLOWLIST = [];
 test('public prompt fields contain no platform names except pinned original scene typography', () => {
   const leaks = ALL_TEMPLATES.filter(t => /higgsfield|syntx/i.test(t.prompt || '') || /higgsfield|syntx/i.test(t.sourcePrompt || '')).map(t => t.id);
   assert.deepEqual(leaks, PLATFORM_SCENE_TEXT_ALLOWLIST);
-  assert.match(templateById('frozen-time').prompt, /"SYNTX\.AI"/);
 });
 test('every declared wall clip resolves to the pinned published video template', () => {
-  assert.deepEqual(WALL_PRESETS.map(t => t.id), ['a-moment-between-strangers', 'the-last-stagecoach', 'trick-or-skin', 'the-wrong-one', 'event-character-swap', 'community-parking-lot-recast', 'community-black-trench', 'community-urban-fashion-stroll', 'community-courtyard-style-shift', 'community-rugside-wardrobe-swaps', 'community-fur-coat-walk', 'community-urban-suit-swap', 'community-dancing-feline-duo', 'community-athlete-dance-swap']);
+  assert.deepEqual(WALL_PRESETS.map(t => t.id), ['a-moment-between-strangers', 'trick-or-skin', 'the-wrong-one', 'event-character-swap', 'community-parking-lot-recast', 'community-black-trench', 'community-urban-fashion-stroll', 'community-courtyard-style-shift', 'community-rugside-wardrobe-swaps', 'community-fur-coat-walk', 'community-urban-suit-swap', 'community-dancing-feline-duo', 'community-athlete-dance-swap']);
   assert.equal(WALL_CLIP_KEYS.length, WALL_PRESETS.length);
   assert.deepEqual(WALL_SHOWCASE_KEYS, Object.fromEntries(WALL_PRESETS.map(t => [t.id, t.clipKey])));
   for (const key of WALL_CLIP_KEYS) {
@@ -198,11 +178,11 @@ test('dark couture rejection keeps identifiers and hashes but no prompt, templat
 
 test('hidden templates do not publish their differently named clips, except the explicit independent landing placement', () => {
   const hidden = SOURCE_TEMPLATES.filter(t => !templateById(t.id) && t.clipKey !== t.id);
-  assert.equal(hidden.length, 12);
+  assert.equal(hidden.length, 13);
   const independent = hidden.filter(t => t.id === 'keyboard-duo-swap');
   assert.deepEqual(independent.map(t => t.clipKey), ['ace-step']);
   assert.ok(SHOWCASE_CLIPS['ace-step']?.video); // Explicit independent landing placement in the frozen plan.
   const excluded = hidden.filter(t => t.id !== 'keyboard-duo-swap');
-  assert.equal(excluded.length, 11);
+  assert.equal(excluded.length, 12);
   for (const t of excluded) assert.equal(SHOWCASE_CLIPS[t.clipKey], undefined, t.id + ': ' + t.clipKey);
 });

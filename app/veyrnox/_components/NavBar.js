@@ -12,8 +12,8 @@ import { getStoredSession, onSessionChange } from '../../lib/authClient';
 import { accountLabel } from '../_lib/account';
 import { useProjectsEnabled } from './ProjectsFlag';
 import { usePublishEnabled } from './PublishFlag';
-import { useVideoEnhancePreview } from '../_lib/useVideoEnhancePreview';
 import { useEditorEnabled } from './EditorFlag';
+import { useSharedNav } from './FirstRunFlag';
 import { NAV_CATEGORIES, PRIMARY_NAV_CATEGORIES } from '../_lib/tokens';
 import { AnnouncementBar } from './AnnouncementBar';
 import { ModelsMenu } from './ModelsMenu';
@@ -22,7 +22,7 @@ import { LanguageMenu } from './LanguageMenu';
 import { useI18n } from '../../../components/I18nProvider';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { pluralKey } from '../../../lib/i18n/translate.mjs';
-import { activeStudioDestination } from '../_lib/studioNavigation';
+import { activeStudioDestination, sharedActiveKey, sharedMenuItems, sharedSidebarSections, studioActiveCandidates, studioMenuItems, studioSidebarSections } from '../_lib/studioNavigation';
 
 // Studio pages keep the making tools in the tab strip. This complementary
 // list makes the rest of the public site reachable from that same header,
@@ -47,7 +47,7 @@ export function MarketingNav({ hideAnnouncementOnMobile = false }) {
         <Logo className="sm:hidden" />
         <Logo wordmark className="hidden sm:inline-flex" />
       </Link>
-      {/* Keep the five primary destinations visible at ordinary desktop
+      {/* Keep the six primary destinations visible at ordinary desktop
           widths. The adjacent menu carries the complete list without ever
           forcing the logo or account controls out of the bar. */}
       <nav aria-label={t('ui.primary')} className="hidden xl:flex flex-1 min-w-0 items-center gap-0.5 text-[12px] font-semibold">
@@ -67,7 +67,7 @@ export function MarketingNav({ hideAnnouncementOnMobile = false }) {
               aria-current={active ? 'page' : undefined}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-2 transition-colors ${
                 active
-                  ? 'bg-vx-accent text-vx-accent-ink'
+                  ? 'vx-side-row text-vx-fg'
                   : featured
                     ? 'border border-vx-accent/50 bg-vx-accent/10 text-vx-accent hover:bg-vx-accent/20'
                     : 'vx-side-row text-vx-fg-body'
@@ -88,6 +88,7 @@ export function MarketingNav({ hideAnnouncementOnMobile = false }) {
           items={NAV_CATEGORIES}
           grouped
           buttonLabel={t('ui.moreNav')}
+          navLabel={t('ui.moreNav')}
         />
       </div>
       </div>
@@ -129,12 +130,20 @@ const SIDE_ICONS = {
       <path d="M8 4v16M16 4v16M4 9h4m8 0h4M4 15h4m8 0h4" />
     </>
   ),
+  music: (
+    <>
+      <path d="M9 18V6l10-2v12" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="16" cy="16" r="3" />
+    </>
+  ),
   character: (
     <>
       <circle cx="12" cy="8" r="4" />
       <path d="M4 20a8 8 0 0 1 16 0" />
     </>
   ),
+  tools: <path d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h8M16 17h4M16 7m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M9 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0" />,
   wand: <path d="m5 19 9-9m0 0 2-5 1 4 4 1-5 2m-2-2 2 2M5 5v3M3.5 6.5h3" />,
   scissors: (
     <>
@@ -201,14 +210,14 @@ function writeStore(key, value) {
 }
 
 function SectionHeading({ id, label, open, onToggle, rail }) {
-  if (rail) return <div role="separator" className="mx-3 my-2 border-t border-vx-border" />;
+  if (rail) return <div role="separator" aria-label={label} className="mx-3 my-2 border-t border-vx-border" />;
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-expanded={open}
       aria-controls={`vx-side-${id}`}
-      className="flex min-h-10 w-full items-center gap-2 px-2.5 pt-3 text-start text-[11px] font-semibold text-vx-fg-muted transition-colors duration-150 hover:text-vx-fg"
+      className="flex min-h-11 w-full items-center gap-2 px-2.5 pt-3 text-start text-[11px] font-semibold text-vx-fg-muted transition-colors duration-150 hover:text-vx-fg"
     >
       <Icon name={open ? 'chevronDown' : 'chevronRight'} size={10} className="rtl:-scale-x-100" />
       {label}
@@ -255,7 +264,6 @@ function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref,
   return (
     <aside
       data-print="hide"
-      aria-label={label}
       className="vx-sidebar fixed inset-y-0 start-0 z-30 hidden w-64 flex-col border-e border-vx-border bg-vx-base lg:flex"
     >
       <div className={`flex h-16 shrink-0 items-center ${rail ? 'justify-center' : 'justify-between px-4'}`}>
@@ -275,7 +283,7 @@ function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref,
         </button>
       </div>
 
-      <nav aria-label={label} className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-6">
+      <nav aria-label={label} className="flex-1 overflow-y-auto overflow-x-hidden px-2 pb-20">
         {accountLabel && (
           <Link
             href={accountHref}
@@ -294,17 +302,17 @@ function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref,
           href="/app"
           title={homeLabel}
           aria-current={activeKey === 'explore' ? 'page' : undefined}
-          className={`vx-side-row flex min-h-10 items-center gap-2.5 rounded-xl text-[13px] font-medium text-vx-fg-body ${rail ? 'justify-center px-0' : 'px-2.5'}`}
+          className={`vx-side-row flex min-h-11 items-center gap-2.5 rounded-xl text-[13px] font-medium text-vx-fg-body ${rail ? 'justify-center px-0' : 'px-2.5'}`}
         >
           <Icon name="home" size={16} />
           {!rail && homeLabel}
         </Link>
 
         {sections.map((section) => {
-          const open = !closed[section.id];
+          const open = section.fixed || !closed[section.id];
           return (
             <div key={section.id}>
-              <SectionHeading id={section.id} label={section.label} open={open} rail={rail} onToggle={() => toggleSection(section.id)} />
+              {!section.fixed && <SectionHeading id={section.id} label={section.label} open={open} rail={rail} onToggle={() => toggleSection(section.id)} />}
               {(open || rail) && (
                 <ul
                   id={`vx-side-${section.id}`}
@@ -318,7 +326,7 @@ function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref,
                           href={item.href}
                           title={item.hint ? `${item.label} — ${item.hint}` : item.label}
                           aria-current={current ? 'page' : undefined}
-                          className={`flex min-h-10 items-center rounded-xl text-[13px] font-medium ${
+                          className={`flex min-h-11 items-center rounded-xl text-[13px] font-medium ${
                             rail ? 'justify-center px-0' : 'gap-2.5 px-2.5'
                           } ${
                             item.featured && !rail
@@ -357,70 +365,19 @@ export function AppNav({ balance, active, readAccount = true }) {
   const pathname = usePathname();
   const projectsEnabled = useProjectsEnabled();
   const publishEnabled = usePublishEnabled();
-  const enhanceEnabled = useVideoEnhancePreview();
   const editorEnabled = useEditorEnabled();
-  const items = [
-    { key: 'explore', href: '/app',         label: t("label.Explore") },
-    { key: 'oddlings', href: '/app/oddlings', label: t("label.Oddlings") },
-    { key: 'create',  href: '/app/create',  label: t("label.Create") },
-    { key: 'features', href: '/app/features', label: t('label.Tools') },
-    // Video agent (ADR-0074): bought from a plan on its own page, so it has its own tab and is not in the Create picker.
-    { key: 'agent', href: '/app/video-agent', label: t("app.nav.videoAgent") },
-    { key: 'chat', href: '/app/chat', label: t("label.LLM Chat") },
-    { key: 'film', href: '/app/film-studio', label: t("label.Film Studio") },
-    { key: 'library', href: '/app/library', label: t("label.Library") },
-    ...(editorEnabled ? [{ key: 'editor', href: '/app/editor', label: t("label.Video editor") }] : []),
-    ...(projectsEnabled ? [{ key: 'projects', href: '/app/projects', label: t("label.Projects") }] : []),
-    ...(publishEnabled ? [{ key: 'publish', href: '/app/publish', label: t("app.nav.publish") }] : []),
-    ...(enhanceEnabled ? [{ key: 'enhance', href: '/app/enhance', label: t("label.Enhance") }] : []),
-  ];
-  const utilityItems = [
-    { key: 'credits', href: '/app/credits', label: t('label.Credits') },
-  ];
-  const activeCandidates = [
-    ...items,
-    ...utilityItems,
-    // Skills are chat presets (ADR-0073): reached from Chat and Create, shown in the sidebar, not a top-level destination.
-    { key: 'skills', href: '/app/skills' },
-    { key: 'cinema', href: '/social-cinema' },
-  ];
-  const activeKey = active ?? activeStudioDestination(pathname, activeCandidates);
+  const { enabled: sharedNav } = useSharedNav();
+  const flags = { projects: projectsEnabled, publish: publishEnabled, editor: editorEnabled };
+  const activeCandidates = studioActiveCandidates(flags);
+  const activeKey = sharedNav ? sharedActiveKey(active, pathname, activeCandidates) : active ?? activeStudioDestination(pathname, activeCandidates);
   // The public taxonomy intentionally mentions some destinations in more
   // than one group. The compact app menu is one flat list, so keep the first
   // useful occurrence of each route instead of rendering duplicate links.
-  const menuItems = [...new Map([
-    ...items,
-    ...utilityItems,
+  const menuItems = sharedNav ? sharedMenuItems(t, flags, APP_BROWSE_CATEGORIES) : [...new Map([
+    ...studioMenuItems(t, flags),
     ...APP_BROWSE_CATEGORIES,
   ].map((item) => [item.href, item])).values()];
-  const sidebarSections = [
-    { id: 'agents', label: t('app.nav.side.agents'), items: [
-      { key: 'skills', href: '/app/skills', label: t('label.Studio skills'), icon: 'wand' },
-      { key: 'chat', href: '/app/chat', label: t('label.LLM Chat'), icon: 'chat' },
-      { key: 'agent', href: '/app/video-agent', label: t('app.nav.videoAgent'), hint: t('app.nav.videoAgentHint'), icon: 'agent' },
-    ] },
-    { id: 'tools', label: t('app.nav.side.tools'), items: [
-      { key: 'create', href: '/app/create', label: t('label.Create'), icon: 'image' },
-      { key: 'features', href: '/app/features', label: t('label.Tools'), icon: 'wand' },
-      { key: 'film', href: '/app/film-studio', label: t('label.Film Studio'), hint: t('app.nav.filmStudioHint'), icon: 'film' },
-      { key: 'oddlings', href: '/app/oddlings', label: t('label.Oddlings'), icon: 'character' },
-      ...(enhanceEnabled ? [{ key: 'enhance', href: '/app/enhance', label: t('label.Enhance'), icon: 'wand' }] : []),
-      ...(editorEnabled ? [{ key: 'editor', href: '/app/editor', label: t('label.Video editor'), icon: 'scissors' }] : []),
-      { href: '/mcp', label: t('label.MCP'), icon: 'plug' },
-    ] },
-    { id: 'assets', label: t('app.nav.side.assets'), items: [
-      { key: 'library', href: '/app/library', label: t('label.Library'), icon: 'library' },
-      ...(projectsEnabled ? [{ key: 'projects', href: '/app/projects', label: t('label.Projects'), icon: 'folder' }] : []),
-      ...(publishEnabled ? [{ key: 'publish', href: '/app/publish', label: t('app.nav.publish'), icon: 'send' }] : []),
-      { key: 'credits', href: '/app/credits', label: t('label.Credits'), icon: 'coins' },
-    ] },
-    { id: 'inspire', label: t('app.nav.side.inspire'), items: [
-      { key: 'cinema', href: '/social-cinema', label: t.label('Social Cinema'), icon: 'film' },
-      { href: '/presets', label: t('label.Templates'), icon: 'template' },
-      { href: '/models', label: t('label.Models'), icon: 'cube' },
-      { href: '/guides', label: t('label.Guides'), icon: 'book' },
-    ] },
-  ];
+  const sidebarSections = sharedNav ? sharedSidebarSections(t, flags) : studioSidebarSections(t, flags);
   // Stored identity is display metadata, not authorization. It needs no
   // network to draw the nav while the HttpOnly session restores. Google puts
   // one in user_metadata, and public.users has no such column. The endpoint
@@ -469,6 +426,11 @@ export function AppNav({ balance, active, readAccount = true }) {
   const assets = summary?.assets ?? null;
   const shown = balance != null ? balance : summary?.credits ?? null;
   const fmt = shown != null ? new Intl.NumberFormat(localeTag(locale, 'en-US')).format(shown) : '—';
+  // The figure rolls only when it replaces one already shown here, never on mount:
+  // the nav remounts on every route change and the balance has not changed then.
+  const [figure, setFigure] = useState({ last: null, current: fmt });
+  if (figure.current !== fmt) setFigure({ last: figure.current, current: fmt });
+  const ticks = figure.last !== null && figure.last !== '—';
   const assetFmt = assets != null ? new Intl.NumberFormat(localeTag(locale, 'en-US')).format(assets) : '—';
   const assetWord = t(pluralKey(t, locale, 'app.nav.asset', assets ?? 0));
   return (
@@ -499,9 +461,10 @@ export function AppNav({ balance, active, readAccount = true }) {
       <MobileMenu
         items={menuItems}
         languageMenu
+        grouped={sharedNav}
         activeHref={activeCandidates.find((item) => item.key === activeKey)?.href}
         buttonLabel={t("app.nav.menu")}
-        navLabel={t("app.nav.studio")}
+        navLabel={t(sharedNav ? 'app.nav.menu' : 'app.nav.studio')}
         className="lg:hidden"
       />
       <span aria-hidden="true" className="flex-1" />
@@ -518,7 +481,7 @@ export function AppNav({ balance, active, readAccount = true }) {
                 <button
                   type="button"
                   onClick={loadSummary}
-                  className="inline-flex min-h-10 items-center justify-center px-2 text-[11px] font-bold text-vx-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-danger"
+                  className="inline-flex min-h-11 items-center justify-center px-2 text-[11px] font-bold text-vx-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-danger"
                 >
                   {t('recovery.retry')}
                 </button>
@@ -537,10 +500,10 @@ export function AppNav({ balance, active, readAccount = true }) {
                 href="/app/credits"
                 data-testid="app-credit-balance"
                 aria-label={t('app.nav.balance', { count: fmt })}
-                className="flex min-h-6 items-center gap-1.5 py-1 leading-none transition-opacity hover:opacity-80"
+                className="flex min-h-6 items-center gap-1.5 py-1 leading-none transition-opacity hover:opacity-80 max-[429px]:pointer-coarse:min-h-11"
               >
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-vx-money" />
-                <span className="font-vx-mono text-[11px] font-bold text-vx-money vx-num">{fmt} cr</span>
+                <span className="font-vx-mono text-[11px] font-bold text-vx-money vx-num"><span key={fmt} className={ticks ? 'vx-tick' : undefined}>{fmt}</span> cr</span>
               </Link>
               <Link
                 href="/app/library"

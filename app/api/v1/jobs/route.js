@@ -15,12 +15,16 @@
  *              created_at, label, has_asset, asset_expires_at }], next: {before, before_id}|null }
  */
 
+import { publicShapeFields } from '../../../../lib/jobVideoShapes.js';
 import { NextResponse } from 'next/server';
+import { lookupJobByKey } from '../../../../lib/jobLookup.js';
 import { jobReadLimitResponse } from '../../../../lib/jobReadLimit.js';
 import { rpc, envConfig } from '../../../../packages/db/supabase-client.js';
 import { jobCursorTimestamp } from '../../../../lib/jobListCursor.js';
+import { clientModelId } from '../../../../lib/privateModelIds.js';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuidLoose } from '../../../../lib/validate.js';
+import { publicMusicVideoGroup } from '../../../../lib/musicVideoGroup.js';
 const PUBLIC_ERROR_RE = /^[a-z0-9_]{1,64}$/;
 const DEFAULT_LIMIT = 24;
 const MAX_LIMIT = 50;
@@ -53,9 +57,10 @@ function publicErrorCode(code) {
 
 export async function GET(req) {
     const authId = req.headers.get('x-veyrnox-auth-id');
-    if (!authId) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
+    if (!authId) return NextResponse.json({ error: 'not_authenticated' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
 
     const url = new URL(req.url);
+    if (url.searchParams.has('idempotency_key')) return lookupJobByKey(authId, url.searchParams.get('idempotency_key'), envConfig());
     const rawLimit = url.searchParams.get('limit');
     const limit = rawLimit === null ? DEFAULT_LIMIT : Number(rawLimit);
     if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
@@ -71,7 +76,7 @@ export async function GET(req) {
     try { if (before !== null) before = jobCursorTimestamp(before); } catch {
         return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
     }
-    if (before !== null && !UUID_RE.test(beforeId)) {
+    if (before !== null && !isUuidLoose(beforeId)) {
         return NextResponse.json({ error: 'invalid_cursor' }, { status: 400 });
     }
 
@@ -100,12 +105,14 @@ export async function GET(req) {
 
     const jobs = row.jobs.map((j) => ({
         job_id: j.job_id,
+        ...publicShapeFields(j),
         ...(j.output_type === 'editor-render' ? { output_type: j.output_type, render_id: j.render_id ?? null } : {}),
+        ...publicMusicVideoGroup(j.music_video),
         state: mapState(j.state),
         // FAILED is not REFUNDED; the Library shows the difference.
         refunded: j.state === 'REFUNDED',
         credits: j.credits,
-        model_id: j.model_id,
+        model_id: clientModelId(j.model_id),
         error_code: publicErrorCode(j.error_code),
         created_at: j.created_at,
         label: j.label || undefined,

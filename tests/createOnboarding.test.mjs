@@ -6,7 +6,10 @@ import { fromApi } from '../app/veyrnox/_lib/useCatalog.js';
 import { readFileSync } from 'node:fs';
 import {
   affordableStarterModel,
+  affordableVideoModel,
   CREATE_GOALS,
+  defaultLengthCredits,
+  freeCreditLine,
   modelsForGoal,
   starterModel,
 } from '../app/veyrnox/_lib/starterModels.js';
@@ -22,12 +25,16 @@ const models = [
   { id: 'image-no-prompt', name: 'Image no prompt', kind: 'image', credits: 0, media: {}, takesPrompt: false },
   { id: 'audio-gated', name: 'Audio gated', kind: 'audio', credits: 0, media: {}, takesPrompt: true, gated: true },
   { id: 'audio-open', name: 'Audio open', kind: 'audio', credits: 2, media: {}, takesPrompt: true },
+  { id: 'topaz-upscale', name: 'Upscale', kind: 'image', credits: 4, media: { image: { required: true } }, takesPrompt: false },
+  { id: 'kling-3.0-i2v', name: 'Photo to video', kind: 'video', credits: 4, media: { image: { required: true } }, takesPrompt: true },
+  { id: 'latentsync', name: 'Lip sync', kind: 'video', credits: 4, media: { video: { required: true }, audio: { required: true } }, takesPrompt: false },
 ];
 
-test('Create goals cover image, video, audio and the complete catalog', () => {
-  assert.deepEqual(CREATE_GOALS.map(({ id }) => id), ['image', 'video', 'audio', 'all']);
-  assert.deepEqual(modelsForGoal(models, 'video').map(({ id }) => id), ['video-cheap']);
-  assert.equal(modelsForGoal(models, 'all'), models, 'all keeps the original catalog order and identity');
+test('Create goals expose image and video while the internal audio filter remains available to dedicated tools', () => {
+  assert.deepEqual(CREATE_GOALS.map(({ id }) => id), ['image', 'video']);
+  assert.deepEqual(modelsForGoal(models, 'video').map(({ id }) => id), ['video-cheap', 'kling-3.0-i2v']);
+  assert.deepEqual(modelsForGoal(models, 'all').map(({ id }) => id), ['video-cheap', 'image-expensive', 'image-cheap', 'image-upload', 'image-no-prompt', 'kling-3.0-i2v']);
+  assert.deepEqual(modelsForGoal(models, 'audio').map(({ id }) => id), ['audio-gated', 'audio-open']);
 });
 
 test('starter selection chooses the cheapest open prompt-only model without mutating the catalog', () => {
@@ -36,6 +43,12 @@ test('starter selection chooses the cheapest open prompt-only model without muta
   assert.equal(starterModel(models, 'audio')?.id, 'audio-open');
   assert.equal(starterModel(models, 'all')?.id, 'image-cheap');
   assert.deepEqual(models.map(({ id }) => id), before);
+});
+
+test('generic Create hides utility and performance models but Make Video keeps photo animation', () => {
+  assert.ok(modelsForGoal(models, 'video').some(({ id }) => id === 'kling-3.0-i2v'));
+  assert.ok(!modelsForGoal(models, 'image').some(({ id }) => id === 'topaz-upscale'));
+  assert.ok(!modelsForGoal(models, 'video').some(({ id }) => id === 'latentsync'));
 });
 
 test('starter selection refuses gated, upload-dependent and non-prompt models', () => {
@@ -49,6 +62,28 @@ test('affordable starter keeps a preferred live model only while it fits the wel
   assert.equal(affordableStarterModel(models.filter((model) => model.kind === 'audio'), 'audio-gated', 10)?.id, 'audio-open');
 });
 
+test('the affordable video chip is the cheapest open prompt video the grant pays for at its default length', () => {
+  const videos = [
+    { id: 'video-cheap', name: 'Video cheap', kind: 'video', credits: 3, media: {}, takesPrompt: true },
+    { id: 'video-ten-only', name: 'Video ten only', kind: 'video', credits: 2, durations: [10], media: {}, takesPrompt: true },
+    { id: 'video-gated', name: 'Video gated', kind: 'video', credits: 1, media: {}, takesPrompt: true, gated: true },
+    { id: 'video-upload', name: 'Video upload', kind: 'video', credits: 1, media: { image: { required: true } }, takesPrompt: true },
+    { id: 'video-dear', name: 'Video dear', kind: 'video', credits: 17, durations: [5, 10], media: {}, takesPrompt: true },
+    { id: 'image-free', name: 'Image free', kind: 'image', credits: 0, media: {}, takesPrompt: true },
+  ];
+  assert.equal(defaultLengthCredits(videos[1]), 4, 'a 10 s-only model is priced at 10 s');
+  assert.equal(affordableVideoModel(videos, 10)?.id, 'video-cheap');
+  assert.equal(affordableVideoModel(videos, 3)?.id, 'video-cheap');
+  assert.equal(affordableVideoModel(videos, 2), null, 'no fallback past the grant');
+  assert.equal(affordableVideoModel(videos.filter((m) => m.id === 'video-dear'), 10), null);
+});
+
+test('the free-credit slip line shows what is left, or how much of the price the grant covers', () => {
+  assert.deepEqual(freeCreditLine(3, 10), { fits: true, left: 7 });
+  assert.deepEqual(freeCreditLine(10, 10), { fits: true, left: 0 });
+  assert.deepEqual(freeCreditLine(17, 10), { fits: false, covered: 10, cost: 17 });
+});
+
 test('the shipped fallback gives a new creator an image within the 10-credit signup balance', () => {
   const starter = starterModel(MODELS, 'image');
   assert.equal(starter?.kind, 'image');
@@ -58,7 +93,8 @@ test('the shipped fallback gives a new creator an image within the 10-credit sig
 test('bare Create starts from the cheapest image model while deep links remain authoritative', () => {
   const page = read('app/veyrnox/app/create/page.js');
   assert.match(page, /useState\(\(\) => starterModel\(catalogModels, 'image'\)\?\.id \|\| ''\)/);
-  assert.match(page, /const requested = params\.get\('model'\) \|\| \(preset && modelIdForName\(preset\.model\)\);/);
+  // A2: a template's route is its effective model (templateModelId), not the legacy catalog label.
+  assert.match(page, /const requested = internalModelId\(params\.get\('model'\)\) \|\| \(preset && templateModelId\(preset\)\);/);
   assert.match(page, /const arrival = preset \? templateArrival\(preset, arrivalModels \|\| \[\], params, storedDraft\) : null;/);
   assert.match(page, /const wanted = arrival \? arrival\.modelId : requested;/);
   assert.match(page, /const models = catalogModels\.filter\(\(m\) => createPromptModelAvailable\(m, autoShortOn\)\);/);
@@ -84,6 +120,12 @@ test('goal picker is free, filters the shortlist and selects its cheapest starte
   assert.match(page, /const next = starterModel\(models, nextGoal\);/);
   assert.match(picker, /Free to use/);
   assert.doesNotMatch(page, /chat\?skill=model-picker/);
+});
+
+test('Create workflow shortcuts navigate on demand without background route prefetches', () => {
+  const workflow = read('app/veyrnox/_components/CreateWorkflow.js');
+  assert.match(workflow, /<Link href=\{href\} prefetch=\{false\}/);
+  assert.match(workflow, /href="\/app\/music\/videos\/new"/);
 });
 
 test('catalog quote state is tri-state and stale prices cannot submit', () => {

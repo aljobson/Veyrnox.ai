@@ -22,7 +22,10 @@ import { NextResponse } from 'next/server';
 import { jobReadLimitResponse } from '../../../../../../lib/jobReadLimit.js';
 import { rpc, select, envConfig } from '../../../../../../packages/db/supabase-client.js';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { publicModelName } from '../../../../../../lib/publicCatalog.js';
+import { publicModelId } from '../../../../../../lib/publicModelIds.js';
+import { clientModelId } from '../../../../../../lib/privateModelIds.js';
+import { isUuidLoose } from '../../../../../../lib/validate.js';
 
 // A job only has meaningful provenance once its output is actually stored.
 // Anything earlier describes an intention, not a thing that exists.
@@ -39,7 +42,7 @@ export async function GET(req, { params }) {
     if (!authId) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
 
     const { id } = await params;
-    if (!id || !UUID_RE.test(id)) {
+    if (!id || !isUuidLoose(id)) {
         return NextResponse.json({ error: 'invalid_job_id' }, { status: 400 });
     }
 
@@ -69,7 +72,7 @@ export async function GET(req, { params }) {
     // The catalog holds the display name and modality. A missing row is not
     // fatal — a model can be retired after the job that used it — so the
     // record degrades to the id rather than failing.
-    let model = { id: row.model_id, name: row.model_id, modality: null };
+    let model = { id: clientModelId(row.model_id), name: clientModelId(row.model_id), modality: null };
     try {
         const rows = await select(
             'model_catalog',
@@ -77,7 +80,7 @@ export async function GET(req, { params }) {
             cfg,
         );
         const found = Array.isArray(rows) && rows[0];
-        if (found) model = { id: found.id, name: found.name, modality: found.modality };
+        if (found) model = { id: clientModelId(found.id), name: found.name, modality: found.modality };
     } catch (err) {
         console.error('[jobs/provenance] catalog read failed:', err);
     }
@@ -101,11 +104,15 @@ export async function GET(req, { params }) {
         console.error('[jobs/provenance] asset read failed:', err);
     }
 
+    // The catalog name and key can carry the wholesale supplier ("Kling 3.0 Pro I2V (kie, no audio)",
+    // "...-kie"). Nothing public may name it, so both leave here in their supplier-neutral form.
+    const publicModel = { ...model, id: publicModelId(model.id), name: publicModelName(model.name) || publicModelId(model.id) };
+
     return NextResponse.json({
         job_id: id,
         platform: 'Veyrnox.ai',
         generated: true,
-        model,
+        model: publicModel,
         credits: row.credits,
         created_at: row.created_at,
         completed_at: row.updated_at,

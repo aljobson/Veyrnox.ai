@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { OPEN_GRAPH_BASE } from '../../seo';
 import { MarketingNav } from '../_components/NavBar';
 import { Main } from '../_components/Main';
+import { FooterForest } from '../_sections/footer';
 import { getT } from '../../../lib/i18n/server';
 import { appMessagesFor } from '../../../lib/i18n/appMessages.mjs';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
@@ -29,7 +30,7 @@ const PUBLISH_PLAN_FEATURES = ['accountsFeature', 'multiFeature', 'fairFeature',
 const PUBLISH_PLANS = [
   { id: 'publish-weekly', billingInterval: 'week', priceUsdCents: 499 },
   { id: 'publish', billingInterval: 'month', priceUsdCents: 1500 },
-  { id: 'publish-annual', billingInterval: 'year', priceUsdCents: 12600, bestValue: true },
+  { id: 'publish-annual', billingInterval: 'year', priceUsdCents: 12599, bestValue: true },
 ];
 const link = 'font-bold underline underline-offset-4 hover:text-vx-accent';
 const button = 'inline-block border-2 border-vx-fg px-6 py-3 font-black hover:text-vx-accent';
@@ -138,6 +139,7 @@ export default async function PublishPage() {
           </section>
         </article>
       </Main>
+      <FooterForest locale={locale} t={publicT} flush />
     </div>
   );
 }

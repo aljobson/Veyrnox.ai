@@ -5,7 +5,7 @@ import { ServerExportSheet } from '../src/components/editor/ServerExportSheet';
 import { ApiError, type ApiClient } from '../src/lib/api';
 import { emptyTimeline } from '../src/lib/nativeEditorModel';
 import { markOffline, markOnline, OFFLINE_PAID_MESSAGE } from '../src/lib/network';
-import { shareOutput } from '../src/lib/output';
+import { saveOutput, shareOutput } from '../src/lib/output';
 import { randomUUID } from 'expo-crypto';
 import { editorDeviceMedia } from '../src/lib/editorDeviceMedia';
 import * as exportUploads from '../src/lib/editorServerExportUploads';
@@ -20,7 +20,7 @@ jest.mock('../src/lib/appCache', () => { const listeners: (() => void)[] = []; r
 jest.mock('../src/lib/editorServerExportStore', () => ({ ...jest.requireActual('../src/lib/editorServerExportStore'), createExportStore: () => ({ read: async () => mockRecord, write: mockWrite, remove: mockRemove }) }));
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { files: jest.fn().mockResolvedValue({}) } }));
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn() }));
-jest.mock('../src/lib/output', () => ({ shareOutput: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('../src/lib/output', () => ({ shareOutput: jest.fn().mockResolvedValue(undefined), saveOutput: jest.fn().mockResolvedValue(true) }));
 jest.mock('expo-crypto', () => ({ randomUUID: jest.fn(() => '22222222-2222-4222-8222-222222222222') }));
 const document = { project_id: B, schema_version: 3 as const, canvas: { aspect_ratio: '16:9', frame_rate: 30 }, timeline: { ...emptyTimeline(), text: [{ id: 't1', text: 'Hello', start: 0, len: 90, x: .5, y: .85, size: 6 }] } };
 let root: Root, request: jest.Mock, push: jest.Mock, close: jest.Mock, open: jest.Mock;
@@ -50,6 +50,7 @@ afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimer
 test.each([new ApiError(501, 'editor_server_render_disabled'), new ApiError(403, 'preview_only')])('gate refusal quietly opens compose: %s', async error => {
     request.mockRejectedValue(error); await render(); expect(push).toHaveBeenCalledWith('/publish/compose'); expect(close).toHaveBeenCalled();
     expect(visible('Server export is unavailable for this account.')).toBe(false);
+    expect(request.mock.calls.some(([path]) => path === '/api/v1/editor/server-render')).toBe(false); // refused before any charge
 });
 test('confirm displays server credits and only then submits a durable immutable attempt', async () => {
     await render(); expect(visible('Export at 1080p for 17 credits?')).toBe(true);
@@ -57,6 +58,14 @@ test('confirm displays server credits and only then submits a durable immutable 
     await press('Confirm export'); const createIndex = request.mock.calls.findIndex(([path]) => path === '/api/v1/editor/server-render');
     expect(mockWrite).toHaveBeenCalled(); expect(mockWrite.mock.invocationCallOrder[0]).toBeLessThan(request.mock.invocationCallOrder[createIndex]);
     const init = request.mock.calls[createIndex][1]; expect(JSON.parse(init.body)).toMatchObject({ quoted_credits: 17, resolution: '1080p', label: 'Project' }); expect(init.headers['Idempotency-Key']).toBe(B);
+});
+test('offers 4K and sends a 2160p quote before any paid create', async () => {
+    await render();
+    await press('2160p');
+    expect(visible('Export at 2160p for 17 credits?')).toBe(true);
+    const quote = request.mock.calls.find(([path, init]) => path.endsWith('/quote') && JSON.parse(init.body).resolution === '2160p');
+    expect(JSON.parse(quote![1].body)).toMatchObject({ resolution: '2160p' });
+    expect(creates()).toHaveLength(0);
 });
 test('402 offers credits', async () => {
     const normal = request.getMockImplementation()!;
@@ -75,6 +84,17 @@ test('succeeded offers Share, Library and Publish with the render job', async ()
     await press('Share export'); expect(shareOutput).toHaveBeenCalledWith('https://files.test/export', A, 'video/mp4');
     await press('Open in Library'); expect(push).toHaveBeenCalledWith('/library/files');
     await press('Publish export'); expect(push).toHaveBeenCalledWith({ pathname: '/publish/compose', params: { jobId: B } }); expect(mockRemove).toHaveBeenCalled();
+});
+test('succeeded offers Save to Photos and says when it saved or when Photos access is off', async () => {
+    const normal = request.getMockImplementation()!;
+    request.mockImplementation((path, init) => path.includes('?job_id=') ? Promise.resolve({ job_id: B, render_id: A, state: 'succeeded' }) : normal(path, init));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(); await press('Confirm export');
+    await press('Save to Photos'); expect(saveOutput).toHaveBeenCalledWith('https://files.test/export', A, 'video/mp4'); expect(visible('Saved to your Photos.')).toBe(true);
+    jest.mocked(saveOutput).mockResolvedValueOnce(false);
+    await press('Save to Photos'); expect(alert).toHaveBeenCalledWith('Photos access is off', expect.stringContaining('Photos'));
+    jest.mocked(saveOutput).mockRejectedValueOnce(new Error('disk full'));
+    await press('Save to Photos'); expect(visible('Saved to your Photos.')).toBe(false);
 });
 test('recovery on editor mount resumes polling without requoting', async () => {
     mockRecord = { owner: A, projectId: B, key: A, body: { document, resolution: '1080p', label: 'Old export', quoted_credits: 17 }, credits: 17, sentAt: 50, jobId: B };

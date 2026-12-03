@@ -55,6 +55,8 @@ export default function FilmShot() {
         );
     }
 
+    const label = t('filmWorkspace.shotLabel', { value1: film.shots.indexOf(shot) + 1 });
+    const displayLabel = label;
     const row = shotRow(film, shot);
     const prompt = latestPrompt(film, shot.id);
     const attempts = film.attempts.filter((a) => a.shot === shot.id);
@@ -66,8 +68,8 @@ export default function FilmShot() {
 
     return (
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-            <Stack.Screen options={{ title: shot.id }} />
-            <Text style={styles.title} accessibilityRole="header">{shot.id}</Text>
+            <Stack.Screen options={{ title: displayLabel }} />
+            <Text style={styles.title} accessibilityRole="header">{displayLabel}</Text>
             <Text style={styles.status}>{row.label}</Text>
 
             <Text style={styles.heading} accessibilityRole="header">{t('film.assets')}</Text>

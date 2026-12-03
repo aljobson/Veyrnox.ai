@@ -1,25 +1,27 @@
 import { rawText } from '../../lib/i18n/translate';
 import { t } from '../../lib/i18n';
-import { Stack } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { touchTarget } from '../../lib/a11y';
 import {
     creditsDelta,
+    entryTitle,
     entryDate,
     fetchHistoryPage,
     fetchUsage,
     freeNote,
-    kindLabel,
     mergePages,
+    resolveJobNames,
     usageLines,
     type HistoryCursor,
     type LedgerEntry,
     type Usage,
 } from '../../lib/creditHistory';
-import { colors } from '../../theme';
+import { colors, ds } from '../../theme';
 import { SlowLoader } from '../../components/SlowLoader';
+import { fetchAllCatalog } from '../../lib/media';
 
 export default function History() {
     const { api } = useAuth();
@@ -32,6 +34,22 @@ export default function History() {
     const busy = useRef(false);
     const [attempt, setAttempt] = useState(0);
     const latest = useRef(0);
+    const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+    const namesRef = useRef(names);
+    namesRef.current = names;
+    const models = useRef<Map<string, string> | null>(null);
+
+    // Model names for the rows shown. A failure leaves the plain wording in place.
+    useEffect(() => {
+        if (!entries?.some((e) => e.jobId && !namesRef.current.has(e.jobId))) return;
+        let live = true;
+        void (async () => {
+            models.current ??= new Map((await fetchAllCatalog().catch(() => [])).map((m) => [m.id, m.name]));
+            const found = await resolveJobNames(api, entries, namesRef.current, models.current);
+            if (live) setNames(found);
+        })().catch(() => undefined);
+        return () => { live = false; };
+    }, [api, entries]);
 
     const load = useCallback(async () => {
         const mine = ++latest.current;
@@ -48,8 +66,17 @@ export default function History() {
         fetchUsage(api).then(setUsage).catch(() => setUsage(null));
     }, [api]);
 
-    useEffect(() => {
-        void load();
+    // Reload each time the screen comes into view, so a charge made elsewhere shows at once.
+    useFocusEffect(
+        useCallback(() => {
+            void load();
+        }, [load]),
+    );
+
+    const [refreshing, setRefreshing] = useState(false);
+    const refresh = useCallback(async () => {
+        setRefreshing(true);
+        try { await load(); } finally { setRefreshing(false); }
     }, [load]);
 
     async function more() {
@@ -86,6 +113,7 @@ export default function History() {
                     data={entries}
                     keyExtractor={(e) => e.id}
                     contentContainerStyle={styles.list}
+                    refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={() => void refresh()} />}
                     onEndReached={() => void more()}
                     onEndReachedThreshold={0.5}
                     ListHeaderComponent={
@@ -101,7 +129,7 @@ export default function History() {
                         ) : undefined
                     }
                     ListEmptyComponent={<Text style={styles.muted}>{t('history.nothinghereyetCreditsyougetspend')}</Text>}
-                    renderItem={({ item }) => <Entry entry={item} />}
+                    renderItem={({ item }) => <Entry entry={item} names={names} />}
                     ListFooterComponent={
                         loadingMore ? (
                             <ActivityIndicator color={colors.accent} />
@@ -117,19 +145,21 @@ export default function History() {
     );
 }
 
-function Entry({ entry }: { entry: LedgerEntry }) {
+function Entry({ entry, names }: { entry: LedgerEntry; names: ReadonlyMap<string, string> }) {
     const note = freeNote(entry);
     const amount = creditsDelta(entry.delta);
-    const label = kindLabel(entry.kind);
+    const label = entryTitle(entry, names);
     const date = entryDate(entry.createdAt);
     return (
         <View style={styles.row} accessible accessibilityLabel={rawText(`${label}, ${amount}, ${date}${note ? `, ${note}` : ''}`)}>
-            <View style={styles.rowText}>
+            {/* A statement line, as on the web: label, dotted leader, amount. The leader is decoration only. */}
+            <View style={styles.line}>
                 <Text style={styles.name}>{label}</Text>
-                <Text style={styles.muted}>{date}</Text>
-                {note ? <Text style={styles.muted}>{note}</Text> : null}
+                <View style={styles.leader} accessibilityElementsHidden importantForAccessibility="no" />
+                <Text style={styles.amount}>{amount}</Text>
             </View>
-            <Text style={[styles.amount, entry.delta < 0 ? styles.out : styles.in]}>{amount}</Text>
+            <Text style={styles.muted}>{date}</Text>
+            {note ? <Text style={styles.muted}>{note}</Text> : null}
         </View>
     );
 }
@@ -141,13 +171,12 @@ const styles = StyleSheet.create({
     summary: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 16, gap: 4, marginBottom: 6 },
     label: { color: colors.muted, fontSize: 13, textTransform: 'uppercase' },
     summaryLine: { color: colors.text, fontSize: 15 },
-    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 16 },
-    rowText: { flex: 1, gap: 2 },
-    name: { color: colors.text, fontSize: 16, fontWeight: '600' },
+    row: { gap: ds.space.xxs, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, padding: 16 },
+    line: { flexDirection: 'row', alignItems: 'flex-end', gap: ds.space.sm },
+    leader: { flex: 1, minWidth: ds.space.lg, marginBottom: ds.space.xs, borderBottomWidth: 1, borderStyle: 'dotted', borderBottomColor: colors.muted },
+    name: { flexShrink: 1, color: colors.text, fontSize: 16, fontWeight: '600' },
     muted: { color: colors.muted, fontSize: 13 },
-    amount: { fontSize: 16, fontWeight: '700' },
-    in: { color: colors.accent },
-    out: { color: colors.text },
+    amount: { color: colors.money, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
     error: { color: colors.danger },
     retry: { ...touchTarget, alignItems: 'center', borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16 },
     retryText: { color: colors.text, fontWeight: '600' },

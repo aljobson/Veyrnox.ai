@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 
 // A monitor that only exits non-zero is not an alert: someone has to be
 // watching the Actions tab. The ledger and migration monitors each file one
-// labelled issue per episode; the signup gate — which guards a 50-credit
-// faucet — did not (audit 2026-09-23).
+// labelled issue per episode; the signup gate — which guards the permanent
+// zero-grant signup wall — did not (audit 2026-09-23).
 const wf = (name) => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
 
 test('every production monitor can open an issue when it goes red', () => {
@@ -44,6 +44,6 @@ test('the signup gate treats "could not check" as not-a-pass, and says which it 
     // The alert fires for anything that is not closed.
     assert.match(s, /needs\.check\.outputs\.state != 'closed'/);
     // And the copy differs, because the remedies differ.
-    assert.match(s, /faucet is OPEN/);
+    assert.match(s, /Zero-grant signup wall is OPEN/);
     assert.match(s, /could not be checked/);
 });

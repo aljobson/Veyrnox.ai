@@ -15,6 +15,10 @@ try {
  for(let n=0;n<150;n++) {
   const auth=randomUUID(),sid=`sub_${randomUUID().replaceAll("-", "")}`,invoice=`in_${randomUUID().replaceAll("-", "")}`;
   await pool.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[auth,`${auth}@example.invalid`]);
+  const user=(await pool.query('SELECT id FROM public.users WHERE auth_id=$1',[auth])).rows[0].id;
+  await pool.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+    VALUES($1,50,50,'grant:signup',NULL)`,[user]);
+  await pool.query('UPDATE public.credit_balances SET balance=50,free_balance=50,updated_at=now() WHERE user_id=$1',[user]);
   const start=(await pool.query("SELECT public.start_credit_subscription($1,'starter-monthly',$2,'race-test',5,600) AS r",[auth,`race-start-${n}`])).rows[0].r;
   await pool.query("SELECT public.apply_credit_subscription_event($1,'customer.subscription.created',$2,$3,'cus_race','active',$4,false,now())",[`evt_bind_${sid}`,start.subscription_id,sid,end]);
   const grant=()=>pool.query('SELECT public.grant_credit_subscription_invoice($1,$2,$3,1900,$4,now()) AS r',[sid,invoice,`evt_paid_${sid}`,end]);
@@ -23,7 +27,7 @@ try {
   const results=await Promise.all(promises);
   assert.ok(results.every(r=>typeof r.rows[0].r.ok==='boolean'));
   const b=(await pool.query('SELECT s.status,b.subscription_balance,b.free_balance FROM public.credit_subscriptions s JOIN public.credit_balances b ON b.user_id=s.user_id WHERE s.id=$1',[start.subscription_id])).rows[0];
-  assert.deepEqual(b,{status:'ended',subscription_balance:0,free_balance:10});
+  assert.deepEqual(b,{status:'ended',subscription_balance:0,free_balance:50});
   const replay=(await grant()).rows[0].r;
   assert.ok(replay.refused===true || replay.idempotent===true);
   await pool.query("SELECT public.apply_credit_subscription_event($1,'customer.subscription.updated',NULL,$2,'cus_race','active',$3,false,now())",[`evt_late_state_${sid}`,sid,end]);

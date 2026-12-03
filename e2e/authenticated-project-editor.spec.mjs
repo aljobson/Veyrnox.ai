@@ -1,5 +1,4 @@
 import { test, expect, installProductFixtures, SYNTHETIC_USER, SECOND_SYNTHETIC_USER, WORKSPACE, PROJECT } from './fixtures/authenticated-product.mjs';
-import { emptySequence, addSequenceText } from '../app/veyrnox/_lib/editorSequence.mjs';
 
 const emptyProjectDocument = project_id => ({ schema_version: 1, project_id, brief: '', canvas: { aspect_ratio: '16:9', frame_rate: 30 } });
 const productWrites = fixture => fixture.requests.filter(row => !['GET', 'HEAD', 'OPTIONS'].includes(row.method)
@@ -73,14 +72,22 @@ test('Account switch remounts Projects and removes the preceding account list', 
   await fixture.switchUser(SECOND_SYNTHETIC_USER); await expect(page.getByRole('link', { name: 'Second account project', exact: true })).toBeVisible(); await expect(page.getByRole('link', { name: 'Synthetic project', exact: true })).toHaveCount(0);
 });
 
+const hasVeyHelp = (page) => (page.viewportSize()?.width ?? 0) >= 640;
+
 async function editor(page, options = {}) {
   const fixture = await installProductFixtures(page, options); const response = await fixture.open('/app/editor');
   expect(response.status(), 'The owned local server must enable the editor rollout for these fixtures').toBe(200);
   await expect(page.getByTestId('editor-workspace')).toBeVisible();
   await expect(page.getByTestId('editor-workspace')).toHaveAccessibleName('Multitrack editing workspace');
   const header = page.getByTestId('editor-workspace').getByTestId('editor-header');
-  await expect(header.getByTestId('assistant-editor-launcher')).toBeVisible();
   await expect(page.getByTestId('assistant-mascot')).toHaveCount(0);
+  // The Vey help box is not offered at phone widths (under 640px).
+  if (!hasVeyHelp(page)) {
+    await expect(page.getByTestId('assistant-editor-launcher')).toHaveCount(0);
+    const recover = page.getByTestId('editor-discard'); if (await recover.isVisible()) await recover.click();
+    return fixture;
+  }
+  await expect(header.getByTestId('assistant-editor-launcher')).toBeVisible();
   await expect.poll(async () => {
     const reserved = await header.boundingBox(), launcher = await header.getByTestId('assistant-editor-launcher').boundingBox();
     return Boolean(reserved && launcher && launcher.x >= reserved.x && launcher.y >= reserved.y
@@ -89,34 +96,15 @@ async function editor(page, options = {}) {
   const recover = page.getByTestId('editor-discard'); if (await recover.isVisible()) await recover.click();
   return fixture;
 }
-async function filesPanel(page) {
-  const workspace = page.getByTestId('editor-workspace');
-  const panel = workspace.getByTestId('project-files');
-  if (!await panel.isVisible()) await workspace.getByTestId('project-files-toggle').click();
-  await expect.poll(async () => {
-    const box = await panel.boundingBox();
-    return Boolean(box && box.x >= 0 && box.x + box.width <= page.viewportSize().width + 1);
-  }, { message: 'The project file controls must fit within the viewport' }).toBe(true);
-  return panel;
-}
-
-test('Editor local project file refuses invalid JSON then opens a valid reversible text edit', async ({ page }) => {
-  await editor(page); const panel = await filesPanel(page);
-  await panel.getByTestId('project-file-input').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{bad') }); await expect(panel.getByRole('alert')).toContainText('not valid JSON');
-  const file = { name: 'synthetic.veyrnox.json', json: JSON.stringify({ ...emptyProjectDocument(PROJECT), schema_version: 3, timeline: addSequenceText(emptySequence(), { text: 'Synthetic title' }) }) };
-  await panel.getByTestId('project-file-input').setInputFiles({ name: file.name, mimeType: 'application/json', buffer: Buffer.from(file.json) });
-  await expect(page.getByTestId('project-file-status')).toContainText('Project file opened'); await page.getByTestId('editor-workspace').getByTestId('project-files-toggle').click();
-  await expect(page.getByTestId('editor-undo')).toBeEnabled(); await page.getByTestId('editor-undo').click(); await expect(page.getByTestId('editor-redo')).toBeEnabled();
-  await page.getByTestId('editor-redo').click(); const output = await filesPanel(page); const downloading = page.waitForEvent('download'); await output.getByTestId('project-file-download').click(); const download = await downloading; expect(download.suggestedFilename()).toMatch(/\.veyrnox\.json$/); await download.cancel();
-});
-
 test('Editor adds text, edits words and exposes local export settings without a cloud render', async ({ page }) => {
   const fixture = await editor(page);
-  const helper = page.getByTestId('assistant-editor-launcher'); await helper.click();
-  await expect(page.getByRole('dialog', { name: 'Ask Vey', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Close helper', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Ask Vey', exact: true })).toHaveCount(0);
-  await expect(helper).toBeFocused(); await expect(helper).toHaveAttribute('aria-expanded', 'false');
+  if (hasVeyHelp(page)) {
+    const helper = page.getByTestId('assistant-editor-launcher'); await helper.click();
+    await expect(page.getByRole('dialog', { name: 'Ask Vey', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close helper', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Ask Vey', exact: true })).toHaveCount(0);
+    await expect(helper).toBeFocused(); await expect(helper).toHaveAttribute('aria-expanded', 'false');
+  }
   const sections = page.getByTestId('editor-sections'); if (await sections.isVisible()) await sections.getByTestId('editor-stage-media').click();
   await page.getByTestId('editor-add-text').click(); if (await sections.isVisible()) await sections.getByTestId('editor-stage-inspector').click();
   await page.getByTestId('editor-words').fill('Synthetic editable title'); await page.getByTestId('editor-words').press('Tab'); await expect(page.getByTestId('editor-undo')).toBeEnabled();
@@ -130,8 +118,8 @@ test('Editor device draft is recovered after reload and sign-out removes the pri
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith('veyrnox-editor-draft-v1:') && localStorage.getItem(key).includes('Synthetic recovered title')))).toBe(true);
   await fixture.open('/app/editor'); await page.getByTestId('editor-recover').click();
   const timeline = page.getByTestId('editor-stage-timeline'); if (await timeline.isVisible()) await timeline.click();
-  await expect(page.getByRole('button', { name: /^Synthetic recovered title,/ })).toBeVisible();
-  await fixture.switchUser(null); await expect(page.getByRole('button', { name: /^Synthetic recovered title,/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Synthetic recovered title / })).toBeVisible();
+  await fixture.switchUser(null); await expect(page.getByRole('button', { name: /^Synthetic recovered title / })).toHaveCount(0);
 });
 
 test('Editor Library refuses a failed read then imports a synthetic source after an explicit retry', async ({ page }) => {

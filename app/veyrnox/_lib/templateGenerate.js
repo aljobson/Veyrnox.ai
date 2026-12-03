@@ -1,3 +1,5 @@
+import { swapRequest } from './templateSwapClient.mjs';
+import { templateContract, fidelityTemplateId, templateBoundPrompt } from '../../../lib/templateClientContract.js';
 // Generate from the template page itself (ADR-0120 amendment 1). Pure pieces, so they are unit-tested without React.
 // Everything sent is what Create sends for the same template with nothing attached: same body, same per-request
 // idempotency key, same max_charge_credits from allocationSnapshot, same refund path. A template whose only media is one
@@ -7,11 +9,16 @@ import { sendInOrder, submitErrorCode, createBatch, allocationSnapshot } from '.
 import { audioDurationConfig, settingsInputs } from './generationSettings.js';
 import { createPromptModelAvailable, TEMPLATE_PROMPT_MAX } from './templateDraft.js';
 import { templateStartIdFor } from '../../../lib/templateStartCheck.js';
+import { withTemplateReferencePriority } from '../../../lib/templateReferencePriority.js';
 
 /** True when the model's one required media is a single photo (a start image), so the template page can take it. */
 export function photoOnlyModel(model) {
   const required = Object.entries(model?.media || {}).filter(([, spec]) => spec?.required);
   return required.length === 1 && required[0][0] === 'image' && !(Number(required[0][1].minFiles) > 1);
+}
+
+export function clipInlineEligible(clip, model) {
+  return !!clip && clip.model === model?.id && !model.gated && !model.premium && createPromptModelAvailable(model);
 }
 
 const NON_PHOTO_NEEDS = /\b(video|audio|voice|clip|recording)\b/i;
@@ -30,25 +37,29 @@ export function inlineBlockReason(preset, model, { photo = false } = {}) {
   return null;
 }
 
-// A start image only fixes the first frame; this line keeps the person in it as the lead for the whole clip.
-const PHOTO_CHARACTER_LINE = 'The person in the attached photo is the main character; keep their face, hair and clothing the same throughout.';
-
-function withPhotoLine(text, withPhoto) {
-  const joined = `${text}\n\n${PHOTO_CHARACTER_LINE}`;
-  return withPhoto && joined.length <= TEMPLATE_PROMPT_MAX ? joined : text;
-}
-
 /** The inputs object Create builds for this template: prompt, shape, length, the template's own negative prompt. */
+const auditedInputs = new WeakSet();
 export function templateInputs(preset, model, { prompt, aspect, durationSeconds, aspectOptions, withPhoto = false }) {
-  const exact = preset.sourcePromptOrigin === 'community-source-exact' && typeof preset.sourcePrompt === 'string' ? preset.sourcePrompt : preset.prompt;
+  const exactOrigin = preset.sourcePromptOrigin === 'community-source-exact';
+  const exact = exactOrigin && typeof preset.sourcePrompt === 'string' ? preset.sourcePrompt : preset.prompt;
+  const uneditedExact = exactOrigin && prompt === exact;
+  const text = prompt === exact ? prompt : prompt.trim();
+  const guarded = withTemplateReferencePriority(text, withPhoto && preset.kind !== 'image' && !!model.media?.image, model.promptMax || TEMPLATE_PROMPT_MAX);
   const inputs = {
-    // Like Create: the recipe's own words go unchanged, anything the person edited is trimmed.
-    prompt: withPhotoLine(prompt === exact ? prompt : prompt.trim(), withPhoto),
+    // Like Create: anything the person edited is trimmed. Every photo-driven
+    // video template gets the same reference-first continuity instruction.
+    prompt: guarded ?? text,
     aspect_ratio: aspectOptions.length ? aspect : undefined,
     duration_seconds: model.kind === 'video' ? durationSeconds : undefined,
     ...settingsInputs(model, { seed: '', negative: preset.negativePrompt || '', voice: '', duration: '' }),
   };
   Object.keys(inputs).forEach(key => inputs[key] === undefined && delete inputs[key]);
+  if (uneditedExact) {
+    const contract = templateContract(preset);
+    const eligible = fidelityTemplateId(contract, templateBoundPrompt(contract, inputs.prompt, model.id, contract?.slotCount || 1), model.id, inputs);
+    if (eligible && inputs.negative_prompt) inputs.negative_prompt = inputs.negative_prompt.slice(0, contract.negativeMax ?? 2000).trimEnd();
+    auditedInputs.add(inputs);
+  }
   return inputs;
 }
 
@@ -90,19 +101,24 @@ export function templateRun(previous, identity, unit, makeKey) {
  * Send the one request. Returns { error, confirm }: error is the banner object (null on success). Never retried under a
  * new key; the run keeps its key until the caller decides the batch is dead (templateRunDead).
  */
-export async function submitTemplate({ run, quote, model, preset, inputs, makeKey, deps }) {
+export async function submitTemplate({ run, quote, model, preset, inputs, templateClip = null, templateSwap = null, makeKey, deps }) {
   const { gatewayFetch, onJob, freeAllowance } = deps;
+  if (templateClip && templateSwap) return { error: { code: 'template_source_conflict' } };
   run.quote = quote;
   run.confirm = false;
   try {
     // An attached photo is uploaded once; a retry of the same request reuses its key.
     run.sources ??= deps.sources ? await deps.sources() : { references: [] };
     const references = run.sources.references;
+    const contract = templateContract(preset);
+    const boundInputs = { ...inputs, prompt: templateBoundPrompt(contract, inputs.prompt, model.id, references.length) };
     const { error: failure } = await sendInOrder(1, async (i) => {
       const submitted = await gatewayFetch('/generations', {
         method: 'POST',
-        body: JSON.stringify({
-          model_id: model.id, idempotency_key: run.keys[i], inputs,
+        body: JSON.stringify(templateSwap ? swapRequest(templateSwap, run.keys[i], references) : {
+          ...(templateClip ? { template_clip: preset.id } : {}),
+          template_id: !templateClip && auditedInputs.has(inputs) && (contract?.class !== 'bound' || references.length === contract.slotCount) ? fidelityTemplateId(contract, boundInputs.prompt, model.id, boundInputs) : undefined,
+          model_id: templateClip ? templateClip.model : model.id, idempotency_key: run.keys[i], inputs: templateClip ? inputs : boundInputs,
           max_charge_credits: quote.ceilings[i],
           preset: templateStartIdFor(preset.id, preset, model.id) || undefined,
           references,

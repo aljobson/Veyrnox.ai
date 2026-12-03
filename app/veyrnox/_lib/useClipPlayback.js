@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { onPreviewsChange, previewsPaused } from './previewMotion';
 import { playbackMode, TOUCH_MAX_PLAY_MS } from './playbackPolicy';
 
 const VIEW_THRESHOLD = 0.4;
@@ -17,7 +18,7 @@ let activeTouchStop = null;
 //   - reduced motion, data-saver, or a slow connection on touch: never.
 //     Reduced motion is watched, so switching it on mid-visit pauses playback
 //     instead of waiting for a reload.
-export function useClipPlayback(rootRef, videoRef, enabled = true) {
+export function useClipPlayback(rootRef, videoRef, enabled = true, always = false) {
   useEffect(() => {
     const root = rootRef.current;
     const video = videoRef.current;
@@ -30,6 +31,7 @@ export function useClipPlayback(rootRef, videoRef, enabled = true) {
       saveData: Boolean(connection?.saveData),
       effectiveType: connection?.effectiveType,
       canHover: window.matchMedia('(hover: hover) and (pointer: fine)').matches,
+      always,
     });
     if (mode === 'off') return undefined;
 
@@ -55,7 +57,7 @@ export function useClipPlayback(rootRef, videoRef, enabled = true) {
     };
 
     const sync = () => {
-      const shouldPlay = !reduced && onScreen && (mode === 'hover' ? engaged : true);
+      const shouldPlay = !reduced && onScreen && !(always && previewsPaused()) && (mode === 'hover' ? engaged : true);
       if (shouldPlay) start();
       else stop();
     };
@@ -68,6 +70,7 @@ export function useClipPlayback(rootRef, videoRef, enabled = true) {
       { threshold: VIEW_THRESHOLD },
     );
     observer.observe(root);
+    const offPreviews = always ? onPreviewsChange(sync) : () => {};
 
     const engage = () => { engaged = true; sync(); };
     const release = () => { engaged = false; sync(); };
@@ -80,6 +83,7 @@ export function useClipPlayback(rootRef, videoRef, enabled = true) {
 
     return () => {
       observer.disconnect();
+      offPreviews();
       reducedQuery.removeEventListener('change', onReducedChange);
       root.removeEventListener('pointerenter', engage);
       root.removeEventListener('pointerleave', release);
@@ -87,5 +91,5 @@ export function useClipPlayback(rootRef, videoRef, enabled = true) {
       root.removeEventListener('focusout', release);
       stop();
     };
-  }, [rootRef, videoRef, enabled]);
+  }, [rootRef, videoRef, enabled, always]);
 }

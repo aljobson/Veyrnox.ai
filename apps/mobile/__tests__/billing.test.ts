@@ -1,10 +1,15 @@
-import { creditsFor, generationCatalogId, generationPlanFor, intervalFor, isPaidSubscriptionProduct, isWebParityPack, parseGenerationCatalog, renewalTerms, stayDiscountFor, toDisplayPackages, waitForBalanceChange, type RcPackage } from '../src/lib/billing';
+import { creditsFor, hasRetiredGenerationPackages, isRetiredGenerationProduct, generationCatalogId, generationPlanFor, intervalFor, isPaidSubscriptionProduct, isWebParityPack, parsePackCatalog, parseGenerationCatalog, renewalTerms, stayDiscountFor, toDisplayPackages, waitForBalanceChange, webParityPacks, type RcPackage } from '../src/lib/billing';
 
+const catalog = [156, 392, 1177].map((id, i) => ({ store_product_id: `ai.veyrnox.credits.${id}`, credits: [1050, 2620, 7870][i] }));
 const pkg = (id: string, product: string, price = '$1.00'): RcPackage => ({ identifier: id, product: { identifier: product, title: product, priceString: price } });
 
 describe('billing helpers', () => {
-    test('reads credits and intervals from product ids', () => {
-        expect(creditsFor('ai.veyrnox.credits.1200')).toBe(1200);
+    test('reads credit counts from the server and intervals from product ids', () => {
+        expect(creditsFor('ai.veyrnox.credits.156', catalog)).toBe(1050);
+        expect(creditsFor('ai.veyrnox.credits.156', [{ store_product_id: 'ai.veyrnox.credits.156', credits: 156 }])).toBe(156);
+        expect(creditsFor('ai.veyrnox.credits.156')).toBeNull();
+        expect(creditsFor('ai.veyrnox.credits.1200', catalog)).toBeNull();
+        expect(parsePackCatalog({ packs: [...catalog, null, { store_product_id: 'bad', credits: -1 }] })).toEqual(catalog);
         expect(creditsFor('ai.veyrnox.credits.x')).toBeNull();
         expect(creditsFor('com.other.credits.100')).toBeNull();
         expect(intervalFor('ai.veyrnox.publish.annual')).toBe('year');
@@ -33,10 +38,19 @@ describe('billing helpers', () => {
 
     test('lists known packs in order and drops anything else', () => {
         const list = toDisplayPackages([
-            pkg('c4', 'ai.veyrnox.credits.1571'), pkg('c3', 'ai.veyrnox.credits.3000'), pkg('c1', 'ai.veyrnox.credits.209'), pkg('x', 'ai.wallet.sub'), pkg('c2', 'ai.veyrnox.credits.523'), pkg('old', 'ai.veyrnox.credits.100'),
-        ]);
-        expect(list.map((p) => p.credits)).toEqual([100, 209, 523, 1571, 3000]);
-        expect(list.filter(isWebParityPack).map((p) => p.credits)).toEqual([209, 523, 1571]);
+            pkg('c4', 'ai.veyrnox.credits.1177'), pkg('c3', 'ai.veyrnox.credits.3000'), pkg('c1', 'ai.veyrnox.credits.156'), pkg('x', 'ai.wallet.sub'), pkg('c2', 'ai.veyrnox.credits.392'), pkg('old', 'ai.veyrnox.credits.100'),
+        ], catalog);
+        expect(list.map((p) => p.credits)).toEqual([1050, 2620, 7870]);
+        expect(list.filter(isWebParityPack).map((p) => p.credits)).toEqual([1050, 2620, 7870]);
+    });
+
+    test('packs follow the active server catalog and hide retired products', () => {
+        const sizes = (ids: number[]) => toDisplayPackages(ids.map((n) => pkg(`p${n}`, `ai.veyrnox.credits.${n}`)), catalog);
+        expect(webParityPacks(sizes([209, 523, 1571]))).toEqual([]);
+        expect(webParityPacks(sizes([156, 392, 1177])).map((p) => p.credits)).toEqual([1050, 2620, 7870]);
+        expect(webParityPacks(sizes([209, 156, 523, 392, 1571, 1177])).map((p) => p.credits)).toEqual([1050, 2620, 7870]);
+        expect(webParityPacks(sizes([156, 523])).map((p) => p.credits)).toEqual([1050]);
+        expect(webParityPacks([])).toEqual([]);
         const subs = toDisplayPackages([pkg('a', 'ai.veyrnox.publish.annual'), pkg('w', 'ai.veyrnox.publish.weekly'), pkg('m', 'ai.veyrnox.publish.monthly')]);
         expect(subs.map((p) => p.interval)).toEqual(['week', 'month', 'year']);
     });
@@ -48,9 +62,9 @@ describe('billing helpers', () => {
             pkg('sm', 'ai.veyrnox.generation.starter.monthly'),
             pkg('sy', 'ai.veyrnox.generation.starter.annual'),
         ]);
-        expect(plans.map((p) => `${p.generationPlan}:${p.interval}`)).toEqual(['lite:month', 'starter:month', 'starter:year', 'ultra:year']);
+        expect(plans.map((p) => `${p.generationPlan}:${p.interval}`)).toEqual(['lite:month', 'starter:month', 'starter:year']);
         expect(generationCatalogId('ai.veyrnox.generation.starter.annual')).toBe('starter-yearly');
-        expect(parseGenerationCatalog({ plans: [{ id: 'starter-monthly', credits: 398 }, { id: '', credits: 0 }, null] })).toEqual([{ id: 'starter-monthly', credits: 398 }]);
+        expect(parseGenerationCatalog({ plans: [{ id: 'starter-monthly', credits: 297 }, { id: '', credits: 0 }, null] })).toEqual([{ id: 'starter-monthly', credits: 297 }]);
     });
 
     test('renewal terms name the price, period, auto-renewal and where to cancel', () => {
@@ -112,4 +126,18 @@ test('test-store keys are restricted to development or the existing staging envi
     expect(revenueCatKey(true, 'production', 'test', 'ios')).toBe('test');
     expect(revenueCatKey(false, 'staging', 'test', 'ios')).toBe('test');
     expect(revenueCatKey(true, 'staging', '', 'android')).toBe('android');
+});
+
+test('retired Ultra packages are hidden while their holders remain paid', () => {
+    for (const interval of ['monthly', 'annual']) for (const suffix of ['', `:${interval}`]) {
+        const id = `ai.veyrnox.generation.ultra.${interval}${suffix}`;
+        expect(isRetiredGenerationProduct(id)).toBe(true);
+        expect(generationPlanFor(id)).toBeNull();
+        expect(isPaidSubscriptionProduct(id)).toBe(true);
+        expect(toDisplayPackages([pkg('legacy', id)])).toEqual([]);
+        expect(hasRetiredGenerationPackages([pkg('legacy', id)])).toBe(true);
+    }
+    expect(hasRetiredGenerationPackages([pkg('starter', 'ai.veyrnox.generation.starter.monthly')])).toBe(false);
+    expect(hasRetiredGenerationPackages([pkg('legacy-unknown', 'ai.veyrnox.generation.ultra.weekly')])).toBe(true);
+    expect(stayDiscountFor({ identifier: 'legacy', product: { identifier: 'ai.veyrnox.generation.ultra.monthly', title: 'Ultra', priceString: '$129', price: 129, discounts: [{ identifier: 'stay15', price: 109.65, priceString: '$109.65', cycles: 3 }] } })).toBeNull();
 });

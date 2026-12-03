@@ -6,19 +6,27 @@ import { subscribeCacheUser } from '../../../lib/appCache';
 import { GeneratedChip } from '../../../components/library/GeneratedChip';
 import { ApiError } from '../../../lib/api';
 import { FacelessSoundCard } from '../../../components/FacelessSoundCard';
+import { GenerationProgress } from '../../../components/GenerationProgress';
 import { Text, Button, themedStyles, useThemedStyles } from '../../../components/ui';
+import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { Image } from 'expo-image';
 import { InlineMedia } from '../../../components/InlineMedia';
-import { Link, Stack, useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
+import { Link, Stack, useLocalSearchParams, useRouter, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { VeyCharacter } from '../../../components/VeyCharacter';
 import { JobProvenance } from '../../../components/JobProvenance';
 import { StemList } from '../../../components/StemList';
-import { CONFIRM_MESSAGE, CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
+import { videoGateway } from '../../../lib/music/video/client';
+import { findJoinedVideo, JOIN_MODEL_ID } from '../../../lib/music/video/jobLookup';
+import { deleteConfirmMessage, editsUsing } from '../../../lib/editsUsing';
+import { markCreationDeleted } from '../../../lib/deletedCreations';
+import { getCacheUser } from '../../../lib/appCache';
+import { CONFIRM_TITLE, deleteCreation, deleteMessage, isAlreadyGone } from '../../../lib/deleteCreation';
 import { HoldToConfirmButton } from '../../../components/HoldToConfirmButton';
-import { afterCelebration, celebrateOutput, type CelebrationResult } from '../../../lib/celebrate';
+import { captureCelebrationAccount, afterCelebration, celebrateOutput, type CelebrationResult } from '../../../lib/celebrate';
+import { settleFirstMilestones } from '../../../lib/milestoneHistory';
 import { REVIEW_ASK_DELAY_MS, claimReviewAsk, shouldAskForReview } from '../../../lib/reviewAsk';
 import { loadReviewAsk } from '../../../lib/storeReview';
 import { retentionOf, type Retention } from '../../../lib/libraryView';
@@ -34,6 +42,9 @@ import { cancelErrorKey, cancelJob, getCancelStatus, type CancelStatus } from '.
 
 // Embedded renderers without navigation focus support still clean up on unmount.
 const useRatingFocusEffect = useFocusEffect ?? ((effect: () => void | (() => void)) => useEffect(effect, [effect]));
+// Only the leave event is used; the stack's own event map does not name it, so the shape is stated here.
+type LeaveEvents = { addListener: (event: 'beforeRemove', listener: () => void) => () => void };
+const useRatingNavigation = (): LeaveEvents | undefined => useNavigation?.<LeaveEvents>();
 
 // Catalog keys, looked up when shown.
 const LABEL: Record<JobState, string> = {
@@ -43,13 +54,9 @@ const LABEL: Record<JobState, string> = {
     failed: 'job.failed',
 };
 
-function elapsed(seconds: number): string {
-    const m = Math.floor(seconds / 60);
-    return m > 0 ? `${m}m ${seconds % 60}s` : `${seconds}s`;
-}
-
 export default function JobScreen() {
     const styles = useThemedStyles(sheets);
+    const reduced = useReducedMotion();
     const { id, followup, fromCreate } = useLocalSearchParams<{ id: string; followup?: string; fromCreate?: string }>();
     const { api } = useAuth();
     const beginHandoff = useHandoffScope();
@@ -58,6 +65,20 @@ export default function JobScreen() {
     const routerRef = useRef(router);
     routerRef.current = router;
     const [state, setState] = useState<JobState>('queued');
+    // Set when this job joins, or may join, a music video: its refund is the join's alone, and the shots stay charged.
+    const [joinUnsure, setJoinUnsure] = useState(false);
+    // The look-up may end behind another screen, which must not be replaced: the video opens when this one is in front.
+    const joinedVideo = useRef<string | null>(null);
+    // The music video that a finished file is the join of: its shots and receipt are one tap away.
+    const [videoOf, setVideoOf] = useState<string | null>(null);
+    const inFront = useRef(true);
+    const openJoinedVideo = useCallback(() => {
+        if (!inFront.current || !joinedVideo.current) return;
+        const video = joinedVideo.current;
+        joinedVideo.current = null;
+        routerRef.current.replace({ pathname: '/music/videos/[id]', params: { id: video } });
+    }, []);
+    useRatingFocusEffect(useCallback(() => { inFront.current = true; openJoinedVideo(); return () => { inFront.current = false; }; }, [openJoinedVideo]));
     const [failedJob, setFailedJob] = useState<Pick<Job, 'error_code' | 'refunded'> | null>(null);
     const [asset, setAsset] = useState<{ url: string; mime: string } | null>(null);
     // A stem-splitting job has six tracks instead of one file.
@@ -74,7 +95,6 @@ export default function JobScreen() {
     const [error, setError] = useState(false);
     const [pollEnded, setPollEnded] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    const [seconds, setSeconds] = useState(0);
     const [note, setNote] = useState<string | null>(null);
     useAnnouncement(note);
     const [acting, setActing] = useState<'save' | 'share' | null>(null);
@@ -89,35 +109,46 @@ export default function JobScreen() {
     const ratingAbort = useRef<AbortController | null>(null);
     const [resultReady, setResultReady] = useState(false);
     const [review, setReview] = useState<CelebrationResult | null>(null);
+    const ratingOwed = useRef(false);
     const outputReady = useCallback(() => setResultReady(true), []);
     useEffect(() => {
         const signal = ratingAbort.current?.signal;
         if (!resultReady || !review || !signal || signal.aborted) return;
-        return afterCelebration(review, REVIEW_ASK_DELAY_MS, signal, () => {
-            if (claimReviewAsk()) routerRef.current.push('/rate');
-        });
+        return afterCelebration(review, REVIEW_ASK_DELAY_MS, signal, () => { ratingOwed.current = true; });
     }, [resultReady, review]);
+    // Once the result has been seen, the ask waits until the person leaves this screen, so it never covers the result
+    // (QA: it opened over a result that was still arriving). Leaving forward (share, edit) keeps it owed.
+    const navigation = useRatingNavigation();
+    useEffect(() => navigation?.addListener('beforeRemove', () => {
+        if (!ratingOwed.current) return;
+        ratingOwed.current = false;
+        if (claimReviewAsk()) setTimeout(() => routerRef.current.push('/rate'), 0);
+    }), [navigation]);
     // Losing focus cancels only the rating continuation; polling keeps its original lifecycle.
     useRatingFocusEffect(useCallback(() => () => ratingAbort.current?.abort(), []));
 
     useEffect(() => {
-        setError(false); setPollEnded(false); setSeconds(0);
+        setError(false); setPollEnded(false); setJoinUnsure(false);
+        joinedVideo.current = null;
+        setVideoOf(null);
         setFailedJob(null);
         setHeld(false); setAsset(null); setStems([]); setExpiresAt(null); setLookup('pending');
         setResultReady(false);
         setReview(null);
+        ratingOwed.current = false;
         setCancelStatus(null);
         const controller = new AbortController();
         const ratingController = new AbortController();
         ratingAbort.current = ratingController;
         const unsubscribe = subscribeCacheUser(() => {
-            controller.abort(); ratingController.abort(); setAsset(null); setStems([]); setHeld(false); setExpiresAt(null); setLookup('pending');
+            controller.abort(); ratingController.abort(); ratingOwed.current = false; setAsset(null); setStems([]); setHeld(false); setExpiresAt(null); setLookup('pending');
             setFailedJob(null);
             void Image.clearMemoryCache?.().catch(() => {});
         });
         const media = mediaApi(api);
         // Only a creation you waited for gets the buzz; opening a finished one from the library does not.
         // A result opened from Create's own result card is the first win the person just waited for (QA-006).
+        const celebrationAccount = captureCelebrationAccount();
         let waited = fromCreate === '1';
         waitForJob(media, id, (nextState) => {
             if (controller.signal.aborted) return;
@@ -134,9 +165,24 @@ export default function JobScreen() {
                 if (controller.signal.aborted) return;
                 if (final === 'queued' || final === 'running') { setPollEnded(true); return; }
                 void settleFilmJob(id, final, undefined, () => !controller.signal.aborted);
+                // The file link is asked for while the job record is read, not after it: the two do not depend on each other.
+                const assetRequest = final === 'succeeded' ? media.getAsset(id) : null;
+                assetRequest?.catch(() => {});
                 // The model lets a failed job offer "Try again" on the same model.
                 const job = await media.getJob(id).catch(() => null);
                 if (controller.signal.aborted) return;
+                const owner = getCacheUser();
+                const lookUp = () => owner ? findJoinedVideo(videoGateway(api, owner), id) : Promise.resolve({ kind: 'unknown' as const });
+                // A finished file is true whatever the look-up says, so it never waits for it. Only a refund has to.
+                if (job?.model_id === JOIN_MODEL_ID && final === 'succeeded') {
+                    void lookUp().then(found => { if (!controller.signal.aborted && found.kind === 'video') setVideoOf(found.id); });
+                } else if (job?.model_id === JOIN_MODEL_ID) {
+                    const found = await lookUp();
+                    if (controller.signal.aborted) return;
+                    if (found.kind === 'video') { joinedVideo.current = found.id; openJoinedVideo(); return; }
+                    // The job record alone would say that everything was refunded, so nothing of a refund is said.
+                    if (found.kind === 'unknown') { setJoinUnsure(true); return; }
+                }
                 if (job) {
                     setModelId(job.model_id);
                     if (final === 'failed' && job.error_code !== 'user_cancelled') setFailedJob(job);
@@ -148,7 +194,7 @@ export default function JobScreen() {
                 if (final !== 'succeeded') return;
                 let a;
                 try {
-                    a = await media.getAsset(id);
+                    a = await assetRequest!;
                 } catch (err) {
                     if (controller.signal.aborted) return;
                     if (err instanceof ApiError && err.code === 'held') {
@@ -164,7 +210,9 @@ export default function JobScreen() {
                 setLookup('file');
                 setExpiresAt(a.asset_expires_at ?? null);
                 setStems(a.output_stems ?? []);
-                const celebration = celebrateOutput(id, a.mime_type, waited);
+                await settleFirstMilestones(api, undefined, celebrationAccount);
+                if (controller.signal.aborted) return;
+                const celebration = celebrateOutput(id, a.mime_type, waited, celebrationAccount);
                 // Keep the original rating eligibility, and wait for the celebration to finish.
                 const asked = await loadReviewAsk();
                 if (controller.signal.aborted || ratingController.signal.aborted || !shouldAskForReview(asked, { waited, hasOutput: true })) return;
@@ -172,14 +220,11 @@ export default function JobScreen() {
             })
             .catch(() => { if (!controller.signal.aborted) { setError(true); setLookup('failed'); } });
         return () => { unsubscribe(); controller.abort(); ratingController.abort(); };
-    }, [api, id, attempt]);
+    }, [api, id, attempt, openJoinedVideo]);
 
+    // Succeeded, but the file is still being fetched or no longer exists: never show a bare "Done".
+    const hasFinishedWithoutFile = state === 'succeeded' && !asset && !held && !error && (lookup === 'pending' || lookup === 'missing');
     const waiting = !pollEnded && !held && !asset && !error && (state === 'queued' || state === 'running');
-    useEffect(() => {
-        if (!waiting) return;
-        const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
-        return () => clearInterval(timer);
-    }, [waiting]);
 
     async function run(kind: 'save' | 'share') {
         if (!asset || acting) return;
@@ -203,21 +248,35 @@ export default function JobScreen() {
     async function doDelete() {
         setDeleting(true);
         setNote(null);
+        const user = getCacheUser();
         try {
             await deleteCreation(api, id);
+            await markCreationDeleted(id, user);
             router.replace('/library');
         } catch (err) {
             // Already gone is the same end state; any other refusal changed nothing and says why.
-            if (isAlreadyGone(err)) router.replace('/library');
+            if (isAlreadyGone(err)) { await markCreationDeleted(id, user); router.replace('/library'); }
             else setNote(deleteMessage(err));
         } finally {
             setDeleting(false);
         }
     }
 
-    function confirmDelete() {
-        if (deleting) return;
-        Alert.alert(CONFIRM_TITLE, CONFIRM_MESSAGE, [
+    // Both ways in check the edits first. A completed hold deletes straight away only when no edit uses the creation.
+    const askingDelete = useRef(false);
+    // Counts departures (blur, unmount, another creation), so a check that finishes late can tell.
+    const departures = useRef(0);
+    useRatingFocusEffect(useCallback(() => () => { departures.current++; }, []));
+    useEffect(() => () => { departures.current++; }, [id]);
+    async function confirmDelete(held = false) {
+        if (deleting || askingDelete.current) return;
+        askingDelete.current = true;
+        const user = getCacheUser(), left = departures.current;
+        const count = await editsUsing(api, id);
+        askingDelete.current = false;
+        if (getCacheUser() !== user || departures.current !== left) return;
+        if (held && count === 0) return doDelete();
+        Alert.alert(CONFIRM_TITLE, deleteConfirmMessage(count), [
             { text: t('cinema.creatorWorkspace.cancel'), style: 'cancel' },
             { text: t('job.delete'), style: 'destructive', onPress: doDelete },
         ]);
@@ -252,7 +311,7 @@ export default function JobScreen() {
         Alert.alert(t('jobCancel.confirmTitle'), cancelStatus.credits > 0
             ? plural('jobCancel.confirmPaid', cancelStatus.credits) : t('jobCancel.confirmFree'), [
             { text: t('jobCancel.keep'), style: 'cancel' },
-            { text: t('jobCancel.confirm'), style: 'destructive', onPress: doCancel },
+            { text: t('jobCancel.confirmAction'), style: 'destructive', onPress: doCancel },
         ]);
     }
 
@@ -260,7 +319,7 @@ export default function JobScreen() {
     const retention: Retention = lookup === 'file' || lookup === 'missing' ? retentionOf({
         job_id: id, state, model_id: modelId ?? '', credits: 0, created_at: '',
         has_asset: lookup === 'file', asset_expires_at: expiresAt,
-    }, now) : { kind: 'none' };
+    }, Math.max(now, Date.now())) : { kind: 'none' };
     const retentionText = retention.kind === 'unavailable' ? t('library.fileUnavailable')
         : retention.kind === 'default' ? t('library.keptDefault')
         : retention.kind === 'expires' || retention.kind === 'ended'
@@ -269,6 +328,7 @@ export default function JobScreen() {
             }) : null;
     const urgent = retention.kind === 'ended' || (retention.kind === 'expires' && retention.urgent);
 
+    const retentionFooter = retentionText && !hasFinishedWithoutFile ? <Text variant="caption" tone={urgent ? 'danger' : 'tertiary'}>{retentionText}</Text> : null;
     const canSave = !!asset && (asset.mime.startsWith('image/') || asset.mime.startsWith('video/'));
 
     async function reopen(replace: boolean, targetModelId?: string) {
@@ -279,6 +339,7 @@ export default function JobScreen() {
             if (href && current()) { if (replace) router.replace(href); else router.push(href); }
         } catch { if (current()) setNote(t('common.error')); }
     }
+    const inlineOutput = !!asset && stems.length === 0 && !held && !error && !asset.mime.startsWith('image/');
     const next = asset ? nextStepsFor(asset.mime, modelId) : { edit: false, publish: false, makeAnother: false, reuse: false };
     const reusableKind = asset ? kindForMime(asset.mime) : null;
 
@@ -291,32 +352,40 @@ export default function JobScreen() {
                     <Button variant="secondary" accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)} label={t('job.checkAgain')} />
                 </View>
             ) : asset && stems.length > 0 ? (
-                <ScrollView contentContainerStyle={styles.actionsBody}>
+                <ScrollView style={styles.grow} contentContainerStyle={styles.actionsBody}>
                     <GeneratedChip /><StemList onReady={outputReady} api={api} jobId={id} stems={stems} />
+                    {/* Inside the scroll content so the player sits above it, never under it. */}
+                    {retentionFooter}
                 </ScrollView>
-            ) : asset ? (
-                <View style={styles.output}>
-                    {asset.mime.startsWith('image/') ? <Image onLoad={outputReady} source={{ uri: asset.url }} style={styles.image} contentFit="contain" cachePolicy="memory" accessibilityLabel={t('job.title')} accessibilityIgnoresInvertColors />
-                        : <InlineMedia onReady={outputReady} key={asset.url} url={asset.url} audio={!asset.mime.startsWith('video/')} label={asset.mime.startsWith('video/') ? t('job.playVideo') : t('job.playAudio')} />}
+            ) : asset ? (inlineOutput ? null : (
+                <View style={styles.output} testID="job-output">
+                    <Image onLoad={outputReady} source={{ uri: asset.url }} style={styles.image} contentFit="contain" transition={reduced ? 0 : { duration: ds.motion.enter, effect: 'cross-dissolve', timing: 'ease-out' }} cachePolicy="memory" accessibilityLabel={t('job.title')} accessibilityIgnoresInvertColors />
                     <GeneratedChip />
                 </View>
-            ) : (
+            )) : (
                 <View style={styles.center}>
-                    {waiting || pollEnded || state === 'failed' ? (
-                        <VeyCharacter width={96} interactive mood={cancelledCredits !== null ? 'idle' : state === 'failed' ? 'worried' : 'working'} />
+                    {cancelledCredits !== null || lookup === 'missing' || state === 'failed' ? (
+                        <VeyCharacter width={96} interactive mood={cancelledCredits !== null || lookup === 'missing' ? 'idle' : 'worried'} />
                     ) : null}
                     <Text accessibilityLiveRegion="polite" variant="body" tone="danger" style={state === 'failed' ? styles.error : styles.status}>{cancelledCredits !== null
                         ? cancelledCredits > 0 ? plural('jobCancel.cancelled', cancelledCredits) : t('jobCancel.cancelledFree')
+                        : hasFinishedWithoutFile ? t(lookup === 'missing' ? 'library.fileUnavailable' : 'common.loading')
+                        : joinUnsure ? t('musicVideo.joinUnsure')
                         : pollEnded ? t('job.stillWorking') : state === 'failed' && failedJob
-                            ? failedJobMessage(failedJob.error_code, failedJob.refunded, t(LABEL[state])) : t(LABEL[state])}</Text>
+                            ? failedJobMessage(failedJob.error_code, failedJob.refunded, t(LABEL[state]))
+                                // Until the job record is read (and a music video ruled out) nothing is known of a refund.
+                                : t(state === 'failed' ? 'library.status.failed' : LABEL[state])}</Text>
                     {cancelNote ? <Text variant="body" tone="secondary" style={styles.note} accessibilityLiveRegion="polite">{cancelNote}</Text> : null}
+                    {state === 'succeeded' && lookup === 'missing' ? <Button variant="secondary" accessibilityRole="button" onPress={() => router.replace('/library')} label={t('label.Library')} /> : null}
                     {(waiting || (pollEnded && !held)) && state === 'queued' && cancelStatus?.cancellable ? (
                         <Button variant="secondary" accessibilityRole="button" accessibilityLabel={t(cancelling ? 'jobCancel.cancelling' : 'jobCancel.confirm')} accessibilityState={{ busy: cancelling, disabled: cancelling }} disabled={cancelling} onPress={confirmCancel} label={t(cancelling ? 'jobCancel.cancelling' : 'jobCancel.confirm')} />
                     ) : null}
+                    {joinUnsure ? <>
+                        <Button variant="secondary" label={t('job.checkAgain')} onPress={() => setAttempt((n) => n + 1)} />
+                        <Button variant="secondary" label={t('app.music.video.back')} onPress={() => router.push('/music/videos' as never)} />
+                    </> : null}
                     {waiting ? (
-                        <Text variant="body" tone="tertiary" style={styles.hint}>
-                            {t('job.waiting', { elapsed: elapsed(seconds) })}
-                        </Text>
+                        <GenerationProgress key={id} jobId={id} modelId={modelId} />
                     ) : null}
                     {waiting ? (
                         <>
@@ -334,9 +403,21 @@ export default function JobScreen() {
                     ) : null}
                 </View>
             )}
-            {retentionText ? <Text variant="caption" tone={urgent ? 'danger' : 'tertiary'}>{retentionText}</Text> : null}
+            {(stems.length > 0 && asset) || inlineOutput ? null : retentionFooter}
             {asset && stems.length === 0 ? (
-                <ScrollView style={styles.actions} contentContainerStyle={styles.actionsBody}>
+                <ScrollView style={inlineOutput ? styles.grow : styles.actions} contentContainerStyle={styles.actionsBody}>
+                    {/* A video or audio player lives in the scroll content with what follows it, so
+                        nothing can be laid out over it whatever size the player renders at. */}
+                    {inlineOutput && asset ? (
+                        <>
+                            <View style={styles.outputInline} testID="job-output">
+                                <InlineMedia onReady={outputReady} key={asset.url} url={asset.url} audio={!asset.mime.startsWith('video/')} label={asset.mime.startsWith('video/') ? t('job.playVideo') : t('job.playAudio')} />
+                                <GeneratedChip />
+                            </View>
+                            {retentionFooter}
+                        </>
+                    ) : null}
+                    {videoOf ? <Button variant="secondary" label={t('app.music.video.library.open')} onPress={() => router.push({ pathname: '/music/videos/[id]', params: { id: videoOf } })} /> : null}
                     {next.edit || next.publish || next.makeAnother || next.reuse ? (
                         <View style={styles.nextBlock}>
                             <Text variant="title3" tone="primary" style={styles.nextTitle} accessibilityRole="header">{t('job.next.title')}</Text>
@@ -370,7 +451,7 @@ export default function JobScreen() {
                         <Button variant="tertiary" accessibilityRole="button" label={t('job.report')} />
                     </Link>
                     <HoldToConfirmButton disabled={deleting} label={deleting ? t('job.deleting') : t('job.holdToDelete')} hint={t('job.holdToDeleteHint')}
-                        onConfirm={() => void doDelete()} onTap={() => setNote(t('job.holdToDeleteTap'))} onAccessibilityActivate={confirmDelete} />
+                        onConfirm={() => void confirmDelete(true)} onTap={() => setNote(t('job.holdToDeleteTap'))} onAccessibilityActivate={() => void confirmDelete()} />
                 </ScrollView>
             ) : null}
         </View>
@@ -380,12 +461,14 @@ export default function JobScreen() {
 const sheets = themedStyles((p) => ({
     accentInk: { color: p.accent },
 
-    screen: { flex: 1, backgroundColor: p.bg, padding: ds.space.lg, justifyContent: 'center' },
+    screen: { flex: 1, backgroundColor: p.bg, paddingHorizontal: ds.space.gutter, paddingVertical: ds.space.lg, justifyContent: 'center' },
     center: { alignItems: 'center', gap: ds.space.md },
     status: { color: p.textSecondary, },
     hint: { color: p.textTertiary, textAlign: 'center' },
     error: { color: p.danger, textAlign: 'center' },
-    output: { flex: 1, justifyContent: 'center' },
+    output: { flex: 1, justifyContent: 'center', overflow: 'hidden' },
+    // Video and audio sit inside the scroll content, so the box is content-sized and in normal flow.
+    outputInline: { gap: ds.space.sm },
     image: { flex: 1, width: '100%' },
     actions: { flexGrow: 0, flexShrink: 1 },
     nextBlock: { gap: ds.space.sm },

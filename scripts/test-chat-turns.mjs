@@ -17,7 +17,9 @@ const rpc = async (sql, args = []) => (await one(`SELECT ${sql} AS r`, args)).r;
 async function user() {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    assert.equal((await rpc(`public.ledger_grant($1,500,'grant:test-chat-turns')`, [u.id])).ok, true);
+    return u;
 }
 const balance = async (u) => Number((await one('SELECT balance FROM public.credit_balances WHERE user_id = $1', [u.id])).balance);
 const jobState = async (id) => (await one('SELECT state::text AS s, error_code FROM public.jobs WHERE id = $1', [id]));
@@ -104,7 +106,7 @@ try {
     assert.equal(ta.title, 'New chat'); assert.equal(ta.model_id, fast);
 
     // ── The happy turn: debit, submit, complete. ──
-    const before = await balance(a); // 10 Free Credits
+    const before = await balance(a); // explicit paid-path test balance; signup itself grants zero
     const j1 = await startTurn(a, ta.id, fast, 2);
     assert.equal(await balance(a), before - 2);
     const done = await complete(j1, ta.id, '  Explain\n  Credits   please  ', 'Here is the answer.');
@@ -335,7 +337,6 @@ try {
     // ── Attachments: the thread read returns type and pixel size on the user message only, never a key or name. ──
     {
         const u = await user(); const t = (await thread(u, fast)).thread.id;
-        await q('INSERT INTO public.credit_balances (user_id, balance) VALUES ($1, 10) ON CONFLICT (user_id) DO UPDATE SET balance = 10', [u.id]).catch(() => {});
         const job = await startTurn(u, t, fast, 2, {
             attachments: [{ type: 'image/png', width: 1600, height: 900 }],
             source_keys: { image_1: `uploads/${u.auth}/${randomUUID()}.png` },

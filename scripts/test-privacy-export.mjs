@@ -21,7 +21,7 @@ const start = async (auth, aal = 'aal1') => (await one('SELECT public.start_priv
 const read = async (auth, id, section, cursor = null, size = null, thread = null, aal = 'aal1') =>
     (await one('SELECT public.read_privacy_export_page($1,$2,$3,$4,$5,$6,$7,$8) AS r', [auth, aal, id, section, thread, cursor?.after ?? null, cursor?.key ?? null, size])).r;
 const ALLOW = {
-    profile: 'id email created_at preferred_locale rights_attested_at rights_attestation_version age_confirmed_at age_confirmation_version balance free_balance subscription_balance subscription_expires_at cinema_profile cinema_membership referral_code referred_at referrals_made creator_profile checkin_streak push_devices voice_profiles sanctions_hold_until frozen',
+    profile: 'id email created_at preferred_locale rights_attested_at rights_attestation_version age_confirmed_at age_confirmation_version balance free_balance subscription_balance subscription_expires_at cinema_profile cinema_membership referral_code referred_at referrals_made creator_profile first_goal library_favourites create_draft checkin_streak push_devices voice_profiles sanctions_hold_until frozen',
     credit_history: 'id delta free_delta subscription_delta job_id created_at reason',
     top_ups: 'id pack_id sales_channel credits price_usd_cents status consent_at consent_version created_at credited_at refunded_cents clawed_back_credits returned_at',
     credit_subscriptions: 'id plan_id status price_usd_cents consent_version consent_at started_at current_period_end cancel_at_period_end ended_at end_reason created_at credits',
@@ -134,6 +134,18 @@ try {
     await q(withVoiceProfiles); await q(withVoiceProfiles);
     const withAge = await readFile(new URL('../packages/db/schema/supabase/0425_age_confirmation.sql', import.meta.url), 'utf8');
     await q(withAge); await q(withAge);
+    // ADR-0334 (0494) wraps whatever the public function is at that moment, so it is applied last, twice.
+    const withFirstGoal = await readFile(new URL('../packages/db/schema/supabase/0494_first_goal.sql', import.meta.url), 'utf8');
+    await q(withFirstGoal); await q(withFirstGoal);
+    // 0499 (ADR-0339) replaces that wrapper to add role and destination, so it comes after 0494.
+    const withFirstAnswers = await readFile(new URL('../packages/db/schema/supabase/0499_first_run_answers.sql', import.meta.url), 'utf8');
+    await q(withFirstAnswers); await q(withFirstAnswers);
+    // 0500 (ADR-0340) wraps the 0499 wrapper, so it comes after it.
+    const withLibrarySync = await readFile(new URL('../packages/db/schema/supabase/0500_library_sync.sql', import.meta.url), 'utf8');
+    await q(withLibrarySync); await q(withLibrarySync);
+    // 0578 preserves the complete wrapper chain while adding account onboarding progress to first_goal.
+    const withFirstRunProgress = await readFile(new URL('../packages/db/schema/supabase/0578_first_run_progress.sql', import.meta.url), 'utf8');
+    await q(withFirstRunProgress); await q(withFirstRunProgress);
     await q('ALTER TABLE public.chat_messages ALTER COLUMN seq RESTART WITH 3000000000');
     const alice = await person('alice'), bob = await person('bob-private');
     otherIds.push(bob.id, bob.auth); secrets.push(bob.email);
@@ -287,29 +299,76 @@ try {
     const EXPORTED = new Set([
         'account_actions', 'chat_folders', 'chat_personas', 'chat_threads', 'cinema_creator_follows',
         'cinema_memberships', 'cinema_profiles', 'cinema_saved_titles', 'cinema_series_follows', 'cinema_watch_resume',
-        'content_appeals', 'content_reports', 'credit_balances', 'credit_subscriptions', 'jobs',
-        'checkin_streaks', 'creator_profiles', 'ledger_entries', 'push_tokens', 'referral_codes', 'referrals', 'social_brands',
-        'social_posts', 'social_publish_subscriptions', 'top_ups', 'user_blocks', 'voice_profiles',
+        'content_appeals', 'content_reports', 'credit_balances', 'credit_subscriptions', 'jobs', 'music_albums', 'music_album_items',
+        'music_daily_allowance_claims', 'music_daily_allowance_reservations',
+        'checkin_streaks', 'creator_profiles', 'first_goals', 'library_favourites', 'create_drafts', 'ledger_entries', 'push_tokens', 'referral_codes', 'referrals', 'social_brands',
+        'smart_cut_feedback', 'social_posts', 'social_publish_subscriptions', 'top_ups', 'user_blocks', 'voice_profiles',
     ]);
     const NOT_EXPORTED = new Set([
+        'music_video_quotes', 'music_video_requests', 'music_video_shots', 'music_video_reused_shots', 'music_video_dispatch',
         'account_deletions', 'account_read_rate_limits', 'api_requests', 'asset_link_rate_limits', 'chat_closed_sends',
         'cinema_audience_clock', 'cinema_competitions', 'cinema_creator_applications', 'cinema_free_plays', 'cinema_pass_plays',
         'cinema_passes', 'cinema_ranking_decisions', 'cinema_ranking_snapshots', 'cinema_retention_requests', 'cinema_share_actions',
         'cinema_story_polls', 'cinema_submissions', 'cinema_unlock_rate_limits', 'cinema_unlocks', 'cinema_watch_sessions',
-        'editor_library_renders', 'editor_requests', 'film_library_masters', 'film_studio_projects', 'film_studio_save_windows', 'generation_attempt_rate_limits', 'job_read_rate_limits',
+        'editor_library_renders', 'editor_requests', 'film_library_masters', 'film_studio_projects', 'film_studio_save_windows', 'music_beat_projects', 'music_beat_project_versions', 'music_beat_project_takes', 'music_beat_save_windows', 'generation_attempt_rate_limits', 'job_read_rate_limits',
         'mfa_recovery_attempts', 'mfa_recovery_codes',
         'model_free_allowance_claims', 'organisation_members', 'privacy_export_requests', 'project_members', 'provider_spend_reservations',
         'push_outbox', 'push_token_writes', 'referral_rewards', 'social_account_actions', 'social_ad_campaigns',
         'social_api_keys', 'social_approval_events', 'social_approval_requests', 'social_brand_invitations', 'social_brand_kit_links', 'social_brand_members',
         'social_commerce_products', 'social_connection_selections', 'social_inbox_actions', 'social_inbox_contact_profiles', 'social_inbox_notes',
-        'social_inbox_suggestions', 'social_inbox_threads', 'social_inbox_workflows', 'social_oauth_states', 'social_post_write_rate_limits',
+        'social_inbox_suggestions', 'social_inbox_threads', 'social_inbox_workflows', 'social_oauth_states', 'social_post_write_rate_limits', 'seedance25_quote_rate_limits',
         'social_publish_autolists', 'social_report_templates', 'social_team_events', 'social_uploads', 'social_webhook_endpoints',
         'store_customers', 'admin_change_log', 'admin_mutation_receipts', 'admin_roles', 'runtime_switches', 'user_ai_controls', 'ai_limit_policy', 'support_intake_receipts', 'support_messages', 'support_tickets', 'top_up_checkout_rate_limits', 'top_up_flagged_orders', 'top_up_read_rate_limits', 'top_up_return_rate_limits',
         'upload_request_rate_limits', 'upload_reservations', 'workspace_members',
+        // Speech Cut (ADR-0331): short-lived (30-day) derivatives of the user's own media, erased with the source and the account.
+        'speech_analyses', 'speech_analysis_cache', 'speech_analysis_requests', 'speech_source_probes',
+        // Best Cut (ADR-0334): a per-user daily no-speech counter, not user content; erased with the account.
+        'speech_gate_daily',
+        // Content-free first-edit entitlement tombstone; no media, prompt or transcript.
+        'smart_cut_first_edits',
+        // Content-free manual-editor debit/coverage tombstone; imported source identities are retained only as SHA-256 hashes.
+        'editor_manual_commit_receipts', 'editor_manual_commit_operations',
+        // Provider reference links contain public metadata only, are available in-app,
+        // and are erased with the account. The generic export has no Music section yet.
+        // Music actors and blocks (ADR-0367) follow the existing Music exclusion: no generic Music export section.
+        // The own block list is available through the API; both tables are erased on account deletion.
+        // Music test pass (ADR-0390): an operator-granted dated pass and the operator's own reason, no content the person
+        // made. Erased with the account; follows the existing Music exclusion.
+        'paid_music_passes',
+        'music_reference_links', 'music_actors', 'music_user_blocks', 'music_inspiration_requests',
+        // Music Voice status/consent metadata is account-bound and available through its owner API;
+        // raw recordings and challenge text are deliberately excluded and queued for deletion.
+        // As with the other Music tables below, the generic export has no Music section yet.
+        'music_voice_profiles', 'music_voice_events', 'music_voice_receipts',
+        // Song reactions, creator follows and their write receipts (0515): ids and an emoji,
+        // erased with the account. Counts are public; the generic export has no Music section yet.
+        'music_song_reactions', 'music_creator_follows', 'music_social_mutations',
+        // Track comments, comment reports and their write receipts (0518): erased with the account.
+        'music_comments', 'music_comment_reports', 'music_comment_mutations',
+        // Library History, hooks and chosen cover art (0532): ids, ranges and counts on the person's own
+        // songs, erased with the account. The generic export has no Music section yet.
+        'music_listen_history', 'music_hooks', 'music_song_covers',
+        // Who played a public track (for the 30-minute check) and song reports (0533): erased with the account.
+        'music_play_listens', 'music_song_reports', 'music_album_mutations', 'music_album_reports',
+        // Labs listen-and-rank pairs and votes (0538): ids and an a/b choice, erased with the account.
+        'labs_rank_pairs',
+        // Music export is deliberately not implied by the generic profile/jobs projections. Account
+        // deletion refuses while this provider/media-backed content exists (0490).
+        'music_collaboration_profiles', 'music_creator_profiles', 'music_download_claims', 'music_download_periods',
+        'music_export_attempts', 'music_export_quotes', 'music_generation_candidates', 'music_generation_quotes',
+        'music_generation_requests', 'music_lyric_drafts', 'music_playlist_mutations', 'music_playlists',
+        'music_supplier_tracks', 'music_prompt_specs', 'music_publication_attestations', 'music_publications', 'music_replace_take_commits',
+        'music_reuse_draft_receipts', 'music_rights_attestations', 'music_share_links', 'music_song_feedback',
+        'music_song_versions', 'music_songs', 'music_source_assets', 'music_stem_quotes', 'music_stem_requests',
+        'music_target_stem_assets', 'music_target_stem_quotes', 'music_target_stem_requests', 'music_track_add_quotes',
+        'music_mixdown_reservations', 'music_remix_sources', 'music_track_add_requests', 'music_version_operation_receipts', 'music_version_sources',
+        'music_workspace_invitations', 'music_workspace_members', 'music_workspace_moves', 'music_workspaces',
     ]);
     const refs = await q(`SELECT DISTINCT c.conrelid::regclass::text AS tbl FROM pg_constraint c
         WHERE c.contype='f' AND c.confrelid IN ('public.users'::regclass,'auth.users'::regclass)`);
     const live = new Set(refs.map(r => r.tbl.replace(/^(public|private)\./, '')));
+    const indirect = await q("SELECT relname AS tbl FROM pg_class WHERE oid IN ('public.music_video_shots'::regclass,'public.music_video_reused_shots'::regclass,'public.music_video_dispatch'::regclass)");
+    for (const row of indirect) live.add(row.tbl);
     const classified = new Set([...EXPORTED, ...NOT_EXPORTED]);
     assert.deepEqual([...live].filter(t => !classified.has(t)), [], 'unclassified user data');
     assert.deepEqual([...classified].filter(t => !live.has(t)), [], 'stale export classification');
@@ -342,21 +401,27 @@ try {
     const second = (await b.query("SELECT public.start_privacy_export($1,'aal1') AS r", [auth])).rows[0].r;
     assert.equal(second.export_id, first.export_id); assert.equal(second.resumed, true);
     assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, moneyBefore.rows);
-    // Separate committed RPC transactions give a real post-as_of claim timestamp.
+    // Separate committed writes give a real post-as_of streak timestamp.
     const profileRead = async () => (await a.query(
         "SELECT public.read_privacy_export_page($1,'aal1',$2,'profile',NULL,NULL,NULL,NULL) AS r",
         [auth, first.export_id],
     )).rows[0].r;
     assert.equal((await profileRead()).rows[0].checkin_streak, null);
     const claim = (await a.query('SELECT public.daily_checkin($1) AS r', [auth])).rows[0].r;
-    assert.equal(claim.ok, true); assert.equal(claim.credits, 1);
-    const afterClaim = (await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows;
+    assert.deepEqual([claim.ok, claim.code, claim.credits], [false, 'FEATURE_DISABLED', 0]);
+    assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, moneyBefore.rows);
+    // Historical streaks remain exportable after the hard paywall disables new
+    // claims. Seed one directly in this disposable database to test visibility.
+    const userId = (await a.query('SELECT id FROM public.users WHERE auth_id=$1', [auth])).rows[0].id;
+    await a.query(`INSERT INTO public.checkin_streaks(user_id,streak,last_checkin_date,updated_at)
+        VALUES($1,1,(now() AT TIME ZONE 'utc')::date,now())`, [userId]);
+    const afterStreak = (await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows;
     const streak = (await profileRead()).rows[0].checkin_streak;
     keys(streak, 'streak last_checkin_date updated_at');
     assert.equal(streak.streak, 1);
     assert.ok(Date.parse(streak.updated_at) > Date.parse(first.as_of), 'current streak remains visible after export start');
-    assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, afterClaim);
-    console.log('Privacy export: two-client lock and post-start check-in visibility passed');
+    assert.deepEqual((await a.query('SELECT count(*) AS n FROM public.ledger_entries')).rows, afterStreak);
+    console.log('Privacy export: two-client lock, disabled check-in and post-start historical streak visibility passed');
 } finally {
     await a?.end(); await b?.end();
     if (created) await admin.query('DROP DATABASE privacy_export_lock_check');

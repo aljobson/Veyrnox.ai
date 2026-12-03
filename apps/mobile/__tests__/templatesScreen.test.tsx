@@ -1,3 +1,9 @@
+let mockSwapOffer: any = null;
+let mockSwapRuntime = false;
+jest.mock('../src/lib/templateSwap/runtimeFlag', () => ({ get TEMPLATE_SWAP_RUNTIME() { return mockSwapRuntime; } }));
+jest.mock('../src/lib/templateSwap/availability', () => ({ useSwapAvailability: () => mockSwapOffer, useSwapRedirect: jest.fn() }));
+jest.mock('../src/components/templates/SwapComposer', () => ({ SwapComposer: () => require('react').createElement(require('react-native').Text, null, 'swap-composer') }));
+jest.mock('../src/components/templates/SwapAttemptStatus', () => ({ SwapAttemptStatus: () => require('react').createElement(require('react-native').Text, null, 'swap-money-history') }));
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -26,7 +32,7 @@ jest.mock('../src/components/ui', () => ({ ...jest.requireActual('../src/compone
 jest.mock('expo-image', () => ({ Image: jest.requireActual('react-native').Image }));
 jest.mock('expo-video', () => ({
     VideoView: jest.requireActual('react-native').View,
-    useVideoPlayer: (_url: string, setup: any) => require('react').useMemo(() => { const p = { play: jest.fn(), pause: jest.fn(), muted: false, loop: false }; setup(p); mockPlayers.push(p); return p; }, []),
+    useVideoPlayer: (_url: string, setup: any) => require('react').useMemo(() => { const p = { play: jest.fn(), pause: jest.fn(), addListener: () => ({ remove: jest.fn() }), muted: false, loop: false }; setup(p); mockPlayers.push(p); return p; }, []),
 }));
 jest.mock('react-native/Libraries/Lists/FlatList', () => ({ __esModule: true, default: (props: any) => {
     mockList = props; const React = require('react'); const { View } = require('react-native');
@@ -39,7 +45,7 @@ const otherModel: CatalogModel = { ...originalModel, id: 'other', name: 'Other m
 let root: Root;
 const controls = (label: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label);
 async function click(label: string, index = 0) { await act(async () => controls(label)[index].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); mockPlayers.length = 0; mockFetch.mockResolvedValue(feed); jest.mocked(fetchCatalog).mockResolvedValue([originalModel]); mockPopular.mockResolvedValue(['p-2', 'p-0']); mockCopy.mockResolvedValue(true); root = createRoot(); });
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.clearAllMocks(); mockSwapOffer = null; mockSwapRuntime = false; mockPlayers.length = 0; mockFetch.mockResolvedValue(feed); jest.mocked(fetchCatalog).mockResolvedValue([originalModel]); mockPopular.mockResolvedValue(['p-2', 'p-0']); mockCopy.mockResolvedValue(true); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); });
 test('filters chips, batches fifty, and opens a template page', async () => {
     await act(async () => root.render(<Templates />)); expect(mockList.data).toHaveLength(50);
@@ -55,11 +61,12 @@ test('Popular is hidden on failed popular fetch and search uses the new placehol
 });
 test('only a deliberately selected preview plays, muted; selecting another pauses the first', async () => {
     await act(async () => root.render(<Templates />)); expect(mockPlayers).toHaveLength(0);
-    await click(t('cinemaBrowse.play')); expect(mockPlayers[0].muted).toBe(true); expect(mockPlayers[0].play).toHaveBeenCalledTimes(1);
-    await click(t('cinemaBrowse.play')); expect(mockPlayers[0].pause).toHaveBeenCalledTimes(1); expect(mockPlayers[1].play).toHaveBeenCalledTimes(1);
+    await click(`${t('music.play')}, Template 0`); expect(mockPlayers[0].muted).toBe(true); expect(mockPlayers[0].play).toHaveBeenCalledTimes(1);
+    await click(`${t('music.play')}, Template 1`); expect(mockPlayers[0].pause).toHaveBeenCalledTimes(1); expect(mockPlayers[1].play).toHaveBeenCalledTimes(1);
 });
 test('template page copies the edited prompt and uses it with the validated template id', async () => {
     await act(async () => root.render(<TemplatePage />));
+    await click(t("app.create.templatePrompt.edit"));
     expect(mockTextField.maxLength).toBeUndefined(); await act(async () => mockTextField.onChangeText('edited words'));
     await click(t('editor.copy')); expect(mockCopy).toHaveBeenCalledWith('edited words');
     expect(root.container.queryAll(n => n.children.includes(t('libraryCreate.copied')))).toHaveLength(1);
@@ -69,6 +76,7 @@ test('non-runnable exact text stays visible and copyable, with no second prompt 
     const adapted = { ...feed[0], prompt: 'Veyrnox adaptation', promptOrigin: 'veyrnox-adaptation' as const, sourcePrompt: 'Exact @image1 community text', sourcePromptOrigin: 'community-source-exact' as const, sourcePromptRunnable: false, sourcePromptIssues: ['reference-image-input-required'] };
     mockFetch.mockResolvedValue([adapted]);
     await act(async () => root.render(<TemplatePage />));
+    await click(t("app.create.templatePrompt.edit"));
     expect(mockTextField.accessibilityLabel).toBe(t('public.TemplateRecipe.exactCommunityPrompt'));
     expect(mockTextField.value).toBe('Exact @image1 community text');
     expect(root.container.queryAll(n => n.props.accessibilityLabel === t('public.TemplateRecipe.generationPrompt'))).toHaveLength(0);
@@ -93,6 +101,7 @@ test('picker defaults to the original model and snaps preview shape; changes upd
     expect(controls('9:16')).toHaveLength(0);
     expect(controls(t('create.lengthCost', { value1: 4, credits: '7' }))).toHaveLength(1);
     await click('4:3'); await click(t('create.lengthCost', { value1: 8, credits: '14' }));
+    await click(t("app.create.templatePrompt.edit"));
     await act(async () => mockTextField.onChangeText('My edit'));
     await click(t('libraryCreate.editBeforeGenerating'));
     expect(mockRouter.push.mock.calls.at(-1)[0].params).toMatchObject({ modelId: 'other', aspect: '4:3', duration: '8', prompt: 'My edit', tid: 'p-0', tpl: feed[0].title, tmodel: 'model' });
@@ -132,6 +141,7 @@ test.each(['text-to-image', 'text-to-audio'])('%s hides seconds and models witho
 });
 test.each(['', 'x'.repeat(30001)])('empty or over-limit prompt disables Use', async prompt => {
     await act(async () => root.render(<TemplatePage />));
+    await click(t("app.create.templatePrompt.edit"));
     await act(async () => mockTextField.onChangeText(prompt));
     expect(controls(t('libraryCreate.editBeforeGenerating'))[0].props.accessibilityState.disabled).toBe(true);
 });
@@ -153,4 +163,31 @@ test('an exact prompt that needs a source video we cannot supply is inspiration 
     await act(async () => root.render(<TemplatePage />));
     expect(root.container.queryAll(n => n.children.includes(t('public.TemplateRecipe.sourceVideoUnsupported'))).length).toBeGreaterThan(0);
     for (const key of ['slip.generate', 'libraryCreate.editBeforeGenerating', 'libraryCreate.useTemplate']) expect(controls(t(key))).toHaveLength(0);
+});
+test('the preview says it is a sample and states the length the video will actually have', async () => {
+    mockFetch.mockResolvedValue([{ ...feed[0], durationSeconds: 10 }]);
+    await act(async () => root.render(<TemplatePage />));
+    expect(root.container.queryAll(n => n.children.includes(t('libraryCreate.previewSample', { seconds: '10' })))).toHaveLength(1);
+    mockFetch.mockResolvedValue([{ ...feed[0], durationSeconds: 7 }]);
+    await act(async () => { root.unmount(); root = createRoot(); });
+    await act(async () => root.render(<TemplatePage />));
+    expect(root.container.queryAll(n => n.children.includes(t('libraryCreate.previewSample', { seconds: '5' })))).toHaveLength(1);
+});
+
+test('O1 offer suppresses legacy runs-on, unsupported notice and CTAs even for unavailable legacy model', async () => {
+    mockSwapRuntime = true; mockSwapOffer = { id: 'p-0', model: 'kling-o1-reference', credits: 47, durationSeconds: 5, images: 2, role: 'main character' };
+    mockFetch.mockResolvedValue([{ ...feed[0], available: false, prompt: '@video1 unsupported' }]);
+    jest.mocked(fetchCatalog).mockResolvedValue([]);
+    await act(async () => root.render(<TemplatePage />));
+    const output = () => root.container.queryAll(n => typeof n.props.children === 'string').map(n => n.props.children).join('\n');
+    expect(output()).toContain('swap-composer'); expect(output()).toContain('swap-money-history');
+    expect(output()).not.toContain(t('public.TemplateRecipe.sourceVideoUnsupported'));
+    expect(output()).not.toContain(t('libraryCreate.runsOn', { model: 'Model' }));
+    expect(controls(t('libraryCreate.useTemplate'))).toHaveLength(0);
+    mockSwapOffer = null; await act(async () => root.render(<TemplatePage />));
+    expect(output()).not.toContain('swap-composer'); expect(output()).toContain('swap-money-history');
+    expect(output()).toContain(t('public.TemplateRecipe.sourceVideoUnsupported'));
+    // With the build switch off (the default) the screen carries no swap node at all, even with an offer.
+    mockSwapRuntime = false; mockSwapOffer = null; await act(async () => root.render(<TemplatePage />));
+    expect(output()).not.toContain('swap-money-history');
 });

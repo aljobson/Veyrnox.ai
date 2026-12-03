@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { REGISTRY } from '../lib/modelCapabilities.js';
 import { publicModelName, readPublicCatalog, toPublicModels } from '../lib/publicCatalog.js';
 import { MODEL_ID_RE, fallbackModels, findModel, modelDetail, modelFacts, shelfModels, templatesForModel } from '../app/veyrnox/_lib/modelPages.js';
-import { MODELS } from '../app/veyrnox/_lib/tokens.js';
+import { MODELS, templateModelId } from '../app/veyrnox/_lib/tokens.js';
 
 const endpoints = Object.keys(REGISTRY);
 const shelfEndpoint = endpoints.find((e) => !REGISTRY[e].edit && !REGISTRY[e].inputs.clips && !REGISTRY[e].inputs.topic);
@@ -56,7 +56,7 @@ test('the catalog read selects only the safe columns of active rows', async () =
     let query;
     await readPublicCatalog({ cfg, selectRows: async (table, q) => { query = { table, ...q }; return []; } });
     assert.equal(query.table, 'model_catalog');
-    assert.equal(query.columns, 'id,name,modality,credits_5s,gated_flag,provider,provider_endpoint,updated_at');
+    assert.equal(query.columns, 'active,id,name,modality,credits_5s,gated_flag,provider,provider_endpoint,updated_at');
     assert.match(query.filter, /^active=eq\.true&/);
 });
 
@@ -146,8 +146,10 @@ test('model details explain the real inputs, price, workflow and failure refund'
 });
 
 test('model template matches use exact model ids and respect the limit', () => {
+    // ADR-0309 amendment 2: templates run on Kling (real-person photos); none runs on the reference model.
     const kling = templatesForModel('kling-3.0-i2v', 2);
-    assert.ok(kling.length > 0 && kling.length <= 2);
-    assert.ok(kling.every((preset) => preset.model === 'Kling 3.0 · I2V'));
+    assert.equal(kling.length, 2);
+    assert.ok(kling.every((preset) => templateModelId(preset) === 'kling-3.0-i2v'));
+    assert.deepEqual(templatesForModel('seedance-2.0-reference'), []);
     assert.deepEqual(templatesForModel('not-a-model'), []);
 });

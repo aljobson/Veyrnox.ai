@@ -29,7 +29,14 @@ const ledgerRows = async (job) => (await one('SELECT count(*)::int AS n FROM pub
 async function user({ confirmed = true } = {}) {
     const auth = randomUUID();
     await pool.query('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, $3)', [auth, `${auth}@example.invalid`, confirmed ? new Date() : null]);
-    return (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id;
+    const id = (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id;
+    if (confirmed) {
+        await pool.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+            VALUES($1,50,50,'grant:signup',NULL)`, [id]);
+        await pool.query(`UPDATE public.credit_balances
+            SET balance=balance+50,free_balance=free_balance+50,updated_at=now() WHERE user_id=$1`, [id]);
+    }
+    return id;
 }
 
 let failed = 0;
@@ -39,12 +46,17 @@ async function check(name, fn) {
 }
 
 try {
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n), 2);
+    // Exercise the preserved legacy machinery only inside this disposable DB.
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     // Replays are safe: the migration is idempotent.
     const migration = await readFile(new URL('../packages/db/schema/supabase/0206_free_allowance_jobs.sql', import.meta.url), 'utf8');
     await pool.query(migration);
     await pool.query(`INSERT INTO public.model_catalog
         (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, billing_seconds, gated_flag, active)
-        VALUES ($1, 'Free allowance jobs test', 'fal', $2, 'text-to-image', 1, 0.0100, 'per_generation', NULL, false, false)`, [MODEL, `fal-ai/${MODEL}`]);
+        VALUES ($1, 'Free allowance jobs test', 'fal', $2, 'text-to-image', 1, 0.0030, 'per_generation', NULL, false, false)`, [MODEL, `fal-ai/${MODEL}`]);
 
     await check('creates a 0-credit job with no ledger row and leaves the balance alone', async () => {
         const u = await user(); const before = await balance(u);
@@ -249,6 +261,12 @@ try {
     // Leave no drift behind for the scripts that run after this one.
     await pool.query('DELETE FROM public.model_free_allowance_claims WHERE model_id = ANY($1::text[])', [[MODEL, CHAT]]).catch(() => {});
     await pool.query('UPDATE public.model_catalog SET active = false WHERE id = $1', [MODEL]).catch(() => {});
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check');
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check');
+    await pool.query(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_allowance_check
+        CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0)`);
+    await pool.query(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_budget_check
+        CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0)`);
     await pool.end();
 }
 if (failed > 0) { console.error(`\n${failed} failed`); process.exit(1); }

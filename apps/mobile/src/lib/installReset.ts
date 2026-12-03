@@ -2,15 +2,16 @@ import { retainDiscardedSession } from './auth/discardedSession';
 
 // Keep this dependency graph free of theme, i18n and any other stored-state readers.
 export const INSTALL_RESET_KEYS = [
-    'veyrnox_refresh_token',
-    'veyrnox.welcome.seen.v2',
+    'veyrnox_refresh_token', 'veyrnox_confirm_pkce',
+    'veyrnox.welcome.seen.v2', 'veyrnox.firstGoal.v1', 'veyrnox.firstProfile.v1', 'veyrnox.firstOnboarding.v1',
+    'veyrnox.preAuthOnboarding.v1', 'veyrnox.notificationPrimer.v1',
     'veyrnox.language.v1', 'veyrnox.language.direction.v1',
     'veyrnox.vey.character.v1', 'veyrnox.theme', 'veyrnox.accent', 'veyrnox.typeface', 'veyrnox.textSize', 'veyrnox.theme.return',
     'veyrnox.analytics.consent.v1', 'veyrnox_push_pref',
     'veyrnox.celebrate.submissions.v1', 'veyrnox.celebrate.owner.v1', 'veyrnox.celebrate.first.v1',
     'veyrnox.celebrate.video.v1', 'veyrnox.celebrate.onboarding.v1',
     'veyrnox.vibe.v1', 'veyrnox.vibe.v2', 'veyrnox.reviewAsk.v1', 'veyrnox.editorPrivacyNotice.v1',
-    'veyrnox.referral.v1',
+    'veyrnox.referral.v1', 'veyrnox.bestCut.settings.v1', 'veyrnox.pendingLink.v1',
 ] as const;
 export const INSTALL_KEPT_KEYS = {
     veyrnox_push_device: 'Random device id, not personal data; preserves push registration identity.',
@@ -97,8 +98,10 @@ export function resetInstall(): void {
         // A failure here is reported but does not hold the marker pending: re-wiping every launch
         // (and signing the person out each time) would be worse than one skipped welcome.
         const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system');
-        const welcome = new File(Paths.cache, 'veyrnox-cache', `${encodeURIComponent('veyrnox.welcome.seen.v2')}.json`);
-        if (welcome.exists) welcome.delete();
+        for (const slot of ['veyrnox.welcome.seen.v2', 'veyrnox.firstGoal.v1', 'veyrnox.firstProfile.v1', 'veyrnox.firstOnboarding.v1']) {
+            const cached = new File(Paths.cache, 'veyrnox-cache', `${encodeURIComponent(slot)}.json`);
+            if (cached.exists) cached.delete();
+        }
     } catch { failed('delete'); }
     void Promise.all(deletions).then(() => {
         if (!wiped) return; // Leave pending so an interrupted/failed wipe resumes on launch.

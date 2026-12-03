@@ -1,0 +1,62 @@
+import { act } from 'react';
+import * as RN from 'react-native';
+import { createRoot, type Root, type TestInstance } from 'test-renderer';
+import { HardPaywallGate } from '../src/components/HardPaywallGate';
+import { setLocaleFromDevice, t } from '../src/lib/i18n';
+import { publishBalance } from '../src/lib/balanceEvents';
+
+const pkg = (id: string, product: string, price: number) => ({ identifier: id, product: { identifier: product, title: id, price, priceString: `£${price}.00`, currencyCode: 'GBP' } });
+const mockRequest = jest.fn(async (_path: string): Promise<unknown> => ({ plans: [] }));
+const mockBilling = {
+    status: 'ready', paidAccess: false, accessResolved: true, canPurchase: true, canRestore: true, generationPurchaseReady: true,
+    refreshSales: jest.fn(), refreshGenerationAccess: jest.fn(),
+    offerings: { all: { generation: { availablePackages: [pkg('monthly', 'ai.veyrnox.generation.starter.monthly', 10)] } } },
+};
+jest.mock('../src/lib/hardPaywall', () => ({ ...jest.requireActual('../src/lib/hardPaywall'), hardPaywallEnabled: () => true }));
+const mockGetBalance = jest.fn(async (): Promise<unknown> => ({ balance: 0, free_credits: 0, free_expires_at: null }));
+const mockApi = { request: (path: string) => mockRequest(path), getBalance: () => mockGetBalance() };
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, status: 'signedIn', signOut: jest.fn() }) }));
+jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
+jest.mock('../src/billing/useStorePurchase', () => ({ useStorePurchase: () => ({ busy: false, start: jest.fn(), operation: { outcome: null },
+    actions: { buy: true, restore: true, manage: true, retry: false, close: true } }) }));
+jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null }));
+jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
+let mockPath = '/';
+let mockKept: string | null = 'm1';
+const mockCatalog = jest.fn(async () => ({ value: [{ id: 'm1', name: 'Model One', credits: 12 }] as unknown[], meta: { fromCache: false, stale: false } }));
+jest.mock('../src/lib/signupDraft', () => ({ ...jest.requireActual('../src/lib/signupDraft'), firstRunEnabled: () => true, signupKeptModel: () => mockKept }));
+jest.mock('../src/lib/appCache', () => ({ ...jest.requireActual('../src/lib/appCache'), getCacheUser: () => 'u1' }));
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalogCached: () => mockCatalog() }));
+jest.mock('expo-router', () => ({ usePathname: () => mockPath, useRouter: () => ({ push: jest.fn() }) }));
+void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator, RN.Modal];
+let root: Root;
+const textOf = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); mockRequest.mockReset().mockImplementation(async () => ({ plans: [] })); mockPath = '/'; mockKept = 'm1'; mockCatalog.mockClear(); root = createRoot(); mockGetBalance.mockReset().mockImplementation(async () => ({ balance: 0, free_credits: 0, free_expires_at: null })); });
+afterEach(async () => act(async () => root.unmount()));
+
+const note = () => root.container.queryAll(n => n.props.testID === 'hard-paywall-first-run-note').map(textOf);
+const render = () => act(async () => root.render(<HardPaywallGate><RN.Text>Inside</RN.Text></HardPaywallGate>));
+
+test('kept words: the paywall says they are saved and quotes the catalog price', async () => {
+    await render();
+    expect(note().join(' ')).toContain('Your first prompt is saved');
+    expect(note().join(' ')).toContain('Model One');
+    expect(note().join(' ')).toContain('12 credits');
+});
+test('no catalog answer: saved, with no price', async () => {
+    mockCatalog.mockRejectedValueOnce(new Error('offline'));
+    await render();
+    expect(note().join(' ')).toContain('Your first prompt is saved');
+    expect(note().join(' ')).not.toContain('credits,');
+});
+test('no kept words: the paywall is unchanged', async () => {
+    mockKept = null;
+    await render();
+    expect(note()).toEqual([]);
+});
+test('a saved catalog copy never quotes a price', async () => {
+    mockCatalog.mockResolvedValueOnce({ value: [{ id: 'm1', name: 'Model One', credits: 12 }], meta: { fromCache: true, stale: true } });
+    await render();
+    expect(note().join(' ')).toContain('Your first prompt is saved');
+    expect(note().join(' ')).not.toContain('12 credits');
+});

@@ -1,22 +1,47 @@
 import { rawText } from '../../lib/i18n/translate';
 import { Image } from 'expo-image';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { FeatureIcon } from '../../lib/featureIcons';
 import { t } from '../../lib/i18n';
+import { kindOf, type Kind } from '../../lib/media';
 import type { Preset } from '../../lib/presets';
-import { Card, Text, themedStyles, useThemedStyles } from '../ui';
+import { ds, featureHue } from '../../theme';
+import { TemplatePlayButton, TemplateVideoLayer } from '../templates/TemplatePreviewControls';
+import { Card, IconBadge, Text, themedStyles, useAppearance, usePressStyle, useThemedStyles } from '../ui';
 
-export function PresetCard({ preset, price, onOpen }: { preset: Preset; price: string; onOpen: (preset: Preset) => void }) {
+// What stands in for a missing poster: the icon and colour of what the template makes.
+const FALLBACK: Readonly<Record<Kind, FeatureIcon>> = {
+    image: { icon: 'image', hue: 'sky' },
+    video: { icon: 'video', hue: 'iris' },
+    audio: { icon: 'audio', hue: 'rose' },
+};
+const OTHER: FeatureIcon = { icon: 'squares', hue: 'mint' };
+
+export function PresetCard({ preset, price, playing = false, onPlay, onOpen }: { preset: Preset; price: string; playing?: boolean; onPlay?: () => void; onOpen: (preset: Preset) => void }) {
     const styles = useThemedStyles(sheets);
+    const pressStyle = usePressStyle();
+    const { scheme } = useAppearance();
     const label = `${preset.title}, ${preset.modelName}, ${price}${preset.available ? '' : `, ${t('presets.unavailable')}`}`;
+    const kind = kindOf(preset.modality);
+    const fallback = kind ? FALLBACK[kind] : OTHER;
+    const wash = featureHue(fallback.hue, scheme).wash;
+    const washStyle = useMemo(() => ({ backgroundColor: wash }), [wash]);
     return (
-        <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} style={({ pressed }) => [styles.presetCard, pressed && styles.pressed]} onPress={() => onOpen(preset)}>
+        <View style={styles.presetCard}>
+        <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} style={({ pressed }) => [pressed && pressStyle]} onPress={() => onOpen(preset)}>
             <Card style={styles.mediaCard}>
                 <View style={styles.presetMedia}>
                     {preset.posterUrl ? (
                         <Image source={{ uri: preset.posterUrl }} style={StyleSheet.absoluteFill} contentFit="cover" alt="" accessibilityIgnoresInvertColors />
                     ) : (
-                        <View style={styles.posterEmpty} />
+                        <View style={styles.posterEmpty}>
+                            <View style={[styles.posterWash, washStyle]}>
+                                <IconBadge {...fallback} size="lg" />
+                            </View>
+                        </View>
                     )}
+                    {playing && onPlay && preset.previewUrl ? <TemplateVideoLayer url={preset.previewUrl} onFail={onPlay} /> : null}
                     {preset.isNew ? (
                         <View style={styles.newBadge}>
                             <Text variant="micro" style={styles.newBadgeText}>
@@ -38,30 +63,33 @@ export function PresetCard({ preset, price, onOpen }: { preset: Preset; price: s
                 </View>
             </Card>
         </Pressable>
+        {onPlay && preset.previewUrl ? <TemplatePlayButton title={preset.title} playing={playing} onPress={onPlay} /> : null}
+        </View>
     );
 }
 
 const sheets = themedStyles((p) => ({
     mediaCard: { padding: 0, overflow: 'hidden' },
-    pressed: { opacity: 0.86, transform: [{ scale: 0.992 }] },
     presetCard: { width: '48.4%' },
     presetMedia: {
         width: '100%',
         aspectRatio: 0.92,
         backgroundColor: p.borderSubtle,
     },
-    posterEmpty: { flex: 1, backgroundColor: p.borderSubtle },
+    // An opaque base under the wash, so the tint reads the same on every theme.
+    posterEmpty: { flex: 1, backgroundColor: p.bgElevated1 },
+    posterWash: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     newBadge: {
         position: 'absolute',
-        start: 8,
-        top: 8,
-        borderRadius: 999,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
+        start: ds.space.sm,
+        top: ds.space.sm,
+        borderRadius: ds.radius.pill,
+        paddingHorizontal: ds.space.sm,
+        paddingVertical: ds.space.xs,
         backgroundColor: p.accent,
     },
     newBadgeText: { color: p.onAccent },
-    presetCopy: { minHeight: 96, padding: 11, gap: 3 },
+    presetCopy: { minHeight: 96, padding: ds.space.md, gap: ds.space.xs },
     presetTitle: { color: p.textPrimary },
     presetModel: { color: p.textTertiary },
     presetPrice: { color: p.warning, marginTop: 'auto' },

@@ -32,9 +32,16 @@ test('production public variables retain Cloudflare text-binding headroom', () =
     // ADR-0316: SUBSCRIPTION_TRIAL_ENABLED turned on in production (owner, 2026-11-01): 66 vars, 116 bindings at the 50-secret footprint (12 free). Cap 66.
     // ACCOUNT_DELETION_ENABLED is a production *secret* binding (ADR-0111 amendment 2); a var of the same name replaces it
     // and fails deploy-production's secret preservation check, so it must never appear here.
-    // ADR-0069: the requested standalone MAX_CHARGE_ENABLED rollout switch adds one var (67).
+    // Music replaces the redundant false MAX_CHARGE_ENABLED binding with one consolidated runtime object (67).
     // At the recorded 50-secret footprint that is 117 text bindings, leaving 11 of 128 slots.
-    assert.ok(Object.keys(config.vars).length <= 67, 'production vars must stay at or below 67');
+    // PR #1993: Cloudflare refused a deploy at 131 text bindings (limit 128), so AI edit and Speech Cut add NO binding:
+    // their switches and the model id live inside EDITOR_RUNTIME_FLAGS, and the speech webhook correlation reuses FAL_KEY.
+    assert.ok(Object.keys(config.vars).length <= 67, 'production vars must not grow: the Worker is at its 128 text-binding cap');
+    for (const vars of [config.vars, config.env.staging.vars]) {
+        for (const name of ['EDITOR_AI_EDIT_ENABLED', 'EDITOR_AI_EDIT_MODEL_ID', 'SPEECH_CUT_ENABLED', 'SPEECH_CUT_WEBHOOK_SECRET']) {
+            assert.ok(!Object.hasOwn(vars, name), `${name} must not be a separate binding`);
+        }
+    }
     assert.ok(!Object.hasOwn(config.vars, 'ACCOUNT_DELETION_ENABLED'), 'ACCOUNT_DELETION_ENABLED is a production secret, not a var');
     // ADR-0251 amendment (2026-10-29): CREATOR_PROFILE_ENABLED is also a production secret binding.
     assert.ok(!Object.hasOwn(config.vars, 'CREATOR_PROFILE_ENABLED'), 'CREATOR_PROFILE_ENABLED is a production secret, not a var');
@@ -44,8 +51,16 @@ test('daily check-in is on in production and accepts only explicit boolean strin
     for (const vars of [config.vars, config.env.staging.vars]) {
         if (Object.hasOwn(vars, 'CHECKIN_ENABLED')) assert.ok(['true', 'false'].includes(vars.CHECKIN_ENABLED));
     }
-    // ADR-0257: enabled in production by the owner on 2026-10-24. Removing the line turns it off.
-    assert.equal(config.vars.CHECKIN_ENABLED, 'true');
+    // ADR-0257: enabled in production by the owner on 2026-10-24; since 2026-11-16 it lives in APP_RUNTIME_FLAGS.
+    assert.equal(Object.hasOwn(config.vars, 'CHECKIN_ENABLED'), false, 'production check-in moved into APP_RUNTIME_FLAGS');
+    assert.equal(JSON.parse(config.vars.APP_RUNTIME_FLAGS).checkin, true);
+});
+
+test('mobile push and Music notifications are on in production through grouped bindings (ADR-0113 amendment 1)', () => {
+    // The Worker is at its text-binding cap, so push rides in APP_RUNTIME_FLAGS, never its own var.
+    assert.equal(Object.hasOwn(config.vars, 'PUSH_NOTIFICATIONS_ENABLED'), false);
+    assert.equal(JSON.parse(config.vars.APP_RUNTIME_FLAGS).push, true);
+    assert.equal(JSON.parse(config.vars.MUSIC_RUNTIME_FLAGS).notifications, true);
 });
 
 test('store billing production switches are secrets and sandbox crediting is forbidden (ADR-0108)', () => {
@@ -55,6 +70,25 @@ test('store billing production switches are secrets and sandbox crediting is for
 });
 
 test('maximum-charge enforcement ships disabled pending capped durable admission', () => {
-    assert.equal(config.vars.MAX_CHARGE_ENABLED, 'false');
+    assert.equal(config.vars.MAX_CHARGE_ENABLED, undefined);
     assert.equal(config.env.staging.vars.MAX_CHARGE_ENABLED, undefined);
+});
+
+test('production Music is wired through one binding, with the seven editing actions on (0511)', () => {
+    const flags = JSON.parse(config.vars.MUSIC_RUNTIME_FLAGS);
+    for (const name of [
+        'ui', 'schema', 'library', 'generation', 'dispatch', 'sources', 'distribution',
+        'publication', 'editing', 'playlists', 'studio', 'reuse', 'collaboration',
+    ]) assert.equal(flags[name], true, name);
+    assert.equal(flags.references, false, 'provider reference-link ingestion stays closed');
+    assert.equal(JSON.parse(config.env.staging.vars.MUSIC_RUNTIME_FLAGS).references, false, 'provider reference-link ingestion stays closed in staging');
+    // Proven by billed staging runs on 2026-11-13/14; their catalog rows are activated by 0511.
+    const stagingFlags = JSON.parse(config.env.staging.vars.MUSIC_RUNTIME_FLAGS);
+    for (const name of ['cover', 'stems', 'targetStems', 'trackAdd', 'extend', 'replace', 'addSection']) {
+        assert.equal(flags[name], true, name);
+        assert.equal(stagingFlags[name], true, `staging ${name}`);
+    }
+    for (const name of ['MUSIC_UI_ENABLED', 'MUSIC_SCHEMA_ENABLED', 'MUSIC_LIBRARY_ENABLED', 'MUSIC_GENERATION_ENABLED']) {
+        assert.equal(Object.hasOwn(config.vars, name), false, `${name} must stay consolidated`);
+    }
 });

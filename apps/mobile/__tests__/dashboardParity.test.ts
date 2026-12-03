@@ -13,7 +13,7 @@ describe('the native Explore dashboard mirrors the signed-in website', () => {
         expect(explore).toContain("<StatusBar style={scheme === 'dark' ? 'light' : 'dark'}");
         expect(tabs).toContain('const palette = paletteForScheme(scheme, settings)');
         expect(tabs).toContain('headerStyle: { backgroundColor: palette.background }');
-        expect(tabs).toContain('<Logo size={20} palette={palette} />');
+        expect(tabs).toContain('<Logo size={20} wordmark={tabHeaderShowsWordmark(width, fontScale)} palette={palette} />');
         expect(tabs).toContain('tabBarStyle: { backgroundColor: palette.background');
     });
 
@@ -21,12 +21,18 @@ describe('the native Explore dashboard mirrors the signed-in website', () => {
         expect(explore).toContain("t('explore.start.title')");
         expect(explore).toContain('<StartOption href="/create"');
         expect(explore).toContain('<StartOption href="/chat"');
-        expect(explore).toContain('<StartOption href="/film"');
+        expect(explore).toContain('<StartOption href="/cinema"');
+        expect(explore).toContain('<StartOption href="/publish"');
+        expect(explore).toContain('<StartOption href="/editor"');
+        expect(explore).not.toContain('href="/audio"');
         expect(explore).toContain('oddling-body-chaos.webp');
         expect(explore).toContain("t('explore.heroTitle')");
         expect(explore.indexOf('<StartOption href="/chat"')).toBeLessThan(explore.indexOf('oddling-body-chaos.webp'));
-        expect(explore).toContain('presetPrice(preset)');
-        expect(explore).toContain('styles.grid');
+        // The template grid (poster cards with their price, audio cards as on the web) lives in its own component.
+        const grid = read('components', 'home', 'ExploreTemplateGrid.tsx');
+        expect(explore).toContain('<ExploreTemplateGrid');
+        expect(grid).toContain('presetPrice(preset)');
+        expect(grid).toContain('styles.grid');
     });
 });
 
@@ -42,13 +48,21 @@ describe('the native Create dashboard mirrors the website Studio', () => {
         expect(tabs).toContain('const palette = paletteForScheme(scheme, settings)');
     });
 
-    test('starts from a goal and shortcuts, with no model list and no prices', () => {
+    test('Create keeps separate media workflows, contextual tools, and no model list or prices', () => {
         expect(create).toContain("t('create.startFrom')");
-        expect(create).toContain("t('create.what')");
+        expect(create).toContain("t('create.goal.image')");
+        expect(create).toContain("t('create.goal.video')");
         expect(create).toContain('starterModel(');
         expect(create).not.toContain("t('create.model')");
         expect(create).not.toContain("t('create.livePrices')");
         expect(create).not.toContain("plural('create.from'");
         expect(create).toContain("pathname: '/create/[modelId]'");
+        expect(create).toContain("router.push('/music/videos/new')");
+        expect(create).toContain("router.push('/music/create')");
+        expect(create).toContain("router.push('/instruments')");
+        expect(create).toContain("pathname: '/create/tools'");
+        expect(create).toContain("source: 'image'");
+        expect(create).toContain("source: 'video'");
+        expect(create).toContain("source: 'audio'");
     });
 });

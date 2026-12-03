@@ -1,7 +1,7 @@
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 import { Chip, TextField } from '../src/components/ui';
 import { AppearanceContext } from '../src/components/ui/AppearanceContext';
 import { CreateOptions } from '../src/components/CreateOptions';
@@ -11,6 +11,7 @@ import { SectionLabel } from '../src/components/create/SectionLabel';
 import { DEFAULT_APPEARANCE, tokensForScheme, type ThemePreference } from '../src/theme';
 import { MENU_ICONS } from '../src/lib/menuIcons';
 import { t } from '../src/lib/i18n';
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
 
 declare const require: (id: string) => any;
 declare const __dirname: string;
@@ -57,7 +58,7 @@ test.each([true, false, 'Invalid seed'])('TextField error=%s styles its shell an
 
 test('invalid seed and audio length retain one help line each and a single field border', async () => {
     await act(async () => root.render(<CreateOptions
-        options={{ seed: true, negativeMax: 100, aspects: [], voice: true, audioLength: { min: 1, max: 30, def: 10 }, resolutions: [], audioChoice: false }}
+        options={{ seed: true, negativeMax: 100, aspects: [], voice: true, audioLength: { min: 1, max: 30, def: 10 }, resolutions: [], audioChoice: false, tiers: [], tierBase: null }}
         values={{ aspect: null, count: 1, seed: 'bad', negative: '', voice: '', audioSeconds: '99' }}
         showCount={false} onChange={jest.fn()}
     />));

@@ -6,8 +6,11 @@ import EmailAuth from '../src/app/email';
 const mockApple = jest.fn(),
     mockOAuth = jest.fn(),
     mockEmail = jest.fn(),
-    mockReplace = jest.fn();
+    mockReplace = jest.fn(),
+    mockPush = jest.fn();
 let mockNative = true;
+let mockFrom: string | undefined;
+let mockPasskeyEnabled = false;
 jest.mock('../src/auth/AuthProvider', () => ({
     useAuth: () => ({
         status: 'signedOut',
@@ -18,14 +21,14 @@ jest.mock('../src/auth/AuthProvider', () => ({
         signUpWithEmail: mockEmail,
     }),
 }));
-jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, Redirect: () => null, useRouter: () => ({ replace: mockReplace, push: jest.fn(), back: jest.fn() }) }));
-jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, Redirect: () => null, useLocalSearchParams: () => ({ from: mockFrom }), useRouter: () => ({ replace: mockReplace, push: mockPush, back: jest.fn() }) }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 59, bottom: 21, left: 59 }) }));
 jest.mock('../src/components/Logo', () => ({ Logo: () => null }));
 jest.mock('../src/components/BrandIntro', () => ({ BrandIntro: () => null }));
 jest.mock('../src/auth/TurnstileView', () => ({
     TurnstileView: (props: object) => require('react').createElement(require('react-native').View, { ...props, testID: 'captcha' }),
 }));
-jest.mock('../src/lib/passkeys', () => ({ passkeyGate: () => false }));
+jest.mock('../src/lib/passkeys', () => ({ passkeyGate: () => mockPasskeyEnabled }));
 jest.mock('../src/lib/haptics', () => ({ playSelection: jest.fn(), playSuccess: jest.fn(), playError: jest.fn() }));
 jest.mock('../src/components/ui/ConsentRow', () => ({
     ConsentRow: (props: object) => require('react').createElement(require('react-native').View, { ...props, testID: 'consent' }),
@@ -52,6 +55,8 @@ beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     root = createRoot();
     jest.clearAllMocks();
+    mockFrom = undefined;
+    mockPasskeyEnabled = false;
 });
 afterEach(async () => {
     await act(async () => root.unmount());
@@ -84,6 +89,20 @@ test('sign-in handler gates consent and busy independently of the button', async
     }
 });
 
+test.each(['existing', 'onboarding'])('onboarding %s sign-in keeps the passkey option', async (from) => {
+    const { t } = require('../src/lib/i18n');
+    mockFrom = from;
+    mockPasskeyEnabled = true;
+    await act(async () => root.render(<SignIn />));
+    const passkey = () => root.container.queryAll((n) => n.props.testID === t('passkey.signIn'))[0];
+    expect(passkey()).toBeDefined();
+    expect(passkey().props.disabled).toBe(true);
+    await act(async () => root.container.queryAll((n) => n.props.testID === 'consent')[0].props.onChange(true));
+    expect(passkey().props.disabled).toBe(false);
+    await act(async () => passkey().props.onPress());
+    expect(mockPush).toHaveBeenCalledWith('/passkey');
+});
+
 test.each([true, false])('email provider keeps busy gating without a consent gate (native=%s)', async (native) => {
     mockNative = native;
     let finish!: () => void;
@@ -101,28 +120,40 @@ test.each([true, false])('email provider keeps busy gating without a consent gat
     if (!native) expect(mockOAuth).toHaveBeenCalledWith('apple');
     await act(async () => finish());
 });
+test('email form protects landscape side insets and the home indicator', async () => {
+    await act(async () => root.render(<EmailAuth />));
+    const scroll = root.container.queryAll(n => n.type === 'RCTScrollView' || n.props.keyboardDismissMode === 'interactive')[0];
+    expect(RN.StyleSheet.flatten(scroll.props.contentContainerStyle)).toMatchObject({ paddingLeft: 79, paddingRight: 79, paddingBottom: 45 });
+});
 test('email submit requires captcha and prevents duplicate requests without consent', async () => {
     const { t } = require('../src/lib/i18n');
     await act(async () => root.render(<EmailAuth />));
     const control = (key: string) => root.container.queryAll((n) => n.props.testID === t(key))[0];
-    expect(control('email.signInCta').props.disabled).toBe(true);
+    // The button stays tappable before the security check finishes, so the person sees why nothing happened.
+    expect(control('email.signInCta').props.disabled).toBe(false);
     await act(async () => {
         control('authGate.email').props.onChangeText('person@example.test');
         control('email.passwordTitle').props.onChangeText('password123');
     });
     await act(async () => control('email.signInCta').props.onPress());
     expect(mockEmail).not.toHaveBeenCalled();
-    await act(async () => root.container.queryAll((n) => n.props.testID === 'captcha')[0].props.onMessage({ type: 'token', token: 'proof' }));
-    expect(control('email.signInCta').props.disabled).toBe(false);
+    // QA 1.12: tapping early must not leave a red "finish the check" line behind once the check is ready.
+    expect(root.container.queryAll(n => n.props.children === t('email.securityFirst'))).toHaveLength(0);
+    expect(root.container.queryAll(n => n.props.children === t('email.checking')).length).toBeGreaterThan(0);
     let finish!: () => void;
     mockEmail.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
-    await act(async () => { control('email.signInCta').props.onPress(); });
+    // The queued sign-in is sent by itself when the token arrives.
+    await act(async () => root.container.queryAll((n) => n.props.testID === 'captcha')[0].props.onMessage({ type: 'token', token: 'proof' }));
+    expect(mockEmail).toHaveBeenCalledTimes(1);
+    expect(root.container.queryAll(n => n.props.children === t('email.securityFirst'))).toHaveLength(0);
     expect(control('email.signInCta').props.disabled).toBe(true);
     await act(async () => { control('email.signInCta').props.onPress(); });
     expect(mockEmail).toHaveBeenCalledTimes(1);
     expect(mockEmail).toHaveBeenCalledWith('person@example.test', 'password123', 'proof');
     await act(async () => finish());
-    expect(control('email.signInCta').props.disabled).toBe(true);
+    // The security token is single-use: tapping again sends nothing until a fresh check passes.
+    await act(async () => { control('email.signInCta').props.onPress(); });
+    expect(mockEmail).toHaveBeenCalledTimes(1);
 });
 
 test('email error announces once when it appears', async () => {
@@ -212,7 +243,9 @@ test('change address returns to signup with an empty password and creates the co
         emailControl('email.passwordTitle').props.onChangeText('new-password');
     });
     await act(async () => emailControl('email.signUpCta').props.onPress()); expect(mockEmail).toHaveBeenCalledTimes(1);
-    await token('new-signup-token'); await act(async () => emailControl('email.signUpCta').props.onPress());
+    // The early tap is queued and sent by itself when the fresh token arrives.
+    await token('new-signup-token');
+    expect(mockEmail).toHaveBeenCalledTimes(2);
     expect(mockEmail).toHaveBeenLastCalledWith('correct@example.test', 'new-password', 'new-signup-token');
     expect(mockResend).not.toHaveBeenCalled();
 });
@@ -227,21 +260,15 @@ test('cooldown announces its start and zero, not every second', async () => {
     announce.mockRestore();
 });
 
-const offerTitle = () => {
-    const { plural } = require('../src/lib/i18n');
-    const { SIGNUP_FREE_CREDITS } = require('../src/lib/signupOffer');
-    return plural('signIn.offer.title', SIGNUP_FREE_CREDITS);
-};
 const texts = () => root.container.queryAll((n) => n.type === 'Text' || n.type === 'RCTText').map((n) => n.props.children).flat(Infinity);
-test('the sign-in screen opens with the free-credit offer', async () => {
+test('the sign-in screen makes no free-credit offer', async () => {
     await act(async () => root.render(<SignIn />));
-    expect(offerTitle()).toBe('10 free credits to start');
-    expect(texts()).toContain(offerTitle());
+    expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);
 });
-test('the email screen shows the offer for new accounts only', async () => {
+test('the email screen makes no free-credit offer in either mode', async () => {
     await act(async () => root.render(<EmailAuth />));
-    expect(texts()).not.toContain(offerTitle());
+    expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);
     const modes = () => root.container.queryAll((n) => Array.isArray(n.props.options))[0];
     await act(async () => modes().props.onChange('signUp'));
-    expect(texts()).toContain(offerTitle());
+    expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);
 });

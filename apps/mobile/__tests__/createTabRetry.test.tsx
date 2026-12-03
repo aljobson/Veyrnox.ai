@@ -8,8 +8,10 @@ import { t } from '../src/lib/i18n';
 const mockPrompt: CatalogModel = { id: 'prompt-image', name: 'Prompt image', modality: 'text-to-image', credits: 2, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } };
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalogCached: jest.fn() }));
-jest.mock('../src/lib/useFaceFiltersAvailable', () => ({ useFaceFiltersAvailable: () => false }));
 jest.mock('../src/lib/montage', () => ({ fetchAgentListing: async () => null }));
+jest.mock('../src/lib/firstGoalStore', () => ({ readFirstGoal: async () => 'skipped', writeFirstGoal: async () => undefined, homeStartRecorded: () => false })); // the first-goal question is already answered
+jest.mock('../src/auth/AuthProvider', () => { const api = {}; return { useAuth: () => ({ api }) }; }); // a stable client, so the first-goal effect runs once
+jest.mock('../src/lib/firstGoalSync', () => ({ fetchRemoteFirstGoal: async () => ({ kind: 'unavailable' }), pushFirstGoal: jest.fn(async () => undefined) })); // the server is not asked here
 
 let root: Root;
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
@@ -44,4 +46,25 @@ test('a second failure keeps the error and the Retry', async () => {
     expect(fetchCatalogCached).toHaveBeenCalledTimes(2);
     expect(hasText(t('create.loadError'))).toBe(true);
     expect(buttons().find(n => n.props.accessibilityLabel === t('recovery.retry'))).toBeDefined();
+});
+
+test('with the first-run switch on, Create never asks the goal question again (ADR-0380 phase 4)', async () => {
+    const previous = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
+    const sync = jest.requireMock('../src/lib/firstGoalSync');
+    const store = jest.requireMock('../src/lib/firstGoalStore');
+    const remote = jest.spyOn(sync, 'fetchRemoteFirstGoal').mockResolvedValue({ kind: 'none' });
+    const write = jest.spyOn(store, 'writeFirstGoal');
+    process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'true';
+    try {
+        jest.mocked(fetchCatalogCached).mockImplementation(async (onData?: (models: CatalogModel[], meta: CacheMeta) => void) => {
+            const meta: CacheMeta = { fromCache: false, stale: false, savedAt: Date.now(), ageMs: 0 };
+            onData?.([mockPrompt], meta);
+            return { value: [mockPrompt], meta };
+        });
+        await act(async () => root.render(<Create />));
+        expect(hasText(t('create.firstGoal.title'))).toBe(false);
+        expect(buttons().find(n => n.props.accessibilityLabel === t('create.goal.image'))).toBeDefined();
+        expect(remote).not.toHaveBeenCalled();
+        expect(write).not.toHaveBeenCalled();
+    } finally { process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; remote.mockRestore(); write.mockRestore(); }
 });

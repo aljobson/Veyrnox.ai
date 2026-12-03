@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { paywallReason, LOW_CREDIT_THRESHOLD } from '../app/veyrnox/_lib/paywallPrompt.mjs';
 
 const now = Date.parse('2026-10-17T12:00:00Z');
-const base = { credits: 50, createdAt: '2026-10-17T11:00:00Z', seenFirst: false, shownThisSession: false, now };
+const base = { credits: 100, createdAt: '2026-10-17T11:00:00Z', seenFirst: false, shownThisSession: false, now };
 
 test('a new account that has not seen the paywall gets it, whatever its balance', () => {
   assert.equal(paywallReason(base), 'first');

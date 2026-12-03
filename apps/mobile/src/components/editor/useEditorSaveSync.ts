@@ -1,3 +1,4 @@
+import { documentProblem, type DocumentCommitResult } from '../../lib/editorDocumentGate';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Alert, AppState } from 'react-native';
 import { randomUUID } from 'expo-crypto';
@@ -6,23 +7,26 @@ import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
 import { ApiError, type ApiClient } from '../../lib/api';
 import { documentIdentity, validDocument, type ProjectDocument } from '../../lib/editorBridge';
 import { readDraft, writeDraft, removeDraft, type EditorDraft } from '../../lib/editorDrafts';
-import { createProject, conflictCopyName, getDocument, putDocument, editorErrorKey, type DocumentHead } from '../../lib/editorProjects';
+import { beginManualEditorDelivery, cancelManualEditorCommit, createProject, conflictCopyName, finalizeManualEditorCommit, getDocument, getManualEditorCommitStatus, putDocument, putPaidDocument, quoteManualEditorCommit, editorErrorKey, type DocumentHead } from '../../lib/editorProjects';
 import { ambiguous, refused, canStart, canRetry, owns, retryDelay, decideDraft, createDraftQueue, type Operation } from '../../lib/editorSaveSafety';
 import { editorDeviceMedia } from '../../lib/editorDeviceMedia';
 import { restoreVersion, projectsErrorMessage } from '../../lib/projects';
 import { isOffline } from '../../lib/networkState';
 import { t } from '../../lib/i18n';
 import { useAnnouncement } from '../../lib/useAnnouncement';
+import { projectCloudSyncEnabled } from '../../lib/projectSyncPreference';
 
 type Ref<T> = MutableRefObject<T>;
 type Options = {
     api: ApiClient; projectId: string; name: string;
     documentRef: Ref<ProjectDocument | null>; revisionRef: Ref<number>; dirtyRef: Ref<boolean>;
-    baseline(head: DocumentHead): void; markDocument(doc: ProjectDocument, record?: boolean): void;
+    baseline(head: DocumentHead): void; saved(doc: ProjectDocument): void; markDocument(doc: ProjectDocument, record?: boolean): DocumentCommitResult;
     mergeBackups(doc: ProjectDocument): ProjectDocument; problem: string | null; setProblem(message: string | null): void;
     onOwnerChange(): void; onCopy(id: string): void; clearDocument(): void; entryImport(): Promise<void>;
 };
-type Save = Operation & { key: string; expectedRevision: number; document: ProjectDocument };
+type Save = Operation & { key: string; expectedRevision: number; document: ProjectDocument; expectedCredits?: number; paidReplayAttempted?: boolean; reconcileChecks?: number };
+export type PaidSaveResult = { committed: boolean; revision: number | null; credits: number | null };
+type SaveOutcome = PaidSaveResult & { clean: boolean };
 type Restore = Operation & { key: string; current: number; restore: number; identity: string };
 type Copy = Operation & { createKey: string; saveKey: string; name: string; workspaceId: string; document: ProjectDocument; identity: string; id?: string };
 
@@ -33,15 +37,15 @@ export function useEditorSaveSync(options: Options) {
     const [, update] = useState(0);
     const [sync] = useState(() => {
         const owner = getCacheUser(), session = sessionFactory.current();
-        let mounted = true, stopped = false, epoch = 0, watchGen = 0, imports = 0;
+        let mounted = true, stopped = false, epoch = 0, watchGen = 0, imports = 0, localOnly = false;
         let saving: Operation | null = null, replacing: Operation | null = null;
-        let pending: Save | null = null, restoreOp: Restore | null = null, copy: Copy | null = null;
+        let pending: Save | null = null, paidReconcile: Save | null = null, paidDelivery: Save | null = null, restoreOp: Restore | null = null, copy: Copy | null = null;
         let remote: DocumentHead | null = null, recovery: EditorDraft | null = null;
         let sheet: 'conflict' | 'recovery' | 'versions' | null = null;
         let gate: 'loading' | 'pending' | 'open' = 'loading', workspaceId: string | null = null;
-        let failure: number | null = null, recovered = false, attempt = 0;
+        let failure: number | null = null, failureCode: string | null = null, recovered = false, attempt = 0;
         let draftState = { identity: '', kept: 'pending' as 'pending' | 'kept' | 'failed' };
-        let saveRun: Promise<boolean> | null = null;
+        let saveRun: Promise<SaveOutcome> | null = null;
         const timers: Partial<Record<'auto' | 'retry' | 'draft' | 'watch', ReturnType<typeof setTimeout>>> = {};
         const o = () => latest.current;
         const live = () => mounted && !stopped && owner === getCacheUser() && session.current();
@@ -53,17 +57,19 @@ export function useEditorSaveSync(options: Options) {
         const clear = (...names: (keyof typeof timers)[]) => names.forEach(name => { clearTimeout(timers[name]); delete timers[name]; });
         const queue = createDraftQueue({ write: writeDraft, remove: () => removeDraft(o().projectId) });
         function drop() {
-            stopped = true; pending = null; restoreOp = null; copy = null; saving = replacing = null;
-            failure = null; sheet = null; remote = null;
+            stopped = true; pending = null; paidReconcile = null; paidDelivery = null; restoreOp = null; copy = null; saving = replacing = null;
+            failure = null; failureCode = null; sheet = null; remote = null;
             clear('auto', 'retry', 'draft', 'watch'); watchGen++; notify();
         }
         async function flushDraft() {
             clear('draft');
             const doc = o().documentRef.current;
             if (!live() || gate !== 'open' || !doc || !o().dirtyRef.current) return;
+            const merged = o().mergeBackups(doc);
+            const document = documentProblem(merged) === null ? merged : doc;
             const captured = epoch, id = identity();
             let kept = false;
-            try { kept = await queue.write({ owner: owner || '', projectId: o().projectId, baseRevision: o().revisionRef.current, document: o().mergeBackups(doc), updatedAt: Date.now() }, () => live() && epoch === captured) === true; } catch { /* Storage failure is reflected in the leave prompt. */ }
+            try { kept = await queue.write({ owner: owner || '', projectId: o().projectId, baseRevision: o().revisionRef.current, document, updatedAt: Date.now() }, () => live() && epoch === captured) === true; } catch { /* Storage failure is reflected in the leave prompt. */ }
             if (live() && captured === epoch && id === identity()) draftState = { identity: id, kept: kept ? 'kept' : 'failed' };
         }
         function changed() {
@@ -73,7 +79,7 @@ export function useEditorSaveSync(options: Options) {
             clear('draft', 'auto');
             timers.draft = setTimeout(() => void flushDraft(), 400);
             if (!sheet && !restoreOp && (failure === null || !refused(failure))) {
-                clear('retry'); timers.auto = setTimeout(() => void save(), pending ? 0 : 900);
+                clear('retry'); timers.auto = setTimeout(() => void runSave(), pending ? 0 : 900);
             }
         }
         function retry(error: unknown, run: () => Promise<unknown>) {
@@ -94,8 +100,8 @@ export function useEditorSaveSync(options: Options) {
             const current = o().documentRef.current;
             if (!live() || sheet || replacing || restoreOp || gate !== 'open' || !current) return false;
             const merged = o().mergeBackups(current);
-            if (documentIdentity(merged) === documentIdentity(current)) return false;
-            o().markDocument(merged, false); return true;
+            if (documentIdentity(merged) === documentIdentity(current) || documentProblem(merged)) return false;
+            return o().markDocument(merged, false).status === 'accepted';
         }
         async function fetchConflict(op: Operation) {
             if (!holds(op)) return;
@@ -107,7 +113,7 @@ export function useEditorSaveSync(options: Options) {
             if (!holds(op)) return;
             if (identity() !== expected) { conflict(head); return; }
             clear('auto', 'retry', 'draft'); watchGen++; epoch++; op.epoch = epoch;
-            pending = null; copy = null; failure = null; recovered = false; remote = null; recovery = null;
+            pending = null; paidReconcile = null; copy = null; failure = null; failureCode = null; recovered = false; remote = null; recovery = null;
             o().baseline(head);
             const baselineIdentity = identity(), captured = epoch;
             await queue.remove(() => live() && epoch === captured && identity() === baselineIdentity && !o().dirtyRef.current).catch(() => undefined);
@@ -116,57 +122,188 @@ export function useEditorSaveSync(options: Options) {
             const current = o().documentRef.current;
             if (current) {
                 const merged = o().mergeBackups(current);
-                if (documentIdentity(merged) !== identity()) { o().markDocument(merged, false); await flushDraft(); }
+                if (documentIdentity(merged) !== identity()) {
+                    if (!documentProblem(merged)) { o().markDocument(merged, false); await flushDraft(); }
+                }
                 else if (o().dirtyRef.current) changed();
             }
             if (live()) notify();
         }
-        function save(): Promise<boolean> {
-            if (saveRun) return saveRun;
-            if (!live() || gate !== 'open' || sheet || restoreOp || (!pending && !canStart(locks())) || (pending && !canRetry(locks(), pending))) return Promise.resolve(false);
-            if (!o().dirtyRef.current || !o().documentRef.current) return Promise.resolve(true);
-            if (failure !== null && refused(failure)) return Promise.resolve(false);
-            const op: Save = pending ?? { ...start(), key: randomUUID(), expectedRevision: o().revisionRef.current, document: o().documentRef.current! };
-            op.token = {}; op.state = 'inflight'; pending = op; saving = op; watchGen++; clear('auto', 'retry'); notify();
+        async function acknowledgeSave(op: Save, revision: number) {
+            pending = null;
+            if (paidReconcile === op) paidReconcile = null;
+            failure = null; failureCode = null; attempt = 0; recovered = false;
+            o().revisionRef.current = revision;
+            o().saved(op.document);
+            if (identity() === documentIdentity(op.document)) {
+                o().dirtyRef.current = false;
+                const captured = epoch;
+                await queue.remove(() => live() && epoch === captured && identity() === documentIdentity(op.document) && !o().dirtyRef.current).catch(() => undefined);
+                if (!holds(op)) return false;
+            } else await flushDraft();
+            return !o().dirtyRef.current;
+        }
+        async function reconcilePaid(op: Save): Promise<SaveOutcome> {
+            try {
+                const status = await getManualEditorCommitStatus(o().api, o().projectId, op.key);
+                if (!live() || epoch !== op.epoch || paidReconcile !== op) return { committed: false, clean: false, revision: null, credits: null };
+                if ((status.pending || status.committed) && status.revision !== null) {
+                    if (status.pending) paidDelivery = op;
+                    const clean = await acknowledgeSave(op, status.revision);
+                    return { committed: true, clean, revision: status.revision, credits: op.expectedCredits ?? null };
+                }
+                if (status.canceled) paidReconcile = null;
+                // Status is deliberately read-only and may observe no row
+                // while the reservation transaction is still committing.
+                // Keep the exact key so the next explicit action can safely
+                // replay it; never replace an unresolved charge with a new key.
+                return { committed: false, clean: false, revision: null, credits: null };
+            } catch (error) {
+                if (isAccountChanged(error)) { drop(); return { committed: false, clean: false, revision: null, credits: null }; }
+                if (!live() || epoch !== op.epoch || paidReconcile !== op) return { committed: false, clean: false, revision: null, credits: null };
+                const checks = op.reconcileChecks = (op.reconcileChecks ?? 0) + 1;
+                if (checks < 6) {
+                    await new Promise(resolve => setTimeout(resolve, retryDelay(checks - 1, (error as ApiError).retryAfterSeconds)));
+                    return reconcilePaid(op);
+                }
+                // Keep the exact paid operation and idempotency key available
+                // for an explicit retry. Starting a fresh paid save here could
+                // double-charge after an unreachable but successful commit.
+                return { committed: false, clean: false, revision: null, credits: null };
+            }
+        }
+        function runSave(expectedCredits?: number): Promise<SaveOutcome> {
+            if (saveRun) {
+                if (expectedCredits === undefined || (saving as Save | null)?.expectedCredits !== undefined) return saveRun;
+                return saveRun.then(() => pending || imports > 0
+                    ? { committed: false, clean: false, revision: null, credits: null }
+                    : runSave(expectedCredits));
+            }
+            if (expectedCredits !== undefined && paidDelivery) {
+                return Promise.resolve(paidDelivery.expectedCredits === expectedCredits
+                    ? { committed: true, clean: !o().dirtyRef.current, revision: o().revisionRef.current, credits: expectedCredits }
+                    : { committed: false, clean: false, revision: null, credits: null });
+            }
+            if (expectedCredits !== undefined && paidReconcile) {
+                const op = paidReconcile;
+                if (op.expectedCredits !== expectedCredits || !canRetry(locks(), op))
+                    return Promise.resolve({ committed: false, clean: false, revision: null, credits: null });
+                op.token = {}; op.state = 'inflight'; op.reconcileChecks = 0;
+                saving = op; watchGen++; notify();
+                saveRun = (async () => {
+                    try {
+                        const result = await putPaidDocument(o().api, o().projectId, op.expectedRevision, op.document, op.key, expectedCredits);
+                        if (!holds(op)) return { committed: false, clean: false, revision: null, credits: null };
+                        paidDelivery = op;
+                        const clean = await acknowledgeSave(op, result.revision);
+                        return { committed: true, clean, revision: result.revision, credits: expectedCredits };
+                    } catch (error) {
+                        if (isAccountChanged(error)) { drop(); return { committed: false, clean: false, revision: null, credits: null }; }
+                        if (!holds(op)) return { committed: false, clean: false, revision: null, credits: null };
+                        const status = (error as ApiError).status ?? 500;
+                        const code = error instanceof ApiError ? error.code.toLowerCase() : '';
+                        failureCode = code || null;
+                        if (ambiguous(status)) { op.state = 'ambiguous'; return reconcilePaid(op); }
+                        paidReconcile = null;
+                        if (status === 409 && code === 'version_conflict') await fetchConflict(op);
+                        return { committed: false, clean: false, revision: null, credits: null };
+                    }
+                    finally {
+                        if (saving === op) saving = null;
+                        saveRun = null; watchGen++;
+                        if (live()) notify();
+                    }
+                })();
+                return saveRun;
+            }
+            if (expectedCredits !== undefined && pending) {
+                if (!canRetry(locks(), pending)) return Promise.resolve({ committed: false, clean: false, revision: null, credits: null });
+                return runSave().then(() => pending || imports > 0
+                    ? { committed: false, clean: false, revision: null, credits: null }
+                    : runSave(expectedCredits));
+            }
+            if (!live() || gate !== 'open' || sheet || restoreOp || (!pending && !canStart(locks())) || (pending && !canRetry(locks(), pending)))
+                return Promise.resolve({ committed: false, clean: false, revision: null, credits: null });
+            // Once this source set is covered, an explicit Save/Export must not
+            // consume another document revision when nothing changed.
+            if ((!o().dirtyRef.current && (expectedCredits === undefined || expectedCredits === 0)) || !o().documentRef.current)
+                return Promise.resolve({ committed: expectedCredits !== undefined, clean: true, revision: o().revisionRef.current, credits: expectedCredits ?? null });
+            if (failure !== null && refused(failure)) return Promise.resolve({ committed: false, clean: false, revision: null, credits: null });
+            const op: Save = expectedCredits === undefined && pending
+                ? pending : { ...start(), key: randomUUID(), expectedRevision: o().revisionRef.current, document: o().documentRef.current!, expectedCredits };
+            op.token = {}; op.state = 'inflight';
+            if (op.expectedCredits === undefined) pending = op;
+            saving = op; watchGen++; clear('auto', 'retry'); notify();
             saveRun = (async () => {
                 try {
                     await flushDraft();
-                    if (!holds(op)) return false;
+                    if (!holds(op)) return { committed: false, clean: false, revision: null, credits: null };
+                    if (localOnly) {
+                        if (op.expectedCredits !== undefined) throw new ApiError(0, 'offline');
+                        pending = null; failure = null; failureCode = null; attempt = 0; recovered = false;
+                        o().saved(op.document);
+                        if (identity() === documentIdentity(op.document)) o().dirtyRef.current = false;
+                        else timers.auto = setTimeout(() => void runSave(), 0);
+                        return { committed: false, clean: !o().dirtyRef.current, revision: o().revisionRef.current, credits: null };
+                    }
                     if (!validDocument(op.document, o().projectId)) throw new ApiError(400, 'invalid_document');
-                    const result = await putDocument(o().api, o().projectId, op.expectedRevision, op.document, op.key);
-                    if (!holds(op)) return false;
-                    pending = null; failure = null; attempt = 0; recovered = false;
-                    // A later edit derives from this saved snapshot, so its base advances too.
-                    o().revisionRef.current = result.revision;
-                    if (identity() === documentIdentity(op.document)) {
-                        o().dirtyRef.current = false;
-                        const captured = epoch;
-                        await queue.remove(() => live() && epoch === captured && identity() === documentIdentity(op.document) && !o().dirtyRef.current).catch(() => undefined);
-                        if (!holds(op)) return false;
-                    } else await flushDraft();
-                    return !o().dirtyRef.current;
+                    let result;
+                    if (op.expectedCredits === undefined) result = await putDocument(o().api, o().projectId, op.expectedRevision, op.document, op.key);
+                    else try {
+                        result = await putPaidDocument(o().api, o().projectId, op.expectedRevision, op.document, op.key, op.expectedCredits);
+                    } catch (error) {
+                        const status = (error as ApiError).status ?? 500;
+                        if (!ambiguous(status) || op.paidReplayAttempted) throw error;
+                        // One same-key replay remains part of this explicit
+                        // action. The server serializes it and cannot debit it
+                        // twice; no charge request is ever replayed by a timer.
+                        op.paidReplayAttempted = true;
+                        result = await putPaidDocument(o().api, o().projectId, op.expectedRevision, op.document, op.key, op.expectedCredits);
+                    }
+                    if (!holds(op)) return { committed: false, clean: false, revision: null, credits: null };
+                    if (op.expectedCredits !== undefined) paidDelivery = op;
+                    const clean = await acknowledgeSave(op, result.revision);
+                    return { committed: op.expectedCredits !== undefined, clean, revision: result.revision, credits: op.expectedCredits ?? null };
                 } catch (error) {
-                    if (isAccountChanged(error)) { drop(); return false; }
-                    if (!holds(op)) return false;
-                    const status = (error as ApiError).status ?? 500; failure = status;
-                    if (ambiguous(status)) { op.state = 'ambiguous'; retry(error, save); }
-                    else if (refused(status)) { pending = null; if (status === 409) await fetchConflict(op); }
+                    if (isAccountChanged(error)) { drop(); return { committed: false, clean: false, revision: null, credits: null }; }
+                    if (!holds(op)) return { committed: false, clean: false, revision: null, credits: null };
+                    const status = (error as ApiError).status ?? 500;
+                    const code = error instanceof ApiError ? error.code.toLowerCase() : '';
+                    failureCode = code || null;
+                    if (op.expectedCredits !== undefined && ambiguous(status)) {
+                        paidReconcile = op; op.state = 'ambiguous'; failure = null;
+                        return await reconcilePaid(op);
+                    }
+                    if (op.expectedCredits !== undefined) {
+                        // A paid action exists only while the person is explicitly
+                        // saving/exporting. Never retry it in the background, and
+                        // never let a declined or ambiguous charge stop the free
+                        // autosave path. The next explicit action quotes afresh.
+                        paidReconcile = null; failure = null;
+                        if (status === 409 && code === 'version_conflict') await fetchConflict(op);
+                    }
+                    else if (ambiguous(status)) { failure = status; op.state = 'ambiguous'; retry(error, runSave); }
+                    else if (refused(status)) {
+                        failure = status;
+                        pending = null;
+                        if (status === 409) await fetchConflict(op);
+                    }
                     // Any other definite refusal (413, 422, ...): the server kept nothing, so a later attempt saves afresh.
-                    else { pending = null; retry(error, save); }
-                    return false;
+                    else { failure = status; pending = null; retry(error, runSave); }
+                    return { committed: false, clean: false, revision: null, credits: null };
                 } finally {
                     if (saving === op) saving = null;
                     saveRun = null; watchGen++;
                     if (live()) {
                         notify();
-                        if (!pending && failure === null && o().dirtyRef.current && !sheet) timers.auto = setTimeout(() => void save(), 0);
+                        if (!pending && failure === null && o().dirtyRef.current && !sheet) timers.auto = setTimeout(() => void runSave(), 0);
                     }
                 }
             })();
             return saveRun;
         }
         async function useSavedNow() {
-            if (!canStart(locks())) return;
+            if (localOnly || !canStart(locks())) return;
             const op = start(), agreed = identity(); replacing = op; watchGen++; notify();
             try {
                 const head = await getDocument(o().api, o().projectId);
@@ -199,10 +336,15 @@ export function useEditorSaveSync(options: Options) {
             }
             if (replacing === op) { replacing = null; settle(); } watchGen++; if (live()) notify();
         }
+        function copyDocument() {
+            const current = o().documentRef.current!;
+            const merged = o().mergeBackups(current);
+            return documentProblem(current) === null && documentProblem(merged) !== null ? current : merged;
+        }
         async function keepCopy() {
             if (copy ? !canRetry(locks(), copy) : !canStart(locks())) return;
             if (!o().documentRef.current || !workspaceId) return;
-            copy ??= { ...start(), createKey: randomUUID(), saveKey: randomUUID(), name: conflictCopyName(o().name), workspaceId, document: o().mergeBackups(o().documentRef.current!), identity: identity() };
+            copy ??= { ...start(), createKey: randomUUID(), saveKey: randomUUID(), name: conflictCopyName(o().name), workspaceId, document: copyDocument(), identity: identity() };
             const op = copy; op.token = {}; op.state = 'inflight'; replacing = op; watchGen++; notify();
             try {
                 if (!validDocument(op.document, o().projectId)) throw new ApiError(400, 'invalid_document');
@@ -224,8 +366,8 @@ export function useEditorSaveSync(options: Options) {
                 if (!holds(op)) return;
                 if (identity() !== op.identity) { op.state = 'ambiguous'; await flushDraft(); if (holds(op)) o().setProblem(t('editorSave.copyChanged')); return; }
                 clear('draft'); epoch++; op.epoch = epoch;
-                if (documentIdentity(o().mergeBackups(o().documentRef.current!)) === documentIdentity(op.document)) {
-                    await queue.remove(() => holds(op) && identity() === op.identity && documentIdentity(o().mergeBackups(o().documentRef.current!)) === documentIdentity(op.document)).catch(() => undefined);
+                if (documentIdentity(copyDocument()) === documentIdentity(op.document)) {
+                    await queue.remove(() => holds(op) && identity() === op.identity && documentIdentity(copyDocument()) === documentIdentity(op.document)).catch(() => undefined);
                 }
                 if (!holds(op)) return;
                 if (identity() !== op.identity) {
@@ -233,7 +375,7 @@ export function useEditorSaveSync(options: Options) {
                     if (holds(op)) o().setProblem(t('editorSave.copyChanged'));
                     return;
                 }
-                if (documentIdentity(o().mergeBackups(o().documentRef.current!)) !== documentIdentity(op.document)) await flushDraft();
+                if (documentIdentity(copyDocument()) !== documentIdentity(op.document)) await flushDraft();
                 if (!holds(op)) return;
                 if (identity() !== op.identity) {
                     op.state = 'ambiguous'; await flushDraft();
@@ -274,9 +416,10 @@ export function useEditorSaveSync(options: Options) {
             } finally { if (replacing === op) { replacing = null; settle(); } watchGen++; if (live()) notify(); }
         }
         function restore(revision: number) {
+            if (localOnly) return;
             const allowed = () => canStart(locks()) && !o().dirtyRef.current && revision !== o().revisionRef.current;
             if (!allowed()) return;
-            Alert.alert(t('projects.restoreversion'), t('projects.thissavesanewversioncopiedfrom'), [
+            Alert.alert(t('projects.restoreversion', { value1: revision }), t('projects.thissavesanewversioncopiedfrom'), [
                 { text: t('projects.cancel'), style: 'cancel' }, { text: t('projects.restore'), onPress: () => {
                     if (!allowed()) return;
                     restoreOp = { ...start(), state: 'ambiguous', key: randomUUID(), current: o().revisionRef.current, restore: revision, identity: identity() };
@@ -285,6 +428,7 @@ export function useEditorSaveSync(options: Options) {
             ]);
         }
         async function watch() {
+            if (localOnly) return;
             const allowed = () => live() && gate === 'open' && AppState.currentState === 'active' && !saving && !pending && !replacing && !sheet && (!restoreOp || restoreOp.state === 'ambiguous');
             if (!allowed()) return;
             const gen = watchGen, captured = epoch;
@@ -308,7 +452,7 @@ export function useEditorSaveSync(options: Options) {
                     if (captured !== epoch) { o().setProblem(t('editorSave.importDropped')); return false; }
                     return true;
                 },
-                end() { if (!ended) { ended = true; imports--; if (live()) { notify(); if (!sheet && o().dirtyRef.current) timers.auto = setTimeout(() => void save(), 0); } } },
+                end() { if (!ended) { ended = true; imports--; if (live()) { notify(); if (!sheet && o().dirtyRef.current) timers.auto = setTimeout(() => void runSave(), 0); } } },
             };
         }
         async function loaded(head: DocumentHead, workspace: string | null) {
@@ -317,6 +461,7 @@ export function useEditorSaveSync(options: Options) {
             const captured = epoch;
             let draft: EditorDraft | null = null, unreadable = false;
             try { draft = await readDraft(o().projectId); } catch { unreadable = true; }
+            localOnly = !(await projectCloudSyncEnabled(o().projectId).catch(() => true));
             if (!live() || captured !== epoch) return;
             if (unreadable) {
                 // Keep editing and saving; the unreadable draft is left in place until a new one replaces it.
@@ -324,6 +469,17 @@ export function useEditorSaveSync(options: Options) {
                 if (!live()) return;
                 if (o().dirtyRef.current) changed();
                 o().setProblem(t('editorSave.draftUnreadable')); notify(); return;
+            }
+            if (localOnly) {
+                gate = 'open';
+                if (draft) {
+                    o().baseline({ document: draft.document, revision: draft.baseRevision });
+                    o().markDocument(draft.document, false);
+                }
+                await o().entryImport();
+                if (live() && o().dirtyRef.current) changed();
+                if (live()) notify();
+                return;
             }
             const decision = decideDraft(draft, head);
             if (decision === 'none') {
@@ -341,7 +497,7 @@ export function useEditorSaveSync(options: Options) {
             await flushDraft(); if (!live()) return false;
             if (saveRun) await saveRun;
             if (!live()) return false;
-            if (o().dirtyRef.current && failure !== 429 && !isOffline()) await save();
+            if (o().dirtyRef.current && failure !== 429 && !isOffline()) await runSave();
             if (!live()) return false;
             if (!o().dirtyRef.current) return true;
             return new Promise<boolean>(resolve => Alert.alert(t(draftState.identity === identity() && draftState.kept === 'kept' ? 'editor.leaveKept' : 'editor.leaveLost'), undefined, [
@@ -350,22 +506,63 @@ export function useEditorSaveSync(options: Options) {
             ], { cancelable: true, onDismiss: () => resolve(false) }));
         }
         return {
-            live, changed, loaded, beginImport, flushDraft, save, leaveEditor, restore, retryRestore: runRestore, accountChanged: drop,
+            live, changed, loaded, beginImport, flushDraft, save: () => runSave().then(result => result.clean),
+            savePaid: (credits: number): Promise<PaidSaveResult> => runSave(credits).then(({ committed, revision, credits: charged }) => ({ committed, revision, credits: charged })),
+            beginPaidDelivery: async (): Promise<number | null> => {
+                const op = paidDelivery;
+                if (!live()) return null;
+                if (!op) return o().revisionRef.current;
+                try { return await beginManualEditorDelivery(o().api, o().projectId, op.key); }
+                catch (error) {
+                    if (error instanceof ApiError && ['commit_canceled', 'commit_not_found'].includes(error.code.toLowerCase()) && paidDelivery === op)
+                        paidDelivery = null;
+                    throw error;
+                }
+            },
+            finalizePaid: async (): Promise<number | null> => {
+                const op = paidDelivery;
+                if (!live()) return null;
+                if (!op) return o().revisionRef.current;
+                try {
+                    const revision = await finalizeManualEditorCommit(o().api, o().projectId, op.key);
+                    if (paidDelivery === op) paidDelivery = null;
+                    return revision;
+                } catch (error) {
+                    if (error instanceof ApiError && ['commit_canceled', 'commit_not_found'].includes(error.code.toLowerCase()) && paidDelivery === op)
+                        paidDelivery = null;
+                    throw error;
+                }
+            },
+            cancelPaid: async (): Promise<boolean> => {
+                const op = paidDelivery;
+                if (!live()) return false;
+                if (!op) return true;
+                await cancelManualEditorCommit(o().api, o().projectId, op.key);
+                if (paidDelivery === op) paidDelivery = null;
+                return true;
+            },
+            quotePaid: () => {
+                const document = o().documentRef.current;
+                if (!live() || gate !== 'open' || localOnly || imports > 0 || paidReconcile || !document) return Promise.reject(new ApiError(0, 'offline'));
+                return quoteManualEditorCommit(o().api, o().projectId, o().revisionRef.current, document);
+            },
+            leaveEditor, restore, retryRestore: runRestore, accountChanged: drop,
             observeHead(head: DocumentHead) {
                 if (live() && restoreOp?.state === 'ambiguous' && head.revision > restoreOp.current) { restoreOp = null; clear('retry'); conflict(head); }
             },
             get problem() { return o().problem; },
+            get failureCode() { return failureCode; },
             useSaved: () => confirmDiscard(useSavedNow), recover: () => void recover(false), discard: () => confirmDiscard(() => recover(true), true), keepCopy,
             openVersions() { if (live() && !sheet) { sheet = 'versions'; clear('auto'); notify(); } },
             closeVersions() { if (sheet === 'versions') { sheet = null; notify(); if (!settle() && !restoreOp && o().dirtyRef.current) changed(); } },
             settle,
             get draftDecided() { return gate === 'open'; },
-            get sheet() { return sheet; }, get replacing() { return !!replacing; }, get imports() { return imports; },
-            get canStart() { return canStart(locks()); }, get copyAllowed() { return !!workspaceId && (copy ? canRetry(locks(), copy) : canStart(locks())); },
+            get sheet() { return sheet; }, get replacing() { return !!replacing; }, get imports() { return imports; }, get epoch() { return epoch; },
+            get canStart() { return canStart(locks()); }, get copyAllowed() { return !localOnly && !!workspaceId && (copy ? canRetry(locks(), copy) : canStart(locks())); },
             get restoreUnknown() { return restoreOp?.state === 'ambiguous'; }, get retryAllowed() { return !!restoreOp && canRetry(locks(), restoreOp); },
             get saving() { return !!saving; }, get dirty() { return o().dirtyRef.current; }, get revision() { return o().revisionRef.current; },
             get saveStatus() {
-                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
+                return saving ? t('editor.saving') : restoreOp?.state === 'ambiguous' ? t('editorSave.restoreUnknown') : sheet === 'conflict' || remote ? t('editor.conflict') : failure !== null ? t(editorErrorKey(failure)) : o().dirtyRef.current ? t(recovered ? 'editorSave.recovered' : 'editor.unsavedchanges') : localOnly ? 'Saved on this iPhone' : t('editor.v2', { value1: t('editor.saved'), value2: o().revisionRef.current });
             },
             get retryVisible() { return failure !== null && !refused(failure) && !sheet; },
             attach() {

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 
-const S = 398; // starter-yearly credits a month
+const S = 2000; // starter-yearly credits a month
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
 const c = new pg.Client({ connectionString: url });
@@ -20,7 +20,13 @@ const inDays = (d) => new Date(Date.now() + d * 86400000).toISOString();
 async function user() {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const id = (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id;
+    // Yearly renewal arithmetic still covers preserved legacy Free Credits;
+    // the zero-grant suite separately proves current signups receive none.
+    await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+        VALUES($1,50,50,'grant:signup',NULL)`, [id]);
+    await q('UPDATE public.credit_balances SET balance=50,free_balance=50,updated_at=now() WHERE user_id=$1', [id]);
+    return { auth, id };
 }
 const buckets = async (u) => {
     const b = await one('SELECT balance, free_balance, subscription_balance FROM public.credit_balances WHERE user_id = $1', [u.id]);
@@ -63,11 +69,11 @@ try {
     // ── The four yearly plans exist and are active (0385), on App Store price points (0407). ──
     const plans = await q(`SELECT id, price_usd_cents, credits, active FROM public.credit_subscription_plans WHERE billing_interval = 'year' ORDER BY price_usd_cents`);
     assert.deepEqual(plans.map((p) => [p.id, p.price_usd_cents, p.credits, p.active]),
-        [['lite-yearly', 10899, 209, true], ['starter-yearly', 20900, 398, true], ['plus-yearly', 60900, 1171, true], ['ultra-yearly', 123840, 2411, true]]);
+        [['lite-yearly', 9699, 1050, true], ['starter-yearly', 18299, 2000, true], ['plus-yearly', 56900, 6200, true], ['ultra-yearly', 123840, 13450, true]]);
 
     // ── Month 1 comes with the invoice and ends in a month, not a year. ──
     const a = await yearly();
-    assert.deepEqual(await buckets(a.u), [S + 10, 10, S]);
+    assert.deepEqual(await buckets(a.u), [S + 50, 50, S]);
     let r = await row(a.id);
     assert.equal(r.cycles_granted, 1);
     assert.match(r.cycle_key_base, /^ysub_[0-9a-f]{32}_[0-9a-f]{12}$/);
@@ -83,7 +89,7 @@ try {
     assert.equal((await rpc(`public.ledger_debit($1, $2, 100, 'debit:generation', 'seedance-2.0-fast', '{}'::jsonb)`, [a.u.id, randomUUID()])).ok, true);
     await later(a.id, a.u.id, 1);
     assert.equal((await sweep()).granted >= 1, true);
-    assert.deepEqual(await buckets(a.u), [S + 10, 10, S], 'no rollover: 298 expired, 398 granted');
+    assert.deepEqual(await buckets(a.u), [S + 50, 50, S], 'no rollover: 1900 expired, 2000 granted');
     assert.equal((await row(a.id)).cycles_granted, 2);
     assert.equal((await sweep()).granted, 0, 'a second sweep grants nothing more');
     assert.equal((await one(`SELECT count(*)::int AS n FROM public.ledger_entries WHERE user_id = $1 AND reason LIKE 'grant:subscription:ysub_%_c2'`, [a.u.id])).n, 1);
@@ -93,7 +99,7 @@ try {
     await later(a.id, a.u.id, 4);
     await sweep();
     assert.equal((await row(a.id)).cycles_granted, 6);
-    assert.deepEqual(await buckets(a.u), [S + 10, 10, S]);
+    assert.deepEqual(await buckets(a.u), [S + 50, 50, S]);
 
     // ── Month 12 is the last: then the sweep leaves the subscription alone. ──
     await later(a.id, a.u.id, 6);
@@ -116,7 +122,7 @@ try {
     assert.equal((await rpc(`public.ledger_debit($1, $2, 100, 'debit:generation', 'seedance-2.0-fast', '{}'::jsonb)`, [b.u.id, randomUUID()])).ok, true);
     const rv = await reverse(b.sub, b.invoice, 'refunded');
     assert.deepEqual([rv.ok, rv.taken], [true, S - 100]);
-    assert.deepEqual(await buckets(b.u), [10, 10, 0]);
+    assert.deepEqual(await buckets(b.u), [50, 50, 0]);
     assert.equal((await row(b.id)).status, 'ended');
     await later(b.id, b.u.id, 1);
     assert.equal((await sweep()).granted, 0, 'an ended subscription is never granted again');
@@ -124,7 +130,7 @@ try {
 
     // ── A yearly subscription cancelled at period end still gets its months; an ended one does not. ──
     const d = await yearly('lite-yearly');
-    assert.equal((await buckets(d.u))[2], 209);
+    assert.equal((await buckets(d.u))[2], 1050);
 
     // ── Privileges: only the service role runs the sweep. ──
     for (const [role, expected] of [['anon', false], ['authenticated', false], ['service_role', true]]) {

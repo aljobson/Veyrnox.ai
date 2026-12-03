@@ -5,16 +5,17 @@ import { pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import { useState } from 'react';
 import { Button } from '../Button';
+import { AgentAiAsk } from './AgentAiAsk';
 import { AGENT_LIMITS, buildAgentRequest, checkPlan, planSummaryDiagnostic as planSummary, stubModel } from '../../_lib/editorAgentPlan.mjs';
 import { transcriptText } from '../../_lib/editorTranscript.mjs';
 
 const EXAMPLES = ['split the first clip at 2 seconds', 'remove the last clip', 'set the volume of the first clip to 40%', 'add the title "Day one"'];
 // ADR-0105 slice D, dry run. A stand-in for the model reads the instruction; the plan is checked and shown as a list of steps; nothing changes
 // until Apply, which re-checks the plan against the timeline as it is then and lands as ONE undoable edit. No AI is used yet and nothing is sent.
-export function AgentPanel({ tl, disabled, apply, onError }) {
+export function AgentPanel({ tl, disabled, apply, onError, initialInstruction = '' }) {
   const { t, locale } = useI18n();
     const number = value => locale === 'en' ? String(value) : new Intl.NumberFormat(localeTag(locale)).format(value);
-    const [instruction, setInstruction] = useState('');
+    const [instruction, setInstruction] = useState(initialInstruction);
     const [asked, setAsked] = useState(null);
     const stale = asked && asked.tl !== tl;
 
@@ -24,6 +25,14 @@ export function AgentPanel({ tl, disabled, apply, onError }) {
         if (request.error) { setAsked(null); onError?.(request.error); return; }
         const plan = stubModel(request, tl);
         setAsked({ tl, request, plan, result: checkPlan(tl, plan) });
+    }
+    // The paid route hands back a plan for the timeline as it was when asked; it goes through the same check and the same Apply.
+    function receivePlan(plan, captured, text) {
+        const request = buildAgentRequest(captured, text, transcriptText(captured));
+        if (request.error) { onError?.(request.error); return false; }
+        setInstruction(text);
+        setAsked({ tl: captured, request, plan, result: checkPlan(captured, plan) });
+        return true;
     }
     function applyPlan() {
         const next = apply(current => { const r = checkPlan(current, asked.plan); return r.ok ? r.next : { error: r.error }; });
@@ -39,6 +48,7 @@ export function AgentPanel({ tl, disabled, apply, onError }) {
             <label className="block text-xs">{t("app.editor.agent.question")}<input aria-label={t("app.editor.agent.input")} className="mt-1 w-full rounded border border-vx-border bg-vx-base p-2 text-xs" value={instruction} maxLength={AGENT_LIMITS.maxInstructionChars} disabled={disabled} onChange={e => setInstruction(e.target.value)} /></label>
             <Button size="sm" type="submit" disabled={disabled || !instruction.trim()}>{t("app.editor.agent.show")}</Button>
         </form>
+        <AgentAiAsk tl={tl} instruction={instruction} disabled={disabled} onPlan={receivePlan} />
         {asked && <div className="space-y-2" aria-label={t("app.editor.agent.plan")}>
             <p role="status" className="text-xs font-bold">{helperCopy(t, locale, planSummary(result))}</p>
             {result.ok && <ol aria-label={t("app.editor.agent.steps")} className="list-decimal space-y-1 ps-5 text-xs">{result.steps.map(step => <li key={step.index}>{step.text}{step.destructive && <span className="ms-1 rounded border border-vx-danger px-1 text-[10px] text-vx-danger">{t('app.editor.agent.destructive').trimStart()}</span>}</li>)}</ol>}

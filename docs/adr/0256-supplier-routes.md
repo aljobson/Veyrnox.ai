@@ -249,3 +249,262 @@ open spend admission until each line is true:
 3. The Worker var is set to the string `"true"` by the owner, who also checks the 66-variable budget
    (`tests/workerBindingBudget.test.mjs`); `wrangler.jsonc` deliberately carries no entry, so absent
    means off.
+
+## Amendment 2026-11-10: kie as the active second route for Nano Banana Pro (0456)
+
+`nano-banana-pro-grsai` (2 credits) had one route, so when the GrsAI account ran out of credits every job was
+refused and refunded. Migration 0456 adds an `active` priority-2 kie route (`market:nano-banana-pro`, $0.0900,
+`licensed_reseller`) behind it, and the GrsAI adapter now reports its balance refusal (HTTP 200, code -1, message
+"insufficient credits") as `provider_payment_required`, the same code kie's 402 uses, so decision 5 hops it.
+Any other GrsAI refusal still stops and refunds. No price, credits, catalog row or route 1 changes.
+
+Evidence: paid probe 2026-11-10 (owner's kie key), task `26cba7722184e514a7373068284b82fa`, success after 38 s,
+PNG 2048x2048 from `tempfile.aiquickdraw.com` (already on the kie allowlist), image read by Claude Code. The kie
+dashboard charge is not yet read. A fal route ($0.1500, probed the same day, 20 s, 1024x1024) was left out.
+
+Margin waiver (decision 3, owner, 2026-11-10): at 2 credits the cap is 2 x $0.01796 = $0.0359 and kie costs $0.0900,
+so the route breaches the floor and carries a recorded waiver. Exposure is bounded by
+`daily_spend_cap_cents = 500` ($5 of kie spend a UTC day, about 55 hops). Review of #2063 found that column was
+stored and never read, so 0456 also redefines `job_route_failover` (0376's body plus two changes): it locks the next
+route's row and refuses the hop with `route_daily_cap` when that day's `provider_spend_reservations` for the supplier
+and offer, plus this hop, would pass the cap. A refused hop refunds as any other refusal does; a NULL cap behaves as
+before. The route earns nothing while it serves; it
+exists so a GrsAI outage costs the business a few cents per image instead of a failed generation for the user.
+If GrsAI is topped up and stays healthy the route is never used. To remove it, set its `state` to `disabled`.
+
+The same review found that the kie callback could not complete a hopped job: `findJob` required the offer's catalog
+provider to equal the callback's supplier, and read the task from the catalog endpoint. It now accepts a job whose
+recorded provider is a route of its offer (any route state, so a route switched off after a hop still lets its in-flight
+jobs finish) and reads the task from that route's endpoint. A job whose provider is no route of its offer is still not
+ours to complete.
+
+## Amendment 2026-11-22: Crun first, fal second, for FLUX.2 Pro and Kling Avatar (0581)
+
+The owner decided Crun is primary and fal secondary, and fal is refusing jobs on an exhausted balance. Five offers were
+compared input by input with Crun's published contracts. Two move; prices do not change and fal stays active at priority 2.
+
+| Offer | Result | Crun cost (206 credits per $1) | Floor |
+|---|---|---|---|
+| `flux-2-pro` (2 credits) | Crun first | 5 credits, $0.0243 | $0.0359 |
+| `kling-avatar-v2` (32 credits) | Crun first | 65 credits at the 10 s audio cap, $0.3155 | $0.5747 |
+| `nano-banana-pro-edit` (9) | stays on fal | not moved | $0.1616 |
+| `seedance-2.0-reference` (85) | stays on fal | not moved | $1.5266 |
+| `kling-3.0-i2v` (32) | stays on fal | not moved | $0.5747 |
+
+Why three stay. Nano Banana Pro Edit accepts a seed, which Crun's model has no field for, and its default output is 2K
+while the paid proof ran at 1K. Seedance Reference is sold with sound on while the paid proof ran with sound off, Crun's
+prompt placeholders are `[Image1]` where ours are `@Image1`, and image-only requests and the 1080p and 4K tiers are
+unproved. Kling 3.0 Pro sells a negative prompt, which Crun's model has no field for, and an end frame the proof did not
+exercise.
+
+Narrower limits on the two that move, each refused before the debit: Flux prompts over 5,000 characters; Avatar prompts
+over 2,500 characters, WebP photos, photos over 10 MB, under 300 px or outside a 0.4 to 2.5 ratio, and audio under 2 s
+or over 5 MB.
+
+Avatar's proof charged 32.5 credits for 5.000 s of audio, although Crun's estimate said 65. Crun's public price is 6.5
+credits a second at 720p, so the route records the 10 s worst case of 65 credits. A 10 s run is not yet proved.
+
+fal is an automatic fallback for Flux only, and only on a Crun 401, 403 or 429. A job with uploaded media never hops, so
+an Avatar job Crun refuses is refunded. Crun's 402 (out of credits) is not in the hop list either and also refunds.
+Crun's refusal text is not kept for Avatar, because its request carries signed links to a person's photo and voice.
+
+The Worker with the two new capability records must be live before 0581 is applied. Not established: Crun fetching our
+signed R2 links, Flux shapes other than 1:1, and which model produced an output, which rests on Crun's model id.
+
+## Amendment 2026-11-22 (2): Kling 3.0 Pro moves to Crun; Seedance Reference is staged (0582)
+
+The owner asked for Kling and Seedance on Crun. Among active rows, only `kling-3.0-i2v` and `seedance-2.0-reference` were
+still fal-first.
+
+`kling-3.0-i2v` (32 credits, floor $0.5747) moves to the already proved `crun:kling/v3` at $0.4369 per 5 s. fal ($0.5600)
+stays active second. An image-source job does not hop, so a job Crun refuses is refunded.
+
+- Negative prompt: Crun has no field. Once the offer is on Crun the control disappears from web and mobile, and a customer's
+  value is refused before the debit (`inputs_key_not_allowed:negative_prompt`, `lib/crunInputRefusal.js`).
+- Templates (owner decision, 2026-11-22: "Yes, run without"): the 1,036 of 1,682 Kling 3.0 templates with their own negative
+  prompt run on Crun without it. An older client may still send it. The server accepts that only when the value equals the
+  named template's record and the prompt is that template's own, with or without the template page's photo line. The value
+  is then dropped, so the job row and the Crun request carry none, and the price is unchanged. A replay of the key returns
+  the first job with no second task. These jobs carry an image, so they do not hop and fal receives nothing. 1,166 of the
+  1,682 templates can run; the other 516 stay refused for their existing reasons (needs a video or swap source, a bound
+  template for another model, or a prompt over Kling's 2,500-character limit).
+- End frame: Crun documents a second `img_urls` item, but it is unproved and `crun:kling/v3` is shared with the kie offer.
+  The slot is not declared, so an end frame is refused before the debit (`source_slot_invalid`) until a paid proof.
+- The dark `templateFaceWording` submit wording now applies on this Crun route too.
+
+`seedance-2.0-reference` stays on fal. The adapter and capability for `crun:bytedance/seedance2-0-r2v` ship staged: `@ImageN`
+and `@VideoN` become `[ImageN]` and `[VideoN]`, sound is on, and a reference video is 720p only because 1080p with a 10 s
+source costs $3.50 against a $3.45 floor. No route names it and it is not on the route safety list, because the only paid
+proof had audio off and used a test pattern. Activation needs a paid audio-on run for image-only and image-plus-video.
+
+The Worker must be live before 0582 is applied.
+
+## Amendment 2026-11-22 (3): Seedance 2.0 Reference moves to Crun for the proved shape (0583)
+
+The owner ran the paid proofs: `bytedance/seedance2-0-r2v`, 720p, 5 s, sound on, a test pattern. Image only (task
+`c6be2f4e-aaa4-47e5-994a-209cdb6961b4`) charged 157.93 credits, $0.7667. Image plus a 5 s reference video (task
+`193ea5bf-d737-4af4-8fa3-8fe1de3c538c`) charged 191.46 credits, $0.9294. Both returned 720x1280 with an audio track. The
+route records 193 credits, $0.9369, the cost with the longest reference video allowed (5.05 s). The floor is $1.5266, and
+the price stays 85 credits. fal ($1.5120) is recorded as the active second route; this offer had no route row before 0583.
+
+Only the proved length and tier are sold on Crun. 10 s, 1080p and 4K disappear from the catalog and are refused before
+the debit, even though Crun's public rates would fit the floor, because no paid run proves them. Several reference
+pictures and other aspect ratios stay available: Crun's public price does not vary with them, but the proofs do not
+cover them and the parity record says so.
+
+A job Crun refuses is refunded. Image jobs do not hop, so fal receives nothing. The reference-video shape is proved but
+not reachable: its only caller is the template-clip path, which is off and names the fal endpoint. Crun has no mapping
+to `reference_rejected_likeness`, so a refused real-person picture shows the generic failure with a refund. The Worker
+must be live before 0583 is applied.
+
+## Amendment 2026-11-23: Veo single start image, dark per variant
+
+Status: Implemented behind default-off runtime flags; no billed i2v proof or activation in this build.
+
+The Lite, Fast and 3.1 offers retain their existing Crun t2v route endpoints and prices. The adapter sends the corresponding i2v model with `img_urls: [signedUrl]` only for one owned image. Text request bodies remain byte-identical. Output stays eight seconds, 720p, 16:9 or 9:16. The existing client value `duration_seconds: 5` remains one billing unit and produces eight seconds, as before; four-second output, 1080p, auto aspect, second images and other media are not supported.
+
+`APP_RUNTIME_FLAGS` keys `veoI2vLite`, `veoI2vFast` and `veoI2v31` default off. A flag alone cannot admit an image: the gateway requires the offer's first active route to match its Crun catalog endpoint, the route's stored breaker to be clear, and `provider_spend_provider_policy` for Crun to have `admission_open = true`. Reads fail closed. The route's parity record must also contain the exact variant marker `[veo-i2v:<i2v-model-id>:signed-source:v1]`, appended only after that variant's billed proof using our signed source URL. Refusals precede debit and provider submission. A temporary refusal is `image_generation_unavailable`, HTTP 503, Retry-After 60; the customer is told nothing was charged and to retry or use text only. Flag off keeps `source_slot_invalid`.
+
+An image request records a fingerprint before source signing or input filtering. After the shared rate check, caller-scoped user/key lookup returns the matching job as an idempotent replay before flag, breaker or admission refusals. A model/fingerprint mismatch returns `idempotency_conflict`; lookup failure returns `admission_unknown` without claiming that nothing was charged. Text-only Veo retains its existing replay path. Veo i2v refusals retain redacted error text and also carry sanitized error codes, so moderation and input rejection reach the existing HTTP 422 handling.
+
+Capabilities remain non-strict: undeclared text controls such as seed are still filtered. The image slot uses this repository's `list: true, max: 1` contract, not the frozen plan's nonexistent `array` property. Raw client media URLs are refused; uploads and Library sources pass the existing ownership, signature, sniffing and source checks. Neither dispatch nor failover changes: an image never hops to another supplier. No margin waiver, price, route activation or database migration is included.
+
+Web and phone use the same catalog media slot. Bundled browser fallbacks hide the slot because they have no live route or proof evidence. Discovery overlays a 20-second eligibility snapshot after every cached price-catalog path, including stale fallback. The snapshot is keyed by flag state and stores only settled data. Each cache miss owns one batched read of all three offers’ routes (joined to their catalog identities) and one provider-policy read, bounded by a local 1.5-second deadline that resolves empty. Concurrent misses never await another request’s I/O, and a late result cannot replace a timeout’s empty snapshot. Failed reads hide the slot; expired successful snapshots are not served on failure. The catalog HTTP response uses a 20-second public Cache-Control while any variant flag is enabled. A previously loaded client can still show an old picker; generation admission always rechecks. Admission checks are a snapshot, not a lock across debit and submission; the existing create gate remains authoritative if state changes afterward.
+
+Route inventory (one stored row per offer; no new route rows):
+
+| Catalog offer | Stored endpoint | Model with one image | Runtime key |
+| --- | --- | --- | --- |
+| veo-3.1-lite-kie | crun:google/veo3-1-lite-t2v | google/veo3-1-lite-i2v | veoI2vLite |
+| veo-3.1-fast-kie | crun:google/veo3-1-fast-t2v | google/veo3-1-fast-i2v | veoI2vFast |
+| veo-3.1-kie | crun:google/veo3-1-t2v | google/veo3-1-i2v | veoI2v31 |
+
+Activation evidence and owner steps: [Veo i2v runbook](../runbooks/veo-i2v-activation.md). Verify with `npm test`, regenerate Vey knowledge with `npm run sync:vey-knowledge`, and check HTTP inventory with `node scripts/generate-route-inventory.mjs --check`.
+
+## Amendment 2026-11-23 (4): two Crun-only image tools, and the first Crun-first routes of 0584 to 0586
+
+Three offers moved to Crun first on the owner's decision "Crun first wherever Crun serves the same model": Kling 2.6 Pro (0584,
+the reverse of 0561: Crun median 386 s against fal 162 s on 2026-11-19, chosen anyway), Veo 3.1 (0585, probe task 586f2742,
+$1.0922 against kie $1.25) and Kling O1 reference (0586, feature mode, endpoint `crun:kling/o1-r2v-ref`, 90 credits a 5 s unit
+against fal $0.84, probe task 681e4480, 364 s). Checked and left alone because Crun is dearer or over the floor: Nano Banana Pro
+(Crun $0.0388, grsai $0.0271, floor $0.0359) and Wan 2.5 ($0.5825 against kie $0.30). Hailuo 02 saves 3% and was not moved.
+
+0599 adds Background Removal Fast (1 credit, `crun:image-background-remove`) and Upscale 2x Clean (2 credits, `crun:image-upscale`).
+They are new offers, not routes of `bria-bg-remove` or `topaz-upscale`: Crun's models are different, so decision 2 (parity
+before a route) does not apply and there is no second supplier. Each has one active route with a "current dispatch" record, and a
+job Crun refuses is refunded. The upscale pins a 1024 px long edge because a 1024x1536 source came back at its own size and was
+still charged 3 credits; a 1024 px edge doubling is confirmed with one real run after the Worker deploy. The Worker must be live
+before 0599 is applied. Bria and Topaz stay.
+
+## Amendment 2026-11-30: Upscale Pro, staged inactive
+
+0630 adds Upscale Pro (`upscale-pro`, 2 credits, `crun:image-upscale-pro`, High clarity pinned) with `active = false` and no
+route, so it cannot be bought and is in no public list. It is a new offer, not a route of `topaz-upscale`. Evidence: two owner
+probes on 2026-11-29 (`scripts/probe-crun-tools.mjs`, tasks 04ae3880 and 1ffb64fc): 6 Crun credits ($0.0292), 17 to 23 s,
+540x720 to 1536x2048. The source is capped at a 1024 px long edge. Not established: a real photograph, any source longer
+than 720 px, and a fetch of our signed R2 links.
+
+Activation needs a later migration (route row and `active = true`), the Worker live first, one real run on the website, and
+the web and mobile tool lists.
+
+## Amendment 2026-11-23: route failure accounting and breaker recovery (0604)
+
+Route failure accounting now records supplier-side failures only, and generic Crun routes recover through the
+documented cooldown.
+
+1. **Submit counting is an allow-list.** `countsAgainstRoute` counts only `outcome === 'rejected'`, with no `localLimit`,
+   and at least one accounting rule: `scope === 'route'`; `classifySubmitFailure` returning `failover`; an exact code of
+   `provider_auth_failed`, `provider_payment_required`, `provider_rate_limited` or `provider_model_unavailable`, with or
+   without a scope; a kie envelope matching `^kie \d{3}/(401|402|403|429|455|5\d\d)(:|$)`; or an error starting exactly
+   `fal 402:` or `higgsfield 402/`. The independent accounting rules cover scope-free GrsAI and OpenRouter codes,
+   kie errors inside HTTP 200, and fal and Higgsfield payment refusals. Sanitised fal `upstream_error` stays uncounted
+   because it carries no status.
+   Bare `provider_unavailable`, customer-content outcomes, unreadable 4xx, local validation and circuit-gate refusals
+   close without counting. `classifySubmitFailure` remains the unchanged hop-safety rule. BytePlus submit failures
+   without an `outcome` remain outside submit accounting. Redacted refusals keep their exact result shape, and vendor
+   text is neither parsed nor added.
+2. **Uncounted submit closure.** `job_route_close_refused(uuid, uuid)` uses the job lock and close-half checks of
+   `job_route_failover`, records a failed attempt and never calls `route_breaker_record`. Missing jobs return
+   `job_not_found`; non-DEBITED jobs or accepted attempts return `job_not_failable_over_or_accepted`; a different last
+   route returns `failed_route_mismatch`. Replay is an `ok: true` no-op. `job_route_failover` remains unchanged for
+   genuine supplier failures, including its eligibility, margin and spend checks.
+3. **Generic Crun recovery.** The gate holds a generic endpoint only while its breaker timestamp is less than ten
+   minutes old. A completed probe resets the count and closes it; a failed probe restarts ten minutes through the
+   existing counting path. Probes are not exclusive: the existing account limiter bounds them to 20 per ten seconds.
+   Suno retains its indefinite hold until fenced reopen, and `reopen_crun_endpoint_routes` is not widened.
+4. **Typed async customer content.** Both completion paths pass the adapter's `errorCode` to `markAttemptOutcome`.
+   Failed outcomes with exactly `provider_moderation` (BytePlus, GrsAI), `provider_moderated` (Higgsfield), or the imported
+   `REFERENCE_REJECTED_LIKENESS` constant (fal) use `mark_job_attempt_refused(text, text)`. It updates only matching
+   supplier/task attempts still `submitted`, sets them to `failed`, and never counts. It returns `{ ok: true, updated: n }`;
+   redelivery updates zero. Completed outcomes and every other failure keep using `mark_job_attempt_outcome`.
+5. **Route identity survives cooldown.** `resolveRouteSet` ranks once with breaker timestamps ignored only on copies
+   of rows matching the offer's supplier and endpoint, and returns the original row if the first route matches the
+   offer. An own route at priority 2 therefore remains tracked when a different priority 1 route is cooling, even
+   when the own route is also cooling; a healthy different priority 1 route still returns
+   no own route. Returned timestamps stay intact. The flag-off, read-error and empty-table cases are unchanged.
+   Route identity remains available across cooldown transitions,
+   so admitted probes retain attempt tracking. Crun gate refusals close uncounted; supplier results update route health
+   through the existing failure and completion paths. Provable supplier refusals may now fail over, but `nextRoute`
+   still excludes cooling destinations. `chooseRoute`, `breakerOpen` and the first supplier receiving the job are unchanged.
+6. **Two exact endpoint exceptions.** The restated gate admits `crun:bytedance/seedance2-5-r2v:edit` and
+   `crun:bytedance/seedance2-5-r2v:extend` alongside its existing grammar. No general second colon is allowed; case
+   variants and suffix lookalikes remain `INVALID_INPUTS`. Breakers compare the full endpoint, so edit, extend and the
+   plain endpoint trip and recover independently. The two offers remain dark as 0598 left them.
+7. **Generic Crun endpoint accounting uses admission-time evidence.** Migration 0604 adds nullable
+   `breaker_first_opened_at` without backfilling it. It records the start of the current open period and stays fixed
+   when `breaker_opened_at` is refreshed. Readers fall back to `breaker_opened_at` when the new column is NULL.
+   `mark_job_attempt_outcome` passes `job_attempts.created_at` to
+   `private.route_breaker_record(uuid, boolean, timestamptz)`. The existing two-argument function delegates with
+   `now()`, keeping submit-phase accounting and `job_route_failover` unchanged.
+
+   For generic Crun routes sharing an endpoint, a failure always increments its own count and writes only its own
+   row. With no stamped route, the fifth consecutive failure opens a period. With a stamped route, a failure
+   refreshes the stamp only if the attempt was created at or after the latest endpoint stamp plus nine minutes.
+   After one failed probe refreshes the stamp, another failure from the same window raises the count without moving
+   the stamp. Earlier attempts leave the stamp unchanged, even at the threshold. An unstamped route joining an open
+   period inherits the earliest endpoint start; an already stamped route retains its own original start.
+   The endpoint lookup is a plain read.
+
+   Completion clears its own count and both timestamps. It also clears stamped siblings when the attempt was created
+   at or after that sibling's period start plus nine minutes, selecting them with `FOR UPDATE SKIP LOCKED`.
+   Thus a completed probe can clear a sibling whose stamp was refreshed by a failed probe, while a task admitted
+   before the trip cannot clear a sibling. Locked siblings remain for a later completion and their stamps still age
+   out at the gate. Neither accounting path waits on another route's row. Own-row behaviour on late completion is
+   unchanged from 0376. Suno and other suppliers retain 0376 accounting, ignore attempt time and leave the new column
+   NULL; Suno's trip and fenced-reopen functions are unchanged.
+
+   Both nine-minute evidence cutoffs include 60 seconds of admission-time grace; the gate still holds for ten minutes.
+   Failure uses the latest endpoint stamp, while sibling completion uses the original period start.
+   Failover attempt rows are opened just before submit, so a row created during the last minute of cooldown can reach
+   the gate after expiry. The first failure from that window restarts the cooldown; subsequent failures from the same
+   window only increment the count, while a completion from that window can still close the endpoint. Crun's submit
+   timeout is 15 seconds, and first attempts are recorded just after acceptance, so a pre-trip admission does not
+   normally produce a row nine minutes later. The SQL regression suite sets attempt timestamps explicitly and covers
+   legacy NULL starts, repeated refreshes, sibling ordering, the grace boundary and committed `SKIP LOCKED` fixtures.
+   The committed fixture requires a loopback host and a database name ending in `_check`, and restores both rows in
+   `finally`.
+8. **Deployment order.** The Worker must be live before 0604 is applied: the old Worker counts circuit-gate refusals,
+   which can keep a shared generic Crun endpoint held. Worker-first is the normal order: `main` deploys the Worker on
+   push, and an owner-approved workflow applies migrations afterwards. If either new uncounted-close RPC fails for any reason,
+   including a missing function (`PGRST202`), the Worker logs the error and makes no counting call. With the Worker
+   first, customer-content outcomes are not counted until 0604 lands. An attempt left open in that window, or by a
+   failed close RPC, stays open in the attempt log: nothing closes it later. The Your Wins readers select only
+   `completed` attempts; `scripts/check-crun-spend.mjs` reads all attempts, shows these rows as `open` and includes
+   them only in its all-attempts upper bound. No path that moves money or routes a job acts on these open rows.
+   Genuine supplier failures
+   keep using the existing counting RPCs throughout.
+
+Known limit: some asynchronous supplier failures carry no reviewed reason code (Crun TaskInfo `provider_task_failed`,
+raw kie and fal codes), so they are treated as supplier failures. Vendor text is not parsed and no mapping is added.
+Generic Crun routes still recover after ten minutes, and a completed job resets their failure count.
+
+The four public functions are service-role-only. Both private breaker overloads revoke execution from PUBLIC, anon,
+authenticated and service_role. All six functions use `SECURITY DEFINER` with an empty search path.
+The gate body is copied from 0591 with only the cooldown predicate and endpoint clause changed. Prices, catalog rows,
+routes, flags, refunds, ledger and Suno controls are unchanged. Veo image input remains dark pending separate work.
+
+## Amendment 2026-12-01: no template carries a negative prompt
+
+The 1,036 templates that had their own negative prompt were removed (owner, 2026-12-01). `lib/crunInputRefusal.js` no longer
+lets a template's own value through: every negative prompt on the Crun Kling offer is refused before the debit. A test fails if a
+template gains one.

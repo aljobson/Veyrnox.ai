@@ -1,7 +1,7 @@
 import { COMMUNITY_300_RECIPES } from './sourceTemplateExpansion14Data.js';
 
 const base = {
-  model: 'Kling 3.0 · I2V', credits: 32, durationSeconds: 10,
+  model: 'Kling 3.0 · I2V', credits: 135, durationSeconds: 10,
   isNew: true, inspired: true,
 };
 const steps = [

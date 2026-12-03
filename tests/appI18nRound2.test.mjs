@@ -35,7 +35,11 @@ test('English rendered text stays on the approved baseline outside intentional O
       assert.doesNotMatch(text, /Duchess Volume|Local moodboard preview/);
       continue;
     }
-    assert.equal(text, baseline[index].text, `${scenario.area}/${scenario.name}`);
+    const expected = scenario.area === 'editor' ? baseline[index].text.replace(
+      'Add a video, sound or title to start. Up to 60 seconds, 10 video clips and 10 sounds.',
+      messages['app.editor.simple.empty'] + messages['app.editor.simple.addMedia'],
+    ) : baseline[index].text;
+    assert.equal(text, expected.replace('Want prompt feedback? Studio skills cost 2 Credits a reply:', 'Review the price before each reply. Generation is charged separately. Get help with'), `${scenario.area}/${scenario.name}`);
   }
 });
 
@@ -63,18 +67,17 @@ test('round 2 policy numbers survive translations and remain the original Englis
   for (const { code } of LOCALES) {
     const messages = await appMessagesFor(code);
     for (const [key, english] of Object.entries(baseline)) {
-      assert.equal(en[key], english, key);
-      assert.deepEqual((messages[key].match(/\d+(?:[.,]\d+)*/g) || []).sort(), (english.match(/\d+(?:[.,]\d+)*/g) || []).sort(), `${code} ${key}`);
+      const expected = key === 'app.create.feedbackIntro' ? 'Review the price before each reply. Generation is charged separately. Get help with' : english;
+      assert.equal(en[key], expected, key);
+      assert.deepEqual((messages[key].match(/\d+(?:[.,]\d+)*/g) || []).sort(), (expected.match(/\d+(?:[.,]\d+)*/g) || []).sort(), `${code} ${key}`);
     }
   }
 });
 
-test('generation rights consent stays English and exactly scoped in the audit', () => {
+test('generation panel asks for no rights tick and the gateway still records the attestation', () => {
   const source = readFileSync(files.generation, 'utf8');
-  assert.match(source, /<label lang="en" dir="ltr"[^>]*><input type="checkbox" checked=\{consent\}/);
-  const legal = candidates(files.generation, source, { app: true }).filter(row => row.kind === 'binding');
-  assert.equal(legal.length, 1);
-  assert.ok(legal.every(row => row.status === 'translated'));
+  assert.doesNotMatch(source, /type="checkbox"/);
+  assert.equal(candidates(files.generation, source, { app: true }).filter(row => row.kind === 'binding').length, 0);
   assert.equal(candidates(files.generation, '<label lang="en" dir="ltr">Untranslated controls</label>', { app: true })[0].status, 'unresolved');
   assert.match(readFileSync('app/api/v1/generations/route.js', 'utf8'), /p_version: RIGHTS_ATTESTATION_VERSION/);
 });

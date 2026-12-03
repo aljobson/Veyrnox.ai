@@ -126,15 +126,15 @@ describe('a template tap', () => {
 describe('the Explore screen', () => {
     const screen = () => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', '(app)', '(tabs)', 'index.tsx'), 'utf8');
 
-    test('starts a creation from words or from a template', () => {
-        expect(screen()).toContain('router.push(promptHref(model.id, prompt))');
-        expect(screen()).toContain('router.push(templatePageHref(p))');
+    test('starts a creation from a template without restoring the duplicate idea composer', () => {
+        expect(screen()).not.toContain('router.push(promptHref(model.id, prompt))');
+        expect(screen()).toContain('templatePageHref(p)');
     });
 
     test('nothing the old Home linked to became unreachable: the tabs, the chip and avatar, Vey, and the More row cover it', () => {
         const text = screen();
         // Projects has no tab yet, so it stays one tap from the home. Chat is Vey, on every tab (N8).
-        for (const href of ['/create', '/chat', '/film', '/projects', '/create/presets']) expect(text).toContain(`href="${href}"`);
+        for (const href of ['/create', '/chat', '/projects', '/create/presets']) expect(text).toContain(`href="${href}"`);
     });
 
     test('puts the three primary creation paths before the featured Oddlings destination', () => {
@@ -142,7 +142,6 @@ describe('the Explore screen', () => {
         expect(text).toContain("t('explore.start.title')");
         expect(text.indexOf('href="/create"')).toBeLessThan(text.indexOf('href="/oddlings"'));
         expect(text.indexOf('href="/chat"')).toBeLessThan(text.indexOf('href="/oddlings"'));
-        expect(text.indexOf('href="/film"')).toBeLessThan(text.indexOf('href="/oddlings"'));
         expect(text).toContain('minHeight: 80');
     });
 });

@@ -18,6 +18,11 @@ data safe under real load. Break any of them only with an ADR that explains why.
 
 ## Bundler traps — the three libraries that break Cloudflare Workers Builds
 
+Production builds now select webpack; `next dev` still uses Turbopack (ADR-0353).
+The dependency/import audit found none of the three libraries below in root
+dependencies or application SSR imports. Their historical restrictions remain;
+switching bundlers does not establish that adding them is safe.
+
 Tripwires from PRs #25, #27, #38, #40:
 
 - **`tsx`** in root `devDependencies` -> build fails. Install ad-hoc in CI.
@@ -46,6 +51,7 @@ If a build starts failing after a dependency change, bisect these three first.
   `private` schema must stay out of the API's exposed schemas — the wrappers
   exist so it never has to be exposed. Anything added to this surface goes on
   the allowlist in `scripts/test-default-privileges.mjs` on purpose.
+  Music beat cloud (ADR-0345) adds owner-only SELECT on `music_beat_projects`, `music_beat_project_versions` and `music_beat_project_takes` and the `save_music_beat_project` / `remove_music_beat_project` / `reserve_music_beat_take` / `confirm_music_beat_take` / `read_music_beat_take` invoker wrappers to this user-JWT surface.
   Film Studio (ADR-0245) adds owner-only SELECT on `film_studio_projects` and the `save_film_studio` / `remove_film_studio` invoker wrappers to this user-JWT surface.
 - **Ledger is append-only** — enforced by trigger `ledger_entries_append_only`.
   Never `UPDATE` or `DELETE` a ledger row. Corrections are compensating rows
@@ -78,11 +84,13 @@ If a build starts failing after a dependency change, bisect these three first.
   Pushes are sent by a per-minute sweep that reads finished jobs and writes only `push_*`
   tables: never call the sender from a job-completion or refund path. A table that holds
   tokens must be erased with the account (trigger on `users.deleted_at`). Off unless
-  `PUSH_NOTIFICATIONS_ENABLED` is `"true"` (staging only; not in production `wrangler.jsonc`).
+  `PUSH_NOTIFICATIONS_ENABLED` is `"true"` (staging) or `APP_RUNTIME_FLAGS` has `"push": true`
+  (production, on since 2026-11-16; the Worker is at its binding cap, `lib/appRuntime.js`).
 - **Daily check-in** (ADR-0257): `daily_checkin` is the only reward writer, grants
   only through `ledger_grant`; ordinary non-expiring Pack credits. Off unless
-  `CHECKIN_ENABLED` is exactly `"true"`. Absent means off. On in production since
-  2026-10-24 (owner); remove the var to turn it off.
+  `CHECKIN_ENABLED` is exactly `"true"` or `APP_RUNTIME_FLAGS` has `"checkin": true`.
+  Absent means off. On in production since 2026-10-24 (owner), in `APP_RUNTIME_FLAGS`
+  since 2026-11-16; set the key to false to turn it off.
 - **Free Credits** (ADR-0013): only `grant:signup` credits are free. Every
   ledger row sets `free_delta` (the part of `delta` that moved Free Credits;
   0 for anything else) and `credit_balances.free_balance` moves with it,
@@ -223,12 +231,13 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
     mobile app. It reads no identity header, lives outside `/api/v1` so it answers when sign-in cannot be
     verified, and never probes more than once per 15 s per isolate.
   - `/api/catalog`, `/api/credit-packs`, `/api/cinema/titles[/:id]`, `/api/cinema/posters/:id`,
-    `/api/popular-templates`, `/api/presets`, `/api/templates[/:id]` — anonymous, read-only, cached public data
+    `/api/popular-templates`, `/api/presets`, `/api/templates[/:id]`, `/api/template-catalog`, `/api/template-catalog/ready` — anonymous, read-only, cached public data
     (prices, packs, published titles, ranked template ids, the template gallery priced
     from the catalog for the mobile app, the slim gallery list, one template and template
     search for the web so no page bundles the catalog). Nothing per-user. `/api/templates`
-    carries no price and reads no database.
+    carries no price and reads no database. `/api/template-catalog` returns only cached template metadata through the server proxy; `/api/template-catalog/ready` returns the identity-free ready catalogue seed shared by Home and Templates. Neither reads an identity header or exposes a server API key. `/api/catalog?template_clip=<id>` is an anonymous no-store availability/price projection (ADR-0333); no identity or source media is exposed. `/api/catalog?template_swap=<id>` is the anonymous no-store O1 swap availability/price projection (ADR-0351); it reads no identity header and exposes no source media. `/api/catalog?template_swap_row=1` (the curated "Put yourself in" row) is anonymous and cached 60 s: it lists only live `{ id, credits }` pairs and is empty while the swap switch is off.
   - `/api/cinema/voting`, `/api/cinema/discovery`, `/api/cinema/winners`, `/api/cinema/comments`, `/api/cinema/story-polls`, `/api/credit-subscription-plans`, `/api/cinema-pass-plans` — anonymous read-only, explicitly gated, no-store projections. Factories use `authed: false`, ignore inbound identity headers, and never return another account’s votes, pending comments, reports or billing records.
+  - `/api/music/public/:slug[/asset]`, `/api/music/profiles/:handle`, `/api/music/shared/:token[/asset]`, `/api/music/best-of`, `/api/music/albums/:slug[/artwork]` — anonymous, GET-only, no-store reads behind the published Music pages, Explore's Best of playlists (0535), first-class releases (0600) and listen-only links. Each is off unless its Music switch (`publication` / `distribution`) is on, checks a strict id shape, and returns only the public projection (no job id or storage key; audio and artwork are 302s to short-lived presigned URLs). A share token is matched by its hash. They read no identity header.
   - `/api/webhook/*` — the provider's signature (see Provider webhooks).
   - `/api/admin/*` — Cloudflare Access plus a shared token; cron callers only.
   - `/media/social/:token` — a short-lived HMAC token naming one R2 object.
@@ -441,8 +450,21 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
   `localStorage.veyrnox_social_cinema`. Projects navigation and cloud saving
   share the request-time `TENANT_PROJECTS_ENABLED` server flag; project media
   uploads have the additional `PROJECT_MEDIA_UPLOADS_ENABLED` gate.
+- `TEMPLATE_CLIP_ENABLED` enables the curated template-clip path only when exactly `"true"`; ships ABSENT (= off) because the 67-var Worker budget is full. Free a binding before activation (ADR-0333).
 - Every PR touching the money spine (ledger, jobs, webhooks) needs an ADR
   update if behavior visible to the user or auditor changes.
+
+## Troubleshooting with pstack
+
+The `pstack` plugin (`pstack@pstack-claude`) is optional. If it is installed, use these skills; otherwise follow the project rules above.
+
+- Failing build or test: `/pstack:poteto-mode <symptom>`. Fix the first place the system went wrong, not the symptom. Check the three bundler traps first.
+- Failing PR checks: `/pstack:fix-ci`. Merge conflicts: `/pstack:fix-merge-conflicts`. An open PR to shepherd: `/pstack:babysit`.
+- Unknown behaviour: `/pstack:how` for runtime flow, `/pstack:why` for the reason it was built that way.
+- Before calling it fixed: prove it on the real artifact (run it, read the value). A bug in ledger, jobs or webhooks also needs the idempotency and refund-path tests from Testing & CI.
+- Three failed fixes on the same gate: stop, state the shared premise, and test it directly (`/pstack:principle-attack-the-premise`).
+
+pstack never overrides the rules in this file; money-spine and security rules win.
 
 ## HARD WALL vs. the Veyrnox wallet product
 

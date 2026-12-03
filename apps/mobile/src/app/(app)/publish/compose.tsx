@@ -14,9 +14,12 @@ import { ComposePresets } from '../../../components/publish/ComposePresets';
 import { brandStore } from '../../../lib/publishBrand';
 import { presetScopeToken } from '../../../lib/publishPresets';
 import { PublishMediaSelection } from '../../../components/PublishMediaSelection';
+import { PlanLocked } from '../../../components/publish/PlanLocked';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardScreen } from '../../../components/KeyboardScreen';
+import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
 import { fetchCatalog, mediaApi, type CatalogModel } from '../../../lib/media';
 import { fetchAccounts, publishErrorMessage, type PublishAccount } from '../../../lib/publish';
 import { MAX_TEXT, mediaBlocker, networkLabel, captionWarning, cleanNetworkText, composeErrorMessage, createBody, createPost, mediaTypeOf, validateDraft, type Draft, type When, type YoutubeVisibility } from '../../../lib/publishCompose';
@@ -28,7 +31,7 @@ import { appStorage, getCacheUser, subscribeCacheUser } from '../../../lib/appCa
 import { createDraftKeys, draftSignature, isDefiniteRefusal } from '../../../lib/draftKey';
 import { PublishUploadPanel } from '../../../components/PublishUploadPanel';
 import { choiceMedia, toggleChoice, type CreationPick, type MediaChoice } from '../../../lib/publishMediaChoice';
-import { colors } from '../../../theme';
+import { colors, noticeColor } from '../../../theme';
 import { usePublishApi } from '../../../lib/usePublishApi';
 
 const draftKeys = createDraftKeys(appStorage);
@@ -206,14 +209,14 @@ export default function Compose() {
         }
     }
 
-    if (role !== null && !canPublish(role)) return <View style={styles.screen}><ThemedText>{t('publishParity.compose.readOnly')}</ThemedText></View>;
-    if (error) return <View style={styles.screen}><Text style={styles.error}>{error}</Text></View>;
-    if (role === null || !gates || !picks || !accounts) return <View style={styles.screen}><ActivityIndicator color={colors.accent} /></View>;
+    if (role !== null && !canPublish(role)) return <View style={styles.screen}><Stack.Screen options={{ title: t('publish.newpost') }} /><ThemedText>{t('publishParity.compose.readOnly')}</ThemedText></View>;
+    if (error) return <View style={styles.screen}><Stack.Screen options={{ title: t('publish.newpost') }} /><Text style={styles.error}>{error}</Text></View>;
+    if (role === null || !gates || !picks || !accounts) return <View style={styles.screen}><Stack.Screen options={{ title: t('publish.newpost') }} /><ActivityIndicator color={colors.accent} /></View>;
 
     return (
-        <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+        <KeyboardScreen style={styles.screen}>
             <Stack.Screen options={{ title: t('publish.newpost') }} />
-            <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
                 {scopeNote ? <StatusText variant="inherit" style={styles.muted} accessibilityLiveRegion="polite">{t('publishDepth.presets.scopeCleared')}</StatusText> : null}
                 <Text style={styles.heading} accessibilityRole="header">{t('publish.1Creation')}</Text>
                 {picks.length === 0 ? <><Text style={styles.muted}>{t('publish.nofinishedimagesorvideosyetMake')}</Text><Button variant="secondary" label={t('empty.library.action')} onPress={() => router.push('/create')} /></> : null}
@@ -255,7 +258,7 @@ export default function Compose() {
                         <TextInput style={styles.input} multiline value={text} onChangeText={setText} placeholder={t('publish.writethecaption')} accessibilityLabel={t('publish.caption')} placeholderTextColor={colors.muted} maxLength={MAX_TEXT} />
                         <Text style={styles.muted}>{text.length} / {MAX_TEXT}</Text>
                         {warn ? <Text style={styles.warn}>{warn}</Text> : null}
-                        {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText((m) => ({ ...m, [n]: v }))} /> : <ThemedText tone="secondary">{t(freePlan ? 'publishCompose.differenttextforeachnetworkneedsthe' : 'publishLinks.variantsOffNote')}</ThemedText>}
+                        {gates.variants ? <NetworkTextFields networks={networks} values={networkText} onChange={(n, v) => setNetworkText((m) => ({ ...m, [n]: v }))} /> : freePlan ? <PlanLocked message={t('publishCompose.differenttextforeachnetworkneedsthe')} /> : <ThemedText tone="secondary">{t('publishLinks.variantsOffNote')}</ThemedText>}
                         <NetworkPreviews api={api} accounts={selected} choice={chosen} text={text} networkText={networkText} variants={gates.variants} />
                         {showYoutube ? gates.youtubeVisibility ? <><YoutubeVisibilityChips value={ytVisibility} onChange={setYtVisibility} /><ThemedText tone="secondary">{t(`publishParity.youtube.${ytVisibility}`)}</ThemedText><ThemedText tone="secondary">{t('publishParity.youtube.only')}</ThemedText></> : <ThemedText tone="secondary">{t('publishParity.youtube.publicDefault')}</ThemedText> : null}
 
@@ -278,8 +281,8 @@ export default function Compose() {
                         </Pressable>
                     </>
                 ) : null}
-            </ScrollView>
-        </KeyboardAvoidingView>
+            </KeyboardFormScrollView>
+        </KeyboardScreen>
     );
 }
 
@@ -297,7 +300,7 @@ const styles = StyleSheet.create({
     chipTextOn: { color: colors.accentInk, fontWeight: '600' },
     input: { backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: 1, borderRadius: 12, padding: 12, color: colors.text, fontSize: 16, minHeight: 48 },
     muted: { color: colors.muted, fontSize: 13 },
-    warn: { color: colors.money, fontSize: 13 },
+    warn: { color: noticeColor, fontSize: 13 },
     error: { color: colors.danger },
     button: { backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 16, alignItems: 'center', marginTop: 8 },
     off: { opacity: 0.4 },

@@ -2,6 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+// Kept for entitlement settlement; never part of the saleable catalog.
+export const RETIRED_GENERATION_PRODUCTS = new Set(['monthly', 'annual'].flatMap(interval => [
+    `ai.veyrnox.generation.ultra.${interval}`, `ai.veyrnox.generation.ultra.${interval}:${interval}`,
+]));
+
 const schema = new URL('../packages/db/schema/supabase/', import.meta.url);
 const sql = name => readFileSync(new URL(name + '.sql', schema), 'utf8').replace(/--[^\n]*/g, '');
 function section(source, pattern, label) {
@@ -29,7 +34,7 @@ function insertedPlans(name, table) {
     });
 }
 
-// A deliberately bounded SQL reader for the catalog at migration 0407, not a SQL interpreter.
+// A deliberately bounded SQL reader for the catalog at migration 0541 (ADR-0343), not a SQL interpreter.
 // Values come from INSERTs and the subsequent guarded UPDATEs, never duplicated price constants.
 export function storeBillingCatalog() {
     const generation = new Map();
@@ -48,27 +53,58 @@ export function storeBillingCatalog() {
         if (!plan || plan.price_usd_cents !== price || plan.credits !== credits) throw new Error('Yearly activation no longer matches');
         plan.active = true;
     }
-    // 0407: yearly prices moved to App Store price points; iOS no longer sells Ultra yearly.
+    // Historical yearly price-point adjustments.
     const pricePoints = sql('0407_store_yearly_price_points');
     for (const match of pricePoints.matchAll(/UPDATE public\.credit_subscription_plans SET price_usd_cents = (\d+), updated_at = now\(\)\s*WHERE id = '([^']+)' AND billing_interval = 'year' AND credits = (\d+)/g)) {
         const plan = generation.get(match[2]);
         if (!plan || plan.credits !== Number(match[3])) throw new Error('Catalog price UPDATE no longer matches');
         plan.price_usd_cents = Number(match[1]);
     }
+    // 0539 (ADR-0343): one price list on every channel. Monthly plans keep their price and take the new
+    // credits; yearly plans take the new price and credits. Each row must name a plan read above.
+    const uniform = sql('0539_uniform_yearly_discount_plan_credits');
+    for (const [id, price, credits] of rows(section(uniform, /FROM \(VALUES([\s\S]*?)\) AS v\(id, price, credits, old_credits\)/, '0539 monthly'))) {
+        const plan = generation.get(id);
+        if (!plan || plan.price_usd_cents !== price) throw new Error('0539 monthly plan no longer matches the catalog');
+        plan.credits = credits;
+    }
+    for (const [id, price, , credits] of rows(section(uniform, /FROM \(VALUES((?:(?!FROM \(VALUES)[\s\S])*?)\) AS v\(id, price, old_price, credits, old_credits\)/, '0539 yearly'))) {
+        const plan = generation.get(id);
+        if (!plan) throw new Error('0539 yearly plan is unknown');
+        plan.price_usd_cents = price;
+        plan.credits = credits;
+    }
+    const reprice = sql('0641_credit_unit_reprice');
+    for (const [id, price, , credits] of rows(section(reprice, /INSERT INTO reprice_0637_plans VALUES([\s\S]*?);/, '0637 plans'))) {
+        const plan = generation.get(id);
+        if (!plan || plan.price_usd_cents !== price) throw new Error('0637 plan no longer matches the catalog');
+        plan.credits = credits;
+    }
     const removedIos = new Set([...pricePoints.matchAll(/DELETE FROM public\.credit_subscription_store_products\s*WHERE channel = 'ios' AND store_product_id = '([^']+)'/g)].map(m => m[1]));
     if (removedIos.size !== 1) throw new Error('Catalog iOS removal SQL changed');
     const publish = new Map(['0293_social_publish_plans', '0340_weekly_social_publish_plan', '0341_annual_social_publish_plan']
         .flatMap(name => insertedPlans(name, 'social_publish_plans')).map(plan => [plan.id, plan]));
-    // 0421 (ADR-0312 amendment 1): the store packs carry the web credit sizes. 0394's 100/300/1000 are retired.
+    // 0555: Publish annual moves from $126.00 to $125.99 to match the App Store price point.
+    const annualPrice = sql('0555_publish_annual_price_12599').match(/UPDATE public\.social_publish_plans\s+SET price_usd_cents = (\d+),[^;]*?WHERE id = 'publish-annual'/);
+    if (!annualPrice || !publish.has('publish-annual')) throw new Error('Catalog Publish annual price UPDATE changed');
+    publish.get('publish-annual').price_usd_cents = Number(annualPrice[1]);
+    // 0541 (ADR-0343): the store packs carry the web credit sizes (156 / 392 / 1,177). 0421's 209 / 523 / 1571 and 0394's 100/300/1000 are retired.
     const parity = sql('0394_mobile_credit_pack_parity');
-    const packs = rows(section(sql('0421_store_packs_match_web'), /INSERT INTO public\.credit_packs \(id, sales_channel, credits, price_usd_cents, store_product_id, active\)\s*VALUES([\s\S]*?)ON CONFLICT/, 'packs'));
+    const packs = rows(section(sql('0541_store_packs_follow_new_plan_rate'), /INSERT INTO public\.credit_packs \(id, sales_channel, credits, price_usd_cents, store_product_id, active\)\s*VALUES([\s\S]*?)ON CONFLICT/, 'packs'));
+    const repricedPacks = new Map(rows(section(reprice, /FROM \(VALUES((?:(?!FROM \(VALUES)[\s\S])*?)\) v\(suffix,old_credits,new_credits,price\)/, '0637 store packs'))
+        .map(([suffix, oldCredits, credits, price]) => [String(suffix), { oldCredits, credits, price }]));
+    for (const pack of packs) {
+        const current = repricedPacks.get(pack[4].split('.').at(-1));
+        if (!current || pack[2] !== current.oldCredits || pack[3] !== current.price) throw new Error('0637 store pack drift');
+        pack[2] = current.credits;
+    }
     const catalog = packs.map(([, store, credits, price, productId]) => ({ store, productId,
         kind: 'consumable', credits, plan: null, period: null, priceUsdCents: price,
-        offering: 'credits', package: String(credits) }));
+        offering: 'credits', package: productId.split('.').at(-1) }));
     const addPlan = (store, productId, planId, offering) => {
         const plan = (offering === 'generation' ? generation : publish).get(planId);
         if (!plan) throw new Error(`Unknown mapped plan: ${planId}`);
-        if (!plan.active) return;
+        if (!plan.active || RETIRED_GENERATION_PRODUCTS.has(productId)) return;
         const suffix = productId.split(':')[0].split('.').slice(offering === 'generation' ? -2 : -1).join('-');
         catalog.push({ store, productId, kind: 'auto-renewable subscription', credits: plan.credits ?? null,
             plan: plan.id, period: plan.billing_interval, priceUsdCents: plan.price_usd_cents,
@@ -87,7 +123,7 @@ export function storeBillingCatalog() {
     for (const match of parity.matchAll(/FROM \(VALUES([^;]*?)\) AS mapping\(product_id, plan_id\)/g)) {
         for (const [product, plan] of rows(match[1])) addPlan('android', product, plan, product.includes('.generation.') ? 'generation' : 'publish');
     }
-    if (catalog.length !== 27 || new Set(catalog.map(p => `${p.store}:${p.productId}`)).size !== 27) {
+    if (catalog.length !== 24 || new Set(catalog.map(p => `${p.store}:${p.productId}`)).size !== 24) {
         throw new Error('Catalog mapping shape changed; review the SQL reader');
     }
     return catalog.sort((a, b) => a.store.localeCompare(b.store) || a.productId.localeCompare(b.productId));

@@ -3,14 +3,15 @@
     "flow:drive-guided-workflows": {
       "declaredAt": 1792662023157,
       "id": "flow:drive-guided-workflows",
+      "source": "decided on the dashboard",
       "state": "declared",
       "statement": "guided-workflows",
-      "status": "proposed",
+      "status": "agreed",
       "subject": "drive-guided-workflows",
       "surface": {
         "flow": "drive-guided-workflows"
       },
-      "updatedAt": 1792662023164
+      "updatedAt": 1795964204906
     }
   },
   "subject": "drive-guided-workflows",

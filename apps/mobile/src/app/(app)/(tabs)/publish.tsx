@@ -2,7 +2,7 @@ import { rawText } from '../../../lib/i18n/translate';
 import { fetchPublishPlan } from '../../../lib/publishPlan';
 import { planManagementKey } from '../../../lib/publishWorkflows';
 import { directionalStyle } from '../../../lib/rtl';
-import { Button, Card, Text, PriceText, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Button, Card, Text, PriceText, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
 import { Image } from 'expo-image';
 import { Stack, useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
@@ -18,7 +18,8 @@ import { brandStore, fetchBrands, reconcileBrand, roleLabel, type Brand } from '
 import { canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, publishSummary, type PublishDestinationId } from '../../../lib/publishDashboard';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { VeyCardPeek, peekRoom } from '../../../components/VeyCardPeek';
-import { VeyLoader } from '../../../components/VeyLoader';
+import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
+import { ds, VIVID_HUES, type VividHue } from '../../../theme';
 
 const PLAN_LABEL: Record<Interval, string> = { week: 'unlock.plan.week', month: 'unlock.plan.month', year: 'unlock.plan.year' };
 const store = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -102,7 +103,7 @@ export default function Publish() {
     const brandName = chosenBrand?.label ?? t('brands.mine');
     const paid = data ? hasPublishPlan(data) || publishActive : publishActive;
     const plans = toDisplayPackages(offerings?.all.publish?.availablePackages ?? []).filter((plan) => plan.interval !== null);
-    const chosenPlan = plans.find((plan) => plan.id === (selectedPlan ?? plans.find((item) => item.interval === 'year')?.id)) ?? null;
+    const chosenPlan = plans.find((plan) => plan.id === (selectedPlan ?? (plans.find((item) => item.interval === 'year') ?? plans[0])?.id)) ?? null;
     const canCreate = data ? canPublish(data.brandRole) : false;
     // Social OAuth currently belongs to the person's default brand. Never send a client-brand collaborator through a
     // flow that would silently connect the account somewhere else, and respect the account limit before offering it.
@@ -175,7 +176,7 @@ export default function Publish() {
                 </View> : null}
             </View>
 
-            {!data && !error ? <View style={styles.loading}><VeyLoader label={t('publishHome.loading')} showLabel /></View> : null}
+            {!data && !error ? <View style={styles.loading}><LoadingSkeleton label={t('publishHome.loading')} variant="dashboard" /></View> : null}
             {error ? (
                 <View style={styles.errorCard}>
                     <Text variant="footnote" style={styles.error} accessibilityRole="alert">{error}</Text>
@@ -222,6 +223,7 @@ export default function Publish() {
                                         ))}
                                     </View>
                                     {chosenPlan?.interval ? <PriceText accessibilityLanguage="en" variant="caption" tone="secondary" text={renewalTerms(chosenPlan.interval, chosenPlan.priceString, store)} price={chosenPlan.priceString} /> : null}
+                                    {!canPurchase ? <Text variant="footnote" style={styles.muted}>{t('unlock.notOpen')}</Text> : null}
                                     <Button label={t('unlock.subscribe')} variant="secondary" accessibilityRole="button" disabled={!canPurchase || busy || !chosenPlan}  onPress={() => void subscribe()}>
                                         {busy ? <ActivityIndicator color={styles.textInk.color} /> : <Text variant="bodyStrong">{t('unlock.subscribe')}</Text>}
                                     </Button>
@@ -247,7 +249,7 @@ export default function Publish() {
                                 <Text variant="title2" accessibilityRole="header" style={styles.groupTitle}>{t(`publishHome.group.${group}`)}</Text>
                                 <Text variant="footnote" style={styles.groupLead}>{t(`publishHome.group.${group}.lead`)}</Text>
                                 <View style={styles.grid}>
-                                    {items.map((id) => <ToolCard key={id} destination={DESTINATIONS[id]} onPress={() => router.push(DESTINATIONS[id].path)} />)}
+                                    {items.map((id, index) => <ToolCard key={id} hue={VIVID_HUES[(GROUPS.indexOf(group) * 2 + index) % VIVID_HUES.length]} destination={DESTINATIONS[id]} onPress={() => router.push(DESTINATIONS[id].path)} />)}
                                 </View>
                             </View>
                         );
@@ -263,19 +265,11 @@ function Stat({ value, label, danger = false }: { readonly value: number; readon
     return <Card style={styles.stat}><Text variant="title1" accessibilityRole={undefined} style={[styles.statValue, danger && styles.statDanger]}>{value}</Text><Text variant="footnote" style={styles.statLabel}>{label}</Text></Card>;
 }
 
-function ToolCard({ destination, onPress }: { readonly destination: Destination; readonly onPress: () => void }) {
-    const styles = useThemedStyles(sheets);
-    return (
-        <Card accessibilityRole="button" accessibilityLabel={t(destination.title)} accessibilityHint={t(destination.body)} style={[styles.tool]} onPress={onPress}>
-            <View style={styles.toolTop}>
-                <View style={styles.toolIconBox}><Image source={MENU_ICONS[destination.icon]} style={styles.toolIcon} tintColor={styles.accentInk.color} contentFit="contain" accessibilityElementsHidden /></View>
-                <Image source={MENU_ICONS.caretRight} style={[styles.smallCaret, directionalStyle()]} tintColor={styles.mutedInk.color} contentFit="contain" accessibilityElementsHidden />
-            </View>
-            <Text variant="bodyStrong" style={styles.toolTitle}>{t(destination.title)}</Text>
-            <Text variant="footnote" style={styles.toolBody} numberOfLines={2}>{t(destination.body)}</Text>
-        </Card>
-    );
+function ToolCard({ destination, hue, onPress }: { readonly destination: Destination; readonly hue: VividHue; readonly onPress: () => void }) {
+    return <VividCard hue={hue} icon={destination.icon} title={t(destination.title)} detail={t(destination.body)} accessibilityHint={t(destination.body)} style={stylesStatic.tool} onPress={onPress} />;
 }
+
+const stylesStatic = { tool: { width: '48.5%' as const, minHeight: 160 } };
 
 const sheets = themedStyles((p) => ({
     textInk: { color: p.textPrimary },
@@ -284,25 +278,25 @@ const sheets = themedStyles((p) => ({
     onAccentInk: { color: p.onAccent },
     grow: { flex: 1 },
     screen: { flex: 1, backgroundColor: p.bg },
-    body: { padding: 16, paddingBottom: 40, gap: 18 },
-    hero: { gap: 10, paddingTop: 4 },
+    body: { paddingHorizontal: ds.space.gutter, paddingTop: ds.space.lg, paddingBottom: ds.space.huge, gap: ds.space.xl },
+    hero: { gap: ds.space.sm, paddingTop: 4 },
     eyebrow: { color: p.textSecondary },
     title: { color: p.textPrimary },
     lead: { color: p.textSecondary, maxWidth: 520 },
-    brand: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.surface, borderRadius: 16, padding: 12, marginTop: 4 },
-    brandMark: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSubtle, borderWidth: 1, borderColor: p.accent },
+    brand: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.surface, borderRadius: ds.radius.md, padding: 12, marginTop: 4 },
+    brandMark: { width: 42, height: 42, borderRadius: ds.radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSubtle, borderWidth: 1, borderColor: p.accent },
     brandInitial: { color: p.accent },
-    brandCopy: { flex: 1, gap: 1 },
+    brandCopy: { flex: 1, gap: ds.space.xxs },
     brandLabel: { color: p.textSecondary },
     brandName: { color: p.textPrimary },
     brandRole: { color: p.textSecondary },
     caret: { width: 16, height: 16 },
-    heroActions: { flexDirection: 'row', gap: 10, marginTop: 2 },
+    heroActions: { flexDirection: 'row', gap: ds.space.sm, marginTop: 2 },
     primaryText: { color: p.onAccent },
     secondaryText: { color: p.textPrimary },
     buttonIcon: { width: 19, height: 19 },
-    loading: { minHeight: 120, alignItems: 'center', justifyContent: 'center', gap: 10 },
-    errorCard: { borderRadius: 16, borderWidth: 1, borderColor: p.danger, backgroundColor: p.surface, padding: 16, gap: 12 },
+    loading: { minHeight: 120, alignItems: 'center', justifyContent: 'center', gap: ds.space.sm },
+    errorCard: { borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.danger, backgroundColor: p.surface, padding: 16, gap: 12 },
     error: { color: p.danger },
     retryText: { color: p.accent },
     stats: { flexDirection: 'row', gap: 8 },
@@ -310,38 +304,33 @@ const sheets = themedStyles((p) => ({
     statValue: { color: p.textPrimary },
     statDanger: { color: p.danger },
     statLabel: { color: p.textSecondary },
-    nextCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.surface, borderRadius: 16, padding: 14 },
-    nextIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSubtle },
+    nextCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.surface, borderRadius: ds.radius.md, padding: ds.space.lg },
+    nextIcon: { width: 42, height: 42, borderRadius: ds.radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSubtle },
     nextCopy: { flex: 1, gap: 2 },
     sectionKicker: { color: p.textSecondary },
     nextTitle: { color: p.textPrimary },
     muted: { color: p.textSecondary },
-    planCard: { borderWidth: 1, borderColor: p.accent, backgroundColor: p.surface, borderRadius: 18, padding: 16, gap: 12 },
-    planHeading: { gap: 5 },
-    planBadge: { alignSelf: 'flex-start', borderRadius: 999, backgroundColor: p.accentSubtle, paddingHorizontal: 10, paddingVertical: 5 },
+    planCard: { borderWidth: 1, borderColor: p.accent, backgroundColor: p.surface, borderRadius: ds.radius.lg, padding: 16, gap: 12 },
+    planHeading: { gap: ds.space.xs },
+    planBadge: { alignSelf: 'flex-start', borderRadius: 999, backgroundColor: p.accentSubtle, paddingHorizontal: ds.space.sm, paddingVertical: ds.space.xs },
     planBadgeText: { color: p.textSecondary },
     planTitle: { color: p.textPrimary },
     planLead: { color: p.textSecondary },
     plans: { gap: 8 },
-    plan: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderColor: p.borderSubtle, borderRadius: 12, padding: 13 },
+    plan: { flexDirection: 'row', justifyContent: 'space-between', borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.sm, padding: ds.space.md },
     planOn: { backgroundColor: p.accentSubtle, borderColor: p.accent },
     planName: { color: p.textPrimary },
     planTextOn: { color: p.accent },
     planMessage: { color: p.textSecondary },
-    planLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18 },
+    planLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: ds.space.lg },
     link: { color: p.textSecondary, textDecorationLine: 'underline' },
-    activePlan: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, backgroundColor: p.accentSubtle, paddingHorizontal: 12, paddingVertical: 7 },
-    liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: p.accent },
+    activePlan: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, borderRadius: 999, backgroundColor: p.accentSubtle, paddingHorizontal: 12, paddingVertical: ds.space.sm },
+    liveDot: { width: 7, height: 7, borderRadius: ds.radius.pill, backgroundColor: p.accent },
     activePlanText: { color: p.accent },
     group: { gap: 8 },
-    groupTitle: { color: p.accent, marginTop: 10, letterSpacing: 0.3 },
+    groupTitle: { color: p.accent, marginTop: ds.space.sm, letterSpacing: 0.3 },
     groupLead: { color: p.textSecondary },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-    tool: { width: '48.5%', minHeight: 140, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.surface, borderRadius: 16, padding: 14, gap: 7 },
-    toolTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    toolIconBox: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSubtle },
+    // Two 48.5% tiles pushed to the two edges, so the right column ends on the gutter; the 3% left over is the gap.
+    grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: ds.space.sm },
     toolIcon: { width: 21, height: 21 },
-    smallCaret: { width: 13, height: 13 },
-    toolTitle: { color: p.textPrimary },
-    toolBody: { color: p.textSecondary },
 }));

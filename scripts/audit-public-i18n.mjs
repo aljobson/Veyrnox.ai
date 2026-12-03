@@ -26,10 +26,24 @@ const privateFunctions = {
 
 // Exact public exceptions. Do not add blanket file exclusions for UI code.
 const exceptions = [
+  { file: /\/music\/beat\/beatWavetable\.js$/, pattern: /^(?:Glass keys|Warm pad|Pulse bass)$/, reason: 'built-in instrument preset names are catalog data (ADR-0107)' },
+  { file: /\/music\/beat\/(?:BeatMagicBar\.jsx|BeatsHome\.jsx|useBeatSongSeed\.js|beatAi\.mjs|beatCloudRules\.mjs|beatRecording\.mjs)$/, pattern: /^(?:loop|Magic loop|Untitled beat|My song|part|\(copy\)|Recorded take)$/, reason: 'default titles written into user-editable song, beat, copy and take documents; never translated at render time (ADR-0107)' },
+  { file: /^lib\/templateClipPrompt\.mjs$/, pattern: /^@(?:video1|image1)$/, reason: 'canonical provider reference token, shared verbatim by the prompt editor and provider adapter' },
+  { file: /^lib\/crunKlingO1Reference\.js$/, pattern: /./, reason: 'provider prompt wording only (the default sentence and the words that replace @Image/@Video tags) sent to Crun, never shown to a person (0586)' },
+  { file: /^lib\/templateClipPrompt\.mjs$/, pattern: /^Use @video1 as the scene reference\./, reason: 'canonical generation prompt sent to the provider, not localized UI copy (ADR-0333)' },
+  { file: /^lib\/templateReferencePriority\.js$/, pattern: /^REFERENCE PRIORITY:/, reason: 'canonical generation prompt sent to video providers, never displayed as interface copy' },
+  { file: /^app\/veyrnox\/_components\/music\/(?!MusicPublicPrompt|MusicPublicProfile|MusicPublicTrack|MusicSharedSong)[^/]+\.jsx$/, pattern: /./, reason: 'disabled-by-default private Music preview copy remains English-only until rollout localization; public Music surfaces stay audited' },
+  { file: /^app\/veyrnox\/app\/music\//, pattern: /./, reason: 'disabled-by-default private Music preview routes remain English-only until rollout localization; public Music surfaces stay audited' },
+  { file: /^lib\/musicInstruments\.js$/, pattern: /./, reason: 'instrument and sound-template names for the disabled-by-default private Music preview, which stays English-only until rollout localization' },
+  { file: /^app\/veyrnox\/_lib\/performanceStudio\.js$/, pattern: /./, reason: 'canonical workflow and provider contract catalog data; localized display labels are resolved by the consuming UI' },
   { file: /^(?:app\/layout\.js|app\/veyrnox\/_components\/ThemeToggle\.js|lib\/themePreference\.mjs)$/, pattern: /^(?:\(prefers-color-scheme: (?:light|dark)\)|= ; Path=\/; Max-Age= ; SameSite=Lax)$/, reason: 'CSS media query and cookie attributes for the theme preference, not copy' },
   ...helperExceptions,
-  { file: /^app\/s\/\[slug\]\/page\.js$/, pattern: /^(?:— Veyrnox|bg-\[#080b14\] text-white|bg-\[#f5f5f2\] text-\[#171717\]|bg-gradient-to-br from-\[#35133d\] via-\[#9d3155\] to-\[#f49b55\] text-white)$/, reason: 'Brand suffix and the three exact theme CSS class lists; no visitor prose.' },
+  { file: /^app\/s\/\[slug\]\/page\.js$/, pattern: /^(?:— Veyrnox(?:\.ai)?|bg-\[#080b14\] text-white|bg-\[#f5f5f2\] text-\[#171717\]|bg-gradient-to-br from-\[#35133d\] via-\[#9d3155\] to-\[#f49b55\] text-white)$/, reason: 'Brand suffix and the three exact theme CSS class lists; no visitor prose.' },
   { file: /\/_lib\/(?:showcase|sourceTemplateExpansion\d*|character|characterOptions|oddlingCatalog)\.js$/, pattern: /./, reason: 'source catalog names, descriptors and prompts remain unchanged (ADR-0107)' },
+  { file: /\/_lib\/audioTemplates\.js$/, pattern: /./, reason: 'audio template names and generation prompts stay English, like the video template catalog (ADR-0107)' },
+  { file: /^lib\/musicDiscover\.js$/, pattern: /./, reason: 'original beat titles and canonical generation recipes are creative catalog data, matching the existing audio template policy (ADR-0107)' },
+  { file: /^lib\/licensedMusicCatalog\.js$/, pattern: /./, reason: 'creator track titles and canonical CC BY attribution receipts must remain verbatim (ADR-0107)' },
+  { file: /^lib\/licensedTrackTemplates\.js$/, pattern: /./, reason: 'category style directions are English generation prompts sent to the music model, not UI copy (ADR-0107)' },
   { file: /\/_lib\/(?:studioSkills|filmStudioAssistants)\.js$/, pattern: /^(?:Skill:|Film stage|Models \(id\|kind\|Credits per generation\):$)/, reason: 'canonical assistant instructions, not UI copy (ADR-0107)' },
   { file: /\/_lib\/(?:studioSkillIcons|studioWorkflows)\.js$/, pattern: /^M(?=.*\d)[0-9MmLlHhVvCcSsQqTtAaZz., +\-]+$/, reason: 'validated SVG geometry, not display copy' },
   { file: /\/_components\/chat\/StudioSkillIcon\.js$/, pattern: /^(?:size-5 rounded-md|size-11 rounded-xl|size-16 rounded-2xl sm:size-\[72px\])$/, reason: 'validated icon-size CSS classes, not display copy' },
@@ -38,6 +52,7 @@ const exceptions = [
   { file: /\/_lib\/(?:editorVisionRuntime|localSpeechAssets)\.mjs$/, pattern: /^default-src /, reason: 'CSP protocol value, not visible text' },
   { file: /^lib\/social\/networks\.js$/, pattern: /./, reason: 'social network brand names remain unchanged (ADR-0107)' },
   { file: /\/_components\/editor\/(?:OriginalAudioPanel|PersonProcessingControls|MotionProcessingControls)\.js$/, pattern: /^(?:Processed video|Original audio\/|Veyrnox procedural synthesizer|Generated locally; version 1 preset\.)$/, reason: 'canonical persisted folder/attribution metadata; display translation is separate' },
+  { file: /^lib\/featureTours\.js$/, pattern: /./, reason: 'first-run tour step copy is English-only for now; the tour chrome uses app.tours.* keys' },
   { file: /\/publish\/ads\/page\.js$/, pattern: /^United Kingdom$/, reason: 'canonical stored campaign targeting value, not a translated display label' },
 
   { file: /\/lib\/creatorArchetype\.js$/, pattern: /^The$/, reason: 'English source of the creator card name for the phone and the server; the web words the card from app.vibe.card.* so it reads right in every language' },
@@ -84,13 +99,14 @@ export function publicFiles({ app = false } = {}) {
       if (target) visit(target);
     }
   }
+  if (app) for (const directory of ['app/veyrnox/_components/music/beat', 'app/veyrnox/_lib/music/beat']) roots.push(...walk(directory, exclude));
   roots.forEach(visit);
   // Inventory imported helper copy as well as JSX display sites.
   return [...files].filter(file => {
     const tree = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
     let jsx = false;
     function scan(node) { if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) jsx = true; else ts.forEachChild(node, scan); }
-    scan(tree); return jsx || /^(?:app\/veyrnox\/_lib\/|lib\/|components\/)/.test(file) || /^app\/legal\/[^/]+\/page\.js$/.test(file) || (app && (/(?:^lib\/|\/_lib\/)/.test(file) || (appMetadataFile(file) && tree.statements.some(isMetadataExport))));
+    scan(tree); return (app && /\/music\/beat\//.test(file)) || jsx || /^(?:app\/veyrnox\/_lib\/|lib\/|components\/)/.test(file) || /^app\/legal\/[^/]+\/page\.js$/.test(file) || (app && (/(?:^lib\/|\/_lib\/)/.test(file) || (appMetadataFile(file) && tree.statements.some(isMetadataExport))));
   }).sort();
 }
 export const appFiles = () => publicFiles({ app: true });
@@ -118,7 +134,7 @@ export function candidates(file, source, { app = false } = {}) {
     if (kind === 'expression' && (/^[/.#]/.test(value) || /^[?&][a-z_]+=/.test(value))) return;
     if (!/[A-Za-z]{2}/.test(value) && !kind.startsWith('metadata')) return;
     if (!status && helper && catalogValues.has(value)) { status = 'translated'; reason = 'helper copy has an English catalog entry; display mapping requires review'; }
-    if (!status) { reason = allowed(file, value); status = reason ? 'allowlisted' : 'unresolved'; }
+    if (!status || status === 'unresolved') { reason = allowed(file, value) || reason; status = allowed(file, value) ? 'allowlisted' : 'unresolved'; }
     output.push({ file, line: tree.getLineAndCharacterOfPosition(node.getStart()).line + 1, kind, text: value, status, ...(reason ? { reason } : {}) });
   }
   function visit(node) {
@@ -157,6 +173,12 @@ export function candidates(file, source, { app = false } = {}) {
       if (file.endsWith('/tools/loading.js') && name === 'PLACEHOLDERS') return; // React skeleton keys, never displayed
     }
     if (!app && privateFunctions[file]?.has(owner(node))) return;
+    if (ts.isCallExpression(node) && node.expression.getText(tree) === 'beatErrorMessage') {
+      const fallback = node.arguments[1]?.text || 'playback';
+      const key = `app.music.beat.error.${fallback}`;
+      add(node, 'lookup', key, english[key] ? 'translated' : 'unresolved', english[key] ? 'typed error code mapped to catalog copy; raw errors are never rendered' : 'missing error fallback key');
+      return;
+    }
     if (translateCall(node, tree)) {
       const offset = node.expression.getText(tree) === 'tOr' ? 1 : 0;
       const first = node.arguments[offset];
@@ -192,8 +214,9 @@ export function candidates(file, source, { app = false } = {}) {
     }
     if (helper && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node))) {
       const returned = ts.isReturnStatement(node.parent);
+      const displayed = (ts.isCallExpression(node.parent) || ts.isNewExpression(node.parent)) && /^(?:announce|progress|tell|BeatRefusal)$/.test(node.parent.expression.getText(tree));
       const field = ts.isPropertyAssignment(node.parent) && /^(?:label|title|body|description|message|placeholder|action)$/.test(node.parent.name.getText(tree));
-      if (!returned && !field) return;
+      if (!returned && !field && !displayed) return;
     }
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) {
       if (ts.isCallExpression(node.parent) && node.parent.expression.getText(tree) === 'box' && node.parent.arguments[2] === node) return;
@@ -212,7 +235,7 @@ export function candidates(file, source, { app = false } = {}) {
         p = p.parent;
       }
       if (ts.isArrayLiteralExpression(node.parent) && ['creator', 'series'].includes(node.text)) return; // Following tab ids have separately translated labels
-      const text = ts.isTemplateExpression(node) ? node.head.text + node.templateSpans.map(span => span.literal.text).join(' ') : node.text;
+      const text = ts.isTemplateExpression(node) ? node.head.text + node.templateSpans.map(span => span.literal.text).join(/\/music\/beat\//.test(file) ? '' : ' ') : node.text;
       if (!ignored && !/^(?:[/.#]|https?:|use client|use server)/.test(text) && !/(?:vx-|\b(?:px|py|mt|mb)-|=>|linear-gradient|\bBearer\b)/.test(text)
           && !/^(?:\(m(?:in|ax)-width:|(?:hidden|object-contain|text-sm|text-base|text-lg)(?:\s|$))/.test(text)
           && !/^(?:\s|[\d%+.,:;·/—−–()[\]{}-]|px|USD|ms|seconds)*$/.test(text)

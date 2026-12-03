@@ -1,4 +1,5 @@
-import { Redirect, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { SignedInRedirect } from '../components/SignedInRedirect';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
@@ -7,7 +8,6 @@ import { useAuth } from '../auth/AuthProvider';
 import { AuthError, resendSignupEmail } from '../lib/auth/supabaseAuth';
 import { emailAuthMessage, validateEmailForm } from '../lib/auth/emailForm';
 import type { TurnstileMessage } from '../lib/auth/turnstile';
-import { SignupOffer } from '../components/SignupOffer';
 import { Button, Text, TextField, AuthProviderButton, SegmentedControl, Icon, themedStyles, useThemedStyles } from '../components/ui';
 import { ds } from '../theme';
 import { t } from '../lib/i18n';
@@ -19,11 +19,14 @@ export default function EmailAuth() {
     const { status, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, signUpWithEmail } = useAuth();
     const insets = useSafeAreaInsets();
     const router = useRouter();
-    const [mode, setMode] = useState<Mode>('signIn');
+    const asked = useLocalSearchParams<{ mode?: string }>().mode;
+    const [mode, setMode] = useState<Mode>(asked === 'signUp' ? 'signUp' : 'signIn');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [captcha, setCaptcha] = useState<string | null>(null);
     const [captchaError, setCaptchaError] = useState(false);
+    // Cloudflare's own error code (or load_failed / timeout), shown so a failing check can be reported precisely.
+    const [captchaCode, setCaptchaCode] = useState<string | null>(null);
     const [resetKey, setResetKey] = useState(0);
     const [busy, setBusy] = useState(false);
     const [providerBusy, setProviderBusy] = useState<'apple' | 'google' | null>(null);
@@ -85,11 +88,25 @@ export default function EmailAuth() {
     useEffect(() => {
         captchaReadyRef.current = false;
         setCaptchaError(false);
-        const t = setTimeout(() => setCaptchaError((e) => e || !captchaReadyRef.current), 15000);
+        setCaptchaCode(null);
+        const t = setTimeout(() => {
+            if (!captchaReadyRef.current) setCaptchaCode((c) => c ?? 'no_response');
+            setCaptchaError((e) => e || !captchaReadyRef.current);
+        }, 15000);
         return () => clearTimeout(t);
     }, [resetKey]);
 
-    if (status === 'signedIn') return <Redirect href="/(app)/(tabs)" />;
+    // Sign-in tapped before the check finished: it runs by itself the moment a token arrives.
+    const queuedSubmit = useRef(false);
+    const submitRef = useRef<() => void>(() => {});
+    useEffect(() => {
+        if (captcha && queuedSubmit.current) {
+            queuedSubmit.current = false;
+            submitRef.current();
+        }
+    }, [captcha]);
+
+    if (status === 'signedIn') return <SignedInRedirect />;
 
     function onCaptcha(m: TurnstileMessage) {
         if (m.type === 'interactive') return;
@@ -100,11 +117,16 @@ export default function EmailAuth() {
         if (m.type === 'token') {
             setCaptcha(m.token);
             setCaptchaError(false);
+            // The check is ready now: a "not finished yet" line from an earlier tap would contradict it.
+            setMessage((current) => (current === t('email.securityFirst') || current === t('email.checking') ? null : current));
             void playSuccess();
         } else if (m.type === 'expired') {
             setCaptcha(null);
         } else {
+            queuedSubmit.current = false;
+            setMessage((current) => (current === t('email.checking') ? null : current));
             setCaptcha(null);
+            setCaptchaCode(m.code);
             setCaptchaError(true);
         }
     }
@@ -120,6 +142,14 @@ export default function EmailAuth() {
             return;
         }
         if (!captcha) {
+            // Not an error: wait for the check and send the form when it passes. A failed check
+            // clears this and shows the retry button.
+            if (!captchaError) {
+                queuedSubmit.current = true;
+                setMessageTone('success');
+                setMessage(t('email.checking'));
+                return;
+            }
             setMessageTone('error');
             setMessage(t('email.securityFirst'));
             void playError();
@@ -154,6 +184,8 @@ export default function EmailAuth() {
         }
     }
 
+    submitRef.current = () => { void submit(); };
+
     async function startProvider(provider: 'apple' | 'google') {
         if (busy || providerBusy || running.current) return;
         running.current = true;
@@ -179,6 +211,7 @@ export default function EmailAuth() {
 
     function chooseMode(next: Mode) {
         if (running.current || busy || providerBusy || (next === mode && !pendingEmail)) return;
+        queuedSubmit.current = false;
         clearPending(); setCaptcha(null); setResetKey(k => k + 1);
         void playSelection();
         setMode(next);
@@ -187,6 +220,7 @@ export default function EmailAuth() {
 
     function retrySecurityCheck() {
         void playSelection();
+        queuedSubmit.current = false;
         setCaptcha(null);
         setCaptchaError(false);
         setMessage(null);
@@ -198,15 +232,19 @@ export default function EmailAuth() {
     return (
         <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <ScrollView
-                contentContainerStyle={[styles.body, { paddingTop: insets.top + ds.space.lg, paddingBottom: insets.bottom + ds.space.xxl }]}
+                contentContainerStyle={[styles.body, {
+                    paddingTop: insets.top + ds.space.lg,
+                    paddingRight: insets.right + ds.space.gutter,
+                    paddingBottom: insets.bottom + ds.space.xxl,
+                    paddingLeft: insets.left + ds.space.gutter,
+                }]}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="interactive"
                 showsVerticalScrollIndicator={false}
             >
-                <Button variant="tertiary" icon="arrowLeft" label={t('public.vey.back')} onPress={() => router.back()} />
+                <Button variant="tertiary" icon="arrowLeft" label={t('public.vey.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/sign-in'))} />
                 <Text variant="display">{t(mode === 'signIn' ? 'email.signInTitle' : 'email.signUpTitle')}</Text>
                 <Text tone="secondary">{t(mode === 'signIn' ? 'email.signInBody' : 'email.signUpBody')}</Text>
-                {mode === 'signUp' ? <SignupOffer /> : null}
                 <SegmentedControl
                     value={mode}
                     onChange={chooseMode}
@@ -286,14 +324,16 @@ export default function EmailAuth() {
                         ) : null}
                         {captchaError ? (
                             <Text variant="footnote" tone="danger" accessibilityRole="alert">
-                                {t('email.captchaFailed')}
+                                {t('email.captchaFailed')}{captchaCode ? ` (${captchaCode})` : ''}
                             </Text>
                         ) : null}
                     </View>
                 </View>
                 <TurnstileView resetKey={resetKey} onMessage={onCaptcha} />
                 {captchaError ? <Button variant="tertiary" label={t('email.securityRetry')} onPress={retrySecurityCheck} /> : null}
-                {!pendingEmail && <Button label={t(mode === 'signIn' ? 'email.signInCta' : 'email.signUpCta')} loading={busy} disabled={!ready} onPress={submit} />}
+                {!pendingEmail && <Button label={t(mode === 'signIn' ? 'email.signInCta' : 'email.signUpCta')} loading={busy} disabled={authBusy} onPress={submit} />}
+                {mode === 'signIn' && !pendingEmail ? <Button variant="secondary" label={t('email.codeCta')} disabled={authBusy}
+                    onPress={() => router.push('/email-code' as Href)} /> : null}
                 {message ? (
                     <Text
                         tone={messageTone === 'error' ? 'danger' : 'secondary'}
@@ -323,7 +363,7 @@ export default function EmailAuth() {
 }
 const sheets = themedStyles((p) => ({
     screen: { flex: 1, backgroundColor: p.bg },
-    body: { paddingHorizontal: ds.space.gutter, gap: ds.space.md },
+    body: { gap: ds.space.md },
     divider: { flexDirection: 'row', alignItems: 'center', gap: ds.space.md },
     line: { flex: 1, height: 1, backgroundColor: p.borderSubtle },
     security: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },

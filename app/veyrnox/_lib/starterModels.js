@@ -1,13 +1,14 @@
+import { DEFAULT_CREATE_EXCLUDED_IDS } from './tools.js';
+
 export const CREATE_GOALS = [
   { id: 'image', label: 'Make an image' },
   { id: 'video', label: 'Make a video' },
-  { id: 'audio', label: 'Make audio' },
-  { id: 'all', label: 'All models' },
 ];
 
 export function modelsForGoal(models, goal) {
-  if (goal === 'all') return models;
-  return models.filter((model) => model.kind === goal);
+  const ownedByAnotherWorkflow = (model) => DEFAULT_CREATE_EXCLUDED_IDS.has(model.id);
+  if (goal === 'all') return models.filter((model) => (model.kind === 'image' || model.kind === 'video') && !ownedByAnotherWorkflow(model));
+  return models.filter((model) => model.kind === goal && !ownedByAnotherWorkflow(model));
 }
 
 function hasRequiredMedia(model) {
@@ -34,6 +35,14 @@ export function starterModel(models, goal = 'image') {
   ))[0] || null;
 }
 
+// The paid catalog's preferred starting row, falling back to its least-cost
+// prompt-only model. This deliberately has no free-balance threshold.
+export function catalogStarterModel(models, preferredId) {
+  const available = models.filter(canStartFromPrompt);
+  return available.find((model) => model.id === preferredId)
+    || starterModel(available, 'all');
+}
+
 export function affordableStarterModel(models, preferredId, maxCredits) {
   const affordable = models
     .filter(canStartFromPrompt)
@@ -45,4 +54,43 @@ export function affordableStarterModel(models, preferredId, maxCredits) {
     || String(a.name || a.id).localeCompare(String(b.name || b.id))
     || String(a.id).localeCompare(String(b.id))
   ))[0] || starterModel(models, 'all');
+}
+
+// What the slip charges before the visitor touches the length: 5 s when the
+// model sells it, else its first length, doubled for 10 s (the slip's rule).
+export function defaultLengthCredits(model) {
+  if (model.kind !== 'video' || !model.durations?.length) return model.credits;
+  const seconds = model.durations.includes(5) ? 5 : model.durations[0];
+  return model.credits * (seconds === 10 ? 2 : 1);
+}
+
+// The cheapest prompt-only video the welcome balance pays for at its default
+// length, or null when the live catalog has none.
+export function affordableVideoModel(models, maxCredits) {
+  return modelsForGoal(models, 'video')
+    .filter(canStartFromPrompt)
+    .filter((model) => defaultLengthCredits(model) <= maxCredits)
+    .sort((a, b) => (
+      defaultLengthCredits(a) - defaultLengthCredits(b)
+      || String(a.name || a.id).localeCompare(String(b.name || b.id))
+      || String(a.id).localeCompare(String(b.id))
+    ))[0] || null;
+}
+
+export function starterVideoModel(models) {
+  return modelsForGoal(models, 'video')
+    .filter(canStartFromPrompt)
+    .sort((a, b) => (
+      defaultLengthCredits(a) - defaultLengthCredits(b)
+      || String(a.name || a.id).localeCompare(String(b.name || b.id))
+      || String(a.id).localeCompare(String(b.id))
+    ))[0] || null;
+}
+
+// The slip's free-credit line: what the welcome balance has left after this
+// price, or how much of the price it covers.
+export function freeCreditLine(cost, grant) {
+  return cost <= grant
+    ? { fits: true, left: grant - cost }
+    : { fits: false, covered: grant, cost };
 }

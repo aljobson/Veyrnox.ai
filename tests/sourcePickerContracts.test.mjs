@@ -76,9 +76,10 @@ test('Studio preserves mixed upload and Library slot roles with consent and batc
     source_assets: [{ asset_id: 'end-asset', slot: 'endImage' }, { asset_id: 'video-asset', slot: 'video' }],
   });
   assert.deepEqual(calls, ['start.png', 'mix.wav']);
+  await assert.rejects(mediaGenerationSources(model, { image: { file: { name: 'start.png' } }, undeclared: { assetId: 'must-not-be-dropped' } }, () => assert.fail('unsupported source must stop before uploading'), { strict: true }), error => error.code === 'source_type_unsupported');
   const page = read('app/veyrnox/app/create/page.js');
   const submit = page.slice(page.indexOf('async function onSubmit()'), page.indexOf('function cancel()'));
-  assert.match(submit, /run\.sources \?\?= await mediaGenerationSources\(model, sources, uploadSource\);/);
+  assert.match(submit, /run\.sources \?\?= await mediaGenerationSources\(model, sources, uploadSource, \{ strict: strictOwnerProofSources \}\);/);
   assert.match(submit, /const \{ references, source_keys, source_assets \} = run\.sources;/);
   assert.match(submit, /if \(missingConsent\)/);
   assert.match(submit, /consent: anySource \? true : undefined/);
@@ -93,4 +94,22 @@ test('three references render separately with per-file removal and an over-cap n
   assert.equal((html.match(/✕/g)||[]).length,3);
   assert.equal((html.match(/type="file"/g)||[]).length,0);
   assert.match(render({image:{maxFiles:1}},{image:files}),/role="alert"/);
+});
+
+test('a multi-file slot shows its count, and names files @Image1, @Image2 only when the prompt uses them', () => {
+  const media = { image: { required: true, maxFiles: 3 } };
+  const sources = { image: [{ previewUrl: 'https://fixture.test/a.png', label: 'a' }, { previewUrl: 'https://fixture.test/b.png', label: 'b' }] };
+  const plain = renderToStaticMarkup(createElement(module.exports.SourcePickers, { media, sources, onPick() {} }));
+  const named = renderToStaticMarkup(createElement(module.exports.SourcePickers, { media, sources, onPick() {}, tokens: true }));
+  assert.doesNotMatch(plain, /@Image1/);
+  assert.match(named, /@Image1/);
+  assert.match(named, /@Image2/);
+});
+
+test('a single start picture is named @Image1 when the prompt uses it, and the end frame is not', () => {
+  const media = { image: { required: true }, endImage: { required: false } };
+  const sources = { image: { previewUrl: 'https://fixture.test/a.png', label: 'a' }, endImage: { previewUrl: 'https://fixture.test/b.png', label: 'b' } };
+  const named = renderToStaticMarkup(createElement(module.exports.SourcePickers, { media, sources, onPick() {}, tokens: true }));
+  assert.equal((named.match(/@Image1/g) || []).length, 1);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(module.exports.SourcePickers, { media, sources, onPick() {} })), /@Image1/);
 });

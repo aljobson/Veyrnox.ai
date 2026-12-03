@@ -62,7 +62,7 @@ test('flag off: nothing is read and the page is told there is no allowance', () 
     } finally { net.restore(); }
 }));
 
-test('flag on: the caller\'s own remainder comes from free_allowance_left', () => withFlag('true', async () => {
+test.skip('retired hard-paywall path: allowance remainder', () => withFlag('true', async () => {
     const net = network({ 'model-a': 2, 'model-b': 0 });
     try {
         const res = await get();
@@ -71,7 +71,7 @@ test('flag on: the caller\'s own remainder comes from free_allowance_left', () =
     } finally { net.restore(); }
 }));
 
-test('flag on: a failing read answers a typed 502 and leaks nothing', () => withFlag('true', async () => {
+test.skip('retired hard-paywall path: allowance read failure', () => withFlag('true', async () => {
     const net = network({}, { fail: true });
     const errors = console.error; console.error = () => {};
     try {

@@ -1,6 +1,5 @@
 import { rawText } from '../lib/i18n/translate';
 import { I18nManager } from 'react-native';
-import { useFaceFiltersAvailable } from '../lib/useFaceFiltersAvailable';
 import { Button, ListRow, Text, Icon, themedStyles, useThemedStyles } from './ui';
 import { useEffect, useRef, useState } from 'react';
 import { setMenuOpen } from '../lib/menuOpen';
@@ -11,7 +10,9 @@ import { useAuth } from '../auth/AuthProvider';
 import { fetchProfile, type Profile } from '../lib/auth/accountCalls';
 import { HEADER_MAX_FONT_SCALE, MIN_TARGET } from '../lib/a11y';
 import { t } from '../lib/i18n';
-import { HOME_ICON, MENU_SECTIONS, activeItemKey } from '../lib/menu';
+import { HOME_ICON, MENU_FOOTER, MENU_SECTIONS, activeItemKey } from '../lib/menu';
+import { SHARED_MENU_SECTIONS, sharedNavEnabled } from '../lib/sharedNav';
+import { ThemeButton } from './HeaderChips';
 import { type MenuIcon } from '../lib/menuIcons';
 import { type Palette } from '../theme';
 import { Logo } from './Logo';
@@ -54,7 +55,6 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
     const [mounted, setMounted] = useState(open);
     const [still, setStill] = useState(false);
     const [profile, setProfile] = useState<Profile | null>(null);
-    const faceAvailable = useFaceFiltersAvailable();
     const active = activeItemKey(pathname);
 
     useEffect(() => {
@@ -106,19 +106,23 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                 >
                     <View style={styles.top}>
                         <Logo size={24} />
+                        <View style={styles.topActions}>
+                        <ThemeButton />
                         <Button label={t('menu.close')} variant="tertiary" accessibilityRole="button" accessibilityLabel={t('menu.close')} style={styles.hit} onPress={onClose}>
                             <Icon name="close" tint={styles.mutedInk.color} size={20} />
                         </Button>
+                        </View>
                     </View>
                     <ListRow accessibilityRole="button" accessibilityLabel={rawText(who)} accessibilityHint={t('menu.account')} style={styles.pill} title={<Text variant="bodyStrong" numberOfLines={1}>{who}</Text>} icon="user" onPress={() => go('/account')} />
                     <ScrollView contentContainerStyle={styles.list}>
                         <Row label={t('menu.home')} icon={HOME_ICON} active={active === 'home'} onPress={() => go('/')} />
-                        {MENU_SECTIONS.map((section) => {
+                        {(sharedNavEnabled() ? SHARED_MENU_SECTIONS : MENU_SECTIONS).map((section) => {
                             const collapsed = closed[section.id] === true;
-                            const name = t(section.label);
+                            const name = section.label ? t(section.label) : null;
+                            const shown = section.items;
                             return (
                                 <View key={section.id}>
-                                    <Button label={name} variant="tertiary"
+                                    {name ? <Button label={name} variant="tertiary"
                                         accessibilityRole="button"
                                         accessibilityLabel={rawText(t(collapsed ? 'menu.sectionClosed' : 'menu.sectionOpen', { name }))}
                                         accessibilityState={{ expanded: !collapsed }}
@@ -127,17 +131,22 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                                     >
                                         <Icon name={collapsed ? 'caretRight' : 'caretDown'} tint={styles.mutedInk.color} size={16} />
                                         <Text variant="caption" style={styles.headingText} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE}>{name}</Text>
-                                    </Button>
+                                    </Button> : null}
                                     {collapsed ? null : (
-                                        <View style={section.id === 'tools' ? styles.grid : undefined}>
-                                            {section.items.filter(item => item.href !== '/face-filters' || faceAvailable).map((item) => (
-                                                <Row key={item.key} label={t(item.label)} icon={item.icon} active={active === item.key} half={section.id === 'tools'} onPress={() => go(item.href)} />
+                                        <View style={twoColumns(section.id, shown.length) ? styles.grid : undefined}>
+                                            {shown.map((item) => (
+                                                <Row key={item.key} label={t(item.label)} hint={item.hint ? t(item.hint) : undefined} icon={item.icon} active={active === item.key} half={twoColumns(section.id, shown.length)} onPress={() => go(item.href)} />
                                             ))}
                                         </View>
                                     )}
                                 </View>
                             );
                         })}
+                        <View style={styles.footer}>
+                            {MENU_FOOTER.map((item) => (
+                                <Row key={item.key} label={t(item.label)} icon={item.icon} active={active === item.key} onPress={() => go(item.href)} />
+                            ))}
+                        </View>
                     </ScrollView>
                 </Animated.View>
             </View>
@@ -145,7 +154,10 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
     );
 }
 
-function Row({ label, icon, active, half, onPress }: { label: string; icon: MenuIcon; active: boolean; half?: boolean; onPress: () => void }) {
+// Short lists read better one per line; the two-column grid is for a long tools list.
+const twoColumns = (sectionId: string, count: number): boolean => sectionId === 'tools' && count > 4;
+
+function Row({ label, hint, icon, active, half, onPress }: { label: string; hint?: string; icon: MenuIcon; active: boolean; half?: boolean; onPress: () => void }) {
     const styles = useThemedStyles(sheets);
     return (
         <Button label={label} variant="tertiary"
@@ -156,7 +168,10 @@ function Row({ label, icon, active, half, onPress }: { label: string; icon: Menu
             onPress={onPress}
         >
             <Icon name={icon} tint={active ? styles.accentInk.color : styles.mutedInk.color} />
-            <Text variant="bodyStrong" style={[styles.rowText, active && styles.rowTextActive]} numberOfLines={1}>{label}</Text>
+            <View style={styles.rowBody}>
+                <Text variant="bodyStrong" style={[styles.rowText, active && styles.rowTextActive]} numberOfLines={half ? 2 : 1}>{label}</Text>
+                {hint ? <Text variant="caption" style={styles.rowHint} numberOfLines={2}>{hint}</Text> : null}
+            </View>
         </Button>
     );
 }
@@ -169,6 +184,7 @@ const sheets = themedStyles((p) => ({
     scrim: { ...StyleSheet.absoluteFill, backgroundColor: p.scrim },
     drawer: { backgroundColor: p.bg, borderEndWidth: StyleSheet.hairlineWidth, borderEndColor: p.borderSubtle },
     top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingStart: 16, paddingEnd: 4, minHeight: 52 },
+    topActions: { flexDirection: 'row', alignItems: 'center' },
     pill: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginTop: 8, marginBottom: 4, minHeight: 56, paddingVertical: 8, paddingStart: 10, paddingEnd: 14, borderRadius: 999, backgroundColor: p.surface, borderColor: p.borderSubtle, borderWidth: 1 },
     list: { paddingHorizontal: 8, paddingTop: 8, paddingBottom: 24 },
     hit: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
@@ -177,9 +193,12 @@ const sheets = themedStyles((p) => ({
     heading: { justifyContent: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TARGET, paddingHorizontal: 12, marginTop: 8 },
     headingText: { color: p.textSecondary },
     grid: { flexDirection: 'row', flexWrap: 'wrap' },
+    footer: { marginTop: 16, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.borderSubtle },
     row: { justifyContent: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TARGET, paddingHorizontal: 12, borderRadius: 14 },
     half: { width: '50%' },
     rowActive: { backgroundColor: p.accentSubtle },
+    rowBody: { flexShrink: 1 },
     rowText: { flexShrink: 1, color: p.textSecondary },
+    rowHint: { color: p.textSecondary },
     rowTextActive: { color: p.accent },
 }));

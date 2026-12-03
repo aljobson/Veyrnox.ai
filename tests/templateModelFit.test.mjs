@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { PRESETS, templateById } from '../app/veyrnox/_lib/templates.js';
-import { MODELS, modelIdForName, presetCredits, presetHref } from '../app/veyrnox/_lib/tokens.js';
+import { MODELS, modelIdForName, templateModelId, presetCredits, presetHref } from '../app/veyrnox/_lib/tokens.js';
 import { fallbackCapabilitiesFor, FALLBACK_MODEL_ENDPOINTS } from '../lib/fallbackModelCapabilities.js';
 import { toPublicPresets } from '../lib/publicPresets.js';
 import { exactSourcePromptRecord } from '../app/veyrnox/_lib/sourcePromptRecords.js';
@@ -16,9 +16,15 @@ import * as React from 'react';
 import { fixture as renderFixture } from './helpers/publicSiteRender.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/catalogTemplateModels.json', import.meta.url)));
-const catalog = fixture.models;
-const optionalIds = ['epic-train-doorway-scene', 'the-push', 'dreamworks-castle', 'a-moment-between-strangers', 'the-last-stagecoach'];
-const changedIds = [...Object.keys(SEEDANCE_200_TEMPLATE_METADATA), 'curtain-reveal'];
+// Preserve the capture; only the owner-approved retail units change.
+const repriced = { 'seedance-2.0-fast': [19,101], 'kling-3.0-i2v': [32,135], 'seedance-2.0-reference': [85,290] };
+const catalog = fixture.models.map(model => {
+  const [oldPrice,newPrice] = repriced[model.id];
+  assert.equal(model.credits,oldPrice,model.id);
+  return {...model,credits:newPrice};
+});
+const optionalIds = ['epic-train-doorway-scene', 'the-push', 'dreamworks-castle', 'a-moment-between-strangers'];
+const changedIds = [...Object.keys(SEEDANCE_200_TEMPLATE_METADATA), 'curtain-reveal'].filter(id => templateById(id));
 const numberWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, sixty: 60 };
 
 function violations(preset, contract) {
@@ -107,7 +113,7 @@ test('all 201 retained affected templates follow R1–R4 and preserve exact sour
       assert.equal(takesReferenceModel(SEEDANCE_200_TEMPLATE_METADATA[id]) ? SEEDANCE_REFERENCE_MODEL : SEEDANCE_200_TEMPLATE_METADATA[id].runnableModel, preset.model, id);
     }
   }
-  assert.deepEqual(counts, { R1: 70, R2: 5, R3: 44, R4: 82 });
+  assert.deepEqual(counts, { R1: 68, R2: 4, R3: 41, R4: 82 });
 });
 
 test('optional-picture recipes have no upload dependency in prompts, needs or steps', () => {
@@ -168,7 +174,8 @@ test('web recipe runs the exact community prompt whenever it is runnable, not a 
     './UseTemplate': { UseTemplate: props => { handoff = props; return null; } },
   } });
   const html = f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset }));
-  assert.ok(html.includes(row.sourcePrompt), 'exact source remains visible byte-for-byte');
+  assert.ok(!html.includes(row.sourcePrompt), 'a video template prompt is hidden until Edit');
+  assert.ok(html.includes('template-prompt-ready'));
   assert.ok(!html.includes('GENERATION PROMPT'), 'one prompt only: the community one');
   assert.equal(handoff.prompt, row.sourcePrompt);
   assert.equal(handoff.preset.prompt, row.sourcePrompt);
@@ -186,7 +193,9 @@ test('phone parsing and handoff keep every exact community prompt available', ()
   const f = renderFixture('en', '/presets', { moduleMocks });
   moduleMocks['./templateHandoff'] = f.load('apps/mobile/src/lib/templateHandoff.ts');
   const mobile = f.load('apps/mobile/src/lib/presets.ts');
-  const rows = mobile.parsePresets({ presets: toPublicPresets(catalog) });
+  // The live catalog lists the long-prompt kie Seedance offer only while its runtime key is on (ADR-0309 amendment 3); model it as on.
+  const live = [...catalog, { id: 'seedance-2.0-photo-kie', modality: 'image-to-video', durations: [5, 10], media: { image: { required: true } }, aspects: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'], credits: 58 }];
+  const rows = mobile.parsePresets({ presets: toPublicPresets(live, PRESETS) });
   assert.equal(rows.length, PRESETS.length);
   for (const id of changedIds) {
     const row = rows.find(preset => preset.id === publicTemplateId(id));
@@ -194,22 +203,23 @@ test('phone parsing and handoff keep every exact community prompt available', ()
     const handoff = mobile.presetHref(row);
     assert.equal(handoff.pathname, '/create/[modelId]', id);
     assert.equal(handoff.params.prompt, row.sourcePrompt || template.prompt, id);
-    assert.equal(handoff.params.modelId, modelIdForName(template.model), id);
+    assert.equal(handoff.params.modelId, templateModelId(template), id);
     assert.equal(handoff.params.duration, row.modality.includes('video') ? String(template.durationSeconds) : undefined, id);
     assert.equal(handoff.params.tmodel, row.modelId, id);
   }
 });
 
-test('R1 assembled and missing-catalog prices use the Kling 10s quote', () => {
+test('R1 assembled and missing-catalog prices use the effective 10s quote', () => {
   const kling = catalog.find(model => model.id === 'kling-3.0-i2v');
   for (const id of changedIds.filter(id => templateById(id).model === 'Kling 3.0 · I2V')) {
     const preset = templateById(id);
     assert.equal(preset.credits, kling.credits, id);
-    assert.equal(presetCredits(preset, catalog), kling.credits * 2, id);
-    assert.equal(presetCredits(preset, []), kling.credits * 2, id);
+    const effective = MODELS.find(model => model.id === templateModelId(preset));
+    assert.equal(presetCredits(preset, catalog), effective.credits * 2, id);
+    assert.equal(presetCredits(preset, []), effective.credits * 2, id);
     const fallback = toPublicPresets([], [preset])[0];
     assert.equal(fallback.available, false);
-    assert.equal(fallback.credits, kling.credits * 2, id);
+    assert.equal(fallback.credits, effective.credits * 2, id);
   }
 });
 
@@ -221,7 +231,7 @@ test('import rules cover all branches without changing exact copy-only text', ()
   assert.equal(optional.needs, null);
   assert.equal(optional.prompt, `${base.prompt} The uploaded person looks left. Use the uploaded start image for the characters and composition when supplied.`);
   const copyOnly = { ...base, needs: 'Copy the exact prompt; its required image is not wired', promptOrigin: 'community-source-exact' };
-  assert.deepEqual(fitSeedanceTemplate(copyOnly), { ...copyOnly, durationSeconds: 5, credits: 19 });
+  assert.deepEqual(fitSeedanceTemplate(copyOnly), { ...copyOnly, durationSeconds: 5, credits: 101 });
   assert.equal(fitSeedanceTemplate(base).durationSeconds, 5);
   assert.equal(fitSeedanceTemplate(base).prompt, base.prompt);
   for (const intro of ['Animate the uploaded reference', 'Animate the uploaded image', 'Animate the supplied portrait']) {
@@ -237,7 +247,7 @@ test('committed generated metadata and recipes match an offline re-import', () =
 test('the 299 retained additional community exact prompts keep the established Kling I2V contract', async () => {
   const { HIGGSFIELD_300_TEMPLATE_IDS } = await import('../app/veyrnox/_lib/sourceTemplateExpansion14.js');
   const kling = catalog.find(model => model.id === 'kling-3.0-i2v');
-  for (const id of HIGGSFIELD_300_TEMPLATE_IDS) {
+  for (const id of HIGGSFIELD_300_TEMPLATE_IDS.filter(id => templateById(id))) {
     const preset = templateById(id);
     assert.equal(preset.model, 'Kling 3.0 · I2V', id);
     assert.equal(preset.durationSeconds, 10, id);

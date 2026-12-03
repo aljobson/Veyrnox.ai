@@ -6,14 +6,15 @@
       },
       "declaredAt": 1791924020755,
       "id": "flow:publish-analytics-portfolio-x",
+      "source": "decided on the dashboard",
       "state": "bound",
       "statement": "A signed-in publisher can compare supported social accounts together, see unsupported metrics left blank, select X, and see X impressions without them being relabelled as views.",
-      "status": "proposed",
+      "status": "proved",
       "subject": "publish-analytics-portfolio-x",
       "surface": {
         "flow": "publish-analytics-portfolio-x"
       },
-      "updatedAt": 1791924124339
+      "updatedAt": 1795964204895
     }
   },
   "subject": "publish-analytics-portfolio-x",

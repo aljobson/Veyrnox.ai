@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { createCache, type Cache, type CacheStorage } from './cache';
+import { clearBeatExports } from './beatNative/exportFiles';
 
 // The app's one cache: a small file per key under the private cache directory (the OS may reclaim it, which only
 // costs a refetch). Library labels are personal data, so every per-user entry is keyed by user id and the whole
@@ -8,7 +9,7 @@ import { createCache, type Cache, type CacheStorage } from './cache';
 const FILE_SUFFIX = '.json';
 const USER_KEY = 'veyrnox.cache.v1.__user';
 
-export function createFileStorage(dir: () => Directory): CacheStorage {
+export function createFileStorage(dir: () => Directory, options: { synchronousWrites?: boolean } = {}): CacheStorage {
     const fileFor = (key: string) => new File(dir(), `${encodeURIComponent(key)}${FILE_SUFFIX}`);
     const ensureDir = () => {
         const d = dir();
@@ -23,7 +24,8 @@ export function createFileStorage(dir: () => Directory): CacheStorage {
             ensureDir();
             const file = fileFor(key);
             if (!file.exists) file.create();
-            await file.write(value);
+            if (options.synchronousWrites) file.writeSync(value);
+            else await file.write(value);
         },
         async remove(key) {
             const file = fileFor(key);
@@ -51,6 +53,17 @@ export function clearExportFiles(): void {
     }
 }
 
+// Saved instrument takes are audio the person made, kept in the document directory under their own id.
+export const instrumentTakeRoot = () => new Directory(Paths.document, 'veyrnox-instrument-takes');
+export function clearInstrumentTakeFiles(): void {
+    try {
+        const directory = instrumentTakeRoot();
+        if (directory.exists) directory.delete();
+    } catch {
+        // Best effort, like the export files: the next owner change or sign-out retries.
+    }
+}
+
 export const appStorage: CacheStorage = createFileStorage(() => new Directory(Paths.cache, 'veyrnox-cache'));
 export const userDocStorage: CacheStorage = createFileStorage(() => new Directory(Paths.document, 'veyrnox-user-docs'));
 export const appCache: Cache = createCache(appStorage);
@@ -70,16 +83,17 @@ export function userIdFromToken(accessToken: string): string | null {
 
 let ownerTicket = 0;
 let activeUser: string | null = null;
-const userListeners = new Set<() => void>();
+export type SessionLossReason = 'expired' | 'signout';
+const userListeners = new Set<(user?: string | null, reason?: SessionLossReason) => void>();
 // Face filters holds sensitive local photo state outside the cache. Notify it before
 // switching accounts so that it can abort work and discard that state immediately.
-export function subscribeCacheUser(listener: () => void): () => void {
+export function subscribeCacheUser(listener: (user?: string | null, reason?: SessionLossReason) => void): () => void {
     userListeners.add(listener);
     return () => { userListeners.delete(listener); };
 }
-function setCacheUser(userId: string | null) {
+function setCacheUser(userId: string | null, reason?: SessionLossReason) {
     activeUser = userId;
-    userListeners.forEach(listener => listener());
+    userListeners.forEach(listener => listener(userId, reason));
 }
 
 export const getCacheUser = (): string | undefined => activeUser ?? undefined;
@@ -94,7 +108,7 @@ export async function bindCacheUser(userId: string | null, cache: Cache = appCac
     const last = activeUser ?? (await storage.get(USER_KEY).catch(() => null));
     if (!live()) return;
     setCacheUser(userId);
-    if (last !== userId) { clearExportFiles(); await cache.clear(live); }
+    if (last !== userId) { clearExportFiles(); clearBeatExports(); clearInstrumentTakeFiles(); await cache.clear(live); }
     if (!live()) return;
     await sweepUserDocs(userId, docs, live).catch(() => undefined);
     if (!live()) return;
@@ -102,11 +116,13 @@ export async function bindCacheUser(userId: string | null, cache: Cache = appCac
 }
 
 // Called when the session is dropped: sign-out, a lost session, or account deletion (which signs out).
-export async function wipeCache(cache: Cache = appCache, docs: CacheStorage = userDocStorage): Promise<void> {
+export async function wipeCache(cache: Cache = appCache, docs: CacheStorage = userDocStorage, reason?: SessionLossReason): Promise<void> {
     const ticket = ++ownerTicket;
     const live = () => ticket === ownerTicket;
-    setCacheUser(null);
+    setCacheUser(null, reason);
     clearExportFiles();
+    clearBeatExports();
+    clearInstrumentTakeFiles();
     await Promise.all([cache.clear(live), docs.keys().then(keys => Promise.all(keys.map(key => live() ? docs.remove(key) : undefined)))]);
 }
 

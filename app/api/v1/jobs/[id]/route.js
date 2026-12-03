@@ -26,7 +26,7 @@
  * file and the prompt go, the job row and every ledger entry stay, no refund.
  *   200 { deleted: true, replayed }       (the same request again: replayed true)
  *   404 not_found                          (missing, someone else's, or a chat reply)
- *   409 job_in_progress | job_on_hold | used_by_post | used_by_cinema | used_by_library
+ *   409 job_in_progress | job_on_hold | used_by_post | used_by_cinema | used_by_library | used_by_music
  *   403 account_frozen   429 rate_limited
  * Irreversible: there is no restore.
  */
@@ -34,16 +34,18 @@
 import { NextResponse } from 'next/server';
 import { jobReadLimitResponse } from '../../../../../lib/jobReadLimit.js';
 import { publicJob } from '../../../../../lib/jobState.js';
+import { clientModelId } from '../../../../../lib/privateModelIds.js';
+import { refreshPolledJob } from '../../../../../lib/refreshPolledJob.js';
 import { rpc, envConfig } from '../../../../../packages/db/supabase-client.js';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isUuidLoose } from '../../../../../lib/validate.js';
 
 export async function GET(req, { params }) {
     const authId = req.headers.get('x-veyrnox-auth-id');
     if (!authId) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
 
     const { id } = await params;
-    if (!id || !UUID_RE.test(id)) {
+    if (!id || !isUuidLoose(id)) {
         return NextResponse.json({ error: 'invalid_job_id' }, { status: 400 });
     }
 
@@ -65,8 +67,18 @@ export async function GET(req, { params }) {
         return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
 
+    // Providers with no signed callback are otherwise found by the minute sweep. Settle this one job now
+    // (throttled, best effort) and read it again only when something was applied.
+    if (await refreshPolledJob({ job: { id, provider: row.provider, state: row.state, created_at: row.created_at }, cfg })) {
+        try {
+            const fresh = await rpc('get_user_job', { p_auth_id: authId, p_job_id: id }, cfg);
+            if (fresh && fresh.ok === true) row = fresh;
+        } catch { /* the first read stands */ }
+    }
+
     // The mapping lives in lib/jobState.js, shared with the route that answers for a send by its key.
-    return NextResponse.json(publicJob(row), { headers: { 'Cache-Control': 'no-store' } });
+    const job = publicJob(row);
+    return NextResponse.json({ ...job, model_id: clientModelId(job.model_id) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 const DELETE_REFUSALS = {
@@ -76,6 +88,8 @@ const DELETE_REFUSALS = {
     USED_BY_POST: [409, 'used_by_post'],
     USED_BY_CINEMA: [409, 'used_by_cinema'],
     USED_BY_LIBRARY: [409, 'used_by_library'],
+    USED_BY_MUSIC: [409, 'used_by_music'],
+    USED_BY_MUSIC_VIDEO: [409, 'used_by_music_video'],
 };
 
 export async function DELETE(req, { params }) {
@@ -83,7 +97,7 @@ export async function DELETE(req, { params }) {
     if (!authId) return NextResponse.json({ error: 'not_authenticated' }, { status: 401 });
 
     const { id } = await params;
-    if (!id || !UUID_RE.test(id)) {
+    if (!id || !isUuidLoose(id)) {
         return NextResponse.json({ error: 'invalid_job_id' }, { status: 400 });
     }
 

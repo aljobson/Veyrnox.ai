@@ -56,7 +56,7 @@ test('wins projection recursively removes undocumented keys and respects existin
     const value=fixture(); value.secret='no'; value.all.secret='no'; value.all.creations.secret='no'; value.all.creations.by_type.secret='no'; value.streak.secret='no'; value.milestones[0].secret='no';
     value.all.views={total:8,networks:['instagram'],secret:'no'}; result(value);
     const r=await GET(req()); assert.equal(r.status,200); assert.equal(r.headers.get('Cache-Control'),'no-store');
-    const body=await r.json(); assert.doesNotMatch(JSON.stringify(body),/secret/); assert.equal(body.milestones.length,7);
+    const body=await r.json(); assert.doesNotMatch(JSON.stringify(body),/secret/); assert.equal(body.milestones.length,6);
     assert.deepEqual(calls[0],{name:'read_your_wins',body:{p_auth_id:auth}});
     process.env.CHECKIN_ENABLED='false'; process.env.CREATOR_UPLOADS_ENABLED='false';
     const hidden=await (await GET(req())).json(); assert.equal('streak' in hidden,false); assert.equal(hidden.milestones.length,5);
@@ -163,6 +163,7 @@ test('web check-in visibility notifies a waiting wins candidate on close without
             '../_lib/yourWins':{claimWinsCelebration:client.claimWinsCelebration,useCheckinDialogOpen:()=>client.checkinDialogOpen()},
             './Modal':{Modal:({children})=>createElement('dialog',null,children)},
             './VeyCharacter':{__esModule:true,default:()=>null},
+            './ConfettiBurst':{ConfettiBurst:()=>null},'../_lib/celebrationSound':{playCelebrationSound(){}},
         }).YourWinsCelebration;
         const render=()=>renderToStaticMarkup(createElement(Celebration,{owner:auth,data:fixture()}));
         let visible=false;const recheck=()=>{visible=render()!=='';};

@@ -17,7 +17,7 @@
   },
   {
     "area": "tracks",
-    "text": "TRACKS0s1s2s3s4s5s6s7s8sUser caption unchanged0:03.0 · 1.5×",
+    "text": "TRACKS0s1s2s3s4s5s6s7s8sUser caption unchanged 0:03.0 · 1.5×",
     "labels": [
       "aria-label=\"Multitrack timeline\"",
       "aria-label=\"Rename User track unchanged\"",
@@ -35,7 +35,7 @@
       "title=\"User marker unchanged · 0:02.0\"",
       "aria-label=\"Go to User marker unchanged at 0:02.0\"",
       "aria-label=\"User track unchanged timeline\"",
-      "aria-label=\"User caption unchanged, User track unchanged, starts 0:01.0, duration 0:03.0\"",
+      "aria-label=\"User caption unchanged 0:03.0 · 1.5×, User track unchanged, starts 0:01.0, duration 0:03.0\"",
       "aria-label=\"Trim start of User caption unchanged\"",
       "aria-label=\"Trim end of User caption unchanged\""
     ]
@@ -128,14 +128,16 @@
   },
   {
     "area": "export",
-    "text": "ExportFile nameSize360p480p720p1080p1440p · 2K2160p · 4K1920 × 1080 pixelsFrame rate24 fps25 fps30 fps50 fps60 fpsContainerMP4 · H.264 / AACMOV · H.264 / AACQualitycompact · 2 Mbpsstandard · 8 Mbpshigh · 16 Mbpsmaximum · 32 MbpsExport MP4Save cover frameCancel exportDownload User export.mp4Export uses the source frames at the chosen rate. Higher rates do not create new motion between source frames.",
+    "text": "ExportFile nameSize360p480p720p1080p1440p · 2K2160p · 4K1920 × 1080 pixelsFrame rate24 fps25 fps30 fps50 fps60 fpsContainerMP4 · H.264 / AACMOV · H.264 / AACQualitycompact · 2 Mbpsstandard · 8 Mbpshigh · 16 Mbpsmaximum · 32 MbpsExport MP4Save cover frame50%Please keep this tab open while your video exports.Cancel exportReady to shareDownload User export.mp4This file is only on this device for now. Download it, or save it to your Library below, to keep it.Export uses the source frames at the chosen rate. Higher rates do not create new motion between source frames.",
     "labels": [
       "aria-label=\"Export file name\"",
       "aria-label=\"Export size\"",
       "aria-label=\"Export frame rate\"",
       "aria-label=\"Export format\"",
       "aria-label=\"Export quality\"",
-      "aria-label=\"Export progress\""
+      "aria-label=\"Export progress\"",
+      "aria-label=\"Ready to share\"",
+      "aria-label=\"Preview of your exported video\""
     ]
   },
   {
@@ -162,17 +164,17 @@
   },
   {
     "area": "credits",
-    "text": "Your balanceCurrent balance12,345crFree credits1,234 crExpire1 Nov 2026How billing worksOne balance covers every model. Free credits are spent first.Each generation is charged at the price on its button, when you press it.Failed jobs refund automatically, as their own line in your statement.Credit Packs are one-off purchases and do not renew.Top up when you need to.One-off credit packs. Purchased credits never expire. Choose a pack for a flexible top-up without renewal. Pack credits cost about the same per credit as a monthly plan and never expire.Recent generationsFrom this browser&#x27;s historyNothing generated in this browser yet.Open the studio",
+    "text": "Your balanceCurrent balance12,345crPaid credits1,234 crExpire1 Nov 2026How billing worksOne balance covers every model. Free credits are spent first.Each generation is charged at the price on its button, when you press it.Failed jobs refund automatically, as their own line in your statement.Credit Packs are one-off purchases and do not renew.Top up when you need to.One-off credit packs. Purchased credits never expire. Choose a pack for a flexible top-up without renewal. Pack credits cost about the same per credit as a monthly plan and never expire.Recent generationsFrom this browser&#x27;s historyNothing generated in this browser yet.Open the studio",
     "labels": []
   },
   {
     "area": "credits",
-    "text": "Your balanceCurrent balance—cr△We couldn&#x27;t read your balance just now. Your credits are safe — reload to try again.How billing worksOne balance covers every model. Free credits are spent first.Each generation is charged at the price on its button, when you press it.Failed jobs refund automatically, as their own line in your statement.Credit Packs are one-off purchases and do not renew.Top up when you need to.One-off credit packs. Purchased credits never expire. Choose a pack for a flexible top-up without renewal. Pack credits cost about the same per credit as a monthly plan and never expire.Recent generationsFrom this browser&#x27;s historyNothing generated in this browser yet.Open the studio",
+    "text": "Your balanceCurrent balance—cr△We couldn&#x27;t read your balance just now. Your credits are safe.Try againHow billing worksOne balance covers every model. Free credits are spent first.Each generation is charged at the price on its button, when you press it.Failed jobs refund automatically, as their own line in your statement.Credit Packs are one-off purchases and do not renew.Top up when you need to.One-off credit packs. Purchased credits never expire. Choose a pack for a flexible top-up without renewal. Pack credits cost about the same per credit as a monthly plan and never expire.Recent generationsFrom this browser&#x27;s historyNothing generated in this browser yet.Open the studio",
     "labels": []
   },
   {
     "area": "credits",
-    "text": "Your balance△Sign in to see your balance.How billing worksOne balance covers every model. Free credits are spent first.Each generation is charged at the price on its button, when you press it.Failed jobs refund automatically, as their own line in your statement.Credit Packs are one-off purchases and do not renew.Top up when you need to.One-off credit packs. Purchased credits never expire. Choose a pack for a flexible top-up without renewal. Pack credits cost about the same per credit as a monthly plan and never expire.Recent generationsFrom this browser&#x27;s historyNothing generated in this browser yet.Open the studio",
+    "text": "Your balance△Sign in to see your balance.Sign inHow billing worksOne balance covers every model. Free credits are spent first.Each generation is charged at the price on its button, when you press it.Failed jobs refund automatically, as their own line in your statement.Credit Packs are one-off purchases and do not renew.Top up when you need to.One-off credit packs. Purchased credits never expire. Choose a pack for a flexible top-up without renewal. Pack credits cost about the same per credit as a monthly plan and never expire.Recent generationsFrom this browser&#x27;s historyNothing generated in this browser yet.Open the studio",
     "labels": []
   },
   {
@@ -192,7 +194,7 @@
   },
   {
     "area": "setup",
-    "text": "Choose the tools you already use. Every later stage uses these choices.Image workflowVeyrnox StudioExternal app or workflowImage modelChoose your modelVideo workflowVeyrnox StudioExternal app or workflowVideo modelChoose your modelClip length10 secondsFrame format16:99:161:1Lock assets first. Keep one passport per asset and state variant. Change one prompt line per attempt. Version and log every result.",
+    "text": "Choose the tools you already use. Every later stage uses these choices.Image workflowVeyrnox.ai StudioExternal app or workflowImage modelChoose your modelVideo workflowVeyrnox.ai StudioExternal app or workflowVideo modelChoose your modelClip length10 secondsFrame format16:99:161:1Lock assets first. Keep one passport per asset and state variant. Change one prompt line per attempt. Version and log every result.",
     "labels": [
       "aria-label=\"Image workflow\"",
       "aria-label=\"Image model\"",

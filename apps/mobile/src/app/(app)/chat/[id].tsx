@@ -23,36 +23,38 @@ import { ModelPicker } from '../../../components/chat/ModelPicker';
 import { MakePanel } from '../../../components/chat/MakePanel';
 import { LibraryImagePicker } from '../../../components/chat/LibraryImagePicker';
 import { ApiError } from '../../../lib/api';
-import { MIN_TARGET } from '../../../lib/a11y';
-import { chatApi, cleanOptions, cleanTitle, imagesExtra, isModelSwitch, NO_OPTIONS, replyPrice, sendKeyFor, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
-import { attachmentRefs, MAX_ATTACHMENTS, roomFor, type ChatImage } from '../../../lib/chatAttach';
-import { pickPhotos, pickVideoFrames, uploadChatImages } from '../../../lib/chatPhotos';
+import { chatApi, cleanOptions, cleanTitle, imagesExtra, retryRefusalIsUnsettled, isLongText, isModelSwitch, longTextState, NO_OPTIONS, replyPrice, relistOnPriceChange, sendCeiling, sendKeyFor, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
+import { imagesBlocked, MAX_ATTACHMENTS, photoNoticeKey, refsForSend, roomFor, type AttachmentRef, type ChatImage, type SentRefs } from '../../../lib/chatAttach';
+import { pickFiles, pickPhotos, pickVideoFrames, uploadChatImages } from '../../../lib/chatPhotos';
+import { createVideoAttach } from '../../../lib/chatVideoAttempt';
 import { fetchCatalog, type CatalogModel, type Kind } from '../../../lib/media';
-import { skillsInstructions, fittingSkills, selectedSkillIds, skillById, MAX_SELECTED_SKILLS, type Skill } from '../../../lib/studioSkills';
+import { skillsInstructions, fittingSkills, selectedSkillIds, skillById, MAX_SELECTED_SKILLS, SKILLS, type Skill } from '../../../lib/studioSkills';
+import { useKeyboardOpen } from '../../../lib/useKeyboardOpen';
 import { isQuiet, makeSendKey, resolveResumedSend, resolveStoppedSend, RESUME_QUIET_MS, resumeNoticeKey, stopNoticeKey, type StopOutcome } from '../../../lib/chatStop';
 import { plural, t } from '../../../lib/i18n';
+import { ERROR_TEXT } from '../../../lib/chatErrorText';
 import { ensureOnline, OFFLINE_PAID_MESSAGE, OfflineError } from '../../../lib/network';
-import { Text, TextField, Button, Icon, themedStyles, useThemedStyles } from '../../../components/ui';
-const ERROR_TEXT: Record<string, string> = {
-    insufficient_credits: t('chat.notenoughcreditsforthisreply'),
-    insufficient_balance: t('chat.notenoughcreditsforthisreply'),
-    rate_limited: t('chat.toomanymessagesWaitamoment'),
-    option_unavailable: t('chat.thatchoiceisnotavailableforthis'),
-    chat_not_open: t('chat.chatisnotavailablerightnow'),
-    consent_declined: t('chat.youneedtoagreetoAIsharing'),
-};
+import { Text, TextField, Button, Icon, useThemedStyles } from '../../../components/ui';
+import { latestServerMusicLyricProposal, musicLyricChatSeed, musicLyricProposalLimit, stageMusicLyricProposal } from '../../../lib/music/lyricAssistantHandoff';
+import { conversationStyles } from '../../../components/chat/ConversationStyles';
 export default function Conversation() {
-    const styles = useThemedStyles(sheets);
-    const { id, starter, asset, prompt } = useLocalSearchParams<{ id: string; starter?: string; asset?: string; prompt?: string }>();
+    const styles = useThemedStyles(conversationStyles);
+    const { id, starter, asset, prompt, lyricHandoff } = useLocalSearchParams<{ id: string; starter?: string; asset?: string; prompt?: string; lyricHandoff?: string }>();
     const { api, generation } = useAuth();
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    const typing = useKeyboardOpen();
     const [title, setTitle] = useState(t('chat.chat2'));
     const [pinned, setPinned] = useState(false);
     const [renaming, setRenaming] = useState<string | null>(null);
     const [messages, setMessages] = useState<ChatMessage[] | null>(null);
+    const serverMessageIds = useRef<ReadonlySet<string>>(new Set());
+    const setServerMessages = useCallback((next: ChatMessage[]) => {
+        serverMessageIds.current = new Set(next.map(message => message.id)); setMessages(next);
+    }, []);
     const deltas = useChatDeltas(setMessages);
-    const { draft, setDraft, flushDraft, stars, star, starredOnly, setStarredOnly, mounted } = useChatLocal(id, typeof prompt === 'string' ? prompt : undefined);
+    const [musicSeed] = useState(() => typeof lyricHandoff === 'string' ? musicLyricChatSeed(lyricHandoff, id) : undefined);
+    const { draft, setDraft, flushDraft, stars, star, starredOnly, setStarredOnly, mounted } = useChatLocal(id, musicSeed ?? (typeof prompt === 'string' ? prompt : undefined));
     const [round, setRound] = useState(0);
     const { left, loadedFor } = useChatFreeLeft(api, round);
     const [sending, setSending] = useState(false);
@@ -61,8 +63,9 @@ export default function Conversation() {
     const [lowBalance, setLowBalance] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     // Kept only while a send is unsettled, so a retry of the same message with the same choices is charged once.
-    const { messageList, onContentSizeChange, onScrollBeginDrag } = useChatAutoScroll(messages?.length ?? 0, sending);
+    const { messageList, ...follow } = useChatAutoScroll(messages?.length ?? 0, sending, typing);
     const pendingKey = useRef<PendingSend | null>(null);
+    const pendingRefs = useRef<SentRefs | null>(null); // storage keys sent with pendingKey (refsForSend)
     const [model, setModel] = useState<ChatModel | null>(null);
     const [options, setOptions] = useState<ReplyOptions>(NO_OPTIONS);
     const [images, setImages] = useState<ChatImage[]>([]);
@@ -78,15 +81,26 @@ export default function Conversation() {
     const [savingSkills, setSavingSkills] = useState(false);
     const skillBusy = useRef(false);
     const oddLocked = !!parseOddlingInstructions(thread?.system_prompt);
+    const instructionsLocked = oddLocked || !!musicSeed;
     const selectedIds = selectedSkillIds(thread?.system_prompt);
     useAskAbout(api, asset, model, maxImages, setImages, setNotice);
     const abort = useRef<AbortController | null>(null);
     const live = useRef<{ key: string; text: string; knownIds: ReadonlySet<string>; jobId: string | null; lastEventAt: number } | null>(null);
     const resumed = useRef<StopOutcome | null>(null);
     const busy = useRef(false); // synchronous: a second tap must not start a second turn
-
+    const musicLimit = typeof lyricHandoff === 'string' ? musicLyricProposalLimit(lyricHandoff, id) : null;
+    const musicProposal = musicLimit ? latestServerMusicLyricProposal(messages ?? [], sending, musicLimit, serverMessageIds.current) : null;
+    function reviewLyricsInMusic() {
+        if (typeof lyricHandoff !== 'string' || !musicProposal
+            || !stageMusicLyricProposal(lyricHandoff, id, musicProposal.messageId,
+                (messages ?? []).find(message => message.id === musicProposal.messageId)?.content ?? '')) {
+            setNotice(t('music.lyricAssistant.expired'));
+            return;
+        }
+        router.dismissTo({ pathname: '/music/create', params: { lyricHandoff } });
+    }
     async function toggleSkill(skill: Skill) {
-        if (skillBusy.current) return;
+        if (musicSeed || skillBusy.current) return;
         const ids = selectedIds.includes(skill.id) ? selectedIds.filter(id => id !== skill.id) : [...selectedIds, skill.id];
         if (ids.length > MAX_SELECTED_SKILLS) return;
         skillBusy.current = true; setSavingSkills(true);
@@ -107,7 +121,7 @@ export default function Conversation() {
 
     const threadLoad = useChatThreadLoad(api, id, generation, {
         started: () => setError((current) => (current === t('chat.couldnotloadthischat') ? null : current)),
-        opened: (r) => { setTitle(r.thread.title || t('chat.chat2')); setPinned(r.thread.pinned); setMessages(r.messages); },
+        opened: (r) => { setTitle(r.thread.title || t('chat.chat2')); setPinned(r.thread.pinned); setServerMessages(r.messages); },
         listed: (r, listed) => {
             setModel(listed?.models.find((m) => m.id === r.thread.model_id) ?? null);
             setAllModels(listed?.models ?? []);
@@ -152,6 +166,7 @@ export default function Conversation() {
         async (again?: string) => {
             const text = (again ?? draft).trim();
             if (!text || busy.current || !messages || !model) return;
+            if (imagesBlocked(images.length, imagesExtra(model))) return; // ATT-04: never drop chosen images and send the text alone
             const sendCapture = captureChat(id);
             busy.current = true; setRound(r => r + 1);
             const chosen = cleanOptions(model, options);
@@ -167,13 +182,13 @@ export default function Conversation() {
             }
             const attached = model && imagesExtra(model) !== null ? images : [];
             const pending = sendKeyFor(pendingKey.current, text, chosen, () => makeSendKey(Crypto.randomUUID()), attached.map((i) => i.id).join(','));
+            const isRetry = pending === pendingKey.current; // the same key as a send whose outcome is not known yet
             pendingKey.current = pending;
             setSending(true);
-            // Images from the phone go to storage first: a failed upload costs nothing and sends nothing.
-            let refs: ReturnType<typeof attachmentRefs> = [];
+            let refs: readonly AttachmentRef[] = [];
             try {
-                const keys = await uploadChatImages(api, attached.filter((i) => i.uri), new AbortController().signal);
-                refs = attachmentRefs(keys, attached.filter((i) => i.assetId).map((i) => i.assetId as string));
+                pendingRefs.current = await refsForSend(pending.key, pendingRefs.current, attached, (files) => uploadChatImages(api, files, new AbortController().signal));
+                refs = pendingRefs.current.refs;
             } catch {
                 setError(t('chat.attach.uploadFailed'));
                 pendingKey.current = null;
@@ -185,6 +200,7 @@ export default function Conversation() {
             const knownIds = new Set(messages.map((m) => m.id));
             const stamp = Date.now();
             deltas.begin(`a${stamp}`);
+            setStarredOnly(false);
             setMessages((m) => [...(m ?? []), { id: `u${stamp}`, role: 'user', content: text }, { id: `a${stamp}`, role: 'assistant', content: '' }]);
             const controller = new AbortController();
             abort.current = controller;
@@ -211,6 +227,7 @@ export default function Conversation() {
                     controller.signal,
                     chosen,
                     refs,
+                    sendCeiling(model, chosen, refs.length, text, loadedFor === round && freeLeftFor(left, model.id) > 0, images.length),
                 );
                 // A replay says a job exists for this key, not how it ended: it is looked for like a cut-off send.
                 if (result.replay) {
@@ -221,7 +238,8 @@ export default function Conversation() {
                 // A refusal from the server made no reply. Anything else (Stop, a dropped connection, no answer) may have
                 // reached the server, which charges what it produced, so the send is looked for before it is called free.
                 if (controller.signal.aborted || !(err instanceof ApiError && err.status > 0)) unanswered = true;
-                else failed = err.code;
+                else if (retryRefusalIsUnsettled(isRetry, err.status)) unanswered = true;
+                else failed = await relistOnPriceChange(chatApi(api), err.code, model.id, setAllModels, setModel);
             }
             deltas.close();
             const giveBack = async () => {
@@ -242,7 +260,7 @@ export default function Conversation() {
                 resumed.current = null;
                 if (outcome === 'saved' || outcome === 'unsaved') {
                     const r = await chatApi(api).getThread(id).catch(() => null);
-                    if (r) setMessages(r.messages);
+                    if (r) setServerMessages(r.messages);
                     setImages([]);
                 } else if (outcome === 'nothing') {
                     await giveBack();
@@ -267,18 +285,18 @@ export default function Conversation() {
                 setImages([]);
                 // The saved reply carries its real price.
                 const r = await chatApi(api).getThread(id).catch(() => null);
-                if (r) setMessages(r.messages);
+                if (r) setServerMessages(r.messages);
             }
             live.current = null;
             setSending(false);
             busy.current = false; setRound(r => r + 1);
         },
-        [api, draft, id, images, messages, model, options, deltas],
+        [api, draft, id, images, messages, model, options, deltas, setDraft, mounted, setStarredOnly, left, loadedFor, round, setServerMessages],
     );
 
     // Switching the model changes what the next reply costs; the choices the new model does not offer are dropped.
     async function saveSettings(patch: { model_id?: string; system_prompt?: string }) {
-        if (oddLocked) { const { system_prompt: _ignored, ...rest } = patch; patch = rest; }
+        if (instructionsLocked) { const { system_prompt: _ignored, ...rest } = patch; patch = rest; }
         if (!Object.keys(patch).length) return;
         const action = watchOddlingAction(mounted);
         try {
@@ -360,34 +378,36 @@ export default function Conversation() {
     }
 
     const imageExtra = model ? imagesExtra(model) : null;
-    const price = model ? replyPrice(model, options, imageExtra !== null ? images.length : 0) : null;
-    async function addPhotos() {
-        const r = await pickPhotos(roomFor(images.length, maxImages)).catch(() => ({ images: [] as ChatImage[], problem: 'failed' as const }));
+    const price = model ? replyPrice(model, options, imageExtra !== null ? images.length : 0, draft.trim()) : null;
+    async function addImages(pick: typeof pickPhotos) {
+        const r = await pick(roomFor(images.length, maxImages)).catch(() => ({ images: [] as ChatImage[], problem: 'failed' as const }));
         if (r.images.length) setImages((cur) => [...cur, ...r.images]);
-        if (r.problem === 'resize_unavailable') setNotice(t('chat.attach.needsUpdate'));
+        const key = photoNoticeKey(r.problem); if (key) setNotice(t(key));
     }
-    async function addVideo() {
-        setNotice(t('chatDepth.reading'));
-        const r = await pickVideoFrames(roomFor(images.length, maxImages));
-        if (!mounted.current) return;
-        if (r.images.length) setImages(cur => [...cur, ...r.images].slice(0, maxImages));
-        setNotice(r.problem ? t(r.problem === 'room' ? 'chatDepth.videoRoom' : 'chatDepth.videoFailed', { count: maxImages }) : null);
-    }
-    const isFree = !busy.current && loadedFor === round && !!model && freeLeftFor(left, model.id) > 0 && !options.thinking && !options.web && images.length === 0;
-    const canSend = !sending && !!draft.trim() && price !== null;
+    const videoAttempt = useRef(0);
+    const [addVideo] = useState(() => createVideoAttach({
+        videoAttempt, pick: (room, onReading) => pickVideoFrames(room, undefined, onReading),
+        setNotice, isMounted: () => mounted.current, t,
+        addImages: (frames, limit) => setImages(cur => [...cur, ...frames].slice(0, limit)),
+    }));
+    const isFree = !busy.current && loadedFor === round && !!model && freeLeftFor(left, model.id) > 0 && !options.thinking && !options.web && images.length === 0 && !isLongText(draft.trim());
+    const blocked = imagesBlocked(images.length, imageExtra);
+    const canSend = !sending && !!draft.trim() && price !== null && !blocked && !longTextState(model, draft.trim()).tooLong;
     const last = messages && messages.length >= 2 ? messages[messages.length - 1] : null;
     const lastUser = last?.role === 'assistant' && last.content ? messages![messages!.length - 2] : null;
+    const againPrice = model && lastUser ? replyPrice(model, options, imageExtra !== null ? images.length : 0, lastUser.content) : price;
 
     return (
         <KeyboardScreen style={styles.screen}>
             <Stack.Screen options={{ title: t('chat.lLMChat') }} />
-            <View style={styles.conversationBar}>
+            {typing ? null : <View style={styles.conversationBar}>
                 <Button accessibilityRole="button" accessibilityLabel={t('chat.openchats')} containerStyle={styles.headerControl} onPress={() => router.push('/chat/library')} variant="tertiary" size="md" label={t('chat.openchats')}>
                     <Text variant="footnote" style={styles.headerControlText}>{t('chat.chats')}</Text>
                 </Button>
                 <View style={styles.conversationTitle}>
                     <Text variant="callout" numberOfLines={1} style={styles.threadTitle}>{title}</Text>
-                    {model ? <Text variant="caption" numberOfLines={1} style={styles.modelMeta}>{model.name} · <Text variant="caption" tone="warning">{plural('chat.perReply', model.credits_per_reply)}</Text></Text> : null}
+                    {model ? <Text variant="caption" numberOfLines={1} style={styles.modelMeta}>{model.name}</Text> : null}
+                    {model ? <Text variant="caption" tone="warning" numberOfLines={1}>{plural('chat.perReply', model.credits_per_reply)}</Text> : null}
                 </View>
                 <Button accessibilityRole="button" accessibilityLabel={t('chat.settings.open')} disabled={!thread || sending} containerStyle={styles.headerControl} onPress={() => setSettingsOpen(true)} variant="tertiary" size="md" label={t('chat.settings.open')}>
                     <Text variant="footnote" style={styles.headerControlText}>{t('chat.settings.open')}</Text>
@@ -395,8 +415,8 @@ export default function Conversation() {
                 <Button accessibilityRole="button" accessibilityLabel={t('chat.workspace.manage')} containerStyle={styles.moreControl} onPress={showManage} variant="tertiary" size="md" label={t('chat.workspace.manage')}>
                     <Icon name="sliders" size={20} />
                 </Button>
-            </View>
-            {stars.length > 0 ? <View><Button variant="tertiary" containerStyle={styles.headerControl} label={t(starredOnly ? 'chatDepth.showAll' : 'chatDepth.showStarred')} accessibilityState={{ selected: starredOnly }} onPress={() => setStarredOnly(value => !value)} /></View> : null}
+            </View>}
+            {stars.length > 0 && !typing ? <View><Button variant="tertiary" containerStyle={styles.headerControl} label={t(starredOnly ? 'chatDepth.showAll' : 'chatDepth.showStarred')} accessibilityState={{ selected: starredOnly }} onPress={() => setStarredOnly(value => !value)} /></View> : null}
             {renaming !== null ? (
                 <View style={styles.renameBar}>
                     <TextField containerStyle={styles.field} style={styles.renameInput} value={renaming} onChangeText={setRenaming} placeholder={t('chat.renamePlaceholder')} accessibilityLabel={t('chat.rename')} maxLength={120} autoFocus />
@@ -410,20 +430,22 @@ export default function Conversation() {
                 <FlatList
                     ref={messageList}
                     keyboardDismissMode="on-drag"
-                    onContentSizeChange={onContentSizeChange}
-                    onScrollBeginDrag={onScrollBeginDrag}
+                    {...follow}
+                    scrollEventThrottle={64}
                     style={styles.messageList}
                     data={starredOnly ? (messages ?? []).filter(message => message.role === 'assistant' && stars.includes(message.id)) : messages ?? []}
                     keyExtractor={(m) => m.id}
                     contentContainerStyle={[styles.list, (messages?.length ?? 0) === 0 && styles.emptyList]}
                     keyboardShouldPersistTaps="handled"
                     ListEmptyComponent={
-                        messages === null ? undefined : starredOnly ?<Text>{t('chatDepth.noStars')}</Text> : <ConversationEmpty lockedIds={oddLocked ? ['oddling-continuity'] : []} selectedIds={selectedIds} saving={savingSkills} onToggle={toggleSkill} />
+                        messages === null ? undefined : starredOnly ?<Text>{t('chatDepth.noStars')}</Text> : <ConversationEmpty
+                            lockedIds={musicSeed ? SKILLS.map(skill => skill.id) : oddLocked ? ['oddling-continuity'] : []}
+                            selectedIds={selectedIds} saving={savingSkills} onToggle={toggleSkill} />
                     }
                     ListFooterComponent={
-                        lastUser && !sending && model && price !== null ? (
-                            <Button accessibilityRole="button" accessibilityLabel={rawText(plural('chat.againLabel', price))} containerStyle={styles.again} onPress={() => void send(lastUser.content)} variant="tertiary" size="md" label={plural('chat.againLabel', price)}>
-                                <Text variant="callout" tone="warning">{plural('chat.again', price)}</Text>
+                        lastUser && !sending && model && againPrice !== null ? (
+                            <Button accessibilityRole="button" accessibilityLabel={rawText(plural('chat.againLabel', againPrice ?? 0))} containerStyle={styles.again} onPress={() => void send(lastUser.content)} variant="tertiary" size="md" label={plural('chat.againLabel', againPrice ?? 0)}>
+                                <Text variant="callout" tone="warning">{plural('chat.again', againPrice ?? 0)}</Text>
                             </Button>
                         ) : undefined
                     }
@@ -432,18 +454,21 @@ export default function Conversation() {
                     )}
                 />
             )}
+            {blocked ? <Text style={styles.notice} accessibilityRole="alert">{t('chat.attach.modelImages')}</Text> : null}
             {notice ? <Text style={styles.notice} accessibilityRole="alert">{notice}</Text> : null}
             {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
+            {musicProposal ? <Button accessibilityRole="button" variant="secondary" label={t('music.lyricAssistant.reviewInMusic')}
+                onPress={reviewLyricsInMusic} /> : null}
             {threadLoad.failed ? <Button label={t('chat.tryagain')} accessibilityLabel={t('chat.tryagain')} variant="secondary" onPress={threadLoad.retry} /> : null}
             {error && lowBalance ? <Button label={t('lowBalance.buy')} accessibilityLabel={t('lowBalance.buy')} variant="secondary" onPress={() => router.push('/credits')} /> : null}
             {thread && pickerModelsOpen ? <ModelPicker visible currentId={thread.model_id} models={allModels} onPick={(mid) => void pickModel(mid)} onClose={() => setPickerModelsOpen(false)} /> : null}
-            {thread && settingsOpen ? <ChatSettings visible instructionsLocked={oddLocked} thread={thread} models={allModels} onSave={saveSettings} onClose={() => setSettingsOpen(false)} /> : null}
+            {thread && settingsOpen ? <ChatSettings visible instructionsLocked={instructionsLocked} thread={thread} models={allModels} onSave={saveSettings} onClose={() => setSettingsOpen(false)} /> : null}
             <MakePanel visible={makeOpen} initialKind={makeKind} initialPrompt={draft.trim()} onClose={() => setMakeOpen(false)} />
             <LibraryImagePicker visible={pickerOpen} chosen={images} max={maxImages} onClose={() => setPickerOpen(false)} onPick={(img) => setImages((cur) => (cur.length < maxImages && !cur.some((c) => c.assetId === img.assetId) ? [...cur, img] : cur))} />
             {model && price !== null ? (
-                <View style={[styles.composerDock, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+                <View style={[styles.composerDock, { paddingBottom: typing ? 8 : Math.max(insets.bottom, 8) }]}>
                     <ChatComposerDeck
-                        free={isFree} onVideo={() => { flushDraft(); void addVideo(); }}
+                        free={isFree} onVideo={() => { flushDraft(); void addVideo(roomFor(images.length, maxImages), maxImages); }}
                         model={model}
                         options={cleanOptions(model, options)}
                         draft={draft}
@@ -459,7 +484,8 @@ export default function Conversation() {
                         onModel={() => setPickerModelsOpen(true)}
                         onOptions={setOptions}
                         onLibrary={() => { flushDraft(); setPickerOpen(true); }}
-                        onPhotos={() => { flushDraft(); void addPhotos(); }}
+                        onPhotos={() => { flushDraft(); void addImages(pickPhotos); }}
+                        onFiles={() => { flushDraft(); void addImages(pickFiles); }}
                         onRemoveImage={(rid) => setImages((cur) => cur.filter((x) => x.id !== rid))}
                         onMake={openMake}
                         onSend={() => void send()}
@@ -470,25 +496,3 @@ export default function Conversation() {
         </KeyboardScreen>
     );
 }
-const sheets = themedStyles((p) => ({
-    field: { flex: 1 },
-    accentInk: { color: p.accent },
-    screen: { flex: 1, backgroundColor: p.bg },
-    center: { flex: 1 },
-    messageList: { flex: 1 },
-    conversationBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: p.borderSubtle, backgroundColor: p.bg },
-    conversationTitle: { flex: 1, minWidth: 0 },
-    threadTitle: { color: p.textPrimary },
-    modelMeta: { color: p.textSecondary },
-    headerControl: { minHeight: MIN_TARGET, justifyContent: 'center' },
-    headerControlText: { color: p.textPrimary },
-    moreControl: { width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
-    renameBar: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: p.borderSubtle },
-    renameInput: { minHeight: MIN_TARGET },
-    list: { flexGrow: 1, paddingHorizontal: 16, paddingVertical: 18, gap: 20 },
-    emptyList: { justifyContent: 'flex-start' },
-    error: { color: p.danger, paddingHorizontal: 16, paddingBottom: 4 },
-    notice: { color: p.textSecondary, paddingHorizontal: 16, paddingBottom: 4 },
-    again: { alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' },
-    composerDock: { paddingHorizontal: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: p.borderSubtle, backgroundColor: p.bg },
-}));

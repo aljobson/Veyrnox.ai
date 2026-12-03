@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { subscriptionTrialDays, SUBSCRIPTION_CONSENT_VERSION_TRIAL, TRIAL_REMINDER_DAYS } from '../lib/subscriptions/trial.js';
+import { subscriptionTrialDays, TRIAL_REMINDER_DAYS } from '../lib/subscriptions/trial.js';
 import { createCreditSubscriptionCheckout } from '../packages/adapters/stripeCreditSubscriptions.js';
 import { subscriptionHandler, SUBSCRIPTION_CONSENT_VERSION } from '../lib/subscriptions/api.js';
 import { sendTrialEndingReminder, shouldRemindTrialEnd } from '../lib/subscriptions/webhook.js';
@@ -24,17 +24,15 @@ const withEnv = async (vars, run) => {
   try { return await run(); } finally { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 };
 
-test('a trial is offered only while SUBSCRIPTION_TRIAL_ENABLED is exactly "true"', () => {
-  assert.equal(subscriptionTrialDays({ SUBSCRIPTION_TRIAL_ENABLED: 'true' }), 7);
-  for (const value of [undefined, '', 'false', 'TRUE', '1']) assert.equal(subscriptionTrialDays({ SUBSCRIPTION_TRIAL_ENABLED: value }), 0);
+test('paid-only policy disables trials regardless of stale environment values', () => {
+  for (const value of [undefined, '', 'false', 'true', 'TRUE', '1']) assert.equal(subscriptionTrialDays({ SUBSCRIPTION_TRIAL_ENABLED: value }), 0);
 });
 
-test('the trial flag is "true" in production (owner, 2026-11-01) and "false" on staging', () => {
+test('the trial flag is false in production and staging', () => {
   const text = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
   const hits = text.match(/^\s*"SUBSCRIPTION_TRIAL_ENABLED":\s*"([^"]*)"/gm) || [];
   assert.equal(hits.length, 2);
-  assert.match(hits[0], /"true"$/);
-  assert.match(hits[1], /"false"$/);
+  for (const hit of hits) assert.match(hit, /"false"$/);
   assert.ok(text.indexOf('"SUBSCRIPTION_TRIAL_ENABLED"') < text.indexOf('"env"'));
 });
 
@@ -50,25 +48,12 @@ test('checkout sends trial_period_days only when a trial is asked for, and refus
   for (const trialDays of [-1, 31, 1.5, '7']) assert.equal((await createCreditSubscriptionCheckout({ ...checkoutInput, trialDays }, { ...cfg, fetch })).ok, false, String(trialDays));
 });
 
-test('plans reports the trial the server will really give, and checkout then needs the trial consent version', async () => {
+test('plans always reports no trial and checkout uses the paid consent version', async () => {
   const rows = [{ id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 398 }];
   const rpcCall = async (fn) => fn === 'consume_account_read_request' ? { ok: true }
     : fn === 'start_credit_subscription' ? { ok: true, status: 'pending', subscription_id: ID, plan_id: 'starter-monthly', billing_interval: 'month', price_usd_cents: 1900, credits: 398 } : rows;
   const body = (consent_version) => ({ plan_id: 'starter-monthly', idempotency_key: 'trial-key-0001', consent: true, consent_version });
-  await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: 'true' }, async () => {
-    const listed = await (await subscriptionHandler({ action: 'plans', authed: false, rpcCall })(request())).json();
-    assert.equal(listed.trial_days, 7);
-    assert.equal(listed.consent_version_trial, SUBSCRIPTION_CONSENT_VERSION_TRIAL);
-    const start = (consent_version, checkout) => subscriptionHandler({ action: 'start', rpcCall, checkout })(request(body(consent_version)));
-    const stale = await start(SUBSCRIPTION_CONSENT_VERSION, async () => assert.fail('no checkout without the trial consent'));
-    assert.equal(stale.status, 400);
-    assert.equal((await stale.json()).consent_version, SUBSCRIPTION_CONSENT_VERSION_TRIAL);
-    let input;
-    const ok = await start(SUBSCRIPTION_CONSENT_VERSION_TRIAL, async (i) => { input = i; return { ok: true, url: 'https://checkout.stripe.com/c/pay/t' }; });
-    assert.equal(ok.status, 200);
-    assert.equal(input.trialDays, 7);
-  });
-  await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: 'false' }, async () => {
+  for (const configured of ['true', 'false']) await withEnv({ SUBSCRIPTION_TRIAL_ENABLED: configured }, async () => {
     const listed = await (await subscriptionHandler({ action: 'plans', authed: false, rpcCall })(request())).json();
     assert.equal(listed.trial_days, 0);
     let input;

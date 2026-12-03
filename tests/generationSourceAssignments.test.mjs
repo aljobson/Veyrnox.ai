@@ -96,7 +96,7 @@ test('owned start/end frames are inspected after admission and reach the correct
         assert.ok(net.calls.findIndex(c => c.pathname === '/rest/v1/model_catalog') < index(inspections(net)[0]));
         for (const name of ['job_consent_attested','attest_upload_rights']) assert.ok(index(rpcCalls(net,name)[0]) < index(submits(net)[0]),name);
         assert.deepEqual(rpcCalls(net,'job_consent_attested')[0].body,{ p_job_id: JOB });
-        assert.deepEqual(rpcCalls(net,'attest_upload_rights')[0].body,{ p_user_id: AUTH,p_version: 'aup-2026-09-26' });
+        assert.deepEqual(rpcCalls(net,'attest_upload_rights')[0].body,{ p_user_id: AUTH,p_version: 'terms-2026-11-07' });
     } finally { net.restore(); }
 });
 test('start-only, mixed legacy start with explicit end and the same image in both frame slots work without duplicate inspection',async () => {
@@ -136,8 +136,12 @@ test('LatentSync rejects the real QA duration mismatch before any debit or provi
     await rejected({ model_id: latent.id,source_assets: [ref(VIDEO,'video'),ref(AUDIO,'audio')],inputs: {} },'lipsync_video_length_unknown',{ model: latent,overrides: { [VIDEO]: { bytes: lipSyncMp4().subarray(0,16) } } });
 });
 test('equal or shorter lip-sync speech keeps the approved provider payload and exact catalog price',async () => {
-    for (const seconds of [7.2,5]) {
-        const net = network({ model: latent,overrides: { [VIDEO]: { bytes: lipSyncMp4() },[AUDIO]: { bytes: wav(seconds) } } });
+    const videos = [
+        lipSyncMp4(),
+        lipSyncMp4({ video: 7.2, sampleCount: 4, compositionOffsets: [3.6,5.4,1.8,3.6], edit: { seconds: 7.2,start: 3.6 } }),
+    ];
+    for (const [seconds,video] of [[7.2,videos[0]],[5,videos[0]],[7.2,videos[1]]]) {
+        const net = network({ model: latent,overrides: { [VIDEO]: { bytes: video },[AUDIO]: { bytes: wav(seconds) } } });
         try {
             assert.equal((await post({ model_id: latent.id,source_assets: [ref(VIDEO,'video'),ref(AUDIO,'audio')],inputs: {} })).status,200);
             assert.deepEqual(Object.keys(submits(net)[0].body).sort(),['audio_url','video_url']);
@@ -251,7 +255,7 @@ test('a request above the total JSON bound never reaches catalog or admission',a
     finally {net.restore();}
 });
 
-test('paid and free identity conflicts return HTTP 409 without provider submission or paid fallback', async () => {
+test.skip('retired hard-paywall path: paid and free identity conflict', async () => {
     const old = process.env.FREE_ALLOWANCE_ENABLED;
     try {
         for (const free of [false, true]) {

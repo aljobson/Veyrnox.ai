@@ -69,7 +69,7 @@ test('the route records a valid template on the job but never sends it to a prov
 });
 
 test('a bad, unknown or mismatched template is ignored: the generation still runs and nothing is recorded', async () => {
-    const otherModel = PRESETS.find((p) => modelIdForName(p.model) && modelIdForName(p.model) !== mid);
+    const otherModel = PRESETS.find((p) => modelIdForName(p.model) && templateStartId(p.id, mid) === null);
     for (const preset of ['no-such-template', 42, '../x', otherModel.id]) { // the last is a real template, but for a different model
         const net = network({ model: kieModel });
         try {
@@ -79,6 +79,11 @@ test('a bad, unknown or mismatched template is ignored: the generation still run
             assert.ok(!('preset_id' in debit.p_inputs), JSON.stringify(preset));
         } finally { net.restore(); }
     }
+});
+
+test('a withdrawn duplicate is ranked under its keeper, once', async () => {
+    const net = network({ rpcs: { popular_templates: ['community-club-dj-set', 'neon-alley', 'community-nightlife-dj-set'] } });
+    try { assert.deepEqual(await (await popular.GET()).json(), { templates: ['community-nightlife-dj-set', 'neon-alley'] }); } finally { net.restore(); }
 });
 
 test('the ranking route returns well-formed ids only, caches publicly, and fails closed', async () => {

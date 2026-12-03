@@ -72,6 +72,13 @@ export async function POST(req, { params }) {
     return json({ error: 'voice_speech_unavailable' }, 503);
   }
   const credits = price.credits_5s;
+  if (body.maxChargeCredits !== undefined && credits > body.maxChargeCredits) {
+    // An already-debited request keeps its replay even after a unit change.
+    let prior;
+    try { prior = await select('jobs', { columns: 'id', filter: `user_id=eq.${userId}&idempotency_key=eq.${encodeURIComponent(body.idempotencyKey)}`, limit: 1 }, cfg); }
+    catch { return json({ error: 'voice_speech_unavailable' }, 502); }
+    if (!Array.isArray(prior) || !prior.length) return json({ error: 'price_changed', expected_credits: credits, max_charge_credits: body.maxChargeCredits }, 409);
+  }
 
   let debit;
   try {

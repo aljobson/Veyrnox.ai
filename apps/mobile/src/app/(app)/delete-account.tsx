@@ -4,11 +4,16 @@ import { t } from '../../lib/i18n';
 import { english } from '../../lib/i18n/binding';
 import { Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { PRIVACY_EMAIL } from '../../lib/account';
+import { getCacheUser } from '../../lib/appCache';
+import { eraseLocalBeats } from '../../lib/beatNative/eraseLocal';
+import { forgetVideoPresses } from '../../lib/music/video/pressStorage';
 import { blockerText, confirmDeletion, prepareDeletion, type Forfeit, type Prepared } from '../../lib/accountDeletion';
 import { colors, fonts } from '../../theme';
+import { KeyboardScreen } from '../../components/KeyboardScreen';
+import { KeyboardFormScrollView } from '../../components/KeyboardFormScrollView';
 
 const CONFIRM_WORD = 'DELETE';
 
@@ -39,10 +44,12 @@ export default function DeleteAccount() {
         try {
             setNote(null);
             setView({ step: 'erasing' });
+            const owner = getCacheUser();
             const out = await confirmDeletion(api, token);
             if (!task.current()) return;
             if (out.kind === 'deleted') {
                 // The server has removed the sign-in; this only clears what the app holds.
+                if (owner) { await eraseLocalBeats(owner); await forgetVideoPresses(owner); }
                 const done = signOut(task.gen);
                 const ended = sessionGeneration();
                 await done.catch(() => undefined);
@@ -69,7 +76,7 @@ export default function DeleteAccount() {
     }
 
     return (
-        <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <KeyboardScreen style={styles.screen}><KeyboardFormScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Stack.Screen options={{ title: t('deleteaccount.deleteaccount') }} />
             {view.step === 'loading' || view.step === 'erasing' ? (
                 <View style={styles.center}>
@@ -79,7 +86,7 @@ export default function DeleteAccount() {
             ) : (
                 <Prepared_ result={view.result} typed={typed} setTyped={setTyped} note={note} onErase={erase} onRetry={prepare} />
             )}
-        </ScrollView>
+        </KeyboardFormScrollView></KeyboardScreen>
     );
 }
 

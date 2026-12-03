@@ -1,8 +1,11 @@
+import { rememberTemplateSource } from './templateSourceCache';
+import { templateRoute } from './templateRoute';
 import { t } from './i18n';
 import { ApiError, API_BASE } from './api';
 import { templateParams } from './templateHandoff';
 import type { CatalogModel } from './media';
 import { templateModelEligible, templateOptions, type TemplateChoices } from './templateChoices';
+import { internalModelIdOrNull } from './publicModelIds';
 
 // ADR-0120: the template gallery, read from the anonymous GET /api/presets. The price is the server's
 // number for the template's own length; selected lengths are estimated from the live catalog.
@@ -14,10 +17,13 @@ export interface Preset {
     // cached and test fixtures from the older category-only contract remain valid.
     readonly theme?: string;
     readonly modelId: string;
+    readonly slotCount?: number;
+    readonly boundModelId?: string | null;
     readonly modelName: string;
     // What the model makes, from the catalog: an image, video or audio family (empty when the server did not say).
     readonly modality: string;
     readonly prompt: string;
+    readonly negativePrompt?: string;
     // Community feeds use community-source-exact; independent catalogs retain their origin.
     readonly promptOrigin?: string | null;
     // Exact text published with the source community record. Template detail always exposes
@@ -29,6 +35,8 @@ export interface Preset {
     readonly sourcePromptIssues?: readonly string[];
     readonly sourcePromptModelPromptMax?: number | null;
     readonly sourcePromptDuplicateOf?: string | null;
+    // True while the server keeps this video template's words private: prompt and sourcePrompt then hold a placeholder (lib/privateTemplate.ts).
+    readonly promptPrivate?: boolean;
     readonly needs: string | null;
     // Desired crop of the starting image for source-framed I2V models. This is guidance, not a provider aspect option.
     readonly sourceAspect?: string | null;
@@ -53,7 +61,7 @@ function parseOne(raw: unknown): Preset | null {
     if (r.gated === true) return null;
     const id = str(r.id);
     const title = str(r.title);
-    const modelId = str(r.modelId);
+    const modelId = internalModelIdOrNull(str(r.modelId));
     const prompt = str(r.prompt);
     const sourcePrompt = r.sourcePromptOrigin === 'community-source-exact' ? str(r.sourcePrompt) : null;
     const requestedSourceStatus = SOURCE_PROMPT_STATUSES.has(String(r.sourcePromptStatus)) ? String(r.sourcePromptStatus) : null;
@@ -62,15 +70,18 @@ function parseOne(raw: unknown): Preset | null {
         : requestedSourceStatus === 'unavailable' ? 'unavailable' : 'adaptation-only';
     if (!id || !title || !modelId || !prompt) return null;
     if (typeof r.credits !== 'number' || !Number.isInteger(r.credits) || r.credits <= 0) return null;
-    return {
+    const parsed: Preset = {
         id,
         title,
         category: str(r.category) ?? 'OTHER',
         theme: str(r.theme) ?? str(r.category) ?? 'OTHER',
-        modelId,
+        modelId: templateRoute({ id }, modelId).modelId || modelId,
+        slotCount: templateRoute({ id }, modelId).slotCount,
+        boundModelId: templateRoute({ id }, modelId).boundModelId,
         modelName: str(r.modelName) ?? modelId,
         modality: str(r.modality) ?? '',
         prompt,
+        negativePrompt: typeof r.negativePrompt === 'string' ? r.negativePrompt.trim().slice(0, 2000).trimEnd() : '',
         promptOrigin: str(r.promptOrigin),
         sourcePrompt,
         sourcePromptOrigin: sourcePrompt && r.sourcePromptOrigin === 'community-source-exact' ? 'community-source-exact' : null,
@@ -79,6 +90,7 @@ function parseOne(raw: unknown): Preset | null {
         sourcePromptIssues: Array.isArray(r.sourcePromptIssues) ? r.sourcePromptIssues.map(str).filter((v): v is string => v !== null) : [],
         sourcePromptModelPromptMax: typeof r.sourcePromptModelPromptMax === 'number' && Number.isInteger(r.sourcePromptModelPromptMax) ? r.sourcePromptModelPromptMax : null,
         sourcePromptDuplicateOf: str(r.sourcePromptDuplicateOf),
+        ...(r.promptPrivate === true ? { promptPrivate: true } : {}),
         needs: str(r.needs),
         sourceAspect: str(r.sourceAspect),
         durationSeconds: typeof r.durationSeconds === 'number' && r.durationSeconds > 0 ? r.durationSeconds : null,
@@ -89,6 +101,8 @@ function parseOne(raw: unknown): Preset | null {
         posterUrl: https(r.posterUrl),
         previewAspect: str(r.previewAspect),
     };
+    rememberTemplateSource(parsed);
+    return parsed;
 }
 
 export function parsePresets(body: unknown): Preset[] {
@@ -157,8 +171,10 @@ export function searchPresets(items: readonly Preset[], query: string): Preset[]
 
 // Opens Create on the template's model with its prompt, length, shape, name and picture carried over; an inactive model
 // returns to Templates with an explicit unavailable state.
-export function presetHref(p: Preset, overrides: TemplateChoices = {}, catalog?: readonly CatalogModel[]) {
-    const original = catalog?.find(model => model.id === p.modelId);
+export function presetHref(p: Preset, overrides: TemplateChoices & { templateClip?: string } = {}, catalog?: readonly CatalogModel[]) {
+    if (overrides.templateClip) return { pathname: '/templates/[id]', params: { id: p.id } } as const;
+    const routedId = templateRoute(p, p.modelId).modelId || p.modelId;
+    const original = catalog?.find(model => model.id === routedId);
     const candidate = catalog?.find(model => model.id === overrides.modelId);
     const template = original ?? p;
     const model = candidate && templateModelEligible(template, candidate) ? candidate : original;
@@ -171,10 +187,10 @@ export function presetHref(p: Preset, overrides: TemplateChoices = {}, catalog?:
     };
     const prompt = overrides.prompt ?? (p.sourcePromptOrigin === 'community-source-exact' && p.sourcePrompt ? p.sourcePrompt : p.prompt);
     return { pathname: '/create/[modelId]', params: {
-        modelId: model?.id ?? p.modelId, prompt,
+        modelId: model?.id ?? routedId, prompt,
         ...(choices.duration !== null ? { duration: String(choices.duration) } : {}),
         ...(choices.aspect ? { aspect: choices.aspect } : {}),
-        ...templateParams(p), tmodel: p.modelId,
+        ...templateParams(p), tmodel: routedId,
         ...(/^[a-z0-9-]{1,40}$/.test(p.id) ? { tid: p.id } : {}),
     } } as const;
 }

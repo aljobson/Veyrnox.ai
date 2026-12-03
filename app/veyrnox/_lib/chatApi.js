@@ -43,6 +43,7 @@ export const chatApi = {
 /** What the user is told. Plain, specific, and always whether Credits were used (UI-UX.md section 8). */
 export function chatErrorCopy(code, { credits } = {}) {
   switch (code) {
+    case 'price_changed': return 'The price changed. Review the updated price and send again. No Credits were used.';
     case 'insufficient_balance': return `You need ${credits ?? 'more'} Credits for this reply. Top up to continue. Your message was not sent.`;
     case 'account_frozen': return ACCOUNT_PAUSED_COPY;
     case 'account_on_hold': return ACCOUNT_ON_HOLD_COPY;
@@ -71,7 +72,7 @@ export function chatErrorCopy(code, { credits } = {}) {
     case 'attachment_check_failed': return 'We could not check your image just now. Try again. No Credits were used.';
     case 'invalid_attachments': return 'You can attach up to 4 different images. No Credits were used.';
     case 'upload_failed': case 'image_unreadable': return 'The image did not upload. Try again, or pick another. No Credits were used.';
-    case 'invalid_text': return 'Messages can be up to 8,000 characters.';
+    case 'invalid_text': return 'This message is too long for this model. Shorten it or pick another model. No Credits were used.';
     case 'turn_not_saved': return 'We could not save that reply, so you will not be charged.';
     case 'instructions_unavailable': return 'We could not lock the Oddling canon to this chat. Your message was not sent and no Credits were used. Try again.';
     case 'reply_not_saved': return 'We could not save that reply to the chat. You received it, so its Credits were used.';
@@ -121,7 +122,7 @@ const unanswered = (e, status = 0) => (e?.name === 'AbortError' ? e : new Gatewa
  * Throws GatewayError for a refusal before the stream, and with the code `send_unanswered` when the request went out
  * and what came back does not say how the send ended (above). Aborting `signal` is the Stop button.
  */
-export async function sendTurn({ threadId, text, key, options, attachments = [], expectedSystemPrompt = '', signal, onEvent }) {
+export async function sendTurn({ threadId, text, key, options, attachments = [], expectedSystemPrompt = '', maxChargeCredits, signal, onEvent }) {
   const token = await getFreshAccessToken();
   if (!token) {
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('veyrnox:auth-required'));
@@ -134,6 +135,7 @@ export async function sendTurn({ threadId, text, key, options, attachments = [],
       headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: json({
         text, idempotency_key: key, options: turnOptions(options),
+        ...(maxChargeCredits !== undefined ? { max_charge_credits: maxChargeCredits } : {}),
         ...(expectedSystemPrompt ? { expected_system_prompt: expectedSystemPrompt } : {}),
         ...(attachments.length ? { attachments: attachments.map((a) => (typeof a === 'string' ? { source_key: a } : a)) } : {}),
       }),
@@ -142,7 +144,7 @@ export async function sendTurn({ threadId, text, key, options, attachments = [],
     throw unanswered(e); // from here on the request may be at the server, whatever the browser saw of it
   }
   if (res.status === 401) {
-    if (getSession()?.access_token === token) clearSession();
+    if (getSession()?.access_token === token) clearSession('expired');
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('veyrnox:auth-required'));
     throw new GatewayError('unauthenticated', { status: 401, code: 'unauthenticated' });
   }

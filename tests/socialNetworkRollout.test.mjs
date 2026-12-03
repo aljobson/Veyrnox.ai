@@ -7,7 +7,7 @@ import { postCapabilityError } from '../lib/social/postCapabilities.js';
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s,c,next) { return next(s === 'next/server' ? 'next/server.js' : s,c); }`));
 const auth = '11111111-1111-4111-8111-111111111111';
 const env = {
-    PUBLIC_HOST: 'https://veyrnox.test', SOCIAL_OAUTH_STATE_SECRET: 'test-state',
+    PUBLIC_HOST: 'https://veyrnox.test', SOCIAL_OAUTH_STATE_SECRET: 'test-only-oauth-state-secret-0123456789abcdef',
     SOCIAL_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
     PUBLISH_RELEASED_NETWORKS: 'youtube', PUBLISH_EXTENDED_NETWORKS_ENABLED: 'true',
     YOUTUBE_CLIENT_ID: '123456-test.apps.googleusercontent.com', YOUTUBE_CLIENT_SECRET: 'test-secret',
@@ -32,6 +32,18 @@ test('unset preserves existing releases; explicit empty or unknown lists fail cl
     assert.equal(networkReleased('tiktok', { PUBLISH_RELEASED_NETWORKS: ' instagram, youtube ' }), false);
     assert.equal(networkEnabled('bluesky', { PUBLISH_RELEASED_NETWORKS: '*' }), false);
     assert.equal(networkEnabled('bluesky', { PUBLISH_RELEASED_NETWORKS: '*', PUBLISH_EXTENDED_NETWORKS_ENABLED: 'true' }), true);
+});
+test('Facebook can be released without enabling other extended networks', () => {
+    const flags = { PUBLISH_RELEASED_NETWORKS: 'facebook,instagram', PUBLISH_RUNTIME_FLAGS: '{"facebook":"true"}' };
+    assert.equal(networkEnabled('facebook', flags), true);
+    assert.equal(networkEnabled('instagram', flags), true);
+    for (const key of ['threads', 'pinterest', 'bluesky', 'twitch', 'gmb']) {
+        assert.equal(networkEnabled(key, { ...flags, PUBLISH_RELEASED_NETWORKS: '*' }), false, key);
+    }
+    assert.equal(networkEnabled('facebook', { ...flags, PUBLISH_RUNTIME_FLAGS: '{"facebook":"false"}' }), false);
+    assert.equal(networkEnabled('facebook', { ...flags, PUBLISH_FACEBOOK_ENABLED: 'false' }), false);
+    assert.equal(networkEnabled('facebook', { ...flags, PUBLISH_RELEASED_NETWORKS: 'instagram' }), false);
+    assert.equal(networkReadiness(flags).find(n => n.key === 'facebook').status, 'setup_required');
 });
 test('direct connect and callback requests cannot bypass the release list or contact providers', async () => {
     const saved = process.env.PUBLISH_RELEASED_NETWORKS;

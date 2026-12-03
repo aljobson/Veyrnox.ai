@@ -1,3 +1,4 @@
+import { beforeCreditReprice, repricedMetadataValue } from './templateCreditReprice.mjs';
 // Registered by sourceTemplates.test.mjs so the agreed proof includes the capture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,18 +59,18 @@ test('299 retained raw and audit prompts match the immutable host hashes; publis
 
 test('exact-only publication retains the baseline records and non-prompt template metadata', () => {
   const frozen = JSON.parse(readFileSync(new URL('../fixtures/exactOnlyBaseline.json', import.meta.url)));
-  assert.equal(SOURCE_TEMPLATES.length, 827);
-  assert.equal(PRESETS.length, 757);
-  assert.equal(SOURCE_TEMPLATES.filter(t => exactSourcePromptRecord(t.id)).length, 758);
-  assert.equal(PRESETS.filter(t => exactSourcePromptRecord(t.id)).length, 757);
+  assert.equal(SOURCE_TEMPLATES.length, 841 + 46 + 30 + 59);
+  assert.equal(PRESETS.length, 749 + 46 + 30 + 59);
+  assert.equal(SOURCE_TEMPLATES.filter(t => exactSourcePromptRecord(t.id)).length, 772 + 46 + 30 + 59);
+  assert.equal(PRESETS.filter(t => exactSourcePromptRecord(t.id)).length, 749 + 46 + 30 + 59);
   assert.deepEqual([...REMOVED_PROMPT_GAP_TEMPLATE_IDS].sort(), [...baseline.excluded, ...frozen.hidden27].sort());
   const reviewed = JSON.parse(readFileSync(new URL('../fixtures/exactOnlyReviewedMetadata.json', import.meta.url)));
   const excluded = new Set(['prompt', 'sourcePrompt', 'sourcePromptOrigin', 'negativePrompt', 'promptOrigin', 'sourcePromptRunnable', 'sourcePromptIssues', 'sourcePromptModelPromptMax', 'preferAdaptedPrompt']);
   for (const [id, hash] of Object.entries(frozen.templates)) {
     const renamed = frozen.publicIdRenames[id];
     const current = SOURCE_TEMPLATES.find(t => t.id === (renamed?.id || id));
-    for (const [field, value] of Object.entries(reviewed[id]?.after || {})) assert.deepEqual(current[field], value, id + ': ' + field);
-    const t = {...current, ...reviewed[id]?.before};
+    for (const [field, value] of Object.entries(reviewed[id]?.after || {})) assert.deepEqual(current[field], repricedMetadataValue(current, field, value), id + ': ' + field);
+    const t = {...beforeCreditReprice(current), ...reviewed[id]?.before};
     if (renamed) {
       assert.equal(current.name, renamed.name);
       assert.equal(current.clipKey, renamed.id);
@@ -79,7 +80,7 @@ test('exact-only publication retains the baseline records and non-prompt templat
   for (const [id, hash] of Object.entries(baseline.sourceRecords)) assert.equal(sha256(JSON.stringify(SOURCE_PROMPT_RECORDS[id])), hash, id);
 });
 
-test('827 retained templates reject all unapproved id, name, prompt, media, video, poster and visual duplicates', () => {
+test('887 retained templates reject all unapproved id, name, prompt, media, video, poster and visual duplicates', () => {
   const tables = uniquenessTables();
   for (const [field, table] of Object.entries(tables)) assert.deepEqual(table.unexpected, [], field);
   for (const [field, groups] of Object.entries(BASELINE_SOURCE_AUTHENTIC_DUPLICATES)) {
@@ -141,7 +142,7 @@ test('299 retained community prompts are exact while their established model set
     assert.equal(t.sourcePrompt, t.prompt, t.id);
     assert.equal(t.model, 'Kling 3.0 · I2V', t.id);
     assert.equal(t.durationSeconds, 10, t.id);
-    assert.equal(t.credits, 32, t.id);
+    assert.equal(t.credits, 135, t.id);
     assert.equal(Object.hasOwn(t, 'aspect'), false, t.id);
     assert.equal(Object.hasOwn(t, 'negativePrompt'), false, t.id);
     assert.match(t.needsKey, /^community\.(?:group|cinematic)$/, t.id);

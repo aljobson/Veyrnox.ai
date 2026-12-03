@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { TESTED_SWAP_GALLERY_TEMPLATE_IDS } from '../app/veyrnox/_lib/videoTemplateGallery.js';
 import assert from 'node:assert/strict';
-import { PRESETS } from '../app/veyrnox/_lib/templates.js';
+import { PRESETS, GALLERY_PRESETS, galleryTemplates } from '../app/veyrnox/_lib/templates.js';
 import { templateCards, templateCategories, templateDetail, searchTemplateIds } from '../lib/clientTemplates.js';
 import { register } from 'node:module';
 
@@ -10,18 +11,21 @@ register('data:text/javascript,' + encodeURIComponent(
 const list = await import('../app/api/templates/route.js');
 const one = await import('../app/api/templates/[id]/route.js');
 
-test('the card list is the gallery: one card per video-backed template, with a clip and no full prompt', () => {
+test('the card list is the gallery: one card per published template, with its preview and no full prompt', () => {
     const cards = templateCards();
-    assert.equal(cards.length, PRESETS.length);
+    assert.equal(cards.length, galleryTemplates().length);
     for (const card of cards) {
-        assert.ok(card.clip?.video, card.id);
+        if (card.kind === 'image') {
+            assert.equal(card.durationSeconds, null);
+            assert.ok(card.previewImage);
+        } else assert.ok(card.clip?.video, card.id);
         assert.equal('prompt' in card, false, `${card.id} sends only a preview of its prompt`);
     }
     assert.deepEqual(templateCategories().slice(0, 2), ['ALL', 'NEW']);
 });
 
 test('a template comes back whole, and an unknown or malformed id does not', () => {
-    const preset = PRESETS[0];
+    const preset = GALLERY_PRESETS[0];
     const detail = templateDetail(preset.id);
     assert.equal(detail.id, preset.id);
     assert.equal(detail.prompt, preset.prompt);
@@ -36,8 +40,9 @@ test('a source prompt that cannot run is marked so the browser can refuse it', (
 });
 
 test('search answers with ids from the whole prompt', () => {
-    const preset = PRESETS[0];
-    const word = preset.prompt.split(/\s+/).find((w) => /^[a-z]{6,}$/i.test(w));
+    const plainWord = (p) => p.prompt.split(/\s+/).find((w) => /^[a-z]{6,}$/i.test(w));
+    const preset = GALLERY_PRESETS.find(plainWord);
+    const word = plainWord(preset);
     assert.ok(searchTemplateIds(word).includes(preset.id));
     assert.deepEqual(searchTemplateIds(''), []);
 });
@@ -58,4 +63,12 @@ test('the studio and its template cover never import the catalog: the browser re
         assert.doesNotMatch(source, /from '[^']*_lib\/templates(?:\.js)?'/, `${file} imports the template catalog`);
         assert.doesNotMatch(source, /from '[^']*sourcePrompt(?:Audit|Records)(?:\.js)?'/, `${file} imports the source prompt data`);
     }
+});
+
+test('templates that need a source video we cannot supply come after every one that can generate', () => {
+    const blocked = (card) => !TESTED_SWAP_GALLERY_TEMPLATE_IDS.includes(card.id) && templateDetail(card.id).sourcePromptIssues?.includes('reference-video-not-supported') === true;
+    const flags = templateCards().map(blocked);
+    // Since the 2026-11-14 cap the gallery lists none that need a source video; the ordering still holds if one returns.
+    assert.ok(flags.some((flag) => !flag));
+    assert.equal(flags.indexOf(true) === -1 ? flags.length : flags.indexOf(true), flags.filter((flag) => !flag).length, 'no working template follows a blocked one');
 });

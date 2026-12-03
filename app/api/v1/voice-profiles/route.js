@@ -1,6 +1,6 @@
 /** Owner-only verified voice profiles. No provider handle is returned here. */
 import { NextResponse } from 'next/server';
-import { envConfig as dbConfig, rpc } from '../../../../packages/db/supabase-client.js';
+import { envConfig as dbConfig, rpc, select } from '../../../../packages/db/supabase-client.js';
 import { createPvc, deleteVoice, envConfig as elevenConfig, isConfigured } from '../../../../packages/adapters/elevenlabs.js';
 import { envConfig as r2Config, isConfigured as r2Configured } from '../../../../packages/adapters/r2.js';
 import { UUID_RE, VOICE_CONSENT_VERSION, publicProfile, providerErrorStatus, recentMfa, validCreateBody } from '../../../../lib/voiceProfiles.js';
@@ -22,7 +22,10 @@ export async function GET(req) {
   try {
     const result = await rpc('list_voice_profiles', { p_auth_id: authId }, cfg);
     if (result?.ok !== true) return json({ error: 'profiles_unavailable' }, 502);
+    const prices = await select('model_catalog', { columns: 'credits_5s', filter: 'id=eq.verified-voice-tts', limit: 1 }, cfg);
+    const speechCredits = prices?.[0]?.credits_5s;
     return json({
+      speech_credits: Number.isSafeInteger(speechCredits) && speechCredits > 0 ? speechCredits : null,
       available: isConfigured(elevenConfig()),
       speech_available: voiceSpeechEnabled() && isConfigured(elevenConfig()) && r2Configured(r2Config()),
       profiles: Array.isArray(result.profiles) ? result.profiles.map(publicProfile).filter(Boolean) : [],

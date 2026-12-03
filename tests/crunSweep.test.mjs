@@ -9,7 +9,7 @@ const cfg = { supabaseUrl: 'https://db.test', serviceRoleKey: 'test-service' };
 const r2cfg = { accountId: 'acc', accessKeyId: 'key', secretAccessKey: 'secret', bucket: 'bucket' };
 const now = new Date('2026-10-24T12:00:00Z');
 const job = (id, state = 'SUBMITTED', age = 1) => ({ id, user_id: 'owner', credits: 9, state, provider_job_id: `task-${id}`, created_at: new Date(+now - age * 60000).toISOString() });
-const args = { cfg, r2cfg, apiKey: 'test-key', now };
+const args = { cfg, r2cfg, apiKey: 'test-key', now, pace: async () => true };
 const ROUTES = [
   { model_id: 'veo-3.1-lite-kie', endpoint: 'crun:google/veo3-1-lite-t2v' },
   { model_id: 'stray', endpoint: 'kie:not-ours' },
@@ -92,6 +92,26 @@ test('every Crun endpoint has a capability record and the gateway check accepts 
     assert.equal(providerFor('crun').check(capabilityFor(ep), { provider_endpoint: ep }, { prompt: 'a boat' }).ok, true, ep);
   }
   assert.equal(providerFor('crun').check({}, { provider_endpoint: 'crun:google/unknown' }, { prompt: 'x' }).error, 'provider_unsupported');
+  assert.equal(capabilityFor('crun:suno/music-generate')?.kind, 'audio');
+});
+
+test('the Suno audio allowlist is the one probed host: video hosts, lookalikes, subdomains and http are refused', async () => {
+  const { copyUrlToR2, isAllowedSourceHost } = await import('../packages/adapters/r2Copy.js');
+  assert.equal(isAllowedSourceHost('audiostream.kie.ai', 'crunAudio'), true);
+  assert.equal(isAllowedSourceHost('audiostream.kie.ai', 'crun'), false, 'audio host is not a video host');
+  assert.equal(isAllowedSourceHost('static.mediaoss.bar', 'crunAudio'), false, 'video hosts are not audio hosts');
+  assert.equal((await copyUrlToR2('http://audiostream.kie.ai/stream/a.mp3', 'k', {}, { provider: 'crunAudio' })).error, 'source host not allowed');
+  const real = globalThis.fetch;
+  let fetched = false;
+  globalThis.fetch = async () => { fetched = true; throw new Error('must not fetch'); };
+  const quiet = console.error; console.error = () => {};
+  try {
+    for (const host of ['static.mediaoss.bar', 'music.example', 'static.mediaoss.bar.evil.test', 'x.audiostream.kie.ai', 'audiostream.kie.ai.evil.test', 'kie.ai']) {
+      const out = await copyUrlToR2(`https://${host}/song.mp3`, 'k', {}, { provider: 'crunAudio' });
+      assert.equal(out.error, 'source host not allowed');
+    }
+    assert.equal(fetched, false);
+  } finally { globalThis.fetch = real; console.error = quiet; }
 });
 
 test('the cron runs the sweep only when CRUN_ENABLED is "true", and R2 copies only from the observed hosts', () => {
@@ -103,7 +123,7 @@ test('the cron runs the sweep only when CRUN_ENABLED is "true", and R2 copies on
 });
 
 test('an ambiguous Crun submit is held, never refunded: crun is in the guarded list', () => {
-  const route = readFileSync(new URL('../app/api/v1/generations/route.js', import.meta.url), 'utf8');
+  const route = readFileSync(new URL('../lib/generationProviderSubmit.js', import.meta.url), 'utf8');
   assert.match(route, /\['fal', 'kie', 'grsai', 'openrouter', 'crun', 'higgsfield'\]\.includes\(servedBy\)/);
 });
 
@@ -144,4 +164,62 @@ test('an image offer completes as a picture: its own extension and no MP4 rule',
   assert.equal(image.copyOptions.maxBytes, 20 * 1024 * 1024);
   assert.equal(video.ext, '.mp4');
   assert.equal(video.copyOptions.expectMp4, true);
+});
+
+test('standby Qwen route discovers its jobs and completes audio as WAV without MP4 enforcement', async () => {
+  const calls = [];
+  await withRows([{ ...job('qwen'), model_id: 'qwen3-tts' }], async urls => {
+    const out = await sweepCrun({ ...args,
+      read: async () => ({ ok: true, state: 'success', outputUrl: 'https://static.mediaoss.bar/audio.wav' }),
+      complete: async value => { calls.push(value); return { status: 200, body: { ok: true } }; },
+    });
+    assert.equal(urls.find(url => url.pathname.endsWith('/jobs')).searchParams.get('model_id'), 'in.(qwen3-tts)');
+    assert.equal(out.applied, 1);
+  }, [{ model_id: 'qwen3-tts', supplier: 'crun', state: 'standby', endpoint: 'crun:qwen3-tts/speech-synthesis' }]);
+  assert.equal(calls[0].ext, '.wav');
+  assert.equal(calls[0].copyOptions.expectMp4, undefined);
+  assert.equal(calls[0].outcome.outputUrl, 'https://static.mediaoss.bar/audio.wav');
+});
+
+test('a failed Qwen speech task refunds through completeJob and a pending one waits', async () => {
+  const seen = [];
+  const routes = [{ model_id: 'qwen3-tts', supplier: 'crun', state: 'standby', endpoint: 'crun:qwen3-tts/speech-synthesis' }];
+  await withRows([{ ...job('qf'), model_id: 'qwen3-tts' }, { ...job('qp'), model_id: 'qwen3-tts' }], async () => {
+    const out = await sweepCrun({ ...args,
+      read: async id => (id === 'task-qf' ? { ok: true, state: 'fail', errorCode: 'provider_failed' } : { ok: true, state: 'pending' }),
+      complete: async x => { seen.push([x.job.id, x.outcome.state, x.outcome.errorCode]); return { status: 200, body: { ok: true } }; } });
+    assert.deepEqual(out, { checked: 2, applied: 1, pending: 1, errors: 0 });
+  }, routes);
+  assert.deepEqual(seen, [['qf', 'fail', 'provider_failed']]);
+});
+
+test('an audio (Suno) route is never swept as video: the video sweep skips audio-kind routes', async () => {
+  const routes = [{ model_id: 'ace-step', endpoint: 'crun:suno/music-generate' }];
+  await withRows([], async () => assert.deepEqual(await sweepCrun({ ...args, read: async () => assert.fail('audio must not be read here') }), { skipped: 'no_routes' }), routes);
+  const mixed = [...ROUTES, ...routes];
+  await withRows([], async (urls) => {
+    await sweepCrun({ ...args, read: async () => assert.fail('no jobs') });
+    assert.equal(urls.find((u) => u.pathname.endsWith('/jobs')).searchParams.get('model_id'), 'in.(veo-3.1-lite-kie)');
+  }, mixed);
+});
+
+test('generic Suno Sounds is swept, read as audio, and stored as MP3 without MP4 enforcement', async () => {
+  const calls = [];
+  const routes = [{ model_id: 'suno-sounds', endpoint: 'crun:suno/sounds-generate' }];
+  await withRows([{ ...job('sound'), model_id: 'suno-sounds' }], async (urls) => {
+    const out = await sweepCrun({ ...args,
+      read: async (_id, options) => {
+        assert.equal(options.kind, 'audio');
+        return { ok: true, state: 'success', outputUrl: 'https://audiostream.kie.ai/stream/effect.mp3' };
+      },
+      complete: async (value) => { calls.push(value); return { status: 200, body: { ok: true } }; },
+    });
+    assert.equal(urls.find((url) => url.pathname.endsWith('/jobs')).searchParams.get('model_id'), 'in.(suno-sounds)');
+    assert.deepEqual(out, { checked: 1, applied: 1, pending: 0, errors: 0 });
+  }, routes);
+  assert.equal(calls[0].ext, '.mp3');
+  assert.equal(calls[0].copyOptions.expectMp4, undefined);
+  assert.equal(calls[0].copyOptions.provider, 'crunAudio');
+  assert.equal(calls[0].copyOptions.expectAudio, true);
+  assert.equal(calls[0].copyOptions.maxBytes, 60 * 1024 * 1024);
 });

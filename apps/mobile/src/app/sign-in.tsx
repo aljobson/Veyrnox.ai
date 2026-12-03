@@ -1,25 +1,27 @@
-import { passkeyGate } from '../lib/passkeys';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Link, Redirect, useRouter } from 'expo-router';
+import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandIntro } from '../components/BrandIntro';
-import { SignupOffer } from '../components/SignupOffer';
-import { Button, Icon, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
+import { SignedInRedirect } from '../components/SignedInRedirect';
+import { Button, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
 import { ConsentRow } from '../components/ui/ConsentRow';
 import { DEV_MOCK } from '../lib/config';
 import { ds, colors } from '../theme';
 import { t } from '../lib/i18n';
 import { playSelection } from '../lib/haptics';
-const PROMISES = [
-    { icon: 'image', label: 'signIn.photo' },
-    { icon: 'video', label: 'signIn.video' },
-    { icon: 'lightbulb', label: 'signIn.idea' },
-] as const;
+import { captureEvent } from '../lib/analytics/events';
+import { useAnnouncement } from '../lib/useAnnouncement';
+
 export default function SignIn() {
     const { appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, status } = useAuth();
     const router = useRouter();
+    const { from } = useLocalSearchParams<{ from?: string }>();
+    const personalised = from === 'onboarding';
+    const creating = from === 'create';
+    const compact = personalised || creating || from === 'existing' || from === 'preview';
+    const entrySource = personalised ? 'personalised' : from === 'existing' ? 'existing' : from === 'preview' || creating ? 'preview' : 'direct';
     const insets = useSafeAreaInsets();
     const styles = useThemedStyles(sheets);
     const [busy, setBusy] = useState(false);
@@ -27,6 +29,8 @@ export default function SignIn() {
     const [error, setError] = useState<string | null>(null);
     const [agreed, setAgreed] = useState(false);
     const blocked = busy || !agreed;
+    useAnnouncement(agreed ? t('signIn.ready') : null, { everywhere: true });
+    useEffect(() => { if (status === 'signedOut') captureEvent('sign_in_started', { source: entrySource }); }, [entrySource, status]);
     async function run(action: () => Promise<void>) {
         if (!agreed || busy || running.current) return;
         running.current = true;
@@ -34,8 +38,8 @@ export default function SignIn() {
         setBusy(true);
         setError(null);
         try {
+            // A finished sign-in flips status, and the redirect below takes over; a cancelled one stays here.
             await action();
-            router.replace('/(app)/(tabs)');
         } catch {
             setError(t('signIn.failed'));
         } finally {
@@ -44,74 +48,78 @@ export default function SignIn() {
         }
     }
 
-    if (status === 'signedIn') return <Redirect href="/(app)/(tabs)" />;
+    if (status === 'signedIn') return <SignedInRedirect />;
     return (
-        <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={[styles.screen, { paddingTop: insets.top + ds.space.xxl, paddingBottom: insets.bottom + ds.space.xxl }]}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-        >
-            <View style={styles.hero}>
-                <BrandIntro fontSize={32} />
-                <Text variant="caption" tone="accent" accessibilityRole="header">{t('signIn.kicker')}</Text>
-                <Text variant="display">{t('signIn.title')}</Text>
-                <Text tone="secondary">{t('signIn.subtitle')}</Text>
-                <View accessible accessibilityLabel={t('signIn.promiseLabel')} style={styles.promises}>
-                    {PROMISES.map((p) => (
-                        <View key={p.label} style={styles.promise}>
-                            <Icon name={p.icon} size={20} />
-                            <Text variant="footnote" tone="secondary">{t(p.label)}</Text>
-                        </View>
-                    ))}
+        // The ScrollView starts below the status bar, so scrolled content never draws under the clock.
+        <View style={[styles.frame, { paddingTop: insets.top }]}>
+            <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={[styles.screen, {
+                    paddingTop: ds.space.xxl,
+                    paddingRight: insets.right + ds.space.gutter,
+                    paddingBottom: insets.bottom + ds.space.xxl,
+                    paddingLeft: insets.left + ds.space.gutter,
+                }]}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+            >
+                <View style={styles.hero}>
+                    <BrandIntro fontSize={32} />
+                    <Text variant="display">{creating ? t('tryCreate.signUpTitle') : personalised ? t('onboarding.signIn.title') : t('signIn.title')}</Text>
+                    <Text tone="secondary">{creating ? t('tryCreate.signUpBody') : personalised ? t('onboarding.signIn.body') : t('signIn.subtitle')}</Text>
                 </View>
-            </View>
-            <SignupOffer />
-            <ConsentRow agreed={agreed} onChange={setAgreed} />
-            <Text variant="footnote" tone="tertiary">
-                {t(agreed ? 'signIn.ready' : 'signIn.tickFirst')}
-            </Text>
-            <AuthProviderButton
-                provider="apple"
-                consent={agreed}
-                busy={busy}
-                nativeAvailable={appleNativeAvailable}
-                onPress={() => void run(appleNativeAvailable ? signInWithApple : () => signInWithOAuth('apple'))}
-            />
-            <AuthProviderButton provider="google" consent={agreed} busy={busy} onPress={() => void run(() => signInWithOAuth('google'))} />
-            <AuthProviderButton
-                provider="email"
-                consent={agreed}
-                busy={busy}
-                onPress={() => {
-                    if (!blocked) router.push('/email');
-                }}
-            />
-            {passkeyGate() ? <Button variant="tertiary" icon="key" label={t('passkey.signIn')} disabled={blocked} onPress={() => router.push('/passkey')} /> : null}
-            <Link href="/preview" asChild>
-                <Button variant="tertiary" label={t('preview.browse')} accessibilityRole="link" accessibilityHint={t('preview.browseHint')} />
-            </Link>
-            {DEV_MOCK ? (
-                <Button
-                    variant="tertiary"
-                    label={t('signIn.demo')}
-                    disabled={blocked}
-                    onPress={() => void run(() => signInWithEmail('demo@veyrnox.ai', 'demo-password', 'mock'))}
+                {!compact ? (
+                    <Link href="/preview" asChild>
+                        <Button variant="secondary" label={t('preview.browse')} accessibilityRole="link" accessibilityHint={t('preview.browseHint')} />
+                    </Link>
+                ) : null}
+                <ConsentRow agreed={agreed} onChange={setAgreed} />
+                {!compact && agreed ? (
+                    <Text variant="footnote" tone="tertiary">
+                        {t('signIn.ready')}
+                    </Text>
+                ) : null}
+                <Button variant="tertiary" icon="key" label={t('passkey.signIn')} disabled={blocked} onPress={() => router.push('/passkey')} />
+                <AuthProviderButton
+                    provider="apple"
+                    consent={agreed}
+                    busy={busy}
+                    nativeAvailable={appleNativeAvailable}
+                    onPress={() => void run(appleNativeAvailable ? signInWithApple : () => signInWithOAuth('apple'))}
                 />
-            ) : null}
-            {busy ? <ActivityIndicator color={colors.accent} accessibilityLabel={t('signIn.busy')} /> : null}
-            {error ? (
-                <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
-                    {error}
-                </Text>
-            ) : null}
-        </ScrollView>
+                <AuthProviderButton provider="google" consent={agreed} busy={busy} onPress={() => void run(() => signInWithOAuth('google'))} />
+                <AuthProviderButton
+                    provider="email"
+                    consent={agreed}
+                    busy={busy}
+                    onPress={() => {
+                        if (blocked) return;
+                        // Coming from Generate, the person is signing up, so email opens on that tab.
+                        router.push(creating ? { pathname: '/email', params: { mode: 'signUp' } } : '/email');
+                    }}
+                />
+                {!compact && DEV_MOCK ? (
+                    <Button
+                        variant="tertiary"
+                        label={t('signIn.demo')}
+                        disabled={blocked}
+                        onPress={() => void run(() => signInWithEmail('demo@veyrnox.ai', 'demo-password', 'mock'))}
+                    />
+                ) : null}
+                {busy ? <ActivityIndicator color={colors.accent} accessibilityLabel={t('signIn.busy')} /> : null}
+                {error ? (
+                    <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">
+                        {error}
+                    </Text>
+                ) : null}
+            </ScrollView>
+        </View>
     );
 }
+
 const sheets = themedStyles((p) => ({
-    scroll: { flex: 1, backgroundColor: p.bg },
-    screen: { flexGrow: 1, paddingHorizontal: ds.space.gutter, gap: ds.space.md },
-    hero: { gap: ds.space.lg, marginBottom: ds.space.lg },
-    promises: { gap: ds.space.sm },
-    promise: { flexDirection: 'row', alignItems: 'center', gap: ds.space.md },
+    frame: { flex: 1, backgroundColor: p.bg },
+    scroll: { flex: 1 },
+    screen: { flexGrow: 1, gap: ds.space.md },
+    hero: { gap: ds.space.md, marginBottom: ds.space.sm },
 }));

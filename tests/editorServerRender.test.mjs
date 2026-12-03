@@ -177,6 +177,15 @@ test('done verifies stored bytes and ignores runner user/hash; callback replay i
     assert.equal((await w.handlers.cancel(request(undefined, 'DELETE'))).status, 409);
     assert.equal(w.counts().refunds, 0);
 });
+test('4K 60 fps output is inspected against the saved request before storage', async () => {
+    const w = world(), document = doc(); document.canvas.frame_rate = 60;
+    assert.equal((await w.handlers.create(request({ document, label: '4K 60', resolution: '2160p' }))).status, 202);
+    w.job().inputs.upload_size = 10;
+    w.deps.inspect = async () => ({ width: 3840, height: 2160, seconds: 5, frame_rate: 60 });
+    assert.equal((await editorServerRenderWebhook(w.deps)(await signed({ event: 'done' }))).status, 200);
+    assert.equal(w.job().state, 'STORED');
+    assert.equal(w.calls.find(([name]) => name === 'finalize_server_render')[1].p_frame_rate, 60);
+});
 test('bad signature is 401 before lookup; failed callbacks and cancel refund once', async () => {
     const w = world(); await w.handlers.create(request()); const hook = editorServerRenderWebhook(w.deps);
     assert.equal((await hook(await signed({ event: 'failed' }, false))).status, 401);
@@ -236,8 +245,21 @@ test('runner authenticates, admits one render, and suppresses replay', async () 
         assert.equal((await send(ID)).status, 200);
         assert.equal((await send(AUTH)).status, 429);
         assert.equal(executions, 1);
+        assert.equal(handle.busy(), true);
         assert.equal((await handle('/run', new Uint8Array(), new Headers())).status, 401);
     } finally { release(); }
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal(handle.busy(), false, 'idle exit may fire once the render has settled');
+});
+
+test('only a verified request resets the idle-exit clock', async () => {
+    let touched = 0;
+    const handle = runnerHandler({ env: { EDITOR_RENDER_SIGNING_SECRET: secret, EDITOR_RENDER_CALLBACK_URL: 'https://app.test/callback' }, execute: async () => {}, onAuthenticated: () => { touched++; } });
+    assert.equal((await handle('/run', new Uint8Array(), new Headers())).status, 401);
+    assert.equal(touched, 0);
+    const r = await signed({ job_ids: [] }, true, '/runs');
+    assert.equal((await handle('/runs', new Uint8Array(await r.arrayBuffer()), r.headers)).status, 200);
+    assert.equal(touched, 1);
 });
 
 test('an issued strict grant cannot replace bytes before or after finalization', async () => {
@@ -405,4 +427,19 @@ test('closed finalize races and already FAILED/REFUNDED callbacks are processed 
         assert.equal((await (await hook(await signed({ event: 'done' }))).json()).duplicate, true);
         assert.equal(w.counts().refunds, 0);
     }
+});
+
+test('the runner image copies every lib file its signing imports reach (a missing one crashed the runner on start, 2 Dec 2026)', () => {
+    const read = rel => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+    const copied = new Set(read('services/concat-render/Dockerfile').match(/^COPY lib\/.*$/m)[0].split(/\s+/).slice(1, -1));
+    const needed = new Set(), queue = ['lib/editorServerRenderSigning.js'];
+    while (queue.length) {
+        const file = queue.pop();
+        if (needed.has(file)) continue;
+        needed.add(file);
+        for (const m of read(file).matchAll(/from '\.\/([^']+)'/g)) queue.push(`lib/${m[1]}`);
+    }
+    for (const file of needed) assert.ok(copied.has(file), `Dockerfile must COPY ${file}`);
+    const ignore = read('services/concat-render/Dockerfile.dockerignore');
+    for (const file of needed) assert.ok(ignore.includes(`!${file}`), `Dockerfile.dockerignore must allow ${file}`);
 });

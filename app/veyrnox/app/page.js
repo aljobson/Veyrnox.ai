@@ -3,16 +3,24 @@ import { useI18n } from '../../../components/I18nProvider';
 import Link from 'next/link';
 import Image from 'next/image';
 import { AppNav } from '../_components/NavBar';
+import { useSharedNav } from '../_components/FirstRunFlag';
 import { Main } from '../_components/Main';
-import { PresetGallery } from '../_components/PresetGallery';
+import { SwapRow } from '../_components/SwapRow';
+import { HomeTemplateCatalog } from '../_components/HomeTemplateCatalog';
 import { VibeOffer } from '../_components/VibeOffer';
 import { YourWinsCard } from '../_components/YourWinsCard';
 import { useVibe } from '../_lib/creatorProfile';
+import { recordHomeStart } from '../_lib/firstGoalSync';
+import { FILM_STUDIO_ENABLED } from '../_lib/filmStudioSwitch';
+import { FirstRunFlow } from '../_components/FirstRunFlow';
+import { hasRealAnswer, orderStarts } from '../_lib/firstProfile';
+import { useFirstProfile } from '../_lib/useFirstProfile';
 
 function StarterIcon({ name }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       {name === 'create' && <><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.5" /><path d="m4 18 5-5 4 4 3-3 4 4" /></>}
+      {name === 'audio' && <><path d="M9 18V6l11-2v12" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></>}
       {name === 'chat' && <><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" /><path d="M8 9h8M8 13h5" /></>}
       {name === 'film' && <><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M8 4v16M16 4v16M4 9h4m8 0h4M4 15h4m8 0h4" /></>}
       {name === 'smart-cut' && <><path d="m4 4 7 7M4 20l7-7" /><circle cx="4" cy="4" r="2" /><circle cx="4" cy="20" r="2" /><path d="m13 12 7-4M13 12l7 4" /></>}
@@ -20,17 +28,31 @@ function StarterIcon({ name }) {
   );
 }
 
-function StarterCard({ href, label, description, icon }) {
+// Each start wears its feature hue on the icon, the same hues the mobile Home
+// uses (docs/design-goal-criteria.md). The hover edge and the arrow answer
+// the pointer, so they stay aqua.
+const STARTER_HUE = {
+  create: 'bg-vx-accent/10 text-vx-accent',
+  audio: 'bg-vx-hue-rose/10 text-vx-hue-rose',
+  chat: 'bg-vx-hue-sky/10 text-vx-hue-sky',
+  film: 'bg-vx-hue-iris/10 text-vx-hue-iris',
+  'smart-cut': 'bg-vx-hue-rose/10 text-vx-hue-rose',
+};
+
+function StarterCard({ href, label, description, icon, suggested }) {
+  const hue = STARTER_HUE[icon] || STARTER_HUE.create;
   return (
     <Link
       href={href}
+      onClick={() => { void recordHomeStart(icon); }}
       data-testid={`explore-starter-${icon}`}
-      className="group flex min-h-48 flex-col rounded-[20px] border border-vx-border bg-vx-panel p-5 transition-[border-color,background-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent hover:bg-vx-base active:scale-[0.96]"
+      className={`group flex min-h-48 flex-col rounded-2xl border border-vx-border bg-vx-panel p-5 transition-[border-color,background-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent hover:bg-vx-base active:scale-[0.97]`}
     >
-      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-vx-accent/10 text-vx-accent">
+      <span className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${hue}`}>
         <StarterIcon name={icon} />
       </span>
-      <span className="mt-5 text-xl font-bold tracking-[-0.02em]">{label}</span>
+      {suggested && <span data-testid="explore-starter-suggested" className="mb-2 mt-4 w-fit rounded-full bg-vx-fg/10 px-2.5 py-1 font-vx-mono text-[11px] font-bold tracking-[0.12em] text-vx-fg-body">{suggested}</span>}
+      <span className={`${suggested ? 'mt-1' : 'mt-5'} text-xl font-bold tracking-[-0.02em]`}>{label}</span>
       <span className="mt-2 text-pretty text-sm leading-6 text-vx-fg-body">{description}</span>
       <span aria-hidden="true" className="mt-auto pt-5 text-lg leading-none text-vx-accent transition-transform duration-150 ease-(--vx-ease-out) group-hover:translate-x-1 rtl:group-hover:-translate-x-1">→</span>
     </Link>
@@ -39,14 +61,19 @@ function StarterCard({ href, label, description, icon }) {
 
 export default function Explore() {
   const { t } = useI18n();
+  const { enabled: sharedNav } = useSharedNav();
   // The vibe check (ADR-0251): an invitation while no choice is on record, and the order of templates once there is one.
   const vibe = useVibe();
+  // The first-run answers (ADR-0339) order the start options; with none on record the order is the default one.
+  const profile = useFirstProfile();
+  const suggestedLabel = (index) => (index === 0 && profile.ready && hasRealAnswer(profile) ? t('app.create.firstRun.suggested') : null);
   return (
     <div className="min-h-dvh">
       {/* No balance prop: AppNav reads the signed-in balance itself. This
           used to pass a hardcoded 823, so the pill showed a number that
           belonged to nobody. */}
       <AppNav active="explore" />
+      <FirstRunFlow />
       <Main className="mx-auto max-w-[1400px] px-4 pb-16 pt-8 sm:px-8 sm:pt-10">
         <header className="max-w-[760px]">
           <h1 className="vx-display text-balance text-[40px] sm:text-[56px]">{t('app.explore.start')}</h1>
@@ -54,15 +81,18 @@ export default function Explore() {
         </header>
 
         <section aria-label={t('app.explore.start')} className="my-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StarterCard href="/app/create" label={t('label.Create')} description={t('app.explore.createStart')} icon="create" />
-          <StarterCard href="/app/chat" label={t('label.LLM Chat')} description={t('app.explore.chat')} icon="chat" />
-          <StarterCard href="/app/film-studio" label={t('label.Film Studio')} description={t('app.explore.filmStart')} icon="film" />
-          <StarterCard href="/app/library#smart-cut" label={t('app.explore.smartCut')} description={t('app.explore.smartCutStart')} icon="smart-cut" />
+          {orderStarts(profile.ready ? profile.role : null, profile.ready ? profile.goal : null).filter((key) => FILM_STUDIO_ENABLED || key !== 'film').map((key, index) => (
+            key === 'create' ? <StarterCard href="/app/create" key={key} label={t('label.Create')} description={t('app.explore.createStart')} icon="create" suggested={suggestedLabel(index)} />
+              : key === 'audio' ? <StarterCard href="/app/audio" key={key} label={t(sharedNav ? 'app.audio.music.title' : 'app.audio.title')} description={t('app.explore.audioStart')} icon="audio" suggested={suggestedLabel(index)} />
+              : key === 'chat' ? <StarterCard href="/app/chat" key={key} label={t('label.LLM Chat')} description={t('app.explore.chat')} icon="chat" suggested={suggestedLabel(index)} />
+              : key === 'film' ? <StarterCard href="/app/film-studio" key={key} label={t('label.Film Studio')} description={t('app.explore.filmStart')} icon="film" suggested={suggestedLabel(index)} />
+              : <StarterCard href="/app/library#smart-cut" key={key} label={t('app.explore.smartCut')} description={t('app.explore.smartCutStart')} icon="smart-cut" suggested={suggestedLabel(index)} />
+          ))}
         </section>
 
         <YourWinsCard />
         <VibeOffer status={vibe.status} onSkipped={vibe.reload} />
-        <Link href="/app/oddlings" className="group mb-12 grid overflow-hidden rounded-[20px] border border-vx-border bg-vx-panel transition-[border-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent active:scale-[0.96] lg:grid-cols-[.9fr_1.1fr]">
+        <Link href="/app/oddlings" className="group mb-12 grid overflow-hidden rounded-2xl border border-vx-border bg-vx-panel transition-[border-color,scale] duration-150 ease-(--vx-ease-out) hover:border-vx-accent active:scale-[0.99] lg:grid-cols-[.9fr_1.1fr]">
           <div className="relative min-h-52 overflow-hidden bg-vx-base lg:min-h-64">
             <Image
               src="/oddlings/oddling-body-chaos.webp"
@@ -83,10 +113,11 @@ export default function Explore() {
             <span className="mt-5 font-bold text-vx-accent">{t("app.explore.openOddlings")}</span>
           </span>
         </Link>
+        <SwapRow />
         <section aria-labelledby="explore-presets-title">
-          <h2 id="explore-presets-title" className="vx-display text-balance text-[30px] sm:text-[38px]">{t('app.explore.presets')}</h2>
-          <p className="mb-7 mt-2 max-w-[60ch] text-pretty leading-[1.6] text-vx-fg-body">{t('app.explore.intro')}</p>
-          <PresetGallery size="md" columns="lg:columns-4" taste={vibe.answers} />
+          <h2 id="explore-presets-title" className="vx-display text-balance text-[30px] sm:text-[38px]">{t.label('Templates')}</h2>
+          <p className="mb-7 mt-2 max-w-[72ch] text-pretty leading-[1.6] text-vx-fg-body">{t('app.templates.intro')}</p>
+          <HomeTemplateCatalog />
         </section>
       </Main>
     </div>

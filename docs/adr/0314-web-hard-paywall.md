@@ -40,3 +40,14 @@ The subscription comes with a 7-day free trial that carries the 10 credits; the 
 - Web paywall copy and the three-step flow: [ADR-0316](0316-three-step-trial-paywall.md), in `HardPaywallGate` via `HardPaywallSteps`.
 
 The owner turns the pieces on together: `SUBSCRIPTION_TRIAL_ENABLED`, the database switch in ADR-0313, `HARD_PAYWALL_ENABLED` (add it to production `vars` and raise the binding cap in `tests/workerBindingBudget.test.mjs`), and the 7-day introductory offer on the store products for mobile.
+
+## Amendment 1: "Let them spend" (owner, 2026-12-02)
+
+The Decision above gates every signed-in account without a live plan, including one holding free credits. That is replaced. The gate now shows only when the account has no live plan **and** its balance is zero; an account with a balance above zero keeps using the app and its credits.
+
+- The balance is the account's own `/balance` read (`balance`, never computed in the app). It is read when the gate mounts, on a page change, on Try again, and on tab focus or a finished checkout only while the paywall is already showing (it may have been topped up elsewhere). A spend moves the balance but never re-judges it, so the paywall cannot open over a result. A person who spends to zero meets it at the next page.
+- A failed balance read is the existing "couldn't check" state with Try again: it never locks and never opens. A balance still loading is "checking". A balance that is not a finite number above zero never opens the gate.
+- The balance is held per account (the gate is keyed by account id); sign-out and account switch start from "checking". A second device that spends the balance is noticed at the next page change here. Nothing is cached across accounts.
+- A live plan still opens the gate whatever the balance says. Flag off (`HARD_PAYWALL_ENABLED` / `EXPO_PUBLIC_HARD_PAYWALL_ENABLED`): unchanged, no balance read.
+- The phone gate follows the same rule (`apps/mobile/src/components/HardPaywallGate.tsx`; its paid-action guard locks only while the state is not open). Pure decision: `hardPaywallState` in `app/veyrnox/_lib/hardPaywall.mjs` and `apps/mobile/src/lib/hardPaywall.ts`.
+- No ledger, billing, pricing, migration or Worker change. The gate is still UI-level only.

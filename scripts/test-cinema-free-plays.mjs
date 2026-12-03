@@ -41,6 +41,8 @@ async function race(tasks) { return Promise.all(tasks.map(async (task) => { cons
 async function person() {
   const actor = randomUUID();
   await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [actor, `${actor}@example.invalid`]);
+  const id = await userId(actor);
+  assert.equal((await value("SELECT public.ledger_grant($1,50,'grant:test-free-play') AS value", [id])).ok, true);
   return actor;
 }
 async function activePass(actor) {

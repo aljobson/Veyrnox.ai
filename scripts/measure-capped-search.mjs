@@ -14,6 +14,7 @@
  *
  * Reads the key from the environment and never prints it; vendor text is never printed, only the typed error code.
  */
+import { PROVIDER_COST_PER_CREDIT } from '../lib/creditUnit.js';
 import { fileURLToPath } from 'node:url';
 import { SEARCH_LIMITS, SearchError, searchWeb } from '../packages/adapters/exa.js';
 import { SEARCH_CONTEXT_MAX_CHARS, searchApiKey } from '../lib/chat.js';
@@ -31,7 +32,7 @@ export const QUERIES = [
 // near 3.5 characters a token, but Chinese or Japanese can approach one token per character, and a price must hold for them too.
 export const TOKENS_BOUND = SEARCH_CONTEXT_MAX_CHARS;
 // The margin floor (docs/pricing/50-percent-margin.md): credits >= ceil(cost / FLOOR).
-const FLOOR = 0.01796;
+const FLOOR = PROVIDER_COST_PER_CREDIT;
 // Input rate in USD per token for each chat row, from OpenRouter's public model list on 2026-10-05. The same figures 0212 used.
 export const INPUT_RATES = {
     'chat-claude-opus-5.5': 4e-6, 'chat-claude-sonnet-5.5': 2e-6, 'chat-gpt-6.1-sol': 2e-6, 'chat-grok-4.7': 2e-6,

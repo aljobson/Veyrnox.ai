@@ -1,8 +1,11 @@
 'use client';
+import { priceWordingKey } from '../../../lib/i18n/priceWordingKeys.mjs';
+import { useReceiptLayout } from '../_lib/useReceiptLayout';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MarketingNav } from '../_components/NavBar';
 import { Main } from '../_components/Main';
+import { Bones, Skeleton } from '../_components/Skeleton';
 import { CreditSubscriptionOffer } from '../_components/CreditSubscriptions';
 import { PricingCards } from '../_components/PricingCards';
 import { PremiumTag } from '../_components/PremiumTag';
@@ -100,6 +103,7 @@ function typicalCosts(models) {
 
 export default function Pricing() {
   const { locale, t } = useI18n();
+  const receiptLayout = useReceiptLayout();
   const catalogState = useLiveCatalog();
   const liveModels = catalogState.models;
   const packState = useCreditPacks();
@@ -117,16 +121,16 @@ export default function Pricing() {
           {t('pricing.title')}
         </h1>
         <p className="mt-6 text-lg sm:text-xl text-vx-fg-body max-w-[46ch] leading-[1.5] text-pretty">
-          {t('pricing.lead')}
+          {t(priceWordingKey('pricing.lead', receiptLayout))}
         </p>
         <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
           <Link
             href="/app/create"
-            className="vx-press rounded-full bg-vx-fg text-vx-base px-7 py-3.5 text-[15px] font-extrabold hover:bg-vx-fg/85"
+            className="vx-press rounded-full bg-vx-accent text-vx-accent-ink px-7 py-3.5 text-[15px] font-extrabold hover:bg-vx-accent-hover"
           >
             {t('home.cta.open')}
           </Link>
-          <p className="text-[15px] text-vx-fg-muted">{t('pricing.free')}</p>
+          <p className="text-[15px] text-vx-fg-muted">{t('pricing.paidStart')}</p>
         </div>
       </section>
 
@@ -140,9 +144,9 @@ export default function Pricing() {
         <h2 id="credit-packs-heading" className="vx-display text-[40px] sm:text-[56px]">{t('pricing.packs.title')}</h2>
         <p className="mt-4 text-vx-fg-body max-w-[52ch] leading-[1.6]">{t('pricing.packs.lead')}</p>
         {packState.status === 'loading' && (
-          <p role="status" aria-live="polite" className="mt-8 text-vx-fg-muted">
-            {t('pricing.packs.loading')}
-          </p>
+          <Skeleton label={t('pricing.packs.loading')}>
+            <Bones count={4} className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4" itemClassName="h-72 rounded-xl" />
+          </Skeleton>
         )}
         {packState.status === 'unavailable' && (
           <p role="alert" className="mt-8 text-vx-fg-muted">
@@ -201,15 +205,15 @@ export default function Pricing() {
                 <tbody>
                   {g.rows.map((m) => (
                     <tr key={m.id} className="border-b border-vx-border">
-                      <th scope="row" className="py-3 pr-3 text-left font-normal">
+                      <th scope="row" className="py-3 pe-3 text-start font-normal">
                         <span className="text-[15px] font-bold">{m.name}</span>
-                        {m.gated && <PremiumTag className="ml-2" />}
+                        {m.gated && <PremiumTag className="ms-2" />}
                         <span className="block mt-1 text-[12px] text-vx-fg-muted">{modelPriceUnit(m, t)}</span>
                       </th>
-                      <td className="py-3 text-right font-vx-mono text-[16px] font-bold text-vx-money vx-num whitespace-nowrap">
+                      <td className="py-3 text-end font-vx-mono text-[16px] font-bold text-vx-money vx-num whitespace-nowrap">
                         {m.credits} cr
                       </td>
-                      <td className="py-3 pl-2 sm:pl-4 text-right font-vx-mono text-[12px] sm:text-[14px] text-vx-fg-muted vx-num whitespace-nowrap">
+                      <td className="py-3 ps-2 sm:ps-4 text-end font-vx-mono text-[12px] sm:text-[14px] text-vx-fg-muted vx-num whitespace-nowrap">
                         <PackValue credits={m.credits} packState={packState} />
                       </td>
                     </tr>

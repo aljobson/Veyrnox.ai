@@ -3668,6 +3668,602 @@
     "community-pampered-spa-day": {
       "frames": 5,
       "signature": "101cc0914f5db5a0c9e629ec56aceab6ff5e2aa8b17060cef97a7d21a3dd7a10"
+    },
+    "community-spin-kick-puppy": {
+      "frames": 5,
+      "signature": "46c5be4598f345d398214fc8f2d75b70bbf83ae5f398bb87eaac424124c28787"
+    },
+    "community-neon-paint-splash": {
+      "frames": 5,
+      "signature": "68ce6d215180ddaf22b35cf2b97a338ed1d7fa6a182fbcb6f5a5fe2dcccd5d9c"
+    },
+    "community-neon-animal-dance": {
+      "frames": 5,
+      "signature": "de1bbb290c52b389398a82183a71f3038265aaf405a7569d98e0d3098bbf1100"
+    },
+    "community-island-life-performance": {
+      "frames": 5,
+      "signature": "d2ce05c98d292641dceb49da7b2609e45af537dd3a5ba86faace0bb8520b399a"
+    },
+    "community-cinematic-persona-swap": {
+      "frames": 5,
+      "signature": "c33018267a4437383d00f324bf6bc960b31adc29c0f2f9c7167b1dbf62392d53"
+    },
+    "community-roadside-service-pitch": {
+      "frames": 5,
+      "signature": "7877aa66be72f36df41dde5f2b1f3e16620d8b57df57bd388b18fcf8f09daece"
+    },
+    "community-martial-arts-feline": {
+      "frames": 5,
+      "signature": "b5c4923ee6a3a05e0715b72d74a42e67a89e27d6c5773e58a07d2aaa31adeb9d"
+    },
+    "community-cosmic-sands-encounter": {
+      "frames": 5,
+      "signature": "7e6a8e292ff981ecda7039d6cc42c4528be882e4b239ad2bca0a0a855453dba9"
+    },
+    "community-martial-arts-suit": {
+      "frames": 5,
+      "signature": "fc42540de701a4853ec749175900e52b289f5b22cfc8063461bd070f3e750642"
+    },
+    "community-pet-affection-reveal": {
+      "frames": 5,
+      "signature": "bc9bc3a9cbd8db4dab80a5895b175b1c18abcb7324daee6f16e7ecca5f48c670"
+    },
+    "community-luxe-timepiece-reveal": {
+      "frames": 5,
+      "signature": "86f9a08a69284b310912e4a86767e2cfd93e56fb4cbb950e1e95ed833f48f4dd"
+    },
+    "on-the-wave": {
+      "frames": 5,
+      "signature": "642bebd06dcd51f46e787a212432241b29671ab54d4187092790311ed792b873"
+    },
+    "red-crystal-amulet": {
+      "frames": 5,
+      "signature": "e76c97c268e9db74895a5564b35859e122bc7a362c49d2c1b310e4d4c7b23a0d"
+    },
+    "window-explode": {
+      "frames": 5,
+      "signature": "a908d9101a258267d6cd00ba8cf94129260930f21ba18b7304b90f748072129f"
+    },
+    "london-london": {
+      "frames": 12,
+      "signature": "d89640da74e4d099df1874ed83f4e6a7e0d8fed4158689986b5fc3bd1abfe579"
+    },
+    "hand-frame-switch": {
+      "frames": 8,
+      "signature": "e6da70ab9e2a70d619219719efc95b100a31d9ef5ea39e993be08304886583ff"
+    },
+    "blow-and-throw": {
+      "frames": 9,
+      "signature": "81391922fe877c0b0d63f47a8873e3cf544d8989907485020a45328dbe49af9d"
+    },
+    "light-and-blow": {
+      "frames": 10,
+      "signature": "e1837746a033cbb22dda686df9cc6311c80259857b2e9a16da3bbbce0824299c"
+    },
+    "cake-in-the-fridge": {
+      "frames": 17,
+      "signature": "7c9c0bffb746a79e8a4a289ed8b45fda2cecfc24b1e0c1a70e9c5ac7dbff3534"
+    },
+    "one-breath-wish": {
+      "frames": 8,
+      "signature": "14066deb088bff44db43429fb04a3cdcbae7d81f786db2fa73c58a23442adf2c"
+    },
+    "flaming-candle-blowout": {
+      "frames": 8,
+      "signature": "0ec29df107a613f43d6e73e36d7009f0d615d7ebb205685b8da62db2cc948581"
+    },
+    "make-a-wish": {
+      "frames": 20,
+      "signature": "03b17dac1352d272c6d367e03764d03e5a88cf19063525092fb44f78d8c32e8d"
+    },
+    "stage-performer-recast": {
+      "frames": 16,
+      "signature": "8e71534cca11e0bdfafe9320778ad9149c6cb9412e9996c0b125aa25b4cc63e5"
+    },
+    "ride-the-beat": {
+      "frames": 30,
+      "signature": "bc9f2294e66896eafdb1fa5da35f13fe98f080adde93c720afe627b2de1b8f2b"
+    },
+    "epic-arrival": {
+      "frames": 10,
+      "signature": "c45e25c013c8ffeb13f230630055774d90b1582cebd5df096d415e01b7fccd52"
+    },
+    "football-duo-recast": {
+      "frames": 8,
+      "signature": "029b1960b0881d5deae42f11cf47046d5ee923715e6c34c6406874766f3923ad"
+    },
+    "retro-groove": {
+      "frames": 20,
+      "signature": "03071d53b7f6956cf31da3ca88530ea8b029d6c100f911ce983dab34403f9bec"
+    },
+    "kick-and-run": {
+      "frames": 11,
+      "signature": "0d3973838fec6b2dd9bbd3faa1aefd05716a5479b9ff604dcaba89d7c83d16fc"
+    },
+    "surprise-knockout-kick": {
+      "frames": 14,
+      "signature": "5d68c4d630cc521e592b996f038adc76a7ab4982b49ae7f7516c1d8bf11b6307"
+    },
+    "fans-go-wild": {
+      "frames": 13,
+      "signature": "d6c8281a6ae0b627d3b5c7eedf65fd1fee75519c8ab29b1c7185b4f16ec62876"
+    },
+    "outfit-transition-gone-crazy": {
+      "frames": 7,
+      "signature": "d0988fdb7a07fa7b7624355e0f2b1f0137aa75541d8c50a16af4f6810d6cbf16"
+    },
+    "carousel": {
+      "frames": 10,
+      "signature": "c539d2514470274c501c4588eae2f80f78557c8eb708276214b884421a2b0135"
+    },
+    "wish-a-merry-christmas": {
+      "frames": 14,
+      "signature": "153c3ab38a4b61b7c6f3a5b095455c5a200a0de2f7c31387c69dfb0b18dabbe3"
+    },
+    "desert-chase": {
+      "frames": 21,
+      "signature": "006730387ec63f7ecb580d17bd13ed578e4395f7b2b9b6927c493ddd19621f4d"
+    },
+    "storybook-reality-recast": {
+      "frames": 15,
+      "signature": "b70d4b790cfacace3ae9ce3be09eec18646d619904714f2decdd429f451d7714"
+    },
+    "street-phantom": {
+      "frames": 8,
+      "signature": "4c1e1457d2ba6ce6ce264ac2d5151df051c6fd64921f52618356ed1695c83049"
+    },
+    "on-the-winter-roof": {
+      "frames": 15,
+      "signature": "257e8e8534bc694943077bee3f681088b1aa92ab74a4fd20f392c13d05502fdf"
+    },
+    "new-year-on-the-nose": {
+      "frames": 13,
+      "signature": "b602a35da60fc3377bc85061717f7af910a65c1af3c94b9e46b1101a8f2a2728"
+    },
+    "game-character-rig": {
+      "frames": 20,
+      "signature": "53297fe80c8c4c285516dfc1df4dacc2888ae0026251a20d8213336cc7c5d357"
+    },
+    "holiday-heist-run": {
+      "frames": 20,
+      "signature": "9f29ac123980c1efd5b8b489e1443ffd1ccaf5eedfff0b9b6578d5c7ac916b28"
+    },
+    "holiday-home-recast": {
+      "frames": 14,
+      "signature": "0a671f2bc9c7fd1df99f3754f6287fe844c1e3253f7924138f3113abbb30c6a5"
+    },
+    "the-winning-gift": {
+      "frames": 12,
+      "signature": "5a74eb0b224356af5b33e77a04208bbd6d21b12e39800b57135220d6d0a77b65"
+    },
+    "dance-in-the-snow": {
+      "frames": 13,
+      "signature": "60dea3f0adf6038ffb25cfb29c030e9a0dcbfd4da6e1962bbd895b82c28f2987"
+    },
+    "the-bigger-gift": {
+      "frames": 25,
+      "signature": "185ba0122eba04170706e48e171a6d529519f7c3734ca7f3f9b772e2f9bda424"
+    },
+    "one-more-dance": {
+      "frames": 25,
+      "signature": "320aef0134c92b88b87b23edde5e3e97099c41db64cb21a7517e988c609b4f23"
+    },
+    "snowball-revenge": {
+      "frames": 25,
+      "signature": "8cfcbd922cad99e919ddce4a6e7f762b670e0a20c6288baa957431ca5be5c6fe"
+    },
+    "drift-therapy": {
+      "frames": 10,
+      "signature": "d4878b44691f3958e06de6fad13079c29d02be47eb53e369593c547cb1d869ba"
+    },
+    "dj-performance": {
+      "frames": 29,
+      "signature": "f7ddf764d3b5798bdd30b5a9f4250475c3b9a82dc70d20354134bec21761034f"
+    },
+    "summer-romance-recast": {
+      "frames": 25,
+      "signature": "4e361081850a73021a531108e2d98f847e3d129829a84302cfb12e30e78d709a"
+    },
+    "athlete-flex": {
+      "frames": 9,
+      "signature": "5be545c9415166f01bdbdb2eb08ee6283262232fbeb43fb6387cd35221ce0fef"
+    },
+    "3-friends": {
+      "frames": 20,
+      "signature": "2e61bf1cce8f89fadf223177dc0b13cb4ffaea961592b6e5d46611e6c22f1b4b"
+    },
+    "landing": {
+      "frames": 16,
+      "signature": "390ebb4c4e8d0f96ce0a422dec684638fd7f537269a0346d591d1685345bf05d"
+    },
+    "fridge-down": {
+      "frames": 11,
+      "signature": "658aa2dca6dffec3ebd1fedac2a6b71e62078ec4c73a92fb9979b8bbe6a96d2c"
+    },
+    "hyenas-run": {
+      "frames": 17,
+      "signature": "0d4d21e1e8ff3d83fdbbd9aa45427eb0807cbefcb4cfcb489869dd33baf2f1a9"
+    },
+    "burn-it-to-ashes": {
+      "frames": 15,
+      "signature": "0b2698cd89badac29b40e4a27314a2b0df2cadc05bee05990e82c6655620f71d"
+    },
+    "taxi-chase": {
+      "frames": 16,
+      "signature": "b91eb3895e6e1343dcd58de0428664b0ccb4e181fa4f406538255596732fdb15"
+    },
+    "helicopter-jump": {
+      "frames": 16,
+      "signature": "ccb1b2b8f1f2700f2ed5688dd83e42e5022af684bd3bf467cdc8a5c5f1746a0e"
+    },
+    "rope-swing": {
+      "frames": 14,
+      "signature": "74eff30d19b9dfa76f18faf51a320d0a0b7e5d70d4ae2620cdb3cf6cd499c7dd"
+    },
+    "fairytale-villain-recast": {
+      "frames": 15,
+      "signature": "bc383b3a9261d7a3ff39c0ab60133b260bdd910542322420cb7938c077fe811d"
+    },
+    "helicopter-jump-two": {
+      "frames": 16,
+      "signature": "5ad52dacc81307300f252012e78bdcc24a3534732bc88e8bce8ea42838be688e"
+    },
+    "community-dramatic-fire-walk": {
+      "frames": 5,
+      "signature": "568f35819bb21cac18291777ccf17bbf162e35e515dff10483e6942edbca0f21"
+    },
+    "community-beachside-dance": {
+      "frames": 5,
+      "signature": "457eebc406632a1bb7cbe611052ceb041d5760be80c6de2057fd1ef65b6bbf1d"
+    },
+    "community-metropolitan-crosswalk": {
+      "frames": 5,
+      "signature": "53ff17716f14631c7022c4676e9d3466ee7cc39c94a88e2fe88451c9f121b6d1"
+    },
+    "community-nightlife-dj-set": {
+      "frames": 5,
+      "signature": "aef2ab9432ff6a3150f1e73d46f5c21d73422732b9197586a89a7d7ce21a3dba"
+    },
+    "community-pigeon-recast": {
+      "frames": 5,
+      "signature": "53fa0e7a8930604a64cf5115c9945b2c99486f03bc33adc4022eb440c1f676c1"
+    },
+    "community-midnight-city-shuffle": {
+      "frames": 5,
+      "signature": "b163bf817735d35a8ad07ce8c06da6424d0c808657fd9225191e9bd2f386173e"
+    },
+    "community-supercar-flex": {
+      "frames": 5,
+      "signature": "2b46f9faebaa1acb8fdb486c04de5ac5a2b178860ad4b2de2b3a33dbf73c43da"
+    },
+    "community-retro-tracksuit-groove": {
+      "frames": 5,
+      "signature": "46add736f3671163875f4624f98cdcb19bbd316ed4eb7694aa7cb422dcca3a41"
+    },
+    "community-blonde-sport-set": {
+      "frames": 5,
+      "signature": "d813ae2a1a8dcd9fd0dd35d2df6fb57863fa08a35a6470e093f17c52e61adda7"
+    },
+    "community-street-style-strut": {
+      "frames": 5,
+      "signature": "2096facb5ca282931925040f5d39ffad42de817e23b6cb5c7a0b72cc2630d4fa"
+    },
+    "community-shoreline-gallop-swap": {
+      "frames": 5,
+      "signature": "5cb1cbb642016863153ca621b1a687c06a6946bfd29cca854395d87ab98cc56e"
+    },
+    "community-dragon-awakening": {
+      "frames": 5,
+      "signature": "b9e3eb10e167e28d26f49e29d40bd3b9f883d486890279924130ed39c5f025a2"
+    },
+    "community-restaurant-character-recast": {
+      "frames": 5,
+      "signature": "a4b6af813aabf10f183bc7638eb722d8324d530465ee7b034ebf317c9f063ccf"
+    },
+    "community-skyline-flamingo-prank": {
+      "frames": 5,
+      "signature": "effc0479462a2003cc0039f68c9601106306c8d84c589158e461df977898d9e0"
+    },
+    "community-stage-performer-swap": {
+      "frames": 5,
+      "signature": "2f3a1492044a3da09be026e7e9d0cb8ea8aa4a395229da48352321fb680b408b"
+    },
+    "community-championship-slap-duel": {
+      "frames": 5,
+      "signature": "8ac03f5275de4d5a6497cc741a00b2c794fe899d4bbe65089106d87c33c4f09f"
+    },
+    "community-industrial-street-flow": {
+      "frames": 5,
+      "signature": "f2daf386cafbbfca8e5862f7ede4ce98edd3bc7134303f6fc9c981626db5de46"
+    },
+    "community-urban-stride": {
+      "frames": 5,
+      "signature": "aecc02581935f62c1470aee652da83b3fcb680e576dc8992141cab240dd36dea"
+    },
+    "community-action-hero-swap": {
+      "frames": 5,
+      "signature": "6d335b2f0f726a4694b91886f4debf7481d8ec5177a3d9a189a8812707bc5c9e"
+    },
+    "community-supercar-night-fueling": {
+      "frames": 5,
+      "signature": "a0909744a84dafca7db0dbf667fb6f55f54b7d3bc35e36bccbd6ef6c35f2c19b"
+    },
+    "community-chauffeur-arrival-swap": {
+      "frames": 5,
+      "signature": "d94aaa693195d5627efce91a61306f1adaea5128674a4e3f8a4212bfa31c1113"
+    },
+    "community-kitchen-juggling-swap": {
+      "frames": 5,
+      "signature": "41cdff58323e028ee2becd51212648ab17b46982873b92e01faab63b0c9f2295"
+    },
+    "community-coastal-character-swap": {
+      "frames": 5,
+      "signature": "d1c0a8157b6ac1e4a15cd9ed50d057200ee0e44359891b4d9fd6a2e84bf2c0ab"
+    },
+    "community-kitten-holiday-dance": {
+      "frames": 5,
+      "signature": "24fb37bb98f6038b501a5c931fa3ad6ce8b6839c98c8a0d04e7d87c8dab67b81"
+    },
+    "community-bipedal-cat-stroll": {
+      "frames": 5,
+      "signature": "6867ac56c0afb00512deb75363a2fdecb1a3b4d17b631b119c33573c0c6093be"
+    },
+    "community-extreme-pizza-freefall": {
+      "frames": 5,
+      "signature": "fa85bc55d77e5e268659d438bd81ab5678fb0b4849a5b9987e0728023cd51376"
+    },
+    "community-truck-window-confrontation": {
+      "frames": 5,
+      "signature": "d4566096420983095ba7cea350479130aedecde892a0f6227dd7208bbef93fba"
+    },
+    "community-kitchen-fish-slice": {
+      "frames": 5,
+      "signature": "4e2b320e3c544916125afb117b1a1d697af85bb7e1b6aa33c6b5a79a87576131"
+    },
+    "community-urban-dance-recast": {
+      "frames": 5,
+      "signature": "053adeda1b6845a4ed836584a111ac4f7901107d904ad9fc2b300aa9a5084cb4"
+    },
+    "community-ballroom-tuxedo-shift": {
+      "frames": 5,
+      "signature": "a609e6cdfce8cd912c731effa36a07f42392b1e2305c4bcae1410ffca30ffac9"
+    },
+    "community-currency-phone-call": {
+      "frames": 5,
+      "signature": "66fc5f64749182ece57e5d01cb5dd72d4b58931ddaf512cbc532d25b0c6a8184"
+    },
+    "community-window-dog": {
+      "frames": 5,
+      "signature": "5bd792e4fac4e05965e2e1fce0f18dc29eef00bacc1c93c98f0ecaa97c54c070"
+    },
+    "community-subway-combat-strike": {
+      "frames": 5,
+      "signature": "829703005f6bf2ab44cd8475fb419893b30b56cfbc6023b94ced36365d94aa7a"
+    },
+    "community-street-shuffle-walk": {
+      "frames": 5,
+      "signature": "497b062384bf2da346c521f4d8052411d1d2df9f8c0c66cf238400cc8e3faa20"
+    },
+    "community-purple-suit-slam": {
+      "frames": 5,
+      "signature": "f4dfd5e0086260ea095306c9583a19871e053ea0bc92063570dfbd427b45ce60"
+    },
+    "community-highway-delivery-reveal": {
+      "frames": 5,
+      "signature": "8ff5cd77fb27ee763b997b557b7435dea18100254a7bce075900ac07945001ba"
+    },
+    "community-delivery-van-loop": {
+      "frames": 5,
+      "signature": "550af04d53d55bff74bd64dccc78209b257f317bfa5d38cad1f0ee8d3761299f"
+    },
+    "community-supercar-midnight-refuel": {
+      "frames": 5,
+      "signature": "29487b5b9ac67e4831ce6121d5bdda0d5308e344f4650442b73e79e2223eb2c1"
+    },
+    "community-bus-chase-sprint": {
+      "frames": 5,
+      "signature": "a854fbbc086fb7a81db55b690699bd47e3e6be72f0ade68769d05cf87d3ca29e"
+    },
+    "community-drive-thru-dialogue": {
+      "frames": 5,
+      "signature": "369c7afbe7ddb5642d196df3db7e1f1dfe6de381d31f29a6da98a98087cf592b"
+    },
+    "community-highway-vehicle-swap": {
+      "frames": 5,
+      "signature": "2f41b54e9b295ea66e812a5f7a985b378843151370012277aa9109571bdda091"
+    },
+    "community-urban-dance-walk": {
+      "frames": 5,
+      "signature": "406b5a63fcfd320472483c04f2f32c383e98a5a1bf990ef4420f167393926784"
+    },
+    "community-dust-storm-escape": {
+      "frames": 5,
+      "signature": "952a81a2a08cfb3dbd8aeb260e254d3ded4ad15f4ebbc435d51bb4e6a5381cc9"
+    },
+    "community-fridge-snack-swap": {
+      "frames": 5,
+      "signature": "e52d6d250ba836fd3da8cc08abf78b1367fe0551ff9d5c2cdfae876cf58890c1"
+    },
+    "community-city-plaza-dance": {
+      "frames": 5,
+      "signature": "bc085f5f3b2ac2a6630965796deb8e9a2260c9a42014e13d9105a160a630cca2"
+    },
+    "community-cliffside-character-swap": {
+      "frames": 5,
+      "signature": "01075395098ac2e7e406519d9563ae936e29fbcf60ab56ef25ce876a6dfe7663"
+    },
+    "community-skyline-terrace-groove": {
+      "frames": 5,
+      "signature": "b90bf09c6418710b17c1fec46f48fcf4a88fc9027aa0eb0793d585d00635010e"
+    },
+    "community-equestrian-sunset-gallop": {
+      "frames": 5,
+      "signature": "29077c5748eae10b8f3d73ca65f827b8d3cc89ddffb5f709104fd3070a73e939"
+    },
+    "community-illustration-street-stride": {
+      "frames": 5,
+      "signature": "f484b7b364650e1ea331514fd656110512803dd2d0508c8994a8f24bfdbd0d3b"
+    },
+    "community-london-gentleman-walk": {
+      "frames": 5,
+      "signature": "a957f569beb0dd691a94b99f0a7581c3ed769117fe1d069bec2fac2f2b4cdc26"
+    },
+    "community-cinematic-actor-swap": {
+      "frames": 5,
+      "signature": "971d28547edd3514200e456afa10cc63b29e8da3bca69e303022ea13ae18ac44"
+    },
+    "community-industrial-cosplay-swap": {
+      "frames": 5,
+      "signature": "86457a0aed5da0243b0f84539ab071a225e31872ffee1ed74c35120e7ad1d78e"
+    },
+    "community-formal-swagger": {
+      "frames": 5,
+      "signature": "fde5c360a3a2b238dbf0d4a55afc24e642b5df1d484613f04bcd4b7f47e2d28b"
+    },
+    "community-private-jet-swap": {
+      "frames": 5,
+      "signature": "e51d28a4e4b81f0cfd2b88af4601e2c8ee0a8c2291239e1077fece8978fe6562"
+    },
+    "community-character-recast": {
+      "frames": 5,
+      "signature": "85d3a5bf4c87e382a63db49f98fc2f460e38beffab7457528af5fc86b3a88967"
+    },
+    "community-urban-character-swap": {
+      "frames": 5,
+      "signature": "3b3e0edac002f79e78e61a8193ca64d3eb3ba30fef84abaf1120901400fa933d"
+    },
+    "community-dragon-rider-encounter": {
+      "frames": 5,
+      "signature": "5876f98a7d04b2803c6cff3bff9e7ce53e82d52151e7cf345c47d0686221c308"
+    },
+    "community-forest-umbrella-shift": {
+      "frames": 5,
+      "signature": "b8710c96cebf2e2099e75db3a50ee448adbd5ace4b74d20b353470d107fe9e07"
+    },
+    "community-street-confrontation-swap": {
+      "frames": 5,
+      "signature": "62636ef3e475bd57270bd8a0d5ab73670cd22b8efdc3b26dc59b7d883f018bdf"
+    },
+    "community-victory-dance-shift": {
+      "frames": 5,
+      "signature": "ba63c69e0dd621fa4f9421ad7d0b5c0070c83558e9b6458d2d7556647a449c04"
+    },
+    "community-synchronized-pet-portrait": {
+      "frames": 5,
+      "signature": "b4b8d33a7fb175add1dc453474c575a38e9b44a8b24733cb37ac18019e9c086b"
+    },
+    "community-dramatic-office-outburst": {
+      "frames": 5,
+      "signature": "f4fa3d9ee320a8b0c3622e88f36e62359bef9fdea7b1a0cd64ba53ba0980253b"
+    },
+    "community-times-square-stage": {
+      "frames": 5,
+      "signature": "4e4a3383cf4683ac848a458a5ae7bc0c17e57d8f8307d75fc1531f077069a74f"
+    },
+    "community-midnight-forest-run": {
+      "frames": 5,
+      "signature": "c83b9cb313f03bfa6e03869b0647c93044b26c8daae793e945cf76e2b8a666c1"
+    },
+    "community-coastal-driver-swap": {
+      "frames": 5,
+      "signature": "0bf11de14f688103db860f244b4ac75e7f32c5779569cafdf3fa3bfa07ec67d0"
+    },
+    "community-midnight-sports-drive": {
+      "frames": 5,
+      "signature": "09b60236c7eca2247e635c878835ad3eef18a7fd047c5b40370c6af3386b1fd1"
+    },
+    "community-shockwave-horizon-shift": {
+      "frames": 5,
+      "signature": "378a76644bb9a8c306d3ac03a67e689cbc55e8eb07acb268acf84b7f075bdf97"
+    },
+    "community-street-dancer-recast": {
+      "frames": 5,
+      "signature": "81bdbc57d358268c495788d17ba50818cda2a2c40424c53522a48aa509f2bf98"
+    },
+    "community-boardwalk-dance-routine": {
+      "frames": 5,
+      "signature": "8541593dfad3d754098837c16f31545b706f9aa103fb64b3275344be76a1f7b2"
+    },
+    "community-face-swap": {
+      "frames": 5,
+      "signature": "7888d4ff7cd8762da1dc1703f058d508814d63d86c7108f4f3f06c63450c7e4c"
+    },
+    "community-criminal-standoff-montage": {
+      "frames": 5,
+      "signature": "76bd723d182d354b7d51d4db94bb30cd43612d2702aeac792c102021b77e3816"
+    },
+    "community-strongman-deadlift-swap": {
+      "frames": 5,
+      "signature": "1d35576c662f2f9aa1cbc387d112190fd6c89bd5b58eeedd6ecc7a37d860f455"
+    },
+    "community-studio-blast": {
+      "frames": 5,
+      "signature": "b7ff403655d10db68ed34ad3e1c52000027d7e823a56f9fc57a6e75cb6fdaf08"
+    },
+    "community-subway-mascot-dance": {
+      "frames": 5,
+      "signature": "48b8a63a24a8928ed09d030e1383b09af3c359316f3719b59375b1fff82819d4"
+    },
+    "community-laundry-swap": {
+      "frames": 5,
+      "signature": "24049ece94f073c375e8179d70148cca3688634f875fe32037f7f88c26ab8a09"
+    },
+    "community-parkour-vault-shift": {
+      "frames": 5,
+      "signature": "c466afc790473c41e578a4424ffd60d73f867190618cfff73780415faf6d2319"
+    },
+    "community-corporate-icon-swap": {
+      "frames": 5,
+      "signature": "2dedca366ad2b52300399941918b530cbaadc4b8fecd695ea34d610d643292ba"
+    },
+    "community-rustic-deck-flip": {
+      "frames": 5,
+      "signature": "5f935b82be525b00300d86c67fe51a70696eb4a0c79e9ab1ce60f29a8718a41d"
+    },
+    "community-stage-dance-sync": {
+      "frames": 5,
+      "signature": "ee08f4ac777eebefd8d2a356c3a35b09ee3d64346ec99f11040e4f1fb457bd6c"
+    },
+    "community-officer-traffic-stop": {
+      "frames": 5,
+      "signature": "fd039e356e9e3e6ed95eb1a47c023a08c796118b3d80779e8c54261241669a29"
+    },
+    "community-cartoon-puppet-swap": {
+      "frames": 5,
+      "signature": "46a9c24b518068d1e98808984699ad4a733e5215900f1bc882dead54a9992f28"
+    },
+    "community-modern-listing-dolly": {
+      "frames": 5,
+      "signature": "5d862e0702bb0cb8fd50e00438eb6aff46a15e59fa23a3be78b0f501c98f7696"
+    },
+    "community-arctic-water-pour": {
+      "frames": 5,
+      "signature": "32b2f0913d57a09e885fd0d1e92a113cd8cf1bf1b66febfde0914e1d6f7bfe86"
+    },
+    "community-sour-drink-reaction": {
+      "frames": 5,
+      "signature": "f5e15789a505fedcb1384d8c376f4617d47b8342064c16525b48c93a4760dfc3"
+    },
+    "community-canyon-groove": {
+      "frames": 5,
+      "signature": "3caf526cc760268c9427674c55a23340ef07f7b44c960805ac19c9554e1a0749"
+    },
+    "community-redlight-club-sing": {
+      "frames": 5,
+      "signature": "f020a3aa1f8ea49daeb79247c2e510d8bf3b257bb4a18dd61c358ec3b0310f86"
+    },
+    "community-couch-blast": {
+      "frames": 5,
+      "signature": "48deac73b603732b7e979fa8dde8456ff6d39635d0d0da5dfe901715cf98f5b6"
+    },
+    "community-station-dance-move": {
+      "frames": 5,
+      "signature": "e1705b568706f9f7e11bc15fc5f9fbba767dc03bc249417d50bdbed3e9271ff4"
+    },
+    "community-bubbly-morning-ritual": {
+      "frames": 5,
+      "signature": "fd8e64790c058cc5a419046dba3a8419d214f9cda6afea5fa7a7ddae00de1f67"
     }
   }
 }

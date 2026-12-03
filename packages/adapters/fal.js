@@ -1,3 +1,4 @@
+import { templateFacePrompt } from '../../lib/templateFaceWording.mjs';
 import { fetchWithTimeout } from '../../lib/fetchWithTimeout.js';
 import { readBoundedBody } from '../../lib/boundedBody.js';
 
@@ -32,6 +33,17 @@ const JWKS_MISS_REFRESH_MS = 5 * 60 * 1000;
 /** @type {{fetchedAt:number, keys:CryptoKey[]} | null} */
 let jwksCache = null;
 
+// Submit-only shaping: never change stored inputs or the replay fingerprint.
+export function buildPayload(job, { faceIdentity = false } = {}) {
+    const payload = { ...job.inputs };
+    if (faceIdentity && ['fal-ai/kling-video/v3/pro/image-to-video', 'fal-ai/kling-video/o1/video-to-video/reference'].includes(job.provider_endpoint)) {
+        const prompt = templateFacePrompt(payload.prompt || '');
+        if (prompt === null) console.warn('face_wording_omitted_length', job.job_id);
+        else payload.prompt = prompt;
+    }
+    return payload;
+}
+
 /**
  * Submit a job to fal.ai's queue API. Caller must have already validated
  * the model + debited credits.
@@ -45,6 +57,7 @@ let jwksCache = null;
  * @param {string} cfg.falKey            FAL_KEY (Backend secret)
  * @param {string} cfg.webhookBaseUrl    Our host + /api/webhook/fal (public)
  * @param {number} [cfg.timeoutMs=15000] submit timeout
+ * @param {boolean} [cfg.sanitisedSubmission=false] suppress upstream bodies and exception messages
  * @param {typeof fetch} [fetchImpl=fetch] Internal transport injection for isolated exercises.
  * @returns {Promise<{ok: boolean, outcome: 'accepted'|'rejected'|'unknown', providerJobId?: string, statusUrl?: string, error?: string}>}
  */
@@ -79,7 +92,7 @@ export async function submitJob(job, cfg, fetchImpl = fetch) {
     const postUrl = new URL(`${FAL_QUEUE_BASE}/${endpoint}`);
     postUrl.searchParams.set('fal_webhook', webhookUrl.toString());
 
-    const payload = { ...job.inputs };
+    const payload = buildPayload(job, cfg);
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), cfg.timeoutMs ?? 15000);
@@ -98,17 +111,17 @@ export async function submitJob(job, cfg, fetchImpl = fetch) {
             });
         } catch (err) {
             const msg = err && err.message;
-            console.error('fal submit transport error:', msg);
-            return { ok: false, outcome: 'unknown', error: `transport: ${msg}` };
+            console.error('fal submit transport error:', cfg.sanitisedSubmission ? 'transport_failed' : msg);
+            return { ok: false, outcome: 'unknown', error: cfg.sanitisedSubmission ? 'transport_failed' : `transport: ${msg}` };
         }
 
         if (!res.ok) {
             const bytes = await readBoundedBody(res.body, 128 * 1024, controller.signal).catch(() => null);
             const text = bytes ? new TextDecoder().decode(bytes) : '';
-            console.error('fal submit non-ok:', res.status, text.slice(0, 200));
+            console.error('fal submit non-ok:', res.status, cfg.sanitisedSubmission ? 'upstream_error' : text.slice(0, 200));
             // A timeout or server error can follow acceptance of the request.
             const outcome = res.status >= 400 && res.status < 500 && res.status !== 408 ? 'rejected' : 'unknown';
-            return { ok: false, outcome, error: `fal ${res.status}: ${text.slice(0, 200)}` };
+            return { ok: false, outcome, error: cfg.sanitisedSubmission ? 'upstream_error' : `fal ${res.status}: ${text.slice(0, 200)}` };
         }
         /** @type {any} */
         let data;

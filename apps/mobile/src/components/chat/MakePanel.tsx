@@ -19,6 +19,10 @@ import { CreateOptions, type OptionValues } from '../CreateOptions';
 import { Text, TextField, Button, Card, Chip, themedStyles, useThemedStyles } from '../ui';
 import { MakeResult } from './MakeResult';
 import { MakeSources } from './MakeSources';
+import { KeyboardScreen } from '../KeyboardScreen';
+import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
+import { modalSafePadding } from '../../lib/modalLayout';
+import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 
 interface Props {
     readonly visible: boolean;
@@ -34,6 +38,7 @@ const defaults = (model?: CatalogModel | null): OptionValues => ({
 
 export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', onClose, onJobStarted, resultNote }: Props) {
     const styles = useThemedStyles(sheets);
+    const insets = useOptionalSafeAreaInsets();
     const reducedMotion = useReducedMotion();
     const { api } = useAuth();
     const router = useRouter();
@@ -47,7 +52,6 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const [prompt, setPrompt] = useState(initialPrompt);
     const [opts, setOpts] = useState<OptionValues>(defaults());
     const [references, setReferences] = useState<readonly GenerationReference[]>([]);
-    const [rights, setRights] = useState(false);
     const [sending, setSending] = useState<Partial<Record<SlotName, boolean>>>({});
     const epoch = useRef(0);
     const [sourceEpoch, setSourceEpoch] = useState(0);
@@ -55,7 +59,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const model = models.find(m => m.id === modelId) ?? models[0] ?? null;
 
     function clearSources() {
-        setSourceEpoch(++epoch.current); setReferences([]); setRights(false); setSending({});
+        setSourceEpoch(++epoch.current); setReferences([]); setSending({});
     }
     function select(next: CatalogModel | null, nextKind = kind) {
         if (state.submitting) return;
@@ -89,7 +93,7 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const promptTooLong = text.length > promptLimit;
     const request = model && options ? {
         modelId: model.id, prompt: text, confirmedCredits: unit, durationSeconds: kindOf(model.modality) === 'video' ? length : null,
-        references, sourceRights: references.length ? rights : undefined, textKey: 'prompt',
+        references, sourceRights: references.length ? true : undefined, textKey: 'prompt',
         extraInputs: settingsInputs(options, { ...opts, resolution, audio }),
     } : null;
     const retry = request && state.retry?.signature === generationSignature(request, n) ? state.retry : null;
@@ -97,16 +101,17 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
     const price = quote?.total ?? null;
     const missing = retry?.blocked ? 0 : shortfall(balance, price ?? 0);
     const waiting = Object.values(sending).some(Boolean);
-    const ready = !!model && !promptTooLong && makeReady(model, text, references, rights, waiting, opts) && !state.submitting && missing === 0;
+    const ready = !!model && !promptTooLong && makeReady(model, text, references, waiting, opts) && !state.submitting && missing === 0;
     const close = () => { epoch.current++; state.close(); onClose(); };
     const buy = () => { close(); router.push('/credits'); };
     const label = retry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : price === null ? t('chat.make.button') : price === 0 ? t('opt.costFree') : plural('chat.make.buttonLabel', price);
 
     return (
         <Modal visible={visible} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={close}>
-            <ScrollView style={styles.screen} onAccessibilityEscape={close} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <KeyboardScreen style={styles.screen}>
+            <KeyboardFormScrollView onAccessibilityEscape={close} contentContainerStyle={[styles.content, modalSafePadding(insets), { paddingTop: Math.max(56, insets.top + 16) }]} keyboardShouldPersistTaps="handled">
                 <Text variant="title2" accessibilityRole="header">{t('chat.make.title')}</Text>
-                <MakeResult jobs={state.jobs} count={state.count} canMakeAnother={!state.submitting && !state.retry?.blocked}
+                <MakeResult jobs={state.jobs} count={state.count} modelId={model?.id} canMakeAnother={!state.submitting && !state.retry?.blocked}
                     onOpen={id => { close(); router.push({ pathname: '/job/[id]', params: { id } }); }}
                     onLibrary={onJobStarted ? undefined : () => { close(); router.push('/library'); }}
                     onMakeAnother={() => { if (state.makeAnother()) clearSources(); }} />
@@ -132,10 +137,10 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
                     </View>
                 ) : null}
                 {model && options ? <CreateOptions options={options} values={opts} showCount={takesImageCount(model)} resolution={resolution} audio={audio} outputPrice={plural('opt.outputPriceSame', unit)} onChange={value => { state.resetInputs(); setOpts(value); }} /> : null}
-                {model ? <MakeSources key={`${model.id}:${sourceEpoch}`} api={api} model={model} references={references} rights={rights} waiting={waiting}
-                    onRights={value => { state.resetInputs(); setRights(value); }} onReferences={(slot, files) => {
+                {model ? <MakeSources key={`${model.id}:${sourceEpoch}`} api={api} model={model} references={references}
+                    onReferences={(slot, files) => {
                         if (sourceEpoch !== epoch.current) return;
-                        state.resetInputs(); setRights(false); setReferences(all => replaceSlotReferences(all, slot, files));
+                        state.resetInputs(); setReferences(all => replaceSlotReferences(all, slot, files));
                     }} onBusy={(slot, busy) => { if (sourceEpoch === epoch.current) setSending(all => ({ ...all, [slot]: busy })); }} /> : null}
                 <TextField style={styles.input} value={prompt} onChangeText={value => { state.resetInputs(); setPrompt(value); }} multiline placeholder={t('chat.make.placeholder')} accessibilityLabel={t('chat.make.promptLabel')} />
                 {promptTooLong ? <Text tone="danger" accessibilityRole="alert">{t(promptLimitKey, { count: String(text.length), max: String(promptLimit) })}</Text> : null}
@@ -145,18 +150,19 @@ export function MakePanel({ visible, initialPrompt = '', initialKind = 'image', 
                 {state.note ? <Text variant="caption" accessibilityLiveRegion="polite">{state.note}</Text> : null}
                 {missing > 0 || state.lowBalance ? <Button label={t('lowBalance.buy')} variant="secondary" onPress={buy} /> : null}
                 <Button accessibilityRole="button" accessibilityLabel={rawText(label)} disabled={!ready} containerStyle={styles.go}
-                    onPress={() => { if (ready && request && model) void state.run(request, n, onJobStarted ? id => onJobStarted(id, model) : undefined, quote); }} variant="secondary" label={label}>
+                    onPress={() => { if (ready && request && model) void state.run(request, n, onJobStarted ? id => onJobStarted(id, model) : undefined, quote, async () => { const all = await fetchCatalog(); const again = all.find(m => m.id === model.id); if (!again) return null; setCatalog(all); return estimateCredits(again, length); }); }} variant="secondary" label={label}>
                     {state.submitting ? <ActivityIndicator color={styles.ink.color} /> : <Text tone={price !== null ? 'warning' : 'primary'}>{retry?.quote ? label : price === null ? t('chat.make.button') : price === 0 ? t('create.workspace.generateFree') : plural('chat.make.buttonPrice', price)}</Text>}
                 </Button>
                 <Button variant="tertiary" onPress={close} label={t('chat.make.close')} />
-            </ScrollView>
+            </KeyboardFormScrollView>
+            </KeyboardScreen>
         </Modal>
     );
 }
 const sheets = themedStyles(p => ({
     accentInk: { color: p.accent }, ink: { color: p.textPrimary },
     screen: { flex: 1, backgroundColor: p.bg },
-    content: { padding: 16, paddingTop: 56, gap: 12 },
+    content: { flexGrow: 1, padding: 16, paddingTop: 56, gap: 12 },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     models: { gap: 8 }, model: { minHeight: MIN_TARGET, padding: 12 },
     input: { minHeight: 96, maxHeight: 200 },

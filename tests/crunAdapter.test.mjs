@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseEndpoint, endpointKind, buildRequest, submitTask, interpretTask } from '../packages/adapters/crun.js';
+import { parseEndpoint, endpointKind, buildRequest, submitTask, interpretTask,
+  classifyCreateTaskResponse, classifyTaskInfoResponse, sanitizeCrunFailure } from '../packages/adapters/crun.js';
 import { SOURCE_PROMPT_RECORDS } from '../app/veyrnox/_lib/sourcePromptRecords.js';
+import { validateInputs } from '../lib/generationInputValidation.js';
 
 const job = (over = {}) => ({ job_id: 'job_1', provider_endpoint: 'crun:google/veo3-1-lite-t2v', inputs: { prompt: 'a city at dusk' }, ...over });
 const reply = (status, body) => async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -45,10 +47,116 @@ test('the request body matches the documented CreateTask shape and never sends a
   assert.equal('callback_url' in r.body, false);
 });
 
+test('Suno simple and custom payloads are strict, normalized, and bounded', () => {
+  const target = parseEndpoint('crun:suno/music-generate');
+  assert.deepEqual(target, { model: 'suno/music-generate' });
+  assert.equal(endpointKind('crun:suno/music-generate'), 'audio');
+  assert.deepEqual(buildRequest(target, { mode: 'simple', prompt: 'rain on glass', instrumental: false, suno_model: 'chirp-v6' }), {
+    ok: true, body: { model: 'suno/music-generate', input: { mode: 'simple', prompt: 'rain on glass', instrumental: false, model: 'v6' } },
+  });
+  assert.deepEqual(buildRequest(target, { prompt: 'rain on glass' }), {
+    ok: true, body: { model: 'suno/music-generate', input: { mode: 'simple', prompt: 'rain on glass', instrumental: true, model: 'v6' } },
+  }, 'the generic Create form defaults to its advertised instrumental contract instead of returning HTTP 400');
+  assert.deepEqual(buildRequest(target, { mode: 'custom', instrumental: false, suno_model: 'v6_wild', title: 'Afterlight',
+    tags: 'dream pop', lyrics: 'Stay', negative_tags: 'harsh'.repeat(40), vocal_gender: 'f', style_weight: .75,
+    weirdness_constraint: .25, duration: 135, variety: 4 }).body.input, {
+    mode: 'custom', instrumental: false, model: 'v6_wild', tags: 'dream pop', title: 'Afterlight', lyrics: 'Stay',
+    negative_tags: 'harsh'.repeat(40), vocal_gender: 'f', style_weight: .75, weirdness_constraint: .25, duration: 135, variety: 4,
+  });
+  assert.equal(buildRequest(target, { mode: 'custom', instrumental: false, tags: 'rock' }).error, 'inputs_invalid:lyrics');
+  assert.equal(buildRequest(target, { mode: 'simple', instrumental: true, prompt: 'x', lyrics: 'not simple' }).error, 'inputs_invalid:mode');
+  assert.equal(buildRequest(target, { mode: 'custom', instrumental: true, tags: 'x', duration: 360 }).ok, true);
+  assert.equal(buildRequest(target, { mode: 'custom', instrumental: true, tags: 'x', duration: 361 }).error, 'inputs_invalid:duration');
+  assert.equal(buildRequest(target, { mode: 'simple', instrumental: true, prompt: '🎵'.repeat(500) }).ok, true);
+  assert.equal(buildRequest(target, { mode: 'simple', instrumental: true, prompt: '🎵'.repeat(501) }).error, 'inputs_invalid:prompt');
+});
+
+test('Suno custom titles fall back to the first usable tag without splitting astral characters', () => {
+  const target = parseEndpoint('crun:suno/music-generate');
+  const base = { mode: 'custom', instrumental: true, tags: ' , \n  dream pop  , soft drums' };
+  for (const title of [undefined, null, '', ' \t\r\n ']) {
+    const result = buildRequest(target, { ...base, ...(title === undefined ? {} : { title }) });
+    assert.equal(result.ok, true);
+    assert.equal(result.body.input.title, 'dream pop');
+    assert.equal(result.body.input.tags, base.tags);
+  }
+  for (const [tags, expected] of [
+    [', \n ,\r\n,', 'Untitled'],
+    ['\n\n  first line\nsecond line', 'first line'],
+    [`${'a'.repeat(79)}🎵more, second`, 'a'.repeat(79)],
+    [`${'🎵'.repeat(41)}, second`, '🎵'.repeat(40)],
+    [`${'a'.repeat(78)}  🎵more`, 'a'.repeat(78)],
+  ]) {
+    const result = buildRequest(target, { ...base, tags });
+    assert.equal(result.ok, true);
+    assert.equal(result.body.input.title, expected);
+    assert.ok(result.body.input.title.length <= 80);
+    assert.ok(result.body.input.title.trim());
+    assert.equal(result.body.input.title.isWellFormed(), true);
+  }
+  for (const title of ['  My title 🎵 \n', '🎵'.repeat(80)]) {
+    assert.equal(buildRequest(target, { ...base, title }).body.input.title, title);
+  }
+  for (const title of ['a'.repeat(81), '🎵'.repeat(81), ' '.repeat(81)]) {
+    assert.equal(buildRequest(target, { ...base, title }).error, 'inputs_invalid:title');
+  }
+  assert.equal(Object.hasOwn(buildRequest(target, { mode: 'simple', prompt: 'dream pop' }).body.input, 'title'), false);
+});
+
+test('Suno Sounds maps the broken SFX controls to the documented CRUN payload', () => {
+  const target = parseEndpoint('crun:suno/sounds-generate');
+  assert.deepEqual(target, { model: 'suno/sounds-generate' });
+  assert.equal(endpointKind('crun:suno/sounds-generate'), 'audio');
+  assert.deepEqual(buildRequest(target, { prompt: 'Cinematic whoosh and soft impact', loop: true }), {
+    ok: true,
+    body: { model: 'suno/sounds-generate', input: {
+      model: 'v6', prompt: 'Cinematic whoosh and soft impact', sound_loop: true, grab_lyrics: false,
+    } },
+  });
+  assert.equal(buildRequest(target, { prompt: '' }).error, 'inputs_invalid:prompt');
+  assert.equal(buildRequest(target, { prompt: 'x', loop: 'yes' }).error, 'inputs_invalid:loop');
+  assert.equal(buildRequest(target, { prompt: 'x', duration_seconds: 8 }).error, 'inputs_key_not_allowed:duration_seconds');
+  assert.deepEqual(validateInputs({ prompt: 'x', loop: false }), { ok: true },
+    'the shared generation gateway accepts the public seamless-loop control');
+  assert.deepEqual(validateInputs({ prompt: 'x', loop: 'false' }), { ok: false, error: 'inputs_invalid:loop' });
+});
+
+test('CreateTask and TaskInfo classifiers never retain vendor text', () => {
+  const sentinel = 'SECRET-VENDOR-SENTINEL';
+  const rejected = classifyCreateTaskResponse(422, { code: 422, message: sentinel, msg: sentinel });
+  assert.deepEqual(rejected, { httpStatus: 422, bodyCode: 422, class: 'rejected', errorCode: 'provider_input_rejected' });
+  assert.doesNotMatch(JSON.stringify(sanitizeCrunFailure(rejected)), /SECRET-VENDOR-SENTINEL/);
+  assert.equal(classifyCreateTaskResponse(429, { code: 429, message: sentinel }).class, 'deferred');
+  assert.equal(classifyCreateTaskResponse(429, { code: 200, message: sentinel }).class, 'deferred');
+  assert.equal(classifyCreateTaskResponse(401, { code: 200, message: sentinel }).class, 'account');
+  assert.equal(classifyCreateTaskResponse(200, { code: 429, message: sentinel }).class, 'deferred');
+  assert.equal(classifyCreateTaskResponse(400, { code: 401, message: sentinel }).class, 'rejected');
+  assert.equal(classifyCreateTaskResponse(503, { code: 503, message: sentinel }).class, 'unknown');
+  assert.equal(classifyCreateTaskResponse(200, { code: 200, data: {} }).class, 'unknown');
+  assert.deepEqual(classifyTaskInfoResponse(200, { code: 501, message: sentinel }), {
+    httpStatus: 200, bodyCode: 501, ok: true, state: 'fail', errorCode: 'provider_task_failed',
+  });
+  assert.equal(classifyTaskInfoResponse(501, null).ok, false);
+  // A failed task may arrive as HTTP 501 with body code 501: still terminal, still refundable.
+  assert.deepEqual(classifyTaskInfoResponse(501, { code: 501, message: sentinel }), {
+    httpStatus: 501, bodyCode: 501, ok: true, state: 'fail', errorCode: 'provider_task_failed',
+  });
+  assert.equal(classifyTaskInfoResponse(200, { code: 200, data: { status: 'failed', result: { code: sentinel } } }).errorCode,
+    'provider_task_failed');
+  assert.equal(classifyCreateTaskResponse(503, { code: 422, message: sentinel }).class, 'unknown');
+  const unreadable = classifyTaskInfoResponse(403, { code: 403, message: sentinel });
+  assert.equal(unreadable.ok, false);
+  assert.equal(unreadable.errorCode, 'provider_status_unavailable');
+  assert.doesNotMatch(JSON.stringify(unreadable), /SECRET-VENDOR-SENTINEL/);
+  assert.equal(classifyTaskInfoResponse(200, { code: 200, data: { status: 'success', suno_data: [
+    { suno_audio_url: 'https://unverified.example/song.mp3' },
+  ] } }, 'audio').outputUrl, 'https://unverified.example/song.mp3');
+});
+
 test('a request the model cannot take is refused before any spend', () => {
   const t = { model: 'google/veo3-1-lite-t2v' };
   assert.equal(buildRequest(t, { prompt: 'x', aspect_ratio: '1:1' }).error, 'aspect_ratio_unsupported');
-  assert.equal(buildRequest(t, { prompt: 'x', image_url: 'https://a/b.png' }).error, 'input_media_unsupported');
+  assert.equal(buildRequest(t, { prompt: 'x', reference_urls: ['https://a/b.png'] }).error, 'input_media_unsupported');
   assert.equal(buildRequest(t, { prompt: '  ' }).error, 'prompt_required');
 });
 
@@ -79,6 +187,23 @@ test('failure classes: 4xx rejected, 5xx and transport ambiguous, no key refused
   t.mock.method(globalThis, 'fetch', reply(200, { code: 200, data: {} }));
   assert.equal((await submitTask(job(), { apiKey: 'k' })).outcome, 'unknown');
   assert.equal((await submitTask(job(), {})).error, 'provider_not_configured');
+});
+
+test('generic Crun callers retain rejected/unknown outcomes while music receives typed scopes', async (t) => {
+  const replies = [
+    [401, { code: 401, message: 'vendor secret' }],
+    [402, { code: 402, message: 'vendor secret' }],
+    [429, { code: 429, message: 'vendor secret' }],
+    [455, { code: 455, message: 'vendor secret' }],
+  ];
+  let index = 0;
+  t.mock.method(globalThis, 'fetch', async () => reply(...replies[index++])());
+  for (const scope of ['account', 'account', 'deferred', 'route']) {
+    const result = await submitTask(job(), { apiKey: 'k' });
+    assert.equal(result.outcome, 'rejected');
+    assert.equal(result.scope, scope);
+    assert.doesNotMatch(JSON.stringify(result), /vendor secret/);
+  }
 });
 
 test('task status: success needs an https output, failed is a failure, anything else is pending', () => {
@@ -213,4 +338,64 @@ test('Wan Animate replace is a strict poll-only whole-job request', () => {
     assert.equal(buildRequest(target, { ...inputs, [key]: value }).ok, false, `${key}: ${JSON.stringify(value)}`);
   }
   assert.equal(buildRequest(target, { ...inputs, duration_seconds: 10 }).error, 'duration_not_supported');
+});
+
+test('Kling 3.0 Standard is the same Crun model in std mode (720p); Pro and 2.6 keep pro', () => {
+  const std = { model: 'kling/v3-std' };
+  assert.deepEqual(parseEndpoint('crun:kling/v3-std'), std);
+  assert.equal(endpointKind('crun:kling/v3-std'), 'video');
+  const r = buildRequest(std, { prompt: 'x', image_url: 'https://a/b.png', duration_seconds: 10 });
+  assert.deepEqual(r.body, { model: 'kling/v3', input: { mode: 'std', prompt: 'x', duration: 10, audio: false, img_urls: ['https://a/b.png'], multi_shots: false } });
+  assert.equal(buildRequest({ model: 'kling/v3' }, { prompt: 'x', image_url: 'https://a/b.png' }).body.input.mode, 'pro');
+  assert.equal(buildRequest({ model: 'kling/v2-6' }, { prompt: 'x' }).body.input.mode, 'pro');
+  assert.equal(buildRequest(std, { prompt: 'x' }).error, 'inputs_invalid:image_url');
+  assert.equal(buildRequest(std, { prompt: 'x', image_url: 'https://a/b.png', duration_seconds: 7 }).error, 'duration_not_supported');
+  assert.equal(parseEndpoint('crun:kling/v3-4k'), null, 'only the tiers we price are accepted');
+});
+
+test('Suno captures both tracks from either TaskInfo shape without changing its output', () => {
+  const tracks = [1, 2, 3].map(n => ({ suno_id: `suno_${n}`, title: `Song ${n}`, prompt: 'Lyrics', tags: 'pop',
+    duration: 123.45, suno_audio_url: `https://audio.invalid/${n}`, suno_image_url: 'https://image.invalid/small',
+    suno_image_large_url: 'https://image.invalid/large', suno_model_name: 'v6', created_at: 123, unknown: 'discard' }));
+  for (const shape of [{ suno_data: tracks }, { result: { suno_data: tracks } }]) {
+    const result = interpretTask({ data: { status: 'success', ...shape } }, 'audio');
+    assert.equal(result.outputUrl, tracks[0].suno_audio_url);
+    assert.deepEqual(result.tracks, tracks.slice(0, 2).map(t => ({ supplier_track_id: t.suno_id, title: t.title,
+      lyrics: t.prompt, style_tags: t.tags, duration_seconds: t.duration, audio_url: t.suno_audio_url,
+      image_url: t.suno_image_large_url, supplier_model: t.suno_model_name })));
+  }
+});
+
+test('Suno metadata sanitizes each field independently before code-point bounding', () => {
+  const audio = 'https://audio.invalid/first';
+  const result = interpretTask({ data: { status: 'success', result: { suno_data: [
+    { suno_audio_url: audio, suno_id: 'bad/id', title: '\0' + 'a'.repeat(499) + '🎵tail',
+      prompt: 'a\0b\ud800c\udc00', tags: ['wrong'], duration: '123', suno_model_name: 'm'.repeat(129),
+      suno_image_large_url: 'http://image.invalid/no', suno_image_url: 'https://image.invalid/ok' },
+    { suno_id: 'valid_2', title: 42, prompt: 'x'.repeat(20001), tags: 'y'.repeat(2001), duration: 86401,
+      suno_audio_url: 'https://audio.invalid/' + 'x'.repeat(4096), suno_image_url: { url: 'https://wrong.invalid' } },
+    { suno_id: 'ignored' },
+  ] } } }, 'audio');
+  assert.equal(result.ok, true);
+  assert.equal(result.outputUrl, audio);
+  assert.deepEqual(result.tracks[0], { supplier_track_id: null, title: 'a'.repeat(499) + '🎵',
+    lyrics: 'ab�c�', style_tags: null, duration_seconds: null, audio_url: audio,
+    image_url: 'https://image.invalid/ok', supplier_model: null });
+  assert.deepEqual(result.tracks[1], { supplier_track_id: 'valid_2', title: null, lyrics: 'x'.repeat(20000),
+    style_tags: 'y'.repeat(2000), duration_seconds: null, audio_url: null, image_url: null, supplier_model: null });
+  for (const track of result.tracks) for (const value of Object.values(track)) {
+    if (typeof value === 'string') { assert.equal(value.isWellFormed(), true); assert.equal(value.includes('\0'), false); }
+  }
+});
+
+test('Suno absent or malformed optional metadata never changes success decisions', () => {
+  for (const item of [null, false, [], 'bad']) {
+    const result = interpretTask({ data: { status: 'success', suno_data: [{ suno_audio_url: 'https://a.invalid/1' }, item] } }, 'audio');
+    assert.equal(result.state, 'success');
+    assert.equal(result.tracks.length, 2);
+    assert.ok(Object.values(result.tracks[1]).every(value => value === null));
+  }
+  assert.deepEqual(interpretTask({ data: { status: 'success' } }, 'audio'),
+    { ok: false, error: 'crun success without an https output' }, 'existing missing-output decision stays intact');
+  assert.deepEqual(interpretTask({ data: { status: 'pending', suno_data: [] } }, 'audio'), { ok: true, state: 'pending' });
 });

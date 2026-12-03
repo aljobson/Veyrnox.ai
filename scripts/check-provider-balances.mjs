@@ -2,7 +2,7 @@
 /**
  * Are the prepaid provider balances above their floors?
  *
- * fal.ai, kie.ai and OpenRouter are paid from balances the owner tops up by
+ * fal.ai, kie.ai, OpenRouter and Crun are paid from balances the owner tops up by
  * hand. An empty one refuses every submit; the customer is refunded, so no
  * money is lost, but every model on that provider is down until someone
  * notices. This reads each balance through the provider's own read-only
@@ -13,8 +13,10 @@
  *   FAL_BILLING_KEY            a fal key on the BILLING or READONLY preset
  *   KIE_BALANCE_API_KEY        a kie API key (kie has one key type)
  *   OPENROUTER_MANAGEMENT_KEY  an OpenRouter Management key
+ *   CRUN_BALANCE_API_KEY       a dedicated Crun key (can also spend)
  * Floors, optional: PROVIDER_BALANCE_FLOOR_FAL_USD,
- *   PROVIDER_BALANCE_FLOOR_KIE_CREDITS, PROVIDER_BALANCE_FLOOR_OPENROUTER_USD.
+ *   PROVIDER_BALANCE_FLOOR_KIE_CREDITS, PROVIDER_BALANCE_FLOOR_OPENROUTER_USD,
+ *   PROVIDER_BALANCE_FLOOR_CRUN_CREDITS.
  *
  * Usage:
  *   node scripts/check-provider-balances.mjs [--show-figures]

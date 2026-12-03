@@ -3,18 +3,15 @@ import { watchAccountLanguage } from '../app/lib/accountLanguageClient.js';
 import LegalLink from './LegalLink';
 import { rich } from '../lib/i18n/rich';
 import { useI18n } from './I18nProvider.jsx';
-
 /**
  * AuthGate — root-mounted modal listening for veyrnox:auth-required
  * events. Lives under top-level components/ (not packages/studio) so
  * the transpiled-workspace bundle path stays clean — PR #38 bisect.
- *
  * Wire once in app/layout.js. Any studio component that hits a 401 on
  * /api/v1/* dispatches `window.dispatchEvent(new
  * CustomEvent('veyrnox:auth-required'))` and this handler pops the
  * modal.
  */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     getSession,
@@ -24,10 +21,11 @@ import {
     sendMagicLink,
     signInWithOAuth,
 } from "../app/lib/authClient.js";
-import { signInWithPasskey, passkeysSupported } from "../app/lib/passkeys.js";
+import { signInWithPasskey, passkeysSupported, isCaptchaRefusal } from "../app/lib/passkeys.js";
 import { configuredProviders, readAuthSettings, providerAvailable, passkeyUnavailableReason } from "../app/lib/authProviders.js";
 import { Turnstile, TURNSTILE_SITE_KEY } from "./Turnstile.jsx";
 import { AppleMark, PasskeyMark, GoogleMark } from "./AuthMarks.jsx";
+import PhoneOtpForm from "./PhoneOtpForm.jsx";
 import { captchaNotice, noticeAfterCaptchaFailure, noticeAfterCaptchaToken, noticeWhileCaptchaWaits, CAPTCHA_BLOCKED_CODE, CAPTCHA_UNSUPPORTED, CAPTCHA_WAITING } from "../app/lib/turnstileFailure.js";
 import { authCallbackUrl, safeAuthReturnPath } from "../app/lib/authReturn.js";
 
@@ -58,6 +56,8 @@ export default function AuthGate() {
     // captchaReset and the widget issues a fresh one.
     const [captcha, setCaptcha] = useState(null);
     const [captchaReset, setCaptchaReset] = useState(0);
+    const captchaRef = useRef(null);
+    useEffect(() => { captchaRef.current = captcha; }, [captcha]);
     // The widget's last error code, CAPTCHA_WAITING while it waits for a
     // click, or CAPTCHA_UNSUPPORTED, so a submit without a token can say why.
     const [captchaFailure, setCaptchaFailure] = useState(null);
@@ -214,23 +214,16 @@ export default function AuthGate() {
         }
     }
 
-    // Returns null when the user dismisses the OS prompt — a dismissal is not
-    // a failure and should leave the dialog exactly as it was.
-    async function startPasskey() {
+    // A dismissed OS prompt is not a failure: the dialog stays as it was.
+    async function startPasskey(phoneFirst = false) {
         setNotice(null);
         const unsupported = passkeyUnavailableReason(null, passkeysSupported(), t);
         if (unsupported) {
             setNotice({ kind: "error", text: unsupported });
             return;
         }
-        // GoTrue treats the passkey challenge as a sign-in, so Attack
-        // Protection applies to it exactly as it does to password sign-in.
-        // Without this the request is refused with captcha_failed before any
-        // WebAuthn prompt appears, which looks like a broken button.
-        if (TURNSTILE_SITE_KEY && !captcha) {
-            setNotice(captchaNotice(captchaFailure, t));
-            return;
-        }
+        // No Turnstile up front: a token is sent only if the server refuses without one.
+        let tokenUsed = false;
         setBusy(true);
         try {
             const unavailable = passkeyUnavailableReason(await settingsBeforeSignIn(), true, t);
@@ -238,14 +231,17 @@ export default function AuthGate() {
                 setNotice({ kind: "error", text: unavailable });
                 return;
             }
-            const session = await signInWithPasskey(captcha);
+            const session = await signInWithPasskey(() => { tokenUsed = true; return captchaRef.current; }, { phoneFirst });
             if (session) close();
         } catch (err) {
-            setNotice({ kind: "error", text: humanAuthError(err, t) });
+            setNotice(isCaptchaRefusal(err) && TURNSTILE_SITE_KEY && !captchaRef.current
+                ? captchaNotice(captchaFailure, t)
+                : { kind: "error", text: humanAuthError(err, t) });
         } finally {
             setBusy(false);
-            // Turnstile tokens are single-use; a retry needs a fresh one.
-            if (TURNSTILE_SITE_KEY) setCaptchaReset((n) => n + 1);
+            // Turnstile tokens are single-use: reset only if one was sent, so a
+            // token that arrived meanwhile is not thrown away.
+            if (tokenUsed) setCaptchaReset((n) => n + 1);
         }
     }
 
@@ -270,7 +266,7 @@ export default function AuthGate() {
         setBusy(true);
         try {
             if (mode === "sign_up") {
-                const { session, needsConfirmation } = await signUp(email, password, captcha);
+                const { session, needsConfirmation } = await signUp(email, password, captcha, authCallbackUrl(returnTo.current, window.location.origin));
                 if (version !== dialogVersion.current) return;
                 if (needsConfirmation) {
                     setPassword("");
@@ -301,7 +297,6 @@ export default function AuthGate() {
     }
 
     if (!open) return null;
-
     return (
         <div
             role="dialog"
@@ -315,7 +310,7 @@ export default function AuthGate() {
             <div className="max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-vx-border bg-vx-panel p-5 sm:p-6 shadow-2xl">
                 <div className="flex items-start justify-between mb-1">
                     <h2 className="text-lg font-semibold text-vx-fg">
-                        {mode === "sign_up" ? t("authGate.createYourAccount") : mode === "magic" ? t("authGate.emailSignInLink") : t("authGate.title")}
+                        {mode === "phone" ? t("authGate.continueWithPhone") : mode === "sign_up" ? t("authGate.createYourAccount") : mode === "magic" ? t("authGate.emailSignInLink") : t("authGate.title")}
                     </h2>
                     <button
                         type="button"
@@ -328,13 +323,15 @@ export default function AuthGate() {
                     </button>
                 </div>
                 <p className="text-sm text-vx-fg-muted mb-4">
-                    {t("authGate.newUsersGet10FreeCredits")}</p>
+                    {t("authGate.paidPlanRequired")}</p>
 
                 <>
                     <div className="space-y-2 mb-3">
-                        <button type="button" onClick={startPasskey} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
+                        <button type="button" onClick={() => startPasskey()} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
                             <PasskeyMark />
                             {t("authGate.signInWithAPasskey")}</button>
+                        <button type="button" onClick={() => startPasskey(true)} disabled={busy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg-muted font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
+                            {t("authGate.signInWithPhonePasskey")}</button>
                         <button type="button" onClick={() => startOAuth("apple")} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg border border-transparent bg-vx-fg text-vx-base font-semibold py-2 text-sm hover:opacity-90 disabled:opacity-60">
                             <AppleMark />
                             {t("authGate.continueWithApple")}</button>
@@ -354,7 +351,7 @@ export default function AuthGate() {
                         <div className="h-px bg-vx-border flex-1" /> {t("authGate.orEmail")}<div className="h-px bg-vx-border flex-1" />
                     </div>
                 </>
-                <form onSubmit={handleSubmit} className="space-y-3">
+                {mode === "phone" ? <PhoneOtpForm /> : <form onSubmit={handleSubmit} className="space-y-3">
                     <label className="block">
                         <span className="text-xs text-vx-fg-muted">{t("authGate.email")}</span>
                         <input
@@ -399,7 +396,7 @@ export default function AuthGate() {
                                     aria-label={showPassword ? t("authGate.hidePassword") : t("authGate.showPassword")}
                                     className="absolute inset-y-0 end-0 px-3 text-[11px] font-bold uppercase tracking-wide text-vx-fg-muted hover:text-vx-fg"
                                 >
-                                    {showPassword ? t("authGate.hide") : t("oddlings.detail.show")}
+                                    {showPassword ? t("authGate.hide") : t("authGate.show")}
                                 </button>
                             </span>
                             {/* Sign-up runs Supabase's leaked-password check (it
@@ -430,7 +427,7 @@ export default function AuthGate() {
                                 className={`flex items-start gap-2 text-xs rounded-md px-3 py-2 border ${
                                     notice.kind === "error"
                                         ? "bg-vx-danger/10 text-vx-danger border-vx-danger/30"
-                                        : "bg-vx-accent/10 text-vx-accent border-vx-accent/30"
+                                        : "bg-vx-base text-vx-accent border-vx-accent/30"
                                 }`}
                             >
                                 <span aria-hidden="true">{notice.kind === "error" ? "✕" : "✓"}</span>
@@ -443,7 +440,7 @@ export default function AuthGate() {
                     {!resendState.pending && <button
                         type="submit"
                         disabled={busy}
-                        className="w-full rounded-full bg-vx-accent text-vx-accent-ink font-extrabold py-2.5 text-sm hover:bg-vx-accent-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-60"
+                        className="vx-press w-full rounded-full bg-vx-accent text-vx-accent-ink font-extrabold py-2.5 text-sm hover:bg-vx-accent-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-60"
                     >
                         {busy
                             ? t("authGate.working")
@@ -453,7 +450,7 @@ export default function AuthGate() {
                                     ? t("authGate.sendMagicLink")
                                     : t("oauth.signIn")}
                     </button>}
-                </form>
+                </form>}
 
                 <div className="mt-4 flex flex-wrap gap-3 text-xs text-vx-fg-muted">
                     {mode !== "sign_in" && (
@@ -467,6 +464,9 @@ export default function AuthGate() {
                     {mode !== "magic" && (
                         <button type="button" className="-my-2 py-2 underline hover:text-vx-fg" onClick={() => chooseMode("magic")}>
                             {t("authGate.emailMeALinkInstead")}</button>
+                    )}
+                    {mode !== "phone" && (
+                        <button type="button" className="-my-2 py-2 underline hover:text-vx-fg" onClick={() => chooseMode("phone")}>{t("authGate.usePhoneInstead")}</button>
                     )}
                 </div>
 

@@ -4,16 +4,28 @@ import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 import { VeyCharacter } from '../src/components/VeyCharacter';
 import { VeyLoader } from '../src/components/VeyLoader';
 import { EmptyState } from '../src/components/EmptyState';
-import Welcome from '../src/app/(app)/welcome';
+import FirstRun from '../src/app/(app)/first-run';
 import Rate from '../src/app/(app)/rate';
 import { playSelection } from '../src/lib/haptics';
 import { t } from '../src/lib/i18n';
 
 jest.mock('../src/lib/haptics', () => ({ playSelection: jest.fn() }));
 const mockApi = { getBalance: jest.fn(async () => ({ free_credits: 10 })) };
-jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, generation: 0 }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, generation: 0, beginSessionTask: () => ({ user: 'vey-test', gen: 0, current: () => true }) }) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => ({}), useLocalSearchParams: () => ({}) }));
 jest.mock('../src/lib/analytics/events', () => ({ captureEvent: jest.fn() }));
+// The first-run screen shows Vey above its first question; it needs no network or storage here.
+jest.mock('../src/lib/firstProfileStore', () => ({
+    loadFirstAnswers: async () => ({ goal: null, role: null, destination: null }),
+    loadFirstOnboarding: async () => ({ goal: null, role: null, destination: null, version: 1, currentStep: 'goal', completed: false }),
+    replayFirstOnboarding: async (_api: unknown, _task: unknown, state: unknown) => state,
+    writeFirstOnboarding: async () => undefined,
+    writeFirstProfile: async () => ({}),
+}));
+jest.mock('../src/lib/firstGoalStore', () => ({ writeFirstGoal: async () => undefined }));
+jest.mock('../src/lib/firstProfileSync', () => ({ pushFirstAnswers: async () => undefined }));
+jest.mock('../src/lib/markWelcomeSeen', () => ({ markWelcomeSeen: async () => undefined }));
+jest.mock('../src/lib/presets', () => ({ fetchPresets: async () => [] }));
 jest.mock('../src/lib/storeReview', () => ({ markReviewAsked: jest.fn(), openRatingSheet: jest.fn() }));
 jest.mock('../src/lib/creatorProfileStore', () => ({ loadVibe: async () => null }));
 jest.mock('../src/lib/languageStore', () => ({ loadLanguage: async () => 'en', readLanguage: () => 'en' }));
@@ -132,10 +144,10 @@ test('mood change cancels the reaction, drops its queue and resets every value',
 test('wave mood completes once and proceeds to idle', async () => {
     await render(<VeyCharacter mood="wave" />);
     expect(started).toHaveLength(1);
-    expect(flatten(started[0]).filter(a => a.config?.duration === 180)).toHaveLength(7);
+    expect(flatten(started[0]).filter(a => a.config?.duration === 360)).toHaveLength(7);
     await act(async () => started[0].done?.({ finished: true }));
     expect(started.slice(1).some(a => a.kind === 'loop')).toBe(true);
-    expect(started.slice(1).flatMap(flatten).filter(a => a.config?.duration === 180)).toHaveLength(0);
+    expect(started.slice(1).flatMap(flatten).filter(a => a.config?.duration === 360)).toHaveLength(0);
 });
 
 // Real PanResponder handlers consume React Native's touch history, including capture before bubble.
@@ -176,31 +188,21 @@ test('Reduce Motion suppresses eye drag and its return spring', async () => {
     await act(async () => { outer.props.onResponderGrant(moveEvent(0, 0, 1)); outer.props.onResponderMove(moveEvent(50, 0, 2)); outer.props.onResponderRelease(moveEvent(50, 0, 3)); });
     expect(Animated.spring).not.toHaveBeenCalled(); expect(started).toHaveLength(0);
 });
-test('loader keeps its loading label on a status sibling before the reachable working Vey', async () => {
+test('routine loader is one native progress element and does not expose Vey as a button', async () => {
     await render(<VeyLoader />);
     const status = root.container.queryAll(n => n.props.accessibilityRole === 'progressbar')[0];
     expect(status.props).toMatchObject({ accessibilityLabel: t('common.loading'), accessibilityState: { busy: true } });
-    expect(status.parent).toBe(button().parent!.parent);
-    expect(status.parent!.children.indexOf(status)).toBeLessThan(status.parent!.children.indexOf(button().parent!));
-    reachable(button());
-    expect(started.flatMap(flatten).some(a => a.config?.duration === 440)).toBe(true);
+    expect(root.container.queryAll(n => n.props.accessibilityRole === 'button')).toHaveLength(0);
+    expect(started).toHaveLength(0);
 });
 test('empty state greets with an interactive one-shot wave', async () => {
     await render(<EmptyState title="Nothing yet" />); reachable(button());
-    expect(started).toHaveLength(1); expect(flatten(started[0]).filter(a => a.config?.duration === 180)).toHaveLength(7);
+    expect(started).toHaveLength(1); expect(flatten(started[0]).filter(a => a.config?.duration === 360)).toHaveLength(7);
 });
-test.each([['welcome', Welcome], ['rate', Rate]] as const)('%s exposes Vey and its Wave action without hidden ancestors', async (_, Screen) => {
+test.each([['first run', FirstRun], ['rate', Rate]] as const)('%s exposes Vey and its Wave action without hidden ancestors', async (_, Screen) => {
     await render(<Screen />); expect(button()).toBeDefined(); reachable(button());
     expect(button().props.accessibilityActions).toContainEqual({ name: 'wave', label: t('vey.touch.wave') });
 });
-test('last welcome card also exposes its Vey button', async () => {
-    await render(<Welcome />);
-    for (let i = 0; i < 2; i++) await act(async () => root.container.queryAll(n => n.props.accessibilityLabel === t('welcome.next') && n.props.onClick)[0].props.onClick(event()));
-    expect(button()).toBeDefined(); reachable(button());
-    expect(button().props.accessibilityActions).toContainEqual({ name: 'wave', label: t('vey.touch.wave') });
-});
-
-
 test('working alternates the arms vertically while keeping the body at rest', async () => {
     await render(<VeyCharacter width={160} mood="working" />);
     const busy = started.flatMap(flatten).find(a => a.config?.duration === 360)!.value!;

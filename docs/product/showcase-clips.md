@@ -1,11 +1,11 @@
 # Landing showcase clips
 
-The current public gallery has 757 exact community templates; the homepage wall
+The current public gallery has 884 exact community templates; the homepage wall
 has 14. Seven dedicated landing placements retain their previews separately; Nano Banana is also an independent landing key sharing a retained template clip.
 Clip keys resolve through their owning templates, so `wall-event-character-swap`
 remains published while `wall-product-hero-360` is hidden with Miniature Crew.
 The explicit `model-video` and `ace-step` landing placements remain available.
-All 917 retained placements have unique shipped video/poster hashes.
+All 1066 retained placements have unique shipped video/poster hashes.
 
 Community prompts are exact-only. Both API prompt fields carry the same text;
 audit compatibility is informational and never activates copy-only blocking.
@@ -260,7 +260,7 @@ five-second visual signatures also found no duplicate against the previous 58
 Syntx previews. The full evidence is in the
 [40-record machine-readable manifest](source-audit/syntx-40-2026-10-29.json).
 
-The current SHA-256 uniqueness checks cover all 827 retained source templates,
+The current SHA-256 uniqueness checks cover all 976 retained source templates,
 including 70 hidden rows: 27 promptless, 42 unavailable and one truncated.
 
 The kids-birthday expansion originally added twelve cards in a dedicated
@@ -925,3 +925,251 @@ The [category-fill audit](source-audit/higgsfield-category-fill-30-2026-11-05.js
 | `community-canine-expression-swap` | Canine Expression Swap | YOUR PHOTO | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/20e5867f-1e97-4cea-95c0-25bb51597333/generation-genjutsu-h264-600-v1.mp4) | 0 s |
 | `community-pampered-spa-day` | Pampered Spa Day | YOUR PHOTO | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/cbfde7d1-b161-4589-838f-c940f210acde/generation-genjutsu-h264-600-v1.mp4) | 0 s |
 <!-- END CATEGORY FILL EXACT -->
+
+<!-- BEGIN HF_REPLACEMENTS EXACT -->
+## 7 November 2026: Higgsfield community replacements
+
+11 of 12 prepared pairs accepted. Rejected: `community-cyberpunk-rooftop-encounter` — two separate character references cannot be bound by any offered route.
+The [replacement audit](source-audit/higgsfield-replacements-12-2026-11-07.json) locks exact prompts, reviewed routes and source/shipped hashes.
+
+| Tile | Source title | Category | Source asset | Start |
+| --- | --- | --- | --- | --- |
+| `community-spin-kick-puppy` | Spin Kick Puppy | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/fc65d4c6-6a0e-4d2e-82a7-e8aee9066a20/generation.mp4) | 0 s |
+| `community-neon-paint-splash` | Neon Paint Splash | VFX | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/7648682f-3204-4fae-8e96-5d27c6c474c0/generation.mp4) | 0 s |
+| `community-neon-animal-dance` | Neon Animal Dance | CARTOONS | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/b2c106bb-a26d-49ac-bc45-43f94c098cbc/generation.mp4) | 0 s |
+| `community-island-life-performance` | Island Life Performance | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/048e6c98-2f4a-454a-ab45-bb405e300412/generation.mp4) | 0 s |
+| `community-cinematic-persona-swap` | Cinematic Persona Swap | UGC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/01aae587-cc17-491a-8686-e586b40609f2/generation.mp4) | 0 s |
+| `community-roadside-service-pitch` | Roadside Service Pitch | UGC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/f90b4dad-35c9-4ccc-a419-0058459236b7/generation.mp4) | 0 s |
+| `community-martial-arts-feline` | Martial Arts Feline | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/39943c12-1d36-4b55-b91c-82b66633e27d/generation.mp4) | 0 s |
+| `community-cosmic-sands-encounter` | Cosmic Sands Encounter | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/56bb41e6-0bdb-40b4-9edf-ac3daf180a40/generation.mp4) | 0 s |
+| `community-martial-arts-suit` | Martial Arts Suit | MOVIES | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/08aeb77c-da32-45e9-aafd-2cac66eb289a/generation.mp4) | 0 s |
+| `community-pet-affection-reveal` | Pet Affection Reveal | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/17905e02-f430-4283-a335-748b16eae207/generation.mp4) | 0 s |
+| `community-luxe-timepiece-reveal` | Luxe Timepiece Reveal | PRODUCTS | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/f9b1e673-f4b8-4229-8418-bcf0a1feaa04/generation.mp4) | 0 s |
+<!-- END HF_REPLACEMENTS EXACT -->
+
+<!-- BEGIN SYNTX_REPLACEMENTS EXACT -->
+## 7 November 2026: Syntx Trends replacements
+
+3 of 4 prepared pairs accepted. Rejected: `the-push-2` — two separate character references cannot be bound by any offered route.
+The [replacement audit](source-audit/syntx-replacements-4-2026-11-07.json) locks exact prompts, reviewed routes and source/shipped hashes.
+
+| Tile | Source title | Category | Source asset | Start |
+| --- | --- | --- | --- | --- |
+| `on-the-wave` | On the Wave | REALISTIC | [Source asset](https://r2.syntx.ai/ERP/media-library/trends/variants/TgHRKTOaMD3DKBfsmTz09tNcCcIXJaYYSKsPtXEv.mp4) | 0 s |
+| `red-crystal-amulet` | Red Crystal Amulet | FANTASY | [Source asset](https://r2.syntx.ai/ERP/media-library/trends/variants/lq2aV7Gb4ItVddNMCCKTuNeoLRu1MKD7qnu0R4yq.webm) | 0 s |
+| `window-explode` | Window Explode | CINEMATIC | [Source asset](https://r2.syntx.ai/ERP/media-library/trends/variants/XikI8sWIP9KVlndGx8a9qCflOHi4TN6rzcHM4lH9.webm) | 0 s |
+<!-- END SYNTX_REPLACEMENTS EXACT -->
+
+<!-- BEGIN SYNTX 100 EXACT -->
+## 13 November 2026: 46 video and 50 image Syntx captures
+
+Exact gallery media, encoded by the host and shipped by owner decision. All original and prepared asset hashes are verified offline; video previews start at 0 seconds and contain exactly one video stream with no audio or data tracks. Prompts remain byte-exact. See [the audit](source-audit/syntx-100-exact-2026-11-13.json) and [ADR-0341](../adr/0341-syntx-50-video-50-image-exact.md).
+
+| Public id | Kind | Source title | Source asset |
+| --- | --- | --- | --- |
+| london-london | video | London London | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/QNtIT9yEeNSmf9ztE46lFlN8yH8hGT6aQBx2lPrc.mp4) |
+| hand-frame-switch | video | Hand Frame Switch | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/h6YZrjHo57z2oZhBOeLmH7Wq7L5OKiYSY9aSdszZ.mp4) |
+| blow-and-throw | video | Blow and Throw | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/cZP7nxXXJRpT6E0MHsZo4iW6tg6QTzRxzUW5yToJ.mp4) |
+| light-and-blow | video | Light And Blow | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/4RXyg9iOyd7qVmJItuGs676lRZcimglwBwhDkLJI.mp4) |
+| cake-in-the-fridge | video | Cake In the Fridge | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/4HiPdzVf0fvlo95Ta1KqTkxXH0eo3pE4bf7wDC62.mp4) |
+| one-breath-wish | video | One Breath Wish | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/uhTB6BqnI75GrHz4Zp8bBv8pPpY8khGKw0qBtesc.mp4) |
+| flaming-candle-blowout | video | Flaming Candle Blowout | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/w3jKPNkV1q37aVKWwSOBpYrNZwZZ4tEJwSPZIL1h.mp4) |
+| make-a-wish | video | Make a Wish | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/OuFGuwSxYAWGfrAlCBkuUTusAq9d43kEZUK0tWYT.mp4) |
+| stage-performer-recast | video | Lil Tjan | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/iqTPYHuVcSeYendmz2mgKRqHTRZFke909c6raIeo.mp4) |
+| ride-the-beat | video | Ride the Beat | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/4IEzTNCuJKzYQiRMMHplzaIUASkz8y9vaj3wRXVY.mp4) |
+| epic-arrival | video | Epic Arrival | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/WNkYbgq8VUgowobSj5tfK22wMFOxg3XHh5y3BPRR.mp4) |
+| football-duo-recast | video | Football Legends | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/wwlheuyFvwAdAWCf1ikMuwtzweQ3ELZjLHRduCLF.mp4) |
+| retro-groove | video | Retro Groove | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/axjJVdL6Zq0lgBw0SzjzBDYpXRnNyipaUasuoww2.mp4) |
+| kick-and-run | video | Kick and Run | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/NNxQyr1DCiM2pgd5MHPVgeCVAefZUD03TWpHThNh.mp4) |
+| surprise-knockout-kick | video | Surprise Knockout Kick | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/8xN7pb4iv4Qj5RrMah61a9IKJvs9ysTlWTPcBJUk.mp4) |
+| fans-go-wild | video | Fans Go Wild | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/u5DtsHA1P2CTn5ShorFfURFj1oOWrDfITQE9TNiL.mp4) |
+| outfit-transition-gone-crazy | video | Outfit Transition Gone Crazy | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/QR26x9ggwaBXJidoLIB9RxCsTJQNAOBu6LNU90fB.mp4) |
+| carousel | video | Carousel | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/HEo4bf5dpdYgUhbZd6pTwfn0dnIoEoVgCMOgyXbq.mp4) |
+| wish-a-merry-christmas | video | Wish a Merry Christmas | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/jvCtukbilYxv9EXsOoksomsISE1XKGCXziUNQKj2.mp4) |
+| desert-chase | video | Desert Chase | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/EZonSqyrN5oUsNIgSA1iCb59IfFaWZLkaOTI0gal.mp4) |
+| storybook-reality-recast | video | Reality in Wonderland | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/AW0ryTpdlJlqOskrVTp1rCHHFzvO4yWdTbED2Xlw.mp4) |
+| street-phantom | video | Street Phantom | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/PYZ0aCtp2JhYBnqf0g6yGS4WFF14R7IP7Id9sko2.mp4) |
+| on-the-winter-roof | video | On the Winter Roof | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/4erLU0JiiVkpRaawsX3TEWeLMTcZJYYAb4Hk00DZ.mp4) |
+| new-year-on-the-nose | video | New Year on the Nose | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/uM8fl3wGRLa3z1f5CIhZY6zQAqtZ8Ifpqeq0tW8L.mp4) |
+| game-character-rig | video | Rig It Right For GTA | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/bB5mLTqwSmSXnmWwTHiBBKCD2onKVNqINYe9Rhkz.mp4) |
+| holiday-heist-run | video | Bad Santa Run | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/YSG7zKK9WiDSjTlUgFsCDxCRnt7DKMnQnFvP373L.mp4) |
+| holiday-home-recast | video | Home Alone Again | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/OomXfnTknHtFwUIGgt1QTlL4mfKmrVae756SyqIM.mp4) |
+| the-winning-gift | video | The Winning Gift | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/MbTUjn2IV5lq38rF3wpQOamYpwUKL7yTt4vIkvXk.mp4) |
+| dance-in-the-snow | video | Dance in the Snow | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/E1detIjNVEc3y0a0tB0oCvycmAGnnqENbSwZrclm.mp4) |
+| the-bigger-gift | video | The Bigger Gift | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/1SiH0gqlvYqskehe3y0MiTvPcuhdm0eK9tdHpXLk.mp4) |
+| one-more-dance | video | One More Dance | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/YKWVw079BMqhoh5r9VZnZp8J1iN2DEIrlP6WaKGO.mp4) |
+| snowball-revenge | video | Snowball Revenge | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/SSJD28WOUYJ3FAqVnM06UF9Td89NW029imXoCUN0.mp4) |
+| drift-therapy | video | Drift Therapy | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/RBCWNdLkw7whOfiyihSST8KY3PTQOil6BrDkMcJ1.mp4) |
+| dj-performance | video | DJ Performance | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/dHOBKiDCr90ZhYVCCuLBvU0VuJDjzKCi9b6PeqY6.mp4) |
+| summer-romance-recast | video | 500 Days of Summer | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/VyrVXpZz6Fnp4aRnhTZgNa9uv5Q3Y0nNySykz2Ml.mp4) |
+| athlete-flex | video | Athlete Flex | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/g6FlBGFSLyjsHElBsAN5o2okkKcPQveusZjUalml.mp4) |
+| 3-friends | video | 3 Friends | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/MOashlV57Hms2HA2ZGVXSldyHr2KgcSQPeekfTLd.mp4) |
+| helicopter-jump-two | video | Helicopter Jump 2 | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/cN5QMbHOTDABMzh9hmoEwa5h5BXKJ5sLLSJxgBxb.mp4) |
+| landing | video | Landing | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/QJDJGcDMQGJCt0S9uj3acH7esu5isnrk4xSVpV7O.mp4) |
+| fridge-down | video | Fridge Down | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/JAwmAC5N1bvLuNzhxTxCM0LN9ZlZkOp68I0wgkEz.mp4) |
+| hyenas-run | video | Hyenas Run | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/TRT9skxPVDG5oVS5PoMKq88V3nd6ZGcwECIyYOlM.mp4) |
+| burn-it-to-ashes | video | Burn it to Ashes | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/MV4x6scl2JD7VrMbrKrPjpYqaLQmLQJsk25QffIK.mp4) |
+| taxi-chase | video | Taxi Chase | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/LWXSiYfh53FtSWAHlCXOqrc4FpfV11k0JkKG1B6F.mp4) |
+| helicopter-jump | video | Helicopter Jump | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/znacSIonZJahp6l8y9KwxMkWQJJmDs8HYBOwaHUI.mp4) |
+| rope-swing | video | Rope Swing | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/TkR4n3wylxll6iQzwwaDG6VtvnColjohOMPOmd82.mp4) |
+| fairytale-villain-recast | video | Rumpelstiltskin | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/variants/pBVsc0nF3R1FfmtUtZTb9gb71TOkS2j61HzFGXBy.mp4) |
+| moody-filter | image | Moody Filter | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/x5CxvtGHHEbBqXC03EOCj2GRJJP5fm3IWMLHOjvG.jpg) |
+| particle-filter | image | Particle Filter | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/lF1MX5vqnFiP81zn5TAlAY7Qgl0l413mE5dg5LFo.jpg) |
+| red-light-filter | image | Red Light Filter | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/AK0IGZfMjWLRxiGO2zfxQy4RMMM8b5yjD5dY7zNH.jpg) |
+| 2000s-filter | image | 2000s Filter | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/6AeoC2GplAuE4Yplah5ZEABc1WMhx38Vi9nYJROv.jpg) |
+| ccd-night-shot-filter | image | CCD Night Shot Filter | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/JMPweI34JBhE2QDjmjDF4aXUNiZA6poeaLY0wVbD.jpg) |
+| dark-aesthetic-filter | image | Dark Aesthetic Filter | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/cVCx4Qplxx1yYL91BDgjroTG4YydqfsJKtjUzp3B.jpg) |
+| cinematic-filter | image | Cinematic Filter | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/gQR4wx7BJDqw6qx1d31Edn0De3Rkw36oAxLralCe.jpg) |
+| handheld-blur-effect | image | iPhone Blurry Effect | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/JI8J3VeKUNBQoZIbD3i2W5p27aWrGwLpcLJshLMJ.jpg) |
+| triptych-shooting | image | Triptych shooting | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/FH6rcuqzGquFKXeOv311O5AYNRsU6VZARSEFk0DH.jpg) |
+| bubble-head | image | Bubble Head | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/9WbAsxHYQv4reJDuTYvULV8uQ9jQM9SbScQymSeh.png) |
+| kissed-in-silence | image | Kissed in Silence | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/rbPkJabmiMsK0QVieqUrtvsPuHVcr6FByduyaRpi.jpg) |
+| midnight-fuel-stop | image | Midnight Fuel Stop | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/uDsdhowMSXPMuTizC9CONwwus0n07hsLCmpWchie.jpg) |
+| black-horsepower | image | Black Horsepower | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/GhCIv7M9RkPTPH7xobN8sOR5X4hEamWeh5Vfoogk.jpg) |
+| face-the-dark | image | Face the Dark | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/YD8VGIu2phbg6J0FDXGXR1ZMk9CEEC3XrRpwBAhr.jpg) |
+| upside-down-habit | image | Upside Down Habit | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/Pb2k99MOfNt1DBvCBMWw2WxWclm6tKsvT9twZjU7.jpg) |
+| stylized-caricature | image | Stylized Caricature | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/DlYjeDdhcc7O3B3vcEK5Hg7E9iJPTsKqOSMLyX7c.jpg) |
+| life-simulation-portrait | image | Sims Style | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/nXx6nXTxt1LYDac6RnnAwsIgai3CjnhncUMKWcps.png) |
+| ugly-and-funny-doodle-2 | image | Ugly and Funny Doodle 2 | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/EP1SctGP8iB89IXoPXGcL3etjZnNwTtPFJIIuwFn.png) |
+| viral-doodle | image | Viral Doodle | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/2x0DiLaIT4SB560miYONHYmHp1UJyZi3hYFnfRUz.png) |
+| neon-city-game-portrait | image | GTA VI Style | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/2ZobVHTn5SYjQaoIciipuNVuJbE9I5HLNajEkTRh.jpg) |
+| bold-type-product | image | Bold Type Product | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/Utpy7FUQTtaPMrtMqxcjRABJvEzmHYAuTHyWcAE0.png) |
+| toy-brick-portrait | image | Lego Style | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/UccAUHQw1RsYXxD7YTKJkci9G4TVIcvv63jcWkye.png) |
+| retro-game-loading-portrait | image | GTA:SA Style | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/QlIvc2MatRZFUGtOInPZALMC0R5x3DfFF0GcA1dC.jpg) |
+| shadow-beard-portrait | image | Black & White | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/ZHPGJDrhNf2w0Qum3gBNRxu8dsra5XPpNdSOzIyV.jpg) |
+| cinematic-portrait | image | Cinematic Portrait | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/UEmQAdmyJj8EQxFAIYgqDTipee6IpNnDp3RJYFGM.jpg) |
+| hotel-corridor | image | Hotel Corridor | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/djIJ2Q9FepJIdaJmQdXKbmHTRoZGyEtjSlSKE5We.jpg) |
+| pool-toys | image | Pool Toys | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/2x3zvSRUpJ3AZvGzS8BVz1badpIlQ4Em5y6k32Oe.jpg) |
+| climbing | image | Climbing | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/dQ1NLRtsHlDZKwGt268lgl6Vpd26kMrEJWs6sfar.jpg) |
+| stained-glass-window | image | Stained Glass Window | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/Zm34fvj4qstYeIPXRnXxS4rWx0xuyOOpTSQlWSY0.jpg) |
+| ripple-light-portrait | image | Black & White | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/TME9CTOZRgMyKSlAr73bRKfsbe31GlowoxK2mP5Z.jpg) |
+| sunflower-field | image | Sunflower Field | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/Sc0kpzUEo5dd3wLKcBC87DMrNK4HgM2KVUDV5Gwt.jpg) |
+| massive-ocean-wave | image | Massive Ocean Wave | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/e8Bx3tDqO1ITBZrY6xy3kMciTBfbIj3Ptt9Nu4hW.jpg) |
+| towering-cliffs | image | Towering Cliffs | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/m8eVLJBWAgM2bLvTHXmXCH1QnOmapKiNAvaFSOTG.jpg) |
+| swim-rings | image | Swim Rings | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/m7BUehaIUmrVeKFpFO1zgxSdi9ijzotVAGAJZWp4.jpg) |
+| giant-footballs | image | Giant Footballs | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/RiLFpXX81w88tszmjKnG2lNaENUNkzOAgHpmxiXC.jpg) |
+| enormous-basketballs | image | Enormous Basketballs | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/INTa8DcXTGj9KgqtBwLt6PP7QShsmGcuhoo9VE5L.jpg) |
+| borscht | image | Borscht | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/stw6NcVNOLjmW2mxT5n5gl6jcdj90VhFGsHR9Jlj.png) |
+| huge-model | image | Huge Model | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/QLsEZavnOnTryI3oIyqGJ1ETaPz5BmogY2fVcPP0.jpg) |
+| bottle-of-red-wine | image | Bottle of Red Wine | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/9CivLvNP8tmluaK7Dq7qST0Dzf2wtuIqJkDsI9jK.png) |
+| melting-deforming | image | Melting & Deforming | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/qihRHCyFTNclfCLn5kmqU6EhpLMykhwsGm1IpvKB.jpg) |
+| a-wet-transparent-glass | image | A Wet Transparent Glass | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/Ud4sesCdZndZuW2PhodEI2wWkZo5IJS3tq0aLIwS.jpg) |
+| composition-of-yuzu | image | Composition of Yuzu | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/TAroQeeXchRwkmbTVDovgBAYMRsdDFGyq0YgRdK4.jpg) |
+| floral-perfume-campaign | image | Floral Perfume Campaign | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/vAAkrleagc4bhl3HKHstYstCLjEw37FppJpvc1tM.jpg) |
+| the-glass | image | The Glass | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/tDznPq36I05SUY8Hvt1ZFF8R1AkH26l2t8TecWOr.jpg) |
+| silhouette | image | Silhouette | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/QHEFMnC2YM1ME0L6JLhlkKbgAp7PCyeFMmtLbTi7.jpg) |
+| stretch-effect | image | Stretch Effect | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/SKaQ287JiwFtAq43QP7DRCiIuvHfL74uEitkhj9p.jpg) |
+| monochromatic | image | Monochromatic | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/4DeMdwsXKfbwdlE9rO1NThTgtnIJQOxH2T3qyPxX.jpg) |
+| sneaker-campaign | image | Sneaker Campaign | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/TmzeYCJkWGoymm2wJipxJOE4J6LNO049adpfiYNi.jpg) |
+| a-clear-bottle | image | A Clear Bottle | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/8K3haGLAb2Zqmay24xUygQLRzvSh4NditcKANwbh.jpg) |
+| pomegranate-jewel | image | Pomegranate Jewel | [Syntx](https://r2.syntx.ai/ERP/media-library/trends/X2oRdKYVUGhzBqL8Fcmjc5f9KY0KXd0xGLnzlaiX.jpg) |
+<!-- END SYNTX 100 EXACT -->
+
+<!-- BEGIN HF_PHOTO_30 EXACT -->
+## 15 November 2026: Higgsfield community single-photo templates
+
+30 of 39 prepared pairs accepted to bring the video gallery to 100; 5 rejected, 4 held in reserve.
+The [audit](source-audit/higgsfield-photo-30-2026-11-15.json) locks exact prompts, the bound one-photo route and source/shipped hashes.
+
+| Tile | Source title | Category | Source asset | Start |
+| --- | --- | --- | --- | --- |
+| `community-dramatic-fire-walk` | Dramatic Fire Walk | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/33187969-7364-48d4-b9d0-d49f14f791cd/generation.mp4) | 0 s |
+| `community-beachside-dance` | Beachside Dance | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/cb5de870-4ecd-4658-88d0-9c7399752e04/generation.mp4) | 0 s |
+| `community-metropolitan-crosswalk` | Metropolitan Crosswalk | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/c2e3d5e0-c9c5-4b96-8318-ed77fa83d750/generation.mp4) | 0 s |
+| `community-nightlife-dj-set` | Nightlife DJ Set | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/a026021c-e55f-4104-bba8-690d2dbf19d1/generation.mp4) | 0 s |
+| `community-pigeon-recast` | Pigeon Recast | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/228be651-3668-4c61-ace0-a31002f9fada/generation.mp4) | 0 s |
+| `community-midnight-city-shuffle` | Midnight City Shuffle | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/94ef194b-c5f1-4f37-8786-1722c84b57f2/generation.mp4) | 0 s |
+| `community-supercar-flex` | Supercar Flex | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/18eee563-fe3d-46f5-9843-c6c9da88cced/generation.mp4) | 0 s |
+| `community-retro-tracksuit-groove` | Retro Tracksuit Groove | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/7f0c7ea4-dae5-44d7-b58d-ebbc7c58ee16/generation.mp4) | 0 s |
+| `community-blonde-sport-set` | Blonde Sport Set | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/0a103fd9-90e2-44a2-9748-bc640ddd7324/generation.mp4) | 0 s |
+| `community-street-style-strut` | Street Style Strut | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/728350b7-4249-4fa5-ac7f-c2f3f8d7e80e/generation.mp4) | 0 s |
+| `community-shoreline-gallop-swap` | Shoreline Gallop Swap | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/013e1ba3-14d9-4790-89cf-76fc11ecea18/generation.mp4) | 0 s |
+| `community-dragon-awakening` | Dragon Awakening | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/672b7e1f-562a-44b8-83d4-b4cc6d1eb074/generation.mp4) | 0 s |
+| `community-restaurant-character-recast` | Restaurant Character Recast | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/0b50e8fa-4ad0-41eb-8c98-0e7d0b530289/generation.mp4) | 0 s |
+| `community-skyline-flamingo-prank` | Skyline Flamingo Prank | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/bb4a3910-d84d-4cfe-aee2-873ca97baa9a/generation.mp4) | 0 s |
+| `community-stage-performer-swap` | Stage Performer Swap | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/a89a2e1e-9a65-4aba-aba3-71ec253c11be/generation.mp4) | 0 s |
+| `community-championship-slap-duel` | Championship Slap Duel | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/8042bc9f-9cf8-4715-a906-a77d51554e8c/generation.mp4) | 0 s |
+| `community-industrial-street-flow` | Industrial Street Flow | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/8dca9e97-4ebf-4247-8ba7-221c42bfc667/generation.mp4) | 0 s |
+| `community-urban-stride` | Urban Stride | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/98167cd3-a390-4e52-8420-74fe97829512/generation.mp4) | 0 s |
+| `community-action-hero-swap` | Action Hero Swap | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/35c7b5db-30a5-4d84-b669-7db127f753a5/generation.mp4) | 0 s |
+| `community-supercar-night-fueling` | Supercar Night Fueling | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/3f2c760c-8f9f-459d-87df-d7d24a9642f9/generation.mp4) | 0 s |
+| `community-chauffeur-arrival-swap` | Chauffeur Arrival Swap | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/d42acb6d-49d9-4fcf-b73a-31a324cab556/generation.mp4) | 0 s |
+| `community-kitchen-juggling-swap` | Kitchen Juggling Swap | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/709c98d4-c7f8-4b49-a8e0-a462c8ebccae/generation.mp4) | 0 s |
+| `community-coastal-character-swap` | Coastal Character Swap | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/76767823-4ee0-420f-bf27-97798cb4f0eb/generation.mp4) | 0 s |
+| `community-kitten-holiday-dance` | Kitten Holiday Dance | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/f8323c99-0dc7-4eeb-92ff-f2fd931069fb/generation.mp4) | 0 s |
+| `community-bipedal-cat-stroll` | Bipedal Cat Stroll | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/2c07a1fd-fb65-452b-8611-25b79980159b/generation.mp4) | 0 s |
+| `community-extreme-pizza-freefall` | Extreme Pizza Freefall | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/9dfa4b70-84b6-4dc5-be52-638741b18cbf/generation.mp4) | 0 s |
+| `community-truck-window-confrontation` | Truck Window Confrontation | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/4e85625a-f037-467f-ba49-35e6ccc6e0c8/generation.mp4) | 0 s |
+| `community-kitchen-fish-slice` | Kitchen Fish Slice | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/583bfded-d3e0-43ff-beb5-151504ec2ae1/generation.mp4) | 0 s |
+| `community-urban-dance-recast` | Urban Dance Recast | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/f177d92d-e9ed-4a90-b9c4-b2e2fa8dcd5f/generation.mp4) | 0 s |
+| `community-ballroom-tuxedo-shift` | Ballroom Tuxedo Shift | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/6e12077b-929b-4bb9-ade7-e03b1c4e1f19/generation.mp4) | 0 s |
+<!-- END HF_PHOTO_30 EXACT -->
+
+<!-- BEGIN HF_PHOTO_59 EXACT -->
+## 15 November 2026: Higgsfield community English single-photo templates (batch 2)
+
+59 of 72 prepared pairs accepted to bring the video gallery to 150; 8 rejected, 5 held in reserve.
+The [audit](source-audit/higgsfield-photo-59-2026-11-15.json) locks exact prompts, the bound one-photo route and source/shipped hashes.
+
+| Tile | Source title | Category | Source asset | Start |
+| --- | --- | --- | --- | --- |
+| `community-currency-phone-call` | Currency Phone Call | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/14966020-6ed7-44f4-a491-4f34ee2f1159/generation.mp4) | 0 s |
+| `community-window-dog` | Window Dog | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/9ca78ccd-5d7e-4c86-8a97-aef94926313b/generation.mp4) | 0 s |
+| `community-subway-combat-strike` | Subway Combat Strike | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/2dea5425-c578-4e6e-9a94-76fde14ebb85/generation.mp4) | 0 s |
+| `community-street-shuffle-walk` | Street Shuffle Walk | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/b5e1b9b6-b4ef-438a-9242-d41964b65f2c/generation.mp4) | 0 s |
+| `community-purple-suit-slam` | Purple Suit Slam | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/be343d56-fa10-419d-8091-104cb4f26fa2/generation.mp4) | 0 s |
+| `community-highway-delivery-reveal` | Highway Delivery Reveal | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/a377b467-a639-4079-a77e-c9cd8905fa45/generation.mp4) | 0 s |
+| `community-delivery-van-loop` | Delivery Van Loop | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/7fd0dd62-6358-4781-9b6f-4dc4e0448b24/generation.mp4) | 0 s |
+| `community-supercar-midnight-refuel` | Supercar Midnight Refuel | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/ef81e155-d5db-45b6-a4c2-0e5f55d7de50/generation.mp4) | 0 s |
+| `community-bus-chase-sprint` | Bus Chase Sprint | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/6deb407f-a960-421f-b673-bd7f6c0227b5/generation.mp4) | 0 s |
+| `community-drive-thru-dialogue` | Drive Thru Dialogue | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/c16095d8-90ac-4382-bfdb-14a2b57b9325/generation.mp4) | 0 s |
+| `community-highway-vehicle-swap` | Highway Vehicle Swap | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/161f2f38-cb7d-480d-b379-e84214675df4/generation.mp4) | 0 s |
+| `community-urban-dance-walk` | Urban Dance Walk | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/727c1b24-6268-4e57-9550-8355bae9c63e/generation.mp4) | 0 s |
+| `community-dust-storm-escape` | Dust Storm Escape | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/2e3a5e64-60f7-49e8-aa49-d32672128347/generation.mp4) | 0 s |
+| `community-fridge-snack-swap` | Fridge Snack Swap | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/a6bbd3f6-c966-4897-8fdc-504e87a0a15b/generation.mp4) | 0 s |
+| `community-city-plaza-dance` | City Plaza Dance | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/cf32f925-616f-4c0b-806a-d03708031f64/generation.mp4) | 0 s |
+| `community-cliffside-character-swap` | Cliffside Character Swap | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/da7d477f-b9a2-4784-a2bf-555040af22e7/generation.mp4) | 0 s |
+| `community-skyline-terrace-groove` | Skyline Terrace Groove | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/1fb7ad0a-f17a-4ebc-97af-d42015e2bd68/generation.mp4) | 0 s |
+| `community-equestrian-sunset-gallop` | Equestrian Sunset Gallop | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/1a188ded-0b44-4d9a-ba3f-1dc04d47503c/generation.mp4) | 0 s |
+| `community-illustration-street-stride` | Illustration Street Stride | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/1945e3b3-2b45-4947-aa40-afbff5bb9db6/generation.mp4) | 0 s |
+| `community-london-gentleman-walk` | London Gentleman Walk | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/0715ff1a-104d-413b-83bb-effda93c28f7/generation.mp4) | 0 s |
+| `community-cinematic-actor-swap` | Cinematic Actor Swap | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/12bcdfb6-e64c-40f2-96c1-7d89dc8a611d/generation.mp4) | 0 s |
+| `community-industrial-cosplay-swap` | Industrial Cosplay Swap | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/0ea4fe1c-a56d-4e2b-b5da-47978bf71f32/generation.mp4) | 0 s |
+| `community-formal-swagger` | Formal Swagger | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/1263ba4d-4ca0-4e7b-bd4c-ab86306a22a6/generation.mp4) | 0 s |
+| `community-private-jet-swap` | Private Jet Swap | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/3eb4f1de-0007-4e2c-94c4-94c03848dfd1/generation.mp4) | 0 s |
+| `community-character-recast` | Character Recast | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/8552f77e-5100-4cd8-9bff-aee5e28f2ea0/generation.mp4) | 0 s |
+| `community-urban-character-swap` | Urban Character Swap | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/920f843e-84fe-42f6-b173-3ed9e4689c7a/generation.mp4) | 0 s |
+| `community-dragon-rider-encounter` | Dragon Rider Encounter | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/d68ad7d6-9062-4ea3-ac6b-6861305f70fd/generation.mp4) | 0 s |
+| `community-forest-umbrella-shift` | Forest Umbrella Shift | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/3cad83f2-f491-40bb-a063-94a9f225474d/generation.mp4) | 0 s |
+| `community-street-confrontation-swap` | Street Confrontation Swap | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/13550509-0231-4007-b6fc-0fbfb5e79405/generation.mp4) | 0 s |
+| `community-victory-dance-shift` | Victory Dance Shift | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/37bcff04-1eb4-4a35-b783-1f2c5a65faf6/generation.mp4) | 0 s |
+| `community-synchronized-pet-portrait` | Synchronized Pet Portrait | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/afc19ed6-aacf-401f-85da-51f07d484591/generation.mp4) | 0 s |
+| `community-dramatic-office-outburst` | Dramatic Office Outburst | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/1c87b705-5375-4c14-8a18-30f2c12f2acf/generation.mp4) | 0 s |
+| `community-times-square-stage` | Times Square Stage | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/c48b78de-b47e-473a-a5cf-fef4854c5320/generation.mp4) | 0 s |
+| `community-midnight-forest-run` | Midnight Forest Run | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/d168c69e-b7a2-4cc3-9449-3b70759c015d/generation.mp4) | 0 s |
+| `community-coastal-driver-swap` | Coastal Driver Swap | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/dd9093f5-d546-4033-9ae1-d26a46212d4c/generation.mp4) | 0 s |
+| `community-midnight-sports-drive` | Midnight Sports Drive | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/fe57b73f-f038-4e5f-b241-92e49f4ed228/generation.mp4) | 0 s |
+| `community-shockwave-horizon-shift` | Shockwave Horizon Shift | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/8ef9da22-3588-44bd-884d-b79a5034719c/generation.mp4) | 0 s |
+| `community-street-dancer-recast` | Street Dancer Recast | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/1aa54303-ff95-4b29-9fbe-489b89d7a767/generation.mp4) | 0 s |
+| `community-boardwalk-dance-routine` | Boardwalk Dance Routine | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/c6bfdd3b-7693-4892-8526-5b05c41470f8/generation.mp4) | 0 s |
+| `community-face-swap` | Face Swap | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/95d16f6a-21f5-48a6-ab73-feda813b1819/generation.mp4) | 0 s |
+| `community-criminal-standoff-montage` | Criminal Standoff Montage | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/d30e01fe-32fb-405b-b262-240d7b249901/generation.mp4) | 0 s |
+| `community-strongman-deadlift-swap` | Strongman Deadlift Swap | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/3ee784f6-8ba1-424e-88f8-857acb0d1df8/generation.mp4) | 0 s |
+| `community-studio-blast` | Studio Blast | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/bfbac5c8-ecc8-4e4f-b86e-ce49c2dc7187/generation.mp4) | 0 s |
+| `community-subway-mascot-dance` | Subway Mascot Dance | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/934c7cf2-df3e-4d0c-ac29-3ac48c982b74/generation.mp4) | 0 s |
+| `community-laundry-swap` | Laundry Swap | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/e4c25ef5-a655-424c-8f07-383ba5524ed4/generation.mp4) | 0 s |
+| `community-parkour-vault-shift` | Parkour Vault Shift | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/d4962e15-5ffc-4aeb-aa09-0b06fcf14298/generation.mp4) | 0 s |
+| `community-corporate-icon-swap` | Corporate Icon Swap | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/3545cad0-dd94-4f98-939e-3cf4b410895d/generation.mp4) | 0 s |
+| `community-rustic-deck-flip` | Rustic Deck Flip | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/658aa301-2398-47c1-9cd3-7a539b572200/generation.mp4) | 0 s |
+| `community-stage-dance-sync` | Stage Dance Sync | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/9287633a-3b51-41f5-aa21-3c11d764d795/generation.mp4) | 0 s |
+| `community-officer-traffic-stop` | Officer Traffic Stop | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/ba88a3d0-629c-4437-99cf-c6f10840e2d6/generation.mp4) | 0 s |
+| `community-cartoon-puppet-swap` | Cartoon Puppet Swap | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/f95c2024-7523-4aad-a823-95a6adf6b3d3/generation.mp4) | 0 s |
+| `community-modern-listing-dolly` | Modern Listing Dolly | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/228568ae-5569-47bb-a4b2-89f88213156d/generation.mp4) | 0 s |
+| `community-arctic-water-pour` | Arctic Water Pour | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/aa929b05-47d2-487c-8da6-5150c7ab6a45/generation.mp4) | 0 s |
+| `community-sour-drink-reaction` | Sour Drink Reaction | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/79cc6aae-b627-418b-aefb-f2f02965117d/generation.mp4) | 0 s |
+| `community-canyon-groove` | Canyon Groove | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/b1a12c93-0bd4-492e-966f-da34304cd320/generation.mp4) | 0 s |
+| `community-redlight-club-sing` | Redlight Club Sing | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/ef140316-c158-4d28-8efd-33cda4384ef4/generation.mp4) | 0 s |
+| `community-couch-blast` | Couch Blast | REALISTIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/e770267c-2f6c-4dfe-8215-121d9bb121b7/generation.mp4) | 0 s |
+| `community-station-dance-move` | Station Dance Move | CINEMATIC | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/6f9ee0d2-7f3b-4f03-8a5d-8ff4db32c9fb/generation.mp4) | 0 s |
+| `community-bubbly-morning-ritual` | Bubbly Morning Ritual | FASHION | [Source asset](https://d8j0ntlcm91z4.cloudfront.net/community-presets/67306ddf-114c-43e8-bbc2-3299d2a9310c/generation.mp4) | 0 s |
+<!-- END HF_PHOTO_59 EXACT -->

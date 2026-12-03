@@ -1,3 +1,7 @@
+import { IMAGE_TEMPLATE_MODELS } from './imageTemplateModels.js';
+import { templateRoute } from '../../../lib/templateRoute.js';
+import { internalModelId } from '../../../lib/publicModelIds.js';
+import { VIDEO_THEME_IDS } from './videoTemplateThemes.js';
 // Veyrnox.ai data constants — source of truth: platform_model.xlsx / handoff README
 // Do not drift these numbers. Credit costs & plan prices are contractual.
 
@@ -9,38 +13,36 @@
 // lib/modelCapabilities.js — the fallback renders the same picker the live
 // catalog does (tests/modelCapabilities.test.mjs checks it).
 export const MODELS = [
-  { id: 'wan-2.5-kie',        name: 'Wan 2.5',             credits: 17,  tag: 'RECOMMENDED', preselected: true, kind: 'video', durations: [5, 10], aspects: ['16:9', '9:16', '1:1'] },
-  { id: 'kling-2.6-pro-kie',  name: 'Kling 2.6 Pro',       credits: 16,                                         kind: 'video', durations: [5, 10], aspects: ['16:9', '9:16', '1:1'] },
-  { id: 'kling-3.0-i2v',      name: 'Kling 3.0 · I2V',     credits: 32,                                         kind: 'video', durations: [5, 10], media: { image: { required: true }, endImage: { required: false } } },
+  { id: 'wan-2.5-kie',        name: 'Wan 2.5',             credits: 93,  tag: 'RECOMMENDED', preselected: true, kind: 'video', durations: [5, 10], aspects: ['16:9', '9:16', '1:1'] },
+  { id: 'kling-2.6-pro-kie',  name: 'Kling 2.6 Pro',       credits: 83,                                         kind: 'video', durations: [5, 10], aspects: ['16:9', '9:16', '1:1'] },
+  { id: 'kling-3.0-i2v',      name: 'Kling 3.0 · I2V',     credits: 135,                                         kind: 'video', durations: [5, 10], media: { image: { required: true }, endImage: { required: false } } },
+  { id: 'kling-3.0-standard-i2v', staged: true, name: 'Kling 3.0 Standard · I2V', credits: 105, kind: 'video', durations: [5, 10], media: { image: { required: true }, endImage: { required: false } } },
   { id: 'swap-recast', staged: true, name: 'Swap · Pro', credits: 134, kind: 'video', durations: [5], media: { video: { required: true, maxSeconds: 10 }, image: { required: true } } },
   { id: 'swap-quick', staged: true, name: 'Swap · Quick', credits: 67, kind: 'video', durations: [5], media: { video: { required: true, maxSeconds: 10 }, image: { required: true } } },
-  { id: 'kling-o1-reference', staged: true, name: 'Kling O1 · Reference', credits: 47, kind: 'video', durations: [5, 10], media: { video: { required: true, maxSeconds: 10 }, image: { required: true } } },
-  { id: 'seedance-2.0-reference', staged: true, name: 'Seedance 2.0 · Reference', credits: 85, kind: 'video', durations: [5, 10], media: { image: { required: true, maxFiles: 9 } } },
-  { id: 'seedance-2.0-fast',  name: 'Seedance 2.0 Fast',   credits: 19,                                         kind: 'video', durations: [5], aspects: ['16:9', '9:16'] },
-  { id: 'kling-avatar-v2',    name: 'Kling AI Avatar',     credits: 32,  tag: 'NEW',                            kind: 'video', durations: [5], media: { image: { required: true }, audio: { required: true, maxSeconds: 10 } } },
-  { id: 'latentsync',         name: 'LatentSync',          credits: 12,  tag: 'NEW',                            kind: 'video', durations: [5], media: { video: { required: true, maxSeconds: 40 }, audio: { required: true, maxSeconds: 40 } } },
-  { id: 'hailuo-02-kie',      name: 'MiniMax Hailuo 02',   credits: 9,                                         kind: 'video', durations: [5], presentation: { durationByOption: { 5: '6' } } },
-  { id: 'veo-3.1-kie',        name: 'Veo 3.1',             credits: 70,  tag: 'PREMIUM',    premium: true, gated: true, kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
-  { id: 'veo-3.1-fast-kie',   name: 'Veo 3.1 Fast',        credits: 9,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
-  { id: 'veo-3.1-lite-kie',   name: 'Veo 3.1 Lite',        credits: 5,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
-  { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro',    credits: 2,   tag: 'NEW',                            kind: 'image', durations: [5] },
-  { id: 'nano-banana-pro-edit', name: 'Nano Banana Pro Edit', credits: 9,                                      kind: 'image', durations: [5] },
-  { id: 'nano-banana-kie',    name: 'Nano Banana',         credits: 1,                                         kind: 'image', durations: [5] },
-  { id: 'sana-1.5-4.8b',     name: 'Sana v1.5 4.8B',      credits: 1,   tag: 'NEW',                            kind: 'image', durations: [5] },
-  { id: 'flux-2-pro',         name: 'Flux.2 [pro]',        credits: 2,                                          kind: 'image', durations: [5] },
-  { id: 'seedream-4',         name: 'Seedream 4',          credits: 1,                                          kind: 'image', durations: [5] },
-  { id: 'topaz-upscale',      name: 'Topaz Upscale 2x',    credits: 5,                                          kind: 'image', durations: [5] },
-  { id: 'bria-bg-remove',     name: 'Background Removal',  credits: 3,                                          kind: 'image', durations: [5] },
-  { id: 'bria-expand',        name: 'Bria Expand',         credits: 3,                                          kind: 'image', durations: [5] },
-  { id: 'ace-step',           name: 'ACE Step',            credits: 1,                                          kind: 'audio', durations: [5], durationInput: { type: 'int', min: 5, max: 60, default: 60 } },
-  { id: 'ace-step-1.5',       name: 'ACE-Step 1.5',        credits: 3,                                          kind: 'audio', durations: [5], presentation: { fixedDurationLabel: '60s' } },
-  { id: 'elevenlabs-sfx-v2',  name: 'ElevenLabs Sound Effects', credits: 2,                                     kind: 'audio', durations: [5], presentation: { fixedDurationLabel: '10s' } },
-  { id: 'mmaudio-v2',         name: 'MMAudio v2',          credits: 1,                                          kind: 'audio', durations: [5], presentation: { fixedDurationLabel: '8s' } },
-  { id: 'elevenlabs-tts-turbo', name: 'ElevenLabs TTS Turbo', credits: 3,                                       kind: 'audio', speech: true, promptMax: 1000, durations: [5] },
-  { id: 'minimax-speech-2.6-hd', name: 'MiniMax Speech 2.6 HD', credits: 6,                                     kind: 'audio', speech: true, promptMax: 1000, durations: [5] },
-  { id: 'inworld-tts',        name: 'Inworld TTS',         credits: 2,                                          kind: 'audio', speech: true, promptMax: 2000, durations: [5] },
-  { id: 'zonos2-voice-clone', name: 'Zonos2 Voice Clone',  credits: 2,   tag: 'NEW',                            kind: 'audio', speech: true, promptMax: 1000, durations: [5], media: { audio: { required: true } } },
-  { id: 'elevenlabs-dialogue', name: 'ElevenLabs Dialogue', credits: 6,  tag: 'NEW',                            kind: 'audio', speech: true, promptMax: 1000, durations: [5] },
+  { id: 'kling-o1-reference', staged: true, name: 'Kling O1 · Reference', credits: 203, kind: 'video', durations: [5, 10], media: { video: { required: true, maxSeconds: 10 }, image: { required: true } } },
+  { id: 'seedance-2.0-photo-kie', staged: true, name: 'Seedance 2.0 · Photo', credits: 317, kind: 'video', durations: [5, 10], aspects: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'], media: { image: { required: true } } },
+  { id: 'seedance-2.0-reference', staged: true, name: 'Seedance 2.0 · Reference', credits: 290, kind: 'video', durations: [5], media: { image: { required: true, maxFiles: 9 } } },
+  { id: 'seedance-2.0-fast',  name: 'Seedance 2.0 Fast',   credits: 101,                                         kind: 'video', durations: [5], aspects: ['16:9', '9:16'] },
+  { id: 'kling-avatar-v2',    name: 'Kling AI Avatar',     credits: 98,  tag: 'NEW',                            kind: 'video', durations: [5], media: { image: { required: true }, audio: { required: true, maxSeconds: 10 } } },
+  { id: 'latentsync', staged: true, name: 'LatentSync',     credits: 12,  tag: 'NEW',                            kind: 'video', durations: [5], media: { video: { required: true, maxSeconds: 40 }, audio: { required: true, maxSeconds: 40 } } },
+  { id: 'hailuo-02-kie',      name: 'MiniMax Hailuo 02',   credits: 47,                                         kind: 'video', durations: [5], presentation: { durationByOption: { 5: '6' } } },
+  { id: 'veo-3.1-kie',        name: 'Veo 3.1',             credits: 338,  tag: 'PREMIUM',    premium: true, gated: true, kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
+  { id: 'veo-3.1-fast-kie',   name: 'Veo 3.1 Fast',        credits: 45,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
+  { id: 'veo-3.1-lite-kie',   name: 'Veo 3.1 Lite',        credits: 23,                                         kind: 'video', durations: [5], presentation: { fixedDurationLabel: '8s', resolutionLabel: '720p' } },
+  { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro',    credits: 9,   tag: 'NEW',                            kind: 'image', durations: [5] },
+  { id: 'nano-banana-pro-edit', name: 'Nano Banana Pro Edit', credits: 47,                                      kind: 'image', durations: [5] },
+  { id: 'nano-banana-kie',    name: 'Nano Banana',         credits: 5,                                         kind: 'image', durations: [5] },
+  { id: 'sana-1.5-4.8b',     name: 'Sana v1.5 4.8B',      credits: 4,   tag: 'NEW',                            kind: 'image', durations: [5] },
+  { id: 'flux-2-pro',         name: 'Flux.2 [pro]',        credits: 8,                                          kind: 'image', durations: [5] },
+  { id: 'seedream-4',         name: 'Seedream 4',          credits: 5,                                          kind: 'image', durations: [5] },
+  { id: 'topaz-upscale',      name: 'Topaz Upscale 2x',    credits: 25,                                          kind: 'image', durations: [5] },
+  { id: 'bria-bg-remove',     name: 'Background Removal',  credits: 13,                                          kind: 'image', durations: [5] },
+  { id: 'background-remove-fast', name: 'Background Removal Fast', credits: 1, tag: 'NEW',                      kind: 'image', durations: [5] },
+  { id: 'upscale-2x-clean',   name: 'Upscale 2x Clean',    credits: 5,   tag: 'NEW',                            kind: 'image', durations: [5] },
+  { id: 'bria-expand',        name: 'Bria Expand',         credits: 13,                                          kind: 'image', durations: [5] },
+  { id: 'ace-step',           name: 'ACE Step',            credits: 18,                                          kind: 'audio', durations: [5], durationInput: { type: 'int', min: 5, max: 60, default: 60 } },
+  { id: 'ace-step-1.5',       name: 'ACE-Step 1.5',        credits: 18,                                         kind: 'audio', durations: [5], presentation: { fixedDurationLabel: '60s' } },
+  { id: 'suno-sounds',        name: 'Suno Sound Effects', credits: 4,   tag: 'NEW',                             kind: 'audio', durations: [5], presentation: { fixedDurationLabel: 'about 8s' } },
 ];
 
 // 10s video = exactly 2x credits. Non-negotiable.
@@ -84,7 +86,8 @@ export function kindOf(modality) {
 /** The template's own page, where its prompt and inputs are shown before use. */
 // The first filter row is deliberately concise; the gallery can disclose the
 // complete category catalog in place without hiding choices in a scroll rail.
-export const QUICK_PRESET_CATEGORIES = ['ALL', 'NEW', 'POPULAR', 'YOUR PHOTO', 'PRODUCTS', 'STORIES'];
+// The video themes are always shown: they are how the video gallery is organised (videoTemplateThemes.js).
+export const QUICK_PRESET_CATEGORIES = ['ALL', 'NEW', 'POPULAR', ...VIDEO_THEME_IDS, 'YOUR PHOTO', 'PRODUCTS', 'STORIES'];
 
 export function templateHref(preset) {
   return `/presets/${encodeURIComponent(preset.id)}`;
@@ -116,15 +119,37 @@ export function modelIdForName(name) {
   return hit ? hit.id : null;
 }
 
+/** Human-readable fallback for a routed catalog id when its live row is absent. */
+export function modelNameForId(id) {
+  return MODELS.find((model) => model.id === id)?.name || null;
+}
+
+/** Route public model links to the workspace that owns that type of creation. */
+export function modelWorkspaceHref(model) {
+  const id = internalModelId(model?.id) || model?.id;
+  const kind = model?.kind || kindOf(model?.modality);
+  if (kind !== 'audio') return `/app/create?model=${encodeURIComponent(id)}`;
+  if (id === 'ace-step' || id === 'ace-step-1.5') return '/app/music/create';
+  if (id === 'suno-sounds') return '/app/music/sounds';
+  if (id === 'elevenlabs-dialogue' || id === 'elevenlabs-dialogue-kie') return '/app/dialogue';
+  if (id === 'qwen3-tts' || id === 'minimax-speech-2.6-hd') return '/app/text-to-speech';
+  return '/app/audio';
+}
+
 /**
  * Studio link for a preset: the model it is wired to (when that model is still
  * in the catalog) plus the preset id, so Create records which card sent the
  * user. Cards link to templateHref; an unresolved model stays on that detail page.
  */
+export const templateModelId = (preset, referenceCount) => preset?.kind === 'image'
+  ? (IMAGE_TEMPLATE_MODELS.includes(internalModelId(preset.model)) ? internalModelId(preset.model) : null)
+  : templateRoute(preset, modelIdForName(preset?.model), referenceCount).modelId;
+
 export function presetHref(preset, durationSeconds = preset.durationSeconds, extras = {}) {
-  const modelId = extras.model || modelIdForName(preset.model);
+  if (extras.templateClip) return templateHref(preset);
+  const modelId = extras.model || templateModelId(preset);
   if (!modelId) return templateHref(preset);
-  return `/app/create?model=${encodeURIComponent(modelId)}&preset=${encodeURIComponent(preset.id)}${durationSeconds ? `&duration=${encodeURIComponent(durationSeconds)}s` : ''}${extras.aspect ? `&aspect=${encodeURIComponent(extras.aspect)}` : ''}`;
+  return `/app/create?model=${encodeURIComponent(modelId)}&preset=${encodeURIComponent(preset.id)}${preset.kind !== 'image' && durationSeconds ? `&duration=${encodeURIComponent(durationSeconds)}s` : ''}${extras.aspect ? `&aspect=${encodeURIComponent(extras.aspect)}` : ''}`;
 }
 
 /**
@@ -135,9 +160,10 @@ export function presetHref(preset, durationSeconds = preset.durationSeconds, ext
  * drifted out of it, or the row carries no numeric price.
  */
 export function presetCredits(preset, catalog, durationSeconds = preset.durationSeconds) {
-  const id = modelIdForName(preset.model);
+  const id = templateModelId(preset);
   const row = id && Array.isArray(catalog) ? catalog.find((m) => m.id === id) : null;
-  const unit = row && typeof row.credits === 'number' ? row.credits : preset.credits;
+  if (preset.kind === 'image') return typeof row?.credits === 'number' ? row.credits : null;
+  const unit = row && typeof row.credits === 'number' ? row.credits : (id !== modelIdForName(preset.model) ? MODELS.find(m => m.id === id)?.credits : preset.credits);
   return durationSeconds ? clipCredits(unit, durationSeconds) : unit;
 }
 
@@ -166,10 +192,10 @@ export const SUPPORT_EMAIL = 'legal@veyrnox.com';
 // from any other page it opens the home page at that section.
 export const PRIMARY_NAV_CATEGORIES = [
   { href: '/models', label: 'Models', group: 'Discover' },
-  { href: '/app/create?model=nano-banana-kie', label: 'Create', group: 'Product' },
-  { href: '/tools', label: 'Edit', group: 'Product' },
-  { href: '/app/film-studio', label: 'Make a film', group: 'Product' },
-  { href: '/#publish', label: 'Publish', group: 'Product' },
+  { href: '/app/create?model=nano-banana-a1', label: 'Create', group: 'Product' },
+  { href: '/tools', label: 'Tools', group: 'Product' },
+  { href: '/editors', label: 'Editors', group: 'Product' },
+  { href: '/publish', label: 'Publish', group: 'Product' },
   { href: '/pricing', label: 'Pricing', group: 'Product' },
 ];
 
@@ -185,7 +211,7 @@ export const SECONDARY_NAV_CATEGORIES = [
   { href: '/#explore',   label: 'Explore', group: 'Discover' },
   { href: '/oddlings', studioHref: '/app/oddlings', label: 'Oddlings', group: 'Discover' },
   { href: '/models',     label: 'Models', group: 'Discover' },
-  { href: '/presets',   label: 'Templates', group: 'Discover' },
+  { href: '/app/templates', label: 'Templates', group: 'Discover' },
   { href: '/guides',    label: 'Guides', group: 'Learn' },
   { href: '/mcp',       label: 'MCP', group: 'Build' },
   { href: '/developers', label: 'Developers', group: 'Build' },
@@ -204,14 +230,15 @@ export const SITE_PAGES = [
   { href: '/',                  label: 'Home',               description: 'Credit-metered AI image, video and audio generation.' },
   { href: '/pricing',           label: 'Pricing',            description: 'Every model, every credit price, one balance.' },
   { href: '/presets',           label: 'Templates',          description: 'Ready-made looks with their prompt and price up front.' },
+  { href: '/editors',           label: 'Editors',            description: 'Video, audio and Smart Cut workflows for media you already own.' },
   { href: '/tools',             label: 'Tools',              description: 'Upscale, cut out, expand, edit and animate your own files.' },
-  { href: '/mcp',               label: 'MCP',                description: 'Connect an assistant to Veyrnox models, credits and generations.' },
-  { href: '/developers',        label: 'Developers',         description: 'Build with the OAuth-secured Veyrnox API and command-line client.' },
+  { href: '/mcp',               label: 'MCP',                description: 'Connect an assistant to Veyrnox.ai models, credits and generations.' },
+  { href: '/developers',        label: 'Developers',         description: 'Build with the OAuth-secured Veyrnox.ai API and command-line client.' },
   { href: '/guides',            label: 'Guides',             description: 'Step-by-step answers to the things people do first.' },
   { href: '/app/chat',          label: 'LLM Chat',           description: 'Ask leading AI models, with Web search if you want it, priced before you send.' },
   { href: '/app/create',        label: 'Create',             description: 'The studio: pick a model, see the cost, generate.' },
   { href: '/app/library',       label: 'Library',            description: 'Every generation you have run, successes and refunds.' },
-  { href: '/app/credits',       label: 'Credits & billing',  description: 'Your balance, free-credit expiry and recent ledger rows.' },
+  { href: '/app/credits',       label: 'Credits & billing',  description: 'Your purchased and subscription balances and recent ledger rows.' },
   { href: '/about',             label: 'About',              description: 'Verified company and contact information for Veyrnox Ltd.' },
   { href: '/legal/terms',       label: 'Terms of Service',   description: 'The contract between you and Veyrnox Ltd.' },
   { href: '/legal/privacy',     label: 'Privacy Policy',     description: 'What we process, why, and for how long.' },
@@ -228,30 +255,31 @@ export const FEATURE_CARDS = [
   { key: 'nano-banana-kie',
     kicker: 'NANO BANANA',
     title: 'Photoreal stills, priced up front.',
-    body: 'Photoreal images for product shots and stills, at 1 credit each.',
+    body: 'Photoreal images for product shots and stills, at 5 credits each.',
     cta: 'Open Nano Banana',
-    href: '/app/create?model=nano-banana-kie',
+    href: '/app/create?model=nano-banana-a1',
     bg: 'linear-gradient(160deg,#2b1a0a 0%,#7a4a1e 60%,#f0b060 100%)' },
   { key: 'ace-step',
+    modelId: 'ace-step',
     kicker: 'ACE STEP',
-    title: 'Music and voice, priced up front.',
-    body: 'Audio generation on the same credit balance. 1 credit per clip. See it before you spend.',
-    cta: 'Open ACE Step',
-    href: '/app/create?model=ace-step',
+    title: 'Music, priced up front.',
+    body: 'Start a song in Music on the same credit balance. See the price before you spend.',
+    cta: 'Open Music',
+    href: '/app/music/create',
     bg: 'linear-gradient(135deg,#08120b 0%,#0e3a1e 55%,#2ea258 100%)' },
   { key: 'wan-2.5-kie',
     kicker: 'WAN 2.5',
     title: 'Cinematic video, priced up front.',
-    body: '5 seconds of 720p motion for 19 credits. The workhorse, priced on the button before you press it.',
+    body: '5 seconds of 720p motion for 93 credits. The workhorse, priced on the button before you press it.',
     cta: 'Open Wan 2.5',
-    href: '/app/create?model=wan-2.5-kie',
+    href: '/app/create?model=wan-2.5-a1',
     bg: 'linear-gradient(135deg,#0a1a2c 0%,#144a7a 55%,#3ec1e8 100%)' },
   { key: 'kling-26',
     kicker: 'KLING 2.6 PRO',
     title: 'Cinematic video, cost visible.',
-    body: 'The go-to for narrative video work. 17 credits per 5-second shot, priced on the button.',
+    body: 'The go-to for narrative video work. 83 credits per 5-second shot, priced on the button.',
     cta: 'Open Kling',
-    href: '/app/create?model=kling-2.6-pro-kie',
+    href: '/app/create?model=kling-2.6-pro-a1',
     bg: 'linear-gradient(135deg,#1b0632 0%,#5a0e6a 55%,#e4318f 100%)' },
   { key: 'presets',
     kicker: 'PRESETS',
@@ -278,12 +306,12 @@ export const FAQ = [
     link: { label: 'Pricing', href: '/pricing' } },
   { q: 'How do credits work?',
     a: 'Every generation names its cost on the button before you press it. Credits debit at submit. If the job fails at any point the credits return to your balance automatically.' },
-  { q: 'Do I get free credits when I sign up?',
-    a: 'Yes, 10 credits granted on sign-up. Each generation shows its credit price before you spend. No card required.' },
+  { q: 'Do I need to pay before generating?',
+    a: 'Yes. New accounts receive no free generation credits. Choose a paid plan or buy credits before your first generation.' },
   { q: 'What happens if a generation fails?',
     a: 'Automatic refund, ledger-backed. Provider safety rejects, provider timeouts and model errors all refund. Failed rows still show in your Library so you can retry.' },
   { q: 'Can I use the output commercially?',
-    a: 'Commercial use varies by model and provider; check the current provider terms before publishing or selling an output.',
+    a: 'Yes, within limits. Section 4 of our Terms allows personal and commercial use of generated outputs, subject to those Terms and the licence of the model provider you used. Licences vary by model and provider, so check the current provider terms before publishing or selling an output.',
     link: { label: 'See our Terms of Service', href: '/legal/terms' } },
   { q: 'How do I exercise my data rights?',
     a: 'Access, export and deletion requests go through the Data Rights page.',
@@ -293,7 +321,7 @@ export const FAQ = [
   { q: 'Are there rate limits?',
     a: '10 generations per 60 seconds per account. If you hit it, the API returns 429 with a Retry-After header and no credit debit.' },
   { q: 'Do credits expire?',
-    a: 'Purchased credits never expire. Free sign-up credits expire 90 days after grant if unused. Free credits are spent first.',
+    a: 'Purchased credit-pack credits never expire. Subscription credits expire at the end of their paid billing cycle and do not roll over.',
     link: { label: 'Refund Policy', href: '/legal/refund' } },
 ];
 
@@ -319,12 +347,12 @@ export const MORE_FEATURES = [
     { label: 'Developers', href: '/developers' },
   ] },
   { group: 'Tools',     items: [
-    { label: 'Image Generator', href: '/app/create?model=nano-banana-kie' },
-    { label: 'Video Generator', href: '/app/create?model=wan-2.5-kie' },
+    { label: 'Image Generator', href: '/app/create?model=nano-banana-a1' },
+    { label: 'Video Generator', href: '/app/create?model=wan-2.5-a1' },
     { label: 'Image-to-Video',  href: '/app/create?model=kling-3.0-i2v' },
-    { label: 'Audio',           href: '/app/create?model=ace-step' },
-    { label: 'Lip Sync',        href: '/app/create?model=latentsync' },
-    { label: 'Text to Speech',  href: '/app/create?model=elevenlabs-tts-turbo' },
+    { label: 'Music',           href: '/app/music/create' },
+    { label: 'Sound Effects',   href: '/app/music/sounds' },
+    { label: 'Text to Speech',  href: '/app/text-to-speech' },
     { label: 'Upscale',         href: '/app/create?model=topaz-upscale' },
     { label: 'Background Removal', href: '/app/create?model=bria-bg-remove' },
   ] },

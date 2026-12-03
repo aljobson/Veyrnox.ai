@@ -243,7 +243,7 @@ export function MascotWordmark({ fontSize = 36, palette = colors, onDone, leap =
 
     return (
         <View accessible accessibilityRole="header" accessibilityLabel="Veyrnox.ai" style={[styles.row, { marginTop: mascotHeight * 1.8 }]}>
-            <Image source={require('../../assets/logo-mark.png')} style={{ width: fontSize * 1.37, height: fontSize * 1.37 * 0.94 }} contentFit="contain" />
+            <Image source={require('../../assets/logo-mark.png')} style={{ width: fontSize * 1.37, height: fontSize * 1.37 * 0.94 }} tintColor={palette.accent} contentFit="contain" />
             <View ref={lettersRef} collapsable={false} style={styles.letters}>
                 {WORD.map((ch, i) => (
                     <Animated.View
@@ -289,6 +289,6 @@ export function MascotWordmark({ fontSize = 36, palette = colors, onDone, leap =
 const styles = StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     letters: { flexDirection: 'row', alignItems: 'flex-start' },
-    word: { color: colors.text, fontWeight: '800', letterSpacing: -0.8 },
+    word: { color: colors.text, fontWeight: '900', letterSpacing: -0.8 },
     mascot: { position: 'absolute', left: 0, top: 0 },
 });

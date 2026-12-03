@@ -28,7 +28,7 @@ import {
   HIGGSFIELD_90_VIDEO_SIGNATURES,
 } from './fixtures/higgsfield90SourceAssetHashes.mjs';
 import { ALL_TEMPLATES, PRESETS, REMOVED_PROMPT_GAP_TEMPLATE_IDS, WALL_PRESETS, templateById } from '../app/veyrnox/_lib/templates.js';
-import { MODELS, modelIdForName, presetCredits, presetHref } from '../app/veyrnox/_lib/tokens.js';
+import { MODELS, templateModelId, modelIdForName, presetCredits, presetHref } from '../app/veyrnox/_lib/tokens.js';
 import { AUDIT_SHOWCASE_CLIPS, SHOWCASE_CLIPS } from '../app/veyrnox/_lib/showcase.js';
 import { isUnknownStaticPage } from '../lib/unknownStaticPage.js';
 import { templateStartId } from '../lib/templateStart.js';
@@ -72,8 +72,8 @@ function mp4DurationSeconds(data) {
 }
 
 test('every imported clip has its own matching recipe and a supported video model', () => {
-  assert.equal(SOURCE_TEMPLATES.length, 827);
-  assert.equal(new Set(SOURCE_TEMPLATES.map((p) => p.clipKey)).size, 827);
+  assert.equal(SOURCE_TEMPLATES.length, 841 + 46 + 30 + 59);
+  assert.equal(new Set(SOURCE_TEMPLATES.map((p) => p.clipKey)).size, 841 + 46 + 30 + 59);
   for (const preset of SOURCE_TEMPLATES) {
     const clip = AUDIT_SHOWCASE_CLIPS[preset.clipKey];
     assert.ok(clip, preset.id);
@@ -98,13 +98,20 @@ test('every imported clip has its own matching recipe and a supported video mode
   }
 });
 
-test('Genjutsu-inspired I2V recipes describe source framing without claiming provider aspect support', () => {
+test('Genjutsu-inspired recipes describe source framing without claiming provider aspect support', () => {
   const community = SOURCE_TEMPLATES.filter((preset) => AUDIT_SHOWCASE_CLIPS[preset.clipKey].video.startsWith('/showcase/creator-') && !preset.sourceModel);
-  assert.equal(community.length, 427);
+  assert.equal(community.length, 438 + 30 + 59);
+  assert.equal(community.filter(p => p.needsKey === null).length, 9);
   for (const preset of community) {
     assert.equal(Object.hasOwn(preset, 'aspect'), false, preset.id);
     assert.match(preset.sourceAspect, /^(?:1:1|9:16|16:9)$/);
-    assert.match(preset.needsKey, /^community\.(?:cartoons|cinematic|fashion|movies|products|ugc|vfx|group|copyOnly)$/);
+    // Amendment 2 adds nine explicitly reviewed text-only routes; their complete
+    // per-id tuples are locked independently in replacementTemplates.test.mjs.
+    if (preset.needsKey === null) {
+      assert.equal(preset.needs, null, preset.id);
+      assert.equal(preset.model, 'Seedance 2.0 Fast', preset.id);
+      assert.equal(preset.durationSeconds, 5, preset.id);
+    } else assert.match(preset.needsKey, /^community\.(?:cartoons|cinematic|fashion|movies|products|ugc|vfx|group|copyOnly)$/);
   }
   const detail = readFileSync(new URL('../app/veyrnox/presets/[id]/page.js', import.meta.url), 'utf8');
   const handoff = readFileSync(new URL('../app/veyrnox/_components/TemplateHandoffCard.js', import.meta.url), 'utf8');
@@ -227,7 +234,7 @@ test('the 200 Seedance templates preserve full prompts and paired unique videos'
     const textOnly = template.needs == null || /^Copy the exact prompt;/.test(template.needs);
     const reference = !textOnly && takesReferenceModel(SEEDANCE_200_TEMPLATE_METADATA[record.id]);
     assert.equal(template.model, textOnly ? 'Seedance 2.0 Fast' : reference ? SEEDANCE_REFERENCE_MODEL : 'Kling 3.0 · I2V', record.id);
-    assert.equal(template.credits, textOnly ? 19 : reference ? 85 : 32, record.id);
+    assert.equal(template.credits, textOnly ? 101 : reference ? 290 : 135, record.id);
     assert.equal(template.durationSeconds, textOnly ? 5 : 10, record.id);
     assert.equal(template.promptOrigin, 'community-source-exact', record.id);
     assert.equal(template.sourcePromptOrigin, 'community-source-exact', record.id);
@@ -257,16 +264,16 @@ test('the 200 Seedance templates preserve full prompts and paired unique videos'
 test('public community templates are exact and all source-gap records are removed', () => {
   const audit = PRESETS.map((preset) => [preset.id, sourcePromptAuditRecord(preset.id)]);
   const groups = Object.groupBy(audit, ([, record]) => record.status);
-  assert.equal(groups.exact.length, 757);
+  assert.equal(groups.exact.length, 749 + 46 + 30 + 59);
   assert.equal(groups['adaptation-only'], undefined);
   assert.equal(groups['exact-truncated'], undefined);
   assert.equal(groups.unavailable, undefined);
-  assert.equal(audit.length, 757);
+  assert.equal(audit.length, 749 + 46 + 30 + 59);
   assert.ok(audit.some(([, record]) => record.runnable === true));
   assert.ok(audit.some(([, record]) => record.runnable === false));
   assert.equal(audit.filter(([, record]) => record.issues.includes('prompt-over-30000')).length, 0);
-  assert.equal(audit.filter(([, record]) => record.issues.includes('more-than-two-reference-images')).length, 102);
-  assert.equal(audit.filter(([, record]) => record.issues.includes('audio-preservation-not-supported')).length, 221);
+  assert.equal(audit.filter(([, record]) => record.issues.includes('more-than-two-reference-images')).length, 99 + 9);
+  assert.equal(audit.filter(([, record]) => record.issues.includes('audio-preservation-not-supported')).length, 208 + 41 + 2 + 3);
   assert.equal(sourcePromptAuditRecord('community-survivor-memory-shift').status, 'exact-truncated');
   assert.equal(sourcePromptAuditRecord('keyboard-duo-swap').status, 'unavailable');
   assert.equal(REMOVED_PROMPT_GAP_TEMPLATE_IDS.length, 70);
@@ -343,7 +350,9 @@ test('Syntx templates preserve every currently published source prompt exactly',
     assert.equal(row.match(/\/variants\/([A-Za-z0-9]+)\.(?:mp4|webm)/)?.[1], source.sourceMediaId, `${template.id} reverse media-ID match`);
   }
   const detailPage = readFileSync(new URL('../app/veyrnox/presets/[id]/page.js', import.meta.url), 'utf8');
-  assert.match(detailPage, /exactSourcePromptRecord\(template\.id\)/, 'detail pages must use the combined exact-prompt source map');
+  assert.match(detailPage, /templateRecipe\(template\)/, 'detail pages use the shared provenance recipe');
+  const recipeSource = readFileSync(new URL('../app/veyrnox/_lib/templateRecipe.js', import.meta.url), 'utf8');
+  assert.match(recipeSource, /exactSourcePromptRecord\(template\.id\)/, 'exact recipes must use the combined exact-prompt source map');
   assert.equal(exactSourcePromptRecord('chasing-you'), SYNTX_SOURCE_PROMPT_RECORDS['chasing-you']);
   assert.equal(exactSourcePromptRecord('keyboard-duo-swap'), null, 'unresolved source prompts must stay off detail pages');
   assert.equal(exactSourcePromptRecord('fairytale-castle'), null, 'unattributed historical previews must stay off detail pages');
@@ -438,14 +447,14 @@ test('source-aspect orientation agrees with every community preview', () => {
 });
 
 test('gallery and homepage templates have reachable recipe URLs', () => {
-  assert.equal(PRESETS.length, 757);
-  assert.equal(WALL_PRESETS.length, 14);
+  assert.equal(PRESETS.length, 749 + 46 + 30 + 59);
+  assert.equal(WALL_PRESETS.length, 13);
   const visible = [...PRESETS, ...WALL_PRESETS];
-  assert.equal(new Set(visible.map((p) => p.clipKey).filter(Boolean)).size, 757);
+  assert.equal(new Set(visible.map((p) => p.clipKey).filter(Boolean)).size, 749 + 46 + 30 + 59);
   for (const preset of visible) {
     assert.equal(templateById(preset.id), preset);
     assert.equal(isUnknownStaticPage(`/presets/${preset.id}`), false);
-    assert.equal(templateStartId(preset.id, modelIdForName(preset.model)), preset.id);
+    assert.equal(templateStartId(preset.id, templateModelId(preset)), preset.id);
   }
 });
 
@@ -459,16 +468,13 @@ test('removed Veyrnox Originals are no longer addressable', () => {
   assert.ok(ALL_TEMPLATES.every((preset) => preset.promptOrigin !== 'veyrnox-original'));
 });
 
-test('removed legacy recipes stay unavailable while effect recipes are addressable', () => {
+test('removed legacy and Veyrnox recipes stay unavailable', () => {
   assert.equal(new Set(ALL_TEMPLATES.map((p) => p.id)).size, ALL_TEMPLATES.length);
-  for (const id of ['cctv-night', 'warm-portrait']) {
+  for (const id of ['cctv-night', 'warm-portrait', 'effect-pet-press-conference', 'effect-voxel-world', 'ref-paper-landscape']) {
     assert.equal(templateById(id), null, id);
     assert.equal(isUnknownStaticPage(`/presets/${id}`), true, id);
   }
-  for (const id of ['effect-pet-press-conference', 'effect-voxel-world']) {
-    assert.ok(templateById(id), id);
-    assert.equal(isUnknownStaticPage(`/presets/${id}`), false, id);
-  }
+  assert.equal(ALL_TEMPLATES.filter((p) => p.promptOrigin === 'veyrnox-adaptation').length, 0);
 });
 
 test('source-backed generation prompts equal their captured published text', () => {
@@ -516,7 +522,7 @@ test('every retained source video and poster is a unique local asset', () => {
 test('community inspiration previews contain no audio track', () => {
   const videos = Object.values(AUDIT_SHOWCASE_CLIPS).map((clip) => clip.video)
     .filter((path) => path.startsWith('/showcase/creator-') || path.startsWith('/showcase/viral-community-'));
-  assert.equal(videos.length, 580);
+  assert.equal(videos.length, 594 + 46 + 30 + 59, 'retained previews plus the 46 silent Syntx videos');
   for (const path of videos) {
     const data = readFileSync(fileURLToPath(new URL(`../public${path}`, import.meta.url)));
     let offset = 0;
@@ -529,8 +535,8 @@ test('community inspiration previews contain no audio track', () => {
 
 test('ten-second recipes quote and hand off the same doubled cost', () => {
   for (const preset of SOURCE_TEMPLATES.filter((p) => p.durationSeconds === 10)) {
-    assert.equal(presetCredits(preset, []), preset.credits * 2);
-    assert.equal(presetCredits(preset, [{ id: modelIdForName(preset.model), credits: 41 }]), 82);
+    assert.equal(presetCredits(preset, []), (templateModelId(preset) === modelIdForName(preset.model) ? preset.credits : MODELS.find(m => m.id === templateModelId(preset)).credits) * 2);
+    assert.equal(presetCredits(preset, [{ id: templateModelId(preset), credits: 41 }]), 82);
     assert.match(presetHref(preset), /&duration=10s$/);
   }
 });

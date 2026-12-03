@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { applySmartCutState, buildSmartCutPlan, SMART_CUT_MAX_SEGMENTS, smartCutPlanUsesAvailableTakes, smartCutPlanWithinLimits, swapSmartCutTake, undoSmartCutState } from '../app/veyrnox/_lib/smartCut.js';
+import { applySmartCutState, buildSmartCutPlan, commitSmartCutEditState, commitSmartCutGroupedEditState, endSmartCutEditGroupState, patchSmartCutMetadataState, redoSmartCutEditState, SMART_CUT_MAX_SEGMENTS, smartCutHasEdits, smartCutPlanUsesAvailableTakes, smartCutPlanWithinLimits, swapSmartCutTake, undoSmartCutEditState, undoSmartCutState } from '../app/veyrnox/_lib/smartCut.js';
 
 const clips = [
   { job_id: 'take-a', name: 'Opening take', duration: 18 },
@@ -130,8 +130,7 @@ test('fractional trim starts round inward instead of selecting earlier footage',
 test('speech-aware plans cannot be retimed onto an unanalysed alternate', () => {
   const plan = { ...buildSmartCutPlan({ clips, script: 'First.' }), mode: 'transcript-silence' };
   const swapped = swapSmartCutTake(plan, 'section-1', 'take-b');
-  assert.equal(swapped.segments[0].takeId, plan.segments[0].takeId);
-  assert.ok(swapped.warnings.some((warning) => /analysed source take/i.test(warning)));
+  assert.equal(swapped, plan);
 });
 
 test('Smart Cut undo restores the original list after later fine-tuning', () => {
@@ -139,14 +138,104 @@ test('Smart Cut undo restores the original list after later fine-tuning', () => 
   const applied = [{ uid: 'a#smart', in_s: 1, out_s: 4 }];
   const state = applySmartCutState({ items: original, smartCutSnapshot: null }, applied);
   const fineTuned = { ...state, items: [{ ...state.items[0], in_s: 1.5 }] };
-  assert.deepEqual(undoSmartCutState(fineTuned), { items: original, smartCutSnapshot: null });
+  assert.equal(smartCutHasEdits(state.items, state.smartCutApplied), false);
+  assert.equal(smartCutHasEdits(fineTuned.items, fineTuned.smartCutApplied), true);
+  assert.deepEqual(undoSmartCutState(fineTuned), { items: original, smartCutSnapshot: null, smartCutApplied: null, editPast: [], editFuture: [], editGroup: null });
+});
+
+test('manual editor undo and redo restore ordered clip states', () => {
+  const original = [{ uid: 'a', in_s: 0, out_s: 4 }, { uid: 'b', in_s: 0, out_s: 5 }];
+  const trimmed = [{ ...original[0], in_s: 1 }, original[1]];
+  const reordered = [trimmed[1], trimmed[0]];
+  const initial = { items: original, editPast: [], editFuture: [] };
+  const edited = commitSmartCutEditState(commitSmartCutEditState(initial, trimmed), reordered);
+  const once = undoSmartCutEditState(edited);
+  assert.deepEqual(once.items, trimmed);
+  const twice = undoSmartCutEditState(once);
+  assert.deepEqual(twice.items, original);
+  const redone = redoSmartCutEditState(twice);
+  assert.deepEqual(redone.items, trimmed);
+  assert.deepEqual(redoSmartCutEditState(redone).items, reordered);
+});
+
+test('Undo Smart Cut clears manual history so it cannot restore an orphaned applied cut', () => {
+  const original = [{ uid: 'original', in_s: 0, out_s: 8 }];
+  const applied = [{ uid: 'applied', in_s: 1, out_s: 5 }];
+  const state = commitSmartCutEditState(
+    { ...applySmartCutState({ items: original, smartCutSnapshot: null, smartCutApplied: null }, applied), editPast: [], editFuture: [] },
+    [{ ...applied[0], in_s: 1.5 }],
+  );
+  const restored = undoSmartCutState(state);
+  assert.deepEqual(restored.items, original);
+  assert.deepEqual(restored.editPast, []);
+  assert.deepEqual(restored.editFuture, []);
+  assert.equal(undoSmartCutEditState(restored), restored);
+});
+
+test('loaded metadata is patched through manual history and Smart Cut snapshots', () => {
+  const unloaded = { uid: 'a', job_id: 'take-a', duration: null, out_s: null, ratio: null };
+  const state = {
+    items: [unloaded],
+    smartCutSnapshot: [unloaded],
+    smartCutApplied: [unloaded],
+    editPast: [[unloaded]],
+    editFuture: [[unloaded]],
+  };
+  const patched = patchSmartCutMetadataState(state, 'a', { duration: 8, out_s: 8, ratio: '1.78' });
+  for (const items of [patched.items, patched.smartCutSnapshot, patched.smartCutApplied, ...patched.editPast, ...patched.editFuture]) {
+    assert.deepEqual(items[0], { ...unloaded, duration: 8, out_s: 8, ratio: '1.78' });
+  }
+});
+
+test('reloaded metadata fills missing ends without overwriting trims in saved states', () => {
+  const state = {
+    items: [{ uid: 'a', duration: 10, out_s: 3, ratio: null }],
+    smartCutSnapshot: [{ uid: 'a', duration: null, out_s: null, ratio: null }],
+    smartCutApplied: [{ uid: 'a', duration: 10, out_s: 4, ratio: null }],
+    editPast: [[{ uid: 'a', duration: 10, out_s: 8, ratio: null }]],
+    editFuture: [[{ uid: 'a', duration: 10, out_s: 6, ratio: null }]],
+  };
+  const patched = patchSmartCutMetadataState(state, 'a', { duration: 12, out_s: 3, ratio: '1.78' });
+  assert.equal(patched.items[0].out_s, 3);
+  assert.equal(patched.smartCutApplied[0].out_s, 4);
+  assert.equal(patched.editPast[0][0].out_s, 8);
+  assert.equal(patched.editFuture[0][0].out_s, 6);
+  assert.equal(patched.smartCutSnapshot[0].out_s, 12);
+  assert.ok([patched.items, patched.smartCutApplied, patched.smartCutSnapshot, ...patched.editPast, ...patched.editFuture].every((items) => items[0].duration === 12 && items[0].ratio === '1.78'));
+});
+
+test('manual edit history is bounded and a new edit clears redo', () => {
+  let state = { items: [{ uid: 'a', in_s: 0 }], editPast: [], editFuture: [[{ uid: 'future' }]] };
+  for (let index = 1; index <= 35; index += 1) state = commitSmartCutEditState(state, [{ uid: 'a', in_s: index }]);
+  assert.equal(state.editPast.length, 30);
+  assert.deepEqual(state.editFuture, []);
+});
+
+test('one focused trim edit is one undo entry and undo ends its group', () => {
+  const original = [{ uid: 'a', in_s: 0, out_s: 8 }];
+  const group = 'a:in_s';
+  let state = { items: original, editPast: [], editFuture: [], editGroup: null };
+  state = commitSmartCutGroupedEditState(state, [{ ...original[0], in_s: 1 }], group);
+  state = commitSmartCutGroupedEditState(state, [{ ...original[0], in_s: 1.5 }], group);
+  assert.equal(state.editPast.length, 1);
+  assert.equal(state.editGroup, group);
+  state = undoSmartCutEditState(state);
+  assert.deepEqual(state.items, original);
+  assert.equal(state.editGroup, null);
+  state = commitSmartCutGroupedEditState(state, [{ ...original[0], in_s: 2 }], group);
+  assert.equal(state.editPast.length, 1);
+  assert.deepEqual(state.editFuture, []);
+  assert.deepEqual(undoSmartCutEditState(endSmartCutEditGroupState(state)).items, original);
 });
 
 test('the existing Clip Editor owns Smart Cut apply and the caption/export handoff', () => {
   const editor = readFileSync(new URL('../app/veyrnox/_components/EditSheet.js', import.meta.url), 'utf8');
   const planner = readFileSync(new URL('../app/veyrnox/_components/SmartCutPlanner.js', import.meta.url), 'utf8');
   const messages = readFileSync(new URL('../lib/i18n/messages/app/en/smart-cut.mjs', import.meta.url), 'utf8');
-  assert.match(editor, /\{smartCut && \([\s\S]*<SmartCutPlanner[\s\S]*clips=\{items\}[\s\S]*onApply=\{applySmartCut\}[\s\S]*startOpen[\s\S]*\/>/);
+  assert.match(editor, /<SmartCutWorkbench/);
+  assert.match(editor, /if \(smartCut\)[\s\S]{0,180}removeSmartCutSetupDraft\(window\.localStorage, getStoredUserId\(\) \|\| 'guest'\)/);
+  assert.match(editor, /<SmartCutPlanner[\s\S]*clips=\{items\}[\s\S]*applyRevision=\{smartCutApplyRevision\}[\s\S]*onApply=\{applySmartCut\}[\s\S]*startOpen[\s\S]*\/>/);
+  assert.match(planner, /lastApplyRevision\.current = applyRevision;\s*clearSetupDraft\(\);/);
   assert.match(planner, /app\.smartCut\.action\.apply/);
   assert.match(planner, /app\.smartCut\.action\.undo/);
   assert.match(planner, /app\.smartCut\.why/);
@@ -157,10 +246,56 @@ test('the existing Clip Editor owns Smart Cut apply and the caption/export hando
   assert.match(messages, /no analysis upload, external AI call or credit spend/i);
   assert.match(planner, /buildSpeechAwareCutPlan/);
   assert.match(planner, /smartCutPlanWithinLimits/);
+  for (const key of ['reviewBoundaries', 'trimIntersectsUnit', 'phraseTiming', 'removalRetained', 'segmentLimitReached', 'outputLimitReached', 'scriptNotAligned', 'scriptIncomplete', 'extraSpeechOmitted', 'falseStartOmitted', 'retakeOmitted', 'joinReview']) {
+    assert.match(planner, new RegExp(`app\\.smartCut\\.warning\\.${key}`));
+    assert.match(messages, new RegExp(`app\\.smartCut\\.warning\\.${key}`));
+  }
+  for (const key of ['sourceClipLimit', 'unitExceedsBudget', 'trimIntersectsAllUnits', 'scriptMatchMissing', 'alignmentBudgetExceeded']) {
+    assert.match(planner, new RegExp(`app\\.smartCut\\.error\\.${key}`));
+    assert.match(messages, new RegExp(`app\\.smartCut\\.error\\.${key}`));
+  }
+  assert.match(planner, /segment\.alternates\?\.includes\(item\.id\)/);
+  assert.match(planner, /eligibleTakes\.length < 2[\s\S]{0,240}<select/);
+  for (const key of ['scriptLine', 'transcript']) assert.match(planner, new RegExp(`app\\.smartCut\\.match\\.${key}`));
+  for (const key of ['bestTake', 'manualTake', 'transcript']) assert.match(planner, new RegExp(`app\\.smartCut\\.reason\\.${key}`));
+  assert.match(messages, /Phrase-level timing: pauses inside a phrase are kept\./);
+  assert.match(messages, /Left out \{count\} timed speech unit/);
+  assert.match(messages, /Kept \{count\} timed speech unit/);
+  assert.doesNotMatch(planner, /\['segment_limit_reached', 'output_limit_reached'\][\s\S]{0,160}outsideLimits/);
   assert.match(editor, /applySmartCutState/);
   assert.match(editor, /undoSmartCutState/);
+  assert.match(editor, /pendingSmartCutApply/);
+  assert.match(editor, /app\.smartCut\.price\.review/);
+  assert.match(editor, /app\.smartCut\.price\.title/);
+  assert.match(editor, /Object\.entries\(patch\)\.every/);
+  assert.match(editor, /commitSmartCutGroupedEditState\(state, nextItems, group\)/);
+  assert.match(editor, /onBlur=\{onEditEnd\}/);
+  assert.match(editor, /confirmCreate && \(cost == null \|\| blocked\)/);
+  assert.match(editor, /\{showCaptions && <div id=\{smartCut \? 'clip-text-controls' : undefined\}/);
+  assert.doesNotMatch(editor, /textUnavailable/);
+  assert.match(editor, /<SmartCutWorkbench showText=\{showCaptions\}/);
+  assert.match(editor, /\{smartCut && <div id="smart-cut-panel"/);
+  assert.doesNotMatch(planner, /ConfirmDialog/);
   assert.match(editor, /app\.editor\.sheet\.captions/);
   assert.match(editor, /app\.editor\.sheet\.create/);
+});
+
+test('Smart Cut workbench exposes playback, timeline tools and accessible zoom', () => {
+  const workbench = readFileSync(new URL('../app/veyrnox/_components/SmartCutWorkbench.js', import.meta.url), 'utf8');
+  const messages = readFileSync(new URL('../lib/i18n/messages/app/en/smart-cut.mjs', import.meta.url), 'utf8');
+  assert.match(workbench, /previewRef\.current\?\.pause\(\)/);
+  assert.match(workbench, /app\.smartCut\.workbench\.zoomGroup/);
+  assert.match(workbench, /app\.smartCut\.workbench\.zoomOut/);
+  assert.match(workbench, /app\.smartCut\.workbench\.zoomIn/);
+  assert.match(workbench, /clipOutputDuration/);
+  assert.match(workbench, /items\.findIndex\(\(item\) => item\.uid === activeSelection\.uid\)/);
+  assert.match(workbench, /matchedIndex >= 0 \? matchedIndex : clampIndex\(activeSelection\.index, items\.length\)/);
+  assert.match(workbench, /!event\.currentTarget\.paused && current >= end/);
+  assert.match(workbench, /\[start\]/);
+  assert.match(workbench, /previewRef\.current\.playbackRate = playbackRate/);
+  assert.match(workbench, /role="region"[\s\S]*thumbnailTimeline/);
+  assert.match(workbench, /aria-current=\{activeTool === tool \? 'location' : undefined\}/);
+  for (const label of ['Portrait edit preview', 'Clip timeline', 'Smart Cut editing tools', 'Undo manual edit', 'Redo manual edit']) assert.match(messages, new RegExp(label));
 });
 
 test('Smart Cut has a mobile-first path from home to a review-ready editor', () => {
@@ -178,4 +313,16 @@ test('Smart Cut has a mobile-first path from home to a review-ready editor', () 
   assert.match(intent, /window\.location\.hash === '#smart-cut'/);
   assert.match(library, /smartCut=\{smartCutIntent\}/);
   assert.match(library, /bottom-\[calc\(4\.5rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
+});
+
+test('Smart Cut leads the Library page, ahead of the title, filters and every asset list', () => {
+  const library = readFileSync(new URL('../app/veyrnox/app/library/page.js', import.meta.url), 'utf8');
+  const entry = readFileSync(new URL('../app/veyrnox/_components/SmartCutEntry.js', import.meta.url), 'utf8');
+  const smartCut = library.indexOf('<SmartCutEntry');
+  assert.ok(smartCut > 0);
+  for (const later of ['data-testid="library-title"', '<DeviceLibrary', '<EditorLibraryRenders', '<FilmLibraryMasters', 'id="library-assets"']) {
+    assert.ok(smartCut < library.indexOf(later), `Smart Cut renders before ${later}`);
+  }
+  assert.match(library, /smartCutIntent\s+\? <h2 data-testid="library-title"[^\n]+\n\s+: <h1 data-testid="library-title"/);
+  assert.match(entry, /<h1 id="smart-cut-entry-title"/);
 });

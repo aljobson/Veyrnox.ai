@@ -1,5 +1,455 @@
 [
   {
+    "id": "crunTemplates.run.library",
+    "english": "View in Library",
+    "translation": "Voir dans la bibliothèque",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorAudioTools.previewNote",
+    "english": "The phone preview plays volume and fades. EQ, pan, voice, noise and effects are saved but not heard on the phone yet.",
+    "translation": "L’aperçu sur le téléphone restitue le volume et les fondus. L’égalisation, le panoramique, la voix, le bruit et les effets sont enregistrés mais ne sont pas encore audibles sur le téléphone.",
+    "ratio": 1.62
+  },
+  {
+    "id": "editorAudioTools.low",
+    "english": "Low",
+    "translation": "Graves",
+    "ratio": 2
+  },
+  {
+    "id": "editorAudioTools.mid",
+    "english": "Mid",
+    "translation": "Médiums",
+    "ratio": 2.33
+  },
+  {
+    "id": "editorAudioTools.keepPitch",
+    "english": "Keep pitch when speed changes",
+    "translation": "Conserver la hauteur lors des changements de vitesse",
+    "ratio": 1.79
+  },
+  {
+    "id": "editorAudioTools.usePlayhead",
+    "english": "Use playhead as noise start",
+    "translation": "Utiliser la tête de lecture comme début du bruit",
+    "ratio": 1.78
+  },
+  {
+    "id": "editorAudioTools.off",
+    "english": "Off",
+    "translation": "Désactivé",
+    "ratio": 3
+  },
+  {
+    "id": "editorAudioTools.tremoloRate",
+    "english": "Tremolo rate",
+    "translation": "Fréquence du trémolo",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorAudioTools.tremoloDepth",
+    "english": "Tremolo depth",
+    "translation": "Profondeur du trémolo",
+    "ratio": 1.62
+  },
+  {
+    "id": "editorAudioTools.echoRepeats",
+    "english": "Echo repeats",
+    "translation": "Répétitions de l’écho",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorAudioTools.echoDecay",
+    "english": "Echo decay",
+    "translation": "Atténuation de l’écho",
+    "ratio": 2.1
+  },
+  {
+    "id": "editorAudioTools.echoMix",
+    "english": "Echo mix",
+    "translation": "Mixage de l’écho",
+    "ratio": 2
+  },
+  {
+    "id": "beatLabs.unavailable",
+    "english": "Not on the phone editor yet.",
+    "translation": "Pas encore disponible dans l’éditeur du téléphone.",
+    "ratio": 1.79
+  },
+  {
+    "id": "beatLabs.stop",
+    "english": "Stop",
+    "translation": "Arrêter",
+    "ratio": 1.75
+  },
+  {
+    "id": "beatLabs.add",
+    "english": "Add",
+    "translation": "Ajouter",
+    "ratio": 2.33
+  },
+  {
+    "id": "beatLabs.clear",
+    "english": "Clear search",
+    "translation": "Effacer la recherche",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatLabs.touch.undo",
+    "english": "Tap Undo.",
+    "translation": "Touchez Annuler.",
+    "ratio": 1.78
+  },
+  {
+    "id": "beatLabs.touch.redo",
+    "english": "Tap Redo.",
+    "translation": "Touchez Rétablir.",
+    "ratio": 1.89
+  },
+  {
+    "id": "beatLabs.touch.pianoDelete",
+    "english": "Select notes and use delete notes.",
+    "translation": "Sélectionnez des notes et utilisez Supprimer les notes.",
+    "ratio": 1.62
+  },
+  {
+    "id": "beatLabs.sound.bells",
+    "english": "Music box",
+    "translation": "Boîte à musique",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatLabs.next",
+    "english": "Next",
+    "translation": "Suivant",
+    "ratio": 1.75
+  },
+  {
+    "id": "beatLabs.done",
+    "english": "Done",
+    "translation": "Terminé",
+    "ratio": 1.75
+  },
+  {
+    "id": "beatLabs.category.Keys",
+    "english": "Keys",
+    "translation": "Claviers",
+    "ratio": 2
+  },
+  {
+    "id": "beatLabs.control.ripple",
+    "english": "Ripple edit",
+    "translation": "Montage avec décalage",
+    "ratio": 1.91
+  },
+  {
+    "id": "beatLabs.control.undo",
+    "english": "Undo",
+    "translation": "Annuler",
+    "ratio": 1.75
+  },
+  {
+    "id": "beatLabs.control.redo",
+    "english": "Redo",
+    "translation": "Rétablir",
+    "ratio": 2
+  },
+  {
+    "id": "beatLabs.control.regionSplit",
+    "english": "Split at playhead",
+    "translation": "Scinder à la tête de lecture",
+    "ratio": 1.65
+  },
+  {
+    "id": "beatLabs.control.rulerCancel",
+    "english": "Cancel cycle drag",
+    "translation": "Annuler le déplacement du cycle",
+    "ratio": 1.82
+  },
+  {
+    "id": "beatLabs.control.pianoSelectAll",
+    "english": "Select all notes",
+    "translation": "Sélectionner toutes les notes",
+    "ratio": 1.81
+  },
+  {
+    "id": "beatLabs.control.pads",
+    "english": "Drum pads",
+    "translation": "Pads de batterie",
+    "ratio": 1.78
+  },
+  {
+    "id": "editorCaptionTools.transcriptChoose",
+    "english": "Select a transcript word or caption range.",
+    "translation": "Sélectionnez un mot de la transcription ou une plage de sous-titres.",
+    "ratio": 1.62
+  },
+  {
+    "id": "editorCaptionTools.treatAsCaptions",
+    "english": "Treat as captions",
+    "translation": "Traiter comme des sous-titres",
+    "ratio": 1.71
+  },
+  {
+    "id": "editorCaptionTools.shareSrt",
+    "english": "Share SRT",
+    "translation": "Partager en SRT",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorCaptionTools.shareVtt",
+    "english": "Share VTT",
+    "translation": "Partager en VTT",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorCaptionTools.wordTiming",
+    "english": "Word timing",
+    "translation": "Synchronisation des mots",
+    "ratio": 2.18
+  },
+  {
+    "id": "editorCaptionTools.find",
+    "english": "Find captions",
+    "translation": "Rechercher des sous-titres",
+    "ratio": 2
+  },
+  {
+    "id": "editorCaptionTools.noMatches",
+    "english": "No captions match.",
+    "translation": "Aucun sous-titre ne correspond.",
+    "ratio": 1.72
+  },
+  {
+    "id": "editorCaptionTools.allSources",
+    "english": "All timed captions",
+    "translation": "Tous les sous-titres synchronisés",
+    "ratio": 1.83
+  },
+  {
+    "id": "editorTools.colourHex",
+    "english": "{label} hex colour",
+    "translation": "Couleur hexadécimale de {label}",
+    "ratio": 1.72
+  },
+  {
+    "id": "editorTools.preset",
+    "english": "Speed preset",
+    "translation": "Préréglage de vitesse",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorTools.pulse",
+    "english": "Pulse",
+    "translation": "Pulsation",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorTools.custom",
+    "english": "Custom",
+    "translation": "Personnalisé",
+    "ratio": 2
+  },
+  {
+    "id": "editorTools.freezeLength",
+    "english": "Freeze length",
+    "translation": "Durée de l’image figée",
+    "ratio": 1.69
+  },
+  {
+    "id": "editorTools.updated",
+    "english": "Speed edit applied.",
+    "translation": "Modification de vitesse appliquée.",
+    "ratio": 1.79
+  },
+  {
+    "id": "editorTools.pointAdd",
+    "english": "Add speed point",
+    "translation": "Ajouter un point de vitesse",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorTools.curveApply",
+    "english": "Apply speed curve",
+    "translation": "Appliquer la courbe de vitesse",
+    "ratio": 1.76
+  },
+  {
+    "id": "editorExportRefusal.speed",
+    "english": "Phone export can't include speed changes yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les changements de vitesse.",
+    "ratio": 2.02
+  },
+  {
+    "id": "editorExportRefusal.audio",
+    "english": "Phone export can't include audio settings yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les réglages audio.",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorExportRefusal.motion",
+    "english": "Phone export can't include motion settings yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les réglages de mouvement.",
+    "ratio": 1.91
+  },
+  {
+    "id": "editorExportRefusal.animation",
+    "english": "Phone export can't include animation yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les animations.",
+    "ratio": 1.93
+  },
+  {
+    "id": "editorExportRefusal.colour",
+    "english": "Phone export can't include colour adjustments or filters yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les réglages de couleur ou les filtres.",
+    "ratio": 1.69
+  },
+  {
+    "id": "editorExportRefusal.crop",
+    "english": "Phone export can't include crop or fit settings yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les réglages de recadrage ou d’ajustement.",
+    "ratio": 2.04
+  },
+  {
+    "id": "editorExportRefusal.effects",
+    "english": "Phone export can't include effects yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les effets.",
+    "ratio": 1.92
+  },
+  {
+    "id": "editorExportRefusal.blend",
+    "english": "Phone export can't include blend settings yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les réglages de fusion.",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorExportRefusal.background",
+    "english": "Phone export can't include custom backgrounds yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les arrière-plans personnalisés.",
+    "ratio": 1.92
+  },
+  {
+    "id": "editorExportRefusal.masks",
+    "english": "Phone export can't include masks yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les masques.",
+    "ratio": 2.05
+  },
+  {
+    "id": "editorExportRefusal.smart",
+    "english": "Phone export can't include smart picture settings yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les réglages d’image intelligente.",
+    "ratio": 1.81
+  },
+  {
+    "id": "editorExportRefusal.transitions",
+    "english": "Phone export can't include these transitions yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge ces transitions.",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorExportRefusal.text",
+    "english": "Phone export can't include text styling yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge la mise en forme du texte.",
+    "ratio": 2.05
+  },
+  {
+    "id": "editorExportRefusal.captions",
+    "english": "Phone export can't include captions or word timing yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les sous-titres ou le minutage des mots.",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorExportRefusal.position",
+    "english": "Phone export can't include text positioning yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge le positionnement du texte.",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorExportRefusal.fonts",
+    "english": "Phone export can't include custom fonts yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les polices personnalisées.",
+    "ratio": 2.07
+  },
+  {
+    "id": "editorExportRefusal.images",
+    "english": "Phone export can't include images or graphics yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les images ou les graphismes.",
+    "ratio": 1.86
+  },
+  {
+    "id": "editorExportRefusal.originalAudio",
+    "english": "Phone export can't include original audio yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge l’audio d’origine.",
+    "ratio": 1.78
+  },
+  {
+    "id": "editorExportRefusal.assets",
+    "english": "Phone export can't include project media yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les médias du projet.",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorExportRefusal.groups",
+    "english": "Phone export can't include grouped clips yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge les clips groupés.",
+    "ratio": 1.82
+  },
+  {
+    "id": "editorExportRefusal.unknown",
+    "english": "Phone export can't include one of this project's edits yet.",
+    "translation": "L’exportation depuis un téléphone ne prend pas encore en charge l’une des modifications de ce projet.",
+    "ratio": 1.71
+  },
+  {
+    "id": "brand.swatch.teal",
+    "english": "Teal",
+    "translation": "Turquoise",
+    "ratio": 2.25
+  },
+  {
+    "id": "brand.swatch.red",
+    "english": "Red",
+    "translation": "Rouge",
+    "ratio": 1.67
+  },
+  {
+    "id": "brand.swatch.navy",
+    "english": "Navy",
+    "translation": "Bleu marine",
+    "ratio": 2.75
+  },
+  {
+    "id": "brand.swatch.custom",
+    "english": "Custom colour",
+    "translation": "Couleur personnalisée",
+    "ratio": 1.62
+  },
+  {
+    "id": "bestCut.library",
+    "english": "From Library",
+    "translation": "Depuis la bibliothèque",
+    "ratio": 1.83
+  },
+  {
+    "id": "bestCut.tryAnyway",
+    "english": "Try Anyway",
+    "translation": "Essayer quand même",
+    "ratio": 1.8
+  },
+  {
+    "id": "bestCut.notNow",
+    "english": "Not Now",
+    "translation": "Pas maintenant",
+    "ratio": 2
+  },
+  {
+    "id": "bestCut.tapUndo",
+    "english": "Tap Undo to go back.",
+    "translation": "Touchez Annuler pour revenir en arrière.",
+    "ratio": 2
+  },
+  {
     "id": "recovery.home",
     "english": "Go home",
     "translation": "Retour à l’accueil",
@@ -76,6 +526,18 @@
     "english": "Authenticator",
     "translation": "Application d’authentification",
     "ratio": 2.31
+  },
+  {
+    "id": "acct.dev.lastUsed",
+    "english": "Last used {date}",
+    "translation": "Dernière utilisation {date}",
+    "ratio": 1.69
+  },
+  {
+    "id": "acct.dev.signOut",
+    "english": "Sign out",
+    "translation": "Se déconnecter",
+    "ratio": 1.75
   },
   {
     "id": "acct.mfa.cancelSetup",
@@ -340,12 +802,6 @@
     "english": "Approvals are not open yet.",
     "translation": "Les approbations ne sont pas encore disponibles.",
     "ratio": 1.78
-  },
-  {
-    "id": "approvals.noAccounts",
-    "english": "No connected account can post a {type} yet.",
-    "translation": "Aucun compte connecté ne peut encore publier de contenu de type {type}.",
-    "ratio": 1.65
   },
   {
     "id": "approvals.none",
@@ -1230,6 +1686,18 @@
     "ratio": 2.5
   },
   {
+    "id": "create.firstGoal.unsure",
+    "english": "Not sure yet",
+    "translation": "Je ne sais pas encore",
+    "ratio": 1.75
+  },
+  {
+    "id": "create.firstGoal.skip",
+    "english": "Skip for now",
+    "translation": "Passer pour l’instant",
+    "ratio": 1.75
+  },
+  {
     "id": "create.noModels",
     "english": "No {kind} models available in the app yet.",
     "translation": "Aucun modèle de type {kind} n’est encore disponible dans l’application.",
@@ -1378,6 +1846,18 @@
     "english": "No webhooks yet.",
     "translation": "Aucun webhook pour le moment.",
     "ratio": 1.81
+  },
+  {
+    "id": "dev.scope.postsRead",
+    "english": "View posts",
+    "translation": "Voir les publications",
+    "ratio": 2.1
+  },
+  {
+    "id": "dev.scope.postsWrite",
+    "english": "Create and edit posts",
+    "translation": "Créer et modifier des publications",
+    "ratio": 1.62
   },
   {
     "id": "dev.keys.none",
@@ -1848,6 +2328,12 @@
     "ratio": 3.17
   },
   {
+    "id": "editor.musicTrimmed",
+    "english": "Music trimmed to fit your video.",
+    "translation": "La musique a été raccourcie pour correspondre à la vidéo.",
+    "ratio": 1.78
+  },
+  {
     "id": "editor.saved",
     "english": "Saved",
     "translation": "Enregistré",
@@ -2032,6 +2518,12 @@
     "english": "See all templates",
     "translation": "Voir tous les modèles prédéfinis",
     "ratio": 1.88
+  },
+  {
+    "id": "explore.templateCountNone",
+    "english": "0 templates",
+    "translation": "0 modèle prédéfini",
+    "ratio": 1.64
   },
   {
     "id": "explore.templates",
@@ -3750,6 +4242,12 @@
     "ratio": 1.88
   },
   {
+    "id": "signIn.offer.body",
+    "english": "Choose and pay for a plan before your first generation.",
+    "translation": "Ajoutés dès que votre e-mail est confirmé, valables 90 jours. Vous voyez le prix avant tout débit, et une création qui échoue est remboursée.",
+    "ratio": 2.56
+  },
+  {
     "id": "signIn.openPrivacy",
     "english": "Open the Privacy Policy",
     "translation": "Ouvrir la politique de confidentialité",
@@ -3972,12 +4470,6 @@
     "ratio": 1.83
   },
   {
-    "id": "welcome.hello.body",
-    "english": "I am the app’s guide character. Make images, video and audio from a few words.",
-    "translation": "Je suis le personnage qui vous guide dans l’application. Créez des images, des vidéos et de l’audio à partir de quelques mots.",
-    "ratio": 1.62
-  },
-  {
     "id": "welcome.hello.title",
     "english": "Hi, I am Vey",
     "translation": "Bonjour, je suis Vey",
@@ -3988,6 +4480,18 @@
     "english": "Next",
     "translation": "Suivant",
     "ratio": 1.75
+  },
+  {
+    "id": "welcome.toGo.one",
+    "english": "One to go",
+    "translation": "Plus qu'une étape",
+    "ratio": 1.89
+  },
+  {
+    "id": "welcome.toGo.two",
+    "english": "Two to go",
+    "translation": "Plus que deux étapes",
+    "ratio": 2.22
   },
   {
     "id": "analyticsConsent.policy",
@@ -4350,6 +4854,18 @@
     "ratio": 2.06
   },
   {
+    "id": "facelessReel.next",
+    "english": "Next",
+    "translation": "Suivant",
+    "ratio": 1.75
+  },
+  {
+    "id": "facelessReel.exampleTitle",
+    "english": "Need an idea? Tap to use it:",
+    "translation": "Besoin d’une idée ? Touchez pour l’utiliser :",
+    "ratio": 1.61
+  },
+  {
     "id": "facelessReel.workflow.rhythm",
     "english": "Set rhythm & frame",
     "translation": "Choisir le rythme et le cadre",
@@ -4534,6 +5050,12 @@
     "english": "Mode",
     "translation": "Mode de génération",
     "ratio": 4.5
+  },
+  {
+    "id": "editorSimple.projectFileOpen",
+    "english": "Open project backup",
+    "translation": "Ouvrir une sauvegarde de projet",
+    "ratio": 1.63
   },
   {
     "id": "cinema.pause",
@@ -4890,10 +5412,2554 @@
     "ratio": 2.33
   },
   {
+    "id": "editorSimple.aiEdit",
+    "english": "AI Edit",
+    "translation": "Outils rapides",
+    "ratio": 2
+  },
+  {
+    "id": "editorSimple.closeGaps",
+    "english": "Close gaps",
+    "translation": "Combler les vides",
+    "ratio": 1.7
+  },
+  {
     "id": "editorSimple.closePanel",
     "english": "Done",
     "translation": "Terminé",
     "ratio": 1.75
+  },
+  {
+    "id": "editorAi.apply",
+    "english": "Apply",
+    "translation": "Appliquer",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorAi.subscription",
+    "english": "Subscribe to send an AI edit.",
+    "translation": "Abonnez-vous pour envoyer une modification par IA.",
+    "ratio": 1.72
+  },
+  {
+    "id": "editorSpeech.notCharged",
+    "english": "You were not charged",
+    "translation": "Aucun crédit ne vous a été facturé",
+    "ratio": 1.7
+  },
+  {
+    "id": "liveEdit.title",
+    "english": "Live Edit",
+    "translation": "Retouche en direct",
+    "ratio": 2
+  },
+  {
+    "id": "liveEdit.blush",
+    "english": "Blush",
+    "translation": "Fard à joues",
+    "ratio": 2.4
+  },
+  {
+    "id": "liveEdit.eyeshadow",
+    "english": "Eyeshadow",
+    "translation": "Ombre à paupières",
+    "ratio": 1.89
+  },
+  {
+    "id": "liveEdit.eyeliner",
+    "english": "Eyeliner",
+    "translation": "Trait de paupière",
+    "ratio": 2.13
+  },
+  {
+    "id": "liveEdit.hair",
+    "english": "Hair colour",
+    "translation": "Couleur des cheveux",
+    "ratio": 1.73
+  },
+  {
+    "id": "liveEdit.undo",
+    "english": "Undo",
+    "translation": "Annuler",
+    "ratio": 1.75
+  },
+  {
+    "id": "liveEdit.redo",
+    "english": "Redo",
+    "translation": "Rétablir",
+    "ratio": 2
+  },
+  {
+    "id": "liveEdit.wig",
+    "english": "Wig",
+    "translation": "Perruque",
+    "ratio": 2.67
+  },
+  {
+    "id": "liveEdit.wigNone",
+    "english": "No wig",
+    "translation": "Aucune perruque",
+    "ratio": 2.5
+  },
+  {
+    "id": "liveEdit.camera.take",
+    "english": "Take photo",
+    "translation": "Prendre une photo",
+    "ratio": 1.7
+  },
+  {
+    "id": "liveEdit.camera.noFace",
+    "english": "No face found. Face effects are off.",
+    "translation": "Aucun visage détecté. Les effets de visage sont désactivés.",
+    "ratio": 1.64
+  },
+  {
+    "id": "liveEdit.wig3dLegend",
+    "english": "3D wigs (new)",
+    "translation": "Perruques 3D (nouveau)",
+    "ratio": 1.69
+  },
+  {
+    "id": "liveEdit.tool.makeup",
+    "english": "Makeup",
+    "translation": "Maquillage",
+    "ratio": 1.67
+  },
+  {
+    "id": "liveEdit.tool.hair",
+    "english": "Hair",
+    "translation": "Cheveux",
+    "ratio": 1.75
+  },
+  {
+    "id": "liveEdit.tool.aiWig",
+    "english": "AI wig",
+    "translation": "Perruque IA",
+    "ratio": 1.83
+  },
+  {
+    "id": "liveEdit.aiWig.open",
+    "english": "Choose a wig",
+    "translation": "Choisir une perruque",
+    "ratio": 1.67
+  },
+  {
+    "id": "liveEdit.wig.bob",
+    "english": "Bob",
+    "translation": "Carré",
+    "ratio": 1.67
+  },
+  {
+    "id": "liveEdit.wig.waves",
+    "english": "Waves",
+    "translation": "Ondulations",
+    "ratio": 2.2
+  },
+  {
+    "id": "liveEdit.wigSize",
+    "english": "Wig size",
+    "translation": "Taille de la perruque",
+    "ratio": 2.63
+  },
+  {
+    "id": "liveEdit.wigPosition",
+    "english": "Wig height",
+    "translation": "Hauteur de la perruque",
+    "ratio": 2.2
+  },
+  {
+    "id": "liveEdit.wigStrength",
+    "english": "Wig opacity",
+    "translation": "Opacité de la perruque",
+    "ratio": 2
+  },
+  {
+    "id": "instruments.title",
+    "english": "Instruments",
+    "translation": "Instruments de musique",
+    "ratio": 2
+  },
+  {
+    "id": "instruments.octaveDown",
+    "english": "Octave −",
+    "translation": "Octave plus basse",
+    "ratio": 2.13
+  },
+  {
+    "id": "instruments.octaveUp",
+    "english": "Octave +",
+    "translation": "Octave plus haute",
+    "ratio": 2.13
+  },
+  {
+    "id": "instruments.record",
+    "english": "● Record",
+    "translation": "● Enregistrer",
+    "ratio": 1.63
+  },
+  {
+    "id": "instruments.share",
+    "english": "Share WAV",
+    "translation": "Partager le WAV",
+    "ratio": 1.67
+  },
+  {
+    "id": "instruments.recording",
+    "english": "Recording. Play, then press Stop.",
+    "translation": "Enregistrement en cours. Jouez, puis appuyez sur Arrêter.",
+    "ratio": 1.73
+  },
+  {
+    "id": "instruments.remove",
+    "english": "Delete take",
+    "translation": "Supprimer la prise",
+    "ratio": 1.64
+  },
+  {
+    "id": "credits.planDetails.loading",
+    "english": "Loading plan credits…",
+    "translation": "Chargement des crédits des forfaits…",
+    "ratio": 1.71
+  },
+  {
+    "id": "notFound.action",
+    "english": "Go to Home",
+    "translation": "Aller à l’accueil",
+    "ratio": 1.7
+  },
+  {
+    "id": "audioHub.dub.title",
+    "english": "Lip sync and dubbing",
+    "translation": "Synchronisation labiale et doublage",
+    "ratio": 1.75
+  },
+  {
+    "id": "music.tab.hooks",
+    "english": "Hooks",
+    "translation": "Accroches",
+    "ratio": 1.8
+  },
+  {
+    "id": "music.search",
+    "english": "Search songs",
+    "translation": "Rechercher des chansons",
+    "ratio": 1.92
+  },
+  {
+    "id": "music.clear",
+    "english": "Clear search",
+    "translation": "Effacer la recherche",
+    "ratio": 1.67
+  },
+  {
+    "id": "music.refresh",
+    "english": "Refresh music",
+    "translation": "Actualiser la musique",
+    "ratio": 1.62
+  },
+  {
+    "id": "music.player.playing",
+    "english": "Playing",
+    "translation": "Lecture en cours",
+    "ratio": 2.29
+  },
+  {
+    "id": "music.noShares",
+    "english": "No share links yet.",
+    "translation": "Pas encore de liens de partage.",
+    "ratio": 1.63
+  },
+  {
+    "id": "music.trash",
+    "english": "Move to trash",
+    "translation": "Déplacer dans la corbeille",
+    "ratio": 2
+  },
+  {
+    "id": "music.trashed",
+    "english": "Song moved to trash.",
+    "translation": "Chanson déplacée dans la corbeille.",
+    "ratio": 1.75
+  },
+  {
+    "id": "music.restore",
+    "english": "Restore song",
+    "translation": "Restaurer la chanson",
+    "ratio": 1.67
+  },
+  {
+    "id": "music.saving",
+    "english": "Saving your change…",
+    "translation": "Enregistrement de la modification…",
+    "ratio": 1.79
+  },
+  {
+    "id": "music.create.custom",
+    "english": "Custom",
+    "translation": "Personnalisé",
+    "ratio": 2
+  },
+  {
+    "id": "music.create.smart.controls",
+    "english": "Smart music controls",
+    "translation": "Commandes musicales intelligentes",
+    "ratio": 1.65
+  },
+  {
+    "id": "music.create.smart.genre",
+    "english": "Genre",
+    "translation": "Style musical",
+    "ratio": 2.6
+  },
+  {
+    "id": "music.create.smart.mood",
+    "english": "Mood",
+    "translation": "Ambiance",
+    "ratio": 2
+  },
+  {
+    "id": "music.create.advanced.auto",
+    "english": "Auto",
+    "translation": "Automatique",
+    "ratio": 2.75
+  },
+  {
+    "id": "music.create.advanced.key",
+    "english": "Key",
+    "translation": "Tonalité",
+    "ratio": 2.67
+  },
+  {
+    "id": "music.create.useServer",
+    "english": "Use server version",
+    "translation": "Utiliser la version du serveur",
+    "ratio": 1.67
+  },
+  {
+    "id": "music.create.keepMine",
+    "english": "Keep mine",
+    "translation": "Garder ma version",
+    "ratio": 1.89
+  },
+  {
+    "id": "music.create.copy",
+    "english": "Copy lyrics",
+    "translation": "Copier les paroles",
+    "ratio": 1.64
+  },
+  {
+    "id": "music.create.queued",
+    "english": "Queued",
+    "translation": "En attente",
+    "ratio": 1.67
+  },
+  {
+    "id": "music.create.openSong",
+    "english": "Open song",
+    "translation": "Ouvrir le morceau",
+    "ratio": 1.89
+  },
+  {
+    "id": "music.create.suno.gender.male",
+    "english": "Male",
+    "translation": "Masculin",
+    "ratio": 2
+  },
+  {
+    "id": "music.create.suno.variety.0",
+    "english": "Off",
+    "translation": "Désactivée",
+    "ratio": 3.33
+  },
+  {
+    "id": "musicActions.action.model",
+    "english": "The stem provider is unavailable right now.",
+    "translation": "Le fournisseur de séparation des pistes est indisponible pour le moment.",
+    "ratio": 1.67
+  },
+  {
+    "id": "musicActions.action.reload",
+    "english": "Reload song",
+    "translation": "Recharger le morceau",
+    "ratio": 1.82
+  },
+  {
+    "id": "musicActions.stems.title",
+    "english": "Stems",
+    "translation": "Pistes séparées",
+    "ratio": 3
+  },
+  {
+    "id": "musicActions.stems.status",
+    "english": "Stem archive",
+    "translation": "Archive des pistes séparées",
+    "ratio": 2.25
+  },
+  {
+    "id": "musicActions.stems.queued",
+    "english": "Your stem request is queued.",
+    "translation": "Votre demande de séparation est dans la file d’attente.",
+    "ratio": 1.96
+  },
+  {
+    "id": "musicActions.stems.zip",
+    "english": "Get ZIP",
+    "translation": "Obtenir le ZIP",
+    "ratio": 2
+  },
+  {
+    "id": "musicActions.crop.save",
+    "english": "Save new version",
+    "translation": "Enregistrer une nouvelle version",
+    "ratio": 2
+  },
+  {
+    "id": "musicTargetStems.state.refunded",
+    "english": "The provider did not produce stems. The job was refunded.",
+    "translation": "Le fournisseur n’a pas produit de pistes séparées. Les crédits de la tâche ont été remboursés.",
+    "ratio": 1.65
+  },
+  {
+    "id": "musicGenerationActions.more",
+    "english": "More source influence",
+    "translation": "Augmenter l’influence de la source",
+    "ratio": 1.62
+  },
+  {
+    "id": "musicGenerationActions.state.queued",
+    "english": "Queued",
+    "translation": "En attente",
+    "ratio": 1.67
+  },
+  {
+    "id": "audioHub.groups.performance",
+    "english": "Lip sync and dubbing",
+    "translation": "Synchronisation labiale et doublage",
+    "ratio": 1.75
+  },
+  {
+    "id": "audioHub.lipSync.title",
+    "english": "Lip sync",
+    "translation": "Synchronisation labiale",
+    "ratio": 2.88
+  },
+  {
+    "id": "musicActions.action.tooLarge",
+    "english": "This song is too large to edit here.",
+    "translation": "Cette chanson est trop volumineuse pour être modifiée ici.",
+    "ratio": 1.61
+  },
+  {
+    "id": "musicPlaylists.pin",
+    "english": "Pin playlist",
+    "translation": "Épingler la playlist",
+    "ratio": 1.67
+  },
+  {
+    "id": "musicPlaylists.unpin",
+    "english": "Unpin playlist",
+    "translation": "Désépingler la playlist",
+    "ratio": 1.64
+  },
+  {
+    "id": "musicPlaylists.next",
+    "english": "Next song",
+    "translation": "Morceau suivant",
+    "ratio": 1.67
+  },
+  {
+    "id": "musicPlaylists.add",
+    "english": "Add songs",
+    "translation": "Ajouter des morceaux",
+    "ratio": 2.22
+  },
+  {
+    "id": "musicPublic.unfollow",
+    "english": "Unfollow",
+    "translation": "Ne plus suivre",
+    "ratio": 1.75
+  },
+  {
+    "id": "musicPublic.saved",
+    "english": "Saved.",
+    "translation": "Enregistré.",
+    "ratio": 1.83
+  },
+  {
+    "id": "musicPublic.reaction.wow",
+    "english": "Wow",
+    "translation": "Waouh",
+    "ratio": 1.67
+  },
+  {
+    "id": "musicPublic.reaction.hot",
+    "english": "Hot",
+    "translation": "Chaud",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.home.new",
+    "english": "New music edit",
+    "translation": "Nouveau montage musical",
+    "ratio": 1.64
+  },
+  {
+    "id": "beat.home.empty",
+    "english": "No music edits yet",
+    "translation": "Aucun montage musical pour l’instant",
+    "ratio": 2
+  },
+  {
+    "id": "beat.pattern.on",
+    "english": "On",
+    "translation": "Activé",
+    "ratio": 3
+  },
+  {
+    "id": "beat.pattern.off",
+    "english": "Off",
+    "translation": "Désactivé",
+    "ratio": 3
+  },
+  {
+    "id": "beat.stop",
+    "english": "Stop",
+    "translation": "Arrêter",
+    "ratio": 1.75
+  },
+  {
+    "id": "beat.playing",
+    "english": "Playing",
+    "translation": "Lecture en cours",
+    "ratio": 2.29
+  },
+  {
+    "id": "beat.pads",
+    "english": "Drum pads",
+    "translation": "Pads de batterie",
+    "ratio": 1.78
+  },
+  {
+    "id": "beat.padRecord.disable",
+    "english": "Turn off pad recording",
+    "translation": "Désactiver l’enregistrement des pads",
+    "ratio": 1.64
+  },
+  {
+    "id": "beat.padRecord.status.off",
+    "english": "Pad recording is off",
+    "translation": "L’enregistrement des pads est désactivé",
+    "ratio": 1.95
+  },
+  {
+    "id": "beat.padRecord.drumOnly",
+    "english": "Select a drum track to use pads and steps.",
+    "translation": "Sélectionnez une piste de batterie pour utiliser les pads et les pas.",
+    "ratio": 1.64
+  },
+  {
+    "id": "beat.midiRecord.record",
+    "english": "Record MIDI",
+    "translation": "Enregistrer en MIDI",
+    "ratio": 1.73
+  },
+  {
+    "id": "beat.midiRecord.status.recording",
+    "english": "Recording MIDI",
+    "translation": "Enregistrement MIDI en cours",
+    "ratio": 2
+  },
+  {
+    "id": "beat.midiRecord.status.finishing",
+    "english": "Saving MIDI recording…",
+    "translation": "Enregistrement MIDI en cours de sauvegarde…",
+    "ratio": 1.95
+  },
+  {
+    "id": "beat.midiRecord.recovery.retry",
+    "english": "Retry save",
+    "translation": "Réessayer la sauvegarde",
+    "ratio": 2.3
+  },
+  {
+    "id": "beat.midiRecord.recovery.saveNew",
+    "english": "Save as new song",
+    "translation": "Sauvegarder comme nouveau beat",
+    "ratio": 1.88
+  },
+  {
+    "id": "beat.midiRecord.recovery.saveAsNew",
+    "english": "Save as new song",
+    "translation": "Sauvegarder comme nouveau beat",
+    "ratio": 1.88
+  },
+  {
+    "id": "beat.pad.kick",
+    "english": "Kick",
+    "translation": "Grosse caisse",
+    "ratio": 3.25
+  },
+  {
+    "id": "beat.pad.snare",
+    "english": "Snare",
+    "translation": "Caisse claire",
+    "ratio": 2.6
+  },
+  {
+    "id": "beat.pad.hat",
+    "english": "Hi-hat",
+    "translation": "Charleston",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.pad.openhat",
+    "english": "Open hat",
+    "translation": "Charleston ouvert",
+    "ratio": 2.13
+  },
+  {
+    "id": "beat.step.now",
+    "english": "playing now",
+    "translation": "en cours de lecture",
+    "ratio": 1.73
+  },
+  {
+    "id": "beat.pan",
+    "english": "Pan, {track}",
+    "translation": "Panoramique, {track}",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.mute",
+    "english": "Mute {track}",
+    "translation": "Couper le son de {track}",
+    "ratio": 2
+  },
+  {
+    "id": "beat.soloOff",
+    "english": "{track} solo off",
+    "translation": "Solo désactivé sur {track}",
+    "ratio": 1.63
+  },
+  {
+    "id": "musicTrackAdd.gender.male",
+    "english": "Male",
+    "translation": "Masculin",
+    "ratio": 2
+  },
+  {
+    "id": "musicTrackAdd.checkAgain",
+    "english": "Check again",
+    "translation": "Vérifier à nouveau",
+    "ratio": 1.64
+  },
+  {
+    "id": "beat.saveNote",
+    "english": "Saved on this phone",
+    "translation": "Pas encore sauvegardé. Ce beat est perdu à la fermeture de l’app.",
+    "ratio": 3.42
+  },
+  {
+    "id": "beat.undo",
+    "english": "Undo",
+    "translation": "Annuler",
+    "ratio": 1.75
+  },
+  {
+    "id": "beat.redo",
+    "english": "Redo",
+    "translation": "Rétablir",
+    "ratio": 2
+  },
+  {
+    "id": "beat.retry",
+    "english": "Retry",
+    "translation": "Réessayer",
+    "ratio": 1.8
+  },
+  {
+    "id": "beat.local.saving",
+    "english": "Saving",
+    "translation": "Enregistrement",
+    "ratio": 2.33
+  },
+  {
+    "id": "beat.local.error",
+    "english": "Could not save on this phone. Retry saving.",
+    "translation": "Impossible d’enregistrer sur ce téléphone. Réessaie l’enregistrement.",
+    "ratio": 1.6
+  },
+  {
+    "id": "beat.local.loadError",
+    "english": "Could not load saved songs. Retry loading.",
+    "translation": "Impossible de charger les beats enregistrés. Réessaie le chargement.",
+    "ratio": 1.62
+  },
+  {
+    "id": "beat.cloud.checking",
+    "english": "Checking cloud saving…",
+    "translation": "Vérification de la sauvegarde dans le cloud…",
+    "ratio": 2
+  },
+  {
+    "id": "beat.conflict.mine",
+    "english": "Keep mine",
+    "translation": "Garder la mienne",
+    "ratio": 1.78
+  },
+  {
+    "id": "beat.versions.title",
+    "english": "Versions",
+    "translation": "Versions enregistrées",
+    "ratio": 2.63
+  },
+  {
+    "id": "beat.versions.save",
+    "english": "Save version now",
+    "translation": "Enregistrer une version maintenant",
+    "ratio": 2.13
+  },
+  {
+    "id": "beat.versions.today",
+    "english": "Today",
+    "translation": "Aujourd’hui",
+    "ratio": 2.2
+  },
+  {
+    "id": "beat.versions.autosave",
+    "english": "Autosave",
+    "translation": "Sauvegarde automatique",
+    "ratio": 2.75
+  },
+  {
+    "id": "beat.versions.checkpoint",
+    "english": "Checkpoint",
+    "translation": "Point de sauvegarde",
+    "ratio": 1.9
+  },
+  {
+    "id": "beatPiano.unique",
+    "english": "Make unique",
+    "translation": "Créer une copie unique",
+    "ratio": 2
+  },
+  {
+    "id": "beatPiano.snap",
+    "english": "Snap",
+    "translation": "Alignement",
+    "ratio": 2.5
+  },
+  {
+    "id": "beatPiano.off",
+    "english": "Off",
+    "translation": "Désactivé",
+    "ratio": 3
+  },
+  {
+    "id": "beatPiano.zoomOut",
+    "english": "Zoom out",
+    "translation": "Réduire le zoom",
+    "ratio": 1.88
+  },
+  {
+    "id": "beatPiano.actions",
+    "english": "Selected note actions",
+    "translation": "Actions sur les notes sélectionnées",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatPiano.left",
+    "english": "Move left",
+    "translation": "Déplacer à gauche",
+    "ratio": 1.89
+  },
+  {
+    "id": "beatPiano.right",
+    "english": "Move right",
+    "translation": "Déplacer à droite",
+    "ratio": 1.7
+  },
+  {
+    "id": "beatPiano.up",
+    "english": "Pitch up",
+    "translation": "Monter la hauteur",
+    "ratio": 2.13
+  },
+  {
+    "id": "beatPiano.down",
+    "english": "Pitch down",
+    "translation": "Baisser la hauteur",
+    "ratio": 1.8
+  },
+  {
+    "id": "beatPiano.selectAll",
+    "english": "Select all notes",
+    "translation": "Sélectionner toutes les notes",
+    "ratio": 1.81
+  },
+  {
+    "id": "beatPiano.resized",
+    "english": "Resized notes",
+    "translation": "Durée des notes modifiée",
+    "ratio": 1.85
+  },
+  {
+    "id": "beatPiano.cursorDown",
+    "english": "Cursor pitch down",
+    "translation": "Baisser la hauteur du curseur",
+    "ratio": 1.71
+  },
+  {
+    "id": "beatPiano.cursorUp",
+    "english": "Cursor pitch up",
+    "translation": "Monter la hauteur du curseur",
+    "ratio": 1.87
+  },
+  {
+    "id": "beatPiano.toggle",
+    "english": "Toggle note at cursor",
+    "translation": "Activer ou retirer la note au curseur",
+    "ratio": 1.76
+  },
+  {
+    "id": "beatPiano.library.title",
+    "english": "Instruments",
+    "translation": "Bibliothèque d’instruments",
+    "ratio": 2.36
+  },
+  {
+    "id": "beatPiano.library.close",
+    "english": "Close library",
+    "translation": "Fermer la bibliothèque",
+    "ratio": 1.69
+  },
+  {
+    "id": "beatPiano.library.group.drums",
+    "english": "Drum kits",
+    "translation": "Kits de batterie",
+    "ratio": 1.78
+  },
+  {
+    "id": "beatPiano.selected.octaveUp",
+    "english": "Selected notes octave up",
+    "translation": "Notes sélectionnées : une octave plus haut",
+    "ratio": 1.75
+  },
+  {
+    "id": "beatTakes.record",
+    "english": "Record",
+    "translation": "Enregistrer",
+    "ratio": 1.83
+  },
+  {
+    "id": "beatTakes.stop",
+    "english": "Stop recording",
+    "translation": "Arrêter l’enregistrement",
+    "ratio": 1.71
+  },
+  {
+    "id": "beatTakes.locked",
+    "english": "Stop recording to edit",
+    "translation": "Arrêtez l’enregistrement pour modifier",
+    "ratio": 1.73
+  },
+  {
+    "id": "beatTakes.recordingSaved",
+    "english": "Recording saved",
+    "translation": "Enregistrement sauvegardé",
+    "ratio": 1.67
+  },
+  {
+    "id": "speech.addCredits",
+    "english": "Add credits",
+    "translation": "Ajouter des crédits",
+    "ratio": 1.73
+  },
+  {
+    "id": "speech.gender.male",
+    "english": "Male",
+    "translation": "Masculine",
+    "ratio": 2.25
+  },
+  {
+    "id": "speech.emotion.sad",
+    "english": "Sad",
+    "translation": "Triste",
+    "ratio": 2
+  },
+  {
+    "id": "speech.emotion.angry",
+    "english": "Angry",
+    "translation": "En colère",
+    "ratio": 1.8
+  },
+  {
+    "id": "speech.cue.groans",
+    "english": "Groan",
+    "translation": "Gémissement",
+    "ratio": 2.2
+  },
+  {
+    "id": "speech.cue.pant",
+    "english": "Pant",
+    "translation": "Halètement",
+    "ratio": 2.5
+  },
+  {
+    "id": "speech.cue.inhale",
+    "english": "Inhale",
+    "translation": "Inspiration",
+    "ratio": 1.83
+  },
+  {
+    "id": "speech.cue.exhale",
+    "english": "Exhale",
+    "translation": "Expiration",
+    "ratio": 1.67
+  },
+  {
+    "id": "speech.cue.gasps",
+    "english": "Gasp",
+    "translation": "Sursaut",
+    "ratio": 1.75
+  },
+  {
+    "id": "speech.cue.sniffs",
+    "english": "Sniff",
+    "translation": "Reniflement",
+    "ratio": 2.2
+  },
+  {
+    "id": "speech.cue.snorts",
+    "english": "Snort",
+    "translation": "Ébrouement",
+    "ratio": 2
+  },
+  {
+    "id": "speech.cue.lip-smacking",
+    "english": "Lip smack",
+    "translation": "Claquement de lèvres",
+    "ratio": 2.22
+  },
+  {
+    "id": "speech.cue.humming",
+    "english": "Hum",
+    "translation": "Fredonnement",
+    "ratio": 4
+  },
+  {
+    "id": "speech.cue.hissing",
+    "english": "Hiss",
+    "translation": "Sifflement",
+    "ratio": 2.5
+  },
+  {
+    "id": "speech.cue.sneezes",
+    "english": "Sneeze",
+    "translation": "Éternuement",
+    "ratio": 1.83
+  },
+  {
+    "id": "speech.tone.Warm",
+    "english": "Warm",
+    "translation": "Chaleureuse",
+    "ratio": 2.75
+  },
+  {
+    "id": "editorText.serif",
+    "english": "Serif",
+    "translation": "Avec empattement",
+    "ratio": 3.2
+  },
+  {
+    "id": "editorText.customFont",
+    "english": "Custom font",
+    "translation": "Police personnalisée",
+    "ratio": 1.82
+  },
+  {
+    "id": "editorText.shadowX",
+    "english": "Shadow X",
+    "translation": "Décalage horizontal de l’ombre",
+    "ratio": 3.75
+  },
+  {
+    "id": "editorText.shadowY",
+    "english": "Shadow Y",
+    "translation": "Décalage vertical de l’ombre",
+    "ratio": 3.5
+  },
+  {
+    "id": "editorText.in",
+    "english": "In",
+    "translation": "Entrée",
+    "ratio": 3
+  },
+  {
+    "id": "editorText.out",
+    "english": "Out",
+    "translation": "Sortie",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.apply",
+    "english": "Apply",
+    "translation": "Appliquer",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorText.preset4",
+    "english": "Serif quote",
+    "translation": "Citation avec empattement",
+    "ratio": 2.27
+  },
+  {
+    "id": "editorText.preset7",
+    "english": "Warm label",
+    "translation": "Étiquette chaleureuse",
+    "ratio": 2.1
+  },
+  {
+    "id": "editorText.animationName2",
+    "english": "Slide left",
+    "translation": "Glisser vers la gauche",
+    "ratio": 2.2
+  },
+  {
+    "id": "editorText.animationName3",
+    "english": "Slide right",
+    "translation": "Glisser vers la droite",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.animationName4",
+    "english": "Slide up",
+    "translation": "Glisser vers le haut",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorText.animationName5",
+    "english": "Slide down",
+    "translation": "Glisser vers le bas",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorText.animationName9",
+    "english": "Wipe from left",
+    "translation": "Balayage depuis la gauche",
+    "ratio": 1.79
+  },
+  {
+    "id": "editorText.animationName10",
+    "english": "Wipe from right",
+    "translation": "Balayage depuis la droite",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorText.animationName11",
+    "english": "Wipe from top",
+    "translation": "Balayage depuis le haut",
+    "ratio": 1.77
+  },
+  {
+    "id": "editorText.loopName1",
+    "english": "Float",
+    "translation": "Flottement",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.loopName2",
+    "english": "Pulse",
+    "translation": "Pulsation",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorText.loopName3",
+    "english": "Turn",
+    "translation": "Rotation",
+    "ratio": 2
+  },
+  {
+    "id": "editorText.loopName5",
+    "english": "Sway",
+    "translation": "Balancement",
+    "ratio": 2.75
+  },
+  {
+    "id": "editorText.loopName6",
+    "english": "Wobble",
+    "translation": "Oscillation",
+    "ratio": 1.83
+  },
+  {
+    "id": "library.useForLipSync",
+    "english": "Use for lip sync",
+    "translation": "Utiliser pour la synchronisation labiale",
+    "ratio": 2.5
+  },
+  {
+    "id": "library.useForLipSyncLabel",
+    "english": "Use {name} for lip sync",
+    "translation": "Utiliser {name} pour la synchronisation labiale",
+    "ratio": 2.04
+  },
+  {
+    "id": "musicPublication.unpublish",
+    "english": "Unpublish",
+    "translation": "Retirer la publication",
+    "ratio": 2.44
+  },
+  {
+    "id": "musicPublication.comments",
+    "english": "Allow comments",
+    "translation": "Autoriser les commentaires",
+    "ratio": 1.86
+  },
+  {
+    "id": "musicPublication.remixes",
+    "english": "Allow remixes",
+    "translation": "Autoriser les remixes",
+    "ratio": 1.62
+  },
+  {
+    "id": "beatAi.key",
+    "english": "Key",
+    "translation": "Tonalité",
+    "ratio": 2.67
+  },
+  {
+    "id": "beatAi.priceLoops",
+    "english": "Price two loops",
+    "translation": "Calculer le prix de deux boucles",
+    "ratio": 2.13
+  },
+  {
+    "id": "beatAi.buy",
+    "english": "Buy Credits",
+    "translation": "Acheter des Crédits",
+    "ratio": 1.73
+  },
+  {
+    "id": "beatAi.retry",
+    "english": "Send again",
+    "translation": "Envoyer à nouveau",
+    "ratio": 1.7
+  },
+  {
+    "id": "beatAi.check",
+    "english": "Check again",
+    "translation": "Vérifier à nouveau",
+    "ratio": 1.64
+  },
+  {
+    "id": "beatAi.waiting",
+    "english": "Working…",
+    "translation": "Traitement en cours…",
+    "ratio": 2.5
+  },
+  {
+    "id": "beatAi.mute",
+    "english": "Mute {name}",
+    "translation": "Couper le son de {name}",
+    "ratio": 2.09
+  },
+  {
+    "id": "beatAi.unmute",
+    "english": "Unmute {name}",
+    "translation": "Réactiver le son de {name}",
+    "ratio": 2
+  },
+  {
+    "id": "beatAi.a1",
+    "english": "Split stems",
+    "translation": "Séparer les pistes",
+    "ratio": 1.64
+  },
+  {
+    "id": "speech.audition.clear",
+    "english": "Clear board",
+    "translation": "Vider la sélection",
+    "ratio": 1.64
+  },
+  {
+    "id": "beat.view.song",
+    "english": "Song",
+    "translation": "Morceau",
+    "ratio": 1.75
+  },
+  {
+    "id": "beat.kind.drums",
+    "english": "Drum track",
+    "translation": "Piste de batterie",
+    "ratio": 1.7
+  },
+  {
+    "id": "beat.region.select",
+    "english": "Select region",
+    "translation": "Sélectionner la région",
+    "ratio": 1.69
+  },
+  {
+    "id": "beat.region.later",
+    "english": "Move later",
+    "translation": "Déplacer plus tard",
+    "ratio": 1.8
+  },
+  {
+    "id": "beat.region.resize",
+    "english": "Resize region",
+    "translation": "Redimensionner la région",
+    "ratio": 1.85
+  },
+  {
+    "id": "beat.region.split",
+    "english": "Split at playhead",
+    "translation": "Scinder à la tête de lecture",
+    "ratio": 1.65
+  },
+  {
+    "id": "beat.region.copy",
+    "english": "Copy on drop",
+    "translation": "Copier au relâchement",
+    "ratio": 1.75
+  },
+  {
+    "id": "beat.region.add",
+    "english": "Add region at playhead",
+    "translation": "Ajouter une région à la tête de lecture",
+    "ratio": 1.77
+  },
+  {
+    "id": "beat.region.drumOnly",
+    "english": "Select a drum track to add a region",
+    "translation": "Sélectionnez une piste de batterie pour ajouter une région",
+    "ratio": 1.66
+  },
+  {
+    "id": "beat.ripple.off",
+    "english": "Ripple off",
+    "translation": "Décalage désactivé",
+    "ratio": 1.8
+  },
+  {
+    "id": "beat.ripple.on",
+    "english": "Ripple on",
+    "translation": "Décalage activé",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.ripple.insert",
+    "english": "Insert one-bar gap",
+    "translation": "Insérer un espace d’une mesure",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.search.label",
+    "english": "Search clips",
+    "translation": "Rechercher des clips",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.search.clear",
+    "english": "Clear search",
+    "translation": "Effacer la recherche",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.search.results",
+    "english": "Clip search results",
+    "translation": "Résultats de recherche de clips",
+    "ratio": 1.63
+  },
+  {
+    "id": "beat.library.open",
+    "english": "Music Library",
+    "translation": "Bibliothèque musicale",
+    "ratio": 1.62
+  },
+  {
+    "id": "beat.library.title",
+    "english": "Add from Music Library",
+    "translation": "Ajouter depuis la bibliothèque musicale",
+    "ratio": 1.77
+  },
+  {
+    "id": "beat.library.close",
+    "english": "Close Music Library",
+    "translation": "Fermer la bibliothèque musicale",
+    "ratio": 1.63
+  },
+  {
+    "id": "beat.library.clear",
+    "english": "Clear search",
+    "translation": "Effacer la recherche",
+    "ratio": 1.67
+  },
+  {
+    "id": "beat.library.empty.title",
+    "english": "No owned songs yet",
+    "translation": "Aucun morceau à vous pour le moment",
+    "ratio": 1.94
+  },
+  {
+    "id": "beat.library.searchEmpty",
+    "english": "No owned songs match “{query}”.",
+    "translation": "Aucun de vos morceaux ne correspond à « {query} ».",
+    "ratio": 1.61
+  },
+  {
+    "id": "beat.library.retry",
+    "english": "Retry",
+    "translation": "Réessayer",
+    "ratio": 1.8
+  },
+  {
+    "id": "beat.snap.bar",
+    "english": "Bar",
+    "translation": "Mesure",
+    "ratio": 2
+  },
+  {
+    "id": "beat.snap.sixteenth",
+    "english": "1/16 note",
+    "translation": "Double croche (1/16)",
+    "ratio": 2.22
+  },
+  {
+    "id": "beat.ruler.next",
+    "english": "Next bar",
+    "translation": "Mesure suivante",
+    "ratio": 1.88
+  },
+  {
+    "id": "beat.ruler.position",
+    "english": "Playhead position",
+    "translation": "Position de la tête de lecture",
+    "ratio": 1.76
+  },
+  {
+    "id": "beat.ruler.left",
+    "english": "Playhead left",
+    "translation": "Tête de lecture à gauche",
+    "ratio": 1.85
+  },
+  {
+    "id": "beat.ruler.right",
+    "english": "Playhead right",
+    "translation": "Tête de lecture à droite",
+    "ratio": 1.71
+  },
+  {
+    "id": "beat.cycle.on",
+    "english": "Cycle on",
+    "translation": "Boucle activée",
+    "ratio": 1.75
+  },
+  {
+    "id": "beat.cycle.off",
+    "english": "Cycle off",
+    "translation": "Boucle désactivée",
+    "ratio": 1.89
+  },
+  {
+    "id": "beat.cycle.end",
+    "english": "Cycle end to playhead",
+    "translation": "Fin de boucle à la tête de lecture",
+    "ratio": 1.62
+  },
+  {
+    "id": "beat.drag.moving",
+    "english": "Moving region, drag then lift",
+    "translation": "Déplacement de la région, glissez puis relâchez",
+    "ratio": 1.62
+  },
+  {
+    "id": "beat.cycle.moving",
+    "english": "Moving cycle edge, drag then lift",
+    "translation": "Déplacement du bord de la boucle, glissez puis relâchez",
+    "ratio": 1.67
+  },
+  {
+    "id": "beatMix.dock.mix",
+    "english": "Mix",
+    "translation": "Mixage",
+    "ratio": 2
+  },
+  {
+    "id": "beatMix.dock.library",
+    "english": "Library",
+    "translation": "Bibliothèque",
+    "ratio": 1.71
+  },
+  {
+    "id": "beatMix.master.room",
+    "english": "Reverb room size",
+    "translation": "Taille de la pièce de réverbération",
+    "ratio": 2.19
+  },
+  {
+    "id": "beatMix.fx.eq",
+    "english": "EQ",
+    "translation": "Égaliseur",
+    "ratio": 4.5
+  },
+  {
+    "id": "beatMix.fx.reverb",
+    "english": "Reverb",
+    "translation": "Réverbération",
+    "ratio": 2.17
+  },
+  {
+    "id": "beatMix.param.low",
+    "english": "Low",
+    "translation": "Graves",
+    "ratio": 2
+  },
+  {
+    "id": "beatMix.param.mid",
+    "english": "Mid",
+    "translation": "Médiums",
+    "ratio": 2.33
+  },
+  {
+    "id": "beatMix.param.mix",
+    "english": "Mix",
+    "translation": "Mixage",
+    "ratio": 2
+  },
+  {
+    "id": "beatMix.param.size",
+    "english": "Room size",
+    "translation": "Taille de la pièce",
+    "ratio": 2
+  },
+  {
+    "id": "beatMix.send.reverb",
+    "english": "Reverb send",
+    "translation": "Envoi réverbération",
+    "ratio": 1.73
+  },
+  {
+    "id": "beatMix.lane.show.gain",
+    "english": "Show gain lane",
+    "translation": "Afficher la ligne de gain",
+    "ratio": 1.79
+  },
+  {
+    "id": "beatMix.lane.show.pan",
+    "english": "Show pan lane",
+    "translation": "Afficher la ligne de panoramique",
+    "ratio": 2.46
+  },
+  {
+    "id": "beatMix.lane.pan",
+    "english": "Pan",
+    "translation": "Panoramique",
+    "ratio": 3.67
+  },
+  {
+    "id": "beatMix.lane.add",
+    "english": "Add point",
+    "translation": "Ajouter un point",
+    "ratio": 1.78
+  },
+  {
+    "id": "beatMix.lane.hide",
+    "english": "Hide lane",
+    "translation": "Masquer la ligne",
+    "ratio": 1.78
+  },
+  {
+    "id": "beatMix.curve.in",
+    "english": "Ease in",
+    "translation": "Accélération",
+    "ratio": 1.71
+  },
+  {
+    "id": "beatExport.retrySave",
+    "english": "Retry save to Music",
+    "translation": "Réessayer l’enregistrement dans Music",
+    "ratio": 1.95
+  },
+  {
+    "id": "beatExport.mix",
+    "english": "Mix",
+    "translation": "Mixage",
+    "ratio": 2
+  },
+  {
+    "id": "beatExport.stems",
+    "english": "Stems",
+    "translation": "Pistes séparées",
+    "ratio": 3
+  },
+  {
+    "id": "beatExport.depth",
+    "english": "Bit depth",
+    "translation": "Profondeur de bits",
+    "ratio": 2
+  },
+  {
+    "id": "beatExport.opening",
+    "english": "Preparing export…",
+    "translation": "Chargement des outils d’export…",
+    "ratio": 1.82
+  },
+  {
+    "id": "beatExport.saveOpening",
+    "english": "Checking Music saving…",
+    "translation": "Vérification de l’enregistrement dans Music…",
+    "ratio": 2
+  },
+  {
+    "id": "beatExport.save",
+    "english": "Save to Music",
+    "translation": "Enregistrer dans la bibliothèque Musique",
+    "ratio": 3.08
+  },
+  {
+    "id": "beatExport.saved",
+    "english": "Saved to Music as {title}",
+    "translation": "Enregistré dans Music sous le nom {title}",
+    "ratio": 1.64
+  },
+  {
+    "id": "dialogue.cast",
+    "english": "Cast voices",
+    "translation": "Voix des personnages",
+    "ratio": 1.82
+  },
+  {
+    "id": "dialogue.resetCast",
+    "english": "Reset voices",
+    "translation": "Réinitialiser les voix",
+    "ratio": 1.83
+  },
+  {
+    "id": "dialogue.add",
+    "english": "Add turn",
+    "translation": "Ajouter une réplique",
+    "ratio": 2.5
+  },
+  {
+    "id": "dialogue.turnLimit",
+    "english": "Use 2 to 12 turns.",
+    "translation": "Utilisez de 2 à 12 répliques.",
+    "ratio": 1.61
+  },
+  {
+    "id": "dialogue.addCredits",
+    "english": "Add credits",
+    "translation": "Ajouter des crédits",
+    "ratio": 1.73
+  },
+  {
+    "id": "musicExport.review",
+    "english": "Review download",
+    "translation": "Vérifier le téléchargement",
+    "ratio": 1.73
+  },
+  {
+    "id": "musicExport.freeReview",
+    "english": "Reviewing is free and uses no downloads.",
+    "translation": "La vérification est gratuite et ne consomme aucun téléchargement.",
+    "ratio": 1.63
+  },
+  {
+    "id": "musicExport.confirm",
+    "english": "Confirm download",
+    "translation": "Confirmer le téléchargement",
+    "ratio": 1.69
+  },
+  {
+    "id": "musicExport.save",
+    "english": "Save",
+    "translation": "Enregistrer",
+    "ratio": 2.75
+  },
+  {
+    "id": "musicExport.loading",
+    "english": "Loading song…",
+    "translation": "Chargement du morceau…",
+    "ratio": 1.69
+  },
+  {
+    "id": "musicExport.reviewing",
+    "english": "Reviewing download…",
+    "translation": "Vérification du téléchargement…",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorLook.export",
+    "english": "Phone export includes Dissolve only for now.",
+    "translation": "L’export du téléphone inclut uniquement le fondu enchaîné pour le moment.",
+    "ratio": 1.66
+  },
+  {
+    "id": "editorLook.crop",
+    "english": "Crop",
+    "translation": "Recadrage",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorLook.resetFilter",
+    "english": "Reset filter",
+    "translation": "Réinitialiser le filtre",
+    "ratio": 1.92
+  },
+  {
+    "id": "editorLook.resetColour",
+    "english": "Reset colour",
+    "translation": "Réinitialiser la couleur",
+    "ratio": 2
+  },
+  {
+    "id": "editorLook.resetCrop",
+    "english": "Reset crop",
+    "translation": "Réinitialiser le recadrage",
+    "ratio": 2.6
+  },
+  {
+    "id": "editorLook.addPoint",
+    "english": "Add point",
+    "translation": "Ajouter un point",
+    "ratio": 1.78
+  },
+  {
+    "id": "editorLook.parameter.hue",
+    "english": "Hue",
+    "translation": "Teinte",
+    "ratio": 2
+  },
+  {
+    "id": "editorLook.parameter.tint",
+    "english": "Tint",
+    "translation": "Correction de dominante",
+    "ratio": 5.75
+  },
+  {
+    "id": "editorLook.channel.red",
+    "english": "Red",
+    "translation": "Rouge",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorLook.category.Glitch",
+    "english": "Glitch",
+    "translation": "Interférence",
+    "ratio": 2
+  },
+  {
+    "id": "editorLook.category.Wipe",
+    "english": "Wipe",
+    "translation": "Balayage",
+    "ratio": 2
+  },
+  {
+    "id": "editorLook.category.Move",
+    "english": "Move",
+    "translation": "Mouvement",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorLook.effect.grain",
+    "english": "Film grain",
+    "translation": "Grain de pellicule",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorLook.effect.strobe",
+    "english": "Strobe",
+    "translation": "Stroboscope",
+    "ratio": 1.83
+  },
+  {
+    "id": "editorLook.effect.scanlines",
+    "english": "Scanlines",
+    "translation": "Lignes de balayage",
+    "ratio": 2
+  },
+  {
+    "id": "editorLook.transition.dissolve",
+    "english": "Dissolve",
+    "translation": "Fondu enchaîné",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorLook.transition.wipe-left",
+    "english": "Wipe left",
+    "translation": "Balayage vers la gauche",
+    "ratio": 2.56
+  },
+  {
+    "id": "editorLook.transition.wipe-right",
+    "english": "Wipe right",
+    "translation": "Balayage à droite",
+    "ratio": 1.7
+  },
+  {
+    "id": "editorLook.transition.wipe-up",
+    "english": "Wipe up",
+    "translation": "Balayage vers le haut",
+    "ratio": 3
+  },
+  {
+    "id": "editorLook.transition.wipe-down",
+    "english": "Wipe down",
+    "translation": "Balayage vers le bas",
+    "ratio": 2.22
+  },
+  {
+    "id": "editorLook.transition.slide-left",
+    "english": "Slide left",
+    "translation": "Glisser vers la gauche",
+    "ratio": 2.2
+  },
+  {
+    "id": "editorLook.transition.slide-right",
+    "english": "Slide right",
+    "translation": "Glisser vers la droite",
+    "ratio": 2
+  },
+  {
+    "id": "editorLook.transition.slide-up",
+    "english": "Slide up",
+    "translation": "Glisser vers le haut",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorLook.transition.slide-down",
+    "english": "Slide down",
+    "translation": "Glisser vers le bas",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorLook.transition.iris-open",
+    "english": "Iris open",
+    "translation": "Ouverture en iris",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorLook.transition.iris-close",
+    "english": "Iris close",
+    "translation": "Fermeture en iris",
+    "ratio": 1.7
+  },
+  {
+    "id": "editorLook.transition.clock-wipe",
+    "english": "Clock wipe",
+    "translation": "Balayage circulaire",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorLook.transition.push",
+    "english": "Push",
+    "translation": "Poussée",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorLook.transition.spin",
+    "english": "Spin in",
+    "translation": "Entrée en rotation",
+    "ratio": 2.57
+  },
+  {
+    "id": "editorLook.transition.whip-pan",
+    "english": "Whip pan",
+    "translation": "Panoramique rapide",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorLook.transition.glitch",
+    "english": "Glitch",
+    "translation": "Interférence",
+    "ratio": 2
+  },
+  {
+    "id": "editorLook.blend.screen",
+    "english": "Screen",
+    "translation": "Superposition",
+    "ratio": 2.17
+  },
+  {
+    "id": "editorLook.blend.overlay",
+    "english": "Overlay",
+    "translation": "Incrustation",
+    "ratio": 1.71
+  },
+  {
+    "id": "musicRender.title",
+    "english": "Edit master",
+    "translation": "Modifier le master",
+    "ratio": 1.64
+  },
+  {
+    "id": "musicRender.operation",
+    "english": "Edit type",
+    "translation": "Type de modification",
+    "ratio": 2.22
+  },
+  {
+    "id": "musicRender.save",
+    "english": "Save new version",
+    "translation": "Enregistrer une nouvelle version",
+    "ratio": 2
+  },
+  {
+    "id": "musicRender.saving",
+    "english": "Saving new master…",
+    "translation": "Enregistrement du nouveau master…",
+    "ratio": 1.83
+  },
+  {
+    "id": "musicRender.refresh",
+    "english": "Refresh song",
+    "translation": "Actualiser la chanson",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorMotion.picture",
+    "english": "Picture keys",
+    "translation": "Images clés de l’image",
+    "ratio": 1.83
+  },
+  {
+    "id": "editorMotion.pan-right",
+    "english": "Pan right",
+    "translation": "Panoramique à droite",
+    "ratio": 2.22
+  },
+  {
+    "id": "editorMotion.add",
+    "english": "Add keyframe at playhead",
+    "translation": "Ajouter une image clé à la tête de lecture",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorMotion.move",
+    "english": "Move to playhead",
+    "translation": "Déplacer à la tête de lecture",
+    "ratio": 1.81
+  },
+  {
+    "id": "editorMotion.easing",
+    "english": "Easing",
+    "translation": "Interpolation",
+    "ratio": 2.17
+  },
+  {
+    "id": "editorMotion.ease-in",
+    "english": "Ease in",
+    "translation": "Accélération",
+    "ratio": 1.71
+  },
+  {
+    "id": "editorMotion.ease-in-out",
+    "english": "Ease in and out",
+    "translation": "Accélération et décélération",
+    "ratio": 1.87
+  },
+  {
+    "id": "editorMotion.inverted",
+    "english": "Invert mask",
+    "translation": "Inverser le masque",
+    "ratio": 1.64
+  },
+  {
+    "id": "editorMotion.feather",
+    "english": "Mask feather",
+    "translation": "Contour progressif du masque",
+    "ratio": 2.33
+  },
+  {
+    "id": "editorMotion.width",
+    "english": "Mask width",
+    "translation": "Largeur du masque",
+    "ratio": 1.7
+  },
+  {
+    "id": "editorMotion.addMask",
+    "english": "Add mask keyframe at playhead",
+    "translation": "Ajouter une image clé du masque à la tête de lecture",
+    "ratio": 1.79
+  },
+  {
+    "id": "editorMotion.deleteMask",
+    "english": "Delete mask key {n}",
+    "translation": "Supprimer l’image clé du masque {n}",
+    "ratio": 1.84
+  },
+  {
+    "id": "editorMotion.resetMask",
+    "english": "Reset mask",
+    "translation": "Réinitialiser le masque",
+    "ratio": 2.3
+  },
+  {
+    "id": "editorMotion.keyColor",
+    "english": "Background key colour",
+    "translation": "Couleur de découpe de l’arrière-plan",
+    "ratio": 1.71
+  },
+  {
+    "id": "editorMotion.keyTolerance",
+    "english": "Key colour tolerance",
+    "translation": "Tolérance de la couleur de découpe",
+    "ratio": 1.7
+  },
+  {
+    "id": "editorMotion.keyFeather",
+    "english": "Key edge feather",
+    "translation": "Adoucissement du bord de découpe",
+    "ratio": 2
+  },
+  {
+    "id": "editorMotion.resetSmart",
+    "english": "Reset Smart picture",
+    "translation": "Réinitialiser l’image intelligente",
+    "ratio": 1.79
+  },
+  {
+    "id": "editorMotion.left",
+    "english": "Move left",
+    "translation": "Déplacer à gauche",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorMotion.right",
+    "english": "Move right",
+    "translation": "Déplacer à droite",
+    "ratio": 1.7
+  },
+  {
+    "id": "editorMotion.up",
+    "english": "Move up",
+    "translation": "Déplacer vers le haut",
+    "ratio": 3
+  },
+  {
+    "id": "editorMotion.down",
+    "english": "Move down",
+    "translation": "Déplacer vers le bas",
+    "ratio": 2.22
+  },
+  {
+    "id": "editorFont.title",
+    "english": "Custom fonts",
+    "translation": "Polices personnalisées",
+    "ratio": 1.83
+  },
+  {
+    "id": "editorFont.manage",
+    "english": "Manage custom fonts",
+    "translation": "Gérer les polices personnalisées",
+    "ratio": 1.68
+  },
+  {
+    "id": "editorFont.removeConfirmTitle",
+    "english": "Remove custom font?",
+    "translation": "Supprimer la police personnalisée ?",
+    "ratio": 1.84
+  },
+  {
+    "id": "editorFont.removeConfirm",
+    "english": "Remove font",
+    "translation": "Supprimer la police",
+    "ratio": 1.73
+  },
+  {
+    "id": "editorFont.importTitle",
+    "english": "Add a custom font",
+    "translation": "Ajouter une police personnalisée",
+    "ratio": 1.88
+  },
+  {
+    "id": "editorFont.name",
+    "english": "Font name",
+    "translation": "Nom de la police",
+    "ratio": 1.78
+  },
+  {
+    "id": "editorFont.usage",
+    "english": "Usage permission",
+    "translation": "Autorisation d’utilisation",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorFont.choose",
+    "english": "Choose font file",
+    "translation": "Choisir le fichier de police",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorFont.checking",
+    "english": "Checking font…",
+    "translation": "Vérification de la police…",
+    "ratio": 1.86
+  },
+  {
+    "id": "editorFont.add",
+    "english": "Add custom font",
+    "translation": "Ajouter une police personnalisée",
+    "ratio": 2.13
+  },
+  {
+    "id": "editorPack.title",
+    "english": "Asset Packs",
+    "translation": "Packs de ressources",
+    "ratio": 1.73
+  },
+  {
+    "id": "editorPack.open",
+    "english": "Open Asset-Pack JSON",
+    "translation": "Ouvrir le JSON d’un pack de ressources",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorPack.emptyTitle",
+    "english": "No asset packs yet",
+    "translation": "Aucun pack de ressources pour le moment",
+    "ratio": 2.17
+  },
+  {
+    "id": "editorPack.search",
+    "english": "Search this asset pack",
+    "translation": "Rechercher dans ce pack de ressources",
+    "ratio": 1.68
+  },
+  {
+    "id": "editorPack.rights",
+    "english": "Usage rights",
+    "translation": "Droits d’utilisation",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorPack.progress.creating",
+    "english": "Hashing local files… {done} of {total}",
+    "translation": "Calcul des empreintes des fichiers locaux… {done} sur {total}",
+    "ratio": 1.61
+  },
+  {
+    "id": "editorPack.chooseFiles",
+    "english": "Choose Pack Media Files",
+    "translation": "Choisir les fichiers multimédias du pack",
+    "ratio": 1.74
+  },
+  {
+    "id": "editorScenes.transform",
+    "english": "Reset speed, reverse and freeze on this clip first.",
+    "translation": "Réinitialisez d’abord la vitesse, la lecture inversée et l’arrêt sur image de ce clip.",
+    "ratio": 1.69
+  },
+  {
+    "id": "editorScenes.hard",
+    "english": "Hard cuts",
+    "translation": "Coupes franches",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorScenes.applied",
+    "english": "Split at {value1} scene changes. You can undo this in one step.",
+    "translation": "Le clip a été scindé selon {value1} changements de scène. Vous pouvez annuler le tout en une seule étape.",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorClips.title",
+    "english": "Clip Finder",
+    "translation": "Détecteur de clips",
+    "ratio": 1.64
+  },
+  {
+    "id": "editorClips.find",
+    "english": "Find clips",
+    "translation": "Trouver des clips",
+    "ratio": 1.7
+  },
+  {
+    "id": "editorClips.again",
+    "english": "Find again",
+    "translation": "Relancer la recherche",
+    "ratio": 2.1
+  },
+  {
+    "id": "editorClips.topPick",
+    "english": "Top pick",
+    "translation": "Meilleur choix",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorClips.blocker.resolution",
+    "english": "Clip Finder handles videos up to 720p.",
+    "translation": "Le Détecteur de clips prend en charge les vidéos jusqu’à 720p.",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorLocalExport.codec.hevcHelp",
+    "english": "Smaller modern video. Some older apps and devices may not open it.",
+    "translation": "Vidéo moderne plus légère. Certaines applications et certains appareils plus anciens peuvent ne pas l’ouvrir.",
+    "ratio": 1.65
+  },
+  {
+    "id": "editorLocalExport.cloud",
+    "english": "Use cloud export instead",
+    "translation": "Utiliser plutôt l’exportation dans le cloud",
+    "ratio": 1.79
+  },
+  {
+    "id": "editorNativeMotion.flicker",
+    "english": "Reduce flicker",
+    "translation": "Réduire le scintillement",
+    "ratio": 1.71
+  },
+  {
+    "id": "editorPersonMask.title",
+    "english": "Person mask",
+    "translation": "Masque de personne",
+    "ratio": 1.64
+  },
+  {
+    "id": "editorPersonMask.category",
+    "english": "Keep",
+    "translation": "Conserver",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorPersonMask.hair",
+    "english": "Hair",
+    "translation": "Cheveux",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorPersonMask.remove",
+    "english": "Remove person mask",
+    "translation": "Supprimer le masque de personne",
+    "ratio": 1.72
+  },
+  {
+    "id": "editorSpeech.autoEdit",
+    "english": "Automatic captions currently need a forward clip at normal speed. Reset reverse, freeze and speed changes first.",
+    "translation": "Les sous-titres automatiques nécessitent pour l’instant un clip lu dans le bon sens à vitesse normale. Réinitialisez d’abord la lecture inversée, les images figées et les changements de vitesse.",
+    "ratio": 1.73
+  },
+  {
+    "id": "music.create.inspiration.apply",
+    "english": "Apply this brief",
+    "translation": "Appliquer cette proposition",
+    "ratio": 1.69
+  },
+  {
+    "id": "onboarding.result.kicker",
+    "english": "YOUR STARTER SETUP",
+    "translation": "VOTRE CONFIGURATION DE DÉPART",
+    "ratio": 1.61
+  },
+  {
+    "id": "onboarding.notifications.now",
+    "english": "now",
+    "translation": "maintenant",
+    "ratio": 3.33
+  },
+  {
+    "id": "onboarding.notifications.later",
+    "english": "Not now",
+    "translation": "Pas maintenant",
+    "ratio": 2
+  },
+  {
+    "id": "projects.move",
+    "english": "Move",
+    "translation": "Déplacer",
+    "ratio": 2
+  },
+  {
+    "id": "editor.safeArea.off",
+    "english": "Off",
+    "translation": "Désactivé",
+    "ratio": 3
+  },
+  {
+    "id": "editor.safeArea.keepInside",
+    "english": "Keep titles inside",
+    "translation": "Gardez les titres à l’intérieur",
+    "ratio": 1.72
+  },
+  {
+    "id": "app.smartCut.feedback.send",
+    "english": "Send feedback",
+    "translation": "Envoyer le commentaire",
+    "ratio": 1.69
+  },
+  {
+    "id": "app.smartCut.draft.restore",
+    "english": "Restore setup",
+    "translation": "Restaurer la configuration",
+    "ratio": 2
+  },
+  {
+    "id": "editorCaptionTools.stylePicker",
+    "english": "Caption preset",
+    "translation": "Préréglage des sous-titres",
+    "ratio": 1.86
+  },
+  {
+    "id": "editorCaptionTools.style.box",
+    "english": "Box",
+    "translation": "Encadré",
+    "ratio": 2.33
+  },
+  {
+    "id": "editorCover.title",
+    "english": "Choose Cover",
+    "translation": "Choisir la couverture",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorCover.save",
+    "english": "Save",
+    "translation": "Enregistrer",
+    "ratio": 2.75
+  },
+  {
+    "id": "editorCover.open",
+    "english": "Choose cover",
+    "translation": "Choisir la couverture",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorCover.scrub",
+    "english": "Cover frame",
+    "translation": "Image de couverture",
+    "ratio": 1.73
+  },
+  {
+    "id": "editorCover.text",
+    "english": "Cover text",
+    "translation": "Texte de couverture",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorCover.textPlaceholder",
+    "english": "Add text",
+    "translation": "Ajouter du texte",
+    "ratio": 2
+  },
+  {
+    "id": "editorCover.hideText",
+    "english": "Hide Cover Text",
+    "translation": "Masquer le texte de couverture",
+    "ratio": 2
+  },
+  {
+    "id": "editorSimple.cut",
+    "english": "Cut",
+    "translation": "Découper",
+    "ratio": 2.67
+  },
+  {
+    "id": "editorSimple.editText",
+    "english": "Edit Text",
+    "translation": "Modifier le texte",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorSimple.reportIssue",
+    "english": "Report Issue",
+    "translation": "Signaler un problème",
+    "ratio": 1.67
+  },
+  {
+    "id": "projects.smartCutBatch.open",
+    "english": "Open next",
+    "translation": "Ouvrir le suivant",
+    "ratio": 1.89
+  },
+  {
+    "id": "projects.smartCutBatch.complete",
+    "english": "Mark complete",
+    "translation": "Marquer comme terminé",
+    "ratio": 1.62
+  },
+  {
+    "id": "projects.smartCutBatch.fail",
+    "english": "Needs retry",
+    "translation": "Nouvel essai requis",
+    "ratio": 1.73
+  },
+  {
+    "id": "projects.smartCutBatch.retry",
+    "english": "Retry",
+    "translation": "Réessayer",
+    "ratio": 1.8
+  },
+  {
+    "id": "projects.smartCutBatch.state.failed",
+    "english": "Needs retry",
+    "translation": "Nouvel essai requis",
+    "ratio": 1.73
+  },
+  {
+    "id": "projectCloud.title",
+    "english": "Cloud sync",
+    "translation": "Synchronisation cloud",
+    "ratio": 2.1
+  },
+  {
+    "id": "projectCloud.error",
+    "english": "Could not change cloud sync.",
+    "translation": "Impossible de modifier la synchronisation cloud.",
+    "ratio": 1.71
+  },
+  {
+    "id": "editorParity.addNotes",
+    "english": "Add notes",
+    "translation": "Ajouter des notes",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorParity.apply",
+    "english": "Apply",
+    "translation": "Appliquer",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorParity.applyCustomCanvas",
+    "english": "Apply custom canvas",
+    "translation": "Appliquer le cadre personnalisé",
+    "ratio": 1.63
+  },
+  {
+    "id": "editorParity.applyTrim",
+    "english": "Apply Trim",
+    "translation": "Appliquer le recadrage",
+    "ratio": 2.2
+  },
+  {
+    "id": "editorParity.bold",
+    "english": "Bold",
+    "translation": "Audacieux",
+    "ratio": 2.25
+  },
+  {
+    "id": "editorParity.closeTrim",
+    "english": "Close Trim",
+    "translation": "Fermer le recadrage",
+    "ratio": 1.9
+  },
+  {
+    "id": "editorParity.createBestCut",
+    "english": "Create Best Cut",
+    "translation": "Créer le meilleur montage",
+    "ratio": 1.67
+  },
+  {
+    "id": "editorParity.custom",
+    "english": "Custom",
+    "translation": "Personnalisé",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.fadeIn",
+    "english": "Fade in",
+    "translation": "Fondu d’entrée",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.fadeOut",
+    "english": "Fade out",
+    "translation": "Fondu de sortie",
+    "ratio": 1.88
+  },
+  {
+    "id": "editorParity.fill",
+    "english": "Fill",
+    "translation": "Remplir",
+    "ratio": 1.75
+  },
+  {
+    "id": "editorParity.fit",
+    "english": "Fit",
+    "translation": "Ajuster",
+    "ratio": 2.33
+  },
+  {
+    "id": "editorParity.fitMode",
+    "english": "Fit Mode",
+    "translation": "Mode d’ajustement",
+    "ratio": 2.13
+  },
+  {
+    "id": "editorParity.frameRate",
+    "english": "Frame Rate",
+    "translation": "Fréquence d’images",
+    "ratio": 1.8
+  },
+  {
+    "id": "editorParity.heroBestCut",
+    "english": "best cut",
+    "translation": "meilleur montage",
+    "ratio": 2
+  },
+  {
+    "id": "editorParity.inPoint",
+    "english": "In",
+    "translation": "Début",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorParity.moveLeft",
+    "english": "Move left",
+    "translation": "Déplacer vers la gauche",
+    "ratio": 2.56
+  },
+  {
+    "id": "editorParity.moveRight",
+    "english": "Move right",
+    "translation": "Déplacer vers la droite",
+    "ratio": 2.3
+  },
+  {
+    "id": "editorParity.muteTrack",
+    "english": "Mute {name}",
+    "translation": "Couper le son de {name}",
+    "ratio": 2.09
+  },
+  {
+    "id": "editorParity.pauseAddNotes",
+    "english": "Pause and add notes",
+    "translation": "Mettre en pause et ajouter des notes",
+    "ratio": 1.89
+  },
+  {
+    "id": "editorParity.unmuteTrack",
+    "english": "Unmute {name}",
+    "translation": "Rétablir le son de {name}",
+    "ratio": 1.92
+  },
+  {
+    "id": "editorParity.warm",
+    "english": "Warm",
+    "translation": "Chaleureux",
+    "ratio": 2.5
+  },
+  {
+    "id": "editorParity.newTextLayer",
+    "english": "New text layer",
+    "translation": "Nouveau calque de texte",
+    "ratio": 1.64
+  },
+  {
+    "id": "editorParity.tapPlusAddClip",
+    "english": "Tap + to add a clip",
+    "translation": "Appuyez sur + pour ajouter un clip",
+    "ratio": 1.79
+  },
+  {
+    "id": "tryCreate.useNew",
+    "english": "Use new",
+    "translation": "Utiliser le nouveau",
+    "ratio": 2.71
+  },
+  {
+    "id": "musicLicensed.title",
+    "english": "Licensed music library",
+    "translation": "Bibliothèque de musique sous licence",
+    "ratio": 1.64
+  },
+  {
+    "id": "musicLicensed.entry",
+    "english": "Licensed music library",
+    "translation": "Bibliothèque de musique sous licence",
+    "ratio": 1.64
+  },
+  {
+    "id": "musicAlbums.addTrack",
+    "english": "Add",
+    "translation": "Ajouter",
+    "ratio": 2.33
+  },
+  {
+    "id": "musicAlbums.empty",
+    "english": "No albums yet",
+    "translation": "Aucun album pour le moment",
+    "ratio": 2
+  },
+  {
+    "id": "musicAlbums.noArtwork",
+    "english": "No cover",
+    "translation": "Sans pochette",
+    "ratio": 1.63
+  },
+  {
+    "id": "musicAlbums.saveDetails",
+    "english": "Save album details",
+    "translation": "Enregistrer les détails de l’album",
+    "ratio": 1.89
+  },
+  {
+    "id": "musicAlbums.saveTracks",
+    "english": "Save track list",
+    "translation": "Enregistrer la liste des titres",
+    "ratio": 2.07
+  },
+  {
+    "id": "musicAlbums.status.draft",
+    "english": "Draft",
+    "translation": "Brouillon",
+    "ratio": 1.8
+  },
+  {
+    "id": "musicRemix.sample.longer",
+    "english": "Longer sample",
+    "translation": "Échantillon plus long",
+    "ratio": 1.62
+  },
+  {
+    "id": "musicSources.title",
+    "english": "Owned audio",
+    "translation": "Audio dont vous détenez les droits",
+    "ratio": 3.09
+  },
+  {
+    "id": "musicLyricist.retry",
+    "english": "Retry",
+    "translation": "Réessayer",
+    "ratio": 1.8
+  },
+  {
+    "id": "musicLyricist.examples",
+    "english": "Examples you wrote or own",
+    "translation": "Exemples que vous avez écrits ou possédez",
+    "ratio": 1.64
+  },
+  {
+    "id": "musicLyricist.save",
+    "english": "Save profile",
+    "translation": "Enregistrer le profil",
+    "ratio": 1.75
+  },
+  {
+    "id": "musicLyricist.confirmDelete",
+    "english": "Confirm delete",
+    "translation": "Confirmer la suppression",
+    "ratio": 1.71
+  },
+  {
+    "id": "music.lyricAssistant.emptyDraft",
+    "english": "No lyrics yet.",
+    "translation": "Aucune parole pour le moment.",
+    "ratio": 2.07
+  },
+  {
+    "id": "studioAssistant.value_on",
+    "english": "on",
+    "translation": "activé",
+    "ratio": 3
+  },
+  {
+    "id": "studioAssistant.value_off",
+    "english": "off",
+    "translation": "désactivé",
+    "ratio": 3
   },
   {
     "id": "label.Terms",
@@ -5056,5 +8122,173 @@
     "english": "Only use photos of people who agreed.",
     "translation": "Utilisez uniquement des photos de personnes ayant donné leur accord.",
     "ratio": 1.84
+  },
+  {
+    "id": "templateClip.prompt",
+    "english": "Clip prompt",
+    "translation": "Instructions du clip",
+    "ratio": 1.82
+  },
+  {
+    "id": "templateClip.reset",
+    "english": "Reset prompt",
+    "translation": "Réinitialiser les instructions",
+    "ratio": 2.5
+  },
+  {
+    "id": "presets.swap.terms",
+    "english": "Terms",
+    "translation": "Conditions",
+    "ratio": 2
+  },
+  {
+    "id": "presets.swap.aup",
+    "english": "Acceptable Use Policy",
+    "translation": "Politique d’utilisation acceptable",
+    "ratio": 1.62
+  },
+  {
+    "id": "presets.swap.retry",
+    "english": "Retry",
+    "translation": "Réessayer",
+    "ratio": 1.8
+  },
+  {
+    "id": "presets.swap.signin",
+    "english": "Sign in",
+    "translation": "Se connecter",
+    "ratio": 1.71
+  },
+  {
+    "id": "presets.swap.check",
+    "english": "Check again",
+    "translation": "Vérifier à nouveau",
+    "ratio": 1.64
+  },
+  {
+    "id": "presets.swap.library",
+    "english": "Open Library",
+    "translation": "Ouvrir la bibliothèque",
+    "ratio": 1.83
+  },
+  {
+    "id": "presets.swap.unknown",
+    "english": "We could not confirm this run; checking.",
+    "translation": "Nous n’avons pas pu confirmer cette génération ; vérification en cours.",
+    "ratio": 1.77
+  },
+  {
+    "id": "app.seedance25.edit",
+    "english": "Restyle",
+    "translation": "Changer le style",
+    "ratio": 2.29
+  },
+  {
+    "id": "app.seedance25.result",
+    "english": "Open Library result",
+    "translation": "Ouvrir le résultat dans la bibliothèque",
+    "ratio": 2.05
+  },
+  {
+    "id": "app.create.templatePrompt.edit",
+    "english": "Edit prompt",
+    "translation": "Modifier le prompt",
+    "ratio": 1.64
+  },
+  {
+    "id": "app.music.video.home.emptyTitle",
+    "english": "No music videos yet",
+    "translation": "Aucun clip musical pour le moment",
+    "ratio": 1.74
+  },
+  {
+    "id": "app.music.video.home.older",
+    "english": "Show older",
+    "translation": "Afficher les plus anciens",
+    "ratio": 2.5
+  },
+  {
+    "id": "app.music.video.step.look",
+    "english": "Look",
+    "translation": "Style visuel",
+    "ratio": 3
+  },
+  {
+    "id": "app.music.video.song.search",
+    "english": "Search your songs",
+    "translation": "Rechercher dans vos chansons",
+    "ratio": 1.65
+  },
+  {
+    "id": "app.music.video.song.noMatch",
+    "english": "No song matches “{query}”.",
+    "translation": "Aucune chanson ne correspond à « {query} ».",
+    "ratio": 1.65
+  },
+  {
+    "id": "app.music.video.song.clear",
+    "english": "Show all songs",
+    "translation": "Afficher toutes les chansons",
+    "ratio": 2
+  },
+  {
+    "id": "app.music.video.song.use",
+    "english": "Use this song",
+    "translation": "Utiliser cette chanson",
+    "ratio": 1.69
+  },
+  {
+    "id": "app.music.video.look.cinematic.name",
+    "english": "Cinematic",
+    "translation": "Cinématographique",
+    "ratio": 1.89
+  },
+  {
+    "id": "app.music.video.look.anime.name",
+    "english": "Hand-drawn",
+    "translation": "Dessiné à la main",
+    "ratio": 1.7
+  },
+  {
+    "id": "app.music.video.receipt.buyCredits",
+    "english": "Get Credits",
+    "translation": "Obtenir des crédits",
+    "ratio": 1.73
+  },
+  {
+    "id": "app.music.video.shotState.running",
+    "english": "Being made",
+    "translation": "En cours de création",
+    "ratio": 2
+  },
+  {
+    "id": "app.music.video.detail.library",
+    "english": "Open Library",
+    "translation": "Ouvrir la Bibliothèque",
+    "ratio": 1.83
+  },
+  {
+    "id": "app.music.video.redo.title",
+    "english": "Redo",
+    "translation": "Refaire",
+    "ratio": 1.75
+  },
+  {
+    "id": "app.music.video.redo.look",
+    "english": "New look",
+    "translation": "Nouveau style visuel",
+    "ratio": 2.5
+  },
+  {
+    "id": "app.music.video.redo.makeJoin",
+    "english": "Join again",
+    "translation": "Assembler à nouveau",
+    "ratio": 1.9
+  },
+  {
+    "id": "app.music.video.err.mfa_required",
+    "english": "Enter your two-step code to continue.",
+    "translation": "Saisissez votre code de validation en deux étapes pour continuer.",
+    "ratio": 1.76
   }
 ]

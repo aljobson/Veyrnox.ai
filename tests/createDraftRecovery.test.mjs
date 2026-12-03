@@ -52,14 +52,60 @@ test('helper visibility and the simultaneous question/walkthrough mode survive r
   assert.deepEqual(readVeyWorkspace(s, 'bob', now), { open: false, chatting: false });
   assert.deepEqual(readVeyWorkspace(s, 'alice', now + 86400001), { open: false, chatting: false });
 });
-test('restoration guards submission and catalog normalization, resets rights, and never calls onSubmit', () => {
+test('restoration guards submission and catalog normalization and never calls onSubmit', () => {
   const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
   const hook = readFileSync(new URL('../app/veyrnox/_lib/useCreateDraftRecovery.js', import.meta.url), 'utf8');
   assert.match(page, /if \(draftRecovery.restoring \|\| draftRecovery.blocked \|\| attachConverting \|\| sourcesConverting\) return;/);
   assert.match(page, /disabled=\{draftRecovery.restoring \|\| draftRecovery.blocked/);
-  assert.match(page, /setSources\(restoredSources\); setConsent\(false\)/);
+  assert.match(page, /setSources\(restoredSources\); setConsent\(true\)/);
   assert.match(page, /draftRecovery.restoring \|\| catalogLoading/);
   assert.match(page, /inert=\{draftRecovery.restoring\}/);
   assert.match(hook, /actorSnapshot\(\) !== actor/);
   assert.doesNotMatch(hook, /onSubmit|\/generations|method: 'POST'/);
+});
+
+// ADR-0340: the account copy of the draft is the words and settings both clients can restore, nothing else.
+import { toSharedDraft, fromSharedDraft } from '../lib/createDraftRecovery.js';
+import * as recovery from '../lib/createDraftRecovery.js';
+test('the tab timestamp reader uses the stored time and rejects unavailable or invalid drafts', () => {
+  const s = storage();
+  writeCreateDraft(s, 'alice', draft, now);
+  assert.equal(recovery.readCreateDraftAt(s, 'alice', now + 10), now);
+  assert.equal(recovery.readCreateDraftAt(s, 'bob', now), null);
+  assert.equal(recovery.readCreateDraftAt(s, 'alice', now + 86400000), null);
+  assert.equal(recovery.readCreateDraftAt(s, 'alice', now - 120000), null);
+  assert.equal(recovery.readCreateDraftAt({ getItem() { throw Error(); } }, 'alice', now), null);
+  for (const raw of ['{bad', JSON.stringify({ version: 1, owner: 'alice', at: now, modelId: 'bad id!' })]) {
+    s.setItem(`${CREATE_DRAFT_STORAGE}:alice`, raw);
+    assert.equal(recovery.readCreateDraftAt(s, 'alice', now), null);
+  }
+});
+test('each saved draft receives an opaque revision used only to identify that exact tab copy', t => {
+  const s = storage();
+  writeCreateDraft(s, 'alice', draft, now);
+  const first = recovery.readCreateDraftRevision(s, 'alice', now);
+  assert.match(first, /^[A-Za-z0-9_-]{8,100}$/);
+  writeCreateDraft(s, 'alice', { ...draft, prompt: 'changed' }, now);
+  const changed = recovery.readCreateDraftRevision(s, 'alice', now);
+  assert.notEqual(changed, first, 'same-millisecond content changes receive a new identity');
+  writeCreateDraft(s, 'alice', { ...draft, prompt: 'settings-only hold' }, now, { preserveRevision: true });
+  assert.equal(recovery.readCreateDraftRevision(s, 'alice', now), changed, 'only an explicit stale-tab hold preserves identity');
+  t.mock.method(globalThis.crypto, 'randomUUID', () => undefined);
+  writeCreateDraft(s, 'alice', { ...draft, prompt: 'fallback revision' }, now + 1);
+  assert.match(recovery.readCreateDraftRevision(s, 'alice', now + 1), /^[A-Za-z0-9_-]{8,100}$/);
+  assert.equal(recovery.readCreateDraftRevision(s, 'bob', now + 1), null);
+});
+test('the shared draft carries words and settings only, as numbers the phone also reads', () => {
+  const shared = toSharedDraft({ ...draft, count: 2, seed: '42', negative: 'blur', voice: 'v1', cinemaOn: true, cinema: { lens: 'x' }, sources: { image: { assetId: 'saved-max-rep' } } });
+  assert.deepEqual(shared, { v: 1, modelId: 'kling-3.0-i2v', prompt: draft.prompt, duration: 5, aspect: '16:9', count: 2, seed: '42', negative: 'blur', voice: 'v1' });
+  assert.equal(toSharedDraft({ ...draft, prompt: '', sources: {} }), null, 'no words, nothing to share');
+  assert.equal(toSharedDraft({ modelId: 'bad id!', prompt: 'x' }), null);
+});
+test('a shared draft reopens as a web draft with no sources and no upload to redo', () => {
+  const back = fromSharedDraft({ v: 1, modelId: 'veo-3', prompt: 'a fox', duration: 8, aspect: '9:16', count: 3, seed: '', negative: '', voice: '' });
+  assert.equal(back.modelId, 'veo-3'); assert.equal(back.duration, '8s'); assert.equal(back.aspect, '9:16'); assert.equal(back.count, 3);
+  assert.deepEqual(back.sources, {}); assert.equal(back.needsUpload, false);
+  assert.equal(fromSharedDraft({ v: 2, modelId: 'veo-3', prompt: 'x' }), null);
+  assert.equal(fromSharedDraft(null), null);
+  assert.equal(fromSharedDraft({ v: 1, modelId: 'veo-3', prompt: 'x'.repeat(40000) }), null);
 });

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    ALLOWED_UPLOAD_TYPES, checkDeclared, uploadKeyFor, ownsUploadKey, sniffType, checkSniffed, requireImageDimensions,
+    ALLOWED_UPLOAD_TYPES, checkDeclared, MUSIC_VOICE_UPLOAD_PREFIX, uploadKeyFor, ownsMusicVoiceUploadKey,
+    ownsUploadKey, sniffType, checkSniffed, requireImageDimensions,
 } from '../lib/uploadSource.js';
 
 const AUTH = '11111111-2222-3333-4444-555555555555';
@@ -43,6 +44,15 @@ test('the key is built only from server-controlled values', () => {
     const { key } = uploadKeyFor(AUTH, 'image/png', UUID);
     assert.equal(key, `uploads/${AUTH}/${UUID}.png`);
     assert.equal(uploadKeyFor(AUTH, 'video/mp4', UUID).key, `uploads/${AUTH}/${UUID}.mp4`);
+});
+
+test('voice evidence uses its rollback-safe namespace and exact ownership check', () => {
+    const result = uploadKeyFor(AUTH, 'audio/wav', UUID, MUSIC_VOICE_UPLOAD_PREFIX);
+    assert.equal(result.key, `music-voice-uploads/${AUTH}/${UUID}.wav`);
+    assert.equal(ownsMusicVoiceUploadKey(AUTH, result.key), true);
+    assert.equal(ownsMusicVoiceUploadKey(OTHER, result.key), false);
+    assert.equal(ownsUploadKey(AUTH, result.key), false);
+    assert.equal(uploadKeyFor(AUTH, 'audio/wav', UUID, 'untrusted').error, 'upload_prefix_invalid');
 });
 
 test('a non-UUID auth id never reaches a storage key', () => {
@@ -113,7 +123,7 @@ test('a file that is not what it claims is rejected', () => {
 test('every allowlisted type can actually be recognised by gate 2', () => {
     // A type that gate 1 accepts but gate 2 can never confirm would be an
     // upload that always fails after a successful PUT.
-    const samples = { 'image/jpeg': JPEG, 'image/png': PNG, 'image/webp': WEBP, 'video/mp4': MP4,
+    const samples = { 'video/quicktime': new Uint8Array([0, 0, 0, 20, ...b('ftypqt  '), 0, 0, 0, 0]), 'image/jpeg': JPEG, 'image/png': PNG, 'image/webp': WEBP, 'video/mp4': MP4,
         'audio/wav': new Uint8Array([...b('RIFF'), 0, 0, 0, 0, ...b('WAVEfmt ')]),
         'audio/mpeg': new Uint8Array([...b('ID3'), 3, 0, 0, 0, 0, 0, 10, 0, 0]) };
     for (const type of Object.keys(ALLOWED_UPLOAD_TYPES)) {
@@ -149,4 +159,18 @@ test('admission requires proven dimensions for images and ignores other media', 
     assert.equal(requireImageDimensions('image/jpeg', new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff, 0, 0, 0, 0, 0, 0])).error, 'upload_unreadable');
     assert.equal(requireImageDimensions('image/png', new Uint8Array(16)).error, 'upload_unreadable');
     assert.deepEqual(requireImageDimensions('video/mp4', new Uint8Array(16)), { ok: true, dimensions: null });
+});
+
+test('a QuickTime-brand file declared as video/mp4 still passes gate 2 (no regression)', () => {
+    const qt = new Uint8Array([0, 0, 0, 20, ...b('ftypqt  '), 0, 0, 0, 0]);
+    assert.equal(checkSniffed('video/mp4', qt).ok, true);
+    assert.equal(checkSniffed('video/quicktime', qt).ok, true);
+    assert.equal(checkSniffed('video/quicktime', MP4).ok, false);
+});
+
+test('a QuickTime upload key is refused by the generation resolver (Best Cut speech path only)', async () => {
+    const { resolveUploadedSource } = await import('../lib/resolveSource.js');
+    const owner = '11111111-1111-4111-8111-111111111111';
+    const key = `uploads/${owner}/22222222-2222-4222-8222-222222222222.mov`;
+    assert.deepEqual(await resolveUploadedSource(owner, key, {}), { ok: false, error: 'source_type_unsupported' });
 });

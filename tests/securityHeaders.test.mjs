@@ -10,20 +10,38 @@ const SUPABASE_HOST = 'https://xdxdzmsztyzbnzeforxx.supabase.co';
 const TURNSTILE_HOST = 'https://challenges.cloudflare.com';
 const YOUTUBE_PLAYER_HOST = 'https://www.youtube-nocookie.com';
 const YOUTUBE_IMAGE_HOST = 'https://i.ytimg.com';
+const SOUNDCLOUD_PLAYER_HOST = 'https://w.soundcloud.com';
+const SOUNDCLOUD_IMAGE_HOST = 'https://i1.sndcdn.com';
 const LIPSYNC_REFERENCE_MEDIA_HOST = 'https://cdn.lipsync.video';
+const R2_MEDIA_HOSTS = [
+    'https://fb18d9f7052afbea5a5e0eae69948af2.r2.cloudflarestorage.com',
+    'https://fb18d9f7052afbea5a5e0eae69948af2.eu.r2.cloudflarestorage.com',
+];
+const CRUN_TEMPLATE_MEDIA_HOSTS = [
+    'https://s15-kling.klingai.com',
+    'https://v15-kling.klingai.com',
+    'https://d21-kling.klingai.com',
+    'https://cdn.crun.ai',
+    'https://scene.cf.vidu.studio',
+    'https://scene.vidu.zone',
+    'https://image01.cf.vidu.studio',
+    'https://image01.vidu.zone',
+];
 const MIN_HSTS_AGE = 63072000;
 
 async function headerMap() {
     const groups = await nextConfig.headers();
-    assert.equal(groups.length, 5, 'global hardening, editor microphone policy, API CSP and the two exact inference Workers are separate');
-    assert.equal(groups[0].source, '/:path*');
-    assert.equal(groups[1].source, '/app/editor/:path*');
-    assert.equal(groups[2].source, '/api/:path*');
-    assert.equal(groups[3].source,LOCAL_SPEECH_WORKER_URL);
-    assert.deepEqual(groups[3].headers,[{key:'Content-Security-Policy',value:localSpeechWorkerPolicy('https://veyrnox.ai')}]);
-    assert.equal(groups[4].source,`${EDITOR_VISION_PATH}/worker.mjs`);
-    assert.deepEqual(groups[4].headers,[{key:'Content-Security-Policy',value:editorVisionWorkerPolicy('https://veyrnox.ai')}]);
-    return new Map([groups[0], groups[2]].flatMap(group => group.headers).map((h) => [h.key.toLowerCase(), h.value]));
+    assert.equal(groups.length, 8, 'global hardening, three microphone policies, the Photo Studio camera policy, API CSP and the two exact inference Workers are separate');
+    assert.equal(groups.find(g => g.source === '/:path*').source, '/:path*');
+    assert.equal(groups.find(g => g.source === '/app/editor/:path*').source, '/app/editor/:path*');
+    assert.equal(groups.find(g => g.source === '/app/photo-studio/:path*').source, '/app/photo-studio/:path*'); // ADR-0338 S2b: the only route that may use the camera
+    assert.equal(groups.find(g => g.source === '/app/music/studio/:path*').source, '/app/music/studio/:path*');
+    assert.equal(groups.find(g => g.source === '/api/:path*').source, '/api/:path*');
+    assert.equal(groups.find(g => g.source === LOCAL_SPEECH_WORKER_URL).source,LOCAL_SPEECH_WORKER_URL);
+    assert.deepEqual(groups.find(g => g.source === LOCAL_SPEECH_WORKER_URL).headers,[{key:'Content-Security-Policy',value:localSpeechWorkerPolicy('https://veyrnox.ai')}]);
+    assert.equal(groups.find(g => g.source === `${EDITOR_VISION_PATH}/worker.mjs`).source,`${EDITOR_VISION_PATH}/worker.mjs`);
+    assert.deepEqual(groups.find(g => g.source === `${EDITOR_VISION_PATH}/worker.mjs`).headers,[{key:'Content-Security-Policy',value:editorVisionWorkerPolicy('https://veyrnox.ai')}]);
+    return new Map([groups.find(g => g.source === '/:path*'), groups.find(g => g.source === '/api/:path*')].flatMap(group => group.headers).map((h) => [h.key.toLowerCase(), h.value]));
 }
 
 function directives(csp) {
@@ -60,21 +78,22 @@ test("no 'unsafe-eval' outside next dev, and no wildcard script source", async (
         `script-src may name only Turnstile as a remote origin: ${scriptSrc.join(' ')}`);
 });
 
-test('frame-src admits Turnstile and the two documented cinema players, nothing else', async () => {
+test('frame-src admits Turnstile and the documented media players, nothing else', async () => {
     // Without frame-src, frames fall back to default-src 'self' and the
     // widget's challenge iframe is blocked. The Stream player host is the
     // ADR-0059 admits Stream for owned titles. ADR-0098 admits YouTube's
-    // privacy-enhanced player for free curated titles; this must stay narrow.
+    // privacy-enhanced player for free curated titles; ADR-0335 admits only
+    // SoundCloud's official widget for Music references. This must stay narrow.
     const csp = (await headerMap()).get('content-security-policy');
-    assert.deepEqual(directives(csp).get('frame-src'), [TURNSTILE_HOST, 'https://*.cloudflarestream.com', YOUTUBE_PLAYER_HOST]);
+    assert.deepEqual(directives(csp).get('frame-src'), [TURNSTILE_HOST, 'https://*.cloudflarestream.com', YOUTUBE_PLAYER_HOST, SOUNDCLOUD_PLAYER_HOST]);
 });
 
 test('img-src admits only owned storage and the documented artwork/reference hosts', async () => {
     const csp = (await headerMap()).get('content-security-policy');
     const imageSrc = directives(csp).get('img-src');
     assert.ok(imageSrc.some((source) => source === YOUTUBE_IMAGE_HOST));
-    assert.deepEqual(imageSrc.filter((source) => source.startsWith('http') && !source.includes('r2.cloudflarestorage.com')), [YOUTUBE_IMAGE_HOST, LIPSYNC_REFERENCE_MEDIA_HOST]);
-    assert.ok(directives(csp).get('media-src').some((source) => source === LIPSYNC_REFERENCE_MEDIA_HOST));
+    assert.deepEqual(imageSrc.filter((source) => source.startsWith('http') && !R2_MEDIA_HOSTS.includes(source)), [YOUTUBE_IMAGE_HOST, SOUNDCLOUD_IMAGE_HOST, LIPSYNC_REFERENCE_MEDIA_HOST, ...CRUN_TEMPLATE_MEDIA_HOSTS]);
+    assert.deepEqual(directives(csp).get('media-src').filter((source) => source.startsWith('http') && !R2_MEDIA_HOSTS.includes(source)), [LIPSYNC_REFERENCE_MEDIA_HOST, ...CRUN_TEMPLATE_MEDIA_HOSTS]);
 });
 
 test('connect-src permits only our backends and the exact Stream upload hosts (ADR-0052)', async () => {
@@ -104,14 +123,18 @@ test('the remaining hardening headers are all present', async () => {
     assert.match(h.get('permissions-policy') ?? '', /camera=\(\)/);
 });
 
-test('microphone access remains denied globally and is allowed only for editor voiceover', async () => {
+test('microphone access remains denied globally and is allowed only for editing workspaces', async () => {
     const groups = await nextConfig.headers();
     const globalPolicy = groups.find((group) => group.source === '/:path*')?.headers
         .find((header) => header.key === 'Permissions-Policy')?.value;
     const editorPolicy = groups.find((group) => group.source === '/app/editor/:path*')?.headers
         .find((header) => header.key === 'Permissions-Policy')?.value;
+    const musicPolicy = groups.find((group) => group.source === '/app/music/studio/:path*')?.headers
+        .find((header) => header.key === 'Permissions-Policy')?.value;
     assert.equal(globalPolicy, 'camera=(), microphone=(), geolocation=()');
     assert.equal(editorPolicy, 'camera=(), microphone=(self), geolocation=()');
+    assert.equal(musicPolicy, 'camera=(), microphone=(self), geolocation=()');
+    assert.equal(groups.find(g => g.source === '/app/music/beats/:path*')?.headers.find(h => h.key === 'Permissions-Policy')?.value, 'camera=(), microphone=(self), geolocation=()');
 });
 
 test('the anon key in env is a publishable key, not a service-role key', async () => {
@@ -121,5 +144,34 @@ test('the anon key in env is a publishable key, not a service-role key', async (
     assert.ok(anon.startsWith('sb_publishable_'), 'only a publishable key may be exposed to the client');
     for (const bad of ['service_role', 'sb_secret_']) {
         assert.ok(!anon.includes(bad), `client key must not contain ${bad}`);
+    }
+});
+
+test('the camera is allowed on Photo Studio only; microphone and geolocation stay denied everywhere (ADR-0338 S2b)', async () => {
+    const groups = await nextConfig.headers();
+    const policyOf = group => group.headers.find(header => header.key === 'Permissions-Policy')?.value;
+    const photo = groups.find(group => group.source === '/app/photo-studio/:path*');
+    assert.equal(policyOf(photo), 'camera=(self), microphone=(), geolocation=()');
+    // Exactly one rule may grant the camera, and none may grant the microphone to it or geolocation to anything.
+    const granting = groups.filter(group => /camera=\((?!\))/.test(policyOf(group) ?? ''));
+    assert.deepEqual(granting.map(group => group.source), ['/app/photo-studio/:path*']);
+    for (const group of groups) {
+        const policy = policyOf(group); if (!policy) continue;
+        assert.match(policy, /geolocation=\(\)/, group.source);
+        if (group.source !== '/app/editor/:path*' && group.source !== '/app/music/studio/:path*' && group.source !== '/app/music/beats/:path*') assert.match(policy, /microphone=\(\)/, group.source);
+        assert.doesNotMatch(policy, /\*/, group.source); // no wildcard origin delegation
+    }
+});
+
+// The gate's own 401/403/429 answers are built in middleware.js and never pass
+// through next.config's headers(), so they carry their own copy of each header.
+test('the gate\'s error responses carry every hardening header', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const source = await readFile(new URL('../middleware.js', import.meta.url), 'utf8');
+    const block = source.slice(source.indexOf('const ERROR_HEADERS = {'), source.indexOf('function jsonError('));
+    for (const header of ["'content-security-policy': \"default-src 'none'", "'strict-transport-security': 'max-age=63072000; includeSubDomains; preload'",
+        "'x-content-type-options': 'nosniff'", "'x-frame-options': 'DENY'", "'referrer-policy': 'strict-origin-when-cross-origin'",
+        "'permissions-policy': 'camera=(), microphone=(), geolocation=()'"]) {
+        assert.ok(block.includes(header), `ERROR_HEADERS lacks ${header}`);
     }
 });

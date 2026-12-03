@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const workflow = read('.github/workflows/deploy-production.yml');
@@ -33,7 +34,7 @@ test('the canonical About URL routes to the internal About page', () => {
 
 test('production rolls retained static assets forward across releases', () => {
     assert.match(workflow, /permissions:\n\s+actions: read\n\s+contents: read/);
-    assert.match(workflow, /gh run list --workflow deploy-production\.yml --branch main --status completed --limit 300/);
+    assert.match(workflow, /gh run list --workflow deploy-production\.yml --branch main --limit 300/);
     // History follows the Deploy step, not the whole job: a build whose later checks failed or
     // rolled back may still be live, and its files must stay retained (deploy-failure #1716).
     assert.match(workflow,
@@ -62,6 +63,11 @@ test('production rolls retained static assets forward across releases', () => {
     assert.match(workflow, /recent_deploy_count" -ge 20.*all_required_found" = true[\s\S]*break/,
         'history scanning stops once the bounded recent set and live builds are found');
     assert.match(workflow, /Live build \$deployed_sha has no retained static artifact; refusing an unprotected cutover/);
+    // A failed or cancelled run of the live commit (no artifact) must not block deploys while another run of the
+    // same commit saved its files; only a live commit with no artifact anywhere is refused.
+    assert.match(workflow,
+        /covered=false[\s\S]*\$\{selected_run_shas\[\$other_run\]\}" != "\$deployed_sha"[\s\S]*covered=true[\s\S]*another run of live build \$deployed_sha does; skipping it[\s\S]*Live build \$deployed_sha has no retained static artifact/,
+        'same-commit runs without files are skipped when a sibling run has them');
 });
 
 test('production bootstraps retention once, then enforces old references on every later deploy', () => {
@@ -83,4 +89,25 @@ test('production bootstraps retention once, then enforces old references on ever
     assert.match(workflow, /node scripts\/check-site-health\.mjs --allow-nonimmutable-assets/,
         'rollback accepts the previous release cache policy while still checking asset availability');
     assert.doesNotMatch(workflow, /preview_urls:\s*true|workers_dev:\s*true/);
+});
+
+// 2026-12-01 (deploy-failure #2861): GitHub's `--status completed` list left out a
+// successful run that the plain list returned. That run had put the live build up,
+// so every later deploy stopped at "Could not find a completed deployment run".
+test('the retention scan finds a live run that GitHub omits from its status-filtered list', () => {
+    const command = workflow.match(/done < <\((gh run list --workflow deploy-production\.yml[\s\S]*?@tsv')\)\n/)?.[1];
+    assert.ok(command, 'the retention loop reads its runs from gh run list');
+    const query = command.match(/--jq '([^']+)'/)?.[1];
+    assert.ok(query, 'the run list is shaped by a --jq expression');
+    // What GitHub returned that day: the plain list has run 1, the status-filtered list does not.
+    // Only the jq expression is run, so no workflow text reaches a shell.
+    const plain = [
+        { databaseId: 3, headSha: 'newest', status: 'in_progress' },
+        { databaseId: 2, headSha: 'failed', status: 'completed' },
+        { databaseId: 1, headSha: 'live', status: 'completed' },
+    ];
+    const filtered = plain.filter((run) => run.status === 'completed' && run.databaseId !== 1);
+    const returned = /\s--status[\s=]/.test(command) ? filtered : plain;
+    const out = execFileSync('jq', ['-r', query], { input: JSON.stringify(returned), encoding: 'utf8' });
+    assert.equal(out, '2\tfailed\n1\tlive\n');
 });

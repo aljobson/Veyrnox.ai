@@ -3,7 +3,7 @@ import { act } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { EditorMediaPreview } from '../src/components/editor/EditorMediaPreview';
-import { activeEditorMedia, editorSourceTimeSeconds, resolveEditorMediaSource } from '../src/lib/editorPreview';
+import { editorClipGain, activeEditorMedia, editorSourceTimeSeconds, resolveEditorMediaSource, safeEditorMediaUrl } from '../src/lib/editorPreview';
 import { emptyTimeline, type Clip, type Media, type Timeline } from '../src/lib/nativeEditorModel';
 
 void [ActivityIndicator, StyleSheet, Text, View];
@@ -48,12 +48,24 @@ test('resolves owned project and Library media without persisting the signed URL
     const request = jest.fn()
         .mockResolvedValueOnce({ url: 'https://assets.example/project.mp4', content_type: 'video/mp4' })
         .mockResolvedValueOnce({ url: 'https://assets.example/library.png', mime_type: 'image/png' });
-    await expect(resolveEditorMediaSource({ request }, { id: `p-${assetId}`, kind: 'video', assetSource: { projectId, assetId } })).resolves.toEqual({ uri: 'https://assets.example/project.mp4', kind: 'video' });
+    await expect(resolveEditorMediaSource({ request }, { id: `p-${assetId}`, kind: 'video', assetSource: { projectId, assetId } })).resolves.toEqual({ uri: 'https://assets.example/project.mp4',
+        kind: 'video' });
     await expect(resolveEditorMediaSource({ request }, { id: `j-${jobId}`, kind: 'image' })).resolves.toEqual({ uri: 'https://assets.example/library.png', kind: 'image' });
     expect(request.mock.calls.map(([path]) => path)).toEqual([
         `/api/v1/projects/${projectId}/assets/${assetId}/download`,
         `/api/v1/jobs/${jobId}/asset`,
     ]);
+});
+
+test('allows only the exact configured loopback HTTP origin for development preview media', () => {
+    const local = 'http://localhost:8799';
+    expect(safeEditorMediaUrl(`${local}/clip.mp4`, local)).toBe(`${local}/clip.mp4`);
+    expect(safeEditorMediaUrl('http://127.0.0.1:8799/clip.mp4', local)).toBeNull();
+    expect(safeEditorMediaUrl('http://localhost:8800/clip.mp4', local)).toBeNull();
+    expect(safeEditorMediaUrl('http://localhost.evil.test:8799/clip.mp4', local)).toBeNull();
+    expect(safeEditorMediaUrl('http://example.test/clip.mp4', local)).toBeNull();
+    expect(safeEditorMediaUrl('http://localhost:8799/clip.mp4')).toBeNull();
+    expect(safeEditorMediaUrl('https://assets.example/clip.mp4')).toBe('https://assets.example/clip.mp4');
 });
 
 test('maps the timeline playhead into source time', () => {
@@ -73,10 +85,20 @@ describe('EditorMediaPreview', () => {
     });
     afterEach(async () => { await act(async () => root.unmount()); });
 
+    test('announces unresolved media loading as progress', async () => {
+        const media: Media = { id: `j-${jobId}`, kind: 'video', name: 'Loading clip', frames: 90 };
+        const request = <T,>() => new Promise<T>(() => {});
+        await act(async () => root.render(<EditorMediaPreview api={{ request }} clip={{ ...clip, mediaId: media.id }} media={media}
+            frameStore={frameStore} fps={30} playing={false} />));
+        expect(root.container.queryAll((node) => node.props.accessibilityRole === 'progressbar'
+            && node.props.accessibilityLabel === 'Loading media preview')).toHaveLength(1);
+    });
+
     test('renders a picked device image immediately from its session URI', async () => {
         const media: Media = { id: 'l-local', kind: 'image', name: 'Device image', frames: 90 };
         frameStore.set(30);
-        await act(async () => root.render(<EditorMediaPreview api={{ request: jest.fn() }} clip={{ ...clip, mediaId: media.id }} media={media} frameStore={frameStore} fps={30} playing={false} localUri="file:///device/photo.jpg" />));
+        await act(async () => root.render(<EditorMediaPreview api={{ request: jest.fn() }} clip={{ ...clip, mediaId: media.id }} media={media} frameStore={frameStore} fps={30} playing={false}
+        localUri="file:///device/photo.jpg" />));
         await act(async () => Promise.resolve());
         expect(root.container.queryAll((node) => node.props.accessibilityLabel === 'Preview Device image')).toHaveLength(1);
     });
@@ -122,4 +144,57 @@ describe('EditorMediaPreview', () => {
         expect(mockPlayer.pause).toHaveBeenCalled();
     });
 
+});
+
+test('pulse source time follows the shared integral at each offset', () => {
+    const { SPEED_PRESETS, sourceFrame } = require('../../../app/veyrnox/_lib/editorSpeed.mjs');
+    const pulse = { ...clip, speedCurve: SPEED_PRESETS.pulse.map((p: any) => ({ frame: p.position * 90, rate: p.rate })) };
+    for (const offset of [0, 37, 89]) expect(editorSourceTimeSeconds(pulse, pulse.start + offset, 30)).toBe(sourceFrame(pulse, offset) / 30);
+});
+test.each([false, true])('ramps use timeline offset and pitch; freezes seek and pause (playing=%s)', async playing => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(), store = createFrameStore();
+    const media: Media = { id: 'm', kind: 'video', frames: 900 };
+    const { speedAt } = require('../../../app/veyrnox/_lib/editorSpeed.mjs');
+    const ramp = { ...clip, start: 100, in: 200, speedCurve: [{ frame: 0, rate: .5 }, { frame: 90, rate: 2 }] };
+    store.set(137);
+    try {
+        for (const preservePitch of [false, true]) {
+            await act(async () => root.render(<EditorMediaPreview api={{ request: jest.fn() }} clip={{ ...ramp, preservePitch }}
+                media={media} frameStore={store} fps={30} playing localUri="file:///ramp.mp4" />));
+            expect(mockPlayer.playbackRate).toBe(speedAt(ramp, 37));
+            expect((mockPlayer as any).preservesPitch).toBe(preservePitch);
+        }
+        mockPlayer.play.mockClear(); mockPlayer.pause.mockClear();
+        const freeze = { ...ramp, freezeFrame: 895, volume: 0, preservePitch: undefined };
+        await act(async () => root.render(<EditorMediaPreview api={{ request: jest.fn() }} clip={freeze}
+            media={media} frameStore={store} fps={30} playing={playing} localUri="file:///ramp.mp4" />));
+        for (const frame of [100, 137, 189]) {
+            await act(async () => store.set(frame));
+            expect(editorSourceTimeSeconds(freeze, frame, 30)).toBe(895 / 30);
+            expect(mockPlayer.currentTime).toBe(895 / 30);
+            expect(mockPlayer.playbackRate).toBeGreaterThanOrEqual(.1);
+        }
+        expect(mockPlayer.play).not.toHaveBeenCalled(); expect(mockPlayer.pause).toHaveBeenCalled();
+        expect((mockPlayer as any).preservesPitch).toBe(false);
+    } finally { await act(async () => root.unmount()); }
+});
+
+
+test('timeline gain handles fade midpoints, overlapping ramps and volume clamp', () => {
+    const c = { ...clip, volume: 1, fadeIn: 60, fadeOut: 60 };
+    expect(editorClipGain(c, 60)).toBe(.5); expect(editorClipGain(c, 90)).toBe(.5);
+    expect(editorClipGain(c, 75)).toBe(.75 * .75);
+    expect(editorClipGain({ ...clip, volume: 1.5 }, 45)).toBe(1);
+    expect(editorClipGain({ ...clip, volume: .7 }, 45)).toBe(.7);
+});
+test('player gain follows timeline frames with in-point and speed curve', async () => {
+    const root = createRoot(), store = createFrameStore();
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; store.set(45);
+    const c = { ...clip, in: 120, fadeIn: 30, fadeOut: 60, speedCurve: [{ frame: 0, rate: .5 }, { frame: 89, rate: 2 }] };
+    await act(async () => root.render(<EditorMediaPreview api={{ request: jest.fn() }} clip={c}
+        media={{ id: 'media', kind: 'video' }} frameStore={store} fps={30} playing localUri="file://clip" />));
+    expect(mockPlayer.volume).toBe(.5);
+    await act(async () => store.set(90)); expect(mockPlayer.volume).toBe(.5);
+    await act(async () => root.unmount());
 });

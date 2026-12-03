@@ -1,5 +1,5 @@
 import en from '../src/lib/i18n/messages/en';
-import { CREATIVE_FEATURES, CREATIVE_FEATURE_GROUPS, creativeFeature, examplePlaysOn, featurePrompt } from '../src/lib/creativeFeatures';
+import { CREATIVE_FEATURES, CREATIVE_FEATURE_GROUPS, creativeFeature, examplePlaysOn } from '../src/lib/creativeFeatures';
 import { compatibleCreativeFeatures, creativeReuseHref, creativeReuseTargetHref, kindForMime, readCreativeReuse } from '../src/lib/creativeReuse';
 declare const require: (id: string) => any;
 declare const __dirname: string;
@@ -8,22 +8,21 @@ const { join } = require('path') as { join: (...parts: string[]) => string };
 
 describe('guided creative feature registry', () => {
     test('contains every website workflow exactly once in website order', () => {
-        const expected = ['ai-avatar-generator', 'talking-avatar', 'ai-human-generator', 'ai-influencer-generator', 'text-to-speech', 'ai-voice-cloning', 'ai-hairstyle-changer', 'ai-hair-color-changer', 'ai-baby-generator', 'lip-sync', 'ai-talking-photo-generator', 'singing-photo', 'avatar-dialogue', 'video-dubbing', 'talking-cartoon', 'talking-animals', 'ai-baby-podcast', 'talking-objects', 'ai-ad-clone', 'product-avatar', 'product-video-generator', 'product-image-generator'];
+        const expected = ['ai-avatar-generator', 'talking-avatar', 'ai-human-generator', 'ai-influencer-generator', 'text-to-speech', 'ai-voice-cloning', 'lip-sync', 'ai-talking-photo-generator', 'singing-photo', 'avatar-dialogue', 'video-dubbing', 'talking-cartoon', 'talking-animals', 'ai-baby-podcast', 'ai-ad-clone', 'product-avatar', 'product-video-generator', 'product-image-generator'];
         expect(CREATIVE_FEATURES.map((feature) => feature.slug)).toEqual(expected);
-        expect(new Set(expected).size).toBe(22);
-        expect(CREATIVE_FEATURE_GROUPS).toEqual(['Avatars', 'Voice', 'Photo', 'Performance', 'Characters', 'Commerce']);
+        expect(new Set(expected).size).toBe(18);
+        expect(CREATIVE_FEATURE_GROUPS).toEqual(['Avatars', 'Voice', 'Performance', 'Characters', 'Commerce']);
     });
 
     test('every workflow has a live handoff contract and working example', () => {
         for (const feature of CREATIVE_FEATURES) {
             expect(feature.model).toMatch(/^[a-z0-9][a-z0-9.-]+$/);
             expect(feature.steps).toHaveLength(3);
-            expect(feature.example.url).toMatch(/^https:\/\/cdn\.lipsync\.video\//);
-            if (feature.example.kind === 'video') expect(feature.example.posterUrl).toMatch(/^https:\/\/cdn\.lipsync\.video\//);
+            expect(feature.example.url).toMatch(/^https:\/\/(cdn\.lipsync\.video|veyrnox\.ai\/examples)\//);
+            if (feature.example.kind === 'video') expect(feature.example.posterUrl).toMatch(/^https:\/\/(cdn\.lipsync\.video|veyrnox\.ai\/examples)\//);
             expect('sourceUrl' in feature.example).toBe(false);
             expect(creativeFeature(feature.slug)).toBe(feature);
         }
-        expect(featurePrompt(creativeFeature('ai-hairstyle-changer')!, 'Long curls')).toMatch(/Requested hairstyle: Long curls$/);
         expect(creativeFeature('text-to-speech')?.model).toBe('inworld-tts');
     });
 
@@ -41,14 +40,13 @@ describe('guided creative feature registry', () => {
         expect(detail).toContain("t('features.rEQUIREDSOURCES')");
         expect(en['features.rEQUIREDSOURCES']).toBe('REQUIRED SOURCES');
         expect(detail).toContain('<SourcePicker');
-        expect(detail).toContain('accessibilityRole="checkbox"');
+        expect(detail).not.toContain('accessibilityRole="checkbox"');
         expect(detail).toContain('stageCreativeSourceHandoff');
         expect(detail).toContain("feature.kind === 'video' ? '9:16' : '1:1'");
         expect(detail).not.toContain('model.name');
         expect(create).toContain('readCreativeSourceHandoff');
-        expect(create).toContain('sourceRights: hasReference ? sourceRights : undefined');
-        expect(create).toContain("english('form.sourceRights')");
-        expect(create).toContain('accessibilityLanguage="en" accessibilityLabel={english(');
+        expect(create).toContain('sourceRights: hasReference ? true : undefined');
+        expect(create).not.toContain("english('form.sourceRights')");
         expect(create).toContain('o.aspects.includes(guidedAspect)');
     });
 });
@@ -103,5 +101,21 @@ describe('example clips the phone can play', () => {
         const unplayable = CREATIVE_FEATURES.filter((f) => f.example.kind === 'video' && !examplePlaysOn(f.example, 'ios'));
         expect(unplayable.length).toBeGreaterThan(0);
         expect(unplayable.filter((f) => !f.example.posterUrl).map((f) => f.slug)).toEqual([]);
+    });
+});
+
+describe('studio example cards on the phone', () => {
+    const read = (...parts: string[]) => readFileSync(join(__dirname, '..', 'src', ...parts), 'utf8');
+    test('the Example card is one shared component used by the tools page and Text to speech', () => {
+        const card = read('components', 'ExampleCard.tsx');
+        expect(card).toContain('export function Example(');
+        expect(card).toContain('examplePlaysOn(feature.example, Platform.OS)');
+        expect(read('app', '(app)', 'features', '[slug].tsx')).toContain("from '../../../components/ExampleCard'");
+        const speech = read('components', 'speech', 'SpeechStudio.tsx');
+        expect(speech).toContain("creativeFeature('text-to-speech')");
+        expect(speech).toContain('<Example feature={textToSpeechExample} />');
+    });
+    test('the Text to speech example is media we host', () => {
+        expect(creativeFeature('text-to-speech')!.example.url).toMatch(/^https:\/\/veyrnox\.ai\/examples\//);
     });
 });

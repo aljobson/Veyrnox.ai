@@ -39,7 +39,7 @@ export function ProjectBar(props) {
     }),[blobs,onLoadTimeline,onRelinked,onContext,tl.schemaVersion]);
     return <ProjectSessionBar key={actor || 'signed-out'} {...props} onContext={projectContext} />;
 }
-function ProjectSessionBar({ tl, blobs, onLoadTimeline, onRelinked, onContext,compact=false, serverRenderEligible=false }) {
+function ProjectSessionBar({ tl, blobs, onLoadTimeline, onRelinked, onContext,compact=false, serverRenderEligible=false, filesRevision=0 }) {
   const { t, locale } = useI18n();
     const number = value => locale === 'en' ? String(value) : value.toLocaleString(localeTag(locale));
     const enabled = useProjectsEnabled();
@@ -91,7 +91,7 @@ function ProjectSessionBar({ tl, blobs, onLoadTimeline, onRelinked, onContext,co
         const id = new URLSearchParams(window.location.search).get('project');
         if (enabled && id && UUID.test(id)) open(id.toLowerCase());
     }, [enabled, open]);
-    useEffect(() => { if (projectId) refreshRelink(tl); }, [tl, projectId, refreshRelink]);
+    useEffect(() => { if (projectId) refreshRelink(tl); }, [tl, projectId, refreshRelink, filesRevision]);
 
     const current = doc ? documentForTimeline(doc, tl) : null;
     const dirty = !!doc && !equalProjectDocuments(doc, current);

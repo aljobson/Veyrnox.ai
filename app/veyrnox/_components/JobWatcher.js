@@ -21,20 +21,15 @@ export function JobWatcher() {
       for (const job of jobsToWatch(readJobHistory())) {
         let next;
         try { next = await gatewayFetch(`/jobs/${job.job_id}`); } catch { continue; }
-        if (next.state !== 'succeeded' && next.state !== 'failed') continue;
         // Re-read: another tab or the create page may have announced it.
         if (!jobsToWatch(readJobHistory()).some((r) => r.job_id === job.job_id)) continue;
-        markJobSettled(job.job_id, next.state);
+        // publicJob exposes only these four states; keep an unexpected reply watchable.
+        if (!['queued', 'running', 'succeeded', 'failed'].includes(next.state)) continue;
+        const won = await markJobSettled(job.job_id, next.state, next.error_code, next.credits, next.refunded);
+        if (next.state !== 'succeeded' && next.state !== 'failed') continue;
         notifyBalanceChanged();
         const label = job.name || job.prompt || t('public.jobs.default');
-        if (next.state === 'succeeded') {
-          toast.success((toastItem) => (
-            <span>
-              {t('public.jobs.ready', { label })}{' '}
-              <a href="/app/library" onClick={() => toast.dismiss(toastItem.id)} className="underline">{t('public.vey.action.open_library')}</a>
-            </span>
-          ), { duration: 10000 });
-        } else {
+        if (won && next.state === 'failed') {
           // Only claim the refund the ledger has actually made (/jobs/:id
           // `refunded`); otherwise say what is true and what happens next.
           toast.error(

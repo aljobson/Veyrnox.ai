@@ -1,6 +1,8 @@
-import { modelIdForName } from './tokens.js';
+import { imageTemplateModelAvailable } from './imageTemplateModels.js';
+import { templateModelId } from './tokens.js';
 import { ratioOf } from '../../../lib/aspectShapes.mjs';
 import { GENERATION_PROMPT_MAX } from '../../../lib/generationPromptLimits.js';
+import { internalModelId } from '../../../lib/publicModelIds.js';
 
 // The longest prompt POST /api/v1/generations accepts (app/api/v1/generations/route.js).
 export const TEMPLATE_PROMPT_MAX = GENERATION_PROMPT_MAX;
@@ -20,7 +22,7 @@ export const templateModelEligible = (model, templateModel) => Boolean(
 // Resolve the template from the URL even when session storage is unavailable.
 // Only the initial, validated arrival can bind a recipe to a different model.
 export function draftForTemplate(preset, modelId, arrivalTemplateId) {
-  const originalModel = preset && modelIdForName(preset.model);
+  const originalModel = preset && templateModelId(preset);
   if (!preset || typeof modelId !== 'string' || !modelId
     || !originalModel || (originalModel !== modelId && arrivalTemplateId !== preset.id)
     || !nonEmptyString(preset.prompt) || !nonEmptyString(preset.id)) return null;
@@ -28,7 +30,7 @@ export function draftForTemplate(preset, modelId, arrivalTemplateId) {
     prompt: preset.sourcePromptOrigin === 'community-source-exact' && nonEmptyString(preset.sourcePrompt) ? preset.sourcePrompt : preset.prompt,
     // A template that records no aspect keeps its preview's own ratio, unsnapped; the Create page matches it once against the options its model offers.
     aspect: nonEmptyString(preset.aspect) ? preset.aspect : previewRatio(preset),
-    durationSeconds: supportedDuration(preset.durationSeconds) ? preset.durationSeconds : 5,
+    ...(preset.kind !== 'image' ? { durationSeconds: supportedDuration(preset.durationSeconds) ? preset.durationSeconds : 5 } : {}),
     negativePrompt: nonEmptyString(preset.negativePrompt) ? preset.negativePrompt : '',
     templateId: preset.id,
   };
@@ -46,7 +48,7 @@ export function resolveTemplateDraft(preset, modelId, storedDraft, arrivalTempla
     ...draft,
     ...(nonEmptyString(storedDraft.prompt) ? { prompt: storedDraft.prompt } : {}),
     ...(nonEmptyString(storedDraft.aspect) ? { aspect: storedDraft.aspect } : {}),
-    ...(supportedDuration(storedDraft.durationSeconds) ? { durationSeconds: storedDraft.durationSeconds } : {}),
+    ...(preset.kind !== 'image' && supportedDuration(storedDraft.durationSeconds) ? { durationSeconds: storedDraft.durationSeconds } : {}),
     ...(nonEmptyString(storedDraft.negativePrompt) ? { negativePrompt: storedDraft.negativePrompt } : {}),
   };
 }
@@ -54,12 +56,12 @@ export function resolveTemplateDraft(preset, modelId, storedDraft, arrivalTempla
 // Called once on arrival, after the catalog settles. URL settings win, even
 // with blocked storage; unrelated stored recipes never enter this binding.
 export function templateArrival(preset, models, params, storedDraft) {
-  const original = models.find(model => model.id === modelIdForName(preset.model));
+  const original = models.find(model => model.id === templateModelId(preset));
   const saved = storedDraft?.templateId === preset.id ? storedDraft : null;
-  const requested = params.get('model') || saved?.model;
+  const requested = internalModelId(params.get('model')) || saved?.model;
   const candidate = models.find(model => model.id === requested);
-  const model = templateModelEligible(candidate, original) ? candidate : original;
-  const modelId = model?.id || modelIdForName(preset.model);
+  const model = templateModelEligible(candidate, original) && imageTemplateModelAvailable(preset, candidate) ? candidate : original;
+  const modelId = model?.id || templateModelId(preset);
   const draft = resolveTemplateDraft(preset, modelId, saved, preset.id);
   if (!draft) return { modelId, draft: null };
   const seconds = /^\d{1,2}s?$/.test(params.get('duration') || '') ? Number(params.get('duration').replace('s', '')) : null;
@@ -68,6 +70,6 @@ export function templateArrival(preset, models, params, storedDraft) {
   return { modelId, draft: {
     ...draft,
     ...(ratioOf(params.get('aspect')) !== null ? { aspect: params.get('aspect') } : {}),
-    durationSeconds,
+    ...(preset.kind !== 'image' ? { durationSeconds } : {}),
   } };
 }

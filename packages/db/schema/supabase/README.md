@@ -4,6 +4,13 @@ Files here run **only against Supabase Postgres**, not against local Postgres.
 
 `scripts/migrate.mjs` reads `packages/db/schema/*.sql` non-recursively — it does not descend into subdirectories. Production applies them with `scripts/apply-migrations.mjs` (the `apply-migrations` workflow, ADR-0023); `scripts/replay-migrations.mjs` replays them for tests. `migrate.mjs` has no `--dir` flag.
 
+## Staged speech addition
+
+| Migration | State and activation |
+| --- | --- |
+| `0596_crun_qwen3_tts_speech.sql` | Qwen3 TTS inactive; required Crun standby route enables sweep discovery. Deploy Worker first. Activate only with a separate catalog flip after staging proof. |
+| `0597_crun_qwen3_tts_activate.sql` | Activates Qwen3 TTS (catalog row + Crun route, parity record from the 2026-11-23 staging proofs). Apply only after 0596 and a deployed Worker; owner's word. |
+
 ## Why separate
 
 - `auth.uid()` and `auth.role()` are Supabase's built-in helpers used inside every RLS policy. Local Postgres does not have them.
@@ -106,6 +113,37 @@ is last, so a fresh replay ends locked — the state the live database is in.
 
 `0022_cost_unit_and_deactivate_seedance` was applied at 14:56 UTC, after
 `0028`, and was still uncommitted when this landed. It belongs at `0029`.
+
+### Music write wrappers (0570)
+
+Later publication/comment changes must target the private implementations
+`private.music_publish_song_pre_0570` and `private.music_comment_mutate_pre_0570`.
+Keep the public wrappers: they mint opaque actor ids after successful writes.
+Replacing a public wrapper without calling `private.music_actor_id` loses that
+guarantee; `tests/musicBlocksProjection.test.mjs` guards later migrations.
+Migration 0576 adds the per-song takedown refusal in the private publication
+implementation only, and installs a private AFTER INSERT OR UPDATE OF status
+trigger that blocks every published sibling when a row becomes blocked.
+The owner read keeps its signature/security/grants and gives blocked rows
+priority over newer unpublished rows. Publish locks all existing song rows in
+id order before checking for a block or writing. Moderation must UPDATE an
+existing publication row; use the same statement for every status:
+
+```sql
+UPDATE public.music_publications SET status='blocked', unpublished_at=NULL, updated_at=now() WHERE slug=$1;
+```
+
+In the same transaction, moderation should first lock the song's rows with
+`SELECT id FROM public.music_publications WHERE song_id=$1 ORDER BY id FOR UPDATE`.
+A direct slug UPDATE may otherwise take locks in a different order through the
+sibling trigger. Retry the whole transaction on SQLSTATE `40P01` with bounded
+backoff; an aborted transaction has not completed a takedown. After waiting for
+a concurrent publish, the trigger takes down its newly inserted live sibling too.
+INSERTing a separate blocked row handles committed siblings but is not the
+concurrent moderation protocol. Clearing a takedown requires clearing every
+blocked row for that song. The migration does not repair existing blocked/live
+pairs: the owner/operator must review the required read-only preflight in
+ADR-0370 before or right after apply; any repair is a separate decision.
 
 ### Every applied migration must be accounted for
 

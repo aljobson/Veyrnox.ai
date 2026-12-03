@@ -183,16 +183,15 @@ const sourceModels = async () => {
 };
 const chooseImage = () => t('sourcePicker.choosefor', { value1: 'image', value2: t('sources.image') });
 const library = () => t('libsrc.chooseLabel', { kind: 'image', slot: t('sources.image') });
-test('required source Library selection needs explicit rights and sends asset references', async () => {
+test('required source Library selection sends asset references with the Terms-based rights consent', async () => {
     await sourceModels(); expect(disabled(paid())).toBe(true); expect(control(library())).toBeDefined();
-    await press(library()); await press('Pick test asset'); expect(disabled(paid())).toBe(true);
-    await press(t('form.sourceRights')); expect(disabled(paid())).toBe(false); await press(paid());
+    await press(library()); await press('Pick test asset'); expect(disabled(paid())).toBe(false); await press(paid());
     expect(mockCreate.mock.calls[0][0]).toMatchObject({ references: [{ slot: 'image', origin: 'asset', asset_id: 'asset' }], sourceRights: true });
 });
-test('model changes remount source rows and reset rights and options', async () => {
-    await sourceModels(); await press(library()); await press('Pick test asset'); await press(t('form.sourceRights')); await press('3');
+test('model changes remount source rows and reset options', async () => {
+    await sourceModels(); await press(library()); await press('Pick test asset'); await press('3');
     await press(`B, ${plural('chat.make.from', 2)}`);
-    expect(control(chooseImage())).toBeDefined(); expect(control(t('form.sourceRights'))).toBeUndefined(); expect(disabled(paid())).toBe(true);
+    expect(control(chooseImage())).toBeDefined(); expect(disabled(paid())).toBe(true);
     expect(control('1').props.accessibilityState.selected).toBe(true);
 });
 test('an upload finishing after a model switch cannot fill the new slot', async () => {
@@ -201,7 +200,7 @@ test('an upload finishing after a model switch cannot fill the new slot', async 
     jest.mocked(uploadSource).mockReturnValueOnce(upload.promise);
     await press(chooseImage()); await press(`B, ${plural('chat.make.from', 2)}`);
     await act(async () => upload.resolve('uploads/late'));
-    expect(control(chooseImage())).toBeDefined(); expect(control(t('form.sourceRights'))).toBeUndefined(); expect(disabled(paid())).toBe(true);
+    expect(control(chooseImage())).toBeDefined(); expect(disabled(paid())).toBe(true);
 });
 test('reopening the same model restores its first aspect and clears results', async () => {
     await press('16:9'); await press(paid()); await reopen();
@@ -286,7 +285,8 @@ test('stale free allowance refreshes before price confirmation and the paid quot
     await press(confirm);
     expect(mockCreate).toHaveBeenCalledTimes(2);
     expect(mockCreate.mock.calls[1][0]).toMatchObject({ maxCharge: 9, idempotencyKey: mockCreate.mock.calls[0][0].idempotencyKey });
-    expect(mockCreate.mock.calls[1][0].confirmedCredits).toBe(2);
+    // The retry confirms the quoted figure the person was shown, not the catalog one it replaced.
+    expect(mockCreate.mock.calls[1][0].confirmedCredits).toBe(9);
 });
 
 test('partial price rejection allocates a refreshed free slot to the outstanding item and never resubmits the prefix', async () => {
@@ -309,4 +309,35 @@ test('admission_unknown retains the key and never describes the failing item as 
     expect(hasText(t('opt.started', { started: '0', count: '2', next: '1' }))).toBe(false);
     await press(paid(4));
     expect(mockCreate.mock.calls[1][0].idempotencyKey).toBe(mockCreate.mock.calls[0][0].idempotencyKey);
+});
+
+test('a network failure after a quoted price keeps confirming the figure the person was shown', async () => {
+    mockCreate.mockRejectedValueOnce(new ApiError(409, 'price_changed', { expected_credits: 9 }));
+    await press(paid());
+    mockCreate.mockRejectedValueOnce(new ApiError(0, 'network'));
+    await press(t('app.create.confirmPrice', { credits: '9' }));
+    await press(paid(9)); // the button shows 9 again without a frozen quote
+    expect(mockCreate.mock.calls.at(-1)![0].confirmedCredits).toBe(9);
+});
+
+test('a price refusal after a lost response cannot discard the unresolved key', async () => {
+    mockCreate.mockResolvedValueOnce({ job_id: 'accepted' })
+        .mockRejectedValueOnce(new ApiError(0, 'network'))
+        .mockRejectedValueOnce(new ApiError(409, 'credit_confirmation_mismatch', { expected_credits: 9 }));
+    await press('2'); await press(paid(4));
+    const key = mockCreate.mock.calls[1][0].idempotencyKey;
+    await press(paid(2));
+    expect(mockCreate.mock.calls[2][0].idempotencyKey).toBe(key);
+    expect(disabled(t('job.next.makeAnother'))).toBe(true);
+    await press(t('app.create.confirmPrice', { credits: '9' }));
+    expect(mockCreate.mock.calls[3][0].idempotencyKey).toBe(key);
+});
+
+test('a refused price that names no figure re-reads the catalog and shows its price', async () => {
+    mockCreate.mockRejectedValueOnce(new ApiError(409, 'credit_confirmation_mismatch', {}));
+    jest.mocked(fetchCatalog).mockResolvedValue([{ ...model, credits: 5 }]);
+    await press(paid());
+    expect(control(t('app.create.confirmPrice', { credits: '5' }))).toBeDefined();
+    await press(t('app.create.confirmPrice', { credits: '5' }));
+    expect(mockCreate.mock.calls.at(-1)![0].confirmedCredits).toBe(5);
 });

@@ -1,3 +1,7 @@
+import type { ProjectDocument } from '../src/lib/editorBridge';
+import { nearLimit } from './fixtures/editorNearLimit';
+import { envelope, webSequenceV3 } from './fixtures/webSequenceV3';
+import { documentProblem } from '../src/lib/editorDocumentGate';
 import { act } from 'react';
 import { Alert, AppState, type AppStateStatus } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -26,7 +30,7 @@ jest.mock('../src/lib/editorDrafts', () => ({ readDraft: jest.fn(), writeDraft: 
 jest.mock('../src/lib/editorDeviceMedia', () => ({ editorDeviceMedia: { hydrate: jest.fn(), files: jest.fn(), copy: jest.fn(), backup: jest.fn() } }));
 jest.mock('../src/lib/editorMediaDuration', () => ({ probeDuration: jest.fn().mockResolvedValue(4) }));
 let root: Root, session: ReturnType<typeof useFullEditorSession>, stored: EditorDraft | null;
-let background: (state: AppStateStatus) => void, head: { revision: number; document: typeof doc };
+let background: (state: AppStateStatus) => void, head: { revision: number; document: ProjectDocument };
 function Harness({ jobId }: { jobId?: string }) { session = useFullEditorSession({ projectId: id, jobId, onOwnerChange: mockOwnerChange, onCopy: mockCopy }); return null; }
 function deferred<T>() { let resolve!: (value: T) => void, reject!: (error: unknown) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; }
 const tick = async (ms: number) => { await act(async () => jest.advanceTimersByTimeAsync(ms)); };
@@ -51,8 +55,12 @@ beforeEach(() => {
     jest.mocked(editorDeviceMedia.files).mockResolvedValue({});
     jest.mocked(editorDeviceMedia.copy).mockResolvedValue(null);
     mockRequest.mockImplementation(async (path: string, init?: RequestInit) => {
-        if (init?.method === 'PUT') return { revision: JSON.parse(init.body as string).expected_revision + 1 };
+        if (init?.method === 'PUT') {
+            const body = JSON.parse(init.body as string);
+            return { revision: body.expected_revision + 1, ...(body.manual_commit ? { credits: body.manual_commit.expected_credits } : {}) };
+        }
         if (init?.method === 'POST') return { project: { id: copyId } };
+        if (path.includes('manual_commit_status=1')) return { ok: true, committed: false, pending: false, canceled: false, revision: null };
         if (path.endsWith('/document')) return head;
         if (path.endsWith('/media-info')) return { seconds: 4 };
         return { project: { id, workspace_id: 'workspace', name: 'Cut' } };
@@ -111,6 +119,85 @@ test('status 0 retries after 5 s then 10 s; 403 pauses autosave even after an ed
     await tick(1); expect(puts()).toHaveLength(3); await edit('later'); await tick(60000);
     expect(puts()).toHaveLength(3); expect(session.saveStatus).toBe(t('editor.unavailable'));
 });
+test('a refused paid Save never blocks the free background autosave', async () => {
+    await open(); await edit('paid edit');
+    mockRequest.mockImplementationOnce(async () => { throw new ApiError(402, 'insufficient_balance'); });
+    let paid!: Awaited<ReturnType<typeof session.sync.savePaid>>; await act(async () => { paid = await session.sync.savePaid(5); });
+    expect(paid.committed).toBe(false); expect(session.sync.failureCode).toBe('insufficient_balance');
+    await tick(1);
+    expect(puts()).toHaveLength(2);
+    expect(JSON.parse(puts()[0][1].body)).toMatchObject({ manual_commit: { mode: 'commit', expected_credits: 5 } });
+    expect(JSON.parse(puts()[1][1].body).manual_commit).toBeUndefined();
+    expect(session.dirty).toBe(false);
+});
+test('an ambiguous paid Save replays the same key once inside the explicit action', async () => {
+    await open(); await edit('ambiguous paid edit');
+    mockRequest.mockImplementationOnce(async () => { throw new ApiError(0, 'network'); });
+    await act(async () => { expect((await session.sync.savePaid(5)).committed).toBe(true); });
+    expect(puts()).toHaveLength(2);
+    expect(puts()[1][1].headers['Idempotency-Key']).toBe(puts()[0][1].headers['Idempotency-Key']);
+    expect(session.dirty).toBe(false);
+});
+test('two ambiguous paid responses use exact-key status, never charge in the background, then resume free autosave', async () => {
+    await open(); await edit('unknown paid edit');
+    mockRequest.mockImplementationOnce(async () => { throw new ApiError(0, 'network'); });
+    mockRequest.mockImplementationOnce(async () => { throw new ApiError(0, 'network'); });
+    let paid!: Awaited<ReturnType<typeof session.sync.savePaid>>;
+    await act(async () => { paid = await session.sync.savePaid(5); });
+    expect(paid.committed).toBe(false);
+    await tick(1);
+    const bodies = puts().map(([, init]) => JSON.parse(init.body as string));
+    expect(bodies.filter(body => body.manual_commit?.mode === 'commit')).toHaveLength(2);
+    expect(bodies.filter(body => body.manual_commit === undefined)).toHaveLength(1);
+    expect(puts()[1][1].headers['Idempotency-Key']).toBe(puts()[0][1].headers['Idempotency-Key']);
+    expect(session.dirty).toBe(false);
+});
+test('a missing read-only status keeps the paid key and the next explicit retry replays that exact key', async () => {
+    await open(); await edit('unknown paid edit');
+    mockRequest.mockImplementationOnce(async () => { throw new ApiError(0, 'network'); });
+    mockRequest.mockImplementationOnce(async () => { throw new ApiError(0, 'network'); });
+    let first!: Awaited<ReturnType<typeof session.sync.savePaid>>;
+    await act(async () => { first = await session.sync.savePaid(5); });
+    expect(first.committed).toBe(false);
+    expect(puts()).toHaveLength(2);
+    const key = puts()[0][1].headers['Idempotency-Key'];
+    let retried!: Awaited<ReturnType<typeof session.sync.savePaid>>;
+    await act(async () => { retried = await session.sync.savePaid(5); });
+    expect(retried).toMatchObject({ committed: true, credits: 5 });
+    expect(puts()).toHaveLength(3);
+    expect(puts()[2][1].headers['Idempotency-Key']).toBe(key);
+});
+test('a covered clean document accepts a zero-credit Save without creating another revision', async () => {
+    await open();
+    await act(async () => { expect((await session.sync.savePaid(0)).committed).toBe(true); });
+    expect(puts()).toHaveLength(0);
+});
+test('a lost paid response reconciles the committed head without replaying a charge or opening conflict', async () => {
+    await open(); await edit('landed paid edit');
+    mockRequest.mockImplementationOnce(async () => { throw new ApiError(0, 'network'); });
+    mockRequest.mockImplementationOnce(async () => { throw new ApiError(0, 'network'); });
+    mockRequest.mockImplementationOnce(async (path: string) => {
+        expect(path).toContain('manual_commit_status=1');
+        return { ok: true, committed: false, pending: true, canceled: false, revision: 5 };
+    });
+    let result!: Awaited<ReturnType<typeof session.sync.savePaid>>;
+    await act(async () => { result = await session.sync.savePaid(5); });
+    expect(result).toMatchObject({ committed: true, revision: 5, credits: 5 });
+    expect(puts()).toHaveLength(2); expect(session.revision).toBe(5); expect(session.dirty).toBe(false); expect(session.sync.sheet).toBeNull();
+    expect(puts()[1][1].headers['Idempotency-Key']).toBe(puts()[0][1].headers['Idempotency-Key']);
+    await tick(15000); expect(puts()).toHaveLength(2); expect(session.sync.sheet).toBeNull();
+});
+test('a paid commit remains successful when a newer edit arrives during the request', async () => {
+    await open(); await edit('paid snapshot');
+    const response = deferred<{ revision: number; credits: number }>(); mockRequest.mockImplementationOnce(() => response.promise);
+    let result!: Awaited<ReturnType<typeof session.sync.savePaid>>;
+    await act(async () => { void session.sync.savePaid(5).then(value => { result = value; }); });
+    await edit('newer edit');
+    await act(async () => response.resolve({ revision: 5, credits: 5 }));
+    expect(result).toMatchObject({ committed: true, revision: 5, credits: 5 });
+    expect(session.dirty).toBe(true);
+    await tick(1); expect(JSON.parse(puts().at(-1)![1].body).document.brief).toBe('newer edit');
+});
 test('15 s watch ignores same head, opens for newer head, and does not run while a save is unknown', async () => {
     await open(); await tick(15000); expect(session.sync.sheet).toBeNull();
     head = { ...head, revision: 6 }; await tick(15000); expect(session.sync.sheet).toBe('conflict');
@@ -137,6 +224,33 @@ test('older-base draft opens conflict and keeps its local base', async () => {
     stored = { owner: 'A', projectId: id, baseRevision: 2, document: { ...doc, brief: 'recovered' }, updatedAt: 1 };
     await open(); expect(session.sync.sheet).toBe('conflict'); expect(session.revision).toBe(2);
     await act(async () => session.sync.flushDraft()); expect(stored?.baseRevision).toBe(2);
+});
+test.each([4, 2])('invalid draft at base %s remains undoable after a valid edit', async baseRevision => {
+    const draft = { ...envelope({ ...webSequenceV3(), fps: 29 }), project_id: id };
+    expect(documentProblem(draft)).toBe('invalid');
+    stored = { owner: 'A', projectId: id, baseRevision, document: draft, updatedAt: 1 };
+    await open();
+    expect(session.sync.sheet).toBe(baseRevision === 4 ? 'recovery' : 'conflict');
+    if (baseRevision === 4) await act(async () => session.sync.recover());
+    const recovered = session.currentDocument()!;
+    expect(recovered).toEqual(draft);
+    // Recovery commits the merged object, which is distinct from its loaded baseline.
+    expect(recovered).not.toBe(draft);
+    const valid = { ...recovered, timeline: webSequenceV3() };
+    expect(documentProblem(valid)).toBeNull();
+    await act(async () => { expect(session.markDocument(valid)).toEqual({ status: 'accepted' }); });
+    expect(session.history).toEqual({ canUndo: true, canRedo: false });
+    await act(async () => session.travel('undo'));
+    expect(session.currentDocument()).toBe(recovered);
+    expect(session.problem).toBeNull();
+    expect(session.history).toEqual({ canUndo: false, canRedo: true });
+    await act(async () => session.travel('redo'));
+    expect(session.currentDocument()).toEqual(valid);
+    expect(session.history).toEqual({ canUndo: true, canRedo: false });
+    await act(async () => session.travel('undo'));
+    expect(session.currentDocument()).toBe(recovered);
+    expect(session.history.canUndo).toBe(false);
+    expect(puts()).toHaveLength(0);
 });
 test('backgrounding while Recovery is unanswered writes no draft and sends no PUT; reopening offers the original draft', async () => {
     stored = { owner: 'A', projectId: id, baseRevision: 4, document: { ...doc, brief: 'precious' }, updatedAt: 1 };
@@ -218,13 +332,13 @@ test('Keep copy account_changed leaves the draft and schedules no retry or error
 });
 test('deferred backup after Use saved is drafted then PUT against the adopted head; no matching backup leaves it clean', async () => {
     await open(); const mediaId = 'l-22222222-2222-2222-2222-222222222222', timeline = timelineOf(undefined);
-    timeline.media[mediaId] = { id: mediaId, kind: 'video', frames: 60 };
-    await act(async () => session.markDocument({ ...doc, schema_version: 3, timeline })); await conflict();
-    await act(async () => session.applyBackup(mediaId, { projectId: id, assetId: 'asset' }));
-    head = { revision: 9, document: { ...doc, schema_version: 3, timeline } as any }; await useSaved();
+    timeline.media[mediaId] = { id: mediaId, kind: 'video', frames: 60, name: 'Source', hasAudio: true, width: 640, height: 360 };
+    await act(async () => session.markDocument({ ...doc, canvas: { aspect_ratio: '16:9', frame_rate: 30 }, schema_version: 3, timeline })); await conflict();
+    await act(async () => session.applyBackup(mediaId, { projectId: id, assetId: '22222222-2222-4222-8222-222222222222' }));
+    head = { revision: 9, document: { ...doc, canvas: { aspect_ratio: '16:9', frame_rate: 30 }, schema_version: 3, timeline } as any }; await useSaved();
     expect(session.dirty).toBe(true); expect(stored?.baseRevision).toBe(9); expect((stored?.document.timeline as any).media[mediaId].assetSource).toBeTruthy();
     const response = deferred<{ revision: number }>(); mockRequest.mockImplementationOnce(() => response.promise); await tick(900);
-    expect(JSON.parse(puts().at(-1)![1].body)).toMatchObject({ expected_revision: 9, document: { timeline: { media: { [mediaId]: { assetSource: { assetId: 'asset' } } } } } });
+    expect(JSON.parse(puts().at(-1)![1].body)).toMatchObject({ expected_revision: 9, document: { timeline: { media: { [mediaId]: { assetSource: { assetId: '22222222-2222-4222-8222-222222222222' } } } } } });
     expect(stored).not.toBeNull(); await act(async () => response.resolve({ revision: 10 })); expect(stored).toBeNull();
 });
 test.each([false, true])('Library media-info account switch sends no asset request and shows no error (entry=%s)', async entry => {
@@ -297,13 +411,13 @@ test('fix-1 HIGH-2: a failed draft read keeps drafting and saving, warns, and le
 });
 test('fix-1 HIGH-3: a backup that finishes while Versions is open is applied, drafted and saved after Close', async () => {
     await open(); const mediaId = 'l-22222222-2222-2222-2222-222222222222', timeline = timelineOf(undefined);
-    timeline.media[mediaId] = { id: mediaId, kind: 'video', frames: 60 };
-    await act(async () => session.markDocument({ ...doc, schema_version: 3, timeline })); await tick(900); expect(session.dirty).toBe(false);
-    await act(async () => session.sync.openVersions()); await act(async () => session.applyBackup(mediaId, { projectId: id, assetId: 'asset' }));
+    timeline.media[mediaId] = { id: mediaId, kind: 'video', frames: 60, name: 'Source', hasAudio: true, width: 640, height: 360 };
+    await act(async () => session.markDocument({ ...doc, canvas: { aspect_ratio: '16:9', frame_rate: 30 }, schema_version: 3, timeline })); await tick(900); expect(session.dirty).toBe(false);
+    await act(async () => session.sync.openVersions()); await act(async () => session.applyBackup(mediaId, { projectId: id, assetId: '22222222-2222-4222-8222-222222222222' }));
     expect(session.dirty).toBe(false);
     await act(async () => session.sync.closeVersions()); expect(session.dirty).toBe(true);
-    await tick(400); expect((stored?.document.timeline as any).media[mediaId].assetSource).toEqual({ projectId: id, assetId: 'asset' }); await tick(500);
-    expect(JSON.parse(puts().at(-1)![1].body)).toMatchObject({ expected_revision: 5, document: { timeline: { media: { [mediaId]: { assetSource: { assetId: 'asset' } } } } } });
+    await tick(400); expect((stored?.document.timeline as any).media[mediaId].assetSource).toEqual({ projectId: id, assetId: '22222222-2222-4222-8222-222222222222' }); await tick(500);
+    expect(JSON.parse(puts().at(-1)![1].body)).toMatchObject({ expected_revision: 5, document: { timeline: { media: { [mediaId]: { assetSource: { assetId: '22222222-2222-4222-8222-222222222222' } } } } } });
 });
 test.each([401, 408, 413])('fix-1 MEDIUM-1: save status %s is shown and retried instead of sticking', async status => {
     await open(); await edit(); mockRequest.mockImplementationOnce(async () => { throw new ApiError(status, 'x'); });
@@ -313,4 +427,17 @@ test.each([401, 408, 413])('fix-1 MEDIUM-1: save status %s is shown and retried 
 test('fix-1 MEDIUM-2: a session generation change before the cache owner changes stops drafts and saves', async () => {
     await open(); await edit(); await act(async () => { mockGen++; }); await tick(60000);
     expect(puts()).toHaveLength(0); expect(writeDraft).not.toHaveBeenCalled(); expect(session.sync.live()).toBe(false);
+});
+
+test.each([false, true])('Keep a copy removes the draft after copying without an unmergeable backup (%s)', async envelopeLimit => {
+    const near = { ...nearLimit(envelopeLimit), project_id: id };
+    head = { revision: 4, document: near };
+    await open(); await edit(near.brief + 'a');
+    await act(async () => session.applyBackup('m', { projectId: id, assetId: '22222222-2222-4222-8222-222222222222' }));
+    await act(async () => session.sync.flushDraft()); expect(stored).not.toBeNull();
+    const copied = session.currentDocument(); jest.mocked(removeDraft).mockClear();
+    await act(async () => session.sync.keepCopy());
+    expect(JSON.parse(puts().at(-1)![1].body).document).toEqual({ ...copied, project_id: copyId });
+    expect(removeDraft).toHaveBeenCalledTimes(1); expect(stored).toBeNull();
+    expect(mockCopy).toHaveBeenCalledWith(copyId);
 });

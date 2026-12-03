@@ -35,7 +35,7 @@ test('the client bundle carries English only; every other language loads per req
     const own = await publicCatalogFor(l.code);
     assert.deepEqual(own, CATALOGS[l.code], l.code);
     assert.deepEqual(await publicMessagesFor(l.code), messagesFor(l.code), l.code);
-    assert.ok(own['presets.needs.reference.video-two-pictures'], `${l.code} carries its preset copy`);
+    assert.ok(own['presets.needs.street-meeting-motorbike'], `${l.code} carries its preset copy`);
   }
 });
 
@@ -51,8 +51,9 @@ test('numbers and units that are policy survive translation', () => {
     const m = messagesFor(l.code);
     assert.match(m['home.faq.8.a'], /429/, l.code);
     assert.match(m['home.faq.8.a'], /Retry-After/, l.code);
-    assert.match(m['home.faq.3.a'], /10/, l.code);
-    assert.match(m['home.faq.9.a'], /90/, l.code);
+    assert.doesNotMatch(m['home.faq.paid.a'], /\b50\b/, l.code);
+    assert.ok(m['home.faq.paid.a'].length > 20, l.code);
+    assert.ok(m['home.faq.expiry.paid'].length > 20, l.code);
   }
 });
 
@@ -124,8 +125,23 @@ test('every tool group on /tools has translated words, and every MCP tool a desc
     assert.ok(en[`tools.t.${task.key}.label`], `${task.key} label`);
     assert.ok(en[`tools.t.${task.key}.blurb`], `${task.key} blurb`);
   }
-  for (const name of ['list_models', 'estimate_generation', 'get_generation', 'list_generations', 'get_balance']) {
+  for (const name of [
+    'list_models', 'estimate_generation', 'reserve_source_upload', 'generate_image', 'generate_video', 'edit_video',
+    'get_music_draft', 'estimate_music_generation', 'generate_music', 'get_music_generation',
+    'list_music_playlists', 'create_music_playlist', 'update_music_playlist',
+    'get_generation', 'list_generations', 'get_balance',
+  ]) {
     assert.ok(en[`mcp.tool.${name}`], name);
+  }
+});
+
+test('the current Music MCP overview stays translated while Publish copy also names the wider surface', () => {
+  for (const { code } of LOCALES) {
+    for (const key of ['mcp.lead.current', 'mcp.s3.body.current', 'mcp.what.title.current', 'mcp.what.p.current']) {
+      assert.ok(CATALOGS[code][key], `${code} ${key}`);
+      if (code !== 'en') assert.notEqual(CATALOGS[code][key], CATALOGS.en[key], `${code} ${key}`);
+    }
+    assert.match(CATALOGS[code]['mcp.pub.what.p.current'], /Music/);
   }
 });
 

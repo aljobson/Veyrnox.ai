@@ -22,10 +22,13 @@ import { recentMfaTimestamp } from './lib/cinema/strongAuth.js';
 import { NextResponse } from 'next/server';
 import { contentSecurityPolicy } from './lib/contentSecurityPolicy.mjs';
 import { LOCAL_SPEECH_WORKER_URL,localSpeechWorkerPolicy } from './app/veyrnox/_lib/localSpeechAssets.mjs';
-import {EDITOR_VISION_PATH,editorVisionWorkerPolicy} from './app/veyrnox/_lib/editorVisionRuntime.mjs';
+import { photoStudioRouteDisabled } from './lib/photoStudioGate.mjs';
+import { visionAdmission } from './lib/editorVisionAdmission.mjs';
 import { readToken, validateClaims, verifyES256 } from './lib/supabaseJwt.js';
 import { isPublishApiPath, publishShellAvailable, publishAllowed } from './lib/social/publishFeature.js';
 import { isUnknownStaticPage } from './lib/unknownStaticPage.js';
+import { duplicateKeeperId } from './app/veyrnox/_lib/duplicateTemplateIds.js';
+import { publicTemplateId } from './app/veyrnox/_lib/templateIds.js';
 import { isLocalizedPath, localesEnabled, localizedPathKey, splitLocalePath } from './lib/i18n/locales.mjs';
 import { LOCALE_HEADER, PATH_HEADER } from './lib/i18n/headerNames.mjs';
 import { isAppLocalePath, isSmartLinkLocalePath, localeFromCookie } from './lib/i18n/localeCookie.mjs';
@@ -36,6 +39,10 @@ const POSTHOG_INGEST_PATH = '/ingest';
 const POSTHOG_INGEST_ORIGIN = 'https://eu.i.posthog.com';
 const CANONICAL_HOST = 'veyrnox.ai';
 const PUBLIC_METADATA_PATHS = new Set(['/robots.txt', '/sitemap.xml']);
+// A withdrawn duplicate template (app/veyrnox/_lib/duplicateTemplateIds.js) answers a real permanent redirect to the template kept,
+// before any page renders: /presets/<id> with an optional language prefix. One hour of caching so a withdrawal can be undone.
+const safeDecode = segment => { try { return decodeURIComponent(segment); } catch { return ''; } };
+const DUPLICATE_PRESET_PATH = /^(\/[a-z]{2}(?:-[A-Za-z0-9]{2,8})?)?\/presets\/([^/]+?)\/?$/;
 const PUBLIC_METADATA_CACHE = 'public, max-age=0, s-maxage=21600, stale-while-revalidate=86400';
 const NON_HTML_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'";
 
@@ -82,6 +89,9 @@ export async function middleware(req, event) {
     // Same-origin analytics proxy: the browser CSP never needs a PostHog
     // origin. With no configured project key, do not expose a free relay.
     const pathname = req.nextUrl?.pathname ?? requestUrl.pathname;
+    if (photoStudioRouteDisabled(pathname, process.env)) {
+        return new NextResponse(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    }
     if (pathname === POSTHOG_INGEST_PATH || pathname.startsWith(`${POSTHOG_INGEST_PATH}/`)) {
         if (!process.env.NEXT_PUBLIC_POSTHOG_KEY?.startsWith('phc_')) {
             return new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
@@ -118,14 +128,30 @@ export async function middleware(req, event) {
     // NextRequest carries nextUrl; a plain Request (tests) only has url.
     // Only this immutable local inference Worker can compile its pinned WASM.
     // HTML and every other script keep the existing nonce policy.
-    if(pathname===LOCAL_SPEECH_WORKER_URL||pathname===`${EDITOR_VISION_PATH}/worker.mjs`){
+    const vision = visionAdmission(req, process.env);
+    if (vision) {
+        if (vision.status !== 200) return new NextResponse(null, vision);
+        const response = NextResponse.next({ request: { headers } });
+        for (const [name, value] of Object.entries(vision.headers)) response.headers.set(name, value);
+        return response;
+    }
+    if(pathname===LOCAL_SPEECH_WORKER_URL){
         if(!editorFeatureEnabled('EDITOR_LOCAL_INFERENCE_ENABLED'))return new NextResponse(null,{status:404});
         const response=NextResponse.next({request:{headers}});
-        response.headers.set('Content-Security-Policy',(pathname===LOCAL_SPEECH_WORKER_URL?localSpeechWorkerPolicy:editorVisionWorkerPolicy)(new URL(req.url).origin));
+        response.headers.set('Content-Security-Policy',localSpeechWorkerPolicy(new URL(req.url).origin));
         response.headers.set('Cache-Control','no-cache');
         return response;
     }
     if (pathname !== '/api/v1' && !pathname.startsWith('/api/v1/')) {
+        const dup = DUPLICATE_PRESET_PATH.exec(pathname);
+        const keeper = dup && duplicateKeeperId(publicTemplateId(safeDecode(dup[2])));
+        if (keeper) {
+            // Built from our own origin and a fixed keeper id; nothing of the request path is reused except the language prefix.
+            const target = new URL(requestUrl.origin);
+            target.pathname = `${dup[1] ?? ''}/presets/${keeper}`;
+            target.search = requestUrl.search;
+            return NextResponse.redirect(target, { status: 301, headers: { 'cache-control': 'public, max-age=3600' } });
+        }
         const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
         const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === 'development');
         headers.set('x-nonce', nonce);
@@ -296,6 +322,7 @@ const ERROR_HEADERS = {
     'x-content-type-options': 'nosniff',
     'x-frame-options': 'DENY',
     'referrer-policy': 'strict-origin-when-cross-origin',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
 
 function jsonError(status, body, extraHeaders = {}) {

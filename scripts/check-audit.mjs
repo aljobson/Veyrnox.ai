@@ -79,8 +79,14 @@ export function assessAudit(report, allowed = ALLOWED, prodReport = undefined) {
   return { problems, waived };
 }
 
+// `--prefix <dir>` audits another package (the Workers runtime test package) with the same rules.
+const prefixArgs = () => {
+  const i = process.argv.indexOf('--prefix');
+  return i > 0 && process.argv[i + 1] ? ['--prefix', process.argv[i + 1]] : [];
+};
+
 function readReport(extraArgs = []) {
-  const args = ['audit', '--json', ...extraArgs];
+  const args = ['audit', '--json', ...prefixArgs(), ...extraArgs];
   const run = spawnSync('npm', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (run.error) throw run.error;
   // npm exits non-zero whenever it finds anything; the report is on stdout either way.

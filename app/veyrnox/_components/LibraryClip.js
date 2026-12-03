@@ -3,15 +3,14 @@
 import { useRef } from 'react';
 import { useClipPlayback } from '../_lib/useClipPlayback';
 
-// A finished clip on a Library card. It used to loop from the moment the page
-// loaded, with no way to stop it and whatever the reader's motion setting
-// (WCAG 2.2.2). It now follows the landing tiles' policy (_lib/playbackPolicy):
-// hover or keyboard focus on the card plays it, touch plays the one on screen
-// for at most 5 s, and reduced motion or data-saver leave a still frame.
-// `cardRef` is the whole card, so focus on any of its buttons counts.
+// A finished clip on a Library card: it plays silently while it is on screen
+// (owner decision, 2026-11-30). PreviewToggle stops every preview, which is
+// what WCAG 2.2.2 asks of motion that does not stop by itself. Reduced motion,
+// data-saver and a slow connection leave a still frame.
+// `cardRef` is the whole card.
 export function LibraryClip({ cardRef, src, onError, onLoadedData }) {
   const videoRef = useRef(null);
-  useClipPlayback(cardRef, videoRef);
+  useClipPlayback(cardRef, videoRef, true, true);
   return (
     <video
       ref={videoRef}

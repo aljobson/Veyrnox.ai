@@ -4,7 +4,7 @@ import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import TabsLayout from '../src/app/(app)/(tabs)/_layout';
 import { LanguageChoice } from '../src/components/LanguageChoice';
-import { saveLanguage, syncPendingAccountLanguage } from '../src/lib/languageStore';
+import { saveLanguage, saveLanguageSync, syncPendingAccountLanguage } from '../src/lib/languageStore';
 import { reloadAppAsync } from 'expo';
 import { LanguageGate } from '../src/components/LanguageGate';
 import * as direction from '../src/lib/languageDirection';
@@ -14,10 +14,13 @@ import { DEFAULT_APPEARANCE } from '../src/theme';
 let mockStored: string | null = null;
 let mockStatus = 'signedOut';
 const mockBack = jest.fn();
+declare const __dirname: string;
+const mockReplace = jest.fn();
+let mockCanGoBack = true;
 const mockScreens: any[] = [];
 const spanish = CATALOGS.es as Record<string, string>;
 const originalTab = spanish['tabs.library'];
-jest.mock('../src/lib/languageStore', () => ({ readLanguage: () => mockStored, loadLanguage: async () => mockStored, saveLanguage: jest.fn(async (code: string) => { mockStored = code; return true; }), saveAccountLanguage: jest.fn(), syncPendingAccountLanguage: jest.fn(async () => {}) }));
+jest.mock('../src/lib/languageStore', () => ({ readLanguage: () => mockStored, loadLanguage: async () => mockStored, saveLanguage: jest.fn(async (code: string) => { mockStored = code; return true; }), saveLanguageSync: jest.fn((code: string) => { mockStored = code; return true; }), saveAccountLanguage: jest.fn(), syncPendingAccountLanguage: jest.fn(async () => {}) }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ generation: 0, sessionGeneration: () => 0, beginSessionTask: () => ({ gen: 0, user: 'u', current: () => true, tokens: async () => null }), status: mockStatus, canReloadSession: () => false, api: {} }) }));
 jest.mock('expo', () => ({ reloadAppAsync: jest.fn() }));
 jest.mock('../src/components/BrandSplash', () => ({ BrandSplash: (props: any) => require('react').createElement('splash', props) }));
@@ -29,7 +32,7 @@ jest.mock('expo-router', () => {
     const React = require('react');
     const Tabs = ({ children }: any) => React.createElement('tabs', null, children);
     Tabs.Screen = (props: any) => { mockScreens.push(props); return null; };
-    return { Tabs, useGlobalSearchParams: () => ({}), useSegments: () => [], usePathname: () => '/sign-in', useRouter: () => ({ back: mockBack }) };
+    return { Tabs, useGlobalSearchParams: () => ({}), useSegments: () => [], usePathname: () => '/sign-in', useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: () => mockCanGoBack }) };
 });
 jest.mock('../src/components/HeaderChips', () => ({ HeaderRight: () => null }));
 jest.mock('../src/components/Logo', () => ({ Logo: () => null }));
@@ -49,7 +52,7 @@ jest.mock('../src/components/ui', () => {
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 void [RN.View, RN.ScrollView, DEFAULT_APPEARANCE];
 let root: Root;
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; mockStored = null; mockStatus = 'signedOut'; jest.clearAllMocks(); mockScreens.length = 0; spanish['tabs.library'] = 'Biblioteca'; setLocaleFromDevice(['en']); root = createRoot(); });
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; mockStored = null; mockStatus = 'signedOut'; jest.clearAllMocks(); mockCanGoBack = true; mockScreens.length = 0; spanish['tabs.library'] = 'Biblioteca'; setLocaleFromDevice(['en']); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); if (originalTab === undefined) delete spanish['tabs.library']; else spanish['tabs.library'] = originalTab; });
 test('reloading an already mounted LTR layout remounts its titles and accessibility labels in Spanish', async () => {
     await act(async () => root.render(<TabsLayout />));
@@ -102,6 +105,32 @@ test('Account chooser returns on reselecting the current language without storag
     expect(saveLanguage).not.toHaveBeenCalled();
     expect(reloadAppAsync).not.toHaveBeenCalled();
 });
+test('after a reload nothing is behind the screen: Continue goes to Account instead of doing nothing', async () => {
+    mockStatus = 'signedIn';
+    mockCanGoBack = false;
+    await act(async () => root.render(<LanguageChoice active={['en', 'es']} returnPath="/account" />));
+    await act(async () => root.container.queryAll(n => n.type === 'button')[0].props.onPress());
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/account');
+});
+test('Account chooser lists all eleven languages and applies a pick only on Continue', async () => {
+    mockStatus = 'signedIn';
+    await act(async () => root.render(<LanguageChoice returnPath="/account" />));
+    const chips = () => root.container.queryAll(n => n.type === 'chip');
+    expect(chips()).toHaveLength(11);
+    await act(async () => chips()[5].props.onPress());
+    expect(chips()[5].props.selected).toBe(true);
+    expect(getLocale()).toBe('en');
+    expect(reloadAppAsync).not.toHaveBeenCalled();
+});
+test('the language screen returns to Account after a reload', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../src/app/(app)/language.tsx'), 'utf8');
+    expect(src).toContain('returnPath="/account"');
+});
+test('a screen restored after a language reload keeps the tabs behind it (the app stack is anchored on tabs)', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../src/app/(app)/_layout.tsx'), 'utf8');
+    expect(src).toMatch(/export const unstable_settings = \{ anchor: '\(tabs\)' \}/);
+});
 test('first launch fades the brand page into the language choice, which sits underneath from the start', async () => {
     await act(async () => root.render(<LanguageGate active={['en', 'es']}><RN.Text>Sign-in fixture</RN.Text></LanguageGate>));
     expect(root.container.queryAll(n => n.type === 'splash')).toHaveLength(1);
@@ -130,22 +159,26 @@ test('first launch remembers an unchanged device language and advances to sign-i
     await act(async () => root.render(<LanguageGate active={['en', 'es']}><RN.Text>Sign-in fixture</RN.Text></LanguageGate>));
     await pastSplash();
     await act(async () => root.container.queryAll(n => n.type === 'button')[0].props.onPress());
-    expect(saveLanguage).toHaveBeenCalledWith('en', true);
+    expect(saveLanguageSync).toHaveBeenCalledWith('en', true);
     expect(root.container.queryAll(n => n.props.children === 'Sign-in fixture')).toHaveLength(1);
     expect(reloadAppAsync).not.toHaveBeenCalled();
 });
 
 
-test.each([true, false])('confirming the current locale reconciles native direction, firstLaunch=%s', async firstLaunch => {
+test.each([true, false])('confirming the current locale only reconciles native direction after first launch, firstLaunch=%s', async firstLaunch => {
     const repair = jest.spyOn(direction, 'reconcileLanguageDirection').mockResolvedValue(true);
     const complete = jest.fn();
     mockStatus = firstLaunch ? 'signedOut' : 'signedIn';
     try {
         await act(async () => root.render(<LanguageChoice active={['en', 'de']} returnPath={firstLaunch ? '/sign-in' : '/language'} onComplete={firstLaunch ? complete : undefined} />));
         await act(async () => root.container.queryAll(n => n.type === 'button')[0].props.onPress());
-        expect(repair).toHaveBeenCalledWith(firstLaunch ? '/sign-in' : '/language', expect.objectContaining({ signedIn: !firstLaunch }));
-        if (firstLaunch) expect(complete).toHaveBeenCalledTimes(1);
-        else expect(mockBack).toHaveBeenCalledTimes(1);
+        if (firstLaunch) {
+            expect(repair).not.toHaveBeenCalled();
+            expect(complete).toHaveBeenCalledTimes(1);
+        } else {
+            expect(repair).toHaveBeenCalledWith('/language', expect.objectContaining({ signedIn: true }));
+            expect(mockBack).toHaveBeenCalledTimes(1);
+        }
     } finally { repair.mockRestore(); }
 });
 

@@ -1,5 +1,5 @@
 import { rawText } from '../lib/i18n/translate';
-import { Text, Button, themedStyles, useThemedStyles } from './ui';
+import { Text, Button, Icon, themedStyles, useThemedStyles } from './ui';
 import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,10 +9,14 @@ import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
 import { claimDrawFile, deleteDrawFile, isDrawFile, releaseDrawFile } from '../lib/drawFiles';
 import { loadDrawOnImage } from '../lib/drawLoader';
 import type { ApiClient } from '../lib/api';
+import { JobThumb, useAssetLinks } from './JobThumb';
 import { LibraryChooser } from './LibraryChooser';
 import { t, plural } from '../lib/i18n';
+import { frameRatio } from '../lib/aspectFrame';
+import { discardFramed, reframePicked } from '../lib/reframePicked';
 import type { LibraryChoice } from '../lib/librarySource';
 import { checkPicked, pickedProblem, type PickedFile, type Slot, type GenerationReference } from '../lib/sources';
+import { pickedImageFile } from '../lib/pickedImage';
 import { uploadMessage, isConsentDeclined, uploadSource } from '../lib/uploads';
 import { ds } from '../theme';
 
@@ -31,6 +35,9 @@ interface SourcePickerProps {
     // upload as a picked file, once, as soon as it is given.
     readonly initial?: PickedFile | null;
     readonly drawable?: boolean;
+    readonly replaceable?: boolean;
+    // Name each file @Image1, @Video1 ... beside it, in order, when the prompt refers to files that way.
+    readonly tokens?: boolean;
     // A line under the slot's name saying what it is for (the photo a template needs).
     readonly hint?: string;
     // A source uploaded on the preceding guided-tool screen. The key itself is
@@ -38,13 +45,18 @@ interface SourcePickerProps {
     readonly initialReady?: boolean;
     // Human-readable state for a preselected Library creation. The route never carries its asset URL.
     readonly initialReadyLabel?: string;
+    // A "w:h" ratio the photo is cropped to before it is uploaded (image-to-video models that take no ratio): '' sends it as it is.
+    readonly frame?: string;
 }
 
 type Status = { readonly step: 'empty' } | { readonly step: 'uploading'; readonly fraction: number } | { readonly step: 'ready' };
 
+const TOKEN = { image: 'Image', video: 'Video', audio: 'Audio' } as const;
 const NOUN = { image: 'image', video: 'video', audio: 'audio file' } as const;
+// A held file with no picture of its own (a draft or a model switch kept the upload, not the local copy) shows its kind, never a blank box.
+const KIND_ICON = { image: 'image', video: 'video', audio: 'audio' } as const;
 
-export async function choose(kind: Slot['kind']): Promise<PickedFile | null> {
+export async function choose(kind: Slot['kind'], onConverting?: () => void): Promise<PickedFile | null> {
     if (kind === 'audio') {
         const res = await DocumentPicker.getDocumentAsync({ type: ['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/wave'], copyToCacheDirectory: true });
         const a = res.canceled ? null : res.assets[0];
@@ -58,6 +70,7 @@ export async function choose(kind: Slot['kind']): Promise<PickedFile | null> {
     });
     const a = res.canceled ? null : res.assets[0];
     if (!a) return null;
+    if (kind === 'image') { onConverting?.(); return pickedImageFile(a); }
     return { uri: a.uri, mimeType: a.mimeType, size: a.fileSize, width: a.width, height: a.height, durationSeconds: typeof a.duration === 'number' ? a.duration / 1000 : undefined };
 }
 
@@ -75,9 +88,16 @@ function ReferencePicker(props: SourcePickerProps) {
     const max = props.slot.maxFiles ?? 1;
     // References that arrive from outside (files attached from the device) join as new rows; rows being edited stay mounted.
     const refId = (r: GenerationReference) => r.origin === 'upload' ? `u:${r.key}` : `a:${r.asset_id}`;
+    // The form passes a new array on every render, so only a change in what it holds counts as references arriving. Otherwise a
+    // row cleared a moment ago (a photo being replaced for a new frame) would come straight back from the form's stale copy as a second row.
+    const seen = useRef<string | null>(null);
     useEffect(() => {
+        const held = props.references ?? [];
+        const signature = held.map(refId).join('|');
+        if (seen.current === signature) return;
+        seen.current = signature;
         const have = new Set(current.current.flatMap(row => row.reference ? [refId(row.reference)] : []));
-        const incoming = (props.references ?? []).filter(r => !have.has(refId(r)));
+        const incoming = held.filter(r => !have.has(refId(r)));
         if (!incoming.length) return;
         const kept = current.current.filter(row => row.reference || busy.current.has(row.id));
         const next = [...kept, ...incoming.map(reference => ({ id: serial.current++, reference }))];
@@ -95,11 +115,13 @@ function ReferencePicker(props: SourcePickerProps) {
         const next = [...current.current]; next.splice(target, 0, next.splice(index, 1)[0]); change(next);
     }
     return <View style={{ gap: ds.space.md }}>
-        {max > 1 && <Text variant="caption" tone="tertiary" style={styles.hint}>{plural('app.create.sources.maxFiles', max)}</Text>}
+        {max > 1 && <Text variant="caption" tone="tertiary" style={styles.hint}>{`${plural('app.create.sources.maxFiles', max)} · ${rows.filter(row => row.reference).length}/${max}`}</Text>}
         {rows.filter(row => row.reference).length > max && <Text variant="body" tone="danger" accessibilityRole="alert" style={styles.error}>{plural('app.create.sources.overLimit', max)}</Text>}
         {rows.map((row, index) => <View key={row.id} style={{ gap: ds.space.sm }}>
+            {props.tokens && <Text variant="caption" tone="tertiary" style={styles.hint} accessibilityLabel={`${NOUN[props.slot.kind]} ${index + 1}`}>{`@${TOKEN[props.slot.kind]}${index + 1}`}</Text>}
             <SourceFilePicker {...props} slot={{ ...props.slot, required: props.slot.required && index === 0 }}
                 initial={row.id === 0 ? props.initial : null} initialReady={!!row.reference}
+                initialAssetId={row.reference?.origin === 'asset' ? row.reference.asset_id : undefined}
                 onChange={key => reference(row.id, key ? { slot: props.slot.slot, origin: 'upload', key } : undefined, 'upload')}
                 onLibrary={props.onLibrary ? asset_id => reference(row.id, asset_id ? { slot: props.slot.slot, origin: 'asset', asset_id } : undefined, 'asset') : undefined}
                 onBusy={value => { if (value) busy.current.add(row.id); else busy.current.delete(row.id); props.onBusy(busy.current.size > 0); }} />
@@ -112,8 +134,11 @@ function ReferencePicker(props: SourcePickerProps) {
     </View>;
 }
 
-function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, drawable = false, hint, initialReady = false, initialReadyLabel }: SourcePickerProps) {
+function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, drawable = false, replaceable = false, hint, initialReady = false, initialReadyLabel, initialAssetId, frame = '' }: SourcePickerProps & { readonly initialAssetId?: string }) {
     const styles = useThemedStyles(sheets);
+    const links = useAssetLinks(api);
+    // The Library creation in this slot, so its picture shows beside it (nothing is uploaded for it).
+    const [libraryJob, setLibraryJob] = useState<string | null>(initialAssetId ?? null);
     const [status, setStatus] = useState<Status>(initialReady ? { step: 'ready' } : { step: 'empty' });
     const [preview, setPreview] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -126,12 +151,19 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
     const drawEpoch = useRef(0);
     const pickRun = useRef(0);
     const controller = useRef<AbortController | null>(null);
+    // Conversions holding busy, and whether an upload does: busy clears only when neither is left.
+    const converting = useRef(0);
+    const uploading = useRef(false);
+    // The photo as picked (to crop again when the frame changes) and the cropped copy in the cache, if any.
+    const source = useRef<PickedFile | null>(null);
+    const framed = useRef<string | null>(null);
 
     useEffect(
         () => {
             mounted.current = true;
             return () => {
                 mounted.current = false;
+                discardFramed(framed.current ?? undefined);
                 pickRun.current++;
                 drawEpoch.current++;
                 releaseOwned();
@@ -159,21 +191,29 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
         const current = () => run === pickRun.current && mounted.current && owner === getCacheUser();
         setError(null);
         let file: PickedFile | null;
+        // Converting a photo happens after the picker closes; Generate waits for it (an upload in flight already holds busy).
+        const holdsBusy = status.step !== 'uploading';
+        let held = false;
+        // The upload takes over busy from the conversion (handOff); a cancel, failure or rejected file releases it.
+        const handOff = () => { if (held) { held = false; converting.current--; } };
+        const release = () => { if (!held) return; handOff(); if (mounted.current && converting.current === 0 && !uploading.current) onBusy(false); };
         try {
-            file = await choose(slot.kind);
+            file = await choose(slot.kind, () => { if (holdsBusy && current()) { held = true; converting.current++; onBusy(true); } });
         } catch {
+            release();
             if (!current()) return;
             setError(t('sourcePicker.couldnotopenyourfilesCheckthe'));
             return;
         }
-        if (!current()) return;
-        if (file) await accept(file);
+        if (!current() || !file) { release(); return; }
+        await accept(file, release, handOff);
     }
 
-    async function accept(file: PickedFile) {
+    async function accept(file: PickedFile, release?: () => void, handOff?: () => void) {
         setError(null);
         const checked = checkPicked(slot.kind, file, slot);
         if (!checked.ok) {
+            release?.();
             if (isDrawFile(file.uri)) deleteDrawFile(file.uri);
             setError(pickedProblem(checked.error, slot.kind));
             return;
@@ -182,24 +222,40 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
             releaseOwned();
             if (isDrawFile(file.uri)) { claimDrawFile(file.uri); owned.current = file.uri; }
         }
+        handOff?.();
         controller.current?.abort();
         const current = new AbortController();
         controller.current = current;
+        source.current = file;
         setPreview(slot.kind === 'image' ? file.uri : null);
         // An upload replaces a Library file chosen earlier for this slot.
         setLibraryName(null);
+        setLibraryJob(null);
         onLibrary?.(undefined);
         setStatus({ step: 'uploading', fraction: 0 });
         onChange(undefined);
         onBusy(true);
+        uploading.current = true;
         try {
-            const key = await uploadSource(api, file, checked.contentType, (fraction) => { if (!current.signal.aborted) setStatus({ step: 'uploading', fraction }); }, current.signal);
+            let sent = file;
+            if (slot.kind === 'image' && frame) {
+                try {
+                    const cropped = await reframePicked(file, frame);
+                    if (current.signal.aborted || !mounted.current) { if (cropped.framed) discardFramed(cropped.uri); return; }
+                    if (cropped.framed) sent = cropped;
+                } catch { /* Cannot crop here: the photo goes as it is and the server's own checks decide. */ }
+            }
+            if (framed.current !== sent.uri) { discardFramed(framed.current ?? undefined); framed.current = sent === file ? null : sent.uri; }
+            if (sent !== file) setPreview(sent.uri);
+            const key = await uploadSource(api, sent, sent === file ? checked.contentType : 'image/jpeg', (fraction) => { if (!current.signal.aborted) setStatus({ step: 'uploading', fraction }); }, current.signal);
             if (current.signal.aborted || !mounted.current) return;
             setStatus({ step: 'ready' });
             onChange(key);
+            uploading.current = false;
             onBusy(false);
         } catch (err) {
             if (current.signal.aborted) return;
+            uploading.current = false;
             onBusy(false);
             setStatus({ step: 'empty' });
             setPreview(null);
@@ -207,6 +263,15 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
             setError(isConsentDeclined(err) ? null : uploadMessage(err));
         }
     }
+
+    // Choosing another frame crops the photo already picked again; the new upload replaces the old key.
+    const shownFrame = useRef(frame);
+    useEffect(() => {
+        if (shownFrame.current === frame) return;
+        shownFrame.current = frame;
+        if (source.current && slot.kind === 'image' && status.step === 'ready' && !libraryJob) void accept(source.current);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to the frame only
+    }, [frame]);
 
     // The given file is sent once; choosing or removing something afterwards is the person's own call.
     const sentInitial = useRef<string | null>(null);
@@ -222,22 +287,28 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
         drawEpoch.current++;
         setDrawing(null);
         controller.current?.abort();
+        uploading.current = false;
         onBusy(false);
         setError(null);
         setPreview(null);
         setLibraryName(choice.name);
+        setLibraryJob(choice.jobId);
         setStatus({ step: 'ready' });
         onChange(undefined);
         onLibrary?.(choice.jobId);
     }
 
     function remove() {
+        source.current = null;
+        discardFramed(framed.current ?? undefined); framed.current = null;
         releaseOwned();
         drawEpoch.current++;
         setDrawing(null);
         controller.current?.abort();
         setLibraryName(null);
+        setLibraryJob(null);
         onLibrary?.(undefined);
+        uploading.current = false;
         onBusy(false);
         setStatus({ step: 'empty' });
         setPreview(null);
@@ -256,20 +327,21 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
                 <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('sourcePicker.choosefor', { value1: NOUN[slot.kind], value2: slot.label }))} onPress={pick} icon="paperclip" label={t('sourcePicker.choose', { value1: NOUN[slot.kind] })} />
             ) : (
                 <View style={styles.row}>
-                    {preview ? <Image source={{ uri: preview }} style={styles.thumb} contentFit="cover" /> : <View style={[styles.thumb, styles.thumbPlain]} />}
+                    {preview ? <Image source={{ uri: preview }} style={frame ? [styles.thumb, { width: Math.round(64 * frameRatio(frame)) }] : styles.thumb} contentFit="cover" /> : libraryJob ? <JobThumb links={links} jobId={libraryJob} size={64} /> : <View style={[styles.thumb, styles.thumbPlain, styles.thumbGlyph]} accessible={false} importantForAccessibility="no-hide-descendants"><Icon name={KIND_ICON[slot.kind]} size={24} /></View>}
                     <View style={styles.grow}>
                         {status.step === 'uploading' ? (
                             <View style={styles.status}>
                                 <ActivityIndicator color={styles.accentInk.color} />
-                                <Text variant="body" tone="secondary" style={styles.body}>{t('sourcePicker.uploading', { value1: Math.round(status.fraction * 100) })}</Text>
+                                <Text accessibilityLiveRegion="polite" variant="body" tone="secondary" style={styles.body}>{t('sourcePicker.uploading', { value1: Math.round(status.fraction * 100) })}</Text>
                             </View>
                         ) : (
-                            <Text variant="body" tone="secondary" style={styles.body}>{libraryName ? t('libsrc.ready', { name: libraryName }) : t('sourcePicker.ready')}</Text>
+                            <Text accessibilityLiveRegion="polite" variant="body" tone="secondary" style={styles.body}>{libraryName ? t('libsrc.ready', { name: libraryName }) : t('sourcePicker.ready')}</Text>
                         )}
                     </View>
                     <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('sourcePicker.remove', { value1: slot.label }))} onPress={remove} hitSlop={12} label={status.step === 'uploading' ? t('sourcePicker.cancel') : t('sourcePicker.remove2')} />
                 </View>
             )}
+            {replaceable && status.step === 'ready' && <Button variant="secondary" accessibilityLabel={rawText(`${slot.label}: ${t('presets.use.photoReplace')}`)} label={t('presets.use.photoReplace')} onPress={pick} />}
             {status.step === 'empty' && onLibrary ? (
                 <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('libsrc.chooseLabel', { kind: NOUN[slot.kind], slot: slot.label }))} onPress={() => setChoosing(true)} label={t('libsrc.choose')} />
             ) : null}
@@ -291,7 +363,7 @@ function SourceFilePicker({ slot, api, onChange, onLibrary, onBusy, initial, dra
             {slot.minSide || slot.maxSide ? <Text variant="caption" tone="tertiary" style={styles.hint}>{slot.minSide && slot.maxSide
                 ? t('app.create.sources.sideRange', { min: slot.minSide, max: slot.maxSide })
                 : slot.minSide ? t('app.create.sources.minSide', { min: slot.minSide }) : t('app.create.sources.maxSide', { max: slot.maxSide! })}</Text> : null}
-            {error ? <Text variant="body" tone="danger" style={styles.error}>{error}</Text> : null}
+            {error ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" variant="body" tone="danger" style={styles.error}>{error}</Text> : null}
         </View>
     );
 }
@@ -304,6 +376,7 @@ const sheets = themedStyles((p) => ({
     row: { flexDirection: 'row', alignItems: 'center', gap: ds.space.md },
     thumb: { width: 64, height: 64, borderRadius: ds.radius.sm, backgroundColor: p.bgElevated1 },
     thumbPlain: { borderColor: p.borderSubtle, borderWidth: 1 },
+    thumbGlyph: { alignItems: 'center', justifyContent: 'center' },
     grow: { flex: 1 },
     status: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
     body: { color: p.textSecondary },

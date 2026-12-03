@@ -1,3 +1,5 @@
+import { cleanOldSwapFiles } from '../lib/templateSwap/files';
+import { TEMPLATE_SWAP_RUNTIME } from '../lib/templateSwap/runtimeFlag';
 import { guardedBeforeSend } from '../lib/guardedBeforeSend';
 import { clearAllVibes } from '../lib/creatorProfileStore';
 import { tokenUser, isAccountChanged } from '../lib/auth/tokenUser';
@@ -6,6 +8,7 @@ import type { SessionTask } from './sessionTask';
 import { captureIssue } from '../lib/crash';
 import { SessionReadError } from '../lib/auth/sessionStore';
 import { setEditorMediaOwner } from '../lib/editorDeviceMedia';
+import { sweepStemArchiveRuns } from '../lib/beatNative/stemArchive';
 import { captureEvent, setAnalyticsUser } from '../lib/analytics';
 import { setFirstRunUser } from '../lib/firstRunPending';
 import { claimLegacyOddlings } from '../lib/oddlingsAccountStore';
@@ -16,7 +19,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { fetch as expoFetch } from 'expo/fetch';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { createApiClient, API_BASE, type ApiClient } from '../lib/api';
 import { AUTH_REDIRECT_URL } from '../lib/config';
 import { apiTokenSource, isTransientRefreshFailure } from '../lib/auth/apiToken';
@@ -26,6 +29,9 @@ import { forgetMfaCleared } from '../lib/mfaCheck';
 import { bindCacheUser, clearExportFiles, userIdFromToken, wipeCache } from '../lib/appCache';
 import { cinemaProgressIdentity } from '../lib/cinemaProgress';
 import { clearRefreshToken, readRefreshToken, writeRefreshToken } from '../lib/auth/sessionStore';
+import { clearEmailConfirm, readConfirmVerifier } from '../lib/auth/confirmStore';
+import { forgetPendingLink } from '../lib/pendingLink';
+import { forgetSignupDraft } from '../lib/signupDraft';
 import {
     AuthError,
     passkeySignInOptions,
@@ -36,7 +42,9 @@ import {
     revokeSession,
     signInWithIdToken,
     signInWithPassword,
+    requestEmailCode,
     signUpWithPassword,
+    verifyEmailCode,
     type OAuthProvider,
     type Session,
 } from '../lib/auth/supabaseAuth';
@@ -55,6 +63,8 @@ interface AuthContextValue {
     sessionGeneration(): number;
     beginSessionTask(): SessionTask;
     canReloadSession(): boolean;
+    // Snapshot only: background discovery must never refresh or revoke a session.
+    getDiscoveryToken(): string | null;
     readonly api: ApiClient;
     // Shared by account-bound transports: clear local auth without remote revocation.
     readonly onSessionLost: (generation?: number) => void;
@@ -66,9 +76,11 @@ interface AuthContextValue {
     signInWithApple(): Promise<void>;
     signInWithOAuth(provider: OAuthProvider): Promise<void>;
     signInWithEmail(email: string, password: string, captchaToken: string): Promise<void>;
+    requestEmailSignInCode(email: string, captchaToken: string): Promise<void>;
+    verifyEmailSignInCode(email: string, code: string): Promise<void>;
     // Resolves true when signed in, false when the user must confirm their email first.
     signUpWithEmail(email: string, password: string, captchaToken: string): Promise<boolean>;
-    signInWithPasskey(captchaToken: string): Promise<boolean>;
+    signInWithPasskey(captchaToken?: string): Promise<boolean>;
     signOut(expected?: number): Promise<void>;
 }
 
@@ -81,12 +93,16 @@ export function useAuth(): AuthContextValue {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+    useEffect(() => { if (TEMPLATE_SWAP_RUNTIME) cleanOldSwapFiles(); }, []);
     const generationRef = useRef(0);
     const [generation, setGeneration] = useState(0);
+    useEffect(() => { sweepStemArchiveRuns(); }, [generation]);
     const sessionGeneration = useCallback(() => generationRef.current, []);
     const [status, setStatus] = useState<Status>('loading');
     const [appleNativeAvailable, setAppleNativeAvailable] = useState(false);
     const sessionRef = useRef<Session | null>(null);
+    const getDiscoveryToken = useCallback(() => sessionRef.current?.accessToken ?? null, []);
+    const oauthInFlight = useRef(false);
     const persistedRefresh = useRef<string | null>(null);
     const transientFailure = useRef(false);
     const dropped = useRef(false);
@@ -138,9 +154,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSessionRevision(value => value + 1);
     }, []);
 
-    const drop = useCallback(async () => {
+    const drop = useCallback(async (reason: 'expired' | 'signout') => {
         // A refresh rejection and the request's session-loss callback can both arrive.
-        if (dropped.current) return;
+        if (dropped.current) {
+            if (reason === 'signout') await wipeCache(undefined, undefined, reason).catch(() => undefined);
+            return;
+        }
+        const hadSession = sessionRef.current !== null;
         generationRef.current += 1; setGeneration(generationRef.current);
         const gen = generationRef.current;
         dropped.current = true;
@@ -151,9 +171,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         transientFailure.current = false;
         cinemaProgressIdentity.setUser(null);
         forgetMfaCleared();
+        // A stalled draft file must not hold credential cleanup; queued cleanup still belongs to this generation.
+        if (hadSession) void forgetSignupDraft(undefined, () => generationRef.current === gen).catch(() => undefined);
+        if (generationRef.current !== gen) return;
         await aiConsent.forget();
         if (generationRef.current !== gen) return;
-        await wipeCache().catch(() => undefined);
+        await wipeCache(undefined, undefined, reason).catch(() => undefined);
         if (generationRef.current !== gen) return;
         await clearAllVibes().catch(() => undefined);
         if (generationRef.current !== gen) return;
@@ -210,7 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 transientFailure.current = isTransientRefreshFailure(err);
                 // A rejected token is final; a network error, throttling or an auth-service
                 // outage keeps the token and the saved drafts for the next attempt.
-                if (!transientFailure.current && err instanceof Error && 'status' in err) await drop();
+                if (!transientFailure.current && err instanceof Error && 'status' in err) await drop('expired');
                 return null;
             }
         })().finally(() => {
@@ -251,7 +274,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const onSessionLost = useCallback((expected?: number) => {
         if (expected !== undefined && expected !== generationRef.current) return;
-        if (!transientFailure.current) void drop();
+        if (!transientFailure.current) void drop('expired');
     }, [drop]);
 
     const api = useMemo(
@@ -314,10 +337,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         async (provider: OAuthProvider) => {
             const gen = generationRef.current;
             const pkce = await createPkce();
-            const result = await WebBrowser.openAuthSessionAsync(
-                authorizeUrl(provider, pkce.challenge),
-                AUTH_REDIRECT_URL,
-            );
+            oauthInFlight.current = true;
+            let result: WebBrowser.WebBrowserAuthSessionResult;
+            try {
+                result = await WebBrowser.openAuthSessionAsync(authorizeUrl(provider, pkce.challenge), AUTH_REDIRECT_URL);
+            } finally {
+                oauthInFlight.current = false;
+            }
             if (result.type !== 'success') return;
             const code = new URL(result.url).searchParams.get('code');
             if (!code) throw new Error('oauth_no_code');
@@ -328,12 +354,56 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         [finishSignIn],
     );
 
+    // The link in the sign-up confirmation email returns here through the site's bridge as
+    // ai.veyrnox.app://auth/callback?code=... (ADR-0106). Exchange it with the verifier kept at sign-up.
+    useEffect(() => {
+        let lastCode = '';
+        const handle = (url: string | null | undefined) => {
+            if (!url || oauthInFlight.current || url.split(/[?#]/, 1)[0] !== AUTH_REDIRECT_URL) return;
+            let code: string | null = null;
+            try { code = new URL(url).searchParams.get('code'); } catch { return; }
+            if (!code || code === lastCode) return;
+            lastCode = code;
+            void (async () => {
+                const verifier = await readConfirmVerifier();
+                if (!verifier) return;
+                const gen = generationRef.current;
+                try {
+                    const adoptedGen = await finishSignIn(await exchangeAuthCode(code, verifier), gen);
+                    if (adoptedGen === null) return;
+                    await clearEmailConfirm();
+                    captureEvent('sign_in_completed', { method: 'email_confirm' });
+                } catch (err) {
+                    captureIssue('email_confirm_exchange_failed', { code: err instanceof AuthError ? err.code : 'unknown' });
+                }
+            })();
+        };
+        void Linking.getInitialURL().then(handle).catch(() => undefined);
+        const sub = Linking.addEventListener('url', (e) => handle(e.url));
+        return () => sub.remove();
+    }, [finishSignIn]);
+
     const signInWithEmail = useCallback(
         async (email: string, password: string, captchaToken: string) => {
             const gen = generationRef.current;
             const adoptedGen = await finishSignIn(await signInWithPassword(email, password, captchaToken), gen);
             if (adoptedGen === null || generationRef.current !== adoptedGen) return;
             captureEvent('sign_in_completed', { method: 'email' });
+        },
+        [finishSignIn],
+    );
+
+    const requestEmailSignInCode = useCallback(
+        async (email: string, captchaToken: string) => requestEmailCode(email, captchaToken),
+        [],
+    );
+
+    const verifyEmailSignInCode = useCallback(
+        async (email: string, code: string) => {
+            const gen = generationRef.current;
+            const adoptedGen = await finishSignIn(await verifyEmailCode(email, code), gen);
+            if (adoptedGen === null || generationRef.current !== adoptedGen) return;
+            captureEvent('sign_in_completed', { method: 'email_code' });
         },
         [finishSignIn],
     );
@@ -352,7 +422,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         [finishSignIn],
     );
 
-    const signInWithPasskey = useCallback(async (captchaToken: string): Promise<boolean> => {
+    const signInWithPasskey = useCallback(async (captchaToken?: string): Promise<boolean> => {
         const gen = generationRef.current;
         if (!passkeyGate()) return false;
         const { challengeId, options } = validatePasskeyOptions(await passkeySignInOptions(captchaToken), false);
@@ -367,13 +437,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const signOut = useCallback(async (expected?: number) => {
         if (expected !== undefined && expected !== generationRef.current) return;
         const token = sessionRef.current?.accessToken;
-        await drop();
+        forgetPendingLink(); // a destination kept from a link never outlives a sign-out
+        await drop('signout');
         if (token) await revokeSession(token);
     }, [drop]);
 
     const value = useMemo<AuthContextValue>(
-        () => ({ status, generation, sessionGeneration, beginSessionTask, canReloadSession, api, onSessionLost, getAccessToken, adoptSession, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, signUpWithEmail, signInWithPasskey, signOut }),
-        [status, generation, sessionGeneration, beginSessionTask, canReloadSession, api, onSessionLost, getAccessToken, adoptSession, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, signUpWithEmail, signInWithPasskey, signOut],
+        () => ({ status, generation, sessionGeneration, beginSessionTask, canReloadSession, getDiscoveryToken, api, onSessionLost, getAccessToken, adoptSession, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, requestEmailSignInCode, verifyEmailSignInCode, signUpWithEmail, signInWithPasskey, signOut }),
+        [status, generation, sessionGeneration, beginSessionTask, canReloadSession, getDiscoveryToken, api, onSessionLost, getAccessToken, adoptSession, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, requestEmailSignInCode, verifyEmailSignInCode, signUpWithEmail, signInWithPasskey, signOut],
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -86,7 +86,21 @@ test('resolveEdit refuses another user\'s Asset, the wrong media, mixed frames a
     assert.equal((await resolveEdit('auth-1', one(A, { audio: { asset_id: B, offset_s: 0 } }), deps())).error, 'audio_not_audio');
     const landscape = { ...FRAMES, 'jobs/b.mp4': { seconds: 8, width: 1280, height: 720 } };
     assert.equal((await resolveEdit('auth-1', { clips: [{ asset_id: A, in_s: 0, out_s: 2 }, { asset_id: B, in_s: 0, out_s: 2 }] }, deps(landscape))).error, 'mixed_aspect');
+    // QA build 50, F12: two 9:16 files a few pixels apart ("0.56" vs "0.57") are the same shape.
+    const nearly = { 'jobs/a.mp4': { seconds: 5, width: 1080, height: 1920 }, 'jobs/b.mp4': { seconds: 8, width: 1088, height: 1920 } };
+    const joined = await resolveEdit('auth-1', { clips: [{ asset_id: A, in_s: 0, out_s: 2 }, { asset_id: B, in_s: 0, out_s: 2 }] }, deps(nearly));
+    assert.notEqual(joined.error, 'mixed_aspect');
     assert.equal((await resolveEdit('auth-1', one(A), deps({}))).error, 'clip_unreadable');
+});
+
+test('resolveEdit reads sound from the stored headers and refuses a join of sound with silence before any charge', async () => {
+    const both = (a, b) => ({ 'jobs/a.mp4': { seconds: 5, width: 720, height: 1280, audio: a }, 'jobs/b.mp4': { seconds: 8, width: 720, height: 1280, audio: b } });
+    const two = { clips: [{ asset_id: A, in_s: 0, out_s: 2 }, { asset_id: B, in_s: 0, out_s: 2 }] };
+    assert.equal((await resolveEdit('auth-1', two, deps(both(true, false)))).error, 'mixed_audio');
+    assert.equal((await resolveEdit('auth-1', two, deps(both(false, true)))).error, 'mixed_audio');
+    for (const [a, b] of [[true, true], [false, false], [null, true], [true, undefined]]) {
+        assert.equal((await resolveEdit('auth-1', two, deps(both(a, b)))).ok, true, `${a}/${b}`);
+    }
 });
 
 /** A minimal MP4: ftyp + moov(mvhd, one video tkhd). */

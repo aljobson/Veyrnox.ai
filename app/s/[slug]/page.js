@@ -9,7 +9,13 @@ export const dynamic = 'force-dynamic';
 async function read(slug, countView = false) {
   if (!socialSmartLinksEnabled()) return null;
   const cfg = envConfig(); if (!cfg.supabaseUrl || !cfg.serviceRoleKey) return null;
-  const result = await rpc('read_social_smartlink_public', { p_slug: slug }, cfg);
+  let result;
+  try {
+    result = await rpc('read_social_smartlink_public', { p_slug: slug }, cfg);
+  } catch (err) {
+    console.error('[smartlink] read failed', err?.status ?? 0);
+    return null;
+  }
   if (!result?.ok) return null;
   if (countView) await rpc('record_social_smartlink_view', { p_slug: slug }, cfg).catch(() => null);
   return result;
@@ -18,7 +24,7 @@ async function read(slug, countView = false) {
 export async function generateMetadata({ params }) {
   const { t } = await getT();
   const { slug } = await params; const result = await read(slug);
-  return result ? { title: `${result.smartlink.title} — Veyrnox`, description: result.smartlink.bio || t('smartlink.description') } : { title: t('smartlink.notFound') };
+  return result ? { title: `${result.smartlink.title} — Veyrnox.ai`, description: result.smartlink.bio || t('smartlink.description') } : { title: t('smartlink.notFound') };
 }
 
 export default async function SmartLinkPage({ params }) {

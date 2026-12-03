@@ -1,6 +1,8 @@
 import { ApiError, type ApiClient } from './api';
 import type { JobRead } from './chatStop';
 import { createSseParser } from './sse';
+import { isLongText, longTextExtra } from './chatLongText';
+export { isLongText, longTextState } from './chatLongText';
 
 export interface ChatModel {
     readonly id: string;
@@ -8,6 +10,8 @@ export interface ChatModel {
     readonly maker_label: string;
     readonly credits_per_reply: number;
     readonly gated: boolean;
+    // The longest message this model takes: 30,000 when it offers the long-message extra, else 8,000 (ADR-0067 amendment 17).
+    readonly max_message_chars?: number;
     // What the model offers on top of a plain reply, and what each costs (GET /api/v1/chat/models, ADR-0067).
     // Absent or null means not offered. Deep research is not read here: it is off in production.
     readonly options?: ChatModelOptions;
@@ -21,6 +25,7 @@ export interface ChatModelOptions {
     readonly thinking?: ChatOptionOffer | null;
     readonly web?: ChatOptionOffer | null;
     readonly images?: ChatOptionOffer | null;
+    readonly long_text?: ChatOptionOffer | null;
 }
 
 export const imagesExtra = (m: ChatModel): number | null => extraOf(m.options?.images);
@@ -46,11 +51,28 @@ export function cleanOptions(model: ChatModel, options: ReplyOptions): ReplyOpti
 
 // Credits for one reply: the catalog base plus the catalog extra for each choice made. This only adds what the server
 // listed; the server prices the turn itself (lib/chat.js replyPrice) and charges that.
-export function replyPrice(model: ChatModel, options: ReplyOptions, imageCount = 0): number {
+export function replyPrice(model: ChatModel, options: ReplyOptions, imageCount = 0, text = ''): number {
     const o = cleanOptions(model, options);
     // Any attached image adds the model's image extra once, however many there are (lib/chatTurn.js).
     const images = imageCount > 0 ? (imagesExtra(model) ?? 0) : 0;
-    return model.credits_per_reply + (o.thinking ? (thinkingExtra(model) ?? 0) : 0) + (o.web ? (webExtra(model) ?? 0) : 0) + images;
+    // A message over the standard length adds the model's long-message extra once (lib/chatTurn.js).
+    return model.credits_per_reply + (o.thinking ? (thinkingExtra(model) ?? 0) : 0) + (o.web ? (webExtra(model) ?? 0) : 0) + images + longTextExtra(model, text);
+}
+
+/** The most a send may charge: nothing while it is shown as free (no paid option, picture or long text), otherwise
+ *  the price of the text actually being sent. */
+export function sendCeiling(model: ChatModel, options: ReplyOptions, imageCount: number, text: string, hasFree: boolean, chosenImages: number): number {
+    const free = hasFree && !options.thinking && !options.web && chosenImages === 0 && !isLongText(text);
+    return free ? 0 : replyPrice(model, options, imageCount, text);
+}
+
+/** A refused price means the listed prices are stale: read them again so the next try shows and sends the new figure. */
+export async function relistOnPriceChange<M extends { id: string }>(api: { listModels: () => Promise<readonly M[]> }, code: string,
+    modelId: string, setAll: (models: M[]) => void, setOne: (model: M | null) => void): Promise<string> {
+    if (code !== 'price_changed') return code;
+    const listed = await api.listModels().catch(() => null);
+    if (listed) { setAll([...listed]); setOne(listed.find(m => m.id === modelId) ?? null); }
+    return code;
 }
 
 export const optionsKey = (o: ReplyOptions): string => `${o.thinking ? 't' : ''}${o.web ? 'w' : ''}`;
@@ -162,6 +184,7 @@ export const chatApi = (api: ApiClient) => ({
         signal?: AbortSignal,
         options: ReplyOptions = NO_OPTIONS,
         attachments: readonly ({ source_key: string } | { source_asset: string })[] = [],
+        maxChargeCredits?: number,
     ): Promise<{ readonly replay: boolean; readonly job: string | null }> {
         const res = await api.stream(`/api/v1/chat/threads/${encodeURIComponent(threadId)}/messages`, {
             method: 'POST',
@@ -169,6 +192,7 @@ export const chatApi = (api: ApiClient) => ({
             body: JSON.stringify({
                 text,
                 idempotency_key: idempotencyKey,
+                ...(maxChargeCredits !== undefined ? { max_charge_credits: maxChargeCredits } : {}),
                 options: { thinking: options.thinking, web: options.web },
                 // Present only when there are images, so a text turn keeps the shape it always had.
                 ...(attachments.length ? { attachments } : {}),
@@ -245,3 +269,20 @@ export function searchThreads<T extends { readonly title: string | null }>(threa
     const q = query.trim().toLowerCase();
     return q ? threads.filter((t) => (t.title ?? '').toLowerCase().includes(q)) : [...threads];
 }
+
+// The line under a chat in the list: the model's name (never its id) and when the chat last changed. A model the list
+// no longer offers falls back to its id with the dashes read as spaces, so no row is blank.
+export function threadSubtitle(thread: Pick<ChatThread, 'model_id' | 'updated_at'>, models: readonly Pick<ChatModel, 'id' | 'name'>[], locale: string | undefined, now: Date = new Date()): string {
+    const name = models.find((m) => m.id === thread.model_id)?.name ?? thread.model_id.replace(/[-_]+/g, ' ');
+    const at = new Date(thread.updated_at);
+    if (Number.isNaN(at.getTime())) return name;
+    const sameDay = at.toDateString() === now.toDateString();
+    const when = sameDay ? at.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' }) : at.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+    return `${name} · ${when}`;
+}
+
+// A refusal of a retry (the same send key as a send whose outcome is not known yet) never proves the first try was not
+// charged: the server can refuse the retry for reasons of its own (a failed look for the stored send, a model switched off
+// since). So it is looked for like a cut-off send, which closes a send that never started, instead of being given back as
+// free (REPLAY-01, EARLY-REPLAY-01). A first send's refusal ends it as before.
+export const retryRefusalIsUnsettled = (isRetry: boolean, _status: number): boolean => isRetry;

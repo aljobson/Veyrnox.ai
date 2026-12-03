@@ -24,10 +24,11 @@ const refunds = id => q("SELECT * FROM public.ledger_entries WHERE job_id=$1 AND
 const claim = id => call('claim_fal_dispatch', id);
 const record = (c, state, handle = null) => call('record_fal_dispatch', c.job_id, c.attempt_token, state, handle);
 const recover = () => call('recover_fal_dispatch', 25);
-async function user() {
+async function user(funded = true) {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
     const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id };
+    if (funded) assert.equal((await call('ledger_grant', u.id, 500, 'grant:test-job-cancel')).ok, true);
     users.push(u); return u;
 }
 async function admit(u, free = false, inputs = { prompt: 'test' }) {
@@ -71,9 +72,13 @@ try {
     await q(migration); await q(migration);
     policy = await one('SELECT * FROM public.fal_capacity_policy');
     control = await one('SELECT * FROM public.fal_admission_control');
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n),2);
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     await q(`INSERT INTO public.model_catalog
         (id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,gated_flag,active,free_allowance_per_day,free_allowance_daily_budget)
-        VALUES($1,'Cancel test','fal','fal-ai/flux-2-pro','text-to-image',2,0.03,'per_generation',false,true,1,10)`, [model]);
+        VALUES($1,'Cancel test','fal','fal-ai/flux-2-pro','text-to-image',10,0.03,'per_generation',false,true,1,10)`, [model]);
     await q("UPDATE public.fal_capacity_policy SET enabled=true,provider_account='local-cancel-fixture',model_id=$1", [model]);
     await q('UPDATE public.fal_admission_control SET paused=false');
 
@@ -89,12 +94,12 @@ try {
         assert.deepEqual((await refunds(id)).map(r => r.reason), ['refund:user_cancelled']);
         await advisory(u, id, false);
         const ledger = await entries(u);
-        assert.deepEqual(await cancel(u, id), { ok: true, replayed: true, credits: 2 });
+        assert.deepEqual(await cancel(u, id), { ok: true, replayed: true, credits: 10 });
         assert.deepEqual(await entries(u), ledger);
         const simultaneous = await admit(u);
         await advisory(u, simultaneous, true);
         const results = await Promise.all(Array.from({ length: 8 }, () => cancel(u, simultaneous)));
-        assert.ok(results.every(r => r.ok && r.credits === 2));
+        assert.ok(results.every(r => r.ok && r.credits === 10));
         assert.equal(results.filter(r => r.replayed === false).length, 1);
         assert.equal((await refunds(simultaneous)).length, 1);
     });
@@ -137,7 +142,7 @@ try {
         for (const state of ['STORED', 'FAILED', 'REFUNDED', 'SUCCEEDED', 'SUBMITTED', 'FAILOVER', 'PRICED']) {
             await clearIntents();
             const u = await user(), id = await admit(u);
-            if (state === 'REFUNDED') await call('ledger_refund', id, u.id, 2, 'refund:provider_failed');
+            if (state === 'REFUNDED') await call('ledger_refund', id, u.id, 10, 'refund:provider_failed');
             else await q('UPDATE public.jobs SET state=$2::public.job_state WHERE id=$1', [id, state]);
             await fresh(u, id, ['STORED', 'FAILED', 'REFUNDED'].includes(state) ? 'JOB_FINISHED' : 'JOB_STARTED');
         }
@@ -151,7 +156,7 @@ try {
         const before = await entries(u);
         assert.equal((await call('job_submitted', id, 'fal', 'req_x')).code, 'BAD_STATE_FOR_SUBMIT');
         await recover(); assert.equal((await job(id)).state, 'REFUNDED');
-        assert.equal((await call('ledger_refund', id, u.id, 2, 'refund:provider_failed')).idempotent, true);
+        assert.equal((await call('ledger_refund', id, u.id, 10, 'refund:provider_failed')).idempotent, true);
         await q("UPDATE public.jobs SET updated_at=now()-interval '16 minutes' WHERE id=$1", [id]);
         await call('sweep_stuck_jobs');
         assert.deepEqual(await entries(u), before);
@@ -168,7 +173,16 @@ try {
     await check('free allowance returned to today or its original day, without a ledger row', async () => {
         for (const yesterday of [false, true]) {
             await clearIntents();
-            const u = await user(), id = await admit(u, true), j = await job(id);
+            const u = await user(false);
+            // This case preserves cancellation compatibility for a claim created
+            // before the hard paywall. Current signups mint nothing; seed the
+            // smallest historical Free Credit marker directly in this disposable
+            // database so paid admission still cannot succeed as a fallback.
+            await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason)
+                VALUES($1,1,1,'grant:signup')`, [u.id]);
+            await q(`UPDATE public.credit_balances
+                SET balance=1,free_balance=1,updated_at=now() WHERE user_id=$1`, [u.id]);
+            const id = await admit(u, true), j = await job(id);
             assert.equal(j.credits, 0); assert.equal(j.free_allowance, true);
             if (yesterday) await q("UPDATE public.model_free_allowance_claims SET day=(now() AT TIME ZONE 'UTC')::date-1 WHERE user_id=$1 AND idempotency_key=$2", [u.id, j.idempotency_key]);
             const original = await one('SELECT day FROM public.model_free_allowance_claims WHERE user_id=$1 AND idempotency_key=$2', [u.id, j.idempotency_key]);
@@ -189,15 +203,15 @@ try {
             const grant = days => call('subscription_grant', u.id, 20, new Date(Date.now() + days * 86400000).toISOString(), `in_${randomUUID().replaceAll('-', '')}`);
             assert.equal((await grant(20)).ok, true);
             const id = await admit(u);
-            assert.equal((await money(u)).subscription_balance, 18);
+            assert.equal((await money(u)).subscription_balance, 10);
             if (replaced) assert.equal((await grant(30)).ok, true);
             const before = await money(u), ledger = await entries(u);
             await fresh(u, id);
             const added = (await entries(u)).filter(row => !ledger.some(old => old.id === row.id));
-            assert.deepEqual(added.filter(r => r.reason === 'refund:user_cancelled').map(r => [r.delta, r.subscription_delta]), [[2, 2]]);
+            assert.deepEqual(added.filter(r => r.reason === 'refund:user_cancelled').map(r => [r.delta, r.subscription_delta]), [[10, 10]]);
             assert.equal(added.filter(r => r.reason === 'expire:subscription').length, replaced ? 1 : 0);
-            assert.equal((await money(u)).balance, before.balance + (replaced ? 0 : 2));
-            assert.equal((await money(u)).subscription_balance, before.subscription_balance + (replaced ? 0 : 2));
+            assert.equal((await money(u)).balance, before.balance + (replaced ? 0 : 10));
+            assert.equal((await money(u)).subscription_balance, before.subscription_balance + (replaced ? 0 : 10));
             assert.deepEqual(await q('SELECT * FROM public.reconcile_subscription_credits() WHERE user_id=$1', [u.id]), []);
         }
     });
@@ -229,7 +243,7 @@ try {
         assert.equal((await call('register_push_token', u.auth, token, 'ios', null, null, true)).ok, true);
         await fresh(u, id);
         const failed = await admit(u);
-        await call('ledger_refund', failed, u.id, 2, 'refund:provider_failed');
+        await call('ledger_refund', failed, u.id, 10, 'refund:provider_failed');
         await fresh(u, failed, 'JOB_FINISHED');
         await call('push_enqueue_job_events', 1000);
         assert.deepEqual(await q('SELECT job_id,kind FROM public.push_outbox WHERE user_id=$1', [u.id]), [{ job_id: failed, kind: 'job_failed' }]);
@@ -238,7 +252,7 @@ try {
     });
     await check('an earlier refund on a DEBITED job rolls back the entire cancellation', async () => {
         const u = await user(), id = await admit(u);
-        await call('ledger_refund', id, u.id, 2, 'refund:provider_failed');
+        await call('ledger_refund', id, u.id, 10, 'refund:provider_failed');
         // Deliberately inconsistent fixture: exercise the invariant without a raw ledger write.
         await q("UPDATE public.jobs SET state='DEBITED' WHERE id=$1", [id]);
         await advisory(u, id, true);
@@ -277,6 +291,10 @@ try {
     if (policy) await q('UPDATE public.fal_capacity_policy SET enabled=$1,provider_account=$2,model_id=$3 WHERE singleton', [policy.enabled, policy.provider_account, policy.model_id]);
     if (control) await q('UPDATE public.fal_admission_control SET paused=$1 WHERE singleton', [control.paused]);
     await q('DELETE FROM auth.users WHERE id=ANY($1::uuid[])', [users.map(u => u.auth)]);
-    await q('UPDATE public.model_catalog SET active=false WHERE id=$1', [model]);
+    await q('UPDATE public.model_catalog SET active=false,free_allowance_per_day=0,free_allowance_daily_budget=0 WHERE id=$1', [model]);
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check');
+    await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_allowance_check CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0)`);
+    await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_budget_check CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0)`);
     await pool.end();
 }

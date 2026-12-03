@@ -10,6 +10,7 @@ import { SERVER_RENDER_PATH, serverRenderVisible, serverRenderDisabled, renderSn
     quoteRequest, renderAttempt, sendRenderAttempt, renderStatus, terminalRender, renderPollDelay, renderPollOutcome, retryRenderTransport,
     renderError, renderFeature, renderLibraryHref, renderDownloadPath } from '../../_lib/editorServerRenderClient.mjs';
 import { exportDocument, localRenderFiles, pendingRenderFiles, uploadRenderFiles, uploadedRenderAttempt } from '../../_lib/editorServerRenderUploads.mjs';
+import { estimatePercent, expectedDurationMs } from '../../_lib/generationProgress';
 import { ConfirmDialog } from '../ConfirmDialog';
 import { Button } from '../Button';
 const noActor = () => null;
@@ -25,10 +26,53 @@ export function ServerRenderPanel(props) {
         try { return serverRenderVisible(props.mode, window.localStorage); } catch { return false; }
     }, [props.mode]);
     const enabled = useSyncExternalStore(watchPreview, readPreview, noPreview);
-    return enabled && actor ? <RenderSession key={actor} {...props} actor={actor} /> : null;
+    const [balanceInfo, setBalanceInfo] = useState(null), [balanceVersion, setBalanceVersion] = useState(0);
+    const refreshBalance = useCallback(() => setBalanceVersion(version => version + 1), []);
+    useEffect(() => {
+        if (!enabled || !actor) return;
+        let current = true;
+        const abort = new AbortController();
+        gatewayFetch('/balance', { signal: abort.signal }).then(result => {
+            if (current && actor === getStoredUserId()) setBalanceInfo({ actor, balance: Number.isSafeInteger(result.balance) ? result.balance : null });
+        }, () => {
+            if (current && actor === getStoredUserId()) setBalanceInfo({ actor, balance: null });
+        });
+        return () => { current = false; abort.abort(); };
+    }, [actor, enabled, balanceVersion]);
+    useEffect(() => {
+        if (!enabled || !actor) return;
+        window.addEventListener('veyrnox:balance-changed', refreshBalance);
+        return () => window.removeEventListener('veyrnox:balance-changed', refreshBalance);
+    }, [actor, enabled, refreshBalance]);
+    const currentBalance = balanceInfo?.actor === actor ? balanceInfo : null;
+    return enabled && actor ? <RenderSession key={actor} {...props} actor={actor} balanceInfo={currentBalance} onRefreshBalance={refreshBalance} /> : null;
 }
 
-function RenderSession({ actor, project, timeline, blobs, uploadCache, height, label, balanceInfo, state, onState, onCredits }) {
+// Percentage estimate for a running high-quality render: time spent against the
+// usual video time, capped until the job settles (same curve as the page-wide
+// status bar). The clock starts when this row appears, so a reload restarts it.
+function RenderProgress() {
+    const { t } = useI18n();
+    const [startedAt] = useState(() => Date.now());
+    const [now, setNow] = useState(startedAt);
+    useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, []);
+    const percent = estimatePercent(now - startedAt, expectedDurationMs('editor-video-render'));
+    return <div className="space-y-1">
+        <p className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-accent">
+            <span className="uppercase">{t('public.jobs.progress.title')}</span> · {t('public.jobs.progress.patient')}
+        </p>
+        <div className="flex items-baseline justify-between text-xs">
+            <span>{t('app.editor.server.progress')}</span>
+            <span className="font-vx-mono tabular-nums">{percent}%</span>
+        </div>
+        <progress value={percent} max={100} aria-label={t('app.editor.server.progress')} className="w-full" />
+    </div>;
+}
+
+function RenderSession({ actor, project, timeline, blobs, uploadCache, height, label, balanceInfo, state, onState, onCredits, onRefreshBalance }) {
     const { t, locale } = useI18n();
     const [quote, setQuote] = useState(null), [busy, setBusy] = useState(false), [cancelOpen, setCancelOpen] = useState(false);
     const [upload, setUpload] = useState(null), [fileErrors, setFileErrors] = useState([]);
@@ -192,10 +236,13 @@ function RenderSession({ actor, project, timeline, blobs, uploadCache, height, l
     const number = value => Number(value).toLocaleString(localeTag(locale));
     const error = current?.error;
     const balanceCopy = balanceInfo?.actor === actor && Number.isSafeInteger(balanceInfo.balance)
-        ? t('app.editor.generation.balance', { balance: number(balanceInfo.balance) }) : '';
-    return <section aria-label={t('app.editor.server.title')} className="mt-5 space-y-3 border-t border-vx-border pt-4 text-sm">
-        <h3 className="font-bold">{t('app.editor.server.title')}</h3>
+        ? t('app.editor.generation.balance', { balance: number(balanceInfo.balance) })
+        : t('app.editor.generation.balance', { balance: t('app.editor.generation.unavailable') });
+    return <section aria-label={t('app.editor.simple.highQuality')} className="mt-5 space-y-3 border-t border-vx-border pt-4 text-sm">
+        <h3 className="font-bold">{t('app.editor.simple.highQuality')}</h3>
         <p className="text-xs text-vx-fg-muted">{t('app.editor.server.note')}</p>
+        {!quote && <p data-testid="editor-export-balance" role="status">{balanceCopy.replace(/^\s*·\s*/, '')}</p>}
+        {onRefreshBalance && <Button type="button" className="min-h-11" size="sm" variant="ghost" onClick={onRefreshBalance}>{t('app.editor.generation.refreshBalance')}</Button>}
         {reason && <p>{t(`app.editor.server.${reason}`)}</p>}
         {current?.uncertain && current.attempt && <div role="status" className="space-y-1 break-words">
             <p>{current.attempt.snapshot.label}</p>
@@ -206,7 +253,7 @@ function RenderSession({ actor, project, timeline, blobs, uploadCache, height, l
             <p>{t(statusUnavailable ? 'app.editor.server.statusUnavailable' : job.refunded ? 'app.editor.server.refunded' : `app.editor.server.${job.phase}`)}</p>
             {job.phase === 'failed' && !job.refunded && job.error && <p>{t(renderError({ code: job.error }))}</p>}
             {Number.isSafeInteger(job.credits) && <p>{t('app.editor.server.charged', { credits: number(job.credits) })}</p>}
-            {inFlight && !statusUnavailable && <progress aria-label={t('app.editor.server.progress')} className="w-full" />}
+            {inFlight && !statusUnavailable && <RenderProgress key={jobId} />}
         </div>}
         {fileErrors.map((item, index) => <p key={item.id || index} role="status" className="break-words">{item.name ? `${item.name}: ` : ''}{t(`app.editor.server.${item.code}`)}</p>)}
         {upload && <div role="status" className="space-y-2 break-words">

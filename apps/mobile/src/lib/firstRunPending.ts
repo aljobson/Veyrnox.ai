@@ -6,16 +6,21 @@ import { isAnalyticsEnabled, readConsent } from './analytics/consent';
 // Starts closed before any async gate read; survives navigation to the native policy.
 let pending = true;
 let checked = false;
+type FirstRunDestination = '/analytics-consent' | '/welcome' | null;
+let checking: Promise<FirstRunDestination> | null = null;
 let needsWelcome = false;
 let user: string | null = null;
 let revision = 0;
+let musicArrival: string | null = null;
 const listeners = new Set<() => void>();
 const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
 export function setFirstRunUser(id: string | null) {
     if (id === user) return;
+    musicArrival = null;
     user = id;
     revision++;
     checked = false;
+    checking = null;
     needsWelcome = false;
     setFirstRunPending(id !== null);
 }
@@ -25,10 +30,16 @@ export function setFirstRunPending(value: boolean) { pending = value; listeners.
 export function useFirstRunPending() {
     return useSyncExternalStore(subscribe, isFirstRunPending);
 }
-export async function firstRunDestination(): Promise<'/analytics-consent' | '/welcome' | null> {
-    if (checked) return null;
+export function firstRunDestination(): Promise<FirstRunDestination> {
+    if (checking) return checking;
+    if (checked) return Promise.resolve(null);
     checked = true;
     const started = revision;
+    const read = readDestination(started).finally(() => { if (checking === read) checking = null; });
+    checking = read;
+    return read;
+}
+async function readDestination(started: number): Promise<FirstRunDestination> {
     const [secure, fallback, consent] = await Promise.all([
         SecureStore.getItemAsync(FIRST_RUN_SLOT).catch(() => null),
         appStorage.get(FIRST_RUN_SLOT).catch(() => null),
@@ -46,3 +57,11 @@ export function afterAnalyticsChoice(): '/welcome' | '/' {
     setFirstRunPending(false);
     return '/';
 }
+
+export function rememberFirstRunMusic(owner: string) { musicArrival = owner; }
+export function takeFirstRunMusic(owner: string): boolean {
+    if (musicArrival !== owner) return false;
+    musicArrival = null;
+    return true;
+}
+export function discardFirstRunMusic() { musicArrival = null; }

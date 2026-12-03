@@ -20,8 +20,18 @@ import area_appeals from './en/appeals';
 import area_appearance from './en/appearance';
 import area_approvals from './en/approvals';
 import area_attachFromDevice from './en/attachFromDevice';
+import area_audioHub from './en/audioHub';
+import area_audioTemplates from './en/audioTemplates';
 import area_authGate from './en/authGate';
 import area_autolists from './en/autolists';
+import area_beat from './en/beat';
+import area_beatAi from './en/beatAi';
+import area_beatExport from './en/beatExport';
+import area_beatLabs from './en/beatLabs';
+import area_beatMix from './en/beatMix';
+import area_beatPiano from './en/beatPiano';
+import area_beatTakes from './en/beatTakes';
+import area_bestCut from './en/bestCut';
 import area_billing from './en/billing';
 import area_blocks from './en/blocks';
 import area_brand from './en/brand';
@@ -63,22 +73,41 @@ import area_creativeFeatures from './en/creativeFeatures';
 import area_creditHistory from './en/creditHistory';
 import area_credits from './en/credits';
 import area_creditsPage from './en/creditsPage';
+import area_crunTemplates from './en/crunTemplates';
 import area_deleteCreation from './en/deleteCreation';
 import area_deleteaccount from './en/deleteaccount';
 import area_dev from './en/dev';
 import area_developers from './en/developers';
-import area_devs1editor from './en/devs1editor';
+import area_dialogue from './en/dialogue';
 import area_drafts from './en/drafts';
 import area_draw from './en/draw';
 import area_edit from './en/edit';
 import area_editor from './en/editor';
 import area_editorAi from './en/editorAi';
+import area_editorAudioTools from './en/editorAudioTools';
+import area_editorCaptionTools from './en/editorCaptionTools';
+import area_editorClips from './en/editorClips';
 import area_editorCore from './en/editorCore';
+import area_editorCover from './en/editorCover';
+import area_editorEditGate from './en/editorEditGate';
+import area_editorExportRefusal from './en/editorExportRefusal';
+import area_editorFont from './en/editorFont';
+import area_editorLocalExport from './en/editorLocalExport';
+import area_editorLook from './en/editorLook';
+import area_editorManualCommit from './en/editorManualCommit';
+import area_editorMotion from './en/editorMotion';
+import area_editorNativeMotion from './en/editorNativeMotion';
+import area_editorPack from './en/editorPack';
+import area_editorParity from './en/editorParity';
+import area_editorPersonMask from './en/editorPersonMask';
 import area_editorProjects from './en/editorProjects';
 import area_editorSave from './en/editorSave';
+import area_editorScenes from './en/editorScenes';
 import area_editorServerExport from './en/editorServerExport';
 import area_editorSimple from './en/editorSimple';
-import area_editorSpike from './en/editorSpike';
+import area_editorSpeech from './en/editorSpeech';
+import area_editorText from './en/editorText';
+import area_editorTools from './en/editorTools';
 import area_editorVoiceover from './en/editorVoiceover';
 import area_email from './en/email';
 import area_empty from './en/empty';
@@ -105,6 +134,7 @@ import area_history from './en/history';
 import area_home from './en/home';
 import area_inbox from './en/inbox';
 import area_insights from './en/insights';
+import area_instruments from './en/instruments';
 import area_job from './en/job';
 import area_jobCancel from './en/jobCancel';
 import area_label from './en/label';
@@ -113,6 +143,7 @@ import area_library from './en/library';
 import area_libraryCreate from './en/libraryCreate';
 import area_libraryFiles from './en/libraryFiles';
 import area_libsrc from './en/libsrc';
+import area_liveEdit from './en/liveEdit';
 import area_loading from './en/loading';
 import area_logo from './en/logo';
 import area_lowBalance from './en/lowBalance';
@@ -121,18 +152,41 @@ import area_mdl from './en/mdl';
 import area_mediaKind from './en/mediaKind';
 import area_menu from './en/menu';
 import area_mobile from './en/mobile';
+import area_mobileSwap from './en/mobileSwap';
 import area_model from './en/model';
+import area_modelCompare from './en/modelCompare';
 import area_modelPage from './en/modelPage';
 import area_montage from './en/montage';
+import area_music from './en/music';
+import area_musicActions from './en/musicActions';
+import area_musicAlbums from './en/musicAlbums';
+import area_musicDiscover from './en/musicDiscover';
+import area_musicExport from './en/musicExport';
+import area_musicGenerationActions from './en/musicGenerationActions';
+import area_musicLicensed from './en/musicLicensed';
+import area_musicLyricist from './en/musicLyricist';
+import area_musicPlaylists from './en/musicPlaylists';
+import area_musicPublic from './en/musicPublic';
+import area_musicPublication from './en/musicPublication';
+import area_musicRemix from './en/musicRemix';
+import area_musicRender from './en/musicRender';
+import area_musicSectionActions from './en/musicSectionActions';
+import area_musicSources from './en/musicSources';
+import area_musicTargetStems from './en/musicTargetStems';
+import area_musicTrackAdd from './en/musicTrackAdd';
+import area_musicVideo from './en/musicVideo';
+import area_musicVoices from './en/musicVoices';
 import area_nativeEditorModel from './en/nativeEditorModel';
 import area_net from './en/net';
 import area_network from './en/network';
+import area_notFound from './en/notFound';
 import area_oac from './en/oac';
 import area_oauth from './en/oauth';
 import area_oddlings from './en/oddlings';
 import area_oddlingsLibrary from './en/oddlingsLibrary';
 import area_oddlingsProjects from './en/oddlingsProjects';
 import area_oddlingsStudio from './en/oddlingsStudio';
+import area_onboarding from './en/onboarding';
 import area_opt from './en/opt';
 import area_optionLabels0 from './en/optionLabels0';
 import area_optionLabels1 from './en/optionLabels1';
@@ -145,6 +199,7 @@ import area_presets from './en/presets';
 import area_preview from './en/preview';
 import area_pricing from './en/pricing';
 import area_privacyExport from './en/privacyExport';
+import area_projectCloud from './en/projectCloud';
 import area_projectDocument from './en/projectDocument';
 import area_projectHome from './en/projectHome';
 import area_projects from './en/projects';
@@ -187,18 +242,24 @@ import area_sourceDuration from './en/sourceDuration';
 import area_sourceLimits from './en/sourceLimits';
 import area_sourcePicker from './en/sourcePicker';
 import area_sources from './en/sources';
+import area_speech from './en/speech';
 import area_srch from './en/srch';
 import area_start from './en/start';
 import area_stem from './en/stem';
 import area_stems from './en/stems';
+import area_studio from './en/studio';
+import area_studioAssistant from './en/studioAssistant';
 import area_studioSkills from './en/studioSkills';
 import area_tabs from './en/tabs';
 import area_team from './en/team';
+import area_templateClip from './en/templateClip';
 import area_templateCollage from './en/templateCollage';
+import area_templates from './en/templates';
 import area_toolDirectory from './en/toolDirectory';
 import area_tools from './en/tools';
 import area_toolsDir from './en/toolsDir';
 import area_topup from './en/topup';
+import area_tryCreate from './en/tryCreate';
 import area_ui from './en/ui';
 import area_unlock from './en/unlock';
 import area_uploads from './en/uploads';
@@ -207,6 +268,7 @@ import area_vibe from './en/vibe';
 import area_vibeInvite from './en/vibeInvite';
 import area_videoAgent from './en/videoAgent';
 import area_videoAgentBalance from './en/videoAgentBalance';
+import area_videoShape from './en/videoShape';
 import area_welcome from './en/welcome';
 import area_whenPicker from './en/whenPicker';
 import area_wins from './en/wins';
@@ -230,8 +292,18 @@ const catalog = {
     ...area_appearance,
     ...area_approvals,
     ...area_attachFromDevice,
+    ...area_audioHub,
+    ...area_audioTemplates,
     ...area_authGate,
     ...area_autolists,
+    ...area_beat,
+    ...area_beatAi,
+    ...area_beatExport,
+    ...area_beatLabs,
+    ...area_beatMix,
+    ...area_beatPiano,
+    ...area_beatTakes,
+    ...area_bestCut,
     ...area_billing,
     ...area_blocks,
     ...area_brand,
@@ -273,22 +345,41 @@ const catalog = {
     ...area_creditHistory,
     ...area_credits,
     ...area_creditsPage,
+    ...area_crunTemplates,
     ...area_deleteCreation,
     ...area_deleteaccount,
     ...area_dev,
     ...area_developers,
-    ...area_devs1editor,
+    ...area_dialogue,
     ...area_drafts,
     ...area_draw,
     ...area_edit,
     ...area_editor,
     ...area_editorAi,
+    ...area_editorAudioTools,
+    ...area_editorCaptionTools,
+    ...area_editorClips,
     ...area_editorCore,
+    ...area_editorCover,
+    ...area_editorEditGate,
+    ...area_editorExportRefusal,
+    ...area_editorFont,
+    ...area_editorLocalExport,
+    ...area_editorLook,
+    ...area_editorManualCommit,
+    ...area_editorMotion,
+    ...area_editorNativeMotion,
+    ...area_editorPack,
+    ...area_editorParity,
+    ...area_editorPersonMask,
     ...area_editorProjects,
     ...area_editorSave,
+    ...area_editorScenes,
     ...area_editorServerExport,
     ...area_editorSimple,
-    ...area_editorSpike,
+    ...area_editorSpeech,
+    ...area_editorText,
+    ...area_editorTools,
     ...area_editorVoiceover,
     ...area_email,
     ...area_empty,
@@ -315,6 +406,7 @@ const catalog = {
     ...area_home,
     ...area_inbox,
     ...area_insights,
+    ...area_instruments,
     ...area_job,
     ...area_jobCancel,
     ...area_label,
@@ -323,6 +415,7 @@ const catalog = {
     ...area_libraryCreate,
     ...area_libraryFiles,
     ...area_libsrc,
+    ...area_liveEdit,
     ...area_loading,
     ...area_logo,
     ...area_lowBalance,
@@ -331,18 +424,41 @@ const catalog = {
     ...area_mediaKind,
     ...area_menu,
     ...area_mobile,
+    ...area_mobileSwap,
     ...area_model,
+    ...area_modelCompare,
     ...area_modelPage,
     ...area_montage,
+    ...area_music,
+    ...area_musicActions,
+    ...area_musicAlbums,
+    ...area_musicDiscover,
+    ...area_musicExport,
+    ...area_musicGenerationActions,
+    ...area_musicLicensed,
+    ...area_musicLyricist,
+    ...area_musicPlaylists,
+    ...area_musicPublic,
+    ...area_musicPublication,
+    ...area_musicRemix,
+    ...area_musicRender,
+    ...area_musicSectionActions,
+    ...area_musicSources,
+    ...area_musicTargetStems,
+    ...area_musicTrackAdd,
+    ...area_musicVideo,
+    ...area_musicVoices,
     ...area_nativeEditorModel,
     ...area_net,
     ...area_network,
+    ...area_notFound,
     ...area_oac,
     ...area_oauth,
     ...area_oddlings,
     ...area_oddlingsLibrary,
     ...area_oddlingsProjects,
     ...area_oddlingsStudio,
+    ...area_onboarding,
     ...area_opt,
     ...area_optionLabels0,
     ...area_optionLabels1,
@@ -355,6 +471,7 @@ const catalog = {
     ...area_preview,
     ...area_pricing,
     ...area_privacyExport,
+    ...area_projectCloud,
     ...area_projectDocument,
     ...area_projectHome,
     ...area_projects,
@@ -397,18 +514,24 @@ const catalog = {
     ...area_sourceLimits,
     ...area_sourcePicker,
     ...area_sources,
+    ...area_speech,
     ...area_srch,
     ...area_start,
     ...area_stem,
     ...area_stems,
+    ...area_studio,
+    ...area_studioAssistant,
     ...area_studioSkills,
     ...area_tabs,
     ...area_team,
+    ...area_templateClip,
     ...area_templateCollage,
+    ...area_templates,
     ...area_toolDirectory,
     ...area_tools,
     ...area_toolsDir,
     ...area_topup,
+    ...area_tryCreate,
     ...area_ui,
     ...area_unlock,
     ...area_uploads,
@@ -417,6 +540,7 @@ const catalog = {
     ...area_vibeInvite,
     ...area_videoAgent,
     ...area_videoAgentBalance,
+    ...area_videoShape,
     ...area_welcome,
     ...area_whenPicker,
     ...area_wins,

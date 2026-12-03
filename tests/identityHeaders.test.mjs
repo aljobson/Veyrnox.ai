@@ -310,6 +310,9 @@ test('every /api/v1 handler refuses a request with no caller id, before any outb
     const flags = [...readFileSync(join(ROOT, 'wrangler.jsonc'), 'utf8').matchAll(/"([A-Z0-9_]+_ENABLED)"\s*:/g)].map((m) => m[1]);
     const env = {
         ...Object.fromEntries(flags.map((flag) => [flag, 'true'])),
+        // Editor flags that ship absent (runtime-flags binding, not in wrangler.jsonc) are opened too,
+        // or the Pro editor routes, which gate before identity by design (ADR-0362), would answer 404.
+        PRO_EDITOR_ENABLED: 'true', MUSIC_SECOND_TAKE_ENABLED: 'true',
         APP_ENV: 'development', NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_test', PUBLIC_HOST: 'http://localhost:3000',
     };
@@ -365,4 +368,18 @@ test('Publish pilot authorizes only signed JWT sub, never forged headers or emai
     } finally {
         for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
     }
+});
+
+test('owner proof cannot borrow forged identity or aal2 through middleware', async () => {
+    const { ownerProofEligible } = await import('../lib/ownerProof.js');
+    const headers = await forwarded('/api/v1/owner-proof', { authorization: `Bearer ${await token({ aal: 'aal1' })}`, ...FORGED });
+    assert.equal(await ownerProofEligible(new Request('https://veyrnox.test/api/v1/owner-proof', { headers }), {}, {
+        env: { APP_RUNTIME_FLAGS: '{"ownerProof":true}' }, read: async () => assert.fail('aal1 must fail before role lookup'),
+    }), false);
+    const verified = await forwarded('/api/v1/owner-proof', { authorization: `Bearer ${await token({ aal: 'aal2' })}`, ...FORGED });
+    assert.equal(await ownerProofEligible(new Request('https://veyrnox.test/api/v1/owner-proof', { headers: verified }), {}, {
+        env: { APP_RUNTIME_FLAGS: '{"ownerProof":true}' }, read: async (_table, options) => {
+            assert.equal(options.filter, `auth_id=eq.${SUB}`); return [{ is_admin: false }];
+        },
+    }), false);
 });

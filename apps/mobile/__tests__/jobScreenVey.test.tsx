@@ -1,5 +1,6 @@
 import { act } from 'react';
 import * as RN from 'react-native';
+import { formatElapsed } from '../src/components/GenerationProgress';
 import { createRoot, type Root } from 'test-renderer';
 import JobScreen from '../src/app/(app)/job/[id]';
 import { mediaApi, waitForJob, type JobState } from '../src/lib/media';
@@ -16,7 +17,7 @@ jest.mock('../src/components/FacelessSoundCard', () => ({ FacelessSoundCard: () 
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: (props: any) => jest.requireActual('react').createElement('mock-vey', props) }));
 jest.mock('../src/lib/output', () => ({ saveOutput: jest.fn(), shareOutput: jest.fn() }));
 jest.mock('../src/lib/media', () => ({ mediaApi: jest.fn(), waitForJob: jest.fn() }));
-jest.mock('../src/lib/celebrate', () => ({ celebrateOutput: jest.fn(), afterCelebration: jest.fn() }));
+jest.mock('../src/lib/celebrate', () => ({ ...jest.requireActual('../src/lib/celebrate'), celebrateOutput: jest.fn(), afterCelebration: jest.fn() }));
 jest.mock('../src/lib/storeReview', () => ({ loadReviewAsk: async () => null }));
 void [RN.ActivityIndicator, RN.View, RN.Text, RN.StyleSheet, RN.ScrollView, RN.Pressable];
 let root: Root, update: (state: JobState) => void, finish: (state: JobState) => void;
@@ -40,17 +41,16 @@ beforeEach(() => {
     root = createRoot();
 });
 afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); });
-test('waiting uses interactive working Vey, no spinner, and unchanged status and waiting controls', async () => {
-    await render(); expect(vey()).toHaveLength(1); expect(vey()[0].props).toMatchObject({ mood: 'working', width: 96, interactive: true });
-    expect(root.container.queryAll(n => n.type.includes('ActivityIndicator'))).toHaveLength(0);
+test('waiting stays quiet, with progress and unchanged status and waiting controls', async () => {
+    await render(); expect(vey()).toHaveLength(0);
     live(t('job.queued'));
     await act(async () => update('running')); live(t('job.running'));
-    expect(vey()[0].props.mood).toBe('working');
+    expect(vey()).toHaveLength(0);
     expect(root.container.queryAll(n => n.props.accessibilityLabel === t('job.stopWaiting'))).toHaveLength(1);
-    expect(root.container.queryAll(n => n.children.includes(t('job.waiting', { elapsed: '0s' })))).toHaveLength(1);
+    expect(root.container.queryAll(n => n.children.includes(t('job.waiting', { elapsed: formatElapsed(0) })))).toHaveLength(1);
 });
-test('poll-ended still-working status retains working Vey', async () => {
-    await render(); await complete('running'); expect(vey()[0].props.mood).toBe('working'); live(t('job.stillWorking'));
+test('poll-ended still-working status stays quiet', async () => {
+    await render(); await complete('running'); expect(vey()).toHaveLength(0); live(t('job.stillWorking'));
 });
 test('failure uses worried Vey above the unchanged live error', async () => {
     await render(); await complete('failed'); expect(vey()[0].props.mood).toBe('worried'); live(t('job.failed'));
@@ -65,5 +65,25 @@ test.each([0, 17])('user-cancelled refunded job uses idle, preserving refunded t
 test('result replaces Vey', async () => {
     getJob.mockResolvedValue({ state: 'succeeded', model_id: 'model' });
     await render(); await complete('succeeded'); expect(vey()).toHaveLength(0);
+    expect(root.container.queryAll(n => n.props.source?.uri === 'https://file')).toHaveLength(1);
+});
+test('a video result sits inside the scroll content with what follows it, so nothing can overlap it', async () => {
+    getJob.mockResolvedValue({ state: 'succeeded', model_id: 'model' });
+    getAsset.mockResolvedValue({ url: 'https://file', mime_type: 'video/mp4' });
+    await render(); await complete('succeeded');
+    const box = root.container.queryAll(n => n.props.testID === 'job-output')[0];
+    expect(RN.StyleSheet.flatten(box.props.style)).not.toHaveProperty('flex');
+    let scroll = box.parent;
+    while (scroll && scroll.type !== 'RCTScrollView' && scroll.type !== 'ScrollView') scroll = scroll.parent;
+    expect(scroll).toBeTruthy();
+    expect(scroll!.queryAll(n => n.children.includes(t('job.next.title'))).length).toBeGreaterThan(0);
+});
+
+test('the file is requested alongside the job read, not after it', async () => {
+    let releaseJob: (job: object) => void = () => {};
+    getJob.mockReturnValue(new Promise(resolve => { releaseJob = resolve; }));
+    await render(); await complete('succeeded');
+    expect(getAsset).toHaveBeenCalledTimes(1);
+    await act(async () => releaseJob({ state: 'succeeded', model_id: 'model' }));
     expect(root.container.queryAll(n => n.props.source?.uri === 'https://file')).toHaveLength(1);
 });

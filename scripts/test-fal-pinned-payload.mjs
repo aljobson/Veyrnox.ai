@@ -62,10 +62,18 @@ try {
         }
     }
     await q('BEGIN');
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n),2);
+    // Transactional compatibility fixture: the final rollback restores both guards.
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())',[auth,`${auth}@example.invalid`]);
     user = (await one('SELECT id FROM public.users WHERE auth_id=$1',[auth])).id;
+    assert.equal((await one("SELECT public.ledger_grant($1,500,'grant:test-fal-payload') r",[user])).r.ok,true);
+    await q("INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason) VALUES($1,1,1,'grant:signup')",[user]);
+    await q('UPDATE public.credit_balances SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1',[user]);
     await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,active,free_allowance_per_day,free_allowance_daily_budget)
-        VALUES($1,'Payload fixture','fal','fal-ai/flux-2-pro','text-to-image',2,0.03,'per_generation',true,3,10)`,[model]);
+        VALUES($1,'Payload fixture','fal','fal-ai/flux-2-pro','text-to-image',10,0.03,'per_generation',true,3,10)`,[model]);
     await q("UPDATE public.fal_capacity_policy SET enabled=true,provider_account='local-payload-fixture',model_id=$1",[model]);
     await q('UPDATE public.fal_admission_control SET paused=false');
     await check('pre-migration reserved job replays after 0439 without another effect',async()=>{
@@ -112,7 +120,7 @@ try {
                 assert.deepEqual(await one('SELECT cost_microusd,released_at FROM public.fal_capacity_reservations WHERE job_id=$1',[result.job_id]),
                     {cost_microusd:30000,released_at:null});
                 const after=await tally(),rows=await reservations();
-                assert.equal(after.balance,before.balance-(free?0:2));
+                assert.equal(after.balance,before.balance-(free?0:10));
                 for (const field of ['jobs','intents','reservations']) assert.equal(after[field],before[field]+1);
                 assert.equal(after.ledger,before.ledger+(free?0:1));assert.equal(after.claims,before.claims+(free?1:0));
                 const replay=await admit(payload,free,key);
@@ -220,7 +228,7 @@ try {
         await check(`exact byte limit accepts and replays one ${free?'free claim':'paid debit'}`,async()=>{
             const payload={prompt:'x'.repeat(max)},key=randomUUID(),before=await tally();
             const result=await admit(payload,free,key);assert.equal(result.ok,true);assert.equal(result.free,free);
-            const after=await tally();assert.equal(after.balance,before.balance-(free?0:2));
+            const after=await tally();assert.equal(after.balance,before.balance-(free?0:10));
             assert.equal(after.ledger,before.ledger+(free?0:1));assert.equal(after.claims,before.claims+(free?1:0));
             assert.equal(after.jobs,before.jobs+1);assert.equal(after.intents,before.intents+1);assert.equal(after.reservations,before.reservations+1);
             assert.equal((await one('SELECT octet_length(payload::text) bytes FROM public.fal_dispatch WHERE job_id=$1',[result.job_id])).bytes,262144);

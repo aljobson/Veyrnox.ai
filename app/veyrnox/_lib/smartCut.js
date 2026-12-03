@@ -1,3 +1,5 @@
+import { swapSpeechAwareCutTake } from './smartCutAnalysis.js';
+
 const PACING = {
   snappy: { label: 'Snappy', labelKey: 'app.smartCut.pacing.snappy', seconds: 3.2 },
   balanced: { label: 'Balanced', labelKey: 'app.smartCut.pacing.balanced', seconds: 4.8 },
@@ -154,10 +156,7 @@ export function buildSmartCutPlan({ clips, script = '', notes = '', pacing = 'ba
 }
 
 export function swapSmartCutTake(plan, segmentId, takeId) {
-  if (plan?.mode === 'transcript-silence') return {
-    ...plan,
-    warnings: [...new Set([...plan.warnings, 'Transcript-backed sections stay on their analysed source take.'])],
-  };
+  if (plan?.mode === 'transcript-silence') return swapSpeechAwareCutTake(plan, segmentId, takeId);
   const take = plan?.takes?.find((item) => item.id === takeId);
   if (!take) return plan;
   const proposed = plan.segments.map((segment) => {
@@ -194,12 +193,106 @@ export function swapSmartCutTake(plan, segmentId, takeId) {
 
 export function applySmartCutState(state, nextItems) {
   return {
+    ...state,
     items: nextItems,
     smartCutSnapshot: state.smartCutSnapshot || state.items,
+    smartCutApplied: nextItems,
+    editGroup: null,
   };
 }
 
 export function undoSmartCutState(state) {
   if (!state.smartCutSnapshot) return state;
-  return { items: state.smartCutSnapshot, smartCutSnapshot: null };
+  return {
+    ...state,
+    items: state.smartCutSnapshot,
+    smartCutSnapshot: null,
+    smartCutApplied: null,
+    editPast: [],
+    editFuture: [],
+    editGroup: null,
+  };
+}
+
+const editableItem = (item) => ({
+  uid: item?.uid || null,
+  job_id: item?.job_id || null,
+  in_s: Number(item?.in_s) || 0,
+  out_s: item?.out_s == null ? null : Number(item.out_s),
+  slow: Number(item?.slow) > 1 ? Number(item.slow) : 1,
+});
+
+export function smartCutHasEdits(items, appliedItems) {
+  if (!Array.isArray(appliedItems)) return false;
+  return JSON.stringify((items || []).map(editableItem)) !== JSON.stringify(appliedItems.map(editableItem));
+}
+
+export function patchSmartCutMetadataState(state, uid, patch) {
+  const patchItems = (items) => items?.map((item) => {
+    if (item.uid !== uid) return item;
+    const next = { ...item };
+    if (patch.duration != null) {
+      next.duration = patch.duration;
+      if (next.out_s == null) next.out_s = patch.duration;
+    }
+    if (Object.hasOwn(patch, 'ratio')) next.ratio = patch.ratio;
+    if (Object.hasOwn(patch, 'width')) next.width = patch.width;
+    if (Object.hasOwn(patch, 'height')) next.height = patch.height;
+    return next;
+  }) || items;
+  return {
+    ...state,
+    items: patchItems(state.items),
+    smartCutSnapshot: patchItems(state.smartCutSnapshot),
+    smartCutApplied: patchItems(state.smartCutApplied),
+    editPast: (state.editPast || []).map(patchItems),
+    editFuture: (state.editFuture || []).map(patchItems),
+  };
+}
+
+export function commitSmartCutEditState(state, nextItems) {
+  if (nextItems === state.items) return state;
+  return {
+    ...state,
+    items: nextItems,
+    editPast: [...(state.editPast || []), state.items].slice(-30),
+    editFuture: [],
+    editGroup: null,
+  };
+}
+
+export function commitSmartCutGroupedEditState(state, nextItems, group = null) {
+  if (nextItems === state.items) return state;
+  if (group && state.editGroup === group) return { ...state, items: nextItems, editFuture: [] };
+  return { ...commitSmartCutEditState(state, nextItems), editGroup: group };
+}
+
+export function endSmartCutEditGroupState(state) {
+  return state.editGroup == null ? state : { ...state, editGroup: null };
+}
+
+export function undoSmartCutEditState(state) {
+  const past = state.editPast || [];
+  if (!past.length) return state;
+  const previous = past[past.length - 1];
+  return {
+    ...state,
+    items: previous,
+    editPast: past.slice(0, -1),
+    editFuture: [state.items, ...(state.editFuture || [])].slice(0, 30),
+    editGroup: null,
+  };
+}
+
+export function redoSmartCutEditState(state) {
+  const future = state.editFuture || [];
+  if (!future.length) return state;
+  const [next, ...remaining] = future;
+  return {
+    ...state,
+    items: next,
+    editPast: [...(state.editPast || []), state.items].slice(-30),
+    editFuture: remaining,
+    editGroup: null,
+  };
 }

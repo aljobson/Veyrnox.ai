@@ -2,7 +2,7 @@ declare const require: (id: string) => any;
 declare const __dirname: string;
 const fs = require('fs') as { readdirSync(p: string, options: { withFileTypes: true }): { name: string; isDirectory(): boolean }[]; readFileSync(p: string, encoding: string): string };
 const path = require('path') as { join(...parts: string[]): string; relative(from: string, to: string): string };
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 
 const root = path.join(__dirname, '../src');
 function files(dir: string): string[] {
@@ -11,8 +11,8 @@ function files(dir: string): string[] {
 // Only these specific multi-child messages have a hook owner. Other elements in
 // the same file still fail the guard, even if an unrelated hook exists there.
 const exceptions: Record<string, { id: string; owner: string; reason: string }> = {
+    'components/beats/BeatSongLibrarySheet.tsx': { id: 'beat-song-library-status', owner: 'useAnnouncement(status)', reason: 'The combined library status has an iOS hook owner; Android uses the native live region' },
     'components/cinema/CinemaPlayer.tsx': { id: 'cinema-loading', owner: "useAnnouncement(loading ? t('cinemaUpload.loading') : null", reason: 'The spinner has an iOS hook owner; Android uses the native live region' },
-    'app/(app)/editor/[projectId].tsx': { id: 'editor-retry', owner: "useAnnouncement((['offline', 'paused'].includes(session.status) || problem) && !choice ? retryLabel : null)", reason: 'Conditional retry control and its countdown have a mounted hook owner' },
     'components/JobProvenance.tsx': { id: 'provenance-status', owner: 'useAnnouncement(visibleText)', reason: 'One combined announcement of the visible provenance fields' },
     'app/(app)/cinema/[id].tsx': { id: 'cinema-lock', owner: "useAnnouncement(lock && lock !== 'checking'", reason: 'One combined announcement of the lock title and reason' },
 };

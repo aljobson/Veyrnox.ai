@@ -1,7 +1,8 @@
 import { sanitizeCinema, type Cinema } from './cinemaCamera';
 import { GENERATION_PROMPT_MAX } from './promptLimits';
 import { sanitizePicks, type Picks } from './oddlingsBuilder';
-import { kindOf, textInput, type CatalogModel, type Kind } from './media';
+import { estimateCredits, kindOf, textInput, type CatalogModel, type Kind } from './media';
+import { DEFAULT_CREATE_EXCLUDED_IDS } from './toolDirectory';
 
 // ADR-0153: the web Create page's option set, as pure helpers. The catalog (`capabilities.inputs`) says which
 // options a model takes; the server checks each value again against the same record, so this is a form, not a guard.
@@ -15,12 +16,14 @@ export type Goal = Kind | 'all';
 export const GOALS: readonly { readonly goal: Goal; readonly label: string }[] = [
     { goal: 'image', label: 'create.goal.image' },
     { goal: 'video', label: 'create.goal.video' },
-    { goal: 'audio', label: 'create.goal.audio' },
-    { goal: 'all', label: 'create.goal.all' },
 ];
 
 export function modelsForGoal(models: readonly CatalogModel[], goal: Goal): CatalogModel[] {
-    return models.filter((m) => goal === 'all' || kindOf(m.modality) === goal);
+    return models.filter((m) => {
+        const kind = kindOf(m.modality);
+        const matches = goal === 'all' ? kind === 'image' || kind === 'video' : kind === goal;
+        return matches && !DEFAULT_CREATE_EXCLUDED_IDS.has(m.id);
+    });
 }
 
 const needsUpload = (m: CatalogModel): boolean => Object.values(m.capabilities?.media ?? {}).some((slot) => slot?.required);
@@ -37,6 +40,32 @@ export function starterModel(models: readonly CatalogModel[], kind: Kind): Catal
 export function pickerModels(models: readonly CatalogModel[], current: CatalogModel): CatalogModel[] {
     const kind = kindOf(current.modality);
     return models.filter((m) => !m.gated && kindOf(m.modality) === kind && needsUpload(m) === needsUpload(current)).sort(cheapestFirst);
+}
+
+// Audio is five different jobs behind one kind. A music picker must not offer speech, voice cloning or stem splitting.
+export type AudioFamily = 'speech' | 'clone' | 'stems' | 'effects' | 'music';
+export function audioFamily(m: CatalogModel): AudioFamily {
+    const text = `${m.id} ${m.name} ${m.modality}`.toLowerCase();
+    if (/clone|cloning/.test(text)) return 'clone';
+    if (/stem|demucs|separat|isolat/.test(text)) return 'stems';
+    if (/speech|voice|tts|narrat/.test(text)) return 'speech';
+    if (/sfx|sound[- ]?effect|foley|video-to-audio|mmaudio/.test(text)) return 'effects';
+    return 'music';
+}
+
+// What the Create form's model row offers: open models of the same kind that do the same job, cheapest catalog price
+// first. A form that starts from words lists only models that start from words: tools that need a picture (retouch,
+// background removal, upscale, edit) belong to their own pages, and appear here only once a file is already attached
+// (`hasInput`). A tool's own form lists its siblings. The current model is always listed.
+export function modelChoices(models: readonly CatalogModel[], current: CatalogModel, hasInput = false): CatalogModel[] {
+    const kind = kindOf(current.modality);
+    const family = kind === 'audio' ? audioFamily(current) : null;
+    const from = (m: CatalogModel) => estimateCredits(m, m.durations[0] ?? null);
+    const sameJob = (m: CatalogModel) => (needsUpload(current) ? needsUpload(m) : hasInput || !needsUpload(m)) && (family === null || audioFamily(m) === family);
+    const utilityFlow = DEFAULT_CREATE_EXCLUDED_IDS.has(current.id);
+    return models.filter((m) => m.id === current.id || (!m.gated && kindOf(m.modality) === kind && sameJob(m)
+        && (utilityFlow || !DEFAULT_CREATE_EXCLUDED_IDS.has(m.id))))
+        .sort((a, b) => from(a) - from(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
 export type Tier = 'low' | 'medium' | 'high';
@@ -78,6 +107,10 @@ export interface ModelOptions {
     // is flat across every choice (ADR-0027, 2026-10-15), so these never change the credits.
     readonly resolutions: readonly string[];
     readonly audioChoice: boolean;
+    // Resolution tiers (720p … 4k) that cost more than the catalog price, with the tier that price buys. Empty when the
+    // model offers one tier only.
+    readonly tiers: readonly { readonly id: string; readonly multiplier: number }[];
+    readonly tierBase: string | null;
 }
 
 export function optionsFor(model: CatalogModel): ModelOptions {
@@ -92,6 +125,8 @@ export function optionsFor(model: CatalogModel): ModelOptions {
         audioLength: audioLengthOf(model),
         resolutions: resolutionsOf(model),
         audioChoice: audioChoiceOf(model),
+        tiers: (model.capabilities?.resolutionTiers?.options.length ?? 0) > 1 ? model.capabilities!.resolutionTiers!.options : [],
+        tierBase: model.capabilities?.resolutionTiers?.base ?? null,
     };
 }
 
@@ -125,6 +160,12 @@ export function resolveAudio(model: CatalogModel, o: ModelOptions, wanted: boole
     return typeof priced === 'boolean' ? priced : true;
 }
 
+// The tier shown when none was chosen: the one the catalog price buys.
+export function resolveTier(o: ModelOptions, wanted: string | null | undefined): string | null {
+    if (!o.tiers.length) return null;
+    return wanted && o.tiers.some((t) => t.id === wanted) ? wanted : o.tierBase;
+}
+
 export const VOICE_MAX = 500;
 
 // The audio models that let you pick a length declare `duration` as an int range (web: audioDurationConfig).
@@ -148,7 +189,7 @@ export function audioLengthInvalid(o: ModelOptions, value: string): boolean {
 }
 
 export const hasSettings = (o: ModelOptions): boolean => o.seed || o.negativeMax !== null;
-export const hasOutputChoice = (o: ModelOptions): boolean => o.resolutions.length > 0 || o.audioChoice;
+export const hasOutputChoice = (o: ModelOptions): boolean => o.resolutions.length > 0 || o.audioChoice || o.tiers.length > 0;
 export const hasAnyOption = (o: ModelOptions): boolean => hasSettings(o) || o.aspects.length > 0 || o.voice || o.audioLength !== null || hasOutputChoice(o);
 
 // The count control is for image models only, never an Auto Short.
@@ -165,10 +206,11 @@ export const seedIsInvalid = (seed: string): boolean => seed !== '' && !(/^\d+$/
 // What to send for the settings: only what the model takes and the person set. An invalid seed is dropped.
 export function settingsInputs(
     options: ModelOptions,
-    s: { seed: string; negative: string; aspect: string | null; voice?: string; audioSeconds?: string; resolution?: string | null; audio?: boolean | null },
+    s: { seed: string; negative: string; aspect: string | null; voice?: string; audioSeconds?: string; resolution?: string | null; audio?: boolean | null; tier?: string | null },
 ): Record<string, string | number | boolean> {
     const out: Record<string, string | number | boolean> = {};
     if (options.resolutions.length && s.resolution && options.resolutions.includes(s.resolution)) out.output_resolution = s.resolution;
+    if (options.tiers.length && s.tier && s.tier !== options.tierBase && options.tiers.some((t) => t.id === s.tier)) out.resolution = s.tier;
     if (options.audioChoice && typeof s.audio === 'boolean') out.audio_enabled = s.audio;
     if (options.seed && /^\d+$/.test(s.seed) && Number(s.seed) <= SEED_MAX) out.seed = Number(s.seed);
     if (options.negativeMax !== null && s.negative.trim()) out.negative_prompt = s.negative.trim().slice(0, options.negativeMax);

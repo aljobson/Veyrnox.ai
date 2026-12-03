@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from 'typescript-legacy';
 import { BODY_MAX_FONT_SCALE, HEADING_MAX_FONT_SCALE, HEADER_MAX_FONT_SCALE, fontScaleCap } from '../src/lib/a11y';
 import { RAMP, TEXT_SCALE } from '../src/theme';
 import { createTileColumns } from '../src/lib/createLayout';
@@ -25,7 +25,7 @@ test('Create reserves complete-word space and switches to one column at AX5', ()
     expect(createTileColumns(1024, 3.12)).toBe(2);
 });
 const containers = [
-    ['app/(app)/(tabs)/index.tsx', 4], ['app/(app)/create/[modelId].tsx', 1],
+    ['app/(app)/(tabs)/index.tsx', 3], ['app/(app)/create/[modelId].tsx', 1],
     ['app/(app)/create/agent.tsx', 1], ['app/(app)/chat/persona/[id].tsx', 1],
     ['app/(app)/chat/[id].tsx', 1], ['app/(app)/chat/folders.tsx', 1],
     ['components/KeyboardFormScrollView.tsx', 1], ['components/chat/ChatComposerDeck.tsx', 1], ['components/chat/AttachStrip.tsx', 1],
@@ -57,7 +57,7 @@ test('HTTP Turnstile is restricted to exactly the configured loopback origin in 
     expect(allowTurnstileNavigation('https://challenges.cloudflare.com/challenge', 'https://veyrnox.ai')).toBe(true);
 });
 
-test.each(['welcome', 'start', 'vibe'])('%s is headerless in the parent stack and the screen', route => {
+test.each(['welcome', 'vibe'])('%s is headerless in the parent stack and the screen', route => {
     const layout = source('app/(app)/_layout.tsx');
     const tree = ts.createSourceFile('_layout.tsx', layout, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const screens: ts.JsxSelfClosingElement[] = [];

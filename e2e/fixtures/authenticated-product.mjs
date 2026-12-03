@@ -4,6 +4,8 @@ import { searchTemplateIds, templateCards, templateCategories, templateDetail } 
 import { readdirSync } from 'node:fs';
 import { PAGE_TEMPLATES, templateMatches } from '../page-manifest.mjs';
 import { settleStreamedPage } from './streamed-page.mjs';
+import { FEATURE_TOURS, tourForPath } from '../../lib/featureTours.js';
+import { readyTemplateCatalog } from '../../app/veyrnox/_lib/templateCatalogReady.js';
 
 export { expect };
 export const SYNTHETIC_USER = Object.freeze({ id: '00000000-0000-4000-8000-000000000001', email: 'synthetic-feature-qa@example.invalid' });
@@ -48,6 +50,13 @@ export const SYNTHETIC_MODELS = [
   return { id, name: `Synthetic ${id}`, modality, credits, gated: false, durations: lengthsFor(record), capabilities: publicCapabilities(record) };
 });
 
+export const SYNTHETIC_READY_TEMPLATE_CATALOG = readyTemplateCatalog();
+
+const COMPLETED_TOUR_IDS = [...new Set([
+  ...FEATURE_TOURS.map(({ id }) => id),
+  ...PAGE_TEMPLATES.map(({ route }) => tourForPath(route)?.id).filter(Boolean),
+])];
+
 /** Install before any navigation. Only owned localhost HTML/static GETs can reach the network. */
 export async function installProductFixtures(page, options = {}) {
   const origin = options.origin || base.info().project.use.baseURL;
@@ -57,8 +66,12 @@ export async function installProductFixtures(page, options = {}) {
   const fixture = { state, requests: [], analyticsRequests: [], unhandled: [], blocked: [], errors: [] };
   // The dedicated CI build enables only a made-up analytics key. Fulfill its
   // SDK bootstrap locally; never let the local ingest proxy reach a vendor.
-  const analyticsScripts = new Set(['/ingest/array/phc_synthetic_privacy_qa/config.js',
-    '/ingest/static/1.438.10/exception-autocapture.js', '/ingest/static/exception-autocapture.js']);
+  const analyticsScripts = new Set([
+    '/ingest/array/phc_synthetic_privacy_qa/config.js',
+    '/ingest/static/exception-autocapture.js',
+  ]);
+  const isAnalyticsScript = pathname => analyticsScripts.has(pathname)
+    || /^\/ingest\/static\/\d+(?:\.\d+)+\/exception-autocapture\.js$/.test(pathname);
   const analyticsCaptures = new Set(['/ingest/e/', '/ingest/i/v0/e/', '/ingest/batch/']);
   const context = page.context();
   const pendingRoutes = new Set(), pendingPreparations = new Set();
@@ -82,7 +95,19 @@ export async function installProductFixtures(page, options = {}) {
   };
   context.on('page', onPage);
   const metadata = user => user ? { cookie_session: true, expires_at: Math.floor(Date.now() / 1000) + 3600, user, revision: 'synthetic-only' } : null;
-  await page.context().addInitScript(({ key, value }) => { if (value && !localStorage.getItem(key) && localStorage.getItem('veyrnox_session_signed_out') !== '1') localStorage.setItem(key, JSON.stringify(value)); }, { key: SESSION_KEY, value: metadata(state.user) });
+  await page.context().addInitScript(({ key, value, tourIds }) => {
+    if (value && !localStorage.getItem(key) && localStorage.getItem('veyrnox_session_signed_out') !== '1') localStorage.setItem(key, JSON.stringify(value));
+    if (!localStorage.getItem('veyrnox_analytics_preference_v1')) {
+      localStorage.setItem('veyrnox_analytics_preference_v1', JSON.stringify({ version: 1, analytics: false, replay: false }));
+    }
+    if (value?.user?.id && !localStorage.getItem(`veyrnox_feature_tours_v1:${value.user.id}`)) {
+      localStorage.setItem(`veyrnox_feature_tours_v1:${value.user.id}`, JSON.stringify(tourIds));
+    }
+  }, {
+    key: SESSION_KEY,
+    value: metadata(state.user),
+    tourIds: COMPLETED_TOUR_IDS,
+  });
   const handleRoute = async route => {
     const request = route.request(), url = new URL(request.url()), method = request.method();
     let body = null;
@@ -106,7 +131,7 @@ export async function installProductFixtures(page, options = {}) {
       fixture.unhandled.push(unexpected);
       return route.abort('blockedbyclient');
     }
-    if (method === 'GET' && analyticsScripts.has(url.pathname)) {
+    if (method === 'GET' && isAnalyticsScript(url.pathname)) {
       fixture.analyticsRequests.push(entry);
       return route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
     }
@@ -125,8 +150,17 @@ export async function installProductFixtures(page, options = {}) {
         fixture.unhandled.push({ method, path: url.pathname });
         return route.abort('blockedbyclient');
       }
+      // Library sync (ADR-0340) ships off (LIBRARY_SYNC_ENABLED unset): every method answers 404 and the pages keep their own copy.
+      if (url.pathname.startsWith('/api/v1/library-sync')) return state.user ? json({ error: 'not_found' }, 404) : json({ error: 'not_authenticated' }, 401);
       if (method === 'GET') {
         if (url.pathname === '/api/catalog') return json({ models: options.models || SYNTHETIC_MODELS });
+        if (url.pathname === '/api/template-catalog/ready') return json(SYNTHETIC_READY_TEMPLATE_CATALOG);
+        if (url.pathname === '/api/template-catalog' && url.searchParams.get('summary') === '1') {
+          return json({ total: 1088, providers: { kling: 226, seedance: 341, vidu: 521 } });
+        }
+        if (url.pathname === '/api/template-catalog' && url.searchParams.has('provider')) {
+          return json({ provider: url.searchParams.get('provider'), templates: [], total: 0, page: 1, pageSize: 50 });
+        }
         // The template gallery and one template in full: static data the browser no longer bundles (the same functions the
         // routes serve, so the cards and counts are the real ones); nothing per-user, no price.
         if (url.pathname === '/api/templates') {
@@ -138,6 +172,8 @@ export async function installProductFixtures(page, options = {}) {
           const template = templateDetail(decodeURIComponent(templateId[1]));
           return template ? json({ template }) : json({ error: 'template_not_found' }, 404);
         }
+        // Ranked template ids: nothing has enough use yet in a synthetic run, so the gallery keeps its own order.
+        if (url.pathname === '/api/popular-templates') return json({ templates: [] });
         if (url.pathname === '/api/status') return json({ status: 'ok', checkedAt: Date.now() });
         if (url.pathname === '/api/v1/account') return state.user ? json({ email: state.user.email, credits: state.balance, balance: state.balance, assets: 0 }) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/account/language') return state.user ? json({ locale: null }) : json({ error: 'not_authenticated' }, 401);
@@ -147,6 +183,8 @@ export async function installProductFixtures(page, options = {}) {
           : json({ error: 'not_authenticated' }, 401);
         // Your wins ships off (YOUR_WINS_ENABLED unset): the route answers 404 and the card stays hidden.
         if (url.pathname === '/api/v1/wins') return state.user ? json({ error: 'not_found' }, 404) : json({ error: 'not_authenticated' }, 401);
+        // First-goal answer (ADR-0336) and first-run answers (ADR-0339): already answered, so neither the Create question card nor the first-run questions open over the page.
+        if (url.pathname === '/api/v1/first-goal') return state.user ? json({ goal: 'skipped', role: 'skipped', destination: 'skipped' }) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/free-allowance') return json({ enabled: false, left: {} });
         if (url.pathname === '/api/v1/jobs') return json({ jobs: [], next: null });
         if (url.pathname === '/api/v1/library/masters') return json({ masters: [], next: null });
@@ -156,6 +194,7 @@ export async function installProductFixtures(page, options = {}) {
         if (url.pathname === '/api/v1/chat/folders') return json({ folders: [] });
         if (url.pathname === '/api/v1/chat/personas') return json({ enabled: false, personas: [] });
         if (url.pathname === '/api/v1/workspaces') return json({ workspaces: [{ id: WORKSPACE, name: 'Synthetic workspace', role: 'owner' }] });
+        if (url.pathname === '/api/v1/project-folders') return json({ folders: [] });
       }
       fixture.unhandled.push({ method, path: url.pathname });
       return ['GET', 'HEAD', 'OPTIONS'].includes(method) ? json({ error: 'synthetic_route_unhandled' }, 501) : route.abort('blockedbyclient');

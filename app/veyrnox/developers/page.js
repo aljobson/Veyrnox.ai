@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { MarketingNav } from '../_components/NavBar';
 import { CopyButton } from '../_components/CopyButton';
 import { Main } from '../_components/Main';
+import { FooterForest } from '../_sections/footer';
 import { getT } from '../../../lib/i18n/server';
 import { pageAlternates, openGraphLocale } from '../../../lib/i18n/metadata.mjs';
 import { rich } from '../../../lib/i18n/rich';
@@ -33,7 +34,7 @@ const endpoints = [
 const CODE = (text) => <code className="font-vx-mono text-[13px]">{text}</code>;
 
 export default async function DevelopersPage() {
-  const { t } = await getT();
+  const { locale, t } = await getT();
   return <div className="min-h-dvh">
     <MarketingNav />
     <Main className="max-w-[1300px] mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-24">
@@ -52,7 +53,7 @@ export default async function DevelopersPage() {
         <aside className="rounded-[28px] border border-vx-border bg-vx-panel p-5 sm:p-7" aria-labelledby="install-heading">
           <p className="font-vx-mono text-[11px] font-bold tracking-[0.16em] uppercase text-vx-fg-muted">{t('dev.cli.kicker')}</p>
           <h2 id="install-heading" className="mt-3 text-2xl font-black">{t('dev.cli.title')}</h2>
-          {[INSTALL, 'veyrnox auth login', 'veyrnox models list', 'veyrnox generations create --model nano-banana-kie --prompt "A blue fox"'].map((value) =>
+          {[INSTALL, 'veyrnox auth login', 'veyrnox models list', 'veyrnox generations create --model nano-banana-a1 --prompt "A blue fox"'].map((value) =>
             <div key={value} className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-base px-4 py-3">
               <code className="min-w-0 overflow-x-auto whitespace-nowrap font-vx-mono text-[12px] text-vx-fg-body">{value}</code>
               <CopyButton value={value} label={t('common.copy')} copiedLabel={t('common.copied')} className="shrink-0" />
@@ -105,5 +106,6 @@ export default async function DevelopersPage() {
         </div>
       </section>
     </Main>
+    <FooterForest locale={locale} t={t} flush />
   </div>;
 }

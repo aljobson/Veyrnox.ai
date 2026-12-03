@@ -1,4 +1,4 @@
-import { PHONE_ONLY, TOOL_TASKS, isTool, requiresSource, toolGroups, toolNeeds } from '../src/lib/toolDirectory';
+import { DEFAULT_CREATE_EXCLUDED_IDS, PHONE_ONLY, TOOL_DIRECTORY_EXCLUDED_IDS, TOOL_TASKS, isTool, requiresSource, toolGroups, toolNeeds, toolQualifiers } from '../src/lib/toolDirectory';
 import type { CatalogModel } from '../src/lib/media';
 
 declare const require: (id: string) => any;
@@ -17,13 +17,12 @@ describe('the tasks match the web /tools page', () => {
         key: m[1], label: m[2].replace(/\\'/g, "'"), blurb: m[3].replace(/\\'/g, "'"), ids: [...(m[4] as string).matchAll(/'([^']+)'/g)].map((x) => x[1]),
     }));
     test('same tasks, labels, blurbs, models and order', () => {
-        expect(theirs.length).toBe(11);
+        expect(theirs.length).toBe(7);
         expect(TOOL_TASKS.map((t) => ({ key: t.key, label: t.label, blurb: t.blurb, ids: t.ids.filter((id) => !PHONE_ONLY.includes(id)) }))).toEqual(theirs);
     });
-    test('phone-only models are the intended ones, all under Face filters, and none is on the web yet', () => {
-        expect(PHONE_ONLY).toEqual(['face-costume']);
-        expect(TOOL_TASKS.find((t) => t.key === 'face-filters')?.ids).toEqual(expect.arrayContaining([...PHONE_ONLY]));
-        for (const id of PHONE_ONLY) expect(body).not.toContain(`'${id}'`);
+    test('no phone-only models and no Face filters task', () => {
+        expect(PHONE_ONLY).toEqual([]);
+        expect(TOOL_TASKS.find((t) => t.key === 'face-filters')).toBeUndefined();
     });
 });
 
@@ -54,5 +53,50 @@ describe('tool groups', () => {
         expect(g[0]).toMatchObject({ key: 'other', label: 'More tools' });
         expect(g[0].tools[0].id).toBe('brand-new-tool');
     });
+    test('Make Video and Audio Performance models are excluded instead of falling through to More tools', () => {
+        const mediaById = (id: string) => model(id, { image: { required: true }, video: { required: true }, audio: { required: true } });
+        const removed = [...TOOL_DIRECTORY_EXCLUDED_IDS].map(mediaById);
+        expect(toolGroups(removed)).toEqual([]);
+        expect(DEFAULT_CREATE_EXCLUDED_IDS.has('kling-3.0-i2v')).toBe(false);
+        expect(DEFAULT_CREATE_EXCLUDED_IDS.has('kling-avatar-v2')).toBe(true);
+        expect(DEFAULT_CREATE_EXCLUDED_IDS.has('latentsync')).toBe(true);
+    });
     test('nothing in the catalog is no groups', () => expect(toolGroups([])).toEqual([]));
+    // QA 4.T6 / 4.T12: Relight is a Face filter and Video Upscale a task of its own. Both are catalog rows that are
+    // inactive until fal billing is verified (0356/0357, 0202), so the phone shows them only when the live catalog
+    // serves them, at the catalog price. Nothing here invents a row.
+    test('Video Upscale shows as its own group, at its catalog price, once the catalog serves it', () => {
+        const video = { video: { required: true } };
+        const g = toolGroups([model('topaz-upscale-video', video, 49)]);
+        expect(g).toHaveLength(1);
+        expect(g[0]).toMatchObject({ key: 'video-upscale' });
+        expect(g[0].tools[0].credits).toBe(49);
+    });
+    test('a face model is in no Tools group, and without a catalog row there is no Video Upscale', () => {
+        expect(toolGroups([model('face-relight', media, 7)]).map((x) => x.key)).not.toContain('face-filters');
+        expect(toolGroups([model('topaz-upscale', media, 5)]).map((x) => x.key)).toEqual(['upscale']);
+    });
+});
+
+describe('rows with the same public name are told apart from catalog data', () => {
+    const named = (id: string, credits: number, presentation: Record<string, unknown> = {}, bestValue = false): CatalogModel => ({
+        id, name: 'Kling 3.0 Pro I2V', modality: 'image-to-video', credits, gated: false, bestValue, durations: [5], capabilities: { inputs: {}, media: {}, presentation },
+    });
+    test('sound in, sound out: each row says which', () => {
+        const q = toolQualifiers([named('kling-3.0-i2v', 40, { audioIncluded: true }), named('kling-3.0-i2v-kie', 29, { audioIncluded: false })]);
+        expect(q.get('kling-3.0-i2v')).toBe('With sound');
+        expect(q.get('kling-3.0-i2v-kie')).toBe('No sound');
+    });
+    test('the same output: the cheaper one says so, from its catalog price', () => {
+        const q = toolQualifiers([named('a', 9), named('b', 2)]);
+        expect(q.get('b')).toBe('Lower price');
+        expect(q.has('a')).toBe(false);
+    });
+    test('the same output: a best-value row is named first', () => {
+        const q = toolQualifiers([named('a', 9), named('b', 9, {}, true)]);
+        expect(q.get('b')).toBe('Best value');
+    });
+    test('distinct names get no qualifier', () => {
+        expect(toolQualifiers([model('a'), model('b')]).size).toBe(0);
+    });
 });

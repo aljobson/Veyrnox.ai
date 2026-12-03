@@ -273,3 +273,92 @@ f2562ab6742bfa99290c8315a6bed71db1a8a220:tests/chat.test.mjs:generic-api-key:50
 
 # Same reviewed publishable key as above, now at its squash-merge commit on main (#1951). Public sb_publishable_ prefix, not a JWT or service-role key.
 def5ffcd88e938915cccbfcd1c252b298e8f3a2b:scripts/kling-o1-staging-probe.mjs:generic-api-key:11
+
+# Replacement-templates baseline fixture (#1989): the existing template id `whiskey-gun-trick` contains the substring "key" in the
+# `templates` and `records` maps (lines 2 and 3), the same false positive as exactOnlyBaseline.json above. Not credentials.
+1b636800ba299161eb8eafcca5bfe937b9b6a499:tests/fixtures/replacementTemplatesBaseline.json:generic-api-key:2
+1b636800ba299161eb8eafcca5bfe937b9b6a499:tests/fixtures/replacementTemplatesBaseline.json:generic-api-key:3
+
+# Squash commit of #1989: the same two template-id false positives as the entries above (`whiskey-gun-trick` contains "key"), now under the hash main carries.
+aba3757e9ebb8d43d510b54e6ffe384d0f7f0b3f:tests/fixtures/replacementTemplatesBaseline.json:generic-api-key:2
+aba3757e9ebb8d43d510b54e6ffe384d0f7f0b3f:tests/fixtures/replacementTemplatesBaseline.json:generic-api-key:3
+# PR #1993: a test idempotency key in editorAiEditClient.test.ts, not a secret (a squash merge will need the same entry under main's hash).
+22b6103a12742aad94db5cb6f5ba4256c6cc9486:apps/mobile/__tests__/editorAiEditClient.test.ts:generic-api-key:11
+48f8eabdf1b79bc5cb6ca5f0eb6165e6e70d44bd:.gitleaksignore:generic-api-key:285
+# Music studio branch: SQL parameter names and synthetic idempotency test values. Not credentials.
+# The first commit of this file also held a copy of one flagged name in its own comment; its line is covered below.
+72d31bc9354091a376c831bff7bc149e9542a2b4:.gitleaksignore:generic-api-key:288
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:packages/db/schema/supabase/0488_music_target_stem_pair.sql:generic-api-key:257
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicBackend.test.mjs:generic-api-key:206
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicBackend.test.mjs:generic-api-key:211
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicBackend.test.mjs:generic-api-key:214
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicBackend.test.mjs:generic-api-key:328
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicBackend.test.mjs:generic-api-key:329
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicCollaboration.test.mjs:generic-api-key:12
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicCollaboration.test.mjs:generic-api-key:13
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicCollaboration.test.mjs:generic-api-key:14
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicCollaboration.test.mjs:generic-api-key:15
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicEditing.test.mjs:generic-api-key:15
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicEditing.test.mjs:generic-api-key:16
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicEditing.test.mjs:generic-api-key:21
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicPublication.test.mjs:generic-api-key:16
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicPublication.test.mjs:generic-api-key:20
+63748a1e04bca0185b3f8175d4ebdb797c448bbb:tests/musicPublication.test.mjs:generic-api-key:25
+# Public staging Supabase publishable (anon) key in the capped staging probe script; public by design, not a credential.
+dae2edacf363878ee7beededb7694a87dbcfdb03:scripts/probe-video-templates-staging.mjs:generic-api-key:24
+# Synthetic team-invite token fixture ('abc_DEF-123.sig_456') in the mobile pending-link tests; not a credential.
+393e8ae7b38c3fc15725ab4b186761a60bd60edb:apps/mobile/__tests__/signedInRedirect.test.tsx:generic-api-key:16
+393e8ae7b38c3fc15725ab4b186761a60bd60edb:apps/mobile/__tests__/nativeIntent.test.ts:generic-api-key:18
+393e8ae7b38c3fc15725ab4b186761a60bd60edb:apps/mobile/__tests__/pendingLink.test.ts:generic-api-key:12
+# PR #2173: synthetic UUID assigned to the test's AUTH constant, not an API key.
+# The source was renamed in the follow-up commit so the squash commit will not repeat the false positive.
+5954225bece7bb0bfe2aef2bc2c87bec59ab0ef1:tests/musicMp3OnlyActions.test.mjs:generic-api-key:15
+# Squash merge of #2173: the same synthetic UUID false positive now under the commit carried by main.
+67b2b51cb5d69a634983fae88efd8b516425ecfb:tests/musicMp3OnlyActions.test.mjs:generic-api-key:15
+# Browser-local storage keys on the retained codex/create-media-templates branch; identifiers only, not credentials.
+7efd92a8d1deff0dff0b23b3482eb0153b69a08a:app/veyrnox/_lib/dialogueDubbingHandoff.js:generic-api-key:3
+7efd92a8d1deff0dff0b23b3482eb0153b69a08a:app/veyrnox/_lib/voiceFavourites.js:generic-api-key:3
+7efd92a8d1deff0dff0b23b3482eb0153b69a08a:app/veyrnox/_lib/voicePalettes.js:generic-api-key:7
+# PR #2212 first commit: synthetic chat idempotency keys in tests (not credentials); the follow-up commit moves them into SEND_ID.
+8225b6c94561447b196a2e2d3cb0088d758bbd81:tests/chat.test.mjs:generic-api-key:55
+8225b6c94561447b196a2e2d3cb0088d758bbd81:tests/chat.test.mjs:generic-api-key:59
+8225b6c94561447b196a2e2d3cb0088d758bbd81:tests/chatTurn.test.mjs:generic-api-key:73
+8225b6c94561447b196a2e2d3cb0088d758bbd81:tests/chatLongText.test.mjs:generic-api-key:10
+# Preview clip filename ("viral-….mp4") in a template clip list on a wip branch, not a credential.
+601d018e88f1b2c9d95a4eee2dab6744e2d76623:app/veyrnox/_lib/templateClips.js:generic-api-key:264
+725e640b940f458ce281b8bfe1a38704b1243008:tests/fixtures/replacementTemplatesBaseline.json:generic-api-key:2
+f25829679e1f1ab62948c814e2628dd1fc364e5e:tests/fixtures/replacementTemplatesBaseline.json:generic-api-key:2
+# Same preview clip filename ("viral-….mp4"), moved to line 272 by the template clip prompt edit (#2218 and its branch).
+8808f2a05e0078a68bac0239ca63ae298af011ef:app/veyrnox/_lib/templateClips.js:generic-api-key:272
+aadccca615b1debc43a1a782e81c5d7a1649ea02:app/veyrnox/_lib/templateClips.js:generic-api-key:272
+# Same preview clip filename ("viral-….mp4"), moved to line 302 by the 2026-11-15 template imports.
+78d6a537e866913eec7f2bbaaec6d70229d8b60b:app/veyrnox/_lib/templateClips.js:generic-api-key:302
+# Same reviewed public clip filename after #2267 was squash-merged; not a credential.
+bb6bfb6e59ac46f26913ad03cb45aafbc46fe00e:app/veyrnox/_lib/templateClips.js:generic-api-key:302
+# Fake caller UUID in a test request header (#2342 fix round 2); not a credential. The line now reads it from a variable.
+0c27991ea2eab3d539c0f0a0518399cfddb35bd2:tests/musicStudio.test.mjs:generic-api-key:38
+# localStorage name for beat latency calibration (#2371), not a credential. The constant is renamed in a later commit.
+bbe2476669fcda9c04129f57ab4f7f67637d0d8c:app/veyrnox/_lib/music/beat/beatLatency.mjs:generic-api-key:1
+# Fake idempotency key in the job-lookup test (PR B1); not a credential. Fixture value only.
+3d1816425a7f48e70ed3092fe596c98a37edc345:tests/jobsLookup.test.mjs:generic-api-key:10
+# The same fake idempotency key fixture, under the squash commit on main (#2418). The entry above names the pre-squash commit, which no longer exists, so history failed on every PR. Fixture value only; not a credential.
+d720f7b2fb2f85d66b9aa98047ee3b3a58dff50b:tests/jobsLookup.test.mjs:generic-api-key:10
+
+# PR 2518 (Kling prompt cap), pre-squash commit: a fake test idempotency key and a table of template hashes (fixtures, not secrets).
+06b036b17f2a77214c4f373df35b0164fe673860:tests/klingV3PromptCap.test.mjs:generic-api-key:55
+06b036b17f2a77214c4f373df35b0164fe673860:tests/fixtures/replacementTemplatesBaseline.json:generic-api-key:2
+# PR 2544 (native-only stage 3B), pre-squash commit: prose "result/landmark access" in the implementation doc (no secret); the line is reworded in the next commit.
+878283ef4af4fb2e82a64ee1690e033aeaffd2a5:docs/mobile/NATIVE-VISION-STAGE3B-IMPLEMENTATION.md:generic-api-key:41
+# Synthetic latency-storage name (veyrnox.beat.latency.v1) in an N6 test, not a credential; renamed in a later commit.
+f2c6250aa9b629ae515dc0d21f032a98d3f0eac6:apps/mobile/__tests__/beatNativeLatency.test.ts:generic-api-key:30
+# Test literal (assert on an idempotency key) in the takedown dialog test, not a credential; the literal was removed in the next commit.
+154faa32fa7071a85132e67087d10898b9f45203:tests/musicBlocksTakedown.test.mjs:generic-api-key:121
+# Template filename pair "whiskey-gun-trick" / "viral-whiskey-gun-trick.mp4" on a rewrapped generated line, not a credential; the line is back to its main form.
+a06eb781d7ff2d08309e24f4c4320b294674678b:app/veyrnox/_lib/templateClips.js:generic-api-key:305
+# Same template filename pair after the registry line returned to its main form, not a credential.
+46896160f8b9c4ad0b4430f401b3ef8fe4f72995:app/veyrnox/_lib/templateClips.js:generic-api-key:302
+
+# Veyrnox install-reset localStorage key on the onboarding branch; not a credential.
+579c00f954fe4491e6e9c724a896058447bb39d4:apps/mobile/src/lib/installReset.ts:generic-api-key:7
+# Same reviewed localStorage key after the onboarding PR was squash-merged to main (#2719); not a credential.
+b405e6622c4249adfa62cca2f8c042e76bdc9ad7:apps/mobile/src/lib/installReset.ts:generic-api-key:7

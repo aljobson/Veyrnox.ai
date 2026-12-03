@@ -7,7 +7,8 @@ import { checkSources, currentSources, assertCurrentSources, hashText, STALE_MES
 import { candidates } from '../scripts/audit-public-i18n.mjs';
 import { fixture } from './helpers/publicSiteRender.mjs';
 
-const forms = { en: '2,000', de: '2.000', pt: '2.000', es: '2000', fr: '2\u202f000', ru: '2\u00a0000', ar: '2\u066c000', zh: '2,000', ja: '2,000', ko: '2,000', hi: '2,000' };
+// ADR-0386: the referral reward cap is 13,400 credits a month.
+const forms = { en: '13,400', de: '13.400', pt: '13.400', es: '13.400', fr: '13 400', ru: '13 400', ar: '13٬400', zh: '13,400', ja: '13,400', ko: '13,400', hi: '13,400' };
 
 test('all legal documents, binding and chrome contain only the reviewed grouped number', async () => {
   for (const [code, form] of Object.entries(forms)) {
@@ -20,7 +21,7 @@ test('all legal documents, binding and chrome contain only the reviewed grouped 
         if (['de', 'es', 'fr', 'pt', 'ru'].includes(code)) assert.ok(!value.includes('2,000'), `${code}/${area}/${key}`);
       }
     }
-    assert.deepEqual(found, code === 'es' ? [] : [['terms', 'b014', form]], code);
+    assert.deepEqual(found, [['terms', 'b014', form]], code);
     assert.ok((await legalDocument(code, 'terms')).messages.b014.includes(form), code);
   }
 });
@@ -57,6 +58,7 @@ test('English source manifest is current, including document review dates and an
 
 test('wording, keys, dates, bindings, chrome and anchors cannot change without confirmation', async () => {
   const original = await currentSources();
+  const anchored = Object.keys(original.anchors).find(id => original.anchors[id].length);
   const mutations = [
     current => { current.documents.terms.hashes.b003 = hashText('Changed without any digits'); },
     current => { current.documents.terms.translationsReviewedAgainstEnglishDated = '20 October 2026'; },
@@ -64,8 +66,8 @@ test('wording, keys, dates, bindings, chrome and anchors cannot change without c
     current => { current.documents.terms.hashes.newKey = hashText('A new obligation'); },
     current => { current.binding.supply = hashText('A differently worded consent'); },
     current => { current.chrome.notice = hashText('A different notice'); },
-    current => { current.anchors.sourceRights[0].href = '/changed'; },
-    current => { current.anchors.sourceRights[0].text = 'Changed label'; },
+    current => { current.anchors[anchored][0].href = '/changed'; },
+    current => { current.anchors[anchored][0].text = 'Changed label'; },
   ];
   for (const mutate of mutations) {
     const current = structuredClone(original);
@@ -76,9 +78,7 @@ test('wording, keys, dates, bindings, chrome and anchors cannot change without c
 
 test('binding audit refuses changed English anchor destinations or text', () => {
   for (const [file, text] of [
-    ['app/veyrnox/_components/SourceRightsConfirmation.jsx', 'Acceptable Use'],
     ['app/veyrnox/_components/chat/MediaComposer.js', 'Acceptable Use Policy'],
-    ['app/veyrnox/_components/editor/GenerationPanel.js', 'Acceptable Use'],
     ['app/veyrnox/social-cinema/creator/CreatorWorkspace.js', 'Cinema Content Policy'],
     ['app/veyrnox/_components/TopUpPacks.js', 'Refund policy'],
   ]) {

@@ -1,5 +1,5 @@
 import { INSTALL_KEPT_KEYS, INSTALL_RESET_KEYS } from '../src/lib/installReset';
-const ts = require('typescript') as typeof import('typescript');
+const ts = require('typescript-legacy') as typeof import('typescript-legacy');
 declare const __dirname: string;
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,7 +12,7 @@ test('every fixed SecureStore key is reset or kept with a reason', () => {
         e.isDirectory() ? files(path.join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []);
     const program = ts.createProgram(files(root), { target: ts.ScriptTarget.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX });
     const checker = program.getTypeChecker();
-    function constant(node: import('typescript').Node, depth = 0): string | undefined {
+    function constant(node: import('typescript-legacy').Node, depth = 0): string | undefined {
         if (depth > 15) return undefined;
         if (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node)) return node.text;
         if (ts.isTemplateExpression(node)) {
@@ -39,7 +39,12 @@ test('every fixed SecureStore key is reset or kept with a reason', () => {
         'lib/aiConsentStore.ts:key': 'Per-user AI consent adapter.',
         'components/PaywallPrompt.tsx:seenKey(owner)': 'Per-user paywall seen flag.',
         'components/PaywallPrompt.tsx:depletedKey(owner)': 'Per-user paywall depleted flag.',
+        'lib/optionalPrompts.ts:openKey(owner)': 'Per-user first-result flag.',
+        'lib/optionalPrompts.ts:openKey(turn.owner)': 'Per-user first-result flag.',
+        'lib/music/video/pressStorage.ts:key': 'Per-user unresolved music video presses and their outcomes (videoPressSlots).',
+        'lib/music/video/pressStorage.ts:slot': 'The same two per-user slots, removed on account deletion.',
         'lib/mfaCheck.ts:key': 'Per-install, per-user MFA enrolment.',
+        'lib/beatNative/coachMarks.ts:secureTipKey(key)': 'Per-user beat editor tips seen flag (beatTipsSeenKey).',
     };
     const found = new Set<string>();
     const unknown: string[] = [];
@@ -47,7 +52,7 @@ test('every fixed SecureStore key is reset or kept with a reason', () => {
         if (!source.fileName.startsWith(root + path.sep)) continue;
         const relative = path.relative(root, source.fileName);
         if (relative === 'lib/installReset.ts') continue;
-        function visit(node: import('typescript').Node) {
+        function visit(node: import('typescript-legacy').Node) {
             if (ts.isCallExpression(node)) {
                 const call = node.expression.getText(source);
                 // Resolve the declaration as well: aliases such as store.deleteItemAsync and

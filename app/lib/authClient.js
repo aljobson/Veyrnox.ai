@@ -26,6 +26,7 @@
  * @property {any|null} user         Supabase user record (may be null)
  */
 
+import { claimFirstRunHandover, clearFirstRunHandover } from '../../lib/firstRunHandover.js';
 import { clearJobHistory } from "../veyrnox/_lib/jobHistory.js";
 import { clearChatLocal } from "../veyrnox/_lib/chatLocal.js";
 import { clearFilmLocal } from "../veyrnox/_lib/filmStudioStorage.js";
@@ -39,6 +40,8 @@ const SIGNED_OUT_KEY = 'veyrnox_session_signed_out';
 const REFRESH_AHEAD_SEC = 60;
 const listeners = new Set();
 let refreshInFlight = null;
+let signoutInFlight = false;
+let signoutAccountId = null;
 let memorySession = null;
 // A failed storage write must not let a readable stale record override a
 // completed local sign-in/logout. A later cross-tab session event resets this.
@@ -181,7 +184,7 @@ export async function getFreshAccessToken() {
                 const status = err && err.status;
                 const code = err && err.code;
                 if ((status === 400 || status === 401) && (code === "invalid_grant" || code === "no_session")) {
-                    if (sessionEpoch === epoch && s) setSession(null);
+                    if (sessionEpoch === epoch && s) setSession(null, { reason: 'expired' });
                     return null;
                 }
                 return getAccessToken();
@@ -212,7 +215,7 @@ function persistMetadata(operation) {
     }
 }
 
-function setSession(s, { broadcast = true } = {}) {
+function setSession(s, { broadcast = true, reason } = {}) {
     const previous = readStored();
     // Session ended or a different user: nothing the last one left in this
     // browser (job history, unsent chat text, starred replies) is kept.
@@ -245,13 +248,19 @@ function setSession(s, { broadcast = true } = {}) {
         }
     }
     storageFallback = !persisted;
-    for (const cb of listeners) cb(memorySession);
+    // ADR-0380: the signed-out draft goes to the first account that signs in and is deleted on sign-out.
+    if (typeof localStorage !== 'undefined') {
+        if (memorySession?.user?.id) claimFirstRunHandover(localStorage, memorySession.user.id);
+        else if (!s && reason === 'signout') clearFirstRunHandover(localStorage);
+    }
+    const signingOutOwner = signoutInFlight && (!memorySession || memorySession.user?.id === signoutAccountId);
+    for (const cb of listeners) cb(signingOutOwner ? null : memorySession, { reason: signingOutOwner ? 'signout' : reason });
 }
 
 /**
  * Subscribe to session changes (sign-in, sign-out, expiry). Fires with the
  * new session (or null) whenever setSession is called from any code path.
- * @param {(session: VeyrnoxSession|null) => void} cb
+ * @param {(session: VeyrnoxSession|null, event?: {reason?: string}) => void} cb
  * @returns {() => boolean} unsubscribe
  */
 export function onSessionChange(cb) {
@@ -359,10 +368,10 @@ export async function signInWithPassword(email, password, captchaToken) {
  * @param {string} [captchaToken]  Turnstile token (ADR-0026)
  * @returns {Promise<{session: VeyrnoxSession|null, needsConfirmation: boolean}>}
  */
-export async function signUp(email, password, captchaToken) {
+export async function signUp(email, password, captchaToken, redirectTo) {
     const verifier = randomVerifier();
     keepMagicVerifier(verifier);
-    const redirect = `${window.location.origin}/auth/callback`;
+    const redirect = redirectTo || `${window.location.origin}/auth/callback`;
     const data = await post(`/auth/v1/signup?redirect_to=${encodeURIComponent(redirect)}`, withCaptcha({
         email, password, code_challenge: await s256(verifier), code_challenge_method: 's256',
     }, captchaToken));
@@ -397,8 +406,8 @@ async function resendEmail(path, email, captchaToken, redirectTo, extra) {
     }, captchaToken));
 }
 
-export function resendSignupEmail(email, captchaToken) {
-    return resendEmail('resend', email, captchaToken, null, { type: 'signup' });
+export function resendSignupEmail(email, captchaToken, redirectTo) {
+    return resendEmail('resend', email, captchaToken, redirectTo, { type: 'signup' });
 }
 
 export function resendMagicLink(email, captchaToken, redirectTo) {
@@ -503,8 +512,8 @@ export async function completeFromFragment() {
     return null;
 }
 /** Drop local state immediately and expire the HttpOnly credential. */
-export function clearSession() {
-    setSession(null);
+export function clearSession(reason = 'signout') {
+    setSession(null, { reason });
     if (typeof window !== 'undefined') void browserSessionRequest({ action: 'clear' }).catch(() => {});
 }
 
@@ -518,9 +527,18 @@ export function clearSession() {
  * everywhere" on /app/account ends the others (accountSecurity.js).
  */
 export async function signOut() {
+    // Suspend/purge local drafts immediately, even if revocation first needs a refresh.
+    signoutInFlight = true;
+    signoutAccountId = getStoredUserId();
+    const owner = signoutAccountId;
+    for (const cb of listeners) cb(null, { reason: 'signout' });
     let token = null;
     try { token = await getFreshAccessToken(); } catch { /* still sign out here */ }
-    setSession(null);
+    // A later sign-in belongs to its new owner, not this pending sign-out.
+    if (getStoredUserId() && getStoredUserId() !== owner) { signoutInFlight = false; return; }
+    setSession(null, { reason: 'signout' });
+    signoutInFlight = false;
+    signoutAccountId = null;
     await browserSessionRequest({ action: 'clear' }).catch(() => {});
     if (!token) return;
     const { url, anonKey } = ensureCfg();

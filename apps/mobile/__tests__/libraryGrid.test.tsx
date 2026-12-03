@@ -1,4 +1,4 @@
-import { tokensForScheme } from '../src/theme';
+import { tokensForScheme, VIVID_HUES, vividHue } from '../src/theme';
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -6,9 +6,11 @@ import Library from '../src/app/(app)/(tabs)/library';
 import { ApiError } from '../src/lib/api';
 import type { Job } from '../src/lib/media';
 import { t } from '../src/lib/i18n';
-const mockApi = {};
+import { markCreationDeleted, resetDeletedCreations } from '../src/lib/deletedCreations';
+const mockApi = { request: jest.fn() };
+let mockModality = 'text-to-image';
 const mockMedia = { listJobs: jest.fn(), getJob: jest.fn(), getAsset: jest.fn() };
-const mockPlayer = { pause: jest.fn(), play: jest.fn(), replaceAsync: jest.fn().mockResolvedValue(undefined), muted: true };
+const mockPlayer = { addListener: () => ({ remove: jest.fn() }), pause: jest.fn(), play: jest.fn(), replaceAsync: jest.fn().mockResolvedValue(undefined), muted: true };
 let mockAccountChanged: () => void;
 let mockList: any;
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
@@ -17,7 +19,7 @@ jest.mock('expo-video', () => ({ useVideoPlayer: () => mockPlayer }));
 jest.mock('expo-image', () => ({ Image: (props: any) => require('react').createElement(require('react-native').View, { ...props, testID: 'media-image' }) }));
 jest.mock('../src/lib/videoPoster', () => ({ clearPosters: jest.fn(), posterFor: jest.fn().mockResolvedValue(null) }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: (cb: any) => { mockAccountChanged = cb; return () => {}; }, appCache: { read: async () => null, swr: async ({ fetcher, onData }: any) => { const page = await fetcher(); onData(page); return { meta: null }; } } }));
-jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), mediaApi: () => mockMedia, fetchCatalogCached: async (cb: any) => cb([{ id: 'm', name: 'Model', modality: 'text-to-image' }]) }));
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), mediaApi: () => mockMedia, fetchAllCatalog: async () => [], fetchCatalogCached: async (cb: any) => cb([{ id: 'm', name: 'Model', modality: mockModality }]) }));
 jest.mock('react-native/Libraries/Lists/FlatList', () => ({ __esModule: true, default: (props: any) => {
     mockList = props; const React = require('react'); const { View } = require('react-native');
     return React.createElement(View, null, props.ListHeaderComponent, ...props.data.map((item: Job) => React.createElement(View, { key: item.job_id }, props.renderItem({ item }))), props.ListFooterComponent);
@@ -30,11 +32,20 @@ const text = (value: string) => root.container.queryAll(n => n.children.includes
 async function tick(ms = 3000) { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); }
 async function render(rows: Job[] = [row('a')], next: any = null) { mockMedia.listJobs.mockResolvedValueOnce({ jobs: rows, next }); await act(async () => root.render(<Library />)); }
 beforeEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks();
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks(); resetDeletedCreations();
+    mockModality = 'text-to-image'; mockApi.request.mockReset().mockImplementation(async (path: string) => {
+        if (path.endsWith('/shapes')) return { shapes: [] };
+        throw new Error('offline');
+    });
     Object.defineProperty(RN.AppState, 'currentState', { configurable: true, value: 'active' });
     mockMedia.getJob.mockResolvedValue({ state: 'succeeded', credits: 3, model_id: 'm' }); mockMedia.getAsset.mockResolvedValue(file); root = createRoot();
 });
 afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); });
+test('Library destinations use vivid navigation cards while media remains untouched', async () => {
+    await render();
+    const fills = new Set(VIVID_HUES.map(hue => vividHue(hue, 'dark').fill));
+    expect(root.container.queryAll(node => fills.has(RN.StyleSheet.flatten(node.props.style)?.backgroundColor)).length).toBeGreaterThanOrEqual(2);
+});
 test('grid is default; visible completed image requests one link with generated attribution', async () => {
     const image = row('a', 'succeeded'); await render([image]); expect(mockList.numColumns).toBe(2);
     await act(async () => { mockList.onViewableItemsChanged({ viewableItems: [{ item: image }] }); mockList.onViewableItemsChanged({ viewableItems: [{ item: image }] }); });
@@ -147,4 +158,108 @@ test('a plain server error leaves Try again enabled at once', async () => {
     await act(async () => root.render(<Library />));
     const retry = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('recovery.retry'))[0];
     expect(retry.props.accessibilityState.disabled).toBe(false);
+});
+test('switching to an empty type filter and back keeps today first after older pages load', async () => {
+    const today = [row('today-running', 'running'), row('today-done', 'succeeded')];
+    await render(today, { before: '2026-11-14', before_id: 'today-done' });
+    const press = (label: string) => act(async () => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    await press(t('library.type.audio'));
+    expect(mockList.data).toHaveLength(0);
+    // An empty filtered list reaches its end at once, so older pages load while it is shown.
+    mockMedia.listJobs.mockResolvedValueOnce({ jobs: [{ ...row('nov-10', 'succeeded'), created_at: '2026-11-10' }], next: null });
+    await act(async () => mockList.onEndReached());
+    await press(t('library.type.all'));
+    expect(mockList.data.map((j: Job) => j.job_id)).toEqual(['today-running', 'today-done', 'nov-10']);
+});
+
+test('Portrait measures a loaded older video that has no viewable id, then shows it', async () => {
+    mockModality = 'text-to-video';
+    const today = { ...row('today', 'succeeded'), video_width: 1920, video_height: 1080 };
+    await render([today], { before: '2026-11-14', before_id: 'today' });
+    const press = (label: string) => act(async () => root.container.queryAll(n => n.props.accessibilityLabel === label && n.props.onClick)[0].props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    await press(t('library.type.video')); await press(t('videoShape.portrait'));
+    expect(mockList.data).toHaveLength(0);
+    let finish!: (value: unknown) => void;
+    mockApi.request.mockImplementation(async (path: string) => {
+        if (path.endsWith('/shapes')) return new Promise(resolve => { finish = resolve; });
+        throw new Error('offline');
+    });
+    const shapeCalls = () => mockApi.request.mock.calls.filter(([path]) => path.endsWith('/shapes'));
+    mockMedia.listJobs.mockResolvedValueOnce({ jobs: [{ ...row('older', 'succeeded'), created_at: '2026-11-10' }], next: null });
+    await act(async () => mockList.onEndReached());
+    expect(mockList.data).toHaveLength(0);
+    expect(shapeCalls()).toHaveLength(1);
+    expect(JSON.parse(shapeCalls()[0][1].body).job_ids).toEqual(['older']);
+    await act(async () => finish({ shapes: [{ job_id: 'older', width: 1080, height: 1920 }] }));
+    expect(mockList.data.map((j: Job) => j.job_id)).toEqual(['older']);
+    await press(t('videoShape.all')); await press(t('videoShape.portrait'));
+    expect(shapeCalls()).toHaveLength(1);
+});
+
+test('Library retries a failed shape batch only after pull-to-refresh completes', async () => {
+    mockModality = 'text-to-video';
+    const video = row('video', 'succeeded');
+    mockApi.request.mockRejectedValue(new Error('offline'));
+    await render([video]);
+    await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: video }] }));
+    const shapeCalls = () => mockApi.request.mock.calls.filter(([path]) => path.endsWith('/shapes'));
+    expect(shapeCalls()).toHaveLength(1);
+    let finish!: (page: { jobs: Job[]; next: null }) => void, refreshed!: Promise<void>;
+    mockMedia.listJobs.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await act(async () => { refreshed = mockList.onRefresh(); });
+    expect(shapeCalls()).toHaveLength(1);
+    await act(async () => { finish({ jobs: [video], next: null }); await refreshed; });
+    expect(shapeCalls()).toHaveLength(2);
+    await tick(60_000);
+    expect(shapeCalls()).toHaveLength(2);
+});
+
+const askToDelete = async () => {
+    const alert = jest.spyOn(RN.Alert, 'alert').mockImplementation(() => {});
+    const card = root.container.queryAll(n => typeof n.props.onAccessibilityAction === 'function')[0];
+    await act(async () => card.props.onAccessibilityAction({ nativeEvent: { actionName: 'delete' } }));
+    const buttons = alert.mock.calls[0]?.[2] ?? [];
+    alert.mockRestore();
+    return buttons;
+};
+test('deleting a creation asks first, then removes it from the Library', async () => {
+    await render([row('a', 'succeeded')]);
+    const buttons = await askToDelete();
+    expect(mockApi.request).not.toHaveBeenCalledWith('/api/v1/jobs/a', expect.anything());
+    mockApi.request.mockResolvedValueOnce({ deleted: true });
+    await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
+    expect(mockApi.request).toHaveBeenCalledWith('/api/v1/jobs/a', { method: 'DELETE' });
+    expect(mockList.data).toHaveLength(0);
+});
+test('a refused delete keeps the creation and says why', async () => {
+    await render([row('a', 'succeeded')]);
+    const buttons = await askToDelete();
+    mockApi.request.mockRejectedValueOnce(new ApiError(409, 'used_by_post'));
+    await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
+    expect(mockList.data).toHaveLength(1);
+    expect(text(t('deleteCreation.aPublishpostusesthisfileRemove')).length).toBeGreaterThan(0);
+});
+test('a creation still being made, or failed with no file, offers no delete', async () => {
+    await render([row('a', 'running'), row('b', 'failed')]);
+    expect(root.container.queryAll(n => typeof n.props.onAccessibilityAction === 'function')).toHaveLength(0);
+});
+test('a creation deleted on its own screen leaves the mounted Library', async () => {
+    await render([row('a', 'succeeded'), row('b', 'succeeded')]);
+    await act(async () => { await markCreationDeleted('a'); });
+    expect(mockList.data.map((job: Job) => job.job_id)).toEqual(['b']);
+});
+test('deleting a song that is playing stops it', async () => {
+    mockModality = 'text-to-audio';
+    mockMedia.getAsset.mockResolvedValue({ url: 'https://file', mime_type: 'audio/mpeg', asset_expires_at: '2099-01-01' });
+    const song = row('a', 'succeeded');
+    await render([song]);
+    await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: song }] }));
+    const play = root.container.queryAll(n => n.props.accessibilityLabel === t('cinemaBrowse.play') && typeof n.props.onClick === 'function')[0];
+    await act(async () => play.props.onClick({ stopPropagation() {} }));
+    expect(mockPlayer.play).toHaveBeenCalled();
+    const buttons = await askToDelete();
+    mockApi.request.mockResolvedValueOnce({ deleted: true });
+    mockPlayer.pause.mockClear();
+    await act(async () => buttons.find(b => b.style === 'destructive')?.onPress?.());
+    expect(mockPlayer.pause).toHaveBeenCalled();
 });

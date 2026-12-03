@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FEATURE_CARDS, MODELS } from '../app/veyrnox/_lib/tokens.js';
 import { WALL_PRESETS } from '../app/veyrnox/_lib/templates.js';
+import { internalModelId } from '../lib/publicModelIds.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -20,27 +21,31 @@ test('the landing page samples its exhaustive catalogs', () => {
   assert.doesNotMatch(forest, /catalog\.map|models\.map/, 'the footer must not duplicate the whole catalog');
 });
 
-test('the first featured option fits within the free-credit balance', () => {
+test('the first featured option names its paid catalog price', () => {
   const firstModelId = new URL(FEATURE_CARDS[0].href, 'https://veyrnox.ai').searchParams.get('model');
-  const row = MODELS.find((model) => model.id === firstModelId);
+  const row = MODELS.find((model) => model.id === internalModelId(firstModelId));
   assert.ok(row, 'first feature must point to a catalog model');
-  assert.ok(row.credits <= 10, `${row.name} costs more than the 10-credit starter balance`);
+  assert.ok(row.credits > 0, `${row.name} must have a paid catalog price`);
   assert.match(FEATURE_CARDS[0].body, new RegExp(`\\b${row.credits} credits?\\b`, 'i'));
 });
 
-test('the working hero price slip starts on the shared affordable model', () => {
+test('the working hero price slip starts on the paid catalog models', () => {
   const page = read('app/veyrnox/page.js');
   const slip = read('app/veyrnox/_components/PriceSlip.js');
   assert.match(page, /media: m\.capabilities\?\.media \|\| \{\}/);
   assert.match(page, /takesPrompt: !!m\.capabilities\?\.inputs\?\.prompt/);
   assert.match(page, /takesPlan: !!m\.capabilities\?\.inputs\?\.plan_id/);
-  assert.match(slip, /affordableStarterModel\(open, AFFORDABLE_START_MODEL_ID, SIGNUP_CREDITS\)/);
+  assert.match(slip, /catalogStarterModel\(open, AFFORDABLE_START_MODEL_ID\)/);
   assert.match(slip, /useState\(starter\?\.id/);
+  assert.match(slip, /starterVideoModel\(open\)/);
+  assert.match(slip, /\[starter\?\.id, starterVideo\?\.id, \.\.\.FEATURED\]/);
+  assert.doesNotMatch(slip, /SIGNUP_CREDITS|freeCreditLine/);
 });
 
 test('the featured carousel is named and explains horizontal scrolling', () => {
   const hero = read('app/veyrnox/_sections/hero.js');
-  assert.match(hero, /<section id="explore" aria-labelledby="featured-title"/);
+  // The section itself is unnamed: naming it as well as the scroll region below gave two landmarks the same name.
+  assert.match(hero, /<section id="explore" data-vey-perch/);
   assert.match(hero, /<h2 id="featured-title" className="sr-only">/);
   assert.match(hero, /<div role="region" aria-labelledby="featured-title" aria-describedby="featured-scroll-hint"/);
   assert.match(hero, /id="featured-scroll-hint"[^>]*>\{t\('home\.cards\.hint'\)\}/);

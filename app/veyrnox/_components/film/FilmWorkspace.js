@@ -19,12 +19,13 @@ import { FilmTests } from './FilmTests';
 import { FilmPrompts } from './FilmPrompts';
 import { filmStudioStore } from '../../_lib/filmStudioStore';
 import { takeFilmStarter } from '../../_lib/filmTemplateDraft';
-import { modelIdForName, presetTitle, templateHref } from '../../_lib/tokens';
+import { templateModelId, presetTitle, templateHref } from '../../_lib/tokens';
+import { withFilmStackDefaults } from '../../_lib/authenticatedMedia';
 import { fetchTemplate } from '../../_lib/useTemplates';
 
 const storage = () => { try { return window.localStorage; } catch { return null; } };
 const serverState={film:emptyFilm(),stage:0,ready:false,userId:null,error:null,saved:false,cloud:null,generation:0,pending:null};
-const seededFilm = starter => filmFromTemplate(starter, modelIdForName(starter.model) || '');
+const seededFilm = starter => filmFromTemplate(starter, templateModelId(starter) || '');
 
 function SelectedTemplate({ templateId, targetSeconds, pending = false }) {
   const { t, locale } = useI18n();
@@ -100,6 +101,12 @@ export function FilmWorkspace({cloud=false}) {
     filmStudioStore.set({film:next,saved:false,error:null});
     persist();
   };
+  useEffect(()=>{
+    if(!ready||!models?.length) return;
+    const next=withFilmStackDefaults(film,models);
+    if(next!==film) update(next);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[ready,models,film]);
   const available=accessibleStage(film), current=Math.min(stage,available);
   const issues=stageIssues(film,current);
   if(!ready) return <p role="status" className="p-8">{t("app.film.workspace.loading")}</p>;

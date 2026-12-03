@@ -1,54 +1,15 @@
-import { test, expect, installProductFixtures, SYNTHETIC_USER, SYNTHETIC_MODELS } from './fixtures/authenticated-product.mjs';
+import { test, expect, installProductFixtures, SYNTHETIC_MODELS } from './fixtures/authenticated-product.mjs';
 import { capabilityFor, publicCapabilities, lengthsFor } from '../lib/modelCapabilities.js';
-import { emptyFilm, STYLE_BOARDS, assetKey, testMatrix, lockAsset, buildShotPrompt, nextPromptVersion } from '../app/veyrnox/_lib/filmStudio.js';
-import { filmFixture } from '../tests/fixtures/filmStudio.mjs';
+import { STARTER_PROMPT } from '../app/veyrnox/_lib/starterPrompt.mjs';
 
-const filmKey = `veyrnox_film_studio_v1:${SYNTHETIC_USER.id}`;
-async function installFilm(fixture, page, film) {
-  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), { key: filmKey, value: JSON.stringify(film) });
-  await fixture.reload();
-}
-function readyFilm(aspect) {
-  let film = { ...emptyFilm(), ...filmFixture(), stack: { image: 'flux-2-pro', imageAccess: 'Studio', video: 'seedance-2.0-fast', videoAccess: 'Studio', seconds: '10', aspect } };
-  film.boards = [{ id: 'room', name: '@room:v1', type: 'location', decision: 'approved', references: Array.from({ length: 8 }, (_, i) => ({ source: `synthetic-room-${i}.png`, caption: `Synthetic view ${i}`, kind: 'reference' })) }, ...STYLE_BOARDS.map(name => ({ id: name, name, type: 'style', decision: 'approved', references: [{ source: `${name}.png`, caption: name, kind: 'reference' }] }))];
-  const asset = { tag: '@room', version: 1, type: 'location', descriptor: 'An empty cream room with an oak floor and west window.', references: ['synthetic-room.png'], tests: {}, lock: null };
-  asset.tests = Object.fromEntries(testMatrix(film, asset).map(row => [row.id, { result: `${row.id}.png`, verdict: 'pass' }]));
-  film.assets = [asset]; film = lockAsset(film, assetKey(asset));
-  const details = Object.fromEntries(['map', 'camera', 'timing', 'physics', 'lighting', 'audio', 'palette', 'quality', 'constraints'].map(key => [key, `Synthetic ${key}.`]));
-  return { ...film, prompts: [nextPromptVersion(film, film.shots[0], buildShotPrompt(film, film.shots[0], details))] };
-}
-
-test('Film Setup normalizes declared duration/aspect and persists the chosen workflow', async ({ page }) => {
-  const fixture = await installProductFixtures(page); await fixture.open('/app/film-studio');
-  await installFilm(fixture, page, { ...emptyFilm(), name: 'Synthetic setup', stack: { image: 'flux-2-pro', imageAccess: 'Studio', video: 'External', videoAccess: 'External', seconds: '12', aspect: '1:1' } });
-  await page.getByRole('navigation', { name: 'Film Studio stages' }).getByRole('button').filter({ hasText: 'Set up your tools' }).click();
-  await page.getByTestId('film-video-workflow').selectOption('Studio');
-  await page.getByTestId('film-video-model').selectOption('seedance-2.0-fast');
-  await expect(page.getByTestId('film-clip-length')).toHaveValue('10');
-  await expect(page.getByTestId('film-frame-format')).toHaveValue('16:9');
+// Film Studio is hidden (ADR-0344): the page answers 404 and nothing links to it.
+test('Film Studio is hidden: the workspace answers 404 and the home has no Film Studio card', async ({ page }) => {
+  const fixture = await installProductFixtures(page);
   await fixture.open('/app/film-studio');
-  await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key)).stack.seconds, filmKey)).toBe('10');
-});
-
-test('Film Studio does not expose local project archives or master creation', async ({ page }) => {
-  const fixture = await installProductFixtures(page); await fixture.open('/app/film-studio');
-  await installFilm(fixture, page, { ...emptyFilm(), name: 'Synthetic project' });
-  await expect(page.locator('body')).not.toContainText('JSON');
-  await expect(page.getByTestId('film-download-project')).toHaveCount(0);
-  await expect(page.getByText('Download project', { exact: true })).toHaveCount(0);
-  await expect(page.getByText(/Prepare .* master/)).toHaveCount(0);
-});
-
-test('Film handoff honestly blocks incompatible format then transfers a compatible complete prompt without generating', async ({ page }) => {
-  const fixture = await installProductFixtures(page); await fixture.open('/app/film-studio');
-  await installFilm(fixture, page, readyFilm('1:1'));
-  await expect(page.getByText(/does not support the shot’s frame format/)).toBeVisible();
-  await expect(page.getByTestId('film-open-in-studio')).toHaveCount(0);
-  const compatible = readyFilm('9:16'); await installFilm(fixture, page, compatible);
-  await page.getByTestId('film-open-in-studio').click();
-  await expect(page).toHaveURL(/\/app\/create\?model=seedance-2.0-fast/);
-  await expect(page.locator('[data-assistant-target="create.prompt"]')).toHaveValue(compatible.prompts[0].content);
-  expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
+  await expect(page.locator('[data-assistant-target="film.stages"]')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Film Studio stages' })).toHaveCount(0);
+  await fixture.open('/app');
+  await expect(page.locator('a[href="/app/film-studio"]')).toHaveCount(0);
 });
 
 test('Video Agent waits for balance and its retry performs only a balance read', async ({ page }) => {
@@ -107,6 +68,25 @@ test('Video Agent returning focus refreshes the balance without submitting and b
   } finally { release(); }
 });
 
+test('Create keeps its untouched starter and preserves typed text across model initialization', async ({ page }) => {
+  const fixture = await installProductFixtures(page);
+  await fixture.open('/app/create?model=flux-2-pro');
+  const prompt = page.locator('[data-assistant-target="create.prompt"]');
+  await expect(prompt).toHaveAttribute('data-client-ready', 'true');
+  await expect(prompt).toHaveValue(STARTER_PROMPT);
+  await prompt.fill('Keep this prompt through model initialization');
+  await page.getByTestId('create-goal-video').click();
+  await expect(prompt).toHaveValue('Keep this prompt through model initialization');
+  await page.getByTestId('create-goal-image').click();
+  await expect(prompt).toHaveValue('Keep this prompt through model initialization');
+});
+
+// Create's ratio, size, length and count options sit in toolbar chips (ChipSelect): open the chip, then pick from its menu.
+async function chooseChip(page, label, option) {
+  await page.getByRole('button', { name: new RegExp(`^${label}: `) }).click();
+  await page.getByRole('group', { name: label, exact: true }).getByRole('button', option).click();
+}
+
 test('Create multi-image batch preserves per-job idempotency and stops after an uncertain second submission', async ({ page }) => {
   let count = 0;
   const fixture = await installProductFixtures(page, { routes: ({ url, method, json }) => {
@@ -115,15 +95,19 @@ test('Create multi-image batch preserves per-job idempotency and stops after an 
     if (url.pathname === '/api/v1/jobs/00000000-0000-4000-8000-000000000031') return json({ state: 'running' });
     return false;
   } });
-  await fixture.open('/app/create?model=flux-2-pro'); await page.locator('[data-assistant-target="create.prompt"]').fill('Synthetic batch');
-  await page.getByRole('group', { name: 'IMAGES', exact: true }).getByRole('button', { name: '4', exact: true }).click();
+  await fixture.open('/app/create?model=flux-2-pro');
+  const prompt = page.locator('[data-assistant-target="create.prompt"]');
+  await expect(prompt).toHaveAttribute('data-client-ready', 'true');
+  await prompt.fill('Synthetic batch');
+  await chooseChip(page, 'IMAGES', { name: '4', exact: true });
   await page.locator('[data-assistant-target="create.generate"]').click();
   await expect.poll(() => fixture.requests.filter(row => row.path === '/api/v1/generations').length).toBe(2);
   const calls = fixture.requests.filter(row => row.path === '/api/v1/generations'); expect(new Set(calls.map(row => row.body.idempotency_key)).size).toBe(2);
+  expect(calls.map(row => row.body.inputs.prompt)).toEqual(['Synthetic batch', 'Synthetic batch']);
   await expect(page.getByText(/may have started and been charged/)).toBeVisible();
 });
 
-test('Create keeps the submitted image label and frame while its next draft switches to audio', async ({ page }) => {
+test('Create keeps the submitted image label and frame while its next draft switches to video', async ({ page }) => {
   const job = '00000000-0000-4000-8000-000000000032';
   // FLUX's registry entry is fixed landscape; Nano Banana declares both tested formats.
   const record = capabilityFor('fal-ai/nano-banana');
@@ -135,13 +119,13 @@ test('Create keeps the submitted image label and frame while its next draft swit
   } });
   await fixture.open('/app/create?model=nano-banana');
   await page.locator('[data-assistant-target="create.prompt"]').fill('Synthetic portrait-format still life');
-  await page.getByRole('group', { name: 'ASPECT', exact: true }).getByRole('button', { name: '9:16', exact: true }).click();
+  await chooseChip(page, 'ASPECT', { name: /^9:16( ·|$)/ });
   await page.locator('[data-assistant-target="create.generate"]').click();
   const result = page.locator('[data-assistant-target="create.result"]');
   await expect(result).toContainText(/RUNNING · SYNTHETIC NANO-BANANA/);
-  await page.getByRole('group', { name: 'ASPECT', exact: true }).getByRole('button', { name: '16:9', exact: true }).click();
-  await page.getByTestId('create-goal-audio').click();
-  await expect(page.locator('[data-assistant-target="create.models"]')).toHaveAttribute('data-selected-kind', 'audio');
+  await chooseChip(page, 'ASPECT', { name: /^16:9( ·|$)/ });
+  await page.getByTestId('create-goal-video').click();
+  await expect(page.locator('[data-assistant-target="create.models"]')).toHaveAttribute('data-selected-kind', 'video');
   await expect(result).toContainText(/RUNNING · SYNTHETIC NANO-BANANA/);
   await expect(result.locator('[style*="aspect-ratio"]')).toHaveCSS('aspect-ratio', '9 / 16');
   const calls = fixture.requests.filter(row => row.path === '/api/v1/generations');
@@ -169,7 +153,7 @@ test('Create completion cannot turn the no-charge New generation action into a s
   const reset = page.locator('[data-assistant-target="create.generate"]');
   await expect(reset).toBeVisible();
   await expect(reset).toHaveAttribute('aria-label', 'New generation — no charge');
-  await page.getByTestId('create-goal-audio').click();
+  await page.getByTestId('create-goal-video').click();
   settled = true;
   await expect(page.locator('[data-assistant-target="create.result"]').getByTestId('generated-result-image')).toBeVisible();
   await expect(reset).toBeEnabled();
@@ -180,7 +164,10 @@ test('Create completion cannot turn the no-charge New generation action into a s
 
 test('Create with unavailable live catalog remains non-billable and retains its prompt', async ({ page }) => {
   const fixture = await installProductFixtures(page, { routes: ({ url, json }) => url.pathname === '/api/catalog' ? json({ error: 'synthetic_catalog_unavailable' }, 503) : false });
-  await fixture.open('/app/create'); await page.locator('[data-assistant-target="create.prompt"]').fill('Keep my synthetic prompt');
+  await fixture.open('/app/create');
+  const prompt = page.locator('[data-assistant-target="create.prompt"]');
+  await expect(prompt).toHaveAttribute('data-client-ready', 'true');
+  await prompt.fill('Keep my synthetic prompt');
   await expect(page.locator('[data-assistant-target="create.generate"]')).toBeDisabled();
   await expect(page.locator('[data-assistant-target="create.prompt"]')).toHaveValue('Keep my synthetic prompt');
   expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);

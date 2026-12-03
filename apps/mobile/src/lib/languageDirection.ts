@@ -1,3 +1,4 @@
+import { isListenRoute, safeReturnPath } from './secretRoutes';
 import { reloadAppAsync } from 'expo';
 import { I18nManager } from 'react-native';
 declare const require: (id: string) => any;
@@ -15,9 +16,32 @@ export interface DirectionDependencies {
     direction(rtl: boolean): void;
     reload(): Promise<void>;
 }
+function directionFallbackFile(): import('expo-file-system').File {
+    const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system');
+    return new File(Paths.document, `${DIRECTION_SLOT}.json`);
+}
+function readDirectionFallback(): { present: boolean; raw: string | null } {
+    try {
+        const file = directionFallbackFile();
+        return file.exists ? { present: true, raw: file.textSync() || null } : { present: false, raw: null };
+    } catch { return { present: false, raw: null }; }
+}
+function writeDirectionFallback(raw: string | null): boolean {
+    try { directionFallbackFile().writeSync(raw ?? ''); return true; }
+    catch { return false; }
+}
+async function readDirection(): Promise<string | null> {
+    const fallback = readDirectionFallback();
+    if (fallback.present) return fallback.raw;
+    try { return secureStore().getItem(DIRECTION_SLOT); }
+    catch { return null; }
+}
+async function writeDirection(value: string | null): Promise<void> {
+    if (!writeDirectionFallback(value)) throw Error('direction_store_failed');
+}
 const defaults: DirectionDependencies = {
-    read: () => secureStore().getItemAsync(DIRECTION_SLOT),
-    write: value => value === null ? secureStore().deleteItemAsync(DIRECTION_SLOT) : secureStore().setItemAsync(DIRECTION_SLOT, value),
+    read: readDirection,
+    write: writeDirection,
     nativeRtl: () => I18nManager.isRTL,
     direction: rtl => { I18nManager.allowRTL(rtl); I18nManager.forceRTL(rtl); },
     reload: () => reloadAppAsync('Veyrnox language direction repaired'),
@@ -26,13 +50,14 @@ function parse(raw: string | null): Repair | null {
     try {
         const value = JSON.parse(raw ?? 'null');
         return value && typeof value.locale === 'string' && typeof value.returnPath === 'string'
-            && value.returnPath.startsWith('/') && !value.returnPath.startsWith('//') ? value : null;
+            && value.returnPath.startsWith('/') && !value.returnPath.startsWith('//') ? { ...value, returnPath: safeReturnPath(value.returnPath) } : null;
     } catch { return null; }
 }
 
 // Preserve deep-link parameters as well as the pathname. Dynamic segment parameters
 // are already in the pathname; only search parameters belong in the query string.
 export function languageReturnPath(pathname: string, params: Record<string, string | string[] | undefined>, segments: readonly string[]): string {
+    if (isListenRoute(pathname)) return '/';
     const pathParams = new Set(segments.flatMap(segment => {
         const match = segment.match(/^\[\[?(?:\.\.\.)?([^\]]+)\]\]?$/);
         return match ? [match[1]] : [];
@@ -75,7 +100,7 @@ export function createDirectionReconciler(deps: DirectionDependencies = defaults
                 attempted = false;
                 return false;
             }
-            await deps.write(JSON.stringify({ locale, returnPath: path } satisfies Repair));
+            await deps.write(JSON.stringify({ locale, returnPath: safeReturnPath(path) } satisfies Repair));
             prepared = true;
             handledRepair = true;
             if (session.signedIn && !session.canReloadSession()) {

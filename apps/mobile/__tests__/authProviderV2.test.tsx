@@ -73,7 +73,7 @@ jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { setUser: jest.fn(),
 jest.mock('../src/lib/cinemaProgress', () => ({ cinemaProgressIdentity: { setUser: jest.fn() } }));
 jest.mock('../src/lib/auth/sessionStore', () => ({ ...jest.requireActual('../src/lib/auth/sessionStore'), readRefreshToken: jest.fn(async () => null), writeRefreshToken: jest.fn(async () => {}), clearRefreshToken: jest.fn(async () => {}) }));
 jest.mock('../src/lib/auth/supabaseAuth', () => ({ ...jest.requireActual('../src/lib/auth/supabaseAuth'), revokeSession: jest.fn(async () => {}) }));
-jest.mock('../src/lib/appCache', () => ({ userIdFromToken: (token: string) => token, bindCacheUser: jest.fn(async () => {}), wipeCache: jest.fn(async () => {}), clearExportFiles: jest.fn() }));
+jest.mock('../src/lib/appCache', () => ({ createFileStorage: jest.requireActual('../src/lib/appCache').createFileStorage, userIdFromToken: (token: string) => token, bindCacheUser: jest.fn(async () => {}), wipeCache: jest.fn(async () => {}), clearExportFiles: jest.fn() }));
 
 test('auth adoption, account change and sign-out fence editor media beside cinema uploads', async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

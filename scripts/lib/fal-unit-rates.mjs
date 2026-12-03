@@ -29,6 +29,9 @@ export const UNIT_RATES = {
     'mmaudio-v2-video': { rate: 0.001, per: 's', quantity: 10 },
 };
 
+// Private alias, excluded by check-fal-catalog; placeholder until owner D6.
+UNIT_RATES['ace-step-loop'] = UNIT_RATES['ace-step-1.5'];
+
 // fal's base price for each endpoint an active catalog row uses: the
 // `endpointBilling` object in the model page's payload (billing_unit and
 // price), read on 2026-10-09. Keyed by endpoint, as fal keys it.
@@ -66,6 +69,7 @@ export const BASE_PRICES = {
     'fal-ai/inworld-tts': { price: 0.01, unit: '1000 characters' },
     'fal-ai/kling-video/ai-avatar/v2/standard': { price: 0.0562, unit: 'seconds' },
     'fal-ai/kling-video/v3/pro/image-to-video': { price: 0.14, unit: 'seconds' },
+    'fal-ai/kling-video/v3/standard/image-to-video': { price: 0.14, unit: 'seconds' },
     'fal-ai/latentsync': { price: 0.005, unit: 'seconds' },
     'fal-ai/minimax/speech-2.6-hd': { price: 0.1, unit: '1000 characters' },
     'fal-ai/mmaudio-v2': { price: 0.001, unit: 'seconds' },

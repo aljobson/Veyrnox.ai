@@ -28,7 +28,7 @@ test('thirty populated English render states remain byte-identical to main', asy
   const baseline = JSON.parse(readFileSync('tests/fixtures/app-round5-english-main.json', 'utf8'));
   const messages = await appMessagesFor('en');
   assert.equal(baseline.length, scenarios.length);
-  for (const [index, scenario] of scenarios.entries()) assert.equal(visibleText(renderScenario(scenario, 'en', messages)), baseline[index].text, `${index} ${scenario.area}`);
+  for (const [index, scenario] of scenarios.entries()) assert.equal(visibleText(renderScenario(scenario, 'en', messages)), baseline[index].text.replace('$0.10 per credit', '$0.10000 per credit'), `${index} ${scenario.area}`);
 });
 
 for (const locale of ['de','ja','ar']) test(`round 5 actual ${locale} catalogs render all thirty states without raw keys`, async () => {

@@ -22,8 +22,13 @@ test('the launchpad is usable at narrow widths and names the template gallery', 
     'cards stack by default and become columns only when space allows');
   assert.match(page, /aria-labelledby="explore-presets-title"/);
   assert.match(page, /id="explore-presets-title"/);
-  assert.match(page, /active:scale-\[0\.96\]/,
+  assert.match(page, /active:scale-\[0\.97\]/,
     'interactive cards use the restrained shared press scale');
+});
+
+test('web Explore does not repeat Create with a generic idea composer', () => {
+  assert.doesNotMatch(page, /focusIdea|ideaTitle|promptPlaceholder|makeVideo|makeImage/);
+  assert.doesNotMatch(page, /<textarea\b/);
 });
 
 test('every app locale translates the new entry hierarchy', async () => {

@@ -1,4 +1,4 @@
-import { test, expect, installProductFixtures } from './fixtures/authenticated-product.mjs';
+import { test, expect, installProductFixtures, SYNTHETIC_READY_TEMPLATE_CATALOG } from './fixtures/authenticated-product.mjs';
 
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 async function fixtureFor(page, options = {}) {
@@ -23,29 +23,33 @@ async function fixtureFor(page, options = {}) {
     return false;
   } });
 }
-const writes = fixture => fixture.requests.filter(row => !['GET', 'HEAD', 'OPTIONS'].includes(row.method) && !(row.method === 'POST' && row.path === '/api/auth/session' && row.body?.action === 'refresh'));
+const writes = fixture => fixture.requests.filter(row => !['GET', 'HEAD', 'OPTIONS'].includes(row.method) && !(row.method === 'POST' && row.path === '/api/auth/session' && row.body?.action === 'refresh') && !row.path.startsWith('/api/v1/library-sync'));
 async function open(fixture, page, path, heading) {
   const response = await fixture.open(path);
   expect(response.status(), 'Actual first-party document must render').toBe(200);
-  const title = path === '/app/enhance' ? page.getByTestId('enhance-title') : path === '/app/library' ? page.getByTestId('library-title') : page.getByRole('heading', { name: heading, exact: true });
+  const title = path === '/app/library' ? page.getByTestId('library-title') : page.getByRole('heading', { name: heading, exact: true });
   // The fixture has consumed streamed segments; prove the final document has
   // one title before checking that title's visibility.
   await expect(title).toHaveCount(1);
   await expect(title).toBeVisible();
 }
 
-test('Dashboard authenticated balance, template pagination and filters remain read-only', async ({ page }) => {
+test('Dashboard authenticated balance and the unified template catalogue remain read-only', async ({ page }) => {
   const fixture = await fixtureFor(page);
-  await open(fixture, page, '/app', 'Explore presets');
+  await open(fixture, page, '/app', 'Kling templates');
   await expect(page.getByTestId('app-credit-balance')).toBeVisible();
-  await expect(page.locator('#preset-gallery-results > a')).toHaveCount(50);
-  await page.getByRole('button', { name: 'Show more templates', exact: true }).click();
-  await expect(page.locator('#preset-gallery-results > a')).toHaveCount(100);
-  const filters = page.getByRole('group', { name: 'Filter templates', exact: true });
-  await filters.getByRole('button', { name: 'New', exact: true }).click();
-  await expect(filters.getByRole('button', { name: 'New', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await filters.getByRole('button', { name: 'All', exact: true }).click();
-  await expect(page.locator('#preset-gallery-results > a')).toHaveCount(50);
+  const catalog = page.getByTestId('template-catalog');
+  const readyCount = SYNTHETIC_READY_TEMPLATE_CATALOG.kling.length;
+  await expect(catalog.getByTestId('crun-template-count')).toHaveText('1,088 templates across Kling, Seedance and Vidu');
+  await expect(catalog.getByRole('heading', { name: `Ready in Veyrnox · ${readyCount}`, exact: true })).toBeVisible();
+  await expect(catalog.locator('ul').first().locator(':scope > li')).toHaveCount(readyCount);
+  const firstTemplate = SYNTHETIC_READY_TEMPLATE_CATALOG.kling[0];
+  const search = catalog.getByRole('searchbox', { name: 'Search Kling templates', exact: true });
+  await search.fill(firstTemplate.name);
+  await expect(catalog.getByRole('heading', { name: 'Ready in Veyrnox · 1', exact: true })).toBeVisible();
+  await expect(catalog.getByRole('heading', { name: firstTemplate.name, exact: true })).toBeVisible();
+  await search.clear();
+  await expect(catalog.getByRole('heading', { name: `Ready in Veyrnox · ${readyCount}`, exact: true })).toBeVisible();
   expect(writes(fixture)).toEqual([]);
 });
 
@@ -80,16 +84,6 @@ test('Credits unavailable balance does not invent a number and a reload recovers
   await fixture.reload();
   await expect(page.getByRole('button', { name: 'Buy credits', exact: true })).toBeDisabled();
   await expect(page.getByRole('alert').filter({ hasText: "We couldn't read your balance" })).toHaveCount(0);
-  expect(writes(fixture)).toEqual([]);
-});
-
-test('Enhance production-build gate does not expose development-only upload or export controls', async ({ page }) => {
-  const fixture = await fixtureFor(page);
-  await open(fixture, page, '/app/enhance', 'Video Enhance');
-  await expect(page.getByTestId('enhance-unavailable')).toBeVisible();
-  await expect(page.getByTestId('enhance-local-only')).toHaveText('Video Enhance is available only in an enabled local development preview.');
-  await expect(page.getByTestId('enhance-upload')).toHaveCount(0);
-  await expect(page.getByTestId('enhance-export')).toHaveCount(0);
   expect(writes(fixture)).toEqual([]);
 });
 

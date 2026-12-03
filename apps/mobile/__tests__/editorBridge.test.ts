@@ -1,5 +1,5 @@
 import { nativeMessage, parsePageMessage, PROTOCOL, utf8Bytes, type ProjectDocument } from '../src/lib/editorBridge';
-import { editorEnabled } from '../src/lib/editorFlag';
+import { EDITOR_MANUAL_COMMIT_ENABLED, editorDefaultEnabled, editorEnabled } from '../src/lib/editorFlag';
 const id = '11111111-1111-1111-1111-111111111111';
 const origin = 'https://example.test';
 const document: ProjectDocument = { schema_version: 1, project_id: id, brief: '' };
@@ -9,6 +9,10 @@ const parse = (m: object, url = `${origin}/app/editor-engine/`) => parsePageMess
 test('flag only accepts the exact string true', () => {
     for (const value of [true, false, undefined, 'TRUE', '1', 'false', ' true']) expect(editorEnabled(value)).toBe(false);
     expect(editorEnabled('true')).toBe(true);
+    expect(editorDefaultEnabled(undefined)).toBe(true);
+    expect(editorDefaultEnabled('true')).toBe(true);
+    expect(editorDefaultEnabled('false')).toBe(false);
+    expect(EDITOR_MANUAL_COMMIT_ENABLED).toBe(false);
 });
 test.each([hello, { type: 'ready', projectId: id }, { type: 'changed', projectId: id, document },
     { type: 'flushed', projectId: id, document, nonce: 'nonce' }, { type: 'asset-request', reqId: 'req-1', mediaId: `j-${id}--vocals` },
@@ -36,6 +40,13 @@ test('document belongs to the route, has only allowed keys and uses UTF-8 bytes'
     expect(parse({ type: 'ready', projectId: 'other' })).toBeNull();
     expect(message({ ...document, extra: true })).toBeNull();
     expect(message({ ...document, schema_version: 4 })).toBeNull();
+    expect(message({ ...document, cover: { frame: 30, text: 'Cover', text_color: '#FFFFFF' } })).not.toBeNull();
+    for (const cover of [
+        { frame: -1, text: 'Cover', text_color: '#FFFFFF' },
+        { frame: 30, text: 'Cover', text_color: 'white' },
+        { frame: 30, text: 'x'.repeat(121), text_color: '#FFFFFF' },
+        { frame: 30, text: 'Cover', text_color: '#FFFFFF', extra: true },
+    ]) expect(message({ ...document, cover })).toBeNull();
     const large = { ...document, timeline: { text: 'é'.repeat(16000) } };
     large.timeline.text += 'x'.repeat(32769 - utf8Bytes(JSON.stringify(large)));
     expect(JSON.stringify(large).length).toBeLessThan(32768);

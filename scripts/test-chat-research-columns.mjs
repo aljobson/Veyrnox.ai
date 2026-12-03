@@ -35,35 +35,35 @@ try {
     const offering = (await c.query(`SELECT id, chat_research_extra_credits AS credits, chat_research_extra_cost::float AS cost, chat_research_write_max_tokens AS cap,
         chat_research_search_model AS search FROM public.model_catalog WHERE chat_research_extra_credits IS NOT NULL OR chat_research_extra_cost IS NOT NULL
         OR chat_research_write_max_tokens IS NOT NULL OR chat_research_search_model IS NOT NULL`)).rows;
-    assert.deepEqual(offering, [{ id: 'chat-claude-sonnet-5.5', credits: 3, cost: 0.04, cap: 4096, search: 'mistralai/mistral-small-2603' }]);
-    // 3 Credits clears the margin floor for the recorded cost, and the whole reply (base 4 + 3) clears it for the worst whole run.
-    assert.ok(3 >= Math.ceil(0.04 / 0.01796));
-    assert.ok(4 + 3 >= Math.ceil(0.087 / 0.01796));
+    assert.deepEqual(offering, [{ id: 'chat-claude-sonnet-5.5', credits: 13, cost: 0.04, cap: 4096, search: 'mistralai/mistral-small-2603' }]);
+    // 13 Credits clears the margin floor for the recorded cost, and the whole reply (base 21 + 13) clears it for the worst whole run.
+    assert.ok(13 >= Math.ceil(0.04 / 0.003245));
+    assert.ok(21 + 13 >= Math.ceil(0.087 / 0.003245));
     await insert('text', null, null, null, null);
 
-    // A valid trio: $0.29 at the floor is ceil(0.29 / 0.01796) = 17 Credits.
-    await insert('text', 17, 0.29, 4096);
-    // The floor is enforced: 16 Credits is under it.
+    // A valid trio: $0.29 at the floor is ceil(0.29 / 0.003245) = 90 Credits.
+    await insert('text', 90, 0.29, 4096);
+    // The floor is enforced: 89 Credits is under it.
     await refused(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, active,
         chat_research_extra_credits, chat_research_extra_cost, chat_research_write_max_tokens, chat_research_search_model)
-        VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 16, 0.29, 4096, 'cheap/search')`, [`${id}-floor`], '23514');
+        VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 89, 0.29, 4096, 'cheap/search')`, [`${id}-floor`], '23514');
     // All three columns or none.
     await refused(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, active, chat_research_extra_credits)
-        VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 17)`, [`${id}-partial`], '23514');
+        VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 90)`, [`${id}-partial`], '23514');
     // The write cap is held to the same range as every reply cap.
     for (const cap of [100, 9000]) {
         await refused(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, active,
             chat_research_extra_credits, chat_research_extra_cost, chat_research_write_max_tokens, chat_research_search_model)
-            VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 17, 0.29, $2, 'cheap/search')`, [`${id}-cap${cap}`, cap], '23514');
+            VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 90, 0.29, $2, 'cheap/search')`, [`${id}-cap${cap}`, cap], '23514');
     }
     // The search model is required, and must be a plain model slug.
     await refused(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, active,
         chat_research_extra_credits, chat_research_extra_cost, chat_research_write_max_tokens)
-        VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 17, 0.29, 4096)`, [`${id}-nosearch`], '23514');
+        VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 90, 0.29, 4096)`, [`${id}-nosearch`], '23514');
     for (const bad of ['', 'has space', '../x', 'a'.repeat(200)]) {
         await refused(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, active,
             chat_research_extra_credits, chat_research_extra_cost, chat_research_write_max_tokens, chat_research_search_model)
-            VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 17, 0.29, 4096, $2)`, [`${id}-slug`, bad], '23514');
+            VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 1, 0.0020, 'per_generation', false, 90, 0.29, 4096, $2)`, [`${id}-slug`, bad], '23514');
     }
     // Credits and cost must be positive.
     await refused(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, active,
@@ -72,7 +72,7 @@ try {
     // Research is a text option: a non-text row may not carry it.
     await refused(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, cost_unit, active,
         chat_research_extra_credits, chat_research_extra_cost, chat_research_write_max_tokens, chat_research_search_model)
-        VALUES ($1, $1, 'fal', 'fal-ai/test', 'text-to-image', 1, 0.0200, 'per_generation', false, 17, 0.29, 4096, 'cheap/search')`, [`${id}-image`], '23514');
+        VALUES ($1, $1, 'fal', 'fal-ai/test', 'text-to-image', 1, 0.0200, 'per_generation', false, 90, 0.29, 4096, 'cheap/search')`, [`${id}-image`], '23514');
     await c.query('ROLLBACK');
     console.log('chat research columns: ok');
 } finally {

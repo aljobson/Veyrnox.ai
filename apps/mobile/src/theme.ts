@@ -1,3 +1,4 @@
+import { safeReturnPath } from './lib/secretRoutes';
 import { captureEvent } from './lib/analytics/events';
 import type { TextStyle } from 'react-native';
 declare const require: (id: string) => any;
@@ -56,7 +57,9 @@ export function readAppearance(): AppearanceSettings {
         textSize: parseTextSize(read('veyrnox.textSize')),
     };
 }
-let current = readAppearance();
+// SecureStore's synchronous read lets the first rendered frame use the saved device preference.
+// With no saved preference, System follows the phone from the first frame onward.
+let current: AppearanceSettings = readAppearance();
 const listeners = new Set<() => void>();
 export const subscribeAppearance = (listener: () => void) => {
     listeners.add(listener);
@@ -75,7 +78,7 @@ export async function saveThemeReturnPath(path: string | null): Promise<boolean>
         const store = secureStore();
         if (!store || (path !== null && !path.startsWith('/'))) return false;
         if (path === null) await store.deleteItemAsync(THEME_RETURN_KEY);
-        else store.setItem(THEME_RETURN_KEY, path);
+        else store.setItem(THEME_RETURN_KEY, safeReturnPath(path));
         return true;
     } catch { return false; }
 }
@@ -83,7 +86,7 @@ export async function takeThemeReturnPath(): Promise<string | null> {
     try {
         const path = read(THEME_RETURN_KEY);
         if (path) await secureStore()?.deleteItemAsync(THEME_RETURN_KEY);
-        return path?.startsWith('/') ? path : null;
+        return path?.startsWith('/') ? safeReturnPath(path) : null;
     } catch {
         return null;
     }
@@ -145,6 +148,7 @@ const dark = {
     textTertiary: '#8b8b94',
     success: '#4ade80',
     warning: '#e4a93c',
+    notice: '#8ba7ff',
     danger: '#ff5c47',
     scrim: 'rgba(0,0,0,0.56)',
     onMedia: '#ffffff',
@@ -163,6 +167,7 @@ const light: typeof dark = {
     textTertiary: '#6b6b73',
     success: '#15803d',
     warning: '#8a5a00',
+    notice: '#2b4ebe',
     danger: '#c4241a',
     scrim: 'rgba(10,10,11,0.40)',
     onMedia: '#ffffff',
@@ -178,25 +183,70 @@ export const accentPairs = {
 function alpha(hex: string, opacity: number) {
     return `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${opacity})`;
 }
-export function tokensForScheme(value: Scheme, settings: AppearanceSettings = current) {
+export function tokensForScheme(value: Scheme, settings: AppearanceSettings = current, increasedContrast = false) {
     const [accent, onAccent, accentPressed] = accentPairs[settings.accent][value];
+    const contrast = increasedContrast
+        ? value === 'light'
+            ? { borderSubtle: '#8a8a94', borderStrong: '#4d4d55', textSecondary: '#34343b', textTertiary: '#45454d' }
+            : { borderSubtle: '#5d5d66', borderStrong: '#b8b8c0', textSecondary: '#d0d0d5', textTertiary: '#c0c0c8' }
+        : {};
+    const base = value === 'light' ? light : dark;
     return {
-        ...(value === 'light' ? light : dark),
+        ...base,
         ...(settings.theme === 'oled' && value === 'dark' ? { bg: '#000000', bgElevated1: '#0e0e10', bgElevated2: '#17171a', surface: '#1c1c1f', borderSubtle: '#222226' } : {}),
+        ...contrast,
         accent,
         onAccent,
         accentPressed,
         accentSubtle: alpha(accent, value === 'dark' ? 0.14 : 0.1),
+        successSubtle: alpha(base.success, value === 'dark' ? 0.16 : 0.1),
+        warningSubtle: alpha(base.warning, value === 'dark' ? 0.16 : 0.1),
+        noticeSubtle: alpha(base.notice, value === 'dark' ? 0.16 : 0.1),
+        dangerSubtle: alpha(base.danger, value === 'dark' ? 0.16 : 0.1),
         iris: accentPairs.iris[value][0],
         rose: accentPairs.rose[value][0],
     };
 }
 export type Tokens = ReturnType<typeof tokensForScheme>;
 // A feature colour (icon tiles on Tools, Face filters and Studio skills): the icon's ink and the tile's soft wash and edge.
+// 'amber' is the money colour: kept in the type for older callers, not to be used for a feature.
 export type FeatureHue = 'mint' | 'iris' | 'sky' | 'rose' | 'amber';
 export function featureHue(hue: FeatureHue, value: Scheme) {
     const ink = hue === 'amber' ? (value === 'light' ? light : dark).warning : accentPairs[hue][value][0];
     return { ink, wash: alpha(ink, value === 'dark' ? 0.16 : 0.1), edge: alpha(ink, value === 'dark' ? 0.28 : 0.2) };
+}
+
+// High-energy navigation cards. These are intentionally separate from status colours:
+// a green destination is not a success message, and an orange tool is not a warning.
+// Every fill keeps at least 4.5:1 contrast with white so captions remain readable.
+export type VividHue = 'blue' | 'orange' | 'purple' | 'green' | 'pink' | 'teal';
+export const VIVID_HUES: readonly VividHue[] = ['blue', 'orange', 'purple', 'green', 'pink', 'teal'];
+const vividPrimitives: Record<VividHue, { readonly fill: string; readonly glow: string }> = {
+    blue: { fill: '#2B6FCB', glow: '#83C5FF' },
+    orange: { fill: '#B95612', glow: '#FFBE73' },
+    purple: { fill: '#6A4CDA', glow: '#B7A5FF' },
+    green: { fill: '#1C7B3A', glow: '#8BE09B' },
+    pink: { fill: '#C3446A', glow: '#FF9DAE' },
+    teal: { fill: '#167E8F', glow: '#78DAE6' },
+};
+export function vividHue(hue: VividHue, value: Scheme) {
+    const primitive = vividPrimitives[hue];
+    return {
+        ...primitive,
+        foreground: '#FFFFFF',
+        foregroundMuted: value === 'dark' ? 'rgba(255,255,255,0.84)' : 'rgba(255,255,255,0.88)',
+        iconSurface: value === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.20)',
+        edge: alpha(primitive.glow, value === 'dark' ? 0.48 : 0.34),
+    };
+}
+// The plastic, paper and tape of a library cassette or video tape. Objects, so they do not follow the theme.
+export const tapeParts = { case: '#2a2724', edge: '#0e0d0c', paper: '#f5f1e8', ink: '#1d1b17', spool: '#6b4a2f', foot: '#3a3632' } as const;
+export function vividFromFeatureHue(hue: FeatureHue): VividHue {
+    if (hue === 'mint') return 'green';
+    if (hue === 'iris') return 'purple';
+    if (hue === 'sky') return 'blue';
+    if (hue === 'rose') return 'pink';
+    return 'orange';
 }
 export type Palette = {
     readonly [K in 'background' | 'surface' | 'border' | 'borderStrong' | 'text' | 'body' | 'muted' | 'accent' | 'accentInk' | 'accentSoft' | 'money' | 'danger']: string;
@@ -226,6 +276,10 @@ const dynamicColor = (l: string, d: string): string => {
 const lightPalette = paletteForScheme('light'),
     darkPalette = paletteForScheme('dark');
 export const colors = Object.fromEntries(Object.keys(darkPalette).map((k) => [k, dynamicColor(lightPalette[k as keyof Palette], darkPalette[k as keyof Palette])])) as Palette;
+// A notice that is not about money (the web's --vx-warn). Amber stays on credit and money amounts.
+export const noticeColor = dynamicColor(light.notice, dark.notice);
+// The printed receipt: the web's cool thermal paper (.vx-paper), the same in every theme. Money on paper is the light-theme amber.
+export const receipt = { paper: '#ecf0ee', ink: '#101614', inkMuted: '#4e5854', money: light.warning } as const;
 export const brandColors = {
     google: { light: { fill: '#ffffff', border: '#747775', text: '#1f1f1f' }, dark: { fill: '#131314', border: '#8e918f', text: '#e3e3e3' } },
     apple: { light: { fill: '#000000', text: '#ffffff' }, dark: { fill: '#ffffff', text: '#000000' } },
@@ -288,5 +342,5 @@ export const type = {
     label: { fontSize: 16, fontWeight: '600' },
 } as const;
 // Archivo (the site's display face), loaded in the root layout; headings only, body text stays on the system font.
-export const fonts = { display: 'Archivo_700Bold', displayHeavy: 'Archivo_800ExtraBold' } as const;
+export const fonts = { display: 'Archivo_700Bold', displayHeavy: 'Archivo_800ExtraBold', displayBlack: 'Archivo_900Black' } as const;
 export const disabledOpacity = 0.4;

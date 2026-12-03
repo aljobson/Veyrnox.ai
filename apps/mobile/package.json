@@ -7,71 +7,129 @@
     "@expo-google-fonts/instrument-serif": "^0.4.1",
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
-    "@sentry/react-native": "~8.28.0",
+    "@expo/ui": "~58.0.29",
+    "@sentry/react-native": "~8.37.0",
     "@shopify/react-native-skia": "2.14.0",
     "drawably": "^0.4.2",
-    "expo": "~58.0.14",
-    "expo-apple-authentication": "~58.0.2",
+    "expo": "~58.0.26",
+    "expo-apple-authentication": "~58.0.3",
+    "expo-application": "~58.1.2",
     "expo-asset": "~58.0.19",
-    "expo-audio": "~58.0.10",
+    "expo-audio": "~58.0.12",
     "expo-clipboard": "~58.0.4",
-    "expo-constants": "~58.0.12",
-    "expo-crypto": "~58.0.7",
+    "expo-constants": "~58.0.15",
+    "expo-crypto": "~58.0.8",
     "expo-device": "~58.0.5",
-    "expo-document-picker": "~58.0.4",
-    "expo-file-system": "~58.0.9",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.15",
     "expo-font": "~58.0.9",
-    "expo-haptics": "~58.0.7",
-    "expo-image": "~58.0.15",
-    "expo-image-manipulator": "~58.0.14",
+    "expo-haptics": "~58.0.8",
+    "expo-image": "~58.0.18",
+    "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
-    "expo-linking": "~58.0.13",
-    "expo-media-library": "~58.0.10",
-    "expo-notifications": "~58.1.5",
-    "expo-router": "~58.0.23",
-    "expo-secure-store": "~58.0.2",
-    "expo-sharing": "~58.0.19",
+    "expo-linking": "~58.0.17",
+    "expo-media-library": "~58.0.14",
+    "expo-notifications": "~58.1.9",
+    "expo-router": "~58.0.33",
+    "expo-secure-store": "~58.0.3",
+    "expo-sharing": "~58.0.23",
     "expo-status-bar": "~58.0.3",
-    "expo-store-review": "~58.0.2",
-    "expo-updates": "~58.0.20",
-    "expo-video": "~58.0.11",
-    "expo-web-browser": "~58.0.6",
-    "posthog-react-native": "4.81.0",
+    "expo-store-review": "~58.0.3",
+    "expo-updates": "~58.0.22",
+    "expo-video": "~58.0.14",
+    "expo-web-browser": "~58.1.0",
+    "expo-widgets": "~58.0.29",
+    "fflate": "0.8.3",
+    "posthog-react-native": "4.86.0",
     "react": "19.3.0",
-    "react-native": "0.88.0",
+    "react-native": "0.88.1",
+    "react-native-audio-api": "1.0.1",
+    "react-native-audio-worklets": "0.1.0",
     "react-native-passkeys": "^0.4.2",
-    "react-native-purchases": "10.14.0",
-    "react-native-purchases-ui": "10.14.0",
-    "react-native-safe-area-context": "~5.10.1",
-    "react-native-screens": "~4.30.0",
-    "react-native-webview": "14.0.1"
+    "react-native-purchases": "11.0.2",
+    "react-native-purchases-ui": "11.0.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-webview": "14.0.1",
+    "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
     "@e2e-dev/mobile": "^0.12.5",
     "@react-native/jest-preset": "^0.88.0",
     "@types/jest": "^30.0.0",
+    "@types/node": "^26.6.11",
     "@types/react": "~19.3.0",
     "e2e": "^0.22.0",
+    "esbuild": "0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
     "jest": "~30.5.2",
-    "jest-expo": "~58.0.11",
-    "typescript": "~6.0.3",
+    "jest-expo": "~58.0.15",
+    "typescript": "~7.0.2",
+    "typescript-legacy": "npm:typescript@6.0.3",
     "wobnimo": "0.2.0"
   },
   "scripts": {
+    "postinstall": "node scripts/patch-expo-module-scan.mjs && node scripts/patch-passkeys-ios.mjs",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "jest",
     "test:e2e": "e2e run",
+    "test:e2e:crawl": "e2e run --config e2e.crawl.config.ts",
+    "test:e2e:hard-paywall": "e2e run --config e2e.hard-paywall.config.ts",
     "typecheck": "tsc --noEmit",
     "update:preview": "eas update --channel preview",
     "update:production": "eas update --channel production",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "ios:sync-generated-config": "node scripts/sync-generated-ios-plist.mjs",
+    "ios:check-generated-config": "node scripts/sync-generated-ios-plist.mjs --check",
+    "sim:build-number": "node scripts/simulator-build-number.mjs number",
+    "sim:verify": "node scripts/simulator-build-number.mjs verify",
+    "build:ios-simulator": "node scripts/simulator-build-number.mjs build"
   },
   "private": true,
   "overrides": {
-    "@posthog/core": "1.58.1",
-    "@posthog/types": "1.415.3"
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.9"
+    },
+    "@posthog/core": "1.63.1",
+    "@posthog/types": "1.419.0",
+    "@expo/cli": {
+      "glob": "14.0.6"
+    },
+    "@expo/config": {
+      "glob": "14.0.6"
+    },
+    "@expo/config-plugins": {
+      "glob": "14.0.6"
+    },
+    "@expo/fingerprint": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.9"
+    },
+    "@expo/metro-config": {
+      "glob": "14.0.6"
+    },
+    "expo-updates": {
+      "glob": "14.0.6"
+    },
+    "@jest/reporters": {
+      "glob": "14.0.6"
+    },
+    "@sentry/bundler-plugins": {
+      "glob": "14.0.6"
+    },
+    "jest-config": {
+      "glob": "14.0.6"
+    },
+    "jest-runtime": {
+      "glob": "14.0.6"
+    },
+    "test-exclude": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.9"
+    }
   }
 }

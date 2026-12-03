@@ -13,6 +13,7 @@ export default {
     'passkey.err.off': 'Passkeys are not available.',
     'passkey.err.noCredential': 'No passkey was found on this device.',
     'passkey.err.expired': 'That took too long. Try again.',
+    'passkey.err.biometry': 'Turn on Face ID or Touch ID in Settings, then try again.',
     'passkey.err.unsupported': 'This phone cannot use passkeys.',
     'passkey.err.setup': 'Passkeys are not set up in the app yet.',
     'passkey.err.busy': 'Try again in a moment.',

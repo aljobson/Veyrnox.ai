@@ -18,15 +18,17 @@ import { ClipBadge } from './ClipBadge';
 // nothing on load. A clip that fails to load keeps its still poster.
 // The tile is the link, so the whole card is one target and the video is
 // decoration only (aria-hidden, no controls, not focusable).
+// `badge` replaces the clip's source disclosure in its corner (ClipBadge).
 
 import { useClipPlayback } from '../_lib/useClipPlayback';
 
-export function MediaTile({ href, clip, mediaClassName = '', mediaStyle, className = '', style, ariaLabel, onClick, footer, children, uncroppedOnMobile = false, imageSizes = '(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw' }) {
+export function MediaTile({ playLabel, href, clip, mediaClassName = '', mediaStyle, className = '', style, ariaLabel, onClick, footer, badge = null, children, uncroppedOnMobile = false, ambient = false, imageSizes = '(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw' }) {
   const rootRef = useRef(null);
   const videoRef = useRef(null);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [nearViewport, setNearViewport] = useState(false);
+  const [player, setPlayer] = useState(false);
   const clipVideo = clip?.video;
 
   // Posters are cheap and useful immediately. Video elements and their
@@ -43,14 +45,26 @@ export function MediaTile({ href, clip, mediaClassName = '', mediaStyle, classNa
     return () => observer.disconnect();
   }, [clipVideo]);
 
-  useClipPlayback(rootRef, videoRef, nearViewport);
+  useClipPlayback(rootRef, videoRef, nearViewport && !player);
 
   const showVideo = clip && nearViewport && !failed;
   const mediaFit = uncroppedOnMobile ? 'object-contain lg:object-cover' : 'object-cover';
 
   return (
-    <Link ref={rootRef} href={href} aria-label={ariaLabel} onClick={onClick} className={`group vx-tile ${className}`} style={style}>
+    <Link ref={rootRef} href={href} onClick={onClick} className={`group vx-tile ${className}`} style={style}>
       <div className={`relative overflow-hidden ${mediaClassName}`} style={mediaStyle}>
+        {/* The tile's name comes from its content, not aria-label, so it always contains the visible text (WCAG 2.5.3).
+            Inside the clipped media box so the hidden text never takes part in the tile's layout. */}
+        {ariaLabel && <span className="sr-only">{ariaLabel}</span>}
+        {/* `ambient`: the clip keeps its own shape inside a frame shared with
+            its neighbours, and a blurred copy of its poster fills the bars,
+            so a row of mixed shapes lines up without cropping anything. */}
+        {ambient && clip?.poster && (
+          <>
+            <Image src={clip.poster} alt="" aria-hidden sizes="64px" fill className="scale-125 object-cover opacity-80 blur-2xl saturate-150" style={{ objectPosition: clip.objectPosition }} />
+            <span aria-hidden className="absolute inset-0 bg-black/30" />
+          </>
+        )}
         {clip?.poster && (
           <Image src={clip.poster} alt="" sizes={imageSizes} fill className={mediaFit} style={{ objectPosition: clip.objectPosition, objectFit: clip.objectFit }} />
         )}
@@ -74,8 +88,20 @@ export function MediaTile({ href, clip, mediaClassName = '', mediaStyle, classNa
             }`}
           />
         )}
+        {/* A full player on request: sound and controls, over the tile. The tile stays a link everywhere else. */}
+        {playLabel && clipVideo && !failed && !player && (
+          <button type="button" aria-label={playLabel} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setPlayer(true); }}
+            className="absolute start-3 bottom-3 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-sm hover:bg-black/85">
+            <svg aria-hidden viewBox="0 0 24 24" className="h-5 w-5 fill-current"><path d="M8 5v14l11-7z" /></svg>
+          </button>
+        )}
+        {player && (
+          <div className="absolute inset-0 z-20 bg-black" onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}>
+            <video src={clipVideo} poster={clip.poster} controls autoPlay playsInline aria-label={playLabel} onError={() => { setFailed(true); setPlayer(false); }} className="h-full w-full object-contain" />
+          </div>
+        )}
         {children}
-        {clip && <ClipBadge clip={clip} />}
+        {clip && <ClipBadge clip={clip} label={badge} />}
       </div>
       {footer && <Fragment key="footer">{footer}</Fragment>}
     </Link>

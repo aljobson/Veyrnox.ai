@@ -29,7 +29,21 @@ export const AI_CONSENT_TEXT = {
 
 // Calls that carry the person's own content toward a provider. Reads, balance and account calls do not.
 const CONTENT_POSTS: readonly RegExp[] = [
+    /^\/api\/v1\/music\/inspiration\/?(\?|$)/,
+    /^\/api\/v1\/music\/songs\/[^/?]+\/?\?phase=confirm(?:&|$)/,
+    /^\/api\/v1\/music\/songs\/[^/?]+\/track-adds(?:\?|$)/,
+    /^\/api\/v1\/music\/songs\/[^/?]+\/track-add-quotes(?:\?|$)/,
+    /^\/api\/v1\/music\/songs\/[^/?]+\/target-stems(\?|$)/,
+    /^\/api\/v1\/music\/songs\/[^/?]+\/stems(\?|$)/,
+    /^\/api\/v1\/music\/songs\/[^/?]+\/extends(\?|$)/,
+    /^\/api\/v1\/music\/songs\/[^/?]+\/covers(\?|$)/,
+    /^\/api\/v1\/music\/songs\/[^/?]+\/(sections|replacements)(\?|$)/,
+    /^\/api\/v1\/editor\/speech-analyses(?:\/preflight)?\/?(\?|$)/,
+    /^\/api\/v1\/editor\/ai-edit\/?(\?|$)/,
     /^\/api\/v1\/generations(\?|$)/,
+    /^\/api\/v1\/music\/generations(\?|$)/,
+    // A quote sends the look and every shot for the safety check; a submit sends them to the video provider.
+    /^\/api\/v1\/music\/videos\/(quote|redo-quote|submit)\/?(\?|$)/,
     /^\/api\/v1\/uploads(\/|\?|$)/,
     /^\/api\/v1\/montage\/plan(\?|$)/,
     /^\/api\/v1\/chat\/threads\/[^/?]+\/messages(\?|$)/,
@@ -56,13 +70,13 @@ export interface ConsentGate {
     forget(): Promise<void>;
 }
 
-export function createConsentGate(storage: ConsentStorage): ConsentGate {
+export function createConsentGate(storage: ConsentStorage, version = AI_CONSENT_VERSION): ConsentGate {
     let userId: string | null = null;
     let ask: (() => Promise<boolean>) | null = null;
     let pending: Promise<boolean> | null = null;
     let pendingFor: string | null = null;
 
-    const keyFor = (id: string) => `veyrnox.consent.${AI_CONSENT_VERSION}.${id}`;
+    const keyFor = (id: string) => `veyrnox.consent.${version}.${id}`;
     const agreed = async (id: string) => (await storage.get(keyFor(id)).catch(() => null)) === 'agreed';
 
     return {

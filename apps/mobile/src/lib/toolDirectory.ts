@@ -7,9 +7,8 @@ import { slotsFor } from './sources';
 // only the task names, blurbs and the order live here. __tests__/toolDirectory.test.ts reads the web file and fails if
 // the tasks, their order or their models differ, except the ids in PHONE_ONLY below.
 
-// Models the phone lists before the web does. Costumes needs a style picker the web Create page does not have yet,
-// so it is not on the web /tools page; remove it from this list when the web gains one.
-export const PHONE_ONLY: readonly string[] = ['face-costume'];
+// Models the phone lists before the web does. None at present.
+export const PHONE_ONLY: readonly string[] = [];
 
 export interface ToolTask {
     readonly key: string;
@@ -19,18 +18,24 @@ export interface ToolTask {
 }
 
 export const TOOL_TASKS: readonly ToolTask[] = [
-    { key: 'upscale', label: t('toolDirectory.upscale'), blurb: t('toolDirectory.makeanimagelargerandsharper'), ids: ['topaz-upscale'] },
-    { key: 'background', label: t('toolDirectory.removebackground'), blurb: t('toolDirectory.cutthesubjectoutofaphoto'), ids: ['bria-bg-remove'] },
+    { key: 'upscale', label: t('toolDirectory.upscale'), blurb: t('toolDirectory.makeanimagelargerandsharper'), ids: ['topaz-upscale', 'upscale-2x-clean'] },
+    { key: 'background', label: t('toolDirectory.removebackground'), blurb: t('toolDirectory.cutthesubjectoutofaphoto'), ids: ['bria-bg-remove', 'background-remove-fast'] },
     { key: 'expand', label: t('toolDirectory.expand'), blurb: t('toolDirectory.extendanimagebeyonditsedges'), ids: ['bria-expand'] },
     { key: 'edit', label: t('toolDirectory.editwithaprompt'), blurb: t('toolDirectory.changeanimagebydescribingthechange'), ids: ['nano-banana-pro-edit', 'nano-banana-pro-edit-grsai'] },
-    { key: 'face-filters', label: t('toolDirectory.facefilters'), blurb: 'Retouch, relight or restyle the face in your own photo.', ids: ['face-retouch', 'face-enhance', 'face-relight', 'face-makeup', 'face-age', 'face-costume'] },
-    { key: 'animate', label: t('toolDirectory.phototovideo'), blurb: t('toolDirectory.turnastillimageintoamoving'), ids: ['kling-3.0-i2v', 'kling-3.0-i2v-kie'] },
-    { key: 'avatar', label: t('toolDirectory.talkingavatar'), blurb: t('toolDirectory.makeaphotospeakavoiceclip'), ids: ['kling-avatar-v2'] },
-    { key: 'lipsync', label: t('toolDirectory.lipsync'), blurb: t('toolDirectory.matchavideoslipstonew'), ids: ['latentsync'] },
     { key: 'audio-separation', label: t('toolDirectory.separatevocalsandinstruments'), blurb: t('toolDirectory.splityourownaudiointosixseparate'), ids: ['demucs-stems'] },
     { key: 'video-sound', label: t('toolDirectory.addsoundtoavideo'), blurb: t('toolDirectory.generatesoundthatfitsashortclip'), ids: ['mmaudio-v2-video'] },
     { key: 'video-upscale', label: t('toolDirectory.upscalevideo'), blurb: t('toolDirectory.makeashortcliplargerandsharper'), ids: ['topaz-upscale-video'] },
 ];
+
+export const TOOL_DIRECTORY_EXCLUDED_IDS: ReadonlySet<string> = new Set([
+    'kling-3.0-i2v', 'kling-3.0-standard-i2v', 'kling-3.0-i2v-kie',
+    'kling-avatar-v2', 'latentsync',
+]);
+
+export const DEFAULT_CREATE_EXCLUDED_IDS: ReadonlySet<string> = new Set([
+    ...TOOL_TASKS.flatMap((task) => task.ids),
+    'kling-avatar-v2', 'latentsync',
+]);
 
 const OTHER: Omit<ToolTask, 'ids'> = { key: 'other', label: t('toolDirectory.moretools'), blurb: t('toolDirectory.othermodelsthatstartfromyourown') };
 
@@ -43,7 +48,7 @@ const mediaOf = (m: CatalogModel): Media => (m.capabilities?.media ?? {}) as Med
 export const isTool = (m: CatalogModel): boolean => Object.values(mediaOf(m)).some((spec) => spec?.required);
 
 // Input-first entry points use this to show only tools that accept the file the person chose to start with.
-export const requiresSource = (m: CatalogModel, source: 'image' | 'video'): boolean => mediaOf(m)[source]?.required === true;
+export const requiresSource = (m: CatalogModel, source: 'image' | 'video' | 'audio'): boolean => mediaOf(m)[source]?.required === true;
 
 // "an image and audio": the uploads a tool requires, in words.
 export function toolNeeds(m: CatalogModel): string {
@@ -60,17 +65,47 @@ export interface ToolGroup {
     readonly tools: readonly CatalogModel[];
 }
 
-// Non-empty groups in TOOL_TASKS order. A tool the table does not name still shows, under "More tools", so a model
-// added to the catalog is never hidden.
+// Non-empty groups in TOOL_TASKS order. A tool the table does not name still shows under "More tools", unless its
+// journey is explicitly owned by Make Video or Audio Performance.
 export function toolGroups(models: readonly CatalogModel[], includeOptional = false): ToolGroup[] {
-    const tools = includeOptional ? models.filter(m => !m.gated) : models.filter(isTool);
+    const tools = (includeOptional ? models.filter(m => !m.gated) : models.filter(isTool))
+        .filter((model) => !TOOL_DIRECTORY_EXCLUDED_IDS.has(model.id));
     const named = new Set(TOOL_TASKS.flatMap((t) => t.ids));
     const groups: ToolGroup[] = TOOL_TASKS.map((t) => ({ key: t.key, label: t.label, blurb: t.blurb, tools: tools.filter((m) => t.ids.includes(m.id)) }));
     groups.push({ ...OTHER, tools: tools.filter((m) => !named.has(m.id)) });
     return groups.filter((g) => g.tools.length > 0);
 }
 
-export function inputTools(models: readonly CatalogModel[], source: 'image' | 'video' | null, mode?: string): CatalogModel[] {
+// Two rows of one task can carry the same public name (the catalog hides the supplier). This gives each such row a
+// short qualifier from its own catalog data: output size, sound, and, when those match, which one costs less.
+export function toolQualifiers(tools: readonly CatalogModel[]): ReadonlyMap<string, string> {
+    const out = new Map<string, string>();
+    const byName = new Map<string, CatalogModel[]>();
+    for (const m of tools) byName.set(m.name, [...(byName.get(m.name) ?? []), m]);
+    for (const same of byName.values()) {
+        if (same.length < 2) continue;
+        const traits = same.map((m) => {
+            const shown = m.capabilities?.presentation;
+            const words: string[] = [];
+            if (shown?.resolutionLabel) words.push(shown.resolutionLabel);
+            if (shown?.audioIncluded === true) words.push(t('toolDirectory.withSound'));
+            if (shown?.audioIncluded === false) words.push(t('toolDirectory.noSound'));
+            return words.join(' · ');
+        });
+        const traitsDiffer = new Set(traits).size === same.length;
+        const cheapest = Math.min(...same.map((m) => m.credits));
+        const cheapestCount = same.filter((m) => m.credits === cheapest).length;
+        same.forEach((m, i) => {
+            const words = traits[i] ? [traits[i]] : [];
+            if (!traitsDiffer && m.bestValue) words.push(t('toolDirectory.bestValue'));
+            else if (!traitsDiffer && cheapestCount === 1 && m.credits === cheapest) words.push(t('toolDirectory.lowerPrice'));
+            if (words.length) out.set(m.id, words.join(' · '));
+        });
+    }
+    return out;
+}
+
+export function inputTools(models: readonly CatalogModel[], source: 'image' | 'video' | 'audio' | null, mode?: string): CatalogModel[] {
     if (mode === 'reference') return models.filter(m => !m.gated && slotsFor(m).some(s => s.kind === source));
     return source ? models.filter(m => requiresSource(m, source)) : [...models];
 }

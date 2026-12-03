@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal, ScrollView, View } from 'react-native';
 import { useAuth } from '../../auth/AuthProvider';
 import { PRIVACY_EMAIL } from '../../lib/account';
-import { ACCOUNT_DELETION_ENABLED } from '../../lib/accountDeletion';
 import { AGE_READ_RETRY_MS, confirmAge, isAccountNotReady, MIN_AGE, readAgeCheck } from '../../lib/ageConfirmation';
 import { confirmSignOut } from '../../lib/confirmSignOut';
 import { t } from '../../lib/i18n';
 import { Status } from './AccountParts';
 import { Button, Checkbox, Text, themedStyles, useThemedStyles } from '../ui';
+import { modalSafePadding } from '../../lib/modalLayout';
+import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 
 type Phase = 'unknown' | 'ask' | 'declined' | 'confirmed';
 
@@ -16,6 +17,7 @@ type Phase = 'unknown' | 'ask' | 'declined' | 'confirmed';
 // stays mounted underneath (nothing unsent is lost); the question covers it. A decline is kept in memory only.
 export function AgeConfirmationGate({ children }: { children: ReactNode }) {
     const styles = useThemedStyles(sheets);
+    const insets = useOptionalSafeAreaInsets();
     const { api, signOut } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
@@ -76,7 +78,7 @@ export function AgeConfirmationGate({ children }: { children: ReactNode }) {
         <>
             {children}
             <Modal visible={blocked} animationType="none" onRequestClose={() => {}} presentationStyle="fullScreen">
-                <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+                <ScrollView contentContainerStyle={[styles.screen, modalSafePadding(insets, 24)]} keyboardShouldPersistTaps="handled">
                     <Text variant="title2" accessibilityRole="header">{t('app.age.title')}</Text>
                     {phase === 'ask' ? (
                         <>
@@ -89,7 +91,7 @@ export function AgeConfirmationGate({ children }: { children: ReactNode }) {
                     ) : (
                         <View style={styles.group}>
                             <Text>{t('app.age.declined')}</Text>
-                            {ACCOUNT_DELETION_ENABLED ? <Button variant="secondary" label={t('app.age.delete')} onPress={() => router.push('/delete-account')} /> : null}
+                            <Button variant="secondary" label={t('app.age.delete')} onPress={() => router.push('/delete-account')} />
                             <Text variant="footnote" tone="secondary">{t('app.age.contact')}</Text>
                             <Text selectable variant="bodyStrong">{PRIVACY_EMAIL}</Text>
                             <Button variant="tertiary" tone="secondary" accessibilityRole="button" label={t('app.age.signOut')} onPress={() => confirmSignOut(signOut)} />

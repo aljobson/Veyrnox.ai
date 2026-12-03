@@ -1,7 +1,7 @@
 /**
  * Prepaid provider balances, read with the provider's own read-only endpoint.
  *
- * fal.ai, kie.ai and OpenRouter are paid from balances the owner tops up by
+ * fal.ai, kie.ai, OpenRouter and Crun are paid from balances the owner tops up by
  * hand. Nothing in the app reads them: when one reaches zero the provider
  * refuses the submit, the customer is refunded, and every model on that
  * provider is down until someone notices. These readers exist so
@@ -12,7 +12,7 @@
  *   { ok: true,  balance, unit }
  *   { ok: false, error }     error is one of ERRORS, never the vendor's text
  * A failure is never a pass: the caller reports "could not read", not "fine".
- * The key appears in the Authorization header only; it is never returned,
+ * The key appears in the authentication header only; it is never returned,
  * logged or interpolated into an error.
  *
  * Sources (read 2026-10-10):
@@ -23,12 +23,16 @@
  *              { code, msg, data } with data = remaining credits; HTTP 200 even on failure.
  *   openrouter openrouter.ai/docs/api/api-reference/credits/get-credits — GET /api/v1/credits,
  *              Management key only; { data: { total_credits, total_usage } } in USD.
+ *   crun       docs.crun.ai (read 2026-11-30 in the work order), X-API-KEY;
+ *              GET /api/v1/client/account/balance, { code: 200, data: { balance } }.
  *   grsai      no balance endpoint is documented (grsai.com/dashboard/documents), so no reader.
  */
 
 export const FAL_BILLING_URL = 'https://api.fal.ai/v1/account/billing?expand=credits';
 export const KIE_CREDIT_URL = 'https://api.kie.ai/api/v1/chat/credit';
 export const OPENROUTER_CREDITS_URL = 'https://openrouter.ai/api/v1/credits';
+
+export const CRUN_BALANCE_URL = 'https://api.crun.ai/api/v1/client/account/balance';
 
 export const TIMEOUT_MS = 15000;
 const MAX_BODY_BYTES = 64 * 1024;
@@ -60,26 +64,26 @@ function statusError(status) {
     if (status === 401) return 'auth_failed';
     if (status === 403) return 'forbidden';
     if (status === 429) return 'rate_limited';
-    if (status >= 500) return 'unavailable';
+    if (typeof status === 'number' && status >= 500 && status < 600) return 'unavailable';
     return 'bad_response';
 }
 
 /** One GET to a fixed URL; JSON body under the cap or a typed failure. */
-async function readJson(fetcher, url, headers) {
+async function readJson(fetcher, url, headers, exactStatus) {
     let res;
     try {
         res = await fetcher(url, { method: 'GET', headers: { Accept: 'application/json', ...headers }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
     } catch (err) {
         return { ok: false, error: err && (err.name === 'TimeoutError' || err.name === 'AbortError') ? 'timeout' : 'unreachable' };
     }
-    if (!res.ok) return { ok: false, error: statusError(res.status) };
+    if (!res.ok || (exactStatus !== undefined && res.status !== exactStatus)) return { ok: false, error: statusError(res.status) };
     let text;
     try {
         text = await res.text();
     } catch {
         return { ok: false, error: 'unreachable' };
     }
-    if (text.length > MAX_BODY_BYTES) return { ok: false, error: 'bad_response' };
+    if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) return { ok: false, error: 'bad_response' };
     try {
         const data = JSON.parse(text);
         return data && typeof data === 'object' ? { ok: true, data } : { ok: false, error: 'bad_response' };
@@ -132,11 +136,23 @@ export async function readOpenrouterBalance(key, fetcher = fetch) {
     return { ok: true, balance: total - used, unit: 'USD' };
 }
 
+/** Crun: both HTTP status and body code must be 200; balance is in Crun credits. */
+export async function readCrunBalance(key, fetcher = fetch) {
+    if (typeof key !== 'string' || !key.trim()) return { ok: false, error: 'not_configured' };
+    const r = await readJson(fetcher, CRUN_BALANCE_URL, { 'X-API-KEY': key.trim() }, 200);
+    if (!r.ok) return r;
+    if (r.data.code !== 200) return { ok: false, error: statusError(r.data.code) };
+    const balance = finite(r.data.data?.balance);
+    if (balance === null) return { ok: false, error: 'bad_response' };
+    return { ok: true, balance, unit: 'credits' };
+}
+
 /** The providers the watch covers, in report order. GrsAI is not here: see the header. */
 export const PROVIDERS = Object.freeze([
     { id: 'fal', keyVar: 'FAL_BILLING_KEY', floorVar: 'PROVIDER_BALANCE_FLOOR_FAL_USD', defaultFloor: 20, unit: 'USD', read: readFalBalance },
     { id: 'kie', keyVar: 'KIE_BALANCE_API_KEY', floorVar: 'PROVIDER_BALANCE_FLOOR_KIE_CREDITS', defaultFloor: 4000, unit: 'credits', read: readKieBalance },
     { id: 'openrouter', keyVar: 'OPENROUTER_MANAGEMENT_KEY', floorVar: 'PROVIDER_BALANCE_FLOOR_OPENROUTER_USD', defaultFloor: 10, unit: 'USD', read: readOpenrouterBalance },
+    { id: 'crun', keyVar: 'CRUN_BALANCE_API_KEY', floorVar: 'PROVIDER_BALANCE_FLOOR_CRUN_CREDITS', defaultFloor: 4000, unit: 'credits', read: readCrunBalance },
 ]);
 
 /** The floor for a provider: its variable when set, else the default in PROVIDERS. */

@@ -1,9 +1,11 @@
+import * as priceWordingKeys from '../lib/i18n/priceWordingKeys.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import * as tokens from '../app/veyrnox/_lib/tokens.js';
 import { MODELS, modelIdForName } from '../app/veyrnox/_lib/tokens.js';
+import { internalModelId } from '../lib/publicModelIds.js';
 import { fallbackModels } from '../app/veyrnox/_lib/modelPages.js';
 import { fromFallback } from '../app/veyrnox/_lib/useCatalog.js';
 import { featuredModels } from '../app/veyrnox/_lib/modelSummaries.js';
@@ -30,7 +32,7 @@ test('staged models stay resolvable but never enter public fallback lists', asyn
     const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8') + `\nexport { ${names.join(', ')} };`;
     const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
     const module = { exports: {} };
-    const require = path => path.endsWith('/tokens') ? tokens : path.endsWith('/translate.mjs') ? translate : path.endsWith('/publicCatalog.js')
+    const require = path => path.endsWith('/tokens') ? tokens : path.endsWith('/translate.mjs') ? translate : path.endsWith('/priceWordingKeys.mjs') ? priceWordingKeys : path.endsWith('/publicCatalog.js')
       ? { readPublicCatalog: async () => { throw new Error('offline'); } } : {};
     new Function('require', 'module', 'exports', code)(require, module, module.exports);
     return module.exports;
@@ -41,7 +43,7 @@ test('staged models stay resolvable but never enter public fallback lists', asyn
     search: siteSearch.FALLBACK_MODELS,
     pricing: load(pricing, ['FALLBACK_MODELS']).FALLBACK_MODELS,
     home: await load(home, ['loadCatalog']).loadCatalog(),
-    modelPages: fallbackModels(),
+    modelPages: fallbackModels().map(model => ({ ...model, id: internalModelId(model.id) })),
     create: fromFallback(),
   })) {
     assert.deepEqual(rows.map(model => model.id), expected, name);

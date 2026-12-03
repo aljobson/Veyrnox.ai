@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PresetCard } from './PresetCard';
 import { TemplateRoller } from './TemplateRoller';
 import { QUICK_PRESET_CATEGORIES } from '../_lib/tokens.js';
@@ -16,15 +16,21 @@ const TEMPLATE_BATCH_SIZE = 50;
 // `taste` is the person's vibe check answers (ADR-0251), or null: templates that fit come first and nothing else changes.
 // The cards come from /api/templates, not the bundle; `initial` ({ templates, categories }) is what the server page already
 // rendered, so the public page has its templates in the first HTML and the list does not blink in.
-export function PresetGallery({ size = 'lg', columns = 'lg:columns-3', taste = null, initial = null }) {
+export function PresetGallery({ size = 'lg', columns = 'lg:columns-3', taste = null, initial = null, kind = null }) {
   const { t } = useI18n();
   const [cat, setCat] = useState('ALL');
   const [query, setQuery] = useState('');
   const [allCategoriesOpen, setAllCategoriesOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(TEMPLATE_BATCH_SIZE);
+  const [crunPreviewCount, setCrunPreviewCount] = useState(null);
   const { models } = useCatalog();
   const loaded = useTemplateCards();
-  const { templates: cards, categories: allCategories } = loaded.ready || !initial ? loaded : initial;
+  const { templates: allCards, categories: everyCategory } = loaded.ready || !initial ? loaded : initial;
+  // `kind` ('image' or 'video') narrows the gallery to that kind; null shows every template (the studio's Explore tab).
+  const isKind = (card) => (kind === 'image' ? card.kind === 'image' : card.kind !== 'image');
+  const cards = kind ? allCards.filter(isKind) : allCards;
+  const present = new Set(cards.map((card) => card.category));
+  const allCategories = kind ? everyCategory.filter((c) => c === 'ALL' || c === 'NEW' || present.has(c)) : everyCategory;
   const popularIds = usePopularTemplates();
   // Popular (ADR-0072) is a ranking, not a home category: it appears only once some template has enough use to rank, in rank order.
   const popular = popularIds.map((id) => cards.find((preset) => preset.id === id)).filter(Boolean);
@@ -38,7 +44,14 @@ export function PresetGallery({ size = 'lg', columns = 'lg:columns-3', taste = n
   const ordered = rankByTaste(matches, taste, (p) => p.taste ?? '');
   // The roller offers a quick sample of the video-backed gallery below.
   const rollerPresets = ordered.filter((preset) => preset.clipKey).slice(0, 48);
-  const modelCount = new Set(matches.map((preset) => preset.model)).size;
+  useEffect(() => {
+    let live = true;
+    fetch('/api/template-catalog?summary=1')
+      .then(response => response.ok ? response.json() : null)
+      .then(body => { if (live && Number.isInteger(body?.total) && body.total >= 0) setCrunPreviewCount(body.total); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
   return (
     <>
       <label className="block max-w-xl">
@@ -48,7 +61,7 @@ export function PresetGallery({ size = 'lg', columns = 'lg:columns-3', taste = n
           value={query}
           onChange={(event) => { setQuery(event.target.value); setVisibleCount(TEMPLATE_BATCH_SIZE); }}
           placeholder={t('presets.search.placeholder')}
-          className="mt-3 w-full rounded-xl border border-vx-border bg-vx-panel px-4 py-3 text-[16px] text-vx-fg outline-none placeholder:text-vx-fg-muted focus:border-vx-accent focus:ring-2 focus:ring-vx-accent/30"
+          className="mt-3 w-full rounded-xl border border-vx-field bg-vx-panel px-4 py-3 text-[16px] text-vx-fg placeholder:text-vx-fg-muted focus:border-vx-accent focus:outline-hidden focus:ring-2 focus:ring-vx-accent/30"
         />
       </label>
       <div className="mt-7 mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -77,10 +90,9 @@ export function PresetGallery({ size = 'lg', columns = 'lg:columns-3', taste = n
         ))}
       </div>
       <p className="mt-8 mb-6 text-[14px] text-vx-fg-muted" aria-live="polite">
-        {t('presets.count', {
-          templates: t(matches.length === 1 ? 'presets.templates.one' : 'presets.templates.other', { n: matches.length }),
-          models: t(modelCount === 1 ? 'presets.models.one' : 'presets.models.other', { n: modelCount }),
-        })}
+        {crunPreviewCount === null
+          ? t('presets.runnableCount', { count: matches.length.toLocaleString() })
+          : t('presets.countWithCrun', { ready: matches.length.toLocaleString(), previews: crunPreviewCount.toLocaleString() })}
       </p>
       <TemplateRoller presets={rollerPresets} catalog={models} className="mb-10" />
       <div id="preset-gallery-results" className={`columns-1 sm:columns-2 ${columns} gap-6 [&>a]:mb-10 [&>a]:break-inside-avoid`}>

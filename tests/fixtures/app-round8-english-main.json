@@ -60,7 +60,7 @@
   },
   {
     "area": "words",
-    "text": "Word timing and highlightingWord caption stylenonehighlightkaraokewordActive word colourDistribute words evenlyEven timing is an estimate. Import timestamped VTT, enhanced LRC or word/start/end JSON for source timing, then adjust it here.Timed word or segment1. User wordWord start in caption (seconds)Word duration (seconds)Estimated or manually adjusted word timing.Clear word timing",
+    "text": "Word timing and highlightingWord caption stylenonehighlightkaraokewordActive word colourDistribute words evenlyEven timing is an estimate. Import timestamped VTT or enhanced LRC for source timing, then adjust it here.Timed word or segment1. User wordWord start in caption (seconds)Word duration (seconds)Estimated or manually adjusted word timing.Clear word timing",
     "labels": [
       "aria-label=\"Word caption style\"",
       "aria-label=\"Active word colour\"",
@@ -71,7 +71,7 @@
   },
   {
     "area": "words",
-    "text": "Word timing and highlightingWord caption stylenonehighlightkaraokewordActive word colourDistribute words evenlyEven timing is an estimate. Import timestamped VTT, enhanced LRC or word/start/end JSON for source timing, then adjust it here.Timed word or segment1. User wordWord start in caption (seconds)Word duration (seconds)Imported source timing.Clear word timing",
+    "text": "Word timing and highlightingWord caption stylenonehighlightkaraokewordActive word colourDistribute words evenlyEven timing is an estimate. Import timestamped VTT or enhanced LRC for source timing, then adjust it here.Timed word or segment1. User wordWord start in caption (seconds)Word duration (seconds)Imported source timing.Clear word timing",
     "labels": [
       "aria-label=\"Word caption style\"",
       "aria-label=\"Active word colour\"",
@@ -382,7 +382,7 @@
   },
   {
     "area": "explore",
-    "text": "Start creatingChoose the workspace that fits the job. Make one asset, plan with AI, or build a consistent multi-shot film.CreateGenerate one image, video or audio asset. Choose a model and see the price before you run it.→LLM ChatAsk leading AI models, with Web search if you want it. Every reply shows its price in Credits before you send.→Film StudioPlan characters, locations and shots for a consistent multi-shot production.→Smart CutTurn finished clips into a reviewed first cut.→ORIGINAL FICTIONAL CASTNEW · ODDLINGSMake the silhouette impossible to ignore.Explore expressive silhouettes, sculptural hair and imaginative costumes. Give your fictional creator a distinctive personality, visual style and recurring show.Open the full Oddling Studio →Explore presetsEach one opens the studio on its model and prompt, priced before you press Generate.",
+    "text": "Start creatingChoose the workspace that fits the job. Make one asset, or plan with AI.CreateGenerate one image or video asset. Choose a model and see the price before you run it.→AudioMusic, voices, dialogue and lip sync, each in its own studio.→LLM ChatAsk leading AI models, with Web search if you want it. Every reply shows its price in Credits before you send.→Smart CutTurn finished clips into a reviewed first cut.→ORIGINAL FICTIONAL CASTNEW · ODDLINGSMake the silhouette impossible to ignore.Explore expressive silhouettes, sculptural hair and imaginative costumes. Give your fictional creator a distinctive personality, visual style and recurring show.Open the full Oddling Studio →TemplatesBrowse Veyrnox-ready Kling templates, the full Kling, ByteDance / Seedance and Vidu effect libraries, and SUNO music starts. Live template libraries are loaded securely by Veyrnox.",
     "labels": [
       "aria-label=\"Start creating\"",
       "alt=\"Four fictional human Oddling creators with distinctive silhouettes and costumes\""
@@ -508,14 +508,14 @@
     "area": "helper",
     "text": "Close Vey",
     "labels": [
-      "aria-label=\"Close Veyrnox helper\""
+      "aria-label=\"Close Vey, Close Veyrnox.ai helper\""
     ]
   },
   {
     "area": "helper",
     "text": "Ask Vey",
     "labels": [
-      "aria-label=\"Ask Veyrnox helper\""
+      "aria-label=\"Ask Vey, Ask Veyrnox.ai helper\""
     ]
   },
   {

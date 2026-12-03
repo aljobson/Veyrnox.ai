@@ -52,6 +52,22 @@ export default function SiteChrome({ analyticsEnabled = false }) {
     applyStoredTheme();
   }, []);
 
+  // The notice is fixed to the bottom edge, so it would sit on top of the last
+  // controls on a short screen (at 390 px it hid 'Show more templates'). While it
+  // is open, the page gets the same amount of room underneath it.
+  const noticeRef = useRef(null);
+  useEffect(() => {
+    const box = noticeRef.current;
+    if (!noticeOpen || !box) return undefined;
+    const body = document.body;
+    const before = body.style.paddingBottom;
+    const reserve = () => { body.style.paddingBottom = `${Math.ceil(box.getBoundingClientRect().height)}px`; };
+    reserve();
+    const observer = new ResizeObserver(reserve);
+    observer.observe(box);
+    return () => { observer.disconnect(); body.style.paddingBottom = before; };
+  }, [noticeOpen]);
+
   const ackNotice = useCallback(() => {
     setAcked(true);
     try {
@@ -65,7 +81,7 @@ export default function SiteChrome({ analyticsEnabled = false }) {
       <ReferralBridge />
       <FloatingActions />
       {noticeOpen && (
-        <div data-print="hide" className="fixed inset-x-0 bottom-0 z-[70]">
+        <div ref={noticeRef} data-print="hide" className="fixed inset-x-0 bottom-0 z-[70]">
           <StorageNotice onDismiss={ackNotice} />
         </div>
       )}
@@ -142,7 +158,8 @@ function FloatingActions() {
   }, []);
 
   return (
-    <div
+    <aside
+      aria-label={t('chrome.contact')}
       data-print="hide"
       data-site-actions
       className="fixed right-2 top-[9.75rem] z-50 flex flex-col items-center gap-2"
@@ -163,11 +180,13 @@ function FloatingActions() {
         href={`mailto:${SUPPORT_EMAIL}`}
         aria-label={t('chrome.contact')}
         title={t('chrome.contactTitle')}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-vx-accent text-sm font-extrabold text-vx-accent-ink shadow-lg hover:bg-vx-accent-hover"
+        className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-full bg-vx-accent text-sm font-extrabold text-vx-accent-ink shadow-lg hover:bg-vx-accent-hover"
       >
+        {/* Not on a phone, where it sat over prices and text: the menu
+            carries the same address there (MobileMenu.js). */}
         <Icon name="mail" />
       </a>
-    </div>
+    </aside>
   );
 }
 
@@ -193,7 +212,7 @@ function StorageNotice({ onDismiss }) {
           type="button"
           data-storage-dismiss
           onClick={onDismiss}
-          className="shrink-0 self-start rounded-full bg-vx-accent px-5 py-2 text-[13px] font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover sm:self-auto"
+          className="shrink-0 self-start rounded-full bg-vx-accent px-5 py-2 text-[13px] font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover pointer-coarse:min-h-11 sm:self-auto"
         >
           {t('chrome.gotIt')}</button>
       </div>

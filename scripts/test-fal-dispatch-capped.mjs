@@ -19,7 +19,8 @@ const model = `capped-${randomUUID().slice(0, 8)}`, endpoint = 'fal-ai/flux-2-pr
 const original = 'public.admit_fal_dispatch(uuid,text,text,jsonb,jsonb,text,boolean)';
 const capped = 'public.admit_fal_dispatch_capped(uuid,text,text,jsonb,jsonb,text,boolean,integer)';
 const migration = await readFile(new URL('../packages/db/schema/supabase/0440_fal_dispatch_max_charge.sql', import.meta.url), 'utf8');
-let user, checks = 0;
+const committedFixtureId = `capped-committed-${randomUUID().slice(0, 8)}`;
+let user, committedModel, checks = 0;
 const values = (max, { key = randomUUID(), free = true, modelId = model, inputs = { prompt: 'fixture' }, payload = inputs } = {}) =>
     [user, key, modelId, inputs, payload, endpoint, free, max];
 const admit = async (max, options) => (await one('SELECT public.admit_fal_dispatch_capped($1,$2,$3,$4,$5,$6,$7,$8) r', values(max, options))).r;
@@ -45,6 +46,10 @@ async function seedUser() {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
     user = (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id;
+    await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+        VALUES($1,50,50,'grant:signup',NULL)`, [user]);
+    await q(`UPDATE public.credit_balances
+        SET balance=balance+50,free_balance=free_balance+50,updated_at=now() WHERE user_id=$1`, [user]);
     assert.equal((await one("SELECT public.ledger_grant($1,100,'grant:capped-fixture',$2) r", [user, randomUUID()])).r.ok, true);
 }
 
@@ -71,7 +76,20 @@ const worker = (maxCharge, key) => admitFalDispatch({ userId: user, key, model: 
     free: false, maxCharge, cfg: {}, rpc: shapedRpc });
 
 try {
+    // Seed the row before the rollback-only migration phase. That phase drops
+    // constraints and therefore holds an ACCESS EXCLUSIVE model_catalog lock
+    // until it ends; a second connection cannot insert while that lock exists.
+    committedModel = (await q(`INSERT INTO public.model_catalog
+        SELECT (jsonb_populate_record(m, jsonb_build_object('id', $1::text, 'provider', 'fal', 'provider_endpoint', $2::text, 'provider_cost_per_unit', 0.03, 'credits_5s', 10))).*
+        FROM public.model_catalog m WHERE m.id='flux-2-pro' RETURNING id,credits_5s`, [committedFixtureId, endpoint])).rows[0];
+    assert.ok(committedModel);
     await q('BEGIN');
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n), 2);
+    // The released hard paywall keeps these constraints in production. This
+    // rolled-back block retains coverage of the dormant legacy allowance path.
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     const innerBefore = (await one('SELECT pg_get_functiondef($1::regprocedure) body', [original])).body;
     await q(migration);
     const first = await one('SELECT pg_get_functiondef($1::regprocedure) body', [capped]);
@@ -100,22 +118,22 @@ try {
     console.log('ok migration reapply, unchanged inner body, distinct signatures and privileges'); checks++;
     await seedUser();
     await q(`INSERT INTO public.model_catalog(id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,active,gated_flag,free_allowance_per_day,free_allowance_daily_budget)
-        VALUES($1,'Capped fixture','fal',$2,'text-to-image',7,0.03,'per_generation',true,false,1,10)`, [model, endpoint]);
+        VALUES($1,'Capped fixture','fal',$2,'text-to-image',10,0.03,'per_generation',true,false,1,10)`, [model, endpoint]);
     await q("UPDATE public.fal_capacity_policy SET enabled=true,provider_account='local-capped-fixture',model_id=$1,outstanding_limit=2,daily_limit=10,daily_budget_microusd=300000", [model]);
     await q('UPDATE public.fal_admission_control SET paused=false');
-    for (const max of [7, 10]) await check(`exhausted allowance admits paid at ceiling ${max}`, async () => {
+    for (const max of [10, 12]) await check(`exhausted allowance admits paid at ceiling ${max}`, async () => {
         await exhaust();
         const before = await snapshot(), result = await admit(max), after = await snapshot();
         assert.equal(result.ok, true); assert.equal(result.free, false);
-        assert.equal(after.balance.balance, before.balance.balance - 7);
+        assert.equal(after.balance.balance, before.balance.balance - 10);
         for (const field of ['jobs', 'ledger', 'dispatch', 'reservations']) assert.equal(after[field].length, before[field].length + 1, field);
         assert.deepEqual(after.claims, before.claims);
-        assert.equal(after.jobs.at(-1).credits, 7);
+        assert.equal(after.jobs.at(-1).credits, 10);
     });
-    for (const max of [0, 6]) await check(`exhausted allowance breach ${max} rolls back every row and balance`, async () => {
+    for (const max of [0, 9]) await check(`exhausted allowance breach ${max} rolls back every row and balance`, async () => {
         await exhaust();
         const before = await snapshot();
-        assert.deepEqual(await admit(max), { ok: false, code: 'PRICE_EXCEEDS_CEILING', expected_credits: 7 });
+        assert.deepEqual(await admit(max), { ok: false, code: 'PRICE_EXCEEDS_CEILING', expected_credits: 10 });
         assert.deepEqual(await snapshot(), before);
     });
     await check('available allowance fits ceiling zero and consumes one claim', async () => {
@@ -130,7 +148,7 @@ try {
         assert.deepEqual(await snapshot(), before);
     });
     for (const free of [false, true]) await check(`replay ignores lower ceiling and increased price; free=${free}`, async () => {
-        const key = randomUUID(), result = await admit(7, { key, free }); assert.equal(result.ok, true);
+        const key = randomUUID(), result = await admit(10, { key, free }); assert.equal(result.ok, true);
         await q('UPDATE public.model_catalog SET credits_5s=99 WHERE id=$1', [model]);
         const before = await snapshot(), replay = await admit(0, { key, free });
         assert.equal(replay.idempotent, true); assert.equal(replay.job_id, result.job_id);
@@ -176,7 +194,7 @@ try {
         const key = randomUUID(), before = await snapshot();
         const response = await worker(max, key); assert.equal(response.status, 202);
         const body = await response.json(), after = await snapshot();
-        assert.equal(after.balance.balance, before.balance.balance - 7);
+        assert.equal(after.balance.balance, before.balance.balance - 10);
         const replay = await worker(max, key); assert.equal(replay.status, 200);
         assert.equal((await replay.json()).job_id, body.job_id);
         assert.deepEqual(await snapshot(), after);
@@ -189,13 +207,18 @@ try {
         assert.deepEqual(await snapshot(), before);
     });
 
-    // Use an existing committed model so the second connection can see it;
-    // do not UPDATE it on this connection (that would mask the FOR SHARE test).
-    const committedModel = await one("SELECT id,credits_5s FROM public.model_catalog WHERE id='flux-2-pro'");
-    assert.ok(committedModel);
-    await q('UPDATE public.fal_capacity_policy SET model_id=$1', [committedModel.id]);
+    // End the rollback-only legacy phase before testing row-level concurrency.
+    // This releases the table lock taken by ALTER TABLE above, leaving only the
+    // wrapper's FOR SHARE row lock to block the concurrent price update.
+    await q('ROLLBACK');
+    await q('BEGIN');
+    await seedUser();
+    await q(`UPDATE public.fal_capacity_policy
+        SET enabled=true,provider_account='local-capped-fixture',model_id=$1,
+            outstanding_limit=2,daily_limit=10,daily_budget_microusd=300000`, [committedModel.id]);
+    await q('UPDATE public.fal_admission_control SET paused=false');
     const result = await admit(committedModel.credits_5s, { modelId: committedModel.id, free: false });
-    assert.equal(result.ok, true);
+    assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal((await one('SELECT credits FROM public.jobs WHERE id=$1', [result.job_id])).credits, committedModel.credits_5s);
     const updater = new pg.Client({ connectionString: url.toString() });
     await updater.connect();
@@ -225,5 +248,6 @@ try {
     console.log(`${checks} capped SQL cases passed; all migration and fixture changes rolled back`);
 } finally {
     await q('ROLLBACK').catch(() => {});
+    await q('DELETE FROM public.model_catalog WHERE id=$1', [committedFixtureId]).catch(() => {});
     await client.end();
 }

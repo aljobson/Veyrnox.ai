@@ -497,3 +497,38 @@ socialActivityCursor timezone assertion; those tests are untouched. Focused suit
 state code. Locale parity, knowledge freshness and `git diff --check` pass.
 
 Slice 5 flow, limits, retention deviations and acceptance: [device-files appendix](0261-editor-server-render-device-files.md).
+
+## Amendment 2 (2026-11-15): a phone export is a flat 3 credits
+
+Owner decision: editing stays free; **exporting costs 3 credits**, at any length and either resolution, refunded on failure as before. This amends decision 4 ("credits per output second") and ADR-0247 D5 ("in-page export is free") for the server/phone export path only.
+
+- The price stays in the catalog: `model_catalog.editor_render_rates->>'flat_credits'` on the `editor-server-render` row (migration 0530, value 3). `private.editor_render_credits` returns it when it is a whole number of 1 to 9999; absent or invalid, the per-second rates apply, so deleting the key is the rollback.
+- `quote_server_render` and `admit_server_render` keep their signatures, so the quote, the `PRICE_CHANGED` consent check, the single `ledger_debit` and the refund/cancel/sweep paths are unchanged.
+- Nothing is switched on: the render flag, the build flag, the Fly runner and the row's availability are unchanged. This only fixes what an export costs once those exist.
+- Margin (ADR-0014, $0.033/credit reference, so 3 credits = $0.099): the per-second price was 1 credit per 10 s of 1080p, so a flat 3 is a **raise** for outputs under 30 s and a **cut** above it (a 120 s 1080p export was 12 credits, now 3). At 0400's deliberately generous cost bound of $0.01 per credit-unit (10 s of 1080p), a 120 s 1080p render is 12 units = $0.12, which is **above** $0.099, so the worst case at that bound is a loss. At the measured 2.42x realtime a 120 s 1080p render is about 290 s of one Fly performance-4x machine, which is far below that bound, but the real figure has not been read from a Fly bill. Before the flags go on: read that bill, and if the long-export margin is under 50%, cap flat pricing (for example flat 3 up to 30 s, per-second above) rather than raising the flat price.
+- Tests: PostgreSQL acceptance (`tests/editorServerRenderDatabase.test.mjs`, 27 pass on PG17) covers flat 3 at 0.01 s to 120/300 s, quote equals debit, price drift without debit, original-price replay, invalid flat values falling back to per-second, and the replayed migration.
+
+## Amendment (16 Nov 2026): export opened to everyone, owner decision
+
+The owner approved opening phone and web export to all signed-in users. In `wrangler.jsonc` the production `EDITOR_RUNTIME_FLAGS` now has `serverRender` set to `"true"` (was `"preview"`), so `EDITOR_SERVER_RENDER_PREVIEW_USER_IDS` no longer gates admission. Recovery was already `"true"` and stays on with admission. Staging stays `"false"`.
+
+- Why: on the iOS simulator (build 59) the phone sent a real export request and the server answered "Export isn't available yet." because the signed-in account was not on the preview allowlist. The three secrets (`EDITOR_RENDER_RUNNER_BASE`, `EDITOR_RENDER_SIGNING_SECRET`, `EDITOR_SERVER_RENDER_PREVIEW_USER_IDS`) exist on the live Worker and the Fly runner `veyrnox-concat-render` was running with a passing check.
+- Price is unchanged: the flat catalog rate (3 credits, migration 0530), one `ledger_debit`, refund on runner failure, cancel or timeout.
+- Rollback: set `serverRender` back to `"preview"` (allowlist only) or `"false"` (off) and deploy. Existing jobs stay readable and cancellable only with `"preview"`: with `"false"` the editor hides `ServerRenderPanel`, which owns status polling and cancel, so a job still in `SUBMITTED` is recovered and refunded by the sweep but cannot be seen or cancelled in the editor (amendment of 2 Dec 2026).
+- Check after deploy: one real export from the phone and one from the web; confirm the file lands in Library, a failed export refunds, and `reconcile_balances()` returns zero rows.
+
+## Amendment (2026-12-02): scale to zero, Fly cost
+
+The Fly app `veyrnox-concat-render` ran one performance-4x machine around the clock (auto-stop off by design), about $137 of the $166.12 November Fly bill, with no customers yet. `serverRender` and `serverRenderRecovery` stay `"true"`; the machine now runs only while there is work.
+
+- Fly's proxy auto-stop stays off: a render sends no inbound traffic, so it would stop the Machine mid-render. Instead the wrapper exits 0 after `CONCAT_IDLE_EXIT_MS` (600000, ten minutes) with no request and no render in progress. The restart policy is `on-failure`, so the Machine stays stopped, and `auto_start_machines` starts it on the next signed request. `min_machines_running = 0`. Still exactly one Machine, no autoscaler.
+- Keep-alive: the Worker's sweep polls `/runs` every minute while a job is `SUBMITTED`, and each poll resets the idle clock, so a Machine is not stopped before its job settles. A running render also blocks the exit (`handler.busy()`).
+- Only a request with a valid HMAC signature resets the idle clock. Fly's proxy still starts the Machine for any request to the public address, so an unsigned caller can wake it (about 3 cents of idle tail each time) but cannot keep it up.
+- Cost: a stopped Machine bills only root-filesystem storage. A render adds about $0.19 an hour of compute while running, plus the ten idle minutes (about 3 cents) after the last request.
+- Trade-offs: the first export after an idle period waits for the Machine to start and the wrapper to boot; this has not been measured. Run state is in memory, so after an exit `/runs` answers `unknown` for jobs that ended; a job whose completion callback failed all four times would then be refunded as lost. The ten-minute idle window and the sweep's polling make this unlikely, not impossible.
+- Restart: the Machine was destroyed on 2 Dec 2026 (`fly scale count 0` destroys rather than stops). Redeploy with `fly deploy -c fly.concat-render.toml --ha=false`; after that it stops itself when idle.
+- Check after deploy: `fly machines list` shows one Machine that moves to `stopped` about ten minutes after the last request, then one real export wakes it and completes.
+
+## Amendment (2026-11-22): the flat export price is 10 credits, not 3
+
+Migration 0547 (owner decision 2026-11-16) moved the flat price of a server export from 3 to 10 credits, together with the typed AI edit and Speech Cut. Amendment 2 above still says 3; read it as superseded for the price only. The catalog row `editor-server-render` (`editor_render_rates->>'flat_credits'`) is the source of truth, and the quote and consent flow are unchanged. Seen live on 2026-11-22: the quote showed 10 credits, the debit was 10, and the render finished with a progress bar and landed in Library.

@@ -26,3 +26,14 @@ Apple 1.2 and Google Play expect a person to be able to delete content they gene
 
 - A creation deleted in the app disappears from the web Library too, and the reverse.
 - No new native module.
+
+## Amendment 1 (2026-11-29): delete from the Library list
+
+The owner asked for deletion in the Library itself. This changes decision 2 and removes "deleting from the Library list with a swipe" from "Not decided here".
+
+1. **Where.** The job screen keeps its action. The Library also offers it: swipe left in the list view, long-press a tile in the grid view (a two-column tile has no room to swipe), and a "delete" accessibility action on both.
+2. **Same rule for what.** Only a finished creation that has a file, as on the job screen. A creation still being made, or a failed one with no file, offers nothing.
+3. **Same confirm, same refusals** (decisions 3 and 5). On success the tile leaves the Library without a refetch. The app keeps the deleted ids beside its saved Library page, per account, so a late list read or an offline start does not bring the creation back.
+4. **Unchanged.** No server change, no refund, no undo. Deleting several at once, chat replies and fileless failed jobs stay undecided.
+
+Editor projects also delete by swipe (Editor home and All projects). A project is not a creation: it uses the existing projects route and its own confirm.

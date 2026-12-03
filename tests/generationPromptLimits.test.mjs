@@ -8,7 +8,7 @@ import { cleanCreateDraft } from '../lib/createDraftRecovery.js';
 import { ALL_TEMPLATES, PRESETS } from '../app/veyrnox/_lib/templates.js';
 import { draftForTemplate } from '../app/veyrnox/_lib/templateDraft.js';
 import { filmStarterForTemplate } from '../app/veyrnox/_lib/filmTemplateDraft.js';
-import { modelIdForName } from '../app/veyrnox/_lib/tokens.js';
+import { modelIdForName, templateModelId } from '../app/veyrnox/_lib/tokens.js';
 import { writeStudioDraft, takeStudioDraft } from '../app/veyrnox/_lib/landingDraft.js';
 import { sourcePromptAuditForModel } from '../app/veyrnox/_lib/sourcePromptAudit.js';
 
@@ -26,12 +26,27 @@ const memoryStorage = () => {
 test('positive generation capabilities use 30,000 or an explicit verified provider cap', () => {
   const providerCaps = new Map([
     ['fal-ai/minimax-h3-max-recast', 1000], // Frozen Swap contract (ADR-0329).
+    ['market:bytedance/seedance-2', 20000], // Official kie reference contract (ADR-0333).
+    ['market:kling-3.0/video-std', 2000], // Staged kie contract (ADR-0342).
+    ['market:bytedance/seedance-2-mini', 2000], // Staged kie contract (ADR-0342).
+    ['market:wan/2-6-flash-image-to-video', 1500], // Staged kie contract (ADR-0342).
+    ['market:seedream/5-flash-text-to-image', 2000], // Staged kie contract (ADR-0342).
     ['market:wan/2-5-text-to-video', 800],
     ['market:kling-2.6/text-to-video', 1000],
     ['market:hailuo/02-text-to-video-standard', 1500],
     ['market:nano-banana-pro', 10000],
+    ['fal-ai/kling-video/v3/pro/image-to-video', 2500], // Kling 3.0 image-to-video: inferred from job history, see KLING_V3_PROMPT_MAX.
+    ['fal-ai/kling-video/v3/standard/image-to-video', 2500],
     ['crun:kling/v3', 2500],
+    ['crun:kling/v3-std', 2500],
     ['crun:kling/v2-6', 2500],
+    ['crun:kling/o1-r2v-1080', 2500],
+    ['crun:kling/o1-r2v-ref', 2500], // Crun's documented limit (0586).
+    ['crun:kling/o1-r2v', 2500], // Crun's documented limit for template swaps (ADR-0351 amendment 21).
+    ['crun:suno/music-generate', 500], // Our Suno simple-brief cap (Suno allows 3000; ADR-0376).
+    ['crun:suno/sounds-generate', 500], // Dedicated CRUN sound-effects prompt bound (docs read 2026-11-24).
+    ['crun:flux-2-pro', 5000], // Crun's documented limit (0581).
+    ['crun:kling/avatar', 2500], // Crun's documented limit (0581).
     ['higgsfield:kling-video/v3.0/pro/image-to-video', 2500],
     ['higgsfield:kling-video/v2.6/pro/text-to-video', 2500],
   ]);
@@ -68,7 +83,9 @@ test('all recorded exact community prompts fit the new contract without truncati
   const prompts = Object.values(sourceRecords)
     .filter((record) => record.sourcePromptAvailable && typeof record.prompt === 'string')
     .map((record) => record.prompt);
-  assert.equal(prompts.length, 758);
+  assert.equal(prompts.length, 774 + 96 + 30 + 59 + 40); // 818 video captures plus 52 exact image prompts (module union tested separately).
+  assert.ok(prompts.includes(sourceRecords['flying-elf'].prompt));
+  assert.ok(prompts.includes(sourceRecords['christmas-tree-ornament'].prompt));
   assert.ok(Math.max(...prompts.map((prompt) => prompt.length)) <= GENERATION_PROMPT_MAX);
   assert.ok(prompts.some((prompt) => prompt.length > 20_000));
 });
@@ -98,6 +115,7 @@ test('the formerly clipped 2,077-character exact prompt now fits the product con
 
 test('web, API, MCP and mobile boundaries all reference the shared 30,000 contract', () => {
   const api = readFileSync('app/api/v1/generations/route.js', 'utf8');
+  const validation = readFileSync('lib/generationInputValidation.js', 'utf8');
   const mcp = readFileSync('lib/veyrnoxMcp.js', 'utf8');
   const mobile = readFileSync('apps/mobile/src/lib/promptLimits.ts', 'utf8');
   const mobileCreate = readFileSync('apps/mobile/src/app/(app)/create/[modelId].tsx', 'utf8');
@@ -106,7 +124,6 @@ test('web, API, MCP and mobile boundaries all reference the shared 30,000 contra
   const mobileChat = readFileSync('apps/mobile/src/app/(app)/chat/[id].tsx', 'utf8');
   const webMediaComposer = readFileSync('app/veyrnox/_components/chat/MediaComposer.js', 'utf8');
   const webEditor = readFileSync('app/veyrnox/_components/editor/GenerationPanel.js', 'utf8');
-  const mobileFaceFilters = readFileSync('apps/mobile/src/components/FaceFiltersFlow.tsx', 'utf8');
   const mobileFilm = readFileSync('apps/mobile/src/lib/filmStudio.ts', 'utf8');
   const mobileFilmBreakdown = readFileSync('apps/mobile/src/components/film/FilmBreakdownStage.tsx', 'utf8');
   const mobileFilmOutput = readFileSync('apps/mobile/src/components/film/FilmPromptOutput.tsx', 'utf8');
@@ -116,10 +133,10 @@ test('web, API, MCP and mobile boundaries all reference the shared 30,000 contra
   const webCreate = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
   const webTemplate = readFileSync('app/veyrnox/_components/TemplateRecipe.js', 'utf8');
   const priceSlip = readFileSync('app/veyrnox/_components/PriceSlip.js', 'utf8');
-  assert.match(api, /prompt: \{ kind: 'string', max: GENERATION_PROMPT_MAX \}/);
-  assert.match(api, /const MAX_INPUTS_BYTES = 256 \* 1024/);
-  assert.match(api, /const MAX_NON_PROMPT_INPUTS_BYTES = 8 \* 1024/);
-  assert.match(api, /nonPromptInputs[\s\S]*MAX_NON_PROMPT_INPUTS_BYTES/);
+  assert.match(validation, /prompt: \{ kind: 'string', max: GENERATION_PROMPT_MAX \}/);
+  assert.match(validation, /const MAX_INPUTS_BYTES = 256 \* 1024/);
+  assert.match(validation, /const MAX_NON_PROMPT_INPUTS_BYTES = 8 \* 1024/);
+  assert.match(validation, /nonPromptInputs[\s\S]*MAX_NON_PROMPT_INPUTS_BYTES/);
   assert.match(api, /const MAX_REQUEST_BYTES = 512 \* 1024/);
   assert.match(mcp, /prompt: z\.string\(\)\.min\(1\)\.max\(GENERATION_PROMPT_MAX\)/);
   assert.match(mobile, /GENERATION_PROMPT_MAX = 30_000/);
@@ -141,8 +158,8 @@ test('web, API, MCP and mobile boundaries all reference the shared 30,000 contra
   assert.match(mobileMake, /const promptTooLong/);
   assert.match(mobileMake, /public\.TemplateRecipe\.promptTooLong/);
   assert.doesNotMatch(mobileChat, /initialPrompt=\{draft\.trim\(\)\.slice/);
-  for (const source of [webMediaComposer, webEditor, mobileFaceFilters]) assert.doesNotMatch(source, /maxLength=\{(?:model\?\.promptMax|textInput\(model\)\?\.max)/);
-  assert.ok([webMediaComposer, webEditor, mobileFaceFilters].every((source) => source.includes('promptTooLong')));
+  for (const source of [webMediaComposer, webEditor]) assert.doesNotMatch(source, /maxLength=\{(?:model\?\.promptMax|textInput\(model\)\?\.max)/);
+  assert.ok([webMediaComposer, webEditor].every((source) => source.includes('promptTooLong')));
   assert.match(mobileFilm, /\['script', 'content'\]\.includes\(key\) \? GENERATION_PROMPT_MAX/);
   assert.match(mobileFilmBreakdown, /maxLength=\{GENERATION_PROMPT_MAX\}/);
   assert.match(mobileFilmOutput, /maxLength = 24_000/);
@@ -169,8 +186,8 @@ test('handoffs reject an over-limit prompt instead of silently shortening it', (
 test('direct Create handoff accepts exact prompts and leaves reference validation to Create', () => {
   const seedance = ALL_TEMPLATES.find((item) => item.id === 'seedance-birthday-morning');
   assert.equal(seedance.promptOrigin, 'community-source-exact');
-  assert.equal(draftForTemplate(seedance, modelIdForName(seedance.model)).prompt, seedance.prompt);
+  assert.equal(draftForTemplate(seedance, templateModelId(seedance)).prompt, seedance.prompt);
   const adapted = ALL_TEMPLATES.find((item) => item.id === 'event-character-swap');
   const exact = { ...adapted, prompt: sourceRecords[adapted.id].prompt, sourcePromptOrigin: 'community-source-exact', sourcePromptRunnable: false };
-  assert.equal(draftForTemplate(exact, modelIdForName(exact.model)).prompt, exact.prompt);
+  assert.equal(draftForTemplate(exact, templateModelId(exact)).prompt, exact.prompt);
 });

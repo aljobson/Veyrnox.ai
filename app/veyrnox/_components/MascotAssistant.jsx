@@ -4,7 +4,7 @@ import { useI18n } from '../../../components/I18nProvider.jsx';
 
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { captureOperationalError, captureProductEvent } from '../../lib/analyticsClient.js';
 import { getSession } from '../../lib/authClient.js';
 import { gatewayFetch } from '../_lib/gateway';
@@ -38,6 +38,7 @@ import { EditorHelperLauncher } from './editor/EditorHelperLauncher';
 import { splitLocalePath } from '../../../lib/i18n/locales.mjs';
 import { clampVeyPosition, VEY_SIZE as CHARACTER } from '../../../lib/veyPointer';
 import { shouldShowVeyCharacter } from '../../../lib/veyVisibility';
+import { VEY_MOOD_EVENT, veyMoodFor } from '../../../lib/veyMood';
 
 const HOME = { x: 18, y: 0 };
 const WELCOME = (t) => (t("public.vey.welcome"));
@@ -62,7 +63,21 @@ function resolveHelpAction(plan, t) {
   return { ...action, label: tOr(t, `public.vey.action.${plan.action}`, action.label) };
 }
 
+// The help box is not offered on phone-width web: opening it there re-laid out the page menu and nav.
+const DESKTOP_QUERY = '(min-width: 640px)';
+function subscribeDesktop(onChange) {
+  const query = window.matchMedia(DESKTOP_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+const isDesktopViewport = () => window.matchMedia(DESKTOP_QUERY).matches;
+
 export default function MascotAssistant() {
+  const desktop = useSyncExternalStore(subscribeDesktop, isDesktopViewport, () => false);
+  return desktop ? <VeyHelper /> : null;
+}
+
+function VeyHelper() {
   const { t, locale } = useI18n();
   const pathname = browserPath(usePathname());
   const router = useRouter();
@@ -85,6 +100,32 @@ export default function MascotAssistant() {
   const [position, setPosition] = useState(HOME);
   const { manualPosition, panelSide, setManualPosition, movePanels, resetPosition } = useVeyPlacement();
   const { character, setCharacter } = useVeyCharacter();
+  // A face for the situation the app reports (lib/veyMood.js): offline is held while the connection is gone,
+  // everything else settles back after a few seconds.
+  const [signalMood, setSignalMood] = useState(null);
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    let timer;
+    const onMood = (event) => {
+      const next = veyMoodFor(event.detail?.situation);
+      if (!next) return;
+      clearTimeout(timer);
+      setSignalMood(next);
+      timer = setTimeout(() => setSignalMood(null), event.detail?.holdMs || 6000);
+    };
+    const sync = () => setOffline(typeof navigator !== 'undefined' && navigator.onLine === false);
+    sync();
+    window.addEventListener(VEY_MOOD_EVENT, onMood);
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(VEY_MOOD_EVENT, onMood);
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+    };
+  }, []);
+  const faceMood = offline ? 'sleepy' : signalMood;
   const [facing, setFacing] = useState(1);
   const [pendingTarget, setPendingTarget] = useState(null);
   const [pendingSavedId, setPendingSavedId] = useState(null);
@@ -431,7 +472,7 @@ export default function MascotAssistant() {
           <span id="vey-position-help" className="sr-only">{t("public.vey.drag")}</span>
           <span className="absolute inset-x-4 bottom-2 h-5 rounded-full bg-black/35 blur-md" aria-hidden="true" />
           <span className="relative block h-full w-full transition-[filter] group-hover:brightness-110">
-            <VeyAvatar character={character} pose={mood} reducedMotion={reduceMotion} hand={mobileLayout.hand} />
+            <VeyAvatar character={character} pose={mood} mood={busy || activeTarget ? null : faceMood} reducedMotion={reduceMotion} hand={mobileLayout.hand} />
           </span>
         </motion.button>
       </motion.div> : <button

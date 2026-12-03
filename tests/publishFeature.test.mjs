@@ -66,23 +66,25 @@ test('the page, the OAuth landing and the menu link are gated on the same switch
         assert.match(src, /if \(!publishShellAvailable\(\)\) notFound\(\);/, p);
     }
     assert.match(read('app/veyrnox/layout.js'), /<PublishFlagProvider enabled=\{publishEnabled\(\)\} pilot=/);
-    const nav = read('app/veyrnox/_components/NavAuthButtons.js');
-    assert.match(nav, /usePublishEnabled\(\)/);
-    assert.match(nav, /\{links\.map\(/);
+    // The menu link now lives in the shared destination table, behind the same switch.
+    assert.match(read('app/veyrnox/_lib/studioNavigation.js'), /href: '\/app\/publish'[^\n]*flag: 'publish'/);
+    assert.match(read('app/veyrnox/_components/NavBar.js'), /publish: publishEnabled/);
 });
 
-test('production prepares Instagram credentials while keeping its release closed', () => {
+test('production releases approved Meta destinations', () => {
     const wrangler = read('wrangler.jsonc');
     const [prod, staging] = wrangler.split('"env": {');
     assert.match(prod, /"PUBLISH_ENABLED": "true"/);
-    assert.match(prod, /"PUBLISH_RELEASED_NETWORKS": "youtube,linkedin,twitter,tiktok"/);
+    assert.match(prod, /"PUBLISH_RELEASED_NETWORKS": "youtube,linkedin,twitter,tiktok,facebook,instagram"/);
+    assert.match(prod, /\\"facebook\\":\\"true\\"/);
     assert.match(prod, /"FACEBOOK_CLIENT_ID": "2428989684301953"/);
     assert.match(prod, /"INSTAGRAM_CLIENT_ID": "1116196098057142"/);
     assert.match(prod, /"PUBLISH_ANALYTICS_ENABLED": "true"/);
     assert.match(prod, /"PUBLISH_POSTING_INSIGHTS_ENABLED": "true"/);
-    for (const flag of ['PUBLISH_UPLOADS_ENABLED', 'PUBLISH_EXTENDED_NETWORKS_ENABLED']) {
-        assert.match(prod, new RegExp(`"${flag}": "false"`), flag);
-    }
+    assert.match(prod, /"PUBLISH_UPLOADS_ENABLED": "false"/);
+    // Extended networks stay off by being absent: its binding went to FIRST_GOAL_SYNC_ENABLED (the Worker var budget is full).
+    assert.doesNotMatch(prod, /"PUBLISH_EXTENDED_NETWORKS_ENABLED"/);
+    assert.match(prod, /"FIRST_GOAL_SYNC_ENABLED": "true"/);
     assert.match(prod, /"PUBLISH_SCOPE_FLAGS": "\{\\"instagramInsights\\":\\"false\\",\\"instagramEngagement\\":\\"false\\",\\"facebookEngagement\\":\\"false\\",\\"tiktokAnalytics\\":\\"false\\"\}"/);
     assert.match(staging, /"PUBLISH_SCOPE_FLAGS": "\{\\"instagramInsights\\":\\"false\\",\\"instagramEngagement\\":\\"false\\",\\"facebookEngagement\\":\\"false\\",\\"tiktokAnalytics\\":\\"false\\"\}"/);
     for (const flag of ['INSTAGRAM_INSIGHTS_SCOPE_ENABLED', 'INSTAGRAM_ENGAGEMENT_SCOPE_ENABLED', 'FACEBOOK_ENGAGEMENT_SCOPE_ENABLED', 'TIKTOK_ANALYTICS_SCOPE_ENABLED']) {

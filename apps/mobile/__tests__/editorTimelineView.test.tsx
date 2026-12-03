@@ -1,9 +1,11 @@
 import { act } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
-import { EditorTimeline } from '../src/components/editor/EditorTimeline';
+import { EditorTimeline, type ClipRangeBand } from '../src/components/editor/EditorTimeline';
 import { emptyTimeline, type Timeline } from '../src/lib/nativeEditorModel';
 import { playSelection } from '../src/lib/haptics';
+import { HEADER_MAX_FONT_SCALE } from '../src/lib/a11y';
+import { EDITOR_DECORATIVE_RULER_FONT_SIZE, EDITOR_MEANINGFUL_LABEL_MIN_SIZE } from '../src/components/editor/fullEditorStyles';
 void [ScrollView, StyleSheet, Text, View];
 jest.mock('../src/lib/haptics', () => ({ playSelection: jest.fn() }));
 jest.mock('../src/components/ui/Icon', () => ({ Icon: () => null }));
@@ -13,8 +15,10 @@ const onSeek = jest.fn(), onSelect = jest.fn(), onApply = jest.fn(), onViewport 
 const selected = { track: 'video' as const, id: 'v1' };
 const event = (pageX = 0, pageY = 0, locationX = 0, locationY = 10) => ({ nativeEvent: { pageX, pageY, locationX, locationY } });
 const node = (id: string) => root.container.queryAll(n => n.props.testID === id)[0];
-async function render(selections = [selected], snap = false) {
-    await act(async () => root.render(<EditorTimeline timeline={timeline} selections={selections} ppf={2} total={300} frame={0} playing={false} snap={snap} onSeek={onSeek} onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+async function render(selections = [selected], snap = false, ripple?: 'none' | 'lane' | 'all', analysisMarks?: readonly { frame: number; kind: 'hard' | 'possible'; selected: boolean }[],
+    clipRanges?: readonly ClipRangeBand[], waveforms?: Readonly<Record<string, readonly number[]>>) {
+    await act(async () => root.render(<EditorTimeline timeline={timeline} selections={selections} ppf={2} total={300} frame={0} playing={false} snap={snap} ripple={ripple} onSeek={onSeek}
+        analysisMarks={analysisMarks} clipRanges={clipRanges} waveforms={waveforms} onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
 }
 async function call(id: string, prop: string, value = event()) { await act(async () => node(id).props[prop](value)); }
 beforeEach(() => {
@@ -23,12 +27,86 @@ beforeEach(() => {
     timeline.tracks.push({ ...timeline.tracks[0], id: 'video-2', name: 'Video 2' });
 });
 afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); });
+test('meaningful editor labels keep a 12pt floor while decorative ruler marks expose time through the adjustable ruler', async () => {
+    expect(EDITOR_DECORATIVE_RULER_FONT_SIZE).toBeLessThan(EDITOR_MEANINGFUL_LABEL_MIN_SIZE);
+    await render([]);
+    const mark = node('timeline-ruler-label-0');
+    expect(mark.props.accessibilityElementsHidden).toBe(true);
+    expect(mark.props.importantForAccessibility).toBe('no');
+    expect(node('timeline-ruler').props).toMatchObject({ accessibilityRole: 'adjustable', accessibilityValue: { text: '00:00:00:00' } });
+});
+test('compact track headers keep long AX-scaled state text on one bounded line', async () => {
+    timeline.tracks[0] = { ...timeline.tracks[0], name: 'A deliberately long video track name', locked: true, muted: true, hidden: true };
+    await render([]);
+    const state = node('track-state-video-0');
+    expect(state.props.children).toBe('LOCK · MUTE · HIDE');
+    expect(state.props.numberOfLines).toBe(1);
+    expect(state.props.maxFontSizeMultiplier).toBe(HEADER_MAX_FONT_SCALE);
+    expect(StyleSheet.flatten(state.props.style)).toMatchObject({ minWidth: 0, flexShrink: 1, fontSize: 12 });
+    const label = node('track-header-video-0').queryAll(n => n.children.includes('A deliberately long video track name'))[0];
+    expect(label.props).toMatchObject({ numberOfLines: 1, maxFontSizeMultiplier: HEADER_MAX_FONT_SCALE });
+});
+test('every fixed track header exposes a contextual add action like the ByeCut lanes', async () => {
+    const onAddToTrack = jest.fn();
+    await act(async () => root.render(<EditorTimeline timeline={timeline} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} onAddToTrack={onAddToTrack} />));
+    for (const [id, kind, label] of [['track-add-video-video-0', 'video', 'Add Video 1 to timeline'], ['track-add-audio-audio-0', 'audio', 'Add Audio 1 to timeline'],
+        ['track-add-text-text-0', 'text', 'Add Text 1 to timeline']] as const) {
+        const add = node(id);
+        expect(add.props).toMatchObject({ accessibilityRole: 'button', accessibilityLabel: label });
+        expect(StyleSheet.flatten(add.props.style)).toMatchObject({ width: 44, minHeight: 44 });
+        await act(async () => add.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+        expect(onAddToTrack).toHaveBeenLastCalledWith(kind, id.replace(`track-add-${kind}-`, ''));
+    }
+});
 test('positions clips and playhead in a single scroller and scrubs on grant and move', async () => {
     await render(); expect(StyleSheet.flatten(node('clip-v1').props.style)).toMatchObject({ left: 120, width: 178, height: 44 });
     expect(StyleSheet.flatten(node('timeline-playhead').props.style)).toMatchObject({ left: 0, width: 2, height: 256 });
     await call('timeline-ruler', 'onResponderGrant', event(100, 0, 120)); await call('timeline-ruler', 'onResponderMove', event(140));
     expect(onSeek.mock.calls).toEqual([[60], [80]]); expect(node('timeline-ruler').props.onResponderTerminationRequest()).toBe(false);
     await call('timeline-ruler', 'onResponderRelease'); expect(onApply).not.toHaveBeenCalled();
+});
+test('renders decoded audio peaks behind clip labels without adding accessibility noise', async () => {
+    await render([], false, undefined, undefined, undefined, { v1: [0, .25, 1] });
+    const waveform = node('waveform-v1');
+    expect(waveform.props.accessibilityElementsHidden).toBe(true);
+    expect(waveform.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(waveform.children).toHaveLength(3);
+    expect(waveform.children.map((bar: any) => StyleSheet.flatten(bar.props.style).height)).toEqual([2, 8, 30]);
+});
+test('scene suggestions render as transient non-document marks with an accessible ruler summary', async () => {
+    await render([], false, undefined, [{ frame: 75, kind: 'hard', selected: true }, { frame: 90, kind: 'possible', selected: false }]);
+    expect(StyleSheet.flatten(node('analysis-mark-75').props.style)).toMatchObject({ left: 150, width: 3 });
+    expect(StyleSheet.flatten(node('analysis-mark-90').props.style)).toMatchObject({ left: 180, width: 7, opacity: 0.45 });
+    expect(node('analysis-mark-75').props.accessibilityLabel).toBe('Hard cut suggestion at 00:00:02:15');
+    expect(node('analysis-mark-90').props.accessibilityLabel).toBe('Possible dissolve suggestion at 00:00:03:00');
+    expect(node('timeline-ruler').props.accessibilityHint).toContain('Hard cut suggestion');
+    expect(timeline.markers).toEqual([]);
+});
+test('clip suggestions render as bounded, ranked ranges with non-colour selection cues and a distinct accessible summary', async () => {
+    await render([], false, undefined, undefined, [
+        { id: 'pick-1', startFrame: 75, endFrame: 135, rank: 1, selected: true },
+        { id: 'pick-2', startFrame: 150, endFrame: 225, rank: 2, selected: false },
+    ]);
+    expect(StyleSheet.flatten(node('clip-range-pick-1').props.style)).toMatchObject({ left: 150, width: 120, height: 22, borderWidth: 2, borderStyle: 'solid' });
+    expect(StyleSheet.flatten(node('clip-range-pick-2').props.style)).toMatchObject({ left: 300, width: 150, borderWidth: 1, borderStyle: 'dashed' });
+    expect(node('clip-range-pick-1').props.accessibilityLabel).toBe('Suggestion 1, 00:00:02:15 to 00:00:04:15, selected');
+    expect(node('clip-range-pick-1').props.accessibilityState).toEqual({ selected: true });
+    expect(node('clip-range-pick-2').props.accessibilityState).toEqual({ selected: false });
+    expect(node('clip-range-pick-1-rank').props.children).toBe('✓ 1');
+    expect(node('clip-range-pick-2-rank').props.children).toBe('2');
+    expect(StyleSheet.flatten(node('clip-range-pick-1-start').props.style)).toMatchObject({ left: 0, width: 2 });
+    expect(StyleSheet.flatten(node('clip-range-pick-1-end').props.style)).toMatchObject({ right: 0, width: 2 });
+    expect(node('timeline-ruler').props.accessibilityHint).toContain('2 suggested clip ranges are shown on the timeline.');
+    expect(node('timeline-ruler').props.accessibilityHint).toContain('Suggestion 2, 00:00:05:00 to 00:00:07:15, not selected');
+    expect(node('timeline-ruler').props.accessibilityHint).not.toContain('scene suggestions');
+    expect(timeline.markers).toEqual([]);
+});
+test('ruler accessibility summarizes scene points and clip ranges independently when both are visible', async () => {
+    await render([], false, undefined, [{ frame: 75, kind: 'hard', selected: true }],
+        [{ id: 'pick-1', startFrame: 75, endFrame: 135, rank: 1, selected: true }]);
+    expect(node('timeline-ruler').props.accessibilityHint).toContain('1 scene suggestions');
+    expect(node('timeline-ruler').props.accessibilityHint).toContain('1 suggested clip range is shown on the timeline.');
 });
 test('taps select while movement before hold yields to scrolling', async () => {
     await render([]); await call('clip-v1', 'onResponderGrant'); await call('clip-v1', 'onResponderRelease'); expect(onSelect).toHaveBeenCalledWith(selected);
@@ -52,24 +130,81 @@ test.each([[56, false, 'video-0'], [168, false, 'video-2'], [168, true, 'video-0
     await call('clip-v1', 'onResponderMove', event(20, dy)); await call('clip-v1', 'onResponderRelease', event(20, dy));
     expect(onApply.mock.calls[0][0].video[0]).toMatchObject({ start: 70, trackId: expected });
 });
+// QA 8.7: the 3 pt bar was centred in its 44 pt touch area, so it sat over the first letter of the caption.
+test('each trim bar sits on its own edge of the clip, not 20 pt inside it', async () => {
+    await render();
+    expect(StyleSheet.flatten(node('trim-v1-in').props.style)).toMatchObject({ alignItems: 'flex-start' });
+    expect(StyleSheet.flatten(node('trim-v1-out').props.style)).toMatchObject({ alignItems: 'flex-end' });
+});
 test('trim gestures commit once and cancel discards the ghost', async () => {
     await render(); await call('trim-v1-in', 'onResponderGrant'); await call('trim-v1-in', 'onResponderMove', event(20));
     expect(onApply).not.toHaveBeenCalled(); await call('trim-v1-in', 'onResponderRelease', event(20));
     expect(onApply).toHaveBeenCalledTimes(1); expect(onApply.mock.calls[0][0].video[0]).toMatchObject({ start: 70, in: 40, len: 80 });
-    onApply.mockClear(); await call('trim-v1-out', 'onResponderGrant'); await call('trim-v1-out', 'onResponderMove', event(20)); await call('trim-v1-out', 'onResponderTerminate'); expect(onApply).not.toHaveBeenCalled();
+    onApply.mockClear(); await call('trim-v1-out', 'onResponderGrant'); await call('trim-v1-out', 'onResponderMove', event(20)); await call('trim-v1-out', 'onResponderTerminate');
+        expect(onApply).not.toHaveBeenCalled();
 });
 test('locked tracks can select but have no trim handles or hold move', async () => {
     timeline.tracks[0].locked = true; await render(); expect(node('trim-v1-in')).toBeUndefined();
     await call('clip-v1', 'onResponderGrant'); await act(async () => jest.advanceTimersByTime(300)); await call('clip-v1', 'onResponderRelease');
     expect(onSelect).toHaveBeenCalledWith(selected); expect(onApply).not.toHaveBeenCalled(); expect(playSelection).not.toHaveBeenCalled();
 });
-test('accessibility actions move one second and trim one frame, protected clips hide handles', async () => {
+test('accessibility actions move one second and trim one frame, including freezes', async () => {
     await render(); await call('clip-v1', 'onAccessibilityAction', { nativeEvent: { actionName: 'moveLater' } } as any);
     expect(onApply.mock.calls[0][0].video[0].start).toBe(90);
     await call('trim-v1-out', 'onAccessibilityAction', { nativeEvent: { actionName: 'increment' } } as any);
     expect(onApply.mock.calls[1][0].video[0].len).toBe(91);
-    Object.assign(timeline.video[0], { words: [] }); await render(); expect(node('trim-v1-out')).toBeUndefined();
+    Object.assign(timeline.video[0], { words: [] }); await render(); expect(node('trim-v1-out')).toBeDefined();
+    Object.assign(timeline.video[0], { freezeFrame: 0 }); await render(); expect(node('trim-v1-out')).toBeDefined();
 });
 test('tapping empty lane space seeks without an edit', async () => {
-    await render(); await call('lane-audio-0', 'onResponderGrant', event(10, 10, 120)); await call('lane-audio-0', 'onResponderRelease', event(10, 10)); expect(onSeek).toHaveBeenCalledWith(60); expect(onApply).not.toHaveBeenCalled();
+    await render(); await call('lane-audio-0', 'onResponderGrant', event(10, 10, 120)); await call('lane-audio-0', 'onResponderRelease', event(10, 10)); expect(onSeek).toHaveBeenCalledWith(60);
+        expect(onApply).not.toHaveBeenCalled();
+});
+
+test('dragging the right trim handle left closes the gap for the next clip when ripple is on, and leaves it when off', async () => {
+    timeline.video.push({ id: 'v2', start: 150, len: 90, in: 0, mediaId: 'm', trackId: 'video-0' });
+    await render([selected], false, 'lane'); await call('trim-v1-out', 'onResponderGrant'); await call('trim-v1-out', 'onResponderRelease', event(-60));
+    expect(onApply.mock.calls[0][0].video.map((c: any) => [c.id, c.start, c.len])).toEqual([['v1', 60, 60], ['v2', 120, 90]]);
+    onApply.mockClear(); await render([selected], false, 'none'); await call('trim-v1-out', 'onResponderGrant'); await call('trim-v1-out', 'onResponderRelease', event(-60));
+    expect(onApply.mock.calls[0][0].video.map((c: any) => [c.id, c.start, c.len])).toEqual([['v1', 60, 60], ['v2', 150, 90]]);
+});
+test('tapping a track name reports that track so an empty extra track can be removed', async () => {
+    const onTrackPress = jest.fn();
+    await act(async () => root.render(<EditorTimeline timeline={timeline} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek} onSelect={onSelect}
+        onApply={onApply} onViewport={onViewport} onTrackPress={onTrackPress} />));
+    await act(async () => node('track-header-video-2').props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(onTrackPress).toHaveBeenCalledWith('video-2');
+});
+
+test('centred playhead: a finger scroll seeks, a programmatic scroll does not', async () => {
+    await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    await call('timeline-scroller', 'onLayout', { nativeEvent: { layout: { width: 300 } } } as any);
+    const scrolled = { nativeEvent: { contentOffset: { x: 100 } } } as any;
+    await call('timeline-scroller', 'onScroll', scrolled);
+    expect(onSeek).not.toHaveBeenCalled();
+    await call('timeline-scroller', 'onScrollBeginDrag');
+    await call('timeline-scroller', 'onScroll', scrolled);
+    expect(onSeek).toHaveBeenLastCalledWith(50);
+    expect(StyleSheet.flatten(node('timeline-playhead').props.style).left).toBe(0);
+});
+
+test('centred playhead: a drag ends exactly at the last frame, and the track buttons stay put', async () => {
+    await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={0.25} total={1200} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} />));
+    await call('timeline-scroller', 'onLayout', { nativeEvent: { layout: { width: 320 } } } as any);
+    const content = node('timeline-scroller').props.contentContainerStyle.width;
+    expect(content - 320).toBe(1199 * 0.25);
+    const inScroller = node('timeline-scroller').queryAll(n => String(n.props.testID ?? '').startsWith('track-add-'));
+    expect(inScroller).toHaveLength(0);
+});
+
+test('centred playhead: an empty text track can still be reached for removal', async () => {
+    const onTrackPress = jest.fn();
+    const text = timeline.tracks.find(track => track.kind === 'text')!;
+    await act(async () => root.render(<EditorTimeline centred timeline={timeline} selections={[]} ppf={2} total={300} frame={0} playing={false} snap={false} onSeek={onSeek}
+        onSelect={onSelect} onApply={onApply} onViewport={onViewport} onTrackPress={onTrackPress} />));
+    const button = node(`track-header-${text.id}`);
+    await act(async () => button.props.onClick({ stopPropagation() {} }));
+    expect(onTrackPress).toHaveBeenCalledWith(text.id);
 });

@@ -7,7 +7,7 @@ import { generationMessage } from '../src/lib/generationSubmit';
 import { CREATE_ERROR_CODES, failedJobMessage } from '../src/lib/failedJob';
 import { CONSENT_DECLINED_MESSAGE } from '../src/lib/aiConsent';
 import { OfflineError, OFFLINE_PAID_MESSAGE } from '../src/lib/network';
-import { chooseLocale, LOCALE_CODES, WEB_CATALOGS, t } from '../src/lib/i18n';
+import { chooseLocale, LOCALE_CODES, WEB_CATALOGS, plural, t } from '../src/lib/i18n';
 import en from '../src/lib/i18n/messages/en';
 import webKeys from '../src/lib/i18n/webKeys.json';
 
@@ -94,7 +94,7 @@ test.each([
 
 test('confirmation metadata, declined consent, offline and non-API failures are unchanged', () => {
     expect(generationMessage(new ApiError(409, 'credit_confirmation_mismatch', { expected_credits: 9 })))
-        .toBe(t('form.err.priceChanged', { credits: '9' }));
+        .toBe(t('form.err.priceChangedUnknown')); // the receipt shows the figure, so the message does not repeat it
     expect(generationMessage(new ApiError(400, 'consent_declined'))).toBe(CONSENT_DECLINED_MESSAGE);
     expect(generationMessage(new OfflineError())).toBe(OFFLINE_PAID_MESSAGE);
     for (const value of [new Error('oops'), null, undefined, { code: 'provider_error' }]) {
@@ -107,4 +107,12 @@ test.each([true, false, undefined])('unknown and cancelled jobs retain the calle
         expect(failedJobMessage(code, refunded)).toBe(t('library.status.failed'));
         expect(failedJobMessage(code, refunded, 'existing screen copy')).toBe('existing screen copy');
     }
+});
+
+describe('edit-chain step failures', () => {
+    it('names a failed clip merge once the refund has landed, and keeps the generic line before that', () => {
+        expect(failedJobMessage('merge_failed', true)).toBe(t('job.err.merge_failed'));
+        expect(failedJobMessage('merge_failed', true)).not.toBe(t('job.failed'));
+        expect(failedJobMessage('merge_failed', false, 'fallback')).toBe('fallback');
+    });
 });

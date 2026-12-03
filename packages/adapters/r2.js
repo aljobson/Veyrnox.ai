@@ -120,7 +120,7 @@ async function signingKey(secret, dateStamp) {
  * PUT an object to R2. Body must be a Uint8Array / ArrayBuffer / Blob.
  * Returns { ok, status, r2Key, size } or { ok:false, error }.
  */
-export async function putObject(key, body, contentType, cfg, { onlyIfAbsent = false } = {}) {
+export async function putObject(key, body, contentType, cfg, { onlyIfAbsent = false, fixedErrorCodes = false, signal } = {}) {
     if (!isConfigured(cfg)) {
         return { ok: false, error: 'R2 not configured' };
     }
@@ -157,7 +157,7 @@ export async function putObject(key, body, contentType, cfg, { onlyIfAbsent = fa
     let res;
     try {
         res = await fetchDeadline(`https://${host}${canonicalUri}`, {
-            method: 'PUT',
+            method: 'PUT', ...(signal ? { signal } : {}),
             headers: {
                 'content-type': contentType,
                 host,
@@ -169,11 +169,13 @@ export async function putObject(key, body, contentType, cfg, { onlyIfAbsent = fa
             body: bodyBytes,
         }, S3_TIMEOUT_MS);
     } catch (err) {
+        if (fixedErrorCodes) { console.error('audio_put_transport_failed'); return { ok: false, error: 'audio_put_transport_failed' }; }
         console.error('R2 PUT failed:', err && err.name);
         return { ok: false, error: `R2 PUT transport: ${err && err.name}` };
     }
     if (onlyIfAbsent && res.status === 412) return { ok: false, status: 412 };
     if (!res.ok) {
+        if (fixedErrorCodes) { console.error('audio_put_failed'); return { ok: false, error: 'audio_put_failed' }; }
         const text = await res.text().catch(() => '');
         console.error('R2 PUT non-ok:', res.status, text.slice(0, 200));
         return { ok: false, error: `R2 PUT ${res.status}: ${text.slice(0, 200)}` };
@@ -248,7 +250,8 @@ export async function deleteObject(key, cfg) {
  * images). Returns { ok:false, error } on any failure or non-2xx status.
  * @returns {Promise<{ok:true, response:Response}|{ok:false, error:string}>}
  */
-export async function getObject(key, cfg) {
+export async function getObject(key, cfg, { method = 'GET', signal, logErrors = true } = {}) {
+    if (!['GET', 'HEAD'].includes(method)) throw new Error('Invalid read method');
     if (!isConfigured(cfg)) {
         return { ok: false, error: 'R2 not configured' };
     }
@@ -264,7 +267,7 @@ export async function getObject(key, cfg) {
         `x-amz-date:${amzDate}\n`;
     const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
     const canonicalRequest =
-        `GET\n${canonicalUri}\n\n${canonicalHeaders}\n${signedHeaders}\n${payloadHash}`;
+        `${method}\n${canonicalUri}\n\n${canonicalHeaders}\n${signedHeaders}\n${payloadHash}`;
 
     const credentialScope = `${dateStamp}/${REGION}/${SERVICE}/aws4_request`;
     const stringToSign =
@@ -277,7 +280,7 @@ export async function getObject(key, cfg) {
     let res;
     try {
         res = await fetch(`https://${host}${canonicalUri}`, {
-            method: 'GET',
+            method, ...(signal ? { signal } : method === 'HEAD' ? { signal: AbortSignal.timeout(10000) } : {}),
             headers: {
                 host,
                 'x-amz-content-sha256': payloadHash,
@@ -286,14 +289,17 @@ export async function getObject(key, cfg) {
             },
         });
     } catch (err) {
-        console.error('R2 GET failed:', err && err.name);
+        if (logErrors) console.error('R2 GET failed:', err && err.name);
         return { ok: false, error: `R2 GET transport: ${err && err.name}` };
     }
     if (!res.ok) {
-        return { ok: false, error: `R2 GET ${res.status}` };
+        await res.body?.cancel();
+        return { ok: false, ...(method === 'HEAD' ? { status: res.status } : {}), error: `R2 GET ${res.status}` };
     }
     return { ok: true, response: res };
 }
+
+export const headObject = (key, cfg) => getObject(key, cfg, { method: 'HEAD' });
 
 /**
  * List objects under a prefix (S3 ListObjectsV2). Used by the upload sweep,

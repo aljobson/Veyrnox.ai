@@ -20,7 +20,10 @@ const T = (name) => `t${RUN}-${name}`;
 async function account() {
     const auth = randomUUID();
     await c.query('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id;
+    const id = (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id;
+    const funded = (await one(`SELECT public.ledger_grant($1,25,'grant:test-popular-templates') AS r`, [id])).r;
+    assert.equal(funded.ok, true, JSON.stringify(funded));
+    return id;
 }
 // A job with the template id recorded, in the given state, for an account.
 async function job(user, preset, state = 'STORED', ageDays = 0) {

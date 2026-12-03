@@ -43,10 +43,16 @@ export const POLICIES = {
     chatStars: { name: 'chat-stars', perUser: true, freshMs: 0, maxAgeMs: 365 * DAY },
     balance: { name: 'balance', perUser: true, freshMs: 0, maxAgeMs: DAY },
     library: { name: 'library', perUser: true, freshMs: 0, maxAgeMs: 7 * DAY },
+    // Ids of deleted creations, applied to the saved Library page when it is read; kept no longer than that page.
+    libraryDeleted: { name: 'library-deleted', perUser: true, freshMs: 0, maxAgeMs: 7 * DAY },
     // Starred creations (ADR-0156): job ids only, local, per account, wiped with the cache on sign-out.
     favourites: { name: 'favourites', perUser: true, freshMs: 0, maxAgeMs: 365 * DAY },
+    // Set once this phone has met the account's favourites list (ADR-0340): the first time it adds its own stars to it,
+    // after that the account's list replaces this phone's. Per account; wiped with the cache on sign-out.
+    favouritesSynced: { name: 'favourites-synced', perUser: true, freshMs: 0, maxAgeMs: 365 * DAY },
     // The words of an unsent Create form (ADR-0153). Per account; no files or keys.
     createDraft: { name: 'create-draft', perUser: true, freshMs: 0, maxAgeMs: 7 * DAY },
+    dialogueCast: { name: 'dialogue-cast', perUser: true, freshMs: 0, maxAgeMs: 365 * DAY },
     // The studio a person imported from the web's Film Studio export (ADR-0210). Per account; words only, no media.
     filmStudio: { name: 'film-studio', perUser: true, freshMs: 0, maxAgeMs: 90 * DAY },
     catalog: { name: 'catalog', perUser: false, freshMs: 10 * MINUTE, maxAgeMs: 7 * DAY },
@@ -76,7 +82,7 @@ interface Stored {
     readonly value: unknown;
 }
 
-export type CheckedRead = { state: 'absent' } | { state: 'present'; value: unknown } | { state: 'error' };
+export type CheckedRead = { state: 'absent' } | { state: 'present'; value: unknown; savedAt?: number } | { state: 'error' };
 
 export interface Cache {
     readChecked?(policy: CachePolicy, userId?: string): Promise<CheckedRead>;
@@ -169,7 +175,8 @@ export function createCache(storage: CacheStorage, now: () => number = Date.now)
             const entry = JSON.parse(raw);
             if (policy.name === 'balance' && !isBalance(entry?.value)) return { state: 'present', value: null };
             const age = now() - entry.savedAt;
-            return { state: 'present', value: typeof entry.savedAt === 'number' && age >= 0 && age <= policy.maxAgeMs ? entry.value : null };
+            return typeof entry.savedAt === 'number' && age >= 0 && age <= policy.maxAgeMs
+                ? { state: 'present', value: entry.value, savedAt: entry.savedAt } : { state: 'present', value: null };
         } catch { return { state: 'present', value: null }; }
     }
     return { swr, read, readChecked, write, clear };

@@ -10,6 +10,7 @@ export default {
     'job.running': 'Creating…',
     'job.succeeded': 'Done',
     'job.failed': 'This did not finish. Your credits were refunded.',
+    'job.err.merge_failed': "These clips couldn't be joined. Your credits were refunded. Try again, or try clips of the same kind.",
     'job.title': 'Your creation',
     'job.savedPhotos': 'Saved to your photos.',
     'job.allowPhotos': 'Allow adding to Photos in Settings to save.',
@@ -30,4 +31,9 @@ export default {
     'job.holdToDelete': "Hold to delete",
     'job.holdToDeleteHint': "Press and hold to delete this creation for good. Letting go early cancels.",
     'job.holdToDeleteTap': "Keep holding the button to delete this creation.",
+    'job.patient': "Please be patient. Good results take a little time.",
+    'job.progressLabel': "Generation progress",
+    'job.percent': "{percent}%",
+    'job.elapsedMinutes': "{minutes} min {seconds} s",
+    'job.elapsedSoFar': "{elapsed} so far",
 } as const;

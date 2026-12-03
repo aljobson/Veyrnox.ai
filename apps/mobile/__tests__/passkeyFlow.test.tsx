@@ -20,9 +20,10 @@ jest.mock('react-native-passkeys', () => ({ isSupported: jest.fn(() => true), cr
 jest.mock('expo-router', () => ({
     Link: ({ children }: { children: React.ReactNode }) => children,
     Redirect: () => null,
+    useLocalSearchParams: () => ({}),
     useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
 }));
-jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 59, bottom: 21, left: 59 }) }));
 jest.mock('expo-web-browser', () => ({ maybeCompleteAuthSession: jest.fn(), openBrowserAsync: jest.fn() }));
 jest.mock('expo-apple-authentication', () => ({ isAvailableAsync: jest.fn(async () => false) }));
 jest.mock('expo/fetch', () => ({ fetch: jest.fn() }));
@@ -89,7 +90,7 @@ async function token() { await act(async () => captchaProps().onMessage({ type: 
 
 // The real native wrapper is mocked only at its library boundary; platform gates remain real.
 test('flag-off card keeps list/remove and addLater without enrolment controls', async () => {
-    delete process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED;
+    process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED = 'false';
     jest.mocked(fetchPasskeys).mockResolvedValue([{ id: 'pk_12345678', name: 'Existing', createdAt: null, lastUsedAt: null }]);
     await render(<PasskeysCard />);
     expect(texts(t('pk.addLater'))).toHaveLength(1);
@@ -132,12 +133,12 @@ test('enrolment action rechecks the gate before doing anything', async () => {
     expect(addPasskey).not.toHaveBeenCalled();
 });
 
-test.each(['flag', 'unsupported', 'android'])('sign-in hides passkey entry when %s is closed', async reason => {
-    if (reason === 'flag') delete process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED;
+test.each(['flag', 'unsupported', 'android'])('sign-in keeps the passkey entry visible when %s is closed', async reason => {
+    if (reason === 'flag') process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED = 'false';
     if (reason === 'unsupported') jest.mocked(native.isSupported).mockReturnValue(false);
     if (reason === 'android') Object.defineProperty(RN.Platform, 'OS', { configurable: true, value: 'android' });
     await render(<SignIn />);
-    expect(controls(t('passkey.signIn'))).toHaveLength(0);
+    expect(controls(t('passkey.signIn'))).toHaveLength(1);
 });
 
 test('iOS entry is enabled only after agreement', async () => {
@@ -149,7 +150,7 @@ test('iOS entry is enabled only after agreement', async () => {
 });
 
 test.each(['flag', 'android', 'unsupported'])('direct route with %s gate closed starts no CAPTCHA or requests', async reason => {
-    if (reason === 'flag') delete process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED;
+    if (reason === 'flag') process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED = 'false';
     if (reason === 'android') Object.defineProperty(RN.Platform, 'OS', { configurable: true, value: 'android' });
     if (reason === 'unsupported') jest.mocked(native.isSupported).mockReturnValue(false);
     await render(<PasskeyAuth />);
@@ -160,24 +161,45 @@ test.each(['flag', 'android', 'unsupported'])('direct route with %s gate closed 
     expect(control(t('public.vey.back'))).toBeDefined();
 });
 
-test.each(['failed', 'cancelled', 'success', 'disabled'])('route consumes captcha after %s attempt', async outcome => {
+test('direct passkey route protects landscape side insets and the home indicator', async () => {
+    await render(<PasskeyAuth />);
+    const scroll = root.container.queryAll(node => node.type === 'RCTScrollView' || node.props.contentContainerStyle)[0];
+    expect(RN.StyleSheet.flatten(scroll.props.contentContainerStyle)).toMatchObject({ paddingLeft: 83, paddingRight: 83, paddingBottom: 45 });
+});
+
+test.each(['failed', 'cancelled', 'success', 'disabled'])('route signs in with no captcha after %s attempt', async outcome => {
     if (outcome === 'failed') signIn.mockRejectedValueOnce(new AuthError(403, 'origin_rejected'));
     if (outcome === 'success') signIn.mockResolvedValueOnce(true);
     if (outcome === 'disabled') jest.mocked(passkeysServerAvailable).mockResolvedValueOnce(false);
     await render(<PasskeyAuth />);
+    expect(TurnstileView).not.toHaveBeenCalled();
+    expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(false);
+    await press(t('passkey.continue'));
+    expect(passkeysServerAvailable).toHaveBeenCalledTimes(1);
+    if (outcome === 'disabled') expect(signIn).not.toHaveBeenCalled();
+    else expect(signIn).toHaveBeenCalledWith(undefined);
+    expect(TurnstileView).not.toHaveBeenCalled();
+    expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(false);
+    if (outcome === 'failed') expect(texts(t('passkey.err.refused'))).toHaveLength(1);
+    if (outcome === 'disabled') expect(texts(t('passkey.err.off'))).toHaveLength(1);
+    if (outcome === 'cancelled') expect(root.container.queryAll(node => node.props.accessibilityLiveRegion === 'polite')).toHaveLength(0);
+});
+
+test('route asks for the captcha only after the server refuses, then spends it once', async () => {
+    signIn.mockRejectedValueOnce(new AuthError(400, 'captcha_failed')).mockResolvedValueOnce(false);
+    await render(<PasskeyAuth />);
+    await press(t('passkey.continue'));
+    expect(signIn).toHaveBeenLastCalledWith(undefined);
+    expect(TurnstileView).toHaveBeenCalled();
+    expect(texts(t('passkey.err.captcha'))).toHaveLength(1);
     expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(true);
     expect(captchaProps().resetKey).toBe(0);
     await token();
     expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(false);
     await press(t('passkey.continue'));
-    expect(passkeysServerAvailable).toHaveBeenCalledTimes(1);
-    if (outcome === 'disabled') expect(signIn).not.toHaveBeenCalled();
-    else expect(signIn).toHaveBeenCalledWith('single-use');
+    expect(signIn).toHaveBeenLastCalledWith('single-use');
     expect(captchaProps().resetKey).toBe(1);
     expect(control(t('passkey.continue')).props.accessibilityState.disabled).toBe(true);
-    if (outcome === 'failed') expect(texts(t('passkey.err.refused'))).toHaveLength(1);
-    if (outcome === 'disabled') expect(texts(t('passkey.err.off'))).toHaveLength(1);
-    if (outcome === 'cancelled') expect(root.container.queryAll(node => node.props.accessibilityLiveRegion === 'polite')).toHaveLength(0);
 });
 
 function Probe() { context = auth.useAuth(); return null; }
@@ -217,7 +239,7 @@ test('provider enters the app when native session persistence is unavailable', a
 });
 
 test.each(['flag', 'android', 'unsupported'])('provider action with %s gate closed starts no authentication', async reason => {
-    if (reason === 'flag') delete process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED;
+    if (reason === 'flag') process.env.EXPO_PUBLIC_PASSKEYS_IOS_ENABLED = 'false';
     if (reason === 'android') Object.defineProperty(RN.Platform, 'OS', { configurable: true, value: 'android' });
     if (reason === 'unsupported') jest.mocked(native.isSupported).mockReturnValue(false);
     await provider();
@@ -235,6 +257,14 @@ test('provider cancellation sends no verification and stores no session', async 
     expect(passkeySignInVerify).not.toHaveBeenCalled();
     expect(writeRefreshToken).not.toHaveBeenCalled();
     expect(context.status).toBe('signedOut');
+});
+
+test('provider asks for sign-in options with no captcha when none is given', async () => {
+    jest.mocked(passkeySignInOptions).mockResolvedValue({ challenge_id: 'id', options: { challenge: 'c' } });
+    jest.mocked(native.get).mockResolvedValue(null);
+    await provider();
+    expect(await context.signInWithPasskey()).toBe(false);
+    expect(passkeySignInOptions).toHaveBeenCalledWith(undefined);
 });
 
 test('provider rejects malformed sign-in options before ceremony', async () => {

@@ -5,22 +5,36 @@ import { ApiError, type ApiClient } from './api';
 import { OFFLINE_PAID_MESSAGE, OfflineError } from './network';
 import { inputsForIndex } from './createOptions';
 import { mediaApi, type GenerationRequest } from './media';
-import { t } from './i18n';
+import { plural, t } from './i18n';
 import { createErrorMessage } from './failedJob';
 
-export type SubmitRequest = Omit<GenerationRequest, 'idempotencyKey'>;
+export type SubmitRequest = Omit<GenerationRequest, 'idempotencyKey'> & {
+    readonly inputsByIndex?: readonly NonNullable<GenerationRequest['extraInputs']>[];
+};
 
 // Price/allowance metadata never changes request identity or retry keys.
 export function generationSignature(request: SubmitRequest, count: number) {
-    const { modelId, prompt, textKey, durationSeconds, extraInputs, references, sources, assets, sourceRights, preset } = request;
-    return JSON.stringify({ modelId, prompt, textKey, durationSeconds, extraInputs, references, sources, assets, sourceRights, preset, count });
+    const { modelId, prompt, textKey, durationSeconds, extraInputs, references, sources, assets, sourceRights, preset, templateId, swap, templateClip, template_swap } = request;
+    return JSON.stringify({ modelId, prompt, textKey, durationSeconds, extraInputs, references, sources, assets, sourceRights, preset, templateId, swap, templateClip, ...(template_swap === undefined ? {} : { template_swap }), ...(request.inputsByIndex === undefined ? {} : { inputsByIndex: request.inputsByIndex }), count });
 }
 export const unknownGenerationOutcome = (err: unknown) => !(err instanceof ApiError)
     || ['network', 'internal', 'gateway_error', 'debit_failed', 'account_changed', 'dispatch_acceptance_unknown', 'admission_unknown', 'outcome_unknown', 'bad_response'].includes(err.code)
     // An untyped server error is not proof that nothing was charged.
     || (err.code === 'unknown' && err.status >= 500);
-const REFUNDED_REFUSALS = new Set(['provider_moderation', 'provider_input_rejected', 'provider_submit_failed']);
-const NO_JOB_REFUSALS = new Set(['price_changed', 'insufficient_balance', 'insufficient_credits']);
+export const REFUNDED_REFUSALS = new Set(['provider_moderation', 'provider_input_rejected', 'provider_submit_failed']);
+export const NO_JOB_REFUSALS = new Set(['price_changed', 'insufficient_balance', 'insufficient_credits']);
+// Both answers mean the shown price is stale: `price_changed` (a charge ceiling was sent) and
+// `credit_confirmation_mismatch` (the ceiling is off, so the confirmed figure was checked instead).
+export const PRICE_REFUSALS = new Set(['price_changed', 'credit_confirmation_mismatch']);
+export const isPriceRefusal = (err: unknown): err is ApiError => err instanceof ApiError && PRICE_REFUSALS.has(err.code);
+/** The per-item price the server quoted in a refused price, or null when it named none. Never computed here. */
+export function quotedUnit(err: unknown): number | null {
+    if (!isPriceRefusal(err)) return null;
+    const value = err.body.expected_credits;
+    return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+/** The request that goes out for a retry: it confirms the figure the person is now shown, never the first one. */
+export const withConfirmedUnit = (request: SubmitRequest, unit: number): SubmitRequest => ({ ...request, confirmedCredits: unit });
 export type ChargeSnapshot = { ceilings: (number | null)[]; total: number; payable: number };
 export function createGenerationSubmit() {
     let pending: { signature: string; keys: string[]; accepted: (string | null)[]; unknown: Set<number> } | null = null;
@@ -28,6 +42,9 @@ export function createGenerationSubmit() {
     let epoch = 0;
     return {
         reset() { pending = null; epoch++; },
+        hasUnknownOutcome(request: SubmitRequest, count: number): boolean {
+            return pending?.signature === generationSignature(request, count) && pending.unknown.size > 0;
+        },
         snapshot(request: SubmitRequest, count: number, unit: number, freeNow: number): ChargeSnapshot {
             const same = pending?.signature === generationSignature(request, count) ? pending : null;
             let free = Math.max(0, Math.floor(freeNow));
@@ -46,6 +63,7 @@ export function createGenerationSubmit() {
         },
         async run(api: ApiClient, request: SubmitRequest, count = 1, onStarted?: (count: number) => void, onJob?: (jobId: string, index: number) => void, quote?: ChargeSnapshot) {
             if (running) throw new ApiError(409, 'submission_in_progress');
+            if (request.inputsByIndex && request.inputsByIndex.length !== count) throw new ApiError(400, 'invalid_inputs');
             const signature = generationSignature(request, count);
             if (pending?.signature !== signature) pending = { signature, keys: Array.from({ length: count }, () => Crypto.randomUUID()), accepted: Array(count).fill(null), unknown: new Set() };
             const run = pending;
@@ -58,9 +76,10 @@ export function createGenerationSubmit() {
                     if (run.accepted[i]) continue;
                     let result;
                     try {
-                        result = await mediaApi(api).createGeneration({ ...request,
+                        const { inputsByIndex, ...itemRequest } = request;
+                        result = await mediaApi(api).createGeneration({ ...itemRequest,
                             ...(quote ? { maxCharge: quote.ceilings[i] ?? 0 } : {}),
-                            idempotencyKey: run.keys[i], extraInputs: inputsForIndex(request.extraInputs ?? {}, i, count) });
+                            idempotencyKey: run.keys[i], extraInputs: inputsByIndex ? inputsByIndex[i] : inputsForIndex(request.extraInputs ?? {}, i, count) });
                     } catch (err) {
                         const wasUnknown = run.unknown.has(i);
                         if (unknownGenerationOutcome(err)) run.unknown.add(i);
@@ -95,6 +114,10 @@ export function generationMessage(err: unknown): string {
     if (err instanceof OfflineError) return OFFLINE_PAID_MESSAGE;
     if (!(err instanceof ApiError)) return t('common.error');
     switch (err.code) {
+        case 'template_blocked': return t('app.create.error.template_blocked');
+        case 'template_mismatch': return t('app.create.error.template_mismatch');
+        case 'template_references_invalid': return t('app.create.error.template_references_invalid');
+        case 'image_generation_unavailable':
         case 'price_changed':
         case 'admission_unknown':
         case 'admission_unavailable':
@@ -126,7 +149,8 @@ export function generationMessage(err: unknown): string {
             return (createErrorMessage(err.code) ?? t('form.err.rate'))
                 + (err.retryAfterSeconds === undefined ? '' : t('app.create.retryIn', { seconds: err.retryAfterSeconds }));
         case 'credit_confirmation_mismatch':
-            return err.body.expected_credits === undefined ? t('form.err.priceChangedUnknown') : t('form.err.priceChanged', { credits: String(err.body.expected_credits) });
+            // The new figure is in the receipt; the message does not repeat it.
+            return t('form.err.priceChangedUnknown');
         case 'network':
             return t('form.err.network');
         case 'source_not_found':

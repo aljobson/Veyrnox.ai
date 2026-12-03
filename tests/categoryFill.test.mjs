@@ -1,3 +1,10 @@
+import { beforeCreditReprice, repricedMetadataValue } from './helpers/templateCreditReprice.mjs';
+import { SYNTX_100_VIDEO_RECORDS } from '../app/veyrnox/_lib/syntx100VideoRecords.js';
+import { IMAGE_SOURCE_PROMPT_RECORDS } from '../app/veyrnox/_lib/imageSourcePromptRecords.js';
+import { HF_REPLACEMENTS_RECORDS } from '../app/veyrnox/_lib/higgsfieldReplacementRecords.js';
+import { HF_PHOTO_30_RECORDS } from '../app/veyrnox/_lib/higgsfieldPhotoRecords.js';
+import { HF_PHOTO_59_RECORDS } from '../app/veyrnox/_lib/higgsfieldPhotoRecords2.js';
+import { SYNTX_REPLACEMENTS_RECORDS } from '../app/veyrnox/_lib/syntxReplacementRecords.js';
 import { GENJUTSU_SOURCE_PROMPT_RECORDS } from '../app/veyrnox/_lib/genjutsuSourcePromptRecords.js';
 import { HIGGSFIELD_90_SOURCE_PROMPT_RECORDS } from '../app/veyrnox/_lib/higgsfieldCommunityExpansion90Records.js';
 import { HIGGSFIELD_300_SOURCE_PROMPT_RECORDS } from '../app/veyrnox/_lib/higgsfieldCommunityExpansion300Records.js';
@@ -35,19 +42,19 @@ test('category fill preserves the 800 surviving baseline templates and their vis
   for (const [id, hash] of Object.entries(baseline.templates)) {
     if (id === 'dark-couture') { assert.equal(SOURCE_TEMPLATES.some(t => t.id === id), false); continue; }
     const current = SOURCE_TEMPLATES.find(t => t.id === (baseline.publicIdRenames[id]?.id || id));
-    const original = {...current};
+    const original = beforeCreditReprice(current);
     if (reviewed[id]) {
-      for (const [key, value] of Object.entries(reviewed[id].after)) assert.deepEqual(current[key], value, id + ': approved ' + key);
+      for (const [key, value] of Object.entries(reviewed[id].after)) assert.deepEqual(current[key], repricedMetadataValue(current, key, value), id + ': approved ' + key);
       Object.assign(original, reviewed[id].before);
       for (const key of reviewed[id].absentBefore) delete original[key];
     }
-    assert.equal(sha(JSON.stringify(original)), hash, id);
+    assert.equal('sha256:' + sha(JSON.stringify(original)), hash, id);
   }
   assert.equal(baseline.visualPlacementIds.length, 890);
   const oldPlacements = Object.fromEntries(baseline.visualPlacementIds.map(id => [id, visual.placements[baseline.publicIdRenames[id]?.id || id] || baseline.rejectedVisualPlacements[id]]));
   assert.equal(sha(JSON.stringify(oldPlacements)), baseline.visualPlacementsSha256);
   assert.deepEqual(Object.keys(visual.placements).sort(), Object.keys(AUDIT_SHOWCASE_CLIPS).sort());
-  assert.equal(new Set(Object.values(visual.placements).map(v => v.signature)).size, 917);
+  assert.equal(new Set(Object.values(visual.placements).map(v => v.signature)).size, 931 + 46 + 30 + 59);
 });
 
 test('28 accepted category records preserve exact text, manifest categories and existing model guidance', () => {
@@ -68,7 +75,7 @@ test('28 accepted category records preserve exact text, manifest categories and 
     for (const field of ['sourceRecordId', 'sourceVariantId', 'sourceMediaId', 'sourceTitle']) assert.equal(raw[field], r[field], r.id);
     assert.equal(template.category, r.category, r.id);
     assert.equal(template.model, 'Kling 3.0 · I2V', r.id);
-    assert.equal(template.credits, 32, r.id);
+    assert.equal(template.credits, 135, r.id);
     assert.equal(template.durationSeconds, 10, r.id);
     assert.equal(template.sourceAspect, r.sourceAspect, r.id);
     assert.equal(template.previewAspect, r.previewAspect, r.id);
@@ -162,6 +169,8 @@ test('the incomplete record remains rejected, with hashes but no prompt or media
 });
 
 test('source record registry contains every module key without collisions', () => {
-  const modules = [GENJUTSU_SOURCE_PROMPT_RECORDS, HIGGSFIELD_90_SOURCE_PROMPT_RECORDS, HIGGSFIELD_300_SOURCE_PROMPT_RECORDS, SYNTX_SOURCE_PROMPT_RECORDS, SEEDANCE_SOURCE_PROMPT_RECORDS, SYNTX_64_SOURCE_PROMPT_RECORDS, HIGGSFIELD_CATEGORY_FILL_RECORDS];
-  assert.equal(Object.keys(SOURCE_PROMPT_RECORDS).length, modules.reduce((sum, records) => sum + Object.keys(records).length, 0));
+  const modules = [SYNTX_100_VIDEO_RECORDS, IMAGE_SOURCE_PROMPT_RECORDS, GENJUTSU_SOURCE_PROMPT_RECORDS, HIGGSFIELD_90_SOURCE_PROMPT_RECORDS, HIGGSFIELD_300_SOURCE_PROMPT_RECORDS, SYNTX_SOURCE_PROMPT_RECORDS, SEEDANCE_SOURCE_PROMPT_RECORDS, SYNTX_64_SOURCE_PROMPT_RECORDS, HIGGSFIELD_CATEGORY_FILL_RECORDS, HF_REPLACEMENTS_RECORDS, HF_PHOTO_30_RECORDS, HF_PHOTO_59_RECORDS, SYNTX_REPLACEMENTS_RECORDS];
+  const keys = modules.flatMap(records => Object.keys(records));
+  assert.equal(new Set(keys).size, keys.length, 'source modules must not overwrite each other');
+  assert.deepEqual(Object.keys(SOURCE_PROMPT_RECORDS).sort(), keys.sort());
 });

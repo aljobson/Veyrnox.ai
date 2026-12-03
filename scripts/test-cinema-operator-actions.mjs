@@ -29,6 +29,8 @@ try {
   await c.query('BEGIN'); await c.query(sql); await c.query(sql); await c.query('ROLLBACK');
   const operator = await person(true), secondOperator = await person(true), reviewer = await person(false, 'administrator');
   const creator = await person(false, 'creator'), viewer = await person();
+  const viewerId = await value('SELECT id AS value FROM public.users WHERE auth_id=$1', [viewer]);
+  assert.equal((await value("SELECT public.ledger_grant($1,20,'grant:test-operator-action') AS value", [viewerId])).ok, true);
   const draft = { content_type: 'FILM', parent_id: null, position: null, title: 'Operator fixture', synopsis: '', language: 'en', ai_disclosures: [] };
   const film = (await value('SELECT public.save_cinema_draft($1,$2,$3,$4,$5) AS value', [creator, randomUUID(), null, 0, draft])).id;
   assert.ok(film);

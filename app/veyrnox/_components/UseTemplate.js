@@ -1,4 +1,6 @@
 'use client';
+import { templatePhotoHints, templatePhotosUnavailable, templateContract, templatePhotoError, templateBoundPrompt, fidelityTemplateId, fidelityBlocked } from '../../../lib/templateClientContract';
+import { TemplatePhotoSlots } from './TemplatePhotoSlots';
 import { rich } from '../../../lib/i18n/rich';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import Link from 'next/link';
@@ -6,62 +8,104 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { writeTemplateChatDraft } from '../_lib/chatTemplateDraft';
 import { useCatalog } from '../_lib/useCatalog';
+import { FILM_STUDIO_ENABLED } from '../_lib/filmStudioSwitch';
 import { writeFilmStarter } from '../_lib/filmTemplateDraft';
+import { withTemplateText } from '../_lib/privateTemplatePrompt';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { clearTemplateMediaHandoff, TEMPLATE_IMAGE_ACCEPT, templateImageFileError, writeTemplateMediaHandoff } from '../_lib/templateMediaHandoff';
 import { prepareUpload } from '../_lib/uploadConvert.mjs';
 import { TEMPLATE_PROMPT_MAX, templateModelEligible, createPromptModelAvailable } from '../_lib/templateDraft';
-import { clipCredits, modelAspectRatios, modelIdForName, presetCredits, presetHref } from '../_lib/tokens';
+import { clipCredits, modelAspectRatios, templateModelId, presetCredits, presetHref } from '../_lib/tokens';
 import { CHAT_USER_TEXT_MAX } from '../../../lib/chatLimits.js';
 import { Spinner } from './Spinner';
 import { TemplateGenerate } from './TemplateGenerate';
-import SourceRightsConfirmation from './SourceRightsConfirmation';
-import { inlineBlockReason } from '../_lib/templateGenerate';
+import { TemplateClipComposer } from './TemplateClipComposer';
+import { TEMPLATE_CLIP_PROMPT, templateClipPhotoPrompt } from '../../../lib/templateClipPrompt.mjs';
+import { inlineBlockReason, clipInlineEligible, templateInputs } from '../_lib/templateGenerate';
+import { imageTemplateNeedsPhoto, imageTemplateModelAvailable, REFERENCE_IMAGE_MODEL } from '../_lib/imageTemplateModels.js';
+import { SwapComposer } from './SwapComposer.js';
+import { SwapAttemptStatus } from './SwapAttemptStatus.js';
+import { TemplatePhotoExample } from './TemplatePhotoExample.js';
+import { useResolvedSwap, TemplateSwapBoundary, TemplateSwapSummary } from './TemplateSwapBoundary.js';
 import { nearestOption } from '../../../lib/aspectShapes.mjs';
 
-export function UseTemplate({ preset, prompt = preset.prompt, generationBlocked = false }) {
+// All standalone callers resolve availability; TemplateRecipe passes its shared result.
+export function UseTemplate(props) {
+  const shared = useResolvedSwap();
+  if (props.templateSwap || shared?.offer) return <SwapComposer offer={props.templateSwap || shared.offer} />;
+  if (shared?.loading) return <div aria-busy="true" className="min-h-48" />;
+  if (shared) return <LegacyUseTemplate {...props} />;
+  return <TemplateSwapBoundary id={props.preset.id}><StandaloneUseTemplate {...props} /></TemplateSwapBoundary>;
+}
+function StandaloneUseTemplate(props) {
+  const shared = useResolvedSwap();
+  return <><SwapAttemptStatus templateId={props.preset.id} />{shared?.loading ? <div aria-busy="true" className="min-h-48" /> : shared?.offer ? <><TemplateSwapSummary /><SwapComposer offer={shared.offer} /></> : <LegacyUseTemplate {...props} />}</>;
+}
+export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBlocked: sourceGenerationBlocked = false, templateClip = null }) {
   const { t } = useI18n();
   const router = useRouter();
   const { models, live } = useCatalog();
-  const originalId = modelIdForName(preset.model);
-  const original = models.find((m) => m.id === originalId) || null;
-  const modelOptions = original && !original.gated && !original.premium && createPromptModelAvailable(original)
-    ? [original, ...(live ? models.filter((m) => m.id !== originalId && templateModelEligible(m, original)) : [])] : [];
+  const imagePhotoRequired = imageTemplateNeedsPhoto(preset);
+  const originalId = templateClip ? templateClip.model : templateModelId(preset);
+  const catalogModel = models.find((m) => m.id === originalId) || null;
+  const original = templateClip && catalogModel ? { ...catalogModel, credits: templateClip.credits, durations: [5], media: { image: { ...catalogModel.media?.image, required: true, maxFiles: 1 } } } : catalogModel;
+  // Hook order is part of the test harness contract: keep these states together and in this order.
   const [pickedModel, setPickedModel] = useState(originalId);
-  const model = modelOptions.find((m) => m.id === pickedModel) || modelOptions[0] || null;
-  const modelId = model?.id;
-  const aspectOptions = modelAspectRatios(model);
   const [pickedAspect, setPickedAspect] = useState(preset.aspect);
+  const [pickedSeconds, setDurationSeconds] = useState(preset.durationSeconds || 5);
+  const [targetSeconds, setTargetSeconds] = useState(60);
+  const [handoffError, setHandoffError] = useState('');
+  const [opening, setOpening] = useState(false);
+  const [photo, setPhoto] = useState(null);
+  const modelOptions = original && (!imagePhotoRequired || live) && imageTemplateModelAvailable(preset, original) && !original.gated && !original.premium && createPromptModelAvailable(original)
+    ? [original, ...(!templateClip && live ? models.filter((m) => m.id !== originalId && templateModelEligible(m, original) && imageTemplateModelAvailable(preset, m)) : [])] : [];
+  // A text-to-image template has no image input. Adding a reference image runs it on the image-edit model instead (as a video template runs on its photo model), at that model's catalog price.
+  const referenceModel = !templateClip && !imagePhotoRequired && live && preset.kind === 'image' && original && !original.media?.image?.required
+    ? models.find((m) => m.id === REFERENCE_IMAGE_MODEL && imageTemplateModelAvailable({ kind: 'image', photo: { required: true } }, m) && !m.gated && !m.premium && createPromptModelAvailable(m)) || null : null;
+  const model = (photo && referenceModel) || modelOptions.find((m) => m.id === pickedModel) || modelOptions[0] || null;
+  const modelId = model?.id;
+  const aspectOptions = templateClip ? [] : modelAspectRatios(model);
   const aspect = nearestOption(pickedAspect || preset.clip?.aspectRatio || preset.previewAspect, aspectOptions) || aspectOptions[0] || null;
   const isVideo = model ? model.kind === 'video' : Boolean(preset.durationSeconds);
   const durationOptions = model?.durations?.length ? model.durations : [5, 10];
-  const [pickedSeconds, setDurationSeconds] = useState(preset.durationSeconds || 5);
-  const durationSeconds = isVideo ? (durationOptions.includes(pickedSeconds) ? pickedSeconds : durationOptions[0]) : undefined;
-  const [targetSeconds, setTargetSeconds] = useState(60);
+  const durationSeconds = templateClip ? 5 : isVideo ? (durationOptions.includes(pickedSeconds) ? pickedSeconds : durationOptions[0]) : undefined;
   const costFor = (seconds) => model ? (isVideo ? clipCredits(model.credits, seconds) : model.credits) : presetCredits(preset, models, seconds);
   const credits = costFor(durationSeconds);
-  const href = presetHref(preset, durationSeconds, { model: modelId, aspect });
+  const href = presetHref(preset, durationSeconds, { model: modelId, aspect, templateClip });
   function pickModel(id) {
     setPickedModel(id);
     setPickedAspect(preset.aspect);
     setDurationSeconds(preset.durationSeconds || 5);
   }
-  const [handoffError, setHandoffError] = useState('');
-  const [opening, setOpening] = useState(false);
-  const [photo, setPhoto] = useState(null);
-  const [photoBusy, setPhotoBusy] = useState(false);
-  const [rightsConfirmed, setRightsConfirmed] = useState(false);
+  const [clipPrompt, setClipPrompt] = useState(() => templateClipPhotoPrompt(TEMPLATE_CLIP_PROMPT, false));
+  const [singlePhotoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [photos, setPhotos] = useState(() => photo ? [photo] : []);
+  const [slotBusy, setSlotBusy] = useState({});
   const photoSequence = useRef(0);
-  const promptBlocked = !prompt.trim() || prompt.length > TEMPLATE_PROMPT_MAX;
-  const generationDisabled = generationBlocked || promptBlocked || !model || photoBusy;
+  // A server-held template clip has its own gate; the template_id fidelity contract does not apply to it.
+  const contract = templateClip ? null : templateContract(preset);
+  const boundCount = contract?.class === 'bound' ? contract.slotCount : 0;
+  const boundReady = !boundCount || Array.from({ length: boundCount }, (_, i) => photos[i]).every(Boolean);
+  const photoBusy = singlePhotoBusy || Object.values(slotBusy).some(Boolean);
+  const auditedTemplateId = model && contract ? fidelityTemplateId(contract, templateBoundPrompt(contract, prompt, model.id, boundCount || 1), model.id, templateInputs(preset, model, { prompt, aspect, durationSeconds, aspectOptions })) : undefined;
+  const promptBlocked = !templateClip && (!prompt.trim() || prompt.length > TEMPLATE_PROMPT_MAX);
+  const photosUnavailable = contract?.class === 'bound' && (!live || templatePhotosUnavailable(contract, model?.media));
+  const generationBlocked = photosUnavailable || sourceGenerationBlocked || (live && fidelityBlocked(contract, prompt));
+  const generationDisabled = (imagePhotoRequired && !photo) || generationBlocked || promptBlocked || !model || photoBusy || !boundReady;
   const chatBlocked = !prompt.trim() || prompt.length > CHAT_USER_TEXT_MAX;
-  const requiredImage = model?.media?.image?.required === true;
-  // A template that needs no media, or only one photo, generates right here; one that needs more keeps Create.
-  const inline = inlineBlockReason(preset, model, { photo: true }) === null;
+  const requiredImage = imagePhotoRequired || model?.media?.image?.required === true;
+  const optionalReference = Boolean(referenceModel);
+  const takesPhoto = requiredImage || optionalReference;
+  // Photo image recipes continue to Create; supported template clips generate inline with their fixed model.
+  const inline = templateClip ? clipInlineEligible(templateClip, model) : !imagePhotoRequired && inlineBlockReason(preset, model, { photo: true }) === null;
 
   async function choosePhoto(file) {
     const sequence = ++photoSequence.current;
-    setRightsConfirmed(false);
+    setPhotoError('');
+    if (templateClip) {
+      setClipPrompt(text => templateClipPhotoPrompt(text, false));
+    }
     if (!file) {
       setPhoto(null);
       setPhotoBusy(false);
@@ -81,7 +125,19 @@ export function UseTemplate({ preset, prompt = preset.prompt, generationBlocked 
       const ready = await prepareUpload(file);
       if (photoSequence.current !== sequence) return;
       if (templateImageFileError(ready)) { setHandoffError('mediaFile'); return; }
+      if (auditedTemplateId) {
+        let bitmap;
+        let dimensionError;
+        try {
+          bitmap = await createImageBitmap(ready);
+          dimensionError = templatePhotoError(contract, bitmap.width, bitmap.height);
+        } catch { /* Unknown dimensions: let server media inspection decide. */ }
+        finally { bitmap?.close(); }
+        if (photoSequence.current !== sequence) return;
+        if (dimensionError) { setPhotoError(dimensionError); return; }
+      }
       setPhoto(ready);
+      if (templateClip) setClipPrompt(text => templateClipPhotoPrompt(text, true));
     } catch {
       if (photoSequence.current === sequence) setHandoffError('mediaFile');
     } finally {
@@ -90,6 +146,7 @@ export function UseTemplate({ preset, prompt = preset.prompt, generationBlocked 
   }
 
   function use() {
+    if (generationDisabled) return;
     // The URL restores the recipe if storage is blocked; preserve edited text.
     if (modelId) {
       let saved = false;
@@ -97,7 +154,7 @@ export function UseTemplate({ preset, prompt = preset.prompt, generationBlocked 
       if (!saved && prompt !== preset.prompt) { setHandoffError('studio'); return; }
     }
     if (!clearTemplateMediaHandoff(window)
-      || (requiredImage && photo && !writeTemplateMediaHandoff(window, { templateId: preset.id, modelId, image: photo }))) {
+      || (boundCount ? !writeTemplateMediaHandoff(window, { templateId: preset.id, modelId, images: photos }) : takesPhoto && photo && !writeTemplateMediaHandoff(window, { templateId: preset.id, modelId, image: photo }))) {
       setHandoffError('media');
       return;
     }
@@ -105,9 +162,11 @@ export function UseTemplate({ preset, prompt = preset.prompt, generationBlocked 
     router.push(href);
   }
 
-  function buildFilm() {
+  async function buildFilm() {
     try {
-      if (!writeFilmStarter(window.sessionStorage, preset, prompt, targetSeconds)) throw new Error('not saved');
+      // The film plan needs the words themselves; a private template's prompt is read for this signed-in caller (ADR-0351 amendment 23).
+      const words = await withTemplateText(prompt);
+      if (typeof words !== 'string' || !writeFilmStarter(window.sessionStorage, preset, words, targetSeconds)) throw new Error('not saved');
       router.push('/app/film-studio');
     } catch {
       setHandoffError('studio');
@@ -130,15 +189,18 @@ export function UseTemplate({ preset, prompt = preset.prompt, generationBlocked 
   return (
     <div className="mt-8">
       <dl className="grid grid-cols-2 gap-3 text-[14px]">
-        <div><dt className="text-vx-fg-muted">{t("presets.use.cost")}</dt><dd className="font-vx-mono vx-num text-[22px] font-bold text-vx-money">{credits} cr</dd></div>
-        {modelOptions.length > 1 && <div className="col-span-2"><dt className="text-vx-fg-muted">{t("label.Models")}</dt><dd><select aria-label={t("label.Model picker")} value={modelId} onChange={(event) => pickModel(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{modelOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></dd></div>}
+        <div><dt className="text-vx-fg-muted">{t("presets.use.cost")}</dt><dd className="font-vx-mono vx-num text-[22px] font-bold text-vx-money">{credits == null ? "—" : `${credits} cr`}</dd></div>
+        {modelOptions.length > 1 && !(photo && referenceModel) && <div className="col-span-2"><dt className="text-vx-fg-muted">{t("label.Models")}</dt><dd><select aria-label={t("label.Model picker")} value={modelId} onChange={(event) => pickModel(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{modelOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></dd></div>}
         {aspectOptions.length > 0 && <div><dt className="text-vx-fg-muted">{t("presets.use.aspect")}</dt><dd><select aria-label={t("presets.use.aspect")} value={aspect} onChange={(event) => setPickedAspect(event.target.value)} className="mt-1 min-h-11 max-w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{aspectOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></dd></div>}
         {isVideo && <div><dt className="text-vx-fg-muted">{t("presets.use.clip")}</dt><dd><select aria-label={t("presets.use.clipLength")} value={durationSeconds} onChange={(event) => setDurationSeconds(Number(event.target.value))} className="mt-1 min-h-11 max-w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-vx-mono font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{durationOptions.map((seconds) => <option key={seconds} value={seconds}>{t('presets.use.lengthCost', { length: t('presets.use.seconds', { count: seconds }), credits: costFor(seconds) })}</option>)}</select></dd></div>}
       </dl>
-      {requiredImage && (
+      {boundCount > 0 && !photosUnavailable && <TemplatePhotoSlots key={preset.id} count={boundCount} hints={templatePhotoHints(contract)} files={photos} onChange={(index, file) => setPhotos(previous => Array.from({ length: boundCount }, (_, i) => i === index ? file : previous[i] || null))} onBusy={(index, busy) => setSlotBusy(previous => ({ ...previous, [index]: busy }))} />}
+      {takesPhoto && !boundCount && (
         <fieldset className="mt-5 rounded-xl border border-vx-border bg-vx-panel/40 p-4">
-          <legend className="px-1 text-sm font-bold">{t('presets.use.photoTitle')}</legend>
+          <legend className="px-1 text-sm font-bold">{optionalReference ? t('label.Optional reference') : t('presets.use.photoTitle')}</legend>
           <p className="mt-1 text-[13px] leading-5 text-vx-fg-muted">{t('presets.use.photoPrivacy')}</p>
+          {templateClip && <p role="note" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}
+          {preset.kind === 'image' && <div className="mt-3"><TemplatePhotoExample kind="scene" /></div>}
           <div className="mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-dashed border-vx-border bg-vx-base p-2.5">
             <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-vx-panel font-vx-mono text-sm text-vx-accent">{photoBusy ? '…' : photo ? '✓' : '+'}</span>
             <span role={photoBusy ? 'status' : undefined} className="min-w-0 flex-1 truncate text-xs text-vx-fg-muted">{photoBusy ? t('presets.use.photoPreparing') : photo?.name || t('presets.use.photoHint')}</span>
@@ -150,23 +212,32 @@ export function UseTemplate({ preset, prompt = preset.prompt, generationBlocked 
           </div>
         </fieldset>
       )}
-      {requiredImage && photo && <SourceRightsConfirmation confirmed={rightsConfirmed} onChange={setRightsConfirmed} />}
+      {imagePhotoRequired && !photo && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.use.photoRequired')}</p>}
+      {templateClip && inline && <TemplateClipComposer preset={preset} photo={photo} value={clipPrompt} onChange={setClipPrompt} onRemove={() => choosePhoto(null)} />}
+      {imagePhotoRequired && !model && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.fidelity.blocked')}</p>}
+      {referenceModel && !photo && <p className="mt-3 text-sm text-vx-fg-muted">{t('presets.use.referenceNote', { model: referenceModel.name, credits: referenceModel.credits })}</p>}
+      {photo && referenceModel && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.use.referenceSwitched', { model: referenceModel.name })}</p>}
+      {model && pickedModel !== originalId && !(photo && referenceModel) && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.fidelity.modelSwitch')}</p>}
+      {(preset.kind !== 'image' && live && model && !generationBlocked && !auditedTemplateId) && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.fidelity.previewNotice')}</p>}
+      {photo && contract && !boundCount && <p className="mt-3 text-sm text-vx-fg-muted">{t(contract.photoGuidance)}</p>}
+      {generationBlocked && !sourceGenerationBlocked && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t(photosUnavailable ? 'presets.fidelity.photosUnavailable' : 'public.TemplateRecipe.sourceVideoUnsupported')}</p>}
+      {photoError && <p role="alert" className="mt-3 text-sm text-vx-danger">{t(photoError)}</p>}
       {inline && !(generationBlocked || promptBlocked || !model) && (
-        <TemplateGenerate preset={preset} model={model} prompt={prompt} aspect={aspect} aspectOptions={aspectOptions} durationSeconds={durationSeconds} unitCost={credits} photo={requiredImage ? photo : null} preparing={photoBusy} rightsConfirmed={rightsConfirmed} needsPhoto={requiredImage} />
+        <TemplateGenerate preset={preset} model={model} prompt={templateClip ? clipPrompt : prompt} aspect={aspect} aspectOptions={aspectOptions} durationSeconds={durationSeconds} unitCost={credits} photo={takesPhoto ? photo : null} photos={boundCount ? photos : undefined} requiredCount={boundCount} preparing={photoBusy} needsPhoto={requiredImage} templateClip={templateClip} />
       )}
-      <button
+      {!templateClip && <button
         type="button"
         onClick={use}
         disabled={generationDisabled || opening}
         aria-busy={opening || undefined}
         className={`${inline ? 'vx-press mt-6 ms-3 inline-flex items-center gap-4 rounded-full border border-vx-accent px-6 py-3.5 font-extrabold text-vx-accent hover:bg-vx-accent/10' : 'vx-press mt-6 inline-flex items-center gap-4 rounded-full bg-vx-accent px-6 py-3.5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover'} ${opening ? 'cursor-wait' : 'disabled:opacity-50'}`}
       >
-        <span>{inline ? t('presets.use.editBeforeGenerating') : requiredImage && photo ? t('presets.use.withPhoto') : preset.inspired ? t("presets.use.similar") : t("presets.use.template")}</span>
+        <span>{inline ? t('presets.use.editBeforeGenerating') : takesPhoto && photo ? t('presets.use.withPhoto') : preset.inspired ? t("presets.use.similar") : t("presets.use.template")}</span>
         {opening
           ? <span className="grid w-[3.5ch] place-items-center"><Spinner size={18} /></span>
-          : <span className="font-vx-mono vx-num text-[15px] font-bold">{credits} cr</span>}
-      </button>
-      <div className="mt-6 rounded-xl border border-vx-border bg-vx-panel/40 p-4">
+          : <span className="font-vx-mono vx-num text-[15px] font-bold">{credits == null ? "—" : `${credits} cr`}</span>}
+      </button>}
+      {FILM_STUDIO_ENABLED && !templateClip && isVideo && <div className="mt-6 rounded-xl border border-vx-border bg-vx-panel/40 p-4">
         <p className="font-bold">{t("presets.use.longer")}</p>
         <p className="mt-1 text-[13px] text-vx-fg-muted">{t("presets.use.filmPlan")}</p>
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -175,7 +246,7 @@ export function UseTemplate({ preset, prompt = preset.prompt, generationBlocked 
           </select>
           <button type="button" onClick={buildFilm} disabled={generationDisabled} className="vx-press rounded-full border border-vx-accent px-5 py-2 text-sm font-extrabold text-vx-accent disabled:opacity-50">{t("presets.use.build")}</button>
         </div>
-      </div>
+      </div>}
       <div className="mt-3 rounded-xl border border-vx-border bg-vx-panel/40 p-4">
         <p className="font-bold">{t("presets.use.chatTitle")}</p>
         <p className="mt-1 text-[13px] text-vx-fg-muted">{t("presets.use.chatPlan")}</p>

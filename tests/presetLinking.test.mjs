@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MODELS, modelIdForName, presetHref, templateHref } from '../app/veyrnox/_lib/tokens.js';
-import { PRESETS, PRESET_CATEGORIES, templatesIn } from '../app/veyrnox/_lib/templates.js';
+import { PRESETS, GALLERY_PRESETS, PRESET_CATEGORIES, templatesIn } from '../app/veyrnox/_lib/templates.js';
 
 test('every preset names a model that still exists in the catalog list', () => {
     // A drifted name makes the card link without a model — not broken, but it
@@ -50,7 +50,7 @@ test('the template card navigates to its template page', () => {
 
 test('every template carries a prompt, a unique id and a known category', () => {
     const ids = new Set();
-    for (const p of PRESETS) {
+    for (const p of GALLERY_PRESETS) {
         assert.ok(!ids.has(p.id), `duplicate template id ${p.id}`);
         ids.add(p.id);
         assert.match(p.id, /^[a-z0-9-]+$/);
@@ -72,7 +72,7 @@ test('the landing tiles take their price from the catalog, not the constant', ()
     // The feature tiles under the hero replaced ProductTilesRow; they quote
     // the catalog row their link opens.
     const src = readFileSync(new URL('../app/veyrnox/_sections/hero.js', import.meta.url), 'utf8');
-    assert.match(src, /const row = rowOf\(modelOf\(f\.href\)\);/, 'tile price must resolve through the live catalog');
+    assert.match(src, /const row = rowOf\(f\.modelId \|\| modelOf\(f\.href\)\);/, 'tile price must resolve through the live catalog');
     assert.match(src, /`\$\{row\.credits\} cr`/);
     assert.ok(!/\{f\.credits\}/.test(src), 'must not print a hardcoded tile price');
 });

@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { capabilityFor, publicCapabilities, lengthsFor } from '../lib/modelCapabilities.js';
+import * as creditUnit from '../lib/creditUnit.js';
 import * as pricing from '../app/veyrnox/_lib/modelPricing.js';
 import * as chatMedia from '../app/veyrnox/_lib/chatMedia.js';
 import * as tokens from '../app/veyrnox/_lib/tokens.js';
@@ -24,6 +25,7 @@ function component(path, name, stateValues) {
   }).outputText;
   let stateIndex = 0;
   const imports = {
+    '../../../lib/creditUnit.js': creditUnit,
     ...(stateValues ? { react: { ...require('react'), useState: initial => require('react').useState(stateIndex < stateValues.length ? stateValues[stateIndex++] : initial) } } : {}),
     '../../../../components/BindingText': binding,
     '../../../../lib/generationSourceSlots.mjs': sourceSlots,
@@ -32,9 +34,11 @@ function component(path, name, stateValues) {
     '../../../../lib/createAttach.mjs': { attachAccept: () => 'image/png,video/mp4,audio/mpeg' },
     '../../_lib/chatMedia': chatMedia, '../_lib/chatMedia': chatMedia,
     '../../_lib/modelPricing': pricing, '../_lib/modelPricing': pricing,
-    '../../_lib/createErrors': { ERROR_COPY: {} }, '../SourcePickers': { SourcePickers: () => null }, '../Icon': { Icon: () => null },
+    '../../_lib/createErrors': { ERROR_COPY: {} }, '../SourcePickers': { SourcePickers: () => null }, '../SpeechSongNudge': { SpeechSongNudge: () => null }, '../PromptTools': { DictateButton: () => null, EnhanceButton: () => null, appendSpoken: (a, b) => a + b }, '../Icon': { Icon: () => null },
     '../LibraryPicker': { LibraryPicker: ({ kind, mimeTypes }) => createElement('span', { 'data-library-kind': kind, 'data-library-mimes': mimeTypes.join(',') }) }, 'next/navigation': { useRouter: () => ({ push() {} }) },
     '../../../components/I18nProvider': { useI18n: () => ({ locale: 'en', t: translator('en'), href: (p) => p }) },
+    '../music/MusicSunoControls': { MusicSunoControls: () => null },
+    '../music/musicSunoForm': { capSunoText: (value, max) => String(value ?? '').slice(0, max), sunoLimit: () => 500 },
     '../_lib/landingDraft': { writeStudioDraft() {} }, '../_lib/tokens': tokens, '../_lib/starterModels': starters,
   };
   new Function('require', 'module', 'exports', code)((id) => imports[id] || englishAppImports[id] || require(id), output, output.exports);
@@ -56,8 +60,9 @@ const renderComposer = (model, { prompt = 'Test prompt', ...overrides } = {}) =>
 test('Kling O1 price slips and Chat preserve selected 5s/10s clip labels and catalog-based prices', () => {
   const live = { ...modelFor('fal-ai/kling-video/o1/video-to-video/reference'), credits: 47 };
   const bundled = tokens.MODELS.find(model => model.id === 'kling-o1-reference');
+  assert.equal(bundled.credits, 203);
   for (const model of [live, bundled]) {
-    for (const [seconds, cost] of [[5, 47], [10, 94]]) {
+    for (const [seconds, cost] of [[5, model.credits], [10, model.credits * 2]]) {
       const SelectedSlip = component('app/veyrnox/_components/PriceSlip.js', 'PriceSlip', [model.id, seconds, '']);
       const slip = renderToStaticMarkup(createElement(SelectedSlip, { models: [model] }));
       assert.ok(slip.includes(`${seconds}s clip`));

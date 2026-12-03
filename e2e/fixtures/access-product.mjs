@@ -19,6 +19,8 @@ export const ADMIN_PAGES = [
   ['/violations', 'Content violations', '/admin/violations', 'Nothing recorded.'],
   ['/appeals', 'Content appeals', '/admin/appeals', 'No open appeals.'],
   ['/reports', 'Content reports', '/admin/reports', 'No open reports.'],
+  ['/music-comments', 'Music comment moderation', '/admin/music-comments', 'No comments awaiting approval.'],
+  ['/music-voices', 'Music voice ownership review', '/admin/music/voices', 'No music voice reviews are waiting.'],
   ['/webhooks', 'Inbound webhooks', '/admin/webhooks', 'By source'],
   ['/security', 'Security alerts', '/admin/security', 'No alerts here.'],
   ['/cinema', 'Cinema creator applications', '/admin/cinema/creators', 'No pending applications.'],
@@ -50,6 +52,8 @@ const ADMIN_READS = {
   '/admin/cinema/creators': { applications: [] },
   '/admin/cinema/submissions': { submissions: [] },
   '/admin/cinema/comments': { comments: [], reports: [] },
+  '/admin/music-comments': { comments: [], reports: [] },
+  '/admin/music/voices': { profiles: [] },
   '/admin/cinema/voting': { competitions: [], votes: [] },
   '/admin/cinema/story-polls': { polls: [], choices: [] },
   '/admin/cinema/rankings': { competitions: [], snapshots: [] },
@@ -72,6 +76,7 @@ export async function installAccessFixtures(page, options = {}) {
       if (url.pathname === '/auth/v1/oauth/authorizations/synthetic-request/consent' && method === 'POST') return json({ msg: `Synthetic ${body.action} decision unavailable` }, 503, cors);
       return false;
     }
+    if (url.pathname === '/api/v1/account/sessions' && method === 'GET') return json({ sessions: [] });
     const path = url.pathname.replace(/^\/api\/v1/, '');
     if (method === 'GET' && Object.hasOwn(ADMIN_READS, path)) {
       if (scenario.adminFailures > 0) { scenario.adminFailures--; return json({ error: 'temporarily_unavailable' }, 503); }

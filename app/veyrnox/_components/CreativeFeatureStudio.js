@@ -1,10 +1,13 @@
 'use client';
+import { PromptBox } from './PromptBox';
 import { sourceList, publicSlotMax, editSlotSource, moveSlotSource, generationSlotKind, generationMimeTypes } from '../../../lib/generationSourceSlots.mjs';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
+import { pluralKey } from '../../../lib/i18n/translate.mjs';
+import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { writeStudioDraft } from '../_lib/landingDraft';
 import { creativeFeatureExample, creativeFeatureExampleAssetPath, translatedCreativeFeature } from '../_lib/creativeFeatures';
 import { gatewayFetch } from '../_lib/gateway';
@@ -13,13 +16,12 @@ import { readCreativeScriptFile } from '../_lib/creativeScriptUpload.mjs';
 import { useCatalog } from '../_lib/useCatalog';
 import { LibraryPicker } from './LibraryPicker';
 import { SourcePickers } from './SourcePickers';
-import SourceRightsConfirmation from './SourceRightsConfirmation';
 
 const card = 'rounded-2xl border border-vx-border bg-vx-panel';
 
 export default function CreativeFeatureStudio({ feature }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const copy = translatedCreativeFeature(feature, t);
   const example = creativeFeatureExample(feature.slug);
   const exampleAsset = creativeFeatureExampleAssetPath(feature.slug);
@@ -27,7 +29,6 @@ export default function CreativeFeatureStudio({ feature }) {
   const [sources, setSources] = useState({});
   const [libraryFor, setLibraryFor] = useState(null);
   const [scriptSource, setScriptSource] = useState(null);
-  const [consent, setConsent] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [sourcesConverting, setSourcesConverting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
@@ -36,6 +37,10 @@ export default function CreativeFeatureStudio({ feature }) {
   const prompt = `${copy.prompt}${brief.trim()}`.trim();
   const catalog = useCatalog();
   const selectedModel = catalog.models.find(model => model.id === feature.model);
+  const credits = catalog.live && Number.isFinite(selectedModel?.credits) && selectedModel.credits >= 0 ? selectedModel.credits : null;
+  const priceLabel = catalog.loading ? t('app.create.checkingPrices')
+    : credits === null ? t('app.create.pricesUnavailable')
+      : t(pluralKey(t, locale, 'app.create.credits', credits), { count: credits.toLocaleString(localeTag(locale)) });
   const media = useMemo(() => Object.fromEntries(feature.media.map(slot => [slot, { ...selectedModel?.media?.[slot], required: true }])), [feature.media, selectedModel]);
   const hasUpload = feature.media.length > 0 || feature.scriptUpload;
 
@@ -66,7 +71,6 @@ export default function CreativeFeatureStudio({ feature }) {
       }
       return editSlotSource(next, slot, asset ? { assetId: asset.id, previewUrl: asset.url, label: asset.label } : null, index, publicSlotMax(media[slot]));
     });
-    setConsent(false);
     setError('');
   }
 
@@ -74,20 +78,17 @@ export default function CreativeFeatureStudio({ feature }) {
     if (!file) {
       setScriptSource(null);
       setBrief('');
-      setConsent(false);
-      setError('');
+        setError('');
       return;
     }
     const result = await readCreativeScriptFile(file);
     if (result.problem) {
       setScriptSource(null);
-      setConsent(false);
-      setError(t(`app.features.error.script.${result.problem}`));
+        setError(t(`app.features.error.script.${result.problem}`));
       return;
     }
     setScriptSource({ name: file.name, size: file.size });
     setBrief(result.text);
-    setConsent(false);
     setError('');
   }
 
@@ -118,10 +119,6 @@ export default function CreativeFeatureStudio({ feature }) {
     }
     if (!catalog.live || !selectedModel || feature.media.some((slot) => !sourceList(sources[slot]).length || sourceList(sources[slot]).length > publicSlotMax(media[slot]))) {
       setError(t('app.features.error.sources'));
-      return;
-    }
-    if (hasUpload && !consent) {
-      setError(t('app.features.error.consent'));
       return;
     }
     setUploading(true);
@@ -164,7 +161,7 @@ export default function CreativeFeatureStudio({ feature }) {
             <span>{copy.group}</span><span aria-hidden="true">·</span><span>{feature.kind}</span>
           </div>
           <h1 className="vx-display mt-4 text-[42px] leading-[0.95] sm:text-[58px]">{copy.title}</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-vx-fg-muted">{t('app.features.guide')}</p>
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-vx-fg-muted">{t(feature.blocked ? 'app.features.guardedGuide' : 'app.features.guide')}</p>
         </header>
 
         {example && <section className={`${card} overflow-hidden`}>
@@ -174,21 +171,21 @@ export default function CreativeFeatureStudio({ feature }) {
           {example.kind === 'video'
             ? <video controls playsInline preload="metadata" referrerPolicy="no-referrer" src={exampleAsset} className="aspect-video w-full bg-black object-contain" aria-label={t('app.features.exampleAria', { title: copy.title })} />
             : <img loading="lazy" referrerPolicy="no-referrer" src={exampleAsset} alt={t('app.features.exampleAria', { title: copy.title })} className="max-h-[520px] w-full bg-black object-contain" />}
-          <p className="px-5 py-3 text-[11px] leading-4 text-vx-fg-faint sm:px-6">{t('app.features.exampleNote')}</p>
+          {!exampleAsset.startsWith('/') && <p className="px-5 py-3 text-[11px] leading-4 text-vx-fg-faint sm:px-6">{t('app.features.exampleNote')}</p>}
         </section>}
 
-        <section className={`${card} p-5 sm:p-6`}>
+        {!feature.blocked && <><section className={`${card} p-5 sm:p-6`}>
           <div className="flex items-start justify-between gap-4">
             <div><p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">{t('app.features.brief')}</p><h2 className="mt-1 text-xl font-black">{copy.input}</h2></div>
             <span className="font-vx-mono text-[10px] text-vx-fg-faint">{brief.length}/1000</span>
           </div>
-          <textarea disabled={feature.blocked} value={brief} maxLength={1000} rows={7} onChange={(event) => { setBrief(event.target.value); setError(''); }} placeholder={copy.placeholder} aria-label={copy.input} className="mt-4 w-full resize-y rounded-xl border border-vx-field bg-vx-base px-4 py-3 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-55" />
+          <PromptBox enhance disabled={feature.blocked} value={brief} maxLength={1000} rows={7} onChange={(event) => { setBrief(event.target.value); setError(''); }} placeholder={copy.placeholder} aria-label={copy.input} />
         </section>
 
         <section className={`${card} p-5 sm:p-6`}>
           <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">{t('app.features.sources')}</p>
           <h2 className="mt-1 text-xl font-black">{t('app.features.sourcesTitle')}</h2>
-          {feature.media.length > 0 && <SourcePickers media={media} sources={sources} onPick={pickSource} onConvertingChange={setSourcesConverting} onReorder={(slot, from, to) => { setConsent(false); setSources(prev => moveSlotSource(prev, slot, from, to)); }} onDraw={null} onLibrary={setLibraryFor} />}
+          {feature.media.length > 0 && <SourcePickers media={media} sources={sources} onPick={pickSource} onConvertingChange={setSourcesConverting} onReorder={(slot, from, to) => { setSources(prev => moveSlotSource(prev, slot, from, to)); }} onDraw={null} onLibrary={setLibraryFor} />}
           {feature.scriptUpload && <div className="mt-4 rounded-xl border border-vx-field bg-vx-base p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -210,21 +207,20 @@ export default function CreativeFeatureStudio({ feature }) {
             </div>}
           </div>}
           {libraryFor && <LibraryPicker kind={generationSlotKind(libraryFor)} mimeTypes={generationMimeTypes(generationSlotKind(libraryFor))} onClose={() => setLibraryFor(null)} onPick={asset => { pickSource(libraryFor, null, asset); setLibraryFor(null); }} />}
-          {hasUpload && <SourceRightsConfirmation confirmed={consent} onChange={(value) => { setConsent(value); setError(''); }} />}
           <p className="mt-4 text-xs leading-5 text-vx-fg-muted">{t('app.features.uploadSafety')}</p>
-        </section>
+        </section></>}
       </div>
 
       <aside className="space-y-5 xl:sticky xl:top-24">
-        <section className={`${card} p-5`}>
+        {!feature.blocked && <section className={`${card} p-5`}>
           <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">{t('app.features.workflow')}</p>
           <ol className="mt-4 space-y-4">
             {copy.steps.map((step, index) => <li key={step} className="flex gap-3 text-sm leading-5"><span className="font-vx-mono text-xs font-bold text-vx-accent">0{index + 1}</span><span>{step}</span></li>)}
           </ol>
-        </section>
+        </section>}
 
         <section className={`${card} p-5`}>
-          {feature.blocked ? <><p className="text-sm font-black text-vx-danger">{t('app.features.safeguard')}</p><p className="mt-2 text-xs leading-5 text-vx-fg-muted">{copy.blockedReason}</p><Link href="/app/features/text-to-speech" className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-vx-accent px-5 text-sm font-black text-vx-accent">{t('app.features.useTts')}</Link></> : <><p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-fg-muted">{t('app.features.liveModel')}</p><p className="mt-2 text-sm font-black">{copy.title}</p>{error && <p role="alert" className="mt-4 rounded-xl border border-vx-danger/35 bg-vx-danger/[0.06] px-4 py-3 text-xs leading-5 text-vx-danger">{error}</p>}{uploadProgress && <p role="status" className="mt-4 text-xs font-bold text-vx-accent">{uploadProgress}</p>}<button type="button" disabled={uploading || sourcesConverting} onClick={launch} className="mt-5 min-h-12 w-full rounded-full bg-vx-accent px-5 text-sm font-black text-vx-accent-ink hover:bg-vx-accent-hover disabled:cursor-wait disabled:opacity-60">{uploading ? t('app.features.uploadingAction') : t('app.features.continue')}</button><p className="mt-3 text-center text-[11px] leading-4 text-vx-fg-faint">{t('app.features.finalReview')}</p></>}
+          {feature.blocked ? <><p className="text-sm font-black text-vx-danger">{t('app.features.safeguard')}</p><p className="mt-2 text-xs leading-5 text-vx-fg-muted">{copy.blockedReason}</p><Link href={feature.alternativeHref} className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-vx-accent px-5 text-sm font-black text-vx-accent">{copy.alternativeLabel}</Link></> : <><p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-fg-muted">{t('app.features.liveModel')}</p><p className="mt-2 text-sm font-black">{copy.title}</p><p role="status" className="mt-2 text-sm text-vx-fg-muted">{priceLabel}</p>{error && <p role="alert" className="mt-4 rounded-xl border border-vx-danger/35 bg-vx-danger/[0.06] px-4 py-3 text-xs leading-5 text-vx-danger">{error}</p>}{uploadProgress && <p role="status" className="mt-4 text-xs font-bold text-vx-accent">{uploadProgress}</p>}<button type="button" disabled={uploading || sourcesConverting} onClick={launch} className="mt-5 min-h-12 w-full rounded-full bg-vx-accent px-5 text-sm font-black text-vx-accent-ink hover:bg-vx-accent-hover disabled:cursor-wait disabled:opacity-60">{uploading ? t('app.features.uploadingAction') : t('app.features.continue')}</button><p className="mt-3 text-center text-[11px] leading-4 text-vx-fg-faint">{t('app.features.finalReview')}</p></>}
         </section>
 
         <Link href="/app/features" className="block text-center text-xs font-bold text-vx-accent underline underline-offset-4">{t('app.features.browse')}</Link>

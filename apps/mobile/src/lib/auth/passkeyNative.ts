@@ -3,7 +3,7 @@ type NativePasskeys = typeof import('react-native-passkeys');
 const native = (): NativePasskeys => require('react-native-passkeys');
 export type CreationOptions = Parameters<NativePasskeys['create']>[0];
 export type RequestOptions = Parameters<NativePasskeys['get']>[0];
-export type CeremonyKind = 'unsupported' | 'no_credential' | 'setup' | 'busy' | 'failed';
+export type CeremonyKind = 'unsupported' | 'biometry' | 'no_credential' | 'setup' | 'busy' | 'failed';
 
 export class PasskeyCeremonyError extends Error {
     constructor(readonly kind: CeremonyKind) {
@@ -18,7 +18,9 @@ export function classifyNativeError(err: unknown): CeremonyKind | 'cancelled' {
     if (/cancel/i.test(text)) return 'cancelled';
     if (/NoCredentials/i.test(text)) return 'no_credential';
     if (/NotConfigured|ERR_NOT_CONFIGURED/i.test(text)) return 'setup';
-    if (/NotSupported|ERR_NOT_SUPPORTED|ERR_BIOMETRIC/i.test(text)) return 'unsupported';
+    // iOS: react-native-passkeys refuses the ceremony when no Face ID or Touch ID is enrolled or usable.
+    if (/ERR_BIOMETRIC/i.test(text)) return 'biometry';
+    if (/NotSupported|ERR_NOT_SUPPORTED/i.test(text)) return 'unsupported';
     if (/ERR_PENDING_PASSKEY_REQUEST|Interrupted/i.test(text)) return 'busy';
     return 'failed';
 }

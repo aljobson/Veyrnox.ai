@@ -113,20 +113,32 @@
   },
   {
     "area": "brand",
-    "text": "Workspace brand kitBrand namePalette colours×××Add colourSystem fontssans-serifserifmonospaceArialHelveticaVerdanaGeorgiaTimes New RomanCourier NewImpactBrand voice0 / 500Brand hashtagsAdd hashtagSave selected text as brand styleSave brand kitReload saved brand kit",
+    "text": "Workspace brand kitBrand namePalette coloursUp to 12 colours. Tap to add or remove.System fontssans-serifserifmonospaceArialHelveticaVerdanaGeorgiaTimes New RomanCourier NewImpactBrand voice0 / 500Brand hashtagsAdd hashtagSave selected text as brand styleSave brand kitReload saved brand kit",
     "labels": [
       "aria-label=\"Workspace brand kit\"",
       "aria-label=\"Brand name\"",
       "aria-label=\"Brand palette colours\"",
-      "aria-label=\"Brand colour 1\"",
-      "aria-label=\"Brand hex colour 1\"",
-      "aria-label=\"Remove colour 1\"",
-      "aria-label=\"Brand colour 2\"",
-      "aria-label=\"Brand hex colour 2\"",
-      "aria-label=\"Remove colour 2\"",
-      "aria-label=\"Brand colour 3\"",
-      "aria-label=\"Brand hex colour 3\"",
-      "aria-label=\"Remove colour 3\"",
+      "aria-label=\"Brand palette colours\"",
+      "aria-label=\"Teal\"",
+      "title=\"Teal\"",
+      "aria-label=\"Blue\"",
+      "title=\"Blue\"",
+      "aria-label=\"Purple\"",
+      "title=\"Purple\"",
+      "aria-label=\"Pink\"",
+      "title=\"Pink\"",
+      "aria-label=\"Red\"",
+      "title=\"Red\"",
+      "aria-label=\"Orange\"",
+      "title=\"Orange\"",
+      "aria-label=\"Yellow\"",
+      "title=\"Yellow\"",
+      "aria-label=\"Green\"",
+      "title=\"Green\"",
+      "aria-label=\"White\"",
+      "title=\"White\"",
+      "aria-label=\"Navy\"",
+      "title=\"Navy\"",
       "aria-label=\"Brand font sans-serif\"",
       "aria-label=\"Brand font serif\"",
       "aria-label=\"Brand font monospace\"",
@@ -153,14 +165,14 @@
   },
   {
     "area": "credits",
-    "text": "Editor &amp; Credits×Your editor is includedCreate freely. Top up only when you generate.Editing does not require a paid plan. Buy non-expiring Credits only when you want to generate image, video or audio.IncludedVeyrnox Editor$0✓Full multitrack video editor✓Local preview and export✓Cloud projects and version history✓No card requiredTop up when you need to.One-off Credit Packs. No renewal. Purchased Credits never expire.Open Credits &amp; billingCredit Pack1,234cr1,234 credits — $10 + applicable taxOne-off purchase · Never expiresBuy 1,234 creditsPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for Credit Pack purchases and shows the final total before payment. The existing Credits &amp; billing flow requires purchase consent before opening Stripe Checkout. Refund policy.",
+    "text": "Editor &amp; Credits×Your editor is includedCreate freely. Top up only when you generate.Editing does not require a paid plan. Buy non-expiring Credits only when you want to generate image, video or audio.IncludedVeyrnox.ai Editor$0✓Full multitrack video editor✓Local preview and export✓Cloud projects and version history✓No card requiredTop up when you need to.One-off Credit Packs. No renewal. Purchased Credits never expire.Open Credits &amp; billingCredit Pack1,234cr1,234 credits — $10 + applicable taxOne-off purchase · Never expiresBuy 1,234 creditsPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for Credit Pack purchases and shows the final total before payment. The existing Credits &amp; billing flow requires purchase consent before opening Stripe Checkout. Refund policy.",
     "labels": [
       "aria-label=\"Close Editor and Credits\""
     ]
   },
   {
     "area": "credits",
-    "text": "Editor &amp; Credits×Your editor is includedCreate freely. Top up only when you generate.Editing does not require a paid plan. Buy non-expiring Credits only when you want to generate image, video or audio.IncludedVeyrnox Editor$0✓Full multitrack video editor✓Local preview and export✓Cloud projects and version history✓No card requiredTop up when you need to.One-off Credit Packs. No renewal. Purchased Credits never expire.Open Credits &amp; billingCould not load RetryPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for Credit Pack purchases and shows the final total before payment. The existing Credits &amp; billing flow requires purchase consent before opening Stripe Checkout. Refund policy.",
+    "text": "Editor &amp; Credits×Your editor is includedCreate freely. Top up only when you generate.Editing does not require a paid plan. Buy non-expiring Credits only when you want to generate image, video or audio.IncludedVeyrnox.ai Editor$0✓Full multitrack video editor✓Local preview and export✓Cloud projects and version history✓No card requiredTop up when you need to.One-off Credit Packs. No renewal. Purchased Credits never expire.Open Credits &amp; billingCould not load RetryPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for Credit Pack purchases and shows the final total before payment. The existing Credits &amp; billing flow requires purchase consent before opening Stripe Checkout. Refund policy.",
     "labels": [
       "aria-label=\"Close Editor and Credits\""
     ]
@@ -199,7 +211,7 @@
   },
   {
     "area": "filters",
-    "text": "Original looksFilter categoryAllEssentialsCinemaPortraitLandscapeMonochromeCleanEssentialsSoft detailEssentialsBright daylightEssentialsWarm filmCinemaCool filmCinemaNight blueCinemaFaded printCinemaGentle portraitPortraitWarm portraitPortraitCool portraitPortraitVivid landscapeLandscapeForestLandscapeCoastalLandscapeMonochromeMonochromeSoft monochromeMonochromeDeep monochromeMonochromeWarm film · Warm balance, deeper contrast and quieter colour.Filter strength · 100%Apply filter toCurrent visual clipSelected visual clips (1)Apply lookReset colour gradeStrength blends this look with the current colours. Curves, motion, masks and effects stay in place. Apply to several clips makes one edit for Undo. Reset clears colour grading, including curves and animated grading.",
+    "text": "Original looksFilter categoryAllEssentialsCinemaPortraitLandscapeMonochromeCleanEssentialsSoft detailEssentialsBright daylightEssentialsWarm filmCinemaCool filmCinemaNight blueCinemaFaded printCinemaGentle portraitPortraitWarm portraitPortraitCool portraitPortraitVivid landscapeLandscapeForestLandscapeCoastalLandscapeMonochromeMonochromeSoft monochromeMonochromeDeep monochromeMonochromeWarm film · Warm balance, deeper contrast and quieter colour.Filter strength · 100%Apply filter toCurrent visual clipSelected visual clips (1)Apply lookReset colour gradeStrength blends this look with the current colours. Curves, motion, masks and effects stay in place. Apply to several clips makes one edit for Undo. Reset clears colour grading, including curves and animated grading.Photo StudioShape the light. Keep the details. Edit a photo on this device, without uploads or Credits.Open local preview",
     "labels": [
       "aria-label=\"Original filter catalog\"",
       "aria-label=\"Search filters\"",
@@ -244,7 +256,7 @@
   },
   {
     "area": "captions",
-    "text": "Import timed subtitles or write captions. Text and timing remain editable.Import SRT, VTT, ASS, LRC or word JSONTimestamped VTT and enhanced LRC retain word timing. JSON accepts word/start/end in seconds. ASS retains text and cue timing; its style tags use your editor style.Add manual captionExport SRTExport VTTStyle all captions0:01.0 — 0:03.0User caption unchangedStart of caption captionDuration of caption captionRemove captionCut this range",
+    "text": "Import timed subtitles or write captions. Text and timing remain editable.Import SRT, VTT, ASS or LRCTimestamped VTT and enhanced LRC retain word timing. ASS retains text and cue timing; its style tags use your editor style.Add manual captionExport SRTExport VTTStyle all captions0:01.0 — 0:03.0User caption unchangedStart of caption captionDuration of caption captionRemove captionCut this range",
     "labels": [
       "aria-label=\"Captions and transcript\"",
       "aria-label=\"Import captions\"",
@@ -339,12 +351,12 @@
   },
   {
     "area": "oauth",
-    "text": "Connected assistantsReview and revoke apps connected through Veyrnox OAuth. Revoking also ends that client’s active sessions.RefreshNo assistants are connected.",
+    "text": "Connected assistantsReview and revoke apps connected through Veyrnox.ai OAuth. Revoking also ends that client’s active sessions.RefreshNo assistants are connected.",
     "labels": []
   },
   {
     "area": "oauth",
-    "text": "Connected assistantsReview and revoke apps connected through Veyrnox OAuth. Revoking also ends that client’s active sessions.RefreshUser assistant unchangedAccess: openid · Connected 10/1/2026https://example.test/Revoke accessRevoke User assistant unchanged?The assistant will be signed out and must ask for approval again before it can read your Veyrnox data.Revoke access",
+    "text": "Connected assistantsReview and revoke apps connected through Veyrnox.ai OAuth. Revoking also ends that client’s active sessions.RefreshUser assistant unchangedAccess: openid · Connected 10/1/2026https://example.test/Revoke accessRevoke User assistant unchanged?The assistant will be signed out and must ask for approval again before it can read your Veyrnox.ai data.Revoke access",
     "labels": []
   },
   {
@@ -507,7 +519,7 @@
   },
   {
     "area": "lyrics",
-    "text": "Align supplied lyricsPaste lyrics you have permission to use, one display line per line. Match them to existing word timestamps from imported subtitles or local automatic captions. Review recognition before aligning, especially singing. This replaces the selected timed captions and adds karaoke highlighting; Undo restores them. It makes no paid request.Timed lyric sourceAll captions with source word timingSupplied lyricsImport word timing JSON, timestamped VTT or enhanced LRC, or create local automatic captions first. Evenly distributed word timing is an estimate.Align lyrics and replace timed captions",
+    "text": "Align supplied lyricsPaste lyrics you have permission to use, one display line per line. Match them to existing word timestamps from imported subtitles or local automatic captions. Review recognition before aligning, especially singing. This replaces the selected timed captions and adds karaoke highlighting; Undo restores them. It makes no paid request.Timed lyric sourceAll captions with source word timingSupplied lyricsImport timestamped VTT or enhanced LRC, or create local automatic captions first. Evenly distributed word timing is an estimate.Align lyrics and replace timed captions",
     "labels": [
       "aria-label=\"Timed lyric source\"",
       "aria-label=\"Supplied lyrics\"",

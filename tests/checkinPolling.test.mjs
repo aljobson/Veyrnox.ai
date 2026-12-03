@@ -42,7 +42,7 @@ test('credits entry uses host status events and never issues a GET', () => {
         '../../../components/I18nProvider': { useI18n: () => ({ t: key => key }) },
         '../../lib/authClient': { getStoredUserId: () => 'alice', onSessionChange: () => () => {} },
         '../_lib/gateway': { gatewayFetch: () => { reads++; assert.fail('entry must not fetch'); } },
-        '../_lib/checkinStatus': {}, './CheckInDialog': {},
+        '../_lib/checkinStatus': {}, '../_lib/optionalPrompts': {}, './CheckInDialog': {},
     };
     const exports = {};
     new Function('require', 'exports', output)(name => { assert.ok(name in stubs, name); return stubs[name]; }, exports);

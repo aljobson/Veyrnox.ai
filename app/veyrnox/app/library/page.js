@@ -1,50 +1,37 @@
 'use client';
+import { mixedShapes, shapeMismatch } from '../../../../lib/videoShape.mjs';
+import { useLibraryShapes } from '../../_lib/useLibraryShapes';
 import { useI18n } from '../../../../components/I18nProvider';
-import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
+import { pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
-import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppNav } from '../../_components/NavBar';
+import { PreviewToggle } from '../../_components/PreviewToggle';
+import { ShelfIcon } from '../../_components/ShelfIcon';
 import { Main } from '../../_components/Main';
-import { LibraryAccessState } from '../../_components/LibraryAccessState';
-import { LibraryClip } from '../../_components/LibraryClip';
-import { Chip } from '../../_components/Chip';
+import { LibraryAccessState, LibrarySkeleton } from '../../_components/LibraryAccessState';
+import { LibraryEmpty } from './LibraryEmpty';
 import { gatewayFetch, GatewayError, notifyBalanceChanged } from '../../_lib/gateway';
-import { readJobHistory, pushJobHistory } from '../../_lib/jobHistory';
-import { useAssetUrl } from '../../_lib/useAssetUrl';
-import { ScheduleGeneration } from '../../_components/ScheduleGeneration';
-import { AssetFooter } from '../../_components/AssetFooter';
-import { AssetLoadStatus } from '../../_components/AssetLoadStatus';
+import { readJobHistory, pushJobHistory, removeFromJobHistory } from '../../_lib/jobHistory';
 import { EditSheet } from '../../_components/EditSheet';
 import { SmartCutEntry } from '../../_components/SmartCutEntry';
 import { useCatalog } from '../../_lib/useCatalog';
+import { useOwnerProofCatalog } from '../../_lib/useOwnerProofModels.js';
 import { mergeHydrated, shouldPoll } from '../../_lib/jobWindow';
-import { STATE_TABS, KIND_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
-import { readFavourites, toggleFavourite } from '../../_lib/favourites';
-import { formatWhen } from '../../_lib/formatWhen';
+import { STATE_TABS, KIND_TABS, SHAPE_TABS, VIEWS, VIEW_KEY, filterRows, readView } from '../../_lib/libraryFilter';
+import { readFavourites, toggleFavourite, reconcileFavourites } from '../../_lib/favourites';
+import { fetchLibraryFavourites, pushFavourite } from '../../_lib/librarySync';
+import { collapseMusicVideos } from '../../_lib/musicVideoGroup.mjs';
+import { hydrateFromHistory, serverRow } from '../../_lib/libraryRows';
+import { useLibraryRefresh } from '../../_lib/useLibraryRefresh';
 import { FilmLibraryMasters } from '../../_components/film/FilmLibraryMasters';
 import { DeviceLibrary } from '../../_components/DeviceLibrary';
 import { EditorLibraryRenders } from '../../_components/editor/EditorLibraryRenders';
 import { getSession, getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
 import { useOlderLibraryJobs } from '../../_lib/useOlderLibraryJobs';
-import { useSmartCutIntent } from '../../_lib/useSmartCutIntent';
-
-// Account list is authoritative; local history supplies cached display names.
-const STATE_UI = {
-  queued:    { chip: 'accent', glyph: '●' },
-  running:   { chip: 'accent', glyph: '●' },
-  succeeded: { chip: 'accent', glyph: '✓' },
-  // FAILED is not REFUNDED: the refund is a second call, and /jobs/:id says
-  // whether it has landed. Claiming it either way was the old bug.
-  failed:    { chip: 'danger', glyph: '✕' },
-  failed_pending: { chip: 'danger', glyph: '✕' },
-  // We could not read this job's state: it 404s (not ours, or aged out of the
-  // window) or the server was unreachable. Deliberately neutral — claiming
-  // either DONE or FAILED · REFUNDED would assert something about the ledger
-  // that we have not checked.
-  unknown:   { chip: 'neutral', glyph: '?' },
-};
-
+import { markSmartCutIntent, useSmartCutIntent } from '../../_lib/useSmartCutIntent';
+const LibraryJobCard = dynamic(() => import('../../_components/LibraryJobCard').then((module) => module.LibraryJobCard), { ssr: false });
 const POLL_MS = 3000;
 // ~1 minute of consecutive failure before we stop and say so.
 const POLL_GIVE_UP_AFTER = 20;
@@ -61,19 +48,36 @@ const off = () => false;
 const on = () => true;
 const gridView = () => 'grid';
 const isVideo = (r) => !!r.asset_url && !!r.mime_type?.startsWith('video/');
+const PILL = 'vx-press inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-vx-border px-4 text-sm font-semibold text-vx-fg-body hover:border-vx-fg-muted pointer-coarse:min-h-11 aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base';
 const isAudio = (r) => !!r.asset_url && !!r.mime_type?.startsWith('audio/');
 
 export default function Library() {
   const { t, locale } = useI18n();
   const number = value => locale === 'en' ? String(value) : value.toLocaleString(localeTag(locale));
-  const { models } = useCatalog();
+  const { models: publicModels } = useCatalog();
+  const models = useOwnerProofCatalog(publicModels);
   const [tab, setTab] = useState('all');
+  const [shape, setShape] = useState('all');
   const [kind, setKind] = useState('all');
-  // Starred job ids, per account in this browser (_lib/favourites.js).
+  // Starred job ids: this browser's copy shows first (_lib/favourites.js); with library sync on (ADR-0340) the account's
+  // list replaces it, so a star made on the phone is here too. Sync off or unreachable: the local copy stands.
   const [favourites, setFavourites] = useState([]);
   const [favOnly, setFavOnly] = useState(false);
-  useEffect(() => { setFavourites(readFavourites(window.localStorage, getSession()?.user?.id)); }, []);
-  const star = (id) => setFavourites(toggleFavourite(window.localStorage, getSession()?.user?.id, id));
+  const syncFavourites = useCallback(async () => {
+    const userId = getSession()?.user?.id;
+    const synced = await fetchLibraryFavourites();
+    if (synced.kind !== 'ok' || getSession()?.user?.id !== userId) return;
+    const { ids, upload } = reconcileFavourites(window.localStorage, userId, synced.favourites);
+    setFavourites(ids);
+    for (const id of upload) await pushFavourite(id, true);
+  }, []);
+  useEffect(() => { setFavourites(readFavourites(window.localStorage, getSession()?.user?.id)); void syncFavourites(); }, [syncFavourites]);
+  const star = (id) => {
+    const userId = getSession()?.user?.id;
+    const next = toggleFavourite(window.localStorage, userId, id);
+    setFavourites(next);
+    void pushFavourite(id, next.includes(id));
+  };
   // Grid on the server and first paint; the saved layout is applied after mount.
   const stored = useSyncExternalStore(never, savedView, gridView);
   const [chosen, setChosen] = useState(null);
@@ -126,16 +130,15 @@ export default function Library() {
     (async () => {
       try {
         const page = await gatewayFetch(`/jobs?limit=${PAGE * 2}`);
-        if (cancelled || !Array.isArray(page.jobs)) return;
+        if (cancelled) return;
+        // An answer without a list is not a live list: say so, or the skeleton below never ends.
+        if (!Array.isArray(page.jobs)) { setListLive(false); return; }
         const labels = new Map(readJobHistory().map((h) => [h.job_id, h]));
         setRows((prev) => {
           const local = new Map(prev.map((r) => [r.job_id, r]));
           const server = page.jobs.map((j) => {
             const h = labels.get(j.job_id) || local.get(j.job_id) || {};
-            return { ...hydrateFromHistory({ ...h, job_id: j.job_id, model_id: j.model_id, credits: j.credits }),
-              name: h.name || j.label, prompt: h.prompt || j.label,
-              submitted_at: h.submitted_at || Date.parse(j.created_at) || undefined,
-              state: j.state, refunded: j.refunded, error_code: j.error_code, has_asset: j.has_asset, held: j.held, ...(j.held ? { asset_url: undefined } : {}), asset_expires_at: j.asset_expires_at };
+            return serverRow(j, h);
           });
           // A job submitted seconds ago may not be in this page yet; keep it.
           const seen = new Set(server.map((r) => r.job_id));
@@ -152,13 +155,16 @@ export default function Library() {
     return () => { cancelled = true; };
   }, [actor]);
 
+  // A creation finished on the phone shows here when this tab is looked at again (ADR-0340).
+  useLibraryRefresh({ actor, pageSize: PAGE * 2, setRows, setListLive, syncFavourites });
+
   // fetch: hydrate the visible window's real state; then poll the in-flight ones.
   // Growing the window re-hydrates a bounded page.
   useEffect(() => {
     if(!actor)return;
     let cancelled = false;
     (async () => {
-      const window_ = rowsRef.current.slice(0, visible);
+      const window_ = collapseMusicVideos(rowsRef.current).slice(0, visible);
       const results = await Promise.all(window_.map(async (h) => {
         try {
           const j = await gatewayFetch(`/jobs/${h.job_id}`);
@@ -193,8 +199,9 @@ export default function Library() {
   useEffect(() => {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
     if(!actor)return;
-    const hasInFlight = rows.some((r, i) => shouldPoll(r, i, visible));
-    if (!hasInFlight) return;
+    // The shots of a music video are not shown here, so they are not polled here either.
+    const polled = new Set(collapseMusicVideos(rows).filter((r, i) => shouldPoll(r, i, visible)).map((r) => r.job_id));
+    if (!polled.size) return;
     // Give up rather than hammer a server that is not answering. Every tick
     // costs one authenticated RPC per in-flight row plus an asset call for any
     // that just finished, so an unattended tab against a 5xx was the single
@@ -202,8 +209,8 @@ export default function Library() {
     let failures = 0;
     pollRef.current = setInterval(async () => {
       let tickFailed = false;
-      const updates = await Promise.all(rows.map(async (r, i) => {
-        if (!shouldPoll(r, i, visible)) return r;
+      const updates = await Promise.all(rows.map(async (r) => {
+        if (!polled.has(r.job_id)) return r;
         try {
           const j = await gatewayFetch(`/jobs/${r.job_id}`);
           if (j.state === 'succeeded') {
@@ -239,21 +246,36 @@ export default function Library() {
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, [rows, visible,actor]);
 
-  const { loadOlder, loadingOlder, olderError } = useOlderLibraryJobs({ actor, nextCursor, setNextCursor, setRows, setVisible, hydrateFromHistory, pageSize: PAGE });
+  const { loadOlder, loadingOlder, olderError } = useOlderLibraryJobs({ actor, nextCursor, setNextCursor, setRows, setVisible, pageSize: PAGE });
 
-  const shown = rows.slice(0, visible);
-  const list = filterRows(shown, { state: tab, kind, favourites: favOnly ? favourites : null }, models);
-  const hasMore = rows.length > visible;
+  const items = collapseMusicVideos(rows);
+  // Kept apart from `rows`: a read already on its way back must not bring a deleted card back.
+  const [deleted, setDeleted] = useState([]);
+  const onDeleted = (id) => {
+    removeFromJobHistory(id);
+    setDeleted((ids) => [...ids, id]);
+    setSelected((ids) => ids.filter((x) => x !== id));
+    document.querySelector(`[data-testid="library-kind-${kind}"]`)?.focus();
+  };
+  const shapedRows = useLibraryShapes(items, visible, actor, models, { state: tab, kind, shape, favourites: favOnly ? favourites : null })
+    .filter((r) => !deleted.includes(r.job_id));
+  const shown = shapedRows.slice(0, visible);
+  const list = filterRows(shown, { state: tab, kind, shape, favourites: favOnly ? favourites : null }, models, selected);
+  const hasMore = items.length > visible;
+  const filtered = tab !== 'all' || kind !== 'all' || favOnly;
+  // The button that was pressed leaves with the empty state: focus goes to the filter now in force, not to the page.
+  const clearFilters = () => { setTab('all'); setKind('all'); setShape('all'); setFavOnly(false); document.querySelector('[data-testid="library-state-all"]')?.focus(); };
   const canSelect = (r) => editorOn && r.state === 'succeeded' && (isVideo(r) || isAudio(r));
   const toggle = (id) => setSelected((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id]));
-  const picked = selected.map((id) => rows.find((r) => r.job_id === id)).filter(Boolean);
+  const picked = selected.map((id) => shapedRows.find((r) => r.job_id === id)).filter(Boolean);
   const pickedClips = picked.filter(isVideo);
+  const mixed = mixedShapes(pickedClips);
   // Audio the user ticked comes first in the picker, then the rest of the Library's.
   const audios = [...picked.filter(isAudio), ...rows.filter((r) => r.state === 'succeeded' && isAudio(r) && !selected.includes(r.job_id))];
   const editCredits = models.find((m) => m.id === 'clip-edit')?.credits ?? null;
 
   function onEditSubmitted(job) {
-    const entry = { job_id: job.job_id, model_id: 'clip-edit', credits: job.credits, name: job.name, submitted_at: Date.now() };
+    const entry = { job_id: job.job_id, idempotent: job.idempotent, model_id: 'clip-edit', credits: job.credits, name: job.name, submitted_at: Date.now() };
     pushJobHistory(entry);
     setRows((prev) => [hydrateFromHistory(entry), ...prev]);
     if (job.balance_after != null) setBalance(job.balance_after);
@@ -280,75 +302,73 @@ export default function Library() {
 
       {unreachable && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
-          <div role="status" className="rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger flex items-start gap-2">
+          <div role="alert" className="rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
             <span aria-hidden="true">△</span>
             <span>{t("app.library.unreachable")}</span>
+            {/* A new array restarts the polling effect, which stopped itself when it gave up.
+                The banner and this button stay until the first tick that answers clears them. */}
+            <button type="button" onClick={() => setRows((prev) => [...prev])} className="vx-press col-start-2 justify-self-start rounded-full border border-vx-danger/40 px-3 py-1.5 text-xs font-bold pointer-coarse:min-h-11">{t("recovery.retry")}</button>
           </div>
         </div>
       )}
 
-      <section className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-10 pb-4">
-        <h1 data-testid="library-title" className="vx-display text-[40px] sm:text-[56px]">{t("app.library.title")}</h1>
-        <p className="text-vx-fg-body mt-3">
-          {t("app.library.refundHelp")}</p>
+      {smartCutIntent && <SmartCutEntry enabled={editorOn} selectedCount={pickedClips.length} onEnable={enableEditorPreview} />}
 
-        <div className="mt-6 flex flex-wrap gap-2">
+      <section className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-8 pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+          <div className="min-w-0">
+            {/* Smart Cut leads the page when it was asked for, so it holds the one h1. */}
+            {smartCutIntent
+              ? <h2 data-testid="library-title" className="vx-display text-[32px] sm:text-[40px]">{t("app.library.title")}</h2>
+              : <h1 data-testid="library-title" className="vx-display text-[32px] sm:text-[40px]">{t("app.library.title")}</h1>}
+            <p className="mt-2 text-sm text-vx-fg-muted">{t("app.library.refundHelp")}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <PreviewToggle />
+            <div className="flex rounded-full border border-vx-border p-1" role="group" data-testid="library-layout" aria-label={t("app.library.layout")}>
+              {VIEWS.map((v) => (
+                <button data-testid={`library-view-${v}`} key={v} onClick={() => chooseView(v)} aria-pressed={view === v} type="button"
+                  className="min-h-8 rounded-full px-3 text-sm font-semibold capitalize text-vx-fg-muted hover:text-vx-fg pointer-coarse:min-h-11 aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
+                  {t(`app.library.view.${v}`)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Type first, as pills; state under it, as tabs: two ranks, so neither row reads as more of the other. */}
+        <div className="mt-6 flex flex-wrap gap-2 py-1" role="group" data-testid="library-types" aria-label={t("app.library.typeFilter")}>
+          {KIND_TABS.map((k) => (
+            <button data-testid={`library-kind-${k}`} key={k} onClick={() => setKind(k)} aria-pressed={kind === k} type="button" className={PILL}>
+              <ShelfIcon name={k} size={24} />{t(`app.library.kind.${k}`)}
+            </button>
+          ))}
+          <button data-testid="library-favourites" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly} type="button" className={PILL}>
+            {t("app.library.favourites")}</button>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-5 border-b border-vx-border">
           {STATE_TABS.map((state) => (
-            <button
-              key={state}
-              data-testid={`library-state-${state}`}
-              onClick={() => setTab(state)}
-              aria-pressed={tab === state}
-              type="button"
-              className="vx-press rounded-full border px-4 py-2 text-[14px] font-semibold capitalize border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base"
-            >
+            <button key={state} data-testid={`library-state-${state}`} onClick={() => setTab(state)} aria-pressed={tab === state} type="button"
+              className="min-h-11 shrink-0 border-b-2 border-transparent text-sm font-semibold capitalize text-vx-fg-muted -outline-offset-2 hover:text-vx-fg aria-pressed:border-vx-accent aria-pressed:text-vx-fg">
               {t(`app.library.tab.${state}`)}
             </button>
           ))}
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2" role="group" data-testid="library-types" aria-label={t("app.library.typeFilter")}>
-            {KIND_TABS.map((k) => (
-              <button data-testid={`library-kind-${k}`} key={k} onClick={() => setKind(k)} aria-pressed={kind === k} type="button"
-                className="vx-press rounded-full border px-4 py-2 text-[14px] font-semibold border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
-                {t(`app.library.kind.${k}`)}
-              </button>
-            ))}
-            <button data-testid="library-favourites" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly} type="button"
-              className="vx-press rounded-full border px-4 py-2 text-[14px] font-semibold border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
-              {t("app.library.favourites")}</button>
-          </div>
-          <div className="flex gap-2" role="group" data-testid="library-layout" aria-label={t("app.library.layout")}>
-            {VIEWS.map((v) => (
-              <button data-testid={`library-view-${v}`} key={v} onClick={() => chooseView(v)} aria-pressed={view === v} type="button"
-                className="vx-press rounded-full border px-4 py-2 text-[14px] font-semibold capitalize border-vx-border text-vx-fg-body hover:border-vx-fg-muted aria-pressed:border-vx-fg aria-pressed:bg-vx-fg aria-pressed:text-vx-base">
-                {t(`app.library.view.${v}`)}
-              </button>
-            ))}
-          </div>
-        </div>
+        {kind === 'video' && <div className="mt-4 flex flex-wrap gap-2">
+          {SHAPE_TABS.map((s) => (
+            <button key={s} type="button" aria-pressed={shape === s} onClick={() => setShape(s)} className={PILL}>{t(`app.library.shape.${s}`)}</button>
+          ))}
+        </div>}
       </section>
 
-      <DeviceLibrary visible={['all','succeeded'].includes(tab) && !favOnly} kind={kind} />
-      <EditorLibraryRenders visible={['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
-      <FilmLibraryMasters visible={['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
-
-      {smartCutIntent && <SmartCutEntry enabled={editorOn} selectedCount={pickedClips.length} onEnable={enableEditorPreview} />}
-
-      <section id="library-assets" className="max-w-[1400px] mx-auto scroll-mt-24 px-4 sm:px-8 pb-16">
-        {!historyLoaded ? null : list.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-vx-border p-12 text-center">
-            <div data-testid="library-empty" className="text-lg font-black">{t("app.library.empty")}</div>
-            <div className="text-[15px] text-vx-fg-body mt-1">
-              {t("app.library.emptyHelp")}</div>
-            <Link href="/app/create" className="vx-press inline-block mt-5 rounded-full bg-vx-accent text-vx-accent-ink px-5 py-2.5 text-sm font-extrabold hover:bg-vx-accent-hover">
-              {t("app.library.openStudio")}</Link>
-          </div>
-        ) : (
-          <div className={view === 'list' ? 'grid grid-cols-1 gap-3 max-w-[760px]' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'}>
+      {mixed && <p role="alert" className="max-w-[1400px] mx-auto px-4 sm:px-8 pb-4 text-sm text-vx-danger">{t('app.editor.sheet.error.mixed_aspect')}</p>}
+      <section id="library-assets" className="max-w-[1400px] mx-auto scroll-mt-24 px-4 sm:px-8 pb-12">
+        {/* Nothing cached and the account list not answered yet is still loading, not an empty Library. */}
+        {!historyLoaded || (listLive === null && rows.length === 0) ? <LibrarySkeleton view={view} /> : list.length === 0 ? <LibraryEmpty models={models} fresh={shapedRows.length === 0} filtered={filtered} onClear={clearFilters} /> : (
+          <div className={view === 'list' ? 'grid max-w-3xl grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 xl:gap-4'}>
             {list.map((r) => (
-              <JobCard key={r.job_id} row={r} models={models} starred={favourites.includes(r.job_id)} onStar={() => star(r.job_id)}
-                selectable={canSelect(r)} selected={selected.includes(r.job_id)} onToggle={() => toggle(r.job_id)} />
+              <LibraryJobCard key={r.job_id} onDeleted={r.music_video ? undefined : onDeleted} list={view === 'list'} row={r} models={models} starred={favourites.includes(r.job_id) || !!r.member_ids?.some((id) => favourites.includes(id))} onStar={() => { const on = (r.member_ids ?? []).filter((id) => favourites.includes(id)); for (const id of on.length ? on : [r.job_id]) star(id); }}
+                shapeMismatch={shapeMismatch(r, pickedClips[0])} selectable={canSelect(r)} selected={selected.includes(r.job_id)} onToggle={() => toggle(r.job_id)} onSmartCut={() => { setSelected([r.job_id]); markSmartCutIntent(); setEditing(true); }} />
             ))}
           </div>
         )}
@@ -362,11 +382,16 @@ export default function Library() {
               aria-busy={loadingOlder}
               className="vx-press rounded-full px-5 py-2.5 border border-vx-border text-[14px] font-bold text-vx-fg hover:border-vx-fg-muted disabled:opacity-50"
             >
-              {loadingOlder ? t("app.library.loadingOlder") : hasMore ? t('app.library.showOlder', { count: number(Math.min(PAGE, rows.length - visible)) }) : t("app.library.loadOlder")}
+              {loadingOlder ? t("app.library.loadingOlder") : hasMore ? t('app.library.showOlder', { count: number(Math.min(PAGE, items.length - visible)) }) : t("app.library.loadOlder")}
             </button>
           </div>
         )}
       </section>
+
+      {/* What you made comes first; saved edits and this browser's own files follow it. */}
+      <EditorLibraryRenders visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
+      <FilmLibraryMasters visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && ['all','video'].includes(kind) && !favOnly}/>
+      <DeviceLibrary visible={(kind !== 'video' || shape === 'all') && ['all','succeeded'].includes(tab) && !favOnly} kind={kind} />
 
       {editorOn && selected.length > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-40 border-t border-vx-border bg-vx-panel sm:bottom-0">
@@ -379,7 +404,7 @@ export default function Library() {
             </span>
             <span className="flex gap-2">
               <button onClick={() => setSelected([])} className="rounded-full px-4 py-2 text-sm border border-vx-border text-vx-fg-muted hover:text-vx-fg">{t("app.library.clear")}</button>
-              <button onClick={() => setEditing(true)} disabled={!pickedClips.length}
+              <button onClick={() => setEditing(true)} disabled={!pickedClips.length || mixed}
                 className="rounded-full px-5 py-2 text-sm font-bold bg-vx-accent text-vx-accent-ink disabled:opacity-40">
                 {smartCutIntent
                   ? `${t('app.library.openSmartCut')} (${number(pickedClips.length)})`
@@ -394,106 +419,4 @@ export default function Library() {
       </Main>
     </div>
   );
-}
-
-function JobCard({ row, models, selectable, selected, onToggle, starred, onStar }) {
-  const { t, locale } = useI18n();
-  const asset = useAssetUrl(row.job_id, row.asset_url);
-  const refundPending = row.state === 'failed' && row.refunded !== true;
-  const s = STATE_UI[refundPending ? 'failed_pending' : row.state] || STATE_UI.queued;
-  // No delta for `unknown`: a +N would claim a refund landed and a −N would
-  // claim the debit stands, and we do not know which.
-  // No delta while a refund is owed but not yet made: +N would claim it landed.
-  // A job that used a free allowance (ADR-0069) has credits 0: say FREE, and show nothing if it failed
-  // (its allowance went back, there is no refund line to claim).
-  const free = row.credits === 0;
-  const creditCount = locale === 'en' ? row.credits : Number(row.credits).toLocaleString(localeTag(locale));
-  const delta = row.state === 'unknown' || refundPending ? ''
-    : free ? (row.state === 'failed' ? '' : t('app.library.free'))
-    : row.state === 'failed' ? `+${creditCount}` : `−${creditCount}`;
-  const deltaCls = free || row.state === 'failed' ? 'text-vx-accent' : 'text-vx-fg-muted';
-  // Live catalog (tokens.js fallback) so newly added models show their name.
-  const model = models.find((m) => m.id === row.model_id);
-  const card = useRef(null);
-  return (
-    <div ref={card} className="rounded-2xl border border-vx-border bg-vx-panel overflow-hidden">
-      <div
-        className={`h-48 relative ${row.state === 'running' ? 'vx-shimmer' : ''}`}
-        style={{ background: row.asset_url ? 'black' : row.bg }}
-      >
-        {row.asset_url && row.mime_type?.startsWith('video/') && (
-          <LibraryClip cardRef={card} src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} />
-        )}
-        {row.asset_url && row.mime_type?.startsWith('audio/') && (
-          <div className="absolute inset-0 flex items-end px-4 pb-4">
-            <audio src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} controls className="w-full" />
-          </div>
-        )}
-        {row.asset_url && row.mime_type?.startsWith('image/') && (
-          <img loading="lazy" decoding="async" src={asset.url} onError={asset.onError} onLoad={asset.onLoad} alt={row.name || t("app.library.generation")} className="absolute inset-0 w-full h-full object-cover" />
-        )}
-        <AssetLoadStatus asset={asset} />
-        <div className="absolute top-3 start-3">
-          <Chip tone={s.chip} noGlyph>
-            <span aria-hidden="true" className="text-[10px] me-1">{s.glyph}</span>
-            <span data-library-status={refundPending ? 'failed_pending' : row.state}>{tOr(t, `app.library.status.${refundPending ? 'failed_pending' : row.state}`, t('app.library.status.queued'))}</span>
-          </Chip>
-        </div>
-        {row.asset_url && (
-          // Disclosure on every generated asset (ADR-0058 decision 8; provider
-          // GenAI policies and EU AI Act Article 50 both ask for it).
-          <div className={`absolute top-3 ${selectable ? 'end-14' : 'end-3'}`}>
-            <Chip tone="neutral" noGlyph className="bg-black/50">{t("app.library.generated")}</Chip>
-          </div>
-        )}
-        {selectable && (
-          <button onClick={onToggle} aria-pressed={selected} data-testid="library-add-to-edit" aria-label={t("app.library.addToEdit")}
-            className={`absolute top-3 end-3 w-8 h-8 rounded-full border-2 flex items-center justify-center font-bold ${
-              selected ? 'bg-vx-accent border-vx-accent text-vx-accent-ink' : 'bg-black/50 border-white/70 text-transparent'
-            }`}>
-            ✓
-          </button>
-        )}
-      </div>
-      <div className="px-4 py-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-sm font-bold truncate">{row.name || row.prompt || row.job_id.slice(0, 8)}</div>
-          <div className="text-xs text-vx-fg-muted mt-0.5 truncate">
-            {model?.name || row.model_id}
-            {row.submitted_at ? ` · ${formatWhen(row.submitted_at, locale)}` : ''}
-          </div>
-        </div>
-        <div className="shrink-0 flex items-center gap-3">
-          <span className={`font-vx-mono text-[13px] font-bold vx-num ${deltaCls}`}>{delta}{free ? '' : ' cr'}</span>
-          <button onClick={onStar} aria-pressed={starred} data-testid="library-favourite" aria-label={t("app.library.favourite")} type="button"
-            className={`text-[18px] leading-none ${starred ? 'text-vx-accent' : 'text-vx-fg-faint hover:text-vx-fg'}`}>
-            {starred ? '★' : '☆'}
-          </button>
-        </div>
-      </div>
-      <ScheduleGeneration job={row} className="mx-4 mb-3" />
-      <AssetFooter row={row} />
-    </div>
-  );
-}
-
-// Turn a history entry into a display row.
-function hydrateFromHistory(h) {
-  return {
-    job_id: h.job_id,
-    model_id: h.model_id,
-    credits: h.credits,
-    prompt: h.prompt,
-    name: h.name,
-    submitted_at: h.submitted_at,
-    state: 'queued',
-    bg: gradientFor(h.job_id),
-  };
-}
-
-// Deterministic thumbnail placeholder based on job id — until an asset arrives.
-function gradientFor(id) {
-  const seed = [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 0);
-  const hue = Math.abs(seed) % 360;
-  return `linear-gradient(135deg, hsl(${hue} 40% 12%), hsl(${hue} 50% 30%), hsl(${(hue + 30) % 360} 55% 55%))`;
 }

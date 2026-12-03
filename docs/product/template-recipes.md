@@ -1,11 +1,11 @@
 # Video template recipes
 
-The community registry retains 827 rows and publishes 757 complete exact
+The community registry retains 976 rows and publishes 884 complete exact
 prompt/video pairs. Seventy rows are hidden: 27 without captured community text,
 42 with unavailable text and one truncated record. `PRESETS` drives the gallery,
 mobile presets API, search and sitemap. The homepage wall has 14 retained cards.
-`ALL_TEMPLATES` has 1,799 addressable recipes, including 1,036 independent effect
-concepts and six reference recipes that are unchanged and have no gallery video.
+`ALL_TEMPLATES` has 884 addressable recipes, all from community sources. The 1,036
+Veyrnox effect concepts and six Veyrnox reference recipes were removed (owner, 2026-12-01).
 
 Each community prompt is joined from its source record at registration time.
 `prompt` and `sourcePrompt` equal the published exact text, with both origins
@@ -15,10 +15,10 @@ adaptation and negative-prompt text was removed from community data modules;
 only hashes remain in the removal fixture. Names, categories, guidance, steps,
 models, credits, duration, previews and posters of existing rows are unchanged.
 
-Compatibility flags are informational by owner decision: 276 public exact
-prompts are compatible and 481 incompatible with the audited source contract.
-411 contain explicit numbered reference slots the app cannot fill. The broader
-audit counts 441 prompts with image/video requirements. The exact text is still
+Compatibility flags are informational by owner decision: 264 public exact
+prompts are compatible and 620 incompatible with the audited source contract.
+535 contain explicit numbered reference slots the app cannot fill. The broader
+audit counts 559 prompts with image/video requirements. The exact text is still
 handed to the selected model; no missing reference is silently substituted.
 No prompt exceeds the assigned model's verified 30,000-character limit.
 No model, pricing, upload requirement, consent or limit logic changes here.

@@ -3,8 +3,11 @@
     "name": "Veyrnox.ai",
     "slug": "veyrnoxai",
     "version": "1.0.0",
-    "orientation": "portrait",
-    "platforms": ["ios", "android"],
+    "orientation": "default",
+    "platforms": [
+      "ios",
+      "android"
+    ],
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -13,7 +16,13 @@
       "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "CFBundleName": "Veyrnox.ai"
+        "UIViewControllerBasedStatusBarAppearance": false,
+        "CFBundleName": "Veyrnox.ai",
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
       },
       "associatedDomains": [
         "applinks:veyrnox.ai",
@@ -192,6 +201,21 @@
               "scheme": "https",
               "host": "veyrnox.ai",
               "pathPrefix": "/app/publish/"
+            },
+            {
+              "scheme": "https",
+              "host": "veyrnox.ai",
+              "pathPrefix": "/music/tracks/"
+            },
+            {
+              "scheme": "https",
+              "host": "veyrnox.ai",
+              "pathPrefix": "/music/creators/"
+            },
+            {
+              "scheme": "https",
+              "host": "veyrnox.ai",
+              "pathPrefix": "/listen/"
             }
           ],
           "category": [
@@ -205,6 +229,14 @@
       ]
     },
     "plugins": [
+      "./modules/veyrnox-vision/app.plugin.js",
+      "./plugins/withIosSourceExpoModules.js",
+      [
+        "expo-widgets",
+        {
+          "frequentUpdates": true
+        }
+      ],
       "expo-router",
       [
         "expo-secure-store",
@@ -214,6 +246,7 @@
       ],
       "expo-apple-authentication",
       "expo-web-browser",
+      "expo-image",
       "expo-notifications",
       [
         "@sentry/react-native",
@@ -229,7 +262,7 @@
         {
           "photosPermission": "Veyrnox.ai reads the photo or video you choose, to use as a starting point for a creation or to post with Publish.",
           "cameraPermission": "Veyrnox.ai uses the camera when you take a photo to post with Publish.",
-          "microphonePermission": "Veyrnox.ai uses the microphone only while you record a voiceover in the editor."
+          "microphonePermission": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions."
         }
       ],
       [
@@ -243,17 +276,31 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Veyrnox.ai uses the microphone only while you record a voiceover in the editor.",
+          "microphonePermission": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.",
           "recordAudioAndroid": false,
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
+      ],
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": true,
+          "iosMicrophonePermission": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.",
+          "androidPermissions": [
+            "android.permission.MODIFY_AUDIO_SETTINGS",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+          ],
+          "androidForegroundService": true,
+          "androidFSTypes": [
+            "mediaPlayback"
+          ]
+        }
       ]
     ],
     "scheme": "ai.veyrnox.app",
-    "runtimeVersion": {
-      "policy": "fingerprint"
-    },
+    "runtimeVersion": "1.0.28",
     "updates": {
       "url": "https://u.expo.dev/92f5cecd-0926-48d7-a292-a8510b43e1d8",
       "checkAutomatically": "ON_LOAD",

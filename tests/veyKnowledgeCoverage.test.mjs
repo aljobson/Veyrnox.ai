@@ -7,6 +7,8 @@ import { PRODUCT_KNOWLEDGE } from '../lib/productKnowledge.js';
 import { AUTO_PRODUCT_INVENTORY } from '../lib/generatedProductInventory.js';
 
 const NO_ARTICLE = Object.freeze({
+    // Hidden by ADR-0344: the page answers 404, so Vey has nothing to explain.
+    hidden: ['/app/film-studio'],
     // Reached only by a link or redirect, with no question to ask about them.
     transient: [
         '/auth/callback',
@@ -30,6 +32,7 @@ const NO_ARTICLE = Object.freeze({
         '/guides/[id]',
         '/oddlings',
         '/oddlings/[id]',
+        '/app/photo-studio',
         '/publish',
         '/legal/aup',
         '/legal/cinema-content',

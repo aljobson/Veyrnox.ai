@@ -1,0 +1,28 @@
+%% Video, Music and Music Video flows. Current state read from code at c7ee9c76e, not run.
+flowchart TB
+  subgraph NOW["TODAY"]
+    direction TB
+    N1["Web sidebar: Audio"] --> N2["Audio hub:<br/>Sounds, Speech, Dub<br/>no song card"]
+    N3["Web song creation<br/>/app/music/create"]
+    N4["Mobile: Audio hub and Music screens"] --> N5["Create song"]
+    N6["Video: Create, templates, lip sync,<br/>Video Agent, Faceless Reel, Editor"]
+    N7["Music video: no end-to-end flow<br/>(templates; mobile Best Cut arranges<br/>clips you already have)"]
+  end
+
+  subgraph NEXT["PROPOSED"]
+    direction TB
+    A["Create: Image, Video"] --> V["Video:<br/>idea or photo, length, price"]
+    V --> VR["Progress: leave and be told"]
+    VR --> VA["Result: Edit, Publish, Add music"]
+
+    M["Music (its own area):<br/>Song, Sounds, Speech, Dub, Music video"] --> S["Song:<br/>describe, lyrics on or off, price"]
+    S --> SR["Result: play, Make music video,<br/>Edit, Publish"]
+
+    SR --> MV1["1. Song and the part to use"]
+    M --> MV1
+    MV1 --> MV2["2. Look: style, optional performer photo"]
+    MV2 --> MV3["3. Storyboard: edit each shot"]
+    MV3 --> MV4["4. Receipt: every shot and the total"]
+    MV4 --> MV5["5. Generate shots, join to the song"]
+    MV5 --> MV6["Result: redo one shot, Editor, Publish"]
+  end

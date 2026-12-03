@@ -100,3 +100,11 @@ page-coverage-report/
 *.mobileprovision
 *.pem
 .env*.local
+
+# Website-only content: the phone build never reads it (EAS uploads the whole repo).
+# The veyrnox-vision config plugin reads public/editor-vision if a local copy exists (it falls back to a download).
+/public/*
+!/public/editor-vision/
+/docs/
+/e2e/
+/replica/
