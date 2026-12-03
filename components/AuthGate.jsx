@@ -214,17 +214,15 @@ export default function AuthGate() {
         }
     }
 
-    // Returns null when the user dismisses the OS prompt — a dismissal is not
-    // a failure and should leave the dialog exactly as it was.
-    async function startPasskey() {
+    // A dismissed OS prompt is not a failure: the dialog stays as it was.
+    async function startPasskey(phoneFirst = false) {
         setNotice(null);
         const unsupported = passkeyUnavailableReason(null, passkeysSupported(), t);
         if (unsupported) {
             setNotice({ kind: "error", text: unsupported });
             return;
         }
-        // No Turnstile up front: signInWithPasskey sends a token only if the
-        // server refuses for lack of one.
+        // No Turnstile up front: a token is sent only if the server refuses without one.
         let tokenUsed = false;
         setBusy(true);
         try {
@@ -233,7 +231,7 @@ export default function AuthGate() {
                 setNotice({ kind: "error", text: unavailable });
                 return;
             }
-            const session = await signInWithPasskey(() => { tokenUsed = true; return captchaRef.current; });
+            const session = await signInWithPasskey(() => { tokenUsed = true; return captchaRef.current; }, { phoneFirst });
             if (session) close();
         } catch (err) {
             setNotice(isCaptchaRefusal(err) && TURNSTILE_SITE_KEY && !captchaRef.current
@@ -329,9 +327,11 @@ export default function AuthGate() {
 
                 <>
                     <div className="space-y-2 mb-3">
-                        <button type="button" onClick={startPasskey} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
+                        <button type="button" onClick={() => startPasskey()} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
                             <PasskeyMark />
                             {t("authGate.signInWithAPasskey")}</button>
+                        <button type="button" onClick={() => startPasskey(true)} disabled={busy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg-muted font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
+                            {t("authGate.signInWithPhonePasskey")}</button>
                         <button type="button" onClick={() => startOAuth("apple")} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg border border-transparent bg-vx-fg text-vx-base font-semibold py-2 text-sm hover:opacity-90 disabled:opacity-60">
                             <AppleMark />
                             {t("authGate.continueWithApple")}</button>
