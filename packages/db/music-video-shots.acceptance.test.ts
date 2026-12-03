@@ -42,7 +42,8 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     const q = ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, seconds, '9:16', 'blue',
       JSON.stringify(Array.from({ length: Math.ceil(seconds / 8) }, (_, i) => `shot ${i}`))]));
     const r = ok(await rpc('music_video_submit', [f.auth, q.quote_id, randomUUID()]));
-    return { ...f, ...r, q };
+    const internal = await one('SELECT join_job_id FROM public.music_video_requests WHERE id=$1', [r.request_id]);
+    return { ...f, ...r, final_job_id: r.join_job_id, join_job_id: internal.join_job_id, q };
   };
   const claim = (db = c) => rpc('claim_music_video_dispatch', [], db);
   const record = (d: any, outcome: string, handle: string | null = null, code: string | null = null, retry: number | null = null, db = c) =>
@@ -185,7 +186,7 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     ok(await record(unknown, 'UNKNOWN')); ok(await record(accepted, 'ACCEPTED', 'task'));
     assert.equal((await cancel({ ...f, auth: randomUUID() })).code, 'NOT_FOUND');
     assert.equal(await rpc('freeze_account', [f.id, 'test', null]), false);
-    const result = ok(await cancel(f)); assert.equal(result.refunded, 2); assert.equal(result.still_running, 3);
+    const result = ok(await cancel(f)); assert.equal(result.refunded, 3); assert.equal(result.still_running, 3);
     const replay = ok(await cancel(f)); assert.equal(replay.idempotent, true); assert.equal(replay.refunded, 0); assert.equal(replay.still_running, 3);
     assert.equal(await claim(), null);
     for (const d of [started, unknown, accepted]) assert.equal((await refunds(d.job_id)).n, 0);
@@ -216,10 +217,11 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     await c.query("UPDATE public.jobs SET updated_at=now()-interval '16 minutes' WHERE id=$1", [f.join_job_id]);
     ok(await rpc('sweep_stuck_jobs'));
     ok(await rpc('music_video_settle_joins', [100]));
+    ok(await rpc('music_video_settle_lip_sync', [100]));
     assert.equal((await one('SELECT status FROM public.music_video_requests WHERE id=$1', [f.request_id])).status, 'failed');
     assert.equal((await refunds(other)).n, 0); assert.equal((await row(other)).job_state, 'STORED');
     assert.equal((await cancel(f)).code, 'NOT_CANCELLABLE');
-    const stored = await press(8); for (const id of [...stored.shot_job_ids, stored.join_job_id]) await store(id);
+    const stored = await press(8); for (const id of [...stored.shot_job_ids, stored.join_job_id, stored.final_job_id]) await store(id);
     assert.equal((await cancel(stored)).code, 'NOT_CANCELLABLE');
   });
   it('refunds restore Free and Subscription buckets and all three reconciliation functions stay empty', async () => {
@@ -332,10 +334,10 @@ describe('music video shot dispatch (0635)', { skip: !local && 'MUSIC_VIDEO_TEST
     const f = await press(8);
     const [d, cancelled] = await concurrent(db => claim(db), db => cancel(f, db)); ok(cancelled);
     if (d) {
-      assert.equal(cancelled.still_running, 1); assert.equal(cancelled.refunded, 1);
+      assert.equal(cancelled.still_running, 1); assert.equal(cancelled.refunded, 2);
       assert.equal((await refunds(d.job_id)).n, 0);
       ok(await record(d, 'DEFERRED', null, 'provider_rate_limited', 30));
-    } else { assert.equal(cancelled.still_running, 0); assert.equal(cancelled.refunded, 2); }
+    } else { assert.equal(cancelled.still_running, 0); assert.equal(cancelled.refunded, 3); }
     assert.equal(await claim(), null); assert.equal((await refunds(f.shot_job_ids[0])).n, 1);
     assert.equal((await refunds(f.join_job_id)).n, 1); await cleanup(f);
   });
