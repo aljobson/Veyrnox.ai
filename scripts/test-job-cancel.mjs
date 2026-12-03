@@ -24,11 +24,11 @@ const refunds = id => q("SELECT * FROM public.ledger_entries WHERE job_id=$1 AND
 const claim = id => call('claim_fal_dispatch', id);
 const record = (c, state, handle = null) => call('record_fal_dispatch', c.job_id, c.attempt_token, state, handle);
 const recover = () => call('recover_fal_dispatch', 25);
-async function user() {
+async function user(funded = true) {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
     const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id };
-    assert.equal((await call('ledger_grant', u.id, 500, 'grant:test-job-cancel')).ok, true);
+    if (funded) assert.equal((await call('ledger_grant', u.id, 500, 'grant:test-job-cancel')).ok, true);
     users.push(u); return u;
 }
 async function admit(u, free = false, inputs = { prompt: 'test' }) {
@@ -173,7 +173,7 @@ try {
     await check('free allowance returned to today or its original day, without a ledger row', async () => {
         for (const yesterday of [false, true]) {
             await clearIntents();
-            const u = await user(), id = await admit(u, true), j = await job(id);
+            const u = await user(false), id = await admit(u, true), j = await job(id);
             assert.equal(j.credits, 0); assert.equal(j.free_allowance, true);
             if (yesterday) await q("UPDATE public.model_free_allowance_claims SET day=(now() AT TIME ZONE 'UTC')::date-1 WHERE user_id=$1 AND idempotency_key=$2", [u.id, j.idempotency_key]);
             const original = await one('SELECT day FROM public.model_free_allowance_claims WHERE user_id=$1 AND idempotency_key=$2', [u.id, j.idempotency_key]);
