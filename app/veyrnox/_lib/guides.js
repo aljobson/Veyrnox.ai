@@ -79,7 +79,7 @@ export const GUIDES = [
     summary: 'One balance, prices up front, automatic refunds.',
     // English-only lead that answers the question in two sentences (not in the
     // translation catalogs, so it is shown on the English page only).
-    answer: 'Every model spends the same credit balance and shows its price before you generate. A failed generation is refunded automatically; purchased credits never expire, and the free sign-up credits expire 90 days after they are granted.',
+    answer: 'Every model spends the same credit balance and shows its price before you generate. A failed generation is refunded automatically; new accounts receive no free generation credits, and purchased credit-pack credits never expire.',
     steps: [
       { title: 'One balance for everything', body: 'Images, video, audio and speech all spend the same credits. Every model shows its price before you generate.' },
       { title: 'Paid credits', body: 'Credit-pack credits never expire. Subscription credits expire at the end of their paid billing cycle and do not roll over.' },

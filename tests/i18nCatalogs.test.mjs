@@ -51,8 +51,9 @@ test('numbers and units that are policy survive translation', () => {
     const m = messagesFor(l.code);
     assert.match(m['home.faq.8.a'], /429/, l.code);
     assert.match(m['home.faq.8.a'], /Retry-After/, l.code);
-    assert.match(m['home.faq.3.a'], /50/, l.code);
-    assert.match(m['home.faq.9.a'], /90/, l.code);
+    assert.doesNotMatch(m['home.faq.paid.a'], /\b50\b/, l.code);
+    assert.ok(m['home.faq.paid.a'].length > 20, l.code);
+    assert.ok(m['home.faq.expiry.paid'].length > 20, l.code);
   }
 });
 

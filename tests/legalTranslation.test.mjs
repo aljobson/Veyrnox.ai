@@ -56,9 +56,10 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 30 November: chat messages go to third-party AI providers (b085, b086; ADR-0385). No supplier is named, as on 17 November.
 // 30 November: account deletion removes Music content (b087; ADR-0111 amendment 4).
 // 3 December: music-video briefs are screened before purchase (b088, b089; ADR-0381).
+// 3 December: the signup grant is removed; Terms and Refund now describe paid-only generation.
 const amendments0317 = {
-  terms: { keys: [], previousDate: '17 November 2026', currentDate: '30 November 2026' },
-  refund: { keys: [], previousDate: '17 November 2026', currentDate: '30 November 2026' },
+  terms: { keys: [], previousDate: '17 November 2026', currentDate: '3 December 2026' },
+  refund: { keys: [], previousDate: '17 November 2026', currentDate: '3 December 2026' },
   privacy: { keys: ['b077', 'b078', 'b080', 'b081', 'b082', 'b083', 'b084', 'b085', 'b086', 'b087', 'b088', 'b089'], previousDate: '28 October 2026', currentDate: '3 December 2026' },
   gdpr: { keys: [], previousDate: '18 October 2026', currentDate: '17 November 2026' },
 };
@@ -66,11 +67,22 @@ for (const document of LEGAL_DOCUMENTS) {
   test(`${document}: preserves historical English render ${baseline.commit} outside ADR-0317 additions`, async () => {
     const amendment = amendments0317[document];
     let data = await legalDocument('en', document);
-    // ADR-0386 changes only the future signup grant and notice date here.
-    const grantKey = {terms:'b009',refund:'b007'}[document];
-    if (grantKey) {
-      assert.match(data.messages[grantKey], /50 (?:free )?credits/);
-      data = {...data,messages:{...data.messages,[grantKey]:data.messages[grantKey].replace('50','10')}};
+    // The paid-only change is intentional. Restore the old fixture copy only for
+    // the historical-render comparison; the live catalogs and parity tests use the new text.
+    const hardPaywallHistory = {
+      terms: {
+        b007: 'One account per person. We may suspend accounts that abuse the free-credit grant.',
+        b009: 'New accounts receive 10 free credits. Free credits have no cash value, cannot be withdrawn, are used before purchased credits, and expire 90 days after they are granted if unused.',
+      },
+      refund: {
+        b006: 'Free credits',
+        b007: 'The 10 credits granted on sign-up have no cash value, are not refundable in money, and expire 90 days after they are granted if unused. Purchased credits never expire.',
+        b032: 'Refund requests that indicate abuse of the free-credit grant or the service may be declined.',
+      },
+    }[document];
+    if (hardPaywallHistory) {
+      assert.doesNotMatch(data.messages[{ terms: 'b009', refund: 'b007' }[document]], /\b50\b/);
+      data = { ...data, messages: { ...data.messages, ...hardPaywallHistory } };
     }
     // ADR-0386 also raises the monthly referral reward cap stated in the terms.
     if (document === 'terms') {

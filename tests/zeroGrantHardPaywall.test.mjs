@@ -45,3 +45,49 @@ test('paid-only copy is explicit on web and mobile', () => {
   assert.match(read('../lib/i18n/messages/app/en/credits-hard-paywall.mjs'), /No free credits are added to new accounts/);
   assert.match(read('../apps/mobile/src/lib/i18n/messages/en/credits.ts'), /No free credits are added to new accounts/);
 });
+
+test('public and music preview surfaces never present a gifted balance', () => {
+  const slip = read('../app/veyrnox/_components/PriceSlip.js');
+  assert.doesNotMatch(slip, /freeCreditLine|slip\.freeAfter|slip\.freeCover/);
+  const music = read('../app/veyrnox/_components/music/MusicCreateStudio.jsx');
+  assert.doesNotMatch(music, /Preview balance|music-credits|Balance after this request|Not enough preview credits/);
+  assert.match(music, /Paid preview/);
+});
+
+test('every public locale and legal bundle removes the 50-credit signup grant', () => {
+  const locales = ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh'];
+  const publicKeys = [
+    'home.faq.3.a',
+    'home.cta.note',
+    'pricing.meta.description',
+    'pricing.free',
+    'guide.first-generation.s1.body',
+    'guide.credits.s2.body',
+  ];
+
+  for (const locale of locales) {
+    const catalog = read(`../lib/i18n/messages/${locale}.mjs`);
+    for (const key of publicKeys) {
+      const line = catalog.split('\n').find((candidate) => candidate.includes(`'${key}'`));
+      assert.ok(line, `${locale} is missing ${key}`);
+      assert.doesNotMatch(line, /50/, `${locale} still promises a 50-credit grant in ${key}`);
+    }
+
+    const terms = read(`../lib/i18n/messages/legal/${locale}/terms.mjs`);
+    const refund = read(`../lib/i18n/messages/legal/${locale}/refund.mjs`);
+    assert.doesNotMatch(terms, /"b009":\s*"[^"]*50/, `${locale} terms still promise signup credits`);
+    assert.doesNotMatch(refund, /"b007":\s*"[^"]*50/, `${locale} refund policy still describes the old grant`);
+
+    const mobileLegal = read(`../apps/mobile/src/lib/legal/generated/${locale}.ts`);
+    assert.doesNotMatch(mobileLegal, /"b009":"[^"]*50/, `${locale} mobile terms still promise signup credits`);
+    assert.doesNotMatch(mobileLegal, /"b007":"[^"]*50/, `${locale} mobile refund policy still describes the old grant`);
+  }
+});
+
+test('web and mobile subscription gates reject free-trial paths', () => {
+  assert.match(read('../lib/subscriptions/trial.js'), /subscriptionTrialDays = \(\) => 0/);
+  assert.match(read('../wrangler.jsonc'), /"SUBSCRIPTION_TRIAL_ENABLED": "false"/);
+  const mobile = read('../apps/mobile/src/components/HardPaywallGate.tsx');
+  assert.match(mobile, /rawPlans\.filter\(plan => \(plan\.trialDays \?\? 0\) <= 0\)/);
+  assert.doesNotMatch(mobile, /buyTrial|trialTerms|checkTrialOrIntroductoryPriceEligibility/);
+});

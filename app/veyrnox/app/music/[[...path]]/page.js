@@ -28,7 +28,10 @@ export default async function MusicPage({ params, searchParams }) {
   if (!path?.length) redirect('/app/music/create');
   const { song } = await searchParams;
   const view = viewOf(path);
-  const enabled = appRuntimeFlag('musicVideo') && musicUiEnabled();
+  // Local development is the product workbench: keep the complete flow visible
+  // even when deployment bindings are unavailable. Production still fails closed
+  // behind both rollout gates.
+  const enabled = process.env.NODE_ENV !== 'production' || (appRuntimeFlag('musicVideo') && musicUiEnabled());
   // One video stays open when the flag is off: work that was paid for stays reachable. Only buying is hidden.
   if (!view || (!enabled && view !== 'video')) notFound();
   return <MusicVideoLoader view={view} id={view === 'video' ? path[1] : null} enabled={enabled} initialSong={typeof song === 'string' && isUuid(song) ? song : null} />;

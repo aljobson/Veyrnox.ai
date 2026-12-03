@@ -107,6 +107,33 @@ Primary references:
 
 Freebeat's current public MCP page advertises remote OAuth at `https://freebeat.ai/api/mcp` with no API key. Older official indexed guides describe `npx -y freebeat-mcp` plus `FREEBEAT_API_KEY` and four asynchronous tools: upload audio, generate a music video, check task status and get task result. Treat this as a versioned documentation conflict. Veyrnox must not hard-code either path without a live connection test and written commercial terms.
 
+## Veyrnox API surface
+
+These are Veyrnox-owned application contracts, not claims about Freebeat's private API. Browser and native clients should use the same gateway families:
+
+| API family | Purpose | Charging rule |
+| --- | --- | --- |
+| `GET /api/v1/music/entitlements` | Resolve enabled creation, editing, voice, collaboration and video capabilities. | Read only. It advertises no daily free allowance. |
+| `GET/POST /api/v1/music/drafts/custom` | Save and restore the private authoritative Song draft. | Read/write only; no generation charge. |
+| `POST /api/v1/music/generation-quotes` | Create a short-lived exact quote for the authoritative Song draft. | No charge; returns the payable credit amount. |
+| `POST /api/v1/music/generations` | Confirm the quoted Song generation using an idempotency key. | Paid confirmation only; the legacy allowance bit cannot reduce the quote to zero. |
+| `GET /api/v1/music/generations/:id` | Poll normalized Song job state and receipts. | Read only. |
+| `/api/v1/music/songs/*` | Private library, publication, reuse and editing. Quote/confirm pairs cover stems, target stems, extend, replace, cover, add section, add track and export. | Every spending mutation requires an exact quote or authoritative server-side price. |
+| `/api/v1/music/videos/*` | Music Video quote, submit, job lookup, project/history and final result operations behind the catch-all gateway. | Quote is free; submit is paid and idempotent. Hidden lip sync remains a pipeline stage, not a client option. |
+| `/api/v1/music/voices/*` | Voice catalog, owned references and permitted voice operations. | Capability- and consent-gated; spending operations are quoted. |
+| `/api/v1/music/albums`, `/playlists`, `/workspaces`, `/library-tabs` | Private organization and collaboration metadata. | No generation charge. |
+| `/api/v1/music/social` and `/songs/:id/publication` | Explicit opt-in publication and social reactions. | Finished assets only; creation never auto-publishes. |
+
+All write paths require authentication, ownership checks and idempotency. Provider job IDs stay server-side. Clients receive normalized Veyrnox states, immutable receipts and safe public error codes.
+
+### Paid-only enforcement
+
+- New accounts receive zero starter credits.
+- Model daily allowances and daily check-ins are disabled at both the application switch and database-policy layers.
+- Production and staging web subscription trials are disabled, and the server returns `trial_days: 0` even if an obsolete environment variable is set.
+- The mobile paywall refuses to display or purchase a store product that still carries an introductory free period. App Store Connect, Play Console and RevenueCat must also have those introductory offers removed before release; the client-side refusal is the fail-closed backstop.
+- Historical free-credit ledger fields remain readable for existing-account accounting, refunds and audit exports. They are not a path for granting new value.
+
 ## Provider architecture
 
 Veyrnox should keep provider names behind capability interfaces:
