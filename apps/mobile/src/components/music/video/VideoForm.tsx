@@ -106,7 +106,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
                 <Switch accessibilityLabel={t('app.music.video.lyrics.title')} value={lyricGuide} onValueChange={form.changeLyricGuide} />
             </View>
             <View style={s.row} accessibilityLabel={t('app.music.video.output.title')}>
-                <Text variant="caption" tone="tertiary">720p</Text><Text variant="caption" tone="tertiary">{part.aspect}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noWatermark')}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noText')}</Text>
+                <Text variant="caption" tone="tertiary">{t('app.music.video.output.quality')}</Text><Text variant="caption" tone="tertiary">{part.aspect}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noWatermark')}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noText')}</Text>
             </View>
             <Text variant="footnote" tone="secondary">{t('app.music.video.private')}</Text>
         </Step>

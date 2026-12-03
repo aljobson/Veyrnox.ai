@@ -324,6 +324,7 @@ export default {
     'app.music.video.lyrics.title': 'Guide scenes with the lyrics',
     'app.music.video.lyrics.help': 'Lyrics shape the storyboard mood. Words are not burned into the video.',
     'app.music.video.output.title': 'Output details',
+    'app.music.video.output.quality': '720p',
     'app.music.video.output.noWatermark': 'No watermark',
     'app.music.video.output.noText': 'No burned-in text',
     'app.music.video.private': 'Private by default. A finished video appears in AI Social Streaming only if you choose to post it afterwards.',
