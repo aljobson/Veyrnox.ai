@@ -51,6 +51,11 @@ try {
     // Safe to apply twice, and a replay keeps what was closed.
     const migration = await readFile(new URL('../packages/db/schema/supabase/0242_chat_close_send.sql', import.meta.url), 'utf8');
     await pool.query(migration); await pool.query(migration);
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n), 2);
+    // Exercise the retired free-send path only in this disposable compatibility test.
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     for (const id of [CHAT, FREE]) {
         await pool.query(`INSERT INTO public.model_catalog (id, name, provider, provider_endpoint, modality, credits_5s, provider_cost_per_unit, active)
             VALUES ($1, $1, 'openrouter-chat', 'test/model', 'text', 2, 0.0004, true)`, [id]);
@@ -315,6 +320,12 @@ try {
     // Leave no drift behind for the scripts that run after this one.
     await pool.query('UPDATE public.model_catalog SET active = false, free_allowance_per_day = 0, free_allowance_daily_budget = 0 WHERE id = ANY($1::text[])', [[CHAT, FREE]]).catch(() => {});
     await pool.query('DELETE FROM public.model_free_allowance_claims WHERE model_id = ANY($1::text[])', [[CHAT, FREE]]).catch(() => {});
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check');
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check');
+    await pool.query(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_allowance_check
+        CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0)`);
+    await pool.query(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_budget_check
+        CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0)`);
     await pool.end();
 }
 if (failed > 0) { console.error(`\n${failed} failed`); process.exit(1); }

@@ -71,6 +71,10 @@ try {
     await q(migration); await q(migration);
     policy = await one('SELECT * FROM public.fal_capacity_policy');
     control = await one('SELECT * FROM public.fal_admission_control');
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n),2);
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     await q(`INSERT INTO public.model_catalog
         (id,name,provider,provider_endpoint,modality,credits_5s,provider_cost_per_unit,cost_unit,gated_flag,active,free_allowance_per_day,free_allowance_daily_budget)
         VALUES($1,'Cancel test','fal','fal-ai/flux-2-pro','text-to-image',10,0.03,'per_generation',false,true,1,10)`, [model]);
@@ -277,6 +281,10 @@ try {
     if (policy) await q('UPDATE public.fal_capacity_policy SET enabled=$1,provider_account=$2,model_id=$3 WHERE singleton', [policy.enabled, policy.provider_account, policy.model_id]);
     if (control) await q('UPDATE public.fal_admission_control SET paused=$1 WHERE singleton', [control.paused]);
     await q('DELETE FROM auth.users WHERE id=ANY($1::uuid[])', [users.map(u => u.auth)]);
-    await q('UPDATE public.model_catalog SET active=false WHERE id=$1', [model]);
+    await q('UPDATE public.model_catalog SET active=false,free_allowance_per_day=0,free_allowance_daily_budget=0 WHERE id=$1', [model]);
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check');
+    await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_allowance_check CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0)`);
+    await q(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_budget_check CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0)`);
     await pool.end();
 }

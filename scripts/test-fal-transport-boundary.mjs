@@ -64,6 +64,11 @@ try {
     console.log = (...values) => logs.push(values.join(' '));
     console.error = (...values) => logs.push(values.join(' '));
     await q('BEGIN');
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n),2);
+    // Transactional compatibility fixture: the final rollback restores both guards.
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [auth, `${auth}@example.invalid`]);
     user = (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id;
