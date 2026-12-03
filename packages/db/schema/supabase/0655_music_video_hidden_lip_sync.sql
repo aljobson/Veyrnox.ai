@@ -175,7 +175,8 @@ DECLARE d public.music_video_lip_sync_dispatch%ROWTYPE; j public.jobs%ROWTYPE; r
 BEGIN
  SELECT * INTO d FROM public.music_video_lip_sync_dispatch WHERE job_id=p_job_id FOR UPDATE;
  SELECT * INTO j FROM public.jobs WHERE id=p_job_id FOR UPDATE;
- IF d.job_id IS NULL OR j.id IS NULL OR d.state<>'STARTED' OR d.attempt_token IS DISTINCT FROM p_attempt_token THEN RETURN jsonb_build_object('ok',false,'code','STALE_ATTEMPT'); END IF;
+ IF d.job_id IS NULL OR j.id IS NULL OR d.state NOT IN ('STARTED','UNKNOWN') OR d.attempt_token IS DISTINCT FROM p_attempt_token
+ OR (d.state='UNKNOWN' AND p_outcome<>'ACCEPTED') THEN RETURN jsonb_build_object('ok',false,'code','STALE_ATTEMPT'); END IF;
  IF p_outcome='DEFERRED' THEN
   UPDATE public.music_video_lip_sync_dispatch SET state='WAITING',attempt_token=NULL,started_at=NULL,failure_code=p_failure_code,updated_at=now() WHERE job_id=p_job_id;
   RETURN jsonb_build_object('ok',true);
@@ -201,6 +202,32 @@ CREATE OR REPLACE FUNCTION public.music_video_settle_lip_sync(p_limit INTEGER DE
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE item RECORD; processed INTEGER:=0; result JSONB;
 BEGIN
+ -- A claim is not a renewable lease: after two minutes it becomes UNKNOWN,
+ -- never WAITING, so an interrupted Worker cannot submit the paid provider
+ -- request twice. Late accepted-handle evidence for the same token can still
+ -- resolve it. If no evidence arrives within thirty minutes, refund the final
+ -- stage; the second loop below then refunds the hidden assembly too.
+ FOR item IN SELECT d.job_id,j.user_id,j.credits FROM public.music_video_lip_sync_dispatch d
+ JOIN public.jobs j ON j.id=d.job_id AND j.state='DEBITED' AND j.provider_job_id IS NULL
+ WHERE d.state='STARTED' AND d.started_at<statement_timestamp()-interval '2 minutes'
+ ORDER BY d.started_at,d.job_id LIMIT greatest(1,least(coalesce(p_limit,25),100)) FOR UPDATE OF j,d SKIP LOCKED LOOP
+  UPDATE public.music_video_lip_sync_dispatch SET state='UNKNOWN',failure_code='provider_outcome_unknown',updated_at=statement_timestamp()
+   WHERE job_id=item.job_id AND state='STARTED';
+  UPDATE public.jobs SET error_code='provider_outcome_unknown'
+   WHERE id=item.job_id AND state='DEBITED' AND provider_job_id IS NULL;
+  processed:=processed+1;
+ END LOOP;
+ FOR item IN SELECT d.job_id,j.user_id,j.credits FROM public.music_video_lip_sync_dispatch d
+ JOIN public.jobs j ON j.id=d.job_id AND j.state='DEBITED' AND j.provider_job_id IS NULL
+ WHERE d.state='UNKNOWN' AND d.updated_at<statement_timestamp()-interval '30 minutes'
+ ORDER BY d.updated_at,d.job_id LIMIT greatest(1,least(coalesce(p_limit,25),100)) FOR UPDATE OF j,d SKIP LOCKED LOOP
+  PERFORM pg_advisory_xact_lock(261,hashtext(item.user_id::text));
+  PERFORM public.job_submit_rejected(item.job_id,'provider_outcome_unknown');
+  result:=public.ledger_refund(item.job_id,item.user_id,item.credits,'refund:provider_outcome_unknown');
+  UPDATE public.music_video_lip_sync_dispatch SET state='REJECTED',failure_code='provider_outcome_unknown',updated_at=statement_timestamp()
+   WHERE job_id=item.job_id;
+  IF result->>'ok'='true' THEN processed:=processed+1; END IF;
+ END LOOP;
  FOR item IN SELECT r.lip_sync_job_id job_id,j.user_id,j.credits FROM public.music_video_requests r
  JOIN public.jobs assembly ON assembly.id=r.join_job_id AND assembly.state='REFUNDED'
  JOIN public.jobs j ON j.id=r.lip_sync_job_id AND j.state='DEBITED'
