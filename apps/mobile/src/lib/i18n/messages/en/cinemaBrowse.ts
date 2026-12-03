@@ -19,7 +19,7 @@ export default {
     'cinemaBrowse.cat.animation': 'Animation',
     'cinemaBrowse.cat.kids': 'Kids',
     'cinemaBrowse.emptyCategory': 'Nothing in this category yet.',
-    'cinemaBrowse.viewingClosed': 'Social Cinema viewing is not open yet.',
+    'cinemaBrowse.viewingClosed': 'AI Social Streaming viewing is not open yet.',
     'cinemaBrowse.voteClosed': 'Community voting is not open yet.',
     'cinemaBrowse.seriesEmpty': 'No series to show yet. Check back soon.',
     'cinemaBrowse.voteEmpty': 'No titles are open for voting right now.',
