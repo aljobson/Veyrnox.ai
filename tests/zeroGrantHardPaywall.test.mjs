@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('the database migration provisions accounts without minting free value', () => {
-  const sql = read('../packages/db/schema/supabase/0654_zero_grant_hard_paywall.sql');
+  const sql = read('../packages/db/schema/supabase/0659_zero_grant_hard_paywall.sql');
   assert.match(sql, /RETURN public\.provision_user\(p_auth_id, p_email\)/);
   assert.match(sql, /'granted', 0/);
   assert.match(sql, /CHECK \(grant_on_first_subscription = false\)/);
