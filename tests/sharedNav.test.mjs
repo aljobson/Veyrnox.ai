@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as nav from '../app/veyrnox/_lib/studioNavigation.js';
 import { NAV_CATEGORIES } from '../app/veyrnox/_lib/tokens.js';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
+import site from '../lib/i18n/messages/en.mjs';
 import { appRuntimeFlag } from '../lib/appRuntime.js';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
@@ -13,7 +14,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { visibleHubStudios } from '../app/veyrnox/_lib/audioStudios.mjs';
 
 const en = await appMessagesFor('en');
-const t = Object.assign((key) => en[key] ?? key, { label: (name) => name });
+const t = Object.assign((key) => en[key] ?? key, { label: (name) => site[`label.${name}`] ?? name });
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 // Written from main at 69f17b779, before this phase: what every menu showed for each flag combination.
 const OFF = JSON.parse(read('tests/fixtures/studioMenusOff.json'));
@@ -174,6 +175,6 @@ test('rendered off: the old groups, in the old order, with nothing current and a
     assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['tools', 'assets']);
     assert.deepEqual(current, []);
     assert.equal(menu.grouped, false);
-    assert.deepEqual(menu.items.slice(0, OFF[7].menu.length).map((x) => [x.href, x.label]), OFF[7].menu);
+    assert.deepEqual(menu.items.slice(0, OFF[7].menu.length).map((x) => [x.href, t.label(x.label)]), OFF[7].menu);
   }
 });

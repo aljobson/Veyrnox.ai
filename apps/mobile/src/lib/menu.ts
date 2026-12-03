@@ -1,5 +1,5 @@
 // The drawer, in the web sidebar's groups and order (app/veyrnox/_lib/studioNavigation.js): Home, then Tools (Create,
-// Smart Cut, Professional, Publish, Social Cinema), then Assets (Library, Brand kit, Credits, LLM Chat), and Help at the foot like
+// Smart Cut, Professional, Publish, AI Social Streaming), then Assets (Library, Brand kit, Credits, LLM Chat), and Help at the foot like
 // the web's "?" button. The drawer repeats the bottom tabs on purpose, so the two apps list the same destinations.
 // Audio opens the four-card Audio hub (src/app/(app)/audio.tsx), as on the web. Every href is an existing route; the
 // drawer only navigates, it owns no screens.

@@ -208,7 +208,7 @@ test('Cinema discovery filters and switches to explicitly closed voting', async 
   await expect(page.getByRole('heading', { name: 'Published series' })).toBeVisible();
   await page.getByRole('button', { name: 'Science fiction', exact: true }).click();
   await expect.poll(() => fixture.requests.some(r => r.path === '/api/cinema/discovery' && r.query.includes('category=science-fiction'))).toBe(true);
-  await page.getByRole('navigation', { name: 'Social Cinema', exact: true }).getByRole('button', { name: 'Vote', exact: true }).click();
+  await page.getByRole('navigation', { name: 'AI Social Streaming', exact: true }).getByRole('button', { name: 'Vote', exact: true }).click();
   await expect(page.getByText('No eligible titles in open competitions yet.', { exact: true })).toBeVisible();
 });
 

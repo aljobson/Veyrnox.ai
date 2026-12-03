@@ -41,14 +41,14 @@ async function openDrawer() {
 
 test('the drawer with the switch off is today’s', async () => {
     await openDrawer();
-    expect(labels('link')).toEqual(['Home', 'Create', 'Tools', 'Creative tools', 'Smart Cut', 'Editor', 'Publish', 'Social Cinema', 'Library', 'Brand kit', 'Credits', 'LLM Chat', 'Help']);
+    expect(labels('link')).toEqual(['Home', 'Create', 'Tools', 'Creative tools', 'Smart Cut', 'Editor', 'Publish', 'AI Social Streaming', 'Library', 'Brand kit', 'Credits', 'LLM Chat', 'Help']);
     expect(labels('button').filter((l) => l.includes('expanded'))).toEqual(['Tools, expanded', 'Assets, expanded']);
 });
 
 test('the drawer with the switch on has the main five without a heading, then More', async () => {
     process.env[KEY] = 'true';
     await openDrawer();
-    expect(labels('link')).toEqual(['Home', 'Create', 'Editor', 'Library', 'Publish', 'Creative tools', 'Smart Cut', 'Social Cinema', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help']);
+    expect(labels('link')).toEqual(['Home', 'Create', 'Editor', 'Library', 'Publish', 'Creative tools', 'Smart Cut', 'AI Social Streaming', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help']);
     expect(labels('button').filter((l) => l.includes('expanded'))).toEqual(['More, expanded']);
 });
 

@@ -72,7 +72,7 @@ test('every long-form episode uses its verified source video and full duration',
   assert.equal(editorialEpisodeContext(editorialSeries[0].slug, 'missing-episode'), null);
 });
 
-test('Social Cinema presents the external series without copying the source video', () => {
+test('AI Social Streaming presents the external series without copying the source video', () => {
   const home = read('app/veyrnox/social-cinema/SocialCinema.js');
   const discovery = read('app/veyrnox/social-cinema/CinemaDiscovery.js');
   const player = read('app/veyrnox/social-cinema/watch/[id]/Player.js');

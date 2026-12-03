@@ -116,7 +116,7 @@ export function sharedMenuItems(t, flags, browse) {
     ...grouped(main.items, main.label),
     ...grouped(more.items.filter((d) => d.menu !== false), more.label),
   ];
-  // The public list repeats some routes (Models, Social Cinema): the first mention of each wins.
+  // The public list repeats some routes (Models, AI Social Streaming): the first mention of each wins.
   const seen = new Set();
   return [...studio, ...grouped(browse, t('app.nav.browse'))].filter(({ href }) => !seen.has(href) && seen.add(href));
 }
