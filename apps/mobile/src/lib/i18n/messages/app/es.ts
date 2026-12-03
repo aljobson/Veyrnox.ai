@@ -6403,6 +6403,8 @@ export default {
   "publishHome.postsFailed": "No se pudieron cargar tus publicaciones, así que los recuentos de abajo pueden estar desactualizados.",
   "credits.hardPaywall.title": "Suscríbete para empezar a crear",
   "credits.hardPaywall.bodyFree": "Tus {count} créditos gratis te esperan. Elige un plan para desbloquearlos y empezar a crear.",
+  "credits.hardPaywall.firstRun.saved": "Tu primer prompt está guardado. Te esperará en Crear en cuanto elijas un plan.",
+  "credits.hardPaywall.firstRun.savedPrice": "Tu primer prompt está guardado. Una primera generación con {model} empieza en {credits} créditos, y cada plan de abajo muestra los créditos que incluye.",
   "credits.hardPaywall.body": "Elige un plan para desbloquear tus créditos gratis y empezar a crear.",
   "credits.hardPaywall.checking": "Comprobando tu plan…",
   "credits.hardPaywall.unavailable": "Los planes no están disponibles ahora. Revisa tu conexión e inténtalo de nuevo, o restaura una compra anterior.",

@@ -6,7 +6,7 @@ import { draftIsEmpty, parseDraft, type CreateDraft } from './createOptions';
 import { fetchLibrarySync, fromSharedDraft, type LibrarySync } from './librarySync';
 import { t } from './i18n';
 import { protectedPhone, releaseSignupConflict } from './createDraftStore';
-import { boundedSignupRead, captureSignupDecision, captureSignupDraftRevision, claimSignupRecord, holdSignupDecision, resolveSignupRecord, settleSignupDecision, signupDecisionSettled } from './signupDraft';
+import { boundedSignupRead, captureSignupDecision, captureSignupDraftRevision, claimSignupRecord, discardKeptWords, holdSignupDecision, resolveSignupRecord, settleSignupDecision, signupDecisionSettled } from './signupDraft';
 
 // Route changes/foreground passes share this decision. Its lifetime follows the session, not a route effect.
 let activeDecision: { current: () => boolean; launch: () => boolean } | null = null;
@@ -53,12 +53,13 @@ async function runDecision(userId: string, api: Pick<ApiClient, 'request'>, curr
         const cloud = accountDraft && !draftIsEmpty(accountDraft) ? accountDraft : null;
         const saved = [local, cloud].filter((value): value is CreateDraft => value !== null);
         let chosen = false;
-        const finish = async (useNew: boolean, navigate: boolean) => {
+        const finish = async (useNew: boolean, navigate: boolean, same = false) => {
             if (chosen || !valid()) return;
             chosen = true;
             try {
                 const resolved = await boundedSignupRead(resolveSignupRecord(userId, useNew, valid, account.kind === 'ok' ? account.draftRevision : undefined), false, READ_TIMEOUT_MS);
                 if (!valid()) return;
+                if (resolved && !useNew && !same) discardKeptWords(userId);
                 if (!resolved) { unreadable(); return; }
                 if (!await boundedSignupRead(releaseSignupConflict(userId, valid, useNew), false, READ_TIMEOUT_MS)) { unreadable(); return; }
                 settleSignupDecision(userId);
@@ -67,7 +68,7 @@ async function runDecision(userId: string, api: Pick<ApiClient, 'request'>, curr
             } catch { unreadable(); } finally { if (activeDecision === token && !token.current()) activeDecision = null; }
         };
         if (!saved.length) { await finish(true, true); return; }
-        if (saved.every(value => value.modelId === draft.modelId && value.prompt === draft.prompt)) { await finish(false, true); return; }
+        if (saved.every(value => value.modelId === draft.modelId && value.prompt === draft.prompt)) { await finish(false, true, true); return; }
         const localAt = phone.state === 'present' ? phone.savedAt ?? 0 : 0;
         const cloudAt = account.kind === 'ok' ? account.draftUpdatedAt ?? 0 : 0;
         const shown = cloud && (!local || cloudAt > localAt) ? cloud : local!;
