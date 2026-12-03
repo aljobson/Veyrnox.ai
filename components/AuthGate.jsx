@@ -330,7 +330,7 @@ export default function AuthGate() {
                         <button type="button" onClick={() => startPasskey()} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
                             <PasskeyMark />
                             {t("authGate.signInWithAPasskey")}</button>
-                        <button type="button" onClick={() => startPasskey(true)} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg-muted font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
+                        <button type="button" onClick={() => startPasskey(true)} disabled={busy} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-vx-base border border-vx-border text-vx-fg-muted font-semibold py-2 text-sm hover:border-vx-accent disabled:opacity-60">
                             {t("authGate.signInWithPhonePasskey")}</button>
                         <button type="button" onClick={() => startOAuth("apple")} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-lg border border-transparent bg-vx-fg text-vx-base font-semibold py-2 text-sm hover:opacity-90 disabled:opacity-60">
                             <AppleMark />
