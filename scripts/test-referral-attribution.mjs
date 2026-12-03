@@ -57,6 +57,8 @@ try {
     await c.query(`UPDATE public.users SET created_at = now() - interval '3 days' WHERE id = $1`, [old.id]);
     assert.equal((await attach(old, code)).code, 'NOT_NEW');
     const busy = await account();
+    const funded = await rpc(`public.ledger_grant($1,5,'grant:test-referral-attribution')`, [busy.id]);
+    assert.equal(funded.ok, true, JSON.stringify(funded));
     const debit = await rpc(`public.ledger_debit($1, $2, 1, 'debit:generation', 'seedance-2.0-fast', '{}'::jsonb)`, [busy.id, randomUUID()]);
     assert.equal(debit.ok, true, JSON.stringify(debit));
     assert.equal((await attach(busy, code)).code, 'NOT_NEW', 'a job makes it not new');
@@ -102,7 +104,8 @@ try {
     await c.query('DELETE FROM public.users WHERE id = $1', [gone.id]);
     assert.equal((await one('SELECT count(*)::int AS n FROM public.referrals WHERE referee_user_id = $1', [gone.id])).n, 0);
 
-    // Nothing here moved Credits beyond the signup grants and the one debit this test made itself.
+    // Nothing here moved referral Credits; the only balance movement is the
+    // explicit test funding and the one debit used to make an account busy.
     const grantsMade = Number((await one(`SELECT count(*) AS n FROM public.ledger_entries WHERE reason LIKE '%referral%'`)).n);
     assert.equal(grantsMade, 0, 'no referral reward or ledger row of any kind');
     assert.ok(await ledgerCount() >= ledgerBefore);
