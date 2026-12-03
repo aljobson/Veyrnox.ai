@@ -88,3 +88,10 @@ test('the punch overlap check runs in prepare, before the recorder state changes
   const create = session.slice(session.indexOf('export function createAudioRecording'));
   assert.doesNotMatch(create, /assertPunchClear\(/);
 });
+
+test('begin rechecks the live document for a punch overlap before it sets the recording status', () => {
+  const hook = readFileSync(new URL('../app/veyrnox/_components/music/beat/useBeatAudioRecording.js', import.meta.url), 'utf8');
+  const begin = hook.slice(hook.indexOf('function begin('), hook.indexOf('async function recover('));
+  const check = begin.indexOf('assertPunchClear(');
+  assert.ok(check > -1 && check < begin.indexOf("status: 'recording'"));
+});

@@ -132,7 +132,7 @@ test('recorder clears ended idle inputs, retains errors across disarm and clears
     '../../../_lib/music/beat/beatLatency.mjs': { readLatency: () => null },
     '../../../_lib/music/beat/beatTakeStore.js': { reconcileBeatTakes: async saved => { reconciled.push(saved); if (++recoveryReads === 1) throw Error('read failed'); }, pendingBeatTakes: () => [{ id: 'recoverable' }] },
     '../../../_lib/music/beat/beatAudioSegments.mjs': { tickSeconds: () => 0 },
-    '../../../_lib/music/beat/beatAudioRecordingSession.js': { recordingLeadTicks: () => 0, createAudioRecording: o => { options = o; return {
+    '../../../_lib/music/beat/beatAudioRecordingSession.js': { recordingLeadTicks: () => 0, assertPunchClear: () => {}, createAudioRecording: o => { options = o; return {
       get error() { return pending ? 'disk failed' : ''; }, finishing: true,
       retry: async () => { pending = false; o.onSettled(); o.onState({ status: 'armed', error: '' }); },
       discard: async () => { pending = false; o.onSettled(); o.onState({ status: 'armed', error: '' }); },

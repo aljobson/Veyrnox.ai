@@ -120,6 +120,8 @@ export function useBeatAudioRecording(current, edit, announce, audio, stop, play
   }
   function begin(range, contextStart, countIn) {
     assertBeatWritable(current.current);
+    // Edits and arming stay available while assets load, so recheck the live document before the status changes.
+    assertPunchClear(current.current.tracks?.find(t => t.id === armed.current), range);
     const input = capture.current, latency = readLatency(input.deviceId);
     const rtt = latency ? latency.ms / 1000 : (input.context.outputLatency || 0) + (input.context.baseLatency || 0);
     show({ status: 'recording', seconds: 0, pass: 1, error: '' });
