@@ -5,8 +5,8 @@ import { localeTag } from '../../../../../lib/i18n/locales.mjs';
 import { pluralKey } from '../../../../../lib/i18n/translate.mjs';
 import { errorKey } from '../../../_lib/music/video/errors.mjs';
 
-export const PRIMARY = 'vx-press inline-flex min-h-12 items-center justify-center rounded-full bg-vx-accent px-6 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:cursor-not-allowed disabled:opacity-40';
-export const SECONDARY = 'vx-press inline-flex min-h-11 items-center justify-center rounded-full border border-vx-border-boost px-5 font-bold text-vx-fg hover:border-vx-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-40';
+export const PRIMARY = 'vx-press inline-flex min-h-11 items-center justify-center rounded-xl bg-vx-accent px-4 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:cursor-not-allowed disabled:opacity-40';
+export const SECONDARY = 'vx-press inline-flex min-h-10 items-center justify-center rounded-xl border border-vx-border-boost px-3 font-bold text-vx-fg hover:border-vx-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-40';
 export const CARD = 'rounded-2xl border border-vx-border bg-vx-panel';
 export const FIELD = 'w-full rounded-xl border border-vx-field bg-vx-base px-4 py-3 text-vx-fg placeholder:text-vx-fg-faint focus-visible:outline-2 focus-visible:outline-vx-accent aria-invalid:border-vx-danger';
 
