@@ -33,14 +33,11 @@ test('mobile Create mirrors the workflow with compact icon surfaces', () => {
   const tools = read('apps/mobile/src/app/(app)/create/tools.tsx');
   assert.match(create, /layout = 'compact'/);
   assert.match(create, /minHeight: 64/);
-  for (const destination of [
-    "pathname: '/create/tools', params: { source: 'image' }",
-    "pathname: '/create/tools', params: { source: 'video' }",
-    "pathname: '/create/tools', params: { source: 'audio' }",
-    "router.push('/music/videos/new')",
-    "router.push('/music/create')",
-    "router.push('/instruments')",
-  ]) assert.match(create, new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), destination);
+  for (const destination of ["router.push('/music/videos/new')", "router.push('/music/create')"]) {
+    assert.match(create, new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), destination);
+  }
+  assert.doesNotMatch(create, /instruments|create\/tools/);
+  assert.match(read('apps/mobile/src/lib/featureRegistry.ts'), /id: 'tools'[^\n]*menu: \{ section: 'tools', order: 0\.5/);
   assert.match(tools, /params\.source === 'audio'/);
   assert.doesNotMatch(create, /mmaudio-v2/);
 });
