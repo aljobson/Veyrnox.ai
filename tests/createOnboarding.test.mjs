@@ -122,6 +122,12 @@ test('goal picker is free, filters the shortlist and selects its cheapest starte
   assert.doesNotMatch(page, /chat\?skill=model-picker/);
 });
 
+test('Create workflow shortcuts navigate on demand without background route prefetches', () => {
+  const workflow = read('app/veyrnox/_components/CreateWorkflow.js');
+  assert.match(workflow, /<Link href=\{href\} prefetch=\{false\}/);
+  assert.match(workflow, /href="\/app\/music\/videos\/new"/);
+});
+
 test('catalog quote state is tri-state and stale prices cannot submit', () => {
   const page = read('app/veyrnox/app/create/page.js');
   const submit = page.slice(page.indexOf('async function onSubmit()'), page.indexOf('function cancel()'));

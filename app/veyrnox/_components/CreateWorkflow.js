@@ -20,7 +20,7 @@ const actionClass = 'group flex min-h-12 w-full items-center gap-3 rounded-xl bo
 
 function Action({ href, onClick, icon, label, testid }) {
   const content = <><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-vx-accent/10 text-vx-accent"><WorkflowIcon name={icon} /></span><span className="min-w-0 flex-1">{label}</span><span aria-hidden="true" className="text-vx-fg-muted transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5">→</span></>;
-  if (href) return <Link href={href} data-testid={testid} className={actionClass}>{content}</Link>;
+  if (href) return <Link href={href} prefetch={false} data-testid={testid} className={actionClass}>{content}</Link>;
   return <button type="button" data-testid={testid} onClick={onClick} className={actionClass}>{content}</button>;
 }
 
