@@ -213,7 +213,10 @@ try {
     await q('ROLLBACK');
     await q('BEGIN');
     await seedUser();
-    await q('UPDATE public.fal_capacity_policy SET model_id=$1', [committedModel.id]);
+    await q(`UPDATE public.fal_capacity_policy
+        SET enabled=true,provider_account='local-capped-fixture',model_id=$1,
+            outstanding_limit=2,daily_limit=10,daily_budget_microusd=300000`, [committedModel.id]);
+    await q('UPDATE public.fal_admission_control SET paused=false');
     const result = await admit(committedModel.credits_5s, { modelId: committedModel.id, free: false });
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal((await one('SELECT credits FROM public.jobs WHERE id=$1', [result.job_id])).credits, committedModel.credits_5s);
