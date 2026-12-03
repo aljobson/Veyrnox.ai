@@ -54,7 +54,7 @@ test('the hidden finisher never calls fal when signing the owned assembly is una
 });
 
 test('the database prepays a private final job and exposes only that finished asset', () => {
-  const sql = readFileSync(new URL('../packages/db/schema/supabase/0655_music_video_hidden_lip_sync.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../packages/db/schema/supabase/0658_music_video_hidden_lip_sync.sql', import.meta.url), 'utf8');
   assert.match(sql, /joining:=private\.editor_render_credits\([\s\S]+\)\+finish/);
   assert.match(sql, /key\|\|'-finish'[\s\S]+?'latentsync'/);
   assert.match(sql, /ledger_debit_for_admission[\s\S]+?'music-video-finish'[\s\S]+?true\)/);
