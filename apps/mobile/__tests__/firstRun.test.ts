@@ -56,11 +56,14 @@ describe('the credits card under the hard paywall', () => {
         expect(creditsCardKeys(null, 10)).toEqual(hard);
     });
 
-    test('its words are the paywall\'s own, so the two screens cannot disagree', () => {
+    test('its words are the paywall\'s own, with no free-credit promise', () => {
         const paywall = read('components', 'HardPaywallGate.tsx');
         expect(paywall).toContain("t('credits.hardPaywall.bodyFree', { count: HARD_PAYWALL_STARTER_CREDITS })");
         expect(read('app', '(app)', 'first-run.tsx')).toContain('HARD_PAYWALL_STARTER_CREDITS');
-        expect(en['credits.hardPaywall.bodyFree' as keyof typeof en]).toContain('{count}');
+        const copy = en['credits.hardPaywall.bodyFree' as keyof typeof en];
+        expect(copy).toContain('paid plan');
+        expect(copy).not.toContain('{count}');
+        expect(copy.toLowerCase()).not.toContain('free');
     });
 
     test('without the hard paywall the card is unchanged', () => {

@@ -35,7 +35,7 @@ const MOBILE_FEATURE_DEFINITIONS = [
     { id: 'explore', titleKey: 'srch.s.explore', href: '/', icon: 'house', keywords: 'home templates start', webRoutes: ['/app'] },
     { id: 'create', titleKey: 'srch.s.create', href: '/create', icon: 'image', keywords: 'generate image video audio make', menu: { section: 'tools', order: 0, labelKey: 'menu.create' }, webRoutes: ['/app/create'] },
     { id: 'features', titleKey: 'menu.features', href: '/features', icon: 'magicWand', keywords: 'AI avatar talking avatar human influencer voice clone characters commerce guided creative workflows', menu: { section: 'tools', order: 1, labelKey: 'menu.features' }, webRoutes: ['/app/features', '/app/features/[slug]'] },
-    { id: 'tools', titleKey: 'srch.s.tools', href: '/create/tools', icon: 'wrench', keywords: 'upscale remove background edit photo video', webRoutes: ['/tools'] },
+    { id: 'tools', titleKey: 'srch.s.tools', href: '/create/tools', icon: 'wrench', keywords: 'upscale remove background edit photo video', webRoutes: ['/app/tools', '/tools'] },
     { id: 'audio', titleKey: 'menu.audio', href: '/audio', icon: 'headphones', keywords: 'music speech dialogue voice sound audio', webRoutes: ['/app/audio'] },
     { id: 'smartCut', titleKey: 'menu.smartCut', href: '/smart-cut', icon: 'sparkle', keywords: 'smart cut speech silence remove ums best cut', menu: { section: 'tools', order: 3, labelKey: 'menu.smartCut', hintKey: 'menu.smartCutHint' }, webRoutes: ['/app/library#smart-cut'] },
     { id: 'editor', titleKey: 'editor.title', href: '/editor', icon: 'scissors', keywords: 'studio professional editor edit trim join captions clip timeline cut projects', menu: { section: 'tools', order: 4, labelKey: 'editor.title' }, webRoutes: ['/app/editor'] },
