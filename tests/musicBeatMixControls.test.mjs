@@ -67,3 +67,11 @@ test('export length copy uses the rendered selection tail, including a legacy pa
   assert.match(dialog, /patternTailSeconds\(displayed, patternTrack\(displayed, editTrackId\)\)/);
   assert.match(dialog, /mixTailSeconds\(displayed\)\)\.toFixed\(1\)/);
 });
+test('the inline mixer panel scrolls into view and takes focus when it opens; the phone sheet stays a modal dialog', async () => {
+  const mixer = await source('BeatMixer.jsx');
+  assert.match(mixer, /scrollIntoView\(\{ block: 'nearest'/);
+  assert.match(mixer, /inline\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(mixer, /<section ref=\{panel\} tabIndex=\{-1\}/);
+  assert.match(mixer, /if \(mobile \|\| !inline\) return;/);
+  assert.match(mixer, /sheet\.showModal\(\)/);
+});
