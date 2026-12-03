@@ -20,7 +20,7 @@ const original = 'public.admit_fal_dispatch(uuid,text,text,jsonb,jsonb,text,bool
 const capped = 'public.admit_fal_dispatch_capped(uuid,text,text,jsonb,jsonb,text,boolean,integer)';
 const migration = await readFile(new URL('../packages/db/schema/supabase/0440_fal_dispatch_max_charge.sql', import.meta.url), 'utf8');
 const committedFixtureId = `capped-committed-${randomUUID().slice(0, 8)}`;
-let user, checks = 0;
+let user, committedModel, checks = 0;
 const values = (max, { key = randomUUID(), free = true, modelId = model, inputs = { prompt: 'fixture' }, payload = inputs } = {}) =>
     [user, key, modelId, inputs, payload, endpoint, free, max];
 const admit = async (max, options) => (await one('SELECT public.admit_fal_dispatch_capped($1,$2,$3,$4,$5,$6,$7,$8) r', values(max, options))).r;
@@ -76,6 +76,13 @@ const worker = (maxCharge, key) => admitFalDispatch({ userId: user, key, model: 
     free: false, maxCharge, cfg: {}, rpc: shapedRpc });
 
 try {
+    // Seed the row before the rollback-only migration phase. That phase drops
+    // constraints and therefore holds an ACCESS EXCLUSIVE model_catalog lock
+    // until it ends; a second connection cannot insert while that lock exists.
+    committedModel = (await q(`INSERT INTO public.model_catalog
+        SELECT (jsonb_populate_record(m, jsonb_build_object('id', $1::text, 'provider', 'fal', 'provider_endpoint', $2::text, 'provider_cost_per_unit', 0.03, 'credits_5s', 10))).*
+        FROM public.model_catalog m WHERE m.id='flux-2-pro' RETURNING id,credits_5s`, [committedFixtureId, endpoint])).rows[0];
+    assert.ok(committedModel);
     await q('BEGIN');
     assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
         AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n), 2);
@@ -200,17 +207,12 @@ try {
         assert.deepEqual(await snapshot(), before);
     });
 
-    // Use an existing committed model so the second connection can see it;
-    // do not UPDATE it on this connection (that would mask the FOR SHARE test).
-    // FLUX.2 Pro moved to Crun first in 0581, but this RPC still admits only the fal
-    // FLUX endpoint, so commit a fal-served copy on its own connection for this case.
-    const seeder = new pg.Client({ connectionString: url.toString() });
-    await seeder.connect();
-    const committedModel = (await seeder.query(`INSERT INTO public.model_catalog
-        SELECT (jsonb_populate_record(m, jsonb_build_object('id', $1::text, 'provider', 'fal', 'provider_endpoint', $2::text, 'provider_cost_per_unit', 0.03, 'credits_5s', 10))).*
-        FROM public.model_catalog m WHERE m.id='flux-2-pro' RETURNING id,credits_5s`, [committedFixtureId, endpoint])).rows[0];
-    await seeder.end();
-    assert.ok(committedModel);
+    // End the rollback-only legacy phase before testing row-level concurrency.
+    // This releases the table lock taken by ALTER TABLE above, leaving only the
+    // wrapper's FOR SHARE row lock to block the concurrent price update.
+    await q('ROLLBACK');
+    await q('BEGIN');
+    await seedUser();
     await q('UPDATE public.fal_capacity_policy SET model_id=$1', [committedModel.id]);
     const result = await admit(committedModel.credits_5s, { modelId: committedModel.id, free: false });
     assert.equal(result.ok, true, JSON.stringify(result));
