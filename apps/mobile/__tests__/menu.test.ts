@@ -18,7 +18,7 @@ describe('grouped menu', () => {
     test('matches the web sidebar: same groups, same order, Help at the foot', () => {
         expect(MENU_SECTIONS.map((s) => s.id)).toEqual(['tools', 'assets']);
         expect(MENU_SECTIONS.map((s) => [s.id, s.items.map((i) => i.key)])).toEqual([
-            ['tools', ['create', 'features', 'smartCut', 'editor', 'publish', 'cinema']],
+            ['tools', ['create', 'tools', 'features', 'smartCut', 'editor', 'publish', 'cinema']],
             ['assets', ['library', 'brandKit', 'credits', 'chat']],
         ]);
         expect(MENU_FOOTER.map((i) => i.key)).toEqual(['help']);
@@ -26,14 +26,14 @@ describe('grouped menu', () => {
 
     test('each drawer item opens its mobile screen', () => {
         expect(Object.fromEntries(ALL_ITEMS.map((i) => [i.key, i.href]))).toEqual({
-            create: '/create', features: '/features', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
+            create: '/create', tools: '/create/tools', features: '/features', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
             library: '/library', brandKit: '/brand-kit', credits: '/credits', chat: '/chat', help: '/help',
         });
     });
 
     test('keeps the web key order inside each group', () => {
         // Audio and Instruments are reached from Create on both web and phone, so neither drawer lists them.
-        const web = { tools: ['create', 'features', 'smartCut', 'editor', 'publish', 'cinema'], assets: ['library', 'brandKit', 'credits', 'chat'] };
+        const web = { tools: ['create', 'tools', 'features', 'smartCut', 'editor', 'publish', 'cinema'], assets: ['library', 'brandKit', 'credits', 'chat'] };
         for (const section of MENU_SECTIONS) {
             const keys = section.items.map((i) => i.key);
             expect(web[section.id as 'tools' | 'assets'].filter((k) => keys.includes(k))).toEqual(keys);
