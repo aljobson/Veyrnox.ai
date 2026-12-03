@@ -30,7 +30,7 @@ function load(name, state, extra = {}) {
   const source = readFileSync(new URL(`../app/veyrnox/_components/music/beat/${name}.${name.startsWith('use') ? 'js' : 'jsx'}`, import.meta.url), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const compiled = { exports: {} }, stubs = { ...englishBeatImports, '../../../_lib/music/beat/beatShortcuts.mjs': shortcuts, react: state.react, './beatStyles': {},
-    './BeatTakeWaveform': { __esModule: true, default: () => null }, '../../../_lib/music/beat/beatTakeOps.mjs': takeOps, ...extra };
+    './BeatTakeWaveform': { __esModule: true, default: () => null }, './BeatLiveWaveform': { __esModule: true, default: () => null }, '../../../_lib/music/beat/beatTakeOps.mjs': takeOps, ...extra };
   new Function('require', 'module', 'exports', code)(id => stubs[id] || require(id), compiled, compiled.exports);
   return compiled.exports.default || compiled.exports[name];
 }
@@ -73,11 +73,12 @@ test('record input uses the actual BeatMeter: reduced-motion bar hidden and the 
   const Panel = load('BeatRecordPanel', panelState, {
     './BeatMeter': { __esModule: true, default: Meter }, 'next/dynamic': { __esModule: true, default: () => () => null },
     '../../../_lib/music/beat/beatLatency.mjs': { readLatency: () => null },
+    '../../../_lib/music/beat/beatAudioRecordingSession.js': { punchMaxBar: () => 300 },
   });
   let reads = 0, disconnected = false;
   const analyser = { getFloatTimeDomainData(samples) { reads++; samples.fill(0.5); }, disconnect() { disconnected = true; } };
   const capture = { context: { createAnalyser: () => analyser }, analyser: { connect() {}, disconnect() {} } };
-  const panel = panelState.render(Panel, { recorder: { capture: { current: capture }, recovery: [], devices: [] }, playback: {} });
+  const panel = panelState.render(Panel, { recorder: { monitor: { on: false, level: 0.8 }, setMonitor() {}, punch: { on: false, inBar: 1, outBar: 5, preroll: 1 }, setPunch() {}, capture: { current: capture }, recovery: [], devices: [] }, playback: {} });
   const meter = [...elements(panel)].find(e => e.type === Meter); assert.ok(meter);
   const render = () => meterState.render(Meter, meter.props);
   render(); animate(40); let tree = render();
@@ -104,9 +105,10 @@ test('pending take actions remain visible while disarmed; calibration is disable
   const state = hooks(), Panel = load('BeatRecordPanel', state, {
     './BeatMeter': { __esModule: true, default: () => null }, 'next/dynamic': { __esModule: true, default: () => () => null },
     '../../../_lib/music/beat/beatLatency.mjs': { readLatency: () => null },
+    '../../../_lib/music/beat/beatAudioRecordingSession.js': { punchMaxBar: () => 300 },
   });
   let retried = 0, discarded = 0;
-  const recorder = { capture: { current: null }, error: 'Could not save recorded audio', recovery: [], devices: [], hasPending: () => true,
+  const recorder = { monitor: { on: false, level: 0.8 }, setMonitor() {}, punch: { on: false, inBar: 1, outBar: 5, preroll: 1 }, setPunch() {}, capture: { current: null }, error: 'Could not save recorded audio', recovery: [], devices: [], hasPending: () => true,
     retry: () => retried++, discard: () => discarded++ };
   let tree = state.render(Panel, { recorder, playback: {} });
   const control = label => [...elements(tree)].find(e => e.type === 'button' && e.props.children === label);
@@ -126,11 +128,11 @@ test('recorder clears ended idle inputs, retains errors across disarm and clears
   const reconciled = [];
   const state = hooks();
   const hook = load('useBeatAudioRecording', state, {
-    '../../../_lib/music/beat/beatCapture.js': { openBeatCapture: async (context, id, callbacks) => { ended = callbacks.onEnded; return { context, deviceId: id, close() { closed++; } }; } },
+    '../../../_lib/music/beat/beatCapture.js': { openBeatCapture: async (context, id, callbacks) => { ended = callbacks.onEnded; return { context, deviceId: id, setMonitor() {}, close() { closed++; } }; } },
     '../../../_lib/music/beat/beatLatency.mjs': { readLatency: () => null },
     '../../../_lib/music/beat/beatTakeStore.js': { reconcileBeatTakes: async saved => { reconciled.push(saved); if (++recoveryReads === 1) throw Error('read failed'); }, pendingBeatTakes: () => [{ id: 'recoverable' }] },
     '../../../_lib/music/beat/beatAudioSegments.mjs': { tickSeconds: () => 0 },
-    '../../../_lib/music/beat/beatAudioRecordingSession.js': { createAudioRecording: o => { options = o; return {
+    '../../../_lib/music/beat/beatAudioRecordingSession.js': { recordingLeadTicks: () => 0, createAudioRecording: o => { options = o; return {
       get error() { return pending ? 'disk failed' : ''; }, finishing: true,
       retry: async () => { pending = false; o.onSettled(); o.onState({ status: 'armed', error: '' }); },
       discard: async () => { pending = false; o.onSettled(); o.onState({ status: 'armed', error: '' }); },

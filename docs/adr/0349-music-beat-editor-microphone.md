@@ -29,7 +29,7 @@ rewrite or redirect matches `/audio-worklets`; loading remains same-origin.
 The browser still owns microphone permission. A denied request explains site
 settings → Microphone → Allow, then Arm again. An inherited restrictive document
 policy asks for a reload before calling getUserMedia. Disarm, navigation and
-pagehide close the stream. There is no software input monitoring.
+pagehide close the stream. Input monitoring is off by default; the person can switch on "Hear myself" (headphones advised) from the recording panel, which routes the live microphone to the output at an adjustable level and never into the recorded take.
 
 Takes are mono PCM in the device's IndexedDB, with a 1 GB guard and no automatic
 deletion. Completed passes and ten-second single-pass checkpoints are recoverable;
@@ -38,3 +38,7 @@ retired from recovery only after a local saved document references its immutable
 ID, or the person explicitly discards it. Committed audio remains for undo/redo. The editor keeps no local version snapshots, so only the saved document is checked; audio loads per take on demand, and opening a beat reads only the small list of take records.
 Calibration is per input and expires after 90 days. Simulated loopback is automated;
 real hardware loopback remains an owner manual check.
+
+## Amendment 1 — transport Record, live waveform and punch (2026-12-03)
+
+The transport has a Record button that arms the selected audio track (or the first one) and starts the take. The recording panel shows a scrolling live input waveform, an opt-in monitor level and an optional punch range (bars, with 0–2 bars of pre-roll). A punch is a fixed-length single take recorded through the existing take-group path; an active cycle still takes priority and records loop takes. Punch, monitor and pre-roll settings are session-only. No header, route, dependency or migration changes.

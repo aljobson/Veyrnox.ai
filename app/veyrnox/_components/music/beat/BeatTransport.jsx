@@ -11,7 +11,7 @@ import { action, button, input } from './beatStyles';
 
 const viewModes = ['song', 'pattern'];
 const cycleFields = ['start', 'end'];
-export default function BeatTransport({ doc, edit, selectPattern, playing, loading, toggle, clear, announce, patternPanel = false }) {
+export default function BeatTransport({ doc, edit, selectPattern, playing, loading, toggle, onRecord, recordActive = false, clear, announce, patternPanel = false }) {
   const { t } = useI18n();
   const [bpmDraft, setBpmDraft] = useState(null);
   const [advanced, setAdvanced] = useState(false);
@@ -44,6 +44,9 @@ export default function BeatTransport({ doc, edit, selectPattern, playing, loadi
       <button data-beat-read data-beat-live data-beat-tip="play" className={`${action} grid min-h-11 min-w-11 place-items-center rounded-full px-0`} aria-label={playing || loading ? t('app.music.beat.ui.stop') : t('app.music.beat.ui.play')} title={playing || loading ? t('app.music.beat.ui.stop') : t('app.music.beat.ui.play')} aria-pressed={playing || loading} onClick={toggle}>
         {playing || loading ? <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="1" /></svg> : <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>}<span className="sr-only">{playing || loading ? t('app.music.beat.ui.stop') : t('app.music.beat.ui.play')}</span>
       </button>
+      {onRecord && <button data-beat-live data-beat-tip="record" className={`${action} grid min-h-11 min-w-11 place-items-center rounded-full px-0 ${recordActive ? 'bg-vx-hue-rose text-vx-accent-ink' : ''}`} aria-pressed={recordActive} aria-label={recordActive ? t('app.music.beat.rec.stop') : t('app.music.beat.rec.record')} title={recordActive ? t('app.music.beat.rec.stop') : t('app.music.beat.rec.record')} onClick={onRecord}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="currentColor">{recordActive ? <rect x="7" y="7" width="10" height="10" rx="1" /> : <circle cx="12" cy="12" r="6" className="text-vx-hue-rose" />}</svg>
+      </button>}
       {loading && <span role="status">{t('app.music.beat.ui.loading.sounds')}</span>}
       <div role="group" aria-label={t('app.music.beat.ui.playback.view')} className="flex rounded-xl border border-vx-border p-1">
         {viewModes.map((view) => <button key={view} className={`${compactButton} border-0 ${doc.view === view ? 'bg-vx-accent text-vx-accent-ink' : 'bg-transparent'}`}
