@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { buildStoryboard, LOOKS, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
+import { buildProductionLook, CHARACTER_MAX, LOOK_INPUT_MAX, LOOKS, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem, buildStoryboard } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { createPressStore, findPress, gatewayFor, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
 import { filterRows, kindOfRow } from '../app/veyrnox/_lib/libraryFilter.js';
 import { errorKey, needsNewQuote, saysNothingOfPress } from '../app/veyrnox/_lib/music/video/errors.mjs';
@@ -62,6 +62,16 @@ test('text limits equal the server parser', () => {
   for (const value of [' ', 'a\tb', 'a\u2028b', 'x'.repeat(801)]) {
     assert.ok(textProblem(value, 800)); assert.equal(parseMusicVideoRedo({ request_id: ID(1), ordinals: [1], prompts: { 1: value } }).ok, false);
   }
+});
+test('Sondo-style direction controls compile to the accepted production look', () => {
+  assert.deepEqual(MUSIC_VIDEO_MODES, ['story', 'sing-story', 'sing', 'scenery']);
+  assert.deepEqual(MUSIC_VIDEO_IDEAS.map(({ id, mode, lookId }) => [id, mode, lookId]), [
+    ['after-hours', 'story', 'neon'], ['studio-memory', 'sing-story', 'film'], ['one-take', 'sing', 'cinematic'], ['elemental', 'scenery', 'nature'],
+  ]);
+  const look = buildProductionLook({ mode: 'sing-story', character: 'x'.repeat(CHARACTER_MAX), look: 'y'.repeat(LOOK_INPUT_MAX) });
+  assert.equal(textProblem(look, 200), null);
+  assert.match(look, /^Performance woven through narrative\. Main character:/);
+  assert.equal(buildProductionLook({ mode: 'unknown', character: '', look: 'Noir' }), 'Narrative music video. Noir');
 });
 
 const memory = () => { const m = new Map(); return { get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } }; };
@@ -255,10 +265,11 @@ test('the flag hides the list, the form, the tab and the song action; paid work 
 test('every key the screens build from a state exists in every language', async () => {
   const keys = [...['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'cancelled', 'refundPending'].map((s) => `shotState.${s}`),
     ...['shots', 'waiting', 'joining', 'stored', 'failed', 'cancelled'].map((s) => `phase.${s}`), ...['blank', 'long', 'characters'].map((s) => `problem.${s}`),
-    ...LOOKS.flatMap((id) => ['name', 'text'].map((part) => `look.${id}.${part}`))].map((key) => `app.music.video.${key}`);
+    ...LOOKS.flatMap((id) => ['name', 'text'].map((part) => `look.${id}.${part}`)), ...MUSIC_VIDEO_MODES.map((id) => `mode.${id}`),
+    ...MUSIC_VIDEO_IDEAS.map(({ id }) => `idea.${id}`)].map((key) => `app.music.video.${key}`);
   const used = new Set();
   for (const file of readdirSync(new URL('../app/veyrnox/_components/music/video/', import.meta.url))) {
-    for (const [, key] of readFileSync(new URL(`../app/veyrnox/_components/music/video/${file}`, import.meta.url), 'utf8').matchAll(/'(app\.music\.video\.[a-zA-Z.]+)'/g)) used.add(key);
+    for (const [, key] of readFileSync(new URL(`../app/veyrnox/_components/music/video/${file}`, import.meta.url), 'utf8').matchAll(/'(app\.music\.video\.[a-zA-Z.-]+)'/g)) used.add(key);
   }
   for (const { code } of LOCALES) {
     const messages = await appMessagesFor(code);
@@ -313,11 +324,13 @@ test('a bought form is known by its exact content, and an edit makes it a new on
   const disk = memory(); globalThis.window = { localStorage: disk, sessionStorage: memory() };
   try {
     const d = await import('../app/veyrnox/_components/music/video/VideoDraft.js');
-    const form = { song: { versionId: ID(1), title: 't', audioUrl: 'u' }, part: { startMs: 0, lengthSeconds: 8, aspect: '9:16' }, lookId: null, look: 'l', board: { shots: ['a'], edited: [false] } };
+    const form = { song: { versionId: ID(1), title: 't', audioUrl: 'u' }, part: { startMs: 0, lengthSeconds: 8, aspect: '9:16' }, lookId: null, look: 'l', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a'], edited: [false] } };
     d.saveVideoDraft('a', { ...form, pressed: ID(2) });
     assert.equal(d.pressedWith('a', form), ID(2)); d.saveVideoDraft('a', form); assert.equal(d.readVideoDraft('a').pressed, ID(2), 'saving the same form keeps the mark');
     const edited = { ...form, board: { shots: ['b'], edited: [true] } };
     assert.equal(d.pressedWith('a', edited), null, 'before the edit is saved'); d.saveVideoDraft('a', edited); assert.equal(d.readVideoDraft('a').pressed, undefined);
+    d.saveVideoDraft('a', { ...form, pressed: ID(2) });
+    assert.equal(d.pressedWith('a', { ...form, mvMode: 'sing' }), null, 'the mode changes the provider request');
     d.saveRedoDraft('a', ID(9), { chosen: [2, 1], texts: {}, look: '', pressed: ID(2) });
     assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1, 2], texts: {}, look: '' }), ID(2)); assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1], texts: {}, look: '' }), null);
   } finally { delete globalThis.window; }

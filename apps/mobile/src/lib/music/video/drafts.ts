@@ -1,10 +1,10 @@
 import { getCacheUser, subscribeCacheUser, userDocStorage } from '../../appCache';
-import { LOOKS, type Board, type Part } from './shared';
+import { LOOKS, validMusicVideoMode, type Board, type MusicVideoMode, type Part } from './shared';
 
 // The unsent form, per account. It holds no key and no price. The copy in memory is the one that is read while rendering;
 // the file brings it back after a restart and is wiped with the account's other documents on sign-out.
 export interface DraftSong { readonly versionId: string; readonly songId: string; readonly jobId: string; readonly title: string }
-export interface VideoDraft { readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly board: Board; readonly pressed?: string; readonly pressedForm?: string; readonly bought?: string }
+export interface VideoDraft { readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly pressed?: string; readonly pressedForm?: string; readonly bought?: string }
 export interface RedoDraft { readonly chosen: readonly number[]; readonly texts: Readonly<Record<string, string>>; readonly look: string; readonly pressed?: string; readonly pressedForm?: string }
 
 const slot = (account: string) => `music-video-draft.${account}`;
@@ -22,7 +22,7 @@ function parse(raw: string | null, account: string): VideoDraft | null {
         if (owner !== account || !d || ![d.song?.versionId, d.song?.songId, d.song?.jobId, d.song?.title].every(isText)) return null;
         if (!Array.isArray(d.board?.shots) || !d.board.shots.every(isText) || !Array.isArray(d.board.edited)) return null;
         if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
-        return { ...d, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined };
+        return { ...d, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', mvMode: validMusicVideoMode(d.mvMode), character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined };
     } catch { return null; }
 }
 // Writes land in order, and never after the account is gone.
@@ -45,8 +45,8 @@ export async function loadVideoDraft(account: string): Promise<VideoDraft | null
     return mine(account).draft;
 }
 export const readVideoDraft = (account: string): VideoDraft | null => mine(account).draft;
-type Form = Pick<VideoDraft, 'song' | 'part' | 'look' | 'board'>;
-const form = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.look, d.board.shots]);
+type Form = Pick<VideoDraft, 'song' | 'part' | 'look' | 'mvMode' | 'character' | 'lyricGuide' | 'board'>;
+const form = (d: Form) => JSON.stringify([d.song.versionId, d.part.startMs, d.part.lengthSeconds, d.part.aspect, d.mvMode, d.character, d.lyricGuide, d.look, d.board.shots]);
 /** The quote exactly this form was sent with, if it was. A form that was changed and changed back is that form again. */
 export function pressedWith(account: string, draft: Form): string | null {
     const old = readVideoDraft(account);

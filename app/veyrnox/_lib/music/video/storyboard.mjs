@@ -1,10 +1,27 @@
 // The storyboard of a music video (ADR-0381): fixed templates and the lyric lines. The look is not in them:
 // the server adds it to every shot. No model is called here. The bounds equal lib/musicVideoInput.js.
 export const LOOK_MAX = 200;
+// The mode and optional character are compiled into the server's single look field.
+// Keep the editable pieces below the server limit even at their maximum lengths.
+export const LOOK_INPUT_MAX = 110;
+export const CHARACTER_MAX = 28;
 export const SHOT_MAX = 800;
 export const MIN_SECONDS = 5;
 export const MAX_SECONDS = 30;
 export const LOOKS = Object.freeze(['cinematic', 'neon', 'film', 'nature', 'anime', 'abstract', 'retro', 'noir']);
+export const MUSIC_VIDEO_MODES = Object.freeze(['story', 'sing-story', 'sing', 'scenery']);
+export const MUSIC_VIDEO_IDEAS = Object.freeze([
+  Object.freeze({ id: 'after-hours', mode: 'story', lookId: 'neon' }),
+  Object.freeze({ id: 'studio-memory', mode: 'sing-story', lookId: 'film' }),
+  Object.freeze({ id: 'one-take', mode: 'sing', lookId: 'cinematic' }),
+  Object.freeze({ id: 'elemental', mode: 'scenery', lookId: 'nature' }),
+]);
+const MODE_LOOK = Object.freeze({
+  story: 'Narrative music video',
+  'sing-story': 'Performance woven through narrative',
+  sing: 'Character-led performance',
+  scenery: 'Atmospheric scenery, no performer',
+});
 const SHOT_SECONDS = 8;
 const LINE_MAX = 120;
 const START_STEP_MS = 100;
@@ -17,6 +34,15 @@ export function textProblem(value, max) {
   if (typeof value !== 'string' || value.trim() === '') return 'blank';
   if ([...value].length > max) return 'long';
   return BAD_TEXT.test(value) ? 'characters' : null;
+}
+
+export const validMusicVideoMode = (value) => MUSIC_VIDEO_MODES.includes(value) ? value : 'story';
+
+/** The exact look sent to the provider. The editable controls remain separate in the draft. */
+export function buildProductionLook({ mode, character, look }) {
+  const who = typeof character === 'string' ? character.trim() : '';
+  const visual = typeof look === 'string' ? look.trim() : '';
+  return [MODE_LOOK[validMusicVideoMode(mode)], who ? `Main character: ${who}` : '', visual].filter(Boolean).join('. ');
 }
 
 /** Sung lines only: no [Verse] tags, no (stage directions) alone on a line. */

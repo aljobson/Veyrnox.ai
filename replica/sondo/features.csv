@@ -1,0 +1,19 @@
+feature,area,priority,original,clone,notes
+Choose an owned song,music-video,must,yes,yes,Uses the existing owner-scoped song library and measures the selected source on the server
+Choose a song range,music-video,must,yes,yes,Selects a measured 5–30 second range and portrait or landscape output
+Story mode,music-video,must,yes,yes,Compiles a stable story direction into the provider-facing look prompt
+Sing and story mode,music-video,must,yes,yes,Compiles a performance-and-narrative direction into the provider-facing look prompt
+Sing mode,music-video,must,yes,yes,Compiles a performance-led direction into the provider-facing look prompt
+Scenery mode,music-video,must,yes,yes,Compiles an environment-led direction into the provider-facing look prompt
+Idea starters,music-video,should,yes,yes,Four compact starters set a real mode and editable production style without spending credits
+Production styles,music-video,must,yes,yes,Eight editable style presets feed the real quote and render request
+Character direction,music-video,should,yes,yes,Optional bounded character direction is compiled into the provider-facing look prompt
+Lyric-guided scenes,music-video,must,yes,yes,Lyrics can guide unedited storyboard shots without burning words into the video
+Editable storyboard,music-video,must,yes,yes,Every generated shot direction remains editable and supports a deterministic reset
+Output disclosure,music-video,must,yes,yes,Shows 720p aspect no-watermark and no-burned-text facts before quoting
+Exact quote before spend,billing,must,yes,yes,The server prices shots and join work before a separate Make press
+Per-shot refunds,billing,must,no,yes,Failed shots and join work refund independently while successful shots remain charged
+Private by default,privacy,must,yes,yes,Generated videos remain private; a later explicit opt-in is required for AI Social Streaming
+Persistent drafts,reliability,should,yes,yes,Web and mobile preserve mode style character lyric choice range and storyboard per account
+Redo failed shots,reliability,should,yes,yes,Owner can re-quote missing shots and reuse successful shots
+Web and mobile parity,platform,must,yes,yes,The same production controls and request compiler ship in web and React Native source
