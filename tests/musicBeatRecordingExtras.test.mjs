@@ -46,3 +46,11 @@ test('an active cycle takes priority over punch', () => {
   const range = audioRecordingRange(looping, 100, { on: true, start: 3840, end: 7680, preroll: 0 });
   assert.equal(range.cycle, true); assert.equal(range.punch, undefined);
 });
+
+test('punch bar limit follows the 600 second and 512 bar song limits', async () => {
+  const { punchMaxBar } = await import('../app/veyrnox/_lib/music/beat/beatAudioRecordingSession.js');
+  assert.equal(punchMaxBar(120), 300); assert.equal(punchMaxBar(240), 512); assert.equal(punchMaxBar(40), 100);
+  const d = { tempo: { bpm: 120 }, cycle: { on: false, start: 0, end: 7680 } };
+  assert.doesNotThrow(() => audioRecordingRange(d, 0, { on: true, start: 0, end: 300 * 3840, preroll: 0 }));
+  assert.throws(() => audioRecordingRange(d, 0, { on: true, start: 0, end: 301 * 3840, preroll: 0 }), /Punch out/);
+});

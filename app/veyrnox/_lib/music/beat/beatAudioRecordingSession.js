@@ -16,6 +16,8 @@ export function recordingDurationLimit(range, bpm, sampleRate, maxPasses) {
   return { seconds, cloud: seconds === cloudSeconds && laneSeconds < 600, passes: range.cycle && seconds === passLimit };
 }
 const BAR = 3840;
+// Last bar a punch can end on: the song limit is 512 bars or 600 seconds, whichever is shorter.
+export const punchMaxBar = bpm => Math.max(1, Math.floor(Math.min(512 * BAR, 600 * bpm * 16) / BAR));
 // Punch in/out is a fixed range recorded as one take. A cycle that is on takes priority.
 export function audioRecordingRange(doc, locator, punch = null) {
   const cycle = doc.cycle.on && locator >= doc.cycle.start && locator < doc.cycle.end;

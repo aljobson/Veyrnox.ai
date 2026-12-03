@@ -73,6 +73,7 @@ test('record input uses the actual BeatMeter: reduced-motion bar hidden and the 
   const Panel = load('BeatRecordPanel', panelState, {
     './BeatMeter': { __esModule: true, default: Meter }, 'next/dynamic': { __esModule: true, default: () => () => null },
     '../../../_lib/music/beat/beatLatency.mjs': { readLatency: () => null },
+    '../../../_lib/music/beat/beatAudioRecordingSession.js': { punchMaxBar: () => 300 },
   });
   let reads = 0, disconnected = false;
   const analyser = { getFloatTimeDomainData(samples) { reads++; samples.fill(0.5); }, disconnect() { disconnected = true; } };
@@ -104,6 +105,7 @@ test('pending take actions remain visible while disarmed; calibration is disable
   const state = hooks(), Panel = load('BeatRecordPanel', state, {
     './BeatMeter': { __esModule: true, default: () => null }, 'next/dynamic': { __esModule: true, default: () => () => null },
     '../../../_lib/music/beat/beatLatency.mjs': { readLatency: () => null },
+    '../../../_lib/music/beat/beatAudioRecordingSession.js': { punchMaxBar: () => 300 },
   });
   let retried = 0, discarded = 0;
   const recorder = { monitor: { on: false, level: 0.8 }, setMonitor() {}, punch: { on: false, inBar: 1, outBar: 5, preroll: 1 }, setPunch() {}, capture: { current: null }, error: 'Could not save recorded audio', recovery: [], devices: [], hasPending: () => true,
