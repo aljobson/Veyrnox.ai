@@ -179,6 +179,17 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
   const uses = doc.tracks.flatMap((t) => t.regions).filter((r) => r.pattern === doc.currentPattern).length;
   const midiRegion = track.kind === 'midi' ? track.regions.find((r) => r.id === selectedRegionId) : null;
   const lockedEdit = (change, options) => playback.recordingRun ? (announce(t('app.music.beat.status.s10')), null) : edit(change, options);
+  // One-press recording: arm the selected audio track (or the first one), then start the take.
+  async function recordFromTransport() {
+    if (playback.playing || playback.loading) { playback.toggle(); return; }
+    const audioTrack = track.kind === 'audio' ? track : doc.tracks.find(x => x.kind === 'audio');
+    if (!audioTrack) { announce(t('app.music.beat.rec.noTrack')); return; }
+    const recorder = playback.audioRecorder;
+    if (recorder.armedId !== audioTrack.id || !recorder.capture.current) await recorder.arm(audioTrack.id);
+    if (!recorder.capture.current) return;
+    playback.setRecord(true);
+    await playback.toggle();
+  }
   function showAutomation(id, lane) {
     setAutomationLanes(previous => ({ ...previous, [id]: lane }));
     if (lane && doc.view !== 'song') edit(d => ops.setView(d, 'song'), { label: BEAT_ACTIONS.a16 });
@@ -222,7 +233,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
       <BeatCloudConflictDialog sync={sync} />
     </section>}
     {!Object.values(doc.patterns).some(p => Object.values(p.rows).some(hits => hits.length)) && !Object.values(doc.clips).some(c => c.notes.length) && !Object.keys(doc.assets).length && <p>{t('app.music.beat.empty')}</p>}
-    <BeatTransport key={`transport-${reloadKey}`} patternPanel={!mixerOpen && track.kind === 'drums'} doc={doc} edit={lockedEdit} selectPattern={project.selectPattern} playing={playback.playing} loading={playback.loading} toggle={playback.toggle} clear={clear} announce={announce} />
+    <BeatTransport key={`transport-${reloadKey}`} patternPanel={!mixerOpen && track.kind === 'drums'} doc={doc} edit={lockedEdit} selectPattern={project.selectPattern} playing={playback.playing} loading={playback.loading} toggle={playback.toggle} onRecord={project.readOnly ? undefined : recordFromTransport} recordActive={Boolean(playback.recordingRun)} clear={clear} announce={announce} />
     {undo && undo.id === project.undoId && <div className="flex items-center gap-3 rounded-xl bg-vx-panel p-3">
       <p>{t('app.music.beat.ui.pattern')}{undo.slot}{t('app.music.beat.ui.cleared')}</p><button className={button} onClick={() => {
         project.undo(); setTitleDraft(null); setUndo(null); clearTimeout(undoTimer.current);

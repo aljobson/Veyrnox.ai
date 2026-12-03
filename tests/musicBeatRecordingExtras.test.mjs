@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createLivePeaks } from '../app/veyrnox/_lib/music/beat/beatLivePeaks.mjs';
+import { audioRecordingRange, recordingLeadTicks } from '../app/veyrnox/_lib/music/beat/beatAudioRecordingSession.js';
+
+const doc = { tempo: { bpm: 120 }, cycle: { on: false, start: 0, end: 7680 } };
+
+test('live peaks keep the loudest sample per column, newest on the right', () => {
+  const peaks = createLivePeaks({ sampleRate: 100, seconds: 1, columns: 10 });
+  peaks.push(new Float32Array(10).fill(0.5));
+  peaks.push(Float32Array.from([0, -0.9, 0, 0, 0, 0, 0, 0, 0, 0]));
+  const view = peaks.snapshot();
+  assert.equal(view.length, 10);
+  assert.equal(view[9], Math.fround(0.9));
+  assert.equal(view[8], 0.5);
+  assert.equal(view[0], 0);
+});
+
+test('live peaks show the column still filling and clamp to 1', () => {
+  const peaks = createLivePeaks({ sampleRate: 100, seconds: 1, columns: 10 });
+  peaks.push(Float32Array.from([3, 0, 0]));
+  assert.equal(peaks.snapshot()[9], 1);
+  peaks.reset();
+  assert.equal(peaks.snapshot().every(v => v === 0), true);
+});
+
+test('without punch the range starts at the locator and runs open-ended', () => {
+  const range = audioRecordingRange(doc, 3840);
+  assert.equal(range.start, 3840); assert.equal(range.punch, undefined); assert.equal(range.cycle, false);
+});
+
+test('punch records a fixed range with pre-roll', () => {
+  const range = audioRecordingRange(doc, 0, { on: true, start: 3840, end: 3840 * 5, preroll: 2 });
+  assert.deepEqual(range, { start: 3840, length: 3840 * 4, cycle: false, punch: true, preroll: 7680 });
+  assert.equal(recordingLeadTicks(range, true), 3840 + 7680);
+  assert.equal(recordingLeadTicks(range, false), 7680);
+});
+
+test('punch refuses a backwards or oversized range', () => {
+  assert.throws(() => audioRecordingRange(doc, 0, { on: true, start: 7680, end: 3840, preroll: 0 }), /Punch out/);
+  assert.throws(() => audioRecordingRange(doc, 0, { on: true, start: 0, end: 600 * 3840, preroll: 0 }), /Punch out/);
+});
+
+test('an active cycle takes priority over punch', () => {
+  const looping = { ...doc, cycle: { on: true, start: 0, end: 7680 } };
+  const range = audioRecordingRange(looping, 100, { on: true, start: 3840, end: 7680, preroll: 0 });
+  assert.equal(range.cycle, true); assert.equal(range.punch, undefined);
+});
