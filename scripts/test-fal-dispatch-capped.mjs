@@ -73,6 +73,12 @@ const worker = (maxCharge, key) => admitFalDispatch({ userId: user, key, model: 
 
 try {
     await q('BEGIN');
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n), 2);
+    // The released hard paywall keeps these constraints in production. This
+    // rolled-back block retains coverage of the dormant legacy allowance path.
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await q('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     const innerBefore = (await one('SELECT pg_get_functiondef($1::regprocedure) body', [original])).body;
     await q(migration);
     const first = await one('SELECT pg_get_functiondef($1::regprocedure) body', [capped]);

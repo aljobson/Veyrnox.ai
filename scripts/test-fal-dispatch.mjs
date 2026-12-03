@@ -28,6 +28,10 @@ async function user() {
     const auth = randomUUID();
     await pool.query('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES ($1,$2,now())', [auth, `${auth}@example.invalid`]);
     const u = (await one('SELECT id FROM public.users WHERE auth_id=$1', [auth])).id;
+    await pool.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+        VALUES($1,50,50,'grant:signup',NULL)`, [u]);
+    await pool.query(`UPDATE public.credit_balances
+        SET balance=balance+50,free_balance=free_balance+50,updated_at=now() WHERE user_id=$1`, [u]);
     users.push(auth);
     return u;
 }
@@ -37,6 +41,12 @@ async function check(name, run) {
     catch (e) { failed++; console.error(`  FAIL ${name}: ${e.message}`); }
 }
 try {
+    assert.equal(Number((await one(`SELECT count(*) n FROM pg_constraint WHERE conrelid='public.model_catalog'::regclass
+        AND conname IN ('model_catalog_zero_free_allowance_check','model_catalog_zero_free_budget_check')`)).n), 2);
+    // Production cannot re-enable free runs. Drop the guards only in this
+    // disposable compatibility test and restore them before returning.
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_allowance_check');
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT model_catalog_zero_free_budget_check');
     for (const file of ['0230_fal_durable_dispatch.sql', '0231_fal_targeted_claim.sql']) {
         await pool.query(await readFile(new URL(`../packages/db/schema/supabase/${file}`, import.meta.url), 'utf8'));
     }
@@ -293,6 +303,13 @@ try {
     // outbox rows so subsequent capacity acceptance sees no unresolved fixtures.
     await pool.query('DELETE FROM public.fal_dispatch WHERE job_id IN (SELECT id FROM public.jobs WHERE model_id=$1)',[model]);
     await pool.query('DELETE FROM auth.users WHERE id = ANY($1::uuid[])',[users]);
+    await pool.query('UPDATE public.model_catalog SET free_allowance_per_day=0,free_allowance_daily_budget=0 WHERE id=$1',[model]).catch(() => {});
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check');
+    await pool.query('ALTER TABLE public.model_catalog DROP CONSTRAINT IF EXISTS model_catalog_zero_free_budget_check');
+    await pool.query(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_allowance_check
+        CHECK (free_allowance_per_day IS NOT DISTINCT FROM 0)`);
+    await pool.query(`ALTER TABLE public.model_catalog ADD CONSTRAINT model_catalog_zero_free_budget_check
+        CHECK (free_allowance_daily_budget IS NOT DISTINCT FROM 0)`);
     await pool.end();
 }
 if (failed) process.exitCode=1;
