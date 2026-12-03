@@ -34,6 +34,10 @@ async function person(role) {
     id,
     role,
   ]);
+  if (role === "viewer") {
+    const grant = await val("SELECT public.ledger_grant($1,20,'grant:test-ranking') AS value", [id]);
+    assert.equal(grant.ok, true);
+  }
   return { auth, id };
 }
 async function title(owner, name) {
