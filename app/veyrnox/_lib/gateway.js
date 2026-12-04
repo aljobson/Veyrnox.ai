@@ -82,7 +82,9 @@ async function sendGateway(path, init = {}, brandRetried = false, brandSnapshot,
   };
   const selectedBrand = brandSnapshot === undefined ? getSelectedSocialBrand() : brandSnapshot.brandId;
   if (selectedBrand) headers['x-publish-brand-id'] = selectedBrand;
-  if (init.body && typeof init.body === 'string' && !headers['content-type']) {
+  // Header names are case-insensitive: a caller's `Content-Type` must not get a second, lowercase one beside it
+  // (fetch joins them into "application/json, application/json" and the API refuses the request).
+  if (init.body && typeof init.body === 'string' && !Object.keys(headers).some((name) => name.toLowerCase() === 'content-type')) {
     headers['content-type'] = 'application/json';
   }
   let res;
