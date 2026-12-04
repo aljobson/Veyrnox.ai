@@ -20,19 +20,19 @@ test('workspace management is consolidated into Music Library', async () => {
   assert.match(legacyRoute, /permanentRedirect\('\/app\/music\/library'\)/);
 });
 
-test('sound effects are exposed as a creation type instead of a primary destination', async () => {
-  const [shell, create, sounds, creationTypes] = await Promise.all([
+test('Music keeps only Song, AI Video and Library in its primary surfaces', async () => {
+  const [shell, create, creationTypes] = await Promise.all([
     source('app/veyrnox/_components/music/MusicPreviewShell.jsx'),
     source('app/veyrnox/_components/music/MusicCreateStudio.jsx'),
-    source('app/veyrnox/app/music/sounds/page.js'),
     source('app/veyrnox/_components/music/MusicCreationTypeNav.jsx'),
   ]);
 
-  assert.doesNotMatch(shell, /label: 'Sounds'/);
-  assert.match(shell, /link\.key === 'create' && pathname === '\/app\/music\/sounds'/);
+  for (const label of ['Make a Song', 'Make an AI Video', 'Library']) assert.match(shell, new RegExp(`label: '${label}'`));
+  for (const label of ['Discover', 'Instruments', 'Playlists', 'Albums', 'Beats', 'Labs', 'Studio']) assert.doesNotMatch(shell, new RegExp(`label: '${label}'`));
+  assert.doesNotMatch(shell, /if \(link\.videos\)|if \(link\.library\)/);
   assert.match(create, /MusicCreationTypeNav active="track"/);
-  assert.match(sounds, /MusicCreationTypeNav active="sound-effect"/);
-  assert.match(creationTypes, /What are you creating\?/);
-  assert.match(creationTypes, /Full track/);
-  assert.match(creationTypes, /Sound effect/);
+  assert.match(creationTypes, /Choose a music workflow/);
+  assert.match(creationTypes, /Make a Song/);
+  assert.match(creationTypes, /Make an AI Video/);
+  assert.doesNotMatch(creationTypes, /Sound effect|voice|speech/i);
 });

@@ -194,6 +194,18 @@ function VideoForm({ account, initialSong }) {
                   </label>
                   <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body"><MusicCreateIcon name="spark" className="h-4 w-4" />{t('app.music.video.output.noWatermark')}</span>
                 </div>
+
+                <div className="mt-3 border-t border-vx-border pt-3">
+                  <p className="mb-2 font-vx-mono text-[10px] font-bold uppercase tracking-[0.16em] text-vx-fg-muted">Video type</p>
+                  <div data-testid="music-video-mode-rail" role="group" aria-label={t('app.music.video.mode.title')} className="flex gap-2 overflow-x-auto pb-1">
+                    {MUSIC_VIDEO_MODES.map((id) => (
+                      <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.setMvMode(id)}
+                        className="vx-press inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-xs font-bold text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
+                        <MusicCreateIcon name={modeIcons[id]} className="h-4 w-4" />{t(`app.music.video.mode.${id}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-vx-border bg-vx-base/45 p-3">
@@ -210,18 +222,12 @@ function VideoForm({ account, initialSong }) {
       </section>
 
       {song ? (
-        <>
-          <section data-testid="music-video-mode-rail" aria-labelledby="music-video-mode-title" className="flex gap-2 overflow-x-auto pb-1">
-            <h2 id="music-video-mode-title" className="sr-only">{t('app.music.video.mode.title')}</h2>
-            {MUSIC_VIDEO_MODES.map((id) => (
-              <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.setMvMode(id)}
-                className="vx-press inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl border border-vx-border bg-vx-panel px-4 text-sm font-black text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
-                <MusicCreateIcon name={modeIcons[id]} className="h-5 w-5" />{t(`app.music.video.mode.${id}`)}
-              </button>
-            ))}
-          </section>
-
-          <div className="grid gap-4 xl:grid-cols-12">
+        <details className="group rounded-2xl border border-vx-border bg-vx-panel/65">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-bold text-vx-fg-body marker:content-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
+            <span className="inline-flex items-center gap-2"><MusicCreateIcon name="shots" className="h-4 w-4 text-vx-accent" />Fine-tune scenes</span>
+            <span aria-hidden="true" className="text-vx-fg-muted transition-transform group-open:rotate-45">+</span>
+          </summary>
+          <div className="grid gap-4 border-t border-vx-border p-4 xl:grid-cols-12">
             <div className="space-y-4 xl:col-span-5">
               <Panel title={t('app.music.video.step.look')} icon="spark">
                 <div className="rounded-2xl border border-vx-border bg-vx-base/45 p-4">
@@ -247,15 +253,6 @@ function VideoForm({ account, initialSong }) {
                 <p className="mt-5 border-l-2 border-vx-accent pl-3 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.private')}</p>
               </Panel>
 
-              <section aria-label="Music video preview" className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel/90">
-                <div className="flex items-center justify-between border-b border-vx-border px-4 py-3">
-                  <div><p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.18em] text-vx-accent">Plan preview</p><h2 className="mt-1 font-vx text-lg font-black">{song.title}</h2></div>
-                  <span className="rounded-lg border border-vx-border bg-vx-base px-2 py-1 font-vx-mono text-[10px] uppercase text-vx-fg-muted">Private</span>
-                </div>
-                <div className="grid min-h-56 place-items-center bg-[radial-gradient(circle_at_50%_35%,rgba(44,226,197,0.14),transparent_38%),linear-gradient(145deg,rgba(255,255,255,0.035),transparent)] p-8 text-center">
-                  <div><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-vx-border bg-vx-base/80 text-vx-accent"><MusicCreateIcon name="video" className="h-5 w-5" /></span><p className="mt-4 font-vx text-lg font-black">{`${board?.shots?.length || 0} planned shots`}</p><p className="mt-2 text-sm text-vx-fg-muted">{`${part.lengthSeconds}s · ${part.aspect} · 720p · no watermark`}</p></div>
-                </div>
-              </section>
             </div>
 
             <Panel title={t('app.music.video.step.storyboard')} icon="shots" className="xl:col-span-7">
@@ -269,7 +266,7 @@ function VideoForm({ account, initialSong }) {
               <button type="button" onClick={form.resetBoard} disabled={!board?.edited.some(Boolean)} className={`${SECONDARY} mt-5`}>{t('app.music.video.storyboard.reset')}</button>
             </Panel>
           </div>
-        </>
+        </details>
       ) : null}
     </div>
   );
@@ -281,9 +278,10 @@ export function VideoNew({ initialSong = null }) {
   return (
     <div data-testid="music-video-workbench" className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-5">
       <MusicCreationTypeNav active="music-video" />
-      <div className="mt-5 flex items-start gap-3">
-        <Link href="/app/music/videos" aria-label={t('app.music.video.back')} title={t('app.music.video.back')} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-fg-muted hover:border-vx-accent hover:text-vx-accent"><MusicCreateIcon name="back" className="h-4 w-4" /></Link>
-        <div><p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">Music Video Studio</p><h1 className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1><p className="mt-2 max-w-3xl text-sm text-vx-fg-body">{t('app.music.video.new.intro')}</p></div>
+      <div className="mt-5">
+        <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">Music Video</p>
+        <h1 className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1>
+        <p className="mt-2 max-w-3xl text-sm text-vx-fg-body">{t('app.music.video.new.intro')}</p>
       </div>
       {account ? <VideoForm key={account} account={account} initialSong={initialSong} />
         : account === null ? <div className="mt-8"><VideoSignIn /></div>

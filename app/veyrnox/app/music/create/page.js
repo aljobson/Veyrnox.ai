@@ -1,6 +1,6 @@
 import { MusicCreateStudio } from '../../../_components/music/MusicCreateStudio';
 import { getT } from '../../../../../lib/i18n/server';
-import { musicSourcesEnabled, musicUiEnabled } from '../../../../../lib/musicBackend.js';
+import { musicUiEnabled } from '../../../../../lib/musicBackend.js';
 import { getMusicDiscoverSeed, normalizeMusicSampleMix } from '../../../../../lib/musicDiscover.js';
 import { licensedTemplateFor } from '../../../../../lib/licensedTrackTemplates.js';
 import { musicRuntimeFlag } from '../../../../../lib/musicRuntime.js';
@@ -10,7 +10,6 @@ export async function generateMetadata() { const { t } = await getT(); return { 
 
 export default async function MusicCreatePage({ searchParams }) {
   const serverMode = musicUiEnabled();
-  const sourcesEnabled = serverMode && musicSourcesEnabled();
   const params = await searchParams;
   const rawSample = params?.sample;
   const sampleId = Array.isArray(rawSample) ? rawSample[0] : rawSample;
@@ -29,5 +28,5 @@ export default async function MusicCreatePage({ searchParams }) {
     bass: params?.bass,
     melody: params?.melody,
   }) : null;
-  return <MusicCreateStudio serverMode={serverMode} sourcesEnabled={sourcesEnabled} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />;
+  return <MusicCreateStudio serverMode={serverMode} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />;
 }

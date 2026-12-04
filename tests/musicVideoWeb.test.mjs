@@ -249,7 +249,7 @@ test('GET /jobs passes the group on, and nothing else from the row', async () =>
   assert.deepEqual(publicMusicVideoGroup({ id: ID(1), part: 'join', ordinal: null }), { music_video: { id: ID(1), part: 'join', ordinal: null, song_title: null } });
   for (const bad of [null, undefined, {}, { id: 'x', part: 'join' }, { id: ID(1), part: 'other' }, { id: ID(1), part: 'shot' }]) assert.deepEqual(publicMusicVideoGroup(bad), {});
 });
-test('production gates hide new work while local development keeps the full workbench reachable', () => {
+test('production gates protect new work while the Music workflow stays visible', () => {
   const read = (path) => readFileSync(new URL(`../app/veyrnox/${path}`, import.meta.url), 'utf8');
   const page = read('app/music/[[...path]]/page.js');
   assert.match(page, /const enabled = process\.env\.NODE_ENV !== 'production' \|\| \(appRuntimeFlag\('musicVideo'\) && musicUiEnabled\(\)\);/);
@@ -258,8 +258,7 @@ test('production gates hide new work while local development keeps the full work
   // A client component a server page names itself is written into every Music route's manifest: the Worker has no room for it.
   assert.doesNotMatch(page, /components\/music\/video\//); assert.match(page, /MusicVideoLoader \} from '..\/..\/..\/_components\/music\/MusicPreviewShell'/);
   assert.match(read('_components/music/video/VideoDetail.jsx'), /enabled && video\.can_redo/);
-  assert.match(read('app/music/layout.js'), /videosMode = serverMode && appRuntimeFlag\('musicVideo'\)/);
-  assert.match(read('_components/music/MusicPreviewShell.jsx'), /if \(link\.videos\) return videosMode;/);
+  assert.doesNotMatch(read('_components/music/MusicPreviewShell.jsx'), /if \(link\.videos\) return videosMode;/);
   assert.match(read('app/music/songs/[id]/page.js'), /musicVideo=\{appRuntimeFlag\('musicVideo'\)\}/);
 });
 test('every key the screens build from a state exists in every language', async () => {
