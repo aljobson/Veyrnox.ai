@@ -62,7 +62,14 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.music_video_make_quote(TEXT,UUID,BIGINT,BIGINT,INTEGER,TEXT,TEXT,TEXT,JSONB,UUID,INTEGER[]) FROM PUBLIC,anon,authenticated,service_role;
 
-DROP FUNCTION IF EXISTS public.music_video_quote(TEXT,UUID,BIGINT,BIGINT,INTEGER,TEXT,TEXT,JSONB);
+CREATE OR REPLACE FUNCTION public.music_video_quote(p_auth_id TEXT,p_version_id UUID,p_song_duration_ms BIGINT,
+ p_start_ms BIGINT,p_length_seconds INTEGER,p_aspect TEXT,p_look TEXT,p_shot_prompts JSONB)
+RETURNS JSONB LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
+ SELECT private.music_video_make_quote(p_auth_id,p_version_id,p_song_duration_ms,p_start_ms,p_length_seconds,p_aspect,'720p',p_look,p_shot_prompts,NULL,'{}');
+$$;
+REVOKE ALL ON FUNCTION public.music_video_quote(TEXT,UUID,BIGINT,BIGINT,INTEGER,TEXT,TEXT,JSONB) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.music_video_quote(TEXT,UUID,BIGINT,BIGINT,INTEGER,TEXT,TEXT,JSONB) TO service_role;
+
 CREATE OR REPLACE FUNCTION public.music_video_quote(p_auth_id TEXT,p_version_id UUID,p_song_duration_ms BIGINT,
  p_start_ms BIGINT,p_length_seconds INTEGER,p_aspect TEXT,p_resolution TEXT,p_look TEXT,p_shot_prompts JSONB)
 RETURNS JSONB LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
