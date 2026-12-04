@@ -81,6 +81,12 @@ describe('music video API (0644)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE_
     await finishAssembly(f);
     const claim = await rpc('claim_music_video_lip_sync');
     assert.equal(claim.job_id, f.join_job_id);
+    // 0662: the finishing pass gets the song and the exact segment, so it can send real audio instead of the assembly's.
+    const seconds = (await one(`SELECT inputs->>'seconds' s FROM public.jobs WHERE id=$1`, [f.assembly_job_id])).s;
+    assert.ok(claim.song && typeof claim.song.r2_key === 'string' && claim.song.size_bytes > 0, JSON.stringify(claim));
+    assert.equal(typeof claim.song.mime_type, 'string');
+    assert.equal(Number(claim.song.seconds), Number(seconds));
+    assert.ok(Number.isFinite(Number(claim.song.start_ms)) && Number(claim.song.start_ms) >= 0);
     ok(await rpc('record_music_video_lip_sync', [claim.job_id, claim.attempt_token, 'ACCEPTED', f.join_job_id, null]));
     ok(await rpc('job_stored', [f.join_job_id, 'fal', `mv/${f.join_job_id}.mp4`, 'video/mp4', 100, 'b'.repeat(64)]));
     assert.equal((await request(f)).status, 'stored');

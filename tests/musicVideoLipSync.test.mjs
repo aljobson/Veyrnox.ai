@@ -53,6 +53,60 @@ test('the hidden finisher never calls fal when signing the owned assembly is una
   assert.deepEqual(result, { settled: { ok: true }, started: 0 });
 });
 
+// An MP3 with 100 frames of 24 ms, each filled with its own index so the cut can be read back.
+const mp3 = (() => {
+  const frames = Array.from({ length: 100 }, (_, i) => { const f = new Uint8Array(384); f.set([0xff, 0xfb, 0x94, 0x00]); f.fill(i + 1, 4); return f; });
+  const out = new Uint8Array(384 * 100);
+  frames.forEach((f, i) => out.set(f, i * 384));
+  return out;
+})();
+const song = { r2_key: 'songs/a.mp3', mime_type: 'audio/mpeg', size_bytes: mp3.length, start_ms: 480, seconds: 0.48 };
+const dataUriBytes = uri => Uint8Array.from(Buffer.from(uri.slice('data:audio/mpeg;base64,'.length), 'base64'));
+function harness(claimSong, extra = {}) {
+  const log = { records: [], submitted: null, signed: [] };
+  const deps = {
+    rpc: async (name, args) => {
+      if (name === 'music_video_settle_lip_sync') return { ok: true };
+      if (name === 'claim_music_video_lip_sync') return { job_id: job, attempt_token: token, endpoint: 'fal-ai/latentsync', r2_key: 'private/join.mp4', ...(claimSong ? { song: claimSong } : {}) };
+      log.records.push(args); return { ok: true };
+    },
+    signGet: async key => { log.signed.push(key); return { url: 'https://signed.test/join.mp4' }; },
+    readSong: async () => mp3,
+    submit: async request => { log.submitted = request; return { ok: true, providerJobId: 'fal-request' }; },
+    ...extra,
+  };
+  return { log, run: () => runMusicVideoLipSync(env, deps) };
+}
+
+test('the finisher sends the exact cut of the song as its audio, never the assembly whose sound was lost', async () => {
+  const h = harness(song);
+  const result = await h.run();
+  assert.deepEqual(result, { settled: { ok: true }, started: 1, failed: 0 });
+  assert.equal(h.log.submitted.inputs.video_url, 'https://signed.test/join.mp4');
+  const bytes = dataUriBytes(h.log.submitted.inputs.audio_url);
+  assert.equal(bytes.length, 20 * 384, '0.48 s is 20 frames');
+  assert.equal(bytes[10], 21, 'the cut starts at 480 ms, the 21st frame');
+  assert.equal(h.log.records.at(-1).p_outcome, 'ACCEPTED');
+});
+
+test('a song read that is temporarily unavailable defers, and fal is never called', async () => {
+  const h = harness(song, { readSong: async () => { throw new Error('r2 down'); } });
+  assert.deepEqual(await h.run(), { settled: { ok: true }, started: 0 });
+  assert.equal(h.log.submitted, null);
+  assert.equal(h.log.records[0].p_outcome, 'DEFERRED'); assert.equal(h.log.records[0].p_failure_code, 'song_read_unavailable');
+});
+
+test('a song that cannot be cut refunds the finishing line instead of shipping silence', async () => {
+  for (const bad of [{ ...song, mime_type: 'audio/wav' }, { ...song, size_bytes: 30 * 1024 * 1024 }, { ...song, seconds: 99 },
+    { ...song, start_ms: -1 }, { ...song, r2_key: 5 }]) {
+    const h = harness(bad);
+    const result = await h.run();
+    assert.equal(h.log.submitted, null, JSON.stringify(bad));
+    assert.equal(h.log.records[0].p_outcome, 'REJECTED'); assert.equal(h.log.records[0].p_failure_code, 'song_audio_unusable');
+    assert.deepEqual(result, { settled: { ok: true }, started: 1, failed: 1 });
+  }
+});
+
 test('the database prepays a private final job and exposes only that finished asset', () => {
   const sql = readFileSync(new URL('../packages/db/schema/supabase/0658_music_video_hidden_lip_sync.sql', import.meta.url), 'utf8');
   assert.match(sql, /joining:=private\.editor_render_credits\([\s\S]+\)\+finish/);
