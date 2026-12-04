@@ -44,7 +44,7 @@ test('production rolls retained static assets forward across releases', () => {
         'a failed later check must not drop a build that reached production from retention');
     assert.match(workflow, /append_run "\$previous_run" "\$deployed_sha"/);
     assert.match(workflow, /retention_bootstrap_predecessor=12448acb867057589159f312cf0e7eabb28a3ff0/);
-    assert.match(workflow, /latest successful production deployment has no retained static artifact; refusing an unprotected cutover/,
+    assert.match(workflow, /No retained static artifact is available from the selected production deployments; refusing an unprotected cutover/,
         'missing or expired baselines fail closed after the one approved bootstrap');
     assert.match(workflow, /for previous_run in "\$\{successful_deploy_runs\[@\]\}"/);
     assert.match(workflow, /max_retained_bytes=2147483648/);
@@ -62,12 +62,21 @@ test('production rolls retained static assets forward across releases', () => {
         'a live-referenced build is retained even when this workflow did not deploy it');
     assert.match(workflow, /recent_deploy_count" -ge 20.*all_required_found" = true[\s\S]*break/,
         'history scanning stops once the bounded recent set and live builds are found');
-    assert.match(workflow, /Live build \$deployed_sha has no retained static artifact; refusing an unprotected cutover/);
     // A failed or cancelled run of the live commit (no artifact) must not block deploys while another run of the
-    // same commit saved its files; only a live commit with no artifact anywhere is refused.
+    // same commit saved its files. A build deployed outside this workflow may have no artifact at all; in that
+    // case every captured live file must be present and byte-identical before the cutover is allowed.
     assert.match(workflow,
-        /covered=false[\s\S]*\$\{selected_run_shas\[\$other_run\]\}" != "\$deployed_sha"[\s\S]*covered=true[\s\S]*another run of live build \$deployed_sha does; skipping it[\s\S]*Live build \$deployed_sha has no retained static artifact/,
+        /covered=false[\s\S]*\$\{selected_run_shas\[\$other_run\]\}" != "\$deployed_sha"[\s\S]*covered=true[\s\S]*another run of live build \$deployed_sha does; skipping it/,
         'same-commit runs without files are skipped when a sibling run has them');
+    assert.match(workflow,
+        /append_uncovered_live "\$deployed_sha"[\s\S]*GITHUB_SHA="\$uncovered_sha" npm run build:worker[\s\S]*node scripts\/verify-retained-static\.mjs previous-build-assets\.json \.open-next\/assets\/_next\/static/,
+        'a live build without an artifact is allowed only after byte-for-byte retained-asset proof');
+    assert.match(workflow,
+        /git diff --quiet "\$GITHUB_SHA" "\$uncovered_sha" -- package\.json package-lock\.json[\s\S]*different dependency graph; refusing to reconstruct/,
+        'an exact live rebuild never reuses an incompatible dependency installation');
+    assert.match(workflow,
+        /mv \.next "\$current_next"[\s\S]*git checkout --quiet --detach "\$uncovered_sha"[\s\S]*git checkout --quiet --detach "\$GITHUB_SHA"[\s\S]*mv "\$current_next" \.next/,
+        'the current release build is restored after reconstructing the live revision');
 });
 
 test('production bootstraps retention once, then enforces old references on every later deploy', () => {
