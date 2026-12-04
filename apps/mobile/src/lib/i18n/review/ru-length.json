@@ -5484,6 +5484,12 @@
     "ratio": 2.1
   },
   {
+    "id": "app.music.video.new.title",
+    "english": "Make an AI Video",
+    "translation": "Создание музыкального видео",
+    "ratio": 1.69
+  },
+  {
     "id": "app.music.video.song.use",
     "english": "Use this song",
     "translation": "Использовать эту песню",
