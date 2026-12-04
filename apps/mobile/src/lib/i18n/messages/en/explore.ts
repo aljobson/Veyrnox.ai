@@ -6,7 +6,7 @@ export default {
     'explore.start.create.hint': 'Opens Create.',
     'explore.start.chat.body': 'Plan or improve an idea with leading AI models.',
     'explore.start.cinema.body': 'Watch, vote on and share films made by the community.',
-    'explore.start.cinema.hint': 'Opens Social Cinema.',
+    'explore.start.cinema.hint': 'Opens AI Social Streaming.',
     'explore.start.publish.body': 'Schedule and post your creations to your social accounts.',
     'explore.start.publish.hint': 'Opens Publish.',
     'explore.start.editor.body': 'Trim, join and caption clips on a timeline.',
