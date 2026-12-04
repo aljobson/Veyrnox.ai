@@ -17,6 +17,7 @@ export { MusicVideoLoader } from './video/MusicVideoLoader';
 const LINKS = [
   { href: '/app/music/create', labelKey: 'app.create.workflow.song.label', key: 'create', icon: 'song' },
   { href: '/app/music/videos/new', labelKey: 'app.music.video.new.title', key: 'videos', icon: 'video', videos: true },
+  { href: '/app/music/beats', labelKey: 'app.music.beat.shell.editor', key: 'editor', icon: 'studio', editor: true },
   { href: '/app/music/library', labelKey: 'app.music.beat.ui.library', key: 'library', icon: 'library', library: true },
 ];
 
@@ -34,7 +35,7 @@ const subscribePreview = (onChange) => {
   };
 };
 
-export function MusicPreviewShell({ children, initialEnabled = false, serverMode = false, libraryMode = false, videosMode = false }) {
+export function MusicPreviewShell({ children, initialEnabled = false, serverMode = false, libraryMode = false, videosMode = false, editorMode = false }) {
   const pathname = usePathname().replace(/^\/veyrnox/, '');
   const { t } = useI18n();
   const shell = (key) => t(`app.music.beat.shell.${key}`);
@@ -99,6 +100,7 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
             <nav aria-label={shell('nav')} className="sticky top-0 z-20 flex max-w-full gap-1 overflow-x-auto border-b border-vx-border bg-vx-panel/95 p-2 text-sm font-bold backdrop-blur-xl lg:top-16 lg:h-[calc(100dvh-4rem)] lg:flex-col lg:border-b-0 lg:border-r lg:px-2 lg:py-4">
               {LINKS.filter((link) => {
                   if (link.videos) return videosMode;
+                  if (link.editor) return editorMode;
                   if (link.library) return !serverMode || libraryMode;
                   return true;
               }).map((entry) => {

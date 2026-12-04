@@ -15,7 +15,7 @@ const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test'
     EDITOR_SERVER_RENDER_ENABLED: 'true', EDITOR_SERVER_RENDER_RECOVERY_ENABLED: 'true',
     EDITOR_RENDER_RUNNER_BASE: 'https://runner.test', EDITOR_RENDER_SIGNING_SECRET: 'test-secret' };
 const fixture = (seconds = 15) => ({ request_id: randomUUID(), join_job_id: randomUUID(), auth_id: randomUUID(),
-    length_seconds: seconds, start_ms: 1234, song_duration_ms: 60000, aspect: '9:16',
+    length_seconds: seconds, start_ms: 1234, song_duration_ms: 60000, aspect: '9:16', resolution: '720p',
     shots: Array.from({ length: Math.ceil(seconds / 8) }, () => ({ job_id: randomUUID(), r2_key: randomUUID(), size_bytes: 4 })),
     song: { job_id: randomUUID(), r2_key: 'song', size_bytes: 100 } });
 for (const seconds of [5, 15, 30]) test(`exact ${seconds}s: muted contiguous shots, real media frames, one trimmed song`, () => {
@@ -94,6 +94,13 @@ test('one start per minute, all shots read sequentially, signer sources match me
     assert.ok(out.runs[0].sources.every(s => s.url.startsWith('https://signed.test/')));
     assert.equal(out.calls[0][0], 'music_video_settle_joins');
 });
+test('the chosen render quality reaches the renderer', async () => {
+    const out = await harness({ join: { ...fixture(), resolution: '1080p' } });
+    assert.equal(out.result.started, 1);
+    assert.equal(out.runs[0].calls[0].method, 'project.create');
+    assert.equal(out.runs[0].calls[0].params.video.width, 1080);
+    assert.equal(out.runs[0].calls[0].params.video.height, 1920);
+});
 test('busy releases for 120 seconds; ordinary launch failures refund, cancel and clean', async () => {
     const busy = await harness({ answer: { ok: false, error: 'render_busy' } });
     assert.equal(busy.calls.at(-1)[0], 'music_video_release_join'); assert.equal(busy.calls.at(-1)[1].p_retry_seconds, 120);
@@ -109,6 +116,10 @@ for (const seconds of [null, 1]) test(`unrenderable shots (${seconds}) refund wa
 });
 test('invalid document uses the waiting refund path', async () => {
     const out = await harness({ join: { ...fixture(), aspect: 'invalid' } });
+    assert.equal(out.calls.at(-1)[1].p_error_code, 'music_video_document_invalid'); assert.equal(out.runs.length, 0);
+});
+test('an invalid output resolution uses the waiting refund path', async () => {
+    const out = await harness({ join: { ...fixture(), resolution: '4k' } });
     assert.equal(out.calls.at(-1)[1].p_error_code, 'music_video_document_invalid'); assert.equal(out.runs.length, 0);
 });
 test('R2 transport/stream failure waits, without a refund or start', async () => {
