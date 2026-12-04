@@ -9,6 +9,7 @@ test('Music Video stores a quote-bound 720p or 1080p final render choice', () =>
   assert.match(sql, /CHECK\(resolution IN \('720p','1080p'\)\)/);
   assert.match(sql, /p_resolution TEXT/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.music_video_quote/);
+  assert.match(sql, /p_aspect,'720p',p_look,p_shot_prompts,p_source,p_ordinals/);
   assert.match(sql, /p_aspect,'720p',p_look/);
   assert.match(sql, /'resolution',q\.resolution/);
   assert.match(sql, /'resolution',source->>'resolution'/);
