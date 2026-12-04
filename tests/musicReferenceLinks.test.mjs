@@ -211,6 +211,8 @@ test('API and UI preserve provider playback, attribution and owned-master bounda
   assert.doesNotMatch(component, /autoplay', '1'|auto_play', 'true'/);
   assert.match(component, /This media is never sent to generation/);
   assert.doesNotMatch(component, /Upload owned master/);
+  assert.doesNotMatch(component, /upload your own master in Create/);
+  assert.match(component, /this screen does not upload audio/);
   assert.match(component, /Confirm remove/);
   assert.doesNotMatch(component, /Sample this track|Download audio/);
 });

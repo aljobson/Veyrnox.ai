@@ -17,6 +17,7 @@ test('workspace management is consolidated into Music Library', async () => {
   assert.match(libraryPage, /collaborationEnabled=\{musicCollaborationEnabled\(\)\}/);
   assert.match(library, /collaborationEnabled \? <MusicWorkspaceCollaboration/);
   assert.doesNotMatch(library, /workspaceView/);
+  assert.doesNotMatch(library, /Add in Create|Add an owned MP3|recording in Create/);
   assert.match(legacyRoute, /permanentRedirect\('\/app\/music\/library'\)/);
 });
 
