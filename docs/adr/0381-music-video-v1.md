@@ -431,3 +431,72 @@ the owner's word.
 2. Is fal's reason for the failure worth storing (without the payload) so a missing face can be told apart from an outage?
 3. Should a video that skipped the pass be offered a paid redo with lip sync later?
 4. Before any of this, should one scenery shot be run through LatentSync once, to prove or disprove the missing-face cause?
+
+## Amendment: the lip sync pass returned a silent video (DRAFT, 2026-12-04)
+
+Proposed, not decided. Nothing here changes a price, a migration or a refund rule until the owner decides.
+
+### What happened
+
+The second live purchase (one 8 s shot, Sing mode, the song "Harbour Lights") finished and every job stored, including the
+lip sync pass. The owner then heard nothing: no song and no singing.
+
+Measured on the downloaded files (ffprobe and ffmpeg `volumedetect`, 2026-12-04):
+
+| File | Audio |
+|---|---|
+| The song, seconds 0 to 8 | loud (mean -21 dB), 169.5 s long |
+| The raw Veo shot | loud (mean -19 dB), 48 kHz stereo |
+| The final lip-synced video | a 16 kHz mono track at mean -91 dB, peak -71 dB: silent |
+
+So the song and the shot are fine and the silence comes after them: either the assembly (join) or the lip sync pass.
+
+### What is proved and what is not
+
+- **Proved:** the final file is silent and both of its sources are not.
+- **Not proved:** which step drops the sound. The joined file is deleted after the pass, and the Concat renderer could not be run
+  locally (no Docker, and a multi-gigabyte Rust build). The join code looks right: shots are muted and the song is laid on at
+  full volume (`lib/musicVideoTimeline.js`).
+- **The suspect:** `lib/musicVideoLipSync.js` sends the joined MP4 as both `video_url` and `audio_url`. fal-ai/latentsync documents
+  separate video and speech audio inputs, and the project's own checks only use mocked transport and WAV/MP4 fixtures
+  (ADR-0094, `SPEECH-ASSET-CONTRACTS-2026-10-11`). No paid run ever proved an MP4 in the audio slot. The first live purchase's
+  pass failed with `provider_error`, and this one returned a 16 kHz mono silent track, which fits the audio slot not being read.
+
+### Step 0, before building anything: a probe that costs about $0.40
+
+Run `fal-ai/latentsync` twice on the same 8 s video: once with the MP4 in `audio_url` (as the app does now), once with a WAV
+of the same song segment. The inputs already exist (the shot and the song). Compare the output audio with `volumedetect`.
+Silent with the MP4 and loud with the WAV: the cause is the input, and option 1 below fixes it. Silent both times: the cause is
+elsewhere (the shot has no face, or the join) and this option does not help. This spends the owner's own FAL key and is run by
+the owner in the usual silent-prompt way; it is a PROD FAL probe.
+
+### Option 1: give LatentSync a real audio file
+
+- The lip sync pass needs an audio file holding exactly the selected segment. The assembly already carries that segment, so the
+  cheapest source is the renderer that makes it. The Concat runner image already has ffmpeg. After the render it would also
+  write the segment as a 16 kHz mono WAV and upload it with one more upload grant (the cap is four per job), reported on the
+  same signed callback.
+- A new nullable column on `music_video_lip_sync_dispatch` (or a row beside `editor_library_renders`) records that object's key.
+  `claim_music_video_lip_sync` returns both keys, and `lib/musicVideoLipSync.js` signs both: `video_url` is the assembly,
+  `audio_url` is the WAV.
+- A request whose assembly has no WAV (assembled before this change) keeps today's behaviour, so nothing in flight breaks.
+- Rejected alternatives: a second paid render for the audio (hidden cost with no price to charge), and demuxing AAC in the
+  Worker (large new code on the hot path for the same result).
+
+### What does not change
+
+Quote, prices (23 + 129), the shot dispatch and every refund rule. The audio file is internal and is deleted with the assembly.
+Pass failure handling stays as decided in the amendment above.
+
+### What would be needed
+
+A migration (next free number on main, checked against open PRs first; explicit revokes; `SET search_path = ''`; applied only
+by the `apply-migrations` workflow), the runner change and its image rebuild, the Worker change, tests for the new claim and
+for a request with no WAV, and one paid run of the whole path (about 152 credits) to prove sound in the finished file.
+
+### Open questions
+
+1. Run the Step 0 probe first (about $0.40), or build option 1 directly?
+2. Should a finished video with a silent track be caught automatically? A cheap loudness check on the final file before
+   marking it `STORED` would have caught this one, at the cost of reading the file once.
+3. The owner paid 152 credits for the silent video. Refund it as a courtesy, or redo the join and lip sync once the fix lands?
