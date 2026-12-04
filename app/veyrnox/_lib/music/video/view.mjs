@@ -7,11 +7,12 @@ export function describeVideo(video) {
   const open = status === 'debited' || status === 'joining';
   const ready = ordinals(shots, (s) => s.state === 'succeeded');
   const runningShots = ordinals(shots, (s) => active(s.state));
+  const makingShots = ordinals(shots, (s) => s.state === 'running');
   const pendingRefundShots = ordinals(shots, (s) => s.state === 'failed' && !s.refunded && !s.reused);
   const joinRefundPending = join.state === 'failed' && !join.refunded;
   const phase = !open ? status : status === 'joining' ? 'joining' : ready.length === shots.length ? 'waiting' : 'shots';
   return {
-    phase, done: ready.length, total: shots.length, runningShots, pendingRefundShots, joinRefundPending,
+    phase, done: ready.length, total: shots.length, runningShots, makingShots, pendingRefundShots, joinRefundPending,
     refundedShots: ordinals(shots, (s) => s.refunded && !s.reused),
     keptShots: ordinals(shots, (s) => s.state === 'succeeded' && !s.refunded && !s.reused),
     reusedShots: ordinals(shots, (s) => s.reused),
@@ -21,6 +22,17 @@ export function describeVideo(video) {
     joinOnly: status === 'failed' && ready.length === shots.length,
     live: open || runningShots.length > 0 || pendingRefundShots.length > 0 || joinRefundPending,
   };
+}
+
+/**
+ * How far along a video is, 0 to 100, in steps: every shot is a step and the join is the last. A shot being made counts as half
+ * a step, and the join in progress as half, so the bar moves between finishes. It is a count of steps, not a time estimate.
+ */
+export function progressPercent(d) {
+  if (d.phase === 'stored') return 100;
+  const steps = d.total + 1;
+  const partial = d.phase === 'joining' ? 0.5 : d.phase === 'shots' ? Math.min(d.makingShots.length, d.total - d.done) * 0.5 : 0;
+  return Math.min(99, Math.round((100 * (d.done + partial)) / steps));
 }
 
 /** The rows a refresh of the newest page does not reach: each one still live is read by itself. A failed read keeps its row. */
