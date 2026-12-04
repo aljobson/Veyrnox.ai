@@ -15,7 +15,7 @@ test('trusted WAV measured using server-signed URL, capped exact range and no re
     const probe = await probeSpeechSource(asset, r2, { sign: async (key, ttl) => { assert.equal(key, 'owned'); assert.equal(ttl, 300); return { url: 'https://r2.test/owned' }; },
         fetcher: async (url, init, timeout, cap) => { calls.push({ url, init, cap }); assert.ok(timeout <= 5000); return new Response(bytes, { status: 206 }); } });
     assert.deepEqual(probe, { duration: 1, mime: 'audio/wav', fingerprint: 'a'.repeat(64), audio: true });
-    assert.equal(calls[0].url, 'https://r2.test/owned'); assert.equal(calls[0].init.redirect, 'error'); assert.equal(calls[0].init.headers.Range, `bytes=0-${bytes.length - 1}`); assert.ok(calls[0].cap <= SPEECH_PROBE_MAX_BYTES);
+    assert.equal(calls[0].url, 'https://r2.test/owned'); assert.equal(calls[0].init.redirect, 'manual'); assert.equal(calls[0].init.headers.Range, `bytes=0-${bytes.length - 1}`); assert.ok(calls[0].cap <= SPEECH_PROBE_MAX_BYTES);
 });
 test('unsupported container, forged fingerprint, malformed/range-ignoring response fail closed', async () => {
     const base = { size_bytes: 100000, sha256: 'a'.repeat(64), mime_type: 'audio/wav', r2_key: 'owned' };
@@ -109,4 +109,17 @@ test('a failed read names which read failed, as a short slug, and the refusal bo
     assert.deepEqual(seen[0], ['read_failed', 'probe_range']);
     assert.equal(seen[1][1], 'error', 'a message with an address in it is never echoed');
     assert.deepEqual(speechSourceRefusal(base, undefined, 'read_failed', 'probe_range'), { error: 'source_unreadable', reason: 'read_failed', detail: 'probe_range' });
+});
+
+test('range reads never ask for redirect: error, which the Workers runtime rejects, and a redirect is refused', async () => {
+    const seen = [], reasons = [];
+    const base = { size_bytes: 100000, sha256: 'a'.repeat(64), mime_type: 'video/mp4', r2_key: 'owned' };
+    const result = await probeSpeechSource(base, r2, {
+        sign: async () => ({ url: 'https://r2.test/owned' }),
+        onRefusal: (reason, extra) => reasons.push([reason, extra?.detail]),
+        fetcher: async (_url, init) => { seen.push(init.redirect); return new Response(null, { status: 302 }); },
+    });
+    assert.equal(result, null);
+    assert.deepEqual(seen, ['manual']);
+    assert.deepEqual(reasons, [['read_failed', 'probe_range']]);
 });
