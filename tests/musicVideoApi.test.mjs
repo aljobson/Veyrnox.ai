@@ -9,7 +9,7 @@ const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-2
 const ON = { APP_RUNTIME_FLAGS: '{"musicVideo":true}', OPENAI_API_KEY: 'k' };
 const base = 'https://veyrnox.test/api/v1/music/videos';
 const context = { params: Promise.resolve({ id: B }) };
-const quoteBody = { version_id: A, start_ms: 1000, length_seconds: 15, aspect: '9:16', look: 'private look', shots: ['private one', 'private two'] };
+const quoteBody = { version_id: A, start_ms: 1000, length_seconds: 15, aspect: '9:16', resolution: '1080p', look: 'private look', shots: ['private one', 'private two'] };
 const redoBody = { request_id: B, ordinals: [2, 1], prompts: { 1: 'private new' } };
 const submitBody = { quote_id: A, idempotency_key: 'press-00000001' };
 const quoted = { ok: true, quote_id: C, shots: 2, shot_credits: 5, join_credits: 10, total_credits: 20, lines: [], balance: 50, affordable: true, expires_at: 'x' };
@@ -178,6 +178,7 @@ const BAD = {
     quote: [[], null, 'x', 1, {}, { ...quoteBody, song_duration_ms: 60000 }, { ...quoteBody, duration_ms: 1 }, { ...quoteBody, look: undefined },
         ...['x', null, 1, `${A}0`].map((version_id) => ({ ...quoteBody, version_id })), ...[-1, 1.5, '1', null, 2 ** 53].map((start_ms) => ({ ...quoteBody, start_ms })),
         ...[4, 31, 15.5, '15', null].map((length_seconds) => ({ ...quoteBody, length_seconds })), ...['1:1', '', null, 9].map((aspect) => ({ ...quoteBody, aspect })),
+        ...['4k', '1080P', '', null, 9].map((resolution) => ({ ...quoteBody, resolution })),
         ...[...badText, long(201)].map((look) => ({ ...quoteBody, look })), ...[...badText, long(801)].map((s) => ({ ...quoteBody, shots: ['a', s] })),
         ...[[], ['a'], ['a', 'b', 'c'], 'ab', null].map((shots) => ({ ...quoteBody, shots }))],
     redo: [[], null, {}, { ...redoBody, start_ms: 0 }, { ...redoBody, prompts: undefined }, ...['x', null].map((request_id) => ({ ...redoBody, request_id })),
@@ -221,9 +222,11 @@ test('quote: limiter, song, measure, screen, quote, with the measured length', a
     assert.deepEqual(r.names, ['consume_upload_request', 'music_video_song_source', 'measure', 'screen', 'music_video_quote']);
     assert.deepEqual(r.steps[3][1], { look: 'private look', shots: [{ ordinal: 1, text: 'private one' }, { ordinal: 2, text: 'private two' }] });
     assert.deepEqual(r.steps[4][1], { p_auth_id: A, p_version_id: A, p_song_duration_ms: 60000, p_start_ms: 1000, p_length_seconds: 15,
-        p_aspect: '9:16', p_look: 'private look', p_shot_prompts: ['private one', 'private two'] });
+        p_aspect: '9:16', p_resolution: '1080p', p_look: 'private look', p_shot_prompts: ['private one', 'private two'] });
     assert.equal(r.status, 200); assert.equal(r.body.total_credits, 20); assert.equal('ok' in r.body, false);
     assert.equal((await call('quote', { measure: { ok: true, durationMs: 16000 } })).status, 200);
+    const legacy = await call('quote', { body: Object.fromEntries(Object.entries(quoteBody).filter(([key]) => key !== 'resolution')) });
+    assert.equal(legacy.status, 200); assert.equal(legacy.steps[4][1].p_resolution, '720p');
     const outside = await call('quote', { measure: { ok: true, durationMs: 15999 } });
     assert.deepEqual([outside.status, outside.body], [400, { error: 'range_outside_song' }]); assert.ok(!outside.names.includes('screen'));
 });

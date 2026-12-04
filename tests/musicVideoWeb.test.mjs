@@ -39,11 +39,11 @@ test('every look and length builds a storyboard the quote route accepts, in ever
       const part = { ...song, lengthSeconds };
       const shots = buildStoryboard(tr, { lyrics: 'a line\n'.repeat(30), part });
       const text = tr(`app.music.video.look.${look}.text`);
-      assert.equal(parseMusicVideoQuote({ version_id: ID(1), start_ms: 0, length_seconds: lengthSeconds, aspect: '9:16', look: text, shots }).ok, true, `${code} ${look} ${lengthSeconds}`);
+      assert.equal(parseMusicVideoQuote({ version_id: ID(1), start_ms: 0, length_seconds: lengthSeconds, aspect: '9:16', resolution: '720p', look: text, shots }).ok, true, `${code} ${look} ${lengthSeconds}`);
       assert.ok(shots.every((shot) => !shot.includes(text)), 'the server adds the look, so the storyboard must not');
       assert.equal(new Set(shots).size, shots.length, 'shots differ');
     }
-    assert.equal(parseMusicVideoQuote({ version_id: ID(1), start_ms: 0, length_seconds: 8, aspect: '9:16', look: 'own', shots: buildStoryboard(tr, { lyrics: null, part: { ...song, lengthSeconds: 8 } }) }).ok, true);
+    assert.equal(parseMusicVideoQuote({ version_id: ID(1), start_ms: 0, length_seconds: 8, aspect: '9:16', resolution: '1080p', look: 'own', shots: buildStoryboard(tr, { lyrics: null, part: { ...song, lengthSeconds: 8 } }) }).ok, true);
   }
 });
 test('an edited box survives a new length or look; an untouched one is refilled', () => {
@@ -270,6 +270,13 @@ test('the clean composer keeps history reachable and reveals hidden scene errors
   assert.match(source, /if \(hiddenProblem && sceneDetails\.current\) sceneDetails\.current\.open = true/);
   assert.match(source, /if \(sceneDetails\.current\) sceneDetails\.current\.open = true/);
 });
+
+test('aspect ratio and render quality are direct Music Video controls', () => {
+  const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
+  assert.match(source, /select aria-label=\{t\('app\.music\.video\.part\.shape'\)\}[\s\S]*form\.changePart\(\{ aspect: event\.target\.value \}\)/);
+  assert.match(source, /select aria-label=\{t\('app\.music\.video\.output\.quality'\)\}[\s\S]*form\.changePart\(\{ resolution: event\.target\.value \}\)/);
+  assert.match(source, /option value="720p"[\s\S]*option value="1080p"/);
+});
 test('every key the screens build from a state exists in every language', async () => {
   const keys = [...['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'cancelled', 'refundPending'].map((s) => `shotState.${s}`),
     ...['shots', 'waiting', 'joining', 'stored', 'failed', 'cancelled'].map((s) => `phase.${s}`), ...['blank', 'long', 'characters'].map((s) => `problem.${s}`),
@@ -332,13 +339,14 @@ test('a bought form is known by its exact content, and an edit makes it a new on
   const disk = memory(); globalThis.window = { localStorage: disk, sessionStorage: memory() };
   try {
     const d = await import('../app/veyrnox/_components/music/video/VideoDraft.js');
-    const form = { song: { versionId: ID(1), title: 't', audioUrl: 'u' }, part: { startMs: 0, lengthSeconds: 8, aspect: '9:16' }, lookId: null, look: 'l', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a'], edited: [false] } };
+    const form = { song: { versionId: ID(1), title: 't', audioUrl: 'u' }, part: { startMs: 0, lengthSeconds: 8, aspect: '9:16', resolution: '720p' }, lookId: null, look: 'l', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a'], edited: [false] } };
     d.saveVideoDraft('a', { ...form, pressed: ID(2) });
     assert.equal(d.pressedWith('a', form), ID(2)); d.saveVideoDraft('a', form); assert.equal(d.readVideoDraft('a').pressed, ID(2), 'saving the same form keeps the mark');
     const edited = { ...form, board: { shots: ['b'], edited: [true] } };
     assert.equal(d.pressedWith('a', edited), null, 'before the edit is saved'); d.saveVideoDraft('a', edited); assert.equal(d.readVideoDraft('a').pressed, undefined);
     d.saveVideoDraft('a', { ...form, pressed: ID(2) });
     assert.equal(d.pressedWith('a', { ...form, mvMode: 'sing' }), null, 'the mode changes the provider request');
+    assert.equal(d.pressedWith('a', { ...form, part: { ...form.part, resolution: '1080p' } }), null, 'the render quality changes the final request');
     d.saveRedoDraft('a', ID(9), { chosen: [2, 1], texts: {}, look: '', pressed: ID(2) });
     assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1, 2], texts: {}, look: '' }), ID(2)); assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1], texts: {}, look: '' }), null);
   } finally { delete globalThis.window; }
