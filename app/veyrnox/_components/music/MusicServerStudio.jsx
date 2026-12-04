@@ -13,7 +13,6 @@ import { MusicServerCandidate } from './MusicServerCandidate';
 import { MusicRecentSongs } from './MusicRecentSongs';
 import { MusicTempoKeyControls, tempoKeyInvalid, tempoKeyQuoteFields } from './MusicTempoKeyControls';
 import { useMusicCustomDraft } from './useMusicCustomDraft';
-import { MusicSourceUploadPanel } from './MusicSourceUploadPanel';
 import { MusicSampleSeedCard } from './MusicSampleSeedCard';
 import { LicensedTemplateCard } from './LicensedTemplateCard';
 import { resolveInitialDescription } from '../../../../lib/licensedTrackTemplates.js';
@@ -37,39 +36,12 @@ import {
   buildMusicDirection, canMergeMusicStyleDirection, EMPTY_MUSIC_DIRECTION, mergeMusicStyleDirection, MusicAdvancedDirectionFields,
 } from './MusicAdvancedDirectionFields';
 
-const MUSIC_GUIDE_KEY = 'veyrnox.music.create-guide.v1';
-
 function sunoError(t, code) {
   return tOr(t, `app.music.suno.err.${code}`, String(code || '').includes(' ') ? code : t('app.music.suno.err.unknown'));
 }
 
 function musicCredits(t, locale, count) {
   return t(pluralKey(t, locale, 'app.music.suno.credits', count), { count });
-}
-
-function MusicFirstRunGuide() {
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    try {
-      setVisible(localStorage.getItem(MUSIC_GUIDE_KEY) !== 'done');
-    } catch {
-      setVisible(true);
-    }
-  }, []);
-
-  function dismiss() {
-    try { localStorage.setItem(MUSIC_GUIDE_KEY, 'done'); } catch {}
-    setVisible(false);
-  }
-
-  if (!visible) return null;
-  return (
-    <section aria-label="Create guide" className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-vx-border bg-vx-panel px-3 py-1 text-sm sm:mb-4">
-      <p className="text-vx-fg-muted"><strong className="text-vx-fg">Three deliberate steps, no surprise spend.</strong><span className="hidden sm:inline"> Shape it, review the exact price, then create.</span></p>
-      <button type="button" onClick={dismiss} aria-label="Dismiss create guide" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-xl font-light text-vx-accent hover:bg-vx-base">×</button>
-    </section>
-  );
 }
 
 function LyricsFocusEditor({ value, onChange, maxLength, onSelectionAssistant, assistantBusy }) {
@@ -652,7 +624,7 @@ function CustomDraftFields({ custom, entitlements, quote, busy, clearQuote, quot
   );
 }
 
-export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
+export function MusicServerStudio({ sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   const { t, locale } = useI18n();
   const challengePrompt = challengeSeed ? t(challengeSeed.prompt_key) : '';
   const challengeTitle = challengeSeed ? t(challengeSeed.title_key) : '';
@@ -670,7 +642,6 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
   const [tempoKey, setTempoKey] = useState({ bpm: '', keyScale: '', timeSignature: '' });
   const [instrumental, setInstrumental] = useState(true);
   const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
-  const [sourceId, setSourceId] = useState(null);
   const model = useMemo(() => entitlements?.models?.find((item) => item.id === modelId) || entitlements?.models?.[0], [entitlements, modelId]);
   const baseModelName = entitlements?.models?.find((item) => !item.requires_paid_plan)?.name || 'Veyrnox Music';
   const sunoCustomModel = entitlements?.models?.find((item) => isSunoContract(item) && item.generation_modes?.includes('custom'));
@@ -689,7 +660,7 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
   const hasSharedSlot = activeGenerationCount < concurrencyLimit;
   // An invalid BPM blocks the quote instead of being dropped and priced as Auto.
   const tempoKeyBlocked = Boolean(model?.controls?.tempo_key_meter && tempoKeyInvalid(tempoKey));
-  const canQuote = Boolean((sunoActive ? sunoPrompt : prompt) && (sunoActive || instrumental) && model?.available !== false && entitlements?.available && !busy && (sunoActive || !sourceId) && hasSharedSlot && !tempoKeyBlocked);
+  const canQuote = Boolean((sunoActive ? sunoPrompt : prompt) && (sunoActive || instrumental) && model?.available !== false && entitlements?.available && !busy && hasSharedSlot && !tempoKeyBlocked);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('mode') === 'custom') setMode('custom');
@@ -750,9 +721,9 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
     <div data-testid="song-workbench" className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-5">
       <div className="mb-2 flex flex-col gap-3 sm:mb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">Song Studio</p>
-          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">{mode === 'simple' ? 'Start with a sound.' : 'Write the song.'}</h1>
-          <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">{mode === 'simple' ? 'Describe the idea, shape it with smart controls, then create one polished private track.' : customReady ? 'Write lyrics, set the voice and feel, review the exact quote, then create one private track.' : 'Lyrics, style and title autosave privately with revision conflicts. Generation stays off until a compatible model is selected.'}</p>
+          <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">Song</p>
+          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Make a Song</h1>
+          <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">{mode === 'simple' ? 'Describe the sound, shape it with clean controls, then review the exact price.' : customReady ? 'Bring your own lyrics and direction, then review the exact price.' : 'Choose a compatible model to continue.'}</p>
         </div>
         <div className="flex items-center justify-between gap-3 rounded-xl border border-vx-border bg-vx-panel px-3 py-2">
           <div><span className="block text-sm text-vx-fg-muted">Spendable balance</span><span className="block text-xs text-vx-fg-faint">Active tracks {activeGenerationCount}/{concurrencyLimit}</span></div>
@@ -763,8 +734,6 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
 
       {error ? <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={reload} className="min-h-9 rounded-full border border-current px-3 font-bold">Retry</button></div> : null}
 
-      <MusicFirstRunGuide />
-
       <div className="grid gap-4 xl:grid-cols-12">
         <form onSubmit={review} className="self-start rounded-2xl border border-vx-border bg-vx-panel/95 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.18)] xl:sticky xl:top-20 xl:col-span-5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -773,7 +742,6 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
           </div>
 
           <div className="mt-4 space-y-4">
-            {!sunoActive ? <MusicSourceUploadPanel enabled={sourcesEnabled} selectedId={sourceId} onSelectionChange={(next) => { setSourceId(next); clearQuote(); }} /> : null}
             {mode === 'simple' ? (
               sunoActive ? <SunoSimpleFields entitlements={entitlements} model={model} modelId={modelId} setModelId={setModelId} description={sunoField} setDescription={setDescription} sampleSeed={activeSeed} sampleMix={activeMix} onRemoveSample={() => { setActiveSeed(null); setActiveMix(null); clearQuote(); }} instrumental={instrumental} setInstrumental={setInstrumental} quote={quote} busy={busy} clearQuote={clearQuote} reviewQuote={reviewQuote} confirmQuote={confirmQuote} canQuote={canQuote} hasSharedSlot={hasSharedSlot} /> : <>
             <MusicSampleSeedCard seed={activeSeed} mix={activeMix} onRemove={() => { setActiveSeed(null); setActiveMix(null); clearQuote(); }} />
@@ -835,8 +803,6 @@ export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, s
             {!entitlements?.available && entitlements ? <p role="status" className="rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm text-vx-fg-muted">Server generation is paused. You can review this screen, but no quote or spend can start.</p> : null}
             {!hasSharedSlot ? <p role="status" className="rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm text-vx-fg-muted">All four shared request slots are active. New quotes stay paused until one track finishes.</p> : null}
             {!instrumental ? <p role="status" className="text-sm text-vx-fg-muted">Vocal and lyrics generation is not connected in this increment.</p> : null}
-            {sourceId ? <p role="status" className="rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm text-vx-fg-muted">The source is attached privately. Quote and generation remain disabled until the active model explicitly supports owned-audio conditioning.</p> : null}
-
             <section aria-label="Credit quote" data-testid="music-quote" className="rounded-2xl border border-dashed border-vx-border-boost bg-vx-base p-4">
               {quote ? (
                 <>

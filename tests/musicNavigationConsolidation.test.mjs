@@ -17,22 +17,23 @@ test('workspace management is consolidated into Music Library', async () => {
   assert.match(libraryPage, /collaborationEnabled=\{musicCollaborationEnabled\(\)\}/);
   assert.match(library, /collaborationEnabled \? <MusicWorkspaceCollaboration/);
   assert.doesNotMatch(library, /workspaceView/);
+  assert.doesNotMatch(library, /Add in Create|Add an owned MP3|recording in Create/);
   assert.match(legacyRoute, /permanentRedirect\('\/app\/music\/library'\)/);
 });
 
-test('sound effects are exposed as a creation type instead of a primary destination', async () => {
-  const [shell, create, sounds, creationTypes] = await Promise.all([
+test('Music keeps only Song, AI Video and Library in its primary surfaces', async () => {
+  const [shell, create, creationTypes] = await Promise.all([
     source('app/veyrnox/_components/music/MusicPreviewShell.jsx'),
     source('app/veyrnox/_components/music/MusicCreateStudio.jsx'),
-    source('app/veyrnox/app/music/sounds/page.js'),
     source('app/veyrnox/_components/music/MusicCreationTypeNav.jsx'),
   ]);
 
-  assert.doesNotMatch(shell, /label: 'Sounds'/);
-  assert.match(shell, /link\.key === 'create' && pathname === '\/app\/music\/sounds'/);
+  for (const key of ['app.create.workflow.song.label', 'app.music.video.new.title', 'app.music.beat.ui.library']) assert.ok(shell.includes(`labelKey: '${key}'`));
+  for (const label of ['Discover', 'Instruments', 'Playlists', 'Albums', 'Beats', 'Labs', 'Studio']) assert.doesNotMatch(shell, new RegExp(`label: '${label}'`));
+  assert.match(shell, /if \(link\.videos\) return videosMode/);
+  assert.match(shell, /if \(link\.library\) return !serverMode \|\| libraryMode/);
   assert.match(create, /MusicCreationTypeNav active="track"/);
-  assert.match(sounds, /MusicCreationTypeNav active="sound-effect"/);
-  assert.match(creationTypes, /What are you creating\?/);
-  assert.match(creationTypes, /Full track/);
-  assert.match(creationTypes, /Sound effect/);
+  assert.match(creationTypes, /app\.create\.workflow\.song\.label/);
+  assert.match(creationTypes, /app\.music\.video\.new\.title/);
+  assert.doesNotMatch(creationTypes, /Sound effect|voice|speech/i);
 });

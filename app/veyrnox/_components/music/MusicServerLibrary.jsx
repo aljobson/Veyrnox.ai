@@ -104,12 +104,11 @@ function MusicUploadsCollection({ active }) {
   if (!active) return null;
   return (
     <section aria-labelledby="music-uploads-title" className="mt-6">
-      <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-vx-border bg-vx-panel p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 rounded-2xl border border-vx-border bg-vx-panel p-4">
         <div>
           <h2 id="music-uploads-title" className="font-vx text-xl font-black">Owned uploads</h2>
-          <p className="mt-1 text-sm text-vx-fg-muted">Private source recordings you verified for use in Create.</p>
+          <p className="mt-1 text-sm text-vx-fg-muted">Private source recordings already verified for your account.</p>
         </div>
-        <Link href="/app/music/create" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-vx-accent px-5 text-sm font-bold text-vx-accent-ink">Add in Create</Link>
       </div>
       <div className="mb-4 rounded-2xl border border-vx-border bg-vx-base p-4 text-sm text-vx-fg-muted">
         Stems are not available yet. These are original uploaded files, not separated vocal or instrumental tracks.
@@ -117,7 +116,7 @@ function MusicUploadsCollection({ active }) {
       {error ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 p-4 text-sm text-vx-danger"><span>{error}</span><button type="button" onClick={() => load({ promptOnAuth: true })} className="min-h-10 rounded-full border border-current px-4 font-bold">Retry uploads</button></div> : null}
       {loading ? <div role="status" aria-busy="true" aria-label="Loading owned uploads" className="space-y-3"><div className="vx-shimmer h-32 rounded-2xl bg-vx-panel"/><div className="vx-shimmer h-32 rounded-2xl bg-vx-panel"/></div> : null}
       {!loading && !error && loaded && sources.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-vx-border p-10"><h3 className="font-vx text-2xl font-black">No verified uploads yet.</h3><p className="mt-3 text-vx-fg-muted">Add an owned MP3, WAV, or microphone recording in Create. Rights confirmation and server-side inspection happen before it appears here.</p></div>
+        <div className="rounded-2xl border border-dashed border-vx-border p-10"><h3 className="font-vx text-2xl font-black">No verified uploads yet.</h3><p className="mt-3 text-vx-fg-muted">Verified owned recordings will appear here when upload support is available again.</p></div>
       ) : null}
       {!loading && !error && sources.length ? <div data-testid="music-upload-items" className="grid gap-3 md:grid-cols-2">{sources.map((source) => (
         <article key={source.id} className="min-w-0 rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">

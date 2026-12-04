@@ -15,14 +15,14 @@ import { MusicCreationModeTabs } from './MusicCreationModeTabs';
 import { MusicCreationTypeNav } from './MusicCreationTypeNav';
 import { buildMusicDirection, EMPTY_MUSIC_DIRECTION, MusicAdvancedDirectionFields } from './MusicAdvancedDirectionFields';
 
-export function MusicCreateStudio({ serverMode = false, sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
+export function MusicCreateStudio({ serverMode = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   return (
     <>
       <div className="mx-auto max-w-7xl px-4 pt-2 sm:px-6 sm:pt-6">
         <MusicCreationTypeNav active="track" />
       </div>
       {serverMode
-        ? <MusicServerStudio sourcesEnabled={sourcesEnabled} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
+        ? <MusicServerStudio sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
         : <MusicPreviewCreateStudio sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />}
     </>
   );
@@ -80,9 +80,9 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
     <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Create music</p>
-          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Turn one idea into one track.</h1>
-          <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">Describe the sound or bring your own lyrics, then shape voice, genre, mood and tempo with smart controls.</p>
+          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Song</p>
+          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Make a Song</h1>
+          <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">Describe the sound or add your own lyrics, then review the exact price before creating.</p>
         </div>
         <div className="flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-2">
           <span className="text-sm text-vx-fg-muted">Paid preview</span>
