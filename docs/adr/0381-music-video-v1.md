@@ -441,62 +441,51 @@ Proposed, not decided. Nothing here changes a price, a migration or a refund rul
 The second live purchase (one 8 s shot, Sing mode, the song "Harbour Lights") finished and every job stored, including the
 lip sync pass. The owner then heard nothing: no song and no singing.
 
-Measured on the downloaded files (ffprobe and ffmpeg `volumedetect`, 2026-12-04):
+### Where the sound is lost: the join (proved)
+
+Measured with ffprobe and ffmpeg `volumedetect` on the real files, 2026-12-04:
 
 | File | Audio |
 |---|---|
 | The song, seconds 0 to 8 | loud (mean -21 dB), 169.5 s long |
-| The raw Veo shot | loud (mean -19 dB), 48 kHz stereo |
-| The final lip-synced video | a 16 kHz mono track at mean -91 dB, peak -71 dB: silent |
+| The raw Veo shot | loud (mean -19 dB) |
+| **The joined video the Concat runner produced** (`editor-renders/...mp4`, 48 kHz stereo) | **silent: mean -91 dB, peak -71 dB** |
+| The final lip-synced video | silent (the same, resampled to 16 kHz mono) |
 
-So the song and the shot are fine and the silence comes after them: either the assembly (join) or the lip sync pass.
+The lip sync pass is not the cause. A probe (about $0.40, the owner's FAL key) ran `fal-ai/latentsync` twice on the same video with a
+stand-in join that carried the song: the MP4 in `audio_url`, as the app does, kept its sound (mean -18.8 dB), and a WAV of the same
+segment also did (-21.7 dB). So the earlier suspicion that LatentSync cannot read audio from an MP4 is disproved, and an
+"audio input" fix (the earlier draft of this amendment) would not have helped.
 
-### What is proved and what is not
+### What is not proved
 
-- **Proved:** the final file is silent and both of its sources are not.
-- **Not proved:** which step drops the sound. The joined file is deleted after the pass, and the Concat renderer could not be run
-  locally (no Docker, and a multi-gigabyte Rust build). The join code looks right: shots are muted and the song is laid on at
-  full volume (`lib/musicVideoTimeline.js`).
-- **The suspect:** `lib/musicVideoLipSync.js` sends the joined MP4 as both `video_url` and `audio_url`. fal-ai/latentsync documents
-  separate video and speech audio inputs, and the project's own checks only use mocked transport and WAV/MP4 fixtures
-  (ADR-0094, `SPEECH-ASSET-CONTRACTS-2026-10-11`). No paid run ever proved an MP4 in the audio slot. The first live purchase's
-  pass failed with `provider_error`, and this one returned a 16 kHz mono silent track, which fits the audio slot not being read.
+Why the renderer wrote silence. The timeline is correct on paper: the shots are muted (`volume: 0`) and the song is one standalone
+audio clip at full volume (`lib/musicVideoTimeline.js`). The service README's own audio test used clips that carried their own sound
+and called the standalone audio clip "weakly tested", so a standalone audio clip may not be mixed into the export at all.
+Upstream Concat does model audio clips, so this needs a real render to settle, not more reading.
 
-### Step 0, before building anything: a probe that costs about $0.40
+### Proposal: put the song on with ffmpeg after the render
 
-Run `fal-ai/latentsync` twice on the same 8 s video: once with the MP4 in `audio_url` (as the app does now), once with a WAV
-of the same song segment. The inputs already exist (the shot and the song). Compare the output audio with `volumedetect`.
-Silent with the MP4 and loud with the WAV: the cause is the input, and option 1 below fixes it. Silent both times: the cause is
-elsewhere (the shot has no face, or the join) and this option does not help. This spends the owner's own FAL key and is run by
-the owner in the usual silent-prompt way; it is a PROD FAL probe.
+The runner image already has ffmpeg. After Concat exports `output.mp4`, the runner would run one ffmpeg command that copies the
+video, trims the song segment (`in`, `len`) from the downloaded song source and encodes it as AAC, and writes the result as the
+file it uploads. It does not depend on how Concat mixes audio.
 
-### Option 1: give LatentSync a real audio file
+- The signed run body gains one optional field naming the song source and its trim; `lib/editorServerRenderTranslate.js` sets it
+  only for `music-video-join`. A body without it renders exactly as today, so other editor renders are untouched.
+- No migration, no price change, no refund rule change, and the lip sync pass stays as it is.
+- Tests: the translation of the new field; the runner command line (an ffmpeg run on the sample shot and song that measures the
+  output at about -20 dB); a render without the field is unchanged.
+- Release: the runner image is rebuilt and deployed to Fly before the Worker change, and one paid run (about 152 credits) proves
+  sound in the finished video.
 
-- The lip sync pass needs an audio file holding exactly the selected segment. The assembly already carries that segment, so the
-  cheapest source is the renderer that makes it. The Concat runner image already has ffmpeg. After the render it would also
-  write the segment as a 16 kHz mono WAV and upload it with one more upload grant (the cap is four per job), reported on the
-  same signed callback.
-- A new nullable column on `music_video_lip_sync_dispatch` (or a row beside `editor_library_renders`) records that object's key.
-  `claim_music_video_lip_sync` returns both keys, and `lib/musicVideoLipSync.js` signs both: `video_url` is the assembly,
-  `audio_url` is the WAV.
-- A request whose assembly has no WAV (assembled before this change) keeps today's behaviour, so nothing in flight breaks.
-- Rejected alternatives: a second paid render for the audio (hidden cost with no price to charge), and demuxing AAC in the
-  Worker (large new code on the hot path for the same result).
+### Alternative, to learn the cause first
 
-### What does not change
-
-Quote, prices (23 + 129), the shot dispatch and every refund rule. The audio file is internal and is deleted with the assembly.
-Pass failure handling stays as decided in the amendment above.
-
-### What would be needed
-
-A migration (next free number on main, checked against open PRs first; explicit revokes; `SET search_path = ''`; applied only
-by the `apply-migrations` workflow), the runner change and its image rebuild, the Worker change, tests for the new claim and
-for a request with no WAV, and one paid run of the whole path (about 152 credits) to prove sound in the finished file.
+Render the same timeline in a local Concat container (needs Docker and a multi-gigabyte Rust build) and see whether the audio clip
+is mixed. This explains the cause but does not change the fix above, so it is optional.
 
 ### Open questions
 
-1. Run the Step 0 probe first (about $0.40), or build option 1 directly?
-2. Should a finished video with a silent track be caught automatically? A cheap loudness check on the final file before
-   marking it `STORED` would have caught this one, at the cost of reading the file once.
+1. Build the ffmpeg step, or first reproduce the cause locally?
+2. Should a finished video with a silent track be caught before it is marked `STORED`? A loudness check on the final file would have
+   caught this one.
 3. The owner paid 152 credits for the silent video. Refund it as a courtesy, or redo the join and lip sync once the fix lands?
