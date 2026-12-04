@@ -9007,5 +9007,18 @@ export default {
   "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "워터마크 없음",
   "app.music.video.output.noText": "삽입 텍스트 없음",
-  "app.music.video.private": "기본값은 비공개입니다. 완성된 영상은 나중에 게시를 선택한 경우에만 AI Social Streaming에 표시됩니다."
+  "app.music.video.private": "기본값은 비공개입니다. 완성된 영상은 나중에 게시를 선택한 경우에만 AI Social Streaming에 표시됩니다.",
+  "create.goal.musicVideo": "AI 동영상 만들기",
+  "create.goal.song": "노래 만들기",
+  "cinemaBrowse.cat.music-video": "뮤직비디오",
+  "cinemaBrowse.musicVideo": "뮤직비디오",
+  "cinemaBrowse.stream.cinema": "AI 시네마",
+  "cinemaBrowse.stream.videos": "AI 뮤직비디오",
+  "cinemaBrowse.stream.songs": "AI 노래",
+  "cinemaBrowse.songs.loading": "게시 동의된 노래를 불러오는 중…",
+  "cinemaBrowse.songs.empty": "아직 게시 동의된 노래가 없습니다.",
+  "cinemaBrowse.songs.failed": "AI 노래를 불러오지 못했습니다. 탭하여 다시 시도하세요.",
+  "app.music.video.publish.title": "비공개로 두거나 게시를 선택하세요.",
+  "app.music.video.publish.help": "게시를 선택하고 크리에이터 검토를 완료하기 전에는 AI Social Streaming에 표시되지 않습니다.",
+  "app.music.video.publish.action": "AI Social Streaming에 게시"
 } as const;

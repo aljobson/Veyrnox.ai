@@ -9243,5 +9243,18 @@ export default {
   "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "Sem marca-d’água",
   "app.music.video.output.noText": "Sem texto gravado",
-  "app.music.video.private": "Privado por padrão. Um vídeo pronto só aparece no AI Social Streaming se você optar por publicá-lo depois."
+  "app.music.video.private": "Privado por padrão. Um vídeo pronto só aparece no AI Social Streaming se você optar por publicá-lo depois.",
+  "create.goal.musicVideo": "Criar um vídeo com IA",
+  "create.goal.song": "Criar uma música",
+  "cinemaBrowse.cat.music-video": "Videoclipe",
+  "cinemaBrowse.musicVideo": "Videoclipe",
+  "cinemaBrowse.stream.cinema": "Cinema com IA",
+  "cinemaBrowse.stream.videos": "Videoclipes com IA",
+  "cinemaBrowse.stream.songs": "Músicas com IA",
+  "cinemaBrowse.songs.loading": "A carregar músicas publicadas com autorização…",
+  "cinemaBrowse.songs.empty": "Ainda não há músicas publicadas com autorização.",
+  "cinemaBrowse.songs.failed": "Não foi possível carregar as músicas com IA. Toque para tentar novamente.",
+  "app.music.video.publish.title": "Mantenha-o privado ou opte por publicar.",
+  "app.music.video.publish.help": "Nada aparece no AI Social Streaming até autorizar a publicação e concluir a revisão do criador.",
+  "app.music.video.publish.action": "Publicar no AI Social Streaming"
 } as const;

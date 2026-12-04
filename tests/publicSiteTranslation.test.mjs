@@ -178,7 +178,7 @@ test('offline SSR: public Cinema and template routes render translated UI and al
   try {
     const de = fixture('de', '/social-cinema');
     for (const [file, props, expected] of [
-      ['app/veyrnox/social-cinema/page.js', {}, 'cinema.socialCinema.originalEpisodesOngoingSeriesAnAudience'],
+      ['app/veyrnox/social-cinema/page.js', {}, 'streaming.description'],
       ['app/veyrnox/social-cinema/creator/page.js', {}, 'cinema.creatorWorkspace.theCreatorWorkspaceIsInPreview'],
       ['app/veyrnox/social-cinema/pass/page.js', {}, 'cinema.passPanel.everyStoryOnePass'],
       ['app/veyrnox/social-cinema/title/[id]/page.js', { params: Promise.resolve({ id: 'missing' }) }, 'cinema.titlePage.loading'],

@@ -14,12 +14,14 @@ export async function generateMetadata() {
   return { title, alternates, robots: { index: false }, openGraph: { ...OPEN_GRAPH_BASE, title, url: alternates.canonical, ...openGraphLocale(locale) } };
 }
 export const dynamic = 'force-dynamic';
-export default async function CreatorPage() {
+export default async function CreatorPage({ searchParams }) {
   const { locale, t } = await getT();
+  const params = await searchParams;
+  const initialKind = params?.kind === 'music-video' ? 'music-video' : '';
   return <Main className="mx-auto max-w-[1100px] px-4 py-10 pb-40 sm:px-8">
     <Link href={localizedHref(locale, "/social-cinema")} className="text-sm text-vx-accent hover:underline">{t('cinema.creator.back')}</Link>
     <h1 className="mt-6 text-3xl font-black sm:text-4xl">{t("cinema.page.creatorWorkspace")}</h1>
     <p className="mt-4 max-w-2xl text-vx-fg-body">{t("cinema.page.developYourFilmsAndSeriesManage")}</p>
-    <AccountBoundary><CreatorWorkspace proxyUploadsEnabled={process.env.CINEMA_PROXY_UPLOADS_ENABLED === 'true'} analyticsEnabled={cinemaFeatures(process.env).creatorAnalytics} /></AccountBoundary>
+    <AccountBoundary><CreatorWorkspace initialKind={initialKind} proxyUploadsEnabled={process.env.CINEMA_PROXY_UPLOADS_ENABLED === 'true'} analyticsEnabled={cinemaFeatures(process.env).creatorAnalytics} /></AccountBoundary>
   </Main>;
 }

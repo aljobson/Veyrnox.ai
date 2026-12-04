@@ -2784,6 +2784,30 @@
     "ratio": 2.14
   },
   {
+    "id": "create.goal.musicVideo",
+    "english": "Make an AI Video",
+    "translation": "إنشاء فيديو بالذكاء الاصطناعي",
+    "ratio": 1.81
+  },
+  {
+    "id": "cinemaBrowse.stream.cinema",
+    "english": "AI Cinema",
+    "translation": "سينما بالذكاء الاصطناعي",
+    "ratio": 2.56
+  },
+  {
+    "id": "cinemaBrowse.stream.videos",
+    "english": "AI Music Videos",
+    "translation": "فيديوهات موسيقية بالذكاء الاصطناعي",
+    "ratio": 2.27
+  },
+  {
+    "id": "cinemaBrowse.stream.songs",
+    "english": "AI Songs",
+    "translation": "أغانٍ بالذكاء الاصطناعي",
+    "ratio": 2.88
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "إضافة",

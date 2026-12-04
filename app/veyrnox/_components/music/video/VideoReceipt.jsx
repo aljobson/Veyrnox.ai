@@ -6,7 +6,7 @@ import { needsNewQuote, saysNothingOfPress } from '../../../_lib/music/video/err
 import { CARD, Money, PRIMARY, SECONDARY, VideoError, useVideoText } from './VideoParts';
 
 /** The server's own lines and total, then the one press. It computes no amount. */
-export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPress, pressLabel, canQuote, boughtAs = null }) {
+export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPress, pressLabel, canQuote, boughtAs = null, compact = false }) {
   const { t, credits, number } = useVideoText();
   // The server decides when a price has expired: this browser's clock may be wrong.
   const stale = !press.busy && needsNewQuote(press.error);
@@ -29,11 +29,11 @@ export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPre
   }
   if (!quote) {
     return (
-      <div>
-        <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.receipt.before')}</p>
-        <VideoError error={held && quoteError && !saysNothingOfPress(quoteError) ? null : quoteError ?? shown} className="mt-4" />
+      <div className={compact ? 'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3' : ''}>
+        <p className={compact ? 'min-w-48 flex-1 text-xs leading-5 text-vx-fg-muted' : 'text-sm leading-6 text-vx-fg-body'}>{t('app.music.video.receipt.before')}</p>
+        <VideoError error={held && quoteError && !saysNothingOfPress(quoteError) ? null : quoteError ?? shown} className={compact ? 'basis-full' : 'mt-4'} />
         {heldWhy}
-        <button type="button" data-testid="video-quote" disabled={!canQuote || noQuote} aria-busy={quoting} onClick={onQuote} className={`${PRIMARY} mt-4`}>
+        <button type="button" data-testid="video-quote" disabled={!canQuote || noQuote} aria-busy={quoting} onClick={onQuote} className={`${PRIMARY} ${compact ? 'shrink-0' : 'mt-4'}`}>
           {quoting ? t('app.music.video.receipt.quoting') : t('app.music.video.receipt.review')}
         </button>
         <p role="status" className="sr-only">{quoting ? t('app.music.video.receipt.quoting') : ''}</p>

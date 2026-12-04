@@ -31,7 +31,8 @@ export function EntryTile({ icon, label, hue = 'blue', layout = 'compact', acces
     return <VividCard hue={hue} icon={icon} title={label} layout={layout} showChevron accessibilityLabel={rawText(accessibilityLabel ?? label)} onPress={onPress} style={[styles.entry, { width: single ? '100%' : '48.7%' }]} />;
 }
 
-// Create's goal tiles are visual generation. Audio (music, speech, sound) and Instruments sit in their own section below.
+// The Create chooser has four outcomes. Media tools stay inside the chosen workspace;
+// Instruments stays inside Music instead of becoming a fifth Create outcome.
 const MAKE: readonly { readonly kind: Kind; readonly label: string; readonly badge: FeatureIcon }[] = [
     { kind: 'image', label: 'create.goal.image', badge: { icon: 'image', hue: 'sky' } },
     { kind: 'video', label: 'create.goal.video', badge: { icon: 'video', hue: 'iris' } },
@@ -100,24 +101,12 @@ export default function Create() {
         if (model) router.push({ pathname: '/create/[modelId]', params: { modelId: model.id } });
     };
     const workflow = (<>
-        <SectionLabel style={styles.sectionTop}>{t('library.type.image')}</SectionLabel>
+        <SectionLabel style={styles.sectionTop}>{t('label.Create')}</SectionLabel>
         <View style={styles.entries}>
             {starters.some((starter) => starter.kind === 'image') ? <EntryTile hue="blue" icon="image" label={t('create.goal.image')} onPress={() => openStarter('image')} /> : null}
-            <EntryTile hue="teal" icon="wrench" label={t('menu.tools')} accessibilityLabel={`${t('library.type.image')}. ${t('menu.tools')}`} onPress={() => router.push({ pathname: '/create/tools', params: { source: 'image' } })} />
-        </View>
-
-        <SectionLabel style={styles.sectionTop}>{t('library.type.video')}</SectionLabel>
-        <View style={styles.entries}>
             {starters.some((starter) => starter.kind === 'video') ? <EntryTile hue="purple" icon="video" label={t('create.goal.video')} onPress={() => openStarter('video')} /> : null}
-            <EntryTile hue="pink" icon="filmReel" label={t('app.music.video.home.make')} onPress={() => router.push('/music/videos/new')} />
-            <EntryTile hue="teal" icon="wrench" label={t('menu.tools')} accessibilityLabel={`${t('library.type.video')}. ${t('menu.tools')}`} onPress={() => router.push({ pathname: '/create/tools', params: { source: 'video' } })} />
-        </View>
-
-        <SectionLabel style={styles.sectionTop}>{t('library.type.audio')}</SectionLabel>
-        <View style={styles.entries}>
-            <EntryTile hue="pink" icon="audio" label={t('app.music.video.song.create')} onPress={() => router.push('/music/create')} />
-            <EntryTile hue="purple" icon="pianoKeys" label={t('instruments.title')} onPress={() => router.push('/instruments')} />
-            <EntryTile hue="teal" icon="wrench" label={t('menu.tools')} accessibilityLabel={`${t('library.type.audio')}. ${t('menu.tools')}`} onPress={() => router.push({ pathname: '/create/tools', params: { source: 'audio' } })} />
+            <EntryTile hue="pink" icon="filmReel" label={t('create.goal.musicVideo')} onPress={() => router.push('/music/videos/new')} />
+            <EntryTile hue="pink" icon="audio" label={t('create.goal.song')} onPress={() => router.push('/music/create')} />
         </View>
     </>);
 

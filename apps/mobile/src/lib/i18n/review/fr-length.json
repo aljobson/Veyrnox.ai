@@ -7872,6 +7872,18 @@
     "ratio": 1.64
   },
   {
+    "id": "cinemaBrowse.songs.loading",
+    "english": "Loading opted-in songs…",
+    "translation": "Chargement des chansons publiées avec accord…",
+    "ratio": 1.96
+  },
+  {
+    "id": "cinemaBrowse.songs.failed",
+    "english": "Could not load AI Songs. Tap to retry.",
+    "translation": "Impossible de charger les chansons IA. Touchez pour réessayer.",
+    "ratio": 1.63
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Ajouter",

@@ -4,19 +4,63 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
+test('Start creating replaces Audio with AI Social Streaming', () => {
+  const home = read('app/veyrnox/app/page.js');
+  assert.match(home, /key === 'social'[\s\S]*href="\/social-cinema"[\s\S]*label=\{t\('label\.Social Cinema'\)\}/);
+  assert.doesNotMatch(home, /key === 'audio'[\s\S]*href="\/app\/audio"/);
+});
+
+test('finished AI music videos expose an explicit opt-in handoff on web and mobile', () => {
+  const web = read('app/veyrnox/_components/music/video/VideoClip.jsx');
+  const mobile = read('apps/mobile/src/components/music/video/VideoClip.tsx');
+  assert.match(web, /data-testid="music-video-stream-opt-in"[\s\S]*Post to AI Social Streaming/);
+  assert.match(web, /Nothing appears in AI Social Streaming until you opt in/);
+  assert.match(mobile, /href="\/cinema\/creator\?kind=music-video"[\s\S]*app\.music\.video\.publish\.action/);
+  assert.match(mobile, /app\.music\.video\.publish\.help/);
+  const mobileEnglish = read('apps/mobile/src/lib/i18n/messages/en/app.ts');
+  assert.match(mobileEnglish, /'app\.music\.video\.publish\.action': 'Post to AI Social Streaming'/);
+  assert.match(mobileEnglish, /'app\.music\.video\.publish\.help': 'Nothing appears in AI Social Streaming until you opt in/);
+});
+
+test('AI Social Streaming separates published Cinema, Music Videos and Songs', () => {
+  const web = read('app/veyrnox/social-cinema/SocialCinema.js');
+  const catalog = read('lib/i18n/messages/en.mjs');
+  const discovery = read('app/veyrnox/social-cinema/CinemaDiscovery.js');
+  const mobile = read('apps/mobile/src/components/cinema/CinemaHome.tsx');
+  const migration = read('packages/db/schema/supabase/0660_ai_social_streaming.sql');
+  for (const [key, label] of [['cinema', 'AI Cinema'], ['videos', 'AI Music Videos'], ['songs', 'AI Songs']]) {
+    assert.match(web, new RegExp(`streaming\\.tab\\.${key}`));
+    assert.match(catalog, new RegExp(`"streaming\\.tab\\.${key}": "${label}"`));
+    assert.match(mobile, new RegExp(label.replace(/ /g, '\\s*') + '|cinemaBrowse\\.stream'));
+  }
+  assert.match(web, /MusicBestOf emptyMessage=/);
+  assert.match(web, /fixedCategory="music-video"/);
+  assert.match(discovery, /fixedCategory/);
+  assert.match(migration, /'music-video', 'Music video'/);
+  assert.match(read('lib/cinema/domain.js'), /\['music-video', 'Music video'\]/);
+  assert.match(read('app/veyrnox/social-cinema/creator/CreatorWorkspace.js'), /categories: initialKind === 'music-video' \? \['music-video'\]/);
+});
+
+test('AI Social Streaming is the canonical product label on web and mobile', () => {
+  assert.match(read('lib/i18n/messages/en.mjs'), /'label\.Social Cinema': 'AI Social Streaming'/);
+  assert.match(read('apps/mobile/src/lib/i18n/messages/en/menu.ts'), /'menu\.cinema': 'AI Social Streaming'/);
+});
+
 test('Create presents the complete media workflow with separate destinations', () => {
   const page = read('app/veyrnox/app/create/page.js');
   const workflow = read('app/veyrnox/_components/CreateWorkflow.js');
+  const catalog = read('lib/i18n/messages/app/en/create.mjs');
   assert.match(page, /<CreateWorkflow onGoal=/);
-  for (const testid of [
-    'create-workflow-image', 'create-workflow-image-tools',
-    'create-workflow-video', 'create-workflow-music-video', 'create-workflow-video-tools',
-    'create-workflow-song', 'create-workflow-instruments', 'create-workflow-audio-tools',
-  ]) assert.match(workflow, new RegExp(`testid="${testid}"`), testid);
-  for (const href of [
-    '/app/tools?source=image', '/app/tools?source=video', '/app/tools?source=audio',
-    '/app/music/videos/new', '/app/music/create', '/app/music/instruments',
-  ]) assert.match(workflow, new RegExp(`href="${href.replaceAll('?', '\\?')}"`), href);
+  for (const testid of ['create-workflow-image', 'create-workflow-video', 'create-workflow-music-video', 'create-workflow-song']) {
+    assert.match(workflow, new RegExp(`testid="${testid}"`), testid);
+  }
+  assert.equal((workflow.match(/testid="create-workflow-/g) || []).length, 4);
+  for (const [key, label] of [['image', 'Make an Image'], ['video', 'Make a Video'], ['musicVideo', 'Make an AI Video'], ['song', 'Make a Song']]) {
+    assert.match(workflow, new RegExp(`app\\.create\\.workflow\\.${key}\\.label`));
+    assert.match(catalog, new RegExp(`"app\\.create\\.workflow\\.${key}\\.label": "${label}"`));
+  }
+  for (const href of ['/app/music/videos/new', '/app/music/create']) assert.match(workflow, new RegExp(`href="${href}"`), href);
+  assert.doesNotMatch(workflow, /create-workflow-(?:image|video|audio)-tools|create-workflow-instruments/);
   assert.doesNotMatch(workflow, /\/app\/create\?model=mmaudio-v2/);
 });
 
@@ -34,14 +78,12 @@ test('mobile Create mirrors the workflow with compact icon surfaces', () => {
   const tools = read('apps/mobile/src/app/(app)/create/tools.tsx');
   assert.match(create, /layout = 'compact'/);
   assert.match(create, /minHeight: 64/);
-  for (const destination of [
-    "pathname: '/create/tools', params: { source: 'image' }",
-    "pathname: '/create/tools', params: { source: 'video' }",
-    "pathname: '/create/tools', params: { source: 'audio' }",
-    "router.push('/music/videos/new')",
-    "router.push('/music/create')",
-    "router.push('/instruments')",
-  ]) assert.match(create, new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), destination);
+  for (const key of ['create.goal.image', 'create.goal.video', 'create.goal.musicVideo', 'create.goal.song']) assert.match(create, new RegExp(key.replaceAll('.', '\\.')));
+  const mobileEnglish = read('apps/mobile/src/lib/i18n/messages/en/create.ts');
+  assert.match(mobileEnglish, /'create\.goal\.musicVideo': 'Make an AI Video'/);
+  assert.match(mobileEnglish, /'create\.goal\.song': 'Make a Song'/);
+  for (const destination of ["router.push('/music/videos/new')", "router.push('/music/create')"]) assert.match(create, new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), destination);
+  assert.doesNotMatch(create, /pathname: '\/create\/tools'|router\.push\('\/instruments'\)/);
   assert.match(read('apps/mobile/src/lib/featureRegistry.ts'), /id: 'tools'[^\n]*menu: \{ section: 'tools', order: 0\.5/);
   assert.match(tools, /params\.source === 'audio'/);
   assert.doesNotMatch(create, /mmaudio-v2/);

@@ -9596,5 +9596,18 @@ export default {
   "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "بلا علامة مائية",
   "app.music.video.output.noText": "بلا نص مدمج",
-  "app.music.video.private": "خاص افتراضياً. لا يظهر الفيديو المكتمل في AI Social Streaming إلا إذا اخترت نشره بعد ذلك."
+  "app.music.video.private": "خاص افتراضياً. لا يظهر الفيديو المكتمل في AI Social Streaming إلا إذا اخترت نشره بعد ذلك.",
+  "create.goal.musicVideo": "إنشاء فيديو بالذكاء الاصطناعي",
+  "create.goal.song": "إنشاء أغنية",
+  "cinemaBrowse.cat.music-video": "فيديو موسيقي",
+  "cinemaBrowse.musicVideo": "فيديو موسيقي",
+  "cinemaBrowse.stream.cinema": "سينما بالذكاء الاصطناعي",
+  "cinemaBrowse.stream.videos": "فيديوهات موسيقية بالذكاء الاصطناعي",
+  "cinemaBrowse.stream.songs": "أغانٍ بالذكاء الاصطناعي",
+  "cinemaBrowse.songs.loading": "جارٍ تحميل الأغاني المسموح بنشرها…",
+  "cinemaBrowse.songs.empty": "لا توجد أغانٍ مسموح بنشرها بعد.",
+  "cinemaBrowse.songs.failed": "تعذر تحميل أغاني الذكاء الاصطناعي. اضغط لإعادة المحاولة.",
+  "app.music.video.publish.title": "أبقِه خاصاً أو اختر نشره.",
+  "app.music.video.publish.help": "لن يظهر شيء في AI Social Streaming حتى توافق على النشر وتكمل مراجعة المنشئ.",
+  "app.music.video.publish.action": "النشر في AI Social Streaming"
 } as const;

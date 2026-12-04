@@ -9007,5 +9007,18 @@ export default {
   "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "无水印",
   "app.music.video.output.noText": "无内嵌文字",
-  "app.music.video.private": "默认设为私密。只有你之后选择发布，成片才会出现在 AI Social Streaming 中。"
+  "app.music.video.private": "默认设为私密。只有你之后选择发布，成片才会出现在 AI Social Streaming 中。",
+  "create.goal.musicVideo": "制作 AI 视频",
+  "create.goal.song": "制作歌曲",
+  "cinemaBrowse.cat.music-video": "音乐视频",
+  "cinemaBrowse.musicVideo": "音乐视频",
+  "cinemaBrowse.stream.cinema": "AI 电影",
+  "cinemaBrowse.stream.videos": "AI 音乐视频",
+  "cinemaBrowse.stream.songs": "AI 歌曲",
+  "cinemaBrowse.songs.loading": "正在加载已同意发布的歌曲…",
+  "cinemaBrowse.songs.empty": "暂时没有已同意发布的歌曲。",
+  "cinemaBrowse.songs.failed": "无法加载 AI 歌曲。轻点以重试。",
+  "app.music.video.publish.title": "保持私密，或选择发布。",
+  "app.music.video.publish.help": "只有你选择发布并完成创作者审核，内容才会出现在 AI Social Streaming 中。",
+  "app.music.video.publish.action": "发布到 AI Social Streaming"
 } as const;

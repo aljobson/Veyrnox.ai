@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 import { useAuth } from '../../../../auth/AuthProvider';
 import { Action, CreatorClosed, ui, useCreatorOwner, useCreatorScope } from '../../../../components/cinema/creator/RulesLinks';
@@ -12,10 +12,11 @@ import { SafeContentScrollView } from '../../../../components/SafeContentScrollV
 
 export default function CreatorIndex() {
     const owner = useCreatorOwner();
+    const { kind } = useLocalSearchParams<{ kind?: string }>();
     if (!CINEMA_DEVICE_UPLOAD_ENABLED || !owner) return <CreatorClosed />;
-    return <Titles key={owner} />;
+    return <Titles key={`${owner}:${kind ?? ''}`} initialKind={kind === 'music-video' ? 'music-video' : ''} />;
 }
-function Titles() {
+function Titles({ initialKind }: { initialKind: '' | 'music-video' }) {
     const { api } = useAuth(), scope = useCreatorScope();
     const [titles, setTitles] = useState<CreatorTitle[] | null>(null), [note, setNote] = useState('');
     const [waiting, setWaiting] = useState(false), generation = useRef(0), focused = useRef(false);
@@ -43,7 +44,7 @@ function Titles() {
     if (['cinemaUpload.role', 'cinemaUpload.closed'].includes(note)) return <CreatorClosed message={note} />;
     return <SafeContentScrollView contentContainerStyle={ui.page} gutter={20}>
         <Text accessibilityRole="header" style={ui.heading}>{t('cinemaUpload.titles')}</Text>
-        <Action label={t('cinemaUpload.new')} onPress={() => router.push('/cinema/creator/draft')} />
+        <Action label={t('cinemaUpload.new')} onPress={() => router.push({ pathname: '/cinema/creator/draft', params: initialKind ? { kind: initialKind } : {} })} />
         {note ? <><Text style={ui.text}>{t(note)}</Text><Action label={t('cinemaUpload.retry')} disabled={waiting} onPress={() => void load()} /></> : null}
         {!titles && !note && <Text style={ui.text}>{t('cinemaUpload.loading')}</Text>}
         {titles?.length === 0 && <Text style={ui.text}>{t('cinemaUpload.empty')}</Text>}

@@ -508,4 +508,7 @@ export default {
     'app.music.video.pending.notBought': 'That press was not bought.',
     'app.music.video.clip.deleteFailed': 'The file was not deleted. Try again.',
     'app.music.video.library.open': 'Open shots and receipt',
+    'app.music.video.publish.title': 'Keep it private or choose to post it.',
+    'app.music.video.publish.help': 'Nothing appears in AI Social Streaming until you opt in and complete the creator review flow.',
+    'app.music.video.publish.action': 'Post to AI Social Streaming',
 } as const;

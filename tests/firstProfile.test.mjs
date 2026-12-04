@@ -8,7 +8,7 @@ import {
 } from '../app/veyrnox/_lib/firstProfile.js';
 import { FIRST_ROLE_VALUES, FIRST_DESTINATION_VALUES, cleanFirstAnswers } from '../lib/firstGoal.js';
 
-const STARTS = ['create', 'audio', 'chat', 'film', 'smart-cut'];
+const STARTS = ['create', 'social', 'smart-cut', 'chat'];
 
 test('the lists are the words the database accepts, plus "skipped"', () => {
     assert.deepEqual([...FIRST_ROLE_VALUES], [...FIRST_ROLES, 'skipped']);
@@ -85,12 +85,13 @@ test('home start options: every role keeps all four, once, and a real goal moves
             assert.deepEqual([...orderStarts(role, goal)].sort(), [...STARTS].sort(), `${role}/${goal}`);
         }
     }
-    for (const role of [...FIRST_ROLES, null]) assert.equal(orderStarts(role, 'audio')[0], 'audio');
+    for (const role of [...FIRST_ROLES, null]) assert.equal(orderStarts(role, 'audio')[0], 'create');
     assert.deepEqual(orderStarts(null, null), STARTS, 'no answer keeps today\'s order');
     assert.equal(orderStarts('creator', null)[0], 'create');
-    assert.equal(orderStarts('pro', null)[0], 'film');
+    assert.equal(orderStarts('pro', null)[0], 'create');
     assert.equal(orderStarts('creator', 'edit')[0], 'smart-cut');
-    assert.equal(orderStarts('hobbyist', 'video')[0], 'film');
+    assert.equal(orderStarts('hobbyist', 'video')[0], 'create');
+    assert.equal(orderStarts('business', 'publish')[0], 'social');
     assert.equal(orderStarts('beginner', 'unsure')[0], 'create');
 });
 

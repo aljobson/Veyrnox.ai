@@ -9125,5 +9125,18 @@ export default {
   "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "कोई वॉटरमार्क नहीं",
   "app.music.video.output.noText": "कोई बर्न-इन टेक्स्ट नहीं",
-  "app.music.video.private": "डिफ़ॉल्ट रूप से निजी। तैयार वीडियो AI Social Streaming में तभी दिखता है जब आप बाद में उसे पोस्ट करना चुनते हैं।"
+  "app.music.video.private": "डिफ़ॉल्ट रूप से निजी। तैयार वीडियो AI Social Streaming में तभी दिखता है जब आप बाद में उसे पोस्ट करना चुनते हैं।",
+  "create.goal.musicVideo": "AI वीडियो बनाएँ",
+  "create.goal.song": "गाना बनाएँ",
+  "cinemaBrowse.cat.music-video": "म्यूज़िक वीडियो",
+  "cinemaBrowse.musicVideo": "म्यूज़िक वीडियो",
+  "cinemaBrowse.stream.cinema": "AI सिनेमा",
+  "cinemaBrowse.stream.videos": "AI म्यूज़िक वीडियो",
+  "cinemaBrowse.stream.songs": "AI गाने",
+  "cinemaBrowse.songs.loading": "पोस्ट करने की सहमति वाले गाने लोड हो रहे हैं…",
+  "cinemaBrowse.songs.empty": "अभी पोस्ट करने की सहमति वाला कोई गाना उपलब्ध नहीं है।",
+  "cinemaBrowse.songs.failed": "AI गाने लोड नहीं हो सके। फिर कोशिश करने के लिए टैप करें।",
+  "app.music.video.publish.title": "इसे निजी रखें या पोस्ट करना चुनें।",
+  "app.music.video.publish.help": "आपके पोस्ट करने की सहमति देने और क्रिएटर समीक्षा पूरी करने तक AI Social Streaming में कुछ नहीं दिखता।",
+  "app.music.video.publish.action": "AI Social Streaming पर पोस्ट करें"
 } as const;

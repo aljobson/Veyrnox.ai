@@ -86,14 +86,14 @@ export const hasRealAnswer = (profile) => !!profile && [profile.goal, profile.ro
 
 // Home start options in the order this person should see them. Goal puts its own area first; no answer keeps the default.
 const START_ORDER = {
-  creator: ['create', 'audio', 'smart-cut', 'film', 'chat'],
-  business: ['create', 'film', 'audio', 'chat', 'smart-cut'],
-  pro: ['film', 'create', 'audio', 'smart-cut', 'chat'],
-  hobbyist: ['create', 'audio', 'film', 'chat', 'smart-cut'],
-  beginner: ['create', 'audio', 'chat', 'film', 'smart-cut'],
+  creator: ['create', 'social', 'smart-cut', 'chat'],
+  business: ['create', 'social', 'chat', 'smart-cut'],
+  pro: ['create', 'smart-cut', 'social', 'chat'],
+  hobbyist: ['create', 'social', 'chat', 'smart-cut'],
+  beginner: ['create', 'social', 'chat', 'smart-cut'],
 };
-const DEFAULT_STARTS = ['create', 'audio', 'chat', 'film', 'smart-cut'];
-const GOAL_START = { video: 'film', audio: 'audio', edit: 'smart-cut' };
+const DEFAULT_STARTS = ['create', 'social', 'smart-cut', 'chat'];
+const GOAL_START = { image: 'create', video: 'create', audio: 'create', edit: 'smart-cut', publish: 'social' };
 
 export function orderStarts(r, goal) {
   const base = START_ORDER[r] ?? DEFAULT_STARTS;

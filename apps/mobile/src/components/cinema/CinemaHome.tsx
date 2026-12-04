@@ -13,10 +13,17 @@ import { DiscoveryList } from './DiscoveryList';
 import { SavedList } from './SavedList';
 import { WinnersList } from './WinnersList';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
+import { AiSongsStream } from './AiSongsStream';
 
 // The Cinema tab: section tabs over the category chips over the section. It opens on Series, as the web does; "Watch"
 // is the one-title-per-screen feed (the phone's own way in); Series, Vote, Saved, Following and Winners are the web's tabs (ADR-0164, ADR-0178, ADR-0168).
 type Section = 'watch' | 'series' | 'vote' | 'saved' | 'following' | 'winners' | 'profile';
+type Stream = 'cinema' | 'videos' | 'songs';
+const STREAMS: readonly { key: Stream; label: string; icon: MenuIcon }[] = [
+    { key: 'cinema', label: 'cinemaBrowse.stream.cinema', icon: 'film' },
+    { key: 'videos', label: 'cinemaBrowse.stream.videos', icon: 'video' },
+    { key: 'songs', label: 'cinemaBrowse.stream.songs', icon: 'audio' },
+];
 const SECTIONS: readonly { key: Section; label: string; icon: MenuIcon }[] = [
     { key: 'watch', label: 'cinemaBrowse.tab.watch', icon: 'play' },
     { key: 'series', label: 'cinemaBrowse.tab.series', icon: 'film' },
@@ -29,6 +36,7 @@ const SECTIONS: readonly { key: Section; label: string; icon: MenuIcon }[] = [
 
 export function CinemaHome({ requestedSection = null }: { requestedSection?: Section | null }) {
     const insets = useOptionalSafeAreaInsets();
+    const [stream, setStream] = useState<Stream>('cinema');
     const [section, setSection] = useState<Section>('series');
     useEffect(() => { if (requestedSection !== null) setSection(requestedSection); }, [requestedSection]);
     const [category, setCategory] = useState<string | null>(null);
@@ -36,7 +44,16 @@ export function CinemaHome({ requestedSection = null }: { requestedSection?: Sec
     const browsing = section === 'watch' || section === 'series' || section === 'vote';
     return (
         <View style={[styles.screen, { paddingLeft: insets.left, paddingRight: insets.right }]}>
-            <View style={styles.tabRow} accessibilityRole="tablist">
+            <View style={styles.streamRow} accessibilityRole="tablist">
+                {STREAMS.map(item => {
+                    const on = stream === item.key;
+                    return <Pressable key={item.key} accessibilityRole="tab" accessibilityLabel={t(item.label)} accessibilityState={{ selected: on }} style={[styles.streamTab, on && styles.streamTabOn]} onPress={() => setStream(item.key)}>
+                        <Image source={MENU_ICONS[item.icon]} style={styles.streamIcon} tintColor={on ? colors.accent : colors.muted} contentFit="contain" accessibilityElementsHidden />
+                        <Text style={on ? styles.streamTextOn : styles.streamText} numberOfLines={1}>{t(item.label)}</Text>
+                    </Pressable>;
+                })}
+            </View>
+            {stream === 'cinema' ? <><View style={styles.tabRow} accessibilityRole="tablist">
                 {SECTIONS.map((s) => {
                     const on = section === s.key;
                     return (
@@ -65,13 +82,19 @@ export function CinemaHome({ requestedSection = null }: { requestedSection?: Sec
                             : section === 'winners' ? <WinnersList />
                                 : section === 'profile' ? <CinemaProfile />
                                 : <DiscoveryList key={`${section}:${category}`} mode={section === 'vote' ? 'voting' : 'series'} category={category} />}
-            </View>
+            </View></> : stream === 'videos' ? <View style={styles.body}><DiscoveryList mode="all" category="music-video" /></View> : <View style={styles.body}><AiSongsStream /></View>}
         </View>
     );
 }
 
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
+    streamRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 10 },
+    streamTab: { minHeight: MIN_TARGET, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 8 },
+    streamTabOn: { borderColor: colors.accent, backgroundColor: colors.surface },
+    streamIcon: { width: 20, height: 20 },
+    streamText: { color: colors.muted, fontWeight: '600', fontSize: 13 },
+    streamTextOn: { color: colors.accent, fontWeight: '700', fontSize: 13 },
     tabRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12 },
     tab: { minHeight: MIN_TARGET, minWidth: MIN_TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8, borderBottomWidth: 2, borderBottomColor: 'transparent' },
     tabIcon: { width: 24, height: 24 },

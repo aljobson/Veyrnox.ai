@@ -6,6 +6,7 @@ import { gatewayFetch } from '../../../_lib/gateway';
 import { recentSongs } from '../../../_lib/music/recentSongs.mjs';
 import { MIN_SECONDS, partBounds } from '../../../_lib/music/video/storyboard.mjs';
 import { MusicPrivateAudio } from '../../../_lib/useMusicAudioSrc';
+import { MusicCreateIcon } from '../MusicCreateIcon';
 import { CARD, FIELD, PRIMARY, SECONDARY, VideoError, useVideoText } from './VideoParts';
 
 const SEARCH_PAUSE_MS = 350;
@@ -69,7 +70,7 @@ function SongPicker({ onPick, picking }) {
   );
 }
 
-function PartPicker({ song, part, onPart }) {
+function PartPicker({ song, part, onPart, compact = false }) {
   const { t, time, number } = useVideoText();
   const bounds = partBounds(song.durationMs, part.startMs, part.lengthSeconds);
   const audio = useRef(null);
@@ -81,7 +82,7 @@ function PartPicker({ song, part, onPart }) {
     player.play().catch(() => {});
   };
   return (
-    <div className="mt-6 grid gap-6 sm:grid-cols-2">
+    <div className={`${compact ? 'mt-4 rounded-2xl border border-vx-border bg-vx-base/45 p-4' : 'mt-6'} grid gap-6 sm:grid-cols-2`}>
       <label className="block text-sm font-bold text-vx-fg-body">
         <span className="flex justify-between gap-3"><span id="video-start-name">{t('app.music.video.part.start')}</span><span className="font-vx-mono text-vx-accent">{time(part.startMs)}</span></span>
         <input data-testid="video-start" aria-labelledby="video-start-name" type="range" min="0" max={Math.max(0, bounds.maxStartMs)} step="100" value={part.startMs} disabled={bounds.maxStartMs < 100} aria-valuetext={time(part.startMs)}
@@ -113,7 +114,7 @@ function PartPicker({ song, part, onPart }) {
   );
 }
 
-export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onChange, onPart }) {
+export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onChange, onPart, compact = false }) {
   const { t } = useVideoText();
   const changeRef = useRef(null);
   const chosen = song?.versionId;
@@ -124,11 +125,24 @@ export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onC
       {error ? <VideoError error={error} onRetry={onRetry} className="mb-4" /> : null}
       {!song ? <SongPicker onPick={onPick} picking={picking} /> : (
         <>
-          <div className={`${CARD} flex flex-wrap items-center justify-between gap-3 bg-vx-base p-4`}>
-            <p className="min-w-0 break-words font-bold">{song.title}</p>
+          <div className={`${compact ? 'rounded-2xl border border-vx-border bg-vx-base/55 px-3 py-2.5' : `${CARD} bg-vx-base p-4`} flex flex-wrap items-center justify-between gap-3`}>
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-accent"><MusicCreateIcon name="song" className="h-4 w-4" /></span>
+              <p className="min-w-0 break-words font-bold">{song.title}</p>
+            </div>
             <button ref={changeRef} type="button" onClick={onChange} className={SECONDARY}>{t('app.music.video.song.change')}</button>
           </div>
-          <PartPicker song={song} part={part} onPart={onPart} />
+          {compact ? (
+            <details className="group mt-3">
+              <summary className="vx-press flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-vx-border px-3 text-sm font-bold text-vx-fg-body hover:border-vx-accent [&::-webkit-details-marker]:hidden">
+                <MusicCreateIcon name="timer" className="h-4 w-4 text-vx-accent" />
+                <span className="flex-1">{t('app.music.video.step.song')}</span>
+                <span className="font-vx-mono text-xs text-vx-fg-muted">{part.lengthSeconds}s · {part.aspect}</span>
+                <MusicCreateIcon name="chevron" className="h-4 w-4 transition-transform group-open:rotate-180" />
+              </summary>
+              <PartPicker song={song} part={part} onPart={onPart} compact />
+            </details>
+          ) : <PartPicker song={song} part={part} onPart={onPart} />}
         </>
       )}
     </>
