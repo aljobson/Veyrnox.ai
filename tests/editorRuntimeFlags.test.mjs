@@ -78,7 +78,7 @@ test('server render is open to everyone in production (owner-approved 16 Nov 202
         assert.equal(Object.hasOwn(vars, 'EDITOR_SERVER_RENDER_SWEEP_ENABLED'), false);
         assert.equal(Object.hasOwn(vars, 'EDITOR_SERVER_RENDER_ENABLED'), false);
     }
-    assert.equal(config.vars.CLIP_EDIT_SLOW_ENABLED, 'false');
+    assert.equal(Object.hasOwn(config.vars, 'CLIP_EDIT_SLOW_ENABLED'), false); // absent = off; frees a binding at the 128 cap
     assert.equal(config.vars.WEBHOOK_DELIVERY_LOG_ENABLED, 'true');
     assert.equal(config.env.staging.vars.CLIP_EDIT_SLOW_ENABLED, 'true');
     assert.equal(config.env.staging.vars.WEBHOOK_DELIVERY_LOG_ENABLED, 'true');
