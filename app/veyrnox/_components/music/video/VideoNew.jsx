@@ -15,7 +15,7 @@ import { useVideoPress, videoPressStore } from './useVideoPress';
 import { MusicCreationTypeNav } from '../MusicCreationTypeNav';
 import { MusicCreateIcon } from '../MusicCreateIcon';
 
-const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16' };
+const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' };
 
 function Panel({ title, icon, children, className = '' }) {
   return (
@@ -58,7 +58,8 @@ function useVideoForm({ account, initialSong }) {
       const bounds = partBounds(body.duration_ms, wanted.startMs, wanted.lengthSeconds);
       if (!bounds) { setSongError({ code: 'song_too_short' }); return; }
       const next = { versionId: picked.version_id, title: picked.title, audioUrl: picked.audio_url, durationMs: body.duration_ms, lyrics: body.lyrics };
-      const nextPart = { startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds, aspect: wanted.aspect };
+      const nextPart = { startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds, aspect: wanted.aspect,
+        resolution: ['720p', '1080p'].includes(wanted.resolution) ? wanted.resolution : '720p' };
       const nextLyricGuide = draft?.lyricGuide !== false;
       setSong(next); setPart(nextPart); setLookId(draft?.lookId ?? null); setLook(draft?.look ?? '');
       setMvMode(draft?.mvMode ?? 'story'); setCharacter(draft?.character ?? ''); setLyricGuide(nextLyricGuide);
@@ -126,7 +127,7 @@ function VideoForm({ account, initialSong, onStarted }) {
   const press = useVideoPress({ account, onAccepted: (id) => { onStarted(id); return true; } });
 
   const productionLook = buildProductionLook({ mode: mvMode, character, look });
-  const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look: productionLook, shots: board.shots }) : null;
+  const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, resolution: part.resolution, look: productionLook, shots: board.shots }) : null;
   // A quote belongs to exactly the form it was asked for.
   const quote = quoted && quoted.body === body ? quoted.quote : null;
   const fresh = refused && refused.body === body && !press.held ? refused : null;
@@ -196,8 +197,20 @@ function VideoForm({ account, initialSong, onStarted }) {
                   problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />
 
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-vx-border pt-3" aria-label={t('app.music.video.output.title')}>
-                  <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body"><MusicCreateIcon name="aspect" className="h-4 w-4" />{part.aspect}</span>
-                  <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body"><MusicCreateIcon name="quality" className="h-4 w-4" />720p</span>
+                  <label className="vx-press inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body focus-within:border-vx-accent focus-within:outline-2 focus-within:outline-vx-accent">
+                    <MusicCreateIcon name="aspect" className="h-4 w-4" />
+                    <span className="sr-only">{t('app.music.video.part.shape')}</span>
+                    <select aria-label={t('app.music.video.part.shape')} value={part.aspect} onChange={(event) => form.changePart({ aspect: event.target.value })} className="cursor-pointer bg-transparent font-bold outline-none">
+                      <option value="9:16">9:16</option><option value="16:9">16:9</option>
+                    </select>
+                  </label>
+                  <label className="vx-press inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body focus-within:border-vx-accent focus-within:outline-2 focus-within:outline-vx-accent">
+                    <MusicCreateIcon name="quality" className="h-4 w-4" />
+                    <span className="sr-only">{t('app.music.video.output.quality')}</span>
+                    <select aria-label={t('app.music.video.output.quality')} value={part.resolution} onChange={(event) => form.changePart({ resolution: event.target.value })} className="cursor-pointer bg-transparent font-bold outline-none">
+                      <option value="720p">720p</option><option value="1080p">1080p</option>
+                    </select>
+                  </label>
                   <label className="vx-press inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body has-checked:border-vx-accent has-checked:text-vx-accent focus-within:outline-2 focus-within:outline-vx-accent">
                     <MusicCreateIcon name="captions" className="h-4 w-4" />
                     <span>{t('app.music.video.lyrics.title')}</span>
