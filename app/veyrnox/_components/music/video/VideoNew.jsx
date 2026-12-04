@@ -287,20 +287,30 @@ export function VideoNew({ initialSong = null }) {
   const { t } = useVideoText();
   const account = useMusicVideoAccount();
   // The video just bought stays on this page: its progress replaces the form, so nobody is sent away.
-  const [startedId, setStartedId] = useState(null);
-  const start = useCallback((id) => { setStartedId(id); window.scrollTo({ top: 0 }); }, []);
+  // It belongs to the account that bought it, so a session switched in another tab never shows it to someone else.
+  const [started, setStarted] = useState(null);
+  const startedId = account && started?.account === account ? started.id : null;
+  const heading = useRef(null);
+  const start = useCallback((id) => { setStarted({ account, id }); window.scrollTo({ top: 0 }); }, [account]);
+  // The form that held focus is gone: focus moves to the page title, which every state keeps.
+  useEffect(() => { if (startedId) heading.current?.focus(); }, [startedId]);
   return (
     <div data-testid="music-video-workbench" className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-5">
       <MusicCreationTypeNav active="music-video" />
       <div className="mt-5 flex items-start justify-between gap-3">
         <div>
           <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">{t('app.music.video.title')}</p>
-          <h1 className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1>
+          <h1 ref={heading} tabIndex={-1} className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1>
           <p className="mt-2 max-w-3xl text-sm text-vx-fg-body">{t('app.music.video.new.intro')}</p>
         </div>
         <Link href="/app/music/videos" aria-label={t('app.music.video.back')} title={t('app.music.video.back')} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-fg-muted hover:border-vx-accent hover:text-vx-accent"><MusicCreateIcon name="library" className="h-4 w-4" /></Link>
       </div>
-      {account && startedId ? <VideoBody key={`${account}:${startedId}`} account={account} id={startedId} enabled />
+      {account && startedId ? (
+        <>
+          <button type="button" onClick={() => setStarted(null)} className={`${SECONDARY} mt-6`}>{t('app.music.video.new.title')}</button>
+          <VideoBody key={`${account}:${startedId}`} account={account} id={startedId} enabled />
+        </>
+      )
         : account ? <VideoForm key={account} account={account} initialSong={initialSong} onStarted={start} />
         : account === null ? <div className="mt-8"><VideoSignIn /></div>
           : <div aria-hidden="true" className="vx-shimmer mt-8 h-96 rounded-2xl bg-vx-panel" />}
