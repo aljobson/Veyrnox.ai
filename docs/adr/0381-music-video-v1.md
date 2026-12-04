@@ -400,35 +400,34 @@ in the picture and these shots are text to video scenery; that has not been test
 back ("never charge for an internal file that cannot become the promised Music Video"). That stays safe, but with the pass
 unconditional it turns one fal failure into no video.
 
-### Proposal (owner decides each part)
+### Decision and proposal
 
-**A. Only the modes that sing get the pass.** Add a `mode` to the quote body, store it on `music_video_quotes`, and add the
-final job only for Sing and Sing + Story. A Story or Scenery quote shows the join without the 62 Credits. The price still comes
-from the catalog (`music_video_prices`); the app layer computes nothing.
+**Decided by the owner on 2026-12-04: every mode gets the lip sync pass.** Story, Sing + Story, Sing and Scenery all keep it, so
+the join price stays as it is, the quote needs no `mode`, and the server still does not need to know the mode. The earlier
+idea of limiting the pass to the Sing modes (and the `mode` column and price split it needed) is dropped.
 
-**B. A failed pass delivers the unsynced video.** When the final job is refunded after a successful assembly, keep the assembly
-`STORED`, make it the video the page plays, and refund only the final job's credits. The request ends as done, not failed.
-The user pays for what they got: shots and assembly.
+That makes the pass's failure mode the main risk: Scenery and Story shots may have no face for fal to sync, and then the
+whole join fails and is refunded every time.
 
-A makes B rare. B alone makes the first purchase above end well, but it reverses the 0658 rule, so it needs the owner's word.
+**Proposed, not decided: a failed pass delivers the unsynced video.** When the final job is refunded after a successful
+assembly, keep the assembly `STORED`, make it the video the page plays, and refund only the final job's credits. The request
+ends as done, not failed. The user pays for what they got: shots and assembly. This reverses the 0658 rule above, so it needs
+the owner's word.
 
-### What would change if both are accepted
+### What would change if the fallback is accepted
 
-- **Migration 0662 (next free number on main at the time of writing; check open PRs first):** `music_video_quotes.mode`;
-  `music_video_prices` returns the join with or without the final price by mode; `music_video_submit` takes the mode from the
-  quote and skips the final job and its dispatch row when the mode does not sing; the last loop of
+- **Migration 0662 (next free number on main at the time of writing; check open PRs first):** the last loop of
   `music_video_settle_lip_sync` stops failing the assembly and leaves it `STORED`; `music_video_get` returns the assembly as
   the playable join when the final job is refunded. Every new or changed function revokes explicitly and keeps
-  `SET search_path = ''`. Applied only by the `apply-migrations` workflow.
-- **App:** `lib/musicVideoApi.js` and the quote body carry `mode`; the web page sends it and shows the right total.
-- **Tests:** the replay of 0658 to the new migration on a real Postgres; a quote and a submit per mode; a final pass that
-  fails after a good assembly ends `STORED` with only the final job refunded; the balance invariant
-  (`reconcile_balances()` returns no rows); an idempotent replay of the submit.
+  `SET search_path = ''`. Applied only by the `apply-migrations` workflow. Submit, quote and prices do not change.
+- **App:** the video page says plainly that the video was made without lip sync and shows the amount refunded.
+- **Tests:** the replay of 0658 to the new migration on a real Postgres; a final pass that fails after a good assembly ends
+  `STORED` with only the final job refunded; a final pass that succeeds is unchanged; the balance invariant
+  (`reconcile_balances()` returns no rows); an idempotent replay of the settle.
 
 ### Open questions
 
-1. Should a Story or Scenery video ever be lip synced, or only Sing modes?
-2. Is a video without lip sync acceptable to deliver when the pass fails, or must the user be told and asked first?
-3. Should the page say plainly when the pass was skipped or refunded, and show the amount?
-4. Is fal's reason for the failure worth storing (without the payload) so a face problem can be told apart from an outage?
-5. Should a joined video that skipped the pass be offered a paid redo with lip sync later?
+1. Is a video without lip sync acceptable to deliver when the pass fails, or must the user be told and asked first?
+2. Is fal's reason for the failure worth storing (without the payload) so a missing face can be told apart from an outage?
+3. Should a video that skipped the pass be offered a paid redo with lip sync later?
+4. Before any of this, should one scenery shot be run through LatentSync once, to prove or disprove the missing-face cause?
