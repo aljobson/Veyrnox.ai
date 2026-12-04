@@ -123,6 +123,7 @@ function VideoForm({ account, initialSong }) {
   const [refused, setRefused] = useState(null);
   const [touched, setTouched] = useState({});
   const asked = useRef(0);
+  const sceneDetails = useRef(null);
   const press = useVideoPress({ account, onAccepted: (id) => { router.push(`/app/music/videos/${id}`); } });
 
   const productionLook = buildProductionLook({ mode: mvMode, character, look });
@@ -134,9 +135,21 @@ function VideoForm({ account, initialSong }) {
   const characterProblem = character ? textProblem(character, CHARACTER_MAX) : null;
   const productionLookProblem = textProblem(productionLook, LOOK_MAX);
   const shotProblems = (board?.shots || []).map((shot) => textProblem(shot, SHOT_MAX));
+  const hiddenProblem = Boolean(characterProblem || shotProblems.some(Boolean));
   const complete = Boolean(body) && !lookProblem && !characterProblem && !productionLookProblem && shotProblems.every((p) => !p);
   const clearPressError = press.clearError;
   useEffect(() => { asked.current += 1; setQuoting(false); setQuoteError(null); clearPressError(); }, [body, clearPressError]);
+  useEffect(() => {
+    if (hiddenProblem && sceneDetails.current) sceneDetails.current.open = true;
+  }, [hiddenProblem]);
+  useEffect(() => {
+    if (!fresh) return undefined;
+    if (typeof fresh.at === 'number' && sceneDetails.current) sceneDetails.current.open = true;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(fresh.at === 'look' ? 'video-look' : `video-shot-${fresh.at + 1}`)?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [fresh]);
 
   const askQuote = async () => {
     if (press.held) return;
@@ -151,7 +164,6 @@ function VideoForm({ account, initialSong }) {
       if (error.code === 'text_refused') {
         const at = error.body?.field === 'look' ? 'look' : error.body?.ordinal - 1;
         setRefused({ body, at });
-        document.getElementById(at === 'look' ? 'video-look' : `video-shot-${at + 1}`)?.focus();
       }
     } finally { if (asked.current === mine) setQuoting(false); }
   };
@@ -196,7 +208,7 @@ function VideoForm({ account, initialSong }) {
                 </div>
 
                 <div className="mt-3 border-t border-vx-border pt-3">
-                  <p className="mb-2 font-vx-mono text-[10px] font-bold uppercase tracking-[0.16em] text-vx-fg-muted">Video type</p>
+                  <p className="mb-2 font-vx-mono text-[10px] font-bold uppercase tracking-[0.16em] text-vx-fg-muted">{t('app.music.video.mode.title')}</p>
                   <div data-testid="music-video-mode-rail" role="group" aria-label={t('app.music.video.mode.title')} className="flex gap-2 overflow-x-auto pb-1">
                     {MUSIC_VIDEO_MODES.map((id) => (
                       <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.setMvMode(id)}
@@ -222,7 +234,7 @@ function VideoForm({ account, initialSong }) {
       </section>
 
       {song ? (
-        <details className="group rounded-2xl border border-vx-border bg-vx-panel/65">
+        <details ref={sceneDetails} className="group rounded-2xl border border-vx-border bg-vx-panel/65">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-bold text-vx-fg-body marker:content-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
             <span className="inline-flex items-center gap-2"><MusicCreateIcon name="shots" className="h-4 w-4 text-vx-accent" />Fine-tune scenes</span>
             <span aria-hidden="true" className="text-vx-fg-muted transition-transform group-open:rotate-45">+</span>
@@ -278,10 +290,13 @@ export function VideoNew({ initialSong = null }) {
   return (
     <div data-testid="music-video-workbench" className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-5">
       <MusicCreationTypeNav active="music-video" />
-      <div className="mt-5">
-        <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">Music Video</p>
-        <h1 className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1>
-        <p className="mt-2 max-w-3xl text-sm text-vx-fg-body">{t('app.music.video.new.intro')}</p>
+      <div className="mt-5 flex items-start justify-between gap-3">
+        <div>
+          <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">{t('app.music.video.title')}</p>
+          <h1 className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1>
+          <p className="mt-2 max-w-3xl text-sm text-vx-fg-body">{t('app.music.video.new.intro')}</p>
+        </div>
+        <Link href="/app/music/videos" aria-label={t('app.music.video.back')} title={t('app.music.video.back')} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-fg-muted hover:border-vx-accent hover:text-vx-accent"><MusicCreateIcon name="library" className="h-4 w-4" /></Link>
       </div>
       {account ? <VideoForm key={account} account={account} initialSong={initialSong} />
         : account === null ? <div className="mt-8"><VideoSignIn /></div>

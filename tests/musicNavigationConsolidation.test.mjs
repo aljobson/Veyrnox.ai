@@ -27,12 +27,12 @@ test('Music keeps only Song, AI Video and Library in its primary surfaces', asyn
     source('app/veyrnox/_components/music/MusicCreationTypeNav.jsx'),
   ]);
 
-  for (const label of ['Make a Song', 'Make an AI Video', 'Library']) assert.match(shell, new RegExp(`label: '${label}'`));
+  for (const key of ['app.create.workflow.song.label', 'app.music.video.new.title', 'app.music.beat.ui.library']) assert.ok(shell.includes(`labelKey: '${key}'`));
   for (const label of ['Discover', 'Instruments', 'Playlists', 'Albums', 'Beats', 'Labs', 'Studio']) assert.doesNotMatch(shell, new RegExp(`label: '${label}'`));
-  assert.doesNotMatch(shell, /if \(link\.videos\)|if \(link\.library\)/);
+  assert.match(shell, /if \(link\.videos\) return videosMode/);
+  assert.match(shell, /if \(link\.library\) return !serverMode \|\| libraryMode/);
   assert.match(create, /MusicCreationTypeNav active="track"/);
-  assert.match(creationTypes, /Choose a music workflow/);
-  assert.match(creationTypes, /Make a Song/);
-  assert.match(creationTypes, /Make an AI Video/);
+  assert.match(creationTypes, /app\.create\.workflow\.song\.label/);
+  assert.match(creationTypes, /app\.music\.video\.new\.title/);
   assert.doesNotMatch(creationTypes, /Sound effect|voice|speech/i);
 });

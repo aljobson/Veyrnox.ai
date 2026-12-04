@@ -258,8 +258,17 @@ test('production gates protect new work while the Music workflow stays visible',
   // A client component a server page names itself is written into every Music route's manifest: the Worker has no room for it.
   assert.doesNotMatch(page, /components\/music\/video\//); assert.match(page, /MusicVideoLoader \} from '..\/..\/..\/_components\/music\/MusicPreviewShell'/);
   assert.match(read('_components/music/video/VideoDetail.jsx'), /enabled && video\.can_redo/);
-  assert.doesNotMatch(read('_components/music/MusicPreviewShell.jsx'), /if \(link\.videos\) return videosMode;/);
+  assert.match(read('app/music/layout.js'), /videosMode = process\.env\.NODE_ENV !== 'production' \|\| \(serverMode && appRuntimeFlag\('musicVideo'\)\)/);
+  assert.match(read('_components/music/MusicPreviewShell.jsx'), /if \(link\.videos\) return videosMode;/);
   assert.match(read('app/music/songs/[id]/page.js'), /musicVideo=\{appRuntimeFlag\('musicVideo'\)\}/);
+});
+
+test('the clean composer keeps history reachable and reveals hidden scene errors', () => {
+  const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
+  assert.match(source, /href="\/app\/music\/videos"[\s\S]*app\.music\.video\.back/);
+  assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\)\)/);
+  assert.match(source, /if \(hiddenProblem && sceneDetails\.current\) sceneDetails\.current\.open = true/);
+  assert.match(source, /typeof fresh\.at === 'number'[\s\S]*sceneDetails\.current\.open = true/);
 });
 test('every key the screens build from a state exists in every language', async () => {
   const keys = [...['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'cancelled', 'refundPending'].map((s) => `shotState.${s}`),

@@ -6,8 +6,10 @@ const nav = readFileSync('app/veyrnox/_components/music/MusicCreationTypeNav.jsx
 
 test('the Music switch exposes only the two creation jobs', () => {
   assert.match(nav, /^'use client';/);
-  assert.match(nav, /href: '\/app\/music\/create'[\s\S]*label: 'Make a Song'/);
-  assert.match(nav, /href: '\/app\/music\/videos\/new'[\s\S]*label: 'Make an AI Video'/);
+  assert.match(nav, /href: '\/app\/music\/create'[\s\S]*labelKey: 'app\.create\.workflow\.song\.label'/);
+  assert.match(nav, /href: '\/app\/music\/videos\/new'[\s\S]*labelKey: 'app\.music\.video\.new\.title'/);
+  assert.match(nav, /useI18n\(\)/);
+  assert.match(nav, /\{t\(type\.labelKey\)\}/);
   assert.doesNotMatch(nav, /Sound effect|VOICE_TYPES|visibleStudios|useCatalog|text-to-speech/);
   assert.equal((nav.match(/key: '/g) || []).length, 2);
 });

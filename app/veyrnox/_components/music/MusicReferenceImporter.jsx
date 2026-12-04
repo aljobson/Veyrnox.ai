@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { getSession, getStoredUserId, onSessionChange } from '../../../lib/authClient';
 import { gatewayFetch } from '../../_lib/gateway';
@@ -100,7 +99,6 @@ function ReferenceCard({ reference, active, removing, sourcesEnabled, onOpenPlay
         <p className="mt-4 text-xs leading-5 text-vx-fg-muted">{owned ? sourcesEnabled ? 'You marked this recording and composition as owned or licensed.' : 'Owned-master upload is not available yet; this remains a playback reference.' : 'Saved for inspiration only. This media is never sent to generation.'}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a href={reference.canonical_url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-vx-border px-3 text-xs font-bold">Open on {provider}</a>
-          {owned && sourcesEnabled ? <Link href="/app/music/create" className="inline-flex min-h-10 items-center rounded-full bg-vx-accent px-3 text-xs font-bold text-vx-accent-ink">Upload owned master</Link> : null}
           {!removing ? <button type="button" onClick={onAskRemove} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted">Remove</button> : (
             <><button type="button" onClick={onRemove} className="min-h-10 rounded-full border border-vx-danger/60 px-3 text-xs font-bold text-vx-danger">Confirm remove</button><button type="button" onClick={onCancelRemove} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold">Cancel</button></>
           )}

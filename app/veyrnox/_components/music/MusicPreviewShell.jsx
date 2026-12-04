@@ -15,9 +15,9 @@ import { MusicCreateIcon } from './MusicCreateIcon';
 export { MusicVideoLoader } from './video/MusicVideoLoader';
 
 const LINKS = [
-  { href: '/app/music/create', label: 'Make a Song', key: 'create', icon: 'song' },
-  { href: '/app/music/videos/new', label: 'Make an AI Video', key: 'videos', icon: 'video' },
-  { href: '/app/music/library', label: 'Library', key: 'library', icon: 'library' },
+  { href: '/app/music/create', labelKey: 'app.create.workflow.song.label', key: 'create', icon: 'song' },
+  { href: '/app/music/videos/new', labelKey: 'app.music.video.new.title', key: 'videos', icon: 'video', videos: true },
+  { href: '/app/music/library', labelKey: 'app.music.beat.ui.library', key: 'library', icon: 'library', library: true },
 ];
 
 const previewEvent = 'veyrnox:music-preview-gate';
@@ -34,7 +34,7 @@ const subscribePreview = (onChange) => {
   };
 };
 
-export function MusicPreviewShell({ children, initialEnabled = false, serverMode = false, libraryMode = false }) {
+export function MusicPreviewShell({ children, initialEnabled = false, serverMode = false, libraryMode = false, videosMode = false }) {
   const pathname = usePathname().replace(/^\/veyrnox/, '');
   const { t } = useI18n();
   const shell = (key) => t(`app.music.beat.shell.${key}`);
@@ -97,13 +97,17 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
           </div>
           <div className="mx-auto grid min-h-[calc(100dvh-8rem)] max-w-[1600px] lg:grid-cols-[76px_minmax(0,1fr)]">
             <nav aria-label={shell('nav')} className="sticky top-0 z-20 flex max-w-full gap-1 overflow-x-auto border-b border-vx-border bg-vx-panel/95 p-2 text-sm font-bold backdrop-blur-xl lg:top-16 lg:h-[calc(100dvh-4rem)] lg:flex-col lg:border-b-0 lg:border-r lg:px-2 lg:py-4">
-              {LINKS.map((entry) => {
+              {LINKS.filter((link) => {
+                  if (link.videos) return videosMode;
+                  if (link.library) return !serverMode || libraryMode;
+                  return true;
+              }).map((entry) => {
                   const link = entry;
                   const active = pathname === link.href
                     || pathname.startsWith(`${link.href}/`)
                     || (link.href.includes('library') && pathname.includes('/songs/'));
                   const NavigationLink = Link;
-                  const label = link.label;
+                  const label = t(link.labelKey);
                   return (
                     <NavigationLink key={link.href} href={link.href} aria-current={active ? 'page' : undefined} aria-label={label} title={label} className={`vx-press group inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 lg:w-full lg:flex-col lg:gap-1 lg:px-1 lg:text-[10px] ${active ? 'bg-vx-accent/12 text-vx-accent ring-1 ring-inset ring-vx-accent/35' : 'text-vx-fg-muted hover:bg-vx-base hover:text-vx-fg'}`}>
                       <MusicCreateIcon name={link.icon} className="h-[18px] w-[18px]" />

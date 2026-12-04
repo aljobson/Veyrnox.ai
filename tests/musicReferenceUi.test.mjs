@@ -106,7 +106,7 @@ test('reference cards survive malformed stored embeds and expose owned/removal a
   };
   const tree = ReferenceCard(props);
   assert.equal(nodes(tree).some((node) => node.type === 'iframe'), false);
-  assert.match(text(tree), /Upload owned master/);
+  assert.doesNotMatch(text(tree), /Upload owned master/);
   const confirm = nodes(tree).find((node) => node.type === 'button' && text(node) === 'Confirm remove');
   const cancel = nodes(tree).find((node) => node.type === 'button' && text(node) === 'Cancel');
   confirm.props.onClick(); assert.equal(action, 'remove');
