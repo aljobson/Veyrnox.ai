@@ -59,7 +59,7 @@ function SongPicker({ onPick, picking }) {
             <li key={song.id}>
               <button type="button" disabled={Boolean(picking)} aria-busy={picking === song.version_id} onClick={() => onPick(song)}
                 className="flex min-h-14 w-full items-center justify-between gap-4 rounded-xl border border-vx-border bg-vx-base px-4 py-3 text-start hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-60">
-                <span className="min-w-0 break-words font-bold">{song.title}</span>
+                <span className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-vx-accent/15 text-vx-accent"><MusicCreateIcon name="song" className="h-5 w-5" /></span><span className="min-w-0 break-words font-bold">{song.title}</span></span>
                 <span className="shrink-0 text-sm text-vx-accent">{picking === song.version_id ? t('app.music.video.song.checking') : t('app.music.video.song.use')}</span>
               </button>
             </li>
@@ -127,7 +127,7 @@ export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onC
         <>
           <div className={`${compact ? 'rounded-2xl border border-vx-border bg-vx-base/55 px-3 py-2.5' : `${CARD} bg-vx-base p-4`} flex flex-wrap items-center justify-between gap-3`}>
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-accent"><MusicCreateIcon name="song" className="h-4 w-4" /></span>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-vx-accent/15 text-vx-accent"><MusicCreateIcon name="song" className="h-5 w-5" /></span>
               <p className="min-w-0 break-words font-bold">{song.title}</p>
             </div>
             <button ref={changeRef} type="button" onClick={onChange} className={SECONDARY}>{t('app.music.video.song.change')}</button>

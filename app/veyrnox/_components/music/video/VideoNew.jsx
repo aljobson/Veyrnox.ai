@@ -20,7 +20,7 @@ const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16' };
 function Panel({ title, icon, children, className = '' }) {
   return (
     <section className={`${CARD} bg-vx-panel/90 p-4 sm:p-5 ${className}`}>
-      <h2 className="flex items-center gap-3 font-vx text-lg font-black sm:text-xl"><span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-xl border border-vx-border bg-vx-base text-vx-accent"><MusicCreateIcon name={icon} className="h-4 w-4" /></span>{title}</h2>
+      <h2 className="flex items-center gap-3 font-vx text-lg font-black sm:text-xl"><span aria-hidden="true" className="grid h-10 w-10 place-items-center rounded-xl bg-vx-accent/15 text-vx-accent"><MusicCreateIcon name={icon} className="h-5 w-5" /></span>{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -216,7 +216,7 @@ function VideoForm({ account, initialSong }) {
             {MUSIC_VIDEO_MODES.map((id) => (
               <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.setMvMode(id)}
                 className="vx-press inline-flex min-h-12 shrink-0 items-center gap-2 rounded-2xl border border-vx-border bg-vx-panel px-4 text-sm font-black text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
-                <MusicCreateIcon name={modeIcons[id]} className="h-4 w-4" />{t(`app.music.video.mode.${id}`)}
+                <MusicCreateIcon name={modeIcons[id]} className="h-5 w-5" />{t(`app.music.video.mode.${id}`)}
               </button>
             ))}
           </section>
@@ -283,7 +283,7 @@ export function VideoNew({ initialSong = null }) {
       <MusicCreationTypeNav active="music-video" />
       <div className="mt-5 flex items-start gap-3">
         <Link href="/app/music/videos" aria-label={t('app.music.video.back')} title={t('app.music.video.back')} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-fg-muted hover:border-vx-accent hover:text-vx-accent"><MusicCreateIcon name="back" className="h-4 w-4" /></Link>
-        <div><p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">Music Video Studio</p><h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1><p className="mt-2 max-w-3xl text-sm text-vx-fg-body">{t('app.music.video.new.intro')}</p></div>
+        <div><p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">Music Video Studio</p><h1 className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1><p className="mt-2 max-w-3xl text-sm text-vx-fg-body">{t('app.music.video.new.intro')}</p></div>
       </div>
       {account ? <VideoForm key={account} account={account} initialSong={initialSong} />
         : account === null ? <div className="mt-8"><VideoSignIn /></div>
