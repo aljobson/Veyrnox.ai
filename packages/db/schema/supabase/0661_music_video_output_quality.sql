@@ -123,8 +123,6 @@ END $$;
 REVOKE ALL ON FUNCTION public.music_video_redo_quote(TEXT,UUID,INTEGER[],JSONB) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.music_video_redo_quote(TEXT,UUID,INTEGER[],JSONB) TO service_role;
 
-DROP FUNCTION IF EXISTS private.music_video_make_quote(TEXT,UUID,BIGINT,BIGINT,INTEGER,TEXT,TEXT,JSONB,UUID,INTEGER[]);
-
 CREATE OR REPLACE FUNCTION private.music_video_join_sources(p_join_job_id UUID)
 RETURNS JSONB LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT jsonb_build_object('request_id',r.id,'join_job_id',j.id,'auth_id',u.auth_id,
