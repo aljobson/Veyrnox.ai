@@ -144,7 +144,7 @@ function VideoForm({ account, initialSong }) {
   }, [hiddenProblem]);
   useEffect(() => {
     if (!fresh) return undefined;
-    if (typeof fresh.at === 'number' && sceneDetails.current) sceneDetails.current.open = true;
+    if (sceneDetails.current) sceneDetails.current.open = true;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById(fresh.at === 'look' ? 'video-look' : `video-shot-${fresh.at + 1}`)?.focus();
     });

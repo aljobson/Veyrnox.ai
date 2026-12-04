@@ -268,7 +268,7 @@ test('the clean composer keeps history reachable and reveals hidden scene errors
   assert.match(source, /href="\/app\/music\/videos"[\s\S]*app\.music\.video\.back/);
   assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\)\)/);
   assert.match(source, /if \(hiddenProblem && sceneDetails\.current\) sceneDetails\.current\.open = true/);
-  assert.match(source, /typeof fresh\.at === 'number'[\s\S]*sceneDetails\.current\.open = true/);
+  assert.match(source, /if \(sceneDetails\.current\) sceneDetails\.current\.open = true/);
 });
 test('every key the screens build from a state exists in every language', async () => {
   const keys = [...['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'cancelled', 'refundPending'].map((s) => `shotState.${s}`),
