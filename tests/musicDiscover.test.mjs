@@ -81,9 +81,9 @@ test('create resolves only known sample ids and keeps the new direction separate
   assert.match(create, /Review exact quote/);
 });
 
-test('Music navigation exposes Discover beside Create', async () => {
+test('Music navigation keeps Discover out of the primary creation workflow', async () => {
   const source = await readFile(navUrl, 'utf8');
-  assert.match(source, /href: '\/app\/music\/discover', label: 'Discover'/);
+  assert.doesNotMatch(source, /href: '\/app\/music\/discover', label: 'Discover'/);
 });
 
 test('every Discover string is translated in all eleven languages', async () => {

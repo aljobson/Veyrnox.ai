@@ -20,7 +20,7 @@ test('Studio actions remain hidden unless UI, beat editor and studioChat are all
   const page = read('app/veyrnox/app/music/beats/[id]/page.js');
   assert.match(page, /studioChat=\{musicStudioChatEnabled\(\)\}/);
 });
-test('both server pages gate before loading browser-only editor code', () => {
+test('both server pages gate before loading browser-only editor code while Beats stays out of primary navigation', () => {
   for (const [path, loader] of [['page.js', 'BeatsHomeLoader'], ['[id]/page.js', 'BeatEditorLoader']]) {
     const page = read(`app/veyrnox/app/music/beats/${path}`);
     assert.match(page, /if \(!musicBeatEditorEnabled\(\)\) notFound\(\)/);
@@ -29,6 +29,6 @@ test('both server pages gate before loading browser-only editor code', () => {
     const source = read(`app/veyrnox/_components/music/beat/${loader}.jsx`);
     assert.match(source, /^'use client'/); assert.match(source, /dynamic\(\(\) => import\(/); assert.match(source, /ssr: false/);
   }
-  assert.match(read('app/veyrnox/_components/music/MusicPreviewShell.jsx'), /if \(link.beats\) return beatsMode/);
-  assert.match(read('app/veyrnox/app/music/layout.js'), /beatsMode=\{beatsMode\}/);
+  assert.doesNotMatch(read('app/veyrnox/_components/music/MusicPreviewShell.jsx'), /label: 'Beats'/);
+  assert.doesNotMatch(read('app/veyrnox/app/music/layout.js'), /beatsMode/);
 });
