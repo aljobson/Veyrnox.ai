@@ -43,7 +43,7 @@ function Shot({ shot, aspect, canDelete, onDeleted }) {
   );
 }
 
-function VideoBody({ account, id, enabled }) {
+export function VideoBody({ account, id, enabled }) {
   const text = useVideoText();
   const { t, date, number } = text;
   const router = useRouter();

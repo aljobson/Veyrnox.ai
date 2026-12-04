@@ -5,7 +5,7 @@ import { buildProductionLook, CHARACTER_MAX, LOOK_INPUT_MAX, LOOKS, MUSIC_VIDEO_
 import { createPressStore, findPress, gatewayFor, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
 import { filterRows, kindOfRow } from '../app/veyrnox/_lib/libraryFilter.js';
 import { errorKey, needsNewQuote, saysNothingOfPress } from '../app/veyrnox/_lib/music/video/errors.mjs';
-import { describeVideo, pollDelay, refreshOlder } from '../app/veyrnox/_lib/music/video/view.mjs';
+import { describeVideo, pollDelay, progressPercent, refreshOlder } from '../app/veyrnox/_lib/music/video/view.mjs';
 import { collapseMusicVideos } from '../app/veyrnox/_lib/musicVideoGroup.mjs';
 import { parseMusicVideoQuote, parseMusicVideoRedo } from '../lib/musicVideoInput.js';
 import { translator } from '../lib/i18n/translate.mjs';
@@ -438,4 +438,14 @@ test('a screen handed on by a client file is known only to the page that takes i
     assert.match(text('/a'), /Only the video screen says this/); assert.doesNotMatch(text('/b'), /Only the video screen/);
     for (const route of ['/a', '/b']) assert.match(text(route), /The shell says this/);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('progress is a percent of steps: a shot being made counts half, the join is the last step, a stored video is whole', () => {
+  const pct = (v) => progressPercent(describeVideo(v));
+  assert.equal(pct(video({ shots: [shot(1, 'queued'), shot(2, 'queued')] })), 0);
+  assert.equal(pct(video({ shots: [shot(1, 'running'), shot(2, 'running')] })), 33);
+  assert.equal(pct(video({ shots: [shot(1), shot(2, 'running')] })), 50);
+  assert.equal(pct(video({ shots: [shot(1), shot(2)] })), 67);
+  assert.equal(pct(video({ status: 'joining', shots: [shot(1), shot(2)] })), 83);
+  assert.equal(pct(video({ status: 'stored', shots: [shot(1), shot(2)], join: { job_id: ID(8), state: 'succeeded', refunded: false } })), 100);
 });
