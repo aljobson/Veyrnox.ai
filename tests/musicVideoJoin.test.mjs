@@ -101,6 +101,13 @@ test('the chosen render quality reaches the renderer', async () => {
     assert.equal(out.runs[0].calls[0].params.video.width, 1080);
     assert.equal(out.runs[0].calls[0].params.video.height, 1920);
 });
+test('a pre-quality join defaults to the original 720p renderer', async () => {
+    const join = fixture(); delete join.resolution;
+    const out = await harness({ join });
+    assert.equal(out.result.started, 1);
+    assert.equal(out.runs[0].calls[0].params.video.width, 720);
+    assert.equal(out.runs[0].calls[0].params.video.height, 1280);
+});
 test('busy releases for 120 seconds; ordinary launch failures refund, cancel and clean', async () => {
     const busy = await harness({ answer: { ok: false, error: 'render_busy' } });
     assert.equal(busy.calls.at(-1)[0], 'music_video_release_join'); assert.equal(busy.calls.at(-1)[1].p_retry_seconds, 120);

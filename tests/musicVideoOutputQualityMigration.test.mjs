@@ -19,8 +19,8 @@ test('the API and join worker carry the selected render quality', () => {
   const input = readFileSync(new URL('../lib/musicVideoInput.js', import.meta.url), 'utf8');
   const api = readFileSync(new URL('../lib/musicVideoApi.js', import.meta.url), 'utf8');
   const join = readFileSync(new URL('../lib/musicVideoJoin.js', import.meta.url), 'utf8');
-  assert.match(input, /\['720p', '1080p'\]\.includes\(value\.resolution\)/);
+  assert.match(input, /value\.resolution \?\? '720p'/);
   assert.match(api, /p_resolution: input\.resolution/);
-  assert.match(join, /\['720p', '1080p'\]\.includes\(join\.resolution\)/);
+  assert.match(join, /join\.resolution === null \|\| join\.resolution === undefined/);
   assert.match(join, /translateEditorRender\(built\.document\.timeline, \{ resolution, frameRate: 30 \}\)/);
 });

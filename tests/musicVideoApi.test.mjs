@@ -225,6 +225,8 @@ test('quote: limiter, song, measure, screen, quote, with the measured length', a
         p_aspect: '9:16', p_resolution: '1080p', p_look: 'private look', p_shot_prompts: ['private one', 'private two'] });
     assert.equal(r.status, 200); assert.equal(r.body.total_credits, 20); assert.equal('ok' in r.body, false);
     assert.equal((await call('quote', { measure: { ok: true, durationMs: 16000 } })).status, 200);
+    const legacy = await call('quote', { body: Object.fromEntries(Object.entries(quoteBody).filter(([key]) => key !== 'resolution')) });
+    assert.equal(legacy.status, 200); assert.equal(legacy.steps[4][1].p_resolution, '720p');
     const outside = await call('quote', { measure: { ok: true, durationMs: 15999 } });
     assert.deepEqual([outside.status, outside.body], [400, { error: 'range_outside_song' }]); assert.ok(!outside.names.includes('screen'));
 });
