@@ -39,6 +39,10 @@ SELECT public.ledger_grant(
 );
 ```
 
+- The third argument is the **reason** and names the decision-maker
+  (`decided-by-al-jobson`); the fourth is the idempotency key. The ledger stores
+  them joined with `#`:
+  `grant:owner-test:silent-music-videos-20261205:decided-by-al-jobson#owner-silent-music-videos-20261205`.
 - The RPC is the only writer: no direct row insert into the ledger and no
   direct update of balances.
 - The grant is the owner's own account, never a customer's.
@@ -60,6 +64,7 @@ SELECT public.ledger_grant(
 
 - `reconcile_balances()`, `reconcile_free_credits()` and
   `reconcile_subscription_credits()` return zero rows afterwards.
-- The ledger shows exactly one new
-  `grant:owner-test:silent-music-videos-20261205` row of +304 on the owner's
-  account, and the balance rises by 304.
+- The ledger shows exactly one new row of +304 on the owner's account whose
+  reason is the stored string above, and the balance rises by 304.
+- Run on production 2026-12-05 (entry `30588334-b322-4634-b3d2-271f828aa51e`):
+  balance 4,815 to 5,119, and all three reconcile functions returned zero rows.
