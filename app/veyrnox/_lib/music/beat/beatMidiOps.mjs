@@ -12,6 +12,11 @@ export const addMidiTrack = (doc, instrument, now = Date.now()) => edit(doc, now
   while (d.tracks.some((t) => t.name === name)) name = `${label} ${suffix++}`;
   d.tracks.push({ id: nextId(d, 't'), name, kind: 'midi', instrument: { ...instrument }, mute: false, solo: false, gain: 1, pan: 0, regions: [] });
 });
+export const setTrackInstrument = (doc, trackId, instrument, now = Date.now()) => edit(doc, now, (d) => {
+  const track = trackById(d, trackId);
+  if (track.kind !== 'midi') throw new BeatRefusal('Choose a MIDI track.');
+  track.instrument = { ...instrument };
+});
 export function insertMidiRegion(d, trackId, start, lengthTicks = 3840, notes = [], name = 'MIDI clip') {
   const track = trackById(d, trackId);
   if (track.kind !== 'midi') throw new BeatRefusal('Choose a MIDI track for this clip.');
