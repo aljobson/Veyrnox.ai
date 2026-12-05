@@ -113,8 +113,20 @@ BEGIN
     EXECUTE 'REVOKE ALL ON FUNCTION public.handle_auth_user_confirmed() FROM PUBLIC, anon, authenticated';
 END $$;
 
-UPDATE public.model_catalog SET free_allowance_per_day = 0
-WHERE free_allowance_per_day IS DISTINCT FROM 0;
+DO $$
+DECLARE
+    affected integer;
+BEGIN
+    UPDATE public.model_catalog
+    SET free_allowance_per_day = 0,
+        free_allowance_daily_budget = 0
+    WHERE free_allowance_per_day IS DISTINCT FROM 0
+       OR free_allowance_daily_budget IS DISTINCT FROM 0;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 1 THEN
+        RAISE EXCEPTION 'expected exactly one catalog row to disable free allowance, changed %', affected;
+    END IF;
+END $$;
 
 ALTER TABLE public.model_catalog
     DROP CONSTRAINT IF EXISTS model_catalog_zero_free_allowance_check;
