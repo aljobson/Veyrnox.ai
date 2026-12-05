@@ -316,6 +316,27 @@ test('the picture check asks for a fresh asset link each run and keeps the store
         assert.deepEqual(used, [expected], name);
     }
 });
+test('with only the scene-change split chosen, the picture check button says split, not "cut out 0 stretches"', async () => {
+    const h = hooks();
+    const picture = await import('../app/veyrnox/_lib/smartCutPicture.js');
+    const { SmartCutPicture } = load('app/veyrnox/_components/SmartCutPicture.js', {
+        react: h.react, '../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => values ? `${key}:${JSON.stringify(values)}` : key }) },
+        '../_lib/gateway': { gatewayFetch: async () => ({ url: 'unused' }) }, '../_lib/smartCut': smartCut,
+        '../_lib/smartCutPicture': { ...picture, analysePictureFrames: () => ({ shotChanges: [3], flagged: [] }) },
+        '../_lib/smartCutPictureSampler': { samplePicture: async () => ({ frames: [], step: 0.25 }) },
+    });
+    const clips = [{ uid: 'a#0', job_id: 'a', in_s: 0, out_s: 6, duration: 6 }];
+    const render = () => h.render(() => SmartCutPicture({ clips, onApply: () => true, sample: async () => ({ frames: [], step: 0.25 }), fetchAsset: async () => ({ url: 'https://r2.test/a' }) }));
+    const find = (tree, pred) => nodes(tree).find(pred);
+    await h.flush(); render(); await h.flush();
+    find(render(), (n) => n.type === 'button' && JSON.stringify(n.props.children).includes('picture.run')).props.onClick();
+    await new Promise((resolve) => setTimeout(resolve, 20)); await h.flush();
+    find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox' && !n.props.checked).props.onChange({ target: { checked: true } });
+    await h.flush();
+    const labels = nodes(render()).filter((n) => n.type === 'button').map((n) => JSON.stringify(n.props.children));
+    assert.ok(labels.some((l) => l.includes('app.smartCut.picture.applySplit')), 'split label shown');
+    assert.ok(!labels.some((l) => l.includes('app.smartCut.picture.apply"') || l.includes('picture.apply:')), 'no "cut out 0 stretches"');
+});
 test('the picture check finds a dark stretch on this device and applies it as clips through the Smart Cut apply path', async () => {
     const h = hooks();
     const picture = await import('../app/veyrnox/_lib/smartCutPicture.js');
