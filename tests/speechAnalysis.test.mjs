@@ -236,6 +236,13 @@ test('a provider failure logs which field and error type, never message text, an
     assert.doesNotMatch(line, /SECRET|r2\.example|private words|Failed to fetch/);
 });
 
+test('the analysis handed to speech_analysis_complete carries only keys the database function allows', async () => {
+    const f = fixture(); await f.run(request()); await f.callback({}, false);
+    const sent = f.calls.find(c => c.name === 'speech_analysis_complete').args.p_analysis;
+    // Same list as the key check in packages/db/schema/supabase/0455_best_cut.sql; timingQuality is rebuilt on read.
+    assert.deepEqual(Object.keys(sent).sort(), ['assetId', 'chunks', 'duration', 'language', 'provider', 'transcript', 'version']);
+    assert.equal(f.job().state, 'STORED');
+});
 test('a completed result we refuse logs its typed reason only, and still refunds once', async () => {
     const logged = [], original = console.error;
     console.error = (...args) => logged.push(args.join(' '));
