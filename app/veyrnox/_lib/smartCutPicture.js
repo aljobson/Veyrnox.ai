@@ -113,6 +113,51 @@ export function analysePictureFrames(frames, { step, duration = Infinity } = {})
   return { shotChanges, flagged };
 }
 
+const EDGE_PROBES = 7;           // extra frames read inside each coarse step, so an edge is placed to within step/8
+
+// The same test the coarse pass used, applied to one picture. A frozen picture is one that still matches the held frame.
+function edgeTest(kind, medianSharp, held) {
+  if (kind === 'dark') return (luma) => meanLuma(luma) < DARK_LUMA;
+  if (kind === 'blur') return (luma, w, h) => sharpness(luma, w, h) < medianSharp * BLUR_RATIO && meanLuma(luma) >= DARK_LUMA;
+  return (luma) => frameDifference(held, luma) < FROZEN_DIFF && meanLuma(luma) >= DARK_LUMA;
+}
+
+/**
+ * Place each flagged range's edges where the picture really changes, not on the coarse sampling grid. For every edge it
+ * reads a few frames between the last frame known to be good and the first known to be bad. A bad edge is kept on the
+ * bad side, so a refined range never cuts more good footage than the coarse one did.
+ * @param {{kind:string,start:number,end:number}[]} flagged ranges from analysePictureFrames
+ * @param {{frames:object[], step:number, duration?:number, readFrame:(t:number)=>Promise<{luma:ArrayLike<number>,width:number,height:number}>}} options
+ */
+export async function refineFlaggedEdges(flagged, { frames, step, duration = Infinity, readFrame }) {
+  if (!flagged?.length || !Array.isArray(frames) || frames.length < 2 || !(step > 0) || typeof readFrame !== 'function') return flagged || [];
+  const first = frames[0].t;
+  const medianSharp = median(frames.map((f) => sharpness(f.luma, f.width, f.height)));
+  const nearest = (t) => frames.reduce((best, f) => (Math.abs(f.t - t) < Math.abs(best.t - t) ? f : best), frames[0]);
+  const h = step / (EDGE_PROBES + 1);
+  const refined = [];
+  for (const range of flagged) {
+    const test = edgeTest(range.kind, medianSharp, nearest(range.start).luma);
+    const bad = async (t) => { const f = await readFrame(t); return test(f.luma, f.width, f.height); };
+    // A frozen range starts one frame earlier than its first flagged frame: that frame already holds the still picture.
+    const lo = range.start - (range.kind === 'frozen' ? 2 : 1) * step;
+    let start = range.start;
+    if (lo >= first - 1e-9) {
+      start = lo + (EDGE_PROBES + 1) * h;
+      for (let k = EDGE_PROBES; k >= 1 && await bad(lo + k * h); k -= 1) start = lo + k * h;
+      if (range.kind === 'frozen') start = Math.min(start, range.start);
+    }
+    let end = range.end;
+    if (range.end < duration - 1e-6) {
+      const from = range.end - step;
+      end = from;
+      for (let k = 1; k <= EDGE_PROBES && await bad(from + k * h); k += 1) end = from + k * h;
+    }
+    refined.push(end > start ? { ...range, start, end } : range);
+  }
+  return refined;
+}
+
 /** Pull each edge of a flagged range to a shot change within `within` seconds, so a cut lands on a clean edit point. */
 export function snapToShotChanges(range, shotChanges, within = 0.3) {
   const nearest = (value) => {

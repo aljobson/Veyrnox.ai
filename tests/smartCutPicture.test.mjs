@@ -149,6 +149,40 @@ test('a tab in the background reads no frames, says it is paused, and carries on
     assert.equal(page.listeners(), 0, 'no listener is left behind');
   } finally { globalThis.document = original; }
 });
+test('the caller can read more frames while the clip is still open, and gets what it returns', async () => {
+  const original = globalThis.document;
+  const page = livePage('visible');
+  globalThis.document = page.doc;
+  try {
+    let extra;
+    const { frames, analysis } = await samplePicture({
+      url: 'https://r2.test/a', start: 0, end: 1,
+      analyse: async ({ frames: sampled, step, readFrame }) => { extra = await readFrame(0.4); return { count: sampled.length, step }; },
+    });
+    assert.equal(frames.length, 4);
+    assert.deepEqual(analysis, { count: 4, step: 0.25 });
+    assert.equal(extra.t, 0.4);
+    assert.equal(extra.luma.length, 48 * 27);
+    assert.equal(page.reads(), 5);
+    assert.equal(page.listeners(), 0);
+  } finally { globalThis.document = original; }
+});
+test('Stop during the extra reads stops them and no result comes back', async () => {
+  const original = globalThis.document;
+  const page = livePage('visible');
+  globalThis.document = page.doc;
+  try {
+    const controller = new AbortController();
+    let extraReads = 0;
+    const run = samplePicture({
+      url: 'https://r2.test/a', start: 0, end: 1, signal: controller.signal,
+      analyse: async ({ readFrame }) => { for (let i = 0; i < 20; i += 1) { if (i === 2) controller.abort(); await readFrame(0.1 * i); extraReads += 1; } return 'finished'; },
+    });
+    await assert.rejects(run, { name: 'AbortError' });
+    assert.equal(extraReads, 2, 'no frame is read after Stop');
+    assert.equal(page.listeners(), 0);
+  } finally { globalThis.document = original; }
+});
 test('Stop while the tab is hidden ends the wait and leaves nothing listening', async () => {
   const original = globalThis.document;
   const page = livePage('hidden');
