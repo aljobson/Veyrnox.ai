@@ -102,7 +102,13 @@ export function validateBeat(doc) {
     const { markers, ...base } = doc;
     const reason = markersError(markers);
     if (reason) return { ok: false, error: 'invalid', reason };
-    const result = validateBeat({ ...base, version: 4 });
+    // ADR-0393: a region may carry `mute: true` in version 5 only; any other value is invalid.
+    const tracks = Array.isArray(base.tracks) ? base.tracks.map((t) => (object(t) && Array.isArray(t.regions) ? { ...t, regions: t.regions.map((r) => {
+      if (!object(r) || !Object.hasOwn(r, 'mute')) return r;
+      const { mute, ...rest } = r;
+      return mute === true ? rest : { ...rest, mute };
+    }) } : t)) : base.tracks;
+    const result = validateBeat({ ...base, tracks, version: 4 });
     return result.ok ? { ok: true, doc } : result;
   }
   if (doc?.version === 1) return validateBeatV1(doc);
