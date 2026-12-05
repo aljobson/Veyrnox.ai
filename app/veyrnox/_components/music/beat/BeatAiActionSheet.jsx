@@ -14,7 +14,7 @@ export default function BeatAiActionSheet({ request, doc, afterTrackId }) {
   const { selection, record, quote, busy, online } = request, op = selection.op;
   const dialog = useRef(null), [song, setSong] = useState(null), [sourceError, setSourceError] = useState('');
   const draftKey = `veyrnox.beat.ai.draft.${doc.id}.${op}`;
-  const [prompt, setPrompt] = useState(() => { try { return record?.prompt || selection.prompt || localStorage.getItem(draftKey)?.slice(0, 400) || ''; } catch { return ''; } }), [key, setKey] = useState('');
+  const [prompt, setPrompt] = useState(() => { try { return record?.prompt || selection.prompt || localStorage.getItem(draftKey)?.slice(0, 400) || ''; } catch { return ''; } }), [key, setKey] = useState(selection.key || '');
   // The placeholder rotates through example parts while the field is empty; reduced motion keeps the first.
   const [example, setExample] = useState(0);
   useEffect(() => (prompt ? undefined : startExampleRotation({ win: typeof window === 'undefined' ? null : window, onIndex: setExample })), [prompt]);
