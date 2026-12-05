@@ -23,6 +23,8 @@ export type BeatRegionDoc = {
     phaseSec?: number; phaseTicks?: number; tailSec?: number;
     gainDb?: number; fadeIn?: { startSec: number; endSec: number } | null;
     fadeOut?: { startBeforeEndSec: number; endBeforeEndSec: number } | null; reverse?: boolean;
+    /** Clip mute (ADR-0393): v5 documents only. Read by the shared audibility check in beatRegionMute.mjs. */
+    mute?: boolean;
 };
 type BeatRemoteMetadata = {
     ref: Record<string, string>; name: string; durationSec: number; bpm: number | null; sourceChannels: number; encodedBytes: number;
