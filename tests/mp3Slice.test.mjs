@@ -50,6 +50,12 @@ test('a request past the end, an empty stream and a non-MP3 give nothing instead
     assert.equal(sliceMp3(stream(100), 0, 0), null);
 });
 
+test('damage partway through the range never becomes a short clip', () => {
+    const damaged = concat([stream(100), Uint8Array.of(0, 0, 0, 0), stream(100)]);
+    assert.equal(sliceMp3(damaged, 0, 4.0), null, 'the break is at 2.4 s, inside the 4 s request');
+    assert.ok(sliceMp3(damaged, 0, 2.3), 'a range that ends before the break is fine');
+});
+
 test('a broken frame header stops the slice rather than guessing', () => {
     const broken = concat([stream(50), Uint8Array.of(0, 0, 0, 0), stream(50)]);
     assert.equal(sliceMp3(broken, 2.0, 0.5), null, 'the break is before the requested time');

@@ -379,14 +379,15 @@ the finishing pass was handing that silence back to fal as its audio.
 Decision: the finishing pass keeps the assembly as `video_url` and sends the song segment the video was cut to as
 `audio_url`. Migration 0662 only adds `song` (`r2_key`, `mime_type`, `size_bytes`, `start_ms`, `seconds`) to the
 claim's JSON; selection, locking, prices and refunds are 0658's. The Worker reads the retained song, cuts whole MP3
-frames for `start_ms` to `start_ms + seconds` (`lib/mp3Slice.js`, no decoder) and sends them as an inline
-`data:audio/mpeg` URI, so no new object is stored. Eligible songs are ACE-Step MP3s only (`private.music_video_song`).
+frames for `start_ms` to `start_ms + seconds` (`lib/mp3Slice.js`, no decoder; `lib/wavSlice.js` for a WAV song) and
+sends them as an inline `data:audio/...` URI, so no new object is stored. The purchase flow admits ACE-Step MP3 and
+WAV songs up to 25 MiB (`lib/musicVideoSong.js`); the finisher accepts exactly that set.
 
 - A claim with no `song` key at all (the Worker deployed before 0662) keeps the previous inputs. After 0662 `song` is
   always present: `null` means the song is gone (for example a takedown after admission), which refunds the finishing
   line like any other unusable song, never the assembly's silent audio.
-- A transient read failure defers the claim. A song that cannot be cut (not MP3, over 24 MiB, shorter than the
-  requested range) is a refused submit, so the prepaid finishing line is refunded with `song_audio_unusable` instead
-  of shipping silence.
+- A read that fails or stalls (30 s signal on the GET itself) defers the claim; a confirmed missing object (R2 404)
+  and a song that cannot be cut over the whole requested range (damaged, or shorter than the range) are a refused
+  submit, so the prepaid finishing line is refunded with `song_audio_unusable` instead of shipping silence.
 - The runner-side `audio_mux` of #2950 stays as a harmless, unused field; it needs a Fly redeploy to do anything.
 - Unproven until a paid run: a real cut MP3 as `audio_url` (probe `C_mp3_cut_as_audio`) and the end-to-end video.
