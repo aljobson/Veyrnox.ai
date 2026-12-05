@@ -74,6 +74,20 @@ test('Sondo-style direction controls compile to the accepted production look', (
   assert.equal(buildProductionLook({ mode: 'unknown', character: '', look: 'Noir' }), 'Narrative music video. Noir');
 });
 
+test('a singing video without a typed character still pins one performer in every shot', () => {
+  for (const mode of ['sing', 'sing-story']) {
+    const look = buildProductionLook({ mode, character: '', look: 'y'.repeat(LOOK_INPUT_MAX) });
+    assert.match(look, /Same performer in every shot/);
+    assert.equal(textProblem(look, 200), null, `${mode} default must fit the server look limit`);
+  }
+  // A typed character wins over the default; scenery and story have no performer to pin.
+  const typed = buildProductionLook({ mode: 'sing', character: 'Red-haired drummer', look: 'Noir' });
+  assert.match(typed, /Main character: Red-haired drummer/);
+  assert.doesNotMatch(typed, /Same performer in every shot: dark hair, jacket/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', look: 'Noir' }), /Same performer/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', look: 'Noir' }), /Same performer/);
+});
+
 const memory = () => { const m = new Map(); return { get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } }; };
 const fail = (status, code, body) => Object.assign(new Error('x'), { status, code, body });
 const quote = { quote_id: ID(2), total_credits: 56 };
