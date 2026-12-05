@@ -74,7 +74,7 @@ test('Discover exposes playable licensed recordings without a generation handoff
   const discover = readFileSync(new URL('../app/veyrnox/_components/music/MusicDiscover.jsx', import.meta.url), 'utf8');
   const library = readFileSync(new URL('../app/veyrnox/_components/music/LicensedMusicLibrary.jsx', import.meta.url), 'utf8');
   assert.match(discover, /<LicensedMusicLibrary \/>/);
-  assert.match(library, /<audio controls preload="none"/);
+  assert.match(library, /<VxAudio preload="none"/);
   assert.match(library, /musicDiscover\.lic\.download/);
   assert.match(library, /Math\.min\(PAGE_SIZE/);
   assert.match(library, /musicDiscover\.lic\.title/);

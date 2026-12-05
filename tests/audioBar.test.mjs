@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { formatClock, remainingClock, seekFill, stripHeightClasses } from '../app/veyrnox/_lib/audioBarRules.mjs';
 
@@ -31,9 +31,10 @@ test('no component draws the browser\'s own audio controls', () => {
   const root = new URL('../app/veyrnox/', import.meta.url).pathname;
   const hits = [];
   const walk = (dir) => {
-    for (const name of readdirSync(dir)) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const name = entry.name;
       const path = join(dir, name);
-      if (statSync(path).isDirectory()) { walk(path); continue; }
+      if (entry.isDirectory()) { walk(path); continue; }
       if (!/\.(jsx?|mjs)$/.test(name) || /\.test\./.test(name) || ['AudioBar.jsx', 'useMusicAudioSrc.jsx'].includes(name)) continue;
       if (/<audio\b[^>]*\bcontrols\b/.test(readFileSync(path, 'utf8'))) hits.push(path.replace(root, ''));
     }

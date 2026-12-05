@@ -99,7 +99,7 @@ export function AudioBar({ audio, variant = 'inline', title, subtitle, coverUrl,
   }
 
   return (
-    <div data-vx-audio-bar="bar" className={`flex items-center gap-3 rounded-3xl border border-vx-border bg-vx-panel/95 p-3 text-vx-fg shadow-2xl backdrop-blur sm:gap-4 ${className}`}>
+    <div data-vx-audio-bar="bar" className={`flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel/95 p-3 text-vx-fg shadow-2xl backdrop-blur sm:gap-4 ${className}`}>
       {coverUrl
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover sm:h-14 sm:w-14" />
