@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { gatewayFetch } from '../_lib/gateway';
 import { SMART_CUT_MAX_SEGMENTS } from '../_lib/smartCut';
-import { analysePictureFrames, keepRanges, snapToShotChanges, splitAtShotChanges } from '../_lib/smartCutPicture';
+import { analysePictureFrames, keepRanges, refineFlaggedEdges, snapToShotChanges, splitAtShotChanges } from '../_lib/smartCutPicture';
 import { samplePicture } from '../_lib/smartCutPictureSampler';
 
 const MAX_OUTPUT_S = 60;
@@ -48,12 +48,17 @@ export function SmartCutPicture({ clips, disabled = false, onApply, sample = sam
         if (!(end - start > 0.5)) { found.push({ uid: clip.uid, shotChanges: [], flagged: [] }); continue; }
         // Asset links last 15 minutes, so ask for a fresh one each run and keep the stored link only as a fallback.
         const asset = await freshAsset(clip, fetchAsset);
-        const { frames, step } = await sample({
-          url: asset.url, start, end, signal: controller.signal,
+        // Once the coarse pass is done and the clip is still open, place each flagged edge to within a fraction of a step.
+        const analyse = async ({ frames, step, readFrame }) => {
+          const coarse = analysePictureFrames(frames, { step, duration: end });
+          return { ...coarse, flagged: await refineFlaggedEdges(coarse.flagged, { frames, step, duration: end, readFrame }) };
+        };
+        const { frames, step, analysis } = await sample({
+          url: asset.url, start, end, signal: controller.signal, analyse,
           onProgress: (share) => setRun({ state: 'running', progress: (index + share) / clips.length }),
           onPaused: setPaused,
         });
-        found.push({ uid: clip.uid, ...analysePictureFrames(frames, { step, duration: end }) });
+        found.push({ uid: clip.uid, ...(analysis || analysePictureFrames(frames, { step, duration: end })) });
       }
       setStored({ signature, found });
       setSkipped(new Set());
