@@ -22,6 +22,19 @@ export default function BeatTrackHeader({ colour, onColour, onHeight, armedId, o
   }, [onHeight, track.id]);
   const gain = automationControl(track, 'gain', mode, recording), pan = automationControl(track, 'pan', mode, recording);
   const [nameDraft, setNameDraft] = useState(null);
+  const menu = useRef(null), panel = useRef(null);
+  const [pos, setPos] = useState({});
+  // The arrangement scrolls inside the page, so the menu is fixed to the window and kept on screen.
+  function place(event) {
+    if (!event.currentTarget.open) return;
+    const rect = event.currentTarget.getBoundingClientRect(), height = panel.current?.offsetHeight || 380;
+    setPos({ left: Math.max(8, Math.min(rect.left, window.innerWidth - 264)), top: Math.max(8, Math.min(rect.bottom, window.innerHeight - height - 8)) });
+  }
+  useEffect(() => {
+    const close = (e) => { if (menu.current?.open && !panel.current?.contains(e.target)) menu.current.open = false; };
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, []);
   function field(op, value, label, key) {
     edit((d) => op(d, track.id, value), { liveMix: [ops.setTrackMute, ops.setTrackSolo, ops.setTrackGain, ops.setTrackPan].includes(op), label, trackId: track.id, key: key && `${track.id}:${key}` });
   }
@@ -94,10 +107,10 @@ export default function BeatTrackHeader({ colour, onColour, onHeight, armedId, o
         className="min-h-9 w-full accent-vx-accent focus-visible:outline-vx-accent" onChange={(e) => field(ops.setTrackGain, Number(e.target.value) / 100, BEAT_ACTIONS.a55, 'gain')} />
       {gain.disabled && <span id={`${track.id}-gain-visible`} className="block text-[10px]">{tOr(t, 'app.music.beat.control.gainHelp', gain.message)}</span>}
     </label>
-    <details>
+    <details ref={menu} onToggle={place}>
       <summary data-beat-read data-beat-live aria-label={t('app.music.beat.labels.l47', { p0: track.name })}
         className="relative z-10 flex min-h-9 cursor-pointer items-center gap-2 text-xs focus-visible:outline-vx-accent"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h7 M15 6h5 M4 12h3 M11 12h9 M4 18h9 M17 18h3 M11 4v4 M7 10v4 M13 16v4" /></svg>{t('app.music.beat.ui.track.settings')}</summary>
-      <div className="absolute start-0 top-full z-30 w-64 rounded-[24px] bg-vx-panel p-4 shadow-xl shadow-black/40">
+      <div ref={panel} style={pos} className="fixed z-50 max-h-[calc(100vh-1rem)] w-64 overflow-y-auto rounded-[24px] bg-vx-panel p-4 shadow-xl shadow-black/40">
         {settings()}
       </div>
     </details>
