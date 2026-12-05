@@ -236,7 +236,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     setAutomationLanes(previous => ({ ...previous, [id]: lane }));
     if (lane && doc.view !== 'song') edit(d => ops.setView(d, 'song'), { label: BEAT_ACTIONS.a16 });
   }
-  return <div ref={root} className={`relative mx-auto min-w-0 w-full max-w-none space-y-3 rounded-[32px] bg-vx-base px-2 py-3 md:px-4 lg:flex lg:h-[calc(100dvh-8.25rem)] lg:min-h-[34rem] lg:flex-col lg:overflow-hidden ${ai.generate && !project.readOnly ? 'lg:pb-32 lg:[@media(max-height:900px)]:pb-20' : ''}`}>
+  return <div ref={root} className={`relative mx-auto min-w-0 w-full max-w-none space-y-3 rounded-[32px] bg-vx-base px-2 py-3 md:px-4 lg:flex lg:h-[calc(100dvh-8.25rem)] lg:min-h-[34rem] lg:flex-col lg:overflow-y-auto`}>
     <BeatCoachMarks replay={tipReplay} /><BeatShortcutSheet open={shortcutsOpen} close={() => setShortcutsOpen(false)} replayTips={() => setTipReplay(value => value + 1)} />
     <BeatActivityMenu open={activityOpen} close={() => setActivityOpen(false)} items={activity} clear={() => setActivity([])} />
     <BeatCommandPalette open={paletteOpen} close={() => setPaletteOpen(false)} commands={commands} run={runCommand} />
@@ -288,7 +288,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
         project.undo(); setTitleDraft(null); setUndo(null); clearTimeout(undoTimer.current);
       }}>{t('app.music.beat.shortcut.undo')}</button>
     </div>}
-    <div hidden={layers} className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+    <div hidden={layers} className="space-y-3 lg:min-h-[22rem] lg:flex-1 lg:overflow-y-auto">
     <BeatArrangement recording={playback.recordingRun} armedId={playback.audioRecorder.armedId} onArm={playback.audioRecorder.arm} automationLanes={automationLanes} onAutomation={showAutomation} ai={ai} onAi={aiRequest.open} key={`arrangement-${reloadKey}`} doc={doc} edit={edit} selectPattern={project.selectPattern} editTrackId={track.id}
       onSelectRegion={(id) => { setSelectedRegionId(id); setRollOpen(true); }} setEditTrackId={setEditTrackId} locator={locator} setLocator={setLocator}
       playhead={playback.playhead} runId={playback.runId} announce={announce} ripple={ripple} setRipple={toggleRipple} jump={jump} />
@@ -313,8 +313,8 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     </>}
     </div>
     {layers && <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"><BeatLayers doc={doc} edit={lockedEdit} editTrackId={track.id} setEditTrackId={setEditTrackId} ai={ai} onAi={aiRequest.open} recording={playback.recordingRun} /></div>}
-    {ai.generate && !project.readOnly && <BeatPromptDock open={aiRequest.open} disabled={Boolean(playback.recordingRun)} />}
     {magicBar && <BeatMagicBar hidePrompt={ai.generate} doc={doc} loops={loops} announce={announce} />}
     <p aria-live="polite" aria-atomic="true" className="min-h-6 text-sm text-vx-fg-muted">{message}</p>
+    {ai.generate && !project.readOnly && <BeatPromptDock open={aiRequest.open} disabled={Boolean(playback.recordingRun)} />}
   </div>;
 }
