@@ -35,8 +35,8 @@ export default function BeatMeter({ engine, trackId, name }) {
   }, [engine, trackId]);
   return <div role="meter" tabIndex={0} aria-label={t('app.music.beat.labels.l26', { p0: name })} aria-valuemin={-60} aria-valuemax={0}
     aria-valuenow={peak}
-    className="min-h-11 rounded border border-vx-border p-2 text-xs focus-visible:outline-vx-accent">
-    {!reduced && <div aria-hidden="true" className="h-2 bg-vx-base"><div className="h-2 bg-vx-accent" style={{ width: `${(peak + 60) / 60 * 100}%` }} /></div>}
+    className="min-h-11 rounded-2xl bg-vx-panel p-3 text-xs focus-visible:outline-vx-accent">
+    {!reduced && <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-vx-base"><div className="h-2 rounded-full bg-vx-accent" style={{ width: `${(peak + 60) / 60 * 100}%` }} /></div>}
     <span aria-hidden="true">{peak <= -60 ? '−∞' : peak}{t('app.music.beat.ui.dbfs')}</span>
   </div>;
 }
