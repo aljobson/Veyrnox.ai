@@ -30,11 +30,21 @@ function ArrangementIcon({ name }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 }
 export default function BeatArrangement({ armedId, onArm, automationLanes = {}, onAutomation, recording = false, ai, onAi, doc, edit, selectPattern, editTrackId, setEditTrackId,
-  locator, setLocator, playhead, runId, announce, onSelectRegion, ripple = false, setRipple }) {
+  locator, setLocator, playhead, runId, announce, onSelectRegion, ripple = false, setRipple, jump }) {
   const { t } = useI18n();
   useEffect(() => () => clearBeatAssets(), []);
   useEffect(() => { syncAssetTempo(doc.tempo.bpm); }, [doc.tempo.bpm]);
   const [openGroup, setOpenGroup] = useState(null);
+  // The command palette asks the arrangement to select a clip and move the playhead to it.
+  useEffect(() => {
+    if (!jump) return;
+    const track = doc.tracks.find((x) => x.regions.some((r) => r.id === jump.regionId)), region = track?.regions.find((r) => r.id === jump.regionId);
+    if (!region) return;
+    choose(region, track); setLocator(clampLocator(region.start, songEnd(doc)));
+    // Bring the clip into view once the lane has rendered.
+    requestAnimationFrame(() => document.querySelector(`[data-region-id="${region.id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump]);
   const [trackHeights, setTrackHeights] = useState({});
   const measureTrack = useCallback((id, height) => setTrackHeights(previous => previous[id] === height ? previous : { ...previous, [id]: height }), []);
   const [zoom, setZoom] = useState(96);
