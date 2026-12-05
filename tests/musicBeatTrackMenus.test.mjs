@@ -56,3 +56,11 @@ test('every track colour has a theme token and a full set of class names', async
     assert.equal((css.match(new RegExp(`--vx-hue-${h}: \\d+ \\d+ \\d+;`, 'g')) || []).length, 4, `${h} defined in dark, light, auto-light and high-contrast`);
   }
 });
+
+test('the arrangement still handles the command palette jump (select clip, move playhead, scroll into view)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../app/veyrnox/_components/music/beat/BeatArrangement.jsx', import.meta.url), 'utf8');
+  assert.match(src, /if \(!jump\) return;/);
+  assert.match(src, /jump\.regionId/);
+  assert.match(src, /scrollIntoView/);
+});
