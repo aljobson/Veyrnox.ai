@@ -7,6 +7,7 @@ export function midiNoteOnsInWindow(doc, fromSec, toSec, { tempo = doc.tempo.bpm
   for (const track of doc.tracks) {
     if (track.kind !== 'midi' || (!includeMuted && (track.mute || (solo && !track.solo)))) continue;
     for (const region of track.regions) {
+      if (!includeMuted && region.mute === true) continue;
       const clip = doc.clips[region.clipId], end = region.start + region.length;
       const first = region.start - region.phaseTicks;
       // Include the preceding swing offset at a partition boundary.

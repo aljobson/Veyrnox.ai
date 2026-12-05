@@ -7,6 +7,7 @@ export function mixdownSources(doc, { range = 'song', soloTrackId } = {}) {
   for (const track of doc.tracks) {
     if (!trackContributes(doc, track.id, 'song') || (soloTrackId && track.id !== soloTrackId)) continue;
     for (const region of track.regions) {
+      if (region.mute === true) continue;
       if (region.start >= endStep * 240 || region.start + region.length + (region.tailSec || 0) * doc.tempo.bpm * 16 <= startStep * 240) continue;
       const asset = doc.assets?.[region.assetId];
       if (!asset) continue;
