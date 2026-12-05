@@ -79,6 +79,7 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
     const readFrame = async (t) => {
       let tainted;
       do {
+        if (signal?.aborted) throw aborted();
         await whenVisible(signal, onPaused);
         const watch = watchHidden();
         try {
@@ -87,6 +88,7 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
         } finally { watch.stop(); }
         tainted = watch.hidden || isHidden();
       } while (tainted);
+      if (signal?.aborted) throw aborted();
       let data;
       try { data = context.getImageData(0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H).data; } catch { throw new Error('unreadable'); }
       const luma = new Uint8Array(PICTURE_THUMB_W * PICTURE_THUMB_H);
