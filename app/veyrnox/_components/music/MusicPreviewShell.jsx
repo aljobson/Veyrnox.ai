@@ -96,8 +96,8 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
               </Link>
             </div>
           </div>
-          <div className="mx-auto grid min-h-[calc(100dvh-8rem)] max-w-[1600px] lg:grid-cols-[76px_minmax(0,1fr)]">
-            <nav aria-label={shell('nav')} className="sticky top-0 z-20 flex max-w-full gap-1 overflow-x-auto border-b border-vx-border bg-vx-panel/95 p-2 text-sm font-bold backdrop-blur-xl lg:top-16 lg:h-[calc(100dvh-4rem)] lg:flex-col lg:border-b-0 lg:border-r lg:px-2 lg:py-4">
+          <div className="mx-auto grid min-h-[calc(100dvh-8rem)] max-w-[1600px] lg:grid-cols-[96px_minmax(0,1fr)]">
+            <nav aria-label={shell('nav')} className="sticky top-0 z-20 flex max-w-full gap-1 overflow-x-auto border-b border-vx-border bg-vx-panel/95 p-2 text-sm font-bold backdrop-blur-xl lg:top-16 lg:h-[calc(100dvh-4rem)] lg:flex-col lg:gap-2 lg:border-b-0 lg:border-r lg:px-2 lg:py-4">
               {LINKS.filter((link) => {
                   if (link.videos) return videosMode;
                   if (link.editor) return editorMode;
@@ -111,9 +111,9 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
                   const NavigationLink = Link;
                   const label = t(link.labelKey);
                   return (
-                    <NavigationLink key={link.href} href={link.href} aria-current={active ? 'page' : undefined} aria-label={label} title={label} className={`vx-press group inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 lg:w-full lg:flex-col lg:gap-1 lg:px-1 lg:text-[10px] ${active ? 'bg-vx-accent/12 text-vx-accent ring-1 ring-inset ring-vx-accent/35' : 'text-vx-fg-muted hover:bg-vx-base hover:text-vx-fg'}`}>
+                    <NavigationLink key={link.href} href={link.href} aria-current={active ? 'page' : undefined} aria-label={label} className={`vx-press group inline-flex min-h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 lg:min-h-[4.5rem] lg:w-full lg:flex-col lg:justify-start lg:gap-1.5 lg:whitespace-normal lg:px-1 lg:py-2.5 lg:text-[11px] lg:leading-tight ${active ? 'bg-vx-accent/12 text-vx-accent ring-1 ring-inset ring-vx-accent/35' : 'text-vx-fg-muted hover:bg-vx-base hover:text-vx-fg'}`}>
                       <MusicCreateIcon name={link.icon} className="h-[18px] w-[18px]" />
-                      <span className="lg:max-w-16 lg:truncate">{label}</span>
+                      <span className="lg:text-center lg:[text-wrap:balance]">{label}</span>
                     </NavigationLink>
                   );
               })}
