@@ -209,6 +209,7 @@ export default {
   "beatLabs.tip.export": "Baixar WAV abre a exportação. Escolha um intervalo e baixe sua mixagem.",
   "beatLabs.control.help": "Controlos",
   "beatLabs.control.play": "Reproduzir / Parar",
+  "beatLabs.control.palette": "Paleta de comandos",
   "beatLabs.control.ripple": "Edição com deslocamento",
   "beatLabs.control.undo": "Desfazer",
   "beatLabs.control.redo": "Refazer",
