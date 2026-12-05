@@ -12,14 +12,14 @@ export default function BeatClipSearch({ doc, choose }) {
   // Regions have exact key sets and no name field: drums match only track names;
   // audio and MIDI also match asset and clip names. Render at most 20 results.
   const results = searchClips(doc, query), visible = results.slice(0, 20);
-  return <div className="w-full min-w-0 space-y-2">
+  return <div className="w-full min-w-0 space-y-2 sm:w-auto sm:min-w-64 sm:flex-1">
     <label className="flex flex-wrap items-center gap-2">{t('app.music.beat.search.label')}
       <input type="search" className={input} value={query} aria-controls={resultsId}
         onChange={event => setQuery(event.target.value)} onKeyDown={event => {
           if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setQuery(''); }
         }} />
     </label>
-    <p role="status" aria-live="polite" aria-atomic="true" className="text-sm text-vx-fg-muted">
+    <p role="status" aria-live="polite" aria-atomic="true" className={query.trim() ? 'text-sm text-vx-fg-muted' : 'sr-only'}>
       {query.trim() ? t('app.music.beat.search.count', { count: results.length, shown: visible.length }) : t('app.music.beat.search.help')}
     </p>
     {query.trim() && <button className={button} onClick={() => setQuery('')}>{t('app.music.beat.search.clear')}</button>}
