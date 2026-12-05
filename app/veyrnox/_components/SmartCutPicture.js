@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
+import { pluralKey } from '../../../lib/i18n/translate.mjs';
 import { gatewayFetch } from '../_lib/gateway';
 import { SMART_CUT_MAX_SEGMENTS } from '../_lib/smartCut';
 import { analysePictureFrames, keepRanges, refineFlaggedEdges, snapToShotChanges, splitAtShotChanges } from '../_lib/smartCutPicture';
@@ -22,7 +23,7 @@ const seconds = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value 
 
 /** Free, on-device picture check: scene changes and dark, blurry or frozen stretches, offered as cuts to accept. */
 export function SmartCutPicture({ clips, disabled = false, onApply, sample = samplePicture, fetchAsset = (id) => gatewayFetch(`/jobs/${encodeURIComponent(id)}/asset`) }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [run, setRun] = useState({ state: 'idle', progress: 0 });
   const [paused, setPaused] = useState(false);
   const [stored, setStored] = useState(null); // { signature, found: [{ uid, shotChanges, flagged }] }
@@ -115,7 +116,7 @@ export function SmartCutPicture({ clips, disabled = false, onApply, sample = sam
           ))}
         </ul>}
         {shotTotal > 0 && <label className="mt-2 flex min-h-11 items-center gap-3 text-xs"><input type="checkbox" checked={splitShots} disabled={disabled} onChange={(event) => setSplitShots(event.target.checked)} />{t('app.smartCut.picture.split')}</label>}
-        {(chosen.length > 0 || (splitShots && shotTotal > 0)) && <button type="button" disabled={disabled} onClick={apply} className="mt-2 min-h-11 rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink disabled:opacity-40">{chosen.length ? t('app.smartCut.picture.apply', { count: chosen.length }) : t('app.smartCut.picture.applySplit')}</button>}
+        {(chosen.length > 0 || (splitShots && shotTotal > 0)) && <button type="button" disabled={disabled} onClick={apply} className="mt-2 min-h-11 rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink disabled:opacity-40">{chosen.length ? t(pluralKey(t, locale, 'app.smartCut.picture.apply', chosen.length), { count: chosen.length }) : t('app.smartCut.picture.applySplit')}</button>}
       </div>}
       {notice && <p role="status" className="mt-3 text-xs font-semibold text-vx-fg-muted">{notice}</p>}
     </section>
