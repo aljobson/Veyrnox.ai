@@ -235,3 +235,13 @@ test('a provider failure logs which field and error type, never message text, an
     assert.match(line, /audio_url:file_download_error/);
     assert.doesNotMatch(line, /SECRET|r2\.example|private words|Failed to fetch/);
 });
+
+test('an MP4 video is handed to the speech provider declared as audio/mp4; other types are not relabelled', async () => {
+    for (const [mime, expected] of [['video/mp4', { responseContentType: 'audio/mp4' }], ['audio/mpeg', undefined]]) {
+        const seen = [];
+        const f = fixture({ asset: { mime_type: mime }, probe: async () => ({ duration: 12, mime, fingerprint: 'a'.repeat(64) }),
+            sign: async (_key, _ttl, _cfg, options) => { seen.push(options); return { url: 'https://r2.test/source?signature=PRIVATE' }; } });
+        await f.run(request());
+        assert.deepEqual(seen, [expected], mime);
+    }
+});

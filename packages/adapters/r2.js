@@ -408,8 +408,9 @@ export async function presignGetUrl(key, expiresSeconds, cfg, { downloadFilename
     if (downloadFilename !== undefined && !/^[A-Za-z0-9._-]{1,80}$/.test(downloadFilename)) {
         throw new Error('invalid download file name');
     }
-    // Only the verified legacy provider-FLAC correction may override object MIME.
-    if (responseContentType !== undefined && responseContentType !== 'audio/flac') {
+    // Only two corrections may override object MIME: the verified legacy provider-FLAC one, and audio/mp4 for the
+    // speech-to-text hand-off of an MP4 video (the provider accepts audio types only).
+    if (responseContentType !== undefined && responseContentType !== 'audio/flac' && responseContentType !== 'audio/mp4') {
         throw new Error('invalid response content type');
     }
     const expires = Math.max(60, Math.min(900, expiresSeconds | 0));
