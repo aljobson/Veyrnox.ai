@@ -7,6 +7,7 @@ import { midiNoteOnsInWindow } from '../app/veyrnox/_lib/music/beat/beatMidiWind
 import { audioSegments } from '../app/veyrnox/_lib/music/beat/beatAudioSegments.mjs';
 import { mixdownSources } from '../app/veyrnox/_lib/music/beat/beatMixdownSources.mjs';
 import { exportAssetDocument } from '../app/veyrnox/_lib/music/beat/beatAssetAvailability.mjs';
+import { usedAssets } from '../app/veyrnox/_lib/music/beat/beatAudioRules.mjs';
 import { addAudioRegion } from '../app/veyrnox/_lib/music/beat/beatOps.mjs';
 import { midiDoc } from './musicBeatMidiFixtures.mjs';
 import { audioDoc, takeAsset } from './musicBeatAudioFixtures.mjs';
@@ -86,4 +87,11 @@ test('setRegionMute is immutable, reversible, keeps the version and refuses vers
   assert.throws(() => setRegionMute(doc, 'nope', true), /region_not_found/);
   assert.throws(() => setRegionMute(doc, 'r1', 'yes'), /invalid_region_mute/);
   assert.equal(upgradeBeatToV5(createBeat({ id: ID })).version, 5);
+});
+
+test('a muted audio region does not count as a used asset, so it cannot block or inflate an export', () => {
+  const doc = v5(audioDoc(takeAsset(2)));
+  assert.ok(usedAssets(doc).length > 0);
+  doc.tracks[1].regions = doc.tracks[1].regions.map((r) => ({ ...r, mute: true }));
+  assert.deepEqual(usedAssets(doc), []);
 });
