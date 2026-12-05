@@ -94,6 +94,11 @@ test('one start per minute, all shots read sequentially, signer sources match me
     assert.ok(out.runs[0].sources.every(s => s.url.startsWith('https://signed.test/')));
     assert.equal(out.calls[0][0], 'music_video_settle_joins');
 });
+test('the join tells the renderer to put the exact song segment on the finished video', async () => {
+    const join = fixture(30), out = await harness({ join });
+    assert.deepEqual(out.runs[0].audio_mux, { source_id: `j-${join.song.job_id}`, in_seconds: 37 / 30, len_seconds: 30 });
+    assert.ok(out.runs[0].sources.some(s => s.id === out.runs[0].audio_mux.source_id), 'the named source is one of the downloads');
+});
 test('the chosen render quality reaches the renderer', async () => {
     const out = await harness({ join: { ...fixture(), resolution: '1080p' } });
     assert.equal(out.result.started, 1);

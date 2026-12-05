@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { CHARACTER_MAX, LOOKS, LOOK_INPUT_MAX, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, SHOT_MAX, buildProductionLook, buildStoryboard, partBounds, refitStoryboard, textProblem } from '../../../_lib/music/video/storyboard.mjs';
 import { clearVideoDraft, pressedWith, readVideoDraft, saveVideoDraft } from './VideoDraft';
+import { VideoBody } from './VideoDetail';
 import { VideoPending } from './VideoPending';
 import { CARD, SECONDARY, VideoSignIn, VideoTextField, useVideoText } from './VideoParts';
 import { VideoReceipt } from './VideoReceipt';
@@ -113,9 +113,8 @@ function useVideoForm({ account, initialSong }) {
 
 function problemText(t, problem) { return problem ? t(`app.music.video.problem.${problem}`) : null; }
 
-function VideoForm({ account, initialSong }) {
+function VideoForm({ account, initialSong, onStarted }) {
   const { t, number } = useVideoText();
-  const router = useRouter();
   const form = useVideoForm({ account, initialSong });
   const { song, part, lookId, look, mvMode, character, lyricGuide, board } = form;
   const [quoted, setQuoted] = useState(null);
@@ -125,7 +124,7 @@ function VideoForm({ account, initialSong }) {
   const [touched, setTouched] = useState({});
   const asked = useRef(0);
   const sceneDetails = useRef(null);
-  const press = useVideoPress({ account, onAccepted: (id) => { router.push(`/app/music/videos/${id}`); } });
+  const press = useVideoPress({ account, onAccepted: (id) => { onStarted(id); return true; } });
 
   const productionLook = buildProductionLook({ mode: mvMode, character, look });
   const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, resolution: part.resolution, look: productionLook, shots: board.shots }) : null;
@@ -300,18 +299,32 @@ function VideoForm({ account, initialSong }) {
 export function VideoNew({ initialSong = null }) {
   const { t } = useVideoText();
   const account = useMusicVideoAccount();
+  // The video just bought stays on this page: its progress replaces the form, so nobody is sent away.
+  // It belongs to the account that bought it, so a session switched in another tab never shows it to someone else.
+  const [started, setStarted] = useState(null);
+  const startedId = account && started?.account === account ? started.id : null;
+  const heading = useRef(null);
+  const start = useCallback((id) => { setStarted({ account, id }); window.scrollTo({ top: 0 }); }, [account]);
+  // The form that held focus is gone: focus moves to the page title, which every state keeps.
+  useEffect(() => { if (startedId) heading.current?.focus(); }, [startedId]);
   return (
     <div data-testid="music-video-workbench" className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-5">
       <MusicCreationTypeNav active="music-video" />
       <div className="mt-5 flex items-start justify-between gap-3">
         <div>
           <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">{t('app.music.video.title')}</p>
-          <h1 className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1>
+          <h1 ref={heading} tabIndex={-1} className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1>
           <p className="mt-2 max-w-3xl text-sm text-vx-fg-body">{t('app.music.video.new.intro')}</p>
         </div>
         <Link href="/app/music/videos" aria-label={t('app.music.video.back')} title={t('app.music.video.back')} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-fg-muted hover:border-vx-accent hover:text-vx-accent"><MusicCreateIcon name="library" className="h-4 w-4" /></Link>
       </div>
-      {account ? <VideoForm key={account} account={account} initialSong={initialSong} />
+      {account && startedId ? (
+        <>
+          <button type="button" onClick={() => setStarted(null)} className={`${SECONDARY} mt-6`}>{t('app.music.video.new.title')}</button>
+          <VideoBody key={`${account}:${startedId}`} account={account} id={startedId} enabled />
+        </>
+      )
+        : account ? <VideoForm key={account} account={account} initialSong={initialSong} onStarted={start} />
         : account === null ? <div className="mt-8"><VideoSignIn /></div>
           : <div aria-hidden="true" className="vx-shimmer mt-8 h-96 rounded-2xl bg-vx-panel" />}
     </div>
