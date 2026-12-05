@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { samplePicture } from '../app/veyrnox/_lib/smartCutPictureSampler.js';
+import { analysePictureFrames, frameDifference, keepRanges, meanLuma, sharpness, snapToShotChanges, splitAtShotChanges } from '../app/veyrnox/_lib/smartCutPicture.js';
+
+const W = 16, H = 9, STEP = 0.25;
+// A deterministic, detailed picture (checker-like texture) around a base brightness; `seed` changes the scene.
+const textured = (base, seed = 0, amp = 40) => Uint8Array.from({ length: W * H }, (_, i) => {
+  const x = i % W, y = Math.floor(i / W);
+  return Math.max(0, Math.min(255, base + (((x * 7 + y * 13 + seed * 31) % 5) - 2) * (amp / 2)));
+});
+const flat = (value) => new Uint8Array(W * H).fill(value);
+const frames = (list) => list.map((luma, i) => ({ t: i * STEP, luma, width: W, height: H }));
+// Slightly different pictures each frame so a clip is not "frozen" by accident.
+const moving = (n, base = 128, seed = 0) => Array.from({ length: n }, (_, i) => textured(base + (i % 3), seed));
+
+test('meanLuma, frameDifference and sharpness measure what they say', () => {
+  assert.equal(meanLuma(flat(100)), 100);
+  assert.equal(frameDifference(flat(10), flat(40)), 30);
+  assert.equal(sharpness(flat(120), W, H), 0, 'a flat picture has no detail');
+  assert.ok(sharpness(textured(128), W, H) > 100, 'a textured picture is sharp');
+});
+
+test('a hard cut is a shot change; gradual movement is not', () => {
+  const sceneA = moving(8, 120, 0), sceneB = moving(8, 200, 4);
+  const cut = analysePictureFrames(frames([...sceneA, ...sceneB]), { step: STEP });
+  assert.deepEqual(cut.shotChanges.map((c) => c.t), [8 * STEP]);
+  const none = analysePictureFrames(frames(moving(16)), { step: STEP });
+  assert.deepEqual(none.shotChanges, []);
+});
+
+test('a dark stretch of half a second or more is flagged; a single dark frame is not', () => {
+  const clip = [...moving(6), flat(5), flat(5), flat(5), ...moving(6)];
+  const { flagged } = analysePictureFrames(frames(clip), { step: STEP });
+  const dark = flagged.filter((f) => f.kind === 'dark');
+  assert.equal(dark.length, 1);
+  assert.deepEqual([dark[0].start, dark[0].end], [6 * STEP, 9 * STEP]);
+  const blink = analysePictureFrames(frames([...moving(6), flat(5), ...moving(6)]), { step: STEP });
+  assert.equal(blink.flagged.filter((f) => f.kind === 'dark').length, 0);
+});
+
+test('a blurry stretch is flagged against the clip\'s own sharpness, not a fixed number', () => {
+  const blur = [flat(128), flat(129), flat(128), flat(127)];
+  const clip = [...moving(6), ...blur, ...moving(6)];
+  const { flagged } = analysePictureFrames(frames(clip), { step: STEP });
+  const blurry = flagged.filter((f) => f.kind === 'blur');
+  assert.equal(blurry.length, 1);
+  assert.ok(blurry[0].start >= 5 * STEP && blurry[0].end <= 11 * STEP);
+});
+
+test('a frozen picture of a second or more is flagged; a clip that is still throughout is not', () => {
+  const held = textured(128, 2);
+  const clip = [...moving(6), ...Array.from({ length: 6 }, () => held), ...moving(6)];
+  const { flagged } = analysePictureFrames(frames(clip), { step: STEP });
+  assert.equal(flagged.filter((f) => f.kind === 'frozen').length, 1);
+  const photo = analysePictureFrames(frames(Array.from({ length: 16 }, () => held)), { step: STEP });
+  assert.deepEqual(photo.flagged, [], 'a still image has nothing to cut out');
+});
+
+test('too few frames or a bad step gives nothing', () => {
+  assert.deepEqual(analysePictureFrames([], { step: STEP }), { shotChanges: [], flagged: [] });
+  assert.deepEqual(analysePictureFrames(frames(moving(5)), { step: 0 }), { shotChanges: [], flagged: [] });
+});
+
+test('flagged ranges never run past the clip', () => {
+  const clip = [...moving(6), flat(5), flat(5), flat(5)];
+  const { flagged } = analysePictureFrames(frames(clip), { step: STEP, duration: 2.1 });
+  assert.ok(flagged.every((f) => f.end <= 2.1));
+});
+
+test('keepRanges removes accepted stretches, merges overlaps and drops slivers', () => {
+  assert.deepEqual(keepRanges(0, 10, []), [{ start: 0, end: 10 }]);
+  assert.deepEqual(keepRanges(0, 10, [{ start: 2, end: 4 }, { start: 3, end: 5 }]), [{ start: 0, end: 2 }, { start: 5, end: 10 }]);
+  assert.deepEqual(keepRanges(0, 10, [{ start: 0, end: 4 }]), [{ start: 4, end: 10 }]);
+  assert.deepEqual(keepRanges(0, 10, [{ start: 0.1, end: 9.9 }]), [], 'only slivers left');
+  assert.deepEqual(keepRanges(2, 6, [{ start: 0, end: 3 }, { start: 5, end: 9 }]), [{ start: 3, end: 5 }], 'clamped to the trimmed clip');
+});
+
+test('snapToShotChanges pulls an edge to a nearby cut and leaves a far one alone', () => {
+  const range = { kind: 'dark', start: 2.1, end: 4.9 };
+  assert.deepEqual(snapToShotChanges(range, [{ t: 2 }, { t: 5 }]), { kind: 'dark', start: 2, end: 5 });
+  assert.deepEqual(snapToShotChanges(range, [{ t: 3 }]), range);
+});
+
+test('splitAtShotChanges cuts a clip at each change and drops slivers', () => {
+  assert.deepEqual(splitAtShotChanges(0, 10, [{ t: 4 }, { t: 7 }]), [{ start: 0, end: 4 }, { start: 4, end: 7 }, { start: 7, end: 10 }]);
+  assert.deepEqual(splitAtShotChanges(0, 10, [{ t: 0.1 }, { t: 12 }]), [{ start: 0.1, end: 10 }]);
+});
+
+// A stand-in for the browser's video element: it never reports its length, as with a file that never answers.
+const silentVideo = () => {
+  const listeners = new Map();
+  return { muted: false, playsInline: false, preload: '', crossOrigin: '', src: '', load() {}, removeAttribute() {},
+    addEventListener(type, fn) { listeners.set(type, fn); }, removeEventListener(type) { listeners.delete(type); } };
+};
+test('Stop ends the wait for a clip that never loads, and an already stopped check never starts one', async () => {
+  const original = globalThis.document;
+  globalThis.document = { createElement: (tag) => (tag === 'video' ? silentVideo() : { getContext: () => ({}) }) };
+  try {
+    const controller = new AbortController();
+    const waiting = samplePicture({ url: 'https://r2.test/never', start: 0, end: 6, signal: controller.signal });
+    setTimeout(() => controller.abort(), 10);
+    await assert.rejects(waiting, { name: 'AbortError' });
+    const stopped = new AbortController(); stopped.abort();
+    await assert.rejects(samplePicture({ url: 'https://r2.test/never', start: 0, end: 6, signal: stopped.signal }), { name: 'AbortError' });
+  } finally { globalThis.document = original; }
+});
