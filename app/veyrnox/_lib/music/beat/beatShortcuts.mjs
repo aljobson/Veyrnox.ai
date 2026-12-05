@@ -21,6 +21,7 @@ const row = (context, id, keys, handled) => Object.freeze({ id, context, keys, h
   controlKeys: Object.freeze(controls[id] || [`app.music.beat.shortcut.${id}`]) });
 export const BEAT_SHORTCUTS = Object.freeze([
   row('global', 'help', '? (Shift+/)', ['?']),
+  row('global', 'palette', '/', ['/']),
   row('global', 'play', 'Space', ['Space']),
   row('global', 'ripple', 'R', ['r']),
   row('global', 'undo', 'Mod+Z', ['z']),
