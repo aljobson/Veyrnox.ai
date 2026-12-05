@@ -13,6 +13,7 @@ import * as ops from '../app/veyrnox/_lib/music/beat/beatOps.mjs';
 import { recordingEditAllowed } from '../app/veyrnox/_lib/music/beat/beatRecordingPolicy.mjs';
 import { PRESETS } from '../lib/musicInstruments.js';
 import { make } from './musicBeatFixtures.mjs';
+import * as trackColours from '../app/veyrnox/_lib/music/beat/beatTrackColours.mjs';
 const require = createRequire(import.meta.url);
 const stubs = {
   ...englishBeatImports,
@@ -21,7 +22,8 @@ const stubs = {
   '../../../_lib/music/beat/beatOps.mjs': ops,
   '../../../_lib/music/beat/beatMixRules.mjs': rules,
   '../../../_lib/music/beat/beatMixControls.mjs': controls,
-  '../../../_lib/music/beat/beatMidiOps.mjs': { addMidiRegion() { assert.fail('not part of this interaction'); } },
+  '../../../_lib/music/beat/beatMidiOps.mjs': { addMidiRegion() { assert.fail('not part of this interaction'); }, setTrackInstrument() { assert.fail('not part of this interaction'); }, familyInstrument() { assert.fail('not part of this interaction'); }, INSTRUMENT_FAMILIES: [] },
+  '../../../_lib/music/beat/beatTrackColours.mjs': trackColours,
   '../../../../../lib/musicInstruments.js': { PRESETS },
   './BeatMeter': { __esModule: true, default: () => null },
 };
