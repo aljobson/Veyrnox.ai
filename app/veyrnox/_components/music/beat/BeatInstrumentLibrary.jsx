@@ -26,8 +26,8 @@ export default function BeatInstrumentLibrary({ onAdd, announce, query }) {
     } catch (e) { announce(beatErrorMessage(e, 'playback', t)); }
   }
   const groups = [...Object.entries(PRESETS), ['wavetable', Object.entries(WAVETABLE_PRESETS).map(([id, p]) => ({ id, label: p.label }))]];
-  return <div className="max-h-[60vh] space-y-3 overflow-y-auto">{groups.map(([id, presets]) => <section key={id} aria-label={id}><h3 className="font-bold capitalize">{id}</h3>{presets.filter((p) => `${id} ${p.label}`.toLowerCase().includes(query.toLowerCase())).map((preset) => {
+  return <div className="max-h-[60vh] space-y-3 overflow-y-auto">{groups.map(([id, presets]) => <section key={id} aria-label={id}><h3 className="text-sm font-black capitalize">{id}</h3>{presets.filter((p) => `${id} ${p.label}`.toLowerCase().includes(query.toLowerCase())).map((preset) => {
     const instrument = { engine: id === 'wavetable' ? 'wavetable' : 'voice', id, preset: preset.id };
-    return <div key={preset.id} className="flex flex-wrap items-center gap-1 border-b border-vx-border py-2"><span className="w-full">{preset.label}</span><button className={button} aria-label={t('app.music.beat.labels.l18', { p0: preset.label })} onClick={() => audition(instrument)}>{t('app.music.beat.ui.audition')}</button><button className={button} aria-label={t('app.music.beat.labels.l19', { p0: preset.label })} onClick={() => onAdd(instrument)}>{t('app.music.beat.ui.add')}</button></div>;
+    return <div key={preset.id} className="mt-2 flex flex-wrap items-center gap-1 rounded-2xl bg-vx-panel px-3 py-2"><span className="w-full">{preset.label}</span><button className={button} aria-label={t('app.music.beat.labels.l18', { p0: preset.label })} onClick={() => audition(instrument)}>{t('app.music.beat.ui.audition')}</button><button className={button} aria-label={t('app.music.beat.labels.l19', { p0: preset.label })} onClick={() => onAdd(instrument)}>{t('app.music.beat.ui.add')}</button></div>;
   })}</section>)}</div>;
 }

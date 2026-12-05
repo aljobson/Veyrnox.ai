@@ -18,7 +18,7 @@ export default function BeatPianoToolbar({ doc, region, clip, edit, snap, setSna
     if (length !== null && length !== clip.lengthTicks) edit((d) => midi.setClipLength(d, region.clipId, length), { key: `clip-length:${region.clipId}`, label: BEAT_ACTIONS.a19 });
   }
   const uses = doc.tracks.flatMap((t) => t.regions).filter((r) => r.clipId === region.clipId).length;
-  return <div className="flex flex-wrap items-center gap-2 border-b border-vx-border p-2">
+  return <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-vx-panel p-3">
     <h2 className="w-full font-bold">{t('app.music.beat.ui.editing.clip.quot')}{clip.name}{t('app.music.beat.ui.quot.used.by')}{uses} {uses === 1 ? t('app.music.beat.ui.region') : t('app.music.beat.ui.regions')})</h2>
     <button data-beat-read className={button} onClick={playback.toggle}>{playback.playing ? t('app.music.beat.ui.stop') : t('app.music.beat.ui.play')}</button>
     <button className={button} onClick={() => edit((d) => midi.makeUnique(d, region.id), { label: BEAT_ACTIONS.a20 })}>{t('app.music.beat.ui.make.unique')}</button>
