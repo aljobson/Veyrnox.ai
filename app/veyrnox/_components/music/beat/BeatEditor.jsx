@@ -6,6 +6,9 @@ import dynamic from 'next/dynamic';
 import { useI18n } from '../../../../../components/I18nProvider';
 import BeatCoachMarks from './BeatCoachMarks';
 import BeatShortcutSheet from './BeatShortcutSheet';
+import BeatCommandPalette from './BeatCommandPalette';
+import { buildCommands } from '../../../_lib/music/beat/beatCommands.mjs';
+import { addMidiTrack, familyInstrument, INSTRUMENT_FAMILIES } from '../../../_lib/music/beat/beatMidiOps.mjs';
 import { BEAT_KEYS } from '../../../_lib/music/beat/beatShortcuts.mjs';
 import BeatGenerateSheet from './BeatGenerateSheet';
 import BeatAiActionSheet from './BeatAiActionSheet';
@@ -48,6 +51,7 @@ function MixerLoading() {
 
 const toolbarPaths = {
   back: 'M15 18l-6-6 6-6',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4',
   undo: 'M9 7H5v-4 M5 7c2-3 5-4 8-3 4 0 7 3 7 7s-3 7-7 7c-2 0-4-1-5-2',
   redo: 'M15 7h4v-4 M19 7c-2-3-5-4-8-3-4 0-7 3-7 7s3 7 7 7c2 0 4-1 5-2',
   mixer: 'M4 6h7 M15 6h5 M4 12h3 M11 12h9 M4 18h9 M17 18h3 M11 4v4 M7 10v4 M13 16v4',
@@ -65,6 +69,20 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
   const router = useRouter();
   const { t } = useI18n();
   const [shortcutsOpen, setShortcutsOpen] = useState(false), [tipReplay, setTipReplay] = useState(0);
+  const [paletteOpen, setPaletteOpen] = useState(false), [jump, setJump] = useState(null);
+  useEffect(() => {
+    function openPalette(event) {
+      // Plain "/" like the shortcut sheet's "?". Mod+K stays free for the browser.
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.defaultPrevented) return;
+      const target = event.target;
+      if (target.isContentEditable || target.closest?.('textarea, select, [role="textbox"], [role="application"]') ||
+        (target.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit'].includes(target.type))) return;
+      if (document.querySelector('dialog[open]')) return;
+      event.preventDefault(); setPaletteOpen(true);
+    }
+    window.addEventListener('keydown', openPalette);
+    return () => window.removeEventListener('keydown', openPalette);
+  }, []);
   const [message, setMessage] = useState('');
   const [ripple, setRipple] = useState(false);
   const announce = useCallback((text) => setMessage(text), []);
@@ -184,6 +202,21 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
   const uses = doc.tracks.flatMap((t) => t.regions).filter((r) => r.pattern === doc.currentPattern).length;
   const midiRegion = track.kind === 'midi' ? track.regions.find((r) => r.id === selectedRegionId) : null;
   const lockedEdit = (change, options) => playback.recordingRun ? (announce(t('app.music.beat.status.s10')), null) : edit(change, options);
+  const canEditNow = !project.readOnly && !playback.recordingRun;
+  const commands = buildCommands({ doc, t, families: INSTRUMENT_FAMILIES, canAddTrack: doc.tracks.length < 16, canEdit: canEditNow, layers, mixerOpen });
+  function runCommand(command) {
+    const simple = {
+      play: () => playback.toggle(), mixer: () => setMixerOpen((value) => !value), view: () => setLayers((value) => !value), shortcuts: () => setShortcutsOpen(true),
+      undo: () => { project.undo(); setTitleDraft(null); }, redo: () => { project.redo(); setTitleDraft(null); }, ripple: toggleRipple,
+      addDrums: () => lockedEdit((d) => ops.addTrack(d, '808'), { label: BEAT_ACTIONS.a3 }),
+      addAudio: () => lockedEdit((d) => ops.addAudioTrack(d), { label: BEAT_ACTIONS.a3 }),
+    };
+    if (simple[command]) simple[command]();
+    else if (command.startsWith('add:')) lockedEdit((d) => addMidiTrack(d, familyInstrument(command.slice(4))), { label: BEAT_ACTIONS.a1 });
+    // Going to a track or clip leaves the Layers view, so the target is on screen.
+    else if (command.startsWith('track:')) { setLayers(false); setEditTrackId(command.slice(6)); setSelectedRegionId(null); }
+    else if (command.startsWith('clip:')) { setLayers(false); setJump({ regionId: command.slice(5), n: Date.now() }); }
+  }
   // One-press recording: arm the selected audio track (or the first one), then start the take.
   async function recordFromTransport() {
     if (playback.playing || playback.loading) { playback.toggle(); return; }
@@ -201,6 +234,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
   }
   return <div ref={root} className={`relative mx-auto min-w-0 w-full max-w-none space-y-3 rounded-[32px] bg-vx-base px-2 py-3 md:px-4 lg:flex lg:h-[calc(100dvh-8.25rem)] lg:min-h-[34rem] lg:flex-col lg:overflow-hidden ${ai.generate && !project.readOnly ? 'lg:pb-32 lg:[@media(max-height:900px)]:pb-20' : ''}`}>
     <BeatCoachMarks replay={tipReplay} /><BeatShortcutSheet open={shortcutsOpen} close={() => setShortcutsOpen(false)} replayTips={() => setTipReplay(value => value + 1)} />
+    <BeatCommandPalette open={paletteOpen} close={() => setPaletteOpen(false)} commands={commands} run={runCommand} />
     <header className="flex flex-wrap items-center gap-1 rounded-[28px] bg-vx-panel px-3 py-2 shadow-lg shadow-black/20">{back}<h1 className="sr-only">{t('app.music.beat.ui.beat.editor')}</h1>
       <label className="min-w-36 flex-1"><span className="sr-only">{t('app.music.beat.ui.title')}</span><input className={`${input} w-full border-0 bg-transparent text-lg font-black shadow-none`} value={title} aria-invalid={titleInvalid} aria-describedby={titleInvalid ? 'title-error' : undefined} onChange={(e) => {
         const value = e.target.value;
@@ -216,6 +250,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
       <button className={iconButton} aria-label={t('app.music.beat.shortcut.redo')} title={t('app.music.beat.shortcut.redo')} aria-disabled={!project.canRedo}
         onClick={() => { project.redo(); setTitleDraft(null); }}><ToolbarIcon name="redo" /><span className="sr-only">{t('app.music.beat.shortcut.redo')}</span></button>
       <button data-beat-read data-beat-live className={iconButton} aria-label={t('app.music.beat.ui.mixer')} title={t('app.music.beat.ui.mixer')} aria-expanded={mixerOpen} onClick={() => setMixerOpen(value => !value)}><ToolbarIcon name="mixer" /><span className="sr-only">{t('app.music.beat.ui.mixer')}</span></button>
+      <button data-beat-read data-beat-live className={iconButton} aria-label={t('app.music.beat.palette.open')} title={t('app.music.beat.palette.open')} onClick={() => setPaletteOpen(true)}><ToolbarIcon name="search" /><span className="sr-only">{t('app.music.beat.palette.open')}</span></button>
       <button data-beat-read data-beat-live data-beat-tip="shortcuts" className={iconButton} aria-label={t('app.music.beat.shortcuts')} title={t('app.music.beat.shortcuts')} onClick={() => setShortcutsOpen(true)}><ToolbarIcon name="shortcuts" /><span className="sr-only">{t('app.music.beat.shortcuts')}</span></button>
       <button className={iconButton} aria-label={t('app.music.beat.ui.save.as.copy')} title={t('app.music.beat.ui.save.as.copy')} disabled={copying} onClick={copy}><ToolbarIcon name="copy" /><span className="sr-only">{t('app.music.beat.ui.save.as.copy')}</span></button>
       <span data-beat-read><BeatExportDialog compact librarySave={librarySave} finalize={() => playback.isRecording() || playback.pending.current ? playback.finishRecording() : project.current.current} doc={doc} editTrackId={track.id} announce={announce} /></span>
@@ -250,7 +285,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     <div hidden={layers} className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
     <BeatArrangement recording={playback.recordingRun} armedId={playback.audioRecorder.armedId} onArm={playback.audioRecorder.arm} automationLanes={automationLanes} onAutomation={showAutomation} ai={ai} onAi={aiRequest.open} key={`arrangement-${reloadKey}`} doc={doc} edit={edit} selectPattern={project.selectPattern} editTrackId={track.id}
       onSelectRegion={(id) => { setSelectedRegionId(id); setRollOpen(true); }} setEditTrackId={setEditTrackId} locator={locator} setLocator={setLocator}
-      playhead={playback.playhead} runId={playback.runId} announce={announce} ripple={ripple} setRipple={toggleRipple} />
+      playhead={playback.playhead} runId={playback.runId} announce={announce} ripple={ripple} setRipple={toggleRipple} jump={jump} />
     </div>
     {(playback.audioRecorder.armedId || playback.audioRecorder.hasPending() || playback.audioRecorder.error || playback.audioRecorder.recovery.length > 0) && <BeatRecordPanel recorder={playback.audioRecorder} playback={playback} announce={announce} bpm={doc.tempo.bpm} />}
     {!layers && !mixerOpen && <button type="button" className={`${button} self-start lg:shrink-0`} aria-expanded={drawerOpen} onClick={() => setDrawer({ trackId: track.id, open: !drawerOpen })}>{t(drawerOpen ? 'app.music.beat.dock.panelClose' : 'app.music.beat.dock.panelOpen')}</button>}

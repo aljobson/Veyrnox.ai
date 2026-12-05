@@ -29,7 +29,9 @@ test('refuses forged, expired, wrong-key, suffixless and other-route tokens', as
     assert.equal(await resolveSpeechMediaToken(segment, 'g'.repeat(40)), null);
     assert.equal(await resolveSpeechMediaToken(segment.replace(/\.m4a$/, ''), FAL), null);
     const body = segment.slice(0, -'.m4a'.length);
-    assert.equal(await resolveSpeechMediaToken(`${body.slice(0, -1)}${body.endsWith('A') ? 'B' : 'A'}.m4a`, FAL), null);
+    // Change the first character, which carries six real bits. The last base64url character of a 256-bit signature carries
+    // only four, so flipping it can decode to the same bytes and the forged token would pass.
+    assert.equal(await resolveSpeechMediaToken(`${body.startsWith('A') ? 'B' : 'A'}${body.slice(1)}.m4a`, FAL), null);
     const expired = segmentOf(await speechMediaUrl('fal/a.mp4', 'https://worker.test', FAL, { ttl: -5 }));
     assert.equal(await resolveSpeechMediaToken(expired, FAL), null);
     // A social-media token (a different secret) must not open this route.

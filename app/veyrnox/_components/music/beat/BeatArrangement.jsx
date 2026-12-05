@@ -32,7 +32,7 @@ function ArrangementIcon({ name }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 }
 export default function BeatArrangement({ armedId, onArm, automationLanes = {}, onAutomation, recording = false, ai, onAi, doc, edit, selectPattern, editTrackId, setEditTrackId,
-  locator, setLocator, playhead, runId, announce, onSelectRegion, ripple = false, setRipple }) {
+  locator, setLocator, playhead, runId, announce, onSelectRegion, ripple = false, setRipple, jump }) {
   const { t } = useI18n();
   useEffect(() => () => clearBeatAssets(), []);
   useEffect(() => { syncAssetTempo(doc.tempo.bpm); }, [doc.tempo.bpm]);
