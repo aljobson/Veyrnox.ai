@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runMusicVideoLipSync } from '../lib/musicVideoLipSync.js';
+import { runMusicVideoLipSync, reapStagedLipSyncAudio } from '../lib/musicVideoLipSync.js';
 
 const env = {
   SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service', FAL_KEY: 'key',
@@ -301,4 +301,45 @@ test('when Crun refuses and fal takes over, the staged cut is deleted; when Crun
   const kept = crunHarness({ deleteStaged: async key => { deleted.push(key); } });
   await kept.run();
   assert.equal(deleted.length, 1);
+});
+
+const NOW = Date.UTC(2026, 11, 5, 12, 2);
+const HOUR = 3600 * 1000;
+const staged = (id, ageMs, ext = 'mp3') => ({ key: `music-video/lip-sync-audio/${id}.${ext}`, lastModified: new Date(NOW - ageMs), size: 150000 });
+const OLD = '33333333-3333-4333-8333-333333333333';
+const YOUNG = '44444444-4444-4444-8444-444444444444';
+
+test('the reaper deletes staged cuts older than a day, never a younger one or a foreign key', async () => {
+  const removed = [];
+  const out = await reapStagedLipSyncAudio(env, {
+    now: () => NOW,
+    list: async () => ({ ok: true, nextToken: null, objects: [
+      staged(OLD, 25 * HOUR), staged(YOUNG, 23 * HOUR), staged(OLD.replace('3', '5'), 48 * HOUR, 'wav'),
+      { key: 'music-video/lip-sync-audio/notes.txt', lastModified: new Date(0), size: 1 },
+      { key: 'music-video/lip-sync-audio/../uploads/x.mp3', lastModified: new Date(0), size: 1 },
+    ] }),
+    remove: async key => { removed.push(key); return { ok: true }; },
+  });
+  assert.deepEqual(out, { deleted: 2, failed: 0 });
+  assert.deepEqual(removed.sort(), [`music-video/lip-sync-audio/${OLD}.mp3`, `music-video/lip-sync-audio/${OLD.replace('3', '5')}.wav`].sort());
+});
+
+test('the reaper follows pages, counts a failed delete, and is a no-op when run again', async () => {
+  const pages = [{ ok: true, nextToken: 't2', objects: [staged(OLD, 30 * HOUR)] }, { ok: true, nextToken: null, objects: [staged(YOUNG, 30 * HOUR)] }];
+  const seen = [];
+  const out = await reapStagedLipSyncAudio(env, {
+    now: () => NOW,
+    list: async token => { seen.push(token); return pages[seen.length - 1]; },
+    remove: async key => key.includes(YOUNG) ? { ok: false } : { ok: true },
+  });
+  assert.deepEqual(seen, [undefined, 't2']);
+  assert.deepEqual(out, { deleted: 1, failed: 1 });
+  assert.deepEqual(await reapStagedLipSyncAudio(env, { now: () => NOW, list: async () => ({ ok: true, nextToken: null, objects: [] }), remove: async () => { throw new Error('none'); } }), { deleted: 0, failed: 0 });
+});
+
+test('the reaper lists only in the first five minutes of the hour and only when R2 is configured', async () => {
+  const never = async () => { throw new Error('should not list'); };
+  assert.deepEqual(await reapStagedLipSyncAudio(env, { now: () => NOW + 10 * 60000, list: never }), { skipped: 'not_due' });
+  assert.deepEqual(await reapStagedLipSyncAudio({}, { now: () => NOW, list: never }), { skipped: 'not_configured' });
+  assert.deepEqual(await reapStagedLipSyncAudio(env, { now: () => NOW, list: async () => ({ ok: false }) }), { deleted: 0, failed: 0, error: 'list_failed' });
 });

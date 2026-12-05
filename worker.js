@@ -53,7 +53,7 @@ import { cleanupMusicSecondTakes } from './lib/musicSecondTakeCopy.js';
 import { runCrunDispatch } from './lib/crunDispatch.js';
 import { runMusicVideoDispatch } from './lib/musicVideoDispatch.js';
 import { runMusicVideoJoins } from './lib/musicVideoJoin.js';
-import { runMusicVideoLipSync } from './lib/musicVideoLipSync.js';
+import { runMusicVideoLipSync, reapStagedLipSyncAudio } from './lib/musicVideoLipSync.js';
 import { sweepHiggsfield } from './lib/higgsfieldSweep.js';
 import { reapAssets } from './lib/assetReap.js';
 import { runtimeDeps, runtimeKeys } from './lib/autoShortRuntime.js';
@@ -172,6 +172,8 @@ export default {
                 r2cfg: r2EnvFrom(env), apiKey: env.HIGGSFIELD_API_KEY,
             }).then((out) => { if (out.checked) console.error('[higgsfield-sweep]', JSON.stringify(out)); return out; })] : []),
             ] : []),
+            // Hourly: only the five-minute cron carries it, so the first-five-minutes check in it passes once an hour.
+            ...(event.cron === '*/5 * * * *' ? [reapStagedLipSyncAudio(env).catch(() => { console.error('[music-video-reap] failed'); return { ok: false }; })] : []),
             ...(event.cron === '*/5 * * * *' ? [
             ...(musicDispatchSchemaEnabled(env)
                 ? [observeRecovery('fal_dispatch', () => runFalDispatch(env), env)] : []),
