@@ -8,7 +8,7 @@ import { LEGAL_LINKS } from '../lib/account';
 import { confirmSignOut } from '../lib/confirmSignOut';
 import { renewalTerms, toDisplayPackages } from '../lib/billing';
 import { usePlanCatalog } from '../lib/usePlanCatalog';
-import { hardPaywallEnabled, hardPaywallState, isHardPaywallExempt, onLockedAttempt, setHardPaywallLocked } from '../lib/hardPaywall';
+import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
 import { firstRunPaywallNote } from '../lib/hardPaywallFirstRun';
 import { firstRunEnabled, signupKeptModel } from '../lib/signupDraft';

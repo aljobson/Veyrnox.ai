@@ -96,6 +96,20 @@ export default function Create() {
     }, [api, router, starters]);
     const skipFirstGoal = useCallback(() => { setAsked('done'); void writeFirstGoal('skipped'); void pushFirstGoal(api, 'skipped'); }, [api]);
 
+    const openStarter = (kind: Kind) => {
+        const model = starters.find((starter) => starter.kind === kind)?.model;
+        if (model) router.push({ pathname: '/create/[modelId]', params: { modelId: model.id } });
+    };
+    const workflow = (<>
+        <SectionLabel style={styles.sectionTop}>{t('label.Create')}</SectionLabel>
+        <View style={styles.entries}>
+            {starters.some((starter) => starter.kind === 'image') ? <EntryTile hue="blue" icon="image" label={t('create.goal.image')} onPress={() => openStarter('image')} /> : null}
+            {starters.some((starter) => starter.kind === 'video') ? <EntryTile hue="purple" icon="video" label={t('create.goal.video')} onPress={() => openStarter('video')} /> : null}
+            <EntryTile hue="pink" icon="filmReel" label={t('create.goal.musicVideo')} onPress={() => router.push('/music/videos/new')} />
+            <EntryTile hue="pink" icon="audio" label={t('create.goal.song')} onPress={() => router.push('/music/create')} />
+        </View>
+    </>);
+
     // Audio, the licensed library and Instruments are local workflows: they stay reachable when the visual catalog is loading or failed.
     const audioSection = (<>
                     <SectionLabel style={styles.sectionTop}>{t('menu.audio')}</SectionLabel>
