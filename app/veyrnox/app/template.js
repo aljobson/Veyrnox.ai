@@ -17,7 +17,7 @@ export default async function AppTemplate({ children }) {
   const info = localeInfo(locale);
   return (
     <I18nProvider locale={locale} enabled={localesEnabled()} messages={messages}>
-      <div lang={info.hreflang} dir={info.dir} data-app-locale={locale}><AgeConfirmationGate enabled={ageConfirmationEnabled()} deletionEnabled={accountDeletionEnabled()}><HardPaywallGate enabled={hardPaywallEnabled()} firstRun={appRuntimeFlag('firstRun')}>{children}<FeatureTour /></HardPaywallGate></AgeConfirmationGate></div>
+      <div lang={info.hreflang} dir={info.dir} data-app-locale={locale}><AgeConfirmationGate enabled={ageConfirmationEnabled()} deletionEnabled={accountDeletionEnabled()}><HardPaywallGate enabled={hardPaywallEnabled()}>{children}<FeatureTour /></HardPaywallGate></AgeConfirmationGate></div>
     </I18nProvider>
   );
 }
