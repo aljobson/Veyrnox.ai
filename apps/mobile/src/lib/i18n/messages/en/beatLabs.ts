@@ -101,6 +101,7 @@ export default {
   "beatLabs.tip.export": "Download WAV opens export options. Choose a range and download your mix.",
   "beatLabs.control.help": "Controls",
   "beatLabs.control.play": "Play / Stop",
+  "beatLabs.control.palette": "Command palette",
   "beatLabs.control.ripple": "Ripple edit",
   "beatLabs.control.undo": "Undo",
   "beatLabs.control.redo": "Redo",

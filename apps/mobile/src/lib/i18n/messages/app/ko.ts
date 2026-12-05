@@ -207,6 +207,7 @@ export default {
   "beatLabs.tip.export": "WAV 다운로드에서 내보내기를 열고 범위를 선택해 믹스를 받으세요.",
   "beatLabs.control.help": "조작 방법",
   "beatLabs.control.play": "재생 / 정지",
+  "beatLabs.control.palette": "명령 팔레트",
   "beatLabs.control.ripple": "리플 편집",
   "beatLabs.control.undo": "실행 취소",
   "beatLabs.control.redo": "다시 실행",

@@ -207,6 +207,7 @@ export default {
   "beatLabs.tip.export": "下载 WAV 可打开导出选项。选择范围并下载混音。",
   "beatLabs.control.help": "操作指南",
   "beatLabs.control.play": "播放 / 停止",
+  "beatLabs.control.palette": "命令面板",
   "beatLabs.control.ripple": "波纹编辑",
   "beatLabs.control.undo": "撤销",
   "beatLabs.control.redo": "重做",
