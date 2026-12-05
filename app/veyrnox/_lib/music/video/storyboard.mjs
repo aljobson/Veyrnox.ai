@@ -38,11 +38,19 @@ export function textProblem(value, max) {
 
 export const validMusicVideoMode = (value) => MUSIC_VIDEO_MODES.includes(value) ? value : 'story';
 
+// Every shot is generated on its own from text, so with no character typed each shot invents its own singer.
+// The look reaches every shot, so a fixed default here gives them one shared description. It is short enough
+// to keep the longest look inside LOOK_MAX. Text alone narrows the drift; it cannot guarantee one face.
+const PERFORMER_MODES = Object.freeze(['sing', 'sing-story']);
+const DEFAULT_PERFORMER = 'Same performer in every shot: dark hair, jacket';
+
 /** The exact look sent to the provider. The editable controls remain separate in the draft. */
 export function buildProductionLook({ mode, character, look }) {
-  const who = typeof character === 'string' ? character.trim() : '';
+  const typed = typeof character === 'string' ? character.trim() : '';
+  const kind = validMusicVideoMode(mode);
+  const who = typed ? `Main character: ${typed}` : PERFORMER_MODES.includes(kind) ? DEFAULT_PERFORMER : '';
   const visual = typeof look === 'string' ? look.trim() : '';
-  return [MODE_LOOK[validMusicVideoMode(mode)], who ? `Main character: ${who}` : '', visual].filter(Boolean).join('. ');
+  return [MODE_LOOK[kind], who, visual].filter(Boolean).join('. ');
 }
 
 /** Sung lines only: no [Verse] tags, no (stage directions) alone on a line. */
