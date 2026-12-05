@@ -1,0 +1,66 @@
+'use client';
+// Reads small grayscale thumbnails from a clip in this browser: nothing is uploaded and no credit is spent.
+
+export const PICTURE_THUMB_W = 48;
+export const PICTURE_THUMB_H = 27;
+const MAX_FRAMES = 240;
+const SEEK_TIMEOUT_MS = 8000;
+
+export const pictureStep = (seconds) => Math.max(0.25, Math.ceil((seconds / MAX_FRAMES) * 100) / 100);
+
+const seek = (video, time) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => { cleanup(); reject(new Error('seek_timeout')); }, SEEK_TIMEOUT_MS);
+  const done = () => { cleanup(); resolve(); };
+  const fail = () => { cleanup(); reject(new Error('seek_failed')); };
+  const cleanup = () => { clearTimeout(timer); video.removeEventListener('seeked', done); video.removeEventListener('error', fail); };
+  video.addEventListener('seeked', done, { once: true });
+  video.addEventListener('error', fail, { once: true });
+  video.currentTime = time;
+});
+
+/**
+ * @returns {Promise<{frames:{t:number,luma:Uint8Array,width:number,height:number}[], step:number}>}
+ * Rejects with Error('unreadable') when the browser will not hand the picture over (for example a cross-origin file
+ * without permission), or with an AbortError when `signal` aborts.
+ */
+export async function samplePicture({ url, start, end, signal, onProgress = () => {} }) {
+  const step = pictureStep(end - start);
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.crossOrigin = 'anonymous';
+  const canvas = document.createElement('canvas');
+  canvas.width = PICTURE_THUMB_W;
+  canvas.height = PICTURE_THUMB_H;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const aborted = () => { const e = new Error('aborted'); e.name = 'AbortError'; return e; };
+  try {
+    video.src = url;
+    await new Promise((resolve, reject) => {
+      video.addEventListener('loadedmetadata', resolve, { once: true });
+      video.addEventListener('error', () => reject(new Error('unreadable')), { once: true });
+    });
+    const frames = [];
+    const total = Math.max(1, Math.floor((end - start) / step));
+    for (let i = 0; i < total; i += 1) {
+      if (signal?.aborted) throw aborted();
+      const t = start + i * step;
+      await seek(video, Math.min(t, Math.max(0, (video.duration || end) - 0.05)));
+      context.drawImage(video, 0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H);
+      let data;
+      try { data = context.getImageData(0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H).data; } catch { throw new Error('unreadable'); }
+      const luma = new Uint8Array(PICTURE_THUMB_W * PICTURE_THUMB_H);
+      for (let p = 0; p < luma.length; p += 1) luma[p] = Math.round(0.299 * data[p * 4] + 0.587 * data[p * 4 + 1] + 0.114 * data[p * 4 + 2]);
+      frames.push({ t, luma, width: PICTURE_THUMB_W, height: PICTURE_THUMB_H });
+      onProgress((i + 1) / total);
+    }
+    return { frames, step };
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    throw new Error('unreadable');
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+  }
+}
