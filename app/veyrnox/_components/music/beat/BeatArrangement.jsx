@@ -26,7 +26,7 @@ import { button, input } from './beatStyles';
 
 const BeatTakeLanes = dynamic(() => import('./BeatTakeLanes'), { ssr: false });
 function ArrangementIcon({ name }) {
-  const path = name === 'library' ? 'M4 6h16v12H4z M7 9h2v6H7z M12 8h2v7h-2z M17 10h2v5h-2z' : name === 'drums' ? 'M5 10h14v6c0 3-14 3-14 0z M5 10c0-3 14-3 14 0 M9 7l-2-4 M15 7l2-4' : name === 'audio' ? 'M4 12h2l2-6 3 12 3-10 2 4h4' : 'M12 5v14 M5 12h14';
+  const path = name === 'library' ? 'M4 6h16v12H4z M7 9h2v6H7z M12 8h2v7h-2z M17 10h2v5h-2z' : name === 'drums' ? 'M5 10h14v6c0 3-14 3-14 0z M5 10c0-3 14-3 14 0 M9 7l-2-4 M15 7l2-4' : name === 'audio' ? 'M4 12h2l2-6 3 12 3-10 2 4h4' : name === 'instrument' ? 'M4 6h16v12H4z M8 6v7 M12 6v7 M16 6v7' : 'M12 5v14 M5 12h14';
   return <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 }
 export default function BeatArrangement({ armedId, onArm, automationLanes = {}, onAutomation, recording = false, ai, onAi, doc, edit, selectPattern, editTrackId, setEditTrackId,
@@ -139,7 +139,7 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
       {ripple && <p className="w-full text-xs text-vx-fg-muted">{t('app.music.beat.ripple.hint')}</p>}
       <BeatClipSearch doc={doc} choose={searchChoose} />
     </div>
-    <div dir="ltr" className="flex min-w-0 max-w-full overflow-hidden rounded-[28px] bg-vx-panel/60 p-1.5">
+    <div dir="ltr" className="flex min-h-48 min-w-0 max-w-full max-h-[40dvh] overflow-y-auto overflow-x-hidden rounded-[28px] lg:max-h-none bg-vx-panel/60 p-1.5">
       <div className="z-20 w-16 shrink-0 md:w-48">
         <div style={{ height: trackHeights.ruler }} className="flex min-h-28 items-center text-xs font-bold md:px-3">{t('app.music.beat.ui.tracks')}</div>
         {doc.tracks.map((track) => <Fragment key={track.id}><BeatTrackHeader recording={recording} onHeight={measureTrack} armedId={armedId} onArm={onArm} mode={doc.view} automationLane={automationLanes[track.id]} onAutomation={lane => onAutomation(track.id, lane)} track={track} edit={edit} locator={locator}
@@ -187,9 +187,10 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
       <button data-beat-tip="library" className={`${button} inline-flex min-h-10 items-center gap-2 rounded-xl border-0 px-3 py-1.5 ${activeTool === 'library' ? 'bg-vx-accent text-vx-accent-ink' : 'bg-transparent'}`} aria-pressed={activeTool === 'library'} onClick={() => setActiveTool(value => value === 'library' ? null : 'library')}><ArrangementIcon name="library" />{t('app.music.beat.ui.library')}</button>
       <button className={`${button} inline-flex min-h-10 items-center gap-2 rounded-xl border-0 px-3 py-1.5 ${activeTool === 'tracks' ? 'bg-vx-accent text-vx-accent-ink' : 'bg-transparent'}`} aria-pressed={activeTool === 'tracks'} onClick={() => setActiveTool(value => value === 'tracks' ? null : 'tracks')}><ArrangementIcon name="add" />{t('app.music.beat.ui.tracks')}</button>
     </nav>
-    {activeTool === 'tracks' && <section className="grid grid-cols-2 gap-2 rounded-[28px] bg-vx-panel p-3" aria-label={t('app.music.beat.ui.add.drum.track')}>
+    {activeTool === 'tracks' && <section className="grid grid-cols-2 gap-2 rounded-[28px] bg-vx-panel p-3 sm:grid-cols-3" aria-label={t('app.music.beat.ui.add.drum.track')}>
       <button className={`${button} inline-flex items-center gap-2`} disabled={doc.tracks.length >= 16} aria-describedby="track-limit" onClick={() => { edit((d) => ops.addTrack(d, '808'), { label: BEAT_ACTIONS.a3 }); setActiveTool(null); }}><ArrangementIcon name="drums" />{t('app.music.beat.ui.add.drum.track')}</button>
       <button className={`${button} inline-flex items-center gap-2`} disabled={doc.tracks.length >= 16} onClick={() => { edit((d) => ops.addAudioTrack(d), { label: BEAT_ACTIONS.a3 }); setActiveTool(null); }}><ArrangementIcon name="audio" />{t('app.music.beat.ui.add.audio.track')}</button>
+      {midi.INSTRUMENT_FAMILIES.map(family => <button key={family} className={`${button} inline-flex items-center gap-2`} disabled={doc.tracks.length >= 16} aria-describedby="track-limit" onClick={() => addInstrument(midi.familyInstrument(family))}><ArrangementIcon name="instrument" />{t(`app.music.beat.tracks.${family}`)}</button>)}
     </section>}
     {doc.tracks.length >= 16 && <p id="track-limit" className="text-xs">{t('app.music.beat.ui.a.song.can.have.at.most.16.tracks')}</p>}
     {selectedRegion && <div className="flex flex-wrap gap-2" role="group" aria-label={t('app.music.beat.ui.selected.region')}>
