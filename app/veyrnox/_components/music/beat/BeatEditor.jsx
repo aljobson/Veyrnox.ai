@@ -192,7 +192,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     }
     router.push('/app/music/beats');
   }
-  const iconButton = `${button} grid place-items-center border-0 bg-transparent px-0`;
+  const iconButton = `${button} grid place-items-center border-0 bg-transparent px-0! [@media(max-height:900px)]:min-h-9 [@media(max-height:900px)]:min-w-9`;
   const back = <Link data-beat-live onClick={goBack} className={iconButton} data-beat-read href="/app/music/beats" aria-label={t('app.music.beat.ui.my.beats')} title={t('app.music.beat.ui.my.beats')}><ToolbarIcon name="back" /><span className="sr-only">{t('app.music.beat.ui.my.beats')}</span></Link>;
   if (project.error) return <div className="space-y-4 p-6"><h1 className="text-2xl font-bold">{project.error === 'blocked' ? t('app.music.beat.compat.blocked') : project.error === 'unsupported_version' ? t('app.music.beat.compat.unsupported') : project.error === 'update_required' ? t('app.music.beat.compat.updateRequired') : project.error === 'storage' ? t('app.music.beat.device.readError') : project.error === 'damaged' ? t('app.music.beat.device.damaged') : t('app.music.beat.ui.this.beat.isn.t.on.this.device')}</h1>{['storage', 'blocked'].includes(project.error) && <button className={button} onClick={project.reload}>{t('app.music.beat.ui.retry')}</button>}{back}</div>;
   if (!doc) return <p className="p-6" aria-busy="true">{t('app.music.beat.ui.loading.beat')}</p>;
@@ -241,7 +241,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     <BeatActivityMenu open={activityOpen} close={() => setActivityOpen(false)} items={activity} clear={() => setActivity([])} />
     <BeatCommandPalette open={paletteOpen} close={() => setPaletteOpen(false)} commands={commands} run={runCommand} />
     <header className="flex flex-wrap items-center gap-1 rounded-[28px] bg-vx-panel px-3 py-2 shadow-lg shadow-black/20">{back}<h1 className="sr-only">{t('app.music.beat.ui.beat.editor')}</h1>
-      <label className="min-w-36 flex-1"><span className="sr-only">{t('app.music.beat.ui.title')}</span><input className={`${input} w-full border-0 bg-transparent text-lg font-black shadow-none`} value={title} aria-invalid={titleInvalid} aria-describedby={titleInvalid ? 'title-error' : undefined} onChange={(e) => {
+      <label className="min-w-28 flex-1"><span className="sr-only">{t('app.music.beat.ui.title')}</span><input className={`${input} w-full border-0 bg-transparent text-lg font-black shadow-none`} value={title} aria-invalid={titleInvalid} aria-describedby={titleInvalid ? 'title-error' : undefined} onChange={(e) => {
         const value = e.target.value;
         setTitleDraft(value);
         if (value.trim() && value.length <= 80 && edit((d) => ops.rename(d, value), { key: 'title', label: BEAT_ACTIONS.a17 })) setStoredTitle(value);
@@ -260,7 +260,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
       <button data-beat-read data-beat-live data-beat-tip="shortcuts" className={iconButton} aria-label={t('app.music.beat.shortcuts')} title={t('app.music.beat.shortcuts')} onClick={() => setShortcutsOpen(true)}><ToolbarIcon name="shortcuts" /><span className="sr-only">{t('app.music.beat.shortcuts')}</span></button>
       <button className={iconButton} aria-label={t('app.music.beat.ui.save.as.copy')} title={t('app.music.beat.ui.save.as.copy')} disabled={copying} onClick={copy}><ToolbarIcon name="copy" /><span className="sr-only">{t('app.music.beat.ui.save.as.copy')}</span></button>
       <span data-beat-read><BeatExportDialog compact librarySave={librarySave} finalize={() => playback.isRecording() || playback.pending.current ? playback.finishRecording() : project.current.current} doc={doc} editTrackId={track.id} announce={announce} /></span>
-      {ai.generate && <button className={`${action} inline-flex items-center gap-2`} onClick={() => aiRequest.open({ op: 'generate' })}><ToolbarIcon name="sparkle" />{t('app.music.beat.ui.generate')}</button>}
+      {ai.generate && <button className={`${action} inline-flex items-center gap-2 whitespace-nowrap`} onClick={() => aiRequest.open({ op: 'generate' })}><ToolbarIcon name="sparkle" />{t('app.music.beat.ui.generate')}</button>}
       {Object.values(ai).some(Boolean) && aiRequest.pending.map(r => <button data-beat-read className={button} key={r.key} onClick={() => aiRequest.resume(r)}>{t('app.music.beat.ui.resume')}{r.prompt.slice(0, 24) || t('app.music.beat.ui.ai.parts')}</button>)}
     </header>
     {titleInvalid && <span id="title-error" className="text-sm text-vx-danger">{!title.trim() ? t('app.music.beat.ui.give.your.beat.a.title') : t('app.music.beat.error.beat-title')}</span>}
