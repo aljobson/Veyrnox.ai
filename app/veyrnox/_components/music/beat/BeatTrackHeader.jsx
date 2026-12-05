@@ -64,19 +64,19 @@ export default function BeatTrackHeader({ onHeight, armedId, onArm, mode = 'song
         } }}>{t('app.music.beat.ui.delete.track')}</button>
     </div>;
   }
-  return <div ref={header} className={`relative min-h-36 border-b border-vx-border p-1.5 ${selected ? 'bg-vx-accent/10' : 'bg-vx-panel'}`}>
+  return <div ref={header} className={`relative my-1 min-h-36 rounded-2xl border-s-[6px] border-vx-hue-iris p-2 ${selected ? 'bg-vx-accent/10 ring-1 ring-vx-accent/60' : 'bg-vx-panel-raised'}`}>
     <div className="flex items-center gap-1">
       <button data-beat-read className="min-h-9 min-w-0 flex-1 truncate text-start text-xs font-bold focus-visible:outline-vx-accent"
         aria-pressed={selected} onClick={onSelect} title={track.name}>{track.name}</button>
-      <button className={`${button} min-h-9 min-w-9 rounded-lg px-1 py-1 ${track.mute ? 'bg-vx-accent text-vx-accent-ink' : ''}`}
+      <button className={`${button} min-h-9 min-w-9 rounded-full px-1 py-1 ${track.mute ? 'bg-vx-accent text-vx-accent-ink' : ''}`}
         data-beat-live aria-label={t('app.music.beat.labels.l44', { p0: track.name })}
         aria-pressed={track.mute} onClick={() => field(ops.setTrackMute, !track.mute,
           `${track.mute ? 'unmute' : 'mute'} ${track.name}`)}>{t('app.music.beat.ui.m')}</button>
-      <button className={`${button} min-h-9 min-w-9 rounded-lg px-1 py-1 ${track.solo ? 'bg-vx-accent text-vx-accent-ink' : ''}`}
+      <button className={`${button} min-h-9 min-w-9 rounded-full px-1 py-1 ${track.solo ? 'bg-vx-accent text-vx-accent-ink' : ''}`}
         data-beat-live aria-label={t('app.music.beat.labels.l45', { p0: track.name })}
         aria-pressed={track.solo} onClick={() => field(ops.setTrackSolo, !track.solo,
           `${track.solo ? 'unsolo' : 'solo'} ${track.name}`)}>{t('app.music.beat.ui.s.3')}</button>
-      {track.kind === 'audio' && <button className={`${button} min-h-9 min-w-9 rounded-lg px-1 py-1 text-xs`} aria-label={t('app.music.beat.labels.l46', { p0: track.name })} aria-pressed={armedId === track.id} onClick={() => onArm(armedId === track.id ? null : track.id)}><span aria-hidden="true" className="text-vx-hue-rose">●</span></button>}
+      {track.kind === 'audio' && <button className={`${button} min-h-9 min-w-9 rounded-full px-1 py-1 text-xs`} aria-label={t('app.music.beat.labels.l46', { p0: track.name })} aria-pressed={armedId === track.id} onClick={() => onArm(armedId === track.id ? null : track.id)}><span aria-hidden="true" className="text-vx-hue-rose">●</span></button>}
     </div>
     <label data-beat-live className="mt-1 block text-xs">{t('app.music.beat.ui.gain.2')}{gain.disabled ? t('app.music.beat.ui.automated') : t('app.music.beat.labels.l43', { p0: Math.round(track.gain * 100) })}
       <input aria-label={t('app.music.beat.labels.l7', { p0: track.name })} disabled={gain.disabled} aria-describedby={gain.disabled ? `${track.id}-gain-visible` : undefined} type="range" min="0" max="100" value={track.gain * 100}
@@ -86,7 +86,7 @@ export default function BeatTrackHeader({ onHeight, armedId, onArm, mode = 'song
     <details>
       <summary data-beat-read data-beat-live aria-label={t('app.music.beat.labels.l47', { p0: track.name })}
         className="relative z-10 flex min-h-9 cursor-pointer items-center gap-2 text-xs focus-visible:outline-vx-accent"><svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h7 M15 6h5 M4 12h3 M11 12h9 M4 18h9 M17 18h3 M11 4v4 M7 10v4 M13 16v4" /></svg>{t('app.music.beat.ui.track.settings')}</summary>
-      <div className="absolute start-0 top-full z-30 w-64 rounded-xl border border-vx-border bg-vx-panel p-2 shadow-lg">
+      <div className="absolute start-0 top-full z-30 w-64 rounded-2xl border border-vx-border/60 bg-vx-panel p-3 shadow-xl shadow-black/40">
         {settings()}
       </div>
     </details>

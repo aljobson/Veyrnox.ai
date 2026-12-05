@@ -55,7 +55,7 @@ export default function BeatRegion({ region, track, doc, zoom, snap, locator, se
   }
   const dots = asset || clip ? [] : Object.values(doc.patterns[region.pattern].rows).flat().slice(0, 32);
   return <div className="absolute top-4 h-16" style={position}>
-    <button data-beat-tip="arrangement" data-region-id={region.id} className={`absolute inset-0 min-h-11 touch-none overflow-hidden rounded-lg
+    <button data-beat-tip="arrangement" data-region-id={region.id} className={`absolute inset-0 min-h-11 touch-none overflow-hidden rounded-2xl
       border ${clip ? 'border-vx-hue-rose bg-vx-hue-rose/35' : asset ? 'border-vx-hue-sky bg-vx-hue-sky/35' : 'border-vx-hue-iris bg-vx-hue-iris/35'} text-vx-fg focus-visible:z-20 focus-visible:outline
       focus-visible:outline-2 focus-visible:outline-vx-accent ${selected ? 'ring-2 ring-vx-accent' : ''}`}
       aria-label={held ? t('app.music.beat.labels.l31', { p0: name }) : name} aria-pressed={selected} onKeyDown={key}
