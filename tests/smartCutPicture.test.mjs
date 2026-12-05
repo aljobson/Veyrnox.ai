@@ -105,3 +105,56 @@ test('Stop ends the wait for a clip that never loads, and an already stopped che
     await assert.rejects(samplePicture({ url: 'https://r2.test/never', start: 0, end: 6, signal: stopped.signal }), { name: 'AbortError' });
   } finally { globalThis.document = original; }
 });
+
+// A video and a page that behave enough like the browser's: seeks answer, and the page can be hidden or shown.
+const livePage = (visibility) => {
+  const docListeners = new Map();
+  let reads = 0;
+  const video = {
+    muted: false, playsInline: false, preload: '', crossOrigin: '', src: '', duration: 2, _time: 0, _l: new Map(),
+    load() {}, removeAttribute() {},
+    addEventListener(type, fn) { this._l.set(type, fn); }, removeEventListener(type) { this._l.delete(type); },
+    set currentTime(value) { this._time = value; queueMicrotask(() => this._l.get('seeked')?.()); },
+    get currentTime() { return this._time; },
+  };
+  queueMicrotask(function announce() { if (video._l.get('loadedmetadata')) video._l.get('loadedmetadata')(); else queueMicrotask(announce); });
+  const canvas = { width: 0, height: 0, getContext: () => ({ drawImage() { reads += 1; }, getImageData: () => ({ data: new Uint8ClampedArray(48 * 27 * 4).fill(100) }) }) };
+  const doc = {
+    visibilityState: visibility,
+    createElement: (tag) => (tag === 'video' ? video : canvas),
+    addEventListener(type, fn) { docListeners.set(type, fn); }, removeEventListener(type) { docListeners.delete(type); },
+    show() { doc.visibilityState = 'visible'; docListeners.get('visibilitychange')?.(); },
+  };
+  return { doc, reads: () => reads, listeners: () => docListeners.size };
+};
+test('a tab in the background reads no frames, says it is paused, and carries on when it is shown again', async () => {
+  const original = globalThis.document;
+  const page = livePage('hidden');
+  globalThis.document = page.doc;
+  try {
+    const paused = [];
+    const run = samplePicture({ url: 'https://r2.test/a', start: 0, end: 1, onPaused: (value) => paused.push(value) });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(page.reads(), 0, 'no frame is read while the tab is hidden');
+    assert.deepEqual(paused, [true]);
+    page.doc.show();
+    const { frames } = await run;
+    assert.equal(frames.length, 4);
+    assert.equal(page.reads(), 4);
+    assert.deepEqual(paused, [true, false]);
+    assert.equal(page.listeners(), 0, 'no listener is left behind');
+  } finally { globalThis.document = original; }
+});
+test('Stop while the tab is hidden ends the wait and leaves nothing listening', async () => {
+  const original = globalThis.document;
+  const page = livePage('hidden');
+  globalThis.document = page.doc;
+  try {
+    const controller = new AbortController();
+    const run = samplePicture({ url: 'https://r2.test/a', start: 0, end: 1, signal: controller.signal });
+    setTimeout(() => controller.abort(), 20);
+    await assert.rejects(run, { name: 'AbortError' });
+    assert.equal(page.reads(), 0);
+    assert.equal(page.listeners(), 0);
+  } finally { globalThis.document = original; }
+});

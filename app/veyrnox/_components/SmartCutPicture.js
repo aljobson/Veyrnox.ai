@@ -24,6 +24,7 @@ const seconds = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value 
 export function SmartCutPicture({ clips, disabled = false, onApply, sample = samplePicture, fetchAsset = (id) => gatewayFetch(`/jobs/${encodeURIComponent(id)}/asset`) }) {
   const { t } = useI18n();
   const [run, setRun] = useState({ state: 'idle', progress: 0 });
+  const [paused, setPaused] = useState(false);
   const [stored, setStored] = useState(null); // { signature, found: [{ uid, shotChanges, flagged }] }
   const [skipped, setSkipped] = useState(() => new Set());
   const [splitShots, setSplitShots] = useState(false);
@@ -50,6 +51,7 @@ export function SmartCutPicture({ clips, disabled = false, onApply, sample = sam
         const { frames, step } = await sample({
           url: asset.url, start, end, signal: controller.signal,
           onProgress: (share) => setRun({ state: 'running', progress: (index + share) / clips.length }),
+          onPaused: setPaused,
         });
         found.push({ uid: clip.uid, ...analysePictureFrames(frames, { step, duration: end }) });
       }
@@ -59,7 +61,7 @@ export function SmartCutPicture({ clips, disabled = false, onApply, sample = sam
     } catch (error) {
       if (error?.name === 'AbortError') { setRun({ state: 'idle', progress: 0 }); return; }
       setRun({ state: 'error', progress: 0 });
-    }
+    } finally { setPaused(false); }
   }
 
   const rows = (results || []).flatMap((result) => result.flagged.map((range, index) => ({ ...range, uid: result.uid, key: `${result.uid}:${index}` })));
@@ -91,7 +93,7 @@ export function SmartCutPicture({ clips, disabled = false, onApply, sample = sam
         {busy
           ? <button type="button" onClick={() => abort.current?.abort()} className="min-h-11 rounded-full border border-vx-border px-4 text-xs font-extrabold">{t('app.smartCut.picture.stop')}</button>
           : <button type="button" disabled={disabled || !clips.length} onClick={check} className="min-h-11 rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink disabled:opacity-40">{t(results ? 'app.smartCut.picture.again' : 'app.smartCut.picture.run')}</button>}
-        {busy && <span role="status" className="text-xs font-bold text-vx-fg-muted">{t('app.smartCut.picture.running', { percent: Math.round(run.progress * 100) })}</span>}
+        {busy && <span role="status" className="text-xs font-bold text-vx-fg-muted">{paused ? t('app.smartCut.picture.paused') : t('app.smartCut.picture.running', { percent: Math.round(run.progress * 100) })}</span>}
       </div>
       {run.state === 'error' && !results && <p role="alert" className="mt-3 text-xs font-semibold text-vx-danger">{t('app.smartCut.picture.unreadable')}</p>}
       {results && !busy && <div className="mt-3" role="status">

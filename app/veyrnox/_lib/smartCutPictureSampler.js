@@ -19,6 +19,20 @@ const seek = (video, time) => new Promise((resolve, reject) => {
   video.currentTime = time;
 });
 
+// A tab that is not in front decodes blank or stale frames, which would read as "nothing wrong". Wait until the tab is
+// visible again instead of sampling it, and tell the caller so it can say the check is paused.
+const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+const whenVisible = (signal, onPaused) => new Promise((resolve, reject) => {
+  if (!isHidden()) { resolve(); return; }
+  const cleanup = () => { document.removeEventListener('visibilitychange', check); signal?.removeEventListener('abort', stop); };
+  const check = () => { if (isHidden()) return; cleanup(); onPaused(false); resolve(); };
+  const stop = () => { cleanup(); onPaused(false); const e = new Error('aborted'); e.name = 'AbortError'; reject(e); };
+  if (signal?.aborted) { stop(); return; }
+  onPaused(true);
+  document.addEventListener('visibilitychange', check);
+  signal?.addEventListener('abort', stop, { once: true });
+});
+
 // Waits for the clip's length. A file that never answers must not hold the check busy, and Stop must end the wait.
 const metadata = (video, signal) => new Promise((resolve, reject) => {
   const cleanup = () => { clearTimeout(timer); video.removeEventListener('loadedmetadata', done); video.removeEventListener('error', fail); signal?.removeEventListener('abort', stop); };
@@ -37,7 +51,7 @@ const metadata = (video, signal) => new Promise((resolve, reject) => {
  * Rejects with Error('unreadable') when the browser will not hand the picture over (for example a cross-origin file
  * without permission), or with an AbortError when `signal` aborts.
  */
-export async function samplePicture({ url, start, end, signal, onProgress = () => {} }) {
+export async function samplePicture({ url, start, end, signal, onProgress = () => {}, onPaused = () => {} }) {
   const step = pictureStep(end - start);
   const video = document.createElement('video');
   video.muted = true;
@@ -57,8 +71,12 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
     for (let i = 0; i < total; i += 1) {
       if (signal?.aborted) throw aborted();
       const t = start + i * step;
-      await seek(video, Math.min(t, Math.max(0, (video.duration || end) - 0.05)));
-      context.drawImage(video, 0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H);
+      // Redo the frame if the tab was sent to the background while it was being read.
+      do {
+        await whenVisible(signal, onPaused);
+        await seek(video, Math.min(t, Math.max(0, (video.duration || end) - 0.05)));
+        context.drawImage(video, 0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H);
+      } while (isHidden());
       let data;
       try { data = context.getImageData(0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H).data; } catch { throw new Error('unreadable'); }
       const luma = new Uint8Array(PICTURE_THUMB_W * PICTURE_THUMB_H);
