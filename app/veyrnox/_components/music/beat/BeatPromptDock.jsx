@@ -20,9 +20,11 @@ export default function BeatPromptDock({ open, disabled = false }) {
     const id = globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     const result = addPreset(styles, { id, ...draft });
     if (!result.ok) { setStyleError(t(result.error === 'full' ? 'app.music.beat.dock.styleFull' : 'app.music.beat.dock.styleEmpty')); return; }
-    setStyles(result.list); writePresets(result.list); setStyleId(id); setAdding(false); setDraft({ name: '', text: '' }); setStyleError('');
+    const saved = writePresets(result.list);
+    setStyles(result.list); setStyleId(id); setAdding(false); setDraft({ name: '', text: '' });
+    setStyleError(saved ? '' : t('app.music.beat.dock.styleSaveFailed'));
   }
-  function remove() { const next = removePreset(styles, styleId); setStyles(next); writePresets(next); setStyleId(''); }
+  function remove() { const next = removePreset(styles, styleId); setStyles(next); setStyleError(writePresets(next) ? '' : t('app.music.beat.dock.styleSaveFailed')); setStyleId(''); }
   return <section aria-label={t('app.music.beat.ui.describe.the.part')} className="sticky bottom-3 z-30 mx-auto w-full max-w-4xl space-y-2">
     <ul className="flex gap-2 overflow-x-auto pb-1">{EXAMPLE_PROMPT_KEYS.map(key => <li key={key} className="shrink-0">
       <button type="button" disabled={disabled} className="min-h-9 rounded-full border border-vx-border/60 bg-vx-panel px-4 text-xs font-semibold text-vx-fg-body hover:bg-vx-field/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-50"
@@ -35,6 +37,7 @@ export default function BeatPromptDock({ open, disabled = false }) {
       {chosen && <button type="button" disabled={disabled} className={`${button} min-h-9 bg-vx-panel px-4 py-1 text-xs`} onClick={remove}>{t('app.music.beat.dock.styleRemove')}</button>}
       {chosen && <span className="min-w-0 truncate text-xs text-vx-fg-muted">{chosen.text}</span>}
     </div>
+    {!adding && styleError && <p role="alert" className="text-sm text-vx-danger">{styleError}</p>}
     {adding && <div role="group" aria-label={t('app.music.beat.dock.styleAdd')} className="flex flex-wrap items-center gap-2 rounded-2xl bg-vx-panel p-3">
       <label className="min-w-32 flex-1"><span className="sr-only">{t('app.music.beat.dock.styleName')}</span>
         <input className={`${input} w-full rounded-full border-0 bg-vx-base`} maxLength={STYLE_NAME_MAX} value={draft.name} placeholder={t('app.music.beat.dock.styleName')} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
