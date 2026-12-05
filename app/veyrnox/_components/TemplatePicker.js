@@ -9,6 +9,7 @@ import { effectiveTemplateKind, runnableTemplates } from '../_lib/runnableTempla
 import { presetCredits, presetTitle } from '../_lib/tokens.js';
 import { useTemplateCards } from '../_lib/useTemplates.js';
 import { Modal } from './Modal';
+import { VxAudio } from './AudioBar';
 
 // A video template's preview plays in place with its own controls (sound on); the poster shows until it is played or if the clip fails to load.
 function VideoPreview({ src, poster, title }) {
@@ -66,7 +67,7 @@ export function TemplatePicker({ models, goal, selectedKind, onPick, onClose, ga
                 </div>
                 {kind === 'audio' && preset.previewAudio && (
                   <div className="border-b border-vx-border px-3 py-3">
-                    <audio controls preload="metadata" src={preset.previewAudio} aria-label={preset.previewTitle} className="h-10 w-full" />
+                    <VxAudio preload="metadata" src={preset.previewAudio} aria-label={preset.previewTitle} className="h-10 w-full" />
                     <p className="mt-2 text-[11px] leading-4 text-vx-fg-muted">
                       {t('musicDiscover.lic.template.note')}
                     </p>

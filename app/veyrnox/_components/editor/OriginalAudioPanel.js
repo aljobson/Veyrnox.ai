@@ -6,6 +6,7 @@ import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
 import { useEffect,useRef,useState } from 'react';
 import { Button } from '../Button';
 import { ORIGINAL_AUDIO,originalAudioBlob } from '../../_lib/editorOriginalAudio.mjs';
+import { VxAudio } from '../AudioBar';
 const AUDIO_CATEGORIES = ['All', ...new Set(ORIGINAL_AUDIO.map(item => item.category))];
 export function OriginalAudioPanel({disabled,onIngest}){
   const { t, locale } = useI18n();
@@ -20,7 +21,7 @@ export function OriginalAudioPanel({disabled,onIngest}){
     return <section aria-label={t("app.editor.original.catalog")} className="space-y-3"><h2 className="text-sm font-bold">{t("app.editor.original.title")}</h2><p className="text-xs text-vx-fg-muted">{t("app.editor.original.help")}</p>
         <input aria-label={t("app.editor.original.search")} className="w-full rounded border border-vx-border bg-vx-base p-2 text-xs" value={search} onChange={e=>setSearch(e.target.value)} /><select aria-label={t("app.editor.original.category")} className="w-full rounded bg-vx-base p-2 text-xs" value={category} onChange={e=>setCategory(e.target.value)}>{AUDIO_CATEGORIES.map(item=><option key={item} value={item}>{categoryLabel(item)}</option>)}</select>
         {error && <p role="alert" className="text-xs">{error}</p>}{busy && <p role="status" className="text-xs">{t("app.editor.original.inserting")}</p>}
-        {preview && <div className="rounded border border-vx-border p-2"><p className="text-xs">{preview.title}</p><audio aria-label={t("app.editor.original.preview")} src={preview.url} controls className="w-full" /><a className="text-xs underline" download={`${preview.id}.wav`} href={preview.url}>{t("app.editor.original.download")}</a></div>}
+        {preview && <div className="rounded border border-vx-border p-2"><p className="text-xs">{preview.title}</p><VxAudio aria-label={t("app.editor.original.preview")} src={preview.url} className="w-full" /><a className="text-xs underline" download={`${preview.id}.wav`} href={preview.url}>{t("app.editor.original.download")}</a></div>}
         <p role="status" className="text-xs">{t(pluralKey(t, locale, 'app.editor.original.count', entries.length), {count: number(entries.length)})}</p>{entries.map(p=><div key={p.id} className="space-y-1 rounded border border-vx-border p-2"><h3 className="text-xs font-bold">{p.title}</h3><p className="text-[10px] text-vx-fg-muted">{categoryLabel(p.category)} · {locale === 'en' ? p.seconds.toFixed(1) : new Intl.NumberFormat(localeTag(locale), {minimumFractionDigits:1,maximumFractionDigits:1}).format(p.seconds)}s{p.bpm?t('app.editor.original.bpm', {count: number(p.bpm)}):''}</p><Button size="sm" variant="ghost" aria-label={t('app.editor.original.previewName', {name: p.title})} disabled={disabled || busy} onClick={()=>open(p)}>{t("app.editor.workspace.preview")}</Button><Button size="sm" aria-label={t('app.editor.original.insertName', {name: p.title})} disabled={disabled || busy} onClick={()=>insert(p)}>{t("app.editor.pack.insert")}</Button></div>)}
     </section>;
 }
