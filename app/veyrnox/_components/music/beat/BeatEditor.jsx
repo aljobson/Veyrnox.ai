@@ -6,6 +6,8 @@ import dynamic from 'next/dynamic';
 import { useI18n } from '../../../../../components/I18nProvider';
 import BeatCoachMarks from './BeatCoachMarks';
 import BeatShortcutSheet from './BeatShortcutSheet';
+import BeatActivityMenu from './BeatActivityMenu';
+import { pushActivity } from '../../../_lib/music/beat/beatActivity.mjs';
 import { BEAT_KEYS } from '../../../_lib/music/beat/beatShortcuts.mjs';
 import BeatGenerateSheet from './BeatGenerateSheet';
 import BeatAiActionSheet from './BeatAiActionSheet';
@@ -48,6 +50,7 @@ function MixerLoading() {
 
 const toolbarPaths = {
   back: 'M15 18l-6-6 6-6',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4z M10 21h4',
   undo: 'M9 7H5v-4 M5 7c2-3 5-4 8-3 4 0 7 3 7 7s-3 7-7 7c-2 0-4-1-5-2',
   redo: 'M15 7h4v-4 M19 7c-2-3-5-4-8-3-4 0-7 3-7 7s3 7 7 7c2 0 4-1 5-2',
   mixer: 'M4 6h7 M15 6h5 M4 12h3 M11 12h9 M4 18h9 M17 18h3 M11 4v4 M7 10v4 M13 16v4',
@@ -67,7 +70,8 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
   const [shortcutsOpen, setShortcutsOpen] = useState(false), [tipReplay, setTipReplay] = useState(0);
   const [message, setMessage] = useState('');
   const [ripple, setRipple] = useState(false);
-  const announce = useCallback((text) => setMessage(text), []);
+  const [activity, setActivity] = useState([]), [activityOpen, setActivityOpen] = useState(false);
+  const announce = useCallback((text) => { setMessage(text); setActivity((list) => pushActivity(list, text)); }, []);
   const rippleRef = useRef(false);
   const toggleRipple = useCallback(() => {
     rippleRef.current = !rippleRef.current;
@@ -201,6 +205,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
   }
   return <div ref={root} className={`relative mx-auto min-w-0 w-full max-w-none space-y-3 rounded-[32px] bg-vx-base px-2 py-3 md:px-4 lg:flex lg:h-[calc(100dvh-8.25rem)] lg:min-h-[34rem] lg:flex-col lg:overflow-hidden ${ai.generate && !project.readOnly ? 'lg:pb-32 lg:[@media(max-height:900px)]:pb-20' : ''}`}>
     <BeatCoachMarks replay={tipReplay} /><BeatShortcutSheet open={shortcutsOpen} close={() => setShortcutsOpen(false)} replayTips={() => setTipReplay(value => value + 1)} />
+    <BeatActivityMenu open={activityOpen} close={() => setActivityOpen(false)} items={activity} clear={() => setActivity([])} />
     <header className="flex flex-wrap items-center gap-1 rounded-[28px] bg-vx-panel px-3 py-2 shadow-lg shadow-black/20">{back}<h1 className="sr-only">{t('app.music.beat.ui.beat.editor')}</h1>
       <label className="min-w-36 flex-1"><span className="sr-only">{t('app.music.beat.ui.title')}</span><input className={`${input} w-full border-0 bg-transparent text-lg font-black shadow-none`} value={title} aria-invalid={titleInvalid} aria-describedby={titleInvalid ? 'title-error' : undefined} onChange={(e) => {
         const value = e.target.value;
@@ -216,6 +221,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
       <button className={iconButton} aria-label={t('app.music.beat.shortcut.redo')} title={t('app.music.beat.shortcut.redo')} aria-disabled={!project.canRedo}
         onClick={() => { project.redo(); setTitleDraft(null); }}><ToolbarIcon name="redo" /><span className="sr-only">{t('app.music.beat.shortcut.redo')}</span></button>
       <button data-beat-read data-beat-live className={iconButton} aria-label={t('app.music.beat.ui.mixer')} title={t('app.music.beat.ui.mixer')} aria-expanded={mixerOpen} onClick={() => setMixerOpen(value => !value)}><ToolbarIcon name="mixer" /><span className="sr-only">{t('app.music.beat.ui.mixer')}</span></button>
+      <button data-beat-read data-beat-live className={iconButton} aria-label={t('app.music.beat.activity.open')} title={t('app.music.beat.activity.open')} onClick={() => setActivityOpen(true)}><ToolbarIcon name="bell" /><span className="sr-only">{t('app.music.beat.activity.open')}</span></button>
       <button data-beat-read data-beat-live data-beat-tip="shortcuts" className={iconButton} aria-label={t('app.music.beat.shortcuts')} title={t('app.music.beat.shortcuts')} onClick={() => setShortcutsOpen(true)}><ToolbarIcon name="shortcuts" /><span className="sr-only">{t('app.music.beat.shortcuts')}</span></button>
       <button className={iconButton} aria-label={t('app.music.beat.ui.save.as.copy')} title={t('app.music.beat.ui.save.as.copy')} disabled={copying} onClick={copy}><ToolbarIcon name="copy" /><span className="sr-only">{t('app.music.beat.ui.save.as.copy')}</span></button>
       <span data-beat-read><BeatExportDialog compact librarySave={librarySave} finalize={() => playback.isRecording() || playback.pending.current ? playback.finishRecording() : project.current.current} doc={doc} editTrackId={track.id} announce={announce} /></span>
