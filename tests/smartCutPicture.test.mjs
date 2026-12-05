@@ -149,6 +149,24 @@ test('a tab in the background reads no frames, says it is paused, and carries on
     assert.equal(page.listeners(), 0, 'no listener is left behind');
   } finally { globalThis.document = original; }
 });
+test('the caller can read more frames while the clip is still open, and gets what it returns', async () => {
+  const original = globalThis.document;
+  const page = livePage('visible');
+  globalThis.document = page.doc;
+  try {
+    let extra;
+    const { frames, analysis } = await samplePicture({
+      url: 'https://r2.test/a', start: 0, end: 1,
+      analyse: async ({ frames: sampled, step, readFrame }) => { extra = await readFrame(0.4); return { count: sampled.length, step }; },
+    });
+    assert.equal(frames.length, 4);
+    assert.deepEqual(analysis, { count: 4, step: 0.25 });
+    assert.equal(extra.t, 0.4);
+    assert.equal(extra.luma.length, 48 * 27);
+    assert.equal(page.reads(), 5);
+    assert.equal(page.listeners(), 0);
+  } finally { globalThis.document = original; }
+});
 test('Stop while the tab is hidden ends the wait and leaves nothing listening', async () => {
   const original = globalThis.document;
   const page = livePage('hidden');

@@ -56,11 +56,11 @@ const metadata = (video, signal) => new Promise((resolve, reject) => {
 });
 
 /**
- * @returns {Promise<{frames:{t:number,luma:Uint8Array,width:number,height:number}[], step:number}>}
+ * @returns {Promise<{frames:{t:number,luma:Uint8Array,width:number,height:number}[], step:number, analysis:*}>}
  * Rejects with Error('unreadable') when the browser will not hand the picture over (for example a cross-origin file
  * without permission), or with an AbortError when `signal` aborts.
  */
-export async function samplePicture({ url, start, end, signal, onProgress = () => {}, onPaused = () => {} }) {
+export async function samplePicture({ url, start, end, signal, onProgress = () => {}, onPaused = () => {}, analyse = null }) {
   const step = pictureStep(end - start);
   const video = document.createElement('video');
   video.muted = true;
@@ -75,12 +75,8 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
   try {
     video.src = url;
     await metadata(video, signal);
-    const frames = [];
-    const total = Math.max(1, Math.floor((end - start) / step));
-    for (let i = 0; i < total; i += 1) {
-      if (signal?.aborted) throw aborted();
-      const t = start + i * step;
-      // Redo the frame if the tab was in the background at any moment while it was being read.
+    // One grayscale thumbnail at time t. Redone if the tab was in the background at any moment while it was being read.
+    const readFrame = async (t) => {
       let tainted;
       do {
         await whenVisible(signal, onPaused);
@@ -95,10 +91,18 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
       try { data = context.getImageData(0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H).data; } catch { throw new Error('unreadable'); }
       const luma = new Uint8Array(PICTURE_THUMB_W * PICTURE_THUMB_H);
       for (let p = 0; p < luma.length; p += 1) luma[p] = Math.round(0.299 * data[p * 4] + 0.587 * data[p * 4 + 1] + 0.114 * data[p * 4 + 2]);
-      frames.push({ t, luma, width: PICTURE_THUMB_W, height: PICTURE_THUMB_H });
+      return { t, luma, width: PICTURE_THUMB_W, height: PICTURE_THUMB_H };
+    };
+    const frames = [];
+    const total = Math.max(1, Math.floor((end - start) / step));
+    for (let i = 0; i < total; i += 1) {
+      if (signal?.aborted) throw aborted();
+      frames.push(await readFrame(start + i * step));
       onProgress((i + 1) / total);
     }
-    return { frames, step };
+    // The caller may read a few more frames while the clip is still open, for example to place edges more exactly.
+    const analysis = analyse ? await analyse({ frames, step, readFrame }) : null;
+    return { frames, step, analysis };
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
     throw new Error('unreadable');
