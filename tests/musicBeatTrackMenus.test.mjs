@@ -44,3 +44,15 @@ test('track colours keep only known colours for well-formed track ids and surviv
   assert.deepEqual(readColours('p2', store), {});
   assert.equal(writeColours('p1', {}, { setItem() { throw new Error('full'); } }), false);
 });
+
+test('every track colour has a theme token and a full set of class names', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { COLOUR_BAR, COLOUR_SWATCH, COLOUR_CLIP } = await import('../app/veyrnox/_lib/music/beat/beatTrackColours.mjs');
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  const hues = TRACK_COLOURS.filter((c) => c !== 'accent');
+  for (const c of TRACK_COLOURS) assert.ok(COLOUR_BAR[c] && COLOUR_SWATCH[c] && COLOUR_CLIP[c], c);
+  for (const h of hues) {
+    assert.match(css, new RegExp(`--color-vx-hue-${h}:`), `${h} mapped`);
+    assert.equal((css.match(new RegExp(`--vx-hue-${h}: \\d+ \\d+ \\d+;`, 'g')) || []).length, 4, `${h} defined in dark, light, auto-light and high-contrast`);
+  }
+});

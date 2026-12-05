@@ -131,6 +131,10 @@
   --vx-hue-iris: 90 70 214;
   --vx-hue-sky: 29 95 201;
   --vx-hue-rose: 184 35 95;
+  --vx-hue-amber: 160 100 0;
+  --vx-hue-green: 20 120 60;
+  --vx-hue-teal: 10 110 120;
+  --vx-hue-orange: 190 80 20;
   color-scheme: light;
   color: rgb(var(--vx-fg));
   background: rgb(var(--vx-panel));
