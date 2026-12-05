@@ -292,3 +292,13 @@ test('a staging or signing error means nothing was submitted, so fal still finis
     assert.equal(h.log.records.at(-1).p_outcome, 'ACCEPTED');
   }
 });
+
+test('when Crun refuses and fal takes over, the staged cut is deleted; when Crun accepts it is kept for Crun to fetch', async () => {
+  const deleted = [];
+  const refused = crunHarness({ submitCrun: async () => ({ ok: false, outcome: 'rejected' }), deleteStaged: async key => { deleted.push(key); } });
+  await refused.run();
+  assert.deepEqual(deleted, [`music-video/lip-sync-audio/${job}.mp3`]);
+  const kept = crunHarness({ deleteStaged: async key => { deleted.push(key); } });
+  await kept.run();
+  assert.equal(deleted.length, 1);
+});

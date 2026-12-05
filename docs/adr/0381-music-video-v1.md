@@ -414,7 +414,8 @@ one shot and one song: it is not a benchmark, and 8 s is under Crun's recommende
   through Crun's routes; a standby route is never chosen for dispatch (0369). Completion is the sweep's existing
   `completeJob` path: no webhook, an MP4 copy into R2.
 - **Known limits.** The staged audio object is about 150 KB per video and has no reaper yet (the asset reap queue
-  would delete it before Crun fetches it); a bucket lifecycle rule or a later sweep should remove it. The 15 minute
+  would delete it before Crun fetches it). It is deleted when Crun refuses and fal takes over; once Crun accepts, a
+  bucket lifecycle rule or a later sweep should remove it. The 15 minute
   link assumes Crun fetches the audio soon after submit, which the probe (a tunnel, always live) did not prove.
   Crun's recorded cost is a probe reading, not an invoice.
 - **Rollback.** Restore 0658's `record_music_video_lip_sync` and delete the route row, or unset `CRUN_ENABLED`: the
