@@ -236,6 +236,20 @@ test('a provider failure logs which field and error type, never message text, an
     assert.doesNotMatch(line, /SECRET|r2\.example|private words|Failed to fetch/);
 });
 
+test('a completed result we refuse logs its typed reason only, and still refunds once', async () => {
+    const logged = [], original = console.error;
+    console.error = (...args) => logged.push(args.join(' '));
+    try {
+        const f = fixture(); await f.run(request());
+        const event = { status: 'OK', payload: { text: 'PRIVATE transcript https://r2.example/x?X-Amz-Signature=SECRET', words: 'not-an-array' } };
+        await f.callback(event); await f.callback(event);
+        assert.equal(f.refunds(), 1);
+    } finally { console.error = original; }
+    const line = logged.find(l => l.includes('result rejected'));
+    assert.match(line, /provider_result_invalid/);
+    assert.doesNotMatch(line, /PRIVATE|SECRET|r2\.example/);
+});
+
 test('fal gets a link on our own host ending in .m4a for the one clip, whatever the stored type', async () => {
     for (const mime of ['video/mp4', 'audio/mpeg']) {
         const seen = [];
