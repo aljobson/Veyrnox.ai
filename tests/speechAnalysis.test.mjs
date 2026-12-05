@@ -221,3 +221,17 @@ test('webhook operational failures log only a typed code and job id', async t =>
     }
     assert.equal(lines.length, 3); assert.doesNotMatch(JSON.stringify(lines), /PRIVATE|transcript|https|SECRET/);
 });
+
+test('a provider failure logs which field and error type, never message text, and still refunds once', async () => {
+    const logged = [], original = console.error;
+    console.error = (...args) => logged.push(args.join(' '));
+    try {
+        const f = fixture(); await f.run(request());
+        const event = { status: 'ERROR', error: 'Failed to fetch https://r2.example/obj?X-Amz-Signature=SECRET', payload: { detail: [{ loc: ['body', 'audio_url'], type: 'file_download_error', msg: 'private words https://r2.example/x' }] } };
+        await f.callback(event); await f.callback(event);
+        assert.equal(f.refunds(), 1);
+    } finally { console.error = original; }
+    const line = logged.find(l => l.includes('provider failure'));
+    assert.match(line, /audio_url:file_download_error/);
+    assert.doesNotMatch(line, /SECRET|r2\.example|private words|Failed to fetch/);
+});
