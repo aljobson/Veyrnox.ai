@@ -83,6 +83,9 @@ test('a singing video without a typed character still pins one performer in ever
   // A typed character wins over the default; scenery and story have no performer to pin.
   const typed = buildProductionLook({ mode: 'sing', character: 'Red-haired drummer', look: 'Noir' });
   assert.match(typed, /Main character: Red-haired drummer/);
+  assert.match(typed, /Singing to camera, face visible/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', look: 'Noir' }), /Singing to camera/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', look: 'Noir' }), /Singing to camera/);
   assert.doesNotMatch(typed, /Same performer in every shot: dark hair, jacket/);
   assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', look: 'Noir' }), /Same performer/);
   assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', look: 'Noir' }), /Same performer/);
