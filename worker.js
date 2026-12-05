@@ -142,7 +142,8 @@ export default {
             }).then((out) => { if (out.checked) console.error('[byteplus-sweep]', JSON.stringify(out)); return out; }), env),
             runMusicVideoJoins(env).catch(() => { console.error('[music-video-join] failed'); return { ok: false }; }),
             runMusicVideoLipSync(env).catch(() => { console.error('[music-video-finish] failed'); return { ok: false }; }),
-            reapStagedLipSyncAudio(env).catch(() => { console.error('[music-video-reap] failed'); return { ok: false }; }),
+            // Hourly: only the five-minute cron carries it, so the first-five-minutes check in it passes once an hour.
+            ...(event.cron === '*/5 * * * *' ? [reapStagedLipSyncAudio(env).catch(() => { console.error('[music-video-reap] failed'); return { ok: false }; })] : []),
             runMusicVideoDispatch(env).catch(() => { console.error('[music-video-dispatch] failed'); return { ok: false }; }),
             // ADR-0256 phase 5: off unless CRUN_ENABLED is "true". Not a recovery task: worker_task_health (0157) has no name for it.
             ...(env.CRUN_ENABLED === 'true' ? [sweepCrun({
