@@ -53,7 +53,7 @@ import { cleanupMusicSecondTakes } from './lib/musicSecondTakeCopy.js';
 import { runCrunDispatch } from './lib/crunDispatch.js';
 import { runMusicVideoDispatch } from './lib/musicVideoDispatch.js';
 import { runMusicVideoJoins } from './lib/musicVideoJoin.js';
-import { runMusicVideoLipSync } from './lib/musicVideoLipSync.js';
+import { runMusicVideoLipSync, reapStagedLipSyncAudio } from './lib/musicVideoLipSync.js';
 import { sweepHiggsfield } from './lib/higgsfieldSweep.js';
 import { reapAssets } from './lib/assetReap.js';
 import { runtimeDeps, runtimeKeys } from './lib/autoShortRuntime.js';
@@ -142,6 +142,7 @@ export default {
             }).then((out) => { if (out.checked) console.error('[byteplus-sweep]', JSON.stringify(out)); return out; }), env),
             runMusicVideoJoins(env).catch(() => { console.error('[music-video-join] failed'); return { ok: false }; }),
             runMusicVideoLipSync(env).catch(() => { console.error('[music-video-finish] failed'); return { ok: false }; }),
+            reapStagedLipSyncAudio(env).catch(() => { console.error('[music-video-reap] failed'); return { ok: false }; }),
             runMusicVideoDispatch(env).catch(() => { console.error('[music-video-dispatch] failed'); return { ok: false }; }),
             // ADR-0256 phase 5: off unless CRUN_ENABLED is "true". Not a recovery task: worker_task_health (0157) has no name for it.
             ...(env.CRUN_ENABLED === 'true' ? [sweepCrun({
