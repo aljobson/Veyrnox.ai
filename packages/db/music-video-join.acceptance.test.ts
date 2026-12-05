@@ -121,6 +121,30 @@ describe('music video joins (0636)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABAS
     const read = await rpc('read_editor_library_renders', [saved.id]);
     assert.equal(Number(read.renders[0].size_bytes), 52428800);
   });
+  it('the finishing pass can be accepted by Crun (0664): the supplier is recorded, others are refused, and a five-argument call still means fal', async () => {
+    const f = await ready(); await next(); ok(await launch(f)); const j = await job(f.join_job_id);
+    ok(await rpc('server_render_upload_grant', [j.id, 52428800]));
+    ok(await rpc('finalize_server_render', [j.id, 52428800, 'a'.repeat(64), 720, 1280, 15, 30]));
+    const claimed = await rpc('claim_music_video_lip_sync'); assert.equal(claimed.job_id, f.final_job_id);
+    const bad = await rpc('record_music_video_lip_sync', [claimed.job_id, claimed.attempt_token, 'ACCEPTED', f.final_job_id, null, 'kie']);
+    assert.equal(bad.ok, false); assert.equal(bad.code, 'INVALID_SUPPLIER');
+    assert.equal((await job(f.final_job_id)).state, 'DEBITED', 'a refused supplier changes nothing');
+    ok(await rpc('record_music_video_lip_sync', [claimed.job_id, claimed.attempt_token, 'ACCEPTED', f.final_job_id, null, 'crun']));
+    const accepted = await job(f.final_job_id);
+    assert.equal(accepted.state, 'SUBMITTED'); assert.equal(accepted.provider, 'crun'); assert.equal(accepted.provider_job_id, f.final_job_id);
+    ok(await rpc('job_stored', [f.final_job_id, 'crun', `mv/${f.final_job_id}.mp4`, 'video/mp4', 100, 'c'.repeat(64)]));
+    assert.equal((await request(f)).status, 'stored');
+    assert.equal(await refundCount(f.final_job_id), 0);
+    await reconcile();
+  });
+  it('a five-argument record still defaults to fal, as the previous Worker calls it', async () => {
+    const f = await ready(); await next(); ok(await launch(f)); const j = await job(f.join_job_id);
+    ok(await rpc('server_render_upload_grant', [j.id, 52428800]));
+    ok(await rpc('finalize_server_render', [j.id, 52428800, 'a'.repeat(64), 720, 1280, 15, 30]));
+    const claimed = await rpc('claim_music_video_lip_sync');
+    ok(await rpc('record_music_video_lip_sync', [claimed.job_id, claimed.attempt_token, 'ACCEPTED', 'task-2', null]));
+    assert.equal((await job(f.final_job_id)).provider, 'fal');
+  });
   it('Library cap stays 25 MiB for ordinary rows and join provenance cannot be forged or changed', async () => {
     const f = await ready(), doc = await document(f);
     const ordinary = ok(await rpc('admit_server_render', [f.auth, randomUUID(), doc, '720p', 15, 'Ordinary']));

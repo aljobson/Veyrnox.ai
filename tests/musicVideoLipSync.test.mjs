@@ -191,3 +191,104 @@ test('web and mobile Music Video screens contain no lip-sync control or explanat
   ].map(path => readFileSync(new URL(path, import.meta.url), 'utf8'));
   for (const source of files) assert.doesNotMatch(source, /lip[ -]?sync|latentsync/i);
 });
+
+// Crun first (ADR-0381 amendment): Vidu Lip Sync was judged better on the same shot and costs us less than latentsync.
+const crunEnv = { ...env, CRUN_ENABLED: 'true', CRUN_API_KEY: 'crun-key' };
+const NO_SONG_KEY = Symbol('no song key');
+function crunHarness(extra = {}, claimSong = song) {
+  const log = { records: [], fal: null, crun: null, staged: null, signed: [] };
+  const deps = {
+    rpc: async (name, args) => {
+      if (name === 'music_video_settle_lip_sync') return { ok: true };
+      if (name === 'claim_music_video_lip_sync') return { job_id: job, attempt_token: token, endpoint: 'fal-ai/latentsync', r2_key: 'private/join.mp4', ...(claimSong === NO_SONG_KEY ? {} : { song: claimSong }) };
+      log.records.push(args); return { ok: true };
+    },
+    signGet: async key => { log.signed.push(key); return { url: `https://signed.test/${key.split('/').pop()}` }; },
+    readSong: async () => mp3,
+    stageAudio: async (key, bytes, mime) => { log.staged = { key, bytes, mime }; return { ok: true }; },
+    submit: async request => { log.fal = request; return { ok: true, providerJobId: 'fal-request' }; },
+    submitCrun: async (request, cfg) => { log.crun = { request, cfg }; return { ok: true, providerJobId: 'crun-task' }; },
+    ...extra,
+  };
+  return { log, run: (e = crunEnv) => runMusicVideoLipSync(e, deps) };
+}
+
+test('with Crun configured the finisher stages the exact song cut and submits Vidu Lip Sync, not fal', async () => {
+  const h = crunHarness();
+  assert.deepEqual(await h.run(), { settled: { ok: true }, started: 1, failed: 0 });
+  assert.equal(h.log.fal, null);
+  assert.equal(h.log.staged.key, `music-video/lip-sync-audio/${job}.mp3`);
+  assert.equal(h.log.staged.mime, 'audio/mpeg');
+  assert.equal(h.log.staged.bytes.length, 20 * 384, '0.48 s is 20 frames');
+  assert.deepEqual(h.log.crun.request, { job_id: job, provider_endpoint: 'crun:vidu/lip-sync', inputs: {
+    video_url: 'https://signed.test/join.mp4', audio_url: `https://signed.test/${job}.mp3`,
+  } });
+  assert.equal(h.log.crun.cfg.apiKey, 'crun-key');
+  assert.deepEqual(h.log.records.at(-1), { p_job_id: job, p_attempt_token: token, p_outcome: 'ACCEPTED',
+    p_provider_job_id: 'crun-task', p_failure_code: null, p_supplier: 'crun' });
+});
+
+test('a definite Crun refusal falls back to fal with the same cut, and records fal', async () => {
+  const h = crunHarness({ submitCrun: async () => ({ ok: false, outcome: 'rejected', error: 'crun 422/422' }) });
+  assert.deepEqual(await h.run(), { settled: { ok: true }, started: 1, failed: 0 });
+  assert.equal(h.log.fal.provider_endpoint, 'fal-ai/latentsync');
+  assert.ok(h.log.fal.inputs.audio_url.startsWith('data:audio/mpeg;base64,'));
+  assert.equal(Object.hasOwn(h.log.records.at(-1), 'p_supplier'), false);
+  assert.equal(h.log.records.at(-1).p_provider_job_id, 'fal-request');
+});
+
+test('an unknown Crun outcome is never retried on fal, which could pay twice', async () => {
+  const h = crunHarness({ submitCrun: async () => ({ ok: false, outcome: 'unknown', error: 'transport' }) });
+  assert.deepEqual(await h.run(), { settled: { ok: true }, started: 1, failed: 1 });
+  assert.equal(h.log.fal, null);
+  assert.equal(h.log.records.at(-1).p_outcome, 'UNKNOWN');
+});
+
+test('a Crun submit that throws is unknown, not a fal retry', async () => {
+  const h = crunHarness({ submitCrun: async () => { throw new Error('boom'); } });
+  await h.run();
+  assert.equal(h.log.fal, null);
+  assert.equal(h.log.records.at(-1).p_outcome, 'UNKNOWN');
+});
+
+test('if the cut cannot be staged for Crun, fal gets it inline and nothing was spent on Crun', async () => {
+  const h = crunHarness({ stageAudio: async () => ({ ok: false }) });
+  await h.run();
+  assert.equal(h.log.crun, null);
+  assert.ok(h.log.fal.inputs.audio_url.startsWith('data:audio/mpeg;base64,'));
+});
+
+test('Crun off, or without a key, keeps fal exactly as before', async () => {
+  for (const e of [env, { ...env, CRUN_ENABLED: 'false', CRUN_API_KEY: 'k' }, { ...env, CRUN_ENABLED: 'true' }]) {
+    const h = crunHarness();
+    await h.run(e);
+    assert.equal(h.log.crun, null);
+    assert.equal(h.log.staged, null);
+    assert.equal(h.log.fal.provider_endpoint, 'fal-ai/latentsync');
+  }
+});
+
+test('an older claim with no song has no cut to stage, so it stays on fal', async () => {
+  const h = crunHarness({}, NO_SONG_KEY);
+  await h.run();
+  assert.equal(h.log.crun, null);
+  assert.equal(h.log.fal.inputs.audio_url, 'https://signed.test/join.mp4');
+});
+
+test('a WAV cut is staged as a WAV for Crun', async () => {
+  const h = crunHarness({ readSong: async () => wav }, { ...song, mime_type: 'audio/wav', size_bytes: wav.length, start_ms: 500, seconds: 0.25 });
+  await h.run();
+  assert.equal(h.log.staged.key, `music-video/lip-sync-audio/${job}.wav`);
+  assert.equal(h.log.staged.mime, 'audio/wav');
+  assert.equal(String.fromCharCode(...h.log.staged.bytes.subarray(0, 4)), 'RIFF');
+});
+
+test('a staging or signing error means nothing was submitted, so fal still finishes the video', async () => {
+  for (const extra of [{ stageAudio: async () => { throw new Error('r2'); } }, { signGet: async key => { if (key.includes('lip-sync-audio')) throw new Error('sign'); return { url: 'https://signed.test/join.mp4' }; } }]) {
+    const h = crunHarness(extra);
+    await h.run();
+    assert.equal(h.log.crun, null);
+    assert.equal(h.log.fal.provider_endpoint, 'fal-ai/latentsync');
+    assert.equal(h.log.records.at(-1).p_outcome, 'ACCEPTED');
+  }
+});
