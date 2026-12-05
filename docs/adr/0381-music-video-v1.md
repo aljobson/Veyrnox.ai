@@ -368,3 +368,26 @@ the flag, the database functions and every successful answer are unchanged. What
 The route inventory and the telemetry allowlist keep the seven patterns through
 `scripts/route-inventory-aliases.json`, so no migration is needed. A test holds those rows and the
 names in the route file to one list.
+
+## Amendment: the finishing pass gets the song, not the assembly's sound (2026-12-04)
+
+The first live purchase (152 Credits, one 8-second shot) came out silent. The song and the shot were audible; the
+Concat assembly stored in R2 was already silent (mean -91 dB), and a paid `latentsync` probe showed it keeps whatever
+audio it is given (an MP4 in the audio slot: -18.8 dB, a WAV: -21.7 dB). So the silence was made by the join, and
+the finishing pass was handing that silence back to fal as its audio.
+
+Decision: the finishing pass keeps the assembly as `video_url` and sends the song segment the video was cut to as
+`audio_url`. Migration 0662 only adds `song` (`r2_key`, `mime_type`, `size_bytes`, `start_ms`, `seconds`) to the
+claim's JSON; selection, locking, prices and refunds are 0658's. The Worker reads the retained song, cuts whole MP3
+frames for `start_ms` to `start_ms + seconds` (`lib/mp3Slice.js`, no decoder; `lib/wavSlice.js` for a WAV song) and
+sends them as an inline `data:audio/...` URI, so no new object is stored. The purchase flow admits ACE-Step MP3 and
+WAV songs up to 25 MiB (`lib/musicVideoSong.js`); the finisher accepts exactly that set.
+
+- A claim with no `song` key at all (the Worker deployed before 0662) keeps the previous inputs. After 0662 `song` is
+  always present: `null` means the song is gone (for example a takedown after admission), which refunds the finishing
+  line like any other unusable song, never the assembly's silent audio.
+- A read that fails or stalls (30 s signal on the GET itself) defers the claim; a confirmed missing object (R2 404)
+  and a song that cannot be cut over the whole requested range (damaged, or shorter than the range) are a refused
+  submit, so the prepaid finishing line is refunded with `song_audio_unusable` instead of shipping silence.
+- The runner-side `audio_mux` of #2950 stays as a harmless, unused field; it needs a Fly redeploy to do anything.
+- Unproven until a paid run: a real cut MP3 as `audio_url` (probe `C_mp3_cut_as_audio`) and the end-to-end video.
