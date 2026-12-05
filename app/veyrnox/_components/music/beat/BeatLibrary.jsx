@@ -91,7 +91,7 @@ export default function BeatLibrary({ generate, bpm, onAdd, onAddInstrument, ann
   function contents(compact = false) {
     return <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2"><h2 className="me-auto text-lg font-bold">{t('app.music.beat.ui.library')}</h2>
-        <div className="flex flex-wrap gap-1" aria-label={t('app.music.beat.ui.library.tabs')}>{tabs.map((name) => <button data-beat-tip="library" key={name} className={`${button} inline-flex items-center gap-2 ${compact ? 'min-h-10 rounded-lg px-2 py-1.5' : ''} ${tab === name ? 'bg-vx-accent text-vx-accent-ink' : ''}`} aria-pressed={tab === name} onClick={() => setTab(name)}><LibraryTabIcon name={name} /><span className="max-sm:sr-only">{beatLabel(name, t)}</span></button>)}</div>
+        <div className="flex flex-wrap gap-1" aria-label={t('app.music.beat.ui.library.tabs')}>{tabs.map((name) => <button data-beat-tip="library" key={name} className={`${button} inline-flex items-center gap-2 ${compact ? 'min-h-10 px-3 py-1.5' : ''} ${tab === name ? 'bg-vx-accent text-vx-accent-ink' : ''}`} aria-pressed={tab === name} onClick={() => setTab(name)}><LibraryTabIcon name={name} /><span className="max-sm:sr-only">{beatLabel(name, t)}</span></button>)}</div>
       </div>
       {tab === 'Mine' && <div className="flex flex-wrap gap-2" aria-label={t('app.music.beat.ui.my.library')}>{shelves.map((name) => <button key={name} className={button} aria-pressed={mine === name} onClick={() => setMine(name)}>{beatLabel(name, t)}</button>)}</div>}
       <div className="flex flex-wrap items-end gap-2"><label className="min-w-48 flex-1"><span className="sr-only">{t('app.music.beat.ui.search.by.name')}</span><input className={`${input} w-full`} type="search" placeholder={t('app.music.beat.ui.search.by.name')} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
@@ -109,10 +109,10 @@ export default function BeatLibrary({ generate, bpm, onAdd, onAddInstrument, ann
       {!filtered.length && !!items.length && <BeatLibraryEmpty query={query} clear={() => { setQuery(''); setCategory('All'); }}
         chooseCategory={category => { setTab('Sounds'); setCategory(category); setQuery(''); }} generate={generate ? () => { dialog.current?.close(); generate(); } : undefined} />}
       {tab === 'Instruments' && <BeatInstrumentLibrary onAdd={onAddInstrument} announce={announce} query={query} />}
-      {tab !== 'Instruments' && <ul className={`${compact ? 'grid sm:grid-cols-2 xl:grid-cols-3' : 'space-y-2'} max-h-[48vh] gap-2 overflow-y-auto`}>{filtered.map((item) => <BeatLibraryItem compact={compact} key={item.id} item={item} active={active === item.id} audition={audition} add={add} busy={busy} />)}</ul>}
+      {tab !== 'Instruments' && <ul className={`${compact ? 'grid sm:grid-cols-2 lg:grid-cols-1' : 'space-y-2'} max-h-[48vh] lg:max-h-[70vh] gap-2 overflow-y-auto`}>{filtered.map((item) => <BeatLibraryItem compact={compact} key={item.id} item={item} active={active === item.id} audition={audition} add={add} busy={busy} />)}</ul>}
     </div>;
   }
-  if (inline) return <section className="rounded-2xl border border-vx-border bg-vx-panel p-3" aria-label={t('app.music.beat.ui.sound.library')}>{contents(true)}</section>;
+  if (inline) return <section className="rounded-[28px] bg-vx-panel p-4" aria-label={t('app.music.beat.ui.sound.library')}>{contents(true)}</section>;
   return <>
     <aside className="hidden min-w-0 rounded-xl border border-vx-border bg-vx-panel p-3 lg:block">{!open && contents()}</aside>
     <div className="lg:hidden"><button data-beat-tip="library" className={button} onClick={() => { setOpen(true); dialog.current.showModal(); }}>{t('app.music.beat.ui.library')}</button></div>

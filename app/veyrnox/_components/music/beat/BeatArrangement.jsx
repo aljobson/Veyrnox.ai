@@ -120,8 +120,8 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
     const start = laneTick(event);
     try { void addSound(JSON.parse(payload), trackId, start); } catch { announce(t('app.music.beat.status.s2')); }
   }
-  return <div className="min-w-0 space-y-3">
-    <section className="min-w-0 max-w-full space-y-3" aria-label={t('app.music.beat.ui.song.arrangement')}>
+  return <div className="min-w-0 space-y-3 lg:flex lg:items-start lg:gap-3 lg:space-y-0">
+    <section className="min-w-0 max-w-full space-y-3 lg:flex-1" aria-label={t('app.music.beat.ui.song.arrangement')}>
     <div className="flex flex-wrap items-center gap-2 rounded-[28px] bg-vx-panel px-4 py-2">
       <label className="text-xs font-bold">{t('app.music.beat.ui.snap')}<select className={`${input} ms-2 min-h-9 py-1.5`} value={snapValue} onChange={(e) => setSnapValue(e.target.value)}>
         <option value={3840}>{t('app.music.beat.ui.bar')}</option><option value={960}>1/4</option><option value={480}>1/8</option>
@@ -187,7 +187,6 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
       <button data-beat-tip="library" className={`${button} inline-flex min-h-10 items-center gap-2 rounded-xl border-0 px-3 py-1.5 ${activeTool === 'library' ? 'bg-vx-accent text-vx-accent-ink' : 'bg-transparent'}`} aria-pressed={activeTool === 'library'} onClick={() => setActiveTool(value => value === 'library' ? null : 'library')}><ArrangementIcon name="library" />{t('app.music.beat.ui.library')}</button>
       <button className={`${button} inline-flex min-h-10 items-center gap-2 rounded-xl border-0 px-3 py-1.5 ${activeTool === 'tracks' ? 'bg-vx-accent text-vx-accent-ink' : 'bg-transparent'}`} aria-pressed={activeTool === 'tracks'} onClick={() => setActiveTool(value => value === 'tracks' ? null : 'tracks')}><ArrangementIcon name="add" />{t('app.music.beat.ui.tracks')}</button>
     </nav>
-    {activeTool === 'library' && <BeatLibrary inline generate={ai?.generate ? () => onAi({ op: 'generate' }) : undefined} onAddInstrument={addInstrument} bpm={doc.tempo.bpm} announce={announce} onAdd={(item) => addSound(item, doc.tracks.find((t) => t.id === editTrackId)?.kind === 'audio' ? editTrackId : null)} />}
     {activeTool === 'tracks' && <section className="grid grid-cols-2 gap-2 rounded-[28px] bg-vx-panel p-3" aria-label={t('app.music.beat.ui.add.drum.track')}>
       <button className={`${button} inline-flex items-center gap-2`} disabled={doc.tracks.length >= 16} aria-describedby="track-limit" onClick={() => { edit((d) => ops.addTrack(d, '808'), { label: BEAT_ACTIONS.a3 }); setActiveTool(null); }}><ArrangementIcon name="drums" />{t('app.music.beat.ui.add.drum.track')}</button>
       <button className={`${button} inline-flex items-center gap-2`} disabled={doc.tracks.length >= 16} onClick={() => { edit((d) => ops.addAudioTrack(d), { label: BEAT_ACTIONS.a3 }); setActiveTool(null); }}><ArrangementIcon name="audio" />{t('app.music.beat.ui.add.audio.track')}</button>
@@ -210,5 +209,7 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
     <BeatRegionActions tracks={doc.tracks} region={selectedRegion} track={selectedTrack} locator={locator} snap={snap} edit={edit} selectPattern={selectPattern}
       movePlayhead={(delta) => setLocator(clampLocator(locator + delta, end))} />
     <p className="text-xs text-vx-fg-muted">{t('app.music.beat.ui.drag.to.move.alt.drag.to.copy.drag.edges.to.trim.or.loop.focus.a.regio')}</p>
-  </section></div>;
+  </section>
+  {activeTool === 'library' && <aside className="min-w-0 lg:sticky lg:top-3 lg:w-[22rem] lg:shrink-0"><BeatLibrary inline generate={ai?.generate ? () => onAi({ op: 'generate' }) : undefined} onAddInstrument={addInstrument} bpm={doc.tempo.bpm} announce={announce} onAdd={(item) => addSound(item, doc.tracks.find((t) => t.id === editTrackId)?.kind === 'audio' ? editTrackId : null)} /></aside>}
+  </div>;
 }

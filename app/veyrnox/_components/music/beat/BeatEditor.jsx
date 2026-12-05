@@ -32,6 +32,7 @@ import BeatStepGrid from './BeatStepGrid';
 import BeatPads from './BeatPads';
 import BeatExportDialog from './BeatExportDialog';
 import BeatMagicBar from './BeatMagicBar';
+import BeatPromptDock from './BeatPromptDock';
 import BeatStudioAssistant from './BeatStudioAssistant';
 import { useBeatLoopLayers } from './useBeatLoopLayers';
 import { action, button, input } from './beatStyles';
@@ -258,6 +259,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
       <BeatStepGrid doc={doc} edit={lockedEdit} playhead={patternPlayhead} runId={playback.runId} />
       <BeatPads hit={playback.hit} record={playback.record} setRecord={playback.setRecord} />
     </>}
+    {ai.generate && !project.readOnly && <BeatPromptDock open={aiRequest.open} disabled={Boolean(playback.recordingRun)} />}
     {magicBar && <BeatMagicBar hidePrompt={ai.generate} doc={doc} loops={loops} announce={announce} />}
     <p aria-live="polite" aria-atomic="true" className="min-h-6 text-sm text-vx-fg-muted">{message}</p>
   </div>;
