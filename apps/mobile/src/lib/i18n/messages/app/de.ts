@@ -209,6 +209,7 @@ export default {
   "beatLabs.tip.export": "WAV herunterladen öffnet den Export. Wähle einen Bereich und lade deinen Mix herunter.",
   "beatLabs.control.help": "Bedienelemente",
   "beatLabs.control.play": "Wiedergabe / Stopp",
+  "beatLabs.control.palette": "Befehlspalette",
   "beatLabs.control.ripple": "Ripple-Bearbeitung",
   "beatLabs.control.undo": "Rückgängig",
   "beatLabs.control.redo": "Wiederholen",

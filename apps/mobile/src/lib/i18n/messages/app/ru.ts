@@ -210,6 +210,7 @@ export default {
   "beatLabs.tip.export": "Скачать WAV открывает экспорт. Выберите диапазон и скачайте микс.",
   "beatLabs.control.help": "Управление",
   "beatLabs.control.play": "Воспроизведение / Стоп",
+  "beatLabs.control.palette": "Палитра команд",
   "beatLabs.control.ripple": "Монтаж со сдвигом",
   "beatLabs.control.undo": "Отменить",
   "beatLabs.control.redo": "Повторить",

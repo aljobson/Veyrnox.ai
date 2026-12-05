@@ -210,6 +210,7 @@ export default {
   "beatLabs.tip.export": "Télécharger WAV ouvre l’export. Choisissez une plage et téléchargez le mix.",
   "beatLabs.control.help": "Commandes",
   "beatLabs.control.play": "Lecture / Arrêt",
+  "beatLabs.control.palette": "Palette de commandes",
   "beatLabs.control.ripple": "Montage avec décalage",
   "beatLabs.control.undo": "Annuler",
   "beatLabs.control.redo": "Rétablir",
