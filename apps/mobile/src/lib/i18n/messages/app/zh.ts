@@ -1786,6 +1786,7 @@ export default {
   "create.lengthCost": "{value1}秒 \u00b7 {credits} cr",
   "create.short.other": "你有 {have} 积分，此次需要 {need} 积分。还差 {count} 积分。",
   "create.startFrom": "起点",
+  "create.more": "更多",
   "create.template.format": "以与模板相同的 {aspect} 比例打开。",
   "create.template.label": "模板",
   "create.template.needs": "此模板需要：{what}",

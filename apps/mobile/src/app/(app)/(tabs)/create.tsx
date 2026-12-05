@@ -23,11 +23,11 @@ import { type FeatureIcon } from '../../../lib/featureIcons';
 import { ds, TEXT_SCALE, LIST_END_PADDING, type VividHue } from '../../../theme';
 import { t } from '../../../lib/i18n';
 
-export function EntryTile({ icon, label, hue = 'blue', layout = 'compact', accessibilityLabel, onPress }: { readonly icon: MenuIcon; readonly label: string; readonly hue?: VividHue; readonly layout?: VividCardLayout; readonly accessibilityLabel?: string; readonly onPress: () => void }) {
+export function EntryTile({ icon, label, hue = 'blue', layout = 'compact', accessibilityLabel, full = false, onPress }: { readonly full?: boolean; readonly icon: MenuIcon; readonly label: string; readonly hue?: VividHue; readonly layout?: VividCardLayout; readonly accessibilityLabel?: string; readonly onPress: () => void }) {
     const styles = useThemedStyles(sheets);
     const { width, fontScale } = useWindowDimensions();
     const { settings } = useAppearance();
-    const single = createTileColumns(width, fontScale, TEXT_SCALE[settings.textSize]) === 1;
+    const single = full || createTileColumns(width, fontScale, TEXT_SCALE[settings.textSize]) === 1;
     return <VividCard hue={hue} icon={icon} title={label} layout={layout} showChevron accessibilityLabel={rawText(accessibilityLabel ?? label)} onPress={onPress} style={[styles.entry, { width: single ? '100%' : '48.7%' }]} />;
 }
 
@@ -49,6 +49,7 @@ export default function Create() {
     const models = useOwnerProofCatalog(publicModels ?? []);
     const [failed, setFailed] = useState(false);
     const [agent, setAgent] = useState<{ readonly credits: number } | null>(null);
+    const [showMore, setShowMore] = useState(false);
 
     // A saved copy of the catalog is enough to choose the starter model; the form loads the live one.
     const loadCatalog = useCallback(() => {
@@ -139,13 +140,14 @@ export default function Create() {
 
                     <SectionLabel style={styles.sectionTop}>{t('create.startFrom')}</SectionLabel>
                     <View style={styles.entries}>
-                        <EntryTile hue="green" icon="squares" label={`${t('templates.kind.video')} ${t('label.Templates')}`} onPress={() => router.push('/create/presets')} />
-                        <EntryTile hue="blue" icon="squares" label={`${t('templates.kind.image')} ${t('label.Templates')}`} onPress={() => router.push({ pathname: '/create/presets', params: { kind: 'image' } })} />
-                        <EntryTile hue="purple" icon="squares" label={t('label.Templates')} onPress={() => router.push({ pathname: '/create/presets', params: { kind: 'crun' } })} />
-                        <EntryTile hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
-                        {models.some(m => m.id === 'wan-2.5-kie' && !m.gated) ? <EntryTile hue="pink" icon="film" label={t('facelessReel.chip')} onPress={() => router.push('/faceless-reel')} /> : null}
-                        {agent ? <EntryTile hue="teal" icon="filmReel" label={t('create.agentTitle')} accessibilityLabel={rawText(`${t('create.agentTitle')}. ${t('create.agentHint')}`)} onPress={() => router.push('/create/agent')} /> : null}
-                        <EntryTile hue="green" icon="chat" label={t('chat.skills.title')} onPress={() => router.push('/chat/skills')} />
+                        {/* One Templates entry: the screen switches Video / Image / Templates inside. Long labels get a full-width row so no word breaks mid-word. */}
+                        <EntryTile full hue="green" icon="squares" label={t('label.Templates')} onPress={() => router.push('/create/presets')} />
+                        <EntryTile full hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
+                        {showMore ? <>
+                            {models.some(m => m.id === 'wan-2.5-kie' && !m.gated) ? <EntryTile full hue="pink" icon="film" label={t('facelessReel.chip')} onPress={() => router.push('/faceless-reel')} /> : null}
+                            {agent ? <EntryTile full hue="teal" icon="filmReel" label={t('create.agentTitle')} accessibilityLabel={rawText(`${t('create.agentTitle')}. ${t('create.agentHint')}`)} onPress={() => router.push('/create/agent')} /> : null}
+                            <EntryTile full hue="green" icon="chat" label={t('chat.skills.title')} onPress={() => router.push('/chat/skills')} />
+                        </> : <EntryTile full hue="purple" icon="plus" label={t('create.more')} onPress={() => setShowMore(true)} />}
                     </View>
                 </ScrollView>
             )}

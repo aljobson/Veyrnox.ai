@@ -1786,6 +1786,7 @@ export default {
   "create.lengthCost": "{value1}초 \u00b7 {credits} cr",
   "create.short.other": "보유 크레딧은 {have}이고 필요한 비용은 {need}입니다. {count}크레딧이 더 필요합니다.",
   "create.startFrom": "시작점",
+  "create.more": "더 보기",
   "create.template.format": "템플릿과 같은 {aspect} 비율로 열립니다.",
   "create.template.label": "템플릿",
   "create.template.needs": "이 템플릿에 필요한 항목: {what}",
