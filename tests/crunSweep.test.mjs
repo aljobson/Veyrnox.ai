@@ -223,3 +223,19 @@ test('generic Suno Sounds is swept, read as audio, and stored as MP3 without MP4
   assert.equal(calls[0].copyOptions.expectAudio, true);
   assert.equal(calls[0].copyOptions.maxBytes, 60 * 1024 * 1024);
 });
+
+test('the Music Video finishing pass (latentsync held by Crun) is swept and completes as an MP4', async () => {
+  const routes = [...ROUTES, { model_id: 'latentsync', endpoint: 'crun:vidu/lip-sync' }];
+  const finished = { ...job('final'), model_id: 'latentsync' };
+  const done = [];
+  await withRows([finished], async (urls) => {
+    const out = await sweepCrun({ ...args,
+      read: async (id, opts) => { assert.equal(opts.kind, 'video'); return { ok: true, state: 'success', outputUrl: 'https://crun.test/out.mp4' }; },
+      complete: async (call) => { done.push(call); return { status: 200, body: {} }; } });
+    assert.equal(out.applied, 1);
+    assert.match(urls.find((u) => u.pathname.endsWith('/jobs')).searchParams.get('model_id'), /latentsync/);
+  }, routes);
+  assert.equal(done[0].source, 'crun');
+  assert.equal(done[0].ext, '.mp4');
+  assert.equal(done[0].copyOptions.expectMp4, true);
+});

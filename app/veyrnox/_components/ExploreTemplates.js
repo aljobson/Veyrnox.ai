@@ -6,6 +6,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import { PresetGallery } from './PresetGallery';
 import { LICENSED_MUSIC_BASE, LICENSED_MUSIC_TRACKS } from '../../../lib/licensedMusicCatalog.js';
 import { licensedTemplateHref } from '../../../lib/licensedTrackTemplates.js';
+import { VxAudio } from './AudioBar';
 
 // Explore's template area, the same type filter the mobile Explore tab has: All, Image, Video, Audio.
 // Audio lists the licensed Music templates and links to Music Discover and Instruments.
@@ -62,7 +63,7 @@ export function ExploreTemplates({ taste }) {
                 <div className="p-3">
                   <h3 className="text-sm font-black">{track.title}</h3>
                   <p className="text-[11px] text-vx-fg-muted">{t(categoryKey(track.category))}</p>
-                  <audio controls preload="none" src={`${LICENSED_MUSIC_BASE}${track.file}`} aria-label={track.title} className="mt-2 h-10 w-full" />
+                  <VxAudio preload="none" src={`${LICENSED_MUSIC_BASE}${track.file}`} aria-label={track.title} className="mt-2 h-10 w-full" />
                   <p className="mt-2 text-[11px] leading-4 text-vx-fg-muted">{t('musicDiscover.lic.template.note')}</p>
                   <p className="mt-2 text-[11px] leading-4 text-vx-fg-muted"><strong>{t('musicDiscover.lic.credit')}</strong> {track.attribution}{' · '}
                     <a href={track.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{t('musicDiscover.lic.source')}</a>{' · '}

@@ -80,6 +80,8 @@ const IMAGE_MODELS = {
 };
 const FLUX_2_PRO_MODEL = 'flux-2-pro';
 const KLING_AVATAR_MODEL = 'kling/avatar';
+// Music Video's finishing pass (ADR-0381 amendment): the owned assembly plus the exact song cut, both as signed links.
+export const VIDU_LIP_SYNC_MODEL = 'vidu/lip-sync';
 const WAN_ANIMATE_MODEL = 'wan/2-2-animate-replace';
 // Template swaps only (ADR-0351 amendment 21); the public Kling O1 offer stays on fal and never reaches this builder.
 const KLING_O1_SWAP_MODEL = 'kling/o1-r2v';
@@ -88,7 +90,7 @@ const KLING_O1_SWAP_TIERS = Object.freeze({ [KLING_O1_SWAP_MODEL]: '720p', 'klin
 const isKlingO1Swap = model => Object.hasOwn(KLING_O1_SWAP_TIERS, model);
 // These requests carry signed links to a person's photo or voice, so Crun's own refusal text is never kept.
 const isVeoI2v = model => /^google\/veo3-1-(?:lite-|fast-)?i2v$/.test(model);
-const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || isKlingO1Swap(model) || model === KLING_AVATAR_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model);
+const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || isKlingO1Swap(model) || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model);
 const ENDPOINT_RE = /^crun:([a-z0-9][a-z0-9./_-]{1,80})$/i;
 const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
@@ -96,7 +98,7 @@ const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 export function parseEndpoint(endpoint) {
     if (typeof endpoint === 'string' && endpoint.startsWith('crun:') && seedance25Task(endpoint.slice(5))) return { model: endpoint.slice(5) };
     const m = ENDPOINT_RE.exec(String(endpoint || ''));
-    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || isKlingO1Swap(m[1])) ? { model: m[1] } : null;
+    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || isKlingO1Swap(m[1])) ? { model: m[1] } : null;
 }
 
 /** 'video', 'image', 'audio' (music) or 'speech' for a Crun endpoint this adapter owns, else null. */
@@ -120,6 +122,7 @@ export function buildRequest(target, inputs) {
     if (isKlingO1Swap(target.model)) return buildKlingO1SwapRequest(inputs, KLING_O1_SWAP_TIERS[target.model]);
     if (target.model === FLUX_2_PRO_MODEL) return buildFluxRequest(inputs);
     if (target.model === KLING_AVATAR_MODEL) return buildKlingAvatarRequest(inputs);
+    if (target.model === VIDU_LIP_SYNC_MODEL) return buildViduLipSyncRequest(inputs);
     if (target.model === SEEDANCE_R2V_MODEL) return buildSeedanceReferenceRequest(inputs);
     if (target.model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL) return buildKlingO1ReferenceRequest(inputs);
     if (CRUN_IMAGE_TOOL_MODELS.includes(target.model)) return buildCrunImageToolRequest(target.model, inputs);
@@ -413,6 +416,14 @@ function buildFluxRequest(inputs) {
     return { ok: true, body: { model: FLUX_2_PRO_MODEL, input: {
         prompt, aspect_ratio: aspect, ...IMAGE_MODELS[FLUX_2_PRO_MODEL].fixed, ...(seed === undefined ? {} : { seed }),
     } } };
+}
+
+function buildViduLipSyncRequest(inputs) {
+    const refused = refuseOtherKeys(inputs, new Set(['video_url', 'audio_url']));
+    if (refused) return refused;
+    if (!isHttpsUrl(inputs.video_url)) return { ok: false, error: 'inputs_invalid:video_url' };
+    if (!isHttpsUrl(inputs.audio_url)) return { ok: false, error: 'inputs_invalid:audio_url' };
+    return { ok: true, body: { model: VIDU_LIP_SYNC_MODEL, input: { video_url: inputs.video_url, audio_url: inputs.audio_url } } };
 }
 
 function buildKlingAvatarRequest(inputs) {

@@ -13,6 +13,7 @@ import { AssetLoadStatus } from './AssetLoadStatus';
 import { ConfirmDialog } from './ConfirmDialog';
 import { SmartCutPlanner } from './SmartCutPlanner';
 import { SmartCutAnalyse } from './SmartCutAnalyse';
+import { SmartCutPicture } from './SmartCutPicture';
 import { SmartCutWorkbench } from './SmartCutWorkbench';
 import { applySmartCutState, commitSmartCutGroupedEditState, endSmartCutEditGroupState, patchSmartCutMetadataState, redoSmartCutEditState, smartCutHasEdits, undoSmartCutEditState, undoSmartCutState } from '../_lib/smartCut';
 import { gatewayFetch, GatewayError, makeIdempotencyKey } from '../_lib/gateway';
@@ -244,6 +245,7 @@ export function EditSheet({ clips, audios, credits5s: initialCredits5s, onClose,
           {smartCut && <SmartCutWorkbench showText={showCaptions} items={items} output={output} showSlow={showSlow} disabled={busy} canUndo={editPast.length > 0} canRedo={editFuture.length > 0} onUndo={undoEdit} onRedo={redoEdit} />}
           {smartCut && (mixed || mixedAudio) && <p role="alert" className="mb-4 rounded-xl border border-vx-danger/50 bg-vx-danger/10 p-3 text-xs font-semibold leading-5 text-vx-danger">{t(mixed ? 'app.editor.sheet.error.mixed_aspect' : 'app.editor.sheet.error.mixed_audio')}</p>}
           {smartCut && <SmartCutAnalyse clips={items} analyses={analyses} onAnalysed={addAnalysis} disabled={busy || mixed || mixedAudio || audioPending} />}
+          {smartCut && <SmartCutPicture clips={items} disabled={busy || mixed || mixedAudio || audioPending} onApply={applySmartCut} />}
           {smartCut && <div id="smart-cut-panel" className="scroll-mt-4">
             <SmartCutPlanner
               clips={items}

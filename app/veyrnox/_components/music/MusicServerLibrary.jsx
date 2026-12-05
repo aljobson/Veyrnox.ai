@@ -14,6 +14,7 @@ import { recordMusicListen } from './musicListen';
 import { SongTape } from '../MediaTape';
 import { PreviewToggle } from '../PreviewToggle';
 import { ShelfIcon } from '../ShelfIcon';
+import { VxAudio } from '../AudioBar';
 
 // The Library tabs load only when the switch is on and a tab or the waveform view opens.
 const lazyTab = (name) => dynamic(() => import('./MusicLibraryTabs').then((module) => module[name]), { ssr: false });
@@ -121,7 +122,7 @@ function MusicUploadsCollection({ active }) {
       {!loading && !error && sources.length ? <div data-testid="music-upload-items" className="grid gap-3 md:grid-cols-2">{sources.map((source) => (
         <article key={source.id} className="min-w-0 rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">
           <div className="flex items-start justify-between gap-3"><SongTape id={source.id} className="h-14 w-14 rounded-xl" /><div className="min-w-0 flex-1"><h3 className="truncate font-bold text-vx-fg">{source.filename}</h3><p className="mt-1 text-xs text-vx-fg-muted">{sourceDuration(source.duration_seconds)} · {sourceSize(source.size_bytes)} · rights verified</p></div><span className="rounded-full bg-vx-accent/15 px-2 py-1 text-xs font-bold text-vx-accent">Private</span></div>
-          {source.preview_url ? <audio className="mt-4 w-full" controls preload="none" src={source.preview_url} aria-label={`Play owned upload ${source.filename}`} /> : <p className="mt-4 text-xs text-vx-fg-muted">Preview is temporarily unavailable.</p>}
+          {source.preview_url ? <VxAudio className="mt-4 w-full" preload="none" src={source.preview_url} aria-label={`Play owned upload ${source.filename}`} /> : <p className="mt-4 text-xs text-vx-fg-muted">Preview is temporarily unavailable.</p>}
           <p className="mt-3 text-xs text-vx-fg-muted">Original {source.mime_type === 'audio/wav' ? 'WAV' : 'MP3'} · immutable rights record</p>
         </article>
       ))}</div> : null}

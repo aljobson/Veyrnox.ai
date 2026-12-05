@@ -1,0 +1,155 @@
+'use client';
+
+import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { claimAudioFocus, releaseAudioFocus } from '../_lib/audioFocus';
+import { DEFAULT_LABELS, ICON, SEEK_CLASS, formatClock, remainingClock, seekFill, seekTo, stripHeightClasses, toggleLoop, toggleMute, togglePlay } from '../_lib/audioBarRules.mjs';
+
+// The one look for every audio player in the app: a dark rounded bar with a round play button, a thin
+// white progress line with the elapsed time on the left and the time left on the right, and a volume
+// button. It draws controls for an <audio> element it is handed and never owns playback itself, so a
+// page that already runs its own element (the queue, the mini player, a Library card) keeps its rules.
+
+function Icon({ name, className = 'h-5 w-5' }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className={`${className} shrink-0 fill-current`}><path d={ICON[name]} /></svg>;
+}
+
+/** What an <audio> element is doing, kept in step with its events. */
+function useAudioState(audio) {
+  const [state, setState] = useState({ time: 0, duration: 0, playing: false, volume: 1, muted: false, loop: false });
+  useEffect(() => {
+    if (!audio) return undefined;
+    const read = () => setState({
+      time: audio.currentTime || 0,
+      duration: Number.isFinite(audio.duration) ? audio.duration : 0,
+      playing: !audio.paused && !audio.ended,
+      volume: audio.volume,
+      muted: audio.muted,
+      loop: audio.loop,
+    });
+    const events = ['timeupdate', 'durationchange', 'loadedmetadata', 'play', 'playing', 'pause', 'ended', 'volumechange', 'emptied', 'seeked'];
+    events.forEach((name) => audio.addEventListener(name, read));
+    read();
+    return () => events.forEach((name) => audio.removeEventListener(name, read));
+  }, [audio]);
+  return state;
+}
+
+function RoundButton({ label, onClick, disabled, pressed, children, className = '' }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} aria-pressed={pressed}
+      className={`vx-press grid shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-vx-accent disabled:opacity-40 ${className}`}>
+      {children}
+    </button>
+  );
+}
+
+function Seek({ audio, state, label }) {
+  const fill = seekFill(state.time, state.duration);
+  return (
+    <input type="range" min={0} max={state.duration || 0} step={0.1} value={Math.min(state.time, state.duration || 0)}
+      disabled={!state.duration} aria-label={label} aria-valuetext={`${formatClock(state.time)} / ${formatClock(state.duration)}`}
+      onChange={(event) => seekTo(audio, Number(event.target.value))}
+      style={{ '--seek': `linear-gradient(to right, rgb(var(--vx-fg)) ${fill}%, rgb(var(--vx-fg) / 0.25) ${fill}%)` }}
+      className={SEEK_CLASS} />
+  );
+}
+
+/**
+ * The controls for an <audio> element. `inline` is the compact bar that sits inside a card; `bar` is the
+ * full player (cover, title, transport, volume, progress) used for the persistent bottom player.
+ * @param {{ audio: HTMLAudioElement | null, variant?: 'inline' | 'bar', title?: string, subtitle?: string, coverUrl?: string,
+ *   labels?: Partial<typeof DEFAULT_LABELS>, onPrevious?: () => void, onNext?: () => void, onClose?: () => void,
+ *   hasPrevious?: boolean, hasNext?: boolean, className?: string }} props
+ */
+export function AudioBar({ audio, variant = 'inline', title, subtitle, coverUrl, labels, onPrevious, onNext, onClose, hasPrevious = true, hasNext = true, className = '' }) {
+  const text = { ...DEFAULT_LABELS, ...labels };
+  const state = useAudioState(audio);
+  const toggle = () => togglePlay(audio);
+  const mute = () => toggleMute(audio);
+  const repeat = () => toggleLoop(audio);
+  const silent = state.muted || state.volume === 0;
+  const progress = (
+    <div className="flex min-w-0 flex-1 items-center gap-3">
+      <span className="w-10 shrink-0 text-right text-xs tabular-nums text-vx-fg-muted">{formatClock(state.time)}</span>
+      <Seek audio={audio} state={state} label={text.seek} />
+      <span className="w-12 shrink-0 text-xs tabular-nums text-vx-fg-muted">{remainingClock(state.time, state.duration)}</span>
+    </div>
+  );
+  const playButton = (big) => (
+    <RoundButton label={state.playing ? text.pause : text.play} onClick={toggle} disabled={!audio}
+      className={`${big ? 'h-12 w-12' : 'h-10 w-10'} bg-vx-fg text-vx-base hover:scale-105`}>
+      <Icon name={state.playing ? 'pause' : 'play'} className={big ? 'h-6 w-6' : 'h-5 w-5'} />
+    </RoundButton>
+  );
+  const muteButton = (
+    <RoundButton label={silent ? text.unmute : text.mute} onClick={mute} pressed={silent} disabled={!audio}
+      className="h-9 w-9 text-vx-fg-muted hover:text-vx-fg">
+      <Icon name={silent ? 'muted' : 'volume'} />
+    </RoundButton>
+  );
+
+  if (variant === 'inline') {
+    return (
+      <div data-vx-audio-bar="inline" className={`flex w-full items-center gap-3 rounded-full border border-vx-border bg-vx-panel py-1.5 pl-1.5 pr-2 text-vx-fg ${className}`}>
+        {playButton(false)}
+        {progress}
+        {muteButton}
+      </div>
+    );
+  }
+
+  return (
+    <div data-vx-audio-bar="bar" className={`flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel/95 p-3 text-vx-fg shadow-2xl backdrop-blur sm:gap-4 ${className}`}>
+      {coverUrl
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={coverUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover sm:h-14 sm:w-14" />
+        : <div aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-vx-accent/45 to-vx-panel-raised sm:h-14 sm:w-14"><Icon name="note" className="h-6 w-6" /></div>}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1" aria-live="polite">
+            <p className="truncate text-sm font-bold sm:text-base">{title}</p>
+            {subtitle ? <p className="truncate text-xs text-vx-fg-muted sm:text-sm">{subtitle}</p> : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <RoundButton label={text.repeat} onClick={repeat} pressed={state.loop} disabled={!audio}
+              className={`hidden h-9 w-9 sm:grid ${state.loop ? 'text-vx-accent' : 'text-vx-fg-muted hover:text-vx-fg'}`}><Icon name="repeat" /></RoundButton>
+            {onPrevious ? <RoundButton label={text.previous} onClick={onPrevious} disabled={!hasPrevious} className="h-9 w-9 hover:text-vx-accent"><Icon name="previous" /></RoundButton> : null}
+            {playButton(true)}
+            {onNext ? <RoundButton label={text.next} onClick={onNext} disabled={!hasNext} className="h-9 w-9 hover:text-vx-accent"><Icon name="next" /></RoundButton> : null}
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
+            <span className="hidden sm:inline-flex">{muteButton}</span>
+            {onClose ? <RoundButton label={text.close} onClick={onClose} className="h-9 w-9 text-vx-fg-muted hover:text-vx-fg"><Icon name="close" className="h-4 w-4" /></RoundButton> : null}
+          </div>
+        </div>
+        <div className="mt-1">{progress}</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A drop-in for `<audio controls>`: renders the element without its native controls and draws the bar
+ * under it. Every audio prop and event passes through; only one VxAudio plays at a time.
+ */
+export const VxAudio = forwardRef(function VxAudio({ className = '', title, subtitle, coverUrl, variant = 'inline', labels, onPlay, onPause, onEnded, controls: _controls, controlsList: _controlsList, ...audioProps }, forwardedRef) {
+  const id = useId();
+  const localRef = useRef(null);
+  const [node, setNode] = useState(null);
+  useEffect(() => () => releaseAudioFocus(id), [id]);
+  const ref = useCallback((element) => {
+    localRef.current = element;
+    setNode(element);
+    if (typeof forwardedRef === 'function') forwardedRef(element);
+    else if (forwardedRef) forwardedRef.current = element;
+  }, [forwardedRef]);
+  return (
+    <div className={stripHeightClasses(className)} data-vx-audio="">
+      <audio {...audioProps} ref={ref}
+        onPlay={(event) => { claimAudioFocus(id, () => localRef.current?.pause()); onPlay?.(event); }}
+        onPause={(event) => { releaseAudioFocus(id); onPause?.(event); }}
+        onEnded={(event) => { releaseAudioFocus(id); onEnded?.(event); }} />
+      <AudioBar audio={node} variant={variant} title={title} subtitle={subtitle} coverUrl={coverUrl} labels={labels} />
+    </div>
+  );
+});
