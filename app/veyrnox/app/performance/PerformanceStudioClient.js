@@ -59,6 +59,7 @@ import { readDubbingDraft } from '../../_lib/dubbingDraft';
 import { dubbingBatchQuote, dubbingLocaleRetryQuote, normalizeDubbingBatch } from '../../_lib/dubbingBatch';
 import { TALKING_PHOTO_SAMPLES, talkingPhotoSampleById } from '../../_lib/talkingPhotoSamples';
 import { readDialogueDubbingHandoff } from '../../_lib/dialogueDubbingHandoff';
+import { VxAudio } from '../../_components/AudioBar';
 
 const card = 'rounded-2xl border border-vx-border bg-vx-panel';
 const input = 'w-full rounded-xl border border-vx-border bg-vx-base px-4 py-3 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-hidden';
@@ -412,7 +413,7 @@ function SpeechCard({
               </label>
             </div>
           </div>
-          {audio && <audio className="mt-4 w-full" controls src={audio.previewUrl} />}
+          {audio && <VxAudio className="mt-4 w-full" src={audio.previewUrl} />}
           {audioTooLong && <p role="alert" className="mt-3 rounded-lg border border-vx-danger/35 bg-vx-danger/[0.05] px-3 py-2 text-xs leading-5 text-vx-danger">This measured {Math.round(audio.duration * 10) / 10}s reference is too long for the current {maxSeconds}s engine. Choose a compatible engine or use shorter audio before generating.</p>}
           <AudioReferenceShelf audio={audio} disabled={disabled} onUse={onAudioReference}/>
         </div>
@@ -434,7 +435,7 @@ function SpeechCard({
               {recording ? 'Stop recording' : audio ? 'Record again' : 'Start recording'}
             </Button>
           </div>
-          {audio && !recording && <audio className="mt-4 w-full" controls src={audio.previewUrl} />}
+          {audio && !recording && <VxAudio className="mt-4 w-full" src={audio.previewUrl} />}
         </div>
       )}
     </section>

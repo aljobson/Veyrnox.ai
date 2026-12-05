@@ -7,6 +7,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { LICENSED_MUSIC_CATEGORIES, LICENSED_MUSIC_TRACKS, licensedArtworkUrl, licensedMusicUrl } from '../../../../lib/licensedMusicCatalog.js';
 import { licensedTemplateHref } from '../../../../lib/licensedTrackTemplates.js';
+import { VxAudio } from '../AudioBar';
 
 const duration = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 const PAGE_SIZE = 12;
@@ -29,7 +30,7 @@ function LicensedTrackCard({ track }) {
           <p className="mt-2 text-xs text-vx-fg-muted">{t('musicDiscover.lic.meta', { duration: duration(track.durationSec) })}</p>
         </div>
       </div>
-      <audio controls preload="none" src={audioUrl} aria-label={t('musicDiscover.lic.play', { title: track.title, creator: track.creator })} className="mt-4 h-10 w-full" />
+      <VxAudio preload="none" src={audioUrl} aria-label={t('musicDiscover.lic.play', { title: track.title, creator: track.creator })} className="mt-4 h-10 w-full" />
       <p className="mt-4 rounded-xl border border-vx-border bg-vx-base p-3 text-xs leading-5 text-vx-fg-body"><strong>{t('musicDiscover.lic.credit')}</strong> {track.attribution}</p>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold">
         <Link href={licensedTemplateHref(track.id)} data-testid="licensed-use-template" className="inline-flex min-h-11 items-center rounded-full bg-vx-accent px-4 text-vx-accent-ink">{t('musicDiscover.lic.useTemplate')}</Link>

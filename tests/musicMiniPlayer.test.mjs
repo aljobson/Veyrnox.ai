@@ -61,6 +61,7 @@ const stubs = {
   '../../_lib/useMusicAudioSrc': { MusicPrivateAudio: () => null },
   '../../_lib/music/miniPlayer.mjs': rules,
   './MusicQueue': { useMusicQueue: () => null },
+  '../AudioBar': { AudioBar: () => null },
 };
 const compiled = { exports: {} };
 new Function('require', 'module', 'exports', code)((id) => stubs[id] || require(id), compiled, compiled.exports);

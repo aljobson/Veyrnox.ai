@@ -69,12 +69,15 @@
   },
   {
     "area": "original",
-    "text": "Original audioMusic loops and sound effects synthesized on this device. Saved projects regenerate these presets when reopened.AllMusicSound effectsProvider error unchangedInserting sound…User previewDownload original WAV4 original soundsSoft keysMusic · 10.0s · 96 BPMPreviewInsertBright pluckMusic · 8.0s · 120 BPMPreviewInsertNight pulseMusic · 8.7s · 110 BPMPreviewInsertSlow bellsMusic · 12.0s · 80 BPMPreviewInsert",
+    "text": "Original audioMusic loops and sound effects synthesized on this device. Saved projects regenerate these presets when reopened.AllMusicSound effectsProvider error unchangedInserting sound…User preview0:00-0:00Download original WAV4 original soundsSoft keysMusic · 10.0s · 96 BPMPreviewInsertBright pluckMusic · 8.0s · 120 BPMPreviewInsertNight pulseMusic · 8.7s · 110 BPMPreviewInsertSlow bellsMusic · 12.0s · 80 BPMPreviewInsert",
     "labels": [
       "aria-label=\"Original audio catalog\"",
       "aria-label=\"Search original audio\"",
       "aria-label=\"Audio catalog category\"",
       "aria-label=\"Original sound preview\"",
+      "aria-label=\"Play\"",
+      "aria-label=\"Seek\"",
+      "aria-label=\"Mute\"",
       "aria-label=\"Preview Soft keys\"",
       "aria-label=\"Insert Soft keys\"",
       "aria-label=\"Preview Bright pluck\"",
