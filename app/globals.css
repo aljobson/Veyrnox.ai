@@ -32,6 +32,10 @@
   --color-vx-hue-iris: rgb(var(--vx-hue-iris));
   --color-vx-hue-sky: rgb(var(--vx-hue-sky));
   --color-vx-hue-rose: rgb(var(--vx-hue-rose));
+  --color-vx-hue-amber: rgb(var(--vx-hue-amber));
+  --color-vx-hue-green: rgb(var(--vx-hue-green));
+  --color-vx-hue-teal: rgb(var(--vx-hue-teal));
+  --color-vx-hue-orange: rgb(var(--vx-hue-orange));
 
   --color-chart-label: var(--chart-label);
   --color-chart-tooltip-background: var(--chart-tooltip-background);
@@ -102,6 +106,10 @@
   --vx-hue-iris: 169 156 255;
   --vx-hue-sky: 108 180 255;
   --vx-hue-rose: 255 134 184;
+  --vx-hue-amber: 245 190 70;
+  --vx-hue-green: 110 210 140;
+  --vx-hue-teal: 80 205 200;
+  --vx-hue-orange: 255 150 90;
   /* One strong ease-out for every UI response; the built-in easings are too
      weak to feel intentional. On :root, not .vx-root: the sign-in dialog,
      the floating buttons and the toasts mount outside that subtree, and an
@@ -134,6 +142,10 @@
   --vx-hue-iris: 90 70 214;
   --vx-hue-sky: 29 95 201;
   --vx-hue-rose: 184 35 95;
+  --vx-hue-amber: 160 100 0;
+  --vx-hue-green: 20 120 60;
+  --vx-hue-teal: 10 110 120;
+  --vx-hue-orange: 190 80 20;
 }
 
 /* Follow the device: the same light set, only when the device is light. */
@@ -160,6 +172,10 @@
     --vx-hue-iris: 90 70 214;
     --vx-hue-sky: 29 95 201;
     --vx-hue-rose: 184 35 95;
+    --vx-hue-amber: 160 100 0;
+    --vx-hue-green: 20 120 60;
+    --vx-hue-teal: 10 110 120;
+    --vx-hue-orange: 190 80 20;
   }
 }
 
@@ -330,6 +346,10 @@ body:has([data-auth-prompt]) [data-storage-notice] { display: none; }
     --vx-hue-iris: 70 52 180;
     --vx-hue-sky: 20 72 160;
     --vx-hue-rose: 150 26 76;
+    --vx-hue-amber: 120 70 0;
+    --vx-hue-green: 10 90 45;
+    --vx-hue-teal: 5 85 95;
+    --vx-hue-orange: 150 60 10;
   }
   [data-print='hide'],
   .vx-skip {

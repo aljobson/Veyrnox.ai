@@ -69,7 +69,7 @@ export default function BeatTrackHeader({ colour, onColour, onHeight, armedId, o
         </select>
       </label>}
       <div className="col-span-2 text-xs" role="group" aria-label={t('app.music.beat.menu.colour')}>{t('app.music.beat.menu.colour')}
-        <div className="mt-1 flex gap-2">{TRACK_COLOURS.map((c) => <button key={c} type="button" aria-pressed={(colour || 'iris') === c} aria-label={t('app.music.beat.menu.colourOption', { name: c })}
+        <div className="mt-1 flex flex-wrap gap-2">{TRACK_COLOURS.map((c) => <button key={c} type="button" aria-pressed={(colour || 'iris') === c} aria-label={t('app.music.beat.menu.colourOption', { name: c })}
           className={`size-8 rounded-full ${COLOUR_SWATCH[c]} ${(colour || 'iris') === c ? 'ring-2 ring-vx-fg ring-offset-2 ring-offset-vx-panel' : ''} focus-visible:outline-vx-accent`} onClick={() => onColour?.(c)} />)}</div>
       </div>
       <label data-beat-live className="min-w-0 text-xs">{t('app.music.beat.ui.pan.2')}{pan.disabled ? t('app.music.beat.ui.automated') : t('app.music.beat.ui.l.r')}
