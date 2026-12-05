@@ -382,7 +382,9 @@ claim's JSON; selection, locking, prices and refunds are 0658's. The Worker read
 frames for `start_ms` to `start_ms + seconds` (`lib/mp3Slice.js`, no decoder) and sends them as an inline
 `data:audio/mpeg` URI, so no new object is stored. Eligible songs are ACE-Step MP3s only (`private.music_video_song`).
 
-- A claim without `song` (the Worker deployed before 0662) keeps the previous inputs.
+- A claim with no `song` key at all (the Worker deployed before 0662) keeps the previous inputs. After 0662 `song` is
+  always present: `null` means the song is gone (for example a takedown after admission), which refunds the finishing
+  line like any other unusable song, never the assembly's silent audio.
 - A transient read failure defers the claim. A song that cannot be cut (not MP3, over 24 MiB, shorter than the
   requested range) is a refused submit, so the prepaid finishing line is refunded with `song_audio_unusable` instead
   of shipping silence.

@@ -62,12 +62,12 @@ const mp3 = (() => {
 })();
 const song = { r2_key: 'songs/a.mp3', mime_type: 'audio/mpeg', size_bytes: mp3.length, start_ms: 480, seconds: 0.48 };
 const dataUriBytes = uri => Uint8Array.from(Buffer.from(uri.slice('data:audio/mpeg;base64,'.length), 'base64'));
-function harness(claimSong, extra = {}) {
+function harness(claimSong, extra = {}, withSongKey = !!claimSong) {
   const log = { records: [], submitted: null, signed: [] };
   const deps = {
     rpc: async (name, args) => {
       if (name === 'music_video_settle_lip_sync') return { ok: true };
-      if (name === 'claim_music_video_lip_sync') return { job_id: job, attempt_token: token, endpoint: 'fal-ai/latentsync', r2_key: 'private/join.mp4', ...(claimSong ? { song: claimSong } : {}) };
+      if (name === 'claim_music_video_lip_sync') return { job_id: job, attempt_token: token, endpoint: 'fal-ai/latentsync', r2_key: 'private/join.mp4', ...(withSongKey ? { song: claimSong } : {}) };
       log.records.push(args); return { ok: true };
     },
     signGet: async key => { log.signed.push(key); return { url: 'https://signed.test/join.mp4' }; },
@@ -105,6 +105,20 @@ test('a song that cannot be cut refunds the finishing line instead of shipping s
     assert.equal(h.log.records[0].p_outcome, 'REJECTED'); assert.equal(h.log.records[0].p_failure_code, 'song_audio_unusable');
     assert.deepEqual(result, { settled: { ok: true }, started: 1, failed: 1 });
   }
+});
+
+test('a claim whose song is gone (explicit null) refunds instead of falling back to the silent assembly', async () => {
+  const h = harness(null, {}, true);
+  const result = await h.run();
+  assert.equal(h.log.submitted, null);
+  assert.equal(h.log.records[0].p_outcome, 'REJECTED'); assert.equal(h.log.records[0].p_failure_code, 'song_audio_unusable');
+  assert.deepEqual(result, { settled: { ok: true }, started: 1, failed: 1 });
+});
+
+test('a claim from before 0662 (no song key at all) keeps the previous inputs', async () => {
+  const h = harness(null);
+  await h.run();
+  assert.equal(h.log.submitted.inputs.audio_url, 'https://signed.test/join.mp4');
 });
 
 test('the database prepays a private final job and exposes only that finished asset', () => {
