@@ -1,6 +1,8 @@
 'use client';
 
-import { forwardRef, useEffect, useId, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { AudioBar } from '../_components/AudioBar';
+import { stripHeightClasses } from './audioBarRules.mjs';
 import { gatewayFetch } from './gateway';
 import { claimAudioFocus, releaseAudioFocus } from './audioFocus';
 
@@ -42,20 +44,33 @@ export function useMusicAudioSrc(audioUrl) {
   return { url: signed.path === path ? signed.url : undefined, refresh, failed };
 }
 
-/** An <audio> for a Music audio_url; keeps a #t= media fragment on the signed URL. */
-export const MusicPrivateAudio = forwardRef(function MusicPrivateAudio({ src, onSignError, onError, onPlay, onPause, onEnded, ...props }, forwardedRef) {
+/** An <audio> for a Music audio_url; keeps a #t= media fragment on the signed URL. With `controls` it draws the shared audio bar instead of the browser's own controls. */
+export const MusicPrivateAudio = forwardRef(function MusicPrivateAudio({ src, onSignError, onError, onPlay, onPause, onEnded, controls, controlsList: _controlsList, className, ...props }, forwardedRef) {
   const id = useId();
   const localRef = useRef(null);
+  const wrapper = useRef(null);
+  const [node, setNode] = useState(null);
   const [base, fragment] = typeof src === 'string' ? [src.split('#')[0], src.includes('#') ? src.slice(src.indexOf('#')) : ''] : [src, ''];
   const { url, refresh, failed } = useMusicAudioSrc(base);
   const signError = useRef(onSignError);
   useEffect(() => { signError.current = onSignError; });
   useEffect(() => { if (failed) signError.current?.(); }, [failed]);
   useEffect(() => () => releaseAudioFocus(id), [id]);
-  const ref = (node) => { localRef.current = node; if (typeof forwardedRef === 'function') forwardedRef(node); else if (forwardedRef) forwardedRef.current = node; };
-  return <audio {...props} ref={ref} src={url ? `${url}${fragment}` : undefined}
+  const ref = useCallback((element) => {
+    localRef.current = element;
+    if (controls) {
+      setNode(element);
+      // The bar replaces the native controls, so focus() on the element goes to its play button.
+      if (element) element.focus = (options) => wrapper.current?.querySelector('button')?.focus(options);
+    }
+    if (typeof forwardedRef === 'function') forwardedRef(element);
+    else if (forwardedRef) forwardedRef.current = element;
+  }, [forwardedRef, controls]);
+  const audio = <audio {...props} ref={ref} className={controls ? undefined : className} src={url ? `${url}${fragment}` : undefined}
     onPlay={(event) => { claimAudioFocus(id, () => localRef.current?.pause()); onPlay?.(event); }}
     onPause={(event) => { releaseAudioFocus(id); onPause?.(event); }}
     onEnded={(event) => { releaseAudioFocus(id); onEnded?.(event); }}
     onError={(event) => { refresh(); onError?.(event); }} />;
+  if (!controls) return audio;
+  return <div ref={wrapper} className={stripHeightClasses(className)} data-vx-audio="">{audio}<AudioBar audio={node} variant="inline" /></div>;
 });

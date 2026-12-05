@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useId, useRef, useState } from 'react';
-import { claimAudioFocus, releaseAudioFocus } from '../_lib/audioFocus';
+import { useEffect, useRef, useState } from 'react';
+import { VxAudio } from './AudioBar';
 
 const SPOOL_MIN = 5;
 const SPOOL_GAIN = 4;
@@ -14,11 +14,10 @@ const SPOOL_GAIN = 4;
  */
 export function CassettePlayer({ src, onError, onLoadedData, autoPlay = false, label }) {
   const audio = useRef(null);
-  const focusId = useId();
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   // Autoplay can start before React attaches onPlay, so pick up a track that is already playing.
-  useEffect(() => { if (audio.current && !audio.current.paused) setPlaying(true); return () => releaseAudioFocus(focusId); }, [focusId]);
+  useEffect(() => { if (audio.current && !audio.current.paused) setPlaying(true); }, []);
   const left = SPOOL_MIN + SPOOL_GAIN * (1 - progress);
   const right = SPOOL_MIN + SPOOL_GAIN * progress;
   const toggle = async () => {
@@ -54,17 +53,16 @@ export function CassettePlayer({ src, onError, onLoadedData, autoPlay = false, l
         <circle cx="62" cy="87" r="3" fill="#0e0d0c" />
         <circle cx="98" cy="87" r="3" fill="#0e0d0c" />
       </svg>
-      <audio
+      <VxAudio
         ref={audio}
         src={src}
-        controls
         autoPlay={autoPlay}
         aria-label={label}
         onError={onError}
         onLoadedData={onLoadedData}
-        onPlay={() => { claimAudioFocus(focusId, () => audio.current?.pause()); setPlaying(true); }}
-        onPause={() => { releaseAudioFocus(focusId); setPlaying(false); }}
-        onEnded={() => { releaseAudioFocus(focusId); setPlaying(false); setProgress(0); }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setProgress(0); }}
         onTimeUpdate={(e) => {
           const { currentTime, duration } = e.currentTarget;
           setProgress(duration > 0 ? Math.min(1, currentTime / duration) : 0);

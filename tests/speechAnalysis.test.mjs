@@ -38,7 +38,7 @@ test('one admission and submit per key; replay bypasses generation capacity and 
     assert.equal(f.debit(), 1); assert.equal(f.submissions.length, 1);
     const [job, cfg] = f.submissions[0]; assert.equal(cfg.sanitisedSubmission, true);
     assert.equal(new URL(cfg.webhookBaseUrl).origin, 'https://worker.test'); assert.ok(new URL(cfg.webhookBaseUrl).searchParams.has('speech_token'));
-    assert.equal(job.inputs.audio_url, 'https://r2.test/source?signature=PRIVATE');
+    assert.equal(job.inputs.audio_url, 'https://worker.test/media/speech/PRIVATE.m4a');
 });
 test('explicit requested language reaches versioned admission and Scribe while auto stays legacy', async () => {
     const manual = fixture();
@@ -60,7 +60,7 @@ test('unsupported requested language and a same-key language change fail before 
     assert.equal(conflict.debit(), 0); assert.equal(conflict.submissions.length, 0);
 });
 test('pre-submit failure and definitive rejection refund once; replay cannot resubmit', async () => {
-    for (const options of [{ sign: async () => { throw Error('PRIVATE'); } }, { submit: { outcome: 'rejected' } }]) {
+    for (const options of [{ mediaUrl: async () => { throw Error('PRIVATE'); } }, { submit: { outcome: 'rejected' } }]) {
         const f = fixture(options); const res = await f.run(request()); assert.equal(res.status, 502); assert.equal((await res.json()).refunded, true);
         assert.equal((await (await f.run(request())).json()).error, 'request_failed_refunded'); assert.equal(f.refunds(), 1); assert.equal(f.debit(), 1);
     }
@@ -234,4 +234,36 @@ test('a provider failure logs which field and error type, never message text, an
     const line = logged.find(l => l.includes('provider failure'));
     assert.match(line, /audio_url:file_download_error/);
     assert.doesNotMatch(line, /SECRET|r2\.example|private words|Failed to fetch/);
+});
+
+test('the analysis handed to speech_analysis_complete carries only keys the database function allows', async () => {
+    const f = fixture(); await f.run(request()); await f.callback({}, false);
+    const sent = f.calls.find(c => c.name === 'speech_analysis_complete').args.p_analysis;
+    // Same list as the key check in packages/db/schema/supabase/0455_best_cut.sql; timingQuality is rebuilt on read.
+    assert.deepEqual(Object.keys(sent).sort(), ['assetId', 'chunks', 'duration', 'language', 'provider', 'transcript', 'version']);
+    assert.equal(f.job().state, 'STORED');
+});
+test('a completed result we refuse logs its typed reason only, and still refunds once', async () => {
+    const logged = [], original = console.error;
+    console.error = (...args) => logged.push(args.join(' '));
+    try {
+        const f = fixture(); await f.run(request());
+        const event = { status: 'OK', payload: { text: 'PRIVATE transcript https://r2.example/x?X-Amz-Signature=SECRET', words: 'not-an-array' } };
+        await f.callback(event); await f.callback(event);
+        assert.equal(f.refunds(), 1);
+    } finally { console.error = original; }
+    const line = logged.find(l => l.includes('result rejected'));
+    assert.match(line, /provider_result_invalid/);
+    assert.doesNotMatch(line, /PRIVATE|SECRET|r2\.example/);
+});
+
+test('fal gets a link on our own host ending in .m4a for the one clip, whatever the stored type', async () => {
+    for (const mime of ['video/mp4', 'audio/mpeg']) {
+        const seen = [];
+        const f = fixture({ asset: { mime_type: mime }, probe: async () => ({ duration: 12, mime, fingerprint: 'a'.repeat(64) }),
+            mediaUrl: async (key, origin, falKey) => { seen.push([typeof key, origin, falKey.length]); return `${origin}/media/speech/T.m4a`; } });
+        await f.run(request());
+        assert.deepEqual(seen, [['string', 'https://worker.test', 40]], mime);
+        assert.match(f.submissions[0][0].inputs.audio_url, /^https:\/\/worker\.test\/media\/speech\/[^/?#]+\.m4a$/);
+    }
 });

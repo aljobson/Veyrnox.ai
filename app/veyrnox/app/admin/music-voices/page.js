@@ -7,6 +7,7 @@ import { AppNav } from '../../../_components/NavBar';
 import { Main } from '../../../_components/Main';
 import { MfaPanel } from '../../../_components/MfaPanel';
 import { gatewayFetch } from '../../../_lib/gateway';
+import { VxAudio } from '../../../_components/AudioBar';
 
 const reasons = [
   ['evidence_consistent', 'Evidence is consistent'], ['phrase_mismatch', 'Phrase does not match'],
@@ -107,7 +108,7 @@ function ReviewQueue() {
       <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Audited evidence view · revision {evidence.submission_revision}</p>
       <h2 className="mt-2 text-2xl font-black">{evidence.name}</h2>
       <p className="mt-4 text-sm font-bold">Exact live phrase</p><p className="mt-2 rounded-xl bg-vx-base p-4 font-vx text-lg font-black leading-7">{evidence.phrase}</p>
-      <div className="mt-5 grid gap-4 md:grid-cols-2"><label className="text-sm font-bold">Reference recording<audio controls preload="none" src={evidence.reference_url} className="mt-2 w-full" /></label><label className="text-sm font-bold">Live challenge<audio controls preload="none" src={evidence.challenge_url} className="mt-2 w-full" /></label></div>
+      <div className="mt-5 grid gap-4 md:grid-cols-2"><label className="text-sm font-bold">Reference recording<VxAudio preload="none" src={evidence.reference_url} className="mt-2 w-full" /></label><label className="text-sm font-bold">Live challenge<VxAudio preload="none" src={evidence.challenge_url} className="mt-2 w-full" /></label></div>
       <p className="mt-3 text-xs text-vx-fg-muted">Links expire in five minutes. {evidence.revocation_tail}</p>
       <p className="mt-4 text-xs text-vx-fg-muted">This is your delivery attestation, not proof that either recording was played. Confirm only after the phrase and both audio controls have loaded.</p>
       <button data-testid="music-voice-evidence-ack" type="button" disabled={Boolean(busy) || acknowledged} onClick={acknowledge} className="mt-3 min-h-11 rounded-full border border-vx-accent px-5 font-bold text-vx-accent disabled:opacity-40">{acknowledged ? 'Evidence delivery attested' : busy === 'ack' ? 'Recording attestation…' : 'Attest phrase and recordings loaded'}</button>

@@ -368,3 +368,55 @@ the flag, the database functions and every successful answer are unchanged. What
 The route inventory and the telemetry allowlist keep the seven patterns through
 `scripts/route-inventory-aliases.json`, so no migration is needed. A test holds those rows and the
 names in the route file to one list.
+
+## Amendment: the finishing pass gets the song, not the assembly's sound (2026-12-04)
+
+The first live purchase (152 Credits, one 8-second shot) came out silent. The song and the shot were audible; the
+Concat assembly stored in R2 was already silent (mean -91 dB), and a paid `latentsync` probe showed it keeps whatever
+audio it is given (an MP4 in the audio slot: -18.8 dB, a WAV: -21.7 dB). So the silence was made by the join, and
+the finishing pass was handing that silence back to fal as its audio.
+
+Decision: the finishing pass keeps the assembly as `video_url` and sends the song segment the video was cut to as
+`audio_url`. Migration 0662 only adds `song` (`r2_key`, `mime_type`, `size_bytes`, `start_ms`, `seconds`) to the
+claim's JSON; selection, locking, prices and refunds are 0658's. The Worker reads the retained song, cuts whole MP3
+frames for `start_ms` to `start_ms + seconds` (`lib/mp3Slice.js`, no decoder; `lib/wavSlice.js` for a WAV song) and
+sends them as an inline `data:audio/...` URI, so no new object is stored. The purchase flow admits ACE-Step MP3 and
+WAV songs up to 25 MiB (`lib/musicVideoSong.js`); the finisher accepts exactly that set.
+
+- A claim with no `song` key at all (the Worker deployed before 0662) keeps the previous inputs. After 0662 `song` is
+  always present: `null` means the song is gone (for example a takedown after admission), which refunds the finishing
+  line like any other unusable song, never the assembly's silent audio.
+- A read that fails or stalls (30 s signal on the GET itself) defers the claim; a confirmed missing object (R2 404)
+  and a song that cannot be cut over the whole requested range (damaged, or shorter than the range) are a refused
+  submit, so the prepaid finishing line is refunded with `song_audio_unusable` instead of shipping silence.
+- The runner-side `audio_mux` of #2950 stays as a harmless, unused field; it needs a Fly redeploy to do anything.
+- Unproven until a paid run: a real cut MP3 as `audio_url` (probe `C_mp3_cut_as_audio`) and the end-to-end video.
+
+## Amendment: the finishing pass runs on Crun's Vidu Lip Sync first (2026-12-05)
+
+The 2026-12-04 proof video (sound fixed, ADR amendment above) was watched by the owner: the lip sync was visible but
+weak. The same stored shot and song cut (0:20 to 0:28 of "Harbour Lights") went through Crun's Vidu Lip Sync
+(`vidu/lip-sync`: a video link plus an audio link). A paid probe cost 24 Crun credits (about $0.12, at about 206
+credits per dollar) against about $0.20 for fal's `latentsync`, and the owner judged it better by eye and ear. This is
+one shot and one song: it is not a benchmark, and 8 s is under Crun's recommended 10 to 120 s.
+
+- **Crun first, fal as the fallback.** When `CRUN_ENABLED` is `"true"` and `CRUN_API_KEY` is set (no new binding;
+  the Worker is at its cap) and the claim carries a song, the Worker stages the exact cut in R2
+  (`music-video/lip-sync-audio/<job id>.mp3|wav`, a random-UUID key), signs it for 15 minutes with the assembly's
+  link, and submits `crun:vidu/lip-sync`. A definite Crun refusal, or a failure to stage or sign (nothing submitted),
+  falls back to fal's `latentsync` with the inline cut as before. An unknown Crun outcome is never retried on fal,
+  which could pay twice: it is recorded `UNKNOWN` and the existing 30 minute settlement refunds it.
+- **Price unchanged.** The finishing line stays the catalog's `latentsync` price (62 Credits); only our supplier cost
+  falls. The admission, prepay, refund and settlement SQL of 0658 and 0662 are untouched.
+- **Migration 0664.** `record_music_video_lip_sync` takes `p_supplier` (`fal` default, `crun`; anything else is
+  refused with no change), so an old Worker's five-argument call still means fal. It also records a standby
+  `model_routes` row (`latentsync`, `crun:vidu/lip-sync`, about $0.1165) because the Crun poll sweep finds its jobs
+  through Crun's routes; a standby route is never chosen for dispatch (0369). Completion is the sweep's existing
+  `completeJob` path: no webhook, an MP4 copy into R2.
+- **Known limits.** The staged audio object is about 150 KB per video and has no reaper yet (the asset reap queue
+  would delete it before Crun fetches it). It is deleted when Crun refuses and fal takes over; once Crun accepts, a
+  bucket lifecycle rule or a later sweep should remove it. The 15 minute
+  link assumes Crun fetches the audio soon after submit, which the probe (a tunnel, always live) did not prove.
+  Crun's recorded cost is a probe reading, not an invoice.
+- **Rollback.** Restore 0658's `record_music_video_lip_sync` and delete the route row, or unset `CRUN_ENABLED`: the
+  Worker then uses fal as before. Jobs already with Crun finish through the sweep.
