@@ -79,6 +79,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
   const sync = useBeatCloudSync({ beatId: id, project, cloud, announce });
   const root = useRef(null);
   const [mixerOpen, setMixerOpen] = useState(false), [automationLanes, setAutomationLanes] = useState({});
+  const [drawer, setDrawer] = useState({ trackId: null, open: false });
   const [selectedRegionId, setSelectedRegionId] = useState(null), [rollOpen, setRollOpen] = useState(true);
   const [snap, setSnap] = useState(240), [octave, setOctave] = useState(0), [velocity, setVelocity] = useState(100);
   const [editTrackId, setEditTrackId] = useState(null), [layers, setLayers] = useState(false);
@@ -176,6 +177,8 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
   const title = titleDraft ?? doc.title;
   const titleInvalid = !title.trim() || title.length > 80;
   const track = editTrack(doc, editTrackId);
+  // The editor panel under the arrangement (steps, piano roll, keys, mixer) is a drawer so the timeline keeps its room. Instrument tracks open it by default; a drum track opens it on request.
+  const drawerOpen = mixerOpen || (drawer.trackId === track.id ? drawer.open : track.kind !== 'drums');
   const target = playback.playhead >= 0 ? recordTarget(doc, playback.playhead, track.id) : null;
   const patternPlayhead = target?.pattern === doc.currentPattern ? target.step : -1;
   const uses = doc.tracks.flatMap((t) => t.regions).filter((r) => r.pattern === doc.currentPattern).length;
@@ -196,7 +199,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     setAutomationLanes(previous => ({ ...previous, [id]: lane }));
     if (lane && doc.view !== 'song') edit(d => ops.setView(d, 'song'), { label: BEAT_ACTIONS.a16 });
   }
-  return <div ref={root} className="mx-auto min-w-0 w-full max-w-none space-y-3 rounded-[32px] bg-vx-base px-2 py-3 md:px-4">
+  return <div ref={root} className={`relative mx-auto min-w-0 w-full max-w-none space-y-3 rounded-[32px] bg-vx-base px-2 py-3 md:px-4 lg:flex lg:h-[calc(100dvh-8.25rem)] lg:min-h-[34rem] lg:flex-col lg:overflow-hidden ${ai.generate && !project.readOnly ? 'lg:pb-32 lg:[@media(max-height:900px)]:pb-20' : ''}`}>
     <BeatCoachMarks replay={tipReplay} /><BeatShortcutSheet open={shortcutsOpen} close={() => setShortcutsOpen(false)} replayTips={() => setTipReplay(value => value + 1)} />
     <header className="flex flex-wrap items-center gap-1 rounded-[28px] bg-vx-panel px-3 py-2 shadow-lg shadow-black/20">{back}<h1 className="sr-only">{t('app.music.beat.ui.beat.editor')}</h1>
       <label className="min-w-36 flex-1"><span className="sr-only">{t('app.music.beat.ui.title')}</span><input className={`${input} w-full border-0 bg-transparent text-lg font-black shadow-none`} value={title} aria-invalid={titleInvalid} aria-describedby={titleInvalid ? 'title-error' : undefined} onChange={(e) => {
@@ -244,13 +247,14 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
         project.undo(); setTitleDraft(null); setUndo(null); clearTimeout(undoTimer.current);
       }}>{t('app.music.beat.shortcut.undo')}</button>
     </div>}
-    <div hidden={layers} className="space-y-3">
+    <div hidden={layers} className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
     <BeatArrangement recording={playback.recordingRun} armedId={playback.audioRecorder.armedId} onArm={playback.audioRecorder.arm} automationLanes={automationLanes} onAutomation={showAutomation} ai={ai} onAi={aiRequest.open} key={`arrangement-${reloadKey}`} doc={doc} edit={edit} selectPattern={project.selectPattern} editTrackId={track.id}
       onSelectRegion={(id) => { setSelectedRegionId(id); setRollOpen(true); }} setEditTrackId={setEditTrackId} locator={locator} setLocator={setLocator}
       playhead={playback.playhead} runId={playback.runId} announce={announce} ripple={ripple} setRipple={toggleRipple} />
     </div>
     {(playback.audioRecorder.armedId || playback.audioRecorder.hasPending() || playback.audioRecorder.error || playback.audioRecorder.recovery.length > 0) && <BeatRecordPanel recorder={playback.audioRecorder} playback={playback} announce={announce} bpm={doc.tempo.bpm} />}
-    <div hidden={layers} className="space-y-3">
+    {!layers && !mixerOpen && <button type="button" className={`${button} self-start lg:shrink-0`} aria-expanded={drawerOpen} onClick={() => setDrawer({ trackId: track.id, open: !drawerOpen })}>{t(drawerOpen ? 'app.music.beat.dock.panelClose' : 'app.music.beat.dock.panelOpen')}</button>}
+    <div hidden={layers || !drawerOpen} className="max-h-[40dvh] space-y-3 overflow-y-auto lg:max-h-[30%] lg:shrink-0">
     {mixerOpen ? <BeatMixer recording={playback.recordingRun} doc={doc} edit={edit} engine={playback.engine} close={() => setMixerOpen(false)} onAutomation={showAutomation} /> : track.kind === 'midi' ? <>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-h-11 items-center gap-2"><input className="size-5 accent-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent" type="checkbox" checked={playback.record} onChange={(e) => playback.setRecord(e.target.checked)} />{t('app.music.beat.ui.record')}</label>
@@ -267,7 +271,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
       <BeatPads hit={playback.hit} record={playback.record} setRecord={playback.setRecord} />
     </>}
     </div>
-    {layers && <BeatLayers doc={doc} edit={lockedEdit} editTrackId={track.id} setEditTrackId={setEditTrackId} ai={ai} onAi={aiRequest.open} recording={playback.recordingRun} />}
+    {layers && <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"><BeatLayers doc={doc} edit={lockedEdit} editTrackId={track.id} setEditTrackId={setEditTrackId} ai={ai} onAi={aiRequest.open} recording={playback.recordingRun} /></div>}
     {ai.generate && !project.readOnly && <BeatPromptDock open={aiRequest.open} disabled={Boolean(playback.recordingRun)} />}
     {magicBar && <BeatMagicBar hidePrompt={ai.generate} doc={doc} loops={loops} announce={announce} />}
     <p aria-live="polite" aria-atomic="true" className="min-h-6 text-sm text-vx-fg-muted">{message}</p>

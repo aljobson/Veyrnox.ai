@@ -11,8 +11,8 @@ export default function BeatPromptDock({ open, disabled = false }) {
   const [prompt, setPrompt] = useState(''), [key, setKey] = useState('');
   const text = prompt.trim();
   function create() { if (text) open({ op: 'generate', prompt: text.slice(0, 400), key }); }
-  return <section aria-label={t('app.music.beat.ui.describe.the.part')} className="sticky bottom-3 z-30 mx-auto w-full max-w-4xl space-y-2">
-    <ul className="flex gap-2 overflow-x-auto pb-1">{EXAMPLE_PROMPT_KEYS.map(key => <li key={key} className="shrink-0">
+  return <section aria-label={t('app.music.beat.ui.describe.the.part')} className="sticky bottom-3 z-30 mx-auto w-full max-w-4xl space-y-2 lg:absolute lg:inset-x-4 lg:bottom-3 lg:w-auto">
+    <ul className="flex gap-2 overflow-x-auto pb-1 [@media(max-height:900px)]:hidden">{EXAMPLE_PROMPT_KEYS.map(key => <li key={key} className="shrink-0">
       <button type="button" disabled={disabled} className="min-h-9 rounded-full border border-vx-border/60 bg-vx-panel px-4 text-xs font-semibold text-vx-fg-body hover:bg-vx-field/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-50"
         onClick={() => setPrompt(t(key))}>{t(key)}</button></li>)}</ul>
     <form className="flex items-center gap-2 rounded-full bg-vx-panel p-2 shadow-lg shadow-black/30" onSubmit={e => { e.preventDefault(); create(); }}>

@@ -139,7 +139,7 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
       {ripple && <p className="w-full text-xs text-vx-fg-muted">{t('app.music.beat.ripple.hint')}</p>}
       <BeatClipSearch doc={doc} choose={searchChoose} />
     </div>
-    <div dir="ltr" className="flex min-w-0 max-w-full overflow-hidden rounded-[28px] bg-vx-panel/60 p-1.5">
+    <div dir="ltr" className="flex min-h-48 min-w-0 max-w-full max-h-[40dvh] overflow-y-auto overflow-x-hidden rounded-[28px] lg:max-h-none bg-vx-panel/60 p-1.5">
       <div className="z-20 w-16 shrink-0 md:w-48">
         <div style={{ height: trackHeights.ruler }} className="flex min-h-28 items-center text-xs font-bold md:px-3">{t('app.music.beat.ui.tracks')}</div>
         {doc.tracks.map((track) => <Fragment key={track.id}><BeatTrackHeader recording={recording} onHeight={measureTrack} armedId={armedId} onArm={onArm} mode={doc.view} automationLane={automationLanes[track.id]} onAutomation={lane => onAutomation(track.id, lane)} track={track} edit={edit} locator={locator}
