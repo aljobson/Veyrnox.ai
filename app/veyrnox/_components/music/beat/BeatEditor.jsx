@@ -213,8 +213,9 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     };
     if (simple[command]) simple[command]();
     else if (command.startsWith('add:')) lockedEdit((d) => addMidiTrack(d, familyInstrument(command.slice(4))), { label: BEAT_ACTIONS.a1 });
-    else if (command.startsWith('track:')) { setEditTrackId(command.slice(6)); setSelectedRegionId(null); }
-    else if (command.startsWith('clip:')) setJump({ regionId: command.slice(5), n: Date.now() });
+    // Going to a track or clip leaves the Layers view, so the target is on screen.
+    else if (command.startsWith('track:')) { setLayers(false); setEditTrackId(command.slice(6)); setSelectedRegionId(null); }
+    else if (command.startsWith('clip:')) { setLayers(false); setJump({ regionId: command.slice(5), n: Date.now() }); }
   }
   // One-press recording: arm the selected audio track (or the first one), then start the take.
   async function recordFromTransport() {

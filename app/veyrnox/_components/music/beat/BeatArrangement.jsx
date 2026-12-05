@@ -41,6 +41,8 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
     const track = doc.tracks.find((x) => x.regions.some((r) => r.id === jump.regionId)), region = track?.regions.find((r) => r.id === jump.regionId);
     if (!region) return;
     choose(region, track); setLocator(clampLocator(region.start, songEnd(doc)));
+    // Bring the clip into view once the lane has rendered.
+    requestAnimationFrame(() => document.querySelector(`[data-region-id="${region.id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump]);
   const [trackHeights, setTrackHeights] = useState({});
