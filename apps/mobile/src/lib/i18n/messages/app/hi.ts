@@ -208,6 +208,7 @@ export default {
   "beatLabs.tip.export": "WAV डाउनलोड से निर्यात विकल्प खुलते हैं। रेंज चुनें और मिक्स डाउनलोड करें।",
   "beatLabs.control.help": "नियंत्रण",
   "beatLabs.control.play": "चलाएँ / रोकें",
+  "beatLabs.control.palette": "कमांड पैलेट",
   "beatLabs.control.ripple": "रिपल संपादन",
   "beatLabs.control.undo": "पहले जैसा करें",
   "beatLabs.control.redo": "फिर करें",

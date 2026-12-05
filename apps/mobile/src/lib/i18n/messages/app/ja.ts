@@ -207,6 +207,7 @@ export default {
   "beatLabs.tip.export": "WAV ダウンロードで書き出しを開き、範囲を選んでミックスを保存します。",
   "beatLabs.control.help": "操作方法",
   "beatLabs.control.play": "再生 / 停止",
+  "beatLabs.control.palette": "コマンドパレット",
   "beatLabs.control.ripple": "リップル編集",
   "beatLabs.control.undo": "元に戻す",
   "beatLabs.control.redo": "やり直す",

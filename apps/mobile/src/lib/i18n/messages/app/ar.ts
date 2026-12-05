@@ -212,6 +212,7 @@ export default {
   "beatLabs.tip.export": "تنزيل WAV يفتح خيارات التصدير. اختر نطاقًا ونزّل المزيج.",
   "beatLabs.control.help": "عناصر التحكم",
   "beatLabs.control.play": "تشغيل / إيقاف",
+  "beatLabs.control.palette": "لوحة الأوامر",
   "beatLabs.control.ripple": "تحرير مع الإزاحة",
   "beatLabs.control.undo": "تراجع",
   "beatLabs.control.redo": "إعادة",
