@@ -15,6 +15,8 @@ test('the family stays whole and the typed words give way when too long', () => 
   assert.ok(out.endsWith(', woodwinds part'));
 });
 test('every family has prompt text and there is no vocal family', () => {
-  for (const f of DOCK_FAMILIES) assert.ok(composeWithFamily('a', f).endsWith('part') || f === 'fx', f);
+  for (const f of DOCK_FAMILIES) assert.ok(composeWithFamily('a', f).length > 3, f);
+  assert.equal(composeWithFamily('a', 'drums'), 'a, drum pattern');
+  assert.equal(composeWithFamily('a', 'bass'), 'a, bass line');
   assert.ok(!DOCK_FAMILIES.includes('vocals'));
 });
