@@ -25,7 +25,7 @@ function Layer({ track, doc, edit, selected, onSelect, recording }) {
       <button data-beat-live className={`${pill} ${track.solo ? 'bg-vx-accent text-vx-accent-ink' : ''}`} aria-label={t('app.music.beat.labels.l45', { p0: track.name })} aria-pressed={track.solo}
         onClick={() => field(ops.setTrackSolo, !track.solo, `${track.solo ? 'unsolo' : 'solo'} ${track.name}`)}>{t('app.music.beat.ui.s.3')}</button>
     </div>
-    <div className={`relative flex min-h-28 min-w-0 flex-1 items-center gap-4 overflow-hidden rounded-3xl bg-gradient-to-r p-4 text-vx-fg ${tone[track.kind] || tone.audio} ${selected ? 'ring-2 ring-vx-accent' : ''} ${track.mute ? 'opacity-60' : ''}`}>
+    <div className={`relative flex min-h-28 min-w-0 flex-1 items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-r p-4 text-vx-fg ${tone[track.kind] || tone.audio} ${selected ? 'ring-2 ring-vx-accent' : ''} ${track.mute ? 'opacity-60' : ''}`}>
       <span aria-hidden="true" className="grid size-16 shrink-0 place-items-center rounded-2xl bg-vx-base/50"><svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icon[track.kind] || icon.audio} /></svg></span>
       <div className="min-w-0 flex-1">
         <button data-beat-read className="block max-w-full truncate text-start text-lg font-black uppercase tracking-wide focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent" aria-pressed={selected} onClick={onSelect}>{track.name}</button>
@@ -46,7 +46,7 @@ export default function BeatLayers({ doc, edit, editTrackId, setEditTrackId, ai,
       <p className="mt-1 text-vx-fg-muted">{t('app.music.beat.layers.subtitle')}</p></header>
     <ul className="space-y-3">{doc.tracks.map((track) => <Layer key={track.id} track={track} doc={doc} edit={edit} recording={recording}
       selected={track.id === editTrackId} onSelect={() => setEditTrackId(track.id)} />)}</ul>
-    <div className="flex flex-wrap items-center justify-center gap-2 rounded-3xl border border-dashed border-vx-border/60 p-6">
+    <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-dashed border-vx-border/60 p-6">
       {ai?.generate && <button className={`${add} bg-vx-accent text-vx-accent-ink hover:bg-vx-accent-hover`} disabled={full} onClick={() => onAi({ op: 'generate' })}>{t('app.music.beat.ui.generate')}</button>}
       <button className={add} disabled={full} onClick={() => edit((d) => ops.addTrack(d, '808'), { label: BEAT_ACTIONS.a3 })}>{t('app.music.beat.ui.add.drum.track')}</button>
       <button className={add} disabled={full} onClick={() => edit((d) => ops.addAudioTrack(d), { label: BEAT_ACTIONS.a3 })}>{t('app.music.beat.ui.add.audio.track')}</button>
