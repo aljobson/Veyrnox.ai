@@ -13,7 +13,6 @@ import { retentionOf, rowStatus, shownFile } from '../lib/libraryView';
 import type { Job, Kind } from '../lib/media';
 import { LibraryMedia, type LibraryMediaProps } from './library/LibraryMedia';
 import { AudioSeekBar } from './AudioSeekBar';
-import { AUDIO_ICONS } from '../lib/audioHub';
 import { ds } from '../theme';
 
 const THUMBNAIL_SIZE = 72;
@@ -21,7 +20,6 @@ const THUMBNAIL_SIZE = 72;
 interface Props {
     readonly models?: readonly CatalogModel[];
     readonly audioSeek?: { position: number; duration: number; onSeek(seconds: number): void };
-    readonly onLipSync?: () => void;
     readonly job: Job;
     /** A music video's card: one press. Its cost, refunds and file are on its own screen, so the card claims none of them. */
     readonly musicVideo?: boolean;
@@ -51,7 +49,7 @@ const STAR_PULSE = 1.06;
 
 // One creation in the Library: what it is, its state, its price, when its file goes, and the actions that apply.
 // A failed job says how many credits came back; a file near the end of its life says when.
-export function LibraryItem({ models = [], job, musicVideo = false, facts, retentionKnown, now, name, kind, grid, columns = 2, starred, canSchedule, canReuse, canAsk, onAsk, onOpen, onStar, onSchedule, onReuse, media, audioSeek, onLipSync, onDelete }: Props) {
+export function LibraryItem({ models = [], job, musicVideo = false, facts, retentionKnown, now, name, kind, grid, columns = 2, starred, canSchedule, canReuse, canAsk, onAsk, onOpen, onStar, onSchedule, onReuse, media, audioSeek, onDelete }: Props) {
     const styles = useThemedStyles(sheets);
     const status = rowStatus(job);
     const shotOnly = musicVideo && job.music_video?.part === 'shot';
@@ -117,9 +115,6 @@ export function LibraryItem({ models = [], job, musicVideo = false, facts, reten
                     <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('library.scheduleLabel', { name }))} onPress={onSchedule} label={t('library.schedule')} />
                 ) : null}
                 {canAsk && !grid ? <Button variant="secondary" label={t('chatDepth.ask')} accessibilityLabel={rawText(t('chatDepth.askLabel', { name }))} onPress={onAsk} /> : null}
-                {canReuse && kind === 'audio' && !grid && onLipSync ? (
-                    <Button variant="secondary" icon={AUDIO_ICONS.lipSync} containerStyle={styles.lipSync} textStyle={styles.lipSyncText} label={t('library.useForLipSync')} accessibilityLabel={rawText(t('library.useForLipSyncLabel', { name }))} onPress={onLipSync} />
-                ) : null}
                 {canReuse && !grid ? (
                     <Button variant="secondary" accessibilityRole="button" accessibilityLabel={rawText(t('library.reuseLabel', { name }))} onPress={onReuse} label={t('library.reuse')} />
                 ) : null}
@@ -144,8 +139,6 @@ const sheets = themedStyles((p) => ({
     status: { color: p.accent, },
     statusBad: { color: p.danger },
     muted: { color: p.textTertiary, },
-    lipSync: { maxWidth: '100%' },
-    lipSyncText: { flexShrink: 1 },
     seek: { flexDirection: 'row', paddingStart: THUMBNAIL_SIZE + ds.space.md },
     // Two 44 pt buttons fit a third of the narrowest phone only without their side padding.
     tight: { paddingHorizontal: 0 },

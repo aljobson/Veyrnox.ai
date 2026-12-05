@@ -248,3 +248,13 @@ test('scanner key is optional off, required on, and preserved once present', () 
     assert.doesNotThrow(() => assertPreserved([], [on]));
     assert.throws(() => assertPreserved(['OPENAI_API_KEY'], [off]), /OPENAI_API_KEY/);
 });
+
+test('the music video flag requires the scanner key too', () => {
+    const flags = (text) => ({ resources: { bindings: [{ name: 'APP_RUNTIME_FLAGS', type: 'plain_text', text }] } });
+    assert.doesNotThrow(() => assertPreserved([], [flags('{"musicVideo":false}')]));
+    assert.doesNotThrow(() => assertPreserved([], [flags('not json')]));
+    const on = flags('{"musicVideo":true}');
+    assert.throws(() => assertPreserved([], [on]), /OPENAI_API_KEY/);
+    on.resources.bindings.push({ name: 'OPENAI_API_KEY', type: 'secret_text' });
+    assert.doesNotThrow(() => assertPreserved([], [on]));
+});

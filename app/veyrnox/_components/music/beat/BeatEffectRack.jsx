@@ -20,7 +20,7 @@ export default function BeatEffectRack({ track, edit }) {
       onChange={e => change(ops.addEffect, [e.target.value], { key: 'app.music.beat.status.s11', values: { p0: names[e.target.value], p1: track.name }, display: { p0: beatLabel(names[e.target.value], t), p1: track.name } })}>
       <option value="">{t('app.music.beat.ui.choose.effect')}</option>{Object.keys(DEFAULT_FX_PARAMS).map(type => <option key={type} value={type}>{beatLabel(names[type], t)}</option>)}
     </select></label>
-    <ol className="space-y-2">{effects.map((fx, i) => <li key={fx.id} className="space-y-2 rounded-xl border border-vx-border p-2">
+    <ol className="space-y-2">{effects.map((fx, i) => <li key={fx.id} className="space-y-2 rounded-2xl bg-vx-base p-3">
       <strong className="text-sm">{beatLabel(names[fx.type], t)} {i + 1}</strong>
       <div className="flex flex-wrap gap-1">
         <button className={button} aria-label={t('app.music.beat.labels.l12', { p0: beatLabel(names[fx.type], t), p1: i + 1 })} aria-pressed={fx.bypass} onClick={() => change(ops.setEffectBypass, [fx.id, !fx.bypass], { key: 'app.music.beat.status.s12' })}>{t('app.music.beat.ui.bypass')}</button>

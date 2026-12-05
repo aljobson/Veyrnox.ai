@@ -21,7 +21,13 @@ const inDays = (d) => new Date(Date.now() + d * 86400000).toISOString();
 async function user() {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const id = (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id;
+    // Bucket-ordering compatibility case: model a preserved pre-hard-paywall
+    // account explicitly; current signups remain zero-credit.
+    await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+        VALUES($1,50,50,'grant:signup',NULL)`, [id]);
+    await q('UPDATE public.credit_balances SET balance=50,free_balance=50,updated_at=now() WHERE user_id=$1', [id]);
+    return { auth, id };
 }
 const buckets = async (u) => {
     const b = await one('SELECT balance, free_balance, subscription_balance FROM public.credit_balances WHERE user_id = $1', [u.id]);
@@ -58,7 +64,7 @@ try {
     await c.query('BEGIN');
 
     // ── With no subscription, nothing changes: Free first, then Pack. ──
-    const a = await user(); // the confirmed insert grants 50 Free Credits
+    const a = await user(); // explicit preserved legacy Free Credit fixture
     await pack(a, 20);
     assert.deepEqual(await buckets(a), [70, 50, 0]);
     const d0 = await debit(a, 4);

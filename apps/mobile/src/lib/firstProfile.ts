@@ -1,7 +1,6 @@
 // First-run personal answers (ADR-0339): role and destination, beside the goal (firstGoal.ts). One fixed word each (or
 // "skipped"); never free text, never in a URL. They only order and pre-fill screens: no price, model or access.
 // Mirrors app/veyrnox/_lib/firstProfile.js; __tests__/firstProfile.test.ts checks the two agree.
-import { FILM_STUDIO_ENABLED } from './filmStudioSwitch';
 import { FIRST_GOALS, type StoredFirstGoal } from './firstGoal';
 export const FIRST_PROFILE_VERSION = 1;
 export const FIRST_PROFILE_SLOT = `veyrnox.firstProfile.v${FIRST_PROFILE_VERSION}`;
@@ -96,26 +95,25 @@ export const needsFirstRun = ({ goal = null, role: r = null, completed }: { read
 export const hasRealAnswer = (a: { readonly goal?: string | null; readonly role?: string | null; readonly destination?: string | null } | null): boolean =>
     !!a && [a.goal, a.role, a.destination].some((word) => !!word && word !== 'skipped' && word !== 'unsure');
 
-// Home start options in the order this person should see them. Goal puts its own area first; no answer keeps the default.
-// The web has four keys; the phone home shows create, audio, chat and film (Instruments always stays last), so it filters.
-export type StartKey = 'create' | 'audio' | 'chat' | 'film' | 'smart-cut';
+// Home start options in the order this person should see them. Creation stays in Create; finished opted-in work goes to Social.
+export type StartKey = 'create' | 'social' | 'chat' | 'smart-cut';
 const START_ORDER: Record<FirstRole, readonly StartKey[]> = {
-    creator: ['create', 'audio', 'smart-cut', 'film', 'chat'],
-    business: ['create', 'film', 'audio', 'chat', 'smart-cut'],
-    pro: ['film', 'create', 'audio', 'smart-cut', 'chat'],
-    hobbyist: ['create', 'audio', 'film', 'chat', 'smart-cut'],
-    beginner: ['create', 'audio', 'chat', 'film', 'smart-cut'],
+    creator: ['create', 'social', 'smart-cut', 'chat'],
+    business: ['create', 'social', 'chat', 'smart-cut'],
+    pro: ['create', 'smart-cut', 'social', 'chat'],
+    hobbyist: ['create', 'social', 'chat', 'smart-cut'],
+    beginner: ['create', 'social', 'chat', 'smart-cut'],
 };
-const DEFAULT_STARTS: readonly StartKey[] = ['create', 'audio', 'chat', 'film', 'smart-cut'];
-const GOAL_START: Readonly<Record<string, StartKey>> = { video: 'film', audio: 'audio', edit: 'smart-cut' };
+const DEFAULT_STARTS: readonly StartKey[] = ['create', 'social', 'smart-cut', 'chat'];
+const GOAL_START: Readonly<Record<string, StartKey>> = { image: 'create', video: 'create', audio: 'create', edit: 'smart-cut', publish: 'social' };
 
 export function orderStarts(r: string | null | undefined, goal: string | null | undefined): StartKey[] {
     const base = (r && Object.prototype.hasOwnProperty.call(START_ORDER, r) ? START_ORDER[r as FirstRole] : DEFAULT_STARTS) as readonly StartKey[];
     const first = goal ? GOAL_START[goal] : undefined;
     return first ? [first, ...base.filter((key) => key !== first)] : [...base];
 }
-export const phoneStarts = (r: string | null | undefined, goal: string | null | undefined): ('create' | 'audio' | 'chat' | 'film')[] =>
-    orderStarts(r, goal).filter((key): key is 'create' | 'audio' | 'chat' | 'film' => key !== 'smart-cut' && (FILM_STUDIO_ENABLED || key !== 'film'));
+export const phoneStarts = (r: string | null | undefined, goal: string | null | undefined): ('create' | 'social' | 'chat')[] =>
+    orderStarts(r, goal).filter((key): key is 'create' | 'social' | 'chat' => key !== 'smart-cut');
 
 // "work" examples (product, ad and brand ideas) for creator, business and pro; the everyday ones for everyone else.
 export const exampleSetFor = (r: string | null | undefined): 'work' | 'everyday' => (r === 'creator' || r === 'business' || r === 'pro' ? 'work' : 'everyday');

@@ -5550,6 +5550,18 @@
     "ratio": 2
   },
   {
+    "id": "create.goal.song",
+    "english": "Make a Song",
+    "translation": "Einen Song erstellen",
+    "ratio": 1.82
+  },
+  {
+    "id": "cinemaBrowse.songs.failed",
+    "english": "Could not load AI Songs. Tap to retry.",
+    "translation": "KI-Songs konnten nicht geladen werden. Tippe zum Wiederholen.",
+    "ratio": 1.61
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Hinzufügen",

@@ -81,7 +81,7 @@ const press = async (label: string) => {
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 const testId = (value: string) => root.container.queryAll(n => n.props.testID === value);
 beforeEach(() => { configureBeatTakeStorage(createTakeFiles(takeIO())); (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); resetBeats(); jest.clearAllMocks(); mockCreateBeatAudio.mockImplementation(() => mockAudio); mockAudio.now.mockReturnValue(1); mockAudio.playRange.mockResolvedValue({ contextStart: 1, recordContextStart: 1 }); jest.spyOn(RN.AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() })); mockGeneration = 0; mockGetAccessToken.mockImplementation(async () => `h.${btoa(JSON.stringify({ sub: USER }))}.s`); mockApi.request.mockResolvedValue({ projects: [] }); });
-afterEach(async () => { await act(async () => root.unmount()); });
+afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); });
 
 describe('beats home', () => {
     test('off state keeps local controls and makes only the probe call', async () => {
@@ -177,6 +177,7 @@ describe('beat editor', () => {
         expect(byLabel(t('beat.midiRecord.record'))).toBeDefined();
     });
     test('Song MIDI records a keyboard chord from a nonzero locator as one exact undoable history entry', async () => {
+        jest.useFakeTimers();
         const doc = addInstrumentTrack(newBeat('MIDI history'), { engine: 'voice', id: 'piano', preset: 'grand' });
         const track = doc.tracks.find(item => item.kind === 'midi')!;
         putBeat(doc); mockParams = { id: doc.id };
@@ -199,9 +200,9 @@ describe('beat editor', () => {
         expect(mockAudio.noteOn).toHaveBeenCalledWith('touch:60', expect.anything(), 60, 100);
         expect(text(t('beat.midiRecord.recorded', { count: 2 })).length).toBeGreaterThan(0);
         mockAudio.now.mockReturnValue(1 + 360 * tickSeconds);
-        await act(async () => { testId('beat-key-60')[0].props.onBlur(); });
+        await act(async () => { c4!.props.onBlur(); });
         mockAudio.now.mockReturnValue(1 + 480 * tickSeconds);
-        await act(async () => { testId('beat-key-64')[0].props.onBlur(); });
+        await act(async () => { e4!.props.onBlur(); });
         await press(t('beat.midiRecord.stop'));
         await act(async () => { await tick(); });
 

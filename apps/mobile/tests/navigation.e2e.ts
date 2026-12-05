@@ -20,7 +20,7 @@ test('the signed-in shell exposes every primary workspace', { tags: ['smoke', 'n
   }
 });
 
-test('the menu exposes tools, assets and Social Cinema', { tags: ['smoke', 'navigation'] }, async ({ app, screen }) => {
+test('the menu exposes tools, assets and AI Social Streaming', { tags: ['smoke', 'navigation'] }, async ({ app, screen }) => {
   await openSignedIn(app, screen);
   await screen.getByRole('button', 'Open menu').tap();
 
@@ -30,11 +30,11 @@ test('the menu exposes tools, assets and Social Cinema', { tags: ['smoke', 'navi
     await expect(screen.getByRole('link', destination)).toBeAttached();
   }
 
-  const cinema = screen.getByRole('link', 'Social Cinema');
+  const cinema = screen.getByRole('link', 'AI Social Streaming');
   await screen.scrollUntilVisible(cinema, { direction: 'down', momentum: 'slow' });
   await expect(cinema).toBeVisible();
   await cinema.tap();
-  await expect(screen.getByText('Social Cinema')).toBeVisible({ timeout: 30_000 });
+  await expect(screen.getByText('AI Social Streaming')).toBeVisible({ timeout: 30_000 });
   await expect(screen.getByText('Continue watching')).toBeVisible({ timeout: 30_000 });
 });
 

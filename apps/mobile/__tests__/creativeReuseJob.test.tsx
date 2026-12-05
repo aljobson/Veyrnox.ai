@@ -33,14 +33,10 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); });
 
 const shortcut = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('library.useForLipSync'));
-test('audio lookup enables direct lip sync and expiry while mounted removes it', async () => {
+test('audio lookup keeps lip sync hidden while generic reuse remains available', async () => {
     mockApi.getAsset.mockResolvedValue({ ...file, mime_type: 'audio/mpeg', asset_expires_at: new Date(Date.now() + 30_000).toISOString() });
-    await render(); expect(shortcut()).toHaveLength(1);
-    await act(async () => shortcut()[0].props.onClick({ nativeEvent: {} }));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/features/[slug]', params: { slug: 'lip-sync', sourceJobId: mockId, sourceKind: 'audio' } });
+    await render(); expect(shortcut()).toHaveLength(0);
     expect(text(t('job.next.reuse'))).toHaveLength(1);
-    await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
-    expect(shortcut()).toHaveLength(0);
 });
 test.each(['image/png', 'video/mp4'])('non-audio %s has no shortcut', async mime_type => {
     mockApi.getAsset.mockResolvedValue({ ...file, mime_type }); await render(); expect(shortcut()).toHaveLength(0);

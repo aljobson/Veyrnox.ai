@@ -55,12 +55,12 @@ const performances = [
     ['talkingPhoto', 'ai-talking-photo-generator'], ['singingPhoto', 'singing-photo'],
 ] as const;
 
-test('Audio does not repeat performance models already owned by Tools', () => {
+test('Audio owns performance workflows except hidden Music Video lip sync', () => {
     const toolModels = new Set(TOOL_TASKS.flatMap((task) => task.ids));
-    expect(AUDIO_HUB_PERFORMANCES).toEqual([]);
+    expect(AUDIO_HUB_PERFORMANCES).toEqual(performances.map(([id]) => id).filter((id) => id !== 'lipSync'));
     for (const [id, slug] of performances) {
-        expect(toolModels.has(creativeFeature(slug)!.model)).toBe(true);
-        expect(AUDIO_HUB_PERFORMANCES).not.toContain(id);
+        expect(toolModels.has(creativeFeature(slug)!.model)).toBe(false);
+        expect(AUDIO_HUB_PERFORMANCES.includes(id)).toBe(id !== 'lipSync');
     }
 });
 

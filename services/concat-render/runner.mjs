@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { signEditorRenderBody, verifyEditorRenderBody, CALLBACK_PATH, SIGNATURE_HEADER, TIMESTAMP_HEADER } from '../../lib/editorServerRenderSigning.js';
 import { connectConcat, executeCalls } from './rpc.mjs';
+import { validAudioMux, muxSongAudio } from './audioMux.mjs';
 
 export const MAX_BYTES = 100 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -76,11 +77,18 @@ export async function renderJob(body, { env = process.env, signal, callback }) {
         if (!rpc) throw new Error('concat_start_failed');
         const output = `${dir}/output.mp4`;
         await executeCalls(body.calls, rpc, { location: dir, output, files });
-        const size = (await stat(output)).size;
+        let uploadFile = output;
+        if (body.audio_mux) {
+            // Any failure here throws, so the job fails and refunds instead of shipping a silent video.
+            uploadFile = `${dir}/muxed.mp4`;
+            await muxSongAudio({ video: output, audio: files[body.audio_mux.source_id], output: uploadFile,
+                inSeconds: body.audio_mux.in_seconds, lenSeconds: body.audio_mux.len_seconds, signal });
+        }
+        const size = (await stat(uploadFile)).size;
         if (size < 1 || size > MAX_BYTES) throw new Error('render_too_large');
         const grant = await callback({ event: 'upload_grant', size_bytes: size });
         if (!grant?.upload_url || !grant.headers || grant.headers['If-None-Match'] !== '*' && grant.headers['if-none-match'] !== '*') throw new Error('upload_closed');
-        await uploadRenderedFile(output, grant, { signal, callback });
+        await uploadRenderedFile(uploadFile, grant, { signal, callback });
         signal.removeEventListener('abort', stop);
     } finally {
         rpc?.close();
@@ -123,7 +131,8 @@ export function runnerHandler({ env = process.env, execute = renderJob, fetchImp
         if (active?.id === body.job_id || ended.has(body.job_id)) return { status: 200, body: { ok: true, idempotent: true } };
         if (active) return { status: 429, body: { error: 'render_busy' } };
         if (body.callback_url !== env.EDITOR_RENDER_CALLBACK_URL || !Array.isArray(body.calls) || body.calls.length > 500 || !Array.isArray(body.sources) || body.sources.length > 40
-            || body.sources.reduce((sum, s) => sum + (Number(s.size_bytes) || Infinity), 0) > 512 * 1024 * 1024) return { status: 400, body: { error: 'invalid_render' } };
+            || body.sources.reduce((sum, s) => sum + (Number(s.size_bytes) || Infinity), 0) > 512 * 1024 * 1024
+            || !validAudioMux(body.audio_mux, body.sources.map(s => s.id))) return { status: 400, body: { error: 'invalid_render' } };
         const controller = new AbortController();
         active = { id: body.job_id, controller };
         const timeout = setTimeout(() => controller.abort(), 45 * 60000);

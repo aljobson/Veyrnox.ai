@@ -21,7 +21,14 @@ const grantRows = async (u) => (await c.query(`SELECT * FROM public.ledger_entri
 async function account() {
     const auth = randomUUID();
     await c.query('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const u = { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    // Referral rewards retain compatibility for confirmed pre-hard-paywall
+    // accounts. Current signups mint nothing, so seed that history only here.
+    await c.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason)
+        VALUES($1,1,1,'grant:signup')`, [u.id]);
+    await c.query(`UPDATE public.credit_balances
+        SET balance=balance+1,free_balance=free_balance+1,updated_at=now() WHERE user_id=$1`, [u.id]);
+    return u;
 }
 async function buyPack(u, credits) {
     const packId = `rf-${randomUUID().slice(0, 8)}`, variant = String(randomInt(1e9, 2e9)), price = credits * 10;

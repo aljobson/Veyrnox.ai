@@ -127,7 +127,7 @@ test.each(['closed', 'error'] as const)('editorial rows survive first-page %s wi
 });
 test('closed category without editorial matches and voting keep existing copy', async () => {
     await render(<DiscoveryList mode="series" category="comedy" />);
-    expect(allText()).toContain('Social Cinema viewing is not open yet.');
+    expect(allText()).toContain('AI Social Streaming viewing is not open yet.');
     await render(<DiscoveryList key="voting" mode="voting" category={null} />);
     expect(allText()).toContain('Community voting is not open yet.');
     expect(nodes('button')).toHaveLength(0);
@@ -266,7 +266,7 @@ test('series Play skips an exhausted first episode and refreshes on return to fo
 test.each([403, 404, 503])('title error %s has no raw code', async status => {
     mockRequest.mockRejectedValue(new ApiError(status, 'title_not_found'));
     mockParams = { id: seriesId }; await render(<TitleScreen />);
-    expect(allText()).toBe(status === 404 ? 'This title is not available.Back to Social Cinema' : 'Could not load this title. Try again in a moment.Try againBack to Social Cinema');
+    expect(allText()).toBe(status === 404 ? 'This title is not available.Back to AI Social Streaming' : 'Could not load this title. Try again in a moment.Try againBack to AI Social Streaming');
 });
 test.each(['FILM', 'SHORT'])('%s Play keeps the existing route without a series parameter', async content_type => {
     mockRequest.mockResolvedValue({ title: { id: seriesId, content_type, title: 'Standalone', access: 'free' } });

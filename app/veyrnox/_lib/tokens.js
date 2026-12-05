@@ -238,13 +238,13 @@ export const SITE_PAGES = [
   { href: '/app/chat',          label: 'LLM Chat',           description: 'Ask leading AI models, with Web search if you want it, priced before you send.' },
   { href: '/app/create',        label: 'Create',             description: 'The studio: pick a model, see the cost, generate.' },
   { href: '/app/library',       label: 'Library',            description: 'Every generation you have run, successes and refunds.' },
-  { href: '/app/credits',       label: 'Credits & billing',  description: 'Your balance, free-credit expiry and recent ledger rows.' },
+  { href: '/app/credits',       label: 'Credits & billing',  description: 'Your purchased and subscription balances and recent ledger rows.' },
   { href: '/about',             label: 'About',              description: 'Verified company and contact information for Veyrnox Ltd.' },
   { href: '/legal/terms',       label: 'Terms of Service',   description: 'The contract between you and Veyrnox Ltd.' },
   { href: '/legal/privacy',     label: 'Privacy Policy',     description: 'What we process, why, and for how long.' },
   { href: '/legal/gdpr',        label: 'GDPR & Data Rights', description: 'Access, export and deletion requests.' },
   { href: '/legal/refund',      label: 'Refund Policy',      description: 'When credits come back to your balance.' },
-  { href: '/legal/cinema-content', label: 'Cinema Content Policy', description: 'Publication, audience labels and safety checks for Social Cinema.' },
+  { href: '/legal/cinema-content', label: 'Cinema Content Policy', description: 'Publication, audience labels and safety checks for AI Social Streaming.' },
   { href: '/design-system',     label: 'Design system',      description: 'Colour, type and component reference.' },
 ];
 

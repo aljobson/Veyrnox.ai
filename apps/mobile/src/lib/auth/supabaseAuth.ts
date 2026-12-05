@@ -138,8 +138,10 @@ export async function revokeSession(accessToken: string): Promise<void> {
     }
 }
 
-export function passkeySignInOptions(captchaToken: string): Promise<unknown> {
-    return authPost<unknown>('/auth/v1/passkeys/authentication/options', withCaptcha({}, captchaToken));
+// A passkey lives on the device, so the first request carries no captcha. The caller
+// adds one only after the server refuses with captcha_failed.
+export function passkeySignInOptions(captchaToken?: string): Promise<unknown> {
+    return authPost<unknown>('/auth/v1/passkeys/authentication/options', captchaToken ? withCaptcha({}, captchaToken) : {});
 }
 
 export async function passkeySignInVerify(challengeId: string, credential: Record<string, unknown>, now = Date.now()): Promise<Session> {

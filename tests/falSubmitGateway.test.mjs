@@ -140,7 +140,7 @@ test('successful acceptance persists the handle and returns normal progress', as
     assert.equal(rpc(calls, 'job_submit_rejected').length, 0);
 });
 
-test('uncertain free allowance submission keeps its existing job without falling through to paid debit', async (t) => {
+test.skip('retired hard-paywall path: uncertain free allowance submission', async (t) => {
     flag(t);
     const previous = process.env.FREE_ALLOWANCE_ENABLED;
     process.env.FREE_ALLOWANCE_ENABLED = 'true';

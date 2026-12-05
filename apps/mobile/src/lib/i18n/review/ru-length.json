@@ -5268,6 +5268,12 @@
     "ratio": 1.75
   },
   {
+    "id": "cinemaBrowse.songs.loading",
+    "english": "Loading opted-in songs…",
+    "translation": "Загружаем песни, разрешённые к публикации…",
+    "ratio": 1.83
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Добавить",
@@ -5476,6 +5482,12 @@
     "english": "Show older",
     "translation": "Показать более ранние",
     "ratio": 2.1
+  },
+  {
+    "id": "app.music.video.new.title",
+    "english": "Make an AI Video",
+    "translation": "Создание музыкального видео",
+    "ratio": 1.69
   },
   {
     "id": "app.music.video.song.use",

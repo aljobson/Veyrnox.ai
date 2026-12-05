@@ -135,7 +135,7 @@ test('the studio nav exposes the rest of the public site on desktop and mobile',
     assert.match(appNav, /const menuItems = sharedNav \? sharedMenuItems\(t, flags, APP_BROWSE_CATEGORIES\) : \[\.\.\.new Map\(\[[\s\S]*studioMenuItems\(t, flags\),[\s\S]*\.\.\.APP_BROWSE_CATEGORIES,[\s\S]*\.map\(\(item\) => \[item\.href, item\]\)\)\.values\(\)\];/,
         'the phone menu combines studio tools with the public site and de-duplicates repeated routes');
     assert.match(tableSrc, /section: 'tools', key: 'cinema', href: '\/social-cinema'/,
-        'the desktop sidebar carries Social Cinema as a pillar');
+        'the desktop sidebar carries AI Social Streaming as a pillar');
     assert.match(tableSrc, /href: '\/presets'[^}]*nav: false[\s\S]*href: '\/models'[^}]*nav: false[\s\S]*href: '\/guides'[^}]*nav: false/,
         'Templates, Models and Guides stay routable but leave the signed-in nav');
     assert.match(tableSrc, /key: 'audio', href: '\/app\/audio', labelKey: 'app\.audio\.title'/,

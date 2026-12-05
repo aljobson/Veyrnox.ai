@@ -14,16 +14,16 @@ import { SafeKeyboardFormScrollView } from '../../../../components/SafeContentSc
 
 const typeLabel = (type: string) => t(type === 'SERIES' ? 'cinema.type.SERIES' : type === 'SEASON' ? 'cinema.type.SEASON' : 'cinema.type.EPISODE');
 
-type Params = { id?: string; parent?: string; parentType?: string };
+type Params = { id?: string; parent?: string; parentType?: string; kind?: string };
 export default function CreatorDraft() {
-    const owner = useCreatorOwner(), { id, parent, parentType } = useLocalSearchParams<Params>();
+    const owner = useCreatorOwner(), { id, parent, parentType, kind } = useLocalSearchParams<Params>();
     const validParent = parent === undefined ? parentType === undefined : isUuid(parent) && ['SERIES', 'SEASON'].includes(parentType ?? '');
     if (!CINEMA_DEVICE_UPLOAD_ENABLED || !owner || !validParent) return <CreatorClosed />;
-    return <DraftEditor key={`${owner}:${id ?? 'new'}:${parent ?? ''}:${parentType ?? ''}`} id={id} parent={parent} parentType={parentType} />;
+    return <DraftEditor key={`${owner}:${id ?? 'new'}:${parent ?? ''}:${parentType ?? ''}:${kind ?? ''}`} id={id} parent={parent} parentType={parentType} kind={kind} />;
 }
-function DraftEditor({ id, parent, parentType }: Params) {
+function DraftEditor({ id, parent, parentType, kind }: Params) {
     const { api } = useAuth(), scope = useCreatorScope();
-    const [form, setForm] = useState<DraftInput>(() => ({ ...emptyDraft(), ...(parent ? { content_type: childType(parentType!)! } : {}) }));
+    const [form, setForm] = useState<DraftInput>(() => ({ ...emptyDraft(), ...(parent ? { content_type: childType(parentType!)! } : {}), ...(kind === 'music-video' ? { categories: ['music-video'], ai_disclosures: ['generated_video', 'generated_music'] } : {}) }));
     const [original, setOriginal] = useState<StudioTitle | null>(null), [position, setPosition] = useState('');
     const [loading, setLoading] = useState(!!id || !!parent), [busy, setBusy] = useState(false), [note, setNote] = useState('');
     const keys = useRef(bodyKeys()).current, sending = useRef(false);

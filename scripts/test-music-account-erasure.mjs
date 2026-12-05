@@ -95,6 +95,8 @@ async function rolledBack(fn) {
 
 await c.query('BEGIN');
 try {
+    // 0656 unlists the base Music offer; this fixture quotes it, so list it inside the transaction.
+    await c.query("UPDATE public.model_catalog SET active = true WHERE id = 'ace-step'");
     // 1. The whole of it goes in one call.
     const m = await musician();
     // A stored second supplier take (0645) is a file too.

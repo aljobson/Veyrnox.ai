@@ -8,6 +8,7 @@ import { LibraryItem } from '../../src/components/LibraryItem';
 import { ApiError } from '../../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../../src/lib/appCache';
 import { resetVideosState } from '../../src/lib/music/video/videosState';
+import { buildProductionLook } from '../../src/lib/music/video/shared';
 import { t } from '../../src/lib/i18n';
 import { ID, accepted, joinRefunded, quote, shot, video } from '../fixtures/musicVideo';
 
@@ -109,7 +110,7 @@ describe('making one', () => {
         expect(unnamed()).toEqual([]);
         await click(t('app.music.video.receipt.review'));
         const body = JSON.parse(posts('quote')[0][1].body);
-        expect(body).toMatchObject({ version_id: ID(5), start_ms: 0, length_seconds: 15, aspect: '9:16', look: t('app.music.video.look.neon.text') });
+        expect(body).toMatchObject({ version_id: ID(5), start_ms: 0, length_seconds: 15, aspect: '9:16', look: buildProductionLook({ mode: 'story', character: '', look: t('app.music.video.look.neon.text') }) });
         expect(body.shots).toHaveLength(2);
         for (const prompt of body.shots) expect(prompt).not.toContain(body.look);
         expect(text()).toContain('41 Credits');

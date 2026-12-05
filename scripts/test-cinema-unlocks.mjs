@@ -24,6 +24,12 @@ async function race(tasks) { return Promise.all(tasks.map(async (task) => { cons
 async function person() {
   const actor = randomUUID();
   await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES($1,$2,now())', [actor, `${actor}@example.invalid`]);
+  const user = await userId(actor);
+  // Unlock/refund bucket compatibility uses a preserved historical Free
+  // Credit balance; production signup itself remains zero-credit.
+  await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+    VALUES($1,50,50,'grant:signup',NULL)`, [user]);
+  await q('UPDATE public.credit_balances SET balance=50,free_balance=50,updated_at=now() WHERE user_id=$1', [user]);
   return actor;
 }
 try {

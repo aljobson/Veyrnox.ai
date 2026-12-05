@@ -43,12 +43,17 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     const q = ok(await rpc('music_video_quote', [f.auth, f.version, 60000, 0, seconds, '9:16', 'blue',
       JSON.stringify(Array.from({ length: Math.ceil(seconds / 8) }, (_, i) => `shot ${i}`))]));
     const r = ok(await rpc('music_video_submit', [f.auth, q.quote_id, randomUUID()]));
-    return { ...f, ...r, q };
+    const internal = await one('SELECT join_job_id FROM public.music_video_requests WHERE id=$1', [r.request_id]);
+    return { ...f, ...r, final_job_id: r.join_job_id, join_job_id: internal.join_job_id, q };
   };
   const job = (id: string, db = c) => one('SELECT * FROM public.jobs WHERE id=$1', [id], db);
   const request = (f: any) => one('SELECT * FROM public.music_video_requests WHERE id=$1', [f.request_id]);
   const next = () => rpc('music_video_next_join');
-  const settle = (limit = 100) => rpc('music_video_settle_joins', [limit]);
+  const settle = async (limit = 100) => {
+    const result = await rpc('music_video_settle_joins', [limit]);
+    ok(await rpc('music_video_settle_lip_sync', [limit]));
+    return result;
+  };
   const refundCount = async (id: string) => (await one('SELECT count(*)::int n FROM public.ledger_entries WHERE job_id=$1 AND delta>0', [id])).n;
   const storeShots = async (f: any) => {
     for (const id of f.shot_job_ids) {
@@ -59,9 +64,20 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
   };
   const normalQuote = (f: any) => rpc('music_video_quote', [f.auth, f.version, 60000, 0, 15, '9:16', 'blue', '["shot 0","shot 1"]']);
   const redoQuote = (f: any, ordinals: any = [], prompts: any = {}) => rpc('music_video_redo_quote', [f.auth, f.request_id, ordinals, JSON.stringify(prompts)]);
-  const submit = (f: any, q: any, key = randomUUID(), db = c) => rpc('music_video_submit', [f.auth, q.quote_id, key], db);
+  const submit = async (f: any, q: any, key = randomUUID(), db = c) => {
+    const r = await rpc('music_video_submit', [f.auth, q.quote_id, key], db);
+    if (!r?.ok) return r;
+    const internal = await one('SELECT join_job_id FROM public.music_video_requests WHERE id=$1', [r.request_id], db);
+    return { ...r, final_job_id: r.join_job_id, join_job_id: internal.join_job_id };
+  };
   const redo = async (f: any, ordinals: number[] = [], prompts = {}) => {
     const q = ok(await redoQuote(f, ordinals, prompts)); return { ...f, ...ok(await submit(f, q)), q };
+  };
+  const finishHidden = async (f: any) => {
+    const claimed = await rpc('claim_music_video_lip_sync');
+    assert.equal(claimed.job_id, f.final_job_id);
+    ok(await rpc('record_music_video_lip_sync', [claimed.job_id, claimed.attempt_token, 'ACCEPTED', f.final_job_id, null]));
+    ok(await rpc('job_stored', [f.final_job_id, 'fal', `mv/${f.final_job_id}.mp4`, 'video/mp4', 100, 'b'.repeat(64)]));
   };
   const finishJoin = async (f: any) => {
     const source = (await one('SELECT private.music_video_join_sources($1) r', [f.join_job_id])).r;
@@ -70,11 +86,15 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     ok(await rpc('music_video_start_join', [f.join_job_id, doc.document, doc.seconds]));
     ok(await rpc('server_render_upload_grant', [f.join_job_id, 100]));
     ok(await rpc('finalize_server_render', [f.join_job_id, 100, 'a'.repeat(64), 720, 1280, doc.seconds, 30]));
+    await finishHidden(f);
     assert.equal((await request(f)).status, 'stored');
   };
   const settled = async (stored = false) => {
     const f = await press(); await storeShots(f);
-    if (stored) await finishJoin(f); else ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join']));
+    if (stored) await finishJoin(f); else {
+      ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join']));
+      ok(await rpc('music_video_settle_lip_sync', [100]));
+    }
     return f;
   };
   const totals = (f: any) => one(`SELECT (SELECT count(*)::int FROM public.ledger_entries WHERE user_id=$1) entries,
@@ -116,7 +136,10 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
       await storeShots({ ...f, shot_job_ids: [f.shot_job_ids[1]] });
       ok(await rpc('ledger_refund', [f.shot_job_ids[0], f.id, f.q.shot_credits, 'refund:test'])); ok(await settle());
     } else { await storeShots(f); if (scenario === 'disliked shot') await finishJoin(f);
-      else ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join'])); }
+      else {
+        ok(await rpc('music_video_fail_waiting_join', [f.join_job_id, 'test_failed_join']));
+        ok(await settle());
+      } }
     if (scenario === 'refunded shot') assert.deepEqual(await redoQuote(f), { ok: false, code: 'REDO_REQUIRED', ordinals: [1] });
     const ordinals = scenario === 'failed join' ? [] : [1], before = await totals(f);
     const q = ok(await redoQuote(f, ordinals)); assert.deepEqual(await totals(f), before);
@@ -125,13 +148,13 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
     assert.equal(q.total_credits, ordinals.length * q.shot_credits + q.join_credits);
     const key = randomUUID(), r = { ...f, ...ok(await submit(f, q, key)), q };
     const own = await ownJobs(r); assert.equal(own.length, ordinals.length);
-    assert.deepEqual(await debits([...own, r.join_job_id]), { n: own.length + 1, credits: q.total_credits });
+    assert.deepEqual(await debits([...own, r.join_job_id, r.final_job_id]), { n: own.length + 2, credits: q.total_credits });
     assert.equal(before.balance - (await totals(f)).balance, q.total_credits);
     assert.deepEqual(ok(await submit(f, q, key)).shot_job_ids, r.shot_job_ids);
     assert.equal((await submit(f, f.q, key)).code, 'IDEMPOTENCY_CONFLICT');
     await storeShots({ ...r, shot_job_ids: own });
     assert.equal((await next()).join_job_id, r.join_job_id); await finishJoin(r);
-    assert.deepEqual(await debits([r.join_job_id]), { n: 1, credits: q.join_credits });
+    assert.deepEqual(await debits([r.join_job_id, r.final_job_id]), { n: 2, credits: q.join_credits });
     for (const n of q.reused) assert.equal(await refundCount(r.shot_job_ids[n - 1]), 0);
     if (scenario === 'disliked shot') assert.equal(await refundCount(f.shot_job_ids[0]), 0);
     const after = await totals(f); assert.equal(ok(await submit(f, q, key)).idempotent, true); assert.deepEqual(await totals(f), after);
@@ -139,10 +162,11 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
   it('refunded redo shot refunds only that new shot and join; cancel touches only newly purchased jobs', async () => {
     const f = await settled(), r = await redo(f, [1]), shot = (await ownJobs(r))[0];
     ok(await rpc('ledger_refund', [shot, f.id, r.q.shot_credits, 'refund:test'])); ok(await settle()); ok(await settle());
-    for (const id of [shot, r.join_job_id]) assert.equal(await refundCount(id), 1);
-    assert.equal((await one('SELECT sum(delta)::int credits FROM public.ledger_entries WHERE job_id=ANY($1::uuid[]) AND delta>0', [[shot, r.join_job_id]])).credits, r.q.total_credits);
+    for (const id of [shot, r.join_job_id, r.final_job_id]) assert.equal(await refundCount(id), 1);
+    assert.equal((await one('SELECT sum(delta)::int credits FROM public.ledger_entries WHERE job_id=ANY($1::uuid[]) AND delta>0', [[shot, r.join_job_id, r.final_job_id]])).credits, r.q.total_credits);
     for (const id of f.shot_job_ids) assert.equal(await refundCount(id), 0);
-    const cancelled = await redo(f, [2]); assert.equal(ok(await rpc('music_video_cancel', [f.auth, cancelled.request_id])).refunded, 2);
+    await c.query("UPDATE public.jobs SET created_at=now()-interval '61 seconds' WHERE user_id=$1", [f.id]);
+    const cancelled = await redo(f, [2]); assert.equal(ok(await rpc('music_video_cancel', [f.auth, cancelled.request_id])).refunded, 3);
     assert.equal((await job(f.shot_job_ids[0])).state, 'STORED');
     assert.equal(await refundCount(f.shot_job_ids[0]), 0);
     assert.equal((await one('SELECT count(*)::int n FROM public.music_video_dispatch WHERE job_id=ANY($1::uuid[])', [cancelled.shot_job_ids])).n, 2);
@@ -205,6 +229,7 @@ describe('music video redo (0643)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABASE
   it('deletion scrubs matching text through a redo chain, including unused quotes; submit then charges nothing', async () => {
     const f = await settled(), r = await redo(f, [1]); await storeShots({ ...r, shot_job_ids: await ownJobs(r) });
     ok(await rpc('music_video_fail_waiting_join', [r.join_job_id, 'test_failed_join']));
+    ok(await settle());
     const copied = ok(await redoQuote(r, [1])), reused = ok(await redoQuote(r)), changed = ok(await redoQuote(r, [1], { '1': 'different' }));
     ok(await rpc('delete_user_job', [f.auth, f.shot_job_ids[0]]));
     for (const q of [f.q, r.q, copied, reused]) assert.deepEqual(await one('SELECT look,shot_prompts FROM public.music_video_quotes WHERE id=$1', [q.quote_id]), { look: '', shot_prompts: ['', 'shot 1'] });

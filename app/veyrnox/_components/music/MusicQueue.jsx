@@ -5,6 +5,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
 import { AUDIO_QUEUE_KEY, audioQueueEntryKey, canPersistAudioQueue, cleanAudioQueueEntry, permittedAudioQueue, privateOwnedAssetPath, publicAudioQueueEntry, readAudioQueue, writeAudioQueue } from '../../_lib/audioQueueStorage.mjs';
 import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
+import { AudioBar } from '../AudioBar';
 
 const QueueContext = createContext(null);
 const currentAccount = () => getStoredUserId() || '';
@@ -90,6 +91,8 @@ function MusicPlayerBar() {
   const { t } = useI18n();
   const q = useContext(QueueContext);
   const audioRef = useRef(null);
+  const [audioNode, setAudioNode] = useState(null);
+  const setAudio = useCallback((element) => { audioRef.current = element; setAudioNode(element); }, []);
   const resumePosition = useRef(null);
   const current = q.queue[q.index];
   useEffect(() => {
@@ -110,17 +113,13 @@ function MusicPlayerBar() {
   const publicTrack = current.type === 'public_slug';
   const href = publicTrack ? `/music/tracks/${current.slug}` : current.song_id ? `/app/music/${current.song_id}` : null;
   const src = publicTrack ? `/api/music/public/${current.slug}/asset` : privateOwnedAssetPath(current);
-  return <div role="region" aria-label={t('music.queue.label')} data-testid="persistent-audio-queue" className="fixed inset-x-0 bottom-0 z-[70] border-t border-vx-border bg-vx-panel/95 px-4 py-3 shadow-2xl backdrop-blur">
-    <div className="mx-auto flex max-w-5xl items-center gap-3">
-      <div className="min-w-0 flex-1">{href ? <a href={href} className="block truncate font-bold text-vx-fg hover:underline">{current.title}</a> : <p className="truncate font-bold text-vx-fg">{current.title}</p>}
-        <p aria-live="polite" className="truncate text-xs text-vx-fg-muted">{publicTrack ? current.display_name : 'Your audio'} · {t('music.queue.position', { position: q.index + 1, total: q.queue.length })}</p></div>
-      <button type="button" onClick={() => q.go(-1)} disabled={q.index === 0} aria-label={t('music.queue.previous')} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-vx-border disabled:opacity-40">⏮</button>
-      <button type="button" onClick={() => q.setPlaying(!q.playing)} aria-label={q.playing ? t('music.queue.pause') : t('music.queue.play')} className="grid min-h-11 min-w-11 place-items-center rounded-full bg-vx-accent font-bold text-vx-accent-ink">{q.playing ? '❚❚' : '▶'}</button>
-      <button type="button" onClick={() => q.go(1)} disabled={q.index >= q.queue.length - 1} aria-label={t('music.queue.next')} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-vx-border disabled:opacity-40">⏭</button>
-      <button type="button" onClick={q.clear} aria-label={t('music.queue.close')} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-vx-border">×</button>
-      <MusicPrivateAudio ref={audioRef} src={src} preload="metadata" onEnded={() => q.go(1)}
-        onError={() => { resumePosition.current = audioRef.current?.currentTime || 0; }}
-        onPause={() => { if (resumePosition.current === null) q.setPlaying(false); }} onPlay={() => q.setPlaying(true)} className="hidden" />
-    </div>
+  const subtitle = `${publicTrack ? current.display_name : 'Your audio'} · ${t('music.queue.position', { position: q.index + 1, total: q.queue.length })}`;
+  return <div role="region" aria-label={t('music.queue.label')} data-testid="persistent-audio-queue" className="fixed inset-x-3 bottom-3 z-[70] mx-auto max-w-6xl">
+    <MusicPrivateAudio ref={setAudio} src={src} preload="metadata" onEnded={() => q.go(1)}
+      onError={() => { resumePosition.current = audioRef.current?.currentTime || 0; }}
+      onPause={() => { if (resumePosition.current === null) q.setPlaying(false); }} onPlay={() => q.setPlaying(true)} />
+    <AudioBar audio={audioNode} variant="bar" title={current.title} subtitle={subtitle}
+      onPrevious={() => q.go(-1)} hasPrevious={q.index > 0} onNext={() => q.go(1)} hasNext={q.index < q.queue.length - 1} onClose={q.clear}
+      labels={{ play: t('music.queue.play'), pause: t('music.queue.pause'), previous: t('music.queue.previous'), next: t('music.queue.next'), close: t('music.queue.close') }} />
   </div>;
 }

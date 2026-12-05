@@ -2,6 +2,9 @@ import { edit, trackById, regionById, nextId, place, BeatRefusal } from './beatO
 import { GM_PADS, noteKey, sortNotes, resolveNotes, quantisedNote } from './beatMidiRules.mjs';
 import { PRESETS } from '../../../../../lib/musicInstruments.js';
 import { WAVETABLE_PRESETS } from './beatWavetable.js';
+/** The instrument families the Tracks picker offers (drums have their own button), each starting on its first preset. */
+export const INSTRUMENT_FAMILIES = Object.freeze(Object.keys(PRESETS).filter((family) => family !== 'drums'));
+export const familyInstrument = (family) => ({ engine: 'voice', id: family, preset: PRESETS[family][0].id });
 export const addMidiTrack = (doc, instrument, now = Date.now()) => edit(doc, now, (d) => {
   if (d.tracks.length >= 16) throw new BeatRefusal('A song can have at most 16 tracks.');
   const label = (instrument.engine === 'wavetable' ? WAVETABLE_PRESETS[instrument.preset] : PRESETS[instrument.id]?.find((p) => p.id === instrument.preset))?.label || 'Instrument';

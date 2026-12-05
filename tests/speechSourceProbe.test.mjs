@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { probeSpeechSource, speechSourceSizeAllowed, SPEECH_PROBE_MAX_BYTES, SPEECH_SOURCE_MAX_BYTES, SPEECH_SOURCE_MAX_BYTES_PER_SECOND } from '../lib/speechSourceProbe.js';
+import { probeSpeechSource, speechSourceRefusal, speechSourceSizeAllowed, SPEECH_PROBE_MAX_BYTES, SPEECH_SOURCE_MAX_BYTES, SPEECH_SOURCE_MAX_BYTES_PER_SECOND } from '../lib/speechSourceProbe.js';
 import { speechCorrelation, verifySpeechCorrelation } from '../lib/speechCutCorrelation.js';
 import { JOB, r2 } from './fixtures/speechAnalysisHarness.mjs';
 const wav = () => {
@@ -15,7 +15,7 @@ test('trusted WAV measured using server-signed URL, capped exact range and no re
     const probe = await probeSpeechSource(asset, r2, { sign: async (key, ttl) => { assert.equal(key, 'owned'); assert.equal(ttl, 300); return { url: 'https://r2.test/owned' }; },
         fetcher: async (url, init, timeout, cap) => { calls.push({ url, init, cap }); assert.ok(timeout <= 5000); return new Response(bytes, { status: 206 }); } });
     assert.deepEqual(probe, { duration: 1, mime: 'audio/wav', fingerprint: 'a'.repeat(64), audio: true });
-    assert.equal(calls[0].url, 'https://r2.test/owned'); assert.equal(calls[0].init.redirect, 'error'); assert.equal(calls[0].init.headers.Range, `bytes=0-${bytes.length - 1}`); assert.ok(calls[0].cap <= SPEECH_PROBE_MAX_BYTES);
+    assert.equal(calls[0].url, 'https://r2.test/owned'); assert.equal(calls[0].init.redirect, 'manual'); assert.equal(calls[0].init.headers.Range, `bytes=0-${bytes.length - 1}`); assert.ok(calls[0].cap <= SPEECH_PROBE_MAX_BYTES);
 });
 test('unsupported container, forged fingerprint, malformed/range-ignoring response fail closed', async () => {
     const base = { size_bytes: 100000, sha256: 'a'.repeat(64), mime_type: 'audio/wav', r2_key: 'owned' };
@@ -98,4 +98,28 @@ test('a fragmented MP4 is refused with reason fragmented; a movie box with a rea
         fetcher: async (_u, init) => { const [a, b] = init.headers.Range.replace('bytes=', '').split('-').map(Number); return new Response(new Uint8Array(fragmented.subarray(a, b + 1)), { status: 206 }); },
     });
     assert.equal(probe, null); assert.deepEqual(reasons, ['fragmented']);
+});
+
+test('a failed read names which read failed, as a short slug, and the refusal body carries it', async () => {
+    const seen = [];
+    const base = { size_bytes: 100000, sha256: 'a'.repeat(64), mime_type: 'video/mp4', r2_key: 'owned' };
+    const deps = { sign: async () => ({ url: 'https://r2.test/owned' }), onRefusal: (reason, extra) => seen.push([reason, extra?.detail]) };
+    await probeSpeechSource(base, r2, { ...deps, fetcher: async () => new Response(new Uint8Array(1), { status: 403 }) });
+    await probeSpeechSource(base, r2, { ...deps, fetcher: async () => { throw new Error('Redirect: https://r2.test/x?sig=SECRET'); } });
+    assert.deepEqual(seen[0], ['read_failed', 'probe_range']);
+    assert.equal(seen[1][1], 'error', 'a message with an address in it is never echoed');
+    assert.deepEqual(speechSourceRefusal(base, undefined, 'read_failed', 'probe_range'), { error: 'source_unreadable', reason: 'read_failed', detail: 'probe_range' });
+});
+
+test('range reads never ask for redirect: error, which the Workers runtime rejects, and a redirect is refused', async () => {
+    const seen = [], reasons = [];
+    const base = { size_bytes: 100000, sha256: 'a'.repeat(64), mime_type: 'video/mp4', r2_key: 'owned' };
+    const result = await probeSpeechSource(base, r2, {
+        sign: async () => ({ url: 'https://r2.test/owned' }),
+        onRefusal: (reason, extra) => reasons.push([reason, extra?.detail]),
+        fetcher: async (_url, init) => { seen.push(init.redirect); return new Response(null, { status: 302 }); },
+    });
+    assert.equal(result, null);
+    assert.deepEqual(seen, ['manual']);
+    assert.deepEqual(reasons, [['read_failed', 'probe_range']]);
 });

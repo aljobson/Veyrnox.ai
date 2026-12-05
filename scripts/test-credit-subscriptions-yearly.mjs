@@ -20,7 +20,13 @@ const inDays = (d) => new Date(Date.now() + d * 86400000).toISOString();
 async function user() {
     const auth = randomUUID();
     await q('INSERT INTO auth.users(id, email, email_confirmed_at) VALUES ($1, $2, now())', [auth, `${auth}@example.invalid`]);
-    return { auth, id: (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id };
+    const id = (await one('SELECT id FROM public.users WHERE auth_id = $1', [auth])).id;
+    // Yearly renewal arithmetic still covers preserved legacy Free Credits;
+    // the zero-grant suite separately proves current signups receive none.
+    await q(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+        VALUES($1,50,50,'grant:signup',NULL)`, [id]);
+    await q('UPDATE public.credit_balances SET balance=50,free_balance=50,updated_at=now() WHERE user_id=$1', [id]);
+    return { auth, id };
 }
 const buckets = async (u) => {
     const b = await one('SELECT balance, free_balance, subscription_balance FROM public.credit_balances WHERE user_id = $1', [u.id]);

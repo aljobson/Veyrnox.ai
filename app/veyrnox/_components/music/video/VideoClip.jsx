@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { useAssetUrl } from '../../../_lib/useAssetUrl';
 import { AssetFooter } from '../../AssetFooter';
@@ -31,7 +32,15 @@ export function VideoClip({ jobId, label, aspect, modelId = 'veo-3.1-lite-kie', 
           : <div aria-hidden="true" className={`vx-shimmer bg-vx-panel ${aspect === '16:9' ? 'aspect-video w-full' : 'mx-auto aspect-9/16 max-h-160 max-w-full'}`} />}
         <AssetLoadStatus asset={source} />
       </div>
-      {asset ? <div className="pt-3"><AssetFooter row={{ job_id: jobId, model_id: modelId, state: 'succeeded', has_asset: true, asset_url: source.url, mime_type: asset.mime_type, asset_expires_at: asset.asset_expires_at }} />{canDelete ? <VideoDelete jobId={jobId} label={label} onDeleted={() => { setDeleted(true); onDeleted?.(); }} /> : null}</div> : null}
+      {asset ? <div className="space-y-3 pt-3">
+        <AssetFooter row={{ job_id: jobId, model_id: modelId, state: 'succeeded', has_asset: true, asset_url: source.url, mime_type: asset.mime_type, asset_expires_at: asset.asset_expires_at }} />
+        <div className="rounded-2xl border border-vx-border bg-vx-base/55 p-4">
+          <p className="text-sm font-bold text-vx-fg">Keep it private or choose to post it.</p>
+          <p className="mt-1 text-xs leading-5 text-vx-fg-muted">Nothing appears in AI Social Streaming until you opt in and complete the creator review flow.</p>
+          <Link href="/social-cinema/creator?kind=music-video" data-testid="music-video-stream-opt-in" className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-vx-accent px-4 text-sm font-black text-vx-accent hover:bg-vx-accent/10">Post to AI Social Streaming</Link>
+        </div>
+        {canDelete ? <VideoDelete jobId={jobId} label={label} onDeleted={() => { setDeleted(true); onDeleted?.(); }} /> : null}
+      </div> : null}
     </>
   );
 }

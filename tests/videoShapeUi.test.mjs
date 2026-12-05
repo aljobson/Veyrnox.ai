@@ -155,7 +155,7 @@ test('applying a plan can change the shape anchor; planning blocks but Undo rest
         '../../../lib/i18n/translate.mjs': { pluralKey: (_t, _locale, key) => key },
         'next/link': 'a', './VideoShapeBadge': { VideoShapeBadge: 'badge' }, './Modal': { Modal: 'modal' },
         './AssetLoadStatus': {}, './ConfirmDialog': { ConfirmDialog: 'confirm' }, './SmartCutPlanner': { SmartCutPlanner },
-        './SmartCutAnalyse': { SmartCutAnalyse: 'analyse' }, './SmartCutWorkbench': { SmartCutWorkbench: 'workbench' },
+        './SmartCutAnalyse': { SmartCutAnalyse: 'analyse' }, './SmartCutPicture': { SmartCutPicture: 'picture' }, './SmartCutWorkbench': { SmartCutWorkbench: 'workbench' },
         // The sheet reads each clip's sound before any paid step; no `has_audio` here means it could not be read.
         '../_lib/gateway': { gatewayFetch: async () => ({}) },
     });
@@ -274,7 +274,7 @@ test('no paid Smart Cut step is open while the clips\' sound is still being read
             '../../../lib/i18n/translate.mjs': { pluralKey: (_t, _locale, key) => key },
             'next/link': 'a', './VideoShapeBadge': { VideoShapeBadge: 'badge' }, './Modal': { Modal: 'modal' },
             './AssetLoadStatus': {}, './ConfirmDialog': { ConfirmDialog: 'confirm' }, './SmartCutPlanner': { SmartCutPlanner },
-            './SmartCutAnalyse': { SmartCutAnalyse: 'analyse' }, './SmartCutWorkbench': { SmartCutWorkbench: 'workbench' },
+            './SmartCutAnalyse': { SmartCutAnalyse: 'analyse' }, './SmartCutPicture': { SmartCutPicture: 'picture' }, './SmartCutWorkbench': { SmartCutWorkbench: 'workbench' },
             '../_lib/gateway': { gatewayFetch: async (path) => ({ has_audio: audioFor(decodeURIComponent(path.split('/')[2])) }) },
         });
         const clips = [0, 1].map((i) => ({ job_id: String(i), video_width: 1000, video_height: 1000 }));
@@ -289,9 +289,79 @@ test('no paid Smart Cut step is open while the clips\' sound is still being read
     assert.equal(same.analyse().disabled, true);
     await same.sheet.flush();
     assert.equal(same.planning(), false, 'open once both clips have sound');
-    assert.equal(same.analyse().disabled, true, 'the paid analysis stays off while Smart Cut Create is paused');
+    assert.equal(same.analyse().disabled, false, 'the paid analysis opens once the sound is known');
     const mixed = build((id) => sound[id]);
     await mixed.sheet.flush();
     assert.equal(mixed.planning(), true, 'blocked for sound beside silence');
     assert.equal(mixed.analyse().disabled, true);
+});
+test('the picture check asks for a fresh asset link each run and keeps the stored one only as a fallback', async () => {
+    for (const [name, fetchAsset, expected] of [
+        ['fresh link wins over an expired stored one', async () => ({ url: 'https://r2.test/FRESH' }), 'https://r2.test/FRESH'],
+        ['stored link is the fallback when the refresh fails', async () => { throw new Error('offline'); }, 'https://r2.test/STALE'],
+    ]) {
+        const h = hooks();
+        const used = [];
+        const { SmartCutPicture } = load('app/veyrnox/_components/SmartCutPicture.js', {
+            react: h.react, '../../../components/I18nProvider': { useI18n: () => ({ t: (key) => key }) },
+            '../_lib/gateway': { gatewayFetch: async () => ({ url: 'unused' }) }, '../_lib/smartCut': smartCut,
+            '../_lib/smartCutPicture': { analysePictureFrames: () => ({ shotChanges: [], flagged: [] }), keepRanges: () => [], snapToShotChanges: (r) => r, splitAtShotChanges: () => [] },
+            '../_lib/smartCutPictureSampler': { samplePicture: async () => ({ frames: [], step: 0.25 }) },
+        });
+        const clips = [{ uid: 'a#0', job_id: 'a', in_s: 0, out_s: 6, duration: 6, asset_url: 'https://r2.test/STALE' }];
+        const render = () => h.render(() => SmartCutPicture({ clips, onApply: () => true, fetchAsset, sample: async ({ url }) => { used.push(url); return { frames: [], step: 0.25 }; } }));
+        await h.flush(); render(); await h.flush();
+        nodes(render()).find((n) => n.type === 'button' && JSON.stringify(n.props.children).includes('app.smartCut.picture.run')).props.onClick();
+        await new Promise((resolve) => setTimeout(resolve, 20)); await h.flush();
+        assert.deepEqual(used, [expected], name);
+    }
+});
+test('with only the scene-change split chosen, the picture check button says split, not "cut out 0 stretches"', async () => {
+    const h = hooks();
+    const picture = await import('../app/veyrnox/_lib/smartCutPicture.js');
+    const { SmartCutPicture } = load('app/veyrnox/_components/SmartCutPicture.js', {
+        react: h.react, '../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => values ? `${key}:${JSON.stringify(values)}` : key }) },
+        '../_lib/gateway': { gatewayFetch: async () => ({ url: 'unused' }) }, '../_lib/smartCut': smartCut,
+        '../_lib/smartCutPicture': { ...picture, analysePictureFrames: () => ({ shotChanges: [3], flagged: [] }) },
+        '../_lib/smartCutPictureSampler': { samplePicture: async () => ({ frames: [], step: 0.25 }) },
+    });
+    const clips = [{ uid: 'a#0', job_id: 'a', in_s: 0, out_s: 6, duration: 6 }];
+    const render = () => h.render(() => SmartCutPicture({ clips, onApply: () => true, sample: async () => ({ frames: [], step: 0.25 }), fetchAsset: async () => ({ url: 'https://r2.test/a' }) }));
+    const find = (tree, pred) => nodes(tree).find(pred);
+    await h.flush(); render(); await h.flush();
+    find(render(), (n) => n.type === 'button' && JSON.stringify(n.props.children).includes('picture.run')).props.onClick();
+    await new Promise((resolve) => setTimeout(resolve, 20)); await h.flush();
+    find(render(), (n) => n.type === 'input' && n.props.type === 'checkbox' && !n.props.checked).props.onChange({ target: { checked: true } });
+    await h.flush();
+    const labels = nodes(render()).filter((n) => n.type === 'button').map((n) => JSON.stringify(n.props.children));
+    assert.ok(labels.some((l) => l.includes('app.smartCut.picture.applySplit')), 'split label shown');
+    assert.ok(!labels.some((l) => l.includes('app.smartCut.picture.apply"') || l.includes('picture.apply:')), 'no "cut out 0 stretches"');
+});
+test('the picture check finds a dark stretch on this device and applies it as clips through the Smart Cut apply path', async () => {
+    const h = hooks();
+    const picture = await import('../app/veyrnox/_lib/smartCutPicture.js');
+    const W = 16, H = 9;
+    const textured = (base) => Uint8Array.from({ length: W * H }, (_, i) => base + (((i % W) * 7 + Math.floor(i / W) * 13) % 5) * 20 - 40);
+    const lit = (t) => ({ t, luma: textured(128 + (Math.round(t * 4) % 3)), width: W, height: H });
+    const dark = (t) => ({ t, luma: new Uint8Array(W * H).fill(4), width: W, height: H });
+    const times = Array.from({ length: 24 }, (_, i) => i * 0.25);
+    const frames = times.map((t) => (t >= 2 && t < 3.5 ? dark(t) : lit(t)));
+    const { SmartCutPicture } = load('app/veyrnox/_components/SmartCutPicture.js', {
+        react: h.react, '../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => values ? `${key}:${JSON.stringify(values)}` : key }) },
+        '../_lib/gateway': { gatewayFetch: async () => ({ url: 'https://r2.test/x' }) }, '../_lib/smartCut': smartCut,
+        '../_lib/smartCutPicture': picture, '../_lib/smartCutPictureSampler': { samplePicture: async () => ({ frames, step: 0.25 }) },
+    });
+    const applied = [];
+    const clips = [{ uid: 'a#0', job_id: 'a', in_s: 0, out_s: 6, duration: 6, asset_url: 'https://r2.test/a' }];
+    const render = () => h.render(() => SmartCutPicture({ clips, onApply: (items) => { applied.push(items); return true; }, sample: async () => ({ frames, step: 0.25 }), fetchAsset: async () => ({ url: 'https://r2.test/a' }) }));
+    const button = (tree, key) => nodes(tree).find((n) => n.type === 'button' && JSON.stringify(n.props.children).includes(key));
+    await h.flush(); render(); await h.flush();
+    button(render(), 'app.smartCut.picture.run').props.onClick();
+    await new Promise((resolve) => setTimeout(resolve, 20)); await h.flush();
+    const done = render();
+    assert.ok(nodes(done).some((n) => JSON.stringify(n.props?.children || '').includes('app.smartCut.picture.kind.dark')), 'the dark stretch is listed');
+    button(done, 'app.smartCut.picture.apply').props.onClick();
+    assert.equal(applied.length, 1);
+    assert.deepEqual(applied[0].map((c) => [c.uid, c.in_s, c.out_s]), [['a#0#picture-0', 0, 2], ['a#0#picture-1', 3.5, 6]]);
+    assert.ok(applied[0].every((c) => c.job_id === 'a' && c.asset_url === 'https://r2.test/a'), 'the new clips keep their source');
 });

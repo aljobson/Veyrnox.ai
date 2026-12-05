@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { getSession, getStoredUserId, onSessionChange } from '../../../lib/authClient';
 import { gatewayFetch } from '../../_lib/gateway';
@@ -100,7 +99,6 @@ function ReferenceCard({ reference, active, removing, sourcesEnabled, onOpenPlay
         <p className="mt-4 text-xs leading-5 text-vx-fg-muted">{owned ? sourcesEnabled ? 'You marked this recording and composition as owned or licensed.' : 'Owned-master upload is not available yet; this remains a playback reference.' : 'Saved for inspiration only. This media is never sent to generation.'}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <a href={reference.canonical_url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-full border border-vx-border px-3 text-xs font-bold">Open on {provider}</a>
-          {owned && sourcesEnabled ? <Link href="/app/music/create" className="inline-flex min-h-10 items-center rounded-full bg-vx-accent px-3 text-xs font-bold text-vx-accent-ink">Upload owned master</Link> : null}
           {!removing ? <button type="button" onClick={onAskRemove} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted">Remove</button> : (
             <><button type="button" onClick={onRemove} className="min-h-10 rounded-full border border-vx-danger/60 px-3 text-xs font-bold text-vx-danger">Confirm remove</button><button type="button" onClick={onCancelRemove} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold">Cancel</button></>
           )}
@@ -216,7 +214,7 @@ export function MusicReferenceImporter({ referencesEnabled = false, sourcesEnabl
           <label className="block text-sm font-bold">Public track URL<input type="url" required value={url} onChange={(event) => { setUrl(event.target.value); setError(''); }} placeholder="https://youtube.com/watch?v=… or https://soundcloud.com/…" className="mt-2 min-h-11 w-full rounded-xl border border-vx-border-boost bg-vx-panel px-3 text-sm placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" /></label>
           <fieldset className="mt-4"><legend className="text-sm font-bold">How may you use it?</legend><div className="mt-2 space-y-2 text-xs leading-5 text-vx-fg-body">
             <label className="flex items-start gap-2"><input type="radio" name="reference-rights" value="inspiration" checked={rightsMode === 'inspiration'} onChange={() => { setRightsMode('inspiration'); setRightsConfirmed(false); }} className="mt-1 accent-vx-accent" /><span><strong>Inspiration only</strong> — listen here; never send it to generation.</span></label>
-            <label className="flex items-start gap-2"><input type="radio" name="reference-rights" value="owned_or_licensed" checked={rightsMode === 'owned_or_licensed'} onChange={() => setRightsMode('owned_or_licensed')} className="mt-1 accent-vx-accent" /><span><strong>I own or license it</strong> — {sourcesEnabled ? 'save the reference, then upload your own master in Create.' : 'save it as a reference; owned-master upload is not available yet.'}</span></label>
+            <label className="flex items-start gap-2"><input type="radio" name="reference-rights" value="owned_or_licensed" checked={rightsMode === 'owned_or_licensed'} onChange={() => setRightsMode('owned_or_licensed')} className="mt-1 accent-vx-accent" /><span><strong>I own or license it</strong> — save it as a private reference; this screen does not upload audio.</span></label>
           </div></fieldset>
           {rightsMode === 'owned_or_licensed' ? <label className="mt-3 flex items-start gap-2 text-xs leading-5 text-vx-fg-body"><input type="checkbox" checked={rightsConfirmed} onChange={(event) => setRightsConfirmed(event.target.checked)} className="mt-1 accent-vx-accent" /><span>I own or have permission to use both the recording and its underlying composition.</span></label> : null}
           <button type="submit" disabled={!url.trim() || busy === 'add' || (rightsMode === 'owned_or_licensed' && !rightsConfirmed)} className="mt-4 min-h-11 rounded-full bg-vx-accent px-4 text-sm font-extrabold text-vx-accent-ink disabled:cursor-not-allowed disabled:opacity-40">{busy === 'add' ? 'Checking provider…' : signedIn ? 'Add track link' : 'Sign in to save'}</button>

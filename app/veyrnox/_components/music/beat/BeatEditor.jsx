@@ -32,6 +32,8 @@ import BeatStepGrid from './BeatStepGrid';
 import BeatPads from './BeatPads';
 import BeatExportDialog from './BeatExportDialog';
 import BeatMagicBar from './BeatMagicBar';
+import BeatPromptDock from './BeatPromptDock';
+import BeatLayers from './BeatLayers';
 import BeatStudioAssistant from './BeatStudioAssistant';
 import { useBeatLoopLayers } from './useBeatLoopLayers';
 import { action, button, input } from './beatStyles';
@@ -77,9 +79,10 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
   const sync = useBeatCloudSync({ beatId: id, project, cloud, announce });
   const root = useRef(null);
   const [mixerOpen, setMixerOpen] = useState(false), [automationLanes, setAutomationLanes] = useState({});
+  const [drawer, setDrawer] = useState({ trackId: null, open: false });
   const [selectedRegionId, setSelectedRegionId] = useState(null), [rollOpen, setRollOpen] = useState(true);
   const [snap, setSnap] = useState(240), [octave, setOctave] = useState(0), [velocity, setVelocity] = useState(100);
-  const [editTrackId, setEditTrackId] = useState(null);
+  const [editTrackId, setEditTrackId] = useState(null), [layers, setLayers] = useState(false);
   const [locatorDraft, setLocator] = useState(0);
   const locator = project.doc ? clampLocator(locatorDraft, songEnd(project.doc)) : 0;
   const playback = useBeatPlayback(project.current, project.edit, announce, { editTrackId, locator, snap, selectedRegionId });
@@ -167,31 +170,47 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     }
     router.push('/app/music/beats');
   }
-  const iconButton = `${button} grid place-items-center px-0`;
+  const iconButton = `${button} grid place-items-center border-0 bg-transparent px-0`;
   const back = <Link data-beat-live onClick={goBack} className={iconButton} data-beat-read href="/app/music/beats" aria-label={t('app.music.beat.ui.my.beats')} title={t('app.music.beat.ui.my.beats')}><ToolbarIcon name="back" /><span className="sr-only">{t('app.music.beat.ui.my.beats')}</span></Link>;
   if (project.error) return <div className="space-y-4 p-6"><h1 className="text-2xl font-bold">{project.error === 'blocked' ? t('app.music.beat.compat.blocked') : project.error === 'unsupported_version' ? t('app.music.beat.compat.unsupported') : project.error === 'update_required' ? t('app.music.beat.compat.updateRequired') : project.error === 'storage' ? t('app.music.beat.device.readError') : project.error === 'damaged' ? t('app.music.beat.device.damaged') : t('app.music.beat.ui.this.beat.isn.t.on.this.device')}</h1>{['storage', 'blocked'].includes(project.error) && <button className={button} onClick={project.reload}>{t('app.music.beat.ui.retry')}</button>}{back}</div>;
   if (!doc) return <p className="p-6" aria-busy="true">{t('app.music.beat.ui.loading.beat')}</p>;
   const title = titleDraft ?? doc.title;
   const titleInvalid = !title.trim() || title.length > 80;
   const track = editTrack(doc, editTrackId);
+  // The editor panel under the arrangement (steps, piano roll, keys, mixer) is a drawer so the timeline keeps its room. Instrument tracks open it by default; a drum track opens it on request.
+  const drawerOpen = mixerOpen || (drawer.trackId === track.id ? drawer.open : track.kind !== 'drums');
   const target = playback.playhead >= 0 ? recordTarget(doc, playback.playhead, track.id) : null;
   const patternPlayhead = target?.pattern === doc.currentPattern ? target.step : -1;
   const uses = doc.tracks.flatMap((t) => t.regions).filter((r) => r.pattern === doc.currentPattern).length;
   const midiRegion = track.kind === 'midi' ? track.regions.find((r) => r.id === selectedRegionId) : null;
   const lockedEdit = (change, options) => playback.recordingRun ? (announce(t('app.music.beat.status.s10')), null) : edit(change, options);
+  // One-press recording: arm the selected audio track (or the first one), then start the take.
+  async function recordFromTransport() {
+    if (playback.playing || playback.loading) { playback.toggle(); return; }
+    const audioTrack = track.kind === 'audio' ? track : doc.tracks.find(x => x.kind === 'audio');
+    if (!audioTrack) { announce(t('app.music.beat.rec.noTrack')); return; }
+    const recorder = playback.audioRecorder;
+    if (recorder.armedId !== audioTrack.id || !recorder.capture.current) await recorder.arm(audioTrack.id);
+    if (!recorder.capture.current) return;
+    playback.setRecord(true);
+    await playback.toggle();
+  }
   function showAutomation(id, lane) {
     setAutomationLanes(previous => ({ ...previous, [id]: lane }));
     if (lane && doc.view !== 'song') edit(d => ops.setView(d, 'song'), { label: BEAT_ACTIONS.a16 });
   }
-  return <div ref={root} className="mx-auto min-w-0 w-full max-w-none space-y-3 px-2 py-3 md:px-4">
+  return <div ref={root} className={`relative mx-auto min-w-0 w-full max-w-none space-y-3 rounded-[32px] bg-vx-base px-2 py-3 md:px-4 lg:flex lg:h-[calc(100dvh-8.25rem)] lg:min-h-[34rem] lg:flex-col lg:overflow-hidden ${ai.generate && !project.readOnly ? 'lg:pb-32 lg:[@media(max-height:900px)]:pb-20' : ''}`}>
     <BeatCoachMarks replay={tipReplay} /><BeatShortcutSheet open={shortcutsOpen} close={() => setShortcutsOpen(false)} replayTips={() => setTipReplay(value => value + 1)} />
-    <header className="flex flex-wrap items-center gap-2 rounded-2xl border border-vx-border bg-vx-panel p-2">{back}<h1 className="sr-only">{t('app.music.beat.ui.beat.editor')}</h1>
-      <label className="min-w-44 flex-1"><span className="sr-only">{t('app.music.beat.ui.title')}</span><input className={`${input} w-full border-0 bg-transparent text-lg font-black shadow-none`} value={title} aria-invalid={titleInvalid} aria-describedby={titleInvalid ? 'title-error' : undefined} onChange={(e) => {
+    <header className="flex flex-wrap items-center gap-1 rounded-[28px] bg-vx-panel px-3 py-2 shadow-lg shadow-black/20">{back}<h1 className="sr-only">{t('app.music.beat.ui.beat.editor')}</h1>
+      <label className="min-w-36 flex-1"><span className="sr-only">{t('app.music.beat.ui.title')}</span><input className={`${input} w-full border-0 bg-transparent text-lg font-black shadow-none`} value={title} aria-invalid={titleInvalid} aria-describedby={titleInvalid ? 'title-error' : undefined} onChange={(e) => {
         const value = e.target.value;
         setTitleDraft(value);
         if (value.trim() && value.length <= 80 && edit((d) => ops.rename(d, value), { key: 'title', label: BEAT_ACTIONS.a17 })) setStoredTitle(value);
       }} onBlur={() => { if (!titleInvalid) setTitleDraft(null); }} /></label>
-      <span className="hidden max-w-48 truncate text-xs text-vx-fg-muted lg:inline">{project.readOnly ? (project.dirty && sync.state === 'read_only' ? sync.message : t(BEAT_READ_ONLY_MESSAGE)) : project.conflict ? t('app.music.beat.ui.autosave.paused') : project.saveError ? t('app.music.beat.ui.couldn.t.save.on.this.device') : !project.persistent ? t('app.music.beat.ui.kept.in.memory.for.this.visit') : project.dirty ? t('app.music.beat.ui.saving') : t('app.music.beat.ui.saved.on.this.device')}</span>
+      <span className="hidden max-w-48 truncate text-xs text-vx-fg-muted 2xl:inline">{project.readOnly ? (project.dirty && sync.state === 'read_only' ? sync.message : t(BEAT_READ_ONLY_MESSAGE)) : project.conflict ? t('app.music.beat.ui.autosave.paused') : project.saveError ? t('app.music.beat.ui.couldn.t.save.on.this.device') : !project.persistent ? t('app.music.beat.ui.kept.in.memory.for.this.visit') : project.dirty ? t('app.music.beat.ui.saving') : t('app.music.beat.ui.saved.on.this.device')}</span>
+      <div role="group" aria-label={t('app.music.beat.layers.views')} className="flex rounded-full bg-vx-base p-1">
+        {[false, true].map((value) => <button key={String(value)} data-beat-read data-beat-live className={`${button} min-h-9 border-0 px-3 py-1 ${layers === value ? 'bg-vx-accent text-vx-accent-ink' : 'bg-transparent'}`} aria-pressed={layers === value} onClick={() => setLayers(value)}>{value ? t('app.music.beat.layers.title') : t('app.music.beat.layers.studio')}</button>)}
+      </div>
       <button className={iconButton} aria-label={t('app.music.beat.shortcut.undo')} title={t('app.music.beat.shortcut.undo')} aria-disabled={!project.canUndo}
         onClick={() => { project.undo(); setTitleDraft(null); }}><ToolbarIcon name="undo" /><span className="sr-only">{t('app.music.beat.shortcut.undo')}</span></button>
       <button className={iconButton} aria-label={t('app.music.beat.shortcut.redo')} title={t('app.music.beat.shortcut.redo')} aria-disabled={!project.canRedo}
@@ -222,16 +241,20 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
       <BeatCloudConflictDialog sync={sync} />
     </section>}
     {!Object.values(doc.patterns).some(p => Object.values(p.rows).some(hits => hits.length)) && !Object.values(doc.clips).some(c => c.notes.length) && !Object.keys(doc.assets).length && <p>{t('app.music.beat.empty')}</p>}
-    <BeatTransport key={`transport-${reloadKey}`} patternPanel={!mixerOpen && track.kind === 'drums'} doc={doc} edit={lockedEdit} selectPattern={project.selectPattern} playing={playback.playing} loading={playback.loading} toggle={playback.toggle} clear={clear} announce={announce} />
+    <BeatTransport key={`transport-${reloadKey}`} patternPanel={!mixerOpen && track.kind === 'drums'} doc={doc} edit={lockedEdit} selectPattern={project.selectPattern} playing={playback.playing} loading={playback.loading} toggle={playback.toggle} onRecord={project.readOnly ? undefined : recordFromTransport} recordActive={Boolean(playback.recordingRun)} clear={clear} announce={announce} />
     {undo && undo.id === project.undoId && <div className="flex items-center gap-3 rounded-xl bg-vx-panel p-3">
       <p>{t('app.music.beat.ui.pattern')}{undo.slot}{t('app.music.beat.ui.cleared')}</p><button className={button} onClick={() => {
         project.undo(); setTitleDraft(null); setUndo(null); clearTimeout(undoTimer.current);
       }}>{t('app.music.beat.shortcut.undo')}</button>
     </div>}
+    <div hidden={layers} className="space-y-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
     <BeatArrangement recording={playback.recordingRun} armedId={playback.audioRecorder.armedId} onArm={playback.audioRecorder.arm} automationLanes={automationLanes} onAutomation={showAutomation} ai={ai} onAi={aiRequest.open} key={`arrangement-${reloadKey}`} doc={doc} edit={edit} selectPattern={project.selectPattern} editTrackId={track.id}
       onSelectRegion={(id) => { setSelectedRegionId(id); setRollOpen(true); }} setEditTrackId={setEditTrackId} locator={locator} setLocator={setLocator}
       playhead={playback.playhead} runId={playback.runId} announce={announce} ripple={ripple} setRipple={toggleRipple} />
-    {(playback.audioRecorder.armedId || playback.audioRecorder.hasPending() || playback.audioRecorder.error || playback.audioRecorder.recovery.length > 0) && <BeatRecordPanel recorder={playback.audioRecorder} playback={playback} announce={announce} />}
+    </div>
+    {(playback.audioRecorder.armedId || playback.audioRecorder.hasPending() || playback.audioRecorder.error || playback.audioRecorder.recovery.length > 0) && <BeatRecordPanel recorder={playback.audioRecorder} playback={playback} announce={announce} bpm={doc.tempo.bpm} />}
+    {!layers && !mixerOpen && <button type="button" className={`${button} self-start lg:shrink-0`} aria-expanded={drawerOpen} onClick={() => setDrawer({ trackId: track.id, open: !drawerOpen })}>{t(drawerOpen ? 'app.music.beat.dock.panelClose' : 'app.music.beat.dock.panelOpen')}</button>}
+    <div hidden={layers || !drawerOpen} className="max-h-[40dvh] space-y-3 overflow-y-auto lg:max-h-[30%] lg:shrink-0">
     {mixerOpen ? <BeatMixer recording={playback.recordingRun} doc={doc} edit={edit} engine={playback.engine} close={() => setMixerOpen(false)} onAutomation={showAutomation} /> : track.kind === 'midi' ? <>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex min-h-11 items-center gap-2"><input className="size-5 accent-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent" type="checkbox" checked={playback.record} onChange={(e) => playback.setRecord(e.target.checked)} />{t('app.music.beat.ui.record')}</label>
@@ -247,6 +270,9 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
       <BeatStepGrid doc={doc} edit={lockedEdit} playhead={patternPlayhead} runId={playback.runId} />
       <BeatPads hit={playback.hit} record={playback.record} setRecord={playback.setRecord} />
     </>}
+    </div>
+    {layers && <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto"><BeatLayers doc={doc} edit={lockedEdit} editTrackId={track.id} setEditTrackId={setEditTrackId} ai={ai} onAi={aiRequest.open} recording={playback.recordingRun} /></div>}
+    {ai.generate && !project.readOnly && <BeatPromptDock open={aiRequest.open} disabled={Boolean(playback.recordingRun)} />}
     {magicBar && <BeatMagicBar hidePrompt={ai.generate} doc={doc} loops={loops} announce={announce} />}
     <p aria-live="polite" aria-atomic="true" className="min-h-6 text-sm text-vx-fg-muted">{message}</p>
   </div>;

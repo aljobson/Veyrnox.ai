@@ -101,6 +101,13 @@ export function VideoClip({ who, jobId, label, canDelete = false, onDeleted }: {
             {canDelete ? <Button variant="tertiary" tone="danger" size="md" disabled={!!acting} loading={acting === 'delete'} label={t('app.music.video.clip.delete')}
                 accessibilityLabel={t('app.music.video.clip.deleteLabel', { name: label })} onPress={() => void askDelete()} /> : null}
         </View>
+        <View style={s.group}>
+            <Text variant="bodyStrong">{t('app.music.video.publish.title')}</Text>
+            <Text variant="footnote" tone="secondary">{t('app.music.video.publish.help')}</Text>
+            <Link href="/cinema/creator?kind=music-video" asChild>
+                <Button variant="secondary" size="md" icon="broadcast" label={t('app.music.video.publish.action')} accessibilityLabel={named(t('app.music.video.publish.action'))} />
+            </Link>
+        </View>
         {note ? <Text tone="secondary" accessibilityLiveRegion="polite">{note}</Text> : null}
     </View>;
 }

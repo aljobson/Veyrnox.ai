@@ -5,7 +5,7 @@ import { musicInspirationSources } from '../../../../../lib/musicInspiration.js'
 import { musicVoicesSchemaReady } from '../../../../../lib/musicVoices.js';
 import { readFreshMusicCatalog } from '../../../../../lib/publicCatalog.js';
 import {
-    musicAlbumsEnabled, musicDailyCreditsEnabled, musicEntitlementProjection, musicGenerationEnabled, musicSourcesEnabled, musicStudioChatEnabled,
+    musicAlbumsEnabled, musicEntitlementProjection, musicGenerationEnabled, musicSourcesEnabled, musicStudioChatEnabled,
     musicSchemaEnabled, validMusicAuthId,
 } from '../../../../../lib/musicBackend.js';
 
@@ -33,17 +33,6 @@ export async function GET(request) {
                 return false;
             }),
         ]);
-        const dailyCredits = musicDailyCreditsEnabled();
-        let dailyAllowance;
-        if (dailyCredits) {
-            try {
-                const allowance = await rpc('music_daily_allowance_status', { p_auth_id: authId }, cfg);
-                dailyAllowance = allowance?.ok ? allowance : { enabled: false, unavailable: true };
-            } catch (error) {
-                console.error('[music/entitlements] daily allowance unavailable:', error?.message);
-                dailyAllowance = { enabled: false, unavailable: true };
-            }
-        }
         const features = Object.fromEntries(MUSIC_MOBILE_ROLLOUT_FLAGS.map(name => [name,
             name === 'albums' ? musicAlbumsEnabled() : name === 'studioChat' ? musicStudioChatEnabled()
                 : name === 'voices' ? musicVoicesSchemaReady()
@@ -65,7 +54,6 @@ export async function GET(request) {
             features,
             inspiration_sources: inspirationSources,
             ...(features.dailyChallenge ? { daily_challenge: musicDailyChallengeAt() } : {}),
-            ...(dailyCredits ? { daily_allowance: dailyAllowance } : {}),
         });
     } catch (error) {
         console.error('[music/entitlements] read failed:', error?.message);

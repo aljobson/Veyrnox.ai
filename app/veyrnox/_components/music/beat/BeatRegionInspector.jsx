@@ -40,6 +40,6 @@ export default function BeatRegionInspector({ ai = {}, onAi, asset, trackId, reg
     {asset?.source === 'song' && Object.entries(ai).some(([op, enabled]) => op !== 'generate' && enabled) && <div role="group" aria-label={t('app.music.beat.ui.ai.actions')} className="flex flex-wrap items-center gap-3">{Object.entries(ai).filter(([op, enabled]) => op !== 'generate' && enabled).map(([op]) => <button key={op} className={button} disabled={held} title={held ? t('app.music.beat.ui.this.part.is.held.for.review') : undefined} onClick={() => onAi({ op, region, trackId, source: { songId: asset.ref.songId, versionId: asset.ref.versionId, assetId: region.assetId, asset } })}><span aria-hidden="true">✦ </span>{aiText(AI_LABELS[op], t)}</button>)}{held && Object.values(ai).some(Boolean) && <span>{t('app.music.beat.ui.this.part.is.held.for.review')}</span>}</div>}
     {/* Match-song-tempo is deferred: the Music list payload does not provide tempo. */}
   </div>;
-  return <><section className="hidden rounded-xl border border-vx-border p-3 lg:block" aria-label={t('app.music.beat.ui.audio.region.inspector')}>{controls}</section>
-    <details className="rounded-xl border border-vx-border p-3 lg:hidden"><summary className="flex min-h-11 cursor-pointer items-center focus-visible:outline-vx-accent">{t('app.music.beat.ui.audio.region.settings')}</summary>{controls}</details></>;
+  return <><section className="hidden rounded-2xl bg-vx-panel p-3 lg:block" aria-label={t('app.music.beat.ui.audio.region.inspector')}>{controls}</section>
+    <details className="rounded-2xl bg-vx-panel p-3 lg:hidden"><summary className="flex min-h-11 cursor-pointer items-center focus-visible:outline-vx-accent">{t('app.music.beat.ui.audio.region.settings')}</summary>{controls}</details></>;
 }

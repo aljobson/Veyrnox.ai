@@ -1,4 +1,4 @@
-import { LOOKS } from '../src/lib/music/video/shared';
+import { LOOKS, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES } from '../src/lib/music/video/shared';
 import { VIDEO_EFFECTS, TRANSITIONS, EFFECT_CATEGORIES, TRANSITION_CATEGORIES } from '../../../app/veyrnox/_lib/editorEffects.mjs';
 import { HSL_CHANNELS, CURVE_CHANNELS } from '../../../app/veyrnox/_lib/editorColour.mjs';
 import { BLENDS } from '../../../app/veyrnox/_lib/editorSequenceValidation.mjs';
@@ -17,6 +17,8 @@ const fs = require('fs'), path = require('path'), ts = require('typescript-legac
 const domains: Record<string, readonly string[]> = {
     'app.music.video.look.{}.text': LOOKS,
     'app.music.video.look.{}.name': LOOKS,
+    'app.music.video.mode.{}': MUSIC_VIDEO_MODES,
+    'app.music.video.idea.{}': MUSIC_VIDEO_IDEAS.map(idea => idea.id),
     'app.music.video.problem.{}': ['blank', 'long', 'characters'],
     'app.music.video.phase.{}': ['shots', 'waiting', 'joining', 'stored', 'failed', 'cancelled'],
     'app.music.video.shotState.{}': ['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'refundPending', 'cancelled'],

@@ -72,6 +72,7 @@ import { aspectLabel } from '../../../../lib/platformFormats.js';
 import { TemplateHandoffCard } from '../../_components/TemplateHandoffCard';
 import { TemplatePicker } from '../../_components/TemplatePicker';
 import { CreateGoalPicker } from '../../_components/CreateGoalPicker';
+import { CreateWorkflow } from '../../_components/CreateWorkflow';
 import { FirstGoalCard } from '../../_components/FirstGoalCard';
 import { GeneratingProgress } from './GeneratingProgress';
 import { useFirstRunCreate } from '../../_lib/useFirstRunCreate';
@@ -936,6 +937,10 @@ function CreateStudio() {
             </div>
             <Chip tone="neutral">{draftRecovery.saved ? Object.values(sources).flatMap(sourceList).some(source => source.file) ? t("app.create.settingsSaved") : t("app.create.savedInTab") : t("app.create.unsaved")}</Chip>
           </div>
+          {!oddlingTransfer && <CreateWorkflow onGoal={(nextGoal) => {
+            pickGoal(nextGoal);
+            requestAnimationFrame(() => focusCreateControl('prompt'));
+          }} />}
 
           <div data-assistant-target="create.result" className="scroll-mt-24">
           <SmartCutShapeHint actor={accountEpoch} jobs={jobs} />

@@ -65,6 +65,10 @@ try {
 
   const ledgerBefore = await ledgerRows(), balancesBefore = await balances();
   const alice = await person(), bob = await person(), carol = await person();
+  // Passes never mint credits. Give Alice an explicit paid/admin test balance
+  // so the permanent-Unlock precedence case can still exercise a debit.
+  const aliceId = await value('SELECT id AS value FROM public.users WHERE auth_id=$1', [alice]);
+  assert.equal((await value("SELECT public.ledger_grant($1,50,'grant:test-cinema-pass') AS value", [aliceId])).ok, true);
 
   // Start: pending row, price decided by the database, idempotent on the key.
   const key = randomUUID();

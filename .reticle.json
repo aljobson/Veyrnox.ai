@@ -1,4 +1,5 @@
 {
   "framework": "next",
-  "projectId": "veyrnox-ai-05603de1"
+  "projectId": "veyrnox-ai-05603de1",
+  "port": 4400
 }

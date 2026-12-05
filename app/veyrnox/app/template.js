@@ -4,6 +4,7 @@ import { accountDeletionEnabled } from '../../../lib/accountDeletion';
 import FeatureTour from '../_components/FeatureTour';
 import { HardPaywallGate } from '../_components/HardPaywallGate';
 import { hardPaywallEnabled } from '../../../lib/hardPaywall.js';
+import { appRuntimeFlag } from '../../../lib/appRuntime.js';
 import { I18nProvider } from '../../../components/I18nProvider';
 import { getT } from '../../../lib/i18n/server';
 import { localeInfo, localesEnabled } from '../../../lib/i18n/locales.mjs';

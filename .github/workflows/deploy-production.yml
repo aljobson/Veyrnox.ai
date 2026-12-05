@@ -72,7 +72,9 @@ jobs:
   deploy:
     needs: ci-green
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A build made live outside this workflow may need one exact, fail-closed
+    # reconstruction so its static files can join the retained set.
+    timeout-minutes: 30
     permissions:
       actions: read
       contents: read
@@ -176,6 +178,7 @@ jobs:
           max_retained_bytes=2147483648
           retention_bootstrap_predecessor=12448acb867057589159f312cf0e7eabb28a3ff0
           successful_deploy_runs=()
+          uncovered_live_shas=()
           declare -A selected_run_shas=()
           declare -A required_live_lookup=()
           declare -A required_live_found=()
@@ -194,6 +197,15 @@ jobs:
             successful_deploy_runs+=("$candidate_run")
             selected_run_shas["$candidate_run"]="$candidate_sha"
           }
+          append_uncovered_live() {
+            local candidate_sha="$1"
+            for uncovered_sha in "${uncovered_live_shas[@]}"; do
+              if [ "$uncovered_sha" = "$candidate_sha" ]; then
+                return
+              fi
+            done
+            uncovered_live_shas+=("$candidate_sha")
+          }
           latest_deployed_sha=""
           recent_deploy_count=0
           # A run counts when its Deploy step succeeded, even if a later check failed or
@@ -204,7 +216,7 @@ jobs:
           while IFS=$'\t' read -r previous_run deployed_sha; do
             # The exact build referenced by the live page is authoritative even
             # when Cloudflare Workers Builds, rather than this workflow's Deploy
-            # step, made it live. Its artifact is checked strictly below.
+            # step, made it live. Its retained bytes are checked strictly below.
             if [[ -n "${required_live_lookup[$deployed_sha]+present}" ]]; then
               append_run "$previous_run" "$deployed_sha"
               required_live_found["$deployed_sha"]=true
@@ -255,18 +267,6 @@ jobs:
               exit 1
             fi
           done
-          latest_run="${successful_deploy_runs[0]}"
-          latest_artifact_size=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$latest_run/artifacts" \
-            --jq '[.artifacts[] | select(.name == "production-next-static" and .expired == false)][0].size_in_bytes // empty')
-          if [ -z "$latest_artifact_size" ]; then
-            if [ "$latest_deployed_sha" = "$retention_bootstrap_predecessor" ]; then
-              echo "::notice::Bootstrapping static retention from the approved pre-retention production release."
-              echo "available=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "::error::The latest successful production deployment has no retained static artifact; refusing an unprotected cutover."
-            exit 1
-          fi
           for previous_run in "${successful_deploy_runs[@]}"; do
             artifact_size=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$previous_run/artifacts" \
               --jq '[.artifacts[] | select(.name == "production-next-static" and .expired == false)][0].size_in_bytes // empty')
@@ -293,8 +293,9 @@ jobs:
                   echo "::notice::Run $previous_run has no retained static artifact, but another run of live build $deployed_sha does; skipping it."
                   continue
                 fi
-                echo "::error::Live build $deployed_sha has no retained static artifact; refusing an unprotected cutover."
-                exit 1
+                append_uncovered_live "$deployed_sha"
+                echo "::notice::Live build $deployed_sha has no retained static artifact; its captured assets must match the retained files byte-for-byte."
+                continue
               fi
               echo "::notice::Run $previous_run has no retained static artifact; skipping it."
               continue
@@ -308,6 +309,44 @@ jobs:
             node scripts/retain-next-static.mjs "previous-next-static/$previous_run" .open-next/assets/_next/static
             retained=true
           done
+          if [ "$retained" != true ]; then
+            if [ "$latest_deployed_sha" = "$retention_bootstrap_predecessor" ]; then
+              echo "::notice::Bootstrapping static retention from the approved pre-retention production release."
+              echo "available=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::No retained static artifact is available from the selected production deployments; refusing an unprotected cutover."
+            exit 1
+          fi
+          if [ "${#uncovered_live_shas[@]}" -gt 0 ]; then
+            current_next="/tmp/current-next-$GITHUB_RUN_ID"
+            current_open_next="/tmp/current-open-next-$GITHUB_RUN_ID"
+            mv .next "$current_next"
+            mv .open-next "$current_open_next"
+            for uncovered_sha in "${uncovered_live_shas[@]}"; do
+              if ! git cat-file -e "$uncovered_sha^{commit}"; then
+                echo "::error::Live build $uncovered_sha is not available in Git history; refusing an unprotected cutover."
+                exit 1
+              fi
+              if ! git diff --quiet "$GITHUB_SHA" "$uncovered_sha" -- package.json package-lock.json; then
+                echo "::error::Live build $uncovered_sha uses a different dependency graph; refusing to reconstruct it with the current install."
+                exit 1
+              fi
+              git checkout --quiet --detach "$uncovered_sha"
+              GITHUB_SHA="$uncovered_sha" npm run build:worker
+              reconstructed_static="/tmp/reconstructed-static-$uncovered_sha"
+              mv .next/static "$reconstructed_static"
+              rm -rf .next .open-next
+            done
+            git checkout --quiet --detach "$GITHUB_SHA"
+            mv "$current_next" .next
+            mv "$current_open_next" .open-next
+            for uncovered_sha in "${uncovered_live_shas[@]}"; do
+              node scripts/retain-next-static.mjs "/tmp/reconstructed-static-$uncovered_sha" .open-next/assets/_next/static
+            done
+            node scripts/verify-retained-static.mjs previous-build-assets.json .open-next/assets/_next/static
+            echo "::notice::The live build has no artifact, but its exact revision was reconstructed and every captured live asset is present and byte-identical."
+          fi
           echo "available=$retained" >> "$GITHUB_OUTPUT"
 
       # Each run stores only its own files. The bounded download loop above

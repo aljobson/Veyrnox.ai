@@ -98,6 +98,12 @@ describe('passkey authentication transport', () => {
         expect(fetchMock.mock.calls[1][0]).toContain('/auth/v1/passkeys/authentication/verify');
         expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ challenge_id: 'challenge', credential: { id: 'credential' } });
     });
+    test('options carries no captcha when none is given', async () => {
+        const fetchMock = jest.fn().mockResolvedValueOnce(new Response('{}', { status: 200 }));
+        globalThis.fetch = fetchMock;
+        await passkeySignInOptions();
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({});
+    });
     test('captcha rejection preserves the typed status and code', async () => {
         globalThis.fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ error_code: 'captcha_failed' }), { status: 400 }));
         await expect(passkeySignInOptions('bad')).rejects.toEqual(new AuthError(400, 'captcha_failed'));

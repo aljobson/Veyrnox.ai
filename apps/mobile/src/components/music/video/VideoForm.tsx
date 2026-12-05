@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, Chip, Text, useThemedStyles } from '../../ui';
 import { LoadingSkeleton } from '../../LoadingSkeleton';
 import { t } from '../../../lib/i18n';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
 import { boughtWith, pressedWith } from '../../../lib/music/video/drafts';
-import { LOOKS, LOOK_MAX, SHOT_MAX, textProblem } from '../../../lib/music/video/shared';
+import { CHARACTER_MAX, LOOKS, LOOK_INPUT_MAX, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, SHOT_MAX, buildProductionLook, textProblem } from '../../../lib/music/video/shared';
 import { number, plainT, shotName } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -31,7 +31,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
     const router = useRouter();
     const { account, gateway } = who;
     const form = useVideoForm(who, initialSong, asDraftSong);
-    const { song, part, lookId, look, board } = form;
+    const { song, part, lookId, look, mvMode, character, lyricGuide, board } = form;
     const [quoted, setQuoted] = useState<{ body: string; quote: VideoQuote } | null>(null);
     const [quoting, setQuoting] = useState(false);
     const [quoteError, setQuoteError] = useState<VideoError | null>(null);
@@ -41,14 +41,17 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
     // Replaced, not pushed: going back must not land on a form that was just bought.
     const press = useVideoPress(who, id => { router.replace({ pathname: '/music/videos/[id]', params: { id } }); });
 
-    const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look, shots: board.shots }) : null;
+    const productionLook = buildProductionLook({ mode: mvMode, character, look });
+    const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look: productionLook, shots: board.shots }) : null;
     // A quote belongs to exactly the form it was asked for.
     const quote = quoted && quoted.body === body ? quoted.quote : null;
     const fresh = refused && refused.body === body && !press.held ? refused : null;
     const problem = (p: ReturnType<typeof textProblem>) => (p ? t(`app.music.video.problem.${p}`) : null);
-    const lookProblem = textProblem(look, LOOK_MAX);
+    const lookProblem = textProblem(look, LOOK_INPUT_MAX);
+    const characterProblem = character ? textProblem(character, CHARACTER_MAX) : null;
+    const productionLookProblem = textProblem(productionLook, LOOK_MAX);
     const shotProblems = (board?.shots ?? []).map(shot => textProblem(shot, SHOT_MAX));
-    const complete = Boolean(body) && !lookProblem && shotProblems.every(p => !p);
+    const complete = Boolean(body) && !lookProblem && !characterProblem && !productionLookProblem && shotProblems.every(p => !p);
     const { clearError } = press;
     useEffect(() => { asked.current += 1; setQuoting(false); setQuoteError(null); clearError(); }, [body, clearError]);
 
@@ -81,11 +84,31 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
                 onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}
         </Step>
         <Step n={2} title={t('app.music.video.step.look')} locked={!song}>
-            <View style={s.row} accessibilityLabel={t('app.music.video.step.look')}>
+            <Text variant="bodyStrong">{t('app.music.video.mode.title')}</Text>
+            <View style={s.row} accessibilityLabel={t('app.music.video.mode.title')}>
+                {MUSIC_VIDEO_MODES.map(id => <Chip key={id} selected={mvMode === id} label={t(`app.music.video.mode.${id}`)} onPress={() => form.setMvMode(id)} />)}
+            </View>
+            <View style={s.inset}>
+                <Text variant="bodyStrong">{t('app.music.video.ideas.title')}</Text>
+                <Text variant="footnote" tone="secondary">{t('app.music.video.ideas.help')}</Text>
+                <View style={s.row}>{MUSIC_VIDEO_IDEAS.map(idea => <Chip key={idea.id} label={t(`app.music.video.idea.${idea.id}`)} onPress={() => { form.setMvMode(idea.mode); form.chooseLook(idea.lookId); }} />)}</View>
+            </View>
+            <Text variant="bodyStrong">{t('app.music.video.style.title')}</Text>
+            <View style={s.row} accessibilityLabel={t('app.music.video.style.title')}>
                 {LOOKS.map(id => <Chip key={id} selected={lookId === id && look === plainT(`app.music.video.look.${id}.text`)} label={t(`app.music.video.look.${id}.name`)} onPress={() => form.chooseLook(id)} />)}
             </View>
-            <VideoTextField testID="video-look" label={t('app.music.video.look.label')} help={t('app.music.video.look.help')} value={look} max={LOOK_MAX} onChange={form.setLook} onBlur={() => setTouched(true)}
+            <VideoTextField testID="video-look" label={t('app.music.video.look.label')} help={t('app.music.video.look.help')} value={look} max={LOOK_INPUT_MAX} onChange={form.setLook} onBlur={() => setTouched(true)}
                 problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : touched || look ? problem(lookProblem) : null} />
+            <VideoTextField testID="video-character" label={t('app.music.video.character.label')} help={t('app.music.video.character.help')} value={character} max={CHARACTER_MAX} onChange={form.setCharacter}
+                problem={character ? problem(characterProblem) : null} />
+            <View style={s.switchRow}>
+                <View style={s.grow}><Text variant="bodyStrong">{t('app.music.video.lyrics.title')}</Text><Text variant="footnote" tone="secondary">{t('app.music.video.lyrics.help')}</Text></View>
+                <Switch accessibilityLabel={t('app.music.video.lyrics.title')} value={lyricGuide} onValueChange={form.changeLyricGuide} />
+            </View>
+            <View style={s.row} accessibilityLabel={t('app.music.video.output.title')}>
+                <Text variant="caption" tone="tertiary">{t('app.music.video.output.quality')}</Text><Text variant="caption" tone="tertiary">{part.aspect}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noWatermark')}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noText')}</Text>
+            </View>
+            <Text variant="footnote" tone="secondary">{t('app.music.video.private')}</Text>
         </Step>
         <Step n={3} title={t('app.music.video.step.storyboard')} locked={!song}>
             <Text tone="secondary">{t('app.music.video.storyboard.help')}</Text>

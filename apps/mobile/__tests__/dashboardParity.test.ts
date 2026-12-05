@@ -48,13 +48,20 @@ describe('the native Create dashboard mirrors the website Studio', () => {
         expect(tabs).toContain('const palette = paletteForScheme(scheme, settings)');
     });
 
-    test('starts from a goal and shortcuts, with no model list and no prices', () => {
+    test('Create keeps separate media workflows, contextual tools, and no model list or prices', () => {
         expect(create).toContain("t('create.startFrom')");
-        expect(create).toContain("t('create.what')");
+        expect(create).toContain("t('create.goal.image')");
+        expect(create).toContain("t('create.goal.video')");
         expect(create).toContain('starterModel(');
         expect(create).not.toContain("t('create.model')");
         expect(create).not.toContain("t('create.livePrices')");
         expect(create).not.toContain("plural('create.from'");
         expect(create).toContain("pathname: '/create/[modelId]'");
+        expect(create).toContain("router.push('/music/videos/new')");
+        expect(create).toContain("router.push('/music/create')");
+        expect(create).toContain("t('create.goal.musicVideo')");
+        expect(create).toContain("t('create.goal.song')");
+        expect(create).not.toContain("router.push('/instruments')");
+        expect(create).not.toContain("pathname: '/create/tools'");
     });
 });

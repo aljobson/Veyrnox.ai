@@ -15,14 +15,14 @@ import { MusicCreationModeTabs } from './MusicCreationModeTabs';
 import { MusicCreationTypeNav } from './MusicCreationTypeNav';
 import { buildMusicDirection, EMPTY_MUSIC_DIRECTION, MusicAdvancedDirectionFields } from './MusicAdvancedDirectionFields';
 
-export function MusicCreateStudio({ serverMode = false, sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
+export function MusicCreateStudio({ serverMode = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   return (
     <>
       <div className="mx-auto max-w-7xl px-4 pt-2 sm:px-6 sm:pt-6">
         <MusicCreationTypeNav active="track" />
       </div>
       {serverMode
-        ? <MusicServerStudio sourcesEnabled={sourcesEnabled} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
+        ? <MusicServerStudio sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
         : <MusicPreviewCreateStudio sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />}
     </>
   );
@@ -80,13 +80,13 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
     <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Create music</p>
-          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Turn one idea into one track.</h1>
-          <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">Describe the sound or bring your own lyrics, then shape voice, genre, mood and tempo with smart controls.</p>
+          <p className="font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Song</p>
+          <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Make a Song</h1>
+          <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">Describe the sound or add your own lyrics, then review the exact price before creating.</p>
         </div>
         <div className="flex items-center gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-2">
-          <span className="text-sm text-vx-fg-muted">Preview balance</span>
-          <strong data-testid="music-credits" className="font-vx-mono text-lg text-vx-money">{state?.credits ?? '—'} cr</strong>
+          <span className="text-sm text-vx-fg-muted">Paid preview</span>
+          <strong className="font-vx-mono text-sm text-vx-money">Exact quote first</strong>
         </div>
       </div>
 
@@ -129,13 +129,13 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
               {quote ? (
                 <>
                   <div className="flex items-center justify-between gap-3 text-sm text-vx-fg-body"><span>1 track</span><strong className="font-vx-mono text-vx-money">5 credits</strong></div>
-                  <p className="mt-2 text-xs leading-5 text-vx-fg-muted">A failed or cancelled track returns its 5-credit charge. Balance after this request: {quote.balanceAfter}.</p>
+                  <p className="mt-2 text-xs leading-5 text-vx-fg-muted">A failed or cancelled track returns its 5-credit charge. This browser preview does not charge an account.</p>
                 </>
               ) : <p className="text-sm text-vx-fg-muted">Write a direction to receive an exact quote.</p>}
             </section>
 
             <button type="submit" disabled={!quote?.affordable || sending} className="vx-press min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover disabled:cursor-not-allowed disabled:opacity-40">
-              {sending ? 'Creating your track…' : quote?.affordable ? 'Create music · 5 cr' : quote ? 'Not enough preview credits' : 'Add a direction first'}
+              {sending ? 'Creating your track…' : quote?.affordable ? 'Create music · 5 cr' : quote ? 'Paid credits required' : 'Add a direction first'}
             </button>
             <p className="text-center text-xs text-vx-fg-faint">Browser-only test data. No external generation request is sent.</p>
           </div>

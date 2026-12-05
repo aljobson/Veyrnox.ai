@@ -51,7 +51,8 @@ try {
     assert.equal((await prepare(randomUUID())).error, 'account_not_found');
     const alice = await signUp();
     const bob = await signUp();
-    assert.equal((await call('daily_checkin', alice.authId)).ok, true);
+    assert.deepEqual(await call('daily_checkin', alice.authId), { ok: false, code: 'FEATURE_DISABLED', credits: 0, balance_after: 0 });
+    assert.equal((await call('ledger_grant', alice.userId, 10, 'grant:test')).ok, true);
     assert.equal((await erase(alice.authId, 'x')).error, 'confirmation_invalid', 'a malformed token');
     assert.equal((await erase(alice.authId, 'a'.repeat(64))).error, 'confirmation_invalid', 'an unknown token');
     const bobToken = await token(bob.authId);
@@ -130,7 +131,7 @@ try {
     assert.notEqual(again.userId, alice.userId);
     assert.equal((await one('SELECT balance FROM public.credit_balances WHERE user_id = $1', [again.userId])).balance, 0, 'no grant');
     assert.equal((await one(`SELECT count(*)::int AS n FROM public.ledger_entries WHERE user_id = $1 AND reason = 'grant:signup'`, [again.userId])).n, 0);
-    assert.equal((await one(`SELECT balance FROM public.credit_balances WHERE user_id = $1`, [bob.userId])).balance, 50, 'a new address still gets its grant');
+    assert.equal((await one(`SELECT balance FROM public.credit_balances WHERE user_id = $1`, [bob.userId])).balance, 0, 'every new address remains unfunded');
 
     // 6. Frozen: the account cannot delete its way out of a dispute, before or after it holds a token.
     const frozen = await signUp();

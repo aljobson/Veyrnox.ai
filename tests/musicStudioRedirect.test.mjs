@@ -19,11 +19,11 @@ test('both Studio pages redirect only when the beat editor flag is on', async ()
     assert.equal((await inactive({ params: Promise.resolve({ id: 'owned-song' }) })).rendered, true);
   }
 });
-test('song action and Studio navigation use the server-provided flag', async () => {
+test('song action keeps Studio contextual while primary navigation stays focused', async () => {
   const action = await readFile('app/veyrnox/_components/music/MusicSongActions.jsx', 'utf8');
   assert.match(action, /const canStudio = enabled\.has\('open_studio'\);/);
   assert.match(action, /href=\{beatEditor \? `\/app\/music\/beats\/new\?song=\$\{encodeURIComponent\(songId\)\}` : `\/app\/music\/studio\/\$\{songId\}`\}/);
   assert.match(action, /\{beatEditor \? 'Open in Beats' : 'Open in Studio workspace'\}/);
   const nav = await readFile('app/veyrnox/_components/music/MusicPreviewShell.jsx', 'utf8');
-  assert.match(nav, /entry.studio && beatsMode/);
+  assert.doesNotMatch(nav, /label: 'Studio'|label: 'Beats'/);
 });

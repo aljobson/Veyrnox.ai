@@ -24,12 +24,12 @@ test('there is no Face filters card on Tools', async () => {
     expect(controls().filter(n => String(n.props.accessibilityLabel).startsWith(`${t('toolDirectory.facefilters')}.`))).toHaveLength(0);
 });
 
-test('every job keeps its models listed under it, each opening the Create form', async () => {
+test('a listed tool opens its Create form', async () => {
     await act(async () => root.render(<Tools />));
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'header' && n.children.includes(t('toolDirectory.upscale')))).toHaveLength(1);
-    const row = controls().find(n => String(n.props.accessibilityLabel).startsWith('Kling i2v.'))!;
+    const row = controls().find(n => String(n.props.accessibilityLabel).startsWith('Topaz Upscale.'))!;
     await act(async () => row.props.onClick(event));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/create/[modelId]', params: { modelId: 'kling-3.0-i2v' } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/create/[modelId]', params: { modelId: 'topaz-upscale' } });
 });
 
 test.each(['photo', 'reference'] as const)('Start %s mode shows no Face filters card', async (mode) => {

@@ -76,3 +76,7 @@ The song was made on the live site with that account, job `96cf9a82-825c-4f3c-87
 Not covered: sung lyrics (the song was instrumental), downloading the file, and subscription checkout, which production has never exercised. The proof criterion in amendment 2 named a download; the owner's listening stands in its place. `duration_ms` was not recorded on the asset.
 
 The route's `parity_record` in production is older text kept by 0651 and is not rewritten here. The switch-off was never applied.
+
+## Amendment 4 — Music Pro is the only music offer (2026-12-03)
+
+Every Music customer is on a paid plan, so the owner retired the cheaper instrumental-only base offer (`ace-step`, "Veyrnox Music"). PR 2918 stopped listing it on web and phone and made Music Pro (`ace-step-1.5`) the default for any quote or draft that names no model. Migration 0656 sets the base offer's catalog row inactive, so no new quote can name it. It touches no route, job, quote, attempt, asset, hold or ledger row (the 0611 pattern): work in flight settles as before. An old app build that still sends `ace-step` gets `model_unavailable` and picks Music Pro up on its next entitlements read. The plan check stays in the quote and submit functions, and the entitlements `available` flag now reports service availability, so an account with no live plan keeps its drafts and job recovery with the Pro offer locked.

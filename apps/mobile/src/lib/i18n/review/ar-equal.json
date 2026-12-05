@@ -1,4 +1,5 @@
 {
+  "app.music.video.output.quality": "Technical resolution notation, intentionally unchanged in Arabic: 720p.",
   "acct.method.apple": "Brand or product name retained as on the Arabic website: Apple.",
   "acct.method.google": "Brand or product name retained as on the Arabic website: Google.",
   "app.smartCut.fillers.row": "Exact English retained for native Smart Cut timing wording pending professional ar translation.",
@@ -86,7 +87,7 @@
   "logo.vEYRNOX": "Brand or product name retained as on the Arabic website: VEYRNOX.",
   "mcp.kicker": "Brand or product name retained as on the Arabic website: Veyrnox MCP.",
   "menu.chat": "Brand or product name retained as on the Arabic website: LLM Chat.",
-  "menu.cinema": "Brand or product name retained as on the Arabic website: Social Cinema.",
+  "menu.cinema": "Brand or product name retained as on the Arabic website: AI Social Streaming.",
   "menu.mcp": "Brand or product name retained as on the Arabic website: MCP.",
   "menu.oddlings": "Brand or product name retained as on the Arabic website: Oddlings.",
   "menu.smartCut": "Smart Cut is the product name of the feature and stays in English in every language.",

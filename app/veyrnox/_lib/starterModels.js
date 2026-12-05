@@ -1,11 +1,14 @@
+import { DEFAULT_CREATE_EXCLUDED_IDS } from './tools.js';
+
 export const CREATE_GOALS = [
   { id: 'image', label: 'Make an image' },
   { id: 'video', label: 'Make a video' },
 ];
 
 export function modelsForGoal(models, goal) {
-  if (goal === 'all') return models.filter((model) => model.kind === 'image' || model.kind === 'video');
-  return models.filter((model) => model.kind === goal);
+  const ownedByAnotherWorkflow = (model) => DEFAULT_CREATE_EXCLUDED_IDS.has(model.id);
+  if (goal === 'all') return models.filter((model) => (model.kind === 'image' || model.kind === 'video') && !ownedByAnotherWorkflow(model));
+  return models.filter((model) => model.kind === goal && !ownedByAnotherWorkflow(model));
 }
 
 function hasRequiredMedia(model) {
@@ -30,6 +33,14 @@ export function starterModel(models, goal = 'image') {
     || String(a.name || a.id).localeCompare(String(b.name || b.id))
     || String(a.id).localeCompare(String(b.id))
   ))[0] || null;
+}
+
+// The paid catalog's preferred starting row, falling back to its least-cost
+// prompt-only model. This deliberately has no free-balance threshold.
+export function catalogStarterModel(models, preferredId) {
+  const available = models.filter(canStartFromPrompt);
+  return available.find((model) => model.id === preferredId)
+    || starterModel(available, 'all');
 }
 
 export function affordableStarterModel(models, preferredId, maxCredits) {
@@ -59,6 +70,16 @@ export function affordableVideoModel(models, maxCredits) {
   return modelsForGoal(models, 'video')
     .filter(canStartFromPrompt)
     .filter((model) => defaultLengthCredits(model) <= maxCredits)
+    .sort((a, b) => (
+      defaultLengthCredits(a) - defaultLengthCredits(b)
+      || String(a.name || a.id).localeCompare(String(b.name || b.id))
+      || String(a.id).localeCompare(String(b.id))
+    ))[0] || null;
+}
+
+export function starterVideoModel(models) {
+  return modelsForGoal(models, 'video')
+    .filter(canStartFromPrompt)
     .sort((a, b) => (
       defaultLengthCredits(a) - defaultLengthCredits(b)
       || String(a.name || a.id).localeCompare(String(b.name || b.id))

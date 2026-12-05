@@ -96,8 +96,10 @@ export function useBeatPlayback(current, edit, announce, options) {
       // Edits remain available while loading. Recheck the latest play range before starting.
       while (true) {
         const doc = current.current, locator = optionsRef.current?.locator || 0;
+        // A recording starts earlier than the locator (count-in, punch pre-roll), so load from where playback begins.
+        const preloadFrom = audioRecording ? Math.max(0, audioRecorderRef.current.sequence(audioRange, midi.countIn).startStep * 240) : locator;
         syncAssetTempo(doc.tempo.bpm);
-        await Promise.all(playbackAssets(isRecording ? { ...doc, view: 'song', cycle: { ...doc.cycle, on: false } } : doc, locator).map(({ asset, reverse }) => loadAsset(asset, doc.tempo.bpm, reverse)));
+        await Promise.all(playbackAssets(isRecording ? { ...doc, view: 'song', cycle: { ...doc.cycle, on: false } } : doc, preloadFrom).map(({ asset, reverse }) => loadAsset(asset, doc.tempo.bpm, reverse)));
         if (!mounted.current || pending.current !== token) return;
         if (doc === current.current && locator === (optionsRef.current?.locator || 0)) break;
       }

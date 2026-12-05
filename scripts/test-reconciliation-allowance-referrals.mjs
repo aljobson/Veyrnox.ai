@@ -53,17 +53,19 @@ try {
         assert.deepEqual(await snapshot(), expected);
         assert.equal((await watch(await snapshot())).code, 0);
     });
-    await check('allowance drift hidden by 0185 reaches the refreshed snapshot and hourly failure', async () => {
+    await check('zero-only allowance drift reaches both alarms, the refreshed snapshot and hourly failure', async () => {
         const user = await person();
         await q(`INSERT INTO public.model_free_allowance_claims(user_id,idempotency_key,model_id,day,state)
             SELECT $1,'drift-'||i,'chat-mistral-small',(now() AT TIME ZONE 'UTC')::date,'TAKEN'
             FROM generate_series(1,4) i`, [user]);
-        assert.equal((await q('SELECT * FROM public.reconcile_free_allowance()')).length, 1);
+        // A claim under the hard wall breaches both the per-account cap and the
+        // model-wide budget, which are permanently zero.
+        assert.equal((await q('SELECT * FROM public.reconcile_free_allowance()')).length, 2);
         await db.query(legacy);
         assert.equal((await snapshot()).free_allowance_drift, undefined, 'old public snapshot misses this live drift');
         await db.query(sql);
         const measured = await snapshot();
-        assert.deepEqual(measured, { ...expected, free_allowance_drift: 1 });
+        assert.deepEqual(measured, { ...expected, free_allowance_drift: 2 });
         const result = await watch(measured);
         assert.equal(result.code, 1); assert.match(result.output, /free_allowance_drift/);
     });

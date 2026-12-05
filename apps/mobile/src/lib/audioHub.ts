@@ -28,6 +28,7 @@ const TOOL_MODEL_IDS = new Set(TOOL_TASKS.flatMap((task) => task.ids));
 // Tools/Creative Tools instead of being repeated here under another label. Deriving this from the two catalogues keeps
 // a newly registered performance from silently creating the same duplicate journey again.
 export const AUDIO_HUB_PERFORMANCES = AUDIO_PERFORMANCES.filter((id) => {
+    if (id === 'lipSync') return false;
     const slug = FEATURE_SLUGS[id];
     const modelId = slug ? creativeFeature(slug)?.model : null;
     return !modelId || !TOOL_MODEL_IDS.has(modelId);

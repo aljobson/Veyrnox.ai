@@ -56,7 +56,7 @@ export function fixture(options = {}) {
         return options.inactive ? [] : [{ id: 'elevenlabs-scribe-v2', active: true, provider: 'fal', provider_endpoint: 'fal-ai/elevenlabs/speech-to-text/scribe-v2', credits_5s: 2 }];
     },
         cfg: {}, r2cfg: r2, env, probe: options.probe || (async () => ({ duration: 12, mime: 'video/mp4', fingerprint })),
-        sign: options.sign || (async () => ({ url: 'https://r2.test/source?signature=PRIVATE' })),
+        mediaUrl: options.mediaUrl || (async (_key, origin) => `${origin}/media/speech/PRIVATE.m4a`),
         submit: async (...args) => { submissions.push(args); if (options.submitThrow) throw Error('PRIVATE URL'); return options.submit || { ok: true, providerJobId: 'provider-1' }; } });
     const fetchCall = async (input, init = {}) => {
         const url = new URL(input);

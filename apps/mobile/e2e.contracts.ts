@@ -69,11 +69,12 @@ export function selectInventoryRoutes(
 /** Accessible English names asserted by the signed-in drawer smoke test. */
 export const NAVIGATION_MENU_LABELS = [
     'Create',
+    'Tools',
     'Creative tools',
     'Smart Cut',
     'Editor',
     'Publish',
-    'Social Cinema',
+    'AI Social Streaming',
     'Library',
     'Brand kit',
     'Credits',
@@ -84,7 +85,7 @@ export const NAVIGATION_MENU_LABELS = [
 /** The same drawer with EXPO_PUBLIC_SHARED_NAV_ENABLED (ADR-0380 phase 7), in order, after Home. */
 export const SHARED_NAVIGATION_MENU_LABELS = [
     'Create', 'Editor', 'Library',
-    'Publish', 'Creative tools', 'Smart Cut', 'Social Cinema', 'Brand kit', 'Credits', 'LLM Chat', 'Help',
+    'Publish', 'Creative tools', 'Smart Cut', 'AI Social Streaming', 'Brand kit', 'Credits', 'LLM Chat', 'Tools', 'Help',
 ] as const;
 
 export const LANDSCAPE_ORIENTATIONS = ['landscape-left', 'landscape-right'] as const;

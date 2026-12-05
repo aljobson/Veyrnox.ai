@@ -7,17 +7,19 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 const source = readFileSync(new URL('../app/veyrnox/_components/CassettePlayer.js', import.meta.url), 'utf8');
 const { code } = transformSync(source, { loader: 'jsx', jsx: 'automatic', format: 'esm' });
-const audioFocusUrl = `data:text/javascript,${encodeURIComponent('export const claimAudioFocus = () => {}; export const releaseAudioFocus = () => {};')}`;
+// The shared bar draws the controls; here it is a plain <audio> so the markup can be read.
+const audioBarUrl = `data:text/javascript,${encodeURIComponent("export const VxAudio = 'audio';")}`;
 const withImports = (value, reactUrl = import.meta.resolve('react')) => value
   .replace('"react/jsx-runtime"', `"${import.meta.resolve('react/jsx-runtime')}"`)
   .replace('"react"', `"${reactUrl}"`)
-  .replace('"../_lib/audioFocus"', `"${audioFocusUrl}"`);
+  .replace('"./AudioBar"', `"${audioBarUrl}"`);
 const { CassettePlayer } = await import(`data:text/javascript,${encodeURIComponent(withImports(code))}`);
 
-test('the cassette is decoration: hidden from assistive tech, with the native audio controls left in place', () => {
+test('the cassette is decoration: hidden from assistive tech, with the shared audio bar as the way to play', () => {
   const html = renderToStaticMarkup(React.createElement(CassettePlayer, { src: '/a.mp3', label: 'Result' }));
   assert.match(html, /<svg[^>]*aria-hidden="true"/);
-  assert.match(html, /<audio[^>]*controls/);
+  assert.match(source, /<VxAudio\b/);
+  assert.doesNotMatch(source, /<audio\b/);
   assert.match(html, /<audio[^>]*aria-label="Result"/);
   assert.match(html, /data-playing="false"/);
 });

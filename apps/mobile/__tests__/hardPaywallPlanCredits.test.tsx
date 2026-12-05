@@ -12,8 +12,8 @@ const mockBilling = {
     offerings: { all: { generation: { availablePackages: [pkg('monthly', 'ai.veyrnox.generation.starter.monthly', 10)] } } },
 };
 jest.mock('../src/lib/hardPaywall', () => ({ ...jest.requireActual('../src/lib/hardPaywall'), hardPaywallEnabled: () => true }));
-const mockApi = { request: (path: string) => mockRequest(path) };
-jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, signOut: jest.fn() }) }));
+const mockApi = { request: (path: string) => mockRequest(path), getBalance: async () => ({ balance: 0, free_credits: 0, free_expires_at: null }) };
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi, status: 'signedIn', signOut: jest.fn() }) }));
 jest.mock('../src/billing/BillingProvider', () => ({ useBilling: () => mockBilling }));
 jest.mock('../src/billing/useStorePurchase', () => ({ useStorePurchase: () => ({ busy: false, start: jest.fn(), operation: { outcome: null },
     actions: { buy: true, restore: true, manage: true, retry: false, close: true } }) }));

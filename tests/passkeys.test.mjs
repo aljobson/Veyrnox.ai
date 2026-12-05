@@ -165,6 +165,26 @@ test('sign-in options drop hints and allowList so the browser offers on-device p
     assert.equal(out.userVerification, 'preferred');
 });
 
+test('phoneFirst steers the sheet to the phone with the single hybrid hint, and still sends no allowList', async () => {
+    const { localSignInOptions } = await import('../app/lib/passkeys.js');
+    const out = localSignInOptions({
+        challenge: new Uint8Array([1]),
+        hints: ['security-key', 'client-device'],
+        allowCredentials: [{ id: new Uint8Array([2]), type: 'public-key', transports: ['internal'] }],
+    }, { phoneFirst: true });
+    assert.deepEqual(out.hints, ['hybrid']);
+    assert.deepEqual(out.allowCredentials, []);
+});
+
+test('the phone button on the web sign-in dialog asks for phone first; the main button does not', async () => {
+    const fs = await import('node:fs');
+    const gate = fs.readFileSync(new URL('../components/AuthGate.jsx', import.meta.url), 'utf8');
+    assert.match(gate, /onClick=\{\(\) => startPasskey\(\)\}/);
+    assert.match(gate, /onClick=\{\(\) => startPasskey\(true\)\}/);
+    assert.match(gate, /t\("authGate\.signInWithPhonePasskey"\)/);
+    assert.match(gate, /\{ phoneFirst \}\)/);
+});
+
 test('sign-in asks without a captcha first and retries with one only when refused for it', async () => {
     const oldFetch = globalThis.fetch;
     const oldWindow = globalThis.window;

@@ -1,4 +1,6 @@
 {
+  "app.music.video.output.quality": "Technical resolution notation, intentionally unchanged in Spanish: 720p.",
+  "app.music.video.ideas.title": "The Spanish label is spelled identically to the English label: Ideas.",
   "acct.method.apple": "Brand or product name retained as on the Spanish website: Apple.",
   "acct.method.google": "Brand or product name retained as on the Spanish website: Google.",
   "app.smartCut.fillers.row": "Exact English retained for native Smart Cut timing wording pending professional es translation.",
@@ -194,7 +196,7 @@
   "mcp.kicker": "Brand or product name retained as on the Spanish website: Veyrnox MCP.",
   "mediaKind.audio": "Reviewed: shared media terminology or language-neutral playback position notation.",
   "menu.audio": "Common loanword or label identical to English in this language: Audio.",
-  "menu.cinema": "Brand or product name retained as on the Spanish website: Social Cinema.",
+  "menu.cinema": "Brand or product name retained as on the Spanish website: AI Social Streaming.",
   "menu.mcp": "Brand or product name retained as on the Spanish website: MCP.",
   "menu.oddlings": "Brand or product name retained as on the Spanish website: Oddlings.",
   "menu.smartCut": "Smart Cut is the product name of the feature and stays in English in every language.",

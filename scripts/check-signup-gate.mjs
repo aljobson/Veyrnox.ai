@@ -1,27 +1,17 @@
 #!/usr/bin/env node
 /**
- * Is the signup grant a faucet right now?
+ * Is the zero-grant signup wall applied in production right now?
  *
- * `grant:signup` hands 10 credits to every confirmed email. Two independent
- * things decide whether "confirmed" means anything:
- *
- *   1. Supabase Auth's "Confirm email" setting. With autoconfirm ON,
- *      email_confirmed_at is set the instant the row is inserted, so anyone
- *      who can POST an email address gets a usable account with 10 credits.
- *      THIS IS THE LOAD-BEARING ONE — it is what stops provider spend.
- *   2. Migration 0071. It moves the grant from "on INSERT, unconditionally"
- *      (0010, which production still runs) onto the confirmation transition.
- *      On its own it changes NOTHING while autoconfirm is on: its INSERT
- *      branch sees a non-null email_confirmed_at and grants anyway.
- *
- * Both are needed for the clean state. Neither is visible from the codebase,
- * which is why this drifted unnoticed — the repo looked correct while
- * production was wide open.
+ * Migration 0659 replaces both auth triggers with provision-only functions,
+ * pins starter/free allowances to zero and disables check-in grants. Auth
+ * confirmation settings no longer control provider spend once it is applied.
+ * CAPTCHA remains required to protect the email quota from scripted signups.
  *
  * Reads only public config: the publishable key from wrangler.jsonc and the
  * anon-callable applied_migration_names() ledger. No secret.
  *
- * Exit 0 = gate closed. Exit 1 = faucet open. Exit 2 = could not tell.
+ * Exit 0 = hard wall applied. Exit 1 = zero-grant wall missing or CAPTCHA off.
+ * Exit 2 = could not tell.
  */
 
 import { readFileSync } from 'node:fs';
@@ -113,16 +103,9 @@ try {
 
 const autoconfirm = settings.mailer_autoconfirm === true;
 const signupOpen = settings.disable_signup === false;
-const has0071 = [...applied].some((n) => n.startsWith('0071'));
+const has0659 = [...applied].some((n) => n.startsWith('0659'));
 
 const problems = [];
-if (autoconfirm && signupOpen) {
-    problems.push(
-        'mailer_autoconfirm is ON and signup is open: any address that can be POSTed becomes a\n' +
-        '    usable account holding 10 credits. Turn "Confirm email" ON in Supabase Auth.\n' +
-        '    This is the change that actually stops provider spend.'
-    );
-}
 if (captcha === null) {
     // Same rule as the two fetches above: could not check is never a pass.
     console.error('could not check the signup gate: the CAPTCHA probe was rate limited; re-run.');
@@ -136,27 +119,26 @@ if (!captcha) {
         '    Turn Attack Protection back on in Supabase Auth (ADR-0026).'
     );
 }
-if (!has0071) {
+if (!has0659) {
     problems.push(
-        'migration 0071 is not applied: production still runs the 0010 trigger, which grants on\n' +
-        '    INSERT unconditionally. With Confirm email ON this mints credits for accounts nobody\n' +
-        '    can log into — money is safe, the ledger is not. Apply via the apply-migrations workflow.'
+        'migration 0659 is not applied: production may still mint signup, starter, trial, check-in\n' +
+        '    or model allowance credits. Apply the zero-grant hard-paywall migration before release.'
     );
 }
 
 console.log('signup gate');
-console.log(`  mailer_autoconfirm : ${autoconfirm ? 'ON  <- grants are instantly usable' : 'off'}`);
+console.log(`  mailer_autoconfirm : ${autoconfirm ? 'ON' : 'off'} (does not grant credits under 0659)`);
 console.log(`  signup             : ${signupOpen ? 'open' : 'disabled'}`);
-console.log(`  migration 0071     : ${has0071 ? 'applied' : 'NOT APPLIED  <- 0010 still grants on INSERT'}`);
+console.log(`  migration 0659     : ${has0659 ? 'applied' : 'NOT APPLIED  <- zero-grant wall missing'}`);
 console.log(`  captcha            : ${captcha ? 'enforced' : 'OFF  <- scripted sign-ups are unthrottled'}`);
 console.log(`  providers          : ${Object.entries(settings.external || {}).filter(([, v]) => v).map(([k]) => k).join(', ')}`);
 
 if (!problems.length) {
-    console.log('\nGate closed: the grant follows a real confirmation.');
+    console.log('\nGate closed: signups provision accounts but mint no credits.');
     process.exit(0);
 }
 
-console.error('\nSIGNUP FAUCET OPEN');
+console.error('\nZERO-GRANT SIGNUP WALL OPEN');
 for (const p of problems) console.error(`  - ${p}`);
-console.error('\n  Every one of these is needed for the clean state, and none is visible from the repo.');
+console.error('\n  The production migration ledger and auth protection must both remain healthy.');
 process.exit(1);

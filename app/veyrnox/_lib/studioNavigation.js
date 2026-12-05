@@ -19,6 +19,7 @@ import { FILM_STUDIO_ENABLED } from './filmStudioSwitch.js';
 
 export const STUDIO_DESTINATIONS = [
   { section: 'tools', key: 'create', href: '/app/create', labelKey: 'label.Create', icon: 'image' },
+  { section: 'tools', key: 'tools', href: '/app/tools', labelKey: 'label.Tools', icon: 'tools' },
   { section: 'tools', key: 'features', href: '/app/features', labelKey: 'app.create.creativeTools', icon: 'wand' },
   { section: 'tools', key: 'audio', href: '/app/audio', labelKey: 'app.audio.title', icon: 'music' },
   // Two editors: Smart Cut opens the Library in its clip-picking mode
@@ -88,7 +89,7 @@ export function studioActiveCandidates(flags) {
 
 // ADR-0380 phase 7, behind the `sharedNav` runtime key: one main list on web and phone, the rest under More. The rows
 // are the ones above, regrouped, so a destination cannot be in one menu and missing from the other.
-const SHARED_MAIN = ['create', 'audio', 'editor', 'library'];
+const SHARED_MAIN = ['create', 'tools', 'audio', 'editor', 'library'];
 const SHARED_MORE = ['publish', 'features', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat'];
 const SHARED_LABELS = {
   audio: { labelKey: 'app.audio.music.title', hintKey: 'app.nav.musicHint' },
@@ -115,7 +116,7 @@ export function sharedMenuItems(t, flags, browse) {
     ...grouped(main.items, main.label),
     ...grouped(more.items.filter((d) => d.menu !== false), more.label),
   ];
-  // The public list repeats some routes (Models, Social Cinema): the first mention of each wins.
+  // The public list repeats some routes (Models, AI Social Streaming): the first mention of each wins.
   const seen = new Set();
   return [...studio, ...grouped(browse, t('app.nav.browse'))].filter(({ href }) => !seen.has(href) && seen.add(href));
 }

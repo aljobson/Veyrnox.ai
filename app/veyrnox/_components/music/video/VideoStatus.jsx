@@ -1,5 +1,6 @@
 'use client';
 
+import { progressPercent } from '../../../_lib/music/video/view.mjs';
 import { Money, useVideoText } from './VideoParts';
 
 /** Every fact of a finished or failed press, each on its own line. Nothing here says that everything was refunded. */
@@ -16,14 +17,18 @@ export function outcomeLines({ t, shots, d }) {
 }
 
 export function VideoProgress({ d }) {
-  const { t, number } = useVideoText();
+  const { t, number, tag } = useVideoText();
   const text = d.phase === 'shots' ? t('app.music.video.progress.shots', { done: number(d.done), total: number(d.total) }) : t(d.phase === 'waiting' ? 'app.music.video.progress.waiting' : 'app.music.video.progress.joining');
-  const steps = d.total + 1;
+  const percent = progressPercent(d);
+  const shown = new Intl.NumberFormat(tag, { style: 'percent' }).format(percent / 100);
   return (
     <div>
-      <p role="status" className="font-bold">{text}</p>
-      <div role="progressbar" aria-label={t('app.music.video.progress.label')} aria-valuemin={0} aria-valuemax={steps} aria-valuenow={d.done} aria-valuetext={text} className="mt-3 h-2 overflow-hidden rounded-full bg-vx-border-boost">
-        <div className="h-full rounded-full bg-vx-accent" style={{ width: `${(100 * (d.phase === 'joining' ? d.total + 0.5 : d.done)) / steps}%` }} />
+      <div className="flex items-baseline justify-between gap-4">
+        <p role="status" className="font-bold">{text}</p>
+        <p data-testid="video-progress-percent" className="font-vx-mono text-lg font-black text-vx-accent"><span dir="ltr">{shown}</span></p>
+      </div>
+      <div role="progressbar" aria-label={t('app.music.video.progress.label')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`${shown}. ${text}`} className="mt-3 h-3 overflow-hidden rounded-full bg-vx-border-boost">
+        <div className="h-full rounded-full bg-vx-accent transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${percent}%` }} />
       </div>
       <p className="mt-3 text-sm leading-6 text-vx-fg-body">{t('app.music.video.progress.leave')}</p>
     </div>

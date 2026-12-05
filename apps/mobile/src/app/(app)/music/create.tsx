@@ -197,7 +197,7 @@ export default function MusicCreate() {
                             <Button size="sm" variant="secondary" icon="vinylRecord" label={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
                             <Button size="sm" variant="secondary" icon="audio" label={t('musicLicensed.entry')} onPress={() => router.push('/music/licensed' as never)} />
                         </View>
-                        <View style={s.chips}>
+                        {e.models.filter(m => m.generation_modes.includes(input.mode)).length > 1 ? <View style={s.chips}>
                             {suno ? <Text variant="footnote" tone="secondary">{t('music.create.suno.offer')}</Text> : null}
                             {e.models.filter(m => m.generation_modes.includes(input.mode)).map(m => {
                                 const status = modelState(m, e);
@@ -209,7 +209,7 @@ export default function MusicCreate() {
                                         if (m.controls.instrumental === 'required') setDirection(current => ({ ...current, voice: 'Instrumental' }));
                                     } }} />;
                             })}
-                        </View>
+                        </View> : null}
                         {input.mode === 'simple' ? <>
                             <TextField label={t('music.create.prompt')} value={input.prompt} multiline scrollEnabled={false} style={s.prompt}
                                 footer={suno && model?.controls.instrumental ? instrumentalRow(model.controls.instrumental === 'required') : undefined}

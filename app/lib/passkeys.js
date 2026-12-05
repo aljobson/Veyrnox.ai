@@ -162,11 +162,16 @@ export function isCaptchaRefusal(err) {
  * password manager), so the browser should offer those directly. Drop any
  * `hints` and credential `transports` so the sheet is never steered to the
  * cross-device QR code, and send no allowList: the credential is discoverable.
+ * With `phoneFirst` (the "Use a passkey from my phone" button) the sheet is
+ * steered to the phone instead: the one `hybrid` hint opens the QR code, for a
+ * person whose passkey is on their phone and not in this computer's provider.
  * @param {any} options decoded request options
+ * @param {{ phoneFirst?: boolean }} [choice]
  */
-export function localSignInOptions(options) {
+export function localSignInOptions(options, choice = {}) {
     const out = { ...options };
     delete out.hints;
+    if (choice.phoneFirst) out.hints = ["hybrid"];
     out.allowCredentials = [];
     if (!out.userVerification) out.userVerification = "preferred";
     return out;
@@ -179,10 +184,11 @@ export function localSignInOptions(options) {
  * @param {string | (() => string | null | undefined)} [captchaToken]
  *        Turnstile token, or a getter for the current one (ADR-0026) — only
  *        used if the server refuses the tokenless request
+ * @param {{ phoneFirst?: boolean }} [choice] steer the sheet to the phone (QR)
  * @returns {Promise<import("./authClient.js").VeyrnoxSession | null>} null if
  *          the request was explicitly aborted
  */
-export async function signInWithPasskey(captchaToken) {
+export async function signInWithPasskey(captchaToken, choice = {}) {
     if (!passkeysSupported()) throw new Error("This browser cannot use passkeys.");
     // Ask without Turnstile first: a passkey is already a strong, device-bound
     // check. Only when the server insists on a captcha do we retry with a token.
@@ -200,7 +206,7 @@ export async function signInWithPasskey(captchaToken) {
     let credential;
     try {
         credential = await navigator.credentials.get({
-            publicKey: localSignInOptions(decodeOptions(started.options)),
+            publicKey: localSignInOptions(decodeOptions(started.options), choice),
         });
     } catch (err) {
         if (err && err.name === "AbortError") return null;

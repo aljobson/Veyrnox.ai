@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as nav from '../app/veyrnox/_lib/studioNavigation.js';
 import { NAV_CATEGORIES } from '../app/veyrnox/_lib/tokens.js';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
+import site from '../lib/i18n/messages/en.mjs';
 import { appRuntimeFlag } from '../lib/appRuntime.js';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
@@ -13,7 +14,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { visibleHubStudios } from '../app/veyrnox/_lib/audioStudios.mjs';
 
 const en = await appMessagesFor('en');
-const t = Object.assign((key) => en[key] ?? key, { label: (name) => name });
+const t = Object.assign((key) => en[key] ?? key, { label: (name) => site[`label.${name}`] ?? name });
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 // Written from main at 69f17b779, before this phase: what every menu showed for each flag combination.
 const OFF = JSON.parse(read('tests/fixtures/studioMenusOff.json'));
@@ -39,7 +40,7 @@ test('off: NavBar asks the original functions and the original active rule', () 
 test('on: the main list is Create, Music, Editor, Library after Home, and the rest is More', () => {
   const [main, more] = nav.sharedSidebarSections(t, all);
   assert.deepEqual(main.items.map((x) => [x.label, x.href]), [
-    ['Create', '/app/create'], ['Music', '/app/audio'], ['Editor', '/app/editor'], ['Library', '/app/library'],
+    ['Create', '/app/create'], ['Tools', '/app/tools'], ['Music', '/app/audio'], ['Editor', '/app/editor'], ['Library', '/app/library'],
   ]);
   assert.equal(main.fixed, true, 'the main list has no heading, so it cannot be collapsed');
   assert.deepEqual(more.items.map((x) => x.key), ['publish', 'features', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat']);
@@ -70,7 +71,7 @@ test('on: the flags still gate the same rows', () => {
 
 test('on: the phone menu is in the same order, Home first, with named groups', () => {
   const items = nav.sharedMenuItems(t, all, []);
-  assert.deepEqual(items.slice(0, 5).map((x) => x.label), ['Home', 'Create', 'Music', 'Editor', 'Library']);
+  assert.deepEqual(items.slice(0, 6).map((x) => x.label), ['Home', 'Create', 'Tools', 'Music', 'Editor', 'Library']);
   assert.deepEqual([...new Set(items.map((x) => x.group))], ['Studio', 'More']);
 });
 
@@ -158,7 +159,7 @@ function renderNav(value, pathname = '/app/music/create') {
 
 test('rendered on: one heading, More; Music is current on a Music page; the phone menu is grouped', () => {
   const { aside, menu, hrefs, current } = renderNav({ enabled: true, music: true });
-  assert.deepEqual(hrefs, ['/app', '/app/create', '/app/audio', '/app/editor', '/app/library', '/app/publish', '/app/features', '/app/library#smart-cut',
+  assert.deepEqual(hrefs, ['/app', '/app/create', '/app/tools', '/app/audio', '/app/editor', '/app/library', '/app/publish', '/app/features', '/app/library#smart-cut',
     '/social-cinema', '/app/templates', '/app/brand-kit', '/app/credits', '/app/chat']);
   assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['more']);
   assert.deepEqual(current, ['/app/audio']);
@@ -174,6 +175,6 @@ test('rendered off: the old groups, in the old order, with nothing current and a
     assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['tools', 'assets']);
     assert.deepEqual(current, []);
     assert.equal(menu.grouped, false);
-    assert.deepEqual(menu.items.slice(0, OFF[7].menu.length).map((x) => [x.href, x.label]), OFF[7].menu);
+    assert.deepEqual(menu.items.slice(0, OFF[7].menu.length).map((x) => [x.href, t.label(x.label)]), OFF[7].menu);
   }
 });

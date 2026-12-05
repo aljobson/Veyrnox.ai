@@ -29,14 +29,21 @@ export function secretNames(version) {
     return bindings.filter((b) => ['secret_text', 'secret_key'].includes(b.type)).map((b) => b.name).sort();
 }
 
+function musicVideoOn(bindings) {
+    const flags = bindings?.find(b => b.name === 'APP_RUNTIME_FLAGS')?.text;
+    try { return JSON.parse(flags || '{}')?.musicVideo === true; } catch { return false; }
+}
+
 export function assertPreserved(required, versions) {
     if (!Array.isArray(required) || !required.every((name) => typeof name === 'string') || versions.length === 0) {
         throw new Error('Secret baseline or live versions unavailable');
     }
     for (const version of versions) {
-        // OPENAI_API_KEY is optional until CONTENT_SCAN_ENABLED is true.
-        const scanOn = version?.resources?.bindings?.some(b => b.name === 'CONTENT_SCAN_ENABLED' && b.text === 'true');
-        const expected = scanOn ? [...new Set([...required, 'OPENAI_API_KEY'])] : required;
+        // OPENAI_API_KEY is optional until CONTENT_SCAN_ENABLED is true or the music video flag is on
+        // (its price step screens text with it and refuses to quote without it).
+        const bindings = version?.resources?.bindings;
+        const scanOn = bindings?.some(b => b.name === 'CONTENT_SCAN_ENABLED' && b.text === 'true');
+        const expected = scanOn || musicVideoOn(bindings) ? [...new Set([...required, 'OPENAI_API_KEY'])] : required;
         const names = new Set(secretNames(version));
         const missing = expected.filter((name) => !names.has(name));
         if (missing.length) throw new Error(`Live Worker is missing secret bindings: ${missing.join(', ')}`);

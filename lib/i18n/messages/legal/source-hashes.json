@@ -1,7 +1,7 @@
 {
   "documents": {
     "terms": {
-      "translationsReviewedAgainstEnglishDated": "30 November 2026",
+      "translationsReviewedAgainstEnglishDated": "3 December 2026",
       "hashes": {
         "title": "4afa55bf7aec7ddc5dfb904271f881be278e7629ce258675bf4b62f460017abb",
         "description": "39ba81dd80f9a2120998c36d18e61a509839d1d1d23fbf5f696b555cc4f5b809",
@@ -11,9 +11,9 @@
         "b004": "389c59f845cb55f38544a36075bccce51f6b7a4edba76c7a824f042d89954ee1",
         "b005": "6b15bad0b8b9e27ed93078bbf630d6eb239a1185b1f793cf8b0c5fc733459b87",
         "b006": "ccb1e0aadf000aef4f0a86684c1cea8b7d5aae04441a4ddf44f8c9e3a435b2cb",
-        "b007": "694ef3491ed853844e01936a39752d293c8dc087408813cddbee95c574176a96",
+        "b007": "78419cca2776e4db1cc552743f48fd75cff6d6b9308deac9603de01c4866e12b",
         "b008": "d2ddb407ba5031c0abee06e1b37f050445ccbc936101776c85458888e22f6642",
-        "b009": "d4a2f880770f688351809b3faa41208eb5f2fbe9cfcf42935886f6ee0a6c6364",
+        "b009": "00c5690e853c842f76b23c856ce48cf78b3a24e591248ecc89a8fd87364b6f9e",
         "b010": "c5c39a5a53b3d09b39d1d980e2c0fed00bcdc84c87e86cd2840df7112a570023",
         "b012": "36d81c2379c2322571bc5003681665ae185eac59be8415f511b24f61ed6bda64",
         "b011": "39227e59227d10efd2c0eada085b363ac64a0ff11669211ef2542b3b0c006919",
@@ -44,13 +44,13 @@
         "b037": "314379c2c4bbcadb6f1b0e4013b2c1ea710cb9998b89c08668ddac4a19c9c40a",
         "b038": "cf5f745d5fdf34a9860f1bd6c68ea9a5dd8a087b83ff7905cf563fdbd037079f",
         "b040": "620e59de1087dc8fadfec3b13c0de1eeb2d5fd05564666eb36f456999d271f4a",
-        "b039": "162ca64b511d1b3a80622a8772e4b014eaa3d9daefe5fed89146651965d5052d",
-        "b041": "bcb9fc1b6ac81fe9238950b247b4b57c36b50d11bb16b4784b25aeb8132622f7",
+        "b039": "9245a3dd8f76eb5372d6af5926bf6f75edc4e34e586668c256ac63cef0c0c5d1",
+        "b041": "f53a8b537821354849bd5abb9dc2daeb4ded8ee765defc56abea2c3cdd1283d7",
         "b043": "8db2f38aeeb2073934585800885252e57b536c3286abcfde7ff0bca7f1607b4c",
         "b042": "eb7e14612dd447f72b2a1b1cdd6d43b4be033d71f0081763c78b1d95f7fd3508",
         "b044": "55cd05508448499b53f0f38a2e30d6b7215b85f199aca32e97f51fb0785df91d",
         "b045": "f97530ef7fb29e7f7c567e2299fdc567bf66cce710f8024ab7860709b230c7b7",
-        "b046": "5c68d419b80459e65ac7a246097107c3668afa7e1fdd5f1dbdcd1ce4cee46747",
+        "b046": "199abb59de6c22bcf544b364d2a2badca195ca61357211ecceb7f52dba43076b",
         "b047": "79155096a55b9f1da9a42f95267fcb04b6e8c12f330a51def1cf49185a647dbb",
         "b048": "5060c7651d3fa32130315fe444d8dbdfc49b87aa09268713fb6ace338d02cbd1",
         "b049": "042b8fa35175d850ec91184828a19bd7dbeabfcad737d6f41776f22c6ac1c3e4",
@@ -69,7 +69,7 @@
       }
     },
     "privacy": {
-      "translationsReviewedAgainstEnglishDated": "30 November 2026",
+      "translationsReviewedAgainstEnglishDated": "3 December 2026",
       "hashes": {
         "title": "506ff394621596dd88138642eddfc1e41833b3ae92d95e5c77c94327098abd9a",
         "description": "2daea83bdeb04f5f2dab5edebaf8f93d261b8945276b92a3bc7726eac502c3d9",
@@ -98,7 +98,7 @@
         "b023": "dec18762a3f40640d41cce078135fd4567d87cdb3020eaa2d85f16002107c1fc",
         "b027": "1c0b508c57615559b0acb9b21af85baf37a37d469290b88ceaff4f1fa03de9d9",
         "b029": "3699afae5557846cee147bd81d4b600516ecad9b994c1d603baa23ddc63c6b6e",
-        "b028": "ee253fbe1041ce37170086d17a27233e60cd9a3f638107fa6aa54466edadb203",
+        "b028": "89d8cf1e66fdeab09dbbcce8d7c8dce206185728ddc1e1b9d6185bdd224b01c9",
         "b030": "bab5c757eb58bd4336f7ab865bd60a353341479aa488f056dbecb91021a0c49f",
         "b034": "1fd7fd2453f42f84ebcde8604103ab9d689904653741a881207d7d8112518e3b",
         "b033": "d8aeeae12aa72de87c4c7cea112e3bdebc97e183a7a663bbb92e371d32bbd590",
@@ -129,11 +129,13 @@
         "b084": "52a998a94d4d38f7ff2ee2f22eaf9c726bc89e733568345fca86896469d27e3c",
         "b085": "650b76da18d6f98e603c8924a4979e8880ebf88ee7352ef839c298a0fb8f8cff",
         "b086": "4facca433460a70baee3f0108d60c76cc49fc57d8fd710dfa7605f103df0e287",
+        "b088": "7e481fb11d79f6f4a5dd62507f58ffd1f075068b2043bb70276a56ebfe4e8ae3",
+        "b089": "ac155f197f8698aed3047abc8753064dae57820309ab6f9c6b0995578e945485",
         "b087": "ce703e781e8addeacbc45789c4184ab38401a116e72a3acb7dff3a2a377a0877"
       }
     },
     "refund": {
-      "translationsReviewedAgainstEnglishDated": "30 November 2026",
+      "translationsReviewedAgainstEnglishDated": "3 December 2026",
       "hashes": {
         "title": "36d81c2379c2322571bc5003681665ae185eac59be8415f511b24f61ed6bda64",
         "description": "71cad0a03c2420dfda841d190b12ca8b4ad3609831229bf06d161ba07a8cc9f4",
@@ -142,8 +144,8 @@
         "b003": "63ab93247eba9d86f029d6b7aec2c617c71f2ff92236a2f825b65264c023c541",
         "b004": "68d51f61e9f45d695037736abf34f659ae966a998c324da58d980c061d662593",
         "b005": "d8d11922c2466b59df5d53f519246b9f1ff8fb168de2ecf0acaa914e10705f21",
-        "b006": "8de29cdd5b88c29bddb2a0722d47fa1d171be153563bae2897702856eceb839e",
-        "b007": "2fe25aefd0fa6e312f66e719d655bd03034b4dc846761d2e33dffdd5d1dcd683",
+        "b006": "63a9d663c0eeecd09843b8de8769e0be90d27f36894687e4d3e008183ec3b3d1",
+        "b007": "aca53e46da15cd4b57be0d74bddbe4c158188db1c82968270cf49d302d3e00a8",
         "b008": "eedffb7969ae11603a6f2bdc7bf3bdde04afb2314774d4cbc62bd100653c03bc",
         "b009": "709d797a9eca415f4eeece1bc3967e433f3699deba430231e70dc3c759a60e15",
         "b010": "a31954c66f5b20eac9dde9f852337ab5525ab5d0df66c1472f936f193c204509",
@@ -168,7 +170,7 @@
         "b030": "054528e7403871c79f668e49dd3c44b1ec00c7f611bf9388f76bb2324d6ca5f3",
         "b029": "b0eca47835e3abd4db925a1a98e5accdcb4225d2cbcef50abcd1c2e949542f71",
         "b031": "8d6ae28efac1455fe1e2ededaef8ef1a20bc1d7b8a4ed8a676701164cffd3cc5",
-        "b032": "25a098b17cfdb9f3af8caa6c7aacbcf7d9479cf0ac7d2f64d0c0c9e876af917d"
+        "b032": "4fe8dffb1fc5035c11d660854c751ff172c43912d2a4b06a829b3759ce6106f5"
       }
     },
     "aup": {
@@ -178,7 +180,7 @@
         "description": "88b50b3ead705dd85165e4398bbf36fc41bae74fe86496fdedd483e0f1c2bf78",
         "b002": "ede5489964834a514b61c7a4a8370be2452dd4a7d807180f14991ccc11ad2430",
         "b003": "8db2f38aeeb2073934585800885252e57b536c3286abcfde7ff0bca7f1607b4c",
-        "b001": "e0025c790ce01e26b53cebfe1a4324822a213487339d415835acce14d14cd5ea",
+        "b001": "af1837724d59c0e2ab2f42f4e33efddd6edb76365aead970b7c73dd0374a3d04",
         "b004": "f0f3fe3535f34bdf45a8fbda637eb99c46d0cf0beb94d73c986b17046f2d401d",
         "b005": "28cb2666b3e259fc28eb3166920e3e312d436bbfd3a238d4519a15a78f8b438a",
         "b006": "8a410b8f941e71cfd9f6a6f31ffc6afb874568acd3897ed634bf5736bcfbc8e8",
@@ -215,10 +217,10 @@
       "translationsReviewedAgainstEnglishDated": "14 November 2026",
       "hashes": {
         "title": "8db2f38aeeb2073934585800885252e57b536c3286abcfde7ff0bca7f1607b4c",
-        "description": "af96120b1504a36c19f22a3e4eb7c58a3af63cec63751bcb3bf4ab18c355751d",
+        "description": "97f5702894f0f78fd8a9ff12391d2f74697dd6f609c5e7592c3fcd4b0c7caac6",
         "b002": "ede5489964834a514b61c7a4a8370be2452dd4a7d807180f14991ccc11ad2430",
         "b003": "34aa287a1fcdb9ee8ecced499d87a3be07b5dc50453fe76721f9573b021591a8",
-        "b001": "c718d03d8efbed24b3b87e9378bebd9f3839e5e89e0656631c88ddce9711d534",
+        "b001": "246866ac37f976d7022786f1bf0c571aa995fa7a9597988496102874ad6a17ea",
         "b004": "0f40230e9775a754e34caa5062cb097e34c42b2a84d3c2932a474b326f7b6370",
         "b006": "16970b32138fc377648fb70a52a8f45393a94502fdcb3d4340be4f7fcf6555db",
         "b005": "c6c0787e3e7999fccd76d78d8728f395aa484778d76311db7c1a41370e77ebaa",

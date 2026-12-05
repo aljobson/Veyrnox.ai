@@ -41,9 +41,9 @@ export default function BeatRuler({ onHeight, bars, zoom, snap, locator, end, se
   const bandWidth = (band.end - band.start) / 3840 * zoom;
   function tick(event) { return snapTick((event.clientX - root.current.getBoundingClientRect().left) / zoom * 3840, snap); }
   const positionControls = [['start', 0], ['previousBar', Math.max(0, locator - 3840)], ['nextBar', Math.min(end, locator + 3840)], ['end', end]];
-  return <div ref={root} dir="ltr" className="relative min-h-28 border-b border-vx-border bg-vx-panel">
+  return <div ref={root} dir="ltr" className="relative min-h-28 rounded-t-2xl bg-vx-panel">
     <div className="sticky start-0 flex min-h-10 w-fit max-w-[calc(100vw-6rem)] gap-1 p-1">
-      {positionControls.map(([label, at]) => <button data-beat-read key={label} className={`${button} grid min-h-9 min-w-9 place-items-center rounded-lg px-0 py-1`} aria-label={t(`app.music.beat.control.${label}`)} title={t(`app.music.beat.control.${label}`)} onClick={() => setLocator(at)}><PositionIcon name={label} /></button>)}
+      {positionControls.map(([label, at]) => <button data-beat-read key={label} className={`${button} grid min-h-9 min-w-9 place-items-center rounded-full border-0 bg-transparent px-0 py-1`} aria-label={t(`app.music.beat.control.${label}`)} title={t(`app.music.beat.control.${label}`)} onClick={() => setLocator(at)}><PositionIcon name={label} /></button>)}
       {preview && <button className={button} onClick={() => { drag.current = null; setPreview(null); announce(t('app.music.beat.status.s48')); }}>{t('app.music.beat.control.cancelDrag')}</button>}
     </div>
     <div data-beat-read data-beat-ruler-position role="slider" tabIndex={0} aria-label={t('app.music.beat.ui.playhead.position')} aria-valuemin={0}

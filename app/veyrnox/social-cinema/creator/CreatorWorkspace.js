@@ -19,15 +19,15 @@ const RIGHTS_VERSION = 'rights-2026-10-13';
 const RIGHTS_TEXT = 'I own or hold the rights to everything in this title, including any real people, voices, music and footage, and I have declared its AI use truthfully.';
 const disclosureLabels = (t) => ({ generated_video: t("cinema.creatorWorkspace.generatedVideo"), generated_voice: t("cinema.creatorWorkspace.generatedVoice"), generated_music: t("cinema.creatorWorkspace.generatedMusic"), synthetic_people: t("cinema.creatorWorkspace.syntheticPeople"), face_replacement: t("cinema.creatorWorkspace.faceReplacement"), cloned_voice: t("cinema.creatorWorkspace.clonedVoice"), generated_script: t("cinema.creatorWorkspace.generatedScript"), manipulated_real_world_footage: t("cinema.creatorWorkspace.manipulatedRealWorldFootage") });
 const input = 'mt-2 w-full rounded-xl border border-vx-border bg-vx-panel px-4 py-3 text-vx-fg focus:outline-solid focus:outline-2 focus:outline-vx-accent';
-export function CreatorWorkspace({proxyUploadsEnabled=false, analyticsEnabled=false}) {
+export function CreatorWorkspace({initialKind='', proxyUploadsEnabled=false, analyticsEnabled=false}) {
   const { t } = useI18n();
   const account = useSyncExternalStore(onSessionChange, identity, noIdentity);
   const preview = useCinemaPreview();
   if (!preview) return <p role="status" className="mt-8">{t("cinema.creatorWorkspace.theCreatorWorkspaceIsInPreview")}</p>;
   if (!account) return <div className="mt-8"><p className="mb-4">{t("cinema.creatorWorkspace.signInWithYourApprovedCinema")}</p><Button onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</Button></div>;
-  return <div key={account}><Drafts proxyUploadsEnabled={proxyUploadsEnabled} />{analyticsEnabled && <CreatorAnalytics />}</div>;
+  return <div key={account}><Drafts initialKind={initialKind} proxyUploadsEnabled={proxyUploadsEnabled} />{analyticsEnabled && <CreatorAnalytics />}</div>;
 }
-function Drafts({proxyUploadsEnabled}) {
+function Drafts({initialKind, proxyUploadsEnabled}) {
   const { t, href: localize, locale } = useI18n();
 
   const [path, setPath] = useState([]), [items, setItems] = useState([]);
@@ -60,7 +60,7 @@ function Drafts({proxyUploadsEnabled}) {
     </nav>
     <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
       <h2 id="drafts-title" className="text-2xl font-bold">{parent ? t('cinema.creator.drafts', { type: tOr(t, `cinema.type.${types[0]}`, types[0]) }) : t("cinema.creatorWorkspace.yourProjects")}</h2>
-      {state === 'ready' && !editor && !video && !publish && <Button onClick={() => { setNotice(''); setEditor({ content_type: types[0], parent_id: parentId || null, position: parent ? Math.max(0, ...items.map(i => i.position)) + 1 : null, title: '', synopsis: '', language: parent?.language || 'en', ai_disclosures: [] }); }}>{parent ? t('cinema.creator.newType', { type: tOr(t, `cinema.type.${types[0]}`, types[0]) }) : t('cinema.creator.newProject')}</Button>}
+      {state === 'ready' && !editor && !video && !publish && <Button onClick={() => { setNotice(''); setEditor({ content_type: types[0], parent_id: parentId || null, position: parent ? Math.max(0, ...items.map(i => i.position)) + 1 : null, title: '', synopsis: '', language: parent?.language || 'en', ai_disclosures: initialKind === 'music-video' ? ['generated_video', 'generated_music'] : [], categories: initialKind === 'music-video' ? ['music-video'] : [] }); }}>{parent ? t('cinema.creator.newType', { type: tOr(t, `cinema.type.${types[0]}`, types[0]) }) : t('cinema.creator.newProject')}</Button>}
     </div>
     {notice && <p role="status" className="mt-4 text-vx-accent">{notice}</p>}
     {state === 'loading' ? <p role="status" className="mt-6">{t("cinema.creatorWorkspace.loadingYourDrafts")}</p> : state === 'error' ? <div className="mt-6"><p role="alert">{error}</p><Button variant="ghost" className="mt-4" onClick={() => setVersion(n => n + 1)}>{t("recovery.retry")}</Button></div> : <>

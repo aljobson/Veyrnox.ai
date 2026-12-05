@@ -147,12 +147,15 @@
     // owner's word. seedanceLongTemplates: ADR-0309 amendment 4, long photo templates on kie Seedance 2, on 2026-11-20 at the owner's word
     // (migration 0573 applied). Rollback: set a key to false (or remove it) and deploy; credits already granted stay.
     // chatCrun: ADR-0385, CRUN answers chat first and OpenRouter if CRUN gives no text; on 2026-11-30 at the owner's word.
-    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":true,\"chatCrun\":true}",
+    // musicVideo: ADR-0381, the paid song-to-video workflow; on 2026-12-03 after the privacy disclosure launch gate was completed.
+    // Remove that key to stop new quotes and purchases; already-paid videos remain reachable.
+    "APP_RUNTIME_FLAGS": "{\"checkin\":true,\"push\":true,\"templateSwap\":true,\"seedanceLongTemplates\":true,\"templateSwapCrun1080\":true,\"chatCrun\":true,\"musicVideo\":true}",
     // docs/editor/CAPTIONS.md: the Clip Editor's captions step. On 2026-10-08 at the owner's request: 0225 is applied on production, both
     // paths passed on staging. The edit sheet still hides it behind localStorage.veyrnox_editor_captions. Rollback: set "false" and deploy.
     "CLIP_EDIT_CAPTIONS_ENABLED": "true",
-    // docs/editor/SPEED.md: the Clip Editor's slow-motion step. Off until 0237 is applied and fal's billed cost is read (the price is a placeholder).
-    "CLIP_EDIT_SLOW_ENABLED": "false",
+    // docs/editor/SPEED.md: the Clip Editor's slow-motion step is off while this var is absent (the price is a placeholder; absent = off).
+    // The production var was removed on 2026-12-04 to free a binding slot: the Worker was at Cloudflare's 128 text-binding cap (error 10055).
+    // To turn slow motion on, add "CLIP_EDIT_SLOW_ENABLED": "true" after 0237 is applied and fal's billed cost is read.
     // The public Oddlings gallery at /oddlings and /oddlings/<id> (ADR-0103 follow-up, PR 1114). On in production on 2026-10-17 at the owner's
     // request ("I want it LIVE"). Rollback: set "false" (or remove the line) and deploy; the routes then answer not-found and the sitemap omits them.
     "ODDLINGS_PUBLIC_ENABLED": "true",
@@ -160,8 +163,8 @@
     // and owner authorization on 2026-10-24. Existing-customer reads,
     // cancellation and paid-checkout recovery remain available while enabled.
     "SUBSCRIPTIONS_ENABLED": "true",
-    // ADR-0316: 7-day free trial on the generation plans, on in production (owner, 2026-11-01). Remove the var to turn it off.
-    "SUBSCRIPTION_TRIAL_ENABLED": "true",
+    // Paid-only policy (owner, 2026-12-03): no trial and no free generation value in production.
+    "SUBSCRIPTION_TRIAL_ENABLED": "false",
     // Cinema first activation. Paid access and monetisation remain closed.
     // Merge only after the documented production cutover gates pass.
     // ADR-0145: the nine Cinema and creator switches that cinemaFeatures() reads live in this one JSON binding

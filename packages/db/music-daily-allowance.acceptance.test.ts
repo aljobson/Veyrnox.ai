@@ -18,6 +18,12 @@ describe('Music daily allowance (0601)', { skip: !local && 'disposable localhost
   const user = async () => {
     const auth = randomUUID();
     const id = (await one('SELECT public.signup_grant($1,$2) id', [auth, `${randomUUID()}@daily.accept.test`])).id;
+    // Production can no longer mint or enable this allowance. The historical
+    // compatibility cases below model a preserved pre-hard-paywall account.
+    await pool.query(`INSERT INTO public.ledger_entries(user_id,delta,free_delta,reason,job_id)
+      VALUES($1,50,50,'grant:signup',NULL)`, [id]);
+    await pool.query(`UPDATE public.credit_balances
+      SET balance=balance+50,free_balance=free_balance+50,updated_at=now() WHERE user_id=$1`, [id]);
     return { auth, id: id as string };
   };
   const quote = async (auth: string, prompt: string) => (await one(`SELECT public.music_create_quote_with_daily_allowance(
@@ -30,6 +36,13 @@ describe('Music daily allowance (0601)', { skip: !local && 'disposable localhost
     await pool.query(`UPDATE public.model_catalog SET provider='crun',provider_endpoint='crun:suno/music-generate',
       credits_5s=18,provider_cost_per_unit=0.0583,active=true,updated_at=statement_timestamp() WHERE id='ace-step'`);
     await pool.query("UPDATE public.provider_spend_provider_policy SET admission_open=true WHERE provider='crun'");
+    assert.equal((await one('SELECT enabled FROM public.music_daily_allowance_policy WHERE singleton')).enabled, false);
+    assert.equal((await one(`SELECT count(*) n FROM pg_constraint
+      WHERE conrelid='public.music_daily_allowance_policy'::regclass
+        AND conname='music_daily_allowance_policy_hard_paywall_check'`)).n, '1');
+    // The remaining cases are a rolled-forward compatibility proof for the
+    // dormant allowance machinery. Production keeps this constraint in place.
+    await pool.query('ALTER TABLE public.music_daily_allowance_policy DROP CONSTRAINT music_daily_allowance_policy_hard_paywall_check');
   });
   beforeEach(async () => {
     await pool.query('UPDATE public.music_daily_allowance_policy SET enabled=true,candidates_per_user_per_day=10,global_candidates_per_day=100 WHERE singleton');
@@ -37,6 +50,8 @@ describe('Music daily allowance (0601)', { skip: !local && 'disposable localhost
   after(async () => {
     if (pool) {
       await pool.query('UPDATE public.music_daily_allowance_policy SET enabled=false WHERE singleton');
+      await pool.query(`ALTER TABLE public.music_daily_allowance_policy
+        ADD CONSTRAINT music_daily_allowance_policy_hard_paywall_check CHECK (enabled = false)`);
       await pool.end();
     }
   });

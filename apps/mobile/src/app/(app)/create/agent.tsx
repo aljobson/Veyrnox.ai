@@ -1,6 +1,6 @@
 import { rawText } from '../../../lib/i18n/translate';
 import { getCacheUser } from '../../../lib/appCache';
-import { publishBalance } from '../../../lib/balanceEvents';
+import { markSpend, publishBalance } from '../../../lib/balanceEvents';
 import { observe } from '../../../lib/network';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
 import { KeyboardScreen } from '../../../components/KeyboardScreen';
@@ -105,6 +105,7 @@ export default function Agent() {
         setError(null);
         try {
             const jobId = await approvePlan(api, plan, brief);
+            markSpend();
             router.replace({ pathname: '/job/[id]', params: { id: jobId } });
         } catch (err) {
             setError(planMessage(err));

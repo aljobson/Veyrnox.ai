@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { buildStoryboard, LOOKS, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
+import { buildProductionLook, CHARACTER_MAX, LOOK_INPUT_MAX, LOOKS, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, lyricLines, partBounds, pickLines, refitStoryboard, shotCount, textProblem, buildStoryboard } from '../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { createPressStore, findPress, gatewayFor, onPressChange, pressVideo, resolvePress } from '../app/veyrnox/_lib/music/video/press.mjs';
 import { filterRows, kindOfRow } from '../app/veyrnox/_lib/libraryFilter.js';
 import { errorKey, needsNewQuote, saysNothingOfPress } from '../app/veyrnox/_lib/music/video/errors.mjs';
-import { describeVideo, pollDelay, refreshOlder } from '../app/veyrnox/_lib/music/video/view.mjs';
+import { describeVideo, pollDelay, progressPercent, refreshOlder } from '../app/veyrnox/_lib/music/video/view.mjs';
 import { collapseMusicVideos } from '../app/veyrnox/_lib/musicVideoGroup.mjs';
 import { parseMusicVideoQuote, parseMusicVideoRedo } from '../lib/musicVideoInput.js';
 import { translator } from '../lib/i18n/translate.mjs';
@@ -39,11 +39,11 @@ test('every look and length builds a storyboard the quote route accepts, in ever
       const part = { ...song, lengthSeconds };
       const shots = buildStoryboard(tr, { lyrics: 'a line\n'.repeat(30), part });
       const text = tr(`app.music.video.look.${look}.text`);
-      assert.equal(parseMusicVideoQuote({ version_id: ID(1), start_ms: 0, length_seconds: lengthSeconds, aspect: '9:16', look: text, shots }).ok, true, `${code} ${look} ${lengthSeconds}`);
+      assert.equal(parseMusicVideoQuote({ version_id: ID(1), start_ms: 0, length_seconds: lengthSeconds, aspect: '9:16', resolution: '720p', look: text, shots }).ok, true, `${code} ${look} ${lengthSeconds}`);
       assert.ok(shots.every((shot) => !shot.includes(text)), 'the server adds the look, so the storyboard must not');
       assert.equal(new Set(shots).size, shots.length, 'shots differ');
     }
-    assert.equal(parseMusicVideoQuote({ version_id: ID(1), start_ms: 0, length_seconds: 8, aspect: '9:16', look: 'own', shots: buildStoryboard(tr, { lyrics: null, part: { ...song, lengthSeconds: 8 } }) }).ok, true);
+    assert.equal(parseMusicVideoQuote({ version_id: ID(1), start_ms: 0, length_seconds: 8, aspect: '9:16', resolution: '1080p', look: 'own', shots: buildStoryboard(tr, { lyrics: null, part: { ...song, lengthSeconds: 8 } }) }).ok, true);
   }
 });
 test('an edited box survives a new length or look; an untouched one is refilled', () => {
@@ -62,6 +62,30 @@ test('text limits equal the server parser', () => {
   for (const value of [' ', 'a\tb', 'a\u2028b', 'x'.repeat(801)]) {
     assert.ok(textProblem(value, 800)); assert.equal(parseMusicVideoRedo({ request_id: ID(1), ordinals: [1], prompts: { 1: value } }).ok, false);
   }
+});
+test('Sondo-style direction controls compile to the accepted production look', () => {
+  assert.deepEqual(MUSIC_VIDEO_MODES, ['story', 'sing-story', 'sing', 'scenery']);
+  assert.deepEqual(MUSIC_VIDEO_IDEAS.map(({ id, mode, lookId }) => [id, mode, lookId]), [
+    ['after-hours', 'story', 'neon'], ['studio-memory', 'sing-story', 'film'], ['one-take', 'sing', 'cinematic'], ['elemental', 'scenery', 'nature'],
+  ]);
+  const look = buildProductionLook({ mode: 'sing-story', character: 'x'.repeat(CHARACTER_MAX), look: 'y'.repeat(LOOK_INPUT_MAX) });
+  assert.equal(textProblem(look, 200), null);
+  assert.match(look, /^Performance woven through narrative\. Main character:/);
+  assert.equal(buildProductionLook({ mode: 'unknown', character: '', look: 'Noir' }), 'Narrative music video. Noir');
+});
+
+test('a singing video without a typed character still pins one performer in every shot', () => {
+  for (const mode of ['sing', 'sing-story']) {
+    const look = buildProductionLook({ mode, character: '', look: 'y'.repeat(LOOK_INPUT_MAX) });
+    assert.match(look, /Same performer in every shot/);
+    assert.equal(textProblem(look, 200), null, `${mode} default must fit the server look limit`);
+  }
+  // A typed character wins over the default; scenery and story have no performer to pin.
+  const typed = buildProductionLook({ mode: 'sing', character: 'Red-haired drummer', look: 'Noir' });
+  assert.match(typed, /Main character: Red-haired drummer/);
+  assert.doesNotMatch(typed, /Same performer in every shot: dark hair, jacket/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'scenery', character: '', look: 'Noir' }), /Same performer/);
+  assert.doesNotMatch(buildProductionLook({ mode: 'story', character: '', look: 'Noir' }), /Same performer/);
 });
 
 const memory = () => { const m = new Map(); return { get length() { return m.size; }, key: (i) => [...m.keys()][i], getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } }; };
@@ -239,26 +263,42 @@ test('GET /jobs passes the group on, and nothing else from the row', async () =>
   assert.deepEqual(publicMusicVideoGroup({ id: ID(1), part: 'join', ordinal: null }), { music_video: { id: ID(1), part: 'join', ordinal: null, song_title: null } });
   for (const bad of [null, undefined, {}, { id: 'x', part: 'join' }, { id: ID(1), part: 'other' }, { id: ID(1), part: 'shot' }]) assert.deepEqual(publicMusicVideoGroup(bad), {});
 });
-test('the flag hides the list, the form, the tab and the song action; paid work stays reachable', () => {
+test('production gates protect new work while the Music workflow stays visible', () => {
   const read = (path) => readFileSync(new URL(`../app/veyrnox/${path}`, import.meta.url), 'utf8');
   const page = read('app/music/[[...path]]/page.js');
-  assert.match(page, /const enabled = appRuntimeFlag\('musicVideo'\) && musicUiEnabled\(\);/);
+  assert.match(page, /const enabled = process\.env\.NODE_ENV !== 'production' \|\| \(appRuntimeFlag\('musicVideo'\) && musicUiEnabled\(\)\);/);
   assert.match(page, /if \(!view \|\| \(!enabled && view !== 'video'\)\) notFound\(\);/);
   assert.match(page, /<MusicVideoLoader [^>]*enabled=\{enabled\}/);
   // A client component a server page names itself is written into every Music route's manifest: the Worker has no room for it.
   assert.doesNotMatch(page, /components\/music\/video\//); assert.match(page, /MusicVideoLoader \} from '..\/..\/..\/_components\/music\/MusicPreviewShell'/);
   assert.match(read('_components/music/video/VideoDetail.jsx'), /enabled && video\.can_redo/);
-  assert.match(read('app/music/layout.js'), /videosMode = serverMode && appRuntimeFlag\('musicVideo'\)/);
+  assert.match(read('app/music/layout.js'), /videosMode = process\.env\.NODE_ENV !== 'production' \|\| \(serverMode && appRuntimeFlag\('musicVideo'\)\)/);
   assert.match(read('_components/music/MusicPreviewShell.jsx'), /if \(link\.videos\) return videosMode;/);
   assert.match(read('app/music/songs/[id]/page.js'), /musicVideo=\{appRuntimeFlag\('musicVideo'\)\}/);
+});
+
+test('the clean composer keeps history reachable and reveals hidden scene errors', () => {
+  const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
+  assert.match(source, /href="\/app\/music\/videos"[\s\S]*app\.music\.video\.back/);
+  assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\)\)/);
+  assert.match(source, /if \(hiddenProblem && sceneDetails\.current\) sceneDetails\.current\.open = true/);
+  assert.match(source, /if \(sceneDetails\.current\) sceneDetails\.current\.open = true/);
+});
+
+test('aspect ratio and render quality are direct Music Video controls', () => {
+  const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
+  assert.match(source, /select aria-label=\{t\('app\.music\.video\.part\.shape'\)\}[\s\S]*form\.changePart\(\{ aspect: event\.target\.value \}\)/);
+  assert.match(source, /select aria-label=\{t\('app\.music\.video\.output\.quality'\)\}[\s\S]*form\.changePart\(\{ resolution: event\.target\.value \}\)/);
+  assert.match(source, /option value="720p"[\s\S]*option value="1080p"/);
 });
 test('every key the screens build from a state exists in every language', async () => {
   const keys = [...['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'cancelled', 'refundPending'].map((s) => `shotState.${s}`),
     ...['shots', 'waiting', 'joining', 'stored', 'failed', 'cancelled'].map((s) => `phase.${s}`), ...['blank', 'long', 'characters'].map((s) => `problem.${s}`),
-    ...LOOKS.flatMap((id) => ['name', 'text'].map((part) => `look.${id}.${part}`))].map((key) => `app.music.video.${key}`);
+    ...LOOKS.flatMap((id) => ['name', 'text'].map((part) => `look.${id}.${part}`)), ...MUSIC_VIDEO_MODES.map((id) => `mode.${id}`),
+    ...MUSIC_VIDEO_IDEAS.map(({ id }) => `idea.${id}`)].map((key) => `app.music.video.${key}`);
   const used = new Set();
   for (const file of readdirSync(new URL('../app/veyrnox/_components/music/video/', import.meta.url))) {
-    for (const [, key] of readFileSync(new URL(`../app/veyrnox/_components/music/video/${file}`, import.meta.url), 'utf8').matchAll(/'(app\.music\.video\.[a-zA-Z.]+)'/g)) used.add(key);
+    for (const [, key] of readFileSync(new URL(`../app/veyrnox/_components/music/video/${file}`, import.meta.url), 'utf8').matchAll(/'(app\.music\.video\.[a-zA-Z.-]+)'/g)) used.add(key);
   }
   for (const { code } of LOCALES) {
     const messages = await appMessagesFor(code);
@@ -313,11 +353,14 @@ test('a bought form is known by its exact content, and an edit makes it a new on
   const disk = memory(); globalThis.window = { localStorage: disk, sessionStorage: memory() };
   try {
     const d = await import('../app/veyrnox/_components/music/video/VideoDraft.js');
-    const form = { song: { versionId: ID(1), title: 't', audioUrl: 'u' }, part: { startMs: 0, lengthSeconds: 8, aspect: '9:16' }, lookId: null, look: 'l', board: { shots: ['a'], edited: [false] } };
+    const form = { song: { versionId: ID(1), title: 't', audioUrl: 'u' }, part: { startMs: 0, lengthSeconds: 8, aspect: '9:16', resolution: '720p' }, lookId: null, look: 'l', mvMode: 'story', character: '', lyricGuide: true, board: { shots: ['a'], edited: [false] } };
     d.saveVideoDraft('a', { ...form, pressed: ID(2) });
     assert.equal(d.pressedWith('a', form), ID(2)); d.saveVideoDraft('a', form); assert.equal(d.readVideoDraft('a').pressed, ID(2), 'saving the same form keeps the mark');
     const edited = { ...form, board: { shots: ['b'], edited: [true] } };
     assert.equal(d.pressedWith('a', edited), null, 'before the edit is saved'); d.saveVideoDraft('a', edited); assert.equal(d.readVideoDraft('a').pressed, undefined);
+    d.saveVideoDraft('a', { ...form, pressed: ID(2) });
+    assert.equal(d.pressedWith('a', { ...form, mvMode: 'sing' }), null, 'the mode changes the provider request');
+    assert.equal(d.pressedWith('a', { ...form, part: { ...form.part, resolution: '1080p' } }), null, 'the render quality changes the final request');
     d.saveRedoDraft('a', ID(9), { chosen: [2, 1], texts: {}, look: '', pressed: ID(2) });
     assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1, 2], texts: {}, look: '' }), ID(2)); assert.equal(d.redoPressedWith('a', ID(9), { chosen: [1], texts: {}, look: '' }), null);
   } finally { delete globalThis.window; }
@@ -409,4 +452,14 @@ test('a screen handed on by a client file is known only to the page that takes i
     assert.match(text('/a'), /Only the video screen says this/); assert.doesNotMatch(text('/b'), /Only the video screen/);
     for (const route of ['/a', '/b']) assert.match(text(route), /The shell says this/);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('progress is a percent of steps: a shot being made counts half, the join is the last step, a stored video is whole', () => {
+  const pct = (v) => progressPercent(describeVideo(v));
+  assert.equal(pct(video({ shots: [shot(1, 'queued'), shot(2, 'queued')] })), 0);
+  assert.equal(pct(video({ shots: [shot(1, 'running'), shot(2, 'running')] })), 33);
+  assert.equal(pct(video({ shots: [shot(1), shot(2, 'running')] })), 50);
+  assert.equal(pct(video({ shots: [shot(1), shot(2)] })), 67);
+  assert.equal(pct(video({ status: 'joining', shots: [shot(1), shot(2)] })), 83);
+  assert.equal(pct(video({ status: 'stored', shots: [shot(1), shot(2)], join: { job_id: ID(8), state: 'succeeded', refunded: false } })), 100);
 });

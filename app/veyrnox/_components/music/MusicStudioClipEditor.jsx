@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { encodeAudioBufferAsWav } from '../../_lib/performanceStudio';
+import { VxAudio } from '../AudioBar';
 
 const MAX_PREVIEW_SECONDS = 60;
 
@@ -107,7 +108,7 @@ export function MusicStudioClipEditor({ sourceAudioRef, sourceTitle, duration })
         <label className="flex min-h-11 items-center gap-2 self-end rounded-xl border border-vx-border bg-vx-base px-3 text-sm font-bold"><input type="checkbox" checked={reverse} onChange={(event) => setReverse(event.target.checked)} /> Reverse rendered clip</label>
       </div>
       <p role="status" className="mt-3 text-xs text-vx-fg-muted">{message}</p>
-      {preview && <div className="mt-4 rounded-2xl border border-vx-border bg-vx-base p-3"><p className="text-xs text-vx-fg-muted">{sourceTitle} · source {preview.start.toFixed(2)}–{preview.end.toFixed(2)} s · {preview.reverse ? 'reversed' : 'forward'} · {preview.pitchRate.toFixed(3)}× linked pitch/speed · {preview.fadeCurve} fades</p><audio controls src={preview.url} className="mt-3 w-full" aria-label="Rendered clip preview" /><a href={preview.url} download="veyrnox-studio-local-clip.wav" className="mt-3 inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-sm font-bold">Download rendered WAV</a></div>}
+      {preview && <div className="mt-4 rounded-2xl border border-vx-border bg-vx-base p-3"><p className="text-xs text-vx-fg-muted">{sourceTitle} · source {preview.start.toFixed(2)}–{preview.end.toFixed(2)} s · {preview.reverse ? 'reversed' : 'forward'} · {preview.pitchRate.toFixed(3)}× linked pitch/speed · {preview.fadeCurve} fades</p><VxAudio src={preview.url} className="mt-3 w-full" aria-label="Rendered clip preview" /><a href={preview.url} download="veyrnox-studio-local-clip.wav" className="mt-3 inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-sm font-bold">Download rendered WAV</a></div>}
       <p className="mt-3 text-xs leading-5 text-vx-fg-muted">Bounded local subset: resampling makes pitch and speed change together. No pitch-preserving time stretch, formant control, warp markers, quantize, clip loop flags, lyrics/styles/stems info, project save or transport replacement.</p>
     </section>
   );

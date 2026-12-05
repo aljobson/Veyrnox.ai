@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { capabilityFor, lengthsFor } from '../lib/modelCapabilities.js';
 import { fallbackCapabilitiesFor } from '../lib/fallbackModelCapabilities.js';
 import { MODELS } from '../app/veyrnox/_lib/tokens.js';
-import { TOOL_TASKS } from '../app/veyrnox/_lib/tools.js';
+import { TOOL_DIRECTORY_EXCLUDED_IDS, TOOL_TASKS } from '../app/veyrnox/_lib/tools.js';
 import { creditsForFloor, marginAt, MARGIN_FLOOR } from './helpers/historicalCreditFloor.mjs';
 
 const PRO = 'fal-ai/kling-video/v3/pro/image-to-video';
@@ -30,10 +30,10 @@ test('the browser fallback resolves the staged row and keeps it out of public li
   assert.ok(!pro.staged);
 });
 
-test('Photo to video lists Pro first, so the default is unchanged', () => {
-  const ids = TOOL_TASKS.find((t) => t.key === 'animate').ids;
-  assert.equal(ids[0], 'kling-3.0-i2v');
-  assert.ok(ids.includes('kling-3.0-standard-i2v'));
+test('Photo to video belongs to Make Video and cannot fall through into Tools', () => {
+  assert.equal(TOOL_TASKS.find((t) => t.key === 'animate'), undefined);
+  assert.ok(TOOL_DIRECTORY_EXCLUDED_IDS.includes('kling-3.0-i2v'));
+  assert.ok(TOOL_DIRECTORY_EXCLUDED_IDS.includes('kling-3.0-standard-i2v'));
 });
 
 test('migration 0556 stages the row inactive at the floor price from fal\'s page cost', () => {
