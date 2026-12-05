@@ -32,6 +32,7 @@ import BeatStepGrid from './BeatStepGrid';
 import BeatPads from './BeatPads';
 import BeatExportDialog from './BeatExportDialog';
 import BeatMagicBar from './BeatMagicBar';
+import BeatPromptDock from './BeatPromptDock';
 import BeatStudioAssistant from './BeatStudioAssistant';
 import { useBeatLoopLayers } from './useBeatLoopLayers';
 import { action, button, input } from './beatStyles';
@@ -167,7 +168,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     }
     router.push('/app/music/beats');
   }
-  const iconButton = `${button} grid place-items-center px-0`;
+  const iconButton = `${button} grid place-items-center border-0 bg-transparent px-0`;
   const back = <Link data-beat-live onClick={goBack} className={iconButton} data-beat-read href="/app/music/beats" aria-label={t('app.music.beat.ui.my.beats')} title={t('app.music.beat.ui.my.beats')}><ToolbarIcon name="back" /><span className="sr-only">{t('app.music.beat.ui.my.beats')}</span></Link>;
   if (project.error) return <div className="space-y-4 p-6"><h1 className="text-2xl font-bold">{project.error === 'blocked' ? t('app.music.beat.compat.blocked') : project.error === 'unsupported_version' ? t('app.music.beat.compat.unsupported') : project.error === 'update_required' ? t('app.music.beat.compat.updateRequired') : project.error === 'storage' ? t('app.music.beat.device.readError') : project.error === 'damaged' ? t('app.music.beat.device.damaged') : t('app.music.beat.ui.this.beat.isn.t.on.this.device')}</h1>{['storage', 'blocked'].includes(project.error) && <button className={button} onClick={project.reload}>{t('app.music.beat.ui.retry')}</button>}{back}</div>;
   if (!doc) return <p className="p-6" aria-busy="true">{t('app.music.beat.ui.loading.beat')}</p>;
@@ -194,9 +195,9 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
     setAutomationLanes(previous => ({ ...previous, [id]: lane }));
     if (lane && doc.view !== 'song') edit(d => ops.setView(d, 'song'), { label: BEAT_ACTIONS.a16 });
   }
-  return <div ref={root} className="mx-auto min-w-0 w-full max-w-none space-y-3 px-2 py-3 md:px-4">
+  return <div ref={root} className="mx-auto min-w-0 w-full max-w-none space-y-3 rounded-[32px] bg-vx-base px-2 py-3 md:px-4">
     <BeatCoachMarks replay={tipReplay} /><BeatShortcutSheet open={shortcutsOpen} close={() => setShortcutsOpen(false)} replayTips={() => setTipReplay(value => value + 1)} />
-    <header className="flex flex-wrap items-center gap-2 rounded-2xl border border-vx-border bg-vx-panel p-2">{back}<h1 className="sr-only">{t('app.music.beat.ui.beat.editor')}</h1>
+    <header className="flex flex-wrap items-center gap-1 rounded-[28px] bg-vx-panel px-3 py-2 shadow-lg shadow-black/20">{back}<h1 className="sr-only">{t('app.music.beat.ui.beat.editor')}</h1>
       <label className="min-w-44 flex-1"><span className="sr-only">{t('app.music.beat.ui.title')}</span><input className={`${input} w-full border-0 bg-transparent text-lg font-black shadow-none`} value={title} aria-invalid={titleInvalid} aria-describedby={titleInvalid ? 'title-error' : undefined} onChange={(e) => {
         const value = e.target.value;
         setTitleDraft(value);
@@ -258,6 +259,7 @@ export default function BeatEditor({ ai = {}, id, magicBar = false, studioChat =
       <BeatStepGrid doc={doc} edit={lockedEdit} playhead={patternPlayhead} runId={playback.runId} />
       <BeatPads hit={playback.hit} record={playback.record} setRecord={playback.setRecord} />
     </>}
+    {ai.generate && !project.readOnly && <BeatPromptDock open={aiRequest.open} disabled={Boolean(playback.recordingRun)} />}
     {magicBar && <BeatMagicBar hidePrompt={ai.generate} doc={doc} loops={loops} announce={announce} />}
     <p aria-live="polite" aria-atomic="true" className="min-h-6 text-sm text-vx-fg-muted">{message}</p>
   </div>;
