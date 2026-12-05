@@ -3,7 +3,7 @@
 export const LOOK_MAX = 200;
 // The mode and optional character are compiled into the server's single look field.
 // Keep the editable pieces below the server limit even at their maximum lengths.
-export const LOOK_INPUT_MAX = 110;
+export const LOOK_INPUT_MAX = 80;
 export const CHARACTER_MAX = 28;
 export const SHOT_MAX = 800;
 export const MIN_SECONDS = 5;
@@ -43,6 +43,8 @@ export const validMusicVideoMode = (value) => MUSIC_VIDEO_MODES.includes(value) 
 // to keep the longest look inside LOOK_MAX. Text alone narrows the drift; it cannot guarantee one face.
 const PERFORMER_MODES = Object.freeze(['sing', 'sing-story']);
 const DEFAULT_PERFORMER = 'Same performer in every shot: dark hair, jacket';
+// Lip sync needs a visible, forward-facing mouth. Without this the shots drift to profiles, backs and closed eyes.
+const SING_TO_CAMERA = 'Singing to camera, face visible';
 
 /** The exact look sent to the provider. The editable controls remain separate in the draft. */
 export function buildProductionLook({ mode, character, look }) {
@@ -50,7 +52,7 @@ export function buildProductionLook({ mode, character, look }) {
   const kind = validMusicVideoMode(mode);
   const who = typed ? `Main character: ${typed}` : PERFORMER_MODES.includes(kind) ? DEFAULT_PERFORMER : '';
   const visual = typeof look === 'string' ? look.trim() : '';
-  return [MODE_LOOK[kind], who, visual].filter(Boolean).join('. ');
+  return [MODE_LOOK[kind], who, PERFORMER_MODES.includes(kind) ? SING_TO_CAMERA : '', visual].filter(Boolean).join('. ');
 }
 
 /** Sung lines only: no [Verse] tags, no (stage directions) alone on a line. */
