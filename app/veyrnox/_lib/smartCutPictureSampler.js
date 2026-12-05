@@ -33,6 +33,15 @@ const whenVisible = (signal, onPaused) => new Promise((resolve, reject) => {
   signal?.addEventListener('abort', stop, { once: true });
 });
 
+// True if the tab was hidden at any moment while a frame was read, even if it is visible again by the end.
+const watchHidden = () => {
+  const watch = { hidden: isHidden() };
+  const check = () => { if (isHidden()) watch.hidden = true; };
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', check);
+  watch.stop = () => { if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', check); };
+  return watch;
+};
+
 // Waits for the clip's length. A file that never answers must not hold the check busy, and Stop must end the wait.
 const metadata = (video, signal) => new Promise((resolve, reject) => {
   const cleanup = () => { clearTimeout(timer); video.removeEventListener('loadedmetadata', done); video.removeEventListener('error', fail); signal?.removeEventListener('abort', stop); };
@@ -71,12 +80,17 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
     for (let i = 0; i < total; i += 1) {
       if (signal?.aborted) throw aborted();
       const t = start + i * step;
-      // Redo the frame if the tab was sent to the background while it was being read.
+      // Redo the frame if the tab was in the background at any moment while it was being read.
+      let tainted;
       do {
         await whenVisible(signal, onPaused);
-        await seek(video, Math.min(t, Math.max(0, (video.duration || end) - 0.05)));
-        context.drawImage(video, 0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H);
-      } while (isHidden());
+        const watch = watchHidden();
+        try {
+          await seek(video, Math.min(t, Math.max(0, (video.duration || end) - 0.05)));
+          context.drawImage(video, 0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H);
+        } finally { watch.stop(); }
+        tainted = watch.hidden || isHidden();
+      } while (tainted);
       let data;
       try { data = context.getImageData(0, 0, PICTURE_THUMB_W, PICTURE_THUMB_H).data; } catch { throw new Error('unreadable'); }
       const luma = new Uint8Array(PICTURE_THUMB_W * PICTURE_THUMB_H);

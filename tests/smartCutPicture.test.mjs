@@ -109,12 +109,14 @@ test('Stop ends the wait for a clip that never loads, and an already stopped che
 // A video and a page that behave enough like the browser's: seeks answer, and the page can be hidden or shown.
 const livePage = (visibility) => {
   const docListeners = new Map();
+  const fire = () => [...docListeners.values()].flat().forEach((fn) => fn());
   let reads = 0;
+  let held = null;
   const video = {
     muted: false, playsInline: false, preload: '', crossOrigin: '', src: '', duration: 2, _time: 0, _l: new Map(),
     load() {}, removeAttribute() {},
     addEventListener(type, fn) { this._l.set(type, fn); }, removeEventListener(type) { this._l.delete(type); },
-    set currentTime(value) { this._time = value; queueMicrotask(() => this._l.get('seeked')?.()); },
+    set currentTime(value) { this._time = value; const answer = () => this._l.get('seeked')?.(); if (held && !held.used) { held.used = true; held.release = answer; held.started(); } else queueMicrotask(answer); },
     get currentTime() { return this._time; },
   };
   queueMicrotask(function announce() { if (video._l.get('loadedmetadata')) video._l.get('loadedmetadata')(); else queueMicrotask(announce); });
@@ -122,10 +124,12 @@ const livePage = (visibility) => {
   const doc = {
     visibilityState: visibility,
     createElement: (tag) => (tag === 'video' ? video : canvas),
-    addEventListener(type, fn) { docListeners.set(type, fn); }, removeEventListener(type) { docListeners.delete(type); },
-    show() { doc.visibilityState = 'visible'; docListeners.get('visibilitychange')?.(); },
+    addEventListener(type, fn) { docListeners.set(type, [...(docListeners.get(type) || []), fn]); },
+    removeEventListener(type, fn) { const rest = (docListeners.get(type) || []).filter((f) => f !== fn); if (rest.length) docListeners.set(type, rest); else docListeners.delete(type); },
+    show() { doc.visibilityState = 'visible'; fire(); },
+    hide() { doc.visibilityState = 'hidden'; fire(); },
   };
-  return { doc, reads: () => reads, listeners: () => docListeners.size };
+  return { doc, reads: () => reads, listeners: () => [...docListeners.values()].flat().length, hold: () => new Promise((resolve) => { held = { used: false, started: resolve }; }).then(() => held) };
 };
 test('a tab in the background reads no frames, says it is paused, and carries on when it is shown again', async () => {
   const original = globalThis.document;
@@ -156,5 +160,22 @@ test('Stop while the tab is hidden ends the wait and leaves nothing listening', 
     await assert.rejects(run, { name: 'AbortError' });
     assert.equal(page.reads(), 0);
     assert.equal(page.listeners(), 0);
+  } finally { globalThis.document = original; }
+});
+test('a frame is read again when the tab went hidden and visible again during its seek', async () => {
+  const original = globalThis.document;
+  const page = livePage('visible');
+  globalThis.document = page.doc;
+  try {
+    const seekStarted = page.hold();
+    const run = samplePicture({ url: 'https://r2.test/a', start: 0, end: 0.5 });
+    const held = await seekStarted;
+    page.doc.hide();
+    page.doc.show();
+    held.release();
+    const { frames } = await run;
+    assert.equal(frames.length, 2);
+    assert.equal(page.reads(), 3, 'the tainted frame was read a second time, the others once');
+    assert.equal(page.listeners(), 0, 'no listener is left behind');
   } finally { globalThis.document = original; }
 });
