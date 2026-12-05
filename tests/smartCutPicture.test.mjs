@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { samplePicture } from '../app/veyrnox/_lib/smartCutPictureSampler.js';
 import { analysePictureFrames, frameDifference, keepRanges, meanLuma, sharpness, snapToShotChanges, splitAtShotChanges } from '../app/veyrnox/_lib/smartCutPicture.js';
 
 const W = 16, H = 9, STEP = 0.25;
@@ -84,4 +85,23 @@ test('snapToShotChanges pulls an edge to a nearby cut and leaves a far one alone
 test('splitAtShotChanges cuts a clip at each change and drops slivers', () => {
   assert.deepEqual(splitAtShotChanges(0, 10, [{ t: 4 }, { t: 7 }]), [{ start: 0, end: 4 }, { start: 4, end: 7 }, { start: 7, end: 10 }]);
   assert.deepEqual(splitAtShotChanges(0, 10, [{ t: 0.1 }, { t: 12 }]), [{ start: 0.1, end: 10 }]);
+});
+
+// A stand-in for the browser's video element: it never reports its length, as with a file that never answers.
+const silentVideo = () => {
+  const listeners = new Map();
+  return { muted: false, playsInline: false, preload: '', crossOrigin: '', src: '', load() {}, removeAttribute() {},
+    addEventListener(type, fn) { listeners.set(type, fn); }, removeEventListener(type) { listeners.delete(type); } };
+};
+test('Stop ends the wait for a clip that never loads, and an already stopped check never starts one', async () => {
+  const original = globalThis.document;
+  globalThis.document = { createElement: (tag) => (tag === 'video' ? silentVideo() : { getContext: () => ({}) }) };
+  try {
+    const controller = new AbortController();
+    const waiting = samplePicture({ url: 'https://r2.test/never', start: 0, end: 6, signal: controller.signal });
+    setTimeout(() => controller.abort(), 10);
+    await assert.rejects(waiting, { name: 'AbortError' });
+    const stopped = new AbortController(); stopped.abort();
+    await assert.rejects(samplePicture({ url: 'https://r2.test/never', start: 0, end: 6, signal: stopped.signal }), { name: 'AbortError' });
+  } finally { globalThis.document = original; }
 });

@@ -295,6 +295,27 @@ test('no paid Smart Cut step is open while the clips\' sound is still being read
     assert.equal(mixed.planning(), true, 'blocked for sound beside silence');
     assert.equal(mixed.analyse().disabled, true);
 });
+test('the picture check asks for a fresh asset link each run and keeps the stored one only as a fallback', async () => {
+    for (const [name, fetchAsset, expected] of [
+        ['fresh link wins over an expired stored one', async () => ({ url: 'https://r2.test/FRESH' }), 'https://r2.test/FRESH'],
+        ['stored link is the fallback when the refresh fails', async () => { throw new Error('offline'); }, 'https://r2.test/STALE'],
+    ]) {
+        const h = hooks();
+        const used = [];
+        const { SmartCutPicture } = load('app/veyrnox/_components/SmartCutPicture.js', {
+            react: h.react, '../../../components/I18nProvider': { useI18n: () => ({ t: (key) => key }) },
+            '../_lib/gateway': { gatewayFetch: async () => ({ url: 'unused' }) }, '../_lib/smartCut': smartCut,
+            '../_lib/smartCutPicture': { analysePictureFrames: () => ({ shotChanges: [], flagged: [] }), keepRanges: () => [], snapToShotChanges: (r) => r, splitAtShotChanges: () => [] },
+            '../_lib/smartCutPictureSampler': { samplePicture: async () => ({ frames: [], step: 0.25 }) },
+        });
+        const clips = [{ uid: 'a#0', job_id: 'a', in_s: 0, out_s: 6, duration: 6, asset_url: 'https://r2.test/STALE' }];
+        const render = () => h.render(() => SmartCutPicture({ clips, onApply: () => true, fetchAsset, sample: async ({ url }) => { used.push(url); return { frames: [], step: 0.25 }; } }));
+        await h.flush(); render(); await h.flush();
+        nodes(render()).find((n) => n.type === 'button' && JSON.stringify(n.props.children).includes('app.smartCut.picture.run')).props.onClick();
+        await new Promise((resolve) => setTimeout(resolve, 20)); await h.flush();
+        assert.deepEqual(used, [expected], name);
+    }
+});
 test('the picture check finds a dark stretch on this device and applies it as clips through the Smart Cut apply path', async () => {
     const h = hooks();
     const picture = await import('../app/veyrnox/_lib/smartCutPicture.js');

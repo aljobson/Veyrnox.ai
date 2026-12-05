@@ -5,6 +5,7 @@ export const PICTURE_THUMB_W = 48;
 export const PICTURE_THUMB_H = 27;
 const MAX_FRAMES = 240;
 const SEEK_TIMEOUT_MS = 8000;
+const METADATA_TIMEOUT_MS = 15000;
 
 export const pictureStep = (seconds) => Math.max(0.25, Math.ceil((seconds / MAX_FRAMES) * 100) / 100);
 
@@ -16,6 +17,19 @@ const seek = (video, time) => new Promise((resolve, reject) => {
   video.addEventListener('seeked', done, { once: true });
   video.addEventListener('error', fail, { once: true });
   video.currentTime = time;
+});
+
+// Waits for the clip's length. A file that never answers must not hold the check busy, and Stop must end the wait.
+const metadata = (video, signal) => new Promise((resolve, reject) => {
+  const cleanup = () => { clearTimeout(timer); video.removeEventListener('loadedmetadata', done); video.removeEventListener('error', fail); signal?.removeEventListener('abort', stop); };
+  const timer = setTimeout(() => { cleanup(); reject(new Error('unreadable')); }, METADATA_TIMEOUT_MS);
+  const done = () => { cleanup(); resolve(); };
+  const fail = () => { cleanup(); reject(new Error('unreadable')); };
+  const stop = () => { cleanup(); const e = new Error('aborted'); e.name = 'AbortError'; reject(e); };
+  if (signal?.aborted) { stop(); return; }
+  video.addEventListener('loadedmetadata', done, { once: true });
+  video.addEventListener('error', fail, { once: true });
+  signal?.addEventListener('abort', stop, { once: true });
 });
 
 /**
@@ -37,10 +51,7 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
   const aborted = () => { const e = new Error('aborted'); e.name = 'AbortError'; return e; };
   try {
     video.src = url;
-    await new Promise((resolve, reject) => {
-      video.addEventListener('loadedmetadata', resolve, { once: true });
-      video.addEventListener('error', () => reject(new Error('unreadable')), { once: true });
-    });
+    await metadata(video, signal);
     const frames = [];
     const total = Math.max(1, Math.floor((end - start) / step));
     for (let i = 0; i < total; i += 1) {

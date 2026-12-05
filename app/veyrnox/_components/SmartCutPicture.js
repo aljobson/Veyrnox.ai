@@ -14,6 +14,10 @@ const clipRange = (item) => {
   const end = item?.out_s != null && Number.isFinite(Number(item.out_s)) ? Number(item.out_s) : Number(item?.duration) || 0;
   return { start, end };
 };
+const freshAsset = async (clip, fetchAsset) => {
+  if (!clip.job_id) return { url: clip.asset_url };
+  try { return await fetchAsset(clip.job_id); } catch (error) { if (clip.asset_url) return { url: clip.asset_url }; throw error; }
+};
 const seconds = (value) => `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}.${String(Math.floor((value % 1) * 10))}`;
 
 /** Free, on-device picture check: scene changes and dark, blurry or frozen stretches, offered as cuts to accept. */
@@ -41,7 +45,8 @@ export function SmartCutPicture({ clips, disabled = false, onApply, sample = sam
       for (const [index, clip] of clips.entries()) {
         const { start, end } = clipRange(clip);
         if (!(end - start > 0.5)) { found.push({ uid: clip.uid, shotChanges: [], flagged: [] }); continue; }
-        const asset = clip.asset_url ? { url: clip.asset_url } : await fetchAsset(clip.job_id);
+        // Asset links last 15 minutes, so ask for a fresh one each run and keep the stored link only as a fallback.
+        const asset = await freshAsset(clip, fetchAsset);
         const { frames, step } = await sample({
           url: asset.url, start, end, signal: controller.signal,
           onProgress: (share) => setRun({ state: 'running', progress: (index + share) / clips.length }),
