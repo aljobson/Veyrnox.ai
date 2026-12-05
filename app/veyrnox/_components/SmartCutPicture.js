@@ -108,7 +108,7 @@ export function SmartCutPicture({ clips, disabled = false, onApply, sample = sam
           ))}
         </ul>}
         {shotTotal > 0 && <label className="mt-2 flex min-h-11 items-center gap-3 text-xs"><input type="checkbox" checked={splitShots} disabled={disabled} onChange={(event) => setSplitShots(event.target.checked)} />{t('app.smartCut.picture.split')}</label>}
-        {(chosen.length > 0 || (splitShots && shotTotal > 0)) && <button type="button" disabled={disabled} onClick={apply} className="mt-2 min-h-11 rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink disabled:opacity-40">{t('app.smartCut.picture.apply', { count: chosen.length })}</button>}
+        {(chosen.length > 0 || (splitShots && shotTotal > 0)) && <button type="button" disabled={disabled} onClick={apply} className="mt-2 min-h-11 rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink disabled:opacity-40">{chosen.length ? t('app.smartCut.picture.apply', { count: chosen.length }) : t('app.smartCut.picture.applySplit')}</button>}
       </div>}
       {notice && <p role="status" className="mt-3 text-xs font-semibold text-vx-fg-muted">{notice}</p>}
     </section>
