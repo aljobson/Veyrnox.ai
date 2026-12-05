@@ -123,8 +123,8 @@ BEGIN
     WHERE free_allowance_per_day IS DISTINCT FROM 0
        OR free_allowance_daily_budget IS DISTINCT FROM 0;
     GET DIAGNOSTICS affected = ROW_COUNT;
-    IF affected <> 1 THEN
-        RAISE EXCEPTION 'expected exactly one catalog row to disable free allowance, changed %', affected;
+    IF affected <> 2 THEN
+        RAISE EXCEPTION 'expected exactly two catalog rows to disable free allowance, changed %', affected;
     END IF;
 END $$;
 
