@@ -9,7 +9,9 @@ export function nodes(tree) {
 }
 // Hook harness following editorServerRenderComponents: real component bodies/effects,
 // deterministic mocked transport/timers. No DOM, browser or provider claims.
-export function hookHarness({ browser } = {}) {
+// `hydrate`: the first render reads useSyncExternalStore's server snapshot, as React hydration does.
+export function hookHarness({ browser, hydrate = false } = {}) {
+    let hydrating = hydrate;
     let cursor = 0, stateIndex = 0, changed = false;
     const slots = [], effects = [], states = [], timers = new Map();
     let timerId = 0;
@@ -21,7 +23,7 @@ export function hookHarness({ browser } = {}) {
             states[at] = set;
             return [slots[index], set];
         },
-        useSyncExternalStore(_subscribe, snapshot) { return snapshot(); },
+        useSyncExternalStore(_subscribe, snapshot, serverSnapshot) { return hydrating && serverSnapshot ? serverSnapshot() : snapshot(); },
         useRef(current) { const index = cursor++; return slots[index] ||= { current }; },
         useMemo(fn, deps) {
             const index = cursor++, prev = slots[index];
@@ -52,6 +54,7 @@ export function hookHarness({ browser } = {}) {
             let tree, rounds = 0;
             do { changed = false; cursor = 0; stateIndex = 0; tree = Component(props); } while (changed && ++rounds < 10);
             while (effects.length) effects.shift()();
+            hydrating = false;
             return tree;
         },
         async tick() { for (const fn of [...timers.values()]) await fn(); },

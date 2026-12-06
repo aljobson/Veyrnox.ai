@@ -199,7 +199,7 @@ export async function installProductFixtures(page, options = {}) {
       fixture.unhandled.push({ method, path: url.pathname });
       return ['GET', 'HEAD', 'OPTIONS'].includes(method) ? json({ error: 'synthetic_route_unhandled' }, 501) : route.abort('blockedbyclient');
     }
-    const knownPage = PAGE_TEMPLATES.some(({ route }) => templateMatches(route, url.pathname));
+    const knownPage = url.pathname === '/app/music' || url.pathname.startsWith('/app/music/') || PAGE_TEMPLATES.some(({ route }) => templateMatches(route, url.pathname));
     const knownStatic = url.pathname.startsWith('/_next/static/') || publicFiles.has(decodeURI(url.pathname));
     if (!['GET', 'HEAD'].includes(method) || request.headers().authorization || (!knownPage && !knownStatic)) {
       fixture.unhandled.push({ method, path: url.pathname }); return route.abort('blockedbyclient');
