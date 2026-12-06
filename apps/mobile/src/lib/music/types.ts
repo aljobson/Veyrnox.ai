@@ -155,7 +155,13 @@ export type MusicSongRow = {
     readonly workspace_name?: string;
     readonly audio_url?: string | null;
     readonly revision?: number;
+    // What the track is, from the settings it was made with (0665). Absent from older servers.
+    readonly about?: MusicTrackAbout;
 };
+export type MusicTrackAbout = Readonly<{
+    style?: string; instrumental?: boolean; bpm?: number; key_scale?: string;
+    duration_seconds?: number; operation?: string;
+}>;
 export type MusicVersion = {
     readonly id: string;
     readonly version_number: number;

@@ -29,6 +29,7 @@ on:
       - "scripts/test-music-beat-ai-concurrency.mjs"
       - "scripts/test-music-mixdowns.mjs"
       - "scripts/test-music-mixdown-concurrency.mjs"
+      - "scripts/test-music-library-about.mjs"
       - "scripts/test-project-document-timeline.mjs"
       - "scripts/test-project-document-multitrack.mjs"
       - "scripts/test-project-document-oddlings.mjs"
@@ -339,6 +340,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-account-erasure-concurrency.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-supplier-tracks.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-second-take.mjs
+          DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-library-about.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-reference-links.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-music-albums.mjs
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" node scripts/test-mfa-recovery.mjs
