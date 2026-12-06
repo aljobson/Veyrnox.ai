@@ -17,12 +17,12 @@ const STALE_GRACE_MS = 2 * 60_000;
 /** Generic on purpose: the Lock Screen never shows the prompt, the model or the account. */
 export function generationEtaProps(startMs: number, expectedMs: number, settled: GenerationEtaLiveActivityProps['settled'] = 'running'): GenerationEtaLiveActivityProps {
     return {
-        title: t('job.eta.title'),
-        caption: t(settled === 'failed' ? 'job.eta.failed' : 'job.eta.caption'),
+        title: t('library.running'),
+        caption: t(settled === 'failed' ? 'job.failed' : 'job.eta.caption'),
         startMs,
         endMs: startMs + Math.max(10_000, expectedMs),
         settled,
-        settledLabel: t(settled === 'failed' ? 'job.eta.failedLabel' : 'job.eta.done'),
+        settledLabel: t(settled === 'failed' ? 'library.state.failed' : 'job.succeeded'),
     };
 }
 

@@ -6794,6 +6794,7 @@ export default {
   "job.percent": "{percent} %",
   "job.elapsedMinutes": "{minutes} мин {seconds} с",
   "job.elapsedSoFar": "Прошло {elapsed}",
+  "job.eta.caption": "Примерное время до конца",
   "toolDirectory.facefiltersBlurb": "Отретушируйте, измените свет или стиль лица на своём фото.",
   "toolDirectory.withSound": "Со звуком",
   "toolDirectory.noSound": "Без звука",

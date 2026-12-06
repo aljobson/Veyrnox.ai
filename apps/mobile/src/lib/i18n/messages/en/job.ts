@@ -36,9 +36,5 @@ export default {
     'job.percent': "{percent}%",
     'job.elapsedMinutes': "{minutes} min {seconds} s",
     'job.elapsedSoFar': "{elapsed} so far",
-    'job.eta.title': 'Creating',
-    'job.eta.caption': 'Estimated time left. It will appear in your Library.',
-    'job.eta.done': 'Done',
-    'job.eta.failed': 'This did not finish. Your credits were refunded.',
-    'job.eta.failedLabel': 'Not finished',
+    'job.eta.caption': 'Estimated time left',
 } as const;
