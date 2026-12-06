@@ -54,7 +54,7 @@ export interface Job {
     readonly created_at: string;
     readonly label?: string;
     readonly has_asset: boolean;
-    readonly output_type?: 'editor-render';
+    readonly output_type?: 'editor-render' | 'clip-edit';
     readonly render_id?: string | null;
     // On a moderation hold: the file is not served. Absent on older servers.
     readonly held?: boolean;
@@ -230,7 +230,7 @@ export const mediaApi = (api: ApiClient) => ({
         });
     },
     getJob: (id: string) =>
-        api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; output_type?: 'editor-render'; render_id?: string | null }>(`/api/v1/jobs/${encodeURIComponent(id)}`),
+        api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; output_type?: 'editor-render' | 'clip-edit'; render_id?: string | null }>(`/api/v1/jobs/${encodeURIComponent(id)}`),
     listJobs: (cursor?: JobPage['next']) => {
         const q = new URLSearchParams({ limit: '24' });
         if (cursor) {
