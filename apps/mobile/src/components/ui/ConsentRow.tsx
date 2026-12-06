@@ -14,12 +14,15 @@ import { themedStyles, useThemedStyles } from './AppearanceContext';
 export function ConsentRow({ agreed, onChange }: { agreed: boolean; onChange: (value: boolean) => void }) {
     const [document, setDocument] = useState<LegalDoc | null>(null);
     const styles = useThemedStyles(sheets);
-    const label = ['fr', 'de'].includes(getLocale())
-        ? t('signIn.agree', { age: MIN_AGE, terms: t('label.Terms'), privacy: t('chrome.privacyPolicy') })
-        : english('signIn.agree', { age: MIN_AGE, terms: english('label.Terms'), privacy: english('chrome.privacyPolicy') });
+    const locale = getLocale();
+    const label = locale === 'fr'
+        ? `J’ai ${MIN_AGE} ans ou plus et j’accepte les ${t('label.Terms')} et la ${t('chrome.privacyPolicy')}.`
+        : locale === 'de'
+            ? `Ich bin mindestens ${MIN_AGE} Jahre alt und stimme den ${t('label.Terms')} und der ${t('chrome.privacyPolicy')} zu.`
+            : english('signIn.agree', { age: MIN_AGE, terms: english('label.Terms'), privacy: english('chrome.privacyPolicy') });
     return (<>
         <View style={styles.row}>
-            <Checkbox checked={agreed} onChange={onChange} accessibilityLabel={rawText(label)} />
+            <Checkbox checked={agreed} onChange={onChange} accessibilityLabel={rawText(label)} accessibilityLanguage="en" />
             <View style={styles.copy}>
                 <Pressable onPress={() => onChange(!agreed)} accessibilityRole="button" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.sentence}>
                     <Text variant="footnote" tone="secondary" accessible={false}>{label}</Text>
