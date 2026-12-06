@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { Icon } from './Icon';
 import { useI18n } from '../../../components/I18nProvider';
 import { helperCopy } from '../../../lib/i18n/helperCopy.mjs';
-import { attachAccept, attachSlotFor } from '../../../lib/createAttach.mjs';
+import { attachAcceptFor, attachSlotFor } from '../../../lib/createAttach.mjs';
+import { checkPickedFile } from '../../../lib/pickedFileCheck.mjs';
 import { gatewayFetch } from '../_lib/gateway';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { jobsPagePath } from '../../../lib/jobListCursor';
@@ -127,7 +128,7 @@ function AddFiles({ actor, capacity, onAdd, onClose }) {
             <p className="text-sm text-vx-fg-body">{t('app.create.addFiles.dropHint')}</p>
             <label className={`flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border border-vx-fg-body px-4 text-base font-bold text-vx-fg hover:bg-vx-fg/10 has-disabled:opacity-50 has-focus-visible:outline-solid has-focus-visible:outline-2 has-focus-visible:outline-vx-accent sm:w-1/2`}>
               <Icon name="paperclip" size={20} className="me-2" />{t('app.create.addFiles.upload')}
-              <input data-testid="create-attach" type="file" multiple accept={attachAccept()} disabled={busy} className="sr-only"
+              <input data-testid="create-attach" type="file" multiple accept={attachAcceptFor(capacity)} disabled={busy} className="sr-only"
                 onChange={event => { const files = event.target.files; addFromDevice(files); event.target.value = ''; }} />
             </label>
           </div>
@@ -259,8 +260,10 @@ function useDeviceFiles(actor) {
   async function add(files, report) {
     const added = [];
     for (const file of files) {
-      const kind = attachSlotFor(file) || ['image', 'video', 'audio'].find(prefix => String(file.type).startsWith(`${prefix}/`));
-      if (!kind) { report('app.create.attach.unsupported'); continue; }
+      // The first bytes must be the kind the name says: a text file named x.png is refused, not shown broken.
+      const checked = await checkPickedFile(file);
+      if (!checked.ok) { report(`app.create.attach.${checked.code}`); continue; }
+      const { kind } = checked;
       try {
         const row = await saveDeviceLibrary(actor, file, await probeMedia(file), { isCurrent: () => actor === actorNow() });
         preview(`d-${row.id}`, file);
