@@ -5658,6 +5658,12 @@
     "ratio": 1.62
   },
   {
+    "id": "music.about.beatMix",
+    "english": "Beat editor mix",
+    "translation": "Mix de l’éditeur de beats",
+    "ratio": 1.67
+  },
+  {
     "id": "music.player.playing",
     "english": "Playing",
     "translation": "Lecture en cours",
