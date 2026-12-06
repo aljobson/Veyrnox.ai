@@ -113,6 +113,6 @@ export default {
     'create.firstRun.example.work.audio': 'An upbeat 30-second brand jingle with light guitar and claps',
     'create.workspace.script': "Script",
     'create.workspace.stageNeeds': "Still needed: {items}",
-    'create.goal.musicVideo': 'Make an AI Video',
+    'create.goal.musicVideo': 'Make an AI Music Video',
     'create.goal.song': 'Make a Song',
 } as const;

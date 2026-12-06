@@ -3,7 +3,7 @@ export const DISCOVER_SEEDS = [
     {
         "id": "neon-rain",
         "title": "Neon Rain",
-        "creator": "Veyrnox Sessions",
+        "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
         "bpm": 84,
@@ -15,7 +15,7 @@ export const DISCOVER_SEEDS = [
     {
         "id": "pocket-theory",
         "title": "Pocket Theory",
-        "creator": "Veyrnox Sessions",
+        "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
         "bpm": 86,
@@ -27,7 +27,7 @@ export const DISCOVER_SEEDS = [
     {
         "id": "eastbound-static",
         "title": "Eastbound Static",
-        "creator": "Veyrnox Sessions",
+        "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
         "bpm": 88,
@@ -39,7 +39,7 @@ export const DISCOVER_SEEDS = [
     {
         "id": "low-key-cinema",
         "title": "Low Key Cinema",
-        "creator": "Veyrnox Sessions",
+        "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
         "bpm": 90,
@@ -51,7 +51,7 @@ export const DISCOVER_SEEDS = [
     {
         "id": "corner-light",
         "title": "Corner Light",
-        "creator": "Veyrnox Sessions",
+        "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
         "bpm": 92,
@@ -63,7 +63,7 @@ export const DISCOVER_SEEDS = [
     {
         "id": "velvet-circuit",
         "title": "Velvet Circuit",
-        "creator": "Veyrnox Sessions",
+        "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Rock",
         "bpm": 114,
@@ -75,7 +75,7 @@ export const DISCOVER_SEEDS = [
     {
         "id": "iron-harbour",
         "title": "Iron Harbour",
-        "creator": "Veyrnox Sessions",
+        "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Rock",
         "bpm": 116,

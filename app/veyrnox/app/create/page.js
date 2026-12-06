@@ -208,6 +208,9 @@ function CreateStudio() {
   const [plannedFollowup, setPlannedFollowup] = useState(null);
   const [continuationError, setContinuationError] = useState('');
   const [attachNotice, setAttachNotice] = useState('');
+  // A ?model= the catalog does not have: say so instead of silently opening another model.
+  const urlModel = useRef('');
+  const [missingModel, setMissingModel] = useState(null);
   // Files the open model has no slot for, and the model that takes them: moved only when the person taps Switch.
   const [switchOffer, setSwitchOffer] = useState(null);
 
@@ -270,6 +273,7 @@ function CreateStudio() {
       const arrivalModel = (arrivalModels || catalogModels).find((candidate) => candidate.id === wanted);
       const handedMedia = takenTemplateMedia && arrivalModel?.media?.image && generationSlotKind('image') === 'image' ? takenTemplateMedia : null;
       if (wanted) {
+        if (!preset && params.get('model')) urlModel.current = wanted;
         setModelId(wanted);
         // Show only the arriving model's kind (video template = video models), not every kind.
         setGoal(catalogModels.find((m) => m.id === wanted)?.kind || 'all');
@@ -361,8 +365,10 @@ function CreateStudio() {
   // and resetting against it threw away any ?model= it didn't list.
   useEffect(() => {
     if (draftRecovery.restoring || catalogLoading || !catalogLive || !models.length) return;
-    if (models.some((m) => m.id === modelId) || imageTemplateNeedsPhoto(templateData)) return;
+    if (models.some((m) => m.id === modelId) || imageTemplateNeedsPhoto(templateData)) { if (modelId === urlModel.current) urlModel.current = ''; return; }
     const first = starterModel(models, goal) || starterModel(models, 'all') || models[0];
+    if (modelId && modelId === urlModel.current) setMissingModel({ id: modelId.slice(0, 64), name: first.name, fallbackId: first.id });
+    urlModel.current = '';
     chooseModel(first.id);
   }, [models, modelId, catalogLoading, catalogLive, goal, draftRecovery.restoring, templateData]);
 
@@ -1103,17 +1109,19 @@ function CreateStudio() {
           {!fidelity && (activeTemplate || keptTemplate)?.kind !== 'image' && (activeTemplate || keptTemplate) && !templateBlocked && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.fidelity.previewNotice')}</p>}
           {fidelity && !templateBlocked && ((fidelity.class === 'bound' && fidelity.slotCount > 1) || !fidelityTemplateId(fidelity, templateBoundPrompt(fidelity, prompt, modelId, fidelity?.slotCount || 1), modelId, { aspect_ratio: aspectOptions.length ? aspect : undefined, duration_seconds: model?.kind === 'video' ? Number(duration.replace('s', '')) : undefined, ...settingsInputs(model, { seed, negative, voice, duration: audioDuration }) }) || cinemaOn || characterOn) && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.fidelity.previewNotice')}</p>}
           {photoContract && !boundCount && <p className="mt-3 text-sm text-vx-fg-muted">{t(photoContract.photoGuidance)}</p>}
-          {activeTemplate && templateImageCount > 0 && (
+          {/* An image template's photo is its input, not a scene override (QA 2026-12-06: it read "the whole video"). */}
+          {activeTemplate && activeTemplate.kind !== 'image' && templateImageCount > 0 && (
             <p role="status" data-testid="template-reference-overrides" className="mt-3 rounded-xl border border-vx-accent/30 bg-vx-panel p-3 text-xs text-vx-fg-body">
               {t(templateImageRequired ? 'app.create.templateReferenceRequired' : 'app.create.templateReferenceOverrides')}</p>
           )}
           {model?.takesVoice && <VoiceDescription value={voice} onChange={setVoice} />}
 
           {animationPortrait && <div role="status" className="mt-4 rounded-xl border border-vx-accent/30 bg-vx-panel p-4 text-sm text-vx-fg-body">{portraitStatus}{animationMismatch && <p className="mt-2 text-vx-danger">{t("app.create.animationModel")}</p>}</div>}
+          {missingModel && modelId === missingModel.fallbackId && <p role="status" data-testid="create-model-not-found" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.modelNotFound', { id: missingModel.id, name: missingModel.name })}</p>}
           {attachNotice && <p role="status" className="mt-2 text-xs text-vx-fg-muted">{attachNotice}</p>}
           <SourceFitNotice fit={sourceFit} />
           {switchOffer && <button type="button" onClick={switchForFiles} className="mt-2 rounded-full border border-vx-border px-3 py-1.5 text-xs text-vx-fg hover:border-vx-accent">{t('app.create.attach.switchTo', { name: switchOffer.model.name })}</button>}
-          {addFilesOpen && !photosUnavailable && <AddFilesDialog capacity={attachCapacity(model)} onAdd={attachFiles} onClose={() => setAddFilesOpen(false)} />}
+          {addFilesOpen && !photosUnavailable && <AddFilesDialog capacity={attachCapacity(model, models)} onAdd={attachFiles} onClose={() => setAddFilesOpen(false)} />}
           {templatesOpen && <TemplatePicker models={models} goal={goal} selectedKind={model?.kind} onPick={applyTemplate} busy={templatePicking} error={templatePickError} onClose={() => { setTemplatePickError(''); setTemplatesOpen(false); }} />}
           {['swap-recast', 'swap-quick'].includes(modelId) && <p role="note" data-testid="swap-consent-notice" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.swapConsentNotice')}</p>}
           {modelId === SEEDANCE_REFERENCE_MODEL_ID && <p role="note" data-testid="reference-likeness-notice" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}

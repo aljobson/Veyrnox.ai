@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import * as slots from '../lib/generationSourceSlots.mjs';
 import * as inputTypes from '../lib/uploadInputTypes.mjs';
 import * as convert from '../app/veyrnox/_lib/uploadConvert.mjs';
+import * as pickedCheck from '../lib/pickedFileCheck.mjs';
 import { mediaGenerationSources } from '../app/veyrnox/_lib/chatMedia.js';
 
 const require = createRequire(import.meta.url);
@@ -17,7 +18,7 @@ const module = { exports: {} };
 const compiled = ts.transpileModule(read('app/veyrnox/_components/SourcePickers.js'), {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
 }).outputText;
-new Function('require', 'module', 'exports', compiled)(id => id === './Icon' ? { Icon: () => null } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : englishAppImports[id.replace('../../../', '../../../../')] || require(id), module, module.exports);
+new Function('require', 'module', 'exports', compiled)(id => id === './Icon' ? { Icon: () => null } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : id.endsWith('/pickedFileCheck.mjs') ? pickedCheck : englishAppImports[id.replace('../../../', '../../../../')] || require(id), module, module.exports);
 const render = (media, sources = {}) => renderToStaticMarkup(createElement(module.exports.SourcePickers, {
   media, sources, onPick() {}, onLibrary() {},
 }));

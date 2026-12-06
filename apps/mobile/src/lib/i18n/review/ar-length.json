@@ -2791,9 +2791,9 @@
   },
   {
     "id": "create.goal.musicVideo",
-    "english": "Make an AI Video",
-    "translation": "إنشاء فيديو بالذكاء الاصطناعي",
-    "ratio": 1.81
+    "english": "Make an AI Music Video",
+    "translation": "إنشاء فيديو موسيقي بالذكاء الاصطناعي",
+    "ratio": 1.64
   },
   {
     "id": "cinemaBrowse.stream.cinema",
@@ -2944,6 +2944,12 @@
     "english": "Music videos",
     "translation": "الفيديوهات الموسيقية",
     "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.new.title",
+    "english": "Make an AI Music Video",
+    "translation": "إنشاء فيديو موسيقي بالذكاء الاصطناعي",
+    "ratio": 1.64
   },
   {
     "id": "app.music.video.receipt.sending",

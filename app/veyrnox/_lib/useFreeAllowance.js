@@ -8,7 +8,8 @@ export function useFreeAllowance() {
   const [left, setLeft] = useState({});
   const load = useCallback(async () => {
     try {
-      const r = await gatewayFetch('/free-allowance');
+      // A background read never opens the sign-in dialog (a signed-out template page opened it on load, QA 2026-12-06).
+      const r = await gatewayFetch('/free-allowance', { promptOnAuth: false });
       setLeft(r && r.enabled && r.left && typeof r.left === 'object' ? r.left : {});
     } catch {
       setLeft({});
