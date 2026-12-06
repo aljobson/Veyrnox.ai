@@ -12,11 +12,11 @@ test('the flag is on only for the exact string "true"', () => {
   for (const value of [undefined, '', 'false', 'TRUE', '1', 'true ']) assert.equal(hardPaywallEnabled({ HARD_PAYWALL_ENABLED: value }), false);
 });
 
-test('the flag is off in production (omitted, the binding cap is full) and "false" on staging', () => {
+test('the flag is off in production (omitted, the binding cap is full) and "true" on staging (owner, 2026-12-06)', () => {
   const text = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
   const hits = text.match(/^\s*"HARD_PAYWALL_ENABLED":\s*"([^"]*)"/gm) || [];
   assert.equal(hits.length, 1);
-  assert.match(hits[0], /"false"$/);
+  assert.match(hits[0], /"true"$/);
   assert.ok(text.indexOf('"HARD_PAYWALL_ENABLED"') > text.indexOf('"env"'), 'only the staging block sets it');
 });
 
