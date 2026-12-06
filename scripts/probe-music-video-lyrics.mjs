@@ -84,12 +84,32 @@ async function runCrun(label, endpoint, inputs, kind, apiKey) {
     throw new Error(`${label}: timed out; read crun.ai/logs for its state`);
 }
 
+/** A supplier output link we will fetch: https on a named public host, never an address or a local name. */
+export function safeOutputUrl(value) {
+    let url;
+    try { url = new URL(value); } catch { return false; }
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+    if (/^[\d.]+$/.test(host) || host.includes(':') || host.startsWith('[')) return false;
+    if (!host.includes('.') || /(^|\.)(localhost|local|internal|localdomain)$/.test(host)) return false;
+    return true;
+}
+
+/** True for MP3 (an ID3 tag or an MPEG frame sync), WAV or M4A bytes: the probe writes nothing else to disk. */
+export function isAudio(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes.length < 12) return false;
+    const ascii = (from, to) => String.fromCharCode(...bytes.subarray(from, to));
+    return ascii(0, 3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)
+        || (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WAVE') || ascii(4, 8) === 'ftyp';
+}
+
 async function download(url, file) {
-    if (!/^https:\/\//.test(url)) throw new Error('output is not https');
-    const res = await fetch(url);
+    if (!safeOutputUrl(url)) throw new Error('output link is not a public https host');
+    const res = await fetch(url, { redirect: 'error' });
     if (!res.ok) throw new Error(`download ${res.status}`);
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length > DOWNLOAD_MAX) throw new Error('download too large');
+    if (!isAudio(bytes)) throw new Error('download is not audio');
     await writeFile(file, bytes);
     console.log('saved:', file);
 }
