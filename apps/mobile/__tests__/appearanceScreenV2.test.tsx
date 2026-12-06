@@ -2,7 +2,7 @@ import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import AppearanceScreen from '../src/app/(app)/appearance';
-import { DEFAULT_APPEARANCE, ACCENTS, accentPairs, tokensForScheme, vividHue, getAppearance, applyAppearance, type AppearanceSettings } from '../src/theme';
+import { DEFAULT_APPEARANCE, ACCENTS, accentPairs, tokensForScheme, getAppearance, applyAppearance, type AppearanceSettings } from '../src/theme';
 
 let mockApplied: AppearanceSettings = { ...DEFAULT_APPEARANCE, theme: 'light' };
 const mockTextRenders = jest.fn();
@@ -57,7 +57,7 @@ test.each(['oled', 'dark'] as const)('applied %s + Iris retains dark swatches an
     for (const label of ['Mint', 'Iris', 'Sky', 'Rose', 'Mono']) {
         expect(textStyle(label).color).toBe('#f2f2f3');
     }
-    for (const label of ['Studio', 'Editorial', 'Technical']) expect(textStyle(label).color).toBe('#FFFFFF');
+    for (const label of ['Studio', 'Editorial', 'Technical']) expect(textStyle(label).color).toBe('#f2f2f3');
     const fills = root.container.queryAll((n) => {
         const style = RN.StyleSheet.flatten(n.props.style);
         return style?.width === 32 && style?.height === 32;
@@ -81,7 +81,7 @@ test.each(['oled', 'dark'] as const)('pending %s stays in the preview; labels, t
     for (const label of ['Mint', 'Iris', 'Sky', 'Rose', 'Mono']) {
         expect(textStyle(label).color).toBe(applied.textPrimary);
     }
-    for (const label of ['Studio', 'Editorial', 'Technical']) expect(textStyle(label).color).toBe('#FFFFFF');
+    for (const label of ['Studio', 'Editorial', 'Technical']) expect(textStyle(label).color).toBe(applied.textPrimary);
     expect(textStyle('Your next idea').color).toBe(tokensForScheme('dark', { ...mockApplied, theme }).textPrimary);
     expect(textStyle('Apply').color).toBe(applied.onAccent);
     const rings = root.container.queryAll((n) => {
@@ -90,13 +90,12 @@ test.each(['oled', 'dark'] as const)('pending %s stays in the preview; labels, t
     }).map((n) => RN.StyleSheet.flatten(n.props.style));
     expect(rings).toHaveLength(5);
     expect(rings.map((s) => s.borderColor)).toEqual([applied.accent, applied.bg, applied.bg, applied.bg, applied.bg]);
-    for (const [name, hue] of [['Studio', 'pink'], ['Editorial', 'purple'], ['Technical', 'teal']] as const) {
+    for (const name of ['Studio', 'Editorial', 'Technical']) {
         const option = root.container.queryAll((n) => n.props.accessibilityLabel === name)[0];
-        const tone = vividHue(hue, 'light');
         expect(option.props.accessibilityState).toMatchObject({ checked: name === 'Studio', selected: name === 'Studio' });
         expect(RN.StyleSheet.flatten(option.props.style)).toMatchObject({
-            backgroundColor: tone.fill,
-            borderColor: name === 'Studio' ? tone.foreground : tone.edge,
+            backgroundColor: applied.bgElevated1,
+            borderColor: name === 'Studio' ? applied.accent : applied.borderSubtle,
         });
     }
     const apply = root.container.queryAll((n) => n.props.accessibilityLabel === 'Apply')[0];
