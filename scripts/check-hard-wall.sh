@@ -80,6 +80,9 @@ BRAND_ALLOW=(
   'Veyrnox P3 interchange'
   'Veyrnox 30 fps'
   'Veyrnox local person processing'
+  # Wig overlay art: its bytes are hash-pinned in packages/live-edit/wigs.js and
+  # rendered into the mobile app's wigAssets.js; the SVG title is never shown.
+  'Veyrnox original stylised'
 )
 allow_re=$(IFS='|'; echo "${BRAND_ALLOW[*]}")
 brand_hits=$(grep -IRnE --exclude-dir=editor-speech "$BRAND_RE" "${SCOPE[@]}" 2>/dev/null \
