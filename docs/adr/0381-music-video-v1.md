@@ -494,3 +494,10 @@ the probe has recorded the supplier cost.
 its vocal split, and Scribe on the mix and on the stem, each aligned with the real aligner. Rule: the source that
 places at least 7 of 8 lines, with starts that sound right against the mix, is the one to build; if the mix alone
 does, the split is skipped and the price is one call.
+
+**Probe result (2026-12-06, owner ran it).** Scribe on the full mix placed 8 of 8 lines; Scribe on the vocal stem also
+placed 8 of 8. Every line's start on the mix was within 0.06 s of its start on the stem (seven of eight within
+0.02 s). By the rule above the split is skipped: lyric timing is one Scribe call on the full mix, and it no longer
+depends on a Suno track id, so it covers every song version with stored lyrics. The vocal split route stays in the
+adapter, uncatalogued, for the lip-sync finishing pass. One song, one genre (pop with a clear lead vocal); a dense mix
+or rap is not yet tested. Supplier cost to be read from the fal dashboard before the line is priced.
