@@ -94,7 +94,7 @@ test('web and mobile entry surfaces require payment without a free-credit promis
   const signIn = read('apps/mobile/src/app/sign-in.tsx');
   const email = read('apps/mobile/src/app/email.tsx');
   const mobileCredits = read('apps/mobile/src/lib/i18n/messages/en/credits.ts');
-  assert.match(authGate, /authGate\.paidPlanRequired/);
+  assert.match(authGate, /authGate\.creditsRequired/);
   assert.doesNotMatch(authGate, /newUsersGet10FreeCredits/);
   assert.doesNotMatch(signIn, /SignupOffer/);
   assert.doesNotMatch(email, /SignupOffer/);

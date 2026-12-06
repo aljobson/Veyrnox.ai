@@ -41,15 +41,15 @@ test('Dashboard authenticated balance and the unified template catalogue remain 
   const catalog = page.getByTestId('template-catalog');
   const readyCount = SYNTHETIC_READY_TEMPLATE_CATALOG.kling.length;
   await expect(catalog.getByTestId('crun-template-count')).toHaveText('1,088 templates across Kling, Seedance and Vidu');
-  await expect(catalog.getByRole('heading', { name: `Ready in Veyrnox · ${readyCount}`, exact: true })).toBeVisible();
+  await expect(catalog.getByRole('heading', { name: `Ready in Veyrnox.ai · ${readyCount}`, exact: true })).toBeVisible();
   await expect(catalog.locator('ul').first().locator(':scope > li')).toHaveCount(readyCount);
   const firstTemplate = SYNTHETIC_READY_TEMPLATE_CATALOG.kling[0];
   const search = catalog.getByRole('searchbox', { name: 'Search Kling templates', exact: true });
   await search.fill(firstTemplate.name);
-  await expect(catalog.getByRole('heading', { name: 'Ready in Veyrnox · 1', exact: true })).toBeVisible();
+  await expect(catalog.getByRole('heading', { name: 'Ready in Veyrnox.ai · 1', exact: true })).toBeVisible();
   await expect(catalog.getByRole('heading', { name: firstTemplate.name, exact: true })).toBeVisible();
   await search.clear();
-  await expect(catalog.getByRole('heading', { name: `Ready in Veyrnox · ${readyCount}`, exact: true })).toBeVisible();
+  await expect(catalog.getByRole('heading', { name: `Ready in Veyrnox.ai · ${readyCount}`, exact: true })).toBeVisible();
   expect(writes(fixture)).toEqual([]);
 });
 

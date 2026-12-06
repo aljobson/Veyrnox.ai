@@ -75,3 +75,12 @@ multi-subscriber cross-tab account change, sign-out races, PKCE/magic callbacks,
 MFA display freshness and real logout scope/Bearer behavior. Production acceptance
 must include sign-in, reload, cross-tab sign-out and checking that localStorage
 contains neither token field.
+
+## Amendment 2026-12-06: a signed-out refresh is not an error
+
+A `refresh` request that carries no `__Host-veyrnox_refresh` cookie now answers
+200 `{ "signed_in": false }` instead of 401 `no_session`. Every signed-out page
+load restores the session, so the 401 showed as a failed request in the browser
+console on every public page. The browser client turns this answer back into the
+same `no_session` rejection, so callers are unchanged. A malformed or duplicated
+cookie, and an `establish` without a valid token, still answer 401 `no_session`.

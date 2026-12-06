@@ -149,7 +149,7 @@ test('Cinema, OAuth, auth and template families and policy quantities survive al
   const policySamples = {
     'oauth.limit': [],
     'oauth.video': [],
-    'authGate.paidPlanRequired': [],
+    'authGate.creditsRequired': [],
     'cinema.passPanel.aCinemaPassUnlocksEveryPublished': ['1,500'],
     'cinema.creatorAnalytics.completionMeansAtLeast90Of': ['90%'],
     'cinema.winners.votesCountFor40Completion25': ['40%', '25%', '15%', '10%', '10%'],
@@ -207,7 +207,7 @@ test('offline SSR: authenticated public controls and Arabic sign-in dialog use c
   const ar = fixture('ar', '/', { states: { [authFile]: [true] } });
   const modal = ar.render(React.createElement(ar.load(authFile).default));
   assert.ok(modal.includes('dir="rtl"'));
-  assert.ok(modal.includes(CATALOGS.ar['authGate.paidPlanRequired']));
+  assert.ok(modal.includes(CATALOGS.ar['authGate.creditsRequired']));
   assert.doesNotMatch(modal, /Create your account|New users get|Continue with|Show password/);
   const scenarios = [
     ['CinemaComments.js', 'CinemaComments', [ { comments: [], own_comments: [] }, '', '', false, false, '', '' ], { contentId: 'test' }],
