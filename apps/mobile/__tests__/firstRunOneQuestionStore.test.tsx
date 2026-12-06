@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { PreAuthOneQuestion } from '../src/components/PreAuthOneQuestion';
 import type { ApiClient, ClientTask } from '../src/lib/api';
 import { ONE_QUESTION_GOALS, goalOnlyOnboarding, needsOneQuestion } from '../src/lib/firstProfile';
-import { loadFirstAnswers, loadFirstOnboarding, readAccountDestinationAspect, readFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstProfile } from '../src/lib/firstProfileStore';
+import { loadFirstAnswers, loadFirstOnboarding, readAccountDestinationAspect, readFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstOnboardingOver, writeFirstProfile } from '../src/lib/firstProfileStore';
 import { PRE_AUTH_ONBOARDING_SLOT } from '../src/lib/preAuthOnboarding';
 import { t } from '../src/lib/i18n';
 
@@ -110,6 +110,20 @@ test('an account record counts as saved only when the keychain holds it, not the
     jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('keychain locked'));
     await expect(writeFirstOnboarding('account-a', { ...envelope, goal: 'image' }, task('account-a'))).resolves.toBe(false);
     await expect(writeFirstOnboarding('account-a', envelope, { gen: 1, user: 'account-a', current: () => false })).resolves.toBe(false);
+});
+
+test('a handoff write never replaces unsent answers the account saved after it looked', async () => {
+    const seen = { goal: null, role: null, destination: null, version: 1, currentStep: 'goal', completed: false } as const;
+    const handoff = { goal: 'video', role: 'creator', destination: 'youtube', version: 1, currentStep: 'recap', completed: false, pending: true, completeRequested: true } as const;
+    const theirs = { goal: 'image', role: 'business', destination: 'reels', version: 1, currentStep: 'role', completed: false, pending: true } as const;
+    await writeFirstOnboarding('account-a', theirs, task('account-a'));
+    await expect(writeFirstOnboardingOver('account-a', handoff, task('account-a'), seen)).resolves.toBe(false);
+    expect(await readFirstOnboarding('account-a')).toMatchObject({ goal: 'image', role: 'business', destination: 'reels' });
+
+    await writeFirstOnboarding('account-a', seen, task('account-a'));
+    await expect(writeFirstOnboardingOver('account-a', handoff, task('account-a'), seen)).resolves.toBe(true);
+    await expect(writeFirstOnboardingOver('account-a', handoff, task('account-a'), seen)).resolves.toBe(true);
+    expect(await readFirstOnboarding('account-a')).toMatchObject({ goal: 'video', role: 'creator', destination: 'youtube', pending: true });
 });
 
 describe('the signed-out screen', () => {

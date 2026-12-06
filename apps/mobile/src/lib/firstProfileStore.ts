@@ -50,6 +50,24 @@ export function writeFirstOnboarding(owner: string, state: FirstOnboarding, task
     return onboardingWrites.then(() => saved);
 }
 
+// A handoff's write: like writeFirstOnboarding, but checked inside the write queue so an unsent record the account saved
+// after `seen` was read is never replaced. Resolves false (nothing written) when such a record is there.
+export function writeFirstOnboardingOver(owner: string, state: FirstOnboarding, task: ClientTask, seen: FirstOnboarding | null): Promise<boolean> {
+    let saved = false;
+    const run = async () => {
+        if (!owner || !task.current()) return;
+        const latest = await readFirstOnboarding(owner);
+        if (!task.current()) return;
+        if (latest?.pending && !samePendingIntent(latest, state) && !(seen?.pending && samePendingIntent(latest, seen))) return;
+        const raw = serializeFirstOnboarding(owner, state);
+        saved = await SecureStore.setItemAsync(FIRST_ONBOARDING_SLOT, raw).then(() => true, () => false);
+        if (!task.current()) { saved = false; return; }
+        await appStorage.set(FIRST_ONBOARDING_SLOT, raw).catch(() => undefined);
+    };
+    onboardingWrites = onboardingWrites.then(run, run);
+    return onboardingWrites.then(() => saved);
+}
+
 let onboardingReplays: Promise<FirstOnboarding | null> = Promise.resolve(null);
 const samePendingIntent = (left: FirstOnboarding | null, right: FirstOnboarding): boolean =>
     (['version', 'goal', 'destination', 'role', 'currentStep', 'completeRequested'] as const)

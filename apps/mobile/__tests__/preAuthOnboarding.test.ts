@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { writeFirstGoal } from '../src/lib/firstGoalStore';
-import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstProfile } from '../src/lib/firstProfileStore';
+import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboardingOver as writeFirstOnboarding, writeFirstProfile } from '../src/lib/firstProfileStore';
 import { setFirstRunUser, takeFirstRunMusic } from '../src/lib/firstRunPending';
 import {
     PRE_AUTH_ONBOARDING_SLOT,
@@ -21,7 +21,7 @@ jest.mock('expo-secure-store', () => ({
 jest.mock('../src/lib/firstGoalStore', () => ({ writeFirstGoal: jest.fn(async () => undefined) }));
 jest.mock('../src/lib/firstProfileStore', () => ({
     writeFirstProfile: jest.fn(async () => undefined),
-    writeFirstOnboarding: jest.fn(async () => true),
+    writeFirstOnboardingOver: jest.fn(async () => true),
     replayFirstOnboarding: jest.fn(async () => null),
     loadFirstOnboarding: jest.fn(),
 }));
@@ -65,7 +65,7 @@ test('a completed result is applied once and retires the older account onboardin
     expect(writeFirstProfile).toHaveBeenCalledWith({ role: 'creator', destination: 'youtube' });
     expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({
         ...answers, currentStep: 'recap', completed: false, pending: true, completeRequested: true,
-    }), task);
+    }), task, fresh);
     expect(replayFirstOnboarding).toHaveBeenCalledWith({ request }, task, expect.objectContaining({ completeRequested: true }));
     expect(await readPreAuthOnboarding()).toEqual({ ...answers, completed: true, pending: false, resume: 'sign-in', owner: 'account-a' });
     await expect(applyPendingPreAuthOnboarding({ request }, task)).resolves.toBe(false);
@@ -98,7 +98,7 @@ describe('a full first-run result (goal, role and destination)', () => {
 
         jest.mocked(loadFirstOnboarding).mockResolvedValue(fresh);
         await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a'))).resolves.toBe(true);
-        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({ ...answers, completeRequested: true }), expect.anything());
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({ ...answers, completeRequested: true }), expect.anything(), expect.anything());
         expect(await readPreAuthOnboarding()).toMatchObject({ pending: false });
     });
 
@@ -168,7 +168,7 @@ describe('a full first-run result (goal, role and destination)', () => {
         const resumed = { ...answers, version: 1, currentStep: 'recap', completed: false, pending: true, completeRequested: true } as const;
         jest.mocked(loadFirstOnboarding).mockResolvedValue(resumed);
         await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a'))).resolves.toBe(true);
-        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({ ...answers, completeRequested: true }), expect.anything());
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({ ...answers, completeRequested: true }), expect.anything(), expect.anything());
     });
 
     test('audio with all three answers still opens Music for that account after sign-in', async () => {
@@ -197,7 +197,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         expect(writeFirstGoal).toHaveBeenCalledWith(goal);
         expect(writeFirstProfile).not.toHaveBeenCalled();
         const envelope = { goal, role: null, destination: null, version: 0, currentStep: null, completed: true, pending: true };
-        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-b', envelope, task);
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-b', envelope, task, expect.anything());
         expect(replayFirstOnboarding).toHaveBeenCalledWith({ request }, task, envelope);
         expect(takeFirstRunMusic('account-b')).toBe(false);
         expect(await readPreAuthOnboarding()).toMatchObject({ pending: false, completed: true });
@@ -216,7 +216,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         jest.mocked(loadFirstOnboarding).mockResolvedValueOnce({ goal: null, role: 'business', destination: 'reels', version: 1, currentStep: 'goal', completed: false });
         await only('image');
         await applyPendingPreAuthOnboarding({ request }, task);
-        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-b', expect.objectContaining({ role: 'business', destination: 'reels', version: 0 }), task);
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-b', expect.objectContaining({ role: 'business', destination: 'reels', version: 0 }), task, expect.anything());
     });
 
     test.each([
@@ -237,7 +237,7 @@ describe('one question (ADR-0380 phase 4)', () => {
         jest.mocked(loadFirstOnboarding).mockResolvedValueOnce(null);
         await only('image');
         await applyPendingPreAuthOnboarding({ request }, task);
-        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-b', expect.objectContaining({ goal: 'image', version: 0, pending: true }), task);
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-b', expect.objectContaining({ goal: 'image', version: 0, pending: true }), task, null);
         expect(replayFirstOnboarding).not.toHaveBeenCalled();
     });
 
@@ -248,6 +248,16 @@ describe('one question (ADR-0380 phase 4)', () => {
         expect(replayFirstOnboarding).not.toHaveBeenCalled();
         expect(await readPreAuthOnboarding()).toMatchObject({ pending: true, owner: 'account-b' });
         await expect(applyPendingPreAuthOnboarding({ request }, { ...task, user: 'account-c' })).resolves.toBe(false);
+    });
+
+    test('a goal-only retry that finds only its own unsent copy saves it again before letting go', async () => {
+        await only('image');
+        const ownCopy = { goal: 'image', role: null, destination: null, version: 0, currentStep: null, completed: true, pending: true } as const;
+        jest.mocked(loadFirstOnboarding).mockResolvedValueOnce(ownCopy);
+        jest.mocked(writeFirstOnboarding).mockResolvedValueOnce(false);
+        await expect(applyPendingPreAuthOnboarding({ request }, task)).resolves.toBe(false);
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-b', ownCopy, task, ownCopy);
+        expect(await readPreAuthOnboarding()).toMatchObject({ pending: true, owner: 'account-b' });
     });
 
     test('without a signed-in task the answer stays pending', async () => {

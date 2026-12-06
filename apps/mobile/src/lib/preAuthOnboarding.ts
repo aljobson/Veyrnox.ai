@@ -4,7 +4,7 @@ import type { ApiClient, ClientTask } from './api';
 import type { StoredFirstGoal } from './firstGoal';
 import { writeFirstGoal } from './firstGoalStore';
 import { goalOnlyOnboarding, hasRealAnswer, needsOneQuestion, type StoredDestination, type StoredRole } from './firstProfile';
-import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstProfile } from './firstProfileStore';
+import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboardingOver, writeFirstProfile } from './firstProfileStore';
 
 // Personalisation happens before authentication. This record contains only three fixed-choice words; never a prompt,
 // file, email address or credential. `completed` keeps returning signed-out people out of the quiz, while `pending`
@@ -109,12 +109,15 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
     if (current.goal && !current.role && !current.destination) {
         const known = await loadFirstOnboarding(api, task);
         if (!task.current()) return false;
-        // An account that already answered keeps its answer; this phone's choice only decides where it opens.
-        if (!known || needsOneQuestion(known)) {
-            const account = goalOnlyOnboarding(current.goal, known ?? {});
+        // An account that already answered keeps its answer; this phone's choice only decides where it opens. An unsent
+        // goal-only record with this same goal is this handoff's own earlier attempt, and is saved again until the
+        // keychain holds it.
+        const ownAttempt = known?.pending === true && known.version === 0 && known.goal === current.goal;
+        if (!known || needsOneQuestion(known) || ownAttempt) {
+            const account = ownAttempt && known ? known : goalOnlyOnboarding(current.goal, known ?? {});
             await writeFirstGoal(current.goal);
             if (!task.current()) return false;
-            if (!await writeFirstOnboarding(task.user, account, task) || !task.current()) return false;
+            if (!await writeFirstOnboardingOver(task.user, account, task, known) || !task.current()) return false;
             // An account that could not be read is reconciled by the next successful load, before anything is sent.
             if (known) void replayFirstOnboarding(api, task, account);
         }
@@ -147,7 +150,7 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
             pending: true,
             completeRequested: true,
         };
-        if (!await writeFirstOnboarding(task.user, account, task) || !task.current()) return false;
+        if (!await writeFirstOnboardingOver(task.user, account, task, known) || !task.current()) return false;
         void replayFirstOnboarding(api, task, account);
     }
     if (current.goal === 'audio') rememberFirstRunMusic(task.user);
