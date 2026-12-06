@@ -19,3 +19,24 @@ export function createRefreshPacer({ limit = REFRESH_LIMIT_PER_BROWSER, windowMs
     },
   };
 }
+
+// Account reads share one bucket per account: 120 a minute (migration 0117). Every page QA runner
+// signs in as the same staging test account and sweeps at the same time, so each signed-in browser
+// keeps to its shard's share of 100, leaving room for the session setup. Prefixes may over-match
+// (that only slows the sweep); tests/pageQaAccountReads.test.mjs fails if a limited route is missed.
+const ACCOUNT_READ_SHARE = 100;
+export const ACCOUNT_READ_PREFIXES = [
+  '/api/v1/account', '/api/v1/admin/cinema/', '/api/v1/appeals', '/api/v1/balance', '/api/v1/chat/', '/api/v1/checkin',
+  '/api/v1/cinema/', '/api/v1/creators/', '/api/v1/developer/', '/api/v1/editor/ai-edit', '/api/v1/editor/speech-analyses',
+  '/api/v1/help', '/api/v1/ledger', '/api/v1/mcp', '/api/v1/music/blocks', '/api/v1/music/comments', '/api/v1/music/explore/',
+  '/api/v1/music/reference-links', '/api/v1/music/sources', '/api/v1/referrals', '/api/v1/reports', '/api/v1/social-cinema/',
+  '/api/v1/social/', '/api/v1/subscriptions', '/api/v1/wins',
+];
+
+export const isAccountRead = (pathname) => ACCOUNT_READ_PREFIXES.some((prefix) => pathname === prefix
+  || pathname.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`));
+
+export function accountReadLimitPerBrowser(shard = process.env.QA_SHARD || '') {
+  const count = Number(/^\d+\/(\d+)$/.exec(shard)?.[1] || 1);
+  return Math.max(1, Math.floor(ACCOUNT_READ_SHARE / count));
+}

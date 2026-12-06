@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPageManifest, sitemapPaths } from './page-manifest.mjs';
-import { createRefreshPacer } from './refreshPacer.mjs';
+import { accountReadLimitPerBrowser, createRefreshPacer, isAccountRead } from './refreshPacer.mjs';
 
 async function handlePrivacyChoices(page) {
   // Consent hydrates after the document loads; handle it at actionability time,
@@ -79,6 +79,7 @@ test('every page template and every sitemap page renders within accessibility an
   await handlePrivacyChoices(page);
   const blockedWrites = [];
   const refreshPacer = createRefreshPacer();
+  const accountReadPacer = createRefreshPacer({ limit: accountReadLimitPerBrowser() });
   await context.route('**/*', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -92,6 +93,7 @@ test('every page template and every sitemap page renders within accessibility an
       blockedWrites.push({ method: req.method(), pathname: url.pathname });
       return route.abort('blockedbyclient');
     }
+    if (sameOrigin && isAccountRead(url.pathname)) accountReadPacer.record();
     return route.continue();
   });
   const response = await request.get('/sitemap.xml');
@@ -119,8 +121,12 @@ test('every page template and every sitemap page renders within accessibility an
     authentication.before = true;
   }
   for (const entry of manifest) {
-    // Each signed-in page load refreshes the session; keep this browser under its share of Auth's limit.
-    if (authenticated) await refreshPacer.waitForRoom();
+    // Each signed-in page load refreshes the session and reads the account: keep this browser under its
+    // share of Auth's refresh limit and of the account's read limit, which every shard spends together.
+    if (authenticated) {
+      await refreshPacer.waitForRoom();
+      await accountReadPacer.waitForRoom();
+    }
     const label = entry.sensitive ? entry.template : entry.pathname;
     const result = { ...entry, pathname: label };
     results.push(result);
