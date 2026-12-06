@@ -126,10 +126,20 @@ test('privacy handler is installed before navigation and on replacement pages wi
   assert.match(config, /retries: 0/);
 });
 
-test('page sweep waits for the mobile root streamed redirect before inspecting its document', () => {
-  assert.match(sweep, /if \(entry\.pathname === '\/m'\) await page\.waitForURL\(new URL\('\/m\/create', baseURL\)\.href, \{ waitUntil: 'load' \}\)/);
-  const navigation = sweep.indexOf("if (entry.pathname === '/m')");
+test('page sweep follows any streamed redirect before inspecting its document', () => {
+  assert.match(sweep, /const redirectTo = streamedRedirect\(await res\?\.text\(\)/);
+  assert.match(sweep, /await page\.waitForURL\(target\.href, \{ waitUntil: 'load' \}\)/);
+  assert.match(sweep, /streamed redirect stays on this site/);
+  const navigation = sweep.indexOf('const redirectTo = streamedRedirect(');
   assert.ok(navigation >= 0 && navigation < sweep.indexOf('const metrics = await page.evaluate'));
+});
+
+test('streamed redirect tag is read the way Next writes it', async () => {
+  const source = sweep.slice(sweep.indexOf('function streamedRedirect('), sweep.indexOf('\n}\n', sweep.indexOf('function streamedRedirect(')) + 2);
+  const streamedRedirect = new Function(`${source}; return streamedRedirect;`)();
+  assert.equal(streamedRedirect('<meta id="__next-page-redirect" http-equiv="refresh" content="0;url=/app/music/library"/>'), '/app/music/library');
+  assert.equal(streamedRedirect('<meta id="__next-page-redirect" http-equiv="refresh" content="1;url=/m/create?a=1&amp;b=2"/>'), '/m/create?a=1&b=2');
+  assert.equal(streamedRedirect('<html><body>no redirect</body></html>'), null);
 });
 
 test('missing authentication fails explicitly without running or overwriting anonymous coverage', () => {

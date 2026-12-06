@@ -21,12 +21,7 @@ const REPORTED = new Set(['moderate', 'high', 'critical']);
 
 /** @type {Record<string, {id: string, reason: string}[]>} keyed by lockfile directory */
 export const IGNORED = {
-  '.': [
-    {
-      id: 'GHSA-3g3m-2fjr-6pw4',
-      reason: '@node-minify/core pins glob 10.5.0 (a package.json override) and is a build-time minifier pulled in by @opennextjs/cloudflare. The only offered fix is a major downgrade of that adapter.',
-    },
-  ],
+  '.': [],
   'apps/mobile': [],
 };
 

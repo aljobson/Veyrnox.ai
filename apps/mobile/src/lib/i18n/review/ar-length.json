@@ -1962,6 +1962,12 @@
     "ratio": 2
   },
   {
+    "id": "music.about.bpm",
+    "english": "{bpm} BPM",
+    "translation": "{bpm} نبضة في الدقيقة",
+    "ratio": 2.33
+  },
+  {
     "id": "music.player.paused",
     "english": "Paused",
     "translation": "متوقف مؤقتًا",

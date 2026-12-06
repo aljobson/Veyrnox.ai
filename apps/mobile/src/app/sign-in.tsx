@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
@@ -31,6 +31,15 @@ export default function SignIn() {
     const blocked = busy || !agreed;
     useAnnouncement(agreed ? t('signIn.ready') : null, { everywhere: true });
     useEffect(() => { if (status === 'signedOut') captureEvent('sign_in_started', { source: entrySource }); }, [entrySource, status]);
+    useEffect(() => {
+        if (status !== 'signedOut') return;
+        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            if (router.canGoBack()) router.back();
+            else router.replace(from === 'preview' ? '/preview' : '/onboarding');
+            return true;
+        });
+        return () => subscription.remove();
+    }, [from, router, status]);
     async function run(action: () => Promise<void>) {
         if (!agreed || busy || running.current) return;
         running.current = true;

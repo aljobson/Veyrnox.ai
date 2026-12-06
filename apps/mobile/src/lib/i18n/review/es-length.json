@@ -3540,6 +3540,12 @@
     "ratio": 2.5
   },
   {
+    "id": "music.about.beatMix",
+    "english": "Beat editor mix",
+    "translation": "Mezcla del editor de beats",
+    "ratio": 1.73
+  },
+  {
     "id": "music.player.idle",
     "english": "Ready to play",
     "translation": "Listo para reproducir",

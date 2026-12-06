@@ -116,7 +116,7 @@ export default async function EditorsPage() {
                 <article key={editor.id} className="flex min-h-full flex-col rounded-2xl border border-vx-border bg-vx-panel p-6 sm:p-7">
                   <div className="flex items-start justify-between gap-4">
                     <p className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-accent">{t(`editors.card.${editor.id}.eyebrow`)}</p>
-                    <span className="font-vx-mono text-xl font-black text-vx-border-boost">{editor.number}</span>
+                    <span className="font-vx-mono text-xl font-black text-vx-fg-muted">{editor.number}</span>
                   </div>
                   <h3 className="mt-5 text-3xl font-black tracking-[-0.03em]">{t(`editors.card.${editor.id}.title`)}</h3>
                   <p className="mt-3 text-sm leading-6 text-vx-fg-body">{t(`editors.card.${editor.id}.intro`)}</p>

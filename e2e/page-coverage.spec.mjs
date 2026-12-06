@@ -65,8 +65,14 @@ function darkRouteOutcome(status) {
   throw new Error(`Dark route answered ${status}; expected 200 (flag on) or 404 (flag off)`);
 }
 
-// One batch of template cards on /app and /presets (#1631).
+// One batch of template cards on /presets (#1631). /app shows TemplateCatalog since #2768.
 const GALLERY_BATCH = 50;
+
+// redirect() in a streamed page answers 200 and leaves the move to this tag (/m, /app/music/workspaces).
+function streamedRedirect(html) {
+  const url = /<meta id="__next-page-redirect" http-equiv="refresh" content="\d+;url=([^"]+)"/.exec(html)?.[1];
+  return url ? url.replaceAll('&amp;', '&') : null;
+}
 
 test('every page template and every sitemap page renders within accessibility and performance budgets', async ({ page, context, request, baseURL }, testInfo) => {
   await handlePrivacyChoices(page);
@@ -133,7 +139,15 @@ test('every page template and every sitemap page renders within accessibility an
           return;
         }
         const res = await page.goto(entry.pathname, { waitUntil: 'load' });
-        if (entry.pathname === '/m') await page.waitForURL(new URL('/m/create', baseURL).href, { waitUntil: 'load' });
+        const redirectTo = streamedRedirect(await res?.text().catch(() => '') ?? '');
+        if (redirectTo) {
+          // Inspect the page it lands on: the redirect fires after load and would
+          // otherwise destroy the checks below or interrupt the next entry's navigation.
+          const target = new URL(redirectTo, baseURL);
+          expect(target.origin, `streamed redirect stays on this site: ${label}`).toBe(new URL(baseURL).origin);
+          await page.waitForURL(target.href, { waitUntil: 'load' });
+          result.redirectedTo = target.pathname;
+        }
         const status = res?.status() || 0;
         const gated = entry.access === 'admin-gate' && (new URL(page.url()).hostname !== new URL(baseURL).hostname || [401, 403].includes(status));
         const metrics = await page.evaluate(() => {
@@ -159,7 +173,7 @@ test('every page template and every sitemap page renders within accessibility an
         expect(metrics.domNodes, `DOM node budget: ${label}`).toBeLessThan(3000);
         expect(metrics.htmlBytes, `uncompressed HTML budget: ${label}`).toBeLessThan(800 * 1024);
         expect(metrics.ttfbMs, `cold navigation TTFB budget: ${label}`).toBeLessThan(5000);
-        if (entry.pathname === '/app' || entry.pathname === '/presets') {
+        if (entry.pathname === '/presets') {
           // The first batch is rendered on the client, so wait for it rather than counting too early.
           const cards = page.locator('#preset-gallery-results > a');
           await expect(cards, 'first gallery batch renders').toHaveCount(GALLERY_BATCH);
