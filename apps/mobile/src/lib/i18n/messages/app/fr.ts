@@ -4755,7 +4755,7 @@ export default {
   "share.review.saving": "Enregistrement",
   "share.review.title": "Examiner une publication",
   "share.review.watch": "Regarder l’aperçu",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "J’ai {age} ans ou plus et j’accepte les {terms} et la {privacy}.",
   "signIn.busy": "Connexion en cours",
   "signIn.choose": "Choisissez comment continuer",
   "signIn.demo": "Aperçu avec des données de démonstration",

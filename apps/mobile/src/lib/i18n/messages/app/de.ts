@@ -4677,7 +4677,7 @@ export default {
   "share.review.saving": "Speichern",
   "share.review.title": "Beitrag prüfen",
   "share.review.watch": "Vorschau ansehen",
-  "signIn.agree": "I am {age} or older and agree to the {terms} and {privacy}.",
+  "signIn.agree": "Ich bin mindestens {age} Jahre alt und stimme den {terms} und der {privacy} zu.",
   "signIn.busy": "Anmeldung läuft",
   "signIn.choose": "Wähle, wie du fortfahren möchtest",
   "signIn.demo": "Vorschau mit Beispieldaten",
