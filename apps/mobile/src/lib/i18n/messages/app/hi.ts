@@ -9137,7 +9137,7 @@ export default {
   "app.music.video.output.noWatermark": "कोई वॉटरमार्क नहीं",
   "app.music.video.output.noText": "कोई बर्न-इन टेक्स्ट नहीं",
   "app.music.video.private": "डिफ़ॉल्ट रूप से निजी। तैयार वीडियो AI Social Streaming में तभी दिखता है जब आप बाद में उसे पोस्ट करना चुनते हैं।",
-  "create.goal.musicVideo": "AI वीडियो बनाएँ",
+  "create.goal.musicVideo": "AI म्यूज़िक वीडियो बनाएँ",
   "create.goal.song": "गाना बनाएँ",
   "cinemaBrowse.cat.music-video": "म्यूज़िक वीडियो",
   "cinemaBrowse.musicVideo": "म्यूज़िक वीडियो",

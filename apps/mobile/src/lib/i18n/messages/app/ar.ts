@@ -9608,7 +9608,7 @@ export default {
   "app.music.video.output.noWatermark": "بلا علامة مائية",
   "app.music.video.output.noText": "بلا نص مدمج",
   "app.music.video.private": "خاص افتراضياً. لا يظهر الفيديو المكتمل في AI Social Streaming إلا إذا اخترت نشره بعد ذلك.",
-  "create.goal.musicVideo": "إنشاء فيديو بالذكاء الاصطناعي",
+  "create.goal.musicVideo": "إنشاء فيديو موسيقي بالذكاء الاصطناعي",
   "create.goal.song": "إنشاء أغنية",
   "cinemaBrowse.cat.music-video": "فيديو موسيقي",
   "cinemaBrowse.musicVideo": "فيديو موسيقي",
