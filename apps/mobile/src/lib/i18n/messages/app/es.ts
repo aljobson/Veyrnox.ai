@@ -6714,6 +6714,7 @@ export default {
   "job.percent": "{percent} %",
   "job.elapsedMinutes": "{minutes} min {seconds} s",
   "job.elapsedSoFar": "Han pasado {elapsed}",
+  "job.eta.caption": "Tiempo restante estimado",
   "toolDirectory.facefiltersBlurb": "Retoca, ilumina o cambia el estilo de la cara en tu propia foto.",
   "toolDirectory.withSound": "Con sonido",
   "toolDirectory.noSound": "Sin sonido",

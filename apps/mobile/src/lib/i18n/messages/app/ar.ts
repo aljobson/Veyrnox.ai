@@ -6960,6 +6960,7 @@ export default {
   "job.percent": "{percent}٪",
   "job.elapsedMinutes": "{minutes} د {seconds} ث",
   "job.elapsedSoFar": "مضى {elapsed}",
+  "job.eta.caption": "الوقت المتبقي (تقديري)",
   "toolDirectory.facefiltersBlurb": "نقِّح الوجه في صورتك أو غيّر إضاءته أو أسلوبه.",
   "toolDirectory.withSound": "مع صوت",
   "toolDirectory.noSound": "بدون صوت",

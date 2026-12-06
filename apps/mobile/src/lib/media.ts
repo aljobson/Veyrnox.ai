@@ -1,4 +1,5 @@
 import { noteJobStarted } from './generationProgress';
+import { generationEta } from './generationEtaActivity';
 import { noteGenerationSubmitted, noteGenerationFinished } from './analytics/generations';
 import { noteLocalSubmission } from './celebrate';
 import type { GenerationReference } from './sources';
@@ -224,6 +225,7 @@ export const mediaApi = (api: ApiClient) => ({
             noteJobStarted(result.job_id, Date.now(), r.modelId);
             void noteGenerationSubmitted(result.job_id, r.modelId, r.analyticsKind);
             void markNotificationPrimerPending(r.analyticsKind);
+            void generationEta().start(result.job_id, r.modelId);
             return result;
         });
     },
@@ -277,6 +279,7 @@ export async function waitForJob(
         onState(last);
         if (last === 'succeeded' || last === 'failed') {
             void noteGenerationFinished(id, job.error_code === 'user_cancelled' ? 'cancelled' : last);
+            void generationEta().end(id, last);
             return last;
         }
         await sleep(POLL_MS);

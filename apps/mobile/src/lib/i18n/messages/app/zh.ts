@@ -6545,6 +6545,7 @@ export default {
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes} 分 {seconds} 秒",
   "job.elapsedSoFar": "已用时 {elapsed}",
+  "job.eta.caption": "预计剩余时间",
   "toolDirectory.facefiltersBlurb": "修饰、重新打光或改变你自己照片中的面部风格。",
   "toolDirectory.withSound": "有声音",
   "toolDirectory.noSound": "无声音",

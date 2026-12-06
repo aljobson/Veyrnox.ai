@@ -6629,6 +6629,7 @@ export default {
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes} मिनट {seconds} सेकंड",
   "job.elapsedSoFar": "अब तक {elapsed}",
+  "job.eta.caption": "अनुमानित शेष समय",
   "toolDirectory.facefiltersBlurb": "अपनी फ़ोटो में चेहरे को रीटच, रीलाइट या नया स्टाइल दें।",
   "toolDirectory.withSound": "आवाज़ के साथ",
   "toolDirectory.noSound": "बिना आवाज़",

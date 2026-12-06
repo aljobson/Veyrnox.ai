@@ -6545,6 +6545,7 @@ export default {
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes}분 {seconds}초",
   "job.elapsedSoFar": "현재까지 {elapsed}",
+  "job.eta.caption": "예상 남은 시간",
   "toolDirectory.facefiltersBlurb": "내 사진 속 얼굴을 보정하거나 조명 또는 스타일을 바꿉니다.",
   "toolDirectory.withSound": "소리 있음",
   "toolDirectory.noSound": "소리 없음",
