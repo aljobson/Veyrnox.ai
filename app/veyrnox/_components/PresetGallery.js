@@ -100,6 +100,8 @@ export function PresetGallery({ size = 'lg', columns = 'lg:columns-3', taste = n
           <PresetCard key={p.id} preset={p} catalog={models} size={size} />
         ))}
       </div>
+      {/* A search with no match said nothing at all (QA 2026-12-06). */}
+      {ordered.length === 0 && <p role="status" className="py-10 text-center text-vx-fg-muted">{t('presets.search.empty')}</p>}
       {visibleCount < matches.length && <div className="mt-4 text-center">
         <p className="mb-3 text-sm text-vx-fg-muted" aria-live="polite">{t('presets.showing', { shown: Math.min(visibleCount, matches.length), total: matches.length })}</p>
         <button type="button" aria-controls="preset-gallery-results" onClick={() => setVisibleCount((count) => count + TEMPLATE_BATCH_SIZE)} className="rounded-full border border-vx-border px-6 py-3 font-semibold hover:border-vx-accent">{t('presets.more')}</button>

@@ -30,7 +30,7 @@ test('repository source routing uses the shared route; only catalog readers may 
     'app/veyrnox/_components/TemplateArtwork.js', 'app/veyrnox/_components/film/FilmWorkspace.js',
     'app/veyrnox/_components/PresetGallery.js', 'app/veyrnox/_sections/showcase.js',
     'app/veyrnox/_components/PresetCard.js', 'app/veyrnox/_lib/filmTemplateDraft.js',
-    'app/veyrnox/_lib/templates.js',
+    'app/veyrnox/_lib/templates.js', 'app/veyrnox/_lib/templateCardOffer.js',
   ]); // Catalog metadata, display labels, search facets and descriptive Film drafts only.
   // git, not ripgrep: the test must not depend on a tool that is missing from CI or a developer shell.
   const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', '*.js', '*.jsx', '*.mjs', '*.ts', '*.tsx'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim().split('\n').filter(f => f && !f.startsWith('node_modules/') && !f.includes('/node_modules/'));

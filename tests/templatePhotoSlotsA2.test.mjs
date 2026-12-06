@@ -43,7 +43,7 @@ test('web slots have required labels, empty state, focus and touch targets, with
   for (let count = 1; count <= 9; count++) {
     const html = f.render(React.createElement(Component, { count, files: [], onChange() {}, onBusy() {} }));
     assert.equal((html.match(/type="file"/g) || []).length, count);
-    assert.ok(html.includes(`Fill all ${count} photo slots`));
+    assert.ok(html.includes(count === 1 ? 'Add your photo before continuing.' : `Fill all ${count} photo slots`));
     for (let i = 1; i <= count; i++) assert.ok(html.includes(`aria-label="Photo ${i}:`));
     assert.match(html, /min-h-11/); assert.match(html, /focus-within:outline/); assert.match(html, /role="status"/);
     assert.doesNotMatch(html, /Move earlier|Move later|vx-press|animate-/);

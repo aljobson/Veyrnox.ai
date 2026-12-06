@@ -6,6 +6,7 @@ import { PresetCard } from './PresetCard';
 import { priceLines } from '../../lib/catalogPages';
 import { isDirectTemplate, packFullRows, priceOfDirect } from '../../lib/exploreTemplates';
 import { presetPrice, type Preset } from '../../lib/presets';
+import { useSwapPrices, withSwapOffer } from '../../lib/templateSwap/prices';
 import type { AudioTemplate } from '../../lib/audioTemplates';
 import type { CatalogModel } from '../../lib/media';
 import { themedStyles, useThemedStyles } from '../ui';
@@ -25,6 +26,7 @@ const AUDIO_PREFIX = 'audio:';
 export function ExploreTemplateGrid({ shown, audio, models, onOpen }: ExploreTemplateGridProps) {
     const styles = useThemedStyles(sheets);
     const [playing, setPlaying] = useState<string | null>(null);
+    const swaps = useSwapPrices();
     const audioById = useMemo(() => new Map(audio.map((a) => [AUDIO_PREFIX + a.id, a])), [audio]);
     const rows = useMemo(() => packFullRows(shown, (preset) => audioById.has(preset.id)), [shown, audioById]);
     useFocusEffect(useCallback(() => () => setPlaying(null), []));
@@ -43,7 +45,10 @@ export function ExploreTemplateGrid({ shown, audio, models, onOpen }: ExploreTem
                     return <AudioTemplateCard key={preset.id} template={track} style={styles.row} credits={model ? priceLines(model)[0]?.credits : undefined}
                         playing={playing === preset.id} onPlay={() => toggle(preset.id)} onOpen={() => open(preset)} />;
                 }
-                return <PresetCard key={preset.id} preset={preset} price={isDirectTemplate(preset.id) ? priceOfDirect(preset, models) : presetPrice(preset)} onOpen={open}
+                // A live person swap shows the swap offer, the price its screen charges.
+                const swap = withSwapOffer(preset, swaps, models);
+                const price = swap.credits !== null ? presetPrice(swap.preset) : isDirectTemplate(preset.id) ? priceOfDirect(preset, models) : presetPrice(preset);
+                return <PresetCard key={preset.id} preset={swap.preset} price={price} onOpen={() => open(preset)}
                     playing={playing === preset.id} onPlay={() => toggle(preset.id)} />;
             })}
         </View>

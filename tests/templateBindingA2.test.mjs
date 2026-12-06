@@ -125,7 +125,7 @@ test('all bound detail pages offer exactly N fixed required slots', async t => {
     const html = f.render(React.createElement(f.load('app/veyrnox/_components/UseTemplate.js').UseTemplate, { preset: p }));
     assert.equal((html.match(/type="file"/g) || []).length, count);
     for (let i = 1; i <= count; i++) assert.ok(html.includes(`Photo ${i}`));
-    assert.ok(html.includes(`Fill all ${count} photo slots`));
+    assert.ok(html.includes(count === 1 ? 'Add your photo before continuing.' : `Fill all ${count} photo slots`));
     assert.doesNotMatch(html, /Use one photo of one person|Move earlier|Move later/);
   }
 });
