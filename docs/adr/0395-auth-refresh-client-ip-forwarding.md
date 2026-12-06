@@ -71,3 +71,7 @@ Choose option 1 now. Option 2 stays a separate decision.
 ## Amendment 1 (2026-12-06): staging rate limit is not configurable
 
 Raising the token refresh limit in the staging dashboard (three attempts, including on the right project) did not change anything: staging still refused refreshes at about 0.8 a second during page QA (run 47645082657, 106 × 429). Supabase's rate-limit table lists token refresh as not customizable. Forwarding is therefore the only fix, for staging page QA as well as production.
+
+## Amendment 2 (2026-12-06): the freed binding
+
+Owner left the choice to Claude. `MONTAGE_LIVENESS_ENABLED` moves into `APP_RUNTIME_FLAGS` as `"montageLiveness": true` in production (same PR as the code, not its own). Read once, in `worker.js`'s video-agent sweep, through `montageLivenessOn` in `lib/appRuntime.js`; the var still counts where it remains (staging). Chosen because it has one reader and its failure is safe: off means a lost run is refunded by the 45 to 50 minute timeout instead of in about five minutes, never a wrong refund. Live production read 2026-12-06: 66 plain_text + 62 secret_text = 128 text bindings; after this move 65 + 62 = 127, room for `SUPABASE_AUTH_SECRET_KEY`. Staging has 70 + 48 = 118, so it needs no move.
