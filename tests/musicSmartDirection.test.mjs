@@ -13,10 +13,7 @@ function load(sourcePath, imports) {
   return loaded.exports;
 }
 
-const web = load('../app/veyrnox/_components/music/MusicAdvancedDirectionFields.jsx', {
-  react: { useState() {} },
-  './MusicCreateIcon': { MusicCreateIcon() {} },
-});
+const web = load('../app/veyrnox/_components/music/musicStyleDirection.js', {});
 
 const mobile = load('../apps/mobile/src/components/music/MusicSmartDirectionControls.tsx', {
   react: { useState() {} },
@@ -52,7 +49,7 @@ test('web and mobile only change vocal mode after an explicit Voice change', () 
   const webSource = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
   const mobileSource = readFileSync(new URL('../apps/mobile/src/app/(app)/music/create.tsx', import.meta.url), 'utf8');
   assert.match(webSource, /const voiceChanged = next\.voice !== direction\.voice;/);
-  assert.match(webSource, /if \(voiceChanged\) \{[\s\S]*?updateControl\('instrumental'/);
+  assert.match(webSource, /if \(voiceChanged\) setControls\(\(current\) => \(\{ \.\.\.current, \.\.\.sunoVoiceControls\(next\.voice\) \}\)\);/);
   assert.match(mobileSource, /const voicePatch = instrumentalOverride !== undefined[\s\S]*?: !voiceChanged \? \{\}/);
 });
 
