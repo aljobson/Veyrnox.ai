@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { config } from '../lib/config';
+import { t } from '../lib/i18n';
+import { ds } from '../theme';
+import { Text, themedStyles, useThemedStyles } from './ui';
+import { useReducedMotion } from './ui/useReducedMotion';
+
+type PreviewGoal = 'image' | 'video' | 'audio';
+
+// The same showcase clips the web first-run question plays (app/veyrnox/_components/FirstRunQuestion.js).
+// They stream from the site, so the app download does not grow.
+const CLIPS: Record<PreviewGoal, string> = {
+    image: 'viral-flash-comic',
+    video: 'viral-modern-montage',
+    audio: 'creator-community-nightlife-dj-set',
+};
+const ORDER: readonly PreviewGoal[] = ['video', 'image', 'audio'];
+export const GOAL_PREVIEW_CYCLE_MS = 5000;
+
+export function goalPreviewMedia(goal: PreviewGoal, base: string = config.apiBase): { video: string; poster: string } {
+    return { video: `${base}/showcase/${CLIPS[goal]}.mp4`, poster: `${base}/showcase/${CLIPS[goal]}.jpg` };
+}
+
+export function nextPreviewGoal(goal: PreviewGoal): PreviewGoal {
+    return ORDER[(ORDER.indexOf(goal) + 1) % ORDER.length];
+}
+
+// Decorative: a muted, looping clip of what each goal makes, rotating through the goals. Reduced motion keeps the
+// still poster of the video goal and does not rotate. Screen readers skip it; the choices below carry the meaning.
+export function GoalPreviewStage() {
+    const styles = useThemedStyles(sheets);
+    const reduceMotion = useReducedMotion();
+    const [goal, setGoal] = useState<PreviewGoal>('video');
+    const media = goalPreviewMedia(goal);
+    const player = useVideoPlayer(null, (p) => { p.muted = true; p.loop = true; });
+
+    useEffect(() => {
+        if (reduceMotion) return;
+        const timer = setInterval(() => setGoal(nextPreviewGoal), GOAL_PREVIEW_CYCLE_MS);
+        return () => clearInterval(timer);
+    }, [reduceMotion]);
+
+    useEffect(() => {
+        if (reduceMotion) { player.pause(); return; }
+        let live = true;
+        // A clip that cannot load leaves the poster underneath on screen.
+        player.replaceAsync(media.video).then(() => { if (live) player.play(); }).catch(() => {});
+        return () => { live = false; };
+    }, [media.video, player, reduceMotion]);
+
+    return <View testID="goal-preview-stage" style={styles.stage} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Image source={{ uri: media.poster }} contentFit="cover" style={StyleSheet.absoluteFill} />
+        {reduceMotion ? null : <VideoView player={player} nativeControls={false} contentFit="cover" style={StyleSheet.absoluteFill} />}
+        <View style={styles.caption}><Text variant="caption" style={styles.captionText}>{t(`create.firstGoal.${goal}`)}</Text></View>
+    </View>;
+}
+
+const sheets = themedStyles(p => ({
+    stage: { height: 220, borderRadius: ds.radius.lg, overflow: 'hidden', backgroundColor: p.bgElevated1 },
+    caption: { position: 'absolute', left: ds.space.md, bottom: ds.space.md, paddingHorizontal: ds.space.sm, paddingVertical: ds.space.xs, borderRadius: ds.radius.pill, backgroundColor: p.scrim },
+    captionText: { color: p.onMedia, fontWeight: '700' },
+}));
