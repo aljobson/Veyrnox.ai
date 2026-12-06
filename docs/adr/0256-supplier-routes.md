@@ -520,5 +520,5 @@ the R2 copy allowlist. Web and phone list it from `/api/catalog` once active; no
 ## Amendment 2026-12-06: MAGI-2 goes live (0669)
 
 The owner's billed probe (task `1c294b4e-fe2d-4c60-bea8-428954777f0c`) cost 85.0 Crun credits ($0.4126), as staged, and gave a
-5.2 s 1920x1080 clip with sound in 95 s from `static.mediaoss.bar`. 0669 sets `magi-2` active at 23 credits with one active Crun
-route (no fallback). Web and phone list it from `/api/catalog`. Other aspect ratios are not yet proved by a billed run.
+5.2 s 1920x1080 clip with sound in 95 s from `static.mediaoss.bar`. 0669 sets `magi-2` active at 128 credits (ADR-0386: ceil(85 x 1.5);
+0668's 23 credits used the pre-0641 floor) with one active Crun route (no fallback). Web and phone list it from `/api/catalog`. Other aspect ratios are not yet proved by a billed run.

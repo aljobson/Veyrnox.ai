@@ -50,12 +50,15 @@ test('a staged offer is in no public fallback list', () => {
   }
 });
 
-test('0669 turns MAGI-2 on with one active Crun route carrying the billed probe', () => {
+test('0669 turns MAGI-2 on at 128 credits with one active Crun route carrying the billed probe', () => {
   const live = readFileSync('packages/db/schema/supabase/0669_crun_magi2_activate.sql', 'utf8');
-  assert.match(live, /SET active = true, updated_at = now\(\)/);
+  assert.match(live, /SET credits_5s = 128, active = true, updated_at = now\(\)/);
+  assert.doesNotMatch(live, /AND credits_5s = 23/);
   assert.match(live, /GET DIAGNOSTICS affected = ROW_COUNT;\s+IF affected <> 1 THEN/);
   assert.match(live, /'crun', c\.provider_endpoint, c\.provider_cost_per_unit, 'per_generation', NULL, 1, 'active', 'licensed_reseller'/);
   assert.match(live, /1c294b4e-fe2d-4c60-bea8-428954777f0c/);
-  assert.doesNotMatch(live, /SET credits_5s|SET provider_cost_per_unit/);
-  assert.ok(85 / 206 <= 23 * 0.01796);
+  assert.doesNotMatch(live, /SET provider_cost_per_unit/);
+  // ADR-0386: Crun price = ceil(round(cost x 206, 1) x 1.5); floor cost x 1e6 <= credits x 3245.
+  assert.equal(Math.ceil(Math.round(0.4126 * 206 * 10) / 10 * 1.5), 128);
+  assert.ok(0.4126 * 1e6 <= 128 * 3245);
 });
