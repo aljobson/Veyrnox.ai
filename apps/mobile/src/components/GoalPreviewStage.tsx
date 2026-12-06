@@ -17,6 +17,9 @@ const CLIPS: Record<PreviewGoal, string> = {
     video: 'viral-modern-montage',
     audio: 'creator-community-nightlife-dj-set',
 };
+const CAPTION: Record<PreviewGoal, () => string> = {
+    video: () => t('create.firstGoal.video'), image: () => t('create.firstGoal.image'), audio: () => t('create.firstGoal.audio'),
+};
 const ORDER: readonly PreviewGoal[] = ['video', 'image', 'audio'];
 export const GOAL_PREVIEW_CYCLE_MS = 5000;
 
@@ -54,7 +57,7 @@ export function GoalPreviewStage() {
     return <View testID="goal-preview-stage" style={styles.stage} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Image source={{ uri: media.poster }} contentFit="cover" style={StyleSheet.absoluteFill} />
         {reduceMotion ? null : <VideoView player={player} nativeControls={false} contentFit="cover" style={StyleSheet.absoluteFill} />}
-        <View style={styles.caption}><Text variant="caption" style={styles.captionText}>{t(`create.firstGoal.${goal}`)}</Text></View>
+        <View style={styles.caption}><Text variant="caption" style={styles.captionText}>{CAPTION[goal]()}</Text></View>
     </View>;
 }
 

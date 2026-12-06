@@ -39,11 +39,14 @@ export async function pushFirstOnboarding(api: Pick<ApiClient, 'request'>, task:
 }
 
 // Best effort and safe to repeat: the server never lowers an answer and treats the same words again as a replay.
-export async function pushFirstAnswers(api: Pick<ApiClient, 'request'>, answers: { readonly goal?: string; readonly role?: string; readonly destination?: string }): Promise<void> {
+// With a task, the request is bound to that signed-in account and is not sent if the session has moved on.
+export async function pushFirstAnswers(api: Pick<ApiClient, 'request'>, answers: { readonly goal?: string; readonly role?: string; readonly destination?: string }, task?: ClientTask): Promise<void> {
     const body: Record<string, string> = {};
     for (const key of ['goal', 'role', 'destination'] as const) if (typeof answers[key] === 'string') body[key] = answers[key] as string;
     if (Object.keys(body).length === 0) return;
     try {
-        await api.request('/api/v1/first-goal', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const init = { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+        if (task) await api.request('/api/v1/first-goal', init, { task, owner: task.user ?? undefined, timeoutMs: 5000 });
+        else await api.request('/api/v1/first-goal', init);
     } catch { /* the phone's copy still holds the answers */ }
 }

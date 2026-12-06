@@ -63,7 +63,7 @@ test('a completed result is applied once and retires the older account onboardin
     await expect(applyPendingPreAuthOnboarding({ request }, task)).resolves.toBe(true);
     expect(writeFirstGoal).toHaveBeenCalledWith('video');
     expect(writeFirstProfile).toHaveBeenCalledWith({ role: 'creator', destination: 'youtube' });
-    expect(pushFirstAnswers).toHaveBeenCalledWith({ request }, answers);
+    expect(pushFirstAnswers).toHaveBeenCalledWith({ request }, answers, task);
     expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({
         ...answers, currentStep: 'recap', completed: false, pending: true, completeRequested: true,
     }), task);
@@ -71,6 +71,47 @@ test('a completed result is applied once and retires the older account onboardin
     expect(await readPreAuthOnboarding()).toEqual({ ...answers, completed: true, pending: false, resume: 'sign-in' });
     await expect(applyPendingPreAuthOnboarding({ request }, task)).resolves.toBe(false);
     expect(writeFirstGoal).toHaveBeenCalledTimes(1);
+});
+
+test('the full result is saved to the account before it is sent', async () => {
+    await completePreAuthOnboarding(answers, 'sign-in');
+    const order: string[] = [];
+    jest.mocked(writeFirstOnboarding).mockImplementationOnce(async () => { order.push('account'); });
+    jest.mocked(pushFirstAnswers).mockImplementationOnce(async () => { order.push('send'); });
+    const request = jest.fn() as unknown as ApiClient['request'];
+    await applyPendingPreAuthOnboarding({ request }, { gen: 4, user: 'account-a', current: () => true });
+    expect(order).toEqual(['account', 'send']);
+});
+
+test('without a signed-in task a full result stays pending and nothing is sent', async () => {
+    await completePreAuthOnboarding(answers, 'sign-in');
+    const request = jest.fn() as unknown as ApiClient['request'];
+    await expect(applyPendingPreAuthOnboarding({ request })).resolves.toBe(false);
+    await expect(applyPendingPreAuthOnboarding({ request }, { gen: 4, user: 'account-a', current: () => false })).resolves.toBe(false);
+    expect(pushFirstAnswers).not.toHaveBeenCalled();
+    expect(writeFirstOnboarding).not.toHaveBeenCalled();
+    expect(await readPreAuthOnboarding()).toMatchObject({ pending: true });
+});
+
+test('a session that ends while the answers are sent keeps the claim pending for the next sign-in', async () => {
+    await completePreAuthOnboarding(answers, 'sign-in');
+    let live = true;
+    jest.mocked(pushFirstAnswers).mockImplementationOnce(async () => { live = false; });
+    const request = jest.fn() as unknown as ApiClient['request'];
+    await expect(applyPendingPreAuthOnboarding({ request }, { gen: 4, user: 'account-a', current: () => live })).resolves.toBe(false);
+    expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({ pending: true, completeRequested: true }), expect.anything());
+    expect(replayFirstOnboarding).not.toHaveBeenCalled();
+    expect(await readPreAuthOnboarding()).toMatchObject({ pending: true });
+});
+
+test('audio with all three answers still opens Music for that account after sign-in', async () => {
+    setFirstRunUser(null); setFirstRunUser('account-a');
+    await completePreAuthOnboarding({ goal: 'audio', role: 'creator', destination: 'tiktok' }, 'sign-in');
+    const request = jest.fn() as unknown as ApiClient['request'];
+    await expect(applyPendingPreAuthOnboarding({ request }, { gen: 4, user: 'account-a', current: () => true })).resolves.toBe(true);
+    expect(takeFirstRunMusic('account-b')).toBe(false);
+    expect(takeFirstRunMusic('account-a')).toBe(true);
+    setFirstRunUser(null);
 });
 
 describe('one question (ADR-0380 phase 4)', () => {

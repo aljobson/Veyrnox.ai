@@ -112,32 +112,35 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
         await write({ ...current, pending: false, resume: 'sign-in' });
         return task.current();
     }
+    // The full result belongs to one signed-in account: without a current one, it stays pending for the next.
+    if (!task?.user || !task.current()) return false;
     await Promise.all([
         current.goal ? writeFirstGoal(current.goal) : Promise.resolve(),
         writeFirstProfile({ role: current.role, destination: current.destination }),
-        pushFirstAnswers(api, {
-            ...(current.role ? { role: current.role } : {}),
-            ...(current.goal ? { goal: current.goal } : {}),
-            ...(current.destination ? { destination: current.destination } : {}),
-        }),
     ]);
-    if (task?.user && task.current()) {
-        // Retire the older account onboarding as part of the same handoff. A pending replay keeps an offline or
-        // interrupted completion from asking the same three questions again on a later launch.
-        const account = {
-            goal: current.goal,
-            role: current.role,
-            destination: current.destination,
-            version: 1 as const,
-            currentStep: 'recap' as const,
-            completed: false,
-            pending: true,
-            completeRequested: true,
-        };
-        await writeFirstOnboarding(task.user, account, task);
-        if (!task.current()) return false;
-        void replayFirstOnboarding(api, task, account);
-    }
+    if (!task.current()) return false;
+    // The account-owned replay record is written before anything is sent, so an interrupted send is retried later
+    // and the same three questions are not asked again.
+    const account = {
+        goal: current.goal,
+        role: current.role,
+        destination: current.destination,
+        version: 1 as const,
+        currentStep: 'recap' as const,
+        completed: false,
+        pending: true,
+        completeRequested: true,
+    };
+    await writeFirstOnboarding(task.user, account, task);
+    if (!task.current()) return false;
+    await pushFirstAnswers(api, {
+        ...(current.role ? { role: current.role } : {}),
+        ...(current.goal ? { goal: current.goal } : {}),
+        ...(current.destination ? { destination: current.destination } : {}),
+    }, task);
+    if (!task.current()) return false;
+    void replayFirstOnboarding(api, task, account);
+    if (current.goal === 'audio') rememberFirstRunMusic(task.user);
     await write({ ...current, pending: false, resume: 'sign-in' });
-    return true;
+    return task.current();
 }
