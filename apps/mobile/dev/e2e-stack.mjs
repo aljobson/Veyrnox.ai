@@ -13,7 +13,7 @@ const mock = spawn(process.execPath, ['dev/mock-server.mjs'], {
   env: baseEnv,
   stdio: 'inherit',
 });
-const metro = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'start', '--', '--port', '8081'], {
+const metro = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'start', '--', '--clear', '--port', '8081'], {
   env: baseEnv,
   stdio: 'inherit',
 });

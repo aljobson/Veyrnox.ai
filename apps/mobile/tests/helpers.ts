@@ -1,7 +1,7 @@
 import type { App, Screen } from 'e2e';
 import type { Device } from '@e2e-dev/mobile';
 
-const FIRST_RUN_TITLE = 'What do you want to make first?';
+const FIRST_RUN_INTRO = 'Personalise my studio';
 
 // Opens a clean first-run journey without using openSignedIn(), whose job is to skip onboarding. The simulator
 // keychain and local app state are both cleared before a fresh launch; the mock server's demo sign-in remains the
@@ -10,8 +10,8 @@ export async function openFirstRun(app: App, device: Device, screen: Screen, aft
   await device.clearKeychain();
   await app.clearState();
   await app.open();
-  const firstQuestion = screen.getByRole('radiogroup', FIRST_RUN_TITLE);
-  const english = screen.getByRole('button', 'English');
+  const firstQuestion = screen.getByRole('button', FIRST_RUN_INTRO);
+  const english = screen.getByRole('radio', 'English');
   const agreement = screen.getByRole('checkbox', 'I am 18 or older and agree to the Terms and Privacy Policy.');
   const decline = screen.getByRole('button', 'Decline');
   const deadline = Date.now() + 60_000;
@@ -35,7 +35,7 @@ export async function openFirstRun(app: App, device: Device, screen: Screen, aft
     }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
-  throw new Error('First-run journey did not reach its goal question within 60 seconds');
+  throw new Error('First-run journey did not reach the onboarding intro within 60 seconds');
 }
 
 type ReadyTarget = { isVisible(): Promise<boolean> };
@@ -45,7 +45,7 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
   // The first tab is Home in a build with the shared menu (ADR-0380 phase 7).
   const firstTab = process.env.EXPO_PUBLIC_SHARED_NAV_ENABLED === 'true' ? 'Home' : 'Explore';
   const explore = screen.getByRole('button', firstTab, { selected: true });
-  const english = screen.getByRole('button', 'English');
+  const english = screen.getByRole('radio', 'English');
   const agreement = screen.getByRole('checkbox', 'I am 18 or older and agree to the Terms and Privacy Policy.');
   const decline = screen.getByRole('button', 'Decline');
   const welcomeSkip = screen.getByRole('button', 'Skip', { exact: true });
@@ -79,4 +79,15 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
     await new Promise(resolve => setTimeout(resolve, 250));
   }
   throw new Error(`Onboarding did not settle on the selected ${firstTab} tab within 60 seconds`);
+}
+
+type Tappable = ReadyTarget & { tap(): Promise<void> };
+
+// A tap that lands while a screen is still animating in is reported as done but does nothing, so tap again until the
+// next screen's marker shows. The target is only tapped while it is visible, so a screen that moved on is left alone.
+export async function tapUntil(target: Tappable, next: ReadyTarget, attempts = 6) {
+  for (let attempt = 0; attempt < attempts && !(await next.isVisible()); attempt += 1) {
+    if (await target.isVisible()) await target.tap();
+    await new Promise(resolve => setTimeout(resolve, 1_500));
+  }
 }

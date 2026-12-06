@@ -52,7 +52,7 @@ for (const orientation of LANDSCAPE_ORIENTATIONS) {
       await device.clearKeychain();
       await app.clearState();
       await app.open();
-      const english = screen.getByRole('button', 'English');
+      const english = screen.getByRole('radio', 'English');
       await expect(english).toBeVisible({ timeout: 30_000 });
       await english.tap();
       await screen.getByRole('button', 'Continue', { exact: true }).tap();

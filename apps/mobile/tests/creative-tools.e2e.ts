@@ -47,12 +47,7 @@ for (const [slug, title, uploadCount, scriptUpload] of tools) {
 
       const libraryButtons = screen.getByRole('button', { name: /^Choose .* from your Library for / });
       await expect(libraryButtons).toHaveCount(uploadCount);
-
-      const permission = screen.getByRole('checkbox', 'I have permission to use these sources');
-      for (let page = 0; page < uploadCount + 3 && !(await permission.isVisible()); page += 1) {
-        await screen.swipe({ from: { x: 200, y: 740 }, to: { x: 200, y: 180 }, duration: 450 });
-      }
-      await expect(permission).toBeVisible();
+      // The rights consent is no longer on the tool page: it travels as rightsConfirmed to the final review step.
     }
 
     const review = screen.getByRole('button', 'Continue to final review');
