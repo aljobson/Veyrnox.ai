@@ -105,6 +105,13 @@ test('an answer given while the account was unreadable takes its role and destin
     expect(await readAccountDestinationAspect(api, task('A'))).toBe('9:16');
 });
 
+test('an account record counts as saved only when the keychain holds it, not the backup cache alone', async () => {
+    await expect(writeFirstOnboarding('account-a', envelope, task('account-a'))).resolves.toBe(true);
+    jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('keychain locked'));
+    await expect(writeFirstOnboarding('account-a', { ...envelope, goal: 'image' }, task('account-a'))).resolves.toBe(false);
+    await expect(writeFirstOnboarding('account-a', envelope, { gen: 1, user: 'account-a', current: () => false })).resolves.toBe(false);
+});
+
 describe('the signed-out screen', () => {
     let root: Root;
     const event = { nativeEvent: {}, currentTarget: 1, target: 1 };

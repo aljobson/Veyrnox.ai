@@ -34,16 +34,17 @@ export async function readFirstOnboarding(owner: string): Promise<FirstOnboardin
 }
 
 let onboardingWrites: Promise<void> = Promise.resolve();
-// Resolves true only when this account's record reached at least one durable store; a stale task or two failed
-// stores resolve false, so a caller handing answers over can keep its own copy and retry.
+// Resolves true only when the keychain holds this record: reads prefer the keychain, so the cache alone could be hidden
+// by an older keychain copy. A stale task or a failed keychain write resolves false, so a caller handing answers over
+// keeps its own copy and retries.
 export function writeFirstOnboarding(owner: string, state: FirstOnboarding, task?: ClientTask): Promise<boolean> {
     let saved = false;
     const run = async () => {
         if (!owner || (task && !task.current())) return;
         const raw = serializeFirstOnboarding(owner, state);
-        await SecureStore.setItemAsync(FIRST_ONBOARDING_SLOT, raw).then(() => { saved = true; }, () => undefined);
-        if (task && !task.current()) return;
-        await appStorage.set(FIRST_ONBOARDING_SLOT, raw).then(() => { saved = true; }, () => undefined);
+        saved = await SecureStore.setItemAsync(FIRST_ONBOARDING_SLOT, raw).then(() => true, () => false);
+        if (task && !task.current()) { saved = false; return; }
+        await appStorage.set(FIRST_ONBOARDING_SLOT, raw).catch(() => undefined);
     };
     onboardingWrites = onboardingWrites.then(run, run);
     return onboardingWrites.then(() => saved);

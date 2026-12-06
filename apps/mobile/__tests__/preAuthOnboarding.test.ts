@@ -155,6 +155,22 @@ describe('a full first-run result (goal, role and destination)', () => {
         expect(writeFirstGoal).toHaveBeenCalledTimes(1);
     });
 
+    test('an account\'s own unsent answers are kept; only this handoff\'s own unsent copy is resumed', async () => {
+        await completePreAuthOnboarding(answers, 'sign-in');
+        const own = { goal: 'image', role: 'business', destination: 'reels', version: 1, currentStep: 'role', completed: false, pending: true } as const;
+        jest.mocked(loadFirstOnboarding).mockResolvedValue(own);
+        await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a'))).resolves.toBe(true);
+        expect(writeFirstOnboarding).not.toHaveBeenCalled();
+        expect(writeFirstProfile).not.toHaveBeenCalled();
+        expect(await readPreAuthOnboarding()).toMatchObject({ pending: false });
+
+        await completePreAuthOnboarding(answers, 'sign-in');
+        const resumed = { ...answers, version: 1, currentStep: 'recap', completed: false, pending: true, completeRequested: true } as const;
+        jest.mocked(loadFirstOnboarding).mockResolvedValue(resumed);
+        await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a'))).resolves.toBe(true);
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({ ...answers, completeRequested: true }), expect.anything());
+    });
+
     test('audio with all three answers still opens Music for that account after sign-in', async () => {
         setFirstRunUser(null); setFirstRunUser('account-a');
         await completePreAuthOnboarding({ goal: 'audio', role: 'creator', destination: 'tiktok' }, 'sign-in');

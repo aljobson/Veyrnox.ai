@@ -125,8 +125,12 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
     // replaced by a later replay of this phone's copy.
     const known = await loadFirstOnboarding(api, task, { requireAccount: true });
     if (!known || !task.current()) return false;
-    // An account that already answered keeps its own answers; this phone's choices only decide where it opens.
-    const accountAnswered = !known.pending && (known.completed || hasRealAnswer(known));
+    // An account that already answered keeps its own answers; this phone's choices only decide where it opens. An
+    // unsent account record is this handoff's own earlier attempt only when it carries exactly these answers; any other
+    // unsent record is the account's own intent and is kept.
+    const resumesThisHandoff = known.pending === true && known.completeRequested === true
+        && known.goal === current.goal && known.role === current.role && known.destination === current.destination;
+    const accountAnswered = known.pending ? !resumesThisHandoff : (known.completed || hasRealAnswer(known));
     if (!accountAnswered) {
         await Promise.all([
             current.goal ? writeFirstGoal(current.goal) : Promise.resolve(),
