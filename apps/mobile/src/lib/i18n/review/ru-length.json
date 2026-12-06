@@ -4980,12 +4980,6 @@
     "ratio": 2
   },
   {
-    "id": "onboarding.notifications.previewBody",
-    "english": "Open Veyrnox to see it.",
-    "translation": "Откройте Veyrnox, чтобы посмотреть её.",
-    "ratio": 1.65
-  },
-  {
     "id": "projects.move",
     "english": "Move",
     "translation": "Переместить",
