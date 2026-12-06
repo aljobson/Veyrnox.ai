@@ -18,6 +18,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppNav } from '../../_components/NavBar';
+import { Icon } from '../../_components/Icon';
 import { Main } from '../../_components/Main';
 import { Chip } from '../../_components/Chip';
 import { clipCredits, modelAspectRatios, templateModelId } from '../../_lib/tokens';
@@ -956,7 +957,7 @@ function CreateStudio() {
                   {generating ? (
                     <div className="text-center">
                       <div className="font-vx-mono text-[11px] tracking-[0.14em] text-vx-accent">
-                        <span aria-hidden="true">●</span> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)} · {resultModelName.toUpperCase()}
+                        <Icon name="dot" size={10} className="inline-block align-[1px]" /> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)} · {resultModelName.toUpperCase()}
                       </div>
                       <GeneratingProgress jobId={job.job_id} />
                       {SLOW_MODEL_WAIT[job?.model_id] && (
@@ -967,7 +968,7 @@ function CreateStudio() {
                   ) : job?.state === 'failed' ? (
                     <div className="text-center max-w-md px-6">
                       <div className="font-vx-mono text-[11px] tracking-[0.14em] text-vx-danger">
-                        <span aria-hidden="true">✕</span> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
+                        <Icon name="close" size={12} className="inline-block align-middle" /> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
                       </div>
                       <div className="mt-2 text-sm text-vx-fg-body">
                         {failedCreationCopy(t, locale, job, failedJobCopy(job))}
@@ -1189,7 +1190,7 @@ function CreateStudio() {
           )}
           {error && (
             <div role="alert" className="mt-3 rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger flex items-start gap-2">
-              <VeyMoment situation={veyErrorSituation(error.code)} fallback={<span aria-hidden="true">✕</span>} />
+              <VeyMoment situation={veyErrorSituation(error.code)} fallback={<Icon name="close" className="mt-0.5" />} />
               <span>
                 {error.code === 'source_reattach_required' ? t('app.create.reattach') : tOr(t, `app.create.error.${error.code}`, ERROR_COPY[error.code] || t('app.create.error.unknown'))}
                 {error.retryAfter && t('app.create.retryIn', { seconds: locale === 'en' ? error.retryAfter : Number(error.retryAfter).toLocaleString(localeTag(locale)) })}
@@ -1216,7 +1217,7 @@ function CreateStudio() {
               <span className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.modelHeading")}</span>
               {catalogStatus === 'live' ? (
                 <span className="inline-flex items-center gap-1 font-vx-mono text-[9px] tracking-[0.12em] text-vx-accent">
-                  <span aria-hidden="true">●</span>{' '}{t("app.create.livePrices")}</span>
+                  <Icon name="dot" size={10} className="inline-block align-[1px]" />{' '}{t("app.create.livePrices")}</span>
               ) : catalogStatus === 'loading' ? (
                 <span className="font-vx-mono text-[9px] tracking-[0.12em] text-vx-fg-muted">{t("app.create.checkingPrices")}</span>
               ) : (

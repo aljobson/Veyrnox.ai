@@ -8,6 +8,7 @@ import { ds } from '../../../theme';
 import { themedStyles, useThemedStyles } from '../../ui/AppearanceContext';
 import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
+import { Icon } from '../../ui/Icon';
 
 export type ScenePanelRow = SceneRow;
 type Props = {
@@ -45,7 +46,7 @@ export function ScenesPanel({ availability, blocker, status, progress, rows, err
                 <Pressable testID={`scene-toggle-${row.frame}`} accessibilityRole="checkbox" accessibilityLabel={rawText(label)}
                     accessibilityState={{ checked: row.ticked, disabled: running }} disabled={running} onPress={() => onToggle(row.frame)}
                     style={({ pressed }) => [styles.checkboxHit, pressed && styles.pressed]}>
-                    <View style={[styles.checkbox, row.ticked && styles.checkboxChecked]}><Text variant="bodyStrong" tone={row.ticked ? 'onAccent' : 'secondary'}>{row.ticked ? '✓' : row.kind === 'hard' ? '|' : '○'}</Text></View>
+                    <View style={[styles.checkbox, row.ticked && styles.checkboxChecked]}><Icon name={row.ticked ? 'check' : row.kind === 'hard' ? 'scissors' : 'circle'} size={16} tone={row.ticked ? 'onAccent' : 'secondary'} /></View>
                     <Text variant="bodyStrong" style={styles.time}>{time}</Text>
                 </Pressable>
                 <Button size="md" variant="tertiary" tone="accent" label={t('editorScenes.preview', { value1: time })}

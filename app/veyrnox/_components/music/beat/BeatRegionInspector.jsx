@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { assetState, subscribeAssets } from '../../../_lib/music/beat/beatAssets.js';
 import * as ops from '../../../_lib/music/beat/beatOps.mjs';
 import { button, input } from './beatStyles';
+import { Icon } from '../../Icon';
 function FadeField({ region, which, edit }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(null);
@@ -37,7 +38,7 @@ export default function BeatRegionInspector({ ai = {}, onAi, asset, trackId, reg
     <FadeField key={`${region.id}:in:${JSON.stringify(region.fadeIn)}`} region={region} which="fadeIn" edit={edit} />
     <FadeField key={`${region.id}:out:${JSON.stringify(region.fadeOut)}`} region={region} which="fadeOut" edit={edit} />
     <button className={button} aria-pressed={region.reverse} onClick={() => edit((d) => ops.setAudioRegion(d, region.id, { reverse: !region.reverse }), { label: BEAT_ACTIONS.a23 })}>{t('app.music.beat.ui.reverse')}</button>
-    {asset?.source === 'song' && Object.entries(ai).some(([op, enabled]) => op !== 'generate' && enabled) && <div role="group" aria-label={t('app.music.beat.ui.ai.actions')} className="flex flex-wrap items-center gap-3">{Object.entries(ai).filter(([op, enabled]) => op !== 'generate' && enabled).map(([op]) => <button key={op} className={button} disabled={held} title={held ? t('app.music.beat.ui.this.part.is.held.for.review') : undefined} onClick={() => onAi({ op, region, trackId, source: { songId: asset.ref.songId, versionId: asset.ref.versionId, assetId: region.assetId, asset } })}><span aria-hidden="true">✦ </span>{aiText(AI_LABELS[op], t)}</button>)}{held && Object.values(ai).some(Boolean) && <span>{t('app.music.beat.ui.this.part.is.held.for.review')}</span>}</div>}
+    {asset?.source === 'song' && Object.entries(ai).some(([op, enabled]) => op !== 'generate' && enabled) && <div role="group" aria-label={t('app.music.beat.ui.ai.actions')} className="flex flex-wrap items-center gap-3">{Object.entries(ai).filter(([op, enabled]) => op !== 'generate' && enabled).map(([op]) => <button key={op} className={button} disabled={held} title={held ? t('app.music.beat.ui.this.part.is.held.for.review') : undefined} onClick={() => onAi({ op, region, trackId, source: { songId: asset.ref.songId, versionId: asset.ref.versionId, assetId: region.assetId, asset } })}><Icon name="sparkle" size={14} className="me-1 inline-block align-[-2px]" />{aiText(AI_LABELS[op], t)}</button>)}{held && Object.values(ai).some(Boolean) && <span>{t('app.music.beat.ui.this.part.is.held.for.review')}</span>}</div>}
     {/* Match-song-tempo is deferred: the Music list payload does not provide tempo. */}
   </div>;
   return <><section className="hidden rounded-2xl bg-vx-panel p-3 lg:block" aria-label={t('app.music.beat.ui.audio.region.inspector')}>{controls}</section>

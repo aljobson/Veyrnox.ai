@@ -32,6 +32,7 @@ import { authCallbackUrl, safeAuthReturnPath } from "../app/lib/authReturn.js";
 import { useEmailResend } from './useEmailResend.js';
 import { humanAuthError } from './humanAuthError.js';
 import EmailResendControls from './EmailResendControls.jsx';
+import { Icon } from '../app/veyrnox/_components/Icon';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -430,8 +431,7 @@ export default function AuthGate() {
                                         : "bg-vx-base text-vx-accent border-vx-accent/30"
                                 }`}
                             >
-                                <span aria-hidden="true">{notice.kind === "error" ? "✕" : "✓"}</span>
-                                <span>{notice.text}</span>
+                                <Icon name={notice.kind === "error" ? "close" : "check"} className="mt-0.5" /><span>{notice.text}</span>
                             </div>
                         )}
                     </div>

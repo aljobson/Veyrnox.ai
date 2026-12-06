@@ -5,6 +5,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import { useCatalog } from '../../_lib/useCatalog';
 import { toolGroups, toolNeeds } from '../../_lib/tools';
+import { Icon } from '../../_components/Icon';
 
 const SOURCE_TITLES = { image: 'tools.title.image', video: 'tools.title.video', audio: 'tools.title.audio' };
 
@@ -50,7 +51,7 @@ export function ToolsDirectory({ source }) {
             {group.tools.map((model) => <li key={model.id}>
               <Link href={`/app/create?model=${encodeURIComponent(model.id)}`} className="group flex min-h-12 items-center gap-3 py-2 text-sm hover:text-vx-accent">
                 <span className="min-w-0 flex-1"><span className="block truncate font-bold">{model.name}</span><span className="block text-[11px] text-vx-fg-muted">{t('tools.needs', { what: toolNeeds(model, t) })}</span></span>
-                <span className="shrink-0 font-vx-mono text-xs font-bold text-vx-money">{model.credits} cr</span><span aria-hidden="true">→</span>
+                <span className="shrink-0 font-vx-mono text-xs font-bold text-vx-money">{model.credits} cr</span><Icon name="arrowRight" size={14} className="rtl:-scale-x-100" />
               </Link>
             </li>)}
           </ul>

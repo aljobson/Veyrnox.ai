@@ -11,6 +11,7 @@ import {
   FREE_EDITOR_BENEFITS,
 } from '../../_lib/editorCredits.mjs';
 import { Logo } from '../Logo';
+import { Icon } from '../Icon';
 
 const usdFor = locale => new Intl.NumberFormat(localeTag(locale, 'en-US'), {
   style: 'currency',
@@ -43,7 +44,7 @@ function BenefitList({ items }) {
             aria-hidden="true"
             className="grid size-5 shrink-0 place-items-center rounded-full bg-vx-accent/15 text-xs font-black text-vx-accent"
           >
-            ✓
+            <Icon name="check" size={12} />
           </span>
           <span>{tOr(t, `app.editor.credits.benefit.${BENEFIT_IDS[item]}`, item)}</span>
         </li>

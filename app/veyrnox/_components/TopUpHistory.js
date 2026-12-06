@@ -6,6 +6,7 @@ import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chip } from './Chip';
 import { gatewayFetch } from '../_lib/gateway';
+import { Icon } from './Icon';
 
 
 // The caller's own Top-ups, newest first (#95). A pending row is either
@@ -84,7 +85,7 @@ export function TopUpHistory() {
                     <Chip tone="money">{tOr(t, `app.credits.topups.status.${topUp.status}`, t('app.credits.topups.credited'))}</Chip>
                   ) : (
                     <Chip tone="neutral" className="border-dashed">
-                      <span aria-hidden="true" className="text-[9px] leading-none">○</span>
+                      <Icon name="circle" size={10} />
                       {tOr(t, `app.credits.topups.status.${topUp.status}`, t('social.status.pending'))}</Chip>
                   )}
                 </div>

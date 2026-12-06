@@ -4,6 +4,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import { featuredModels, modelSummary, modelTag } from '../_lib/modelSummaries';
 import { publicModelId } from '../../../lib/publicModelIds.js';
 import { useCatalog } from '../_lib/useCatalog';
+import { Icon } from './Icon';
 
 export function ModelsMenu({ active = false }) {
   const { t } = useI18n();
@@ -46,7 +47,7 @@ export function ModelsMenu({ active = false }) {
         }`}
       >
         {t('label.Models')}
-        <span aria-hidden="true" className="text-[10px] transition-transform group-open:rotate-180">▾</span>
+        <Icon name="chevronDown" size={12} className="transition-transform group-open:rotate-180" />
       </summary>
 
       <div className="absolute start-0 top-[calc(100%+0.75rem)] z-50 w-[min(440px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-vx-border bg-vx-panel shadow-2xl">

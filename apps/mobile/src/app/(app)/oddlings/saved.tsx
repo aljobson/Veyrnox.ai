@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SwipeRow } from '../../../components/SwipeRow';
 import { Button } from '../../../components/ui';
+import { Icon } from '../../../components/ui/Icon';
 import { MIN_TARGET } from '../../../lib/a11y';
 import { formatLocale, t } from '../../../lib/i18n';
 import type { Passport } from '../../../lib/oddlingsLibrary';
@@ -90,7 +91,7 @@ export default function SavedPassports() {
                                 <Text style={styles.date}>{new Date(item.savedAt).toLocaleString(formatLocale())}</Text>
                             </Pressable>
                             <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('oddlings.saved.delete', { name: item.name }))} style={styles.del} onPress={() => confirmDelete(item)}>
-                                <Text style={styles.delText}>✕</Text>
+                                <Icon name="close" size={20} tint={colors.danger} />
                             </Pressable>
                         </View>
                         </SwipeRow>
@@ -111,5 +112,4 @@ const styles = StyleSheet.create({
     sub: { color: colors.body, fontSize: 13, marginTop: 4 },
     date: { color: colors.muted, fontSize: 11, marginTop: 8 },
     del: { width: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
-    delText: { color: colors.danger, fontSize: 18 },
 });

@@ -17,7 +17,7 @@ const module = { exports: {} };
 const compiled = ts.transpileModule(read('app/veyrnox/_components/SourcePickers.js'), {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
 }).outputText;
-new Function('require', 'module', 'exports', compiled)(id => id === './Icon' ? { Icon: () => null } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : englishAppImports[id.replace('../../../', '../../../../')] || require(id), module, module.exports);
+new Function('require', 'module', 'exports', compiled)(id => id === './Icon' ? { Icon: ({ name }) => require('react').createElement('svg', { 'data-icon': name }) } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : englishAppImports[id.replace('../../../', '../../../../')] || require(id), module, module.exports);
 const render = (media, sources = {}) => renderToStaticMarkup(createElement(module.exports.SourcePickers, {
   media, sources, onPick() {}, onLibrary() {},
 }));
@@ -91,7 +91,7 @@ test('three references render separately with per-file removal and an over-cap n
   const files = [{label:'one'},{label:'two'},{label:'three'}];
   const html = render({image:{maxFiles:3}}, {image:files});
   for (const label of ['one','two','three']) assert.ok(html.includes(label));
-  assert.equal((html.match(/✕/g)||[]).length,3);
+  assert.equal((html.match(/data-icon="close"/g)||[]).length,3);
   assert.equal((html.match(/type="file"/g)||[]).length,0);
   assert.match(render({image:{maxFiles:1}},{image:files}),/role="alert"/);
 });

@@ -6,6 +6,7 @@ import { gatewayFetch } from '../../_lib/gateway';
 import { MusicPrivateAudio, useMusicAudioSrc } from '../../_lib/useMusicAudioSrc';
 import { recordMusicListen } from './musicListen';
 import { SongTape } from '../MediaTape';
+import { Icon } from '../Icon';
 
 const BARS = 48;
 
@@ -14,7 +15,7 @@ const BARS = 48;
 export function MusicPrivateImage({ src, alt, className, tapeId }) {
   const { url } = useMusicAudioSrc(src);
   if (!url && tapeId) return <SongTape id={tapeId} className={className} />;
-  if (!url) return <div aria-hidden="true" className={`grid place-items-center bg-vx-panel-raised font-vx text-xl font-black text-vx-accent ${className || ''}`}>♪</div>;
+  if (!url) return <div aria-hidden="true" className={`grid place-items-center bg-vx-panel-raised font-vx text-xl font-black text-vx-accent ${className || ''}`}><Icon name="musicNote" size={20} /></div>;
   return <img src={url} alt={alt} className={`object-cover ${className || ''}`} />;
 }
 

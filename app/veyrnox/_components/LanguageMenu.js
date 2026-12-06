@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
 import { LOCALES, localeInfo, switchLanguageHref } from '../../../lib/i18n/locales.mjs';
 import { isAppLocalePath, rememberLocale } from '../../../lib/i18n/localeCookie.mjs';
+import { Icon } from './Icon';
 
 // The language picker in the public nav: the current language's flag opens a
 // list of every language, each a plain link (it works without script and a
@@ -51,7 +52,7 @@ export function LanguageMenu({ className = '', id = 'vx-language-menu' }) {
       >
         <span aria-hidden="true" className="text-[18px] leading-none">{current.flag}</span>
         <span aria-hidden="true" className="hidden lg:inline">{current.name}</span>
-        <span aria-hidden="true" className="text-[10px] text-vx-fg-muted">▾</span>
+        <Icon name="chevronDown" size={12} className="text-vx-fg-muted" />
       </button>
       {open && (
         <ul

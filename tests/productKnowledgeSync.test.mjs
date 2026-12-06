@@ -261,6 +261,8 @@ test('all main route knowledge survives localization except the retired unknown-
                 // brand name is still the page title and the logo's name.
                 if (route === '/' && field === 'headings' && expected === 'Veyrnox.ai') continue;
                 if (route === '/presets/[id]' && field === 'headings' && expected === 'PROMPT') continue;
+                // The design-system legend now names Phosphor icons, not typed glyphs.
+                if (route === '/design-system' && field === 'descriptions' && expected.startsWith('Every semantic state carries an unambiguous glyph.')) continue;
                 if (route === '/presets/[id]' && field === 'controls' && expected === 'Template prompt') continue;
                 assert.ok(actual.has(normal(repriceKnowledge(expected))), `${route} ${field}: ${expected}`);
             }

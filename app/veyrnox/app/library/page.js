@@ -31,6 +31,7 @@ import { EditorLibraryRenders } from '../../_components/editor/EditorLibraryRend
 import { getSession, getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
 import { useOlderLibraryJobs } from '../../_lib/useOlderLibraryJobs';
 import { markSmartCutIntent, useSmartCutIntent } from '../../_lib/useSmartCutIntent';
+import { Icon } from '../../_components/Icon';
 const LibraryJobCard = dynamic(() => import('../../_components/LibraryJobCard').then((module) => module.LibraryJobCard), { ssr: false });
 const POLL_MS = 3000;
 // ~1 minute of consecutive failure before we stop and say so.
@@ -294,7 +295,7 @@ export default function Library() {
       {listLive === false && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
           <div role="status" className="rounded-lg border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body flex items-start gap-2">
-            <span aria-hidden="true">△</span>
+            <Icon name="warning" size={14} />
             <span>{t("app.library.cached")}</span>
           </div>
         </div>
@@ -303,7 +304,7 @@ export default function Library() {
       {unreachable && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
           <div role="alert" className="rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
-            <span aria-hidden="true">△</span>
+            <Icon name="warning" size={14} />
             <span>{t("app.library.unreachable")}</span>
             {/* A new array restarts the polling effect, which stopped itself when it gave up.
                 The banner and this button stay until the first tick that answers clears them. */}

@@ -1,13 +1,13 @@
 // Copy for the studio's job states (app/create).
 
-// State glyphs — colour-blind safety net matches the design system §08.
+// State icons (names for <Icon>) — colour-blind safety net matches the design system §08.
 export const STATE_UI = {
-  queued:    { glyph: '●', tone: 'accent',  label: 'QUEUED' },
-  running:   { glyph: '●', tone: 'accent',  label: 'RUNNING' },
-  succeeded: { glyph: '✓', tone: 'accent',  label: 'DONE' },
+  queued:    { icon: 'dot', tone: 'accent',  label: 'QUEUED' },
+  running:   { icon: 'dot', tone: 'accent',  label: 'RUNNING' },
+  succeeded: { icon: 'check', tone: 'accent',  label: 'DONE' },
   // FAILED is not REFUNDED: the refund is a second call. Read by state alone,
   // a failed job can only say the refund is still to come.
-  failed:    { glyph: '✕', tone: 'danger',  label: 'FAILED · REFUND PENDING' },
+  failed:    { icon: 'close', tone: 'danger',  label: 'FAILED · REFUND PENDING' },
 };
 const FAILED_REFUNDED = { ...STATE_UI.failed, label: 'FAILED · REFUNDED' };
 

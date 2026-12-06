@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { HARD_PAYWALL_STARTER_CREDITS, TRIAL_REMINDER_DAYS, STEP_COUNT } from '../_lib/hardPaywall.mjs';
+import { Icon } from './Icon';
 
 // ADR-0316: with a trial on offer the paywall is three screens, each answering one worry before the price is shown:
 // the trial exists and costs nothing now, a reminder comes before any charge, then the plans.
@@ -39,7 +40,7 @@ export function PaywallStepHeader({ step, onNext, onBack, days }) {
     <h1 ref={heading} tabIndex={-1} className="vx-display mt-4 text-[32px] outline-none sm:text-[44px]">{t(`app.hardPaywall.step${step}.title`, values)}</h1>
     <p className="mt-3 max-w-2xl text-vx-fg-body">{t(`app.hardPaywall.step${step}.body`, values)}</p>
     {points.length > 0 && <ul className="mt-5 max-w-2xl space-y-2">
-      {points.map((p) => <li key={p} className="flex items-start gap-3"><span aria-hidden="true" className="mt-1 text-vx-accent">✓</span>{t(`app.hardPaywall.step${step}.${p}`, values)}</li>)}
+      {points.map((p) => <li key={p} className="flex items-start gap-3"><Icon name="check" size={16} className="mt-1 text-vx-accent" />{t(`app.hardPaywall.step${step}.${p}`, values)}</li>)}
     </ul>}
     {step < STEP_COUNT && <div className="mt-7 flex flex-wrap items-center gap-4">
       <button type="button" onClick={onNext} className="rounded-full bg-vx-accent px-6 py-3 font-bold text-vx-accent-ink">{t('app.hardPaywall.continue')}</button>

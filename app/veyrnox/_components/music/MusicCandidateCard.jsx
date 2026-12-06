@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { MusicAudioPlayer } from './MusicAudioPlayer';
+import { Icon } from '../Icon';
 
 const LABEL = {
   queued: 'Queued',
@@ -25,7 +26,7 @@ export function MusicCandidateCard({ song, onCancel, library = false }) {
     <article data-testid={`music-candidate-${song.label}`} data-status={song.status} className="rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">
       <div className="flex min-w-0 items-start gap-3">
         <div aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-xl border border-vx-border bg-vx-panel-raised font-vx text-2xl font-black text-vx-accent">
-          {single ? '♪' : song.label}
+          {single ? <Icon name="musicNote" size={16} /> : song.label}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

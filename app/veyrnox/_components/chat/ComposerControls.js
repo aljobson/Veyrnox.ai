@@ -4,6 +4,7 @@ import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import { pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { optionsForReplyMode, REPLY_MODES, replyMode } from '../../_lib/chatComposer';
 import { COMPOSER_KINDS } from '../../_lib/chatMedia';
+import { Icon } from '../Icon';
 
 
 const control = 'relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-vx-border bg-vx-base px-3 text-xs font-semibold text-vx-fg-muted transition-colors hover:border-vx-accent hover:text-vx-fg focus-within:border-vx-accent focus-within:outline-solid focus-within:outline-2 focus-within:outline-vx-accent disabled:opacity-50';
@@ -29,10 +30,10 @@ function LibraryIcon() {
 }
 
 const composerKinds = [
-  { id: COMPOSER_KINDS.CHAT, labelKey: 'app.chat.controls.chat', glyph: '◇' },
-  { id: COMPOSER_KINDS.IMAGE, labelKey: 'home.models.image', glyph: '▧' },
-  { id: COMPOSER_KINDS.VIDEO, labelKey: 'app.library.kind.video', glyph: '▷' },
-  { id: COMPOSER_KINDS.AUDIO, labelKey: 'app.library.kind.audio', glyph: '◖' },
+  { id: COMPOSER_KINDS.CHAT, labelKey: 'app.chat.controls.chat', icon: 'chat' },
+  { id: COMPOSER_KINDS.IMAGE, labelKey: 'home.models.image', icon: 'image' },
+  { id: COMPOSER_KINDS.VIDEO, labelKey: 'app.library.kind.video', icon: 'video' },
+  { id: COMPOSER_KINDS.AUDIO, labelKey: 'app.library.kind.audio', icon: 'music' },
 ];
 
 export function ComposerTypeTabs({ value, onChange, disabled = false }) {
@@ -43,7 +44,7 @@ export function ComposerTypeTabs({ value, onChange, disabled = false }) {
         <button key={item.id} type="button" role="tab" aria-selected={value === item.id} disabled={disabled && value !== item.id}
           onClick={() => onChange(item.id)}
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-transparent px-3 text-xs font-semibold text-vx-fg-muted transition-colors hover:text-vx-fg aria-selected:border-vx-accent aria-selected:bg-vx-accent/[0.08] aria-selected:text-vx-accent disabled:opacity-40">
-          <span aria-hidden="true">{item.glyph}</span>{t(item.labelKey)}
+          <Icon name={item.icon} size={14} />{t(item.labelKey)}
         </button>
       ))}
     </div>

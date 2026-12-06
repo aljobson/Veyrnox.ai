@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { encodeAudioBufferAsWav } from '../../_lib/performanceStudio';
 import { VxAudio } from '../AudioBar';
+import { Icon } from '../Icon';
 
 const LIMIT_SECONDS = 60;
 const MAX_SESSION_TAKES = 5;
@@ -259,7 +260,7 @@ export function MusicStudioRecorder({ tempo, signature, sourceAudioRef }) {
           : state === 'recording' ? <button type="button" onClick={stopRecording} className="min-h-11 rounded-full bg-red-500 px-5 font-bold text-white">Stop recording</button>
             : <button type="button" onClick={beginRecording} disabled={state !== 'ready'} className="min-h-11 rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink disabled:opacity-40">Record audio take</button>}
         {state === 'arming' ? <span className="font-vx-mono text-sm" aria-live="polite">{leadBeats} beats remaining</span> : null}
-        {state === 'recording' ? <span className="font-vx-mono text-sm text-red-300" aria-live="polite">● {takeClock(recordSeconds)} / 1:00</span> : null}
+        {state === 'recording' ? <span className="font-vx-mono text-sm text-red-300" aria-live="polite"><Icon name="recordFill" size={12} className="me-1 inline-block align-[-1px]" />{takeClock(recordSeconds)} / 1:00</span> : null}
         <p role={state === 'error' ? 'alert' : 'status'} className="min-w-0 flex-1 text-sm text-vx-fg-muted">{message}</p>
       </div>
       {takes.length ? <div className="mt-5" aria-label="Recorded take lanes"><h3 className="text-sm font-black">Session take lanes</h3><ol className="mt-2 space-y-2">{takes.map((take, index) => <li key={take.id} className="grid gap-3 rounded-2xl border border-vx-border bg-vx-panel p-3 sm:grid-cols-[1fr_auto] sm:items-center"><div><strong>Take {index + 1}</strong><span className="ml-2 text-xs text-vx-fg-muted">at {takeClock(take.position)} · {takeClock(take.duration)} WAV</span><VxAudio src={take.url} className="mt-2 h-9 w-full max-w-md" /></div><div className="flex flex-wrap gap-2"><a href={take.url} download={take.filename} className="inline-flex min-h-10 items-center rounded-full border border-vx-border px-3 text-xs font-bold">Download WAV take</a><button type="button" onClick={() => removeTake(take.id)} className="min-h-10 rounded-full border border-vx-danger/40 px-3 text-xs font-bold text-vx-danger">Remove local take</button></div></li>)}</ol></div> : null}

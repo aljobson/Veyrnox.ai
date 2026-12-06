@@ -11,6 +11,7 @@ import {
 } from '../_lib/music/samplePreview.js';
 import { templateCatalogCredits } from '../_lib/templateCatalogPrice.js';
 import { internalModelId } from '../../../lib/publicModelIds.js';
+import { Icon } from './Icon';
 
 const PROVIDERS = [
   { id: 'kling', labelKey: 'app.templates.provider.kling', detailKey: 'app.templates.provider.klingDetail' },
@@ -104,7 +105,7 @@ function SunoCard({ item, credits, playing, progress, onToggle, t }) {
           <span className="block h-full rounded-full bg-vx-accent transition-[width] duration-100" style={{ width: `${progress * 100}%` }} />
         </div>
         <button type="button" aria-pressed={playing} aria-label={t(playing ? 'app.templates.pauseAudio' : 'app.templates.playAudio', { name: item.name })} onClick={onToggle} className="vx-press mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-vx-border px-4 text-sm font-extrabold hover:border-vx-accent">
-          <span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span>
+          <Icon name={playing ? 'pause' : 'play'} size={14} />
           <span>{playing ? t('app.templates.pausePreview') : t('app.templates.listenPreview', { seconds: MUSIC_SAMPLE_PREVIEW_SECONDS })}</span>
         </button>
         {credits ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.price', { count: credits })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{t('app.templates.priceUnavailable')}</p>}

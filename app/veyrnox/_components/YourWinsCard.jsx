@@ -5,11 +5,12 @@ import { useI18n } from '../../../components/I18nProvider';
 import { useYourWins, nextMilestone } from '../_lib/yourWins';
 import { VeyCardPeek } from './VeyCardPeek';
 import { YourWinsCelebration } from './YourWinsCelebration';
+import { Icon } from './Icon';
 export function YourWinsCard({ linkOnly = false }) {
     const { t, locale } = useI18n();
     const { owner, data, celebrationData } = useYourWins();
     if (!data) return null;
-    if (linkOnly) return <Link href="/app/account/wins" className="flex min-h-11 items-center rounded-2xl border border-vx-border bg-vx-panel p-5 font-bold">{t('wins.title')} <span aria-hidden="true" className="ms-auto">→</span></Link>;
+    if (linkOnly) return <Link href="/app/account/wins" className="flex min-h-11 items-center rounded-2xl border border-vx-border bg-vx-panel p-5 font-bold">{t('wins.title')} <Icon name="arrowRight" size={16} className="ms-auto rtl:-scale-x-100" /></Link>;
     const nf = new Intl.NumberFormat(locale);
     const next = nextMilestone(data);
     const stats = [[data.all.creations.total, 'creations'], [data.all.posts, 'posts'], ...(data.streak ? [[data.streak.current, 'streak']] : [])];

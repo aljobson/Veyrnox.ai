@@ -11,6 +11,7 @@ import { putFromDisk } from '../../lib/uploads';
 import type { Project } from '../../lib/projects';
 import { formatNumber, t } from '../../lib/i18n';
 import { Action, Card, Status, styles } from '../account/shared';
+import { IconLabel } from '../ui/IconLabel';
 
 type Props = {
     workspaceId: string; rows: readonly AssetRow[]; catalog: { list: BrandAsset[]; truncated: boolean } | null;
@@ -107,7 +108,7 @@ export function BrandAssetsEditor({ workspaceId, rows, catalog, projects, locked
                 {projects?.length === 0 ? <Text style={styles.help}>{t('brand.upload.noProject')}</Text> : null}
                 {!!projects?.length ? <>
                     <Text style={styles.label}>{t('brand.upload.project')}</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{projects.map(p => <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ checked: p.id === projectId }} style={styles.action} onPress={() => setProject(p.id)}><Text style={styles.actionText}>{p.id === projectId ? '✓ ' : ''}{p.name}</Text></Pressable>)}</View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{projects.map(p => <Pressable key={p.id} accessibilityRole="radio" accessibilityState={{ checked: p.id === projectId }} style={styles.action} onPress={() => setProject(p.id)}><IconLabel icon={p.id === projectId ? 'check' : null} tint={styles.actionText.color}><Text style={styles.actionText}>{p.name}</Text></IconLabel></Pressable>)}</View>
                     {projectOff ? <Status text={t('brand.upload.err.off')} error /> : <>
                     <Action label={t('brand.upload.photos')} disabled={uploading} onPress={() => void startUpload('photos')} />
                     <Action label={t('brand.upload.files')} disabled={uploading} onPress={() => void startUpload('files')} />

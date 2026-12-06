@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
+import { IconLabel } from '../ui/IconLabel';
 import { t, plural } from '../../lib/i18n';
 import type { BeatDoc } from '../../lib/beatNative/doc';
 import type { TakeRecording, TakeRecordingView } from '../../lib/beatNative/takeRecording';
@@ -31,9 +32,9 @@ export function BeatRecordPanel({ doc, controller, view, playing, externalLocked
             <Text>{latency ? t('beatTakes.latency', { ms: Math.round(latency.ms) }) : t('beatTakes.notCalibrated')}</Text>
             <Button variant="secondary" label={t('beatTakes.countIn')} accessibilityRole="switch" accessibilityState={{ checked: countIn }}
                 disabled={locked || externalLocked || calibrate} onPress={() => setCountIn(v => !v)}>
-                <Text testID={countIn ? 'beat-count-in-selected' : undefined} variant="bodyStrong">
-                    {countIn ? '✓ ' : ''}{t('beatTakes.countIn')}
-                </Text>
+                <IconLabel icon={countIn ? 'check' : null} tone="primary">
+                    <Text testID={countIn ? 'beat-count-in-selected' : undefined} variant="bodyStrong">{t('beatTakes.countIn')}</Text>
+                </IconLabel>
             </Button>
             <Button label={t('beatTakes.calibrate')} disabled={locked || externalLocked || playing || calibrate} onPress={() => setCalibrate(true)} />
             <Button label={t(locked ? 'beatTakes.stop' : 'beatTakes.record')} disabled={(!locked && externalLocked) || readOnly || calibrate || view.status === 'finishing' || view.status === 'opening'} onPress={() => void (locked ? controller.finish() : controller.record(countIn))} />

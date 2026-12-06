@@ -11,6 +11,7 @@ import { jobStateUi } from '../_lib/studioStates.js';
 import { useStudioJobs } from '../_lib/useStudioJobs.js';
 import { GeneratingProgress } from '../app/create/GeneratingProgress.js';
 import { JobAssetPreview } from './JobAssetPreview.js';
+import { Icon } from './Icon';
 
 const secondary = 'vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-5 text-sm font-bold hover:border-vx-accent';
 
@@ -57,7 +58,7 @@ function RunJob({ jobId, credits, onSettled, onAgain, onUnreachable }) {
   };
   return <>
     <p role="status" className={`font-vx-mono text-xs font-bold tracking-[0.14em] ${failed ? 'text-vx-danger' : 'text-vx-accent'}`}>
-      <span aria-hidden="true">{jobStateUi(job).glyph}</span> {tOr(t, `app.library.status.${failed && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
+      <Icon name={jobStateUi(job).icon} size={12} className="inline-block align-[-1px]" /> {tOr(t, `app.library.status.${failed && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
     </p>
     {done ? <div className="relative mx-auto mt-4 overflow-hidden rounded-xl bg-vx-panel" style={{ aspectRatio: ratio, width: `min(100%, ${50 * ratio}vh)` }}>
       <JobAssetPreview job={job} onLoadedMetadata={resize} />

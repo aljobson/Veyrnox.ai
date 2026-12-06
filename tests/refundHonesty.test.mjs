@@ -48,9 +48,9 @@ test('the studio state label says REFUNDED only once /jobs/:id reports the refun
     for (const flag of [false, undefined, null, 'true', 1]) {
         assert.doesNotMatch(jobStateUi({ state: 'failed', refunded: flag }).label, /REFUNDED/, String(flag));
     }
-    // The colour-blind glyph and the danger tone hold either way.
+    // The colour-blind icon and the danger tone hold either way.
     for (const job of [failed, refunded]) {
-        assert.deepEqual([jobStateUi(job).glyph, jobStateUi(job).tone], ['✕', 'danger']);
+        assert.deepEqual([jobStateUi(job).icon, jobStateUi(job).tone], ['close', 'danger']);
     }
     // Looked up by state alone, no entry can claim a refund.
     for (const [state, ui] of Object.entries(STATE_UI)) {

@@ -19,16 +19,17 @@ import { TopUpHistory } from '../../_components/TopUpHistory';
 import { gatewayFetch, GatewayError } from '../../_lib/gateway';
 import { readJobHistory } from '../../_lib/jobHistory';
 import { MODELS } from '../../_lib/tokens';
+import { Icon } from '../../_components/Icon';
 
 const ERROR_SIGN_IN = 'sign_in_required';
 const ERROR_UNAVAILABLE = 'unavailable';
 const STATE_UI = {
-  succeeded: { chip: 'accent', glyph: '✓' },
-  failed:    { chip: 'danger', glyph: '✕' },
-  queued:    { chip: 'accent', glyph: '●' },
-  running:   { chip: 'accent', glyph: '●' },
+  succeeded: { chip: 'accent', icon: 'check' },
+  failed:    { chip: 'danger', icon: 'close' },
+  queued:    { chip: 'accent', icon: 'dot' },
+  running:   { chip: 'accent', icon: 'dot' },
   // The status read failed: neither QUEUED nor a refund is known.
-  unknown:   { chip: 'neutral', glyph: '?' },
+  unknown:   { chip: 'neutral', icon: 'question' },
 };
 
 export default function Credits() {
@@ -140,7 +141,7 @@ export default function Credits() {
 
             {error === 'unavailable' && (
               <div role="alert" className="mt-6 rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
-                <span aria-hidden="true">△</span>
+                <Icon name="warning" size={14} />
                 <span>{t("app.credits.page.unavailable")}</span>
                 {/* aria-disabled, not disabled: a disabled button gives up keyboard focus. */}
                 <button type="button" onClick={retry} aria-disabled={retrying} aria-busy={retrying}
@@ -150,7 +151,7 @@ export default function Credits() {
 
             {error === 'sign_in_required' && (
               <div className="mt-6 rounded-lg border border-vx-warn/40 bg-vx-warn/[0.07] px-4 py-3 text-sm text-vx-warn grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
-                <span aria-hidden="true">△</span>
+                <Icon name="warning" size={14} />
                 <span>{t("app.credits.page.signIn")}</span>
                 <Button type="button" size="sm" className="col-start-2 justify-self-start" onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>
                   {t("oauth.signIn")}</Button>
@@ -247,7 +248,7 @@ export default function Credits() {
                   </div>
                   <div className="order-3 flex items-center justify-between gap-3 sm:order-none sm:justify-start">
                     <Chip tone={s.chip} noGlyph>
-                      <span aria-hidden="true" className="me-1">{s.glyph}</span>
+                      <Icon name={s.icon} size={10} className="me-1" />
                       {tOr(t, `app.credits.page.status.${l.state}`, l.state.toUpperCase())}
                     </Chip>
                     <div className={`font-vx-mono text-[14px] font-bold vx-num sm:hidden ${cls}`}>

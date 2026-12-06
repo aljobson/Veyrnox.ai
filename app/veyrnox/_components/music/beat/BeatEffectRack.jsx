@@ -8,6 +8,7 @@ import * as ops from '../../../_lib/music/beat/beatMixOps.mjs';
 import { DEFAULT_FX_PARAMS, FX_RANGES } from '../../../_lib/music/beat/beatMixRules.mjs';
 import { MixRange, RoomSize } from './BeatMixControl';
 import { button, input } from './beatStyles';
+import { Icon } from '../../Icon';
 const names = { eq: 'EQ', compressor: 'Compressor', distortion: 'Distortion', delay: 'Delay', reverb: 'Reverb' };
 const units = { low: 'dB', mid: 'dB', high: 'dB', threshold: 'dB', ratio: 'ratio', drive: 'percent', time: 'seconds', feedback: 'level', mix: 'level' };
 export default function BeatEffectRack({ track, edit }) {
@@ -24,8 +25,8 @@ export default function BeatEffectRack({ track, edit }) {
       <strong className="text-sm">{beatLabel(names[fx.type], t)} {i + 1}</strong>
       <div className="flex flex-wrap gap-1">
         <button className={button} aria-label={t('app.music.beat.labels.l12', { p0: beatLabel(names[fx.type], t), p1: i + 1 })} aria-pressed={fx.bypass} onClick={() => change(ops.setEffectBypass, [fx.id, !fx.bypass], { key: 'app.music.beat.status.s12' })}>{t('app.music.beat.ui.bypass')}</button>
-        <button className={button} aria-label={t('app.music.beat.labels.l13', { p0: beatLabel(names[fx.type], t), p1: i + 1 })} disabled={i === 0} onClick={() => change(ops.moveEffect, [fx.id, -1], { key: 'app.music.beat.status.s13' })}>↑</button>
-        <button className={button} aria-label={t('app.music.beat.labels.l14', { p0: beatLabel(names[fx.type], t), p1: i + 1 })} disabled={i === effects.length - 1} onClick={() => change(ops.moveEffect, [fx.id, 1], { key: 'app.music.beat.status.s14' })}>↓</button>
+        <button className={button} aria-label={t('app.music.beat.labels.l13', { p0: beatLabel(names[fx.type], t), p1: i + 1 })} disabled={i === 0} onClick={() => change(ops.moveEffect, [fx.id, -1], { key: 'app.music.beat.status.s13' })}><Icon name="arrowUp" size={14} /></button>
+        <button className={button} aria-label={t('app.music.beat.labels.l14', { p0: beatLabel(names[fx.type], t), p1: i + 1 })} disabled={i === effects.length - 1} onClick={() => change(ops.moveEffect, [fx.id, 1], { key: 'app.music.beat.status.s14' })}><Icon name="arrowDown" size={14} /></button>
         <button className={button} aria-label={t('app.music.beat.labels.l15', { p0: beatLabel(names[fx.type], t), p1: i + 1 })} onClick={() => change(ops.removeEffect, [fx.id], { key: 'app.music.beat.status.s15' })}>{t('app.music.beat.ui.remove')}</button>
       </div>
       {Object.entries(fx.params).map(([param, value]) => param === 'size'

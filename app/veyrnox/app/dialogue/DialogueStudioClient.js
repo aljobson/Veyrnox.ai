@@ -49,6 +49,7 @@ import {
   saveProjectCast,
   unbindProjectCastPortrait,
 } from '../../_lib/projectCasts';
+import { Icon } from '../../_components/Icon';
 
 const card = 'rounded-2xl border border-vx-border bg-vx-panel';
 const field = 'w-full rounded-xl border border-vx-border bg-vx-base px-3 py-2 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-hidden';
@@ -69,8 +70,8 @@ function TurnCard({ turn, index, total, voice, side, onChange, onMove, onRemove,
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" disabled={disabled || index === 0} onClick={() => onMove(index, -1)} className="rounded-full border border-vx-border px-3 py-1 text-xs font-bold hover:border-vx-accent disabled:opacity-30" aria-label={`Move turn ${index + 1} up`}>↑</button>
-          <button type="button" disabled={disabled || index === total - 1} onClick={() => onMove(index, 1)} className="rounded-full border border-vx-border px-3 py-1 text-xs font-bold hover:border-vx-accent disabled:opacity-30" aria-label={`Move turn ${index + 1} down`}>↓</button>
+          <button type="button" disabled={disabled || index === 0} onClick={() => onMove(index, -1)} className="rounded-full border border-vx-border px-3 py-1 text-xs font-bold hover:border-vx-accent disabled:opacity-30" aria-label={`Move turn ${index + 1} up`}><Icon name="arrowUp" size={14} /></button>
+          <button type="button" disabled={disabled || index === total - 1} onClick={() => onMove(index, 1)} className="rounded-full border border-vx-border px-3 py-1 text-xs font-bold hover:border-vx-accent disabled:opacity-30" aria-label={`Move turn ${index + 1} down`}><Icon name="arrowDown" size={14} /></button>
           <button type="button" disabled={disabled || total <= 2} onClick={() => onRemove(turn.id)} className="rounded-full border border-vx-border px-3 py-1 text-xs font-bold text-vx-danger hover:border-vx-danger disabled:opacity-30">Remove</button>
         </div>
       </div>

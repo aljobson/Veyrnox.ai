@@ -109,7 +109,7 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
           <img src={picked.previewUrl} alt={slot === 'endImage' ? t("app.create.sources.endAlt") : t("app.create.sources.startAlt")} className="w-16 h-16 rounded-sm object-cover bg-black shrink-0" style={frame ? { width: 'auto', aspectRatio: frame.replace(':', ' / ') } : undefined} />
         ) : (
           <div className="w-16 h-16 rounded-sm border border-dashed border-vx-border shrink-0 flex items-center justify-center text-vx-fg-faint" aria-hidden="true">
-            {picked ? '✓' : ''}
+            {picked ? <Icon name="check" size={20} /> : null}
           </div>
         )}
         <div className="min-w-0 flex-1">
@@ -136,7 +136,7 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
         </label>
         {picked && (
           <button onClick={() => removeFile(slot)} aria-label={tOr(t, `app.create.sources.${slot}.remove`, t('app.publish.smartlink.remove'))}
-            className="font-vx-mono text-[11px] text-vx-fg-muted hover:text-vx-fg shrink-0">✕</button>
+            className="font-vx-mono text-[11px] text-vx-fg-muted hover:text-vx-fg shrink-0"><Icon name="close" size={14} /></button>
         )}
         {status(slot)}
       </div>
@@ -153,9 +153,9 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
         <span className="min-w-0 flex-1 truncate text-xs">{picked.file?.name || picked.label || t('app.create.sources.image.label')}</span>
         {picked.needsUpload && <label className={pill}><Icon name="paperclip" size={16} className="me-1.5 inline align-[-2px]" />{t('app.create.reattach')}<input type="file" className="sr-only" accept={accept} disabled={hold} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) pickFile(slot, file, index); }} /></label>}
         {picked.file && slot === 'image' && index === 0 && onDraw && <button type="button" onClick={onDraw} disabled={hold} className={pill}>{t('app.create.sources.draw')}</button>}
-        {onReorder && index > 0 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, index, index - 1)} aria-label={t('app.create.sources.moveEarlier')}>↑</button>}
-        {onReorder && index < files.length - 1 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, index, index + 1)} aria-label={t('app.create.sources.moveLater')}>↓</button>}
-        <button type="button" onClick={() => removeFile(slot, index)} aria-label={tOr(t, `app.create.sources.${slot}.remove`, t('app.publish.smartlink.remove'))}>✕</button>
+        {onReorder && index > 0 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, index, index - 1)} aria-label={t('app.create.sources.moveEarlier')}><Icon name="arrowUp" size={14} /></button>}
+        {onReorder && index < files.length - 1 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, index, index + 1)} aria-label={t('app.create.sources.moveLater')}><Icon name="arrowDown" size={14} /></button>}
+        <button type="button" onClick={() => removeFile(slot, index)} aria-label={tOr(t, `app.create.sources.${slot}.remove`, t('app.publish.smartlink.remove'))}><Icon name="close" size={14} /></button>
       </div>)}
       {(files.length < max || max === 1) && <div className="flex gap-3">
         {onLibrary && <button data-assistant-control="create.upload" type="button" onClick={() => onLibrary(slot)} disabled={hold} className={pill}>{t('app.create.sources.library')}</button>}

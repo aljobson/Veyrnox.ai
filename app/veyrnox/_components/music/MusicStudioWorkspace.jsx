@@ -10,6 +10,7 @@ import { MusicStudioLatencyCalibration } from './MusicStudioLatencyCalibration';
 import { MusicStudioMidi } from './MusicStudioMidi';
 import { MusicStudioRecorder } from './MusicStudioRecorder';
 import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
+import { Icon } from '../Icon';
 
 // Browser-only (Web Audio, IndexedDB): keep it out of the server render and the Worker bundle's size budget.
 const MusicStudioInstrumentTakes = dynamic(() => import('./MusicStudioInstrumentTakes').then((module) => module.MusicStudioInstrumentTakes), { ssr: false });
@@ -72,11 +73,11 @@ export function MusicStudioWorkspace({ id }) {
   }
   return (
     <div className={`mx-auto max-w-7xl px-3 py-6 sm:px-6 ${contrast === 'high' ? 'contrast-125' : ''}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><Link href={`/app/music/songs/${song.id}`} className="text-sm font-bold text-vx-fg-muted hover:text-vx-fg">← Song details</Link><p className="mt-3 font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Unsaved local session</p><h1 className="mt-1 font-vx text-3xl font-black sm:text-4xl">{song.title}</h1></div><span className="rounded-full border border-vx-warn/40 bg-vx-warn/[0.07] px-3 py-2 text-xs font-bold text-vx-fg-body">No project save</span></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><Link href={`/app/music/songs/${song.id}`} className="text-sm font-bold text-vx-fg-muted hover:text-vx-fg"><Icon name="arrowLeft" size={14} className="me-1 inline-block align-[-2px] rtl:-scale-x-100" />Song details</Link><p className="mt-3 font-vx-mono text-xs font-bold uppercase tracking-widest text-vx-accent">Unsaved local session</p><h1 className="mt-1 font-vx text-3xl font-black sm:text-4xl">{song.title}</h1></div><span className="rounded-full border border-vx-warn/40 bg-vx-warn/[0.07] px-3 py-2 text-xs font-bold text-vx-fg-body">No project save</span></div>
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section aria-label="Studio timeline" className="min-w-0 overflow-hidden rounded-2xl border border-vx-border bg-vx-panel shadow-2xl">
           <div className="flex flex-wrap items-center gap-2 border-b border-vx-border p-3">
-            <button type="button" onClick={() => { if (audioRef.current) audioRef.current.currentTime = 0; }} aria-label="Return to start" className="min-h-11 rounded-full border border-vx-border px-4 font-bold">↤</button>
+            <button type="button" onClick={() => { if (audioRef.current) audioRef.current.currentTime = 0; }} aria-label="Return to start" className="min-h-11 rounded-full border border-vx-border px-4 font-bold"><Icon name="arrowLineLeft" size={16} /></button>
             <button type="button" onClick={togglePlayback} className="min-h-11 rounded-full bg-vx-accent px-5 font-bold text-vx-accent-ink">{playing ? 'Pause' : 'Play'}</button>
             <span className="font-vx-mono text-sm" aria-live="polite">{clock(current)} / {clock(duration)}</span>
             <label className="ml-auto flex min-h-11 items-center gap-2 rounded-full border border-vx-border px-3 text-sm font-bold"><input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} /> Loop</label>

@@ -7,7 +7,7 @@ import { studioColors as colors, fonts as themeFonts } from '../../../theme';
 import { touchTarget } from '../../../lib/a11y';
 import type { EditorFontActions } from '../useEditorFonts';
 import { Action } from '../EditorControls';
-import { Text as UiText } from '../../ui';
+import { IconLabel, Text as UiText } from '../../ui';
 import { KeyboardScreen } from '../../KeyboardScreen';
 import { KeyboardFormScrollView } from '../../KeyboardFormScrollView';
 
@@ -45,7 +45,7 @@ export function CustomFontLibrarySheet({ visible, fonts, actions, used, selected
                     const ready = actions.has(font.family), count = used[font.family] ?? 0, isSelected = selected === font.family;
                     return <View key={font.family} style={[sheet.card, isSelected && sheet.selected]}>
                         <Text accessibilityState={{ selected: isSelected }} style={[sheet.sample, ready && { fontFamily: font.family }]}>{font.name}</Text>
-                        {isSelected ? <Text style={sheet.inUse}>✓ {t('editorFont.inUse')}</Text> : null}
+                        {isSelected ? <IconLabel icon="check" tint={colors.accent}><Text style={sheet.inUse}>{t('editorFont.inUse')}</Text></IconLabel> : null}
                         <Text style={sheet.meta}>{font.sourceName}{font.rights.credit ? ' · ' + font.rights.credit : ''}</Text>
                         <Text accessibilityRole="text" style={[sheet.status, ready && sheet.ready]}>{actions.busy === font.family || actions.checking ? t('editorFont.checking') :
                             actions.failed(font.family) ? t('editorFont.unsupportedOnIphone') : ready ? t('editorFont.ready') :

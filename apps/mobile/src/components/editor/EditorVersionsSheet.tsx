@@ -10,6 +10,7 @@ import { formatLocale, plural, t } from '../../lib/i18n';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { ListRow } from '../ui/ListRow';
+import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import type { EditorSaveSync } from './useEditorSaveSync';
@@ -75,7 +76,8 @@ export function EditorVersionsSheet({ sync, api, projectId }: { sync: EditorSave
                 renderItem={({ item: version }) => <ListRow
                     accessibilityLabel={`${t('editorSave.versionRow', { value1: version.revision })}${version.revision === sync.revision ? t('editorSave.current') : ''}`}
                     accessibilityState={{ selected: preview?.revision === version.revision }}
-                    title={`${t('editorSave.versionRow', { value1: version.revision })}${version.revision === sync.revision ? t('editorSave.current') : ''}${preview?.revision === version.revision ? ' ✓' : ''}`}
+                    title={`${t('editorSave.versionRow', { value1: version.revision })}${version.revision === sync.revision ? t('editorSave.current') : ''}`}
+                    trailing={preview?.revision === version.revision ? <Icon name="check" size={20} tone="accent" /> : undefined}
                     subtitle={`${version.createdAt ? new Date(version.createdAt).toLocaleString(formatLocale()) : ''}${version.restoredFrom !== null ? ` · ${t('editorSave.restoredFrom', { value1: version.restoredFrom })}` : ''}`}
                     onPress={() => void select(version.revision)} />}
                 ListEmptyComponent={busy ? undefined : <Text>{t('projects.nosavedversionsyet')}</Text>}

@@ -14,6 +14,7 @@ import { FILM_STUDIO_ENABLED } from '../_lib/filmStudioSwitch';
 import { FirstRunFlow } from '../_components/FirstRunFlow';
 import { hasRealAnswer, orderStarts } from '../_lib/firstProfile';
 import { useFirstProfile } from '../_lib/useFirstProfile';
+import { Icon } from '../_components/Icon';
 
 function StarterIcon({ name }) {
   return (
@@ -55,7 +56,7 @@ function StarterCard({ href, label, description, icon, suggested }) {
       {suggested && <span data-testid="explore-starter-suggested" className="mb-2 mt-4 w-fit rounded-full bg-vx-fg/10 px-2.5 py-1 font-vx-mono text-[11px] font-bold tracking-[0.12em] text-vx-fg-body">{suggested}</span>}
       <span className={`${suggested ? 'mt-1' : 'mt-5'} text-xl font-bold tracking-[-0.02em]`}>{label}</span>
       <span className="mt-2 text-pretty text-sm leading-6 text-vx-fg-body">{description}</span>
-      <span aria-hidden="true" className="mt-auto pt-5 text-lg leading-none text-vx-accent transition-transform duration-150 ease-(--vx-ease-out) group-hover:translate-x-1 rtl:group-hover:-translate-x-1">→</span>
+      <span aria-hidden="true" className="mt-auto pt-5 text-lg leading-none text-vx-accent transition-transform duration-150 ease-(--vx-ease-out) group-hover:translate-x-1 rtl:group-hover:-translate-x-1"><Icon name="arrowRight" size={16} className="rtl:-scale-x-100" /></span>
     </Link>
   );
 }

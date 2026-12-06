@@ -3,6 +3,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import { useId, useMemo, useState } from 'react';
 import { ALL_CHATS, UNFILED, visibleThreads } from '../../_lib/chatFolders';
+import { Icon } from '../Icon';
 
 const field = 'rounded-full border bg-vx-base px-3 py-2 text-sm text-vx-fg';
 
@@ -101,7 +102,7 @@ export function ThreadList({ threads, folders = null, folder = ALL_CHATS, onFold
               <>
                 <button type="button" onClick={() => onOpen(thread.id)} aria-current={activeId === thread.id ? 'page' : undefined}
                   className={`block w-full truncate rounded-xl px-3 py-2.5 ${folders && folders.length ? 'pe-36' : 'pe-24'} text-start text-sm hover:bg-vx-border/50 ${activeId === thread.id ? 'bg-vx-border/50 font-semibold' : 'text-vx-fg-body'}`}>
-                  {thread.pinned ? <span aria-label={t("app.chat.threads.pinned")} className="me-1 text-vx-fg-muted">◆</span> : null}{thread.title}
+                  {thread.pinned ? <span aria-label={t("app.chat.threads.pinned")} className="me-1 inline-block align-[-2px] text-vx-fg-muted"><Icon name="pushPin" size={14} /></span> : null}{thread.title}
                 </button>
                 <span className="absolute end-1 top-1/2 flex -translate-y-1/2 gap-0.5 text-xs opacity-0 focus-within:opacity-100 group-hover:opacity-100">
                   <button type="button" className="rounded-sm px-1.5 py-1 hover:bg-vx-base" aria-label={t(thread.pinned ? 'app.chat.threads.unpinLabel' : 'app.chat.threads.pinLabel', { name: thread.title })} onClick={() => onPatch(thread.id, { pinned: !thread.pinned })}>{thread.pinned ? t("app.chat.threads.unpin") : t("app.chat.threads.pin")}</button>

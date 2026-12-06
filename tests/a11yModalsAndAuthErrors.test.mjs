@@ -26,7 +26,7 @@ test('LibraryPicker moves focus to a 44 px close button and names thumbnails by 
     assert.match(source, /min-h-11 min-w-11/);
     assert.match(source, /onClick=\{\(\) => onPick\(it\)\} title=\{it\.label\} aria-label=\{it\.label\}/);
     assert.match(source, /<img [^>]*alt=""/);
-    assert.match(source, /<span aria-hidden="true">♫<\/span>/);
+    assert.match(source, /<Icon name="music"/);
 });
 
 test('while a sign-in error shows, both fields are described by it; with no error only the hint remains', async ctx => {

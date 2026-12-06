@@ -7,6 +7,7 @@ import { CREATIVE_FEATURE_DIRECTORY, CREATIVE_FEATURE_GROUPS, examplePlaysOn } f
 import { compatibleCreativeFeatures, creativeReuseTargetHref, readCreativeReuse } from '../../../lib/creativeReuse';
 import { t } from '../../../lib/i18n';
 import { colors, fonts } from '../../../theme';
+import { Icon } from '../../../components/ui/Icon';
 import { HomeBackButton } from '../../../components/HomeBackButton';
 
 export default function CreativeFeatures() {
@@ -31,7 +32,7 @@ export default function CreativeFeatures() {
                         <Pressable key={feature.slug} accessibilityRole="button" accessibilityLabel={rawText(`${feature.title}. ${feature.steps.join('. ')}`)} style={({ pressed }) => [styles.card, pressed && styles.pressed]} onPress={() => router.push(reuse ? creativeReuseTargetHref(feature.slug, reuse) : { pathname: '/features/[slug]', params: { slug: feature.slug } })}>
                             <View style={styles.mediaFrame}>
                                 <Image source={{ uri: feature.example.posterUrl ?? feature.example.url }} style={styles.thumb} contentFit="contain" accessibilityLabel={rawText(t('features.example', { value1: feature.title }))} accessibilityIgnoresInvertColors />
-                                {examplePlaysOn(feature.example, Platform.OS) ? <View style={styles.playBadge} accessibilityElementsHidden><Text style={styles.play}>▶</Text></View> : null}
+                                {examplePlaysOn(feature.example, Platform.OS) ? <View style={styles.playBadge} accessibilityElementsHidden><Icon name="playTriangle" size={24} tint={colors.accent} /></View> : null}
                             </View>
                                 <View style={styles.cardCopy}>
                                     <Text style={styles.kind}>{t(`mediaKind.${feature.kind}`)}</Text>
@@ -58,6 +59,6 @@ const styles = StyleSheet.create({
     grid: { gap: 12 }, card: { width: '100%', overflow: 'hidden', borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
     mediaFrame: { width: '100%', height: 210, alignItems: 'center', justifyContent: 'center', backgroundColor: '#09090B' }, thumb: { width: '100%', height: '100%' },
     playBadge: { position: 'absolute', width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)' },
-    play: { color: colors.accent, fontSize: 22, marginStart: 3 }, cardCopy: { padding: 16, gap: 5 }, kind: { color: colors.accent, fontSize: 9, fontWeight: '900', letterSpacing: 1.3 },
+    cardCopy: { padding: 16, gap: 5 }, kind: { color: colors.accent, fontSize: 9, fontWeight: '900', letterSpacing: 1.3 },
     name: { color: colors.text, fontSize: 17, fontWeight: '800' }, summary: { color: colors.muted, fontSize: 12, lineHeight: 17 }, pressed: { opacity: 0.72 },
 });

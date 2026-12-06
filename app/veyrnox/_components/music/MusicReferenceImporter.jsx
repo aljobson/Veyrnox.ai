@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSession, getStoredUserId, onSessionChange } from '../../../lib/authClient';
 import { gatewayFetch } from '../../_lib/gateway';
+import { Icon } from '../Icon';
 
 const PROVIDER_LABELS = Object.freeze({ youtube: 'YouTube', soundcloud: 'SoundCloud' });
 const REFERENCE_UNAVAILABLE_CODES = new Set(['references_not_configured', 'references_not_open']);
@@ -87,7 +88,7 @@ function ReferenceCard({ reference, active, removing, sourcesEnabled, onOpenPlay
         <div className="relative aspect-video overflow-hidden bg-vx-panel-raised">
           <ReferenceArtwork reference={reference} />
           <button type="button" onClick={onOpenPlayer} className="absolute inset-0 grid place-items-center bg-black/20 transition hover:bg-black/35" aria-label={`Open official ${provider} player for ${reference.title}`}>
-            <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full bg-white text-2xl font-black text-black shadow-2xl">▶</span>
+            <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full bg-white text-2xl font-black text-black shadow-2xl"><Icon name="play" size={24} /></span>
           </button>
         </div>
       )}

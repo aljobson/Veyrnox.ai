@@ -1,6 +1,7 @@
 import { getT } from '../../../../lib/i18n/server';
 import { MobileTabs } from '../_MobileNav';
 import { Chip } from '../../_components/Chip';
+import { Icon } from '../../_components/Icon';
 
 const JOBS = [
   { name: 'Neon alley test',       model: 'Wan 2.5',           credits: -16, status: 'done',    when: ['mobile.minutesAgo', 2],  bg: 'linear-gradient(135deg,#1b0632,#5a0e6a,#e4318f)' },
@@ -34,15 +35,15 @@ export default async function MobileLibrary() {
                 <div className="mt-1">
                   {j.status === 'done' && (
                     <Chip tone="accent" noGlyph>
-                      <span aria-hidden="true" className="me-1">✓</span>{t('mobile.done')}</Chip>
+                      <Icon name="check" size={10} className="me-1" />{t('mobile.done')}</Chip>
                   )}
                   {j.status === 'running' && (
                     <Chip tone="accent" noGlyph>
-                      <span aria-hidden="true" className="me-1">●</span>{t('mobile.inProgress')}</Chip>
+                      <Icon name="dot" size={10} className="me-1" />{t('mobile.inProgress')}</Chip>
                   )}
                   {j.status === 'failed' && (
                     <Chip tone="danger" noGlyph>
-                      <span aria-hidden="true" className="me-1">✕</span>{t('mobile.failed')}</Chip>
+                      <Icon name="close" size={10} className="me-1" />{t('mobile.failed')}</Chip>
                   )}
                 </div>
               </div>

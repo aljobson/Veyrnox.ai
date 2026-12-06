@@ -21,6 +21,7 @@ import { assertSocialBrandSnapshot } from '../../../lib/socialBrandSelection.js'
 import { confirmSocialQueueSlot, listSocialQueues, reserveSocialQueueSlot } from '../../../lib/socialQueuesClient.js';
 import { futureLocalSchedule, localInput, minimumFutureLocalInput } from '../../../../lib/social/calendar.js';
 import { blocksImplicitSubmit } from '../../../../lib/publishFormKeys.js';
+import { Icon } from '../../_components/Icon';
 
 const button = 'rounded-full border border-vx-border px-4 py-2 text-sm font-bold disabled:opacity-50';
 const primaryButton = 'rounded-full bg-vx-accent text-vx-accent-ink px-4 py-2 text-sm font-bold disabled:opacity-50';
@@ -444,7 +445,7 @@ function PostThumbs({ media }) {
     if (!items.length) return null;
     return (
         <span className="relative shrink-0">
-            {first ? <JobThumb jobId={first.job_id} size={56} /> : <span aria-hidden="true" className="inline-flex h-14 w-14 items-center justify-center rounded-lg bg-vx-panel text-xl text-vx-fg-muted">{items[0].media_type === 'video' ? '▶' : '▧'}</span>}
+            {first ? <JobThumb jobId={first.job_id} size={56} /> : <span aria-hidden="true" className="inline-flex h-14 w-14 items-center justify-center rounded-lg bg-vx-panel text-xl text-vx-fg-muted"><Icon name={items[0].media_type === 'video' ? 'play' : 'image'} size={20} /></span>}
             {items.length > 1 && <span aria-hidden="true" className="absolute -top-1 -end-1 rounded-full bg-vx-accent px-1.5 text-[10px] font-bold text-vx-accent-ink">{items.length}</span>}
         </span>
     );
