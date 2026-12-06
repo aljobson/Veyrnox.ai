@@ -4,6 +4,7 @@ import { fill, type Vars } from './translate';
 // ADR-0270: these statements are versioned or form part of purchase/rights consent.
 // This explicit list also exempts them from the catalog translation-equality check.
 export const BINDING_ENGLISH_KEYS = [
+    'signIn.agree',
     'aiConsent.body',
     'aiConsent.tomakeyourcreationsandansweryour',
     'aiConsent.theyuseitonlytoproduceyour',
