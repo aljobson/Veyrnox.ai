@@ -17,7 +17,9 @@ Evidence, staging, 2026-12-06 10:57–11:01 UTC (page QA run 47641096603):
 - `auth.sessions` for the QA user: each sweep session rotated its refresh token 15–28 times in 1–2 minutes, then stopped. The pages then showed "Your sign-in has expired", made no `GET /api/v1/account` call, and the signed-in sweeps failed.
 - The sweep runs 8 signed-in browsers at once (4 shards, desktop and mobile), at roughly one page load every 3–4 seconds each.
 
-Production runs the same code. A busy Cloudflare location carries many users behind a few egress addresses, so real users can hit the same limit: they see "Your sign-in has expired" during normal use. Production logs have not been checked yet (step 1 below).
+Production runs the same code. A busy Cloudflare location carries many users behind a few egress addresses, so real users can hit the same limit: they see "Your sign-in has expired" during normal use.
+
+Production today (read-only check of `auth_logs` on 2026-12-06, owner approved): refresh calls on `/token` were 10–100 a day on the days sampled (2026-11-29/30, 2026-12-03 to 12-06), from 1–2 Cloudflare addresses, with **no 429s**. Nobody is hitting the limit yet. It is a ceiling that shared traffic will reach as usage grows, not a live incident. Staging page QA hits it now because it runs 8 browsers at once.
 
 ## Decision
 
@@ -46,7 +48,7 @@ Choose option 1 now. Option 2 stays a separate decision.
 
 ## Rollout
 
-1. **Measure production (read-only).** Count `429 over_request_rate_limit` on `/token` in production `auth_logs` over 7 days, grouped by `remote_addr`. Owner says yes before this read.
+1. **Measure production (read-only).** Done 2026-12-06: no 429s on `/token` (see Context). Repeat before step 5 to get a baseline.
 2. **Free a binding** (option 1): move one `*_ENABLED` var into `APP_RUNTIME_FLAGS` in its own PR.
 3. **Code** (one PR, behind the key's presence):
    - `lib/browserSession.js`: take `secretKey` and `clientIp` in `cfg`; when both are set, send `apikey: <secret>` and `Sb-Forwarded-For: <ip>`.
