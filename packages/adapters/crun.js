@@ -42,6 +42,9 @@ const MODELS = {
     // Seedance has an `audio` switch that defaults to off (the 2026-10-24 probe clip was silent). The offer it backs
     // asks for synchronized audio by default, so the request always sends it. Veo makes its own audio.
     'bytedance/seedance2-0-fast-t2v': { seconds: new Set([5]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16', '1:1']), audio: true },
+    // MAGI-2 (Sand AI, docs.crun.ai/models/sandai/magi-2-text-to-video, read 2026-12-06): 4-30 s, 1080p only, audio
+    // through `generate_audio` (defaults on; sent explicitly). Sold as one 5 s unit (migration 0668).
+    'sandai/magi-2-t2v': { seconds: new Set([5]), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio' },
 };
 for (const model of ['google/veo3-1-lite', 'google/veo3-1-fast', 'google/veo3-1']) {
     MODELS[`${model}-i2v`] = MODELS[`${model}-t2v`];
@@ -159,7 +162,7 @@ export function buildRequest(target, inputs) {
     }
     return {
         ok: true,
-        body: { model: target.model, input: { prompt, duration: seconds, resolution: [...spec.resolutions][0], aspect_ratio: aspect, ...(spec.audio ? { audio: true } : {}) } },
+        body: { model: target.model, input: { prompt, duration: seconds, resolution: [...spec.resolutions][0], aspect_ratio: aspect, ...(spec.audio ? { audio: true } : {}), ...(spec.audioField ? { [spec.audioField]: true } : {}) } },
     };
 }
 

@@ -657,6 +657,8 @@
   "app.music.video.redo.joinOnly",
   "app.music.video.redo.make",
   "app.music.video.redo.makeJoin",
+  "app.music.video.canvas.redo",
+  "app.music.video.canvas.help",
   "app.music.video.err.unknown",
   "app.music.video.err.song_not_eligible",
   "app.music.video.err.song_unreadable",

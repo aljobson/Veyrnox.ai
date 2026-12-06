@@ -7,6 +7,7 @@ const SUMMARY = {
   'kling-3.0-i2v': 'Animate a source image with strong motion control.',
   'kling-3.0-standard-i2v': 'Animate a source image faster, at a lower resolution than Kling 3.0 Pro.',
   'seedance-2.0-fast': 'Fast multi-shot concepts with image guidance.',
+  'magi-2': '1080p text-to-video with sound, in many aspect ratios.',
   'kling-avatar-v2': 'Talking avatar from a portrait and supplied audio.',
   latentsync: 'Synchronise a source video to supplied audio.',
   'hailuo-02-kie': 'Affordable, expressive image-to-video.',

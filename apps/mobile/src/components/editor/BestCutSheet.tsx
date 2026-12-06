@@ -10,7 +10,7 @@ import { brandText } from '../BrandText';
 import { studioColors as colors } from '../../theme';
 import { ApiError, type ApiClient } from '../../lib/api';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
-import { createConsentGate } from '../../lib/aiConsent';
+import { AI_CONSENT_TEXT, createConsentGate } from '../../lib/aiConsent';
 import { secureStorage } from '../../lib/aiConsentStore';
 import { editorDeviceMedia } from '../../lib/editorDeviceMedia';
 import { editorImportHasSpace } from '../../lib/editorImportSpace';
@@ -20,6 +20,8 @@ import type { LibraryChoice } from '../../lib/librarySource';
 import { LibraryChooser } from '../LibraryChooser';
 import { JobThumb, useAssetLinks } from '../JobThumb';
 import { fetchSpeechQuote, speechMessage, type SpeechQuote } from '../../lib/speechAnalysis';
+import { fetchBestCutQuote } from './useBestCutAvailability';
+import { LegalSheetContent } from '../legal/LegalSheet';
 import { BEST_CUT_MAX_SECONDS, createBestCutFlow, bestCutPrice, type BestCutClip, type BestCutProgress } from '../../lib/bestCutFlow';
 import { bestCutProjectClips } from '../../lib/bestCutProjectClips';
 import { bestCutWarningKey, buildBestCutPlanResult, type BestCutPlan, type BestCutPreset } from '../../lib/bestCutPlan';
@@ -64,8 +66,13 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
     const [result, setResult] = useState<Result | null>(null), [applyBlocked, setApplyBlocked] = useState(false);
     const [scriptOpen, setScriptOpen] = useState(false), [notesOpen, setNotesOpen] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
     const [previewStore] = useState(createFrameStore);
+    // The app-wide "Before you create" consent, asked inside this sheet: a second sheet would open hidden under this one.
+    const [appConsentOpen, setAppConsentOpen] = useState(false), [readingPrivacy, setReadingPrivacy] = useState(false);
+    const appConsentAnswer = useRef<((agreed: boolean) => void) | null>(null);
+    const askAppConsent = useCallback(() => new Promise<boolean>(resolve => { appConsentAnswer.current = resolve; setReadingPrivacy(false); setAppConsentOpen(true); }), []);
+    const answerAppConsent = (agreed: boolean) => { const resolve = appConsentAnswer.current; appConsentAnswer.current = null; setAppConsentOpen(false); setReadingPrivacy(false); resolve?.(agreed); };
     const abort = useRef(new AbortController()), mounted = useRef(true), working = useRef(false);
-    const projectSeeded = useRef(false), clipsChanged = useRef(false);
+    const projectSeeded = useRef(false), clipsChanged = useRef(false), openedWithQuote = useRef(!!initialQuote);
     const [close] = useState(() => onClose);
     const live = useCallback(() => mounted.current && getCacheUser() === account, [account]);
     const onSettingsChange = useCallback((value: Settings) => { setSettings(value); if (!applyBlocked) setResult(null); }, [applyBlocked]);
@@ -74,8 +81,15 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
         void consentGate.hasAgreed().then(value => { if (live()) setConsent(value); });
         void api.getBalance().then(value => { if (live()) setBalance(value.balance); }).catch(() => {});
         const off = subscribeCacheUser(() => { abort.current.abort(); void consentGate.forget(); close(); });
-        return () => { mounted.current = false; abort.current.abort(); off(); };
+        return () => { mounted.current = false; abort.current.abort(); off(); appConsentAnswer.current?.(false); appConsentAnswer.current = null; };
     }, [api, consentGate, close, live]);
+    useEffect(() => {
+        // Opened before the editor had a price (or after its check failed): fetch it here rather than staying unavailable.
+        if (openedWithQuote.current) return;
+        const controller = new AbortController();
+        void fetchBestCutQuote(api, controller.signal).then(value => { if (value && live()) setQuote(current => current ?? value); }).catch(() => {});
+        return () => controller.abort();
+    }, [api, live]);
     useEffect(() => {
         if (!timeline?.video.length || projectSeeded.current) return;
         projectSeeded.current = true;
@@ -196,7 +210,7 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
             // Fail before upload or charge if the source timeline would not be valid for the editor.
             if (validateAgentTimeline(before())) throw new ApiError(400, 'source_unsupported');
             const currentBalance = await api.getBalance(); if (!live()) return; setBalance(currentBalance.balance);
-            const output = await flow.run(clips, quote, abort.current.signal, value => { if (live()) setProgress(value); }, settings.language);
+            const output = await flow.run(clips, quote, abort.current.signal, value => { if (live()) setProgress(value); }, settings.language, askAppConsent);
             if (!live()) return;
             if (!output.inputs.length && !musicVideo) return;
             const inputs = musicVideo ? clips.map(clip => output.inputs.find(input => input.mediaId === clip.media.id) ?? ({ mediaId: clip.media.id, analysis: {
@@ -247,7 +261,8 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
     const contentInsets = { paddingTop: 16, paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: insets.bottom + 16 };
     const seconds = Math.round(clips.reduce((n, c) => n + c.duration, 0));
     const closeSheet = () => { abort.current.abort(); onClose(); };
-    return <Modal visible animationType="slide" onRequestClose={() => { abort.current.abort(); onClose(); }}><View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.background }}><KeyboardScreen><KeyboardFormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{ gap: 16 }, contentInsets]}>
+    if (appConsentOpen && readingPrivacy) return <Modal visible animationType="slide" onRequestClose={() => setReadingPrivacy(false)}><LegalSheetContent doc="privacy" onClose={() => setReadingPrivacy(false)} /></Modal>;
+    return <Modal visible animationType="slide" onRequestClose={() => { if (appConsentOpen) { answerAppConsent(false); return; } abort.current.abort(); onClose(); }}><View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.background }}><KeyboardScreen><KeyboardFormScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[{ gap: 16 }, contentInsets]}>
         <View style={styles.header}>
             <Pressable accessibilityRole="button" accessibilityLabel={rawText(t('bestCut.close'))} onPress={closeSheet} style={styles.headerButton}><Icon name="close" size={24} tint={colors.text} /></Pressable>
             <Text variant="title3">{t('editorSimple.aiEdit')}</Text>
@@ -309,7 +324,11 @@ export function BestCutSheet({ api, projectId, quote: initialQuote, timeline, lo
         </View> : null}
 
         <View style={styles.consentCard}><View style={{ flex: 1, gap: 4 }}><Text variant="bodyStrong">{t('bestCut.agree')}</Text><Text variant="caption" tone="secondary">{brandText(t('bestCut.consent'))}</Text></View><Switch accessibilityLabel={rawText(t('bestCut.agree'))} disabled={locked} value={consent} onValueChange={setConsent} /></View>
-        {busy ? <View style={styles.progressCard}><View style={styles.progressRing}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.progressPercent}>{Math.round(progress.fraction * 100)}%</Text></View><Text variant="title3">{t('editorParity.creatingBestCut')}</Text><Text accessibilityLiveRegion="polite" tone="secondary">{t(`bestCut.${progress.phase}`, { n: progress.index + 1, percent: Math.round(progress.fraction * 100) })}</Text><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.max(8, Math.round(progress.fraction * 100))}%` }]} /></View>
+        {appConsentOpen ? <View style={styles.appConsentCard} accessibilityViewIsModal><Text variant="title2">{AI_CONSENT_TEXT.title}</Text><Text accessibilityLanguage="en">{AI_CONSENT_TEXT.body}</Text>
+            <Button variant="tertiary" accessibilityRole="link" label={AI_CONSENT_TEXT.privacyLabel} onPress={() => setReadingPrivacy(true)} />
+            <Button label={AI_CONSENT_TEXT.agree} onPress={() => answerAppConsent(true)} />
+            <Button variant="secondary" label={AI_CONSENT_TEXT.decline} onPress={() => answerAppConsent(false)} /></View> : null}
+        {busy && !appConsentOpen ? <View style={styles.progressCard}><View style={styles.progressRing}><ActivityIndicator color={colors.accent} size="large" /><Text style={styles.progressPercent}>{Math.round(progress.fraction * 100)}%</Text></View><Text variant="title3">{t('editorParity.creatingBestCut')}</Text><Text accessibilityLiveRegion="polite" tone="secondary">{t(`bestCut.${progress.phase}`, { n: progress.index + 1, percent: Math.round(progress.fraction * 100) })}</Text><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.max(8, Math.round(progress.fraction * 100))}%` }]} /></View>
             <Button variant="secondary" label={t(notifyWhenReady ? 'editorParity.notificationEnabled' : 'editorParity.knowWhenReady')} disabled={notifyWhenReady} onPress={() => void enableReadyNotification()} />
             <Button variant="tertiary" label={t('editorParity.pauseAddNotes')} onPress={() => { abort.current.abort(); setNotesOpen(true); }} />
             <Button variant="tertiary" label={t('bestCut.cancel')} onPress={() => abort.current.abort()} /></View> : null}
@@ -367,6 +386,7 @@ const styles = StyleSheet.create({
     settingSwitch: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12 },
     settingCopy: { flex: 1, gap: 3 },
     optionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    appConsentCard: { gap: 12, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface },
     consentCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 18, backgroundColor: colors.surface },
     progressCard: { alignItems: 'center', gap: 12, padding: 22, borderRadius: 22, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface },
     progressRing: { width: 88, height: 88, alignItems: 'center', justifyContent: 'center', borderRadius: 44, borderWidth: 7, borderColor: colors.accentSoft },
