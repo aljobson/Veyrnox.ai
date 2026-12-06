@@ -466,3 +466,12 @@ test('progress is a percent of steps: a shot being made counts half, the join is
   assert.equal(pct(video({ status: 'joining', shots: [shot(1), shot(2)] })), 83);
   assert.equal(pct(video({ status: 'stored', shots: [shot(1), shot(2)], join: { job_id: ID(8), state: 'succeeded', refunded: false } })), 100);
 });
+
+test('redo this shot picks only that shot, and only when the video can be redone', async () => {
+  const { redoOneShot } = await import('../app/veyrnox/_lib/music/video/view.mjs');
+  const shots = [1, 2, 3].map((ordinal) => ({ ordinal, state: 'succeeded' }));
+  assert.deepEqual(redoOneShot({ can_redo: true, shots }, 2), [2]);
+  assert.equal(redoOneShot({ can_redo: true, shots }, 4), null);
+  assert.equal(redoOneShot({ can_redo: false, shots }, 2), null);
+  assert.equal(redoOneShot({ shots }, 2), null);
+});

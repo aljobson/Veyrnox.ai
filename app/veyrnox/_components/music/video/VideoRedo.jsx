@@ -12,7 +12,7 @@ import { VideoTextField, useVideoText } from './VideoParts';
  * Buy chosen shots again, or only the join. A failed shot has to be replaced, so it cannot be unticked.
  * The old text is never sent to the browser: an empty box keeps it.
  */
-export function VideoRedo({ account, video, press }) {
+export function VideoRedo({ account, video, press, pick = null }) {
   const { t, number } = useVideoText();
   const failed = describeVideo(video).failedShots;
   const [required, setRequired] = useState([]);
@@ -47,6 +47,21 @@ export function VideoRedo({ account, video, press }) {
     : at?.code === 'look_required' ? t('app.music.video.err.look_required') : lookProblem ? t(`app.music.video.problem.${lookProblem}`) : null;
   const clearPressError = press.clearError;
   useEffect(() => { asked.current += 1; setQuoting(false); clearPressError(); }, [body, clearPressError]);
+
+  // "Redo this shot" on the canvas: only that shot is chosen, and its text box takes focus once it is shown.
+  const focusOn = useRef(null);
+  useEffect(() => {
+    if (!pick) return;
+    setChosen(pick.chosen);
+    focusOn.current = pick.chosen[0];
+  }, [pick]);
+  useEffect(() => {
+    if (focusOn.current == null) return;
+    const box = document.getElementById(`redo-text-${focusOn.current}`);
+    if (!box) return;
+    focusOn.current = null;
+    box.focus();
+  });
 
   const toggle = (n) => setChosen((list) => (list.includes(n) ? list.filter((x) => x !== n) : [...list, n]));
   const askQuote = async () => {
