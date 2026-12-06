@@ -112,12 +112,14 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     useEffect(() => {
         if (!keptModelId) return;
         let live = true;
+        // Only a catalog the network has just confirmed may quote a price; a saved copy never does.
         fetchCatalogCached().then(result => {
             if (live) setModels(result.meta.fromCache || result.meta.stale ? null : result.value);
         }).catch(() => { if (live) setModels(null); });
         return () => { live = false; };
     }, [keptModelId]);
     const note = firstRunPaywallNote({ enabled: firstRunEnabled(), keptModelId, models });
+    // The answer to "what do you want to make?" names what the plan unlocks; any other answer keeps the general title.
     const [goalKind, setGoalKind] = useState<CopyKind | null>(null);
     useEffect(() => {
         let live = true;
@@ -164,7 +166,7 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
             <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>
             <Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={() => { void billing.refreshSales(); void billing.refreshGenerationAccess(); }} />
         </> : null}
-        {plans.length > 0 ? <>
+        {plans.length > 0 && !unknown ? <>
             <PlanCatalogNotice status={catalogStatus} onRetry={retryCatalog} />
             <PlanCards plans={plans} packs={[]} credits={new Map(catalog.map(plan => [plan.id, plan.credits]))}
                 cadence={cadence} chosenId={chosen?.id} disabled={purchase.busy}

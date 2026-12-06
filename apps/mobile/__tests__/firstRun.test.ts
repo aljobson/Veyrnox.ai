@@ -61,6 +61,9 @@ describe('the credits card under the hard paywall', () => {
         expect(paywall).toContain("t('credits.hardPaywall.paidBody')");
         expect(paywall).not.toContain('credits.hardPaywall.bodyFree');
         expect(read('app', '(app)', 'first-run.tsx')).toContain('HARD_PAYWALL_STARTER_CREDITS');
+        const copy = en['credits.hardPaywall.bodyFree' as keyof typeof en];
+        expect(copy).toContain('No free credits');
+        expect(copy).not.toContain('{count}');
         expect(en['credits.hardPaywall.paidBody' as keyof typeof en]).toContain('No free credits');
     });
 
