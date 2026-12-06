@@ -95,7 +95,7 @@ test('a song without cover art is a still waveform tile, the same for every song
     await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} moving audio={{ playing: true, toggle() {} }} />);
     const tile = byId('song-cover');
     expect(tile).toHaveLength(1);
-    expect(tile[0].queryAll(n => n.type === RN.Animated.View)).toHaveLength(0);
+    expect(tile[0].queryAll(n => (n.type as unknown) === RN.Animated.View)).toHaveLength(0);
     const first = RN.StyleSheet.flatten(tile[0].props.style);
     await render(<LibraryMedia job={{ ...job, job_id: 'b' }} kind="audio" link={link('audio/mpeg')} />);
     expect(RN.StyleSheet.flatten(byId('song-cover')[0].props.style)).toEqual(first);
