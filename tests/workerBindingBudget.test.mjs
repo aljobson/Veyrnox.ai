@@ -92,3 +92,14 @@ test('production Music is wired through one binding, with the seven editing acti
         assert.equal(Object.hasOwn(config.vars, name), false, `${name} must stay consolidated`);
     }
 });
+
+test('video-agent liveness rides in APP_RUNTIME_FLAGS in production, freeing a binding for ADR-0395', async () => {
+    const { montageLivenessOn } = await import('../lib/appRuntime.js');
+    assert.equal(Object.hasOwn(config.vars, 'MONTAGE_LIVENESS_ENABLED'), false);
+    assert.equal(JSON.parse(config.vars.APP_RUNTIME_FLAGS).montageLiveness, true);
+    assert.equal(montageLivenessOn(config.vars), true);
+    assert.equal(montageLivenessOn(config.env.staging.vars), true, 'staging keeps its var');
+    for (const env of [{}, { APP_RUNTIME_FLAGS: '{"montageLiveness":"true"}' }, { MONTAGE_LIVENESS_ENABLED: 'false' }]) {
+        assert.equal(montageLivenessOn(env), false, JSON.stringify(env));
+    }
+});

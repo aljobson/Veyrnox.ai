@@ -203,3 +203,16 @@ test('a rejected direction reconciliation reports a fixed issue and leaves child
         expect(root.container.queryAll(n => n.props.children === 'App remains usable')).toHaveLength(1);
     } finally { report.mockRestore(); reconcile.mockRestore(); }
 });
+
+test('a new person who picks a language returns to the start, so the first-run questions still show', async () => {
+    const transition = require('../src/lib/languageTransition');
+    const change = jest.spyOn(transition, 'changeLanguage').mockResolvedValue(true);
+    const ready = jest.spyOn(direction.directionReconciler, 'beforeChoice').mockResolvedValue(true);
+    await act(async () => root.render(<LanguageGate active={['en', 'es']}><RN.Text>Sign-in fixture</RN.Text></LanguageGate>));
+    await pastSplash();
+    await act(async () => root.container.queryAll(n => n.props.label === 'Español')[0].props.onPress());
+    const go = root.container.queryAll(n => n.type === 'button' && n.props.label === t('vibe.language.continue'))[0];
+    await act(async () => { await go.props.onPress(); });
+    expect(change).toHaveBeenCalledWith('es', '/', expect.anything(), expect.anything());
+    change.mockRestore(); ready.mockRestore();
+});

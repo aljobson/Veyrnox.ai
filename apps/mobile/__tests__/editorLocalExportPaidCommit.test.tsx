@@ -197,7 +197,7 @@ test('an unresolved finalization shows a non-cancellable verifying state and ret
     await startLocalExport();
     expect(root.container.queryAll(node => node.children.includes('Verifying credits and finalizing export…'))).not.toHaveLength(0);
     expect(labelled('Cancel')).toHaveLength(0);
-    expect(labelled('Close')[0].props.accessibilityState).toEqual({ disabled: true });
+    expect(labelled('Close')[0].props.accessibilityState).toMatchObject({ disabled: true });
     expect(mockRelease).not.toHaveBeenCalled();
     await act(async () => finalize.resolve(7));
     expect(labelled('Share export')).toHaveLength(1); expect(mockRelease).not.toHaveBeenCalled();

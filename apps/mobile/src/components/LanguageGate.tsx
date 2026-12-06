@@ -45,7 +45,7 @@ export function LanguageGate({ children, active = ACTIVE_LOCALES }: { children: 
         return (
             <View style={{ flex: 1 }}>
                 <View style={{ flex: 1 }} accessibilityElementsHidden={splash} importantForAccessibility={splash ? 'no-hide-descendants' : 'auto'}>
-                    <LanguageChoice active={active} returnPath="/sign-in" brand reveal={fading || !splash} onComplete={() => refreshChoice(value => value + 1)} />
+                    <LanguageChoice active={active} returnPath="/" brand reveal={fading || !splash} onComplete={() => refreshChoice(value => value + 1)} />
                 </View>
                 {splash ? <BrandSplash onFadeStart={() => setFading(true)} onFinish={() => setSplash(false)} /> : null}
             </View>

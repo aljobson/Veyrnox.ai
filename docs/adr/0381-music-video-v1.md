@@ -423,3 +423,42 @@ one shot and one song: it is not a benchmark, and 8 s is under Crun's recommende
   Crun's recorded cost is a probe reading, not an invoice.
 - **Rollback.** Restore 0658's `record_music_video_lip_sync` and delete the route row, or unset `CRUN_ENABLED`: the
   Worker then uses fal as before. Jobs already with Crun finish through the sweep.
+
+## Amendment: beat-synced cuts and lyric captions (2026-12-06)
+
+Status: Accepted for build behind `musicVideoBeats` (an `APP_RUNTIME_FLAGS` key; absent = off).
+
+- A quote may carry `cuts_ms` (one cut per shot boundary, every segment 2..8 s, measured from the part start),
+  `captions` (1..10 lines of `{text,start_ms,end_ms}`, text 1..120 characters inside the Basic Multilingual Plane,
+  no control character or line separator, each at least 500 ms, sorted, not overlapping, inside the part) and
+  `caption_style` (`bottom`, `middle` or `top`; required with captions). The bounds equal the schema-v2 render
+  document (`maxTexts` 10, `maxTextChars` 120), so the join never refuses what the quote accepted. Migration 0666
+  adds the columns, CHECK constraints and the overloads; the older eleven- and nine-argument functions stay as
+  wrappers, so a Worker built before 0666 keeps quoting.
+- The length stays a whole number of seconds and the shot count stays `(length+7)/8`. Cuts only move inside the
+  spare time (`shots*8 - length`); a part that is an exact multiple of 8 s has none, so it keeps even cuts and the
+  web offers a one-second-shorter part.
+- **Price, ledger and refunds do not change.** The total is the same formula with or without the new fields
+  (`tests/musicVideoCutsCaptionsMigration.test.mjs`, the acceptance suite). Dispatch payloads to the supplier are
+  unchanged: cuts and captions only change the join timeline (absolute frame boundaries at 30 fps, rounded once;
+  if a segment is longer than its shot, the old sequential fill is used and the join still succeeds).
+- Caption text is screened with the look and shot text in the same request, failing closed, field `caption`.
+- Redo keeps the source quote's cuts, captions and style. Deleting a creation clears the captions with the prompts
+  and the look; the immutability trigger allows only that.
+- The browser finds the beat and the words on this device: a beat tracker on the decoded part
+  (`app/veyrnox/_lib/music/video/beats.mjs`) and the existing local Whisper worker for the words, aligned to the
+  song's saved lyrics (`captions.mjs`). No paid call, no new host. Phones are unchanged: even cuts, no captions.
+
+## Amendment: cost check, per line (2026-12-06)
+
+Read only; no price changes. Recorded costs on this base, per line of the first 8 s 9:16 720p video (152 credits):
+
+| Line | Source of the recorded cost | Recorded cost |
+|---|---|---|
+| Shot (Veo 3.1 Lite on Crun) | `veo-3.1-lite-kie` route, `crun:google/veo3-1-lite-t2v` | read the live `model_routes.cost_per_unit`; not in a migration on this base |
+| Join render | `editor-server-render`, migration 0400 | `provider_cost_per_unit` 0.0100 per second, noted there as far above the real Fly cost |
+| Lip-sync finishing pass | Vidu Lip Sync on Crun, migration 0664 | 24 Crun credits, about $0.12 (paid probe 2026-12-05, not an invoice) |
+| Lip-sync standby | fal `latentsync`, migration 0664 | about $0.20 |
+
+The shot line is the one that sets the price and it is not readable from the repository. The next step is a
+read-only query of `model_routes` on production for `veo-3.1-lite-kie`, then a compare against a Crun invoice.
