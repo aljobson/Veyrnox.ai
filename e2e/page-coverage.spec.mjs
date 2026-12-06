@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPageManifest, sitemapPaths } from './page-manifest.mjs';
+import { createRefreshPacer } from './refreshPacer.mjs';
 
 async function handlePrivacyChoices(page) {
   // Consent hydrates after the document loads; handle it at actionability time,
@@ -77,6 +78,7 @@ function streamedRedirect(html) {
 test('every page template and every sitemap page renders within accessibility and performance budgets', async ({ page, context, request, baseURL }, testInfo) => {
   await handlePrivacyChoices(page);
   const blockedWrites = [];
+  const refreshPacer = createRefreshPacer();
   await context.route('**/*', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -85,6 +87,7 @@ test('every page template and every sitemap page renders within accessibility an
     if (process.env.QA_ANONYMOUS_READ_ONLY !== '1' && sameOrigin && url.pathname === '/api/auth/session' && req.method() === 'POST') {
       try { refresh = req.postDataJSON()?.action === 'refresh'; } catch { /* malformed requests remain blocked */ }
     }
+    if (refresh) refreshPacer.record();
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method()) && !refresh) {
       blockedWrites.push({ method: req.method(), pathname: url.pathname });
       return route.abort('blockedbyclient');
@@ -116,6 +119,8 @@ test('every page template and every sitemap page renders within accessibility an
     authentication.before = true;
   }
   for (const entry of manifest) {
+    // Each signed-in page load refreshes the session; keep this browser under its share of Auth's limit.
+    if (authenticated) await refreshPacer.waitForRoom();
     const label = entry.sensitive ? entry.template : entry.pathname;
     const result = { ...entry, pathname: label };
     results.push(result);

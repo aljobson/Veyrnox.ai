@@ -310,7 +310,9 @@ test('production explicitly disables the session refresh write exception without
   const routeSource = sweep.match(/await context\.route\('\*\*\/\*', (async \(route\) => \{[\s\S]*?)\n  \}\);/);
   assert.ok(routeSource, 'route guard must remain independently testable');
   for (const readOnly of [undefined, '1']) {
-    const handler = runInNewContext(`(${routeSource[1]}\n})`, { URL, baseURL: 'https://veyrnox.ai', blockedWrites: [], process: { env: { QA_ANONYMOUS_READ_ONLY: readOnly } } });
+    let refreshes = 0;
+    const refreshPacer = { record: () => { refreshes += 1; } };
+    const handler = runInNewContext(`(${routeSource[1]}\n})`, { URL, baseURL: 'https://veyrnox.ai', blockedWrites: [], refreshPacer, process: { env: { QA_ANONYMOUS_READ_ONLY: readOnly } } });
     const classify = async (method, pathname, action = 'refresh', origin = 'https://veyrnox.ai') => handler({
       request: () => ({ url: () => `${origin}${pathname}`, method: () => method, postDataJSON: () => ({ action }) }),
       abort: () => 'blocked', continue: () => 'allowed',
@@ -320,6 +322,7 @@ test('production explicitly disables the session refresh write exception without
     for (const method of ['POST', 'PATCH', 'DELETE']) assert.equal(await classify(method, '/api/v1/jobs'), 'blocked');
     assert.equal(await classify('POST', '/api/auth/session', 'establish'), 'blocked');
     assert.equal(await classify('POST', '/api/auth/session', 'refresh', 'https://example.invalid'), 'blocked');
+    assert.equal(refreshes, readOnly === '1' ? 0 : 1, 'the pacer counts each allowed session refresh');
   }
 });
 
