@@ -21,7 +21,7 @@ jest.mock('expo-secure-store', () => ({
 jest.mock('../src/lib/firstGoalStore', () => ({ writeFirstGoal: jest.fn(async () => undefined) }));
 jest.mock('../src/lib/firstProfileStore', () => ({
     writeFirstProfile: jest.fn(async () => undefined),
-    writeFirstOnboarding: jest.fn(async () => undefined),
+    writeFirstOnboarding: jest.fn(async () => true),
     replayFirstOnboarding: jest.fn(async () => null),
     loadFirstOnboarding: jest.fn(),
 }));
@@ -35,12 +35,12 @@ beforeEach(() => {
 });
 
 test.each([null, '', '{bad', '[]', '{}', '{"version":2}', '{"version":1,"role":"private"}'])('malformed or unknown state resumes safely: %s', raw => {
-    expect(parsePreAuthOnboarding(raw)).toEqual({ role: null, goal: null, destination: null, completed: false, pending: false, resume: 'sign-in' });
+    expect(parsePreAuthOnboarding(raw)).toEqual({ role: null, goal: null, destination: null, completed: false, pending: false, resume: 'sign-in', owner: null });
 });
 
 test('partial answers survive a restart without claiming a completed result', async () => {
     await savePreAuthAnswers({ role: 'business' });
-    expect(await readPreAuthOnboarding()).toEqual({ role: 'business', goal: null, destination: null, completed: false, pending: false, resume: 'sign-in' });
+    expect(await readPreAuthOnboarding()).toEqual({ role: 'business', goal: null, destination: null, completed: false, pending: false, resume: 'sign-in', owner: null });
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith(PRE_AUTH_ONBOARDING_SLOT, expect.stringContaining('"role":"business"'));
 });
 
@@ -51,7 +51,7 @@ test('guest browsing remembers the route and only carries a complete result into
     mockDisk.clear();
     await savePreAuthAnswers(answers);
     await browsePreAuthOnboarding();
-    expect(await readPreAuthOnboarding()).toEqual({ ...answers, completed: true, pending: true, resume: 'preview' });
+    expect(await readPreAuthOnboarding()).toEqual({ ...answers, completed: true, pending: true, resume: 'preview', owner: null });
 });
 
 test('a completed result is applied once and retires the older account onboarding across restarts', async () => {
@@ -67,7 +67,7 @@ test('a completed result is applied once and retires the older account onboardin
         ...answers, currentStep: 'recap', completed: false, pending: true, completeRequested: true,
     }), task);
     expect(replayFirstOnboarding).toHaveBeenCalledWith({ request }, task, expect.objectContaining({ completeRequested: true }));
-    expect(await readPreAuthOnboarding()).toEqual({ ...answers, completed: true, pending: false, resume: 'sign-in' });
+    expect(await readPreAuthOnboarding()).toEqual({ ...answers, completed: true, pending: false, resume: 'sign-in', owner: 'account-a' });
     await expect(applyPendingPreAuthOnboarding({ request }, task)).resolves.toBe(false);
     expect(writeFirstGoal).toHaveBeenCalledTimes(1);
 });
@@ -87,13 +87,51 @@ describe('a full first-run result (goal, role and destination)', () => {
         expect(await readPreAuthOnboarding()).toMatchObject({ pending: false });
     });
 
-    test('an account that cannot be read keeps the answers as its own and sends nothing yet', async () => {
+    test('an account that cannot be read gets nothing yet; the claim waits for that account to be readable', async () => {
         await completePreAuthOnboarding(answers, 'sign-in');
         jest.mocked(loadFirstOnboarding).mockResolvedValue(null);
+        await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a'))).resolves.toBe(false);
+        expect(loadFirstOnboarding).toHaveBeenCalledWith({ request }, expect.anything(), { requireAccount: true });
+        expect(writeFirstOnboarding).not.toHaveBeenCalled();
+        expect(writeFirstProfile).not.toHaveBeenCalled();
+        expect(await readPreAuthOnboarding()).toMatchObject({ pending: true, owner: 'account-a' });
+
+        jest.mocked(loadFirstOnboarding).mockResolvedValue(fresh);
         await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a'))).resolves.toBe(true);
-        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({ ...answers, pending: true, completeRequested: true }), expect.anything());
-        expect(replayFirstOnboarding).not.toHaveBeenCalled();
+        expect(writeFirstOnboarding).toHaveBeenCalledWith('account-a', expect.objectContaining({ ...answers, completeRequested: true }), expect.anything());
         expect(await readPreAuthOnboarding()).toMatchObject({ pending: false });
+    });
+
+    test('a claimed result is never applied to a different account, even after a crash before retirement', async () => {
+        await completePreAuthOnboarding(answers, 'sign-in');
+        jest.mocked(loadFirstOnboarding).mockResolvedValue(null);
+        await applyPendingPreAuthOnboarding({ request }, taskFor('account-a'));
+        jest.mocked(loadFirstOnboarding).mockResolvedValue(fresh);
+        await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-b'))).resolves.toBe(false);
+        expect(loadFirstOnboarding).toHaveBeenCalledTimes(1);
+        expect(writeFirstOnboarding).not.toHaveBeenCalled();
+        expect(await readPreAuthOnboarding()).toMatchObject({ pending: true, owner: 'account-a' });
+    });
+
+    test('a save that did not persist keeps the claim for the same account to retry', async () => {
+        await completePreAuthOnboarding(answers, 'sign-in');
+        jest.mocked(loadFirstOnboarding).mockResolvedValue(fresh);
+        jest.mocked(writeFirstOnboarding).mockResolvedValueOnce(false);
+        await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a'))).resolves.toBe(false);
+        expect(replayFirstOnboarding).not.toHaveBeenCalled();
+        expect(await readPreAuthOnboarding()).toMatchObject({ pending: true, owner: 'account-a' });
+        await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-b'))).resolves.toBe(false);
+        await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a'))).resolves.toBe(true);
+        expect(await readPreAuthOnboarding()).toMatchObject({ pending: false });
+    });
+
+    test('a claim the phone cannot record moves nothing', async () => {
+        await completePreAuthOnboarding(answers, 'sign-in');
+        jest.mocked(loadFirstOnboarding).mockResolvedValue(fresh);
+        jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('keychain locked'));
+        await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a'))).resolves.toBe(false);
+        expect(loadFirstOnboarding).not.toHaveBeenCalled();
+        expect(writeFirstOnboarding).not.toHaveBeenCalled();
     });
 
     test('without a current signed-in task the result stays pending and nothing is written', async () => {
@@ -108,7 +146,7 @@ describe('a full first-run result (goal, role and destination)', () => {
         await completePreAuthOnboarding(answers, 'sign-in');
         jest.mocked(loadFirstOnboarding).mockResolvedValue(fresh);
         let live = true;
-        jest.mocked(writeFirstOnboarding).mockImplementationOnce(async () => { live = false; });
+        jest.mocked(writeFirstOnboarding).mockImplementationOnce(async () => { live = false; return false; });
         await expect(applyPendingPreAuthOnboarding({ request }, taskFor('account-a', () => live))).resolves.toBe(false);
         expect(replayFirstOnboarding).not.toHaveBeenCalled();
         jest.mocked(writeFirstOnboarding).mockClear();
@@ -185,6 +223,15 @@ describe('one question (ADR-0380 phase 4)', () => {
         await applyPendingPreAuthOnboarding({ request }, task);
         expect(writeFirstOnboarding).toHaveBeenCalledWith('account-b', expect.objectContaining({ goal: 'image', version: 0, pending: true }), task);
         expect(replayFirstOnboarding).not.toHaveBeenCalled();
+    });
+
+    test('a goal-only save that did not persist keeps the claim for this account only', async () => {
+        await only('image');
+        jest.mocked(writeFirstOnboarding).mockResolvedValueOnce(false);
+        await expect(applyPendingPreAuthOnboarding({ request }, task)).resolves.toBe(false);
+        expect(replayFirstOnboarding).not.toHaveBeenCalled();
+        expect(await readPreAuthOnboarding()).toMatchObject({ pending: true, owner: 'account-b' });
+        await expect(applyPendingPreAuthOnboarding({ request }, { ...task, user: 'account-c' })).resolves.toBe(false);
     });
 
     test('without a signed-in task the answer stays pending', async () => {

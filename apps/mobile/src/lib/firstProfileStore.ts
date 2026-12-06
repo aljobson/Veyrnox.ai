@@ -34,16 +34,19 @@ export async function readFirstOnboarding(owner: string): Promise<FirstOnboardin
 }
 
 let onboardingWrites: Promise<void> = Promise.resolve();
-export function writeFirstOnboarding(owner: string, state: FirstOnboarding, task?: ClientTask): Promise<void> {
+// Resolves true only when this account's record reached at least one durable store; a stale task or two failed
+// stores resolve false, so a caller handing answers over can keep its own copy and retry.
+export function writeFirstOnboarding(owner: string, state: FirstOnboarding, task?: ClientTask): Promise<boolean> {
+    let saved = false;
     const run = async () => {
         if (!owner || (task && !task.current())) return;
         const raw = serializeFirstOnboarding(owner, state);
-        await SecureStore.setItemAsync(FIRST_ONBOARDING_SLOT, raw).catch(() => undefined);
+        await SecureStore.setItemAsync(FIRST_ONBOARDING_SLOT, raw).then(() => { saved = true; }, () => undefined);
         if (task && !task.current()) return;
-        await appStorage.set(FIRST_ONBOARDING_SLOT, raw).catch(() => undefined);
+        await appStorage.set(FIRST_ONBOARDING_SLOT, raw).then(() => { saved = true; }, () => undefined);
     };
     onboardingWrites = onboardingWrites.then(run, run);
-    return onboardingWrites;
+    return onboardingWrites.then(() => saved);
 }
 
 let onboardingReplays: Promise<FirstOnboarding | null> = Promise.resolve(null);
@@ -126,7 +129,9 @@ export function replayFirstOnboarding(api: Pick<ApiClient, 'request'>, task: Cli
     return result;
 }
 
-export async function loadFirstOnboarding(api: Pick<ApiClient, 'request'>, task: ClientTask): Promise<FirstOnboarding | null> {
+// `requireAccount` answers null unless the account itself was read, so a caller can wait for its real answers.
+export async function loadFirstOnboarding(api: Pick<ApiClient, 'request'>, task: ClientTask,
+    options?: { readonly requireAccount?: boolean }): Promise<FirstOnboarding | null> {
     if (!task.user || !task.current()) return null;
     const local = await readFirstOnboarding(task.user);
     if (!task.current()) return null;
@@ -151,6 +156,7 @@ export async function loadFirstOnboarding(api: Pick<ApiClient, 'request'>, task:
         await writeFirstProfile({ role: remote.role, destination: remote.destination });
         return task.current() ? state : null;
     }
+    if (options?.requireAccount) return null;
     if (local?.pending && local.version !== 0) void replayFirstOnboarding(api, task, local);
     return local;
 }

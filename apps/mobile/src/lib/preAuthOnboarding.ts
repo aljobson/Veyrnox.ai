@@ -22,9 +22,12 @@ export interface PreAuthOnboarding extends PreAuthAnswers {
     readonly completed: boolean;
     readonly pending: boolean;
     readonly resume: 'sign-in' | 'preview';
+    // The account that began taking these answers. Once set, no other account can take them, even after a crash.
+    readonly owner: string | null;
 }
 
-const EMPTY: PreAuthOnboarding = { role: null, goal: null, destination: null, completed: false, pending: false, resume: 'sign-in' };
+const EMPTY: PreAuthOnboarding = { role: null, goal: null, destination: null, completed: false, pending: false, resume: 'sign-in', owner: null };
+const OWNER = /^[A-Za-z0-9-]{1,128}$/;
 const ROLES = new Set(['creator', 'business', 'pro', 'hobbyist', 'beginner', 'skipped']);
 const GOALS = new Set(['image', 'video', 'audio', 'edit', 'publish', 'unsure', 'skipped']);
 const DESTINATIONS = new Set(['tiktok', 'reels', 'youtube', 'private', 'skipped']);
@@ -44,14 +47,16 @@ export function parsePreAuthOnboarding(raw: string | null | undefined): PreAuthO
             completed: value.completed === true,
             pending: value.pending === true,
             resume: value.resume === 'preview' ? 'preview' : 'sign-in',
+            owner: typeof value.owner === 'string' && OWNER.test(value.owner) ? value.owner : null,
         };
     } catch {
         return EMPTY;
     }
 }
 
-async function write(value: PreAuthOnboarding): Promise<void> {
-    await SecureStore.setItemAsync(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ version: PRE_AUTH_ONBOARDING_VERSION, ...value })).catch(() => undefined);
+async function write(value: PreAuthOnboarding): Promise<boolean> {
+    return SecureStore.setItemAsync(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ version: PRE_AUTH_ONBOARDING_VERSION, ...value }))
+        .then(() => true, () => false);
 }
 
 export async function readPreAuthOnboarding(): Promise<PreAuthOnboarding> {
@@ -60,13 +65,13 @@ export async function readPreAuthOnboarding(): Promise<PreAuthOnboarding> {
 
 export async function savePreAuthAnswers(answers: Partial<PreAuthAnswers>): Promise<PreAuthOnboarding> {
     const current = await readPreAuthOnboarding();
-    const next = { ...current, ...answers, completed: false, pending: false };
+    const next = { ...current, ...answers, completed: false, pending: false, owner: null };
     await write(next);
     return next;
 }
 
 export async function completePreAuthOnboarding(answers: PreAuthAnswers, resume: 'sign-in' | 'preview'): Promise<void> {
-    await write({ ...answers, completed: true, pending: true, resume });
+    await write({ ...answers, completed: true, pending: true, resume, owner: null });
 }
 
 // A returning person may go straight to sign-in from the opening screen. Remember that choice without claiming any
@@ -88,13 +93,20 @@ export async function hasCompletedPreAuthOnboarding(): Promise<boolean> {
     return (await readPreAuthOnboarding()).completed;
 }
 
-// Called only after authentication. Copy the three fixed choices into the account-backed stores and endpoint, then
-// retire the pending claim. The operation is safe to repeat if the app closes between writes.
+// Called only after authentication. The phone first records which account is taking the answers, then copies the three
+// fixed choices into that account's stores, and retires its own copy only once the account's copy is saved. A crash or a
+// failed write at any point leaves the answers claimed by that account alone, so the next pass for it resumes and no
+// other account on this phone can receive them.
 export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'request'>, task?: ClientTask): Promise<boolean> {
     const current = await readPreAuthOnboarding();
     if (!current.completed || !current.pending) return false;
+    if (!task?.user || !task.current()) return false;
+    if (current.owner && current.owner !== task.user) return false;
+    const claimed: PreAuthOnboarding = { ...current, owner: task.user };
+    if (!current.owner && !await write(claimed)) return false;
+    if (!task.current()) return false;
+    const retire = async () => (await write({ ...claimed, pending: false, resume: 'sign-in' })) && task.current();
     if (current.goal && !current.role && !current.destination) {
-        if (!task?.user || !task.current()) return false;
         const known = await loadFirstOnboarding(api, task);
         if (!task.current()) return false;
         // An account that already answered keeps its answer; this phone's choice only decides where it opens.
@@ -102,21 +114,19 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
             const account = goalOnlyOnboarding(current.goal, known ?? {});
             await writeFirstGoal(current.goal);
             if (!task.current()) return false;
-            await writeFirstOnboarding(task.user, account, task);
-            if (!task.current()) return false;
+            if (!await writeFirstOnboarding(task.user, account, task) || !task.current()) return false;
             // An account that could not be read is reconciled by the next successful load, before anything is sent.
             if (known) void replayFirstOnboarding(api, task, account);
         }
         if (current.goal === 'audio') rememberFirstRunMusic(task.user);
-        await write({ ...current, pending: false, resume: 'sign-in' });
-        return task.current();
+        return retire();
     }
-    // The full result belongs to one signed-in account: without a current one, it stays pending for the next.
-    if (!task?.user || !task.current()) return false;
-    const known = await loadFirstOnboarding(api, task);
-    if (!task.current()) return false;
+    // The full result moves only into an account that was read: an unreadable one waits, so its own answers are never
+    // replaced by a later replay of this phone's copy.
+    const known = await loadFirstOnboarding(api, task, { requireAccount: true });
+    if (!known || !task.current()) return false;
     // An account that already answered keeps its own answers; this phone's choices only decide where it opens.
-    const accountAnswered = !!known && !known.pending && (known.completed || hasRealAnswer(known));
+    const accountAnswered = !known.pending && (known.completed || hasRealAnswer(known));
     if (!accountAnswered) {
         await Promise.all([
             current.goal ? writeFirstGoal(current.goal) : Promise.resolve(),
@@ -133,17 +143,9 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
             pending: true,
             completeRequested: true,
         };
-        // The account-owned record is what gets sent and retried, always bound to this account. The phone-wide claim
-        // below is retired before anything is sent, so a later sign-in by someone else never receives these answers.
-        await writeFirstOnboarding(task.user, account, task);
-        // From here the answers are this account's: retire the phone-wide claim even if the session has just ended.
-        await write({ ...current, pending: false, resume: 'sign-in' });
-        if (!task.current()) return false;
-        // An account that could not be read is reconciled by its next successful load, before anything is sent.
-        if (known) void replayFirstOnboarding(api, task, account);
-    } else {
-        await write({ ...current, pending: false, resume: 'sign-in' });
+        if (!await writeFirstOnboarding(task.user, account, task) || !task.current()) return false;
+        void replayFirstOnboarding(api, task, account);
     }
     if (current.goal === 'audio') rememberFirstRunMusic(task.user);
-    return task.current();
+    return retire();
 }
