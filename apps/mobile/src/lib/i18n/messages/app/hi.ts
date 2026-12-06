@@ -6654,8 +6654,6 @@ export default {
   "notFound.action": "होम पर जाएँ",
   "form.describeSoundPass": "जो आवाज़ चाहिए उसका वर्णन करें (वैकल्पिक)",
   "menu.audio": "ऑडियो",
-  "menu.music": "संगीत",
-  "music.home.entryHint": "अपनी संगीत लाइब्रेरी खोलें",
   "audioHub.title": "ऑडियो",
   "audioHub.intro": "संगीत बनाएँ, स्क्रिप्ट को आवाज़ में बदलें, संवाद लिखें और अपने ट्रैक संपादित करें।",
   "audioHub.music.title": "संगीत",

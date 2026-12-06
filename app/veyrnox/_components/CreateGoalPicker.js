@@ -29,12 +29,12 @@ export function CreateGoalPicker({ goal, onChange }) {
           </button>
         ))}
         <Link
-          href="/app/music"
-          data-testid="create-goal-music"
+          href="/app/music/videos/new"
+          data-testid="create-goal-music-video"
           className="vx-press flex min-h-11 items-center gap-2 rounded-xl border border-vx-border px-3 py-2 text-start text-sm font-bold text-vx-fg-body transition-colors hover:border-vx-accent hover:text-vx-fg"
         >
           <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-vx-accent/10 text-vx-accent">♪</span>
-          <span>{t('label.Music')}</span>
+          <span>{t('app.music.video.home.make')}</span>
         </Link>
       </div>
       <p className="mt-2 text-xs text-vx-fg-muted">{t("app.create.goal.help")}</p>

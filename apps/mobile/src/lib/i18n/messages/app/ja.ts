@@ -6569,8 +6569,6 @@ export default {
   "notFound.action": "ホームへ",
   "form.describeSoundPass": "ほしい音を説明してください（任意）",
   "menu.audio": "オーディオ",
-  "menu.music": "音楽",
-  "music.home.entryHint": "音楽ライブラリを開く",
   "audioHub.title": "オーディオ",
   "audioHub.intro": "音楽を作り、台本を音声に変え、会話を書き、トラックを編集します。",
   "audioHub.music.title": "音楽",
