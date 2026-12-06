@@ -462,3 +462,35 @@ Read only; no price changes. Recorded costs on this base, per line of the first 
 
 The shot line is the one that sets the price and it is not readable from the repository. The next step is a
 read-only query of `model_routes` on production for `veo-3.1-lite-kie`, then a compare against a Crun invoice.
+
+## Amendment: lyric timing on the server (proposed, 2026-12-06)
+
+Status: **Proposed.** Nothing here is reachable in production. It waits on the probe below and on the owner's choice
+of how the new supplier calls are paid for.
+
+**Why.** Captions are hidden (#3020) because the local Whisper model cannot hear sung words reliably. The aligner
+(`captions.mjs`), the quote's caption fields (0666) and the join's text layer all work; only the timing source fails.
+
+**Proposal.**
+- A song version that is the unedited output of a Crun Suno job has its Crun task id (`jobs.provider_job_id`) and
+  its Suno track id (`music_supplier_tracks.supplier_track_id`, 0632). For those, Crun's Suno vocal split
+  (`crun:suno/vocal-separatio`, vocal mode, two stems) gives a clean vocal. The adapter route exists
+  (`lib/crunSunoSeparation.js`, `packages/adapters/crun.js`); there is no catalog row, so nothing can call it.
+- ElevenLabs Scribe v2 (the `elevenlabs-scribe-v2` row Smart Cut already uses) transcribes the vocal stem with word
+  times, and `alignCaptions` places the song's stored lyric lines on them. A line that cannot be placed is dropped,
+  as today.
+- The stem and the word times are kept per song version, so one song is split and transcribed once, however many
+  videos and redos use it. The stem is also the better input for the lip-sync finishing pass (it carries no drums
+  for the mouth to follow); that switch is a separate change.
+- A song with no Suno track id (fal standby takes, edits that move time) gets Scribe on the full mix if the probe
+  shows that is good enough, otherwise no captions, as today.
+
+**Money (owner decision).** Two supplier calls per song version. Options: (a) one catalog-priced "lyric timing" line
+in the music video quote, charged on the first video of a song version and refunded on any supplier failure, with
+the idempotency and refund-path tests the money spine requires; (b) absorb the cost. Recommended: (a), priced once
+the probe has recorded the supplier cost.
+
+**Probe.** `scripts/probe-music-video-lyrics.mjs` (Crun and fal keys, paid): one 45 s Suno song with known lyrics,
+its vocal split, and Scribe on the mix and on the stem, each aligned with the real aligner. Rule: the source that
+places at least 7 of 8 lines, with starts that sound right against the mix, is the one to build; if the mix alone
+does, the split is skipped and the price is one call.
