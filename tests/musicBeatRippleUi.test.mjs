@@ -8,6 +8,7 @@ import * as ops from '../app/veyrnox/_lib/music/beat/beatOps.mjs';
 import * as midi from '../app/veyrnox/_lib/music/beat/beatMidiOps.mjs';
 import * as rippleOps from '../app/veyrnox/_lib/music/beat/beatRipple.mjs';
 import * as guard from '../app/veyrnox/_lib/music/beat/beatRippleGuard.mjs';
+import * as trackColours from '../app/veyrnox/_lib/music/beat/beatTrackColours.mjs';
 import * as search from '../app/veyrnox/_lib/music/beat/beatClipSearch.mjs';
 import * as playbackAudio from '../app/veyrnox/_lib/music/beat/beatPlaybackAudio.mjs';
 import * as styles from '../app/veyrnox/_components/music/beat/beatStyles.js';
@@ -17,7 +18,7 @@ import { beatText } from '../app/veyrnox/_lib/music/beat/beatDisplay.mjs';
 import { createHistory, record, undo, redo } from '../app/veyrnox/_lib/music/beat/beatHistory.mjs';
 import { rippleFixture, takeRippleFixture } from './musicBeatRippleFixtures.mjs';
 const base = '../../../_lib/music/beat/';
-const childNames = ['BeatAutomationLane', 'BeatRuler', 'BeatTrackHeader', 'BeatRegion', 'BeatRegionInspector', 'BeatLibrary', 'BeatRegionActions', 'BeatClipSearch'];
+const childNames = ['BeatAutomationLane', 'BeatRuler', 'BeatTrackHeader', 'BeatRegion', 'BeatRegionInspector', 'BeatLibrary', 'BeatRegionActions', 'BeatClipSearch', 'BeatClipMenu', 'BeatClipMute'];
 function arrangement(doc = rippleFixture()) {
   const h = harness(), children = Object.fromEntries(childNames.map(name => [name, () => null]));
   let history = createHistory(doc), locator = 0, ripple = false, selection, editTrack;
@@ -26,7 +27,7 @@ function arrangement(doc = rippleFixture()) {
     ...Object.fromEntries(Object.entries(children).map(([name, Component]) => [`./${name}`, { __esModule: true, default: Component }])),
     'next/dynamic': { __esModule: true, default: () => () => null }, './useRegionDrag': { __esModule: true, default: () => ({}) },
     './beatStyles': styles, [base + 'beatDocument.mjs']: documentModule, [base + 'beatTime.mjs']: time,
-    [base + 'beatMidiOps.mjs']: midi, [base + 'beatOps.mjs']: ops,
+    [base + 'beatMidiOps.mjs']: midi, [base + 'beatOps.mjs']: ops, [base + 'beatTrackColours.mjs']: trackColours,
     [base + 'beatRipple.mjs']: rippleOps, [base + 'beatRippleGuard.mjs']: guard,
     [base + 'beatAssets']: { clearBeatAssets() {}, syncAssetTempo() {} }, [base + 'beatSounds.mjs']: {},
   }).default;
@@ -78,7 +79,7 @@ test('focused region Delete and Backspace use the same ripple deletion path and 
     const a = arrangement(); if (enabled) a.toggle();
     const h = harness();
     const Region = h.load('BeatRegion', { [base + 'beatAssets.js']: { subscribeAssets() {}, assetState: () => ({}) },
-      [base + 'beatTime.mjs']: time, [base + 'beatPlaybackAudio.mjs']: playbackAudio, [base + 'beatOps.mjs']: ops,
+      [base + 'beatTime.mjs']: time, [base + 'beatPlaybackAudio.mjs']: playbackAudio, [base + 'beatOps.mjs']: ops, [base + 'beatTrackColours.mjs']: trackColours,
       './BeatMidiPreview': {}, './BeatAudioRegion': {},
     }).default;
     const node = h.render(() => Region(a.region('r0').props));

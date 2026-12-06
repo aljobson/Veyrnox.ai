@@ -209,6 +209,7 @@ export default {
   "beatLabs.tip.export": "WAV herunterladen öffnet den Export. Wähle einen Bereich und lade deinen Mix herunter.",
   "beatLabs.control.help": "Bedienelemente",
   "beatLabs.control.play": "Wiedergabe / Stopp",
+  "beatLabs.control.palette": "Befehlspalette",
   "beatLabs.control.ripple": "Ripple-Bearbeitung",
   "beatLabs.control.undo": "Rückgängig",
   "beatLabs.control.redo": "Wiederholen",
@@ -1818,6 +1819,7 @@ export default {
   "create.short.one": "Du hast {have} Credits und dies kostet {need}. Dir fehlen noch {count}.",
   "create.short.other": "Du hast {have} Credits und dies kostet {need}. Dir fehlen noch {count}.",
   "create.startFrom": "Starten mit",
+  "create.more": "Mehr",
   "create.template.format": "Öffnet in {aspect}, wie die Vorlage.",
   "create.template.label": "Vorlage",
   "create.template.needs": "Diese Vorlage benötigt: {what}",
@@ -6628,6 +6630,7 @@ export default {
   "job.percent": "{percent} %",
   "job.elapsedMinutes": "{minutes} Min. {seconds} Sek.",
   "job.elapsedSoFar": "Bisher {elapsed}",
+  "job.eta.caption": "Geschätzte Restzeit",
   "toolDirectory.facefiltersBlurb": "Retuschiere, beleuchte oder style das Gesicht in deinem eigenen Foto neu.",
   "toolDirectory.withSound": "Mit Ton",
   "toolDirectory.noSound": "Ohne Ton",
@@ -9139,5 +9142,11 @@ export default {
   "cinemaBrowse.songs.failed": "KI-Songs konnten nicht geladen werden. Tippe zum Wiederholen.",
   "app.music.video.publish.title": "Privat lassen oder veröffentlichen.",
   "app.music.video.publish.help": "In AI Social Streaming erscheint nichts, bis du der Veröffentlichung zustimmst und die Creator-Prüfung abschließt.",
-  "app.music.video.publish.action": "In AI Social Streaming veröffentlichen"
+  "app.music.video.publish.action": "In AI Social Streaming veröffentlichen",
+  "credits.hardPaywall.titleImage": "Dein erstes Bild ist nur einen Tarif entfernt",
+  "credits.hardPaywall.titleVideo": "Dein erstes Video ist nur einen Tarif entfernt",
+  "credits.hardPaywall.titleAudio": "Dein erster Track ist nur einen Tarif entfernt",
+  "onboarding.notifications.previewTitleImage": "Dein Bild ist fertig",
+  "onboarding.notifications.previewTitleVideo": "Dein Video ist fertig",
+  "onboarding.notifications.previewTitleAudio": "Dein Audio ist fertig"
 } as const;

@@ -210,6 +210,7 @@ export default {
   "beatLabs.tip.export": "Скачать WAV открывает экспорт. Выберите диапазон и скачайте микс.",
   "beatLabs.control.help": "Управление",
   "beatLabs.control.play": "Воспроизведение / Стоп",
+  "beatLabs.control.palette": "Палитра команд",
   "beatLabs.control.ripple": "Монтаж со сдвигом",
   "beatLabs.control.undo": "Отменить",
   "beatLabs.control.redo": "Повторить",
@@ -1878,6 +1879,7 @@ export default {
   "create.short.one": "У вас {have} кредитов, а стоимость — {need}. Нужно ещё {count}.",
   "create.short.other": "У вас {have} кредитов, а стоимость — {need}. Нужно ещё {count}.",
   "create.startFrom": "Начать с",
+  "create.more": "Ещё",
   "create.template.format": "Откроется в формате {aspect}, как в шаблоне.",
   "create.template.label": "Шаблон",
   "create.template.needs": "Для шаблона нужно: {what}",
@@ -6792,6 +6794,7 @@ export default {
   "job.percent": "{percent} %",
   "job.elapsedMinutes": "{minutes} мин {seconds} с",
   "job.elapsedSoFar": "Прошло {elapsed}",
+  "job.eta.caption": "Примерное время до конца",
   "toolDirectory.facefiltersBlurb": "Отретушируйте, измените свет или стиль лица на своём фото.",
   "toolDirectory.withSound": "Со звуком",
   "toolDirectory.noSound": "Без звука",
@@ -9373,5 +9376,11 @@ export default {
   "cinemaBrowse.songs.failed": "Не удалось загрузить ИИ-песни. Нажмите, чтобы повторить.",
   "app.music.video.publish.title": "Оставьте приватным или выберите публикацию.",
   "app.music.video.publish.help": "Ничего не появится в AI Social Streaming, пока вы не согласитесь на публикацию и не завершите проверку автора.",
-  "app.music.video.publish.action": "Опубликовать в AI Social Streaming"
+  "app.music.video.publish.action": "Опубликовать в AI Social Streaming",
+  "credits.hardPaywall.titleImage": "До вашего первого изображения — один тариф",
+  "credits.hardPaywall.titleVideo": "До вашего первого видео — один тариф",
+  "credits.hardPaywall.titleAudio": "До вашего первого трека — один тариф",
+  "onboarding.notifications.previewTitleImage": "Ваше изображение готово",
+  "onboarding.notifications.previewTitleVideo": "Ваше видео готово",
+  "onboarding.notifications.previewTitleAudio": "Ваше аудио готово"
 } as const;

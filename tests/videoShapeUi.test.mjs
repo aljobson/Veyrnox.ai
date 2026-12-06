@@ -9,11 +9,13 @@ import * as queries from '../lib/videoShapeQueries.mjs';
 import { serverRow } from '../app/veyrnox/_lib/libraryRows.js';
 import * as smartCut from '../app/veyrnox/_lib/smartCut.js';
 import * as libraryFilter from '../app/veyrnox/_lib/libraryFilter.js';
-import { translator } from '../lib/i18n/translate.mjs';
+import { translator, pluralKey } from '../lib/i18n/translate.mjs';
 import english from '../lib/i18n/messages/app/en.mjs';
 import { patchSmartCutMetadataState } from '../app/veyrnox/_lib/smartCut.js';
 import { jobsPagePath } from '../lib/jobListCursor.js';
 const require = createRequire(import.meta.url);
+// translate.mjs is an ES module and this loader is CommonJS, so the plural lookup is mirrored here.
+const PLURAL_MOCK = { pluralKey: (t, locale, key, count) => (typeof t.messages[`${key}.${new Intl.PluralRules(locale).select(count)}`] === 'string' ? `${key}.${new Intl.PluralRules(locale).select(count)}` : `${key}.other`) };
 function load(path, mocks) {
     const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
     const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -303,7 +305,7 @@ test('the picture check asks for a fresh asset link each run and keeps the store
         const h = hooks();
         const used = [];
         const { SmartCutPicture } = load('app/veyrnox/_components/SmartCutPicture.js', {
-            react: h.react, '../../../components/I18nProvider': { useI18n: () => ({ t: (key) => key }) },
+            react: h.react, '../../../lib/i18n/translate.mjs': PLURAL_MOCK, '../../../components/I18nProvider': { useI18n: () => ({ t: Object.assign((key) => key, { messages: {} }), locale: 'en' }) },
             '../_lib/gateway': { gatewayFetch: async () => ({ url: 'unused' }) }, '../_lib/smartCut': smartCut,
             '../_lib/smartCutPicture': { analysePictureFrames: () => ({ shotChanges: [], flagged: [] }), keepRanges: () => [], snapToShotChanges: (r) => r, splitAtShotChanges: () => [] },
             '../_lib/smartCutPictureSampler': { samplePicture: async () => ({ frames: [], step: 0.25 }) },
@@ -320,7 +322,7 @@ test('with only the scene-change split chosen, the picture check button says spl
     const h = hooks();
     const picture = await import('../app/veyrnox/_lib/smartCutPicture.js');
     const { SmartCutPicture } = load('app/veyrnox/_components/SmartCutPicture.js', {
-        react: h.react, '../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => values ? `${key}:${JSON.stringify(values)}` : key }) },
+        react: h.react, '../../../lib/i18n/translate.mjs': PLURAL_MOCK, '../../../components/I18nProvider': { useI18n: () => ({ t: Object.assign((key, values) => values ? `${key}:${JSON.stringify(values)}` : key, { messages: {} }), locale: 'en' }) },
         '../_lib/gateway': { gatewayFetch: async () => ({ url: 'unused' }) }, '../_lib/smartCut': smartCut,
         '../_lib/smartCutPicture': { ...picture, analysePictureFrames: () => ({ shotChanges: [3], flagged: [] }) },
         '../_lib/smartCutPictureSampler': { samplePicture: async () => ({ frames: [], step: 0.25 }) },
@@ -347,7 +349,7 @@ test('the picture check finds a dark stretch on this device and applies it as cl
     const times = Array.from({ length: 24 }, (_, i) => i * 0.25);
     const frames = times.map((t) => (t >= 2 && t < 3.5 ? dark(t) : lit(t)));
     const { SmartCutPicture } = load('app/veyrnox/_components/SmartCutPicture.js', {
-        react: h.react, '../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => values ? `${key}:${JSON.stringify(values)}` : key }) },
+        react: h.react, '../../../lib/i18n/translate.mjs': PLURAL_MOCK, '../../../components/I18nProvider': { useI18n: () => ({ t: Object.assign((key, values) => values ? `${key}:${JSON.stringify(values)}` : key, { messages: {} }), locale: 'en' }) },
         '../_lib/gateway': { gatewayFetch: async () => ({ url: 'https://r2.test/x' }) }, '../_lib/smartCut': smartCut,
         '../_lib/smartCutPicture': picture, '../_lib/smartCutPictureSampler': { samplePicture: async () => ({ frames, step: 0.25 }) },
     });
@@ -364,4 +366,14 @@ test('the picture check finds a dark stretch on this device and applies it as cl
     assert.equal(applied.length, 1);
     assert.deepEqual(applied[0].map((c) => [c.uid, c.in_s, c.out_s]), [['a#0#picture-0', 0, 2], ['a#0#picture-1', 3.5, 6]]);
     assert.ok(applied[0].every((c) => c.job_id === 'a' && c.asset_url === 'https://r2.test/a'), 'the new clips keep their source');
+});
+
+test('the picture check button reads "stretch" for one stretch and "stretches" for more, in every language that distinguishes them', async () => {
+    const english1 = translator('en', english);
+    const label = (count) => english1(pluralKey(english1, 'en', 'app.smartCut.picture.apply', count), { count });
+    assert.equal(label(1), 'Cut out 1 stretch');
+    assert.equal(label(2), 'Cut out 2 stretches');
+    const german = translator('de', (await import('../lib/i18n/messages/app/de.mjs')).default);
+    assert.equal(german(pluralKey(german, 'de', 'app.smartCut.picture.apply', 1), { count: 1 }), '1 Abschnitt herausschneiden');
+    assert.equal(german(pluralKey(german, 'de', 'app.smartCut.picture.apply', 3), { count: 3 }), '3 Abschnitte herausschneiden');
 });

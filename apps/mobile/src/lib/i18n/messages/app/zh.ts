@@ -207,6 +207,7 @@ export default {
   "beatLabs.tip.export": "下载 WAV 可打开导出选项。选择范围并下载混音。",
   "beatLabs.control.help": "操作指南",
   "beatLabs.control.play": "播放 / 停止",
+  "beatLabs.control.palette": "命令面板",
   "beatLabs.control.ripple": "波纹编辑",
   "beatLabs.control.undo": "撤销",
   "beatLabs.control.redo": "重做",
@@ -1785,6 +1786,7 @@ export default {
   "create.lengthCost": "{value1}秒 \u00b7 {credits} cr",
   "create.short.other": "你有 {have} 积分，此次需要 {need} 积分。还差 {count} 积分。",
   "create.startFrom": "起点",
+  "create.more": "更多",
   "create.template.format": "以与模板相同的 {aspect} 比例打开。",
   "create.template.label": "模板",
   "create.template.needs": "此模板需要：{what}",
@@ -6543,6 +6545,7 @@ export default {
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes} 分 {seconds} 秒",
   "job.elapsedSoFar": "已用时 {elapsed}",
+  "job.eta.caption": "预计剩余时间",
   "toolDirectory.facefiltersBlurb": "修饰、重新打光或改变你自己照片中的面部风格。",
   "toolDirectory.withSound": "有声音",
   "toolDirectory.noSound": "无声音",
@@ -9020,5 +9023,11 @@ export default {
   "cinemaBrowse.songs.failed": "无法加载 AI 歌曲。轻点以重试。",
   "app.music.video.publish.title": "保持私密，或选择发布。",
   "app.music.video.publish.help": "只有你选择发布并完成创作者审核，内容才会出现在 AI Social Streaming 中。",
-  "app.music.video.publish.action": "发布到 AI Social Streaming"
+  "app.music.video.publish.action": "发布到 AI Social Streaming",
+  "credits.hardPaywall.titleImage": "选择一个套餐，即可生成你的第一张图片",
+  "credits.hardPaywall.titleVideo": "选择一个套餐，即可生成你的第一个视频",
+  "credits.hardPaywall.titleAudio": "选择一个套餐，即可生成你的第一首曲目",
+  "onboarding.notifications.previewTitleImage": "你的图片已就绪",
+  "onboarding.notifications.previewTitleVideo": "你的视频已就绪",
+  "onboarding.notifications.previewTitleAudio": "你的音频已就绪"
 } as const;

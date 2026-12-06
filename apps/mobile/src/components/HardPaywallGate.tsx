@@ -11,6 +11,8 @@ import { usePlanCatalog } from '../lib/usePlanCatalog';
 import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
 import { firstRunPaywallNote } from '../lib/hardPaywallFirstRun';
+import { readFirstGoal } from '../lib/firstGoalStore';
+import { copyKindForGoal, PAYWALL_TITLE_KEYS, type CopyKind } from '../lib/goalCopy';
 import { firstRunEnabled, signupKeptModel } from '../lib/signupDraft';
 import { fetchCatalogCached, type CatalogModel } from '../lib/media';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
@@ -128,7 +130,7 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
         testID="hard-paywall" accessibilityViewIsModal onAccessibilityEscape={onClose}>
         <Button variant="tertiary" label={t('credits.paywall.later')} onPress={onClose} />
         <View style={s.vey}><VeyCharacter width={120} interactive mood="wave" /></View>
-        <Text variant="title1" accessibilityRole="header">{t('credits.hardPaywall.title')}</Text>
+        <Text variant="title1" accessibilityRole="header">{t(goalKind ? PAYWALL_TITLE_KEYS[goalKind] : 'credits.hardPaywall.title')}</Text>
         <Text tone="secondary">{t('credits.hardPaywall.paidBody')}</Text>
         {checking ? <View style={s.row}><ActivityIndicator /><Text tone="secondary">{t('credits.hardPaywall.checking')}</Text></View> : null}
         {unknown ? <>

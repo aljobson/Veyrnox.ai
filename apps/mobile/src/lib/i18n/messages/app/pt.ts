@@ -209,6 +209,7 @@ export default {
   "beatLabs.tip.export": "Baixar WAV abre a exportação. Escolha um intervalo e baixe sua mixagem.",
   "beatLabs.control.help": "Controlos",
   "beatLabs.control.play": "Reproduzir / Parar",
+  "beatLabs.control.palette": "Paleta de comandos",
   "beatLabs.control.ripple": "Edição com deslocamento",
   "beatLabs.control.undo": "Desfazer",
   "beatLabs.control.redo": "Refazer",
@@ -1848,6 +1849,7 @@ export default {
   "create.short.one": "Você tem {have} créditos e isto custa {need}. Faltam {count}.",
   "create.short.other": "Você tem {have} créditos e isto custa {need}. Faltam {count}.",
   "create.startFrom": "Começar com",
+  "create.more": "Mais",
   "create.template.format": "Abre em {aspect}, como o template.",
   "create.template.label": "Template",
   "create.template.needs": "Este template precisa de: {what}",
@@ -6710,6 +6712,7 @@ export default {
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes} min {seconds} s",
   "job.elapsedSoFar": "{elapsed} até agora",
+  "job.eta.caption": "Tempo restante estimado",
   "toolDirectory.facefiltersBlurb": "Retoque, reilumine ou mude o estilo do rosto na sua própria foto.",
   "toolDirectory.withSound": "Com som",
   "toolDirectory.noSound": "Sem som",
@@ -9256,5 +9259,11 @@ export default {
   "cinemaBrowse.songs.failed": "Não foi possível carregar as músicas com IA. Toque para tentar novamente.",
   "app.music.video.publish.title": "Mantenha-o privado ou opte por publicar.",
   "app.music.video.publish.help": "Nada aparece no AI Social Streaming até autorizar a publicação e concluir a revisão do criador.",
-  "app.music.video.publish.action": "Publicar no AI Social Streaming"
+  "app.music.video.publish.action": "Publicar no AI Social Streaming",
+  "credits.hardPaywall.titleImage": "Sua primeira imagem está a um plano de distância",
+  "credits.hardPaywall.titleVideo": "Seu primeiro vídeo está a um plano de distância",
+  "credits.hardPaywall.titleAudio": "Sua primeira faixa está a um plano de distância",
+  "onboarding.notifications.previewTitleImage": "Sua imagem está pronta",
+  "onboarding.notifications.previewTitleVideo": "Seu vídeo está pronto",
+  "onboarding.notifications.previewTitleAudio": "Seu áudio está pronto"
 } as const;

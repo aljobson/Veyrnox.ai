@@ -208,6 +208,7 @@ export default {
   "beatLabs.tip.export": "WAV डाउनलोड से निर्यात विकल्प खुलते हैं। रेंज चुनें और मिक्स डाउनलोड करें।",
   "beatLabs.control.help": "नियंत्रण",
   "beatLabs.control.play": "चलाएँ / रोकें",
+  "beatLabs.control.palette": "कमांड पैलेट",
   "beatLabs.control.ripple": "रिपल संपादन",
   "beatLabs.control.undo": "पहले जैसा करें",
   "beatLabs.control.redo": "फिर करें",
@@ -1817,6 +1818,7 @@ export default {
   "create.short.one": "आपके पास {have} क्रेडिट हैं और इसकी लागत {need} है। आपको {count} और चाहिए।",
   "create.short.other": "आपके पास {have} क्रेडिट हैं और इसकी लागत {need} है। आपको {count} और चाहिए।",
   "create.startFrom": "यहाँ से शुरू करें",
+  "create.more": "और",
   "create.template.format": "टेम्पलेट की तरह {aspect} में खुलता है।",
   "create.template.label": "टेम्पलेट",
   "create.template.needs": "इस टेम्पलेट को चाहिए: {what}",
@@ -6627,6 +6629,7 @@ export default {
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes} मिनट {seconds} सेकंड",
   "job.elapsedSoFar": "अब तक {elapsed}",
+  "job.eta.caption": "अनुमानित शेष समय",
   "toolDirectory.facefiltersBlurb": "अपनी फ़ोटो में चेहरे को रीटच, रीलाइट या नया स्टाइल दें।",
   "toolDirectory.withSound": "आवाज़ के साथ",
   "toolDirectory.noSound": "बिना आवाज़",
@@ -9138,5 +9141,11 @@ export default {
   "cinemaBrowse.songs.failed": "AI गाने लोड नहीं हो सके। फिर कोशिश करने के लिए टैप करें।",
   "app.music.video.publish.title": "इसे निजी रखें या पोस्ट करना चुनें।",
   "app.music.video.publish.help": "आपके पोस्ट करने की सहमति देने और क्रिएटर समीक्षा पूरी करने तक AI Social Streaming में कुछ नहीं दिखता।",
-  "app.music.video.publish.action": "AI Social Streaming पर पोस्ट करें"
+  "app.music.video.publish.action": "AI Social Streaming पर पोस्ट करें",
+  "credits.hardPaywall.titleImage": "आपकी पहली इमेज बस एक प्लान दूर है",
+  "credits.hardPaywall.titleVideo": "आपका पहला वीडियो बस एक प्लान दूर है",
+  "credits.hardPaywall.titleAudio": "आपका पहला ट्रैक बस एक प्लान दूर है",
+  "onboarding.notifications.previewTitleImage": "आपकी इमेज तैयार है",
+  "onboarding.notifications.previewTitleVideo": "आपका वीडियो तैयार है",
+  "onboarding.notifications.previewTitleAudio": "आपका ऑडियो तैयार है"
 } as const;

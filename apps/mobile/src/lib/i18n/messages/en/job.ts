@@ -36,4 +36,5 @@ export default {
     'job.percent': "{percent}%",
     'job.elapsedMinutes': "{minutes} min {seconds} s",
     'job.elapsedSoFar': "{elapsed} so far",
+    'job.eta.caption': 'Estimated time left',
 } as const;

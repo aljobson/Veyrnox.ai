@@ -54,7 +54,7 @@ export function exportAssetDocument(doc, { range = 'song', soloTrackId, pattern 
   const { startStep, endStep } = exportRange(doc, range);
   return { ...doc, tracks: doc.tracks.filter(t => trackContributes(doc, t.id, 'song')
     && (!soloTrackId || t.id === soloTrackId)).map(t => ({ ...t, regions: t.regions.filter(r => {
-      if (!r.assetId) return false;
+      if (!r.assetId || r.mute === true) return false;
       const from = Math.max(0, tickSeconds(startStep * 240 - r.start, doc.tempo.bpm), r.fadeIn?.startSec ?? 0);
       const to = Math.min(tickSeconds(r.length, doc.tempo.bpm) - (r.fadeOut?.endBeforeEndSec ?? 0),
         tickSeconds(endStep * 240 - r.start, doc.tempo.bpm));

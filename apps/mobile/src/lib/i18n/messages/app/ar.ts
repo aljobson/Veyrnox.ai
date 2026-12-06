@@ -212,6 +212,7 @@ export default {
   "beatLabs.tip.export": "تنزيل WAV يفتح خيارات التصدير. اختر نطاقًا ونزّل المزيج.",
   "beatLabs.control.help": "عناصر التحكم",
   "beatLabs.control.play": "تشغيل / إيقاف",
+  "beatLabs.control.palette": "لوحة الأوامر",
   "beatLabs.control.ripple": "تحرير مع الإزاحة",
   "beatLabs.control.undo": "تراجع",
   "beatLabs.control.redo": "إعادة",
@@ -1940,6 +1941,7 @@ export default {
   "create.short.two": "لديك {have} كريدت والتكلفة {need}. تحتاج إلى {count} إضافية.",
   "create.short.zero": "لديك {have} كريدت والتكلفة {need}. تحتاج إلى {count} إضافية.",
   "create.startFrom": "البدء من",
+  "create.more": "المزيد",
   "create.template.format": "يفتح بنسبة {aspect}، مثل القالب.",
   "create.template.label": "قالب",
   "create.template.needs": "يحتاج هذا القالب إلى: {what}",
@@ -6958,6 +6960,7 @@ export default {
   "job.percent": "{percent}٪",
   "job.elapsedMinutes": "{minutes} د {seconds} ث",
   "job.elapsedSoFar": "مضى {elapsed}",
+  "job.eta.caption": "الوقت المتبقي (تقديري)",
   "toolDirectory.facefiltersBlurb": "نقِّح الوجه في صورتك أو غيّر إضاءته أو أسلوبه.",
   "toolDirectory.withSound": "مع صوت",
   "toolDirectory.noSound": "بدون صوت",
@@ -9609,5 +9612,11 @@ export default {
   "cinemaBrowse.songs.failed": "تعذر تحميل أغاني الذكاء الاصطناعي. اضغط لإعادة المحاولة.",
   "app.music.video.publish.title": "أبقِه خاصاً أو اختر نشره.",
   "app.music.video.publish.help": "لن يظهر شيء في AI Social Streaming حتى توافق على النشر وتكمل مراجعة المنشئ.",
-  "app.music.video.publish.action": "النشر في AI Social Streaming"
+  "app.music.video.publish.action": "النشر في AI Social Streaming",
+  "credits.hardPaywall.titleImage": "صورتك الأولى على بُعد خطة واحدة",
+  "credits.hardPaywall.titleVideo": "الفيديو الأول لك على بُعد خطة واحدة",
+  "credits.hardPaywall.titleAudio": "مقطعك الصوتي الأول على بُعد خطة واحدة",
+  "onboarding.notifications.previewTitleImage": "صورتك جاهزة",
+  "onboarding.notifications.previewTitleVideo": "الفيديو جاهز",
+  "onboarding.notifications.previewTitleAudio": "الصوت جاهز"
 } as const;

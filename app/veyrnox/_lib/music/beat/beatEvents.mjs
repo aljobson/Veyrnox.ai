@@ -26,6 +26,7 @@ export function eventsAtStep(doc, globalStep, { editTrackId, includeMuted = fals
     if (doc.view === 'song' && !includeMuted && (track.mute || (solo && !track.solo))) return [];
     const target = recordTarget(doc, globalStep, track.id);
     if (!target) return [];
+    if (doc.view === 'song' && !includeMuted && track.regions.some((r) => r.mute === true && r.start <= globalStep * 240 && globalStep * 240 < r.start + r.length)) return [];
     return Object.entries(doc.patterns[target.pattern].rows).flatMap(([pad, hits]) => {
       const hit = hits.find(([step]) => step === target.step);
       return hit ? [{ trackId: track.id, pad, velocity: hit[1] / 127 }] : [];

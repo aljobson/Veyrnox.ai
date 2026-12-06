@@ -207,6 +207,7 @@ export default {
   "beatLabs.tip.export": "WAV 다운로드에서 내보내기를 열고 범위를 선택해 믹스를 받으세요.",
   "beatLabs.control.help": "조작 방법",
   "beatLabs.control.play": "재생 / 정지",
+  "beatLabs.control.palette": "명령 팔레트",
   "beatLabs.control.ripple": "리플 편집",
   "beatLabs.control.undo": "실행 취소",
   "beatLabs.control.redo": "다시 실행",
@@ -1785,6 +1786,7 @@ export default {
   "create.lengthCost": "{value1}초 \u00b7 {credits} cr",
   "create.short.other": "보유 크레딧은 {have}이고 필요한 비용은 {need}입니다. {count}크레딧이 더 필요합니다.",
   "create.startFrom": "시작점",
+  "create.more": "더 보기",
   "create.template.format": "템플릿과 같은 {aspect} 비율로 열립니다.",
   "create.template.label": "템플릿",
   "create.template.needs": "이 템플릿에 필요한 항목: {what}",
@@ -6543,6 +6545,7 @@ export default {
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes}분 {seconds}초",
   "job.elapsedSoFar": "현재까지 {elapsed}",
+  "job.eta.caption": "예상 남은 시간",
   "toolDirectory.facefiltersBlurb": "내 사진 속 얼굴을 보정하거나 조명 또는 스타일을 바꿉니다.",
   "toolDirectory.withSound": "소리 있음",
   "toolDirectory.noSound": "소리 없음",
@@ -9020,5 +9023,11 @@ export default {
   "cinemaBrowse.songs.failed": "AI 노래를 불러오지 못했습니다. 탭하여 다시 시도하세요.",
   "app.music.video.publish.title": "비공개로 두거나 게시를 선택하세요.",
   "app.music.video.publish.help": "게시를 선택하고 크리에이터 검토를 완료하기 전에는 AI Social Streaming에 표시되지 않습니다.",
-  "app.music.video.publish.action": "AI Social Streaming에 게시"
+  "app.music.video.publish.action": "AI Social Streaming에 게시",
+  "credits.hardPaywall.titleImage": "플랜만 선택하면 첫 이미지를 만들 수 있어요",
+  "credits.hardPaywall.titleVideo": "플랜만 선택하면 첫 동영상을 만들 수 있어요",
+  "credits.hardPaywall.titleAudio": "플랜만 선택하면 첫 트랙을 만들 수 있어요",
+  "onboarding.notifications.previewTitleImage": "이미지가 준비되었어요",
+  "onboarding.notifications.previewTitleVideo": "동영상이 준비되었어요",
+  "onboarding.notifications.previewTitleAudio": "오디오가 준비되었어요"
 } as const;

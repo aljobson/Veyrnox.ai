@@ -7,10 +7,11 @@ import BeatMidiPreview from './BeatMidiPreview';
 import BeatAudioRegion, { BeatAudioRetry } from './BeatAudioRegion';
 import { formatPosition } from '../../../_lib/music/beat/beatTime.mjs';
 import { audioLoopLabel, drumLoopLabel } from '../../../_lib/music/beat/beatPlaybackAudio.mjs';
+import { COLOUR_CLIP } from '../../../_lib/music/beat/beatTrackColours.mjs';
 import * as ops from '../../../_lib/music/beat/beatOps.mjs';
 
 const trimModes = ['trim', 'resize'];
-export default function BeatRegion({ region, track, doc, zoom, snap, locator, selected, select, edit, drag, onDelete }) {
+export default function BeatRegion({ colour, region, track, doc, zoom, snap, locator, selected, select, edit, drag, onDelete }) {
   const { t, locale } = useI18n();
   const position = { left: region.start / 3840 * zoom, width: region.length / 3840 * zoom };
   const asset = region.assetId && doc.assets[region.assetId];
@@ -56,8 +57,8 @@ export default function BeatRegion({ region, track, doc, zoom, snap, locator, se
   const dots = asset || clip ? [] : Object.values(doc.patterns[region.pattern].rows).flat().slice(0, 32);
   return <div className="absolute top-4 h-16" style={position}>
     <button data-beat-tip="arrangement" data-region-id={region.id} className={`absolute inset-0 min-h-11 touch-none overflow-hidden rounded-2xl
-      border-0 ${clip ? 'bg-gradient-to-br from-vx-hue-rose/70 to-vx-hue-iris/50' : asset ? 'bg-gradient-to-br from-vx-hue-sky/70 to-vx-hue-iris/50' : 'bg-gradient-to-br from-vx-hue-iris/80 to-vx-hue-rose/55'} text-vx-fg focus-visible:z-20 focus-visible:outline
-      focus-visible:outline-2 focus-visible:outline-vx-accent ${selected ? 'ring-2 ring-vx-accent' : ''}`}
+      border-0 ${colour && COLOUR_CLIP[colour] ? COLOUR_CLIP[colour] : clip ? 'bg-gradient-to-br from-vx-hue-rose/70 to-vx-hue-iris/50' : asset ? 'bg-gradient-to-br from-vx-hue-sky/70 to-vx-hue-iris/50' : 'bg-gradient-to-br from-vx-hue-iris/80 to-vx-hue-rose/55'} text-vx-fg focus-visible:z-20 focus-visible:outline
+      focus-visible:outline-2 focus-visible:outline-vx-accent ${selected ? 'ring-2 ring-vx-accent' : ''} ${region.mute === true ? 'opacity-40 saturate-50' : ''}`}
       aria-label={held ? t('app.music.beat.labels.l31', { p0: name }) : name} aria-pressed={selected} onKeyDown={key}
       onPointerDown={(event) => drag.begin(event, region, track.id)}
       onClick={(event) => {

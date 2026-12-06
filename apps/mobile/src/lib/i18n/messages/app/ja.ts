@@ -207,6 +207,7 @@ export default {
   "beatLabs.tip.export": "WAV ダウンロードで書き出しを開き、範囲を選んでミックスを保存します。",
   "beatLabs.control.help": "操作方法",
   "beatLabs.control.play": "再生 / 停止",
+  "beatLabs.control.palette": "コマンドパレット",
   "beatLabs.control.ripple": "リップル編集",
   "beatLabs.control.undo": "元に戻す",
   "beatLabs.control.redo": "やり直す",
@@ -1785,6 +1786,7 @@ export default {
   "create.lengthCost": "{value1}秒 \u00b7 {credits} cr",
   "create.short.other": "残高は{have}クレジット、費用は{need}クレジットです。あと{count}クレジット必要です。",
   "create.startFrom": "出発点を選ぶ",
+  "create.more": "その他",
   "create.template.format": "テンプレートと同じ{aspect}で開きます。",
   "create.template.label": "テンプレート",
   "create.template.needs": "このテンプレートに必要なもの：{what}",
@@ -6543,6 +6545,7 @@ export default {
   "job.percent": "{percent}%",
   "job.elapsedMinutes": "{minutes}分{seconds}秒",
   "job.elapsedSoFar": "経過時間：{elapsed}",
+  "job.eta.caption": "残り時間の目安",
   "toolDirectory.facefiltersBlurb": "自分の写真の顔をレタッチ、ライティング変更、スタイル変更できます。",
   "toolDirectory.withSound": "音声あり",
   "toolDirectory.noSound": "音声なし",
@@ -9020,5 +9023,11 @@ export default {
   "cinemaBrowse.songs.failed": "AIソングを読み込めませんでした。タップして再試行してください。",
   "app.music.video.publish.title": "非公開のままにするか、投稿を選んでください。",
   "app.music.video.publish.help": "投稿に同意してクリエイター審査を完了するまで、AI Social Streamingには表示されません。",
-  "app.music.video.publish.action": "AI Social Streamingに投稿"
+  "app.music.video.publish.action": "AI Social Streamingに投稿",
+  "credits.hardPaywall.titleImage": "プランを選べば、最初の画像を作れます",
+  "credits.hardPaywall.titleVideo": "プランを選べば、最初の動画を作れます",
+  "credits.hardPaywall.titleAudio": "プランを選べば、最初のトラックを作れます",
+  "onboarding.notifications.previewTitleImage": "画像ができあがりました",
+  "onboarding.notifications.previewTitleVideo": "動画ができあがりました",
+  "onboarding.notifications.previewTitleAudio": "音声ができあがりました"
 } as const;

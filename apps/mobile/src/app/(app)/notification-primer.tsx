@@ -8,7 +8,8 @@ import { t } from '../../lib/i18n';
 import type { EnableResult } from '../../push/pushContext';
 import { ds } from '../../theme';
 import { captureEvent } from '../../lib/analytics/events';
-import { completeNotificationPrimer } from '../../lib/notificationPrimer';
+import { completeNotificationPrimer, readNotificationPrimer } from '../../lib/notificationPrimer';
+import { PRIMER_PREVIEW_TITLE_KEYS, type CopyKind } from '../../lib/goalCopy';
 
 // The explanatory screen always comes first. The one-shot iOS/Android permission dialog is requested only from the
 // explicit primary button below, never on mount, launch or one of the early personalisation questions.
@@ -19,10 +20,15 @@ export default function NotificationPrimer() {
     const styles = useThemedStyles(sheets);
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState<EnableResult | null>(null);
+    // The sample names what the job that opened this screen makes; with no known kind it stays general.
+    const [kind, setKind] = useState<CopyKind | null>(null);
 
     useEffect(() => {
+        let live = true;
         captureEvent('notification_primer_viewed', { trigger: 'generation' });
+        void readNotificationPrimer().then(state => { if (live) setKind(state.kind); });
         void completeNotificationPrimer();
+        return () => { live = false; };
     }, []);
 
     const returnToCreation = () => {
@@ -60,7 +66,7 @@ export default function NotificationPrimer() {
                     <View style={styles.appIcon}><Icon name="sparkle" size={20} /></View>
                     <View style={styles.previewCopy}><Text variant="bodyStrong">{t('onboarding.notifications.app')}</Text><Text variant="footnote" tone="secondary">{t('onboarding.notifications.now')}</Text></View>
                 </View>
-                <Text variant="bodyStrong">{t('onboarding.notifications.previewTitle')}</Text>
+                <Text variant="bodyStrong">{t(kind ? PRIMER_PREVIEW_TITLE_KEYS[kind] : 'onboarding.notifications.previewTitle')}</Text>
                 <Text variant="footnote" tone="secondary">{t('onboarding.notifications.previewBody')}</Text>
             </Card>
             <View style={styles.privacyRow}><Icon name="shieldCheck" size={20} /><Text variant="footnote" tone="secondary" style={styles.privacyText}>{t('onboarding.notifications.privacy')}</Text></View>

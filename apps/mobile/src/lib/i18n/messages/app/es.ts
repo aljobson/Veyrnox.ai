@@ -210,6 +210,7 @@ export default {
   "beatLabs.tip.export": "Descargar WAV abre la exportación. Elige un rango y descarga tu mezcla.",
   "beatLabs.control.help": "Controles",
   "beatLabs.control.play": "Reproducir / Detener",
+  "beatLabs.control.palette": "Paleta de comandos",
   "beatLabs.control.ripple": "Edición con desplazamiento",
   "beatLabs.control.undo": "Deshacer",
   "beatLabs.control.redo": "Rehacer",
@@ -1850,6 +1851,7 @@ export default {
   "create.short.one": "Tienes {have} créditos y esto cuesta {need}. Necesitas {count} más.",
   "create.short.other": "Tienes {have} créditos y esto cuesta {need}. Necesitas {count} más.",
   "create.startFrom": "Empezar desde",
+  "create.more": "Más",
   "create.template.format": "Se abre en {aspect}, como la plantilla.",
   "create.template.label": "Plantilla",
   "create.template.needs": "Esta plantilla necesita: {what}",
@@ -6712,6 +6714,7 @@ export default {
   "job.percent": "{percent} %",
   "job.elapsedMinutes": "{minutes} min {seconds} s",
   "job.elapsedSoFar": "Han pasado {elapsed}",
+  "job.eta.caption": "Tiempo restante estimado",
   "toolDirectory.facefiltersBlurb": "Retoca, ilumina o cambia el estilo de la cara en tu propia foto.",
   "toolDirectory.withSound": "Con sonido",
   "toolDirectory.noSound": "Sin sonido",
@@ -9258,5 +9261,11 @@ export default {
   "cinemaBrowse.songs.failed": "No se pudieron cargar las canciones con IA. Toca para reintentar.",
   "app.music.video.publish.title": "Mantenlo privado o elige publicarlo.",
   "app.music.video.publish.help": "Nada aparece en AI Social Streaming hasta que aceptes publicarlo y completes la revisión del creador.",
-  "app.music.video.publish.action": "Publicar en AI Social Streaming"
+  "app.music.video.publish.action": "Publicar en AI Social Streaming",
+  "credits.hardPaywall.titleImage": "Tu primera imagen está a un plan de distancia",
+  "credits.hardPaywall.titleVideo": "Tu primer vídeo está a un plan de distancia",
+  "credits.hardPaywall.titleAudio": "Tu primera pista está a un plan de distancia",
+  "onboarding.notifications.previewTitleImage": "Tu imagen está lista",
+  "onboarding.notifications.previewTitleVideo": "Tu vídeo está listo",
+  "onboarding.notifications.previewTitleAudio": "Tu audio está listo"
 } as const;

@@ -21,6 +21,7 @@ function segments(doc, fromSec, toSec, { tempo, startSec, endSec, startsOnly = f
   for (const track of doc.tracks) {
     if (track.kind !== 'audio' || (!includeMuted && (track.mute || (solo && !track.solo)))) continue;
     for (const region of track.regions) {
+      if (!includeMuted && region.mute === true) continue;
       const asset = doc.assets[region.assetId];
       const start = tickSeconds(region.start, tempo), end = start + tickSeconds(region.length, tempo);
       const duration = asset.source === 'sound' ? tickSeconds(asset.durationSec * doc.tempo.bpm / 60 * 960, tempo) : asset.durationSec;

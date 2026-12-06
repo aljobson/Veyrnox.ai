@@ -56,8 +56,9 @@ export function checkDecoded(buffer, a) {
     throw new Error('This sound changed size since it was added');
   }
 }
+// A muted clip (ADR-0393) is never rendered, so its sound is not loaded, memory-counted or checked for holds.
 export function usedAssets(doc) {
-  return [...new Set(doc.tracks.flatMap((t) => t.regions.map((r) => r.assetId).filter(Boolean)))];
+  return [...new Set(doc.tracks.flatMap((t) => t.regions.filter((r) => r.mute !== true).map((r) => r.assetId).filter(Boolean)))];
 }
 export function estimateExport(doc, frames) {
   const ids = usedAssets(doc);
