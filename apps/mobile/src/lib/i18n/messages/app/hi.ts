@@ -9141,5 +9141,11 @@ export default {
   "cinemaBrowse.songs.failed": "AI गाने लोड नहीं हो सके। फिर कोशिश करने के लिए टैप करें।",
   "app.music.video.publish.title": "इसे निजी रखें या पोस्ट करना चुनें।",
   "app.music.video.publish.help": "आपके पोस्ट करने की सहमति देने और क्रिएटर समीक्षा पूरी करने तक AI Social Streaming में कुछ नहीं दिखता।",
-  "app.music.video.publish.action": "AI Social Streaming पर पोस्ट करें"
+  "app.music.video.publish.action": "AI Social Streaming पर पोस्ट करें",
+  "credits.hardPaywall.titleImage": "आपकी पहली इमेज बस एक प्लान दूर है",
+  "credits.hardPaywall.titleVideo": "आपका पहला वीडियो बस एक प्लान दूर है",
+  "credits.hardPaywall.titleAudio": "आपका पहला ट्रैक बस एक प्लान दूर है",
+  "onboarding.notifications.previewTitleImage": "आपकी इमेज तैयार है",
+  "onboarding.notifications.previewTitleVideo": "आपका वीडियो तैयार है",
+  "onboarding.notifications.previewTitleAudio": "आपका ऑडियो तैयार है"
 } as const;

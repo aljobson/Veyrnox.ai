@@ -77,7 +77,7 @@ test('a new account sees no optional prompt, and one read serves all three', asy
     await act(async () => { await jest.advanceTimersByTimeAsync(5000); });
     expect(checkin()).toBe(false); expect(pack()).toBe(false); expect(mockPush).not.toHaveBeenCalled();
     expect(accountReads()).toBe(1);
-    expect(await readNotificationPrimer()).toEqual({ pending: true, shown: false });
+    expect(await readNotificationPrimer()).toEqual({ pending: true, shown: false, kind: 'video' });
 });
 
 test('check-in can still be opened by hand before the first result', async () => {

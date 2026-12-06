@@ -9023,5 +9023,11 @@ export default {
   "cinemaBrowse.songs.failed": "AI 노래를 불러오지 못했습니다. 탭하여 다시 시도하세요.",
   "app.music.video.publish.title": "비공개로 두거나 게시를 선택하세요.",
   "app.music.video.publish.help": "게시를 선택하고 크리에이터 검토를 완료하기 전에는 AI Social Streaming에 표시되지 않습니다.",
-  "app.music.video.publish.action": "AI Social Streaming에 게시"
+  "app.music.video.publish.action": "AI Social Streaming에 게시",
+  "credits.hardPaywall.titleImage": "플랜만 선택하면 첫 이미지를 만들 수 있어요",
+  "credits.hardPaywall.titleVideo": "플랜만 선택하면 첫 동영상을 만들 수 있어요",
+  "credits.hardPaywall.titleAudio": "플랜만 선택하면 첫 트랙을 만들 수 있어요",
+  "onboarding.notifications.previewTitleImage": "이미지가 준비되었어요",
+  "onboarding.notifications.previewTitleVideo": "동영상이 준비되었어요",
+  "onboarding.notifications.previewTitleAudio": "오디오가 준비되었어요"
 } as const;

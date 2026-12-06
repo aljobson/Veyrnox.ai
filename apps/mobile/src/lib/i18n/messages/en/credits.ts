@@ -88,4 +88,7 @@ export default {
     'credits.planDetails.loading': 'Loading plan credits…',
     'credits.planDetails.failed': 'Plan credit amounts could not be loaded. Check your connection and try again.',
     'credits.planDetails.retry': 'Try again',
+    'credits.hardPaywall.titleImage': 'Your first image is one plan away',
+    'credits.hardPaywall.titleVideo': 'Your first video is one plan away',
+    'credits.hardPaywall.titleAudio': 'Your first track is one plan away',
 } as const;

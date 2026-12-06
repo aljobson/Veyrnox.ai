@@ -9376,5 +9376,11 @@ export default {
   "cinemaBrowse.songs.failed": "Не удалось загрузить ИИ-песни. Нажмите, чтобы повторить.",
   "app.music.video.publish.title": "Оставьте приватным или выберите публикацию.",
   "app.music.video.publish.help": "Ничего не появится в AI Social Streaming, пока вы не согласитесь на публикацию и не завершите проверку автора.",
-  "app.music.video.publish.action": "Опубликовать в AI Social Streaming"
+  "app.music.video.publish.action": "Опубликовать в AI Social Streaming",
+  "credits.hardPaywall.titleImage": "До вашего первого изображения — один тариф",
+  "credits.hardPaywall.titleVideo": "До вашего первого видео — один тариф",
+  "credits.hardPaywall.titleAudio": "До вашего первого трека — один тариф",
+  "onboarding.notifications.previewTitleImage": "Ваше изображение готово",
+  "onboarding.notifications.previewTitleVideo": "Ваше видео готово",
+  "onboarding.notifications.previewTitleAudio": "Ваше аудио готово"
 } as const;

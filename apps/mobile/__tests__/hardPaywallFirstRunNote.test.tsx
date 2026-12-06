@@ -23,6 +23,8 @@ jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: () => null })
 jest.mock('react-native-purchases', () => ({ __esModule: true, default: {} }));
 let mockPath = '/';
 let mockKept: string | null = 'm1';
+let mockGoal: string | null = null;
+jest.mock('../src/lib/firstGoalStore', () => ({ readFirstGoal: async () => mockGoal }));
 const mockCatalog = jest.fn(async () => ({ value: [{ id: 'm1', name: 'Model One', credits: 12 }] as unknown[], meta: { fromCache: false, stale: false } }));
 jest.mock('../src/lib/signupDraft', () => ({ ...jest.requireActual('../src/lib/signupDraft'), firstRunEnabled: () => true, signupKeptModel: () => mockKept }));
 jest.mock('../src/lib/appCache', () => ({ ...jest.requireActual('../src/lib/appCache'), getCacheUser: () => 'u1' }));
@@ -31,7 +33,7 @@ jest.mock('expo-router', () => ({ usePathname: () => mockPath, useRouter: () => 
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView, RN.ActivityIndicator, RN.Modal];
 let root: Root;
 const textOf = (node: TestInstance): string => node.children.map(c => typeof c === 'string' ? c : textOf(c)).join('');
-beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); mockRequest.mockReset().mockImplementation(async () => ({ plans: [] })); mockPath = '/'; mockKept = 'm1'; mockCatalog.mockClear(); root = createRoot(); mockGetBalance.mockReset().mockImplementation(async () => ({ balance: 0, free_credits: 0, free_expires_at: null })); });
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocaleFromDevice(['en']); mockRequest.mockReset().mockImplementation(async () => ({ plans: [] })); mockPath = '/'; mockKept = 'm1'; mockGoal = null; mockCatalog.mockClear(); root = createRoot(); mockGetBalance.mockReset().mockImplementation(async () => ({ balance: 0, free_credits: 0, free_expires_at: null })); });
 afterEach(async () => act(async () => root.unmount()));
 
 const note = () => root.container.queryAll(n => n.props.testID === 'hard-paywall-first-run-note').map(textOf);
@@ -59,4 +61,20 @@ test('a saved catalog copy never quotes a price', async () => {
     await render();
     expect(note().join(' ')).toContain('Your first prompt is saved');
     expect(note().join(' ')).not.toContain('12 credits');
+});
+
+const header = () => root.container.queryAll(n => n.props.accessibilityRole === 'header').map(textOf);
+test.each([
+    ['video', 'Your first video is one plan away'],
+    ['image', 'Your first image is one plan away'],
+    ['audio', 'Your first track is one plan away'],
+])('the first goal %s names what the paywall unlocks', async (goal, title) => {
+    mockGoal = goal;
+    await render();
+    expect(header()).toContain(title);
+});
+test.each([null, 'edit', 'publish', 'unsure', 'skipped'])('no media goal (%s) keeps the general title', async goal => {
+    mockGoal = goal;
+    await render();
+    expect(header()).toContain(t('credits.hardPaywall.title'));
 });

@@ -9612,5 +9612,11 @@ export default {
   "cinemaBrowse.songs.failed": "تعذر تحميل أغاني الذكاء الاصطناعي. اضغط لإعادة المحاولة.",
   "app.music.video.publish.title": "أبقِه خاصاً أو اختر نشره.",
   "app.music.video.publish.help": "لن يظهر شيء في AI Social Streaming حتى توافق على النشر وتكمل مراجعة المنشئ.",
-  "app.music.video.publish.action": "النشر في AI Social Streaming"
+  "app.music.video.publish.action": "النشر في AI Social Streaming",
+  "credits.hardPaywall.titleImage": "صورتك الأولى على بُعد خطة واحدة",
+  "credits.hardPaywall.titleVideo": "الفيديو الأول لك على بُعد خطة واحدة",
+  "credits.hardPaywall.titleAudio": "مقطعك الصوتي الأول على بُعد خطة واحدة",
+  "onboarding.notifications.previewTitleImage": "صورتك جاهزة",
+  "onboarding.notifications.previewTitleVideo": "الفيديو جاهز",
+  "onboarding.notifications.previewTitleAudio": "الصوت جاهز"
 } as const;
