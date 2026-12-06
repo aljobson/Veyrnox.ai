@@ -36,10 +36,12 @@ test('short shot uses real frame count; at most one second missing is accepted',
     assert.equal(buildMusicVideoTimeline(join, [null, 8]).error, 'music_video_shot_unmeasurable');
     assert.equal(buildMusicVideoTimeline(join, [0, 8]).error, 'music_video_shot_unmeasurable');
 });
-test('long footage declares its full real length, so the translator trims its actual tail', () => {
+test('long footage declares its full real length; the translator sets the clip length absolutely (5 s)', () => {
     const built = buildMusicVideoTimeline(fixture(5), [9]);
     assert.equal(Object.values(built.document.timeline.media)[0].frames, 270);
-    assert.equal(translateEditorRender(built.document.timeline).calls.filter(c => c.params.command?.op === 'trimClip')[0].params.command.delta, -4);
+    const trims = translateEditorRender(built.document.timeline).calls.filter(c => c.params.command?.op === 'trimClip').map(c => c.params.command.delta);
+    assert.equal(trims[0], -86400);
+    assert.ok(Math.abs(trims[1] + 1 / 60 - 5) < 1e-9);
 });
 test('song edge clamps both video and audio; no clip exceeds song frames', () => {
     const join = { ...fixture(5), start_ms: 55000, song_duration_ms: 59999 };

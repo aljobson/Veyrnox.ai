@@ -26,7 +26,9 @@ test('Create links its quick video starts to the unified Templates catalogue', (
 
 test('PresetCard prints the catalog price, not the preset constant', () => {
     const src = code('app/veyrnox/_components/PresetCard.js');
-    assert.match(src, /presetCredits\(preset, catalog\)/, 'price must resolve through the catalog');
+    // The card asks templateCardOffer, which prices through the catalog (or the live swap offer from the server).
+    assert.match(src, /templateCardOffer\(preset, catalog, useTemplateSwapPrices\(\)\)/, 'the card uses the shared offer');
+    assert.match(code('app/veyrnox/_lib/templateCardOffer.js'), /presetCredits\(preset, catalog\)/, 'price must resolve through the catalog');
     assert.ok(!/\{preset\.credits\}/.test(src), 'must not print preset.credits directly');
 });
 

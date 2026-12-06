@@ -43,7 +43,7 @@ export function TemplatePhotoSlots({ count, hints = [], files, onChange, onBusy,
     }
   }
   return <fieldset className="mt-4 space-y-4 rounded-2xl border border-vx-border p-4">
-    <legend className="px-2 font-bold">{t('presets.fidelity.orderedPhotos', { count })}</legend>
+    <legend className="px-2 font-bold">{count === 1 ? t('presets.fidelity.orderedPhotoOne') : t('presets.fidelity.orderedPhotos', { count })}</legend>
     <TemplatePhotoExample kind="fullBody" />
     {Array.from({ length: count }, (_, index) => {
       const label = t('presets.fidelity.photoSlot', { number: index + 1 });
@@ -62,6 +62,6 @@ export function TemplatePhotoSlots({ count, hints = [], files, onChange, onBusy,
         {errors[index] && <p role="alert" className="text-sm text-vx-danger">{t(errors[index])}</p>}
       </div>;
     })}
-    {Array.from({ length: count }, (_, index) => files[index]).some(file => !file) && <p role="status" className="text-sm text-vx-fg-muted">{t('presets.fidelity.photosRequired', { count })}</p>}
+    {Array.from({ length: count }, (_, index) => files[index]).some(file => !file) && <p role="status" className="text-sm text-vx-fg-muted">{count === 1 ? t('presets.fidelity.photoRequiredOne') : t('presets.fidelity.photosRequired', { count })}</p>}
   </fieldset>;
 }
