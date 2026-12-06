@@ -50,18 +50,33 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
   const decline = screen.getByRole('button', 'Decline');
   const welcomeSkip = screen.getByRole('button', 'Skip', { exact: true });
   const startSkip = screen.getByRole('button', 'Skip for now', { exact: true });
-  const deadline = Date.now() + 60_000;
+  // The demo button only shows on a plain sign-in screen: the ones reached from the intro ("I already have an
+  // account") or the guest preview are the compact variant without it. Choosing "existing" completes first-run, so a
+  // restart then opens the plain screen. A guest preview left by an earlier spec is reset the same way.
+  const intro = screen.getByRole('button', 'I already have an account');
+  const guestPreview = screen.getByText('Playing, creating and buying need an account.');
+  const deadline = Date.now() + 180_000;
   let homeSince: number | undefined;
   while (Date.now() < deadline) {
     let onboarding = true;
     if (await english.isVisible()) {
       await english.tap();
       await screen.getByRole('button', 'Continue', { exact: true }).tap();
+      await new Promise(resolve => setTimeout(resolve, 1_000));
     } else if (await agreement.isVisible()) {
       if (!(await agreement.isChecked())) await agreement.tap({ position: { x: 18, y: 22 } });
       await screen.getByRole('button', 'Preview with demo data').tap();
+      // The sign-in finishes in the background; look again before touching the stale button.
+      await new Promise(resolve => setTimeout(resolve, 3_000));
     } else if (await decline.isVisible()) {
       await decline.tap();
+    } else if (await intro.isVisible()) {
+      await intro.tap();
+      await new Promise(resolve => setTimeout(resolve, 1_000));
+      await app.restart();
+    } else if (await guestPreview.isVisible()) {
+      await app.clearState();
+      await app.open();
     } else if (await welcomeSkip.isVisible()) {
       await welcomeSkip.tap();
     } else if (await startSkip.isVisible()) {
@@ -78,7 +93,7 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
     }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
-  throw new Error(`Onboarding did not settle on the selected ${firstTab} tab within 60 seconds`);
+  throw new Error(`Onboarding did not settle on the selected ${firstTab} tab within 180 seconds`);
 }
 
 type Tappable = ReadyTarget & { tap(): Promise<void> };
