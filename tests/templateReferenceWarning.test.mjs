@@ -13,7 +13,7 @@ test('a template run with a picture attached warns that the picture sets the sce
   assert.match(page, /const templateImageSources = Object\.entries\(media\)/);
   assert.match(page, /\.filter\(source => !source\?\.needsUpload && \(source\?\.file \|\| source\?\.assetId \|\| source\?\.sourceKey\)\)/);
   assert.match(page, /const templateImageCount = templateImageSources\.length/);
-  assert.match(page, /activeTemplate && templateImageCount > 0 && \(/);
+  assert.match(page, /activeTemplate && activeTemplate\.kind !== 'image' && templateImageCount > 0 && \(/, 'an image template is not warned about a video scene');
   assert.match(page, /templateImageRequired \? 'app\.create\.templateReferenceRequired' : 'app\.create\.templateReferenceOverrides'/);
   assert.match(page, /data-testid="template-reference-overrides"/);
 });

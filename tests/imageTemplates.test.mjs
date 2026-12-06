@@ -258,6 +258,8 @@ test('missing preview art keeps the gradient and removes the broken image', () =
     assert.equal(nodes(tree).some(node => node.type === 'img'), false);
     assert.equal(tree.props.style.background, preset.bg);
     assert.equal(nodes(tree).some(node => node.type === 'p'), Boolean(preset.photo));
+    // The template page's own form says whether a photo is still needed, so its preview does not keep saying it after upload.
+    assert.equal(nodes(TemplateImage({ preset, photoNotice: false })).some(node => node.type === 'p'), false);
   }
 });
 
@@ -345,10 +347,11 @@ test('photo-required and text-only previews render on the real card and detail p
     const card = f.render(React.createElement(PresetCard, { preset, catalog: models }));
     const html = detail.render(await page.default({ params: Promise.resolve({ id: preset.id }) }));
     for (const rendered of [card, html]) assert.ok(rendered.includes(`src="${preset.previewImage}"`), preset.id);
-    for (const rendered of [card, html]) {
-      assert.equal(rendered.includes('This template needs your photo'), Boolean(preset.photo));
-      assert.equal(rendered.includes('Needs your photo'), Boolean(preset.photo));
-      if (preset.photo) { assert.match(rendered, /<p class="[^"]*\bhidden @xs:block\b[^"]*">This template needs your photo/); assert.match(rendered, /<p class="[^"]*@xs:hidden\b[^"]*">Needs your photo/); }
-    }
+    assert.equal(card.includes('This template needs your photo'), Boolean(preset.photo));
+    assert.equal(card.includes('Needs your photo'), Boolean(preset.photo));
+    if (preset.photo) { assert.match(card, /<p class="[^"]*\bhidden @xs:block\b[^"]*">This template needs your photo/); assert.match(card, /<p class="[^"]*@xs:hidden\b[^"]*">Needs your photo/); }
+    // The page's preview carries no photo badge: the form's own status line says it and goes away once a photo is added (QA 2026-12-06).
+    assert.doesNotMatch(html, /@xs:hidden\b[^"]*">Needs your photo/, preset.id);
+    assert.doesNotMatch(html, /hidden @xs:block\b[^"]*">This template needs your photo/, preset.id);
   }
 }));
