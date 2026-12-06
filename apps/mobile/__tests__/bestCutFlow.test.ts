@@ -139,3 +139,10 @@ test('a clip already admitted under a prior attempt is recovered by key and neve
     expect(request.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false);
     expect(seen.flat().filter(Boolean)).toEqual(expect.arrayContaining([{ cached: true, credits: 0 }]));
 });
+
+test('the AI-sharing consent is asked through the prompt the sheet supplies', async () => {
+    const { aiConsent } = jest.requireMock('../src/lib/aiConsentStore');
+    const ask = jest.fn(async () => true);
+    await createBestCutFlow(api(router()), 'acct', key).run([clip(1)], quote, new AbortController().signal, () => {}, 'auto', ask);
+    expect(aiConsent.ensure).toHaveBeenCalledWith(SPEECH_PATH, 'POST', ask);
+});
