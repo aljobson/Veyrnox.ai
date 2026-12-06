@@ -11,6 +11,8 @@ import { usePlanCatalog } from '../lib/usePlanCatalog';
 import { hardPaywallEnabled, hardPaywallState, hasSpendableBalance, isHardPaywallExempt, onLockedAttempt, onNavigation, setHardPaywallLocked } from '../lib/hardPaywall';
 import { t } from '../lib/i18n';
 import { firstRunPaywallNote } from '../lib/hardPaywallFirstRun';
+import { readFirstGoal } from '../lib/firstGoalStore';
+import { copyKindForGoal, PAYWALL_TITLE_KEYS, type CopyKind } from '../lib/goalCopy';
 import { firstRunEnabled, signupKeptModel } from '../lib/signupDraft';
 import { fetchCatalogCached, type CatalogModel } from '../lib/media';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
@@ -117,6 +119,13 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
         return () => { live = false; };
     }, [keptModelId]);
     const note = firstRunPaywallNote({ enabled: firstRunEnabled(), keptModelId, models });
+    // The answer to "what do you want to make?" names what the plan unlocks; any other answer keeps the general title.
+    const [goalKind, setGoalKind] = useState<CopyKind | null>(null);
+    useEffect(() => {
+        let live = true;
+        readFirstGoal().then(goal => { if (live) setGoalKind(copyKindForGoal(goal)); }).catch(() => undefined);
+        return () => { live = false; };
+    }, []);
     useEffect(() => { void billing.refreshSales(); }, [billing.refreshSales]);
     const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const rawPlans = useMemo(() => toDisplayPackages(packages).filter(plan => plan.generationPlan !== null && plan.interval !== null), [packages]);
@@ -141,7 +150,7 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
         testID="hard-paywall" accessibilityViewIsModal onAccessibilityEscape={onClose}>
         <Button variant="tertiary" label={t('credits.paywall.later')} onPress={onClose} />
         <View style={s.vey}><VeyCharacter width={120} interactive mood="wave" /></View>
-        <Text variant="title1" accessibilityRole="header">{t('credits.hardPaywall.title')}</Text>
+        <Text variant="title1" accessibilityRole="header">{t(goalKind ? PAYWALL_TITLE_KEYS[goalKind] : 'credits.hardPaywall.title')}</Text>
         <Text tone="secondary">{t('credits.hardPaywall.paidBody')}</Text>
         {!unknown && note.kind !== 'none' ? <Text tone="secondary" testID="hard-paywall-first-run-note">
             {note.kind === 'savedPrice'

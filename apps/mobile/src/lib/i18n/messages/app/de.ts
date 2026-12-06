@@ -9141,5 +9141,11 @@ export default {
   "cinemaBrowse.songs.failed": "KI-Songs konnten nicht geladen werden. Tippe zum Wiederholen.",
   "app.music.video.publish.title": "Privat lassen oder veröffentlichen.",
   "app.music.video.publish.help": "In AI Social Streaming erscheint nichts, bis du der Veröffentlichung zustimmst und die Creator-Prüfung abschließt.",
-  "app.music.video.publish.action": "In AI Social Streaming veröffentlichen"
+  "app.music.video.publish.action": "In AI Social Streaming veröffentlichen",
+  "credits.hardPaywall.titleImage": "Dein erstes Bild ist nur einen Tarif entfernt",
+  "credits.hardPaywall.titleVideo": "Dein erstes Video ist nur einen Tarif entfernt",
+  "credits.hardPaywall.titleAudio": "Dein erster Track ist nur einen Tarif entfernt",
+  "onboarding.notifications.previewTitleImage": "Dein Bild ist fertig",
+  "onboarding.notifications.previewTitleVideo": "Dein Video ist fertig",
+  "onboarding.notifications.previewTitleAudio": "Dein Audio ist fertig"
 } as const;

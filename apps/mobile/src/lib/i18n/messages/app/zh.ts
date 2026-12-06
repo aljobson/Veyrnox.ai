@@ -9022,5 +9022,11 @@ export default {
   "cinemaBrowse.songs.failed": "无法加载 AI 歌曲。轻点以重试。",
   "app.music.video.publish.title": "保持私密，或选择发布。",
   "app.music.video.publish.help": "只有你选择发布并完成创作者审核，内容才会出现在 AI Social Streaming 中。",
-  "app.music.video.publish.action": "发布到 AI Social Streaming"
+  "app.music.video.publish.action": "发布到 AI Social Streaming",
+  "credits.hardPaywall.titleImage": "选择一个套餐，即可生成你的第一张图片",
+  "credits.hardPaywall.titleVideo": "选择一个套餐，即可生成你的第一个视频",
+  "credits.hardPaywall.titleAudio": "选择一个套餐，即可生成你的第一首曲目",
+  "onboarding.notifications.previewTitleImage": "你的图片已就绪",
+  "onboarding.notifications.previewTitleVideo": "你的视频已就绪",
+  "onboarding.notifications.previewTitleAudio": "你的音频已就绪"
 } as const;

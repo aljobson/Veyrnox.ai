@@ -9260,5 +9260,11 @@ export default {
   "cinemaBrowse.songs.failed": "Impossible de charger les chansons IA. Touchez pour réessayer.",
   "app.music.video.publish.title": "Gardez-la privée ou choisissez de la publier.",
   "app.music.video.publish.help": "Rien n’apparaît dans AI Social Streaming tant que vous n’avez pas accepté la publication et terminé la vérification du créateur.",
-  "app.music.video.publish.action": "Publier dans AI Social Streaming"
+  "app.music.video.publish.action": "Publier dans AI Social Streaming",
+  "credits.hardPaywall.titleImage": "Votre première image n'est plus qu'à un forfait",
+  "credits.hardPaywall.titleVideo": "Votre première vidéo n'est plus qu'à un forfait",
+  "credits.hardPaywall.titleAudio": "Votre premier morceau n'est plus qu'à un forfait",
+  "onboarding.notifications.previewTitleImage": "Votre image est prête",
+  "onboarding.notifications.previewTitleVideo": "Votre vidéo est prête",
+  "onboarding.notifications.previewTitleAudio": "Votre audio est prêt"
 } as const;

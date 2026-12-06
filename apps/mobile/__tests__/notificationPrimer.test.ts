@@ -20,7 +20,7 @@ beforeEach(() => {
 
 test.each([undefined, null, '', '{bad', 'null', '[]'])('missing or malformed state is safe: %s', async raw => {
     if (typeof raw === 'string') mockDisk.set(SLOT, raw);
-    await expect(readNotificationPrimer()).resolves.toEqual({ pending: false, shown: false });
+    await expect(readNotificationPrimer()).resolves.toEqual({ pending: false, shown: false, kind: null });
 });
 
 test('only a successful long-running generation makes the contextual primer pending', async () => {
@@ -29,7 +29,7 @@ test('only a successful long-running generation makes the contextual primer pend
     expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
 
     await markNotificationPrimerPending('video');
-    expect(await readNotificationPrimer()).toEqual({ pending: true, shown: false });
+    expect(await readNotificationPrimer()).toEqual({ pending: true, shown: false, kind: 'video' });
     expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(1);
 
     await markNotificationPrimerPending('audio');
@@ -44,9 +44,19 @@ test('viewing or declining the explanation is respected across later jobs and re
     unsubscribe();
 
     expect(changed).toHaveBeenCalledTimes(2);
-    expect(await readNotificationPrimer()).toEqual({ pending: false, shown: true });
+    expect(await readNotificationPrimer()).toEqual({ pending: false, shown: true, kind: 'audio' });
     await markNotificationPrimerPending('music');
     await markNotificationPrimerPending('sound');
     expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(mockDisk.get(SLOT)!)).toEqual({ pending: false, shown: true });
+    expect(JSON.parse(mockDisk.get(SLOT)!)).toEqual({ pending: false, shown: true, kind: 'audio' });
+});
+
+test('a record saved before the kind was kept reads with no kind', async () => {
+    mockDisk.set(SLOT, JSON.stringify({ pending: true, shown: false }));
+    await expect(readNotificationPrimer()).resolves.toEqual({ pending: true, shown: false, kind: null });
+});
+
+test('an unknown stored kind reads as no kind', async () => {
+    mockDisk.set(SLOT, JSON.stringify({ pending: true, shown: false, kind: 'prompt text' }));
+    await expect(readNotificationPrimer()).resolves.toEqual({ pending: true, shown: false, kind: null });
 });

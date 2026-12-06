@@ -9258,5 +9258,11 @@ export default {
   "cinemaBrowse.songs.failed": "Não foi possível carregar as músicas com IA. Toque para tentar novamente.",
   "app.music.video.publish.title": "Mantenha-o privado ou opte por publicar.",
   "app.music.video.publish.help": "Nada aparece no AI Social Streaming até autorizar a publicação e concluir a revisão do criador.",
-  "app.music.video.publish.action": "Publicar no AI Social Streaming"
+  "app.music.video.publish.action": "Publicar no AI Social Streaming",
+  "credits.hardPaywall.titleImage": "Sua primeira imagem está a um plano de distância",
+  "credits.hardPaywall.titleVideo": "Seu primeiro vídeo está a um plano de distância",
+  "credits.hardPaywall.titleAudio": "Sua primeira faixa está a um plano de distância",
+  "onboarding.notifications.previewTitleImage": "Sua imagem está pronta",
+  "onboarding.notifications.previewTitleVideo": "Seu vídeo está pronto",
+  "onboarding.notifications.previewTitleAudio": "Seu áudio está pronto"
 } as const;

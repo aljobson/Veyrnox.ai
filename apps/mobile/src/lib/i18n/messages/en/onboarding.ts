@@ -54,4 +54,7 @@ export default {
     'onboarding.notifications.denied': 'Notifications are off for Veyrnox. You can enable them in your phone\'s Settings whenever you are ready.',
     'onboarding.notifications.unavailable': 'Notifications are not available right now. You can turn them on later in Account.',
     'onboarding.notifications.settings': 'Open Settings',
+    'onboarding.notifications.previewTitleImage': 'Your image is ready',
+    'onboarding.notifications.previewTitleVideo': 'Your video is ready',
+    'onboarding.notifications.previewTitleAudio': 'Your audio is ready',
 } as const;

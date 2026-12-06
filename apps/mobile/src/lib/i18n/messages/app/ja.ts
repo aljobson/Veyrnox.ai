@@ -9022,5 +9022,11 @@ export default {
   "cinemaBrowse.songs.failed": "AIソングを読み込めませんでした。タップして再試行してください。",
   "app.music.video.publish.title": "非公開のままにするか、投稿を選んでください。",
   "app.music.video.publish.help": "投稿に同意してクリエイター審査を完了するまで、AI Social Streamingには表示されません。",
-  "app.music.video.publish.action": "AI Social Streamingに投稿"
+  "app.music.video.publish.action": "AI Social Streamingに投稿",
+  "credits.hardPaywall.titleImage": "プランを選べば、最初の画像を作れます",
+  "credits.hardPaywall.titleVideo": "プランを選べば、最初の動画を作れます",
+  "credits.hardPaywall.titleAudio": "プランを選べば、最初のトラックを作れます",
+  "onboarding.notifications.previewTitleImage": "画像ができあがりました",
+  "onboarding.notifications.previewTitleVideo": "動画ができあがりました",
+  "onboarding.notifications.previewTitleAudio": "音声ができあがりました"
 } as const;
