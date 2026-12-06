@@ -1,3 +1,5 @@
+import { templateById } from './templates.mjs';
+
 // The storyboard of a music video (ADR-0381): fixed templates and the lyric lines. The look is not in them:
 // the server adds it to every shot. No model is called here. The bounds equal lib/musicVideoInput.js.
 export const LOOK_MAX = 200;
@@ -73,11 +75,15 @@ export function pickLines(lines, { startMs, lengthSeconds, durationMs }, shots) 
   });
 }
 
-/** @returns {string[]} one description per shot, in the reader's language so it can be edited */
-export function buildStoryboard(t, { lyrics, part }) {
+/**
+ * @param {string|null} [templateId] a known template's id (templates.mjs): its own framings replace the default ones
+ * @returns {string[]} one description per shot, in the reader's language so it can be edited
+ */
+export function buildStoryboard(t, { lyrics, part, templateId = null }) {
   const shots = shotCount(part.lengthSeconds);
+  const frame = templateById(templateId) ? `app.music.video.template.${templateId}.frame` : 'app.music.video.frame';
   return pickLines(lyricLines(lyrics), part, shots).map((line, i) => {
-    const text = t(`app.music.video.frame.${i + 1}`);
+    const text = t(`${frame}.${i + 1}`);
     return `${text} ${line ? t('app.music.video.frame.line', { line }) : t(`app.music.video.frame.scene.${i + 1}`)}`;
   });
 }
