@@ -88,7 +88,7 @@ export function VideoBody({ account, id, enabled }) {
           </div>
           <div className="mt-4 empty:hidden"><VideoCancel video={video} onDone={reload} /></div>
         </div>
-        {d.phase === 'stored' ? <VideoClip jobId={video.join.job_id} modelId="editor-server-render" label={t('app.music.video.detail.player')} aspect={video.aspect} canDelete onDeleted={reload} /> : null}
+        {d.phase === 'stored' ? <VideoClip jobId={video.join.job_id} modelId="editor-server-render" preload="auto" label={t('app.music.video.detail.player')} aspect={video.aspect} canDelete onDeleted={reload} /> : null}
       </section>
       <section aria-labelledby="video-receipt" className={`${CARD} p-4 sm:p-8`}>
         <h2 id="video-receipt" className="font-vx text-2xl font-black">{t('app.music.video.detail.receipt')}</h2>

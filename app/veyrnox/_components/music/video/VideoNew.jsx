@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
-import { CHARACTER_MAX, LOOKS, LOOK_INPUT_MAX, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, SHOT_MAX, buildProductionLook, buildStoryboard, partBounds, refitStoryboard, textProblem } from '../../../_lib/music/video/storyboard.mjs';
+import { CHARACTER_MAX, LOOKS, LOOK_INPUT_MAX, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, SHOT_MAX, buildProductionLook, buildStoryboard, partBounds, refitStoryboard, songSinger, textProblem } from '../../../_lib/music/video/storyboard.mjs';
 import { clearVideoDraft, pressedWith, readVideoDraft, saveVideoDraft } from './VideoDraft';
 import { VideoBody } from './VideoDetail';
 import { VideoPending } from './VideoPending';
@@ -43,8 +43,8 @@ function useVideoForm({ account, initialSong }) {
   const [last, setLast] = useState(null);
   const asked = useRef(0);
 
-  const refit = useCallback((nextSong, nextPart, current, useLyrics = true) => refitStoryboard(current,
-    buildStoryboard(t, { lyrics: useLyrics ? nextSong.lyrics : null, part: { ...nextPart, durationMs: nextSong.durationMs } })), [t]);
+  const refit = useCallback((nextSong, nextPart, current, useLyrics = true, nextMode = 'story') => refitStoryboard(current,
+    buildStoryboard(t, { lyrics: useLyrics ? nextSong.lyrics : null, part: { ...nextPart, durationMs: nextSong.durationMs }, mode: nextMode })), [t]);
 
   // The server decides whether a song can be used and how long it is.
   const choose = useCallback(async (picked) => {
@@ -59,13 +59,15 @@ function useVideoForm({ account, initialSong }) {
       const wanted = draft?.part || FIRST_PART;
       const bounds = partBounds(body.duration_ms, wanted.startMs, wanted.lengthSeconds);
       if (!bounds) { setSongError({ code: 'song_too_short' }); return; }
-      const next = { versionId: picked.version_id, title: picked.title, audioUrl: picked.audio_url, durationMs: body.duration_ms, lyrics: body.lyrics };
+      const next = { versionId: picked.version_id, title: picked.title, audioUrl: picked.audio_url, durationMs: body.duration_ms, lyrics: body.lyrics,
+        singer: songSinger(picked.about) ?? picked.singer ?? null };
       const nextPart = { startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds, aspect: wanted.aspect,
         resolution: ['720p', '1080p'].includes(wanted.resolution) ? wanted.resolution : '720p' };
       const nextLyricGuide = draft?.lyricGuide !== false;
       setSong(next); setPart(nextPart); setLookId(draft?.lookId ?? null); setLook(draft?.look ?? '');
-      setMvMode(draft?.mvMode ?? 'story'); setCharacter(draft?.character ?? ''); setLyricGuide(nextLyricGuide);
-      setBoard(refit(next, nextPart, draft?.board ?? null, nextLyricGuide));
+      const nextMode = draft?.mvMode ?? 'story';
+      setMvMode(nextMode); setCharacter(draft?.character ?? ''); setLyricGuide(nextLyricGuide);
+      setBoard(refit(next, nextPart, draft?.board ?? null, nextLyricGuide, nextMode));
       // A saved draft's cuts and captions belong to its part; a part the song no longer allows starts without them.
       const samePart = draft && bounds.startMs === wanted.startMs && bounds.lengthSeconds === wanted.lengthSeconds;
       setBeat(samePart ? { cutsMs: draft.cutsMs, captions: draft.captions, captionStyle: draft.captionStyle } : NO_BEATS);
@@ -82,9 +84,9 @@ function useVideoForm({ account, initialSong }) {
       if (initialSong) {
         try {
           const body = await gatewayFetch(`/music/songs/${encodeURIComponent(initialSong)}`);
-          if (live) await choose({ version_id: body.version_id, title: body.title, audio_url: body.audio_url });
+          if (live) await choose({ version_id: body.version_id, title: body.title, audio_url: body.audio_url, about: body.about });
         } catch (error) { if (live) setSongError(error); }
-      } else if (draft) await choose({ version_id: draft.song.versionId, title: draft.song.title, audio_url: draft.song.audioUrl });
+      } else if (draft) await choose({ version_id: draft.song.versionId, title: draft.song.title, audio_url: draft.song.audioUrl, singer: draft.song.singer });
     };
     const timer = window.setTimeout(start, 0);
     return () => { live = false; asked.current += 1; window.clearTimeout(timer); };
@@ -93,26 +95,27 @@ function useVideoForm({ account, initialSong }) {
   }, [account, initialSong]);
 
   useEffect(() => {
-    if (song && board) saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl }, part, lookId, look, mvMode, character, lyricGuide, board, ...beat });
+    if (song && board) saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, look, mvMode, character, lyricGuide, board, ...beat });
   }, [account, song, part, lookId, look, mvMode, character, lyricGuide, board, beat]);
 
   const changePart = (patch) => {
     const merged = { ...part, ...patch };
     const bounds = partBounds(song.durationMs, merged.startMs, merged.lengthSeconds);
     const next = { ...merged, startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds };
-    setPart(next); setBeat(NO_BEATS); setBoard((current) => refit(song, next, current, lyricGuide));
+    setPart(next); setBeat(NO_BEATS); setBoard((current) => refit(song, next, current, lyricGuide, mvMode));
   };
   const chooseLook = (id) => { setLookId(id); setLook(t(`app.music.video.look.${id}.text`)); };
-  const chooseIdea = (idea) => { setMvMode(idea.mode); chooseLook(idea.lookId); };
-  const changeLyricGuide = (value) => { setLyricGuide(value); setBoard((current) => refit(song, part, current, value)); };
+  const changeMode = (value) => { setMvMode(value); setBoard((current) => (song && current ? refit(song, part, current, lyricGuide, value) : current)); };
+  const chooseIdea = (idea) => { changeMode(idea.mode); chooseLook(idea.lookId); };
+  const changeLyricGuide = (value) => { setLyricGuide(value); setBoard((current) => refit(song, part, current, value, mvMode)); };
   const editShot = (index, text) => setBoard((current) => ({ shots: current.shots.map((s, i) => (i === index ? text : s)), edited: current.edited.map((e, i) => (i === index ? true : e)) }));
   return {
     song, part, lookId, look, mvMode, character, lyricGuide, board, beat, setBeat, picking, songError, choose,
     retrySong: last && songError && ![404, 422].includes(songError.status) && songError.code !== 'song_too_short' ? () => choose(last) : undefined,
-    markPressed: (quoteId) => saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl }, part, lookId, look, mvMode, character, lyricGuide, board, ...beat, pressed: quoteId }),
-    changePart, chooseLook, chooseIdea, editShot, setLook, setMvMode, setCharacter, changeLyricGuide,
+    markPressed: (quoteId) => saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, look, mvMode, character, lyricGuide, board, ...beat, pressed: quoteId }),
+    changePart, chooseLook, chooseIdea, editShot, setLook, changeMode, setCharacter, changeLyricGuide,
     changeSong: () => { asked.current += 1; setPicking(null); setSong(null); setSongError(null); },
-    resetBoard: () => setBoard(refit(song, part, null, lyricGuide)),
+    resetBoard: () => setBoard(refit(song, part, null, lyricGuide, mvMode)),
   };
 }
 
@@ -143,7 +146,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted }) {
   const sceneDetails = useRef(null);
   const press = useVideoPress({ account, onAccepted: (id) => { onStarted(id); return true; } });
 
-  const productionLook = buildProductionLook({ mode: mvMode, character, look });
+  const productionLook = buildProductionLook({ mode: mvMode, character, look, singer: song?.singer });
   const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, resolution: part.resolution, look: productionLook, shots: board.shots, ...beatBody(beat) }) : null;
   // A quote belongs to exactly the form it was asked for.
   const quote = quoted && quoted.body === body ? quoted.quote : null;
@@ -241,7 +244,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted }) {
                   <p className="mb-2 font-vx-mono text-[10px] font-bold uppercase tracking-[0.16em] text-vx-fg-muted">{t('app.music.video.mode.title')}</p>
                   <div data-testid="music-video-mode-rail" role="group" aria-label={t('app.music.video.mode.title')} className="flex gap-2 overflow-x-auto pb-1">
                     {MUSIC_VIDEO_MODES.map((id) => (
-                      <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.setMvMode(id)}
+                      <button key={id} type="button" aria-pressed={mvMode === id} onClick={() => form.changeMode(id)}
                         className="vx-press inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-xs font-bold text-vx-fg-body aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/10 aria-pressed:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
                         <MusicCreateIcon name={modeIcons[id]} className="h-4 w-4" />{t(`app.music.video.mode.${id}`)}
                       </button>

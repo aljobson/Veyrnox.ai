@@ -24,7 +24,7 @@ import { MusicSunoControls } from './MusicSunoControls';
 import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
 import {
-  capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomReady,
+  capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomMissing, sunoCustomReady,
   sunoLimit, sunoSimpleQuoteRequest, sunoVoiceControls,
 } from './musicSunoForm';
 import {
@@ -240,6 +240,14 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
     return custom.update('styles', (current) => replaceMusicStyleText(current, value, sunoLimit(model, 'styles') ?? Infinity));
   }
 
+  function startFresh() {
+    custom.clearDraft();
+    setControls(SUNO_CONTROL_DEFAULTS);
+    setDirection(EMPTY_MUSIC_DIRECTION);
+    setDirectionError('');
+    clearQuote();
+  }
+
   async function refreshQuoteRequest(freshEntitlements) {
     const serverDraft = await custom.refresh(false);
     const activeModel = freshEntitlements?.models?.find((item) => item.id === serverDraft?.model_id
@@ -266,8 +274,13 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
   if (blockReason) return <p role="status" className="rounded-2xl border border-vx-border bg-vx-base p-4 text-sm text-vx-fg-muted">{t(`app.music.suno.hint.${blockReason}`)}</p>;
 
   const ready = sunoCustomReady({ model, draft: custom.draft, controls }) && hasSharedSlot && !custom.conflict;
+  const missing = sunoCustomMissing({ model, draft: custom.draft, controls });
   return (
     <>
+      {custom.restored ? <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vx-border bg-vx-base p-3 text-sm text-vx-fg-body">
+        <span>{t('app.music.suno.draftRestored')}</span>
+        <button type="button" onClick={startFresh} className="min-h-11 rounded-full border border-vx-border-boost px-4 text-sm font-bold text-vx-fg hover:border-vx-accent">{t('app.music.suno.startFresh')}</button>
+      </div> : null}
       {custom.notice ? <p role="status" className="rounded-xl border border-vx-accent/40 bg-vx-accent/[0.06] p-3 text-sm text-vx-fg-body">{t(`app.music.suno.${custom.notice}`)}</p> : null}
       {custom.previousText ? <button type="button" onClick={custom.copyPreviousText} className="min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.copyPreviousText')}</button> : null}
       <MusicAdvancedDirectionFields value={direction} onChange={updateDirection} />
@@ -288,7 +301,8 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
         </div> : null}
         {quote?.mode === 'custom'
           ? <button type="button" onClick={() => confirmQuote({ title: custom.draft.title.trim(), onContractStale: refreshQuoteRequest })} disabled={!quote.affordable || Boolean(busy) || !hasSharedSlot} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'confirming' ? t('app.music.suno.sending') : t('app.music.suno.sendWithCredits', { credits: musicCredits(t, locale, quote.total_credits) })}</button>
-          : <button type="button" onClick={review} disabled={!ready || Boolean(busy)} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'quoting' ? t('app.music.suno.quoting') : t('app.music.suno.reviewPrice')}</button>}
+          : <button type="button" onClick={review} disabled={!ready || Boolean(busy)} aria-describedby={missing ? 'suno-custom-missing' : undefined} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'quoting' ? t('app.music.suno.quoting') : t('app.music.suno.reviewPrice')}</button>}
+        {quote?.mode !== 'custom' && missing ? <p id="suno-custom-missing" className="text-sm text-vx-fg-muted">{t(`app.music.suno.hint.${missing}`)}</p> : null}
       </div>
     </>
   );

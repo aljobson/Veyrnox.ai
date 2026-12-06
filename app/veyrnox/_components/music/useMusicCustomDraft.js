@@ -20,6 +20,7 @@ const CUSTOM_MODEL_ID = 'ace-step-1.5';
 const retargeted = (draft) => (draft.model_id === CUSTOM_MODEL_ID ? draft : { ...draft, model_id: CUSTOM_MODEL_ID });
 
 const MERGE_FIELDS = ['model_id', 'lyrics', 'styles', 'title'];
+const hasText = (draft) => ['lyrics', 'styles', 'title'].some((field) => String(draft?.[field] || '').trim());
 
 function mergeDraft(base, local, server) {
   const merged = { ...server };
@@ -52,6 +53,7 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
   const [notice, setNotice] = useState('');
   const [needsReview, setNeedsReview] = useState(false);
   const [previousText, setPreviousText] = useState(null);
+  const [restored, setRestored] = useState(false);
   const editSerial = useRef(0);
   const saving = useRef(false);
   const baseDraft = useRef(blankDraft(defaultModelId));
@@ -73,6 +75,7 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
       setLoaded(true);
       setLoadFailed(false);
       setDirty(target !== next);
+      setRestored(Boolean(result.draft) && hasText(next));
       setConflict(null);
       setStatus('saved');
     } catch (reason) {
@@ -273,6 +276,22 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
     return true;
   }, [previousText]);
 
+  const clearDraft = useCallback(() => {
+    editSerial.current += 1;
+    setDraft((current) => {
+      const next = { ...current, lyrics: '', styles: '', title: '' };
+      draftRef.current = next;
+      return next;
+    });
+    setRestored(false);
+    setPreviousText(null);
+    setNotice('');
+    setNeedsReview(false);
+    setDirty(true);
+    setError('');
+    setStatus('unsaved');
+  }, []);
+
   const saveNow = useCallback(() => {
     if (!loaded || saving.current || conflict) return false;
     const payload = {
@@ -336,7 +355,7 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
   }, [load, loadFailed, loaded]);
 
   return {
-    draft, loaded, loadFailed, dirty, status, error, conflict, notice, needsReview, previousText,
-    update, saveNow, saveBeforeLeave, refresh, loadNewer, keepMine, copyPreviousText, retry,
+    draft, loaded, loadFailed, dirty, status, error, conflict, notice, needsReview, previousText, restored,
+    update, clearDraft, saveNow, saveBeforeLeave, refresh, loadNewer, keepMine, copyPreviousText, retry,
   };
 }

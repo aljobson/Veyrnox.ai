@@ -15,6 +15,7 @@ export function readVideoDraft(account) {
     if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
     return {
       ...d,
+      song: { ...d.song, singer: ['female', 'male'].includes(d.song.singer) ? d.song.singer : null },
       part: { ...d.part, resolution: ['720p', '1080p'].includes(d.part?.resolution) ? d.part.resolution : '720p' },
       lookId: LOOKS.includes(d.lookId) ? d.lookId : null,
       look: text(d.look) ? d.look : '',

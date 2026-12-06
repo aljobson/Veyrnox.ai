@@ -10,7 +10,7 @@ import { listSongs } from '../../../lib/music/client';
 import { MUSIC_ASSET_PATH } from '../../../lib/music/validate';
 import { toVideoError } from '../../../lib/music/video/client';
 import type { DraftSong } from '../../../lib/music/video/drafts';
-import { MIN_SECONDS, partBounds, type Part } from '../../../lib/music/video/shared';
+import { MIN_SECONDS, partBounds, songSinger, type Part } from '../../../lib/music/video/shared';
 import { number, timeText } from '../../../lib/music/video/text';
 import type { VideoError as VideoErrorValue } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -20,9 +20,9 @@ import { VideoError, videoSheets } from './VideoParts';
 
 const SEARCH_PAUSE_MS = 350;
 /** A song the video can be asked for: it has a version and a file the phone can play. */
-export function asDraftSong(song: Pick<MusicSongRow, 'id' | 'title' | 'version_id' | 'audio_url'>): DraftSong | null {
+export function asDraftSong(song: Pick<MusicSongRow, 'id' | 'title' | 'version_id' | 'audio_url' | 'about'>): DraftSong | null {
     const jobId = MUSIC_ASSET_PATH.exec(song.audio_url ?? '')?.[1];
-    return song.version_id && jobId ? { versionId: song.version_id, songId: song.id, jobId, title: song.title } : null;
+    return song.version_id && jobId ? { versionId: song.version_id, songId: song.id, jobId, title: song.title, singer: songSinger(song.about) } : null;
 }
 
 function SongPicker({ who, picking, onPick }: { who: VideoAccount; picking: string | null; onPick: (song: DraftSong) => void }) {
