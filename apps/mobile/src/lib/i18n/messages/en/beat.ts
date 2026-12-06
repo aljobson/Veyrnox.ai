@@ -145,7 +145,7 @@ export default {
     'beat.kit.808': '808',
     'beat.kit.lofi': 'Lo-fi',
     'beat.track.add': 'Add a track',
-    'beat.track.library': 'Veyrnox Library',
+    'beat.track.library': 'Veyrnox.ai Library',
     'beat.track.device': 'Import audio from Files or this device',
     'beat.track.deviceBusy': 'Importing audio…',
     'beat.track.deviceAdded': '{name} imported at {position}.',

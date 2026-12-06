@@ -4980,12 +4980,6 @@
     "ratio": 2
   },
   {
-    "id": "onboarding.notifications.previewBody",
-    "english": "Open Veyrnox to see it.",
-    "translation": "Откройте Veyrnox, чтобы посмотреть её.",
-    "ratio": 1.65
-  },
-  {
     "id": "projects.move",
     "english": "Move",
     "translation": "Переместить",
@@ -5482,12 +5476,6 @@
     "english": "Show older",
     "translation": "Показать более ранние",
     "ratio": 2.1
-  },
-  {
-    "id": "app.music.video.new.title",
-    "english": "Make an AI Video",
-    "translation": "Создание музыкального видео",
-    "ratio": 1.69
   },
   {
     "id": "app.music.video.song.use",

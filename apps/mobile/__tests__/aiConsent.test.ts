@@ -188,3 +188,22 @@ test('a send for B does not join A open question', async () => {
     expect(ask).toHaveBeenCalledTimes(2); expect(storage.map.size).toBe(0);
     answers[1](true); await b; expect([...storage.map.keys()].every(k => k.endsWith('.B'))).toBe(true);
 });
+
+describe('a caller-supplied prompt', () => {
+    test('is asked instead of the app-wide prompt, so a screen already showing a sheet can ask inside it', async () => {
+        const storage = memory();
+        const gate = createConsentGate(storage);
+        const global = jest.fn(async () => true), local = jest.fn(async () => true);
+        gate.setUser('u1'); gate.setPrompter(global);
+        await gate.ensure('/api/v1/editor/speech-analyses', 'POST', local);
+        expect(local).toHaveBeenCalledTimes(1);
+        expect(global).not.toHaveBeenCalled();
+        await gate.ensure('/api/v1/uploads', 'POST');
+        expect(global).not.toHaveBeenCalled();
+    });
+    test('works when no app-wide prompt is mounted, and a decline still refuses', async () => {
+        const gate = createConsentGate(memory());
+        gate.setUser('u1');
+        await expect(gate.ensure('/api/v1/editor/speech-analyses', 'POST', async () => false)).rejects.toMatchObject({ code: 'consent_declined' });
+    });
+});
