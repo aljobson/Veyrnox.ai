@@ -1849,6 +1849,7 @@ export default {
   "create.short.one": "Você tem {have} créditos e isto custa {need}. Faltam {count}.",
   "create.short.other": "Você tem {have} créditos e isto custa {need}. Faltam {count}.",
   "create.startFrom": "Começar com",
+  "create.more": "Mais",
   "create.template.format": "Abre em {aspect}, como o template.",
   "create.template.label": "Template",
   "create.template.needs": "Este template precisa de: {what}",

@@ -1819,6 +1819,7 @@ export default {
   "create.short.one": "Du hast {have} Credits und dies kostet {need}. Dir fehlen noch {count}.",
   "create.short.other": "Du hast {have} Credits und dies kostet {need}. Dir fehlen noch {count}.",
   "create.startFrom": "Starten mit",
+  "create.more": "Mehr",
   "create.template.format": "Öffnet in {aspect}, wie die Vorlage.",
   "create.template.label": "Vorlage",
   "create.template.needs": "Diese Vorlage benötigt: {what}",
