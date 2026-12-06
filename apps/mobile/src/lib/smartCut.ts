@@ -191,7 +191,7 @@ export function buildSmartCutPlan({ clips, script = '', notes = '', pacing = 'ba
             end: timing.end,
             outputOffset: round(outputOffset),
             plannedLength: wanted,
-            matchStatus: 'Script line is not matched to speech in this local preview.',
+            matchStatus: beats.length ? 'Script line is not matched to speech in this local preview.' : 'No script was supplied.',
             alternates: takes.filter((take) => take.id !== selected.id).map((take) => take.id),
             reason: takes.length > 1 ? `Rotated to ${selected.name} so adjacent sections do not default to one take.` : `${selected.name} is the only available take.`,
         });

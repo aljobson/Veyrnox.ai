@@ -72,6 +72,7 @@ function LegacyOnboarding() {
     const [editing, setEditing] = useState<QuestionStage | null>(null);
     const [answers, setAnswers] = useState<PreAuthAnswers>(EMPTY);
     const [loading, setLoading] = useState(true);
+    const questionScroll = useRef<any>(null);
     const leaving = useRef(false);
     const startedTracked = useRef(false);
     const resultTracked = useRef(false);
@@ -160,6 +161,7 @@ function LegacyOnboarding() {
         setStage(stage === 'role' ? 'intro' : stage === 'goal' ? 'role' : stage === 'destination' ? 'goal' : 'destination');
     };
     const edit = (next: QuestionStage) => { setEditing(next); setStage(next); };
+    useEffect(() => { if (stage !== 'intro' && stage !== 'result') questionScroll.current?.scrollTo({ y: 0, animated: false }); }, [stage]);
 
     return (
         <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -191,7 +193,7 @@ function LegacyOnboarding() {
                     <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                         {QUESTIONS.map((item, index) => <View key={item} style={[styles.progressBar, index <= questionIndex && styles.progressBarOn]} />)}
                     </View>
-                    <ScrollView contentContainerStyle={styles.questionBody} showsVerticalScrollIndicator={false}>
+                    <ScrollView ref={questionScroll} contentContainerStyle={styles.questionBody} showsVerticalScrollIndicator={false}>
                         <Text variant="title1" accessibilityRole="header">
                             {stage === 'role' ? t('onboarding.role.title') : stage === 'goal' ? t('onboarding.goal.title') : t('onboarding.destination.title')}
                         </Text>
