@@ -1851,6 +1851,7 @@ export default {
   "create.short.one": "Tienes {have} créditos y esto cuesta {need}. Necesitas {count} más.",
   "create.short.other": "Tienes {have} créditos y esto cuesta {need}. Necesitas {count} más.",
   "create.startFrom": "Empezar desde",
+  "create.more": "Más",
   "create.template.format": "Se abre en {aspect}, como la plantilla.",
   "create.template.label": "Plantilla",
   "create.template.needs": "Esta plantilla necesita: {what}",

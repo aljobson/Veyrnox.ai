@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { createBeat, upgradeBeatToV5, validateBeat } from '../app/veyrnox/_lib/music/beat/beatDocument.mjs';
+import { addRegion } from '../app/veyrnox/_lib/music/beat/beatOps.mjs';
+import { setRegionMute } from '../app/veyrnox/_lib/music/beat/beatRegionMute.mjs';
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw Error('DATABASE_URL required');
 const url = new URL(connectionString);
@@ -66,6 +68,14 @@ try {
     await resetWindow();
     const doc = version === 5 ? upgradeBeatToV5(createBeat({ id: randomUUID(), now: 1 })) : legacyDocument(version);
     if (version === 5) doc.markers = [{ id: 'intro', name: 'Intro', tick: 123 }];
+    // ADR-0393: a muted clip must survive every save path unchanged. The SQL checks no region keys, so this proves it.
+    if (version === 5) {
+      const withRegions = addRegion(addRegion(doc, doc.tracks[0].id, 0, 'A'), doc.tracks[0].id, 3840, 'A');
+      const muted = setRegionMute(withRegions, withRegions.tracks[0].regions[0].id, true);
+      Object.assign(doc, { tracks: muted.tracks });
+      assert.equal(doc.tracks[0].regions.filter(r => r.mute === true).length, 1);
+      assert.ok(doc.tracks[0].regions.length >= 2 && doc.tracks[0].regions.some(r => !('mute' in r)), 'one clip muted, at least one left audible');
+    }
     assert.equal(validateBeat(doc).ok, true);
     const call = version === 5 ? guardedSave(schema) : save(schema);
     const parameters = (d, revision, mode, key) => [...args(d, revision, mode, key), ...(version === 5 ? [5] : [])];
@@ -77,6 +87,12 @@ try {
     assert.equal(stored, JSON.stringify(doc, null, 2));
     project = await value(call, parameters(JSON.parse(stored), project.revision, 'checkpoint', 'v5-restore'));
     assert.equal(await value('SELECT doc_json FROM public.music_beat_projects WHERE id=$1', [project.id]), stored);
+    if (version === 5) {
+      const loaded = JSON.parse(await value('SELECT doc_json FROM public.music_beat_projects WHERE id=$1', [project.id]));
+      assert.equal(validateBeat(loaded).ok, true, 'a saved document with a muted clip still validates');
+      assert.deepEqual(loaded.tracks[0].regions.map(r => r.mute), doc.tracks[0].regions.map(r => r.mute), 'mute round-trips through save, checkpoint, stash and restore');
+      assert.equal(loaded.tracks[0].regions.filter(r => r.mute === true).length, 1);
+    }
     if (version !== 5) continue;
     const take = await value('SELECT public.reserve_music_beat_take($1,$2,$3,$4)', [doc.id, 'take-v5', 44, 1]);
     await value('SELECT public.confirm_music_beat_take($1,$2,$3)', [doc.id, take.take_id, 44]);

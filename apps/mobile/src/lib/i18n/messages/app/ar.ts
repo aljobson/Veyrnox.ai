@@ -1941,6 +1941,7 @@ export default {
   "create.short.two": "لديك {have} كريدت والتكلفة {need}. تحتاج إلى {count} إضافية.",
   "create.short.zero": "لديك {have} كريدت والتكلفة {need}. تحتاج إلى {count} إضافية.",
   "create.startFrom": "البدء من",
+  "create.more": "المزيد",
   "create.template.format": "يفتح بنسبة {aspect}، مثل القالب.",
   "create.template.label": "قالب",
   "create.template.needs": "يحتاج هذا القالب إلى: {what}",

@@ -4,6 +4,7 @@ export default {
     'create.eyebrow': 'STUDIO · NEW CREATION',
     'create.intro': 'Choose an image or video model. Every price is shown before you generate.',
     'create.startFrom': 'Start from',
+    'create.more': 'More',
     'create.pickPreset': 'Reference, file or idea',
     'create.what': 'What do you want to make?',
     'create.firstGoal.title': 'What do you want to make first?',
