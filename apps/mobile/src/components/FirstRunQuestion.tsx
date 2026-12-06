@@ -9,19 +9,21 @@ import { ds } from '../theme';
 import { Button, Text, themedStyles, useThemedStyles } from './ui';
 import { OnboardingChoice } from './OnboardingChoice';
 import { GoalPreviewStage } from './GoalPreviewStage';
+import { OnboardingQuestionProgress } from './OnboardingQuestionProgress';
 
 const LABEL = { image: () => t('create.firstGoal.image'), video: () => t('create.firstGoal.video'), audio: () => t('create.firstGoal.audio') };
 const ICON = { image: 'image', video: 'video', audio: 'audio' } as const;
 const HUE = { image: 'rose', video: 'iris', audio: 'sky' } as const;
 
-export function FirstRunQuestion({ loading = false, busy = false, onAnswer, onExisting }: {
-    loading?: boolean; busy?: boolean; onAnswer: (goal: OneQuestionGoal) => void; onExisting?: () => void;
+export function FirstRunQuestion({ loading = false, busy = false, progress, onAnswer, onExisting }: {
+    loading?: boolean; busy?: boolean; progress?: { step: number; total: number }; onAnswer: (goal: OneQuestionGoal) => void; onExisting?: () => void;
 }) {
     const styles = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets();
     useAnnouncement(loading ? null : rawText(t('create.firstRun.makeTitle')), { everywhere: true });
     return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+        {progress && !loading ? <OnboardingQuestionProgress step={progress.step} total={progress.total} busy={busy} /> : null}
         {loading ? <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={rawText(t('common.loading'))}>
             <ActivityIndicator /><Text tone="secondary">{t('common.loading')}</Text>
         </View> : <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
