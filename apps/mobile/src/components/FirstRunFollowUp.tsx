@@ -8,6 +8,7 @@ import { useOptionalSafeAreaInsets } from '../lib/safeArea';
 import { ds } from '../theme';
 import { Button, Text, themedStyles, useThemedStyles } from './ui';
 import { OnboardingChoice } from './OnboardingChoice';
+import { OnboardingQuestionProgress } from './OnboardingQuestionProgress';
 
 interface Props {
     readonly question: FollowUpQuestion;
@@ -27,13 +28,7 @@ export function FirstRunFollowUp({ question, step, total, busy = false, onAnswer
     useAnnouncement(rawText(title), { everywhere: true });
     return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
-        <View style={styles.top}>
-            <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('onboarding.back')} disabled={busy} onPress={onBack} />
-            <Text variant="footnote" tone="secondary">{t('onboarding.progress', { current: step, total })}</Text>
-        </View>
-        <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {Array.from({ length: total }, (_, index) => <View key={index} style={[styles.bar, index < step && styles.barOn]} />)}
-        </View>
+        <OnboardingQuestionProgress step={step} total={total} busy={busy} onBack={onBack} />
         <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             <Text variant="title1" accessibilityRole="header">{title}</Text>
             <Text tone="secondary">{t('create.firstRun.personalise')}</Text>
@@ -48,10 +43,6 @@ export function FirstRunFollowUp({ question, step, total, busy = false, onAnswer
 
 const sheets = themedStyles(p => ({
     screen: { flex: 1, backgroundColor: p.bg },
-    top: { minHeight: 52, paddingHorizontal: ds.space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    progress: { flexDirection: 'row', gap: ds.space.sm, paddingHorizontal: ds.space.gutter },
-    bar: { flex: 1, height: 4, borderRadius: ds.radius.pill, backgroundColor: p.borderSubtle },
-    barOn: { backgroundColor: p.accent },
     body: { flexGrow: 1, width: '100%', maxWidth: 720, alignSelf: 'center', padding: ds.space.gutter, paddingTop: ds.space.xxxl, gap: ds.space.lg },
     list: { gap: ds.space.md },
 }));

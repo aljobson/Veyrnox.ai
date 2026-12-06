@@ -88,7 +88,7 @@ export function PreAuthOneQuestion() {
     }
 
     if (stage === 'goal' || loading) {
-        return <FirstRunQuestion loading={loading} busy={busy} onAnswer={goal => { void answer('goal', goal); }} onExisting={() => { void existing(); }} />;
+        return <FirstRunQuestion loading={loading} busy={busy} progress={{ step: 1, total: TOTAL }} onAnswer={goal => { void answer('goal', goal); }} onExisting={() => { void existing(); }} />;
     }
     return <FirstRunFollowUp question={stage} step={stage === 'role' ? 2 : 3} total={TOTAL} busy={busy}
         onAnswer={value => { void answer(stage, value as StoredRole | StoredDestination); }}
