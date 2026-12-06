@@ -1,4 +1,4 @@
--- 0654: zero-grant hard paywall.
+-- 0668: zero-grant hard paywall.
 --
 -- New accounts are provisioned with a zero balance. Subscriptions and trials
 -- grant only the credits included in the paid product; they do not add starter
