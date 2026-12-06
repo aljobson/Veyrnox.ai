@@ -150,6 +150,11 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
         <View style={s.vey}><VeyCharacter width={120} interactive mood="wave" /></View>
         <Text variant="title1" accessibilityRole="header">{t(goalKind ? PAYWALL_TITLE_KEYS[goalKind] : 'credits.hardPaywall.title')}</Text>
         <Text tone="secondary">{t('credits.hardPaywall.paidBody')}</Text>
+        {!unknown && note.kind !== 'none' ? <Text tone="secondary" testID="hard-paywall-first-run-note">
+            {note.kind === 'savedPrice'
+                ? t('credits.hardPaywall.firstRun.savedPrice', { model: note.model, credits: note.credits })
+                : t('credits.hardPaywall.firstRun.saved')}
+        </Text> : null}
         {checking ? <View style={s.row}><ActivityIndicator /><Text tone="secondary">{t('credits.hardPaywall.checking')}</Text></View> : null}
         {unknown ? <>
             <Text tone="secondary">{t('credits.hardPaywall.unavailable')}</Text>
