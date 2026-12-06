@@ -20,7 +20,7 @@ export function useBestCutEditor(session: Session, projectId: string, autoOpen: 
     const after = session.document ? timelineOf(session.document.timeline) : null;
     const changed = useMemo(() => !!comparison && !!after && JSON.stringify(after) !== JSON.stringify(comparison.before), [comparison, after]);
     return {
-        available: true, launch,
+        available: !!quote, launch,
         result: comparison && after && changed ? <BestCutResult onOpen={() => session.setPlaying(false)} onCreateAnother={instruction => launch(instruction)} before={comparison.before} after={after} plan={comparison.plan} captionsOmitted={comparison.captionsOmitted} refunded={comparison.refunded} api={session.api} uris={session.localMediaUris} /> : null,
         sheet: open ? <BestCutSheet api={session.api} projectId={projectId} quote={quote}
             timeline={after ?? undefined} localMediaUris={session.localMediaUris} initialNotes={initialNotes}
