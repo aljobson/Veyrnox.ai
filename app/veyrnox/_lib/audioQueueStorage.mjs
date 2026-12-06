@@ -102,3 +102,11 @@ export function permittedAudioQueue(value, { publicEnabled, ownedEnabled, owner 
 }
 
 export const canPersistAudioQueue = (loaded, publicEnabled, ownedEnabled) => loaded === true && (publicEnabled || ownedEnabled);
+
+// True when two queue states would show the same thing. The provider keeps its old state then, so reading
+// an unchanged queue after mount does not change the context above the page: a context change reaching a
+// page that is still streaming makes React render it a second time beside the server's copy.
+export function sameAudioQueueState(a, b) {
+  return a.version === b.version && a.owner === b.owner && a.index === b.index && a.playing === b.playing
+    && a.queue.length === b.queue.length && JSON.stringify(a.queue) === JSON.stringify(b.queue);
+}
