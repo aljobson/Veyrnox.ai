@@ -12,6 +12,8 @@ export function browserSessionRequest(body, { beforeRequest = () => {}, onRespon
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw Object.assign(new Error('Unable to restore your session. Please try again.'),
             { status: res.status, code: data.error });
+        // The route answers 200 when the browser has no session; callers keep treating that as no_session.
+        if (data.signed_in === false) throw Object.assign(new Error('Not signed in.'), { status: 401, code: 'no_session' });
         // State adoption is part of the serialized operation: a later queued
         // establishment must see the epoch changed by this response.
         return onResponse(data);

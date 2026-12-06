@@ -3,16 +3,14 @@ import { createContext, useContext } from 'react';
 import { useTemplateSwapAvailable } from '../_lib/useTemplateSwapAvailable.js';
 import { useCatalog } from '../_lib/useCatalog.js';
 import { useI18n } from '../../../components/I18nProvider.jsx';
-import { MODELS } from '../_lib/tokens.js';
+import { swapOfferName } from '../_lib/templateSwapOffer.js';
 const SwapContext = createContext(null);
-const TEMPLATE_SWAP_MODEL_NAME = MODELS.find(model => model.id === 'kling-o1-reference')?.name;
 export function TemplateSwapBoundary({ id, children }) {
   const availability = useTemplateSwapAvailable(id);
   const { models, live } = useCatalog();
-  const model = live ? models.find(m => m.id === availability.offer?.model) : null;
   // The reviewed swap route can stay live while its generic model row is intentionally unlisted.
-  // The route remains authoritative for availability and price; this fallback supplies display text only.
-  const name = model?.name || availability.offer?.name || TEMPLATE_SWAP_MODEL_NAME;
+  // The route remains authoritative for availability and price; the name is the one the template's card shows.
+  const name = availability.offer ? swapOfferName(availability.offer.model, live ? models : null, availability.offer.name) : null;
   return <SwapContext.Provider value={{ ...availability, offer: availability.offer ? { ...availability.offer, name } : null }}>{children}</SwapContext.Provider>;
 }
 export function useResolvedSwap() { return useContext(SwapContext); }

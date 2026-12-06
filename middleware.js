@@ -27,6 +27,7 @@ import { visionAdmission } from './lib/editorVisionAdmission.mjs';
 import { readToken, validateClaims, verifyES256 } from './lib/supabaseJwt.js';
 import { isPublishApiPath, publishShellAvailable, publishAllowed } from './lib/social/publishFeature.js';
 import { isUnknownStaticPage } from './lib/unknownStaticPage.js';
+import { isUnknownModelPage } from './lib/unknownModelPage.js';
 import { duplicateKeeperId } from './app/veyrnox/_lib/duplicateTemplateIds.js';
 import { publicTemplateId } from './app/veyrnox/_lib/templateIds.js';
 import { isLocalizedPath, localesEnabled, localizedPathKey, splitLocalePath } from './lib/i18n/locales.mjs';
@@ -182,9 +183,10 @@ export async function middleware(req, event) {
         }
         headers.set(LOCALE_HEADER, locale);
         headers.set(PATH_HEADER, localizedPathKey(pagePath));
-        // An unknown guide or template is sent to a path with no route, so the
-        // site's not-found page answers with a real 404 (lib/unknownStaticPage.js).
-        const response = isUnknownStaticPage(pagePath)
+        // An unknown guide, template or model, or a switched-off page, is sent to a path with no route, so the
+        // site's not-found page answers with a real 404 (lib/unknownStaticPage.js, lib/unknownModelPage.js).
+        const unknown = isUnknownStaticPage(pagePath) || await isUnknownModelPage(pagePath, envConfig());
+        const response = unknown
             ? NextResponse.rewrite(new URL('/_unknown-page', req.url), { request: { headers } })
             : pagePath !== pathname
                 ? NextResponse.rewrite(new URL(pagePath + requestUrl.search, req.url), { request: { headers } })

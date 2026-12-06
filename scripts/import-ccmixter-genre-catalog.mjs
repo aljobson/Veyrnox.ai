@@ -87,7 +87,7 @@ function artworkSvg(track, digest) {
   const initials = track.title.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join('').toUpperCase();
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-labelledby="title desc">
   <title id="title">${xml(track.title)} artwork</title>
-  <desc id="desc">Original abstract Veyrnox artwork for ${xml(track.category)}</desc>
+  <desc id="desc">Original abstract Veyrnox.ai artwork for ${xml(track.category)}</desc>
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl(${hue} 82% 52%)"/><stop offset="1" stop-color="hsl(${hue2} 78% 28%)"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="32"/></filter></defs>
   <rect width="600" height="600" rx="72" fill="#09090b"/><circle cx="160" cy="150" r="210" fill="url(#g)" opacity=".9" filter="url(#b)"/><circle cx="510" cy="470" r="190" fill="hsl(${hue2} 90% 55%)" opacity=".42" filter="url(#b)"/>
   <path d="M72 390c78-120 147 105 229-31s151 79 227-45" fill="none" stroke="rgba(255,255,255,.72)" stroke-width="18" stroke-linecap="round"/>

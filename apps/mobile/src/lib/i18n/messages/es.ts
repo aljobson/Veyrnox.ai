@@ -523,7 +523,7 @@ const es = {
     'app.music.video.home.emptyHelp': 'Elige una canción que hayas creado en Veyrnox.ai y un estilo visual. Verás el precio completo antes de pagar.',
     'app.music.video.home.facts': '{seconds} segundos · {shape}',
     'app.music.video.home.older': 'Mostrar anteriores',
-    'app.music.video.new.title': 'Crear un videoclip',
+    'app.music.video.new.title': 'Crear un videoclip con IA',
     'app.music.video.new.intro': 'Cuatro pasos. No se cobra nada hasta que pulses el botón del final.',
     'app.music.video.step.song': 'Canción y fragmento',
     'app.music.video.step.look': 'Estilo visual',

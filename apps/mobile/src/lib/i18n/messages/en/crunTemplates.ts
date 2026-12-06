@@ -1,7 +1,7 @@
 export default {
     'crunTemplates.providerLabel': 'Template library',
     'crunTemplates.count': '{loaded} of {total} templates loaded',
-    'crunTemplates.help': 'Preview every template, see its Veyrnox price and generate it with your images.',
+    'crunTemplates.help': 'Preview every template, see its Veyrnox.ai price and generate it with your images.',
     'crunTemplates.previewLabel': '{name} template',
     'crunTemplates.previewUnavailable': 'Preview unavailable',
     'crunTemplates.inputCount': 'Input images: {count}',

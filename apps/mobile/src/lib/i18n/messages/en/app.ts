@@ -301,7 +301,7 @@ export default {
     'app.music.video.home.emptyHelp': 'Pick a song you made in Veyrnox.ai and choose a look. You see the full price before you pay.',
     'app.music.video.home.facts': '{seconds} seconds · {shape}',
     'app.music.video.home.older': 'Show older',
-    'app.music.video.new.title': 'Make an AI Video',
+    'app.music.video.new.title': 'Make an AI Music Video',
     'app.music.video.new.intro': 'Choose a song, describe the world, then review the exact price before creating.',
     'app.music.video.step.song': 'Song and part',
     'app.music.video.step.look': 'Look',

@@ -462,3 +462,26 @@ Read only; no price changes. Recorded costs on this base, per line of the first 
 
 The shot line is the one that sets the price and it is not readable from the repository. The next step is a
 read-only query of `model_routes` on production for `veo-3.1-lite-kie`, then a compare against a Crun invoice.
+
+## Amendment: joins refused as `render_invalid`; a failed assembly settles at once (2026-12-06)
+
+Every production join on 2026-12-06 (request `664f3d30…` and an earlier one, both a Crun Suno song) rendered,
+uploaded, and was then refused by the Worker's output check as `render_invalid`, refunded. No lip-sync request
+reached Crun because the finishing pass waits for the assembly.
+
+- **Cause.** The translator (`lib/editorServerRenderTranslate.js`) trimmed each clip's tail by
+  `media.frames - in - len`, relative to *our* measured length. Concat sizes a new clip from its *own* probe of the
+  file. A Crun Suno MP3 without a length header measured 88.656 s on our side and 92.7 s in Concat, so the song clip
+  came out about 4 s too long (19.1 s for a 15 s video) and the export overran the length the Worker accepts. Songs
+  from earlier suppliers carry an accurate length, which is why yesterday's joins passed.
+- **Fix.** Each clip's tail is collapsed to Concat's floor (1/60 s) before the move and grown to exactly `len` after
+  it, so the clip length no longer depends on either probe. `tests/editorServerRenderClipLength.test.mjs` replays the
+  plan with Concat's trim rules at three song lengths.
+- **One state on failure (migration 0670).** The finishing line used to be refunded by the next
+  `music_video_settle_lip_sync` sweep, up to a minute later (33 s on the failed request). In between the page read
+  "Joining 83%" beside "refunded" and the receipt still showed the 62 Credit finishing line charged.
+  `private.music_video_job_settled` now refunds a finishing job still `WAITING` with no supplier id in the same
+  transaction as the assembly's refund (`job_submit_rejected`, `ledger_refund`, code
+  `music_video_assembly_failed`), so the request is `failed` with both refunds in one commit. Refunds stay one
+  compensating row per debit; the sweep remains the backstop for a row it could not lock (`SKIP LOCKED`).
+- **Rollback.** Restore 0658's body of `private.music_video_job_settled`: the sweep refunds as before.
