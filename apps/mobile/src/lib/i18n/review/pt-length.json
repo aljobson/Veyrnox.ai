@@ -3606,6 +3606,12 @@
     "ratio": 2.5
   },
   {
+    "id": "music.about.vocals",
+    "english": "Vocals",
+    "translation": "Com vocais",
+    "ratio": 1.67
+  },
+  {
     "id": "music.player.idle",
     "english": "Ready to play",
     "translation": "Pronto para reproduzir",
