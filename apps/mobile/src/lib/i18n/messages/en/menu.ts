@@ -15,6 +15,7 @@ export default {
     'menu.filmHint': 'Plan and direct a multi-shot film',
     'menu.create': 'Create',
     'menu.audio': 'Audio',
+    'menu.music': 'Music',
     'menu.videoEditor': 'Video editor',
     'menu.smartCut': 'Smart Cut',
     'menu.smartCutHint': 'Pick clips, it cuts pauses and ums',

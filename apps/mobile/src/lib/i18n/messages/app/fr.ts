@@ -6738,6 +6738,7 @@ export default {
   "notFound.action": "Aller à l’accueil",
   "form.describeSoundPass": "Décrivez le son souhaité (facultatif)",
   "menu.audio": "Audio",
+  "menu.music": "Musique",
   "audioHub.title": "Audio",
   "audioHub.intro": "Créez de la musique, transformez des scripts en voix, écrivez des dialogues et montez vos pistes.",
   "audioHub.music.title": "Musique",
