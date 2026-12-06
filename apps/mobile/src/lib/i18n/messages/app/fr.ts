@@ -1851,6 +1851,7 @@ export default {
   "create.short.one": "Vous avez {have} crédits et cette création coûte {need}. Il vous manque {count} crédit.",
   "create.short.other": "Vous avez {have} crédits et cette création coûte {need}. Il vous manque {count} crédits.",
   "create.startFrom": "Commencer à partir de",
+  "create.more": "Plus",
   "create.template.format": "S’ouvre au format {aspect}, comme le modèle prédéfini.",
   "create.template.label": "Modèle prédéfini",
   "create.template.needs": "Ce modèle prédéfini nécessite : {what}",

@@ -1786,6 +1786,7 @@ export default {
   "create.lengthCost": "{value1}秒 \u00b7 {credits} cr",
   "create.short.other": "残高は{have}クレジット、費用は{need}クレジットです。あと{count}クレジット必要です。",
   "create.startFrom": "出発点を選ぶ",
+  "create.more": "その他",
   "create.template.format": "テンプレートと同じ{aspect}で開きます。",
   "create.template.label": "テンプレート",
   "create.template.needs": "このテンプレートに必要なもの：{what}",

@@ -1879,6 +1879,7 @@ export default {
   "create.short.one": "У вас {have} кредитов, а стоимость — {need}. Нужно ещё {count}.",
   "create.short.other": "У вас {have} кредитов, а стоимость — {need}. Нужно ещё {count}.",
   "create.startFrom": "Начать с",
+  "create.more": "Ещё",
   "create.template.format": "Откроется в формате {aspect}, как в шаблоне.",
   "create.template.label": "Шаблон",
   "create.template.needs": "Для шаблона нужно: {what}",

@@ -1818,6 +1818,7 @@ export default {
   "create.short.one": "आपके पास {have} क्रेडिट हैं और इसकी लागत {need} है। आपको {count} और चाहिए।",
   "create.short.other": "आपके पास {have} क्रेडिट हैं और इसकी लागत {need} है। आपको {count} और चाहिए।",
   "create.startFrom": "यहाँ से शुरू करें",
+  "create.more": "और",
   "create.template.format": "टेम्पलेट की तरह {aspect} में खुलता है।",
   "create.template.label": "टेम्पलेट",
   "create.template.needs": "इस टेम्पलेट को चाहिए: {what}",
