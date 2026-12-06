@@ -53,8 +53,9 @@ const view = viewRules as unknown as {
     describeVideo(video: MusicVideo): VideoFacts;
     refreshOlder(videos: readonly MusicVideo[], newest: readonly MusicVideo[], read: (id: string) => Promise<MusicVideo>): Promise<MusicVideo[]>;
     pollDelay(input: { live: boolean; failures?: number; retryAfter?: number; ageMs?: number }): number | null;
+    redoOneShot(video: MusicVideo, ordinal: number): number[] | null;
 };
-export const { describeVideo, refreshOlder, pollDelay } = view;
+export const { describeVideo, refreshOlder, pollDelay, redoOneShot } = view;
 
 const errors = errorRules as unknown as {
     errorKey(error: VideoError): string; needsNewQuote(error?: VideoError | null): boolean; saysNothingOfPress(error?: VideoError | null): boolean;

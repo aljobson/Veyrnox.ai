@@ -8,6 +8,7 @@
  *   node scripts/probe-crun.mjs veo-lite          # about $0.067
  *   node scripts/probe-crun.mjs veo-fast          # about $0.134
  *   node scripts/probe-crun.mjs seedance-fast     # about $0.29
+ *   node scripts/probe-crun.mjs magi-2        # about $0.41, 5 s 1080p with sound
  *   node scripts/probe-crun.mjs kling-2-6         # about $0.27
  *   node scripts/probe-crun.mjs kling-3 --image <https url>   # about $0.44, 1080p image to video
  *   node scripts/probe-crun.mjs veo --yes         # about $1.00, needs --yes
@@ -42,6 +43,7 @@ const PROBES = {
     seedream: { endpoint: 'crun:bytedance/seedream-4', usd: 0.015, image: true, inputs: {} },
     veo: { endpoint: 'crun:google/veo3-1-t2v', usd: 1.0, inputs: { duration_seconds: 8 }, needsYes: true },
     'kling-2-6': { endpoint: 'crun:kling/v2-6', usd: 0.27, inputs: { duration_seconds: 5 } },
+    'magi-2': { endpoint: 'crun:sandai/magi-2-t2v', usd: 0.41, inputs: { duration_seconds: 5 } },
     'kling-3': { endpoint: 'crun:kling/v3', usd: 0.44, inputs: { duration_seconds: 5 }, needsImage: true },
 };
 const POLL_MS = 5000;
