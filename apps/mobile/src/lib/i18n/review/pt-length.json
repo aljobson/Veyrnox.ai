@@ -2862,6 +2862,12 @@
     "ratio": 2
   },
   {
+    "id": "welcome.toGo.three",
+    "english": "Three to go",
+    "translation": "Faltam três etapas",
+    "ratio": 1.64
+  },
+  {
     "id": "analyticsConsent.policy",
     "english": "Privacy Policy",
     "translation": "Política de Privacidade",

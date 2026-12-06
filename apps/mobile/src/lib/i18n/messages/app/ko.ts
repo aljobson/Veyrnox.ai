@@ -5053,6 +5053,8 @@ export default {
   "welcome.step": "{total}단계 중 {n}단계",
   "welcome.toGo.one": "1단계 남음",
   "welcome.toGo.two": "2단계 남음",
+  "welcome.toGo.three": "3단계 남음",
+  "welcome.toGo.last": "마지막 단계",
   "whenPicker.dateyearmonthday": "날짜, 연-월-일",
   "whenPicker.hHMM": "HH:MM",
   "whenPicker.timehourminute": "시간, 시:분",
