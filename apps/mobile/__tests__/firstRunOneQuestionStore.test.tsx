@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { PreAuthOneQuestion } from '../src/components/PreAuthOneQuestion';
 import type { ApiClient, ClientTask } from '../src/lib/api';
 import { ONE_QUESTION_GOALS, goalOnlyOnboarding, needsOneQuestion } from '../src/lib/firstProfile';
-import { loadFirstAnswers, loadFirstOnboarding, readAccountDestinationAspect, readFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstProfile } from '../src/lib/firstProfileStore';
+import { loadFirstAnswers, loadFirstOnboarding, readAccountDestinationAspect, readFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstOnboardingOver, writeFirstProfile } from '../src/lib/firstProfileStore';
 import { PRE_AUTH_ONBOARDING_SLOT } from '../src/lib/preAuthOnboarding';
 import { t } from '../src/lib/i18n';
 
@@ -105,6 +105,27 @@ test('an answer given while the account was unreadable takes its role and destin
     expect(await readAccountDestinationAspect(api, task('A'))).toBe('9:16');
 });
 
+test('an account record counts as saved only when the keychain holds it, not the backup cache alone', async () => {
+    await expect(writeFirstOnboarding('account-a', envelope, task('account-a'))).resolves.toBe(true);
+    jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('keychain locked'));
+    await expect(writeFirstOnboarding('account-a', { ...envelope, goal: 'image' }, task('account-a'))).resolves.toBe(false);
+    await expect(writeFirstOnboarding('account-a', envelope, { gen: 1, user: 'account-a', current: () => false })).resolves.toBe(false);
+});
+
+test('a handoff write never replaces unsent answers the account saved after it looked', async () => {
+    const seen = { goal: null, role: null, destination: null, version: 1, currentStep: 'goal', completed: false } as const;
+    const handoff = { goal: 'video', role: 'creator', destination: 'youtube', version: 1, currentStep: 'recap', completed: false, pending: true, completeRequested: true } as const;
+    const theirs = { goal: 'image', role: 'business', destination: 'reels', version: 1, currentStep: 'role', completed: false, pending: true } as const;
+    await writeFirstOnboarding('account-a', theirs, task('account-a'));
+    await expect(writeFirstOnboardingOver('account-a', handoff, task('account-a'), seen)).resolves.toBe(false);
+    expect(await readFirstOnboarding('account-a')).toMatchObject({ goal: 'image', role: 'business', destination: 'reels' });
+
+    await writeFirstOnboarding('account-a', seen, task('account-a'));
+    await expect(writeFirstOnboardingOver('account-a', handoff, task('account-a'), seen)).resolves.toBe(true);
+    await expect(writeFirstOnboardingOver('account-a', handoff, task('account-a'), seen)).resolves.toBe(true);
+    expect(await readFirstOnboarding('account-a')).toMatchObject({ goal: 'video', role: 'creator', destination: 'youtube', pending: true });
+});
+
 describe('the signed-out screen', () => {
     let root: Root;
     const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
@@ -117,25 +138,63 @@ describe('the signed-out screen', () => {
     beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); });
     afterEach(async () => { await act(async () => root.unmount()); });
 
-    test.each([['image', 'preview'], ['video', 'preview']] as const)('%s opens the signed-out Create for that kind', async (goal, resume) => {
+    const roleAndDestination = async () => {
+        await press(t('create.firstRun.role.creator'));
+        await press(t('create.firstRun.dest.tiktok'));
+    };
+    const hasText = (text: string) => root.container.queryAll(n => n.props.children === text).length > 0;
+
+    test.each([['image', 'preview'], ['video', 'preview']] as const)('%s asks who you are and where you post, then opens the signed-out Create', async (goal, resume) => {
         await mount();
         await press(t(goal === 'image' ? 'create.firstGoal.image' : 'create.firstGoal.video'));
+        expect(mockReplace).not.toHaveBeenCalled();
+        expect(hasText(t('onboarding.role.title'))).toBe(true);
+        await press(t('create.firstRun.role.creator'));
+        expect(hasText(t('onboarding.destination.title'))).toBe(true);
+        await press(t('create.firstRun.dest.tiktok'));
         expect(mockReplace).toHaveBeenCalledWith({ pathname: '/try-create', params: { kind: goal } });
-        expect(stored()).toMatchObject({ goal, role: null, destination: null, completed: true, pending: true, resume });
+        expect(stored()).toMatchObject({ goal, role: 'creator', destination: 'tiktok', completed: true, pending: true, resume });
     });
 
-    test('audio goes to sign-in, because Music needs an account', async () => {
+    test('audio asks both questions, then goes to the personalised sign-in, because Music needs an account', async () => {
         await mount();
         await press(t('create.firstGoal.audio'));
-        expect(mockReplace).toHaveBeenCalledWith('/sign-in');
-        expect(stored()).toMatchObject({ goal: 'audio', resume: 'sign-in', pending: true });
+        await roleAndDestination();
+        expect(mockReplace).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'onboarding' } });
+        expect(stored()).toMatchObject({ goal: 'audio', role: 'creator', destination: 'tiktok', resume: 'sign-in', pending: true });
     });
 
-    test('Skip opens the signed-out home', async () => {
+    test('Skip on every question opens the signed-out home', async () => {
         await mount();
         await press(t('create.firstGoal.skip'));
+        await press(t('create.firstGoal.skip'));
+        await press(t('create.firstGoal.skip'));
         expect(mockReplace).toHaveBeenCalledWith('/preview');
-        expect(stored()).toMatchObject({ goal: 'skipped', resume: 'preview' });
+        expect(stored()).toMatchObject({ goal: 'skipped', role: 'skipped', destination: 'skipped', resume: 'preview' });
+    });
+
+    test('each answer is saved at once, and a reopened app resumes at the next open question', async () => {
+        await mount();
+        await press(t('create.firstGoal.video'));
+        await press(t('create.firstRun.role.business'));
+        expect(stored()).toMatchObject({ goal: 'video', role: 'business', destination: null, completed: false });
+        await act(async () => root.unmount());
+        root = createRoot();
+        await mount();
+        expect(hasText(t('onboarding.destination.title'))).toBe(true);
+        await press(t('create.firstRun.dest.reels'));
+        expect(mockReplace).toHaveBeenCalledWith({ pathname: '/try-create', params: { kind: 'video' } });
+    });
+
+    test('Back returns to the previous question and a changed answer walks forward again', async () => {
+        await mount();
+        await press(t('create.firstGoal.image'));
+        await press(t('create.firstRun.role.pro'));
+        await press(t('onboarding.back'));
+        expect(hasText(t('onboarding.role.title'))).toBe(true);
+        await press(t('create.firstRun.role.hobbyist'));
+        expect(hasText(t('onboarding.destination.title'))).toBe(true);
+        expect(stored()).toMatchObject({ role: 'hobbyist' });
     });
 
     test('"I already have an account" claims no answer', async () => {

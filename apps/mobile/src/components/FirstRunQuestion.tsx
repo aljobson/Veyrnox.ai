@@ -8,7 +8,7 @@ import { useOptionalSafeAreaInsets } from '../lib/safeArea';
 import { ds } from '../theme';
 import { Button, Text, themedStyles, useThemedStyles } from './ui';
 import { OnboardingChoice } from './OnboardingChoice';
-import { VeyCharacter } from './VeyCharacter';
+import { GoalPreviewStage } from './GoalPreviewStage';
 
 const LABEL = { image: () => t('create.firstGoal.image'), video: () => t('create.firstGoal.video'), audio: () => t('create.firstGoal.audio') };
 const ICON = { image: 'image', video: 'video', audio: 'audio' } as const;
@@ -25,7 +25,7 @@ export function FirstRunQuestion({ loading = false, busy = false, onAnswer, onEx
         {loading ? <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={rawText(t('common.loading'))}>
             <ActivityIndicator /><Text tone="secondary">{t('common.loading')}</Text>
         </View> : <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-            <View style={styles.hero} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><VeyCharacter width={120} interactive /></View>
+            <GoalPreviewStage />
             <Text variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
             <Text tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
             <View style={styles.list}>
@@ -41,7 +41,6 @@ const sheets = themedStyles(p => ({
     screen: { flex: 1, backgroundColor: p.bg },
     loading: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: ds.space.md },
     body: { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 720, alignSelf: 'center', padding: ds.space.gutter, gap: ds.space.lg },
-    hero: { alignItems: 'center' },
     text: { textAlign: 'center' },
     title: { textAlign: 'center' },
     list: { gap: ds.space.md },
