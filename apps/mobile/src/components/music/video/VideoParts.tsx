@@ -31,14 +31,14 @@ export function VideoError({ error, onRetry }: { error?: VideoErrorValue | null;
 }
 
 /** A text box with its limit, and the problem said beside it. */
-export function VideoTextField({ label, help, value, max, onChange, onBlur, problem, placeholder, disabled, testID }: {
+export function VideoTextField({ label, help, value, max, onChange, onBlur, problem, placeholder, disabled, testID, autoFocus }: {
     label: string; help?: string; value: string; max: number; onChange: (value: string) => void; onBlur?: () => void;
-    problem?: string | null; placeholder?: string; disabled?: boolean; testID?: string;
+    problem?: string | null; placeholder?: string; disabled?: boolean; testID?: string; autoFocus?: boolean;
 }) {
     const s = useThemedStyles(videoSheets);
     const count = `${number([...value].length)}/${number(max)}`;
     return <View style={s.tight}>
-        <TextField testID={testID} label={label} value={value} multiline editable={!disabled} placeholder={placeholder} error={problem ?? undefined}
+        <TextField testID={testID} autoFocus={autoFocus} label={label} value={value} multiline editable={!disabled} placeholder={placeholder} error={problem ?? undefined}
             accessibilityHint={help} onBlur={onBlur} onChangeText={text => onChange([...text].slice(0, max).join(''))} />
         {help ? <Text variant="footnote" tone="secondary">{help}</Text> : null}
         <Text variant="caption" tone="tertiary" accessibilityLabel={t('musicVideo.characters', { count: number([...value].length), max: number(max) })}>{count}</Text>

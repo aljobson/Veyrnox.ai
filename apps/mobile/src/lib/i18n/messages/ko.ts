@@ -660,6 +660,8 @@ const ko = {
     'app.music.video.redo.joinOnly': '선택한 샷이 없어 합치기만 다시 구매합니다.',
     'app.music.video.redo.make': '영상 다시 만들기',
     'app.music.video.redo.makeJoin': '다시 합치기',
+    'app.music.video.canvas.redo': '이 샷 다시 만들기',
+    'app.music.video.canvas.help': '각 카드는 순서대로 놓인 샷 하나입니다. 마음에 들지 않는 샷을 다시 만드세요. 새 가격을 먼저 보여 드리며, 다른 샷은 그대로 유지됩니다.',
     'app.music.video.err.unknown': '지금은 뮤직비디오를 사용할 수 없습니다. 잠시 후 다시 시도하세요.',
     'app.music.video.err.song_not_eligible': '이 노래는 사용할 수 없습니다. 뮤직비디오에는 업로드한 녹음이나 맞춤 음성 없이 Veyrnox.ai에서 만든 원곡이 필요합니다.',
     'app.music.video.err.song_unreadable': '이 노래의 파일을 측정할 수 없습니다. 다른 노래를 선택하세요.',
