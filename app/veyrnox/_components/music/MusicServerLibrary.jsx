@@ -15,6 +15,8 @@ import { SongTape } from '../MediaTape';
 import { PreviewToggle } from '../PreviewToggle';
 import { ShelfIcon } from '../ShelfIcon';
 import { VxAudio } from '../AudioBar';
+import { useI18n } from '../../../../components/I18nProvider';
+import { trackAbout } from '../../_lib/music/trackAbout.mjs';
 
 // The Library tabs load only when the switch is on and a tab or the waveform view opens.
 const lazyTab = (name) => dynamic(() => import('./MusicLibraryTabs').then((module) => module[name]), { ssr: false });
@@ -22,6 +24,17 @@ const MusicHistoryCollection = lazyTab('MusicHistoryCollection');
 const MusicHooksCollection = lazyTab('MusicHooksCollection');
 const MusicCoverArtCollection = lazyTab('MusicCoverArtCollection');
 const MusicWaveform = lazyTab('MusicWaveform');
+
+function TrackAbout({ about, workspaceName }) {
+  const { t } = useI18n();
+  const { style, facts } = trackAbout(about, t);
+  return (
+    <div data-testid="music-track-about" className="mt-2 text-sm">
+      {style ? <p className="line-clamp-2 break-words text-vx-fg-body">{style}</p> : null}
+      <p className="text-vx-fg-muted">{[...facts, workspaceName].filter(Boolean).join(' · ')}</p>
+    </div>
+  );
+}
 
 function ServerSongRow({ song, checked, onToggle, onFeedback, onTrash, busy, waveform = false, tabsEnabled = false, beatEditor = false }) {
   return (
@@ -36,7 +49,7 @@ function ServerSongRow({ song, checked, onToggle, onFeedback, onTrash, busy, wav
             <span className="rounded-full border border-vx-border px-2 py-1 text-xs text-vx-fg-muted">Private</span>
             <MusicSongActions beatEditor={beatEditor} songId={song.id} jobId={song.job_id} title={song.title} actions={beatEditor ? ['view_lineage', 'open_studio', 'open_editor', 'organize'] : ['view_lineage', 'open_editor', 'organize']} />
           </div>
-          <p className="mt-2 text-sm text-vx-fg-muted">{song.workspace_name}</p>
+          <TrackAbout about={song.about} workspaceName={song.workspace_name} />
           {waveform && song.audio_url ? <MusicWaveform src={song.audio_url} label={song.title} /> : null}
           {song.audio_url ? <MusicPrivateAudio className="mt-3 w-full" controls preload="none" src={song.audio_url} aria-label={`Play ${song.title}`} onPlay={tabsEnabled ? () => recordMusicListen(song.id) : undefined} /> : null}
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Feedback for ${song.title}`}>

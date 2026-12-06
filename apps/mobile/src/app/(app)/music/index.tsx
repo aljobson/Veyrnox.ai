@@ -18,6 +18,7 @@ import { useRowsOnScreen } from '../../../lib/useRowsOnScreen';
 import { probeMusic, type MusicProbe } from '../../../lib/music/probe';
 import { hookPlayback } from '../../../lib/music/player';
 import type { MusicHook, MusicSongRow } from '../../../lib/music/types';
+import { trackAboutLine } from '../../../lib/music/trackAbout';
 import { t } from '../../../lib/i18n';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { ds } from '../../../theme';
@@ -121,7 +122,7 @@ export default function MusicLibrary() {
                     onPress={() => setHook(row)} />
                 {hook?.id === row.id ? <MusicPlayer key={row.id} input={hookPlayback(row)} /> : null}
             </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} onLayout={onScreen.onRow(row.id)} title={row.title} leading={<View style={s.tape}><SongTape id={row.job_id ?? row.id} moving={onScreen.isMoving(row.id)} /></View>}
-                subtitle={row.workspace_name} accessibilityLabel={t('music.openNamed', { title: row.title })} onPress={() => open(row)} />)}
+                subtitle={trackAboutLine(row.about, t) ?? row.workspace_name} accessibilityLabel={t('music.openNamed', { title: row.title })} onPress={() => open(row)} />)}
         </>}
     </SafeKeyboardFormScrollView>;
 }
