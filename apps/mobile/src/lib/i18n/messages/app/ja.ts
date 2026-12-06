@@ -9019,7 +9019,7 @@ export default {
   "app.music.video.output.noWatermark": "透かしなし",
   "app.music.video.output.noText": "焼き付けテキストなし",
   "app.music.video.private": "初期設定は非公開です。完成した動画は、後から投稿を選んだ場合にのみ AI Social Streaming に表示されます。",
-  "create.goal.musicVideo": "AI動画を作る",
+  "create.goal.musicVideo": "AIミュージックビデオを作る",
   "create.goal.song": "曲を作る",
   "cinemaBrowse.cat.music-video": "ミュージックビデオ",
   "cinemaBrowse.musicVideo": "ミュージックビデオ",
