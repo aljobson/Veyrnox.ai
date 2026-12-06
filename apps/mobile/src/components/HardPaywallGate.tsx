@@ -106,6 +106,24 @@ function LockedScreen({ checking, unknown, onRetry, onClose }: { checking: boole
     const [cadenceChoice, setCadence] = useState<Cadence | null>(null);
     const [chosenId, setChosenId] = useState<string | null>(null);
     const { catalog, status: catalogStatus, retry: retryCatalog } = usePlanCatalog(api);
+    const accountId = getCacheUser();
+    const keptModelId = firstRunEnabled() && accountId ? signupKeptModel(accountId) : null;
+    const [models, setModels] = useState<CatalogModel[] | null>(null);
+    useEffect(() => {
+        if (!keptModelId) return;
+        let live = true;
+        fetchCatalogCached().then(result => {
+            if (live) setModels(result.meta.fromCache || result.meta.stale ? null : result.value);
+        }).catch(() => { if (live) setModels(null); });
+        return () => { live = false; };
+    }, [keptModelId]);
+    const note = firstRunPaywallNote({ enabled: firstRunEnabled(), keptModelId, models });
+    const [goalKind, setGoalKind] = useState<CopyKind | null>(null);
+    useEffect(() => {
+        let live = true;
+        readFirstGoal().then(goal => { if (live) setGoalKind(copyKindForGoal(goal)); }).catch(() => undefined);
+        return () => { live = false; };
+    }, []);
     useEffect(() => { void billing.refreshSales(); }, [billing.refreshSales]);
     const packages = useMemo(() => (billing.offerings?.all.generation?.availablePackages ?? []).filter(pkg => pkg?.product), [billing.offerings]);
     const rawPlans = useMemo(() => toDisplayPackages(packages).filter(plan => plan.generationPlan !== null && plan.interval !== null), [packages]);
