@@ -165,6 +165,20 @@ test('after a result, changing the model makes the primary button Generate at th
   assert.match(text(after), /−9 cr/, "the price the Total shows");
 });
 
+test('a model changed while the job runs still settles on the no-charge reset, never a paid Generate', async () => {
+  const page = harness([{ job_id: 'qa-image', model_id: image.id, state: 'running' }], image);
+  page.render();
+  page.selectModel(slow.id);
+  page.render();
+  page.settle();
+  page.render();
+  const settled = button(page.render());
+  assert.match(text(settled), /New generation/);
+  assert.match(text(settled), /No charge/);
+  await settled.props.onClick();
+  assert.equal(page.submitted(), 0);
+});
+
 test('the running clock starts at the click, not when the server answers after the uploads', () => {
   const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
   const submit = source.slice(source.indexOf('async function onSubmit()'), source.indexOf('function cancel()'));

@@ -119,6 +119,7 @@ test('Create keeps the submitted image label and frame while its next draft swit
     return false;
   } });
   await fixture.open('/app/create?model=nano-banana');
+  await expect(page.locator('[data-assistant-target="create.prompt"]')).toHaveAttribute('data-client-ready', 'true');
   await page.locator('[data-assistant-target="create.prompt"]').fill('Synthetic portrait-format still life');
   await chooseChip(page, 'ASPECT', { name: /^9:16( ·|$)/ });
   await page.locator('[data-assistant-target="create.generate"]').click();
@@ -149,6 +150,7 @@ test('Create completion cannot turn the no-charge New generation action into a s
     return false;
   } });
   await fixture.open('/app/create?model=flux-2-pro');
+  await expect(page.locator('[data-assistant-target="create.prompt"]')).toHaveAttribute('data-client-ready', 'true');
   await page.locator('[data-assistant-target="create.prompt"]').fill('Synthetic reset-race image');
   await page.locator('[data-assistant-target="create.generate"]').click();
   const reset = page.locator('[data-assistant-target="create.generate"]');
@@ -181,6 +183,7 @@ test('AI music validates declared duration before a synthetic refusal and preser
   expect(response.status()).toBe(200);
   const prompt = page.locator('[data-assistant-target="create.prompt"]');
   const generate = page.locator('[data-assistant-target="create.generate"]');
+  await expect(prompt).toHaveAttribute('data-client-ready', 'true');
   await expect(prompt).toHaveValue(''); await expect(generate).toBeDisabled();
   await prompt.fill('Synthetic instrumental piano, no vocals');
   const duration = page.getByRole('spinbutton', { name: 'Audio duration in seconds', exact: true });

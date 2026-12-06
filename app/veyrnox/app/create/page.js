@@ -495,7 +495,9 @@ function CreateStudio() {
   // The form a shown result was made from. Once the model, words or settings change, the primary button is Generate
   // again, with the new price, instead of "New generation · No charge" beside a Total that disagrees (paid QA 2026-12-06).
   const [resultForm, setResultForm] = useState(null);
-  if (hasJobs && !resultForm) setResultForm(formIdentity);
+  // Edits made while a job still runs belong to the next draft, not to this result: the button settles on the no-charge
+  // reset, so completion never turns the button under a waiting pointer into a paid Generate.
+  if (hasJobs && (!resultForm || (generating && resultForm !== formIdentity))) setResultForm(formIdentity);
   if (!hasJobs && resultForm) setResultForm(null);
   const editedAfterResult = hasJobs && !!resultForm && resultForm !== formIdentity && !generating;
   const offerNew = hasJobs && !activeBatch && !editedAfterResult;
