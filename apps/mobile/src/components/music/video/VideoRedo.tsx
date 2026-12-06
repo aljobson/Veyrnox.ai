@@ -17,7 +17,9 @@ const filled = (text: string | undefined): text is string => typeof text === 'st
  * Buy chosen shots again, or only the join. A failed shot has to be replaced, so it cannot be unticked.
  * The old text is never sent to the phone: an empty box keeps it.
  */
-export function VideoRedo({ who, video, press }: { who: VideoAccount; video: MusicVideo; press: VideoPress }) {
+/** `pick`: "Redo this shot" on the shot canvas. Only that shot is chosen, and its text box opens focused. */
+export interface RedoPick { readonly chosen: readonly number[]; readonly at: number }
+export function VideoRedo({ who, video, press, pick = null }: { who: VideoAccount; video: MusicVideo; press: VideoPress; pick?: RedoPick | null }) {
     const s = useThemedStyles(videoSheets);
     const { account, gateway } = who;
     const failed = describeVideo(video).failedShots;
@@ -30,6 +32,8 @@ export function VideoRedo({ who, video, press }: { who: VideoAccount; video: Mus
     const [texts, setTexts] = useState<Readonly<Record<string, string>>>(kept?.texts ?? {});
     const [look, setLook] = useState(kept?.look ?? '');
     useEffect(() => { saveRedoDraft(account, video.id, { chosen, texts, look }); }, [account, video.id, chosen, texts, look]);
+    useEffect(() => { if (pick) setChosen(pick.chosen); }, [pick]);
+    const focusOn = pick?.chosen[0];
     const [quoted, setQuoted] = useState<{ body: string; quote: VideoQuote } | null>(null);
     const [quoting, setQuoting] = useState(false);
     const [quoteError, setQuoteError] = useState<{ forBody: string; error: VideoError } | null>(null);
@@ -78,7 +82,7 @@ export function VideoRedo({ who, video, press }: { who: VideoAccount; video: Mus
                 <Checkbox checked={on} disabled={locked(n)} accessibilityState={{ disabled: locked(n) }} accessibilityLabel={rawText(name)} accessibilityHint={locked(n) ? t('app.music.video.redo.required') : undefined}
                     onChange={() => setChosen(list => (list.includes(n) ? list.filter(x => x !== n) : [...list, n]))}><Text variant="bodyStrong">{name}</Text></Checkbox>
                 {locked(n) ? <Text variant="footnote" tone="secondary">{t('app.music.video.redo.required')}</Text> : null}
-                {on ? <VideoTextField label={t('app.music.video.redo.text', { n: number(n) })} placeholder={t('app.music.video.redo.keep')} value={texts[n] ?? ''} max={SHOT_MAX}
+                {on ? <VideoTextField key={n === focusOn ? `pick-${pick?.at}` : 'text'} autoFocus={n === focusOn} testID={`redo-text-${n}`} label={t('app.music.video.redo.text', { n: number(n) })} placeholder={t('app.music.video.redo.keep')} value={texts[n] ?? ''} max={SHOT_MAX}
                     onChange={value => setTexts(all => ({ ...all, [n]: value }))} problem={shotError(n)} /> : null}
             </Card>;
         })}

@@ -660,6 +660,8 @@ const ar = {
     'app.music.video.redo.joinOnly': 'لم تُختر أي لقطة، لذلك يُشترى الدمج وحده من جديد.',
     'app.music.video.redo.make': 'إعادة إنشاء الفيديو',
     'app.music.video.redo.makeJoin': 'الدمج مجدداً',
+    'app.music.video.canvas.redo': 'أعد هذه اللقطة',
+    'app.music.video.canvas.help': 'كل بطاقة لقطة واحدة، بالترتيب. أعد أي لقطة لا تعجبك: يظهر لك السعر الجديد أولًا، وتبقى اللقطات الأخرى كما هي.',
     'app.music.video.err.unknown': 'الفيديو الموسيقي غير متاح الآن. أعد المحاولة بعد قليل.',
     'app.music.video.err.song_not_eligible': 'لا يمكن استخدام هذه الأغنية. تحتاج الفيديوهات الموسيقية إلى أغنية أصلية أُنشئت في Veyrnox.ai، بلا تسجيل مرفوع أو صوت مخصص.',
     'app.music.video.err.song_unreadable': 'تعذّر قياس ملف هذه الأغنية. اختر أغنية أخرى.',

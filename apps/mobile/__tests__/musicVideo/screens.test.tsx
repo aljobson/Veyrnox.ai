@@ -373,6 +373,7 @@ describe('one video', () => {
         expect(text()).toContain(t('app.music.video.detail.receipt'));
         expect(nodes(p => p.testID === 'clip')).not.toHaveLength(0);
         expect(nodes(p => p.testID === 'video-redo')).toHaveLength(0);
+        expect(nodes(p => String(p.testID ?? '').startsWith('redo-shot-'))).toHaveLength(0);
     });
     test('redo: a failed shot is fixed on, an empty box keeps the text, and a newly required shot is chosen', async () => {
         let asked = 0;
@@ -387,6 +388,19 @@ describe('one video', () => {
         await click(t('app.music.video.receipt.review'));
         expect(JSON.parse(posts('redo-quote')[1][1].body).ordinals).toEqual([1, 2]);
         expect(button(t('app.music.video.redo.make'))).toBeDefined();
+    });
+    test('the shot canvas: Redo this shot quotes only that shot and opens its box focused', async () => {
+        const stored = video({ status: 'stored', shots: [shot(1), shot(2), shot(3)], join: { job_id: ID(8), state: 'succeeded', refunded: false }, can_redo: true, can_cancel: false });
+        await show(stored, path => path.endsWith('/redo-quote') ? quote({ reused: [1, 3] }) : undefined);
+        expect(text()).toContain(t('app.music.video.canvas.help'));
+        const redo = (i: number) => nodes(p => p.testID === `redo-shot-${i}` && p.accessibilityRole === 'button')[0];
+        expect([1, 2, 3].map(i => redo(i).props.accessibilityLabel)).toEqual(Array(3).fill(t('app.music.video.canvas.redo')));
+        await act(async () => redo(2).props.onClick({ nativeEvent: {} })); await flush();
+        const box = fields().filter(f => f.props.accessibilityLabel.startsWith(t('app.music.video.redo.text', { n: 2 })));
+        expect(box).toHaveLength(1);
+        expect(box[0].props.autoFocus).toBe(true);
+        await click(t('app.music.video.receipt.review'));
+        expect(JSON.parse(posts('redo-quote')[0][1].body)).toEqual({ request_id: ID(9), ordinals: [2], prompts: {} });
     });
     test('join only: no shot chosen buys the join again', async () => {
         await show(joinRefunded(), path => path.endsWith('/redo-quote') ? quote({ lines: [{ kind: 'join', credits: 27 }], total_credits: 27, reused: [1, 2] }) : undefined);

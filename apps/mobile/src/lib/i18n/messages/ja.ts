@@ -660,6 +660,8 @@ const ja = {
     'app.music.video.redo.joinOnly': 'ショットが選ばれていないため、結合のみを再購入します。',
     'app.music.video.redo.make': '動画を作り直す',
     'app.music.video.redo.makeJoin': 'もう一度結合',
+    'app.music.video.canvas.redo': 'このショットを作り直す',
+    'app.music.video.canvas.help': '各カードはショットひとつ分で、順番に並んでいます。気に入らないショットを作り直せます。先に新しい料金が表示され、他のショットはそのまま残ります。',
     'app.music.video.err.unknown': 'ミュージックビデオは現在利用できません。しばらくしてからもう一度お試しください。',
     'app.music.video.err.song_not_eligible': 'この曲は使用できません。ミュージックビデオには、アップロードした録音やカスタム音声を使わずに Veyrnox.ai で作ったオリジナル曲が必要です。',
     'app.music.video.err.song_unreadable': 'この曲のファイルを測定できませんでした。別の曲を選んでください。',
