@@ -3,8 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { ApiClient, ClientTask } from './api';
 import type { StoredFirstGoal } from './firstGoal';
 import { writeFirstGoal } from './firstGoalStore';
-import { goalOnlyOnboarding, needsOneQuestion, type StoredDestination, type StoredRole } from './firstProfile';
-import { pushFirstAnswers } from './firstProfileSync';
+import { goalOnlyOnboarding, hasRealAnswer, needsOneQuestion, type StoredDestination, type StoredRole } from './firstProfile';
 import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding, writeFirstProfile } from './firstProfileStore';
 
 // Personalisation happens before authentication. This record contains only three fixed-choice words; never a prompt,
@@ -114,33 +113,37 @@ export async function applyPendingPreAuthOnboarding(api: Pick<ApiClient, 'reques
     }
     // The full result belongs to one signed-in account: without a current one, it stays pending for the next.
     if (!task?.user || !task.current()) return false;
-    await Promise.all([
-        current.goal ? writeFirstGoal(current.goal) : Promise.resolve(),
-        writeFirstProfile({ role: current.role, destination: current.destination }),
-    ]);
+    const known = await loadFirstOnboarding(api, task);
     if (!task.current()) return false;
-    // The account-owned replay record is written before anything is sent, so an interrupted send is retried later
-    // and the same three questions are not asked again.
-    const account = {
-        goal: current.goal,
-        role: current.role,
-        destination: current.destination,
-        version: 1 as const,
-        currentStep: 'recap' as const,
-        completed: false,
-        pending: true,
-        completeRequested: true,
-    };
-    await writeFirstOnboarding(task.user, account, task);
-    if (!task.current()) return false;
-    await pushFirstAnswers(api, {
-        ...(current.role ? { role: current.role } : {}),
-        ...(current.goal ? { goal: current.goal } : {}),
-        ...(current.destination ? { destination: current.destination } : {}),
-    }, task);
-    if (!task.current()) return false;
-    void replayFirstOnboarding(api, task, account);
+    // An account that already answered keeps its own answers; this phone's choices only decide where it opens.
+    const accountAnswered = !!known && !known.pending && (known.completed || hasRealAnswer(known));
+    if (!accountAnswered) {
+        await Promise.all([
+            current.goal ? writeFirstGoal(current.goal) : Promise.resolve(),
+            writeFirstProfile({ role: current.role, destination: current.destination }),
+        ]);
+        if (!task.current()) return false;
+        const account = {
+            goal: current.goal,
+            role: current.role,
+            destination: current.destination,
+            version: 1 as const,
+            currentStep: 'recap' as const,
+            completed: false,
+            pending: true,
+            completeRequested: true,
+        };
+        // The account-owned record is what gets sent and retried, always bound to this account. The phone-wide claim
+        // below is retired before anything is sent, so a later sign-in by someone else never receives these answers.
+        await writeFirstOnboarding(task.user, account, task);
+        // From here the answers are this account's: retire the phone-wide claim even if the session has just ended.
+        await write({ ...current, pending: false, resume: 'sign-in' });
+        if (!task.current()) return false;
+        // An account that could not be read is reconciled by its next successful load, before anything is sent.
+        if (known) void replayFirstOnboarding(api, task, account);
+    } else {
+        await write({ ...current, pending: false, resume: 'sign-in' });
+    }
     if (current.goal === 'audio') rememberFirstRunMusic(task.user);
-    await write({ ...current, pending: false, resume: 'sign-in' });
     return task.current();
 }
