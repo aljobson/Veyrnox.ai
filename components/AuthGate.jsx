@@ -323,7 +323,7 @@ export default function AuthGate() {
                     </button>
                 </div>
                 <p className="text-sm text-vx-fg-muted mb-4">
-                    {t("authGate.paidStart")}</p>
+                    {t("authGate.paidPlanRequired")}</p>
 
                 <>
                     <div className="space-y-2 mb-3">
