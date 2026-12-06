@@ -331,3 +331,50 @@ test('playlist replacement accepts 75 songs through the real handler and refuses
   assert.equal(refused.isError, true);
   assert.deepEqual(calls, ['/rest/v1/rpc/music_patch_playlist', '/rest/v1/rpc/music_patch_playlist']);
 });
+
+test('Music tool results name the customer model and the Crun engine mode, not only the catalog id', async (t) => {
+  configure();
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/rest/v1/model_catalog') return Response.json([{
+      id: 'ace-step-1.5', active: true, gated_flag: false, provider: 'crun',
+      provider_endpoint: 'crun:suno/music-generate', modality: 'audio', credits_5s: 18,
+      updated_at: '2099-01-01T00:00:00Z',
+    }]);
+    if (url.pathname.endsWith('/music_get_custom_draft')) return Response.json({
+      ok: true, provider_contract: 'crun-suno-v1',
+      draft: { id: uuid(60), revision: 1, model_id: 'ace-step-1.5', lyrics: '', styles: 'ambient', title: 'Calm' },
+    });
+    if (url.pathname.endsWith('/music_create_custom_quote')) return Response.json({
+      ok: true, quote_id: uuid(61), mode: 'custom', model_id: 'ace-step-1.5', provider_contract: 'crun-suno-v1',
+      unit_credits: 18, total_credits: 18, balance: 100, balance_after: 82, affordable: true,
+      expires_at: '2099-01-01T00:10:00Z', suno_model: 'v6',
+    });
+    if (url.pathname.endsWith('/music_get_generation')) return Response.json({ ok: true, generation: {
+      id: uuid(62), state: 'running', model_id: 'ace-step-1.5', candidates: [],
+    } });
+    assert.fail(`unexpected request ${url.pathname}`);
+  });
+
+  const draft = await call('get_music_draft', {});
+  assert.equal(draft.structuredContent.draft.model_id, 'ace-step-1.5', 'the catalog id is unchanged');
+  assert.equal(draft.structuredContent.model_name, 'Veyrnox Music Pro');
+
+  const quote = await call('estimate_music_generation', {
+    provider_contract: 'crun-suno-v1', draft_id: uuid(60), draft_revision: 1,
+    instrumental: true, rights_confirmed: false, duration_seconds: 60,
+  });
+  assert.equal(quote.structuredContent.model_id, 'ace-step-1.5');
+  assert.equal(quote.structuredContent.model_name, 'Veyrnox Music Pro');
+  assert.equal(quote.structuredContent.engine_label, 'Balanced');
+  assert.match(quote.content[0].text, /Veyrnox Music Pro/);
+
+  const generation = await call('get_music_generation', { generation_id: uuid(62), wait_seconds: 0 });
+  assert.equal(generation.structuredContent.model_id, 'ace-step-1.5');
+  assert.equal(generation.structuredContent.model_name, 'Veyrnox Music Pro');
+
+  const tools = Object.fromEntries((await mcp('tools/list', {})).tools.map((tool) => [tool.name, tool]));
+  for (const name of ['get_music_draft', 'estimate_music_generation', 'get_music_generation']) {
+    assert.match(tools[name].description, /model_id is the Veyrnox catalog id, not the engine/i, name);
+  }
+});

@@ -23,6 +23,10 @@ const CRUN_PROVIDERS = Object.freeze(['kling', 'seedance', 'vidu']);
 const EMPTY_TEMPLATES = Object.freeze([]);
 
 const DEFAULT_MUSIC_MIX = Object.freeze({ tempo: 1, drums: 100, bass: 100, melody: 100 });
+// Cards per batch. Every card holds a poster and, once in view, a looping clip: the page used to mount all 61 ready
+// cards and 50 live ones at once (8.1 MB, 2,365 nodes). The rest come a batch at a time on Show more.
+export const READY_BATCH = 12;
+export const REMOTE_PAGE_SIZE = 24;
 
 const includesQuery = (item, query) => !query || [item.name, item.category, item.model, item.tag, ...(item.tags || [])]
   .filter(Boolean).join(' ').toLocaleLowerCase().includes(query);
@@ -38,7 +42,7 @@ function ReadyCard({ item, badge, credits, t }) {
     <li className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
       <div className="relative aspect-[4/3] overflow-hidden bg-[radial-gradient(circle_at_top_left,var(--color-vx-accent),transparent_58%),linear-gradient(145deg,#0d1824,#152d3f)]">
         {item.video ? <TemplatePreview src={item.video} poster={item.poster} name={item.name} />
-          : item.poster ? <img src={item.poster} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
+          : item.poster ? <img src={item.poster} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : null}
         <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/55 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">{badge}</span>
       </div>
       <div className="p-4">
@@ -69,7 +73,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
     <li className="flex min-h-64 flex-col overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
       <div className="relative aspect-[4/3] overflow-hidden bg-vx-base">
         {hasVideo ? <TemplatePreview src={item.previewUrl} poster={item.coverUrl} name={item.name} />
-          : stillPreview ? <img src={stillPreview} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : (
+          : stillPreview ? <img src={stillPreview} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : (
           <div role="img" aria-label={t('app.templates.previewUnavailable', { name: item.name })} className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_top_left,var(--color-vx-accent),transparent_55%),linear-gradient(145deg,#0d1824,#152d3f)] px-6 text-center font-vx-mono text-xs font-bold uppercase tracking-[0.12em] text-white/75">{t('app.templates.previewUnavailableShort')}</div>
         )}
         <span className="absolute start-3 top-3 rounded-full border border-white/20 bg-black/55 px-2.5 py-1 font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">{t('app.templates.effect', { provider })}</span>
@@ -95,7 +99,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
 function SunoCard({ item, credits, playing, progress, onToggle, t }) {
   return (
     <li className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
-      <img src={item.artwork} alt="" loading="lazy" className="aspect-[4/3] w-full bg-vx-base object-cover" />
+      <img src={item.artwork} alt="" loading="lazy" decoding="async" className="aspect-[4/3] w-full bg-vx-base object-cover" />
       <div className="p-4">
         <span className="font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-vx-accent">{t('app.templates.sunoStart')}</span>
         <h3 className="mt-2 text-base font-black">{item.name}</h3>
@@ -127,6 +131,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
   const [playingPreview, setPlayingPreview] = useState(null);
   const [previewProgress, setPreviewProgress] = useState(0);
   const [audioError, setAudioError] = useState('');
+  const [readyShown, setReadyShown] = useState(READY_BATCH);
   const requested = useRef(new Set());
   // Accepted template runs by catalog id. Held here so a card that leaves the list (search, another tab) and comes
   // back still opens on its own job rather than a fresh form.
@@ -163,7 +168,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
     setLoading(kind);
     setError(current => ({ ...current, [kind]: '' }));
     try {
-      const response = await fetch(`/api/template-catalog?provider=${kind}&page=${page}&page_size=50`);
+      const response = await fetch(`/api/template-catalog?provider=${kind}&page=${page}&page_size=${REMOTE_PAGE_SIZE}`);
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'catalog_unavailable');
       setRemote(current => {
@@ -215,6 +220,12 @@ export function TemplateCatalog({ kling, seedance, suno }) {
 
   const local = provider === 'kling' ? kling : provider === 'seedance' ? seedance : provider === 'suno' ? suno : EMPTY_TEMPLATES;
   const visibleLocal = useMemo(() => local.filter(item => includesQuery(item, needle)), [local, needle]);
+  const shownLocal = visibleLocal.slice(0, readyShown);
+  const moreReady = visibleLocal.length > shownLocal.length && (
+    <button type="button" data-testid="template-catalog-more-ready" onClick={() => setReadyShown(count => count + READY_BATCH)} className="vx-press mt-6 min-h-11 rounded-full border border-vx-border px-6 text-sm font-bold hover:border-vx-accent">
+      {t('app.templates.showMoreReady', { shown: shownLocal.length, total: visibleLocal.length })}
+    </button>
+  );
   const visibleRemote = (remote[provider]?.templates || []).filter(item => includesQuery(item, needle));
   const creditsFor = item => templateCatalogCredits(item, modelPrices);
 
@@ -228,7 +239,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
       )}
       <nav aria-label={t('app.templates.providerLabel')} className="flex flex-wrap gap-2" role="tablist">
         {PROVIDERS.map(item => (
-          <button key={item.id} type="button" role="tab" aria-selected={provider === item.id} onClick={() => { stopSunoPreview(); setProvider(item.id); setQuery(''); }}
+          <button key={item.id} type="button" role="tab" aria-selected={provider === item.id} onClick={() => { stopSunoPreview(); setProvider(item.id); setQuery(''); setReadyShown(READY_BATCH); }}
             className="vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-5 text-sm font-bold text-vx-fg-body hover:border-vx-accent aria-selected:border-vx-accent aria-selected:bg-vx-accent aria-selected:text-vx-accent-ink">
             {t(item.labelKey)}
           </button>
@@ -241,7 +252,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
         </div>
         <label className="block w-full max-w-sm">
           <span className="sr-only">{t('app.templates.searchLabel', { provider: t(info.labelKey) })}</span>
-          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('app.templates.searchPlaceholder', { provider: t(info.labelKey) })}
+          <input type="search" value={query} onChange={event => { setQuery(event.target.value); setReadyShown(READY_BATCH); }} placeholder={t('app.templates.searchPlaceholder', { provider: t(info.labelKey) })}
             className="min-h-11 w-full rounded-xl border border-vx-field bg-vx-panel px-4 text-sm outline-none focus:border-vx-accent focus:ring-2 focus:ring-vx-accent/30" />
         </label>
       </div>
@@ -251,7 +262,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
           <div className="mb-4 mt-8 flex items-end justify-between gap-3">
             <div><h3 className="text-xl font-black">{t('app.templates.readyCount', { count: visibleLocal.length })}</h3><p className="mt-1 text-xs text-vx-fg-muted">{t('app.templates.readyHelp')}</p></div>
           </div>
-          {visibleLocal.length ? <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{visibleLocal.map(item => <ReadyCard key={item.id} item={item} badge={t('app.templates.ready')} credits={creditsFor(item)} t={t} />)}</ul>
+          {visibleLocal.length ? <><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <ReadyCard key={item.id} item={item} badge={t('app.templates.ready')} credits={creditsFor(item)} t={t} />)}</ul>{moreReady}</>
             : needle ? <Empty query={query} t={t} />
               : <p className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.noLocal')}</p>}
           <div className="mb-4 mt-12">
@@ -271,7 +282,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
       )}
 
       {provider === 'suno' && audioError ? <p role="alert" className="mt-6 rounded-xl border border-vx-danger/40 bg-vx-danger/5 px-4 py-3 text-sm text-vx-danger">{audioError}</p> : null}
-      {provider === 'suno' && (visibleLocal.length ? <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{visibleLocal.map(item => <SunoCard key={item.id} item={item} credits={creditsFor(item)} playing={playingPreview === item.id} progress={playingPreview === item.id ? previewProgress : 0} onToggle={() => toggleSunoPreview(item)} t={t} />)}</ul> : <div className="mt-8"><Empty query={query} t={t} /></div>)}
+      {provider === 'suno' && (visibleLocal.length ? <><ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <SunoCard key={item.id} item={item} credits={creditsFor(item)} playing={playingPreview === item.id} progress={playingPreview === item.id ? previewProgress : 0} onToggle={() => toggleSunoPreview(item)} t={t} />)}</ul>{moreReady}</> : <div className="mt-8"><Empty query={query} t={t} /></div>)}
     </section>
   );
 }
