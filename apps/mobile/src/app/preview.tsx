@@ -3,7 +3,7 @@ import { Icon, Text } from '../components/ui';
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
 import { touchTarget } from '../lib/a11y';
@@ -42,6 +42,16 @@ export default function Preview() {
             alive = false;
         };
     }, [status]);
+
+    useEffect(() => {
+        if (status !== 'signedOut') return;
+        const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+            if (router.canGoBack()) router.back();
+            else router.replace('/onboarding');
+            return true;
+        });
+        return () => subscription.remove();
+    }, [router, status]);
 
     if (status === 'signedIn') return <Redirect href="/" />;
 
