@@ -32,12 +32,12 @@ test('signing out or switching account after the page mounted remounts it', () =
   hydrate();
   const alice = key();
   stored.current = null;
-  const signedOut = key();
-  assert.notEqual(signedOut, alice, 'signing out discards the signed-in tree');
+  const signedOut = hydrate();
+  assert.notEqual(signedOut, alice, 'signing out discards the signed-in tree in the same render');
   assert.equal(key(), signedOut, 'the new tree then stays');
   stored.current = 'bob';
-  const bob = key();
-  assert.notEqual(bob, signedOut, 'another account gets its own tree');
+  const bob = hydrate();
+  assert.notEqual(bob, signedOut, 'another account gets its own tree in the same render');
   assert.equal(key(), bob);
   h.dispose();
 });
