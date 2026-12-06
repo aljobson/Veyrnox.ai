@@ -51,6 +51,7 @@ const exceptions = [
   { file: /\/_lib\/oddlingStudio\.js$/, pattern: /^Animate /, reason: 'generated motion prompt, not UI copy (ADR-0107)' },
   { file: /\/_lib\/(?:editorVisionRuntime|localSpeechAssets)\.mjs$/, pattern: /^default-src /, reason: 'CSP protocol value, not visible text' },
   { file: /^lib\/social\/networks\.js$/, pattern: /./, reason: 'social network brand names remain unchanged (ADR-0107)' },
+  { file: /\/_lib\/templateSwapOffer\.js$/, pattern: /^Kling O1 · Reference$/, reason: 'model brand name, the same label as MODELS in tokens.js (pinned by tests/templateCardSwapOffer.test.mjs)' },
   { file: /\/_components\/editor\/(?:OriginalAudioPanel|PersonProcessingControls|MotionProcessingControls)\.js$/, pattern: /^(?:Processed video|Original audio\/|Veyrnox procedural synthesizer|Generated locally; version 1 preset\.)$/, reason: 'canonical persisted folder/attribution metadata; display translation is separate' },
   { file: /^lib\/featureTours\.js$/, pattern: /./, reason: 'first-run tour step copy is English-only for now; the tour chrome uses app.tours.* keys' },
   { file: /\/publish\/ads\/page\.js$/, pattern: /^United Kingdom$/, reason: 'canonical stored campaign targeting value, not a translated display label' },
