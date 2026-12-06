@@ -24,6 +24,7 @@ import { rippleDeleteRegion, rippleInsertGap } from '../../../_lib/music/beat/be
 import useRegionDrag from './useRegionDrag';
 import { button, input } from './beatStyles';
 import BeatClipMenu from './BeatClipMenu';
+import BeatClipMute from './BeatClipMute';
 import { readColours, writeColours } from '../../../_lib/music/beat/beatTrackColours.mjs';
 
 const BeatTakeLanes = dynamic(() => import('./BeatTakeLanes'), { ssr: false });
@@ -224,6 +225,7 @@ export default function BeatArrangement({ armedId, onArm, automationLanes = {}, 
         { label: BEAT_ACTIONS.a6, regionId: selectedRegion.id })}>{t('app.music.beat.shortcut.regionDuplicate')}</button>
       <button className={button} onClick={() => deleteRegion(selectedRegion, selectedTrack)}>{t('app.music.beat.shortcut.regionDelete')}</button>
     </div>}
+    {selectedRegion && <BeatClipMute region={selectedRegion} edit={edit} />}
     {selectedRegion?.clipId && <BeatClipMenu region={selectedRegion} doc={doc} snap={snap} edit={edit} announce={announce} />}
     {selectedRegion?.pattern && <button className={button} onClick={() => edit((d) => midi.convertDrums(d, selectedRegion.id), { label: BEAT_ACTIONS.a8, message: t('app.music.beat.status.s4') })}>{t('app.music.beat.ui.convert.to.midi')}</button>}
     {selectedRegion?.assetId && <BeatRegionInspector ai={ai} onAi={onAi} asset={doc.assets[selectedRegion.assetId]} trackId={selectedTrack.id} region={selectedRegion} edit={edit} />}

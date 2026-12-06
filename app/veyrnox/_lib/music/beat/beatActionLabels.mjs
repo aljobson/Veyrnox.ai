@@ -64,7 +64,9 @@ export const BEAT_ACTIONS = Object.freeze({
   "a57": "Change gain",
   "a58": "Change pan",
   "a59": "ripple delete region",
-  "a60": "insert gap"
+  "a60": "insert gap",
+  "a61": "mute clip",
+  "a62": "unmute clip"
 });
 const byLabel = new Map(Object.entries(messages).map(([key, value]) => [value, key]));
 export function recordedNotesLabel(count) { return beatEnglish('app.music.beat.status.s84', { p0: count }); }

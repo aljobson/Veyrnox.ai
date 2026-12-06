@@ -18,7 +18,7 @@ import { beatText } from '../app/veyrnox/_lib/music/beat/beatDisplay.mjs';
 import { createHistory, record, undo, redo } from '../app/veyrnox/_lib/music/beat/beatHistory.mjs';
 import { rippleFixture, takeRippleFixture } from './musicBeatRippleFixtures.mjs';
 const base = '../../../_lib/music/beat/';
-const childNames = ['BeatAutomationLane', 'BeatRuler', 'BeatTrackHeader', 'BeatRegion', 'BeatRegionInspector', 'BeatLibrary', 'BeatRegionActions', 'BeatClipSearch', 'BeatClipMenu'];
+const childNames = ['BeatAutomationLane', 'BeatRuler', 'BeatTrackHeader', 'BeatRegion', 'BeatRegionInspector', 'BeatLibrary', 'BeatRegionActions', 'BeatClipSearch', 'BeatClipMenu', 'BeatClipMute'];
 function arrangement(doc = rippleFixture()) {
   const h = harness(), children = Object.fromEntries(childNames.map(name => [name, () => null]));
   let history = createHistory(doc), locator = 0, ripple = false, selection, editTrack;
