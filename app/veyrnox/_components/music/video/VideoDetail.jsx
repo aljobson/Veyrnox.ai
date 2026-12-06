@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
-import { describeVideo } from '../../../_lib/music/video/view.mjs';
+import { describeVideo, redoOneShot } from '../../../_lib/music/video/view.mjs';
 import { VideoCancel } from './VideoCancel';
 import { VideoClip } from './VideoClip';
 import { CARD, Money, SECONDARY, VideoError, VideoSignIn, useVideoText } from './VideoParts';
@@ -26,19 +26,27 @@ function Balance({ changed }) {
   return Number.isFinite(balance) ? <p className="mt-3 text-sm text-vx-fg-body">{t('app.music.video.ledger.left')} <Money>{credits(balance)}</Money></p> : null;
 }
 
-function Shot({ shot, aspect, canDelete, onDeleted }) {
+function Shot({ shot, aspect, canDelete, onDeleted, onRedo }) {
   const { t, number } = useVideoText();
   const name = t('app.music.video.shot', { n: number(shot.ordinal) });
+  const nameId = `shot-${shot.ordinal}-name`;
   const state = shot.state === 'failed' ? (shot.refunded ? (shot.error_code === 'user_cancelled' ? 'shotState.cancelled' : 'shotState.refunded') : shot.reused ? 'shotState.failed' : 'shotState.refundPending')
     : shot.reused ? 'shotState.reused' : `shotState.${shot.state}`;
   return (
-    <li className={`${CARD} overflow-hidden`}>
+    <li className={`${CARD} flex flex-col overflow-hidden`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2 p-4">
-        <h3 className="font-bold">{name}</h3>
+        <h3 id={nameId} className="font-bold">{name}</h3>
         <span className={`text-sm ${shot.state === 'failed' ? 'text-vx-danger' : 'text-vx-fg-body'}`}>{t(`app.music.video.${state}`)}</span>
       </div>
       {shot.state === 'failed' && shot.error_code === 'provider_moderation' ? <p className="px-4 pb-4 text-sm text-vx-fg-body">{t('app.music.video.shotState.moderation')}</p> : null}
       {shot.state === 'succeeded' ? <VideoClip jobId={shot.job_id} label={name} aspect={aspect} canDelete={canDelete && !shot.reused} onDeleted={onDeleted} /> : null}
+      {onRedo ? (
+        <div className="mt-auto p-4">
+          <button type="button" onClick={() => onRedo(shot.ordinal)} aria-describedby={nameId} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-vx-border px-4 text-sm font-bold text-vx-fg hover:border-vx-accent hover:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
+            {t('app.music.video.canvas.redo')}
+          </button>
+        </div>
+      ) : null}
     </li>
   );
 }
@@ -48,6 +56,7 @@ export function VideoBody({ account, id, enabled }) {
   const { t, date, number } = text;
   const router = useRouter();
   const { video, error, reload } = useMusicVideo(id);
+  const [pick, setPick] = useState(null);
   const press = useVideoPress({ account, onAccepted: (next) => {
     if (next === id) { void reload(); return true; }
     router.push(`/app/music/videos/${next}`);
@@ -60,6 +69,7 @@ export function VideoBody({ account, id, enabled }) {
   const d = describeVideo(video);
   const lines = outcomeLines({ ...text, d });
   const open = ['shots', 'waiting', 'joining'].includes(d.phase);
+  const redoable = enabled && video.can_redo === true;
   return (
     <div className="mt-6 space-y-6">
       {video.song_title ? <p dir="auto" className="break-words font-vx text-2xl font-black">{video.song_title}</p> : null}
@@ -85,16 +95,20 @@ export function VideoBody({ account, id, enabled }) {
         <div className="mt-2"><VideoLedger video={video} /></div>
         <Balance changed={`${video.charged_credits}|${video.refunded_credits}`} />
       </section>
-      {enabled && video.can_redo ? (
-        <section aria-labelledby="video-redo" className={`${CARD} p-4 sm:p-8`}>
-          <h2 id="video-redo" className="font-vx text-2xl font-black">{t(d.phase === 'stored' ? 'app.music.video.redo.titleStored' : 'app.music.video.redo.title')}</h2>
-          <div className="mt-4"><VideoRedo key={video.id} account={account} video={video} press={press} /></div>
-        </section>
-      ) : null}
       <section aria-labelledby="video-shots">
         <h2 id="video-shots" className="font-vx text-2xl font-black">{t('app.music.video.detail.shots')}</h2>
-        <ul className="mt-4 grid gap-4 sm:grid-cols-2">{video.shots.map((shot) => <Shot key={shot.ordinal} shot={shot} aspect={video.aspect} canDelete={!d.live} onDeleted={reload} />)}</ul>
+        {redoable ? <p className="mt-2 text-sm text-vx-fg-body">{t('app.music.video.canvas.help')}</p> : null}
+        <ol className={`mt-4 grid gap-4 ${video.aspect === '9:16' ? 'grid-cols-2 sm:grid-cols-4' : 'sm:grid-cols-2'}`}>{video.shots.map((shot) => (
+          <Shot key={shot.ordinal} shot={shot} aspect={video.aspect} canDelete={!d.live} onDeleted={reload}
+            onRedo={redoable ? (n) => { const chosen = redoOneShot(video, n); if (chosen) setPick({ chosen, at: Date.now() }); } : null} />
+        ))}</ol>
       </section>
+      {redoable ? (
+        <section aria-labelledby="video-redo" className={`${CARD} p-4 sm:p-8`}>
+          <h2 id="video-redo" className="font-vx text-2xl font-black">{t(d.phase === 'stored' ? 'app.music.video.redo.titleStored' : 'app.music.video.redo.title')}</h2>
+          <div className="mt-4"><VideoRedo key={video.id} account={account} video={video} press={press} pick={pick} /></div>
+        </section>
+      ) : null}
       <Link href="/app/library" className={SECONDARY}>{t('app.music.video.detail.library')}</Link>
     </div>
   );
