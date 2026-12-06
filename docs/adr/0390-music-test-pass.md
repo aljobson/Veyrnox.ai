@@ -20,3 +20,13 @@ Custom song needs an active generation subscription. On 2026-12-01 production ha
 - A pass holder costs us supplier spend only as far as their own credits reach.
 - The account id and the grant itself are not recorded in this public repository.
 - This proves the Custom song path, not subscription checkout, which production has never exercised.
+
+## Amendment 1 (2026-12-06): a standing pass for the owner's test accounts
+
+The owner asked in chat for two of their own test accounts to keep Music paid access all the time. Two 14-day passes had already run out unseen, and the Create screen then said "Custom song generation requires an active paid plan" as if Music were broken.
+
+- **A standing pass.** `grant_standing_music_plan_pass` (0667) writes a pass with no `days` and `expires_at = 'infinity'`. A table check keeps the two together. Decision 1 is unchanged: it is not a subscription and writes no credit, ledger or subscription row, and each job costs its normal credits.
+- **Limits.** A standing pass is only for the owner's own test accounts. No more than five can be live at once, across all accounts. Grants queue on one lock, so two at once cannot pass that limit. One standing pass per account. A live timed pass does not block one. A key cannot change between timed and standing. Freeze, hold, deletion and `revoke_music_plan_pass` stop it exactly as they stop a timed pass. A replayed key never revives a revoked one.
+- **Who can grant.** It is the same as decision 4: service role only, called by no route, Worker or cron. The reason must name the human who decided.
+- The 14-day limit in decision 3 still applies to every other pass.
+- As before, the accounts and the grants are not recorded in this repository.

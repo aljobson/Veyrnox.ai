@@ -83,7 +83,8 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
   const setWordsOn = (on) => onChoice({ ...choice, wordsOn: on });
   const setStyle = (s) => onChoice({ ...choice, style: s });
   const lines = lyricLines(song.lyrics);
-  // The speech worker is served only while EDITOR_LOCAL_INFERENCE_ENABLED is on; without it the switch stays off.
+  // `served`: the speech worker is served (EDITOR_LOCAL_INFERENCE_ENABLED) and captions are offered (musicVideoCaptions).
+  // Without both the lyrics half is not shown and nothing is recognised.
   const speech = served && localSpeechAvailable();
   const { beats, words } = usePartAnalysis(song, part, wordsOn && lines.length > 0 && speech);
   const lengthMs = part.lengthSeconds * 1000;
@@ -128,7 +129,7 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
           </button>
         ) : null}
       </div>
-      <div>
+      {served ? <div>
         <label className={CHIP}>
           <MusicCreateIcon name="captions" className="h-4 w-4" />
           <span>{t('app.music.video.captions.title')}</span>
@@ -147,7 +148,7 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
             ))}
           </fieldset>
         ) : null}
-      </div>
+      </div> : null}
     </div>
   );
 }

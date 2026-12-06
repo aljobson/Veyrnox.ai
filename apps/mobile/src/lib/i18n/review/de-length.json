@@ -2904,6 +2904,18 @@
     "ratio": 2
   },
   {
+    "id": "welcome.toGo.three",
+    "english": "Three to go",
+    "translation": "Noch drei Schritte",
+    "ratio": 1.64
+  },
+  {
+    "id": "welcome.toGo.last",
+    "english": "Last step",
+    "translation": "Letzter Schritt",
+    "ratio": 1.67
+  },
+  {
     "id": "publishDepth.note.add",
     "english": "Add note",
     "translation": "Notiz hinzufügen",

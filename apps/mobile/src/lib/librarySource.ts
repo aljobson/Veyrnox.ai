@@ -26,7 +26,9 @@ export function libraryChoices(jobs: readonly Job[], models: readonly CatalogMod
     for (const j of jobs) {
         const model = byId.get(j.model_id);
         // An Editor export runs on a private model the public catalog never lists, so it is a video by its output type.
-        const edited = !model && j.output_type === 'editor-render';
+        // Smart Cut renders use the private clip-edit model and are stored with the same video asset contract
+        // as editor exports, even though their output type is clip-edit rather than editor-render.
+        const edited = !model && (j.output_type === 'editor-render' || (j.model_id === 'clip-edit' && j.output_type === 'clip-edit'));
         if (edited ? kind !== 'video' : !model || kindOf(model.modality) !== kind) continue;
         if (j.state !== 'succeeded' || !j.has_asset || j.held || isExpired(j, now)) continue;
         out.push({ jobId: j.job_id, name: j.label || model?.name || t('handoff.editedVideo'), createdAt: j.created_at });

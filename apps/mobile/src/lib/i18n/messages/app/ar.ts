@@ -5453,6 +5453,8 @@ export default {
   "welcome.step": "الخطوة {n} من {total}",
   "welcome.toGo.one": "متبقّ خطوة واحدة",
   "welcome.toGo.two": "متبقّ خطوتان",
+  "welcome.toGo.three": "متبقّ ثلاث خطوات",
+  "welcome.toGo.last": "الخطوة الأخيرة",
   "whenPicker.dateyearmonthday": "التاريخ، سنة-شهر-يوم",
   "whenPicker.hHMM": "HH:MM",
   "whenPicker.timehourminute": "الوقت، ساعة:دقيقة",

@@ -5053,6 +5053,8 @@ export default {
   "welcome.step": "ステップ{n}/{total}",
   "welcome.toGo.one": "あと1ステップ",
   "welcome.toGo.two": "あと2ステップ",
+  "welcome.toGo.three": "あと3ステップ",
+  "welcome.toGo.last": "最後のステップ",
   "whenPicker.dateyearmonthday": "日付、年-月-日",
   "whenPicker.hHMM": "HH:MM",
   "whenPicker.timehourminute": "時刻、時:分",

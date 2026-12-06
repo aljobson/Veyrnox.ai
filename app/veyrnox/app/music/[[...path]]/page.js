@@ -35,5 +35,6 @@ export default async function MusicPage({ params, searchParams }) {
   const enabled = process.env.NODE_ENV !== 'production' || (appRuntimeFlag('musicVideo') && musicUiEnabled());
   // One video stays open when the flag is off: work that was paid for stays reachable. Only buying is hidden.
   if (!view || (!enabled && view !== 'video')) notFound();
-  return <MusicVideoLoader view={view} id={view === 'video' ? path[1] : null} enabled={enabled} initialSong={typeof song === 'string' && isUuid(song) ? song : null} beats={appRuntimeFlag('musicVideoBeats')} speech={editorFeatureEnabled('EDITOR_LOCAL_INFERENCE_ENABLED')} />;
+  // Lyric captions stay off until a timing source can follow sung words: whisper-tiny matched none on staging (2026-12-06).
+  return <MusicVideoLoader view={view} id={view === 'video' ? path[1] : null} enabled={enabled} initialSong={typeof song === 'string' && isUuid(song) ? song : null} beats={appRuntimeFlag('musicVideoBeats')} speech={editorFeatureEnabled('EDITOR_LOCAL_INFERENCE_ENABLED') && appRuntimeFlag('musicVideoCaptions')} />;
 }
