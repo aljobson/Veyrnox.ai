@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { playSuccess } from './haptics';
 import type { Job } from './media';
 import { emitCelebration, type CelebrationKind } from './veyMotion';
+import { noteLibraryChanged } from './libraryChanges';
 import { getCacheUser, subscribeCacheUser } from './appCache';
 
 export const SUBMISSIONS_SLOT = 'veyrnox.celebrate.submissions.v1';
@@ -120,6 +121,7 @@ export type CelebrationResult = { big: boolean; done: Promise<void> };
 const quiet: CelebrationResult = { big: false, done: Promise.resolve() };
 export function celebrateOutput(jobId: string, mime: string, sawUnfinished: boolean, token = captureCelebrationAccount()): CelebrationResult {
     if (!isCelebrationAccountCurrent(token)) return quiet;
+    noteLibraryChanged();
     const previous = completed.get(jobId);
     if (previous) return previous;
     prune();

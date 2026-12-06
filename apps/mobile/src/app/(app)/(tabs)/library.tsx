@@ -9,6 +9,7 @@ import type { VideoThumbnail } from 'expo-video';
 import { createAssetLinks, type AssetLink } from '../../../lib/libraryMedia';
 import { posterFor, clearPosters } from '../../../lib/videoPoster';
 import { appendPage, applyStatus, inFlightIds, mergePage } from '../../../lib/libraryPoll';
+import { onLibraryChanged } from '../../../lib/libraryChanges';
 import { Text, Button, Chip, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -260,6 +261,8 @@ export default function Library() {
         setRefreshing(true);
         try { await load(); } finally { setRefreshing(false); setShapeRefreshKey(key => key + 1); }
     }, [load]);
+    // A creation started or finished elsewhere shows here without a pull to refresh.
+    useEffect(() => onLibraryChanged(() => { void load(); }), [load]);
 
     // What is switched on in the filter row, in its own words, so an empty result can say what was asked for.
     const activeFilters = [
