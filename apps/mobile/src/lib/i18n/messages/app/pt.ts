@@ -8832,6 +8832,7 @@ export default {
   "editorLocalExport.save-failed": "O MP4 está pronto, mas não foi possível salvá-lo na galeria. Verifique o espaço livre e tente novamente.",
   "editorLocalExport.share-unavailable": "O compartilhamento não está disponível neste dispositivo.",
   "editorLocalExport.credit-check-failed": "Não foi possível iniciar a verificação de créditos da edição manual. Nada foi renderizado ou exportado. Verifique a conexão e tente novamente.",
+  "editorLocalExport.stillsPhoneOnly": "Este projeto tem uma imagem, então é exportado neste dispositivo em 720p. A exportação na nuvem ainda não inclui imagens.",
   "editorNativeMotion.title": "Processar movimento neste iPhone",
   "editorNativeMotion.help": "Cria um novo clipe privado que substitui a seleção em uma única edição reversível. Sem envio nem créditos.",
   "editorNativeMotion.stabilize": "Estabilizar câmera",
