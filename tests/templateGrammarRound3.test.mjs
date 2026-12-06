@@ -48,3 +48,12 @@ test('canonical slots show their role hints on web within the original excerpt l
   const html = f.render(React.createElement(f.load('app/veyrnox/_components/TemplatePhotoSlots.js').TemplatePhotoSlots, { count: 2, hints, files: [], onChange() {}, onBusy() {} }));
   for (const hint of hints) { assert.ok(html.includes(hint)); assert.ok(hint.length <= 87); }
 });
+test('a photo hint is cut on whole words and marks the cut (QA 2026-12-06: "…Use it s")', () => {
+  const text = 'A rainy neon street, atmospheric 35mm film look. REFERENCE@image1 — the ONLY identity reference. Use it strictly for the face and nothing else at all.';
+  const at = text.indexOf('@image1');
+  const [hint] = templatePhotoHints({ class: 'bound', slotCount: 1, sourcePrompt: text, tokenMap: [{ slot: 1, offset: at, token: '@image1' }] });
+  assert.ok(hint.startsWith('…') && hint.endsWith('…'), hint);
+  const words = new Set(text.split(/\s+/));
+  for (const word of hint.replace(/^…|…$/g, '').trim().split(/\s+/)) assert.ok(words.has(word), `${word} is a whole word`);
+  assert.match(hint, /@image1/);
+});

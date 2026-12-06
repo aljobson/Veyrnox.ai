@@ -7,6 +7,7 @@ import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { translator } from '../lib/i18n/translate.mjs';
 import { swapImageCounts, swapFullBody } from '../app/veyrnox/_lib/templateSwapClient.mjs';
+import * as templateSwapOffer from '../app/veyrnox/_lib/templateSwapOffer.js';
 const t = translator('en');
 let available = false;
 const offer = { id:'test',model:'kling-o1-reference',credits:73,durationSeconds:5,images:2,role:'the dancer' };
@@ -26,7 +27,7 @@ const shared = {
   '../../../components/I18nProvider.jsx':{useI18n:()=>({t})},
   '../_lib/useTemplateSwapAvailable.js':{useTemplateSwapAvailable:()=>({id:'test',offer:available?offer:null,loading:false})},
   '../_lib/useCatalog.js':{useCatalog:()=>({models:catalogModels,live:true})},
-  '../_lib/tokens.js':{MODELS:[{id:offer.model,name:'Staged O1 label'}]},
+  '../_lib/templateSwapOffer.js':templateSwapOffer,
 };
 const boundary=load('app/veyrnox/_components/TemplateSwapBoundary.js',shared);
 const attempts={SwapAttemptStatus:()=>null,swapControl:'min-h-11'};
@@ -53,7 +54,7 @@ const page=load('app/veyrnox/presets/[id]/page.js',{
   '../../../../lib/i18n/locales.mjs':{localizedHref:(_,p)=>p},'next/link':{default:'a',__esModule:true},'next/navigation':{notFound(){throw Error('404');}},'next/server':{},
   '../../_components/NavBar':{MarketingNav:noop},'../../_components/Main':{Main:({children})=>React.createElement('main',null,children)},
   '../../_components/TemplateRecipe':recipe,'../../_components/FilmPlayer':{FilmPlayer:noop},'../../_components/ClipBadge':{ClipBadge:noop},
-  '../../_lib/showcase':{SHOWCASE_CLIPS:{}},'../../_lib/tokens':{presetTitle:x=>x,templateModelId:()=> 'legacy',MODELS:[{id:'legacy',name:'Legacy runs-on'}]},
+  '../../_lib/showcase':{SHOWCASE_CLIPS:{}},'../../_lib/tokens':{presetTitle:x=>x,templateModelId:()=> 'legacy',MODELS:[{id:'legacy',name:'Legacy runs-on'}]},'../../_lib/templateCardOffer.js':{templateModelName:()=>'Legacy runs-on'},
   '../../_lib/templateIds.js':{publicTemplateId:x=>x},'../../_lib/templates':{ALL_TEMPLATES:[preset],templateById:()=>preset},
   '../../_lib/duplicateTemplateIds.js':{duplicateKeeperId:()=>null},'../../_lib/imageTemplates.js':{IMAGE_TEMPLATES:[]},'../../_lib/templateRecipe.js':{templateRecipe:x=>x},
   '../../_components/TemplateImage':{TemplateImage:noop},'../../_lib/templateRecreate.js':{templateRecreateEnabled:()=>false},'../../../seo':{},
@@ -87,7 +88,7 @@ test('an intentionally unlisted swap model keeps its reviewed template usable',(
       'next/navigation':{useSearchParams:()=>new URLSearchParams('preset=test')},'./TemplateSwapBoundary.js':boundary,'./SwapComposer.js':composer,'./SwapAttemptStatus.js':attempts,'./TemplatePhotoExample.js':{TemplatePhotoExample:()=>null},'./SwapTemplatePreview.js':{SwapTemplatePreview:()=>null},
     });
     const html=renderToStaticMarkup(React.createElement(entry.SwapCreateEntry,null,React.createElement('div',null,'Legacy Create')));
-    assert.match(html,/Staged O1 label/);
+    assert.match(html,/Kling O1 · Reference/, 'the bundled swap name, the one the template card shows');
     assert.doesNotMatch(html,/Checking the model/);
     assert.doesNotMatch(html,/<button[^>]*disabled[^>]*>Generate/);
   } finally { available=false; catalogModels=[model]; swapAttempts=[]; }

@@ -15,7 +15,8 @@ import { TemplateRecipe } from '../../_components/TemplateRecipe';
 import { FilmPlayer } from '../../_components/FilmPlayer';
 import { ClipBadge } from '../../_components/ClipBadge';
 import { SHOWCASE_CLIPS } from '../../_lib/showcase';
-import { presetTitle, templateModelId, MODELS } from '../../_lib/tokens';
+import { presetTitle, templateModelId } from '../../_lib/tokens';
+import { templateModelName } from '../../_lib/templateCardOffer.js';
 import { publicTemplateId } from '../../_lib/templateIds.js';
 import { ALL_TEMPLATES, templateById } from '../../_lib/templates';
 import { duplicateKeeperId } from '../../_lib/duplicateTemplateIds.js';
@@ -66,7 +67,8 @@ export default async function TemplatePage({ params }) {
   if (!template) notFound();
   if (template.id !== id) permanentRedirect(localizedHref(locale, `/presets/${encodeURIComponent(template.id)}`));
   const modelId = templateModelId(template);
-  const modelName = MODELS.find(model => model.id === modelId)?.name || template.model;
+  // The same name the template's card shows (lib: templateCardOffer.js).
+  const modelName = templateModelName(template);
   // ADR-0351 amendment 23: with the key on, a video template's page data (props handed to the client components) carries a
   // placeholder instead of its prompt, and the contract's own texts the same way. Title, model, inputs and steps are unchanged.
   const promptsPrivate = templatePromptsPrivate(process.env) && isVideoTemplate(template);
@@ -111,7 +113,7 @@ export default async function TemplatePage({ params }) {
             ))}</TemplateSwapSummary>
           </div>
           <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2">
-            {template.kind === 'image' ? <TemplateImage preset={template} className="mx-auto w-full max-w-[640px] rounded-2xl" /> : clip ? (
+            {template.kind === 'image' ? <TemplateImage preset={template} photoNotice={false} className="mx-auto w-full max-w-[640px] rounded-2xl" /> : clip ? (
               <div className="relative mx-auto max-w-[480px]">
                 <FilmPlayer key={template.id} film={clip} label={t('presets.detail.preview', { title: presetTitle(template.name) })} aspectRatio={clip.aspectRatio || template.previewAspect || '9 / 16'} />
                 <ClipBadge clip={clip} />

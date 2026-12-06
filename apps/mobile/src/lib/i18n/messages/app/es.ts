@@ -9257,7 +9257,7 @@ export default {
   "app.music.video.output.noWatermark": "Sin marca de agua",
   "app.music.video.output.noText": "Sin texto incrustado",
   "app.music.video.private": "Privado de forma predeterminada. El vídeo terminado solo aparece en AI Social Streaming si eliges publicarlo después.",
-  "create.goal.musicVideo": "Crear un vídeo con IA",
+  "create.goal.musicVideo": "Crear un videoclip con IA",
   "create.goal.song": "Crear una canción",
   "cinemaBrowse.cat.music-video": "Vídeo musical",
   "cinemaBrowse.musicVideo": "Vídeo musical",

@@ -350,6 +350,26 @@ describe('music video joins (0636)', { skip: !local && 'MUSIC_VIDEO_TEST_DATABAS
     assert.equal(await refundCount(j.id), 1); assert.equal((await request(f)).status, 'failed');
     for (const id of f.shot_job_ids) assert.equal((await job(id)).state, 'STORED');
   });
+  it('a failed assembly refunds the finishing pass in the same call: one state, one refund per debit (0670)', async () => {
+    const f = await ready(); ok(await launch(f)); const j = await job(f.join_job_id);
+    ok(await rpc('fail_server_render', [j.id, 'render_invalid']));
+    // No settle sweep has run: the page must never see "joining" beside a part refund.
+    assert.equal((await job(f.final_job_id)).state, 'REFUNDED');
+    assert.equal((await job(f.final_job_id)).error_code, 'music_video_assembly_failed');
+    assert.equal((await request(f)).status, 'failed');
+    const view = (await one('SELECT private.music_video_view($1) v', [f.request_id])).v;
+    assert.equal(view.status, 'failed'); assert.equal(view.join.refunded, true); assert.equal(view.join.state, 'REFUNDED');
+    const join = view.receipt.filter((l: any) => l.kind === 'join');
+    assert.deepEqual(join.map((l: any) => l.type), ['debit', 'refund']);
+    assert.equal(join[0].credits, join[1].credits);
+    // Replays and the sweep add nothing: exactly one compensating row per debit.
+    ok(await rpc('fail_server_render', [j.id, 'render_invalid'])); await settle();
+    for (const id of [f.join_job_id, f.final_job_id]) {
+      assert.equal(await refundCount(id), 1);
+      assert.equal((await one('SELECT count(*)::int n FROM public.ledger_entries WHERE job_id=$1 AND delta<0', [id])).n, 1);
+    }
+    for (const id of f.shot_job_ids) assert.equal((await job(id)).state, 'STORED');
+  });
   it('service-only entry points and private helpers have explicit privileges and empty search paths', async () => {
     const publicFns = ['music_video_next_join()', 'music_video_start_join(uuid,jsonb,numeric)', 'music_video_fail_waiting_join(uuid,text)',
       'music_video_release_join(uuid,integer)', 'music_video_defer_join(uuid,integer)', 'music_video_settle_joins(integer)'];

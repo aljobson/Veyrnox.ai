@@ -9372,7 +9372,7 @@ export default {
   "app.music.video.output.noWatermark": "Без водяного знака",
   "app.music.video.output.noText": "Без встроенного текста",
   "app.music.video.private": "По умолчанию видео приватное. Оно появится в AI Social Streaming, только если вы решите опубликовать его позже.",
-  "create.goal.musicVideo": "Создать ИИ-видео",
+  "create.goal.musicVideo": "Создать музыкальное ИИ-видео",
   "create.goal.song": "Создать песню",
   "cinemaBrowse.cat.music-video": "Музыкальное видео",
   "cinemaBrowse.musicVideo": "Музыкальное видео",

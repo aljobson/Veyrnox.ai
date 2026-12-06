@@ -10,6 +10,7 @@ import { t } from '../../lib/i18n';
 import { useSwapRuntime } from '../../lib/templateSwap/runtime';
 import { isOffline, subscribe } from '../../lib/networkState';
 import { swapErrorKey, unsettled, type SwapOffer } from '../../../../../app/veyrnox/_lib/templateSwapClient.mjs';
+import { swapOfferName } from '../../../../../app/veyrnox/_lib/templateSwapOffer.js';
 import { SwapVisionHost } from './SwapVisionHost';
 import { TemplatePhotoExample } from './TemplatePhotoExample';
 export function SwapComposer({ offer, revealAttempt, onReveal }: { offer: SwapOffer; revealAttempt?: RefObject<string | null>; onReveal?: (node: ComponentRef<typeof View> | null) => void }) {
@@ -57,7 +58,7 @@ export function SwapComposer({ offer, revealAttempt, onReveal }: { offer: SwapOf
             <SwapVisionHost />
             <Text variant="title2" accessibilityRole="header">{t('presets.swap.title')}</Text>
             <Text>{people === 2 && offer.roles ? t('presets.swap.roles', { first: offer.roles[0], second: offer.roles[1] }) : t('presets.swap.role', { role: offer.role })}</Text>
-            <Text>{t('presets.swap.model', { model: offer.name || t('presets.swap.loading') })}</Text>
+            <Text>{t('presets.swap.model', { model: swapOfferName(offer.model, undefined, offer.name) })}</Text>
             <Text>{t('presets.swap.scene')}</Text>
             <Text>{t('presets.swap.rights')}</Text>
             <Button variant="tertiary" label={t('presets.swap.terms')} onPress={() => router.push('/legal/terms')} />

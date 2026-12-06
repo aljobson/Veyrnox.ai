@@ -10,8 +10,11 @@ import { useBestCutAvailability } from './useBestCutAvailability';
 import { BestCutConsent } from './BestCutConsent';
 export function BestCutEntry() {
     const { api, beginSessionTask } = useAuth(), router = useRouter();
-    const { quote } = useBestCutAvailability(api), [busy, setBusy] = useState(false), [error, setError] = useState(false);
+    const { quote, status, retry } = useBestCutAvailability(api), [busy, setBusy] = useState(false), [error, setError] = useState(false);
     const [askOpen, setAskOpen] = useState(false);
+    // A price check that kept failing says so and can be retried, instead of Best Cut silently disappearing.
+    if (!quote && status === 'failed') return <Card style={{ padding: 16, gap: 12 }}><Text variant="title2">{t('bestCut.title')}</Text>
+        <Text>{t('editorSpeech.unavailable')}</Text><Button label={t('app.smartCut.native.analyse.quoteRetry')} onPress={retry} /></Card>;
     if (!quote) return null;
     async function open() {
         if (busy) return; setBusy(true); setError(false); const task = beginSessionTask();

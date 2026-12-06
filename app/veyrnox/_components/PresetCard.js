@@ -3,7 +3,9 @@ import { useI18n } from '../../../components/I18nProvider';
 import { TemplateImage } from './TemplateImage';
 import { MediaTile } from './MediaTile';
 import { FILM_STUDIO_ENABLED } from '../_lib/filmStudioSwitch';
-import { templateHref, presetCredits, presetTitle } from '../_lib/tokens.js';
+import { templateHref, presetTitle } from '../_lib/tokens.js';
+import { templateCardOffer } from '../_lib/templateCardOffer.js';
+import { useTemplateSwapPrices } from '../_lib/useTemplateSwapPrices.js';
 import { isVideoTemplate } from '../_lib/templatePromptVisibility.js';
 
 const DURATION_KEY = FILM_STUDIO_ENABLED ? 'mobile.templateDuration' : 'mobile.templateDurationNoFilm';
@@ -21,6 +23,8 @@ const DURATION_KEY = FILM_STUDIO_ENABLED ? 'mobile.templateDuration' : 'mobile.t
 // whole template catalog into every page that shows a card.
 export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', onClick, catalog, variant = 'standard', className = '' }) {
   const { t } = useI18n();
+  // Same price and model as the template's page: a live person swap shows the swap offer, not the base model.
+  const offer = templateCardOffer(preset, catalog, useTemplateSwapPrices());
   const sizes = {
     sm: { title: 'text-sm' },
     md: { title: 'text-base' },
@@ -52,9 +56,9 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
           <div className="flex items-baseline gap-2">
             <div className={`min-w-0 font-extrabold tracking-tight truncate ${s.title}`}>{title}</div>
             <span aria-hidden className="vx-leader flex-1 text-vx-fg-muted" />
-            <div className="shrink-0 font-vx-mono text-[14px] font-bold text-vx-money vx-num">{presetCredits(preset, catalog) ?? '—'} cr</div>
+            <div className="shrink-0 font-vx-mono text-[14px] font-bold text-vx-money vx-num">{offer.credits ?? '—'} cr</div>
           </div>
-          <div className="mt-0.5 text-vx-fg-muted text-xs truncate">{categoryLabel && !badge ? `${categoryLabel} · ` : ''}{preset.model}{preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : ''}</div>
+          <div className="mt-0.5 text-vx-fg-muted text-xs truncate">{categoryLabel && !badge ? `${categoryLabel}${offer.model ? ' · ' : ''}` : ''}{offer.model}{preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : ''}</div>
           {!isVideoTemplate(preset) && <div className="mt-1 line-clamp-1 text-[11px] text-vx-fg-muted">{preset.promptPreview ?? preset.prompt}</div>}
         </div>
       }
@@ -72,10 +76,10 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
             <span className="block truncate text-[12px] font-extrabold tracking-tight">{title}</span>
             <span className="mt-0.5 block truncate font-vx-mono text-[11px] text-white/70">
               {preset.isNew && <span className="me-1.5 font-bold tracking-[0.12em] text-white">{t('mobile.new')}</span>}
-              {preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : preset.model}
+              {preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : offer.model}
             </span>
           </span>
-          <span className="shrink-0 font-vx-mono text-[11px] font-bold text-vx-money">{presetCredits(preset, catalog) ?? '—'} cr</span>
+          <span className="shrink-0 font-vx-mono text-[11px] font-bold text-vx-money">{offer.credits ?? '—'} cr</span>
         </span>
       )}
     </MediaTile>
