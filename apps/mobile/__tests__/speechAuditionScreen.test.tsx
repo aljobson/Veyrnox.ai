@@ -71,7 +71,6 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); setLocaleFromDevice(['en']); });
 // Real InlineMedia and AudioSeekBar, with only the native player/decorative canvas replaced.
 const mockPlayers: { play: jest.Mock; pause: jest.Mock; currentTime: number; listeners: Record<string, (event: any) => void> }[] = [];
-jest.mock('../src/components/CassetteReels', () => ({ CassetteReels: () => null }));
 jest.mock('expo-video', () => ({
     VideoView: jest.requireActual('react-native').View,
     useVideoPlayer: () => jest.requireActual('react').useMemo(() => {

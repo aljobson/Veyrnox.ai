@@ -7,7 +7,6 @@ import { setPreviewsPaused } from '../src/lib/previewMotion';
 import { rowsInView } from '../src/lib/useRowsOnScreen';
 import { deleteMessage } from '../src/lib/deleteCreation';
 import { ApiError } from '../src/lib/api';
-import { tapeLook } from '../src/lib/tapeLook';
 import { t } from '../src/lib/i18n';
 import type { Job } from '../src/lib/media';
 
@@ -25,19 +24,19 @@ afterEach(async () => { await act(async () => root.unmount()); });
 const render = (element: ReactElement) => act(async () => root.render(element));
 const byId = (id: string) => root.container.queryAll(n => n.props.testID === id);
 
-test('a song shows its cassette and a named 44 pt play control', async () => {
+test('a song shows its neutral cover tile and a named 44 pt play control', async () => {
     const toggle = jest.fn();
     await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} audio={{ playing: false, toggle }} />);
-    expect(byId('song-tape')).toHaveLength(1);
+    expect(byId('song-cover')).toHaveLength(1);
     const play = root.container.queryAll(n => n.props.accessibilityLabel === t('cinemaBrowse.play'))[0];
     expect(RN.StyleSheet.flatten(play.props.style)).toMatchObject({ width: 44, height: 44 });
     await act(async () => play.props.onClick({ nativeEvent: {}, stopPropagation() {} }));
     expect(toggle).toHaveBeenCalledTimes(1);
 });
-test('a video shows a clapperboard, never a tape, and plays silently only while on screen', async () => {
+test('a video shows a clapperboard, never the song tile, and plays silently only while on screen', async () => {
     await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} />);
     expect(byId('video-cover')).toHaveLength(1);
-    expect(byId('song-tape')).toHaveLength(0);
+    expect(byId('song-cover')).toHaveLength(0);
     expect(byId('library-video-preview')).toHaveLength(0);
     await render(<LibraryMedia job={job} kind="video" link={link('video/mp4')} poster={null} moving />);
     expect(byId('library-video-preview')).toHaveLength(1);
@@ -49,9 +48,9 @@ test('a video shows a clapperboard, never a tape, and plays silently only while 
     expect(byId('library-video-preview')).toHaveLength(0);
     mockReduced = false;
 });
-test.each([[{ held: true, has_asset: false }], [{ state: 'failed', has_asset: false }]] as const)('held or failed work shows no tape: %p', async over => {
+test.each([[{ held: true, has_asset: false }], [{ state: 'failed', has_asset: false }]] as const)('held or failed work shows no song tile: %p', async over => {
     await render(<LibraryMedia job={{ ...job, ...over } as Job} kind="audio" />);
-    expect(byId('song-tape')).toHaveLength(0);
+    expect(byId('song-cover')).toHaveLength(0);
 });
 test('the AI label is over a large tile and outside a small one', async () => {
     const label = () => root.container.queryAll(n => n.children.includes(t('libraryCreate.generated')));
@@ -92,4 +91,12 @@ test('only rows inside the scroll are on screen', () => {
 test.each([['used_by_music', 'deleteCreation.usedByMusic'], ['used_by_music_video', 'deleteCreation.usedByMusicVideo']] as const)('%s says why', (code, key) => {
     expect(deleteMessage(new ApiError(409, code))).toBe(t(key));
 });
-test('an id keeps its tape', () => { expect(tapeLook('job-1')).toEqual(tapeLook('job-1')); });
+test('a song without cover art is a still waveform tile, the same for every song', async () => {
+    await render(<LibraryMedia job={job} kind="audio" link={link('audio/mpeg')} moving audio={{ playing: true, toggle() {} }} />);
+    const tile = byId('song-cover');
+    expect(tile).toHaveLength(1);
+    expect(tile[0].queryAll(n => n.type === RN.Animated.View)).toHaveLength(0);
+    const first = RN.StyleSheet.flatten(tile[0].props.style);
+    await render(<LibraryMedia job={{ ...job, job_id: 'b' }} kind="audio" link={link('audio/mpeg')} />);
+    expect(RN.StyleSheet.flatten(byId('song-cover')[0].props.style)).toEqual(first);
+});
