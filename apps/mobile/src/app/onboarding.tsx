@@ -72,7 +72,7 @@ function LegacyOnboarding() {
     const [editing, setEditing] = useState<QuestionStage | null>(null);
     const [answers, setAnswers] = useState<PreAuthAnswers>(EMPTY);
     const [loading, setLoading] = useState(true);
-    const questionScroll = useRef<ScrollView>(null);
+    const questionScroll = useRef<any>(null);
     const leaving = useRef(false);
     const startedTracked = useRef(false);
     const resultTracked = useRef(false);
