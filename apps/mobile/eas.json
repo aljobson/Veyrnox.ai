@@ -34,6 +34,8 @@
         "EXPO_PUBLIC_PASSKEYS_IOS_ENABLED": "true",
         "EXPO_PUBLIC_CREATOR_PROFILE_ENABLED": "true",
         "EXPO_PUBLIC_YOUR_WINS_ENABLED": "false",
+        "EXPO_PUBLIC_FIRST_RUN_ENABLED": "true",
+        "EXPO_PUBLIC_FIRST_RUN_SINCE": "2026-12-06",
         "RCT_NEW_ARCH_ENABLED": "1"
       }
     },
@@ -57,6 +59,8 @@
         "EXPO_PUBLIC_EDITOR_AI_EDIT_ENABLED": "true",
         "EXPO_PUBLIC_EDITOR_SPEECH_CUT_ENABLED": "true",
         "EXPO_PUBLIC_BEST_CUT_ENABLED": "true",
+        "EXPO_PUBLIC_FIRST_RUN_ENABLED": "true",
+        "EXPO_PUBLIC_FIRST_RUN_SINCE": "2026-12-06",
         "RCT_NEW_ARCH_ENABLED": "1"
       }
     },

@@ -1,7 +1,7 @@
 # ADR-0380 — First run: see Create and the price before signing up
 
 **Status:** Accepted 2026-11-29 (owner): the four product decisions and the draft handover design.
-Web phases 1, 2, 4, 5 and 6 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off). Mobile phases 3, 4, 5 and 6 are built behind `EXPO_PUBLIC_FIRST_RUN_ENABLED` (off). Web phase 7 is built behind the `sharedNav` key and mobile phase 7 behind `EXPO_PUBLIC_SHARED_NAV_ENABLED` (both off). Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
+Web phases 1, 2, 4, 5 and 6 are built behind the `firstRun` key in `APP_RUNTIME_FLAGS` (off). Mobile phases 3, 4, 5 and 6 are built behind `EXPO_PUBLIC_FIRST_RUN_ENABLED` (on in the `preview` and `production` phone builds since 2026-12-06, owner; see the last amendment). Web phase 7 is built behind the `sharedNav` key and mobile phase 7 behind `EXPO_PUBLIC_SHARED_NAV_ENABLED` (both off). Amends ADR-0179, ADR-0192, ADR-0336 and ADR-0339.
 
 ## Context
 
@@ -282,3 +282,11 @@ Not covered: an account whose draft sync is off never sees the words in the new 
    wait. A model chosen without words is therefore not protected (a draft needs words). The choice dialog compares the tab
    with the account copy against the form the wait started from, so settings the page filled in itself are not listed as
    things the account copy "cannot hold". Both found in a browser run after PR 2901 and again on main after PR 2903.
+
+## Amendment — 2026-12-06: the phone switch is on
+
+The owner turned the mobile first run on. `apps/mobile/eas.json` sets `EXPO_PUBLIC_FIRST_RUN_ENABLED` to `"true"` and
+`EXPO_PUBLIC_FIRST_RUN_SINCE` to `2026-12-06` in the `preview` and `production` profiles; `production-simulator`
+inherits them, and the local Release build reads the same profile. The `development` profile stays off. It takes effect
+only in a phone build made after this change: builds already installed keep the old onboarding. Accounts created
+before 2026-12-06 keep today's optional prompts (phase 6). The web `firstRun` key is unchanged (off).
