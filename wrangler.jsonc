@@ -403,6 +403,9 @@
         "EDITOR_ORGANIZATION_ENABLED": "true",
         "EDITOR_LOCAL_INFERENCE_ENABLED": "true",
         "EDITOR_AUDIO_STEMS_ENABLED": "true",
+        // ADR-0381 amendment: Music Video and its beat cuts and lyric captions on staging (0666 applied 2026-12-06). Staging had no
+        // APP_RUNTIME_FLAGS before, so musicVideo was off here too. Vars are not inherited; production keeps musicVideoBeats off.
+        "APP_RUNTIME_FLAGS": "{\"musicVideo\":true,\"musicVideoBeats\":true}",
         "EDITOR_RUNTIME_FLAGS": "{\"scenes\":\"true\",\"clipper\":\"true\",\"agent\":\"true\",\"serverRender\":\"false\",\"serverRenderRecovery\":\"false\"}",
         // ADR-0072 (vars are not inherited). Flip to "true" on staging only after 0216 is applied there.
         // ADR-0103: Vey answers charge and balance questions from the caller's own ledger rows. On in staging since 2026-10-16 and in production
