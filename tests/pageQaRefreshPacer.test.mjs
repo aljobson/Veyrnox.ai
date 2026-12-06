@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRefreshPacer, REFRESH_LIMIT_PER_BROWSER } from '../e2e/refreshPacer.mjs';
 
-// Supabase Auth allows 150 token refreshes per 5 minutes per address, and a page QA runner
-// sweeps with two signed-in browsers from one address (run 47660961910 lost a session).
-test('two browsers on one runner stay under the refresh limit with room for setup', () => {
-  assert.ok(REFRESH_LIMIT_PER_BROWSER * 2 <= 150 - 10);
+// Supabase Auth refills refreshes at 30 a minute per address with a burst of about 30, and a page
+// QA runner sweeps with two signed-in browsers in turn (run 47662171993 was refused after ~100 in
+// ~2.5 minutes under a 70-per-5-minutes pacer).
+test('one browser stays below the refill rate and two overlapping stay within a minute\'s allowance', async () => {
+  const { REFRESH_WINDOW_MS } = await import('../e2e/refreshPacer.mjs');
+  const perMinute = REFRESH_LIMIT_PER_BROWSER * 60_000 / REFRESH_WINDOW_MS;
+  assert.ok(perMinute <= 30 * 2 / 3);
+  assert.ok(perMinute * 2 <= 30 + 30 - 10);
 });
 
 test('waits only when the browser has used its refreshes for the window', async () => {
