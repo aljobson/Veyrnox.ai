@@ -4,9 +4,10 @@ import { imageTemplateNeedsPhoto } from '../_lib/imageTemplateModels.js';
 import { useState } from 'react';
 
 // Preview artwork and photo requirements are independent. Failed images leave the gradient visible.
-export function TemplateImage({ preset, className = '' }) {
+// `photoNotice` is off where the page already says whether a photo is still needed (the template page's own form).
+export function TemplateImage({ preset, className = '', photoNotice = true }) {
   const { t } = useI18n();
-  const needsPhoto = imageTemplateNeedsPhoto(preset);
+  const needsPhoto = photoNotice && imageTemplateNeedsPhoto(preset);
   const [failedSource, setFailedSource] = useState(null);
   return <div className={`@container relative overflow-hidden ${className}`} style={{ background: preset.bg, aspectRatio: preset.previewAspect || preset.aspect?.replace(':', ' / ') }}>
     {preset.previewImage && failedSource !== preset.previewImage && <img
