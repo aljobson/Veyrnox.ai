@@ -130,9 +130,9 @@ test('music video lyric timing sends Best Cut mode so a whole song is admitted',
   const { startSpeech } = await import('../app/veyrnox/_lib/speechCutClient.js');
   let sent;
   const fetcher = async (_path, init) => { sent = JSON.parse(init.body); return { status: 'queued' }; };
-  await startSpeech(fetcher, { jobId: '0f8c2b4e-1d2a-4c3b-9e8f-7a6b5c4d3e2f', duration: 180, key: 'mvlyrics-abc12345', credits: 15, bestCut: true });
+  await startSpeech(fetcher, { jobId: '0f8c2b4e-1d2a-4c3b-9e8f-7a6b5c4d3e2f', duration: 180, key: 'mvlyrics-test-idem', credits: 15, bestCut: true });
   assert.equal(sent.accepts_no_speech, true);
   assert.equal(sent.expectedCredits, 15);
-  await startSpeech(fetcher, { jobId: '0f8c2b4e-1d2a-4c3b-9e8f-7a6b5c4d3e2f', duration: 30, key: 'smartcut-abc12345', credits: 5 });
+  await startSpeech(fetcher, { jobId: '0f8c2b4e-1d2a-4c3b-9e8f-7a6b5c4d3e2f', duration: 30, key: 'smartcut-test-idem', credits: 5 });
   assert.equal('accepts_no_speech' in sent, false);
 });
