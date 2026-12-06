@@ -365,8 +365,11 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
   `.env` committed to git.
 - Rotate any secret that leaves the machine (posted in Slack, pasted into a
   chat) within 24 hours.
-- `SUPABASE_SERVICE_ROLE_KEY`, `FAL_KEY`, `R2_SECRET_ACCESS_KEY` — service
-  credentials. Never log them, never echo them, never mirror to `NEXT_PUBLIC_*`.
+- `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_AUTH_SECRET_KEY`, `FAL_KEY`,
+  `R2_SECRET_ACCESS_KEY` — service credentials. Never log them, never echo them,
+  never mirror to `NEXT_PUBLIC_*`. `SUPABASE_AUTH_SECRET_KEY` (an `sb_secret_` key)
+  is used only by `/api/auth/session` to forward the browser's address on refresh
+  (ADR-0395).
 - `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` —
   public. `wrangler.jsonc` `vars` is the right home.
 

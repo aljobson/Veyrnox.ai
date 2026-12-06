@@ -479,6 +479,7 @@
   // (Supabase auth + Postgres) and the shipped Phase 1 slices:
   //   PUBLISH_TESTER_AUTH_IDS     verified Auth UUIDs for the private YouTube pilot
   //   SUPABASE_SERVICE_ROLE_KEY   PostgREST RPCs, bypasses RLS (packages/db/supabase-client.js)
+  //   SUPABASE_AUTH_SECRET_KEY    sb_secret_ key; only the session refresh call, to send Sb-Forwarded-For (ADR-0395)
   //   FAL_KEY                     fal.ai queue submit (packages/adapters/fal.js)
   //   FAL_WEBHOOK_USER_ID         our fal tenant id; webhook callbacks for any other are rejected
   //   PUBLIC_HOST                 https origin fal calls back on (/api/webhook/fal)
