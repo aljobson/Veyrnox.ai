@@ -85,7 +85,7 @@ export function TemplatePreview({ src, poster, name }) {
 
   return (
     <div ref={root} className="absolute inset-0">
-      {poster && <img src={poster} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />}
+      {poster && <img src={poster} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />}
       {mounted && (
         <video ref={video} muted loop playsInline preload="auto" disablePictureInPicture disableRemotePlayback referrerPolicy="no-referrer"
           aria-label={t('app.templates.previewLabel', { name })} onPlaying={() => setPlaying(true)} onError={() => setFailed(true)}
