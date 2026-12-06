@@ -56,3 +56,12 @@ export function pollDelay({ live, failures = 0, retryAfter, ageMs = 0 }) {
   if (failures && retryAfter) return Math.min(retryAfter, 600) * 1000;
   return Math.min(POLL_MAX_MS, POLL_MS * 2 ** failures);
 }
+
+/**
+ * "Redo this shot" on the shot canvas: the redo panel is set to that one shot. Shots that failed stay in the redo, because the
+ * panel locks them on. Null when the server says the video cannot be redone now, or the shot is not one of its shots.
+ */
+export function redoOneShot(video, ordinal) {
+  if (video?.can_redo !== true) return null;
+  return video.shots.some((shot) => shot.ordinal === ordinal) ? [ordinal] : null;
+}
