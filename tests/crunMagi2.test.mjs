@@ -49,3 +49,13 @@ test('a staged offer is in no public fallback list', () => {
     assert.doesNotMatch(readFileSync(file, 'utf8'), /magi-2/, file);
   }
 });
+
+test('0669 turns MAGI-2 on with one active Crun route carrying the billed probe', () => {
+  const live = readFileSync('packages/db/schema/supabase/0669_crun_magi2_activate.sql', 'utf8');
+  assert.match(live, /SET active = true, updated_at = now\(\)/);
+  assert.match(live, /GET DIAGNOSTICS affected = ROW_COUNT;\s+IF affected <> 1 THEN/);
+  assert.match(live, /'crun', c\.provider_endpoint, c\.provider_cost_per_unit, 'per_generation', NULL, 1, 'active', 'licensed_reseller'/);
+  assert.match(live, /1c294b4e-fe2d-4c60-bea8-428954777f0c/);
+  assert.doesNotMatch(live, /SET credits_5s|SET provider_cost_per_unit/);
+  assert.ok(85 / 206 <= 23 * 0.01796);
+});
