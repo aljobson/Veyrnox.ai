@@ -29,6 +29,6 @@ test('Create opens Add files from its button and from a template, keeping the op
   const page = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
   assert.match(page, /data-testid="create-add-files"[^>]*onClick=\{\(\) => setAddFilesOpen\(true\)\}/);
   assert.match(page, /onChooseSource=\{\(\) => setAddFilesOpen\(true\)\}/);
-  assert.match(page, /<AddFilesDialog capacity=\{attachCapacity\(model\)\} onAdd=\{attachFiles\}/);
+  assert.match(page, /<AddFilesDialog capacity=\{attachCapacity\(model, models\)\} onAdd=\{attachFiles\}/);
   assert.match(page, /const pool = attachPool\(currentModels, currentModel\);/);
 });
