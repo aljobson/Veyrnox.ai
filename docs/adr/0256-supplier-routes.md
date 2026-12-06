@@ -508,3 +508,11 @@ routes, flags, refunds, ledger and Suno controls are unchanged. Veo image input 
 The 1,036 templates that had their own negative prompt were removed (owner, 2026-12-01). `lib/crunInputRefusal.js` no longer
 lets a template's own value through: every negative prompt on the Crun Kling offer is refused before the debit. A test fails if a
 template gains one.
+
+## Amendment 2026-12-06: MAGI-2 text to video, staged inactive
+
+0668 adds MAGI-2 (`magi-2`, 23 credits, `crun:sandai/magi-2-t2v`) with `active = false` and no route row, so nothing can buy
+it. One 5 s unit at 1080p with sound (`generate_audio` pinned on); six aspect ratios. The price comes from Crun's published
+17 credits per second (85 Crun credits = $0.4126 at 206 per $1), not an invoice. Activation is a later migration (route row and
+`active = true`) after a billed probe (`node scripts/probe-crun.mjs magi-2`) confirms cost, length, sound and an output host on
+the R2 copy allowlist. Web and phone list it from `/api/catalog` once active; no screen change is needed.
