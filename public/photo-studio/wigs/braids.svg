@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="640" viewBox="0 0 512 640">
-<title>Veyrnox original stylised braids wig</title>
+<title>Veyrnox.ai original stylised braids wig</title>
 <defs>
 <mask id="opening" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="640"><rect width="512" height="640" fill="white"/><path d="M256 185 C190 185 145 230 142 300 L151 640 H361 L370 300 C367 230 322 185 256 185 Z" fill="black"/></mask>
 <clipPath id="silhouette"><path d="M94 323 Q77 176 132 116 Q186 55 258 66 Q358 48 404 145 Q438 224 410 323 Q444 351 413 381 Q449 412 416 444 Q451 479 418 511 Q450 547 416 579 L411 624 L357 624 L354 578 Q326 546 353 511 Q323 478 352 444 Q322 412 350 381 L162 381 Q192 412 162 444 Q190 478 161 511 Q188 546 159 578 L155 624 L101 624 L96 579 Q62 547 94 511 Q61 479 95 444 Q62 412 96 381 Q64 351 94 323 Z"/></clipPath>
