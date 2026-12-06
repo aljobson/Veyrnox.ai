@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LOCAL_SPEECH_WORKER_URL,localSpeechWorkerPolicy} from '../app/veyrnox/_lib/localSpeechAssets.mjs';
 import {EDITOR_VISION_PATH,editorVisionWorkerPolicy} from '../app/veyrnox/_lib/editorVisionRuntime.mjs';
+import { DICTATION_ROUTES } from '../lib/dictationRoutes.mjs';
 process.env.APP_ENV = 'production';
 const { default: nextConfig } = await import('../next.config.mjs');
 
@@ -31,7 +32,7 @@ const MIN_HSTS_AGE = 63072000;
 
 async function headerMap() {
     const groups = await nextConfig.headers();
-    assert.equal(groups.length, 8, 'global hardening, three microphone policies, the Photo Studio camera policy, API CSP and the two exact inference Workers are separate');
+    assert.equal(groups.length, 8 + DICTATION_ROUTES.length, 'global hardening, three recording microphone policies, one per dictation page, the Photo Studio camera policy, API CSP and the two exact inference Workers are separate');
     assert.equal(groups.find(g => g.source === '/:path*').source, '/:path*');
     assert.equal(groups.find(g => g.source === '/app/editor/:path*').source, '/app/editor/:path*');
     assert.equal(groups.find(g => g.source === '/app/photo-studio/:path*').source, '/app/photo-studio/:path*'); // ADR-0338 S2b: the only route that may use the camera
@@ -137,6 +138,44 @@ test('microphone access remains denied globally and is allowed only for editing 
     assert.equal(groups.find(g => g.source === '/app/music/beats/:path*')?.headers.find(h => h.key === 'Permissions-Policy')?.value, 'camera=(), microphone=(self), geolocation=()');
 });
 
+// Exactly these routes may use the microphone: the three recording workspaces and every page that renders
+// the Dictate button (browser speech recognition). Adding one is a deliberate edit to this list.
+const MICROPHONE_SOURCES = [
+    '/app/editor/:path*', '/app/music/studio/:path*', '/app/music/beats/:path*',
+    '/app/create/:path*', '/app/chat/:path*', '/app/features/:path*', '/app/faceless-reel/:path*', '/app/oddlings/:path*',
+    '/app/music/create/:path*', '/app/performance/:path*', '/app/text-to-speech/:path*', '/app/video-agent/:path*',
+];
+
+test('only the pinned routes grant the microphone, and only to this origin', async () => {
+    const groups = await nextConfig.headers();
+    const policyOf = group => group.headers.find(header => header.key === 'Permissions-Policy')?.value;
+    const granting = groups.filter(group => /microphone=\((?!\))/.test(policyOf(group) ?? ''));
+    assert.deepEqual(granting.map(group => group.source).sort(), [...MICROPHONE_SOURCES].sort());
+    for (const group of granting) assert.equal(policyOf(group), 'camera=(), microphone=(self), geolocation=()', group.source);
+    // The override must come after the site-wide rule: Next applies matching rules in order, the last value wins.
+    const globalIndex = groups.findIndex(group => group.source === '/:path*');
+    for (const group of granting) assert.ok(groups.indexOf(group) > globalIndex, group.source);
+});
+
+test('dictation pages match with and without a subpath; neighbouring pages keep the denial', async () => {
+    const { default: { pathToRegexp } } = await import('next/dist/compiled/path-to-regexp/index.js');
+    const groups = await nextConfig.headers();
+    const policyFor = (pathname) => {
+        let value;
+        for (const group of groups) {
+            if (!group.headers.some(h => h.key === 'Permissions-Policy')) continue;
+            if (pathToRegexp(group.source).test(pathname)) value = group.headers.find(h => h.key === 'Permissions-Policy').value;
+        }
+        return value;
+    };
+    for (const page of ['/app/create', '/app/chat', '/app/chat/abc', '/app/features/storyboard', '/app/music/create', '/app/video-agent']) {
+        assert.equal(policyFor(page), 'camera=(), microphone=(self), geolocation=()', page);
+    }
+    for (const page of ['/', '/app', '/app/library', '/app/account', '/app/music', '/app/creates', '/pricing']) {
+        assert.equal(policyFor(page), 'camera=(), microphone=(), geolocation=()', page);
+    }
+});
+
 test('the anon key in env is a publishable key, not a service-role key', async () => {
     // A service-role key pasted here would bypass RLS from the browser.
     const { NEXT_PUBLIC_SUPABASE_ANON_KEY: anon } = nextConfig.env;
@@ -158,7 +197,7 @@ test('the camera is allowed on Photo Studio only; microphone and geolocation sta
     for (const group of groups) {
         const policy = policyOf(group); if (!policy) continue;
         assert.match(policy, /geolocation=\(\)/, group.source);
-        if (group.source !== '/app/editor/:path*' && group.source !== '/app/music/studio/:path*' && group.source !== '/app/music/beats/:path*') assert.match(policy, /microphone=\(\)/, group.source);
+        if (!MICROPHONE_SOURCES.includes(group.source)) assert.match(policy, /microphone=\(\)/, group.source);
         assert.doesNotMatch(policy, /\*/, group.source); // no wildcard origin delegation
     }
 });

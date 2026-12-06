@@ -9138,7 +9138,7 @@ export default {
   "app.music.video.output.noWatermark": "Kein Wasserzeichen",
   "app.music.video.output.noText": "Kein eingebrannter Text",
   "app.music.video.private": "Standardmäßig privat. Ein fertiges Video erscheint nur in AI Social Streaming, wenn du es anschließend veröffentlichst.",
-  "create.goal.musicVideo": "Ein KI-Video erstellen",
+  "create.goal.musicVideo": "Ein KI-Musikvideo erstellen",
   "create.goal.song": "Einen Song erstellen",
   "cinemaBrowse.cat.music-video": "Musikvideo",
   "cinemaBrowse.musicVideo": "Musikvideo",

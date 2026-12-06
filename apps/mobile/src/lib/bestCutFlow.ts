@@ -23,10 +23,10 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
     const sources = new Map<string, BestCutSource>();
     const refunds = new Map<string, number>();
     const live = (signal: AbortSignal) => { if (signal.aborted || getCacheUser() !== account) throw new ApiError(0, 'cancelled'); };
-    async function run(clips: BestCutClip[], quote: SpeechQuote, signal: AbortSignal, report: (value: BestCutProgress) => void, language = 'auto'): Promise<{ inputs: BestCutInput[]; silent: string[]; refunded: number }> {
+    async function run(clips: BestCutClip[], quote: SpeechQuote, signal: AbortSignal, report: (value: BestCutProgress) => void, language = 'auto', askConsent?: () => Promise<boolean>): Promise<{ inputs: BestCutInput[]; silent: string[]; refunded: number }> {
         if (!clips.length || clips.length > 10 || clips.some(c => c.duration < .5 || c.duration > BEST_CUT_MAX_SECONDS)
             || clips.reduce((total, clip) => total + clip.duration, 0) > BEST_CUT_MAX_SECONDS) throw new ApiError(400, 'source_too_long');
-        live(signal); await aiConsent.ensure(SPEECH_PATH, 'POST'); live(signal);
+        live(signal); await aiConsent.ensure(SPEECH_PATH, 'POST', askConsent); live(signal);
         const notify = (phase: BestCutPhase, index = 0, fraction = 0, prices?: BestCutPrice[]) => report({ phase, index, fraction, prices, refunded: [...refunds.values()].reduce((a, b) => a + b, 0) });
         for (const [index, clip] of clips.entries()) {
             const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`;

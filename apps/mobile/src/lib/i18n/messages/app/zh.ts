@@ -9019,7 +9019,7 @@ export default {
   "app.music.video.output.noWatermark": "无水印",
   "app.music.video.output.noText": "无内嵌文字",
   "app.music.video.private": "默认设为私密。只有你之后选择发布，成片才会出现在 AI Social Streaming 中。",
-  "create.goal.musicVideo": "制作 AI 视频",
+  "create.goal.musicVideo": "制作 AI 音乐视频",
   "create.goal.song": "制作歌曲",
   "cinemaBrowse.cat.music-video": "音乐视频",
   "cinemaBrowse.musicVideo": "音乐视频",

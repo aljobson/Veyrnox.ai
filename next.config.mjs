@@ -8,6 +8,7 @@ const identityConfig = buildConfig(process.env);
 import { contentSecurityPolicy } from './lib/contentSecurityPolicy.mjs';
 import { LOCAL_SPEECH_WORKER_URL,localSpeechWorkerPolicy } from './app/veyrnox/_lib/localSpeechAssets.mjs';
 import {EDITOR_VISION_PATH,editorVisionWorkerPolicy} from './app/veyrnox/_lib/editorVisionRuntime.mjs';
+import { DICTATION_PERMISSIONS_POLICY, DICTATION_ROUTES } from './lib/dictationRoutes.mjs';
 
 // All HTML uses middleware's fresh nonce policy (ADR-0060). API responses
 // keep a static restrictive policy without allowing inline scripts.
@@ -92,6 +93,11 @@ const nextConfig = {
         source: '/app/music/beats/:path*',
         headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' }],
       },
+      // Dictation (browser speech recognition) asks for the microphone only after the user presses Dictate.
+      ...DICTATION_ROUTES.map((route) => ({
+        source: `${route}/:path*`,
+        headers: [{ key: 'Permissions-Policy', value: DICTATION_PERMISSIONS_POLICY }],
+      })),
       {
         // Do not append a second CSP to middleware's nonce policy.
         source: '/api/:path*',
