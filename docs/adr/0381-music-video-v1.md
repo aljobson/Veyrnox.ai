@@ -501,3 +501,13 @@ placed 8 of 8. Every line's start on the mix was within 0.06 s of its start on t
 depends on a Suno track id, so it covers every song version with stored lyrics. The vocal split route stays in the
 adapter, uncatalogued, for the lip-sync finishing pass. One song, one genre (pop with a clear lead vocal); a dense mix
 or rap is not yet tested. Supplier cost to be read from the fal dashboard before the line is priced.
+
+**Owner decision (2026-12-06): charge it.** The charge reuses the existing paid transcription instead of a new quote line.
+`/api/v1/editor/speech-analyses` (Best Cut mode, `BEST_CUT_ENABLED`) already admits an owned stored job as its source,
+prices from the `elevenlabs-scribe-v2` row per started 60 s block, debits, refunds on any supplier failure, and reuses
+a finished analysis of the same file (fingerprint cache) at no charge. The music video song is such a job
+(`private.music_video_song`: a stored `ace-step` / `ace-step-1.5` job with an MP3 asset), so the first video of a song
+pays one Scribe line for the whole song and every later video or redo of it reuses the result. Scribe's analysis
+chunks are single words in seconds, which is the aligner's input. No migration, no new debit or refund path: the
+money spine is unchanged. The music video page shows the line and its price before the person asks for it, and
+`musicVideoCaptions` keeps gating the feature until a staging run passes.

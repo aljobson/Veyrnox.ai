@@ -33,12 +33,12 @@ function outcome(value) {
 const recover = async (fetcher, key) => outcome(await fetcher(`${SPEECH_PATH}/by-key/${encodeURIComponent(key)}`));
 
 /** One charge per key. A definite refusal throws; an unclear failure looks the key up instead of sending again. */
-export async function startSpeech(fetcher, { jobId, duration, key, credits, language = 'auto' }) {
+export async function startSpeech(fetcher, { jobId, duration, key, credits, language = 'auto', bestCut = false }) {
   try {
     return outcome(await fetcher(SPEECH_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ source: { type: 'job', jobId }, duration, idempotencyKey: key, expectedCredits: credits, ...(language === 'auto' ? {} : { language }) }),
+      body: JSON.stringify({ source: { type: 'job', jobId }, duration, idempotencyKey: key, expectedCredits: credits, ...(bestCut ? { accepts_no_speech: true } : {}), ...(language === 'auto' ? {} : { language }) }),
     }));
   } catch (error) {
     if (error?.body?.refunded === true || (error?.status > 0 && error.status < 500 && error.code !== 'bad_response')) throw error;

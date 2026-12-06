@@ -15,6 +15,7 @@ import { useMusicVideoAccount } from './useMusicVideoAccount';
 import { useVideoPress, videoPressStore } from './useVideoPress';
 import { MusicCreationTypeNav } from '../MusicCreationTypeNav';
 import { MusicCreateIcon } from '../MusicCreateIcon';
+import { songJobId } from '../../../_lib/music/video/lyricTiming.mjs';
 
 const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' };
 const NO_BEATS = Object.freeze({ cutsMs: null, captions: null, captionStyle: null });
@@ -60,7 +61,7 @@ function useVideoForm({ account, initialSong }) {
       const wanted = draft?.part || FIRST_PART;
       const bounds = partBounds(body.duration_ms, wanted.startMs, wanted.lengthSeconds);
       if (!bounds) { setSongError({ code: 'song_too_short' }); return; }
-      const next = { versionId: picked.version_id, title: picked.title, audioUrl: picked.audio_url, durationMs: body.duration_ms, lyrics: body.lyrics };
+      const next = { versionId: picked.version_id, title: picked.title, audioUrl: picked.audio_url, jobId: songJobId(picked), durationMs: body.duration_ms, lyrics: body.lyrics };
       const nextPart = { startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds, aspect: wanted.aspect,
         resolution: ['720p', '1080p'].includes(wanted.resolution) ? wanted.resolution : '720p' };
       const nextLyricGuide = draft?.lyricGuide !== false;

@@ -1,19 +1,20 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { privateMusicAssetPath } from '../../../_lib/useMusicAudioSrc';
 import { analyzeBeats, chooseCuts } from '../../../_lib/music/video/beats.mjs';
-import { alignCaptions, cueWords, recognitionSamples } from '../../../_lib/music/video/captions.mjs';
+import { alignCaptions } from '../../../_lib/music/video/captions.mjs';
 import { CAPTION_STYLES } from '../../../_lib/music/video/cutsCaptions.mjs';
 import { lyricLines } from '../../../_lib/music/video/storyboard.mjs';
-import { localSpeechAvailable, recognizeSpeechPCM } from '../../../_lib/editorSpeechRecognition.mjs';
-import { SPEECH_LIMITS } from '../../../_lib/editorSpeechAudio.mjs';
+import { lyricTimingOffer, partWords } from '../../../_lib/music/video/lyricTiming.mjs';
+import { SPEECH_PATH, pollSpeech, startSpeech } from '../../../_lib/speechCutClient.js';
 import { MusicCreateIcon } from '../MusicCreateIcon';
 import { useVideoText } from './VideoParts';
 
-// Beat-synced cuts and lyric captions (musicVideoBeats, ADR-0381 amendment). Everything here runs in this browser
-// on the chosen part: no model is paid for and nothing is sent until the quote. The price does not depend on it.
+// Beat-synced cuts and lyric captions (musicVideoBeats, ADR-0381 amendments). Cuts run in this browser and cost nothing.
+// Lyric timing is the paid speech analysis of the whole song: offered with its price, charged only on the person's
+// press, once per song (a song already timed is reused free).
 const SHOT_SECONDS = 8;
 const CHIP = 'vx-press inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body has-checked:border-vx-accent has-checked:text-vx-accent focus-within:outline-2 focus-within:outline-vx-accent';
 
@@ -34,11 +35,10 @@ async function partAudio(audioUrl, startMs, lengthSeconds, sampleRate) {
   return (await render.startRendering()).getChannelData(0);
 }
 
-/** One part's analysis: the beat grid always, the lyric words only when asked for (it downloads a speech model). */
-function usePartAnalysis(song, part, wantWords) {
+/** The part's beat grid, analysed in this browser. */
+function usePartBeats(song, part) {
   const key = `${song.audioUrl}|${part.startMs}|${part.lengthSeconds}`;
   const [beats, setBeats] = useState({ key: null, value: null, state: 'idle' });
-  const [words, setWords] = useState({ key: null, value: null, state: 'idle' });
   useEffect(() => {
     let live = true;
     const timer = window.setTimeout(() => {
@@ -49,22 +49,48 @@ function usePartAnalysis(song, part, wantWords) {
     }, 0);
     return () => { live = false; window.clearTimeout(timer); };
   }, [key, song.audioUrl, part.startMs, part.lengthSeconds]);
-  // The words state is not a dependency: setting it to 'working' must not re-run this effect and abort the
-  // recognition it just started (found in the browser check, 2026-12-06).
+  return beats.key === key ? beats : { state: 'working' };
+}
+
+/**
+ * The song's lyric timing. 'pricing' asks the preflight; an offer waits for the press unless it is free (already
+ * timed); 'working' runs and polls one keyed charge; 'ready' holds the analysis. Nothing is charged without run().
+ */
+function useLyricTiming(song, wanted) {
+  const [timing, setTiming] = useState({ state: 'idle' });
+  const controller = useRef(null);
+  const run = useCallback(async (credits) => {
+    controller.current?.abort();
+    const abort = new AbortController(); controller.current = abort;
+    const key = `mvlyrics-${song.jobId.replaceAll('-', '')}-${Date.now().toString(36)}`;
+    setTiming((was) => ({ ...was, state: 'working' }));
+    try {
+      const started = await startSpeech(gatewayFetch, { jobId: song.jobId, duration: song.durationMs / 1000, key, credits, bestCut: true });
+      const done = started.status === 'queued' ? await pollSpeech(gatewayFetch, key, { signal: abort.signal }) : started;
+      if (abort.signal.aborted) return;
+      if (done.status !== 'completed' || done.speech === false || !done.analysis) { setTiming({ state: 'failed', refunded: done.status === 'failed' }); return; }
+      setTiming({ state: 'ready', analysis: done.analysis });
+    } catch (error) {
+      if (!abort.signal.aborted) setTiming({ state: 'failed', refunded: error?.body?.refunded === true });
+    }
+  }, [song.jobId, song.durationMs]);
   useEffect(() => {
-    if (!wantWords) return undefined;
-    const controller = new AbortController();
-    const live = () => !controller.signal.aborted;
-    const timer = window.setTimeout(() => {
-      setWords({ key, value: null, state: 'working' });
-      partAudio(song.audioUrl, part.startMs, part.lengthSeconds, SPEECH_LIMITS.sampleRate)
-        .then((samples) => recognizeSpeechPCM(recognitionSamples(samples, SPEECH_LIMITS.sampleRate), { signal: controller.signal }))
-        .then((cues) => { if (live()) setWords({ key, value: cueWords(cues), state: 'ready' }); })
-        .catch(() => { if (live()) setWords({ key, value: null, state: 'failed' }); });
-    }, 0);
-    return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [wantWords, key, song.audioUrl, part.startMs, part.lengthSeconds]);
-  return { beats: beats.key === key ? beats : { state: 'working' }, words: words.key === key ? words : { state: wantWords ? 'working' : 'idle' } };
+    if (!wanted || !song.jobId) return undefined;
+    let live = true;
+    setTiming({ state: 'pricing' });
+    gatewayFetch(`${SPEECH_PATH}/preflight`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sources: [{ type: 'job', jobId: song.jobId }] }) })
+      .then((body) => {
+        if (!live) return;
+        const offer = lyricTimingOffer(body);
+        if (!offer) { setTiming({ state: 'unavailable' }); return; }
+        setTiming({ state: 'offer', offer });
+        if (offer.cached) run(0);
+      })
+      .catch(() => { if (live) setTiming({ state: 'unavailable' }); });
+    return () => { live = false; controller.current?.abort(); };
+  }, [wanted, song.jobId, run]);
+  return { ...timing, run };
 }
 
 /**
@@ -83,15 +109,15 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
   const setWordsOn = (on) => onChoice({ ...choice, wordsOn: on });
   const setStyle = (s) => onChoice({ ...choice, style: s });
   const lines = lyricLines(song.lyrics);
-  // `served`: the speech worker is served (EDITOR_LOCAL_INFERENCE_ENABLED) and captions are offered (musicVideoCaptions).
-  // Without both the lyrics half is not shown and nothing is recognised.
-  const speech = served && localSpeechAvailable();
-  const { beats, words } = usePartAnalysis(song, part, wordsOn && lines.length > 0 && speech);
+  // `served`: captions are offered (musicVideoCaptions). Without it the lyrics half is not shown and nothing is asked.
+  const speech = served && Boolean(song.jobId);
+  const beats = usePartBeats(song, part);
+  const timing = useLyricTiming(song, wordsOn && lines.length > 0 && speech);
   const lengthMs = part.lengthSeconds * 1000;
   const shots = Math.ceil(part.lengthSeconds / SHOT_SECONDS);
   const noSlack = shots > 1 && part.lengthSeconds % SHOT_SECONDS === 0;
   const cuts = cutsOn && beats.state === 'ready' ? chooseCuts({ ...beats.value, lengthMs, shots }) : null;
-  const aligned = wordsOn && words.state === 'ready' ? alignCaptions(lines, words.value, lengthMs) : null;
+  const aligned = wordsOn && timing.state === 'ready' ? alignCaptions(lines, partWords(timing.analysis, part.startMs, lengthMs), lengthMs) : null;
   const next = { cutsMs: cuts, captions: aligned?.captions || null, captionStyle: aligned ? style : null };
   const sent = useRef(JSON.stringify(value));
   // The analysis finishes outside React; the form learns the result once per change, never on every render.
@@ -108,8 +134,11 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
   const wordsNote = !lines.length ? t('app.music.video.captions.noLyrics')
     : !speech ? t('app.music.video.captions.unsupported')
     : !wordsOn ? null
-    : words.state === 'working' ? t('app.music.video.captions.working')
-    : words.state === 'failed' ? t('app.music.video.captions.failed')
+    : timing.state === 'pricing' ? t('app.music.video.captions.pricing')
+    : timing.state === 'unavailable' ? t('app.music.video.captions.unavailable')
+    : timing.state === 'offer' && !timing.offer.cached ? null
+    : timing.state === 'working' || timing.state === 'offer' ? t('app.music.video.captions.working')
+    : timing.state === 'failed' ? t(timing.refunded ? 'app.music.video.captions.refunded' : 'app.music.video.captions.failed')
     : !aligned ? t('app.music.video.captions.none')
     : t('app.music.video.captions.placed', { count: aligned.placed });
 
@@ -137,6 +166,11 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
         </label>
         <p className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.captions.help')}</p>
         {wordsNote ? <p role="status" className="mt-1 text-xs text-vx-fg-body">{wordsNote}</p> : null}
+        {wordsOn && timing.state === 'offer' && !timing.offer.cached ? (
+          <button type="button" data-testid="music-video-lyric-timing" onClick={() => timing.run(timing.offer.credits)} className="mt-2 inline-flex min-h-10 items-center rounded-lg border border-vx-accent px-3 text-sm font-bold text-vx-accent hover:bg-vx-accent/10 focus-visible:outline-2 focus-visible:outline-vx-accent">
+            {t('app.music.video.captions.time', { credits: timing.offer.credits })}
+          </button>
+        ) : null}
         {wordsOn && aligned ? (
           <fieldset className="mt-2 flex flex-wrap items-center gap-2">
             <legend className="sr-only">{t('app.music.video.captions.style')}</legend>
