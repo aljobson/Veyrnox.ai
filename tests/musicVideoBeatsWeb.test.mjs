@@ -60,7 +60,9 @@ test('with musicVideoBeats off the quote body is exactly today’s; on, it carri
   assert.match(read('app/veyrnox/app/music/[[...path]]/page.js'), /beats=\{appRuntimeFlag\('musicVideoBeats'\)\}/);
   assert.match(read('app/veyrnox/_components/music/video/MusicVideoLoader.jsx'), /<VideoNew initialSong=\{initialSong\} beats=\{beats\} speech=\{speech\} \/>/);
   // The speech worker 404s while local inference is off, so the caption switch must know (found in the browser check).
-  assert.match(read('app/veyrnox/app/music/[[...path]]/page.js'), /speech=\{editorFeatureEnabled\('EDITOR_LOCAL_INFERENCE_ENABLED'\)\}/);
+  // Captions also need their own switch: the in-browser model could not follow sung words on staging (2026-12-06).
+  assert.match(read('app/veyrnox/app/music/[[...path]]/page.js'), /speech=\{editorFeatureEnabled\('EDITOR_LOCAL_INFERENCE_ENABLED'\) && appRuntimeFlag\('musicVideoCaptions'\)\}/);
+  assert.match(read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx'), /\{served \? <div>/, 'without the switch the lyrics half is not shown');
   assert.match(read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx'), /const speech = served && localSpeechAvailable\(\);/);
 });
 
