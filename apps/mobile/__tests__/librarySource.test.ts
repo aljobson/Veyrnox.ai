@@ -28,6 +28,11 @@ describe('Library creations offered as a file', () => {
         expect(libraryChoices([edited], models, 'audio', NOW)).toEqual([]);
         expect(libraryChoices([edited, { ...edited, job_id: 'h', held: true }], models, 'video', NOW).map((c) => c.jobId)).toEqual(['e']);
     });
+    test('a Smart Cut clip-edit render is offered as a video', () => {
+        const smartCut = job({ job_id: 's', model_id: 'clip-edit', output_type: 'clip-edit', label: 'Smart Cut' });
+        expect(libraryChoices([smartCut], models, 'video', NOW).map((c) => c.jobId)).toEqual(['s']);
+        expect(libraryChoices([smartCut], models, 'image', NOW)).toEqual([]);
+    });
     test('a future or unknown expiry is offered, and the name is the label else the model', () => {
         expect(libraryChoices([job({ asset_expires_at: '2027-01-01T00:00:00Z', label: 'My cat' })], models, 'image', NOW)[0].name).toBe('My cat');
         expect(libraryChoices([job({ asset_expires_at: null })], models, 'image', NOW)[0].name).toBe('Name img');
