@@ -46,7 +46,20 @@ test('refresh reads only the HttpOnly cookie and logout expires it', async () =>
     assert.deepEqual(body, { refresh_token: 'cookie-refresh' });
     const cleared = await handle(request({ action: 'clear' }));
     assert.match(cleared.headers.get('set-cookie'), /Max-Age=0/);
-    assert.equal((await handle(request({ action: 'refresh' }))).status, 401);
+    const signedOut = await handle(request({ action: 'refresh' }));
+    assert.equal(signedOut.status, 200);
+    assert.deepEqual(await signedOut.json(), { signed_in: false });
+    assert.equal(signedOut.headers.get('set-cookie'), null);
+    assert.equal((await handle(request({ action: 'establish', refresh_token: '' }))).status, 401);
+});
+
+test('a signed-out answer reaches callers as no_session without a failed request', async () => {
+    const { browserSessionRequest } = await import('../app/lib/browserSessionClient.js');
+    const saved = globalThis.fetch;
+    globalThis.fetch = async () => Response.json({ signed_in: false });
+    try {
+        await assert.rejects(browserSessionRequest({ action: 'refresh' }), err => err.status === 401 && err.code === 'no_session');
+    } finally { globalThis.fetch = saved; }
 });
 
 test('transient upstream failures preserve cookies; definitive invalid refresh expires them', async () => {

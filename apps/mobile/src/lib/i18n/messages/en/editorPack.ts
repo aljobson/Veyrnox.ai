@@ -44,7 +44,7 @@ export default {
     'editorPack.projectFull': 'This project already has the maximum number of media items.',
     'editorPack.tooLarge': 'This edit is too large to add another item.',
     'editorPack.createTitle': 'Create Asset Pack',
-    'editorPack.createHelp': 'Veyrnox hashes the selected files locally and shares a data-only JSON catalog. Media bytes are not added to the catalog.',
+    'editorPack.createHelp': 'Veyrnox.ai hashes the selected files locally and shares a data-only JSON catalog. Media bytes are not added to the catalog.',
     'editorPack.packName': 'Pack name',
     'editorPack.licence': 'Source or licence URL (optional, HTTPS)',
     'editorPack.chooseFiles': 'Choose Pack Media Files',
