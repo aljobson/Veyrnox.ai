@@ -5,7 +5,7 @@ import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 import english from '../lib/i18n/messages/app/en.mjs';
 import russian from '../lib/i18n/messages/app/ru.mjs';
 
-test('asset catalogs parse JSON and share pending and completed loads per locale', async () => {
+test('asset catalogs parse JSON and share completed loads per locale', async () => {
   const urls = [];
   const assets = { async fetch(url) {
     assert.equal(this, assets, 'binding fetch keeps its receiver');
@@ -13,13 +13,31 @@ test('asset catalogs parse JSON and share pending and completed loads per locale
     return new Response(JSON.stringify({ greeting: url.endsWith('/ru.json') ? 'Привет' : 'Hello' }));
   } };
   const load = createAssetCatalogLoader('app', { context: () => ({ env: { ASSETS: assets } }) });
-  const first = load('ru');
-  assert.equal(first, load('ru'));
-  assert.deepEqual(await first, { greeting: 'Привет' });
-  assert.equal(await load('ru'), await first);
+  const first = await load('ru');
+  assert.deepEqual(first, { greeting: 'Привет' });
+  assert.equal(await load('ru'), first);
   assert.deepEqual(await load('unknown'), { greeting: 'Hello' });
   await load('en');
   assert.deepEqual(urls, ['https://assets.local/_i18n/app/ru.json', 'https://assets.local/_i18n/app/en.json']);
+});
+
+// Workers tie I/O to the request that started it: when that request ends or is cancelled,
+// its pending fetch fails for every other request awaiting it. Concurrent requests must
+// each own their read until one completes (page QA run 47656285663: twelve signed-out and
+// signed-in /app pages answered 500 together).
+test('concurrent first loads never await another request\'s pending read', async () => {
+  const pending = [];
+  const assets = { fetch() { return new Promise((resolve, reject) => pending.push({ resolve, reject })); } };
+  const load = createAssetCatalogLoader('app', { context: () => ({ env: { ASSETS: assets } }) });
+  const a = load('ru');
+  const b = load('ru');
+  assert.equal(pending.length, 2, 'each request starts its own read');
+  pending[0].reject(new Error('request A cancelled'));
+  pending[1].resolve(new Response('{"greeting":"Привет"}'));
+  await assert.rejects(a, /request A cancelled/);
+  assert.deepEqual(await b, { greeting: 'Привет' });
+  assert.equal(await load('ru'), await b, 'the completed catalog is reused');
+  assert.equal(pending.length, 2);
 });
 
 for (const failure of ['http', 'network', 'json']) {
