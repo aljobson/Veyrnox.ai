@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as pricing from '../app/veyrnox/_lib/music/durationPrice.js';
 import { createQuoteGate } from '../lib/quoteRevisionGate.js';
+import * as styleDirection from '../app/veyrnox/_components/music/musicStyleDirection.js';
 
 const require = createRequire(import.meta.url);
 function load(name, imports = {}, suffix = '') {
@@ -120,6 +121,7 @@ function formHarness(mode) {
       buildMusicDirection: () => '', mergeMusicStyleDirection: value => value,
       MusicAdvancedDirectionFields: () => null,
     },
+    './musicStyleDirection': styleDirection,
     '../../../../components/I18nProvider': { useI18n: () => ({ t: (key, vars) => vars?.count ?? key, locale: 'en' }) },
   }, '\nexport { CustomDraftFields };');
   return {
