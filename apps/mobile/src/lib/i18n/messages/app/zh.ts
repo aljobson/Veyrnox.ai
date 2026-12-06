@@ -5053,6 +5053,8 @@ export default {
   "welcome.step": "第 {n} 步，共 {total} 步",
   "welcome.toGo.one": "还剩一步",
   "welcome.toGo.two": "还剩两步",
+  "welcome.toGo.three": "还剩三步",
+  "welcome.toGo.last": "最后一步",
   "whenPicker.dateyearmonthday": "日期，年-月-日",
   "whenPicker.hHMM": "HH:MM",
   "whenPicker.timehourminute": "时间，时:分",

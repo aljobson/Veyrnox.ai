@@ -4494,6 +4494,12 @@
     "ratio": 2.22
   },
   {
+    "id": "welcome.toGo.three",
+    "english": "Three to go",
+    "translation": "Plus que trois étapes",
+    "ratio": 1.91
+  },
+  {
     "id": "analyticsConsent.policy",
     "english": "Privacy Policy",
     "translation": "Politique de confidentialité",

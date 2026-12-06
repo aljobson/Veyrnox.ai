@@ -15,4 +15,6 @@ export default {
     'welcome.step': 'Step {n} of {total}',
     'welcome.toGo.one': 'One to go',
     'welcome.toGo.two': 'Two to go',
+    'welcome.toGo.three': 'Three to go',
+    'welcome.toGo.last': 'Last step',
 } as const;

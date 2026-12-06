@@ -5134,6 +5134,8 @@ export default {
   "welcome.step": "{total} में से चरण {n}",
   "welcome.toGo.one": "बस एक चरण बाकी",
   "welcome.toGo.two": "बस दो चरण बाकी",
+  "welcome.toGo.three": "बस तीन चरण बाकी",
+  "welcome.toGo.last": "आख़िरी चरण",
   "whenPicker.dateyearmonthday": "तारीख, वर्ष-महीना-दिन",
   "whenPicker.hHMM": "HH:MM",
   "whenPicker.timehourminute": "समय, घंटा:मिनट",

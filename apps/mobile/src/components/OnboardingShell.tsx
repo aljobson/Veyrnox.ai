@@ -34,7 +34,7 @@ export function OnboardingShell({ step, total, onBack, onSkip, skipLabel, backLa
         Animated.timing(fill, { toValue: step / total, duration: reduced ? 0 : ds.motion.sheet, easing: EASE_OUT, useNativeDriver: true }).start();
     }, [fill, reduced, step, total]);
     const leftKey = stepsLeftKey(step, total);
-    const label = rawText(leftKey ? t(leftKey) : t('welcome.step', { n: step, total }));
+    const label = rawText(t('welcome.step', { n: step, total }));
     return (
         <View style={[s.screen, { paddingTop: insets.top, paddingRight: insets.right, paddingBottom: insets.bottom, paddingLeft: insets.left }]}>
             <View style={s.glowWrap} pointerEvents="none"><BrandGlow shown reduced={reduced} /></View>

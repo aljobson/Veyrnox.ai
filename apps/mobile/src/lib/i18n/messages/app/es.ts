@@ -5216,6 +5216,8 @@ export default {
   "welcome.step": "Paso {n} de {total}",
   "welcome.toGo.one": "Falta un paso",
   "welcome.toGo.two": "Faltan dos pasos",
+  "welcome.toGo.three": "Faltan tres pasos",
+  "welcome.toGo.last": "Último paso",
   "whenPicker.dateyearmonthday": "Fecha, año-mes-día",
   "whenPicker.hHMM": "HH:MM",
   "whenPicker.timehourminute": "Hora, hora:minuto",

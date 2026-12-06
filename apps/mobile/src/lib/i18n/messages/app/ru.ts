@@ -5293,6 +5293,8 @@ export default {
   "welcome.step": "Шаг {n} из {total}",
   "welcome.toGo.one": "Остался один шаг",
   "welcome.toGo.two": "Осталось два шага",
+  "welcome.toGo.three": "Осталось три шага",
+  "welcome.toGo.last": "Последний шаг",
   "whenPicker.dateyearmonthday": "Дата, год-месяц-день",
   "whenPicker.hHMM": "HH:MM",
   "whenPicker.timehourminute": "Время, часы:минуты",
