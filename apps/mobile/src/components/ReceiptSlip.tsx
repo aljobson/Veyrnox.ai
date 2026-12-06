@@ -4,8 +4,13 @@ import { ds, receipt } from '../theme';
 import { Text } from './ui/Text';
 import { themedStyles, useThemedStyles } from './ui/AppearanceContext';
 import { useReducedMotion } from './ui/useReducedMotion';
+import { playLanding } from '../lib/haptics';
 
-export const PRINT_MS = 1400;
+// The slip feeds out in short jerks, like a thermal printer, with a light tick as each one starts.
+export const PRINT_STEPS = 6;
+const STEP_MS = 150;
+const PAUSE_MS = 80;
+export const PRINT_MS = PRINT_STEPS * (STEP_MS + PAUSE_MS);
 const TOOTH = 12;
 const TEETH = 40;
 
@@ -30,8 +35,13 @@ export function ReceiptSlip({ title, rows, footer }: ReceiptSlipProps) {
     useEffect(() => {
         if (!height) return;
         if (reduced) { feed.setValue(1); return; }
-        Animated.timing(feed, { toValue: 1, duration: PRINT_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-        return () => feed.stopAnimation();
+        const steps = Array.from({ length: PRINT_STEPS }, (_, i) => Animated.sequence([
+            Animated.timing(feed, { toValue: (i + 1) / PRINT_STEPS, duration: STEP_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.delay(PAUSE_MS),
+        ]));
+        const ticks = steps.map((_, i) => setTimeout(() => { void playLanding(); }, i * (STEP_MS + PAUSE_MS)));
+        Animated.sequence(steps).start();
+        return () => { ticks.forEach(clearTimeout); feed.stopAnimation(); };
     }, [feed, height, reduced]);
     const translateY = feed.interpolate({ inputRange: [0, 1], outputRange: [-height, 0] });
     const onLayout = (event: LayoutChangeEvent) => setHeight(event.nativeEvent.layout.height);
