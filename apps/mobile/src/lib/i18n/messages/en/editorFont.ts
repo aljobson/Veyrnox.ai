@@ -1,7 +1,7 @@
 export default {
     "editorFont.title": "Custom fonts",
     "editorFont.close": "Close",
-    "editorFont.help": "Add fonts you own or are licensed to use. Veyrnox does not upload the font bytes; iOS may include app documents in device or iCloud backups.",
+    "editorFont.help": "Add fonts you own or are licensed to use. Veyrnox.ai does not upload the font bytes; iOS may include app documents in device or iCloud backups.",
     "editorFont.manage": "Manage custom fonts",
     "editorFont.ready": "Ready",
     "editorFont.inUse": "In use",
