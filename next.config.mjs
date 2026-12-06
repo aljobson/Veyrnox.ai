@@ -139,6 +139,11 @@ const nextConfig = {
       { source: '/veyrnox/mcp', destination: '/mcp', permanent: true },
       { source: '/veyrnox/developers', destination: '/developers', permanent: true },
       { source: '/veyrnox/oauth/consent', destination: '/oauth/consent', permanent: true },
+      // The gallery is /presets; people (and QA) type /templates.
+      { source: '/templates', destination: '/presets', permanent: true },
+      { source: '/templates/:id', destination: '/presets/:id', permanent: true },
+      { source: '/:locale([a-z][a-z])/templates', destination: '/:locale/presets', permanent: true },
+      { source: '/:locale([a-z][a-z])/templates/:id', destination: '/:locale/presets/:id', permanent: true },
       { source: '/veyrnox/presets', destination: '/presets', permanent: true },
       { source: '/veyrnox/presets/:id', destination: '/presets/:id', permanent: true },
       { source: '/veyrnox/editors', destination: '/editors', permanent: true },
