@@ -329,8 +329,12 @@ function CreateStudio() {
     return () => controller.abort();
   }, [arrivalLoading, arrivalModels]);
 
+  // A restored upload placeholder only holds Generate while it sits in a slot the chosen model shows: the person can
+  // see it and remove or replace it. Unknown until the catalog lists the model.
+  const recoveryModel = models.find((m) => m.id === (swap.scene?.swapOffer || modelId));
   const draftRecovery = useCreateDraftRecovery({
     incoming: incomingDraft,
+    needsReattach: recoveryModel ? generationSourceState(recoveryModel.media, sources).needsReattach : undefined,
     draft: { modelId, goal, prompt: typed, duration, aspect, count, sources, seed, negative, voice, audioDurations, cinemaOn, cinema, characterOn, character },
     apply: (saved, restoredSources) => {
       setRecoveredPrompt(saved.prompt);
@@ -472,12 +476,6 @@ function CreateStudio() {
   const takesCamera = !isShort && (model?.kind === 'image' || model?.kind === 'video');
   const preparedPromptLength = isShort ? prompt.trim().length : finalPrompt().length;
   const promptTooLong = preparedPromptLength > promptLimit;
-  // Why Generate is greyed out (see _lib/generateHint): empty when there is nothing the person can fix.
-  const hintKey = generateHintKey({ ready: catalogStatus === 'live' && balance != null, gated: !!model?.gated, sending, hasJobs, promptTooLong,
-    needsReattach, overLimit, missingSource, animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration });
-  const hintText = !hintKey ? '' : hintKey === 'reattach' ? t('app.create.reattach')
-    : hintKey === 'duration' ? t('app.create.durationInvalid', { min: number(audioDurationControl?.min), max: number(audioDurationControl?.max) })
-    : tOr(t, `app.create.error.${HINT_CODES[hintKey]}`, ERROR_COPY[HINT_CODES[hintKey]] || t('app.create.error.unknown'));
   // Only offer aspect ratios explicitly declared by this model's provider contract.
   const aspectOptions = isShort ? [] : modelAspectRatios(model);
   useFirstRunCreate({ t, blocked: !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
@@ -494,6 +492,20 @@ function CreateStudio() {
   const continuation = useRef(null);
   const [batchView, setBatchView] = useState(null);
   const activeBatch = batchView?.identity === formIdentity ? batchView : null;
+  // The form a shown result was made from. Once the model, words or settings change, the primary button is Generate
+  // again, with the new price, instead of "New generation · No charge" beside a Total that disagrees (paid QA 2026-12-06).
+  const [resultForm, setResultForm] = useState(null);
+  if (hasJobs && !resultForm) setResultForm(formIdentity);
+  if (!hasJobs && resultForm) setResultForm(null);
+  const editedAfterResult = hasJobs && !!resultForm && resultForm !== formIdentity && !generating;
+  const offerNew = hasJobs && !activeBatch && !editedAfterResult;
+  // Why Generate is greyed out (see _lib/generateHint): empty when there is nothing the person can fix.
+  const hintKey = generateHintKey({ ready: catalogStatus === 'live' && balance != null, gated: !!model?.gated, sending, hasJobs: hasJobs && !editedAfterResult, promptTooLong,
+    needsReattach, overLimit, missingSource, animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration,
+    recoveryBlocked: draftRecovery.blocked });
+  const hintText = !hintKey ? '' : hintKey === 'reattach' ? t('app.create.reattach')
+    : hintKey === 'duration' ? t('app.create.durationInvalid', { min: number(audioDurationControl?.min), max: number(audioDurationControl?.max) })
+    : tOr(t, `app.create.error.${HINT_CODES[hintKey]}`, ERROR_COPY[HINT_CODES[hintKey]] || t('app.create.error.unknown'));
   const quote = activeBatch?.quote ?? allocationSnapshot(activeBatch ?? { accepted: Array(n).fill(null), unknown: new Set() }, activeBatch?.unit ?? unitCost, freeLeft);
   const cost = quote.total;
   // Presentation only: the total rolls in when it changes, not on the first
@@ -766,6 +778,8 @@ function CreateStudio() {
     if (invalidAudioDuration) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_duration); return; }
     setError(null);
     setSending(true);
+    // The running clock counts from the click: uploads and the request itself are part of the wait (paid QA 2026-12-06).
+    const clickedAt = Date.now();
     const submittedTask = getJourney().task;
     const submittedPresentation = {
       model_name: model.name,
@@ -815,7 +829,7 @@ function CreateStudio() {
         (i === 0 ? startJobs : addJob)({ job_id: submitted.job_id, state: 'queued', credits: jobCredits, model_id: modelId, ...submittedPresentation });
         if (i === 0) trackJourneyJob(submitted.job_id, model.kind, submittedTask);
         pushJobHistory({
-          idempotent: submitted.idempotent, recovering: run.unknown.has(i), job_id: submitted.job_id,
+          idempotent: submitted.idempotent, recovering: run.unknown.has(i), job_id: submitted.job_id, submitted_at: clickedAt,
           model_id: modelId,
           credits: jobCredits,
           ...jobHistoryLabels(activeTemplate || keptTemplate, prompt),
@@ -1152,13 +1166,13 @@ function CreateStudio() {
           <ParticleButton
             data-assistant-target="create.generate"
             aria-describedby={hintText ? 'vx-generate-why' : undefined}
-            onClick={hasJobs && !activeBatch ? cancel : onSubmit}
+            onClick={offerNew ? cancel : onSubmit}
             className="scroll-mt-24 mt-4 w-full flex items-center justify-between bg-vx-accent text-vx-accent-ink rounded-full px-6 py-3.5 font-extrabold hover:bg-vx-accent-hover disabled:opacity-40 disabled:cursor-not-allowed"
-            disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || (!hasJobs && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
-            aria-label={sending ? undefined : hasJobs && !activeBatch ? t("app.create.newNoCharge") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
+            disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
+            aria-label={sending ? undefined : offerNew ? t("app.create.newNoCharge") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
           >
-            <span>{sending ? t("app.publish.inbox.sending") : hasJobs && !activeBatch ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : n > 1 ? t('app.create.generateCount',{count:number(n)}) : t("label.Generate")}</span>
-            {(!receiptLayout || (hasJobs && !activeBatch)) && <span className="font-vx-mono text-sm">{hasJobs && !activeBatch ? t("app.create.noCharge") : generationCostLabel(cost)}</span>}
+            <span>{sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : n > 1 ? t('app.create.generateCount',{count:number(n)}) : t("label.Generate")}</span>
+            {(!receiptLayout || offerNew) && <span className="font-vx-mono text-sm">{offerNew ? t("app.create.noCharge") : generationCostLabel(cost)}</span>}
           </ParticleButton>
           {(!receiptLayout || model?.gated) && <div className="mt-2 font-vx-mono text-[11px] tracking-[0.1em] text-vx-fg-muted text-center">
             {model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")}
