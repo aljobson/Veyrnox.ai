@@ -24,11 +24,11 @@ DECLARE n BIGINT;
 BEGIN
     SELECT count(*) INTO n FROM public.model_catalog c
      WHERE c.id = 'magi-2' AND c.provider = 'crun' AND c.provider_endpoint = 'crun:sandai/magi-2-t2v'
-       AND c.modality = 'text-to-video' AND c.cost_unit = 'per_generation' AND NOT c.gated_flag
+       AND c.modality = 'text-to-video' AND c.cost_unit = 'per_generation' AND NOT c.gated_flag AND NOT c.active
        AND c.credits_5s = 23 AND c.provider_cost_per_unit = 0.4126
        AND round(c.provider_cost_per_unit * 100000) <= c.credits_5s * 1796;
     IF n <> 1 THEN
-        RAISE EXCEPTION 'Expected the staged MAGI-2 row at 23 credits inside the floor, found % rows', n;
+        RAISE EXCEPTION 'Expected the staged, inactive MAGI-2 row at 23 credits inside the floor, found % rows', n;
     END IF;
 END $$;
 

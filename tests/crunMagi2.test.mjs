@@ -38,6 +38,7 @@ test('the adapter and registry own the endpoint as a video model', () => {
 test('the migration stages one inactive offer at 23 credits, inside the floor, with no route', () => {
   assert.match(sql, /'magi-2', 'MAGI-2', 'crun', 'crun:sandai\/magi-2-t2v', 'text-to-video', 23, 0\.4126, 'per_generation', NULL, false, false\)/);
   assert.match(sql, /ON CONFLICT \(id\) DO NOTHING/);
+  assert.match(sql, /AND NOT c\.active\b/);
   assert.doesNotMatch(sql, /model_routes\s*\(|UPDATE\s+public\./i);
   assert.ok(85 / 206 <= 0.4126 + 0.00005);
   assert.ok(0.4126 <= 23 * 0.01796);
