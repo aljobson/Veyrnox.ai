@@ -4,7 +4,7 @@ import type { Device } from '@e2e-dev/mobile';
 
 // 'intro' is the first-run intro, 'sign-in' the plain sign-in screen with the demo button and 'guest' the signed-out
 // preview an earlier spec can leave behind.
-type Stage = 'home' | 'language' | 'intro' | 'sign-in' | 'consent' | 'welcome' | 'start' | 'guest' | 'loading';
+type Stage = 'alert' | 'home' | 'language' | 'intro' | 'sign-in' | 'consent' | 'welcome' | 'start' | 'guest' | 'loading';
 let stage: Stage, checked: boolean, firstRunDone: boolean;
 const taps: string[] = [];
 const resetCalls: string[] = [];
@@ -22,7 +22,8 @@ const target = (role: string, name: string, options?: { selected?: boolean }) =>
         : name === 'Decline' ? stage === 'consent'
         : name === 'Skip' ? stage === 'welcome'
         : name === 'Skip for now' ? stage === 'start'
-        : name === 'Playing, creating and buying need an account.' ? stage === 'guest' : false,
+        : name === 'Playing, creating and buying need an account.' ? stage === 'guest'
+        : name === 'Apple Account Verification' || name === 'Not Now' ? stage === 'alert' : false,
     isChecked: async () => checked,
     tap: async () => {
         taps.push(name);
@@ -33,6 +34,7 @@ const target = (role: string, name: string, options?: { selected?: boolean }) =>
         else if (name === 'Decline') stage = 'welcome';
         else if (name === 'Skip') stage = 'start';
         else if (name === 'Skip for now') stage = 'home';
+        else if (name === 'Not Now') stage = 'home';
     },
 });
 const screen = { getByRole: target, getByText: (name: string) => target('text', name) } as unknown as Screen;
@@ -65,6 +67,13 @@ test('a guest preview left by an earlier spec is reset through the keychain and 
     const pending = openSignedIn(app, screen, undefined, device);
     await jest.advanceTimersByTimeAsync(30_000); await pending;
     expect(resetCalls.slice(1, 4)).toEqual(['clearKeychain', 'clearState', 'open']);
+    expect(stage).toBe('home');
+});
+test('an Apple Account Verification system alert is dismissed with Not Now, never Settings', async () => {
+    stage = 'alert';
+    const pending = openSignedIn(app, screen);
+    await jest.advanceTimersByTimeAsync(5_000); await pending;
+    expect(taps).toEqual(['Not Now']);
     expect(stage).toBe('home');
 });
 test('a guest preview without a device fails instead of looping', async () => {

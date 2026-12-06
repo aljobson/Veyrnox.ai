@@ -17,7 +17,9 @@ export async function openFirstRun(app: App, device: Device, screen: Screen, aft
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     if (await firstQuestion.isVisible()) return;
-    if (await english.isVisible()) {
+    if (await dismissAppleAccountAlert(screen)) {
+      await pause(500);
+    } else if (await english.isVisible()) {
       await english.tap();
       await afterTouch?.('language-english');
       await screen.getByRole('button', 'Continue', { exact: true }).tap();
@@ -75,7 +77,9 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
   let homeSince: number | undefined;
   while (Date.now() < deadline) {
     let onboarding = true;
-    if (await english.isVisible()) {
+    if (await dismissAppleAccountAlert(screen)) {
+      await pause(500);
+    } else if (await english.isVisible()) {
       await tapIfStill(english);
       await tapIfStill(screen.getByRole('button', 'Continue', { exact: true }));
       await pause(1_000);
@@ -112,6 +116,15 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
     await pause(250);
   }
   throw new Error(`Onboarding did not settle on the selected ${firstTab} tab within 180 seconds`);
+}
+
+// After a Mac reboot iOS can show this system alert over the app. It asks for a password in Settings; only dismiss it.
+async function dismissAppleAccountAlert(screen: Screen): Promise<boolean> {
+  if (!(await screen.getByText('Apple Account Verification').isVisible())) return false;
+  const notNow = screen.getByRole('button', 'Not Now', { exact: true });
+  if (!(await notNow.isVisible())) return false;
+  await notNow.tap();
+  return true;
 }
 
 type Tappable = ReadyTarget & { tap(): Promise<void> };
