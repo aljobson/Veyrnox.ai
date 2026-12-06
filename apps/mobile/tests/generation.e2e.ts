@@ -6,7 +6,7 @@ const prompt = 'Museum-grade editorial photograph of a hand-blown obsidian perfu
 const jobLabel = prompt.slice(0, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('creates an image, renders the result, and records it in Library', { tags: ['generation', 'smoke'] }, async ({ app, device, screen }) => {
-  await openSignedIn(app, screen);
+  await openSignedIn(app, screen, undefined, device);
   await device.openLink('ai.veyrnox.app://create/nano-banana');
 
   // iOS combines the TextInput label and placeholder into its accessible name.
