@@ -6988,6 +6988,7 @@ export default {
   "form.describeSoundPass": "صف الصوت الذي تريده (اختياري)",
   "menu.audio": "الصوت",
   "menu.music": "الموسيقى",
+  "music.home.entryHint": "افتح مكتبة الموسيقى",
   "audioHub.title": "الصوت",
   "audioHub.intro": "أنشئ الموسيقى، وحوّل النصوص إلى أصوات، واكتب الحوارات، وحرّر مقاطعك.",
   "audioHub.music.title": "موسيقى",

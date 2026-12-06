@@ -6820,6 +6820,7 @@ export default {
   "form.describeSoundPass": "Опишите нужный звук (необязательно)",
   "menu.audio": "Аудио",
   "menu.music": "Музыка",
+  "music.home.entryHint": "Открыть музыкальную библиотеку",
   "audioHub.title": "Аудио",
   "audioHub.intro": "Создавайте музыку, превращайте сценарии в озвучку, пишите диалоги и редактируйте свои треки.",
   "audioHub.music.title": "Музыка",

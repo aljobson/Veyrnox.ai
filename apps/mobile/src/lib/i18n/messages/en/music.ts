@@ -1,4 +1,5 @@
 export default {
+    'music.home.entryHint': 'Open your music library',
     'music.title': 'Your music',
     'music.entryBody': 'Listen to your saved songs and hooks.',
     'music.tab.songs': 'Songs',

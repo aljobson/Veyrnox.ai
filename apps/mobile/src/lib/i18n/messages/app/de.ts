@@ -6654,6 +6654,7 @@ export default {
   "form.describeSoundPass": "Beschreibe den gewünschten Klang (optional)",
   "menu.audio": "Audio",
   "menu.music": "Musik",
+  "music.home.entryHint": "Musikbibliothek öffnen",
   "audioHub.title": "Audio",
   "audioHub.intro": "Erstelle Musik, verwandle Skripte in Stimmen, schreibe Dialoge und bearbeite deine Tracks.",
   "audioHub.music.title": "Musik",

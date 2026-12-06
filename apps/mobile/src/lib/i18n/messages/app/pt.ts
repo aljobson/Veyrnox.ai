@@ -6737,6 +6737,7 @@ export default {
   "form.describeSoundPass": "Descreva o som que você quer (opcional)",
   "menu.audio": "Áudio",
   "menu.music": "Música",
+  "music.home.entryHint": "Abrir a sua biblioteca de música",
   "audioHub.title": "Áudio",
   "audioHub.intro": "Crie músicas, transforme roteiros em vozes, escreva diálogos e edite suas faixas.",
   "audioHub.music.title": "Música",

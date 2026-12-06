@@ -6568,6 +6568,7 @@ export default {
   "form.describeSoundPass": "원하는 소리를 설명하세요(선택 사항)",
   "menu.audio": "오디오",
   "menu.music": "음악",
+  "music.home.entryHint": "음악 라이브러리 열기",
   "audioHub.title": "오디오",
   "audioHub.intro": "음악을 만들고, 대본을 음성으로 바꾸고, 대화를 작성하고, 트랙을 편집하세요.",
   "audioHub.music.title": "음악",

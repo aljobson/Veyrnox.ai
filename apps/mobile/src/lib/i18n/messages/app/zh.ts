@@ -6568,6 +6568,7 @@ export default {
   "form.describeSoundPass": "描述你想要的声音（可选）",
   "menu.audio": "音频",
   "menu.music": "音乐",
+  "music.home.entryHint": "打开你的音乐库",
   "audioHub.title": "音频",
   "audioHub.intro": "创作音乐，将脚本转换为语音，编写对话并编辑你的音轨。",
   "audioHub.music.title": "音乐",
