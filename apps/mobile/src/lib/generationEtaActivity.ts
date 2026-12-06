@@ -60,9 +60,11 @@ export function createGenerationEta(factory: Factory | null = nativeFactory()): 
             }
         },
         async end(jobId, state) {
-            if (!factory || tracked?.jobId !== jobId) return;
+            // After the app process restarts nothing is tracked, but the system activity is still on screen: end it.
+            // While another job is tracked, a different job's end leaves the activity alone.
+            if (!factory || (tracked && tracked.jobId !== jobId)) return;
             try {
-                const final = generationEtaProps(tracked.startMs, tracked.expectedMs, state === 'succeeded' ? 'done' : 'failed');
+                const final = generationEtaProps(tracked?.startMs ?? Date.now(), tracked?.expectedMs ?? 0, state === 'succeeded' ? 'done' : 'failed');
                 tracked = null;
                 await Promise.all(instances().map(instance => instance.end('default', final, new Date())));
             } catch {

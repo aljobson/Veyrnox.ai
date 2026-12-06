@@ -43,3 +43,10 @@ test('a Live Activity error never fails a creation', async () => {
     const factory = { getInstances: jest.fn().mockImplementation(() => { throw new Error('activities disabled'); }), start: jest.fn() };
     await expect(createGenerationEta(factory).start('job-a', 'x')).resolves.toBeUndefined();
 });
+
+test('after a restart the leftover activity is still ended when a job settles', async () => {
+    const instance = { update: jest.fn(), end: jest.fn().mockResolvedValue(undefined) };
+    const factory = { getInstances: jest.fn().mockReturnValue([instance]), start: jest.fn() };
+    await createGenerationEta(factory).end('job-a', 'succeeded');
+    expect(instance.end).toHaveBeenCalledWith('default', expect.objectContaining({ settled: 'done' }), expect.any(Date));
+});
