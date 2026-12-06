@@ -1,4 +1,4 @@
-// Run only against a disposable local database replayed through 0652. Rolled back.
+// Run only against a disposable local database replayed through 0667. Rolled back.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -14,6 +14,9 @@ try {
     const sql = (await readFile(new URL('../packages/db/schema/supabase/0652_music_plan_passes.sql', import.meta.url), 'utf8'))
         .replace(/^BEGIN;\n/m, '').replace(/^COMMIT;\n?$/m, '');
     await c.query(sql); await c.query(sql);
+    const standingSql = (await readFile(new URL('../packages/db/schema/supabase/0667_music_standing_plan_pass.sql', import.meta.url), 'utf8'))
+        .replace(/^BEGIN;\n/m, '').replace(/^COMMIT;\n?$/m, '');
+    await c.query(standingSql); await c.query(standingSql);
     const user = async () => { const auth = randomUUID(); return { auth, id: await one('SELECT public.signup_grant($1,$2) r', [auth, `${auth}@example.invalid`]) }; };
     const grant = (id, key, days, reason = REASON) => one('SELECT public.grant_music_plan_pass($1,$2,$3,$4) r', [id, key, days, reason]);
     const gate = ({ id }) => one('SELECT private.music_paid_plan_active($1) r', [id]);
@@ -97,10 +100,39 @@ try {
     assert.equal(await one('SELECT count(*)::int r FROM public.paid_music_passes WHERE user_id=$1', [goneId]), 0);
     await c.query('ROLLBACK TO SAVEPOINT erase');
 
+    // A standing pass (amendment 1): no end, the same scope and stops, at most five live.
+    await c.query('SAVEPOINT standing');
+    const standing = (id, key, reason = REASON) => one('SELECT public.grant_standing_music_plan_pass($1,$2,$3) r', [id, key, reason]);
+    assert.equal((await standing(a.id, 'stand-key-1', 'short')).code, 'REASON_REQUIRED');
+    assert.equal((await standing(a.id, 'short')).code, 'IDEMPOTENCY_KEY_REQUIRED');
+    assert.equal((await standing(randomUUID(), 'stand-key-1')).code, 'USER_NOT_FOUND');
+    const kept = await standing(a.id, 'stand-key-1');
+    assert.deepEqual([kept.ok, kept.live, kept.expires_at], [true, true, 'infinity'], 'granted over the live timed pass');
+    assert.deepEqual([await gate(a), await shown(a), await gate(b)], [true, true, false]);
+    assert.equal((await standing(a.id, 'stand-key-1')).pass_id, kept.pass_id, 'a replay returns the same pass');
+    assert.equal((await standing(a.id, 'stand-key-2')).code, 'PASS_ALREADY_ACTIVE');
+    assert.equal((await standing(a.id, 'pass-key-1')).code, 'IDEMPOTENCY_KEY_REUSED', 'a timed key cannot turn standing');
+    assert.equal((await grant(a.id, 'stand-key-1', 3)).code, 'IDEMPOTENCY_KEY_REUSED', 'a standing key cannot turn timed');
+    await c.query("UPDATE public.paid_music_passes SET expires_at=now()-interval '1 second' WHERE user_id=$1 AND days IS NOT NULL", [a.id]);
+    assert.equal(await gate(a), true, 'the timed pass running out leaves the standing one');
+    assert.deepEqual(await money(a.id), before, 'still no credits, ledger row or subscription');
+    for (const change of ['UPDATE public.users SET frozen_at=now() WHERE id=$1', "UPDATE public.users SET hold_until=now()+interval '1 day' WHERE id=$1"]) {
+        await c.query('SAVEPOINT stop'); await c.query(change, [a.id]);
+        assert.equal(await gate(a), false, change);
+        await c.query('ROLLBACK TO SAVEPOINT stop');
+    }
+    assert.equal((await one('SELECT public.revoke_music_plan_pass($1,$2) r', [a.id, 'stand-key-1'])).ok, true);
+    assert.deepEqual([await gate(a), await shown(a)], [false, false], 'revoke ends a standing pass at once');
+    assert.equal((await standing(a.id, 'stand-key-1')).revoked, true, 'a replay never revives it');
+    for (let i = 0; i < 5; i += 1) assert.equal((await standing((await user()).id, `stand-cap-${i}x`)).ok, true);
+    assert.equal((await standing(b.id, 'stand-key-b')).code, 'STANDING_PASS_LIMIT');
+    await assert.rejects(c.query("INSERT INTO public.paid_music_passes(user_id,idempotency_key,reason,days,expires_at) VALUES($1,'raw-key-1',$2,NULL,now())", [b.id, REASON]), /standing_check/);
+    await c.query('ROLLBACK TO SAVEPOINT standing');
+
     for (const role of ['anon', 'authenticated']) {
-        for (const fn of ['grant_music_plan_pass(uuid,text,integer,text)', 'revoke_music_plan_pass(uuid,text)', 'music_plan_pass_active(text)'])
+        for (const fn of ['grant_standing_music_plan_pass(uuid,text,text)', 'grant_music_plan_pass(uuid,text,integer,text)', 'revoke_music_plan_pass(uuid,text)', 'music_plan_pass_active(text)'])
             assert.equal(await one("SELECT has_function_privilege($1,$2,'EXECUTE') r", [role, `public.${fn}`]), false, `${role} ${fn}`);
         assert.equal(await one("SELECT has_table_privilege($1,'public.paid_music_passes','SELECT,INSERT,UPDATE,DELETE,TRUNCATE') r", [role]), false);
     }
-    console.log('PASS Music test pass: limits, scope, replay, revoke, expiry, freeze, erasure, price and grants');
+    console.log('PASS Music test pass: limits, scope, replay, revoke, expiry, freeze, erasure, price, standing passes and grants');
 } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
