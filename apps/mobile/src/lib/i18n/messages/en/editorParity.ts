@@ -10,7 +10,7 @@ export default {
     'editorParity.aiEditPaused': 'AI Edit paused',
     'editorParity.aiEditPausedDescription': 'Restart with the same settings, add notes first, or discard this attempt. You won’t be charged again for cached analysis.',
     'editorParity.aiEditReady': 'Your AI Edit is ready',
-    'editorParity.aiEditReadyBody': 'Open Veyrnox to review your best cut.',
+    'editorParity.aiEditReadyBody': 'Open Veyrnox.ai to review your best cut.',
     'editorParity.aiEditReview': 'AI Edit review',
     'editorParity.apply': 'Apply',
     'editorParity.applyCleanVoice': 'Apply Clean Voice',

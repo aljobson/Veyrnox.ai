@@ -17,7 +17,7 @@ import { PasswordCard } from '../src/components/account/PasswordCard';
 import { PasskeysCard } from '../src/components/account/PasskeysCard';
 import { DevicesCard } from '../src/components/account/DevicesCard';
 import { GrantsCard } from '../src/components/account/GrantsCard';
-import { vividHue, type VividHue } from '../src/theme';
+import { tokensForScheme } from '../src/theme';
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }), { virtual: true });
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: jest.fn() }));
@@ -69,17 +69,17 @@ async function confirm(cancel = false) { const buttons = alert.mock.calls.at(-1)
 function deferred<T = void>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; }
 
 test.each([
-    [MfaCard, 'purple', 'acct.mfa.title'],
-    [PasskeysCard, 'blue', 'pk.title'],
-    [PasswordCard, 'orange', 'acct.pw.title'],
-    [DevicesCard, 'green', 'acct.dev.title'],
-    [GrantsCard, 'teal', 'acct.oauth.title'],
-] as const)('%s uses a vivid %s section header without changing its controls', async (Component, hue, titleKey) => {
+    [MfaCard, 'acct.mfa.title'],
+    [PasskeysCard, 'pk.title'],
+    [PasswordCard, 'acct.pw.title'],
+    [DevicesCard, 'acct.dev.title'],
+    [GrantsCard, 'acct.oauth.title'],
+] as const)('%s uses a neutral section header without changing its controls', async (Component, titleKey) => {
     await render(<Component />);
     const title = t(titleKey);
     const header = root.container.queryAll(n => n.props.accessibilityRole === 'header' && String(n.props.accessibilityLabel).startsWith(title))[0];
     expect(header).toBeDefined();
-    expect(RN.StyleSheet.flatten(header.props.style).backgroundColor).toBe(vividHue(hue as VividHue, 'dark').fill);
+    expect(RN.StyleSheet.flatten(header.props.style).backgroundColor).toBe(tokensForScheme('light').bgElevated1);
 });
 
 test('TOTP enrolment keeps secret, otpauth action, one-time-code field, wrong-code recovery and adoption', async () => {

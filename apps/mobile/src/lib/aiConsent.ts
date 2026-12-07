@@ -63,7 +63,9 @@ export interface ConsentGate {
     setUser(userId: string | null): void;
     setPrompter(ask: (() => Promise<boolean>) | null): void;
     // Resolves when the call may go on; throws ApiError(400, 'consent_declined') when the person says Not now.
-    ensure(path: string, method: string): Promise<void>;
+    // `prompt` asks instead of the app-wide prompter: a screen already presented as a sheet must ask inside it,
+    // because iOS shows one sheet at a time and the app-wide one would open hidden underneath.
+    ensure(path: string, method: string, prompt?: () => Promise<boolean>): Promise<void>;
     // Whether this account has agreed under the current wording (false while signed out).
     hasAgreed(): Promise<boolean>;
     // Sign-out and account deletion: deletes this account's stored agreement and forgets the account.
@@ -92,17 +94,17 @@ export function createConsentGate(storage: ConsentStorage, version = AI_CONSENT_
             userId = null;
             if (id) await storage.remove(keyFor(id)).catch(() => undefined);
         },
-        async ensure(path, method) {
+        async ensure(path, method, prompt) {
             if (!sendsContent(path, method)) return;
-            const id = userId;
+            const id = userId, asker = prompt ?? ask;
             // No known account or no screen to ask on: refuse rather than send without asking.
-            if (!id || !ask) throw new ConsentDeclinedError();
+            if (!id || !asker) throw new ConsentDeclinedError();
             if (await agreed(id)) return;
             // Different accounts cannot share the same answer.
             while (pending && pendingFor !== id) await pending.catch(() => false);
             if (userId !== id) return;
             pendingFor = id;
-            pending ??= ask()
+            pending ??= asker()
                 .then(async (ok) => {
                     if (ok && userId === id) await storage.set(keyFor(id), 'agreed').catch(() => undefined);
                     return ok;

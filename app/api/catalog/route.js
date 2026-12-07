@@ -3,6 +3,7 @@ import { anyVeoI2vEnabled } from '../../../lib/veoI2v.js';
 import { envConfig as r2EnvConfig } from '../../../packages/adapters/r2.js';
 import { loadTemplateSwapClip, loadTemplateSwapRow } from '../../../lib/templateSwapClipGate.js';
 import { TEMPLATE_SWAP_ROW } from '../../../app/veyrnox/_lib/templateSwapRow.js';
+import { TEMPLATE_SWAP_CLIPS, TEMPLATE_SWAP_CLIP_MODEL } from '../../../app/veyrnox/_lib/templateSwapClips.js';
 import { loadTemplateClip } from '../../../lib/templateClipGate.js';
 /**
  * GET /api/catalog — public model catalog (active rows only).
@@ -30,6 +31,12 @@ export async function GET(req) {
     if (req?.url && new URL(req.url).searchParams.has('template_swap_row')) {
         const items = await loadTemplateSwapRow(TEMPLATE_SWAP_ROW.map(row => row.id), cfg, { r2cfg: r2EnvConfig() });
         return NextResponse.json({ items }, { headers: { 'cache-control': 'public, max-age=30, s-maxage=60' } });
+    }
+    // Every live swap template and its price ({ id, credits, model }), so a template card shows the offer its page charges.
+    // Same gate and cache as the row; [] while the swap switch is off.
+    if (req?.url && new URL(req.url).searchParams.has('template_swaps')) {
+        const items = await loadTemplateSwapRow(TEMPLATE_SWAP_CLIPS, cfg, { r2cfg: r2EnvConfig() });
+        return NextResponse.json({ items: items.map(item => ({ ...item, model: TEMPLATE_SWAP_CLIP_MODEL })) }, { headers: { 'cache-control': 'public, max-age=30, s-maxage=60' } });
     }
     const templateSwapId = req?.url ? new URL(req.url).searchParams.get('template_swap') : null;
     if (templateSwapId !== null) {

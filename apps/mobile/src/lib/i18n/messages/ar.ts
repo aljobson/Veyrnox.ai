@@ -523,7 +523,7 @@ const ar = {
     'app.music.video.home.emptyHelp': 'اختر أغنية أنشأتها في Veyrnox.ai واختر مظهراً. ترى السعر الكامل قبل أن تدفع.',
     'app.music.video.home.facts': '{seconds} ث · {shape}',
     'app.music.video.home.older': 'عرض الأقدم',
-    'app.music.video.new.title': 'إنشاء فيديو موسيقي',
+    'app.music.video.new.title': 'إنشاء فيديو موسيقي بالذكاء الاصطناعي',
     'app.music.video.new.intro': 'أربع خطوات. لا يُخصم شيء حتى تضغط الزر في النهاية.',
     'app.music.video.step.song': 'الأغنية والجزء',
     'app.music.video.step.look': 'المظهر',

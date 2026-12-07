@@ -95,7 +95,7 @@ export function MusicRankingOptIn({ songId }) {
   return (
     <label className="flex items-start gap-3 rounded-2xl border border-vx-border bg-vx-base p-4 text-sm">
       <input type="checkbox" checked={allow === true} onChange={(event) => change(event.target.checked)} className="mt-1 size-4" />
-      <span><strong className="block text-vx-fg">Let listeners rank this track in Labs</strong><span className="mt-1 block leading-5 text-vx-fg-muted">It may be paired with other creators&apos; tracks. Rankings stay inside Veyrnox. Off unless you turn it on.</span>{error ? <span role="alert" className="mt-1 block text-vx-danger">{error}</span> : null}</span>
+      <span><strong className="block text-vx-fg">Let listeners rank this track in Labs</strong><span className="mt-1 block leading-5 text-vx-fg-muted">It may be paired with other creators&apos; tracks. Rankings stay inside Veyrnox.ai. Off unless you turn it on.</span>{error ? <span role="alert" className="mt-1 block text-vx-danger">{error}</span> : null}</span>
     </label>
   );
 }

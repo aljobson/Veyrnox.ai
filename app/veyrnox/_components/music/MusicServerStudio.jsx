@@ -25,7 +25,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
 import {
   capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomReady,
-  sunoLimit, sunoSimpleQuoteRequest,
+  sunoLimit, sunoSimpleQuoteRequest, sunoVoiceControls,
 } from './musicSunoForm';
 import {
   augmentMusicStyle, buildMusicLyricAssistantPrompt, buildMusicLyricSelectionPrompt, insertMusicStructureLabel, musicWritingReferences,
@@ -35,6 +35,7 @@ import { MusicCreationModeTabs } from './MusicCreationModeTabs';
 import {
   buildMusicDirection, canMergeMusicStyleDirection, EMPTY_MUSIC_DIRECTION, mergeMusicStyleDirection, MusicAdvancedDirectionFields,
 } from './MusicAdvancedDirectionFields';
+import { replaceMusicStyleText, splitMusicStyleDirection } from './musicStyleDirection';
 
 function sunoError(t, code) {
   return tOr(t, `app.music.suno.err.${code}`, String(code || '').includes(' ') ? code : t('app.music.suno.err.unknown'));
@@ -202,8 +203,15 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
   const { t, locale } = useI18n();
   const model = entitlements?.models?.find((item) => item.provider_contract === 'crun-suno-v1' && item.generation_modes?.includes('custom'));
   const [controls, setControls] = useState(SUNO_CONTROL_DEFAULTS);
-  const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
   const [directionError, setDirectionError] = useState('');
+  // The saved style carries the Smart Direction suffix; the chips show it and the style box shows only the user's words.
+  const style = splitMusicStyleDirection(custom.draft.styles);
+  const direction = style.direction;
+  const [voiceSynced, setVoiceSynced] = useState(false);
+  if (custom.loaded && !voiceSynced) {
+    setVoiceSynced(true);
+    if (direction.voice) setControls((current) => ({ ...current, ...sunoVoiceControls(direction.voice) }));
+  }
 
   useEffect(() => {
     if (custom.loaded && model?.id && custom.draft.model_id !== model.id) custom.update('model_id', model.id);
@@ -222,13 +230,14 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
     }
     const voiceChanged = next.voice !== direction.voice;
     setDirectionError('');
-    setDirection(next);
     custom.update('styles', mergeMusicStyleDirection(custom.draft.styles, next, sunoLimit(model, 'styles')));
-    if (voiceChanged) {
-      updateControl('instrumental', next.voice === 'Instrumental');
-      updateControl('vocalGender', next.voice === 'Female vocal' ? 'female' : next.voice === 'Male vocal' ? 'male' : 'auto');
-    }
+    if (voiceChanged) setControls((current) => ({ ...current, ...sunoVoiceControls(next.voice) }));
     clearQuote();
+  }
+
+  function updateDraft(field, value) {
+    if (field !== 'styles') return custom.update(field, value);
+    return custom.update('styles', (current) => replaceMusicStyleText(current, value, sunoLimit(model, 'styles') ?? Infinity));
   }
 
   async function refreshQuoteRequest(freshEntitlements) {
@@ -263,7 +272,7 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
       {custom.previousText ? <button type="button" onClick={custom.copyPreviousText} className="min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.copyPreviousText')}</button> : null}
       <MusicAdvancedDirectionFields value={direction} onChange={updateDirection} />
       {directionError ? <p role="alert" className="text-sm text-vx-danger">{directionError}</p> : null}
-      <MusicSunoControls model={model} draft={custom.draft} updateDraft={custom.update} controls={controls} updateControl={updateControl} showVocalGender={false}
+      <MusicSunoControls model={model} draft={{ ...custom.draft, styles: style.text }} updateDraft={updateDraft} controls={controls} updateControl={updateControl} showVocalGender={false}
         lyricsFooter={<label className="flex min-h-11 items-center justify-between gap-4 text-sm font-bold text-vx-fg-body">
           <span>{t('app.music.suno.instrumental')}</span>
           <input type="checkbox" checked={controls.instrumental} onChange={(event) => updateDirection({ ...direction, voice: event.target.checked ? 'Instrumental' : '' })} className="h-5 w-5 accent-vx-accent" />
@@ -293,8 +302,14 @@ function CustomDraftFields({ custom, entitlements, quote, busy, clearQuote, quot
   const [lyricHandoff, setLyricHandoff] = useState(null);
   const [lyricistProfileId, setLyricistProfileId] = useState('');
   const [instrumental, setInstrumental] = useState(false);
-  const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
   const [directionError, setDirectionError] = useState('');
+  const style = splitMusicStyleDirection(custom.draft.styles);
+  const direction = style.direction;
+  const [voiceSynced, setVoiceSynced] = useState(false);
+  if (custom.loaded && !voiceSynced) {
+    setVoiceSynced(true);
+    if (direction.voice) setInstrumental(direction.voice === 'Instrumental');
+  }
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [generationError, setGenerationError] = useState('');
   const [upgradeBusy, setUpgradeBusy] = useState(false);
@@ -454,7 +469,6 @@ function CustomDraftFields({ custom, entitlements, quote, busy, clearQuote, quot
     }
     const voiceChanged = next.voice !== direction.voice;
     setDirectionError('');
-    setDirection(next);
     custom.update('styles', mergeMusicStyleDirection(custom.draft.styles, next, limits.styles_max));
     if (voiceChanged) setInstrumental(next.voice === 'Instrumental');
     clearQuote();
@@ -497,12 +511,12 @@ function CustomDraftFields({ custom, entitlements, quote, busy, clearQuote, quot
       ) : null}
       <label className="block text-sm font-bold text-vx-fg-body">
         Style direction
-        <textarea value={custom.draft.styles} onChange={(event) => custom.update('styles', event.target.value)} maxLength={limits.styles_max} rows={3} placeholder="Warm piano, restrained percussion, 84 bpm" className="mt-2 w-full resize-y rounded-xl border border-vx-border-boost bg-vx-base px-4 py-3 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" />
+        <textarea value={style.text} onChange={(event) => { const text = event.target.value; custom.update('styles', (current) => replaceMusicStyleText(current, text, limits.styles_max)); }} maxLength={limits.styles_max} rows={3} placeholder="Warm piano, restrained percussion, 84 bpm" className="mt-2 w-full resize-y rounded-xl border border-vx-border-boost bg-vx-base px-4 py-3 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" />
         <span className="mt-1 block text-right font-vx-mono text-xs font-normal text-vx-fg-faint">{custom.draft.styles.length}/{limits.styles_max}</span>
       </label>
       <MusicAdvancedDirectionFields value={direction} onChange={updateDirection} />
       {directionError ? <p role="alert" className="text-sm text-vx-danger">{directionError}</p> : null}
-      <button type="button" onClick={() => custom.update('styles', augmentMusicStyle(custom.draft.styles, limits.styles_max))} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-border-boost">Expand style direction</button>
+      <button type="button" onClick={() => custom.update('styles', (current) => replaceMusicStyleText(current, augmentMusicStyle(splitMusicStyleDirection(current).text, limits.styles_max), limits.styles_max))} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-border-boost">Expand style direction</button>
       <label className="block text-sm font-bold text-vx-fg-body">
         Working title <span className="font-normal text-vx-fg-muted">(optional)</span>
         <input value={custom.draft.title} onChange={(event) => custom.update('title', event.target.value)} maxLength={limits.title_max} placeholder="Harbour Frame" className="mt-2 min-h-12 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" />

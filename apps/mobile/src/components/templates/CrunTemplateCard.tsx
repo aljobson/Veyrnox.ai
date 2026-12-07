@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { t } from '../../lib/i18n';
 import type { CrunTemplatePreview } from '../../lib/crunTemplateSummary';
 import { Button, Card, Text, themedStyles, useThemedStyles } from '../ui';
@@ -21,11 +21,12 @@ export function CrunTemplateCard({ template, playing, onPlay, onUse }: {
         : template.minInputCount !== template.maxInputCount ? t('crunTemplates.inputRange', { min: template.minInputCount, max: template.maxInputCount })
             : t('crunTemplates.inputCount', { count: template.maxInputCount });
     return <Card style={styles.card}>
-        <View style={styles.preview} accessibilityLabel={t('crunTemplates.previewLabel', { name: template.name })}>
+        <Pressable style={styles.preview} accessibilityRole="button" accessibilityLabel={t('crunTemplates.previewLabel', { name: template.name })}
+            accessibilityState={{ disabled: !hasPrice }} disabled={!hasPrice} onPress={onUse}>
             {still ? <Image source={{ uri: still }} contentFit="cover" cachePolicy="memory" style={styles.fill} /> : <View style={styles.empty}><Text variant="caption" tone="secondary">{t('crunTemplates.previewUnavailable')}</Text></View>}
             {playing && video ? <TemplateVideoLayer url={video} onFail={onPlay} /> : null}
             {template.tag ? <View style={styles.badge}><Text variant="caption">{template.tag}</Text></View> : null}
-        </View>
+        </Pressable>
         <Text variant="bodyStrong">{template.name}</Text>
         {template.category ? <Text variant="caption" tone="secondary">{template.category}</Text> : null}
         <Text variant="caption" tone="secondary">{inputs}</Text>

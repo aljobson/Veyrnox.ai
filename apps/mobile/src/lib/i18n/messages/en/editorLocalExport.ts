@@ -42,5 +42,6 @@ export default {
     'editorLocalExport.save-failed': 'The MP4 is ready, but it could not be saved to your photo library. Check free storage and try again.',
     'editorLocalExport.share-unavailable': 'Sharing is not available on this device.',
     'editorLocalExport.credit-check-failed': 'The manual-edit credit check could not start. Nothing was rendered or exported. Check your connection and try again.',
+    'editorLocalExport.stillsPhoneOnly': 'This project has a picture, so it exports on this device at 720p. Cloud export can’t include pictures yet.',
     'editorLocalExport.credit-failed': 'The edit was rendered, but it could not be saved because the manual-edit credit check did not complete. Nothing was exported.',
 } as const;

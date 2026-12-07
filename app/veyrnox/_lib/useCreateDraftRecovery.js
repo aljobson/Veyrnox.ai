@@ -10,7 +10,8 @@ import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFi
 import { useFirstRunEnabled } from '../_components/FirstRunFlag';
 import { useI18n } from '../../../components/I18nProvider';
 
-const actorSnapshot = () => getStoredUserId() || 'signed-out';
+const SIGNED_OUT = 'signed-out';
+const actorSnapshot = () => getStoredUserId() || SIGNED_OUT;
 const REMOTE_SAVE_MS = 1500;
 const TOKEN_WAIT_MS = 8000; // the longest an ordinary restore waits for the session's access token
 const RELEASE_READ_MS = 800; // after the last keystroke, before the fresh account read that may release a wait
@@ -297,9 +298,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       } else if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);
-      setStatus(unread ? 'app.create.draftChoice.waiting' : failed.length ? 'Some saved Library sources could not reopen. Retry recovery or choose them again; nothing was generated.'
-        : saved.needsUpload ? 'Settings restored. Reattach local uploads before continuing; Library sources have been reopened.'
-        : 'Draft restored for this account. Review the current price and confirm source rights yourself before generating.');
+      setStatus(unread ? 'app.create.draftChoice.waiting' : failed.length ? 'app.create.draftRecovery.sourcesFailed'
+        : saved.needsUpload ? 'app.create.draftRecovery.reattachUploads'
+        : actor === SIGNED_OUT ? '' : 'app.create.draftRecovery.restored');
       foundDraft();
       setLoaded(actor);
     };
@@ -361,7 +362,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     });
   }, [actor, firstRun]);
   return { restoring: loaded !== actor || !actor, restored: found.restored, keepsDraft: found.keepsDraft, choice: choice?.actor === actor ? choice : null,
-    status: status === 'app.create.draftChoice.waiting' ? t(status) : status, saved, failed, blocked,
+    status: status.startsWith('app.create.') ? t(status) : status, saved, failed, blocked,
     retry: () => setRetry(value => value + 1),
     sourceEdited: () => { saveBlocked.current = false; setFailed(false); setBlocked(false); setStatus(''); },
   };
