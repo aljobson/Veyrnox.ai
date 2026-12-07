@@ -463,6 +463,55 @@ Read only; no price changes. Recorded costs on this base, per line of the first 
 The shot line is the one that sets the price and it is not readable from the repository. The next step is a
 read-only query of `model_routes` on production for `veo-3.1-lite-kie`, then a compare against a Crun invoice.
 
+## Amendment: lyric timing on the server (proposed, 2026-12-06)
+
+Status: **Proposed.** Nothing here is reachable in production. It waits on the probe below and on the owner's choice
+of how the new supplier calls are paid for.
+
+**Why.** Captions are hidden (#3020) because the local Whisper model cannot hear sung words reliably. The aligner
+(`captions.mjs`), the quote's caption fields (0666) and the join's text layer all work; only the timing source fails.
+
+**Proposal.**
+- A song version that is the unedited output of a Crun Suno job has its Crun task id (`jobs.provider_job_id`) and
+  its Suno track id (`music_supplier_tracks.supplier_track_id`, 0632). For those, Crun's Suno vocal split
+  (`crun:suno/vocal-separatio`, vocal mode, two stems) gives a clean vocal. The adapter route exists
+  (`lib/crunSunoSeparation.js`, `packages/adapters/crun.js`); there is no catalog row, so nothing can call it.
+- ElevenLabs Scribe v2 (the `elevenlabs-scribe-v2` row Smart Cut already uses) transcribes the vocal stem with word
+  times, and `alignCaptions` places the song's stored lyric lines on them. A line that cannot be placed is dropped,
+  as today.
+- The stem and the word times are kept per song version, so one song is split and transcribed once, however many
+  videos and redos use it. The stem is also the better input for the lip-sync finishing pass (it carries no drums
+  for the mouth to follow); that switch is a separate change.
+- A song with no Suno track id (fal standby takes, edits that move time) gets Scribe on the full mix if the probe
+  shows that is good enough, otherwise no captions, as today.
+
+**Money (owner decision).** Two supplier calls per song version. Options: (a) one catalog-priced "lyric timing" line
+in the music video quote, charged on the first video of a song version and refunded on any supplier failure, with
+the idempotency and refund-path tests the money spine requires; (b) absorb the cost. Recommended: (a), priced once
+the probe has recorded the supplier cost.
+
+**Probe.** `scripts/probe-music-video-lyrics.mjs` (Crun and fal keys, paid): one 45 s Suno song with known lyrics,
+its vocal split, and Scribe on the mix and on the stem, each aligned with the real aligner. Rule: the source that
+places at least 7 of 8 lines, with starts that sound right against the mix, is the one to build; if the mix alone
+does, the split is skipped and the price is one call.
+
+**Probe result (2026-12-06, owner ran it).** Scribe on the full mix placed 8 of 8 lines; Scribe on the vocal stem also
+placed 8 of 8. Every line's start on the mix was within 0.06 s of its start on the stem (seven of eight within
+0.02 s). By the rule above the split is skipped: lyric timing is one Scribe call on the full mix, and it no longer
+depends on a Suno track id, so it covers every song version with stored lyrics. The vocal split route stays in the
+adapter, uncatalogued, for the lip-sync finishing pass. One song, one genre (pop with a clear lead vocal); a dense mix
+or rap is not yet tested. Supplier cost to be read from the fal dashboard before the line is priced.
+
+**Owner decision (2026-12-06): charge it.** The charge reuses the existing paid transcription instead of a new quote line.
+`/api/v1/editor/speech-analyses` (Best Cut mode, `BEST_CUT_ENABLED`) already admits an owned stored job as its source,
+prices from the `elevenlabs-scribe-v2` row per started 60 s block, debits, refunds on any supplier failure, and reuses
+a finished analysis of the same file (fingerprint cache) at no charge. The music video song is such a job
+(`private.music_video_song`: a stored `ace-step` / `ace-step-1.5` job with an MP3 asset), so the first video of a song
+pays one Scribe line for the whole song and every later video or redo of it reuses the result. Scribe's analysis
+chunks are single words in seconds, which is the aligner's input. No migration, no new debit or refund path: the
+money spine is unchanged. The music video page shows the line and its price before the person asks for it, and
+`musicVideoCaptions` keeps gating the feature until a staging run passes.
+
 ## Amendment: joins refused as `render_invalid`; a failed assembly settles at once (2026-12-06)
 
 Every production join on 2026-12-06 (request `664f3d30…` and an earlier one, both a Crun Suno song) rendered,

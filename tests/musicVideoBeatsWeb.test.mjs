@@ -59,43 +59,37 @@ test('with musicVideoBeats off the quote body is exactly today’s; on, it carri
   assert.match(form, /\{beats \? <VideoBeatPanel /);
   assert.match(read('app/veyrnox/app/music/[[...path]]/page.js'), /beats=\{appRuntimeFlag\('musicVideoBeats'\)\}/);
   assert.match(read('app/veyrnox/_components/music/video/MusicVideoLoader.jsx'), /<VideoNew initialSong=\{initialSong\} beats=\{beats\} speech=\{speech\} \/>/);
-  // The speech worker 404s while local inference is off, so the caption switch must know (found in the browser check).
-  // Captions also need their own switch: the in-browser model could not follow sung words on staging (2026-12-06).
-  assert.match(read('app/veyrnox/app/music/[[...path]]/page.js'), /speech=\{editorFeatureEnabled\('EDITOR_LOCAL_INFERENCE_ENABLED'\) && appRuntimeFlag\('musicVideoCaptions'\)\}/);
+  // Captions have their own switch; timing is the server's paid speech analysis, so local inference is not needed.
+  assert.match(read('app/veyrnox/app/music/[[...path]]/page.js'), /speech=\{appRuntimeFlag\('musicVideoCaptions'\)\}/);
   assert.match(read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx'), /\{served \? <div>/, 'without the switch the lyrics half is not shown');
-  assert.match(read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx'), /const speech = served && localSpeechAvailable\(\);/);
+  assert.match(read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx'), /const speech = served && Boolean\(song\.jobId\);/);
 });
 
-test('the panel runs on this device only: no new host, no paid route', () => {
+test('lyric timing is the paid speech analysis, charged only on the press that shows its price', () => {
   const panel = read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx');
-  assert.match(panel, /recognizeSpeechPCM/);
+  assert.doesNotMatch(panel, /recognizeSpeechPCM|localSpeechAvailable/);
   assert.doesNotMatch(panel, /gatewayFetch\(['`]\/music\/videos\/(quote|press)/);
   assert.doesNotMatch(panel, /https?:\/\//);
+  assert.match(panel, /\$\{SPEECH_PATH\}\/preflight/);
+  // The only paid call is run(); it is reached from the button that shows the price, or for a song already timed (free).
+  assert.equal((panel.match(/timing\.run\(|\brun\(0\)/g) || []).length, 2);
+  assert.match(panel, /onClick=\{\(\) => timing\.run\(timing\.offer\.credits\)\}/);
+  assert.match(panel, /if \(offer\.cached\) run\(0\);/);
+  assert.match(panel, /bestCut: true/);
 });
 
 test('every new string exists in every app language', async () => {
   const keys = Object.keys((await import('../lib/i18n/messages/app/en/music-video.mjs')).default).filter((k) => /^app\.music\.video\.(beats|captions)\./.test(k));
-  assert.equal(keys.length, 19);
+  assert.equal(keys.length, 23);
   for (const { code } of LOCALES) {
     const m = await appMessagesFor(code);
     for (const k of keys) assert.ok(typeof m[k] === 'string' && m[k].length > 0, `${code} ${k}`);
   }
 });
 
-test('starting recognition does not cancel it: the words state is not a dependency of the effect that sets it', () => {
-  const panel = read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx');
-  const effect = panel.slice(panel.indexOf('if (!wantWords) return undefined;'));
-  assert.match(effect, /\}, \[wantWords, key, song\.audioUrl, part\.startMs, part\.lengthSeconds\]\);/);
-  assert.doesNotMatch(panel, /words\.key\]/);
-});
-
-test('recognition gets the clamped part with its silent tail (see recognitionSamples)', () => {
-  assert.match(read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx'), /recognizeSpeechPCM\(recognitionSamples\(samples, SPEECH_LIMITS\.sampleRate\)/);
-});
-
-test('a recognition failure is told apart from words that did not match the lyrics', () => {
+test('a failed timing is told apart from words that did not match, and says when it was refunded', () => {
   const src = read('app/veyrnox/_components/music/video/VideoBeatPanel.jsx');
-  assert.match(src, /words\.state === 'failed' \? t\('app\.music\.video\.captions\.failed'\)/);
+  assert.match(src, /timing\.state === 'failed' \? t\(timing\.refunded \? 'app\.music\.video\.captions\.refunded' : 'app\.music\.video\.captions\.failed'\)/);
   assert.match(src, /!aligned \? t\('app\.music\.video\.captions\.none'\)/);
 });
 

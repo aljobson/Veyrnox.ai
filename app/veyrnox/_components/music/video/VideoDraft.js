@@ -2,6 +2,7 @@
 
 import { LOOKS, validMusicVideoMode } from '../../../_lib/music/video/storyboard.mjs';
 import { CAPTION_STYLES } from '../../../_lib/music/video/cutsCaptions.mjs';
+import { templateById } from '../../../_lib/music/video/templates.mjs';
 
 // The unsent form, kept per account in this browser so leaving or an expired sign-in does not lose it. It holds no key and no price.
 const name = (account) => `veyrnox_music_video_draft_v1:${account}`;
@@ -18,6 +19,7 @@ export function readVideoDraft(account) {
       song: { ...d.song, singer: ['female', 'male'].includes(d.song.singer) ? d.song.singer : null },
       part: { ...d.part, resolution: ['720p', '1080p'].includes(d.part?.resolution) ? d.part.resolution : '720p' },
       lookId: LOOKS.includes(d.lookId) ? d.lookId : null,
+      templateId: templateById(d.templateId)?.id ?? null,
       look: text(d.look) ? d.look : '',
       mvMode: validMusicVideoMode(d.mvMode),
       character: text(d.character) ? d.character : '',
