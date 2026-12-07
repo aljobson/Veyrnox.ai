@@ -167,7 +167,7 @@ export default {
     'beat.local.busy': 'Loading account version. Editing is temporarily paused.',
     'beat.local.error': 'Could not save on this phone. Retry saving.',
     'beat.local.loadError': 'Could not load saved songs. Retry loading.',
-    'beat.cloud.off': 'Cloud saving is not switched on yet',
+    'beat.cloud.off': 'Cloud saving isn\'t available for beats right now. Your beats stay on this phone.',
     'beat.cloud.checking': 'Checking cloud saving…',
     'beat.cloud.unlinked': 'Only on this phone',
     'beat.cloud.other': 'This song is linked to another account. Local edits still save on this phone.',

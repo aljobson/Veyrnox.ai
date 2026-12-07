@@ -1,6 +1,7 @@
 import { getCacheUser } from './appCache';
 import * as Crypto from 'expo-crypto';
 import { CONSENT_DECLINED_MESSAGE } from './aiConsent';
+import { aiConsent } from './aiConsentStore';
 import { ApiError, type ApiClient } from './api';
 import { OFFLINE_PAID_MESSAGE, OfflineError } from './network';
 import { inputsForIndex } from './createOptions';
@@ -108,6 +109,16 @@ export function createGenerationSubmit() {
             } finally { running = false; }
         },
     };
+}
+
+// Ask for the AI agreement before a screen shows its spinner, so the sheet never opens over a press that already looks
+// under way (QA 2026-12-06). False, with the message handed on, when the person says Not now: nothing sent or charged.
+export async function consentFirst(asking: { current: boolean }, onRefused: (message: string) => void): Promise<boolean> {
+    if (asking.current) return false;
+    asking.current = true;
+    try { await aiConsent.ensure('/api/v1/generations', 'POST'); return true; }
+    catch (err) { onRefused(generationMessage(err)); return false; }
+    finally { asking.current = false; }
 }
 
 export function generationMessage(err: unknown): string {

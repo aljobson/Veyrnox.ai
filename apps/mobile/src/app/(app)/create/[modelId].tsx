@@ -16,7 +16,7 @@ import { refreshBalance } from '../../../lib/createResult';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
 import { KeyboardScreen } from '../../../components/KeyboardScreen';
-import { CreateArtwork, artworkKind } from '../../../components/create/CreateArtwork';
+import { CreateArtwork, sampleFor } from '../../../components/create/CreateArtwork';
 import { PriceReceipt } from '../../../components/create/PriceReceipt';
 import { CreateStatusNotes, costLine } from '../../../components/create/CreateStatusNotes';
 import { RevealOnFirstLayout } from '../../../components/create/RevealOnFirstLayout';
@@ -35,7 +35,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-
 import { useAuth } from '../../../auth/AuthProvider';
 import { API_BASE, ApiError } from '../../../lib/api';
 import { canDraw } from '../../../lib/drawOnImage';
-import { createGenerationSubmit, isPriceRefusal, quotedUnit, withConfirmedUnit, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, generationMessage, type SubmitRequest } from '../../../lib/generationSubmit';
+import { consentFirst, createGenerationSubmit, isPriceRefusal, quotedUnit, withConfirmedUnit, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, generationMessage, type SubmitRequest } from '../../../lib/generationSubmit';
 import { CameraPanel } from '../../../components/CameraPanel';
 import { CharacterPanel } from '../../../components/CharacterPanel';
 import { CreateOptions, type OptionValues } from '../../../components/CreateOptions';
@@ -86,7 +86,7 @@ export default function CreateWithModel() {
     // A template (ADR-0120) opens this form with its prompt and length filled in; both stay editable.
     const [prompt, setPrompt] = useState(typeof presetPrompt === 'string' ? presetPrompt : ''); const [revealedPrompt, setRevealedPrompt] = useState<string | null>(null); const [revealing, setRevealing] = useState<'idle' | 'loading' | 'error'>('idle');
     const [duration, setDuration] = useState<number | null>(null);
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = useState(false); const asking = useRef(false); // set while the AI agreement is being asked
     // Storage keys of the files already uploaded, by slot, and the slots still uploading.
     const [references, setReferences] = useState<readonly GenerationReference[]>(() => handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
     const [sending, setSending] = useState<Partial<Record<SlotName, boolean>>>({});
@@ -302,7 +302,7 @@ export default function CreateWithModel() {
         : hasReference && stillNeeded.length ? t('create.workspace.stageNeeds', { items: stillNeeded.join(', ') }) : t(hasReference ? 'create.workspace.stageReference' : text.trim() ? 'create.workspace.stagePrompt' : 'create.workspace.stageEmpty');
     const modelLabel = swapScene?.name ?? creativeFeature(typeof recipe === 'string' ? recipe : undefined)?.title ?? model.name;
     async function generate() {
-        if (unsupportedProofSource || !model || (!ready && !matchingRetry) || busy || freeLoading || waiting) return;
+        if (unsupportedProofSource || !model || (!ready && !matchingRetry) || busy || freeLoading || waiting || !(await consentFirst(asking, setError))) return;
         if (retry.current && !matchingRetry) newGeneration();
         const run: NonNullable<typeof retry.current> = matchingRetry ?? { signature, request, count: n, unit };
         retry.current = run;
@@ -369,7 +369,7 @@ export default function CreateWithModel() {
     const needText = needKey ? t(needKey) : null;
     const expectedMinutes = isVideo && (busy || inProgress) ? Math.max(1, Math.round(expectedDurationMs(model.id, 'video') / 60000)) : 0;
     // ADR-0380 phase 5: the price is printed once, in the receipt, under the kind's artwork.
-    const receiptLayout = firstRunEnabled(), artwork = receiptLayout && !template && !swapScene && !hasReference && !recipe ? artworkKind(kindOf(model.modality)) : null;
+    const receiptLayout = firstRunEnabled(), artwork = receiptLayout && !template && !swapScene && !hasReference && !recipe ? sampleFor(kindOf(model.modality), model.name) : null;
     const plainGenerate = n > 1 ? t('opt.generateCount', { count: String(n) }) : t('slip.generate');
     const generateLabel = matchingRetry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : `${n > 1 ? t('opt.generateCount', { count: String(n) }) : t('slip.generate')}. ${costLine(price, n, freeLeft, unit)}`;
     return (

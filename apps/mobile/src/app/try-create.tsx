@@ -7,7 +7,7 @@ import { OfflineBanner } from '../components/OfflineBanner';
 import { GENERATION_PROMPT_MAX } from '../lib/promptLimits';
 import { useAnnouncement } from '../lib/useAnnouncement';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
-import { CreateArtwork } from '../components/create/CreateArtwork';
+import { CreateArtwork, sampleFor } from '../components/create/CreateArtwork';
 import { PriceReceipt } from '../components/create/PriceReceipt';
 import { costLine } from '../components/create/CreateStatusNotes';
 import { Button, Card, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../components/ui';
@@ -88,7 +88,7 @@ function SignedOutCreate() {
                 contentContainerStyle={[styles.body, { paddingLeft: insets.left + ds.space.gutter, paddingRight: insets.right + ds.space.gutter, paddingBottom: insets.bottom + ds.space.xxl }]}
             >
                 <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('preview.back')} containerStyle={styles.back} onPress={() => (router.canGoBack() ? router.back() : router.replace('/preview'))} />
-                <CreateArtwork kind={kind} />
+                {sampleFor(kind, model?.name) ? <CreateArtwork kind={kind} /> : null}
                 <Text variant="title1" accessibilityRole="header">{t('create.receipt.title')}</Text>
                 <SegmentedControl<SignupKind>
                     options={[{ value: 'image', label: t('tryCreate.kind.image') }, { value: 'video', label: t('tryCreate.kind.video') }]}
