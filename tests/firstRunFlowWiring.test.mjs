@@ -24,7 +24,12 @@ test('the flow is a modal dialog mounted on the app home, inside the age gate\'s
   assert.match(question, /muted loop playsInline preload="metadata"/);
   assert.match(question, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
   assert.match(question, /vx-onboarding-wireframe/);
-  for (const clip of ['viral-flash-comic', 'viral-modern-montage', 'creator-community-nightlife-dj-set']) {
+  assert.match(question, /const PREVIEW_ORDER = \['video', 'image', 'audio', 'edit-video', 'edit-music'\]/);
+  assert.match(question, /if \(!open \|\| !motionAllowed \|\| previewHeld\) return undefined;/);
+  assert.match(question, /}, 5000\)/);
+  assert.doesNotMatch(question, /data-previewing=\{[^}]*previewGoal/);
+  assert.match(question, /data-previewing=\{hoveredGoal === choice\.id/);
+  for (const clip of ['viral-flash-comic', 'viral-modern-montage', 'creator-community-nightlife-dj-set', 'creator-edit-the-sky', 'creator-community-music-video-duo']) {
     assert.match(question, new RegExp(`/showcase/${clip}\\.mp4`));
     assert.match(question, new RegExp(`/showcase/${clip}\\.jpg`));
   }
@@ -145,6 +150,63 @@ test('the preview shows Make, Edit and Publish as one journey, starting at the s
   tree = h.render();
   assert.deepEqual(current(tree), [false, true, false]);
   h.h.dispose();
+});
+
+test('the preview cycles through all five choices and stays held until both pointer and focus leave', async () => {
+  const h = oneQuestionHarness();
+  const group = tree => nodes(tree).find(n => n.props?.role === 'group');
+  const previewing = tree => nodes(tree).find(n => n.type === 'video').props.src;
+  const highlighted = tree => nodes(tree).filter(n => n.props?.['data-previewing'] === 'true').map(n => n.props['data-testid']);
+  try {
+    let tree = h.render();
+    assert.equal(h.h.timers.size, 1);
+    assert.deepEqual(highlighted(tree), [], 'no answer looks selected before interaction');
+    for (const clip of ['viral-flash-comic', 'creator-community-nightlife-dj-set', 'creator-edit-the-sky', 'creator-community-music-video-duo', 'viral-modern-montage']) {
+      await h.h.tick(); tree = h.render();
+      assert.equal(previewing(tree), `/showcase/${clip}.mp4`);
+      assert.deepEqual(highlighted(tree), [], 'automatic stage cycling never highlights an answer');
+    }
+    group(tree).props.onPointerEnter();
+    nodes(tree).find(n => n.props?.['data-testid'] === 'first-run-goal-image').props.onPointerEnter();
+    tree = h.render();
+    assert.deepEqual(highlighted(tree), ['first-run-goal-image']);
+    assert.equal(previewing(tree), '/showcase/viral-flash-comic.mp4');
+    group(tree).props.onFocus();
+    nodes(tree).find(n => n.props?.['data-testid'] === 'first-run-goal-edit-video').props.onFocus();
+    tree = h.render();
+    assert.equal(h.h.timers.size, 0);
+    assert.equal(previewing(tree), '/showcase/creator-edit-the-sky.mp4');
+    assert.deepEqual(highlighted(tree), ['first-run-goal-edit-video']);
+    group(tree).props.onPointerLeave();
+    tree = h.render();
+    assert.equal(h.h.timers.size, 0, 'keyboard focus still holds the preview');
+    assert.deepEqual(highlighted(tree), [], 'pointer leaving the group clears the user highlight');
+    nodes(tree).find(n => n.props?.['data-testid'] === 'first-run-goal-edit-video').props.onFocus();
+    tree = h.render();
+    group(tree).props.onBlur({ currentTarget: { contains: () => true }, relatedTarget: {} });
+    tree = h.render();
+    assert.equal(h.h.timers.size, 0, 'moving focus within the group stays held');
+    assert.deepEqual(highlighted(tree), ['first-run-goal-edit-video']);
+    group(tree).props.onBlur({ currentTarget: { contains: () => false }, relatedTarget: null });
+    tree = h.render();
+    assert.equal(h.h.timers.size, 1);
+    assert.deepEqual(highlighted(tree), [], 'focus leaving the group clears the user highlight');
+    await h.h.tick(); tree = h.render();
+    assert.equal(previewing(tree), '/showcase/creator-community-music-video-duo.mp4');
+    assert.deepEqual(highlighted(tree), [], 'resuming the cycle does not restore the highlight');
+    group(tree).props.onPointerEnter();
+    group(tree).props.onFocus();
+    tree = h.render();
+    group(tree).props.onBlur({ currentTarget: { contains: () => false }, relatedTarget: null });
+    tree = h.render();
+    assert.equal(h.h.timers.size, 0, 'pointer still holds the preview after focus leaves');
+    group(tree).props.onPointerLeave();
+    tree = h.render();
+    assert.equal(h.h.timers.size, 1);
+    tree.props.onKeyDown({ key: 'Escape' });
+    assert.equal(h.render(), null);
+    assert.equal(h.h.timers.size, 0, 'closing the dialog clears the cycle');
+  } finally { h.h.dispose(); }
 });
 
 test('Escape stores no answers; stale owners cannot answer; pending or resolved handovers suppress for the page session', () => {

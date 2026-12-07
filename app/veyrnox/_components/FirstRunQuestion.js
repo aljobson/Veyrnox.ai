@@ -10,6 +10,7 @@ import { getStoredUserId } from '../../lib/authClient';
 import { captureProductEvent } from '../../lib/analyticsClient';
 import { deviceStorage, firstRunHandoverResolutionAfter, readFirstRunHandover } from '../../../lib/firstRunHandover';
 
+const PREVIEW_ORDER = ['video', 'image', 'audio', 'edit-video', 'edit-music'];
 const MOTION_PREVIEWS = {
   image: {
     src: '/showcase/viral-flash-comic.mp4',
@@ -56,6 +57,10 @@ export function FirstRunQuestion() {
   const [closedFor, setClosedFor] = useState(null);
   const [handoverGuard] = useState(createHandoverGuard);
   const [previewGoal, setPreviewGoal] = useState('video');
+  const [hoveredGoal, setHoveredGoal] = useState(null);
+  const [previewPointerInside, setPreviewPointerInside] = useState(false);
+  const [previewFocusInside, setPreviewFocusInside] = useState(false);
+  const previewHeld = previewPointerInside || previewFocusInside;
   const [motionAllowed, setMotionAllowed] = useState(true);
   const answered = useRef(new Set());
   const heading = useRef(null);
@@ -77,6 +82,13 @@ export function FirstRunQuestion() {
     preference.addEventListener?.('change', syncMotion);
     return () => preference.removeEventListener?.('change', syncMotion);
   }, [open]);
+  useEffect(() => {
+    if (!open || !motionAllowed || previewHeld) return undefined;
+    const timer = setInterval(() => {
+      setPreviewGoal(goal => PREVIEW_ORDER[(PREVIEW_ORDER.indexOf(goal) + 1) % PREVIEW_ORDER.length]);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [open, motionAllowed, previewHeld]);
   useEffect(() => {
     const video = previewVideo.current;
     if (!video) return;
@@ -118,11 +130,16 @@ export function FirstRunQuestion() {
           <p className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">{t('app.create.firstRun.firstFrame')}</p>
           <h2 ref={heading} tabIndex={-1} data-testid="first-run-title" className="vx-display mt-3 text-balance text-[32px] outline-none sm:text-[42px]">{t('app.create.firstRun.makeTitle')}</h2>
           <p className="mt-3 max-w-[42ch] text-sm leading-6 text-vx-fg-muted">{t('app.create.firstRun.personalise')}</p>
-          <div className="mt-6 grid gap-2" role="group" aria-label={t('app.create.firstRun.makeTitle')}>
+          <div className="mt-6 grid gap-2" role="group" aria-label={t('app.create.firstRun.makeTitle')}
+            onPointerEnter={() => setPreviewPointerInside(true)}
+            onPointerLeave={() => { setPreviewPointerInside(false); setHoveredGoal(null); }}
+            onFocus={() => setPreviewFocusInside(true)}
+            onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) { setPreviewFocusInside(false); setHoveredGoal(null); } }}>
             {ONE_QUESTION_CHOICES.map((choice) => (
               <button key={choice.id} type="button" data-testid={`first-run-goal-${choice.id}`} onClick={() => answer(choice)}
-                onPointerEnter={() => setPreviewGoal(choice.id)} onFocus={() => setPreviewGoal(choice.id)}
-                data-previewing={previewGoal === choice.id ? 'true' : undefined}
+                onPointerEnter={() => { setHoveredGoal(choice.id); setPreviewGoal(choice.id); }}
+                onFocus={() => { setHoveredGoal(choice.id); setPreviewGoal(choice.id); }}
+                data-previewing={hoveredGoal === choice.id ? 'true' : undefined}
                 className="vx-onboarding-goal min-h-12 rounded-xl border border-vx-border px-4 py-3 text-start text-sm font-bold text-vx-fg-body vx-press hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent data-[previewing=true]:border-vx-accent data-[previewing=true]:bg-vx-accent/10 data-[previewing=true]:text-vx-fg">
                 {t(`app.create.firstGoal.${choice.copyKey}`)}
               </button>

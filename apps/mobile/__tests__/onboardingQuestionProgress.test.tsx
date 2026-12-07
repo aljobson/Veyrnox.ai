@@ -1,8 +1,11 @@
 import { act } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
-import { FirstRunQuestion } from '../src/components/FirstRunQuestion';
+import { FirstRunQuestion, GOAL_CHOICE_ICON } from '../src/components/FirstRunQuestion';
 import { t } from '../src/lib/i18n';
+import { ds, DEFAULT_APPEARANCE, tokensForScheme } from '../src/theme';
+import { AppearanceContext } from '../src/components/ui/AppearanceContext';
+import { OnboardingChoice } from '../src/components/OnboardingChoice';
 
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
 jest.mock('expo-video', () => ({
@@ -27,6 +30,11 @@ test('question 1 shows the same progress as the follow-ups when it is step 1 of 
     expect(root.container.queryAll(n => n.props.testID === 'onboarding-progress-on')).toHaveLength(1);
     expect(root.container.queryAll(n => n.props.testID === 'onboarding-progress-off')).toHaveLength(2);
     expect(hasText(t('onboarding.back'))).toBe(false);
+    const label = root.container.queryAll(n => n.props.testID === 'onboarding-progress-label')[0];
+    expect(label.props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ flexShrink: 1, textAlign: 'right' });
+    const row = root.container.queryAll(n => StyleSheet.flatten(n.props.style)?.minHeight === 52)[0];
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ paddingHorizontal: ds.space.gutter, gap: ds.space.sm, flexDirection: 'row' });
 });
 
 test('question 1 without progress keeps its old look', () => {
@@ -38,4 +46,36 @@ test('question 1 without progress keeps its old look', () => {
 test('the pre-sign-in goal question is step 1 of the same three', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'components', 'PreAuthOneQuestion.tsx'), 'utf8');
     expect(src).toMatch(/<FirstRunQuestion[^>]*progress=\{\{ step: 1, total: TOTAL \}\}/);
+});
+
+test.each(['light', 'dark', 'oled'] as const)('all five goal rows use one neutral surface and distinct icons in %s', async theme => {
+    const settings = { ...DEFAULT_APPEARANCE, theme };
+    const palette = tokensForScheme(theme === 'light' ? 'light' : 'dark', settings);
+    await act(async () => root.render(<AppearanceContext.Provider value={settings}><FirstRunQuestion onAnswer={() => undefined} /></AppearanceContext.Provider>));
+    const cards = root.container.queryAll(n => n.props.testID === 'onboarding-choice-row');
+    expect(cards).toHaveLength(5);
+    const styles = cards.map(card => StyleSheet.flatten(card.props.style));
+    expect(new Set(styles.map(style => style.backgroundColor))).toEqual(new Set([palette.bgElevated1]));
+    expect(new Set(styles.map(style => style.borderColor))).toEqual(new Set([palette.borderSubtle]));
+    expect(styles.every(style => style.borderWidth === StyleSheet.hairlineWidth && style.borderRadius === ds.radius.lg)).toBe(true);
+    expect(new Set(Object.values(GOAL_CHOICE_ICON)).size).toBe(5);
+    expect(GOAL_CHOICE_ICON['edit-video']).toBe('film');
+    expect(GOAL_CHOICE_ICON['edit-music']).toBe('waveform');
+    expect(GOAL_CHOICE_ICON['edit-video']).not.toBe(GOAL_CHOICE_ICON['edit-music']);
+});
+
+test.each(['row', 'tile'] as const)('a selected %s keeps its neutral surface and checked state with a two-point accent border', async layout => {
+    const settings = { ...DEFAULT_APPEARANCE, theme: 'light' as const };
+    const palette = tokensForScheme('light', settings);
+    await act(async () => root.render(<AppearanceContext.Provider value={settings}>
+        <OnboardingChoice label="Video" icon="video" layout={layout} index={0} selected onPress={() => undefined} />
+    </AppearanceContext.Provider>));
+    const card = root.container.queryAll(n => n.props.testID === `onboarding-choice-${layout}`)[0];
+    expect(card.props.accessibilityState.checked).toBe(true);
+    expect(StyleSheet.flatten(card.props.style)).toMatchObject({ backgroundColor: palette.bgElevated1, borderWidth: 2, borderColor: palette.accent });
+    const badge = card.queryAll(n => n.props.testID === 'onboarding-choice-icon')[0];
+    expect(StyleSheet.flatten(badge.props.style)).toMatchObject({ backgroundColor: palette.surface, borderRadius: ds.radius.md });
+    expect(StyleSheet.flatten(badge.props.style).borderWidth ?? 0).toBe(0);
+    const label = card.queryAll(n => n.props.testID === 'onboarding-choice-label')[0];
+    expect(StyleSheet.flatten(label.props.style).color).toBe(palette.textPrimary);
 });

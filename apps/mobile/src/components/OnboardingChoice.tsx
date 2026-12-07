@@ -5,14 +5,13 @@ import { EASE_OUT } from '../lib/motionCurves';
 import { touchTarget } from '../lib/a11y';
 import { rawText } from '../lib/i18n/translate';
 import type { MenuIcon } from '../lib/menuIcons';
-import { ds, featureHue, vividHue, type FeatureHue } from '../theme';
+import { ds } from '../theme';
 import { Icon, Text, themedStyles, useThemedStyles } from './ui';
 import { useReducedMotionResolved } from './ui/useReducedMotion';
 
 interface Props {
     label: string;
     icon: MenuIcon;
-    tone: FeatureHue;
     // 'tile' is a tall square for the picture-led grid; 'row' is a full-width line for text-heavy answers.
     layout: 'tile' | 'row';
     selected?: boolean;
@@ -26,10 +25,10 @@ interface Props {
     onPress: () => void;
 }
 
-// One answer in a first-run question, a single-choice radio: an accent-tinted icon badge (or a template picture) and the
+// One answer in a first-run question, a single-choice radio: a monochrome icon badge (or a template picture) and the
 // label. It rises in on a short stagger, dips on press, and once chosen shows a filled accent border and a check mark, so
 // the choice is not told by colour alone. Reduce Motion shows it at once, with no dip or pop.
-export function OnboardingChoice({ label, icon, tone, layout, selected = false, imageUri, index, role = 'radio', disabled = false, onPress }: Props) {
+export function OnboardingChoice({ label, icon, layout, selected = false, imageUri, index, role = 'radio', disabled = false, onPress }: Props) {
     const s = useThemedStyles(sheets);
     const motion = useReducedMotionResolved();
     // Until the system answers, hold the entrance rather than guess; once known, reduced means no movement.
@@ -39,7 +38,7 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
     const pop = useRef(new Animated.Value(selected ? 1 : 0)).current;
     useEffect(() => {
         if (motion === null) return;
-        // Reveal one row at a time. At most two cards move together, so the colour stays lively without visual noise.
+        // Reveal one row at a time. At most two cards move together, to keep the entrance quiet.
         Animated.timing(enter, { toValue: 1, duration: reduced ? 0 : 180, delay: reduced ? 0 : Math.floor(index / 2) * 180, easing: EASE_OUT, useNativeDriver: true }).start();
     }, [enter, index, motion, reduced]);
     useEffect(() => {
@@ -51,11 +50,6 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
     // A picture that fails to load falls back to the icon badge.
     const [failed, setFailed] = useState(false);
     const photo = layout === 'tile' && !!imageUri && !failed;
-    const quietSurface = { mint: s.mint, iris: s.iris, sky: s.sky, rose: s.rose, amber: s.amber }[tone];
-    const vividSurface = { mint: s.mintVivid, iris: s.irisVivid, sky: s.skyVivid, rose: s.roseVivid, amber: s.amberVivid }[tone];
-    const vividAccent = { mint: s.mintAccent, iris: s.irisAccent, sky: s.skyAccent, rose: s.roseAccent, amber: s.amberAccent }[tone];
-    const quietInk = { mint: s.mintInk, iris: s.irisInk, sky: s.skyInk, rose: s.roseInk, amber: s.amberInk }[tone].color;
-    const ink = layout === 'tile' ? s.vividInk.color : quietInk;
     return (
         <Animated.View style={[layout === 'tile' ? s.tileWrap : s.rowWrap, { opacity: enter, transform: [{ translateY: lift }, { scale: press }] }]}>
             <Pressable
@@ -67,25 +61,21 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
                 onPressIn={() => dip(ds.motion.pressScale)}
                 onPressOut={() => dip(1)}
                 testID={`onboarding-choice-${layout}`}
-                style={[touchTarget, layout === 'tile' ? s.tile : s.row, layout === 'tile' ? vividSurface : quietSurface, selected && s.on]}
+                style={[touchTarget, layout === 'tile' ? s.tile : s.row, selected && s.on]}
             >
                 {photo ? (
                     <>
                         <Image testID="onboarding-choice-photo" source={{ uri: imageUri }} style={s.photo} contentFit="cover" transition={reduced ? 0 : 200} onError={() => setFailed(true)} accessibilityIgnoresInvertColors accessible={false} />
-                        <View style={s.scrim} />
-                        <View testID="onboarding-choice-icon" style={[s.badge, { borderColor: ink }, s.badgeBig]}>
-                            <Icon name={icon} size={40} tint={ink} />
+                        <View testID="onboarding-choice-shade" style={s.scrim} />
+                        <View testID="onboarding-choice-icon" style={[s.badge, s.badgeBig, s.photoBadge]}>
+                            <Icon name={icon} size={40} tint={s.photoLabel.color} />
                         </View>
                         <Text testID="onboarding-choice-label" variant="bodyStrong" style={s.photoLabel}>{label}</Text>
                     </>
                 ) : (
                     <>
-                        {layout === 'tile' ? <>
-                            <View pointerEvents="none" accessible={false} importantForAccessibility="no" style={[s.tileAccent, vividAccent]} />
-                            <View pointerEvents="none" accessible={false} importantForAccessibility="no" style={[s.tileAccentSecondary, vividAccent]} />
-                        </> : null}
-                        <View testID="onboarding-choice-icon" style={[s.badge, { borderColor: ink }, layout === 'tile' && s.badgeBig]}>
-                            <Icon name={icon} size={layout === 'tile' ? 40 : 24} tint={ink} />
+                        <View testID="onboarding-choice-icon" style={[s.badge, layout === 'tile' && s.badgeBig]}>
+                            <Icon name={icon} size={layout === 'tile' ? 40 : 24} tint={s.icon.color} />
                         </View>
                         <Text testID="onboarding-choice-label" variant="bodyStrong" tone="primary" style={layout === 'tile' ? s.tileLabel : s.rowLabel}>{label}</Text>
                     </>
@@ -99,47 +89,23 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
     );
 }
 
-const sheets = themedStyles((p, _ramp, scheme) => ({
+const sheets = themedStyles((p) => ({
     tileWrap: { width: '48%' },
     rowWrap: { width: '100%' },
-    tile: { minHeight: 160, overflow: 'hidden', borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderStrong, backgroundColor: p.bgElevated1, padding: ds.space.lg, justifyContent: 'space-between' },
-    row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: ds.space.md, borderRadius: ds.radius.lg, borderWidth: 2, borderColor: p.borderStrong, backgroundColor: p.bgElevated1, paddingHorizontal: ds.space.lg, paddingVertical: ds.space.md },
-    on: { borderWidth: 3, borderColor: p.textPrimary },
-    badge: { width: 40, height: 40, borderRadius: ds.radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bgElevated2 },
-    badgeBig: { width: 64, height: 64, alignSelf: 'flex-end', borderRadius: ds.radius.lg, borderColor: 'rgba(255,255,255,0.72)', backgroundColor: 'rgba(255,255,255,0.16)' },
-    tileAccent: { position: 'absolute', width: 150, height: 150, borderRadius: 75, top: -76, left: -46, opacity: 0.48 },
-    tileAccentSecondary: { position: 'absolute', width: 128, height: 128, borderRadius: 64, top: -62, right: -52, opacity: 0.28 },
-    tileLabel: { marginTop: 'auto', alignSelf: 'flex-start', color: p.onMedia },
+    tile: { minHeight: 160, overflow: 'hidden', borderRadius: ds.radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: ds.space.lg, justifyContent: 'space-between' },
+    row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: ds.space.md, borderRadius: ds.radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, paddingHorizontal: ds.space.lg, paddingVertical: ds.space.md },
+    on: { borderWidth: 2, borderColor: p.accent },
+    badge: { width: 40, height: 40, borderRadius: ds.radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: p.surface },
+    badgeBig: { width: 64, height: 64, alignSelf: 'flex-end', borderRadius: ds.radius.md },
+    photoBadge: { backgroundColor: p.scrim },
+    icon: { color: p.textPrimary },
+    tileLabel: { marginTop: 'auto', alignSelf: 'flex-start' },
     rowLabel: { flex: 1 },
-    // Let the assigned card hue remain visible through a real template preview, preserving the colourful journey system.
-    photo: { ...StyleSheet.absoluteFill, opacity: 0.38 },
-    scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.24)' },
+    photo: { ...StyleSheet.absoluteFill },
+    scrim: { ...StyleSheet.absoluteFill, backgroundColor: p.mediaShade },
     photoLabel: { color: p.onMedia, position: 'absolute', left: ds.space.md, right: ds.space.xxxl, bottom: ds.space.md },
     tick: { width: 24, height: 24, borderRadius: 12, backgroundColor: p.accent, alignItems: 'center', justifyContent: 'center' },
     tickTile: { position: 'absolute', top: ds.space.md, start: ds.space.md },
     tickRow: { marginStart: 'auto' },
     tickIcon: { color: p.onAccent },
-    mint: { backgroundColor: featureHue('mint', scheme).wash, borderColor: featureHue('mint', scheme).edge },
-    iris: { backgroundColor: featureHue('iris', scheme).wash, borderColor: featureHue('iris', scheme).edge },
-    sky: { backgroundColor: featureHue('sky', scheme).wash, borderColor: featureHue('sky', scheme).edge },
-    rose: { backgroundColor: featureHue('rose', scheme).wash, borderColor: featureHue('rose', scheme).edge },
-    amber: { backgroundColor: featureHue('amber', scheme).wash, borderColor: featureHue('amber', scheme).edge },
-    mintInk: { color: featureHue('mint', scheme).ink },
-    irisInk: { color: featureHue('iris', scheme).ink },
-    skyInk: { color: featureHue('sky', scheme).ink },
-    roseInk: { color: featureHue('rose', scheme).ink },
-    amberInk: { color: featureHue('amber', scheme).ink },
-    // Onboarding gets its own richer palette. The values stay dark enough for white text/icons and change in OLED mode;
-    // the translucent second tone provides depth without adding a gradient dependency.
-    vividInk: { color: p.onMedia },
-    mintVivid: { backgroundColor: vividHue('green', scheme).fill, borderColor: vividHue('green', scheme).edge },
-    irisVivid: { backgroundColor: vividHue('purple', scheme).fill, borderColor: vividHue('purple', scheme).edge },
-    skyVivid: { backgroundColor: vividHue('blue', scheme).fill, borderColor: vividHue('blue', scheme).edge },
-    roseVivid: { backgroundColor: vividHue('pink', scheme).fill, borderColor: vividHue('pink', scheme).edge },
-    amberVivid: { backgroundColor: vividHue('orange', scheme).fill, borderColor: vividHue('orange', scheme).edge },
-    mintAccent: { backgroundColor: vividHue('green', scheme).glow },
-    irisAccent: { backgroundColor: vividHue('purple', scheme).glow },
-    skyAccent: { backgroundColor: vividHue('blue', scheme).glow },
-    roseAccent: { backgroundColor: vividHue('pink', scheme).glow },
-    amberAccent: { backgroundColor: vividHue('orange', scheme).glow },
 }));

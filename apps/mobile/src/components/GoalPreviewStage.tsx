@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import type { OneQuestionChoice } from '../lib/firstProfile';
 import { config } from '../lib/config';
 import { t } from '../lib/i18n';
 import { ds } from '../theme';
 import { Text, themedStyles, useThemedStyles } from './ui';
 import { useReducedMotion } from './ui/useReducedMotion';
 
-type PreviewGoal = 'image' | 'video' | 'audio';
+type PreviewGoal = OneQuestionChoice;
 
 // The same showcase clips the web first-run question plays (app/veyrnox/_components/FirstRunQuestion.js).
 // They stream from the site, so the app download does not grow.
@@ -16,11 +17,14 @@ const CLIPS: Record<PreviewGoal, string> = {
     image: 'viral-flash-comic',
     video: 'viral-modern-montage',
     audio: 'creator-community-nightlife-dj-set',
+    'edit-video': 'creator-edit-the-sky',
+    'edit-music': 'creator-community-music-video-duo',
 };
 const CAPTION: Record<PreviewGoal, () => string> = {
     video: () => t('create.firstGoal.video'), image: () => t('create.firstGoal.image'), audio: () => t('create.firstGoal.audio'),
+    'edit-video': () => t('create.firstGoal.editVideo'), 'edit-music': () => t('create.firstGoal.editMusic'),
 };
-const ORDER: readonly PreviewGoal[] = ['video', 'image', 'audio'];
+const ORDER: readonly PreviewGoal[] = ['video', 'image', 'audio', 'edit-video', 'edit-music'];
 export const GOAL_PREVIEW_CYCLE_MS = 5000;
 
 export function goalPreviewMedia(goal: PreviewGoal, base: string = config.apiBase): { video: string; poster: string } {

@@ -16,7 +16,7 @@ export function OnboardingQuestionProgress({ step, total, busy = false, onBack }
     return <>
         <View style={styles.top}>
             {onBack ? <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('onboarding.back')} disabled={busy} onPress={onBack} /> : <View />}
-            <Text variant="footnote" tone="secondary">{t('onboarding.progress', { current: step, total })}</Text>
+            <Text testID="onboarding-progress-label" variant="footnote" tone="secondary" numberOfLines={1} style={styles.label}>{t('onboarding.progress', { current: step, total })}</Text>
         </View>
         <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {Array.from({ length: total }, (_, index) => index < step
@@ -27,7 +27,8 @@ export function OnboardingQuestionProgress({ step, total, busy = false, onBack }
 }
 
 const sheets = themedStyles(p => ({
-    top: { minHeight: 52, paddingHorizontal: ds.space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    top: { minHeight: 52, paddingHorizontal: ds.space.gutter, gap: ds.space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    label: { flexShrink: 1, textAlign: 'right' },
     progress: { flexDirection: 'row', gap: ds.space.sm, paddingHorizontal: ds.space.gutter },
     bar: { flex: 1, height: 4, borderRadius: ds.radius.pill, backgroundColor: p.borderSubtle },
     barOn: { backgroundColor: p.accent },
