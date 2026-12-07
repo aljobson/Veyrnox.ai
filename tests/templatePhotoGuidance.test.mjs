@@ -38,8 +38,59 @@ test('steps describe offered durations and narrow-screen controls have room', as
   assert.doesNotMatch(presetStep(t, step, [4, 8]), /10s/);
   assert.match(presetStep(t, step, [5, 10]), /10s/);
   const use = readFileSync('app/veyrnox/_components/UseTemplate.js', 'utf8');
-  assert.match(use, /presetStep\(t, step, durationOptions\)/);
+  assert.match(use, /templateOfferedDurations\(model, templateClip\)/);
+  assert.doesNotMatch(use, /preset\.steps/);
+  assert.match(readFileSync('app/veyrnox/_components/TemplateRecipe.js', 'utf8'), /presetStep\(t, step, offeredDurations\)/);
   assert.match(use, /isVideo && <div className="col-span-2 min-w-0"/);
+});
+
+test('offered durations prefer template clips, then catalog durations, then the default', async () => {
+  const { templateOfferedDurations } = await import('../app/veyrnox/_lib/templateOfferedDurations.js');
+  assert.deepEqual(templateOfferedDurations({ durations: [5, 10] }, { id: 'clip' }), [5]);
+  assert.deepEqual(templateOfferedDurations({ durations: [4, 8] }, null), [4, 8]);
+  for (const model of [null, {}, { durations: [] }]) assert.deepEqual(templateOfferedDurations(model, null), [5, 10]);
+});
+
+test('recipe SSR renders translated steps exactly once with loading, available and absent swaps', async () => {
+  const { templateById } = await import('../app/veyrnox/_lib/templates.js');
+  const { translator } = await import('../lib/i18n/translate.mjs');
+  const { messagesFor } = await import('../lib/i18n/catalogs.mjs');
+  const { presetStep } = await import('../lib/i18n/presetSteps.mjs');
+  const preset = templateById('community-parking-lot-recast');
+  for (const locale of ['en', 'de']) {
+    const t = translator(locale, messagesFor(locale));
+    for (const swap of [{ loading: true, offer: null }, { loading: false, offer: { id: preset.id } }, { loading: false, offer: null }]) {
+      const f = fixture(locale, `/presets/${preset.id}`, { moduleMocks: {
+        './TemplateSwapBoundary.js': { useResolvedSwap: () => swap },
+        './UseTemplate': { UseTemplate: () => null },
+      } });
+      const Recipe = f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe;
+      for (const offeredDurations of [[5], [5, 10]]) {
+        const html = f.render(React.createElement(Recipe, { preset, offeredDurations }));
+        assert.equal((html.match(/<ol\b/g) || []).length, 1);
+        assert.equal((html.match(/<li\b/g) || []).length, preset.steps.length);
+        for (const step of preset.steps) assert.ok(html.includes(presetStep(t, step, offeredDurations)));
+      }
+    }
+  }
+});
+
+test('detail page passes server-known clip and model durations to the recipe', async () => {
+  const { templateById } = await import('../app/veyrnox/_lib/templates.js');
+  const cases = [
+    [templateById('trick-or-skin'), [5]],
+    [{ ...templateById('community-parking-lot-recast'), id: 'catalog-duration-test' }, [5, 10]],
+  ];
+  for (const [preset, expected] of cases) {
+    const { id } = preset;
+    let seen;
+    const f = fixture('en', `/presets/${id}`, { moduleMocks: {
+      '../../_lib/templates': { ALL_TEMPLATES: [preset], templateById: () => preset },
+      '../../_components/TemplateRecipe': { TemplateRecipe: props => { seen = props.offeredDurations; return null; } },
+    } });
+    f.render(await f.load('app/veyrnox/presets/[id]/page.js').default({ params: Promise.resolve({ id }) }));
+    assert.deepEqual(seen, expected);
+  }
 });
 
 test('empty searches suppress the global count line', () => {

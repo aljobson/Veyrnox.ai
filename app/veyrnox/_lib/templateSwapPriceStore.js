@@ -14,8 +14,7 @@ export function createTemplateSwapPriceStore({ fetcher = (...args) => fetch(...a
   function load() {
     if (pending) return pending;
     if (cached && now() < expiresAt) { publish(cached); return Promise.resolve(cached); }
-    cached = null;
-    publish(null);
+    publish(cached);
     pending = Promise.resolve().then(async () => {
       try {
         const response = await fetcher('/api/catalog?template_swaps=1', { signal: AbortSignal.timeout(4000) });
@@ -26,7 +25,7 @@ export function createTemplateSwapPriceStore({ fetcher = (...args) => fetch(...a
         expiresAt = now() + TTL_MS;
         publish(cached);
       } catch {
-        publish(TEMPLATE_SWAPS_UNAVAILABLE);
+        publish(cached && now() < expiresAt ? cached : TEMPLATE_SWAPS_UNAVAILABLE);
       } finally {
         pending = null;
       }

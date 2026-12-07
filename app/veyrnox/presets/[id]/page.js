@@ -15,7 +15,9 @@ import { TemplateRecipe } from '../../_components/TemplateRecipe';
 import { FilmPlayer } from '../../_components/FilmPlayer';
 import { ClipBadge } from '../../_components/ClipBadge';
 import { SHOWCASE_CLIPS } from '../../_lib/showcase';
-import { presetTitle, templateModelId } from '../../_lib/tokens';
+import { MODELS, presetTitle, templateModelId } from '../../_lib/tokens';
+import { templateOfferedDurations } from '../../_lib/templateOfferedDurations.js';
+import { publicTemplateClip } from '../../_lib/templateClips.js';
 import { templateModelName } from '../../_lib/templateCardOffer.js';
 import { publicTemplateId } from '../../_lib/templateIds.js';
 import { ALL_TEMPLATES, templateById } from '../../_lib/templates';
@@ -122,7 +124,7 @@ export default async function TemplatePage({ params }) {
             ) : <div className="min-h-[280px] rounded-2xl lg:min-h-[480px]" style={{ background: template.bg }} aria-hidden />}
           </div>
           <div className="lg:col-start-2 lg:row-start-2">
-            <TemplateRecipe key={template.id} preset={recipe} generatedPreview={clip?.generatedOnVeyrnox} />
+            <TemplateRecipe key={template.id} preset={recipe} offeredDurations={templateOfferedDurations(MODELS.find(model => model.id === modelId), publicTemplateClip(template.id))} generatedPreview={clip?.generatedOnVeyrnox} />
             {clip && TemplateRecreate && <TemplateSwapLegacy><TemplateRecreate preset={{ id: template.id, name: template.name, prompt: template.prompt }} /></TemplateSwapLegacy>}
           </div>
         </div></TemplateSwapBoundary>

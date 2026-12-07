@@ -98,6 +98,34 @@ test('swap cache dedupes, expires after 60s, broadcasts refreshes and never cach
   assert.match(source('app/veyrnox/_lib/useTemplateSwapPrices.js'), /addEventListener\('focus'/);
 });
 
+test('swap cache keeps publishing its previous map throughout an expiry refetch', async () => {
+  const { createTemplateSwapPriceStore } = await import('../app/veyrnox/_lib/templateSwapPriceStore.js');
+  let now = 0, finish;
+  const store = createTemplateSwapPriceStore({ now: () => now, fetcher: () => new Promise(resolve => { finish = resolve; }) });
+  const seen = [];
+  store.subscribe(value => seen.push(value));
+  const first = store.load();
+  assert.equal(store.snapshot(), null);
+  await Promise.resolve();
+  finish(Response.json({ items: [{ id: preset.id, credits: 203, model: 'kling-o1-reference' }] }));
+  const previous = await first;
+  now = 60000;
+  seen.length = 0;
+  const refresh = store.load();
+  assert.equal(store.snapshot(), previous);
+  assert.equal(store.load(), refresh, 'focus while refetching reuses the request');
+  await Promise.resolve();
+  assert.equal(store.snapshot(), previous);
+  assert.deepEqual(seen, [previous]);
+  finish(new Response('', { status: 503 }));
+  assert.equal(await refresh, 'unavailable', 'an expired value cannot conceal a failed refetch');
+  const retry = store.load();
+  assert.equal(store.snapshot(), previous, 'retry retains the last success rather than publishing null');
+  await Promise.resolve();
+  finish(Response.json({ items: [] }));
+  assert.equal((await retry).size, 0, 'a successful empty map replaces the stale offer');
+});
+
 for (const failure of ['network', 'timeout', 'invalid-json']) test(`swap cache ${failure} is unavailable and retries`, async () => {
   const { createTemplateSwapPriceStore } = await import('../app/veyrnox/_lib/templateSwapPriceStore.js');
   let calls = 0;

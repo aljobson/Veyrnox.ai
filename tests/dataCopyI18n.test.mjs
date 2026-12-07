@@ -116,8 +116,7 @@ test('recipe SSR translates steps but forwards exact prompt and preset data to U
     const f = fixture(code, '/presets/community-parking-lot-recast', { moduleMocks: {
       './UseTemplate': { UseTemplate: ({ preset: actual, prompt }) => {
         assert.deepEqual(actual, preset); assert.equal(prompt, preset.prompt);
-        const { LegacyUseTemplate } = f.load('app/veyrnox/_components/UseTemplate.js');
-        return React.createElement('div', { 'data-use-template': actual.id }, React.createElement(LegacyUseTemplate, { preset: actual, prompt }));
+        return React.createElement('div', { 'data-use-template': actual.id });
       } },
     } });
     const html = f.render(React.createElement(f.load('app/veyrnox/_components/TemplateRecipe.js').TemplateRecipe, { preset }));

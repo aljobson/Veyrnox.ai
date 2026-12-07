@@ -1,5 +1,5 @@
 'use client';
-import { presetStep } from '../../../lib/i18n/presetSteps.mjs';
+import { templateOfferedDurations } from '../_lib/templateOfferedDurations.js';
 import { templatePhotoExampleKind } from '../../../lib/templatePhotoGuidance.mjs';
 import { templatePhotosUnavailable, templateContract, templatePhotoError, templateBoundPrompt, fidelityTemplateId, fidelityBlocked } from '../../../lib/templateClientContract';
 import { TemplatePhotoSlots } from './TemplatePhotoSlots';
@@ -70,7 +70,7 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
   const aspectOptions = templateClip ? [] : modelAspectRatios(model);
   const aspect = nearestOption(pickedAspect || preset.clip?.aspectRatio || preset.previewAspect, aspectOptions) || aspectOptions[0] || null;
   const isVideo = model ? model.kind === 'video' : Boolean(preset.durationSeconds);
-  const durationOptions = templateClip ? [5] : model?.durations?.length ? model.durations : [5, 10];
+  const durationOptions = templateOfferedDurations(model, templateClip);
   const durationSeconds = templateClip ? 5 : isVideo ? (durationOptions.includes(pickedSeconds) ? pickedSeconds : durationOptions[0]) : undefined;
   const costFor = (seconds) => model ? (isVideo ? clipCredits(model.credits, seconds) : model.credits) : presetCredits(preset, models, seconds);
   const credits = costFor(durationSeconds);
@@ -191,9 +191,6 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
 
   return (
     <div className="mt-8">
-      {preset.steps && <ol className="mb-5 list-decimal space-y-2 ps-5 text-sm text-vx-fg-body">
-        {preset.steps.map(step => <li key={step}>{presetStep(t, step, durationOptions)}</li>)}
-      </ol>}
       <dl className="grid grid-cols-2 gap-3 text-[14px]">
         <div><dt className="text-vx-fg-muted">{t("presets.use.cost")}</dt><dd className="font-vx-mono vx-num text-[22px] font-bold text-vx-money">{credits == null ? "—" : `${credits} cr`}</dd></div>
         {modelOptions.length > 1 && !(photo && referenceModel) && <div className="col-span-2"><dt className="text-vx-fg-muted">{t("label.Models")}</dt><dd><select aria-label={t("label.Model picker")} value={modelId} onChange={(event) => pickModel(event.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 py-2 font-bold focus-visible:outline-2 focus-visible:outline-vx-accent">{modelOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></dd></div>}

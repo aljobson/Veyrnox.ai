@@ -1,6 +1,10 @@
 'use client';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 
+import { presetStep } from '../../../lib/i18n/presetSteps.mjs';
+import { templateOfferedDurations } from '../_lib/templateOfferedDurations.js';
+import { MODELS, templateModelId } from '../_lib/tokens';
+import { publicTemplateClip } from '../_lib/templateClips.js';
 import { useResolvedSwap } from './TemplateSwapBoundary.js';
 import { SwapAttemptStatus } from './SwapAttemptStatus.js';
 import { useCallback, useState } from 'react';
@@ -34,7 +38,7 @@ function CopyPrompt({ text, label }) {
   );
 }
 
-export function TemplateRecipe({ preset: servedPreset, generatedPreview = false }) {
+export function TemplateRecipe({ preset: servedPreset, generatedPreview = false, offeredDurations = templateOfferedDurations(MODELS.find(model => model.id === templateModelId(servedPreset)), publicTemplateClip(servedPreset.id)) }) {
   const { t } = useI18n();
   const resolvedSwap = useResolvedSwap();
   // A private template (ADR-0351 amendment 23) arrives with a placeholder; Edit prompt swaps in the whole template for the signed-in caller.
@@ -60,7 +64,12 @@ export function TemplateRecipe({ preset: servedPreset, generatedPreview = false 
   const sourcePromptTruncated = preset.sourcePromptStatus === 'exact-truncated';
   const sourcePromptDuplicate = typeof preset.sourcePromptDuplicateOf === 'string' && preset.sourcePromptDuplicateOf.length > 0;
   const promptLabel = hasExactSourcePrompt ? t("public.TemplateRecipe.exactCommunityPrompt") : t("public.TemplateRecipe.prompt");
-  if (resolvedSwap?.offer) return <><UseTemplate preset={preset} templateSwap={resolvedSwap.offer} /><SwapAttemptStatus templateId={preset.id} /></>;
+  const steps = preset.steps && (
+    <ol className="mt-5 list-decimal space-y-2 ps-5 text-sm text-vx-fg-body">
+      {preset.steps.map((step) => <li key={step}>{presetStep(t, step, offeredDurations)}</li>)}
+    </ol>
+  );
+  if (resolvedSwap?.offer) return <>{steps}<UseTemplate preset={preset} templateSwap={resolvedSwap.offer} /><SwapAttemptStatus templateId={preset.id} /></>;
   return (
     <>
       <SwapAttemptStatus templateId={preset.id} />
@@ -84,6 +93,7 @@ export function TemplateRecipe({ preset: servedPreset, generatedPreview = false 
       {templateClip && <p className="mt-3 text-[13px] text-vx-fg-muted">{t("public.TemplateRecipe.templateClipUsed")}</p>}
       {hasExactSourcePrompt && sourcePromptTruncated && <p role="note" data-source-prompt-status="exact-truncated" className="mt-3 rounded-xl border border-vx-warn/40 bg-vx-warn/[0.07] px-4 py-3 text-[13px] text-vx-fg-body">{t("public.TemplateRecipe.sourcePromptTruncated")}</p>}
       {hasExactSourcePrompt && sourcePromptDuplicate && <p role="note" data-source-prompt-duplicate-of={preset.sourcePromptDuplicateOf} className="mt-3 rounded-xl border border-vx-border px-4 py-3 text-[13px] text-vx-fg-body">{t("public.TemplateRecipe.sourcePromptDuplicate")}</p>}
+      {steps}
       <UseTemplate preset={handoffPreset} prompt={handoffPrompt} generationBlocked={sourceUnsupported || undefined} templateClip={templateClip} />
     </>
   );
