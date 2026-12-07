@@ -33,8 +33,8 @@ const veo = image('veo', 'Veo 3.1 Lite', 4, { modality: 'text-to-video', duratio
 let root: Root;
 const byLabel = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label);
 // One-screen Create: the model row became the Model chip, labelled "<Setting>: <value>".
-const modelChipLabel = (name: string) => `${t('chat.model.title')}: ${name}`;
-const modelChip = () => root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(`${t('chat.model.title')}: `));
+const modelChipLabel = (name: string) => `${t('create.model')}: ${name}`;
+const modelChip = () => root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(`${t('create.model')}: `));
 const modelRow = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === modelChipLabel('Nano Banana'));
 const sheetOpen = () => root.container.queryAll(n => n.props.presentationStyle === 'pageSheet').some(n => n.props.visible === true);
 const render = async () => act(async () => root.render(<Create />));

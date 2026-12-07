@@ -101,9 +101,9 @@ const songRoute = (more: (path: string, init?: any) => unknown = () => undefined
     return more(path, init);
 };
 // One-screen form: each setting lives in a sheet opened from a chip labelled "<Setting>: <value>".
-const SHEET = { song: t('app.music.video.step.song'), part: t('app.music.video.part.length'), shape: t('app.music.video.part.shape'),
+const SHEET = { song: t('beat.view.song'), part: t('app.music.video.part.length'), shape: t('app.music.video.part.shape'),
     look: t('app.music.video.step.look'), shots: t('app.music.video.step.storyboard'), more: t('create.composer.more') };
-const chip = (setting: string) => nodes(p => p.accessibilityRole === 'button' && String(p.accessibilityLabel ?? '').startsWith(`${setting}: `))[0];
+const chip = (setting: string) => nodes(p => p.accessibilityRole === 'button' && ((l: string) => l === setting || l.startsWith(`${setting}: `))(String(p.accessibilityLabel ?? '')))[0];
 const openSheet = async (setting: string) => { await act(async () => chip(setting).props.onClick({ nativeEvent: {} })); await flush(); await act(async () => { await new Promise(r => setTimeout(r, 5)); }); await flush(); };
 const inScroll = (node: { type: unknown; parent: unknown } | null) => { for (let x = node; x; x = x.parent as typeof x) if (/ScrollView/.test(String(x.type))) return true; return false; };
 // The pinned footer button carries the server's total once a fresh quote is in.

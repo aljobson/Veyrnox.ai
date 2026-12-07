@@ -1,3 +1,4 @@
+import { ds } from '../../theme';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Text, TextField, themedStyles, useThemedStyles } from '../ui';
@@ -26,9 +27,9 @@ export function PromptBox({ counter, onAttach, onEnhance, enhanceLabel, children
         }} footer={footer} />;
 }
 const sheets = themedStyles(p => ({
-    card: { backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: 16 },
+    card: { backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.lg },
     input: { textAlignVertical: 'top', minHeight: 96, maxHeight: 160 },
-    editor: { maxHeight: 160, paddingHorizontal: 12 },
-    footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 8 },
+    editor: { maxHeight: 160, paddingHorizontal: ds.space.md },
+    footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: ds.space.sm },
     actions: { flexDirection: 'row', alignItems: 'center' },
 }));

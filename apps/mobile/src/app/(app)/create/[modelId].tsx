@@ -414,10 +414,10 @@ export default function CreateWithModel() {
                         /> : null}
             {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}
             <OptionChipRow>
-                <OptionChip icon="cpu" setting={t('chat.model.title')} value={modelLabel} onPress={changeModel} />
+                <OptionChip icon="cpu" setting={t('create.model')} value={modelLabel} onPress={changeModel} />
                 {options.aspects.length > 0 || frame.node ? <OptionChip icon="crop" setting={t('opt.aspect')} value={opts.aspect || frame.value || t('create.frameOriginal')} onPress={() => setSheet('aspect')} /> : null}
-                {isVideo && model.durations.length > 1 && <OptionChip icon="hourglass" setting={t('create.workspace.settings')} value={rawText(plural('form.seconds', duration ?? 0))} onPress={() => setSheet('duration')} />}
-                <OptionChip icon="sliders" setting={t('create.composer.more')} value={t('create.composer.more')} onPress={() => setSheet('more')} />
+                {isVideo && model.durations.length > 1 && <OptionChip icon="hourglass" setting={t('chat.make.length')} value={rawText(plural('form.seconds', duration ?? 0))} onPress={() => setSheet('duration')} />}
+                <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
             </OptionChipRow>
             <ComposerStatus messages={[
                 error ? { text: error, danger: true, action: matchingRetry && !disabled ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void generate()} /> : null } : null,
@@ -441,7 +441,7 @@ export default function CreateWithModel() {
             <OptionSheet title={t('opt.aspect')} visible={sheet === 'aspect'} onClose={() => setSheet(null)}>
                 {frame.node}<CreateOptions {...optionProps} only="aspect" />
             </OptionSheet>
-            <OptionSheet title={t('create.workspace.settings')} visible={sheet === 'duration'} onClose={() => setSheet(null)}>
+            <OptionSheet title={t('chat.make.length')} visible={sheet === 'duration'} onClose={() => setSheet(null)}>
                 {model.durations.map(d => <Chip key={d} label={t('create.lengthCost', { value1: d, credits: String(estimateCredits(model, d, tier)) })} accessibilityRole="button" accessibilityLabel={`${rawText(plural('form.seconds', d))}, ${t('create.workspace.cost', { credits: String(estimateCredits(model, d, tier)) })}`} accessibilityState={selectedState(duration === d)} selected={duration === d} onPress={() => editDraft(() => setDuration(d))} />)}
             </OptionSheet>
             <OptionSheet title={t('create.composer.more')} visible={sheet === 'more'} onClose={() => setSheet(null)}>

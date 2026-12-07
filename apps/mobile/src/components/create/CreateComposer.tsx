@@ -1,3 +1,4 @@
+import { ds } from '../../theme';
 import type { ReactNode, RefObject, ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
@@ -16,8 +17,8 @@ export function CreateComposer({ children, footer, attach, onTemplates, scrollRe
         <Stack.Screen options={{ title: t('label.Create'), headerRight: () => <View style={s.header}>
             {onTemplates && <ComposerIconButton icon="squares" label={t('label.Templates')} onPress={onTemplates} />}<CreditsChip />
         </View> }} />
-        <SafeKeyboardFormScrollView ref={scrollRef} style={s.screen} gutter={16} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" footer={footer}>{children}</SafeKeyboardFormScrollView>
+        <SafeKeyboardFormScrollView ref={scrollRef} style={s.screen} gutter={ds.space.gutter} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" footer={footer}>{children}</SafeKeyboardFormScrollView>
         {attach}
     </View>;
 }
-const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, body: { gap: 12 }, header: { flexDirection: 'row', alignItems: 'center' } }));
+const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, body: { gap: ds.space.md }, header: { flexDirection: 'row', alignItems: 'center' } }));

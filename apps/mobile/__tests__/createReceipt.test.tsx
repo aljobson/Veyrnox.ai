@@ -61,7 +61,7 @@ test.each([['nano-banana', 338], ['clip', 7]])('%s says its price once, on the G
     expect(texts()).not.toContain(plural('library.cost', credits));
     expect(texts()).not.toContain(t('create.workspace.refund'));
     expect(texts()).not.toContain(t('create.receipt.refund'));
-    await pressButton(label => label === `${t('create.composer.more')}: ${t('create.composer.more')}`);
+    await pressButton(label => label === t('create.composer.more'));
     expect(texts()).toContain(t('create.workspace.refund'));
 });
 
@@ -75,7 +75,7 @@ test('the length chip shows the selected length without a figure and its sheet k
     await open('clip');
     expect(texts()).toContain(plural('form.seconds', 5));
     expect(texts()).not.toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
-    await pressButton(label => label === `${t('create.workspace.settings')}: ${plural('form.seconds', 5)}`);
+    await pressButton(label => label === `${t('chat.make.length')}: ${plural('form.seconds', 5)}`);
     expect(texts()).toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
 });
 

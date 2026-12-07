@@ -1,3 +1,4 @@
+import { ds } from '../../theme';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
@@ -103,7 +104,7 @@ export function SpeechStudio({ reopen }: { reopen?: string | string[] }) {
         audition={boardActive ? { count, unit, remaining: showRemaining ? quote.total : null } : undefined}
         payable={quote.payable} balance={balance} disabled={!!validation || restored.loading} busy={busy}
         onGenerate={() => { restored.dismiss(); void generate(request, model, voices, quote, balance); }} onCredits={() => router.push('/credits')} /> : undefined;
-    return <SafeKeyboardFormScrollView style={styles.screen} contentContainerStyle={styles.body} gutter={16} footer={footer} keyboardShouldPersistTaps="handled">
+    return <SafeKeyboardFormScrollView style={styles.screen} contentContainerStyle={styles.body} gutter={ds.space.gutter} footer={footer} keyboardShouldPersistTaps="handled">
         <Stack.Screen options={{ title: t('speech.title'), headerRight: () => <CreditsChip /> }} />
         {result || complete ? <><Text accessibilityLiveRegion="polite">{t('speech.accepted')}</Text>{result ? <CreateResult api={api} batch={result} catalog={catalog ?? []} onTerminal={settled} /> : <AuditionResults api={api} jobs={jobs} modelId={model.id} catalog={catalog ?? []} onTerminal={settled} />}
             <Button label={t('speech.adjust')} disabled={busy} onPress={resetAttempt} /></> : <>
@@ -111,9 +112,9 @@ export function SpeechStudio({ reopen }: { reopen?: string | string[] }) {
                 editable={!busy && !restored.loading} counter={t('speech.counter', { count: script.length, max: contract.scriptLimit })}
                 enhanceLabel={t('speech.examples')} onEnhance={() => setSheet('examples')} />
             <OptionChipRow>
-                {availableModels.length > 1 && <OptionChip icon="cpu" setting={t('chat.model.title')} value={model.name} onPress={() => setSheet('model')} />}
-                <OptionChip icon="microphone" setting={t('opt.voice')} value={settings.voice || t('opt.voice')} onPress={() => setSheet('voice')} />
-                <OptionChip icon="sliders" setting={t('create.composer.more')} value={t('create.composer.more')} onPress={() => setSheet('more')} />
+                {availableModels.length > 1 && <OptionChip icon="cpu" setting={t('create.model')} value={model.name} onPress={() => setSheet('model')} />}
+                <OptionChip icon="microphone" setting={t('speech.voice')} value={contract.voices.find(voice => voice.id === settings.voice)?.label ?? t('speech.voice')} onPress={() => setSheet('voice')} />
+                <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
             </OptionChipRow>
             <ComposerStatus messages={[
                 error ? { text: error, danger: true } : null,
@@ -133,7 +134,7 @@ export function SpeechStudio({ reopen }: { reopen?: string | string[] }) {
                     {!isQwen && <InsertBar onInsert={cue => { const next = insertCue(script, cue, contract.scriptLimit); if (next.tooLong) setError(t('speech.tooLong')); else editScript(next.script); }} />}
                 </View>
             </OptionSheet>
-            <OptionSheet title={t('opt.voice')} visible={sheet === 'voice'} onClose={() => setSheet(null)}>
+            <OptionSheet title={t('speech.voice')} visible={sheet === 'voice'} onClose={() => setSheet(null)}>
                 <View pointerEvents={busy || restored.loading ? 'none' : 'auto'} accessibilityElementsHidden={busy} importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'}>
                     <VoicePicker key={modelId} modelId={modelId} value={settings.voice} onChange={voice => editSettings({ ...settings, voice })} board={voices} onToggle={voice => editVoices(toggleAuditionVoice(voices, voice))} onTest={testVoice} />
                     {!isQwen && <AuditionBoard voices={voices} onRemove={voice => editVoices(toggleAuditionVoice(voices, voice))} onClear={() => editVoices([])} />}
@@ -150,4 +151,4 @@ export function SpeechStudio({ reopen }: { reopen?: string | string[] }) {
         </>}
     </SafeKeyboardFormScrollView>;
 }
-const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, body: { gap: 12 } }));
+const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, body: { gap: ds.space.md } }));

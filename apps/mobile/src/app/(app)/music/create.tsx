@@ -152,11 +152,11 @@ export default function MusicCreate() {
         setDirection(EMPTY_MUSIC_SMART_DIRECTION);
     };
     const advancedToggle = <OptionChipRow>
-        {e && e.models.filter(m => m.generation_modes.includes(input.mode)).length > 1 && <OptionChip icon="cpu" setting={t('chat.model.title')} value={model?.name ?? t('chat.model.title')} onPress={() => setSheet('model')} />}
+        {e && e.models.filter(m => m.generation_modes.includes(input.mode)).length > 1 && <OptionChip icon="cpu" setting={t('create.model')} value={model?.name ?? t('chat.model.title')} onPress={() => setSheet('model')} />}
         <OptionChip icon="microphone" setting={t('music.about.vocals')} value={t(input.instrumental ? 'music.create.instrumental' : 'music.about.vocals')} onPress={() => setSheet('vocals')} />
         {!suno && <OptionChip icon="hourglass" setting={t('music.create.suno.duration')} value={t('music.create.duration', { seconds: input.duration })} onPress={() => setSheet('duration')} />}
-        <OptionChip icon="penNib" setting={t('music.create.custom')} value={t(input.mode === 'custom' ? 'music.create.custom' : 'music.create.simple')} selected={input.mode === 'custom'} onPress={() => setSheet('mode')} />
-        <OptionChip icon="sliders" setting={t('create.composer.more')} value={t('create.composer.more')} onPress={() => setSheet('more')} />
+        <OptionChip icon="penNib" setting={t('modelPage.fact.mode')} value={t(input.mode === 'custom' ? 'music.create.custom' : 'music.create.simple')} selected={input.mode === 'custom'} onPress={() => setSheet('mode')} />
+        <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
     </OptionChipRow>;
     // Saved words never fill a new song silently: the screen says they were restored and offers a clean start.
     const restoredNotice = input.mode === 'custom' && state.restored ? <View style={s.startFrom}>
@@ -181,7 +181,7 @@ export default function MusicCreate() {
                 void flow.confirm().finally(() => { lock.current = false; });
             }} /> : null}
     </View> : null;
-    return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg} footer={actions}>
+    return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={actions}>
         <Stack.Screen options={{ title: t('music.create.title'), headerRight: () => <CreditsChip /> }} />
         {state.status === 'off' ? <MusicNotice message={t('music.off')} />
             : state.status === 'loading' ? <Text>{t('music.loading')}</Text>

@@ -1,3 +1,4 @@
+import { ds } from '../../../theme';
 import { useEffect, useRef, useState } from 'react';
 import { Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -87,18 +88,18 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
             disabled={action.disabled} loading={action.loading} onPress={action.onPress} />
         {action.reQuote ? <Button variant="tertiary" disabled={action.noQuote} loading={quoting} label={action.again} onPress={action.reQuote} /> : null}
     </View>;
-    return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={16} footer={footer}>
+    return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={footer}>
         <VideoPending press={press} />
         <PromptBox testID="video-look" accessibilityLabel={[t('app.music.video.look.label'), fresh?.at === 'look' ? t('app.music.video.problem.refused') : touched || look ? problem(lookProblem) : null].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
             value={look} onChangeText={text => form.setLook([...text].slice(0, LOOK_INPUT_MAX).join(''))} onBlur={() => setTouched(true)}
             counter={`${number([...look].length)}/${number(LOOK_INPUT_MAX)}`} onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
         <OptionChipRow>
-            <OptionChip icon="audio" setting={t('app.music.video.step.song')} value={song?.title || t('app.music.video.step.song')} onPress={() => setSheet('song')} />
+            <OptionChip icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />
             <OptionChip icon="crop" setting={t('app.music.video.part.shape')} value={part.aspect} disabled={!song} onPress={() => setSheet('part')} />
             <OptionChip icon="hourglass" setting={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })} disabled={!song} onPress={() => setSheet('part')} />
             <OptionChip icon="palette" setting={t('app.music.video.step.look')} value={t(`app.music.video.look.${lookId}.name`)} disabled={!song} onPress={() => setSheet('look')} />
-            <OptionChip icon="slideshow" setting={t('app.music.video.step.storyboard')} value={t('app.music.video.step.storyboard')} disabled={!song} onPress={() => setSheet('shots')} />
-            <OptionChip icon="sliders" setting={t('create.composer.more')} value={t('create.composer.more')} onPress={() => setSheet('more')} />
+            <OptionChip icon="slideshow" setting={t('app.music.video.step.storyboard')} disabled={!song} onPress={() => setSheet('shots')} />
+            <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
         </OptionChipRow>
         <ComposerStatus messages={[
             action.status,

@@ -20,7 +20,7 @@ import { useBalance } from '../../../lib/useBalance';
 import { useAgentResume } from '../../../lib/useAgentResume';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { Text, TextField, Button, Card, Chip, themedStyles, useThemedStyles } from '../../../components/ui';
-import { radius } from '../../../theme';
+import { ds } from '../../../theme';
 
 const MAX_BRIEF = 500;
 const REPLAN = new Set(['plan_expired', 'plan_price_changed', 'plan_invalid', 'plan_mismatch', 'plan_key_mismatch']);
@@ -120,7 +120,7 @@ export default function Agent() {
         }
     }
 
-    const footer = <View style={{ gap: 4 }}>
+    const footer = <View style={{ gap: ds.space.xs }}>
         {plan && !expired ? <>
             <Button accessibilityRole="button" accessibilityLabel={rawText(t('videoAgent.approve', { credits: String(plan.credits) }))} accessibilityState={{ busy: busy === 'approving' }}
                 disabled={!!busy || balanceState !== 'ready'} onPress={() => void approve()} loading={busy === 'approving'} label={t('videoAgent.approve', { credits: String(plan.credits) })} />
@@ -134,7 +134,7 @@ export default function Agent() {
         <Button variant="tertiary" label={t('agentResume.open')} onPress={() => router.push({ pathname: '/job/[id]', params: { id: resumeJob.jobId } })} />
         {showLibrary ? libraryButton : null}
     </View> } : null;
-    return <SafeKeyboardFormScrollView style={styles.screen} contentContainerStyle={styles.body} gutter={16} footer={footer} keyboardShouldPersistTaps="handled">
+    return <SafeKeyboardFormScrollView style={styles.screen} contentContainerStyle={styles.body} gutter={ds.space.gutter} footer={footer} keyboardShouldPersistTaps="handled">
         <Stack.Screen options={{ title: t('agent.videoAgent'), headerRight: () => <CreditsChip /> }} />
         <PromptBox value={brief} onChangeText={changeBrief} placeholder={t('videoAgent.briefPlaceholder')} maxLength={MAX_BRIEF}
             editable={!formDisabled} accessibilityLabel={t('videoAgent.briefLabel')} counter={`${brief.length}/${MAX_BRIEF}`} />
@@ -152,8 +152,8 @@ export default function Agent() {
         </Card> : null}
         <OptionChipRow>
             <OptionChip icon="crop" setting={t('videoAgent.aspect')} value={aspect} onPress={() => setSheet('aspect')} />
-            <OptionChip icon="microphone" setting={t('videoAgent.narration')} value={t('videoAgent.narration')} onPress={() => setSheet('narration')} />
-            <OptionChip icon="sliders" setting={t('create.composer.more')} value={t('create.composer.more')} onPress={() => setSheet('more')} />
+            <OptionChip icon="microphone" setting={t('create.composer.narration')} onPress={() => setSheet('narration')} />
+            <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
         </OptionChipRow>
         <ComposerStatus messages={[
             showLibrary ? resumeMessage : null,
@@ -211,50 +211,50 @@ export default function Agent() {
 
 const sheets = themedStyles((p) => ({
     screen: { flex: 1, backgroundColor: p.bg },
-    body: { gap: 12 },
-    hero: { gap: 7, marginBottom: 2 },
+    body: { gap: ds.space.md },
+    hero: { gap: ds.space.sm, marginBottom: ds.space.xxs },
     eyebrow: { color: p.textTertiary },
     title: { color: p.textPrimary },
     lead: { color: p.textSecondary },
-    steps: { gap: 8 },
-    step: { borderRadius: 16, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: 14 },
+    steps: { gap: ds.space.sm },
+    step: { borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: ds.space.lg },
     stepNumber: { color: p.accent },
-    stepTitle: { color: p.textPrimary, marginTop: 4 },
-    stepBody: { color: p.textTertiary, marginTop: 3 },
-    card: { borderRadius: 20, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: 16 },
-    labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    stepTitle: { color: p.textPrimary, marginTop: ds.space.xs },
+    stepBody: { color: p.textTertiary, marginTop: ds.space.xs },
+    card: { borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: ds.space.lg },
+    labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.md },
     label: { color: p.textTertiary },
     count: { color: p.textTertiary },
     input: { textAlignVertical: 'top' },
-    inputGap: { marginTop: 8 },
+    inputGap: { marginTop: ds.space.sm },
     brief: { minHeight: 126 },
     narration: { minHeight: 92 },
-    fieldGap: { marginTop: 16 },
+    fieldGap: { marginTop: ds.space.lg },
     fieldLabel: { color: p.textPrimary },
-    help: { color: p.textTertiary, marginTop: 8 },
-    inlineError: { color: p.danger, marginTop: 8 },
-    actionRow: { gap: 10, marginTop: 8 },
-    chips: { flexDirection: 'row', gap: 7 },
-    error: { color: p.danger, borderRadius: radius.md, borderWidth: 1, borderColor: p.danger, backgroundColor: p.bgElevated1, padding: 13 },
-    summary: { color: p.textSecondary, marginTop: 9 },
-    meta: { color: p.textTertiary, marginTop: 5 },
-    narrationPreview: { borderRadius: radius.md, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bg, padding: 12, marginTop: 13 },
-    narrationWords: { color: p.textPrimary, marginTop: 7 },
+    help: { color: p.textTertiary, marginTop: ds.space.sm },
+    inlineError: { color: p.danger, marginTop: ds.space.sm },
+    actionRow: { gap: ds.space.md, marginTop: ds.space.sm },
+    chips: { flexDirection: 'row', gap: ds.space.sm },
+    error: { color: p.danger, borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.danger, backgroundColor: p.bgElevated1, padding: ds.space.md },
+    summary: { color: p.textSecondary, marginTop: ds.space.sm },
+    meta: { color: p.textTertiary, marginTop: ds.space.xs },
+    narrationPreview: { borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bg, padding: ds.space.md, marginTop: ds.space.md },
+    narrationWords: { color: p.textPrimary, marginTop: ds.space.sm },
     statusActions: { flexDirection: 'row', alignItems: 'center' },
-    priceRow: { gap: 12, marginTop: 15 },
-    priceCopy: { gap: 3 },
+    priceRow: { gap: ds.space.md, marginTop: ds.space.lg },
+    priceCopy: { gap: ds.space.xs },
     approveText: { fontVariant: ['tabular-nums'] },
     price: { color: p.textSecondary, fontVariant: ['tabular-nums'] },
     expiry: { color: p.textTertiary },
-    shortfall: { borderRadius: radius.md, borderWidth: 1, borderColor: p.borderSubtle, padding: 12, marginTop: 12 },
+    shortfall: { borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, padding: ds.space.md, marginTop: ds.space.md },
     shortfallText: { color: p.textPrimary },
     inlineLink: { minHeight: MIN_TARGET, alignSelf: 'flex-start', justifyContent: 'center' },
     inlineLinkText: { color: p.accent, textDecorationLine: 'underline' },
-    secondary: { minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+    secondary: { minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', marginTop: ds.space.md },
     secondaryText: { color: p.textPrimary },
-    before: { marginTop: 12 },
-    beforeTitle: { color: p.textPrimary, marginBottom: 8 },
-    tips: { gap: 5, marginTop: 7 },
+    before: { marginTop: ds.space.md },
+    beforeTitle: { color: p.textPrimary, marginBottom: ds.space.sm },
+    tips: { gap: ds.space.xs, marginTop: ds.space.sm },
     tip: { color: p.textSecondary },
-    helpHeading: { marginTop: 16 },
+    helpHeading: { marginTop: ds.space.lg },
 }));

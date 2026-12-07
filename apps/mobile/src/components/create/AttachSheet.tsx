@@ -1,3 +1,4 @@
+import { ds } from '../../theme';
 import { useEffect, useRef, type ReactNode, type ComponentRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
@@ -25,5 +26,5 @@ export function AttachSheet({ visible, selected, onClose, items, children }: {
     </OptionSheet>;
 }
 const sheets = themedStyles(p => ({
-    row: { gap: 8 }, tile: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
+    row: { gap: ds.space.sm }, tile: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
 }));

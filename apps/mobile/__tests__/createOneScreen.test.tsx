@@ -83,13 +83,13 @@ test('every chip in the row is labelled and each pressable chip opens its own sh
     expect(row).toBeDefined();
     const chips = row.queryAll(n => typeof n.props.accessibilityLabel === 'string');
     expect(chips.map(c => c.props.accessibilityLabel)).toEqual([
-        `${t('chat.model.title')}: Veo 3.1 Fast`,
+        `${t('create.model')}: Veo 3.1 Fast`,
         `${t('opt.aspect')}: ${chips[1].props.accessibilityLabel.split(': ')[1]}`,
-        `${t('create.workspace.settings')}: ${plural('form.seconds', 5)}`,
-        `${t('create.composer.more')}: ${t('create.composer.more')}`,
+        `${t('chat.make.length')}: ${plural('form.seconds', 5)}`,
+        t('create.composer.more'),
     ]);
     for (const chip of chips) {
-        expect(chip.props.accessibilityLabel).toMatch(/^.+: .+$/);
+        expect(chip.props.accessibilityLabel).toMatch(/^.+(: .+)?$/);
         expect(chip.props.accessibilityRole).toBe('button');
         expect(chip.props.accessibilityHint).toBe(t('create.composer.opensOptions'));
         expect(openSheets()).toHaveLength(0);
@@ -103,7 +103,7 @@ test('every chip in the row is labelled and each pressable chip opens its own sh
 test('the Duration sheet lists each length with its catalog figure', async () => {
     await open('clip');
     expect(texts()).not.toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
-    await press(button(label => label === `${t('create.workspace.settings')}: ${plural('form.seconds', 5)}`));
+    await press(button(label => label === `${t('chat.make.length')}: ${plural('form.seconds', 5)}`));
     expect(texts()).toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
 });
 

@@ -53,8 +53,8 @@ let root: Root;
 const textOf = (node: TestInstance): string => node.children.map(child => typeof child === 'string' ? child : textOf(child)).join('');
 const button = (label: string) => root.container.queryAll(node => node.props.accessibilityLabel === rawText(label) && typeof node.props.onClick === 'function')[0];
 // The footer button carries the price: a fresh batch shows the batch price, a retry or unknown outcome the remaining maximum.
-const freshLabel = (count: number, credits = count * 6) => t('create.composer.auditionGenerateCost', { count, credits });
-const retryLabel = (credits: number) => t('create.composer.auditionRetryCost', { credits });
+const freshLabel = (count: number, credits = count * 6) => plural('create.composer.auditionGenerateCost', credits, { count, credits });
+const retryLabel = (credits: number) => plural('create.composer.auditionRetryCost', credits, { credits });
 const retryPattern = new RegExp(`^${rawText(retryLabel(424242)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/424,?242/, '\\d+')}$`);
 const cta = () => root.container.queryAll(node => typeof node.props.onClick === 'function' && typeof node.props.accessibilityLabel === 'string'
     && (retryPattern.test(node.props.accessibilityLabel) || node.props.accessibilityLabel === rawText(t('speech.audition.addOne'))
@@ -69,8 +69,8 @@ const click = async (node: TestInstance) => { await act(async () => node.props.o
 const render = async () => { await act(async () => root.render(<Speech />)); };
 // One-screen layout: the voice picker and audition board live in the Voice sheet, delivery settings in More.
 const openSheet = async (setting: string) => click(root.container.queryAll(node => typeof node.props.onClick === 'function'
-    && String(node.props.accessibilityLabel ?? '').startsWith(`${rawText(setting)}: `))[0]);
-const openVoice = () => openSheet(t('opt.voice'));
+    && ((l: string) => l === rawText(setting) || l.startsWith(`${rawText(setting)}: `))(String(node.props.accessibilityLabel ?? '')))[0]);
+const openVoice = () => openSheet(t('speech.voice'));
 const openMore = () => openSheet(t('create.composer.more'));
 const status = () => root.container.queryAll(node => node.props.testID === 'create-status', { matchDeepestOnly: true })[0];
 const statusText = () => { const node = status(); return node ? textOf(node) : ''; };

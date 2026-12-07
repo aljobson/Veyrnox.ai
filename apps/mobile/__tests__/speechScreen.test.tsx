@@ -54,11 +54,11 @@ const click = async (node: TestInstance) => { await act(async () => node.props.o
 const render = async () => { await act(async () => root.render(<Speech />)); };
 // One-screen layout: controls live in option sheets opened by "<Setting>: <value>" chips.
 const chip = (setting: string) => root.container.queryAll(node => typeof node.props.onClick === 'function'
-    && String(node.props.accessibilityLabel ?? '').startsWith(`${rawText(setting)}: `))[0];
+    && ((l: string) => l === rawText(setting) || l.startsWith(`${rawText(setting)}: `))(String(node.props.accessibilityLabel ?? '')))[0];
 const openSheet = async (setting: string) => click(chip(setting));
-const openVoice = () => openSheet(t('opt.voice'));
+const openVoice = () => openSheet(t('speech.voice'));
 const openMore = () => openSheet(t('create.composer.more'));
-const openModel = () => openSheet(t('chat.model.title'));
+const openModel = () => openSheet(t('create.model'));
 const openExamples = () => click(button(t('speech.examples')));
 const statusText = () => { const node = root.container.queryAll(n => n.props.testID === 'create-status', { matchDeepestOnly: true })[0]; return node ? textOf(node) : ''; };
 const write = async (value: string) => {
@@ -255,12 +255,12 @@ const qwenModel: CatalogModel = { ...mockModel, id: 'qwen3-tts', name: 'Qwen3 TT
 const qwenGenerate = () => button(plural('speech.generate', 2));
 test('model chooser is absent for MiniMax alone and present when both models are available', async () => {
     await render();
-    expect(chip(t('chat.model.title'))).toBeUndefined();
+    expect(chip(t('create.model'))).toBeUndefined();
     expect(button(mockModel.name)).toBeUndefined();
     expect(button(qwenModel.name)).toBeUndefined();
     await act(async () => root.unmount()); root = createRoot();
     mockCatalog = [qwenModel, mockModel]; await render();
-    expect(chip(t('chat.model.title')).props.accessibilityLabel).toBe(rawText(`${t('chat.model.title')}: ${mockModel.name}`));
+    expect(chip(t('create.model')).props.accessibilityLabel).toBe(rawText(`${t('create.model')}: ${mockModel.name}`));
     await openModel();
     expect(button(mockModel.name)).toBeDefined(); expect(button(qwenModel.name)).toBeDefined();
     expect(generate()).toBeDefined(); // MiniMax remains the default, independent of catalog order.

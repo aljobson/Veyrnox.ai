@@ -29,11 +29,11 @@ const edit = async (key: string, value: string) => { await act(async () => field
 const mount = async () => { await act(async () => root.render(<MusicCreate />)); };
 const remount = async () => { await act(async () => root.unmount()); root = createRoot(); await mount(); };
 // One-screen layout: settings live in bottom sheets opened from chips labelled "<Setting>: <value>".
-const SHEET = { model: t('chat.model.title'), vocals: t('music.about.vocals'), duration: t('music.create.suno.duration'),
-    custom: t('music.create.custom'), more: t('create.composer.more') };
+const SHEET = { model: t('create.model'), vocals: t('music.about.vocals'), duration: t('music.create.suno.duration'),
+    custom: t('modelPage.fact.mode'), more: t('create.composer.more') };
 const openSheet = async (setting: string) => {
     const chip = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.onClick === 'function'
-        && String(n.props.accessibilityLabel ?? '').startsWith(`${setting}: `))[0];
+        && ((l: string) => l === setting || l.startsWith(`${setting}: `))(String(n.props.accessibilityLabel ?? '')))[0];
     await act(async () => chip.props.onClick({ nativeEvent: {} }));
 };
 const inScroll = (node: { type: unknown; parent: unknown }) => {
