@@ -54,7 +54,7 @@ test('ready cards use their routed model and duration-aware live price', () => {
 test('SUNO exposes all 100 music starts', () => {
   assert.equal(MUSIC_DISCOVER_BEATS.length, 100);
   assert.match(component, /\/app\/music\/create\?sample=/);
-  assert.match(component, /scheduleMusicSamplePreview\(item/);
+  assert.match(component, /startMusicSamplePreview\(item/);
   assert.match(readyCatalog, /root: beat\.root/);
 });
 

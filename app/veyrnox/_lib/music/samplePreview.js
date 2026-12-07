@@ -1,4 +1,5 @@
 import { normalizeMusicSampleMix } from '../../../../lib/musicDiscover.js';
+import { musicPreviewClipFor } from '../../../../lib/musicPreviewClips.js';
 
 export const MUSIC_SAMPLE_PREVIEW_SECONDS = 12;
 
@@ -108,4 +109,40 @@ export function scheduleMusicSamplePreview(beat, rawMix, onProgress, onEnded) {
     window.clearTimeout(endTimer);
     context.close().catch(() => {});
   };
+}
+
+function playMusicSampleClip(clip, mix, onProgress, onEnded) {
+  const audio = new window.Audio(clip.src);
+  audio.preload = 'auto';
+  audio.playbackRate = mix.tempo;
+  audio.preservesPitch = false;
+  const progress = () => onProgress(audio.duration ? Math.min(1, audio.currentTime / audio.duration) : 0);
+  const ended = () => {
+    onProgress(1);
+    onEnded();
+  };
+  audio.addEventListener('timeupdate', progress);
+  audio.addEventListener('ended', ended);
+  audio.addEventListener('error', ended);
+  audio.play().catch(ended);
+  return () => {
+    audio.removeEventListener('timeupdate', progress);
+    audio.removeEventListener('ended', ended);
+    audio.removeEventListener('error', ended);
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  };
+}
+
+/**
+ * Plays the start's real clip when it has one, else the in-browser sketch. A clip is one mixed recording, so
+ * only the tempo control changes it; drums, bass and melody levels apply to the sketch alone.
+ */
+export function startMusicSamplePreview(beat, rawMix, onProgress, onEnded) {
+  const clip = musicPreviewClipFor(beat?.id);
+  if (clip && typeof window.Audio === 'function') {
+    return playMusicSampleClip(clip, normalizeMusicSampleMix(rawMix), onProgress, onEnded);
+  }
+  return scheduleMusicSamplePreview(beat, rawMix, onProgress, onEnded);
 }
