@@ -1,0 +1,57 @@
+name: pr-agent
+
+# PR-Agent (github.com/The-PR-Agent/pr-agent) posts an AI review on each
+# same-repository PR and answers /review, /improve, /describe and /ask
+# comments from the owner and collaborators. It reads the PR through the
+# GitHub API and never checks out or runs PR code.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  pr_agent:
+    # Bots (Dependabot, other agents) are skipped. Fork PRs get no secrets on
+    # pull_request, so they are skipped rather than failing. On a public repo
+    # anyone can comment, so only the owner and collaborators can spend a run.
+    if: >-
+      github.event.sender.type != 'Bot' &&
+      (
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.draft == false &&
+         github.event.pull_request.head.repo.full_name == github.repository) ||
+        (github.event_name == 'issue_comment' &&
+         github.event.issue.pull_request &&
+         startsWith(github.event.comment.body, '/') &&
+         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+      )
+    # Job-level, so a comment the `if` skips never takes the queued slot of a
+    # real command.
+    concurrency:
+      group: pr-agent-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: PR Agent
+        # pragent/pr-agent:0.51.0-github_action, pinned by digest (SECURITY.md upstream).
+        uses: docker://pragent/pr-agent@sha256:94c7134dc1d6addde4e3d62738d6076996e3cf0ef561fc5e15eb72d46667e2dd
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANTHROPIC.KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          config.model: anthropic/claude-sonnet-5-5
+          config.fallback_models: '["anthropic/claude-haiku-5-5"]'
+          # Review automatically. Describe stays off: it would overwrite the
+          # PR template. Improve runs only when asked with /improve.
+          github_action_config.auto_review: "true"
+          github_action_config.auto_describe: "false"
+          github_action_config.auto_improve: "false"
+          github_action_config.pr_actions: '["opened", "reopened", "ready_for_review"]'
