@@ -2,7 +2,7 @@ export const NAV_SESSION_DEADLINE_MS = 2500;
 
 // The display deadline is independent of fetch and navigator.locks. It never
 // cancels auth, and session events remain authoritative after the deadline.
-export function watchNavSession({ read, subscribe, getPendingRestore, onChange, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function watchNavSession({ read, subscribe, getRestoreState, onChange, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let active = true, version = 0, timer;
   let current;
   const publish = value => { current = value; onChange(value); };
@@ -22,10 +22,11 @@ export function watchNavSession({ read, subscribe, getPendingRestore, onChange, 
       clearTimer(timer);
       publish(read() || null);
     };
-    // No restore yet: hydration owns starting it, and its session event will
-    // still reach us. Keep the neutral display until the independent deadline.
-    const pending = getPendingRestore?.();
-    if (pending) Promise.resolve(pending).then(settled, settled);
+    // Hydration owns starting the restore; this signal also covers a restore
+    // that starts after this observer and finishes without a session event.
+    const restore = getRestoreState();
+    if (restore.settled) settled();
+    else Promise.resolve(restore.promise).then(settled, settled);
   }
   return () => { active = false; clearTimer(timer); unsubscribe(); };
 }

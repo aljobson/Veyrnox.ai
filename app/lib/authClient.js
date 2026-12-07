@@ -40,6 +40,9 @@ const SIGNED_OUT_KEY = 'veyrnox_session_signed_out';
 const REFRESH_AHEAD_SEC = 60;
 const listeners = new Set();
 let refreshInFlight = null;
+let firstRestoreSettled = false;
+let resolveFirstRestore;
+const firstRestore = new Promise(resolve => { resolveFirstRestore = resolve; });
 let signoutInFlight = false;
 let signoutAccountId = null;
 let memorySession = null;
@@ -123,6 +126,10 @@ export function getStoredSession() {
 export function getSessionRestoreInFlight() {
     return refreshInFlight;
 }
+// Observe hydration even before its effect starts, without issuing a request.
+export function getSessionRestoreState() {
+    return { settled: firstRestoreSettled, promise: firstRestore };
+}
 /**
  * Who the stored session belongs to, or null when signed out. Unlike
  * getSession() this still answers while an expired access token waits on its
@@ -149,6 +156,14 @@ export function getAccessToken() {
  * @returns {Promise<string|null>}
  */
 export async function getFreshAccessToken() {
+    try {
+        return await restoreAccessToken();
+    } finally {
+        firstRestoreSettled = true;
+        resolveFirstRestore();
+    }
+}
+async function restoreAccessToken() {
     // HttpOnly cookies cannot be deleted by JS during a network outage. Keep
     // the user's logout intent across reloads and retry deletion, never restore.
     try {

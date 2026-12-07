@@ -163,27 +163,38 @@ test('empty positional slots alone do not count as a draft before or after reloa
   }
 });
 
-test('the three-position cap trims trailing empties without moving a saved asset', async () => {
+test('the three-source cap preserves positions and real sources beyond the third position', async () => {
   const s = storage();
-  writeCreateDraft(s, 'alice', { ...draft, prompt: '', sources: { image: [
-    {}, { assetId: 'first-photo', label: 'First' }, {},
-    { needsUpload: true, label: 'Outside cap' },
-  ] } }, now);
+  const image = [{}, { assetId: 'first-photo', label: 'First' }, {}, { needsUpload: true, label: 'Local' }, {}, { assetId: 'third-photo', label: 'Third' }, {}, { assetId: 'dropped-photo' }];
+  writeCreateDraft(s, 'alice', { ...draft, prompt: '', sources: { image } }, now);
   const saved = readCreateDraft(s, 'alice', now);
-  assert.deepEqual(saved.sources.image, [{}, { assetId: 'first-photo', label: 'First' }]);
-  assert.equal(saved.needsUpload, false);
-  assert.equal(recovery.hasCreateDraft(saved), true);
-  assert.equal(recovery.draftNeedsReattach(saved), false);
+  assert.deepEqual(saved.sources.image, image.slice(0, 6));
+  assert.equal(saved.needsUpload, true);
+  assert.equal(recovery.draftNeedsReattach(saved), true);
   const { restored } = await reopenDraftSources(saved.sources, async () => ({ url: 'https://media.invalid/photo', mime_type: 'image/jpeg' }));
   assert.deepEqual(restored.image[0], {});
   assert.equal(restored.image[1].assetId, 'first-photo');
-  assert.deepEqual(generationSourceState({ image: { required: true, maxFiles: 1 } }, restored), {
-    needsReattach: false, overLimit: false, hasSource: true, missingSource: false,
-  });
+  assert.equal(restored.image[5].assetId, 'third-photo');
+});
+
+test('draft positions stop at MAX_SLOT_FILES and dropped uploads still require reattachment', () => {
+  const assets = ['a', 'b', 'c'].map(assetId => ({ assetId, label: '' }));
+  for (const dropped of [{ file: {} }, { sourceKey: 'local' }, { needsUpload: true }]) {
+    for (const image of [[...assets, dropped], [...Array.from({ length: 9 }, () => ({})), dropped]]) {
+      const saved = cleanCreateDraft({ ...draft, sources: { image } });
+      assert.equal(saved.needsUpload, true);
+      assert.deepEqual(saved.sources, image.length === 4 ? { image: assets } : {});
+    }
+  }
+  const saved = cleanCreateDraft({ ...draft, sources: { image: [...Array.from({ length: 8 }, () => ({})), { assetId: 'last' }, { assetId: 'outside' }] } });
+  assert.equal(saved.sources.image.length, 9);
+  assert.equal(saved.sources.image[8].assetId, 'last');
+  const trimmed = cleanCreateDraft({ ...draft, sources: { image: [{}, { assetId: 'a' }, {}, {}] } });
+  assert.deepEqual(trimmed.sources.image, [{}, { assetId: 'a', label: '' }]);
 });
 
 test('only empty positions cannot satisfy a required image or require reattachment', () => {
-  for (const image of [[{}], [{}, {}], [{}, {}, {}, { assetId: 'outside-cap' }]]) {
+  for (const image of [[{}], [{}, {}]]) {
     const empty = { modelId: draft.modelId, prompt: '', sources: { image } };
     const s = storage();
     writeCreateDraft(s, 'alice', empty, now);

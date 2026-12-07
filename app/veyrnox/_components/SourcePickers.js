@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 import { tOr, pluralKey } from '../../../lib/i18n/translate.mjs';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { useEffect, useRef, useState } from 'react';
-import { generationSlotKind, sourceList, publicSlotMax } from '../../../lib/generationSourceSlots.mjs';
+import { generationSlotKind, sourceList, publicSlotMax, hasGenerationSource } from '../../../lib/generationSourceSlots.mjs';
 import { pickerAccept } from '../../../lib/uploadInputTypes.mjs';
 import { prepareUpload, needsConversion, UploadConvertError } from '../_lib/uploadConvert.mjs';
 import { checkPickedFile } from '../../../lib/pickedFileCheck.mjs';
@@ -94,7 +94,10 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
     : convertError[slot] ? <p role="alert" className="basis-full text-xs text-vx-danger">{convertError[slot]}</p> : null;
   const number = value => locale === 'en' ? String(value) : new Intl.NumberFormat(localeTag(locale)).format(value);
   return Object.entries(media).filter(([slot]) => SLOTS[slot]).map(([slot, spec]) => {
-    const ui = SLOTS[slot], kind = generationSlotKind(slot), files = sourceList(sources[slot]), max = publicSlotMax(spec);
+    const ui = SLOTS[slot], kind = generationSlotKind(slot), max = publicSlotMax(spec);
+    // Display compact rows but keep edits pointed at the original source positions.
+    const entries = sourceList(sources[slot]).map((source, index) => ({ source, index })).filter(({ source }) => hasGenerationSource(source));
+    const files = entries.map(({ source }) => source);
     const mp4Only = kind === 'video' && spec.minSeconds != null;
     const hint = t(mp4Only ? 'app.create.sources.video.mp4Hint' : ui.hint);
     const accept = mp4Only ? 'video/mp4' : pickerAccept(kind);
@@ -127,7 +130,7 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
           {picked && (spec.minSeconds || spec.minSide || spec.maxSide) ? <p className="text-xs text-vx-fg-muted mt-1">{(mp4Only ? [hint, ...limits] : limits).join(', ')}</p> : null}
         </div>
         {/* A Library image is a presigned R2 URL: the canvas cannot read it back. */}
-        {picked?.file && slot === 'image' && onDraw && (
+        {picked?.file && slot === 'image' && entries[0].index === 0 && onDraw && (
           <button onClick={onDraw} disabled={hold} className={pill}>{t("app.create.sources.draw")}</button>
         )}
         {onLibrary && (
@@ -155,11 +158,11 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
         {kind === 'image' && picked.previewUrl && <img src={picked.previewUrl} alt={t(slot === 'endImage' ? 'app.create.sources.endAlt' : 'app.create.sources.startAlt')} className="w-16 h-16 rounded-sm object-cover" />}
         {showTokens && <span className="font-vx-mono text-[10px] text-vx-fg-muted shrink-0">{promptToken(kind, index + 1)}</span>}
         <span className="min-w-0 flex-1 truncate text-xs">{picked.file?.name || picked.label || t('app.create.sources.image.label')}</span>
-        {picked.needsUpload && <label className={pill}><Icon name="paperclip" size={16} className="me-1.5 inline align-[-2px]" />{t('app.create.reattach')}<input type="file" className="sr-only" accept={accept} disabled={hold} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) pickFile(slot, file, index); }} /></label>}
-        {picked.file && slot === 'image' && index === 0 && onDraw && <button type="button" onClick={onDraw} disabled={hold} className={pill}>{t('app.create.sources.draw')}</button>}
-        {onReorder && index > 0 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, index, index - 1)} aria-label={t('app.create.sources.moveEarlier')}><Icon name="arrowUp" size={14} /></button>}
-        {onReorder && index < files.length - 1 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, index, index + 1)} aria-label={t('app.create.sources.moveLater')}><Icon name="arrowDown" size={14} /></button>}
-        <button type="button" onClick={() => removeFile(slot, index)} aria-label={tOr(t, `app.create.sources.${slot}.remove`, t('app.publish.smartlink.remove'))}><Icon name="close" size={14} /></button>
+        {picked.needsUpload && <label className={pill}><Icon name="paperclip" size={16} className="me-1.5 inline align-[-2px]" />{t('app.create.reattach')}<input type="file" className="sr-only" accept={accept} disabled={hold} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) pickFile(slot, file, entries[index].index); }} /></label>}
+        {picked.file && slot === 'image' && entries[index].index === 0 && onDraw && <button type="button" onClick={onDraw} disabled={hold} className={pill}>{t('app.create.sources.draw')}</button>}
+        {onReorder && index > 0 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, entries[index].index, entries[index - 1].index)} aria-label={t('app.create.sources.moveEarlier')}><Icon name="arrowUp" size={14} /></button>}
+        {onReorder && index < files.length - 1 && <button type="button" className={pill} disabled={hold} onClick={() => onReorder(slot, entries[index].index, entries[index + 1].index)} aria-label={t('app.create.sources.moveLater')}><Icon name="arrowDown" size={14} /></button>}
+        <button type="button" onClick={() => removeFile(slot, entries[index].index)} aria-label={tOr(t, `app.create.sources.${slot}.remove`, t('app.publish.smartlink.remove'))}><Icon name="close" size={14} /></button>
       </div>)}
       {(files.length < max || max === 1) && <div className="flex gap-3">
         {onLibrary && <button data-assistant-control="create.upload" type="button" onClick={() => onLibrary(slot)} disabled={hold} className={pill}>{t('app.create.sources.library')}</button>}

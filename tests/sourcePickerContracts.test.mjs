@@ -18,7 +18,8 @@ const module = { exports: {} };
 const compiled = ts.transpileModule(read('app/veyrnox/_components/SourcePickers.js'), {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
 }).outputText;
-new Function('require', 'module', 'exports', compiled)(id => id === './Icon' ? { Icon: ({ name }) => require('react').createElement('svg', { 'data-icon': name }) } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : id.endsWith('/pickedFileCheck.mjs') ? pickedCheck : englishAppImports[id.replace('../../../', '../../../../')] || require(id), module, module.exports);
+const resolveImport = id => id === './Icon' ? { Icon: ({ name }) => require('react').createElement('svg', { 'data-icon': name }) } : id.endsWith('/generationSourceSlots.mjs') ? slots : id.endsWith('/uploadInputTypes.mjs') ? inputTypes : id.endsWith('/uploadConvert.mjs') ? convert : id.endsWith('/pickedFileCheck.mjs') ? pickedCheck : englishAppImports[id.replace('../../../', '../../../../')] || require(id);
+new Function('require', 'module', 'exports', compiled)(resolveImport, module, module.exports);
 const render = (media, sources = {}) => renderToStaticMarkup(createElement(module.exports.SourcePickers, {
   media, sources, onPick() {}, onLibrary() {},
 }));
@@ -29,7 +30,7 @@ test('all declared source slots expose typed uploads and Library, including opti
   assert.equal((html.match(/>From library<\/button>/g) || []).length, 4);
   assert.equal((html.match(/type="file"/g) || []).length, 4, 'unknown slots remain unavailable');
   for (const kind of ['image', 'video', 'audio']) assert.ok(html.includes(`accept="${inputTypes.pickerAccept(kind)}"`), kind);
-  assert.match(render({ endImage: {} }, { endImage: { previewUrl: 'https://fixture.test/end.png', label: 'End' } }), /alt="End image"/);
+  assert.match(render({ endImage: {} }, { endImage: { assetId: 'fixture', previewUrl: 'https://fixture.test/end.png', label: 'End' } }), /alt="End image"/);
 });
 
 test('source hints are MIME facts, not assumptions about speech or faces', () => {
@@ -89,7 +90,7 @@ test('Studio preserves mixed upload and Library slot roles with consent and batc
 });
 
 test('three references render separately with per-file removal and an over-cap notice', () => {
-  const files = [{label:'one'},{label:'two'},{label:'three'}];
+  const files = [{assetId:'one',label:'one'},{assetId:'two',label:'two'},{assetId:'three',label:'three'}];
   const html = render({image:{maxFiles:3}}, {image:files});
   for (const label of ['one','two','three']) assert.ok(html.includes(label));
   assert.equal((html.match(/data-icon="close"/g)||[]).length,3);
@@ -99,7 +100,7 @@ test('three references render separately with per-file removal and an over-cap n
 
 test('a multi-file slot shows its count, and names files @Image1, @Image2 only when the prompt uses them', () => {
   const media = { image: { required: true, maxFiles: 3 } };
-  const sources = { image: [{ previewUrl: 'https://fixture.test/a.png', label: 'a' }, { previewUrl: 'https://fixture.test/b.png', label: 'b' }] };
+  const sources = { image: [{ assetId: 'fixture', previewUrl: 'https://fixture.test/a.png', label: 'a' }, { assetId: 'fixture', previewUrl: 'https://fixture.test/b.png', label: 'b' }] };
   const plain = renderToStaticMarkup(createElement(module.exports.SourcePickers, { media, sources, onPick() {} }));
   const named = renderToStaticMarkup(createElement(module.exports.SourcePickers, { media, sources, onPick() {}, tokens: true }));
   assert.doesNotMatch(plain, /@Image1/);
@@ -109,8 +110,63 @@ test('a multi-file slot shows its count, and names files @Image1, @Image2 only w
 
 test('a single start picture is named @Image1 when the prompt uses it, and the end frame is not', () => {
   const media = { image: { required: true }, endImage: { required: false } };
-  const sources = { image: { previewUrl: 'https://fixture.test/a.png', label: 'a' }, endImage: { previewUrl: 'https://fixture.test/b.png', label: 'b' } };
+  const sources = { image: { assetId: 'fixture', previewUrl: 'https://fixture.test/a.png', label: 'a' }, endImage: { assetId: 'fixture', previewUrl: 'https://fixture.test/b.png', label: 'b' } };
   const named = renderToStaticMarkup(createElement(module.exports.SourcePickers, { media, sources, onPick() {}, tokens: true }));
   assert.equal((named.match(/@Image1/g) || []).length, 1);
   assert.doesNotMatch(renderToStaticMarkup(createElement(module.exports.SourcePickers, { media, sources, onPick() {} })), /@Image1/);
+});
+
+test('empty positions do not render rows, over-limit warnings or numbered tokens', () => {
+  for (const maxFiles of [1, 3]) {
+    const html = renderToStaticMarkup(createElement(module.exports.SourcePickers, {
+      media: { image: { maxFiles } }, sources: { image: [{}, { assetId: 'a', label: 'Real photo' }] }, onPick() {}, tokens: true,
+    }));
+    assert.equal((html.match(/data-icon="close"/g) || []).length, 1);
+    assert.equal((html.match(/@Image1/g) || []).length, 1);
+    assert.doesNotMatch(html, /@Image2|role="alert"/);
+    assert.match(html, /Real photo/);
+    if (maxFiles === 3) assert.match(html, /1\/3/);
+  }
+});
+
+test('filtered picker controls address original source indexes', async () => {
+  const interactive = { exports: {} };
+  const react = require('react');
+  new Function('require', 'module', 'exports', compiled)(id => {
+    if (id === 'react') return { ...react, useState: value => [value, () => {}], useRef: current => ({ current }), useEffect() {} };
+    if (id.endsWith('/pickedFileCheck.mjs')) return { checkPickedFile: async () => ({ ok: true }) };
+    if (id.endsWith('/uploadConvert.mjs')) return { ...convert, needsConversion: () => false, prepareUpload: async file => file };
+    return resolveImport(id);
+  }, interactive, interactive.exports);
+  const picks = [], moves = [];
+  const tree = interactive.exports.SourcePickers({ media: { image: { maxFiles: 3 } },
+    sources: { image: [{}, { needsUpload: true, label: 'Local' }, {}, { assetId: 'a' }] },
+    onPick: (...args) => picks.push(args), onReorder: (...args) => moves.push(args),
+  });
+  const nodes = [];
+  function visit(node) {
+    if (Array.isArray(node)) node.forEach(visit);
+    else if (node?.props) { nodes.push(node); visit(node.props.children); }
+  }
+  visit(tree);
+  const buttonWithIcon = name => nodes.filter(node => node.type === 'button' && node.props.children?.props?.name === name);
+  buttonWithIcon('close')[0].props.onClick();
+  assert.deepEqual(picks, [['image', null, null, 1]]);
+  buttonWithIcon('arrowDown')[0].props.onClick();
+  buttonWithIcon('arrowUp')[0].props.onClick();
+  assert.deepEqual(moves, [['image', 1, 3], ['image', 3, 1]]);
+  const file = { name: 'reattached.png' };
+  nodes.find(node => node.type === 'input' && !node.props['data-testid']).props.onChange({ target: { files: [file], value: 'file' } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(picks[1], ['image', file, null, 1]);
+});
+
+test('compacting rows does not offer the first-position drawing action on a later source', () => {
+  for (const maxFiles of [1, 3]) {
+    const html = renderToStaticMarkup(createElement(module.exports.SourcePickers, {
+      media: { image: { maxFiles } }, sources: { image: [{}, { file: { name: 'photo.png' } }] }, onPick() {}, onDraw() {},
+    }));
+    assert.match(html, /photo.png/);
+    assert.doesNotMatch(html, />Draw</);
+  }
 });

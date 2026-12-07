@@ -21,7 +21,7 @@ export const scenarios=[
  {area:'deletion',name:'DeleteAccountPanel',states:[false,{state:'blocked',blockers:['active_subscription','projects_present','future_code']},'','']},
  {area:'deletion',name:'DeleteAccountPanel',states:[false,{state:'unavailable'},'','']},
  {area:'sources',name:'SourcePickers',props:{media:{image:{required:true,maxPixels:4000000},endImage:{required:false},video:{maxSeconds:20},audio:{}},sources:{},onPick:noop,onLibrary:noop}},
- {area:'sources',name:'SourcePickers',props:{media:{image:{},endImage:{},video:{},audio:{}},sources:{image:{file:{name:'User file.png'},previewUrl:'blob:one'},endImage:{label:'User image',previewUrl:'blob:two'},video:{label:'User video'},audio:{file:{name:'User audio.wav'}}},onPick:noop,onDraw:noop}},
+ {area:'sources',name:'SourcePickers',props:{media:{image:{},endImage:{},video:{},audio:{}},sources:{image:{file:{name:'User file.png'},previewUrl:'blob:one'},endImage:{assetId:'end-image',label:'User image',previewUrl:'blob:two'},video:{assetId:'video',label:'User video'},audio:{file:{name:'User audio.wav'}}},onPick:noop,onDraw:noop}},
  {area:'original',name:'OriginalAudioPanel',props:{onIngest:noop}},
  {area:'original',name:'OriginalAudioPanel',props:{onIngest:noop},states:['','Music',{id:'preset',title:'User preview',url:'blob:preview'},true,'Provider error unchanged']},
  {area:'prompts',name:'FilmPrompts',props:{film,update:noop,models:[]}},
