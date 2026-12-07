@@ -67,9 +67,9 @@ test('Sana v1.5 shows no sample made by another model', async () => {
     expect(texts().some(s => s.includes('Nano Banana Pro'))).toBe(false);
 });
 
-test('Nano Banana Pro keeps its own sample', async () => {
+test('the one-screen form shows no sample artwork, even for the model it was made by', async () => {
     await open('nano-banana-pro-grsai');
-    expect(sample()).toBe(true);
+    expect(sample()).toBe(false);
 });
 
 test('consent is asked before the spinner starts and before anything is sent', async () => {

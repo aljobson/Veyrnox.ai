@@ -419,6 +419,7 @@ export default function CreateWithModel() {
                 {isVideo && model.durations.length > 1 && <OptionChip icon="hourglass" setting={t('chat.make.length')} value={rawText(plural('form.seconds', duration ?? 0))} onPress={() => setSheet('duration')} />}
                 <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
             </OptionChipRow>
+            {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
             <ComposerStatus messages={[
                 error ? { text: error, danger: true, action: matchingRetry && !disabled ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void generate()} /> : null } : null,
                 promptTooLong && text_ ? { text: t(text_.key === 'topic' ? 'public.TemplateRecipe.topicTooLong' : text_.max < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong', { count: text.length, max: text_.max }), danger: true } : null,
@@ -427,15 +428,18 @@ export default function CreateWithModel() {
                 photosUnavailable ? { text: t('presets.fidelity.photosUnavailable'), danger: true } : null,
                 contractMissing ? { text: t('presets.couldnotloadtemplatesCheckyourconnection'), action: contractLoading ? <ActivityIndicator /> : <Button variant="tertiary" label={t('recovery.retry')} onPress={retryContract} /> } : null,
                 fidelityBlocked(contract, template ? text : '') ? { text: t('public.TemplateRecipe.sourceVideoUnsupported'), danger: true } : null,
+                // Why the model changed outranks the general template notices.
+                note ? { text: note } : null,
                 template && !templatePreset ? { text: t('presets.fidelity.modelSwitch') } : null,
                 template && !fidelityBlocked(contract, text) && !request.templateId ? { text: t('presets.fidelity.previewNotice') } : null,
                 contract && !boundCount ? { text: t(contract.photoGuidance) } : null,
                 startId && takesStartImage ? { text: startProblem ?? t('oddlings.animate.startNote') } : null,
-                note ? { text: note } : null,
                 restored ? { text: t('opt.draftRestored'), action: <Button variant="tertiary" label={t('opt.draftClear')} onPress={discardDraft} /> } : null,
                 needText ? { text: needText, testID: 'create-needs' } : null,
                 expectedMinutes ? { text: t('create.expectedVideo', { minutes: String(expectedMinutes) }), testID: 'create-expected' } : null,
             ]} />
+            {/* A partial batch retries only what is unfinished: the most it can cost stays visible beside any error. */}
+            {!complete && results ? <Text variant="caption" tone="secondary">{t('libraryCreate.retryUpTo', { credits: String(price) })}</Text> : null}
             {!complete && results ? <Button variant="secondary" label={t('libraryCreate.newGeneration')} accessibilityLabel={t('libraryCreate.newNoCharge')} disabled={busy} onPress={newGeneration} /> : null}
             <ModelPickerSheet visible={modelSwitch.picking} models={choices} currentId={model.id} freeLeft={freeMap} onClose={modelSwitch.close} onPick={(id) => void modelSwitch.change(model, catalog.find(m => m.id === id), (target) => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined))} />
             <OptionSheet title={t('opt.aspect')} visible={sheet === 'aspect'} onClose={() => setSheet(null)}>
@@ -451,11 +455,6 @@ export default function CreateWithModel() {
                 {takesCamera ? <CameraPanel on={cameraOn} value={cinema} onToggle={value => editDraft(() => setCameraOn(value))} onChange={value => editDraft(() => setCinema(value))} /> : null}
                 <SmartCutShapeHint api={api} video={isVideo} options={options.aspects} value={opts.aspect} onChange={aspect => editDraft(() => setOpts(current => ({ ...current, aspect })))} />
                 <SourceDurationCard model={model} />
-                {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
-                {contract && !boundCount && <Text>{t(contract.photoGuidance)}</Text>}
-                {template && !templatePreset && <Text>{t('presets.fidelity.modelSwitch')}</Text>}
-                {template && !fidelityBlocked(contract, text) && !request.templateId && <Text>{t('presets.fidelity.previewNotice')}</Text>}
-                {note ? <Text>{note}</Text> : null}
                 <Text variant="caption">{t('create.workspace.refund')}</Text>
                 <Button variant="tertiary" accessibilityRole="link" onPress={() => router.push(skillPromptHref('fix-my-prompt', prompt, model.id))} label={t('create.workspace.fixPrompt')} />
             </OptionSheet>

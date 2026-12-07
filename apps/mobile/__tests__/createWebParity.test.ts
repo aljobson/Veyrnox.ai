@@ -6,19 +6,20 @@ const path = require('path') as { join: (...p: string[]) => string };
 describe('the native Create workspace mirrors the website contract', () => {
     const screen = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', '(app)', 'create', '[modelId].tsx'), 'utf8');
 
-    test('leads with the stage, prompt, references and settings hierarchy', () => {
-        const header = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'FormHeader.tsx'), 'utf8');
-        expect(screen).toContain('<FormHeader');
+    const composer = fs.readFileSync(path.join(__dirname, '..', 'src', 'components', 'create', 'CreateComposer.tsx'), 'utf8');
+    // Phone one-screen layout: references, prompt, setting chips, one status line, pinned paid button.
+    test('leads with references, prompt and settings, in one screen', () => {
+        expect(screen).toContain('<CreateComposer');
         expect(screen).not.toContain("t('create.workspace.eyebrow')");
-        expect(header).toContain("t('create.workspace.stageHelp')");
-        expect(screen).toContain("t('create.workspace.references')");
-        expect(screen).toContain("t('create.workspace.prompt')");
-        expect(screen).toContain("t('create.workspace.settings')");
+        expect(screen.indexOf('<SourceTiles')).toBeLessThan(screen.indexOf('<PromptBox'));
+        expect(screen.indexOf('<PromptBox')).toBeLessThan(screen.indexOf('<OptionChipRow'));
+        expect(screen.indexOf('<OptionChipRow')).toBeLessThan(screen.indexOf('<ComposerStatus'));
     });
 
     test('keeps price, balance, refund and the paid action together', () => {
-        expect(screen).toContain("t('create.workspace.total')");
-        expect(screen).toContain("t('create.workspace.balance'");
+        // The price is on the paid button; the balance is the header chip.
+        expect(screen).toContain('costLine(price, n, freeLeft, unit)');
+        expect(composer).toContain('<HeaderCredits');
         expect(screen).toContain("t('create.workspace.generate'");
         expect(screen).toContain("t('create.workspace.refund')");
         expect(screen).toContain('const price = quote.total');

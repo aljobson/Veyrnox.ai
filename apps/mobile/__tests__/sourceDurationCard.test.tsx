@@ -35,7 +35,8 @@ test('only latentsync adds the speech note', async () => {
     await act(async () => root.render(<SourceDurationCard model={{ ...base, id: 'latentsync', modality: 'video-to-video' }} />));
     expect(hasText(t('sourceDuration.speech'))).toBe(true);
 });
-test('Create renders the source duration card immediately before shortfall', () => {
+test('Create renders the source duration card in More, and the shortfall in the status line', () => {
     const source = readFileSync(resolve(__dirname, '../src/app/(app)/create/[modelId].tsx'), 'utf8');
-    expect(source).toMatch(/<SourceDurationCard model=\{model\} \/>\s*\{missing > 0/);
+    expect(source).toMatch(/<OptionSheet title=\{t\('create.composer.more'\)\}[\s\S]*<SourceDurationCard model=\{model\} \/>/);
+    expect(source).toContain("missing > 0 ? { text: plural('create.short', missing");
 });

@@ -144,12 +144,10 @@ test('send price and the disabled primary stay readable without a fade', async (
 
 test('approval shows the priced label and field spacing belongs outside the input shell', async () => {
     await render(<Agent />);
-    for (const label of [t('videoAgent.briefLabel'), t('videoAgent.narration')]) {
-        const input = control(label);
-        expect(style(input).marginTop).toBeUndefined();
-        expect(style(input.parent!).marginTop).toBeUndefined();
-        expect(style(input.parent!.parent!).marginTop).toBe(8);
-    }
+    // One-screen form: the brief sits in the prompt box (narration moved to its own sheet); spacing stays off the input shell.
+    const input = control(t('videoAgent.briefLabel'));
+    expect(style(input).marginTop).toBeUndefined();
+    expect(style(input.parent!).marginTop).toBeUndefined();
     await act(async () => control(t('videoAgent.briefLabel')).props.onChangeText('A calm sunrise over the sea'));
     await act(async () => control(`${t('videoAgent.plan')}, free`).props.onClick(event));
     const label = t('videoAgent.approve', { credits: '20' });

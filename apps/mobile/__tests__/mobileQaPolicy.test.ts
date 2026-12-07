@@ -25,7 +25,7 @@ test('Create reserves complete-word space and switches to one column at AX5', ()
     expect(createTileColumns(1024, 3.12)).toBe(2);
 });
 const containers = [
-    ['app/(app)/(tabs)/index.tsx', 3], ['app/(app)/create/[modelId].tsx', 1],
+    ['app/(app)/(tabs)/index.tsx', 3], ['components/create/CreateComposer.tsx', 1],
     ['app/(app)/create/agent.tsx', 1], ['app/(app)/chat/persona/[id].tsx', 1],
     ['app/(app)/chat/[id].tsx', 1], ['app/(app)/chat/folders.tsx', 1],
     ['components/KeyboardFormScrollView.tsx', 1], ['components/chat/ChatComposerDeck.tsx', 1], ['components/chat/AttachStrip.tsx', 1],
@@ -34,7 +34,7 @@ test.each(containers)('%s: each scroll responder preserves handled taps', (file,
     const tree = ts.createSourceFile(file, source(file), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     let found = 0;
     function visit(node: ts.Node) {
-        if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ['ScrollView', 'FlatList', 'KeyboardFormScrollView'].includes(node.tagName.getText(tree))) {
+        if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ['ScrollView', 'FlatList', 'KeyboardFormScrollView', 'SafeKeyboardFormScrollView'].includes(node.tagName.getText(tree))) {
             found++;
             const props = node.attributes.properties.filter(p => ts.isJsxAttribute(p) && p.name.getText(tree) === 'keyboardShouldPersistTaps');
             expect(props).toHaveLength(1);

@@ -62,7 +62,9 @@ const text = (message: string) => root.container.queryAll(n => n.children.includ
 const generate = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && String(n.props.accessibilityLabel).startsWith(t('slip.generate')) || n.props.accessibilityRole === 'button' && String(n.props.accessibilityLabel).startsWith(t('opt.generateCount', { count: '2' })))[0];
 async function click(control: any) { await act(async () => control.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); }
 async function render() { await act(async () => root.render(<Create />)); }
-async function count(n: number) { await act(async () => mockOptions.onChange({ ...mockOptions.values, count: n })); }
+// The count control lives in the More sheet on the one-screen form.
+async function openMore() { await click(root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('create.composer.more'))[0]); }
+async function count(n: number) { await openMore(); await act(async () => mockOptions.onChange({ ...mockOptions.values, count: n })); }
 async function settleJobs() { mockJob.mockResolvedValue({ state: 'succeeded', credits: 10, model_id: 'm', refunded: false }); await tick(30_000); }
 async function tick(ms: number) { await act(async () => { await jest.advanceTimersByTimeAsync(ms); }); }
 test('N1: a running two-picture batch keeps full-width cards with the whole progress text; finished pictures form the grid', async () => {
@@ -228,8 +230,9 @@ test('QA-4: shortening an over-long prompt re-enables Generate', async () => {
 
 test('QA create-result: a prompt that arrived with the link is ready, so the stage does not ask for one', async () => {
     await render();
-    expect(text(t('create.workspace.stagePrompt'))).toHaveLength(1);
+    // One-screen form: no stage placeholder; nothing says a prompt is still needed.
     expect(text(t('create.workspace.stageEmpty'))).toHaveLength(0);
+    expect(root.container.queryAll(n => n.props.testID === 'create-needs')).toHaveLength(0);
 });
 test('QA create-result: a started job lowers the keyboard and scrolls its card into view once', async () => {
     const dismiss = jest.spyOn(RN.Keyboard, 'dismiss');

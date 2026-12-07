@@ -24,7 +24,7 @@ const mockFetchScene = jest.fn();
 jest.mock('../src/lib/swapScenes', () => ({ ...jest.requireActual('../src/lib/swapScenes'), fetchSwapScene: (...args: unknown[]) => mockFetchScene(...args) }));
 let mockFocused = true;
 let mockParams: Record<string,string>;
-jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => mockFocused ? effect() : undefined, [effect, mockFocused]); }, Stack: { Screen: () => null }, useRouter: () => ({ replace: mockReplace, push: mockPush }), useLocalSearchParams: () => mockParams }));
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => mockFocused ? effect() : undefined, [effect, mockFocused]); }, Stack: { Screen: ({ options }: any) => options?.headerRight?.() ?? null }, useRouter: () => ({ replace: mockReplace, push: mockPush }), useLocalSearchParams: () => mockParams }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ beginSessionTask: () => ({ user: 'A', current: () => true }), api: mockApi }) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 1000 }));
@@ -79,6 +79,8 @@ function handoff(extra: object, recipe = 'faceless-reel') {
 test('image prompt models enable the panel with sanitized picks', async () => {
     jest.mocked(fetchCatalog).mockResolvedValue([{ ...video, modality: 'text-to-image' }]);
     handoff({ picks: { character_type: 'Human', evil: 'discard' } },'oddlings'); await render();
+    // The character panel lives in the More sheet.
+    await act(async () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('create.composer.more'))[0].props.onClick(event));
     expect(jest.mocked(CharacterPanel).mock.calls.at(-1)?.[0]).toMatchObject({ on: true, picks: { character_type: 'Human' } });
     expect(input().props.value).toBe(mockParams.prompt);
 });

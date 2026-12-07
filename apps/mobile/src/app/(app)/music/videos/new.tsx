@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { CreditsChip } from '../../../../components/HeaderChips';
+import { HeaderCredits } from '../../../../components/HeaderChips';
 import { useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Button, useThemedStyles } from '../../../../components/ui';
@@ -22,7 +22,7 @@ export default function NewMusicVideo() {
     const { song } = useLocalSearchParams<{ song?: string }>();
     const initial = typeof song === 'string' && UUID.test(song) ? song : null;
     return <View style={s.screen}>
-        <Stack.Screen options={{ title: t('app.music.video.new.title'), headerRight: () => <CreditsChip /> }} />
+        <Stack.Screen options={{ title: t('app.music.video.new.title'), headerRight: () => <HeaderCredits /> }} />
         {!opened ? <>
             <EmptyState title={t(state === 'off' ? 'musicVideo.off' : 'app.music.video.loading')} actionLabel={t('app.music.video.back')} href={'/music/videos' as never} />
             {state === 'unknown' ? <Button variant="tertiary" label={t('app.music.video.retry')} onPress={retry} /> : null}

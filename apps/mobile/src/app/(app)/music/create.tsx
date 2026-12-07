@@ -1,4 +1,4 @@
-import { CreditsChip } from '../../../components/HeaderChips';
+import { HeaderCredits } from '../../../components/HeaderChips';
 import { PromptBox } from '../../../components/create/PromptBox';
 import { OptionChip, OptionChipRow } from '../../../components/create/OptionChip';
 import { OptionSheet } from '../../../components/create/OptionSheet';
@@ -182,7 +182,7 @@ export default function MusicCreate() {
             }} /> : null}
     </View> : null;
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={actions}>
-        <Stack.Screen options={{ title: t('music.create.title'), headerRight: () => <CreditsChip /> }} />
+        <Stack.Screen options={{ title: t('music.create.title'), headerRight: () => <HeaderCredits /> }} />
         {state.status === 'off' ? <MusicNotice message={t('music.off')} />
             : state.status === 'loading' ? <Text>{t('music.loading')}</Text>
                 : state.status === 'error' ? <MusicNotice message={t('music.loadError')} retry={() => void flow.load()} />

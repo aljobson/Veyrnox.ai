@@ -1,5 +1,6 @@
 import { rawText } from '../lib/i18n/translate';
 import { useBalance } from '../lib/useBalance';
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { HEADER_MAX_FONT_SCALE } from '../lib/a11y';
@@ -62,6 +63,11 @@ export function ThemeButton({ palette: override }: { palette?: Palette }) {
             <Icon name={dark ? 'sun' : 'moon'} tint={palette.text} />
         </Pressable>
     );
+}
+// Create forms: the credits chip, after an optional icon-only action. Same text cap and 44 pt targets as HeaderRight.
+export function HeaderCredits({ lead }: { lead?: ReactNode }) {
+    const styles = useThemedStyles(sheets);
+    return <View style={styles.row}>{lead}<CreditsChip /></View>;
 }
 export function HeaderRight({ palette }: { palette?: Palette }) {
     const styles = useThemedStyles(sheets);

@@ -5,7 +5,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useAuth } from '../../auth/AuthProvider';
 import { Button, Chip, Text, themedStyles, useThemedStyles } from '../ui';
 import { SafeKeyboardFormScrollView } from '../SafeContentScrollView';
-import { CreditsChip } from '../HeaderChips';
+import { HeaderCredits } from '../HeaderChips';
 import { PromptBox } from '../create/PromptBox';
 import { OptionChip, OptionChipRow } from '../create/OptionChip';
 import { OptionSheet } from '../create/OptionSheet';
@@ -105,7 +105,7 @@ export function SpeechStudio({ reopen }: { reopen?: string | string[] }) {
         payable={quote.payable} balance={balance} disabled={!!validation || restored.loading} busy={busy}
         onGenerate={() => { restored.dismiss(); void generate(request, model, voices, quote, balance); }} onCredits={() => router.push('/credits')} /> : undefined;
     return <SafeKeyboardFormScrollView style={styles.screen} contentContainerStyle={styles.body} gutter={ds.space.gutter} footer={footer} keyboardShouldPersistTaps="handled">
-        <Stack.Screen options={{ title: t('speech.title'), headerRight: () => <CreditsChip /> }} />
+        <Stack.Screen options={{ title: t('speech.title'), headerRight: () => <HeaderCredits /> }} />
         {result || complete ? <><Text accessibilityLiveRegion="polite">{t('speech.accepted')}</Text>{result ? <CreateResult api={api} batch={result} catalog={catalog ?? []} onTerminal={settled} /> : <AuditionResults api={api} jobs={jobs} modelId={model.id} catalog={catalog ?? []} onTerminal={settled} />}
             <Button label={t('speech.adjust')} disabled={busy} onPress={resetAttempt} /></> : <>
             <PromptBox accessibilityLabel={t('speech.script')} value={script} onChangeText={editScript} maxLength={contract.scriptLimit}

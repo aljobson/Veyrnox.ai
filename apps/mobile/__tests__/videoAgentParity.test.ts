@@ -11,7 +11,7 @@ describe('the native Video Agent mirrors the website flow', () => {
 
     test('keeps the same brief, plan, price and approval hierarchy', () => {
         // One-screen form: compact header with the balance chip, narration behind its own chip.
-        expect(screen).toContain("title: t('agent.videoAgent'), headerRight: () => <CreditsChip />");
+        expect(screen).toContain("title: t('agent.videoAgent'), headerRight: () => <HeaderCredits />");
         expect(screen).toContain("setSheet('narration')");
         expect(screen).toContain("t('videoAgent.narration')");
         expect(screen).toContain('requestPlan(api, brief, aspect, narration)');
