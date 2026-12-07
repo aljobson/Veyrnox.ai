@@ -28,11 +28,19 @@ The active catalog is curated for substantial seasons: every series has at least
 | Wetherell Park | 8 episodes, ongoing | Wetherell Park, `youtube.com/channel/UCRTTBpr47tbnffSEUAbz-mw` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: all eight episodes public and embeddable; trailer excluded. AI use disclosed. |
 | The Three Hearts of Ashbourne | 7 episodes | Three Hearts of Ashbourne, `youtube.com/channel/UCgZRE1pWCjPBJxtklnCaqbA` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: all seven episodes public and embeddable; music videos and clips excluded. The channel also posts unrelated gaming clips. |
 | AZANIRA | 7 episodes | Anses Studios, `youtube.com/channel/UC1PCp4utHNXDvQI9RZk2D6w` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: all seven episodes public and embeddable; teaser and shorts excluded. AI use disclosed. |
+| ECHO: Season Two | 1 episode, season two, weekly | VANTA Studios, `youtube.com/channel/UC8AqeAUjjjp_O8haEe1U_vg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Later season of ECHO; AI use disclosed. Add new weekly episodes as they appear. |
+| Open Late | 7 of 10 planned episodes | Open Late, `youtube.com/channel/UCK_mAPv6674byT4fn-nItMg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Animated sitcom; AI use disclosed. |
+| The Grump Next Door | 6 episodes | Story from Someone, `youtube.com/channel/UCSudi4IvgF6u2p628pa3xlA` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Anime-style romantic comedy; AI use disclosed. |
+| The Last Water Tanker | 10 episodes, complete | Dust & Plasma, `youtube.com/channel/UC5w3T-ShFg0JokqNjkmZPFw` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Animated; AI use stated in tags only. |
+| Green Lightning | 8 episodes, complete | Hieu AI MEDIA, `youtube.com/channel/UCrK-sTAO_hRfxkq7TDCTbjg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). English versions only; AI use stated in titles. |
+| Eclipse of the Goddess | 20 episodes, complete | Baihe & Blade, `youtube.com/channel/UCbVR7iCDy7Om9LFFiJQ9KkA` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Narrated fantasy romance; AI use disclosed; descriptions promote a novel tie-in. |
+| The Last Elven Kingdom | 24 episodes, ongoing | Crownrift Studios, `youtube.com/channel/UCClfJBIw5T7lW3FKs_il0Rg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). AI use disclosed; 4K compilations and the full-movie cut are excluded. |
 
 ## Partnership queue
 
 | Series | Current state | Why it is not active yet |
 | --- | --- | --- |
+| GAK | 7 episodes, complete | Embeddable (checked 7 December 2026), but the creator flags it for a mature audience and the free catalog has no age label. Add once age labels exist. |
 | ROBOTIKO v2 | 10 released episodes | Creative content is CC BY-NC 4.0. Obtain commercial-platform permission before re-hosting or treating it as a Veyrnox catalog title. |
 | ZEPHYR | 5 episodes | OWL-NC-1.0 prohibits commercial use and is mainly a Higgsfield creation/remix licence. Obtain a separate licence. |
 | Eden Originals | 12-episode anthology announced, free on YouTube | Confirm the released episode list, embed status and creator terms before catalog ingestion. |
