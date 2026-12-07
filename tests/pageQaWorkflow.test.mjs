@@ -140,6 +140,10 @@ test('streamed redirect tag is read the way Next writes it', async () => {
   assert.equal(streamedRedirect('<meta id="__next-page-redirect" http-equiv="refresh" content="0;url=/app/music/library"/>'), '/app/music/library');
   assert.equal(streamedRedirect('<meta id="__next-page-redirect" http-equiv="refresh" content="1;url=/m/create?a=1&amp;b=2"/>'), '/m/create?a=1&b=2');
   assert.equal(streamedRedirect('<html><body>no redirect</body></html>'), null);
+  // Without the tag, the redirect is only in the flight payload, inside an escaped script string (staging, 2026-12-07).
+  assert.equal(streamedRedirect('self.__next_f.push([1,"9:E{\\"digest\\":\\"NEXT_REDIRECT;replace;/app/music/library;307;\\"}"])'), '/app/music/library');
+  assert.equal(streamedRedirect('"digest\\":\\"NEXT_REDIRECT;replace;/app/music/library;308;\\""'), '/app/music/library');
+  assert.equal(streamedRedirect('NEXT_REDIRECT;replace;//evil.com;307;'), '//evil.com');
 });
 
 test('missing authentication fails explicitly without running or overwriting anonymous coverage', () => {

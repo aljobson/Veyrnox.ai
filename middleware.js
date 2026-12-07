@@ -23,6 +23,7 @@ import { NextResponse } from 'next/server';
 import { contentSecurityPolicy } from './lib/contentSecurityPolicy.mjs';
 import { LOCAL_SPEECH_WORKER_URL,localSpeechWorkerPolicy } from './app/veyrnox/_lib/localSpeechAssets.mjs';
 import { photoStudioRouteDisabled } from './lib/photoStudioGate.mjs';
+import { musicRouteRedirect } from './lib/musicRouteRedirects.mjs';
 import { visionAdmission } from './lib/editorVisionAdmission.mjs';
 import { readToken, validateClaims, verifyES256 } from './lib/supabaseJwt.js';
 import { isPublishApiPath, publishShellAvailable, publishAllowed } from './lib/social/publishFeature.js';
@@ -152,6 +153,13 @@ export async function middleware(req, event) {
             target.pathname = `${dup[1] ?? ''}/presets/${keeper}`;
             target.search = requestUrl.search;
             return NextResponse.redirect(target, { status: 301, headers: { 'cache-control': 'public, max-age=3600' } });
+        }
+        const music = musicRouteRedirect(pathname, process.env);
+        if (music) {
+            const target = new URL(requestUrl.origin);
+            target.pathname = music.pathname;
+            target.search = requestUrl.search;
+            return NextResponse.redirect(target, { status: music.status, headers: { 'cache-control': 'private, no-store, max-age=0' } });
         }
         const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
         const policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === 'development');
