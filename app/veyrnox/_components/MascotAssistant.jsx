@@ -39,6 +39,8 @@ import { splitLocalePath } from '../../../lib/i18n/locales.mjs';
 import { clampVeyPosition, VEY_SIZE as CHARACTER } from '../../../lib/veyPointer';
 import { shouldShowVeyCharacter } from '../../../lib/veyVisibility';
 import { VEY_MOOD_EVENT, veyMoodFor } from '../../../lib/veyMood';
+import { focusHelpLauncher, onHelpToggleRequest, publishHelpState } from '../_lib/veyHelpLauncher';
+import { SUPPORT_EMAIL } from '../_lib/tokens';
 
 const HOME = { x: 18, y: 0 };
 const WELCOME = (t) => (t("public.vey.welcome"));
@@ -194,8 +196,9 @@ function VeyHelper() {
   const closeHelper = useCallback(() => {
     clearTarget();
     setOpen(false);
-    window.requestAnimationFrame(() => launcherRef.current?.focus());
-  }, [clearTarget, setOpen]);
+    // Focus goes back to the launcher that opened it: the editor's own, or the header's Help button.
+    window.requestAnimationFrame(() => (editorHelperHost ? launcherRef.current?.focus() : focusHelpLauncher()));
+  }, [clearTarget, editorHelperHost, setOpen]);
 
   useEffect(() => {
     const update = () => { if (!activeTarget) setPosition(manualPosition ? clampVeyPosition(manualPosition, { width: innerWidth, height: innerHeight }) : open ? perchPosition() : landing ? landing.position : homePosition()); };
@@ -399,11 +402,18 @@ function VeyHelper() {
     captureProductEvent('helper_feedback', { route: pathname, helpful, source: answerSource || 'unknown' });
   }, [answerSource, pathname]);
 
-  const toggleHelper = () => {
+  const toggleHelper = useCallback(() => {
     if (open) closeHelper();
     else setOpen(true);
     captureProductEvent('helper_toggle', { open: !open, route: pathname });
-  };
+  }, [closeHelper, open, pathname, setOpen]);
+
+  // The header's Help button (HelpLauncher.js) is the launcher outside the editor; nothing floats over the page.
+  useEffect(() => onHelpToggleRequest(toggleHelper), [toggleHelper]);
+  useEffect(() => {
+    publishHelpState({ available: !editorHelperHost, open });
+  }, [editorHelperHost, open]);
+  useEffect(() => () => publishHelpState({ available: false, open: false }), []);
 
   const showCharacter = shouldShowVeyCharacter({ open, activeTarget, actionPhase });
 
@@ -475,16 +485,7 @@ function VeyHelper() {
             <VeyAvatar character={character} pose={mood} mood={busy || activeTarget ? null : faceMood} reducedMotion={reduceMotion} hand={mobileLayout.hand} />
           </span>
         </motion.button>
-      </motion.div> : <button
-        ref={launcherRef}
-        type="button"
-        data-testid="assistant-launcher"
-        aria-label={t("public.vey.open")}
-        aria-expanded="false"
-        title={t("public.vey.open")}
-        onClick={toggleHelper}
-        className="fixed bottom-[max(12px,env(safe-area-inset-bottom))] start-3 z-[61] grid size-10 place-items-center rounded-full border border-vx-border bg-vx-panel/90 text-sm font-black text-vx-fg-muted shadow-md backdrop-blur-sm transition hover:border-vx-accent hover:text-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent"
-      >?<span className="sr-only">{t("public.vey.open")}</span></button>}
+      </motion.div> : null}
 
       <AnimatePresence>
         {open && !journeyActive && (
@@ -544,6 +545,7 @@ function VeyHelper() {
                 </button>
               </div>
               <p className="px-1 pt-0.5 text-[9px] leading-3 text-vx-fg-faint">{t("public.vey.approval")}</p>
+              <a href={`mailto:${SUPPORT_EMAIL}`} data-help-contact className="mx-1 inline-block py-0.5 text-[10px] font-semibold text-vx-accent underline underline-offset-2">{t('chrome.contactTitle')}</a>
             </form>
           </motion.section>
         )}
