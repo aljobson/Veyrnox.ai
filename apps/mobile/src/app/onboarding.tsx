@@ -1,3 +1,4 @@
+import { useReleaseLaunchSplash } from '../lib/launchSplash';
 import { firstRunEnabled } from '../lib/signupDraft';
 import { PreAuthOneQuestion } from '../components/PreAuthOneQuestion';
 import { Stack, useRouter } from 'expo-router';
@@ -61,7 +62,26 @@ function firstOpenStage(answers: PreAuthAnswers): Stage {
 }
 
 export default function Onboarding() {
-    return firstRunEnabled() ? <PreAuthOneQuestion /> : <LegacyOnboarding />;
+    return firstRunEnabled() ? <FirstRunOnboarding /> : <LegacyOnboarding />;
+}
+
+function FirstRunOnboarding() {
+    const styles = useThemedStyles(sheets);
+    const [completed, setCompleted] = useState<boolean | null>(null);
+    useEffect(() => {
+        let alive = true;
+        void readPreAuthOnboarding().then(saved => { if (alive) setCompleted(saved.completed); });
+        return () => { alive = false; };
+    }, []);
+    // PreAuthOneQuestion still reads its own record; move release to an onReady callback after PR #3076.
+    useReleaseLaunchSplash(completed === false);
+    if (completed === null) return (
+        <View style={[styles.screen, styles.loading]}>
+            <Stack.Screen options={{ headerShown: false }} />
+            <ActivityIndicator testID="onboarding-loading" />
+        </View>
+    );
+    return <PreAuthOneQuestion />;
 }
 
 function LegacyOnboarding() {
@@ -72,6 +92,7 @@ function LegacyOnboarding() {
     const [editing, setEditing] = useState<QuestionStage | null>(null);
     const [answers, setAnswers] = useState<PreAuthAnswers>(EMPTY);
     const [loading, setLoading] = useState(true);
+    useReleaseLaunchSplash(!loading);
     const questionScroll = useRef<any>(null);
     const leaving = useRef(false);
     const startedTracked = useRef(false);
@@ -144,10 +165,12 @@ function LegacyOnboarding() {
         router.push({ pathname: '/sign-in', params: { from: 'existing' } });
     };
 
+    useEffect(() => { if (stage !== 'intro' && stage !== 'result') questionScroll.current?.scrollTo({ y: 0, animated: false }); }, [stage]);
+
     if (loading) return (
         <View style={[styles.screen, styles.loading]}>
             <Stack.Screen options={{ headerShown: false }} />
-            <ActivityIndicator />
+            <ActivityIndicator testID="onboarding-loading" />
         </View>
     );
 
@@ -161,7 +184,6 @@ function LegacyOnboarding() {
         setStage(stage === 'role' ? 'intro' : stage === 'goal' ? 'role' : stage === 'destination' ? 'goal' : 'destination');
     };
     const edit = (next: QuestionStage) => { setEditing(next); setStage(next); };
-    useEffect(() => { if (stage !== 'intro' && stage !== 'result') questionScroll.current?.scrollTo({ y: 0, animated: false }); }, [stage]);
 
     return (
         <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>

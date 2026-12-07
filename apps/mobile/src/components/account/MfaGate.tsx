@@ -1,3 +1,4 @@
+import { useReleaseLaunchSplash } from '../../lib/launchSplash';
 import { confirmSignOut } from '../../lib/confirmSignOut';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -27,6 +28,7 @@ export function MfaGate({ children }: { children: ReactNode }) {
     const styles = useThemedStyles(sheets);
     const { status, generation, beginSessionTask, adoptSession, signOut, api } = useAuth();
     const [phase, setPhase] = useState<Phase>('checking');
+    useReleaseLaunchSplash(status === 'signedIn' && phase !== 'checking');
     const [factorId, setFactorId] = useState<string | null>(null);
     const [code, setCode] = useState('');
     const [busy, setBusy] = useState(false);

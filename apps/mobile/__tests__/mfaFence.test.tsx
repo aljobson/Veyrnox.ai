@@ -12,6 +12,10 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }), { virtual: tr
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: jest.fn() }));
 jest.mock('../src/lib/auth/accountCalls', () => ({ fetchProfile: jest.fn(), verifyFactor: jest.fn() }));
 jest.mock('../src/lib/mfaCheck', () => ({ knownMfaEnrolment: jest.fn(async () => true), rememberMfaEnrolment: jest.fn(), mfaClearedFor: () => false, markMfaCleared: jest.fn() }));
+const mockReleaseSplash = jest.fn();
+jest.mock('../src/lib/launchSplash', () => ({
+    useReleaseLaunchSplash: (ready: boolean) => jest.requireActual<typeof import('react')>('react').useEffect(() => { if (ready) mockReleaseSplash(); }, [ready]),
+}));
 const jwt = (aal = 'aal1') => `h.${btoa(JSON.stringify({ sub: 'A', aal }))}.s`;
 function deferred<T>() { let resolve!: (v: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; }
 let root: Root, gen: number, adopt: jest.Mock;
@@ -88,4 +92,22 @@ describe('sign-in with a recovery code', () => {
         expect(rememberMfaEnrolment).not.toHaveBeenCalledWith('A', false);
         expect(markMfaCleared).toHaveBeenCalled();
     });
+});
+
+
+test.each([false, true])('launch splash waits for MFA check, then releases (challenge=%s)', async challenge => {
+    const profile = deferred<any>();
+    jest.mocked(fetchProfile).mockReturnValueOnce(profile.promise);
+    await act(async () => root.render(<MfaGate><Text>Inside</Text></MfaGate>));
+    expect(mockReleaseSplash).not.toHaveBeenCalled();
+    await act(async () => profile.resolve({ email: 'a', provider: 'email', factors: challenge ? [{ id: 'f', status: 'verified', friendlyName: 'auth' }] : [] }));
+    expect(mockReleaseSplash).toHaveBeenCalledTimes(1);
+    expect(root.container.queryAll(n => n.children.includes(challenge ? t('acct.mfa.verify') : 'Inside')).length).toBeGreaterThan(0);
+});
+
+test('launch splash releases on an actionable MFA error', async () => {
+    jest.mocked(fetchProfile).mockRejectedValueOnce(new Error('offline'));
+    await act(async () => root.render(<MfaGate><Text>Inside</Text></MfaGate>));
+    expect(mockReleaseSplash).toHaveBeenCalledTimes(1);
+    expect(root.container.queryAll(n => n.children.includes(t('acct.mfa.unavailable'))).length).toBeGreaterThan(0);
 });

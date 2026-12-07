@@ -63,6 +63,24 @@ export async function readPreAuthOnboarding(): Promise<PreAuthOnboarding> {
     return parsePreAuthOnboarding(await SecureStore.getItemAsync(PRE_AUTH_ONBOARDING_SLOT).catch(() => null));
 }
 
+// Reopen the last unanswered question without discarding the earlier choices. Answers an account has already claimed
+// stay that account's: reopening them starts the questions afresh, so no later account can take them.
+export async function reopenPreAuthOnboarding(): Promise<boolean> {
+    try {
+        const current = await readPreAuthOnboarding();
+        if (current.owner) return await write({ ...EMPTY, resume: current.resume });
+        return await write({
+            ...current,
+            completed: false,
+            pending: false,
+            owner: null,
+            destination: current.role && current.goal && current.destination ? null : current.destination,
+        });
+    } catch {
+        return false;
+    }
+}
+
 export async function savePreAuthAnswers(answers: Partial<PreAuthAnswers>): Promise<PreAuthOnboarding> {
     const current = await readPreAuthOnboarding();
     const next = { ...current, ...answers, completed: false, pending: false, owner: null };

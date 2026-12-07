@@ -1,3 +1,4 @@
+import { holdLaunchSplash, useReleaseLaunchSplash } from '../lib/launchSplash';
 import { flushInstallResetIssue } from '../lib/installReset';
 import { isListenRoute } from '../lib/secretRoutes';
 import { revokeDiscardedSession } from '../lib/auth/discardedSession';
@@ -6,10 +7,10 @@ import { AnalyticsHost } from '../components/AnalyticsHost';
 import { FontStatus } from '../components/ui/FontStatus';
 import { typefaceFonts } from '../components/ui/FontCatalog';
 import { useFonts } from 'expo-font';
-import { Slot, usePathname, useRouter } from 'expo-router';
+import { Slot, usePathname, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef } from 'react';
-import { AuthProvider } from '../auth/AuthProvider';
+import { AuthProvider, useAuth } from '../auth/AuthProvider';
 import { BillingProvider } from '../billing/BillingProvider';
 import { PushProvider } from '../push/PushProvider';
 import { captureIssue, initCrashReporting, withCrashReporting } from '../lib/crash';
@@ -18,6 +19,8 @@ import { setIssueReporter } from '../lib/requestGuard';
 import { getAppearance, takeThemeReturnPath } from '../theme';
 import { useAppearance } from '../components/ui/AppearanceContext';
 import { restoreReturnRoute } from '../lib/restoreReturnRoute';
+
+holdLaunchSplash();
 
 if (initCrashReporting()) flushInstallResetIssue(captureIssue);
 setIssueReporter(captureIssue);
@@ -38,12 +41,21 @@ function RootLayout() {
                     <PushProvider>
                         <ThemeRouteRestorer />
                         <StatusBar style={dark ? 'light' : 'dark'} />
-                        <LanguageGate><AnalyticsHost /><Slot /></LanguageGate>
+                        <LanguageGate><PublicLaunchSplash /><AnalyticsHost /><Slot /></LanguageGate>
                     </PushProvider>
                 </BillingProvider>
             </AuthProvider>
         </FontStatus.Provider>
     );
+}
+
+function PublicLaunchSplash() {
+    const { status } = useAuth();
+    const segments = useSegments();
+    const pathname = usePathname();
+    const publicContent = ['music', 'editorial', 'review', '+not-found'].includes(segments[0] ?? '') || isListenRoute(pathname);
+    useReleaseLaunchSplash(status !== 'loading' && publicContent);
+    return null;
 }
 
 function ThemeRouteRestorer() {
