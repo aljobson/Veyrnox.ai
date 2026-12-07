@@ -1,3 +1,5 @@
+import { ADDED_SERIES } from './editorialSeriesAdded.js';
+
 const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const youtubePoster = (videoId, quality = 'hqdefault') =>
   `https://i.ytimg.com/vi/${videoId}/${quality}.jpg`;
@@ -329,59 +331,6 @@ const SERIES = Object.freeze([
     ],
   }),
   youtubeSeries({
-    slug: 'phoenix-saga',
-    title: 'PHOENIX',
-    seasonTitle: 'Book One',
-    description: 'A distant world meets an advancing human force as first contact turns into a struggle for survival.',
-    posterVideoId: 'lKepT0BQRuw',
-    categories: ['sci-fi', 'adventure'],
-    creatorName: 'Phoenix Saga Studios',
-    creatorChannelId: 'UCL5jhwg0uxNKpJIGeS4ubyA',
-    sourceUrl: 'https://www.youtube.com/watch?v=lKepT0BQRuw',
-    episodes: [
-      ['Prologue: Ashes of Ka Loren', 'lKepT0BQRuw', 968],
-      ['A Queen on the Wall, Part 1', 'b6EQQ3xJnI4', 792],
-      ['A Queen on the Wall, Part 2', 'tsDXAzay3JQ', 855],
-      ['Mission Becomes Real', 'vwkrbyXu4Kg', 1090],
-      ['First Strike', 'xbxJ_I41jAw', 896],
-      ['The First Glimpse of Tomorrow, Part 1', 'rDMEQ4x6fqY', 809],
-      ['The First Glimpse of Tomorrow, Part 2', 'JNak79vFUvs', 580],
-      ['The Shot Was Never Meant to Kill', 'C9n2rHSbPCM', 1118],
-      ['Life Changes Everything', 'fZAhXoYU3EY', 1296],
-      ['Shadows Beneath the Wall, Part 1', 'Or86GmyRyXc', 995],
-      ['Shadows Beneath the Wall, Part 2', 'B0AsAylHUro', 806],
-      ['A World That Watches Back', 'UX9Ai_hERKc', 1251],
-      ['Fractures in the Wall, Part 1', 'uySIfE8-3wg', 696],
-      ['Fractures in the Wall, Part 2', 'QS6q5q-jk74', 1085],
-      ['Echoes of a New World', 'Py1HgO_3J6I', 790],
-      ['Ambush in the North', 'C-iHuaMwOrQ', 1108],
-      ['Uncertain Ground, Part 1', 'p6uA32anY1I', 791],
-      ['Uncertain Ground, Part 2', 'StL1tYoUk3w', 650],
-      ['Beneath the Banner of Chaos', 'i87U6RJALjE', 798],
-      ['The Quiet Invitation, Part 1', 'IFjIuUDoGvU', 635],
-      ['The Quiet Invitation, Part 2', 'WIgP4JfVLl8', 702],
-      ['The Meeting of Worlds, Part 1', 'c_-h6lyS2lQ', 594],
-      ['The Meeting of Worlds, Part 2', 'v487dgWJN4A', 512],
-      ['A Gesture of Peace', '6wRlavhRnO8', 966],
-      ['The Measure of Strangers', 'sk8SBtP26rE', 963],
-      ['A Flawed Hypothesis', 'txa09McYGSk', 1090],
-      ['The Second Descent', 'S00QriOtkaA', 767],
-      ['Misunderstood Boundaries', '3OO_vPizVD0', 811],
-      ['The Question of Trust', 'f11ir0AJZRM', 880],
-      ['The Balance of Power', 'g9KnwUDy45s', 854],
-      ['The Price of Knowledge, Part 1', 'ot73cwM35pw', 896],
-      ['The Price of Knowledge, Part 2', 'ZqjQzsmjBu4', 1003],
-      ['The Edge of Extinction', 'knO75GNaeqU', 942],
-      ['The Cost of Doubt', 'uKrxnGrneZA', 1144],
-      ['A Different Kind of Strength', 'vL_ys-tvIOU', 1049],
-      ['The Price of Victory', '8W-hnvUUMUg', 934],
-      ['No Turning Back', 'VJ_GOM5I5sE', 1247],
-      ['Lines of the Displaced', 'cg_cEwgS8ro', 1064],
-      ['Down the Rabbit Hole', 'iw2uls9rUUY', 942],
-      ['The Price We Paid', 'Y_SVGVNHZmI', 931],
-    ],
-  }),
-  youtubeSeries({
     slug: 'the-pardaillans',
     title: 'The Pardaillans',
     seasonTitle: 'English Cinematic Edition',
@@ -568,7 +517,11 @@ const SERIES = Object.freeze([
       ['Too Late?', 'PhDEioYBtkQ', 502],
     ],
   }),
-].filter((series) => series.episodes.length >= MIN_EPISODES_PER_SERIES));
+  ...ADDED_SERIES.map(youtubeSeries),
+].filter((series, _index, all) => series.episodes.length >= MIN_EPISODES_PER_SERIES
+  // A later season of a title already in the catalog may be shorter while it is still airing.
+  || all.some((other) => series.title.startsWith(other.title) && other.season < series.season
+    && other.episodes.length >= MIN_EPISODES_PER_SERIES)));
 
 export const editorialSeries = SERIES;
 

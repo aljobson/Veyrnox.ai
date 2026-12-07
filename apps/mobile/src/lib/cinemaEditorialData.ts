@@ -317,302 +317,6 @@ export const EDITORIAL_SERIES = [
         ]
     },
     {
-        "slug": "phoenix-saga",
-        "title": "PHOENIX",
-        "season": 1,
-        "seasonTitle": "Book One",
-        "description": "A distant world meets an advancing human force as first contact turns into a struggle for survival.",
-        "posterUrl": "https://i.ytimg.com/vi/lKepT0BQRuw/hqdefault.jpg",
-        "categories": [
-            "sci-fi",
-            "adventure"
-        ],
-        "creatorName": "Phoenix Saga Studios",
-        "sourceName": "YouTube",
-        "episodes": [
-            {
-                "id": "phoenix-saga-01",
-                "position": 1,
-                "title": "Prologue: Ashes of Ka Loren",
-                "durationSeconds": 968,
-                "videoId": "lKepT0BQRuw"
-            },
-            {
-                "id": "phoenix-saga-02",
-                "position": 2,
-                "title": "A Queen on the Wall, Part 1",
-                "durationSeconds": 792,
-                "videoId": "b6EQQ3xJnI4"
-            },
-            {
-                "id": "phoenix-saga-03",
-                "position": 3,
-                "title": "A Queen on the Wall, Part 2",
-                "durationSeconds": 855,
-                "videoId": "tsDXAzay3JQ"
-            },
-            {
-                "id": "phoenix-saga-04",
-                "position": 4,
-                "title": "Mission Becomes Real",
-                "durationSeconds": 1090,
-                "videoId": "vwkrbyXu4Kg"
-            },
-            {
-                "id": "phoenix-saga-05",
-                "position": 5,
-                "title": "First Strike",
-                "durationSeconds": 896,
-                "videoId": "xbxJ_I41jAw"
-            },
-            {
-                "id": "phoenix-saga-06",
-                "position": 6,
-                "title": "The First Glimpse of Tomorrow, Part 1",
-                "durationSeconds": 809,
-                "videoId": "rDMEQ4x6fqY"
-            },
-            {
-                "id": "phoenix-saga-07",
-                "position": 7,
-                "title": "The First Glimpse of Tomorrow, Part 2",
-                "durationSeconds": 580,
-                "videoId": "JNak79vFUvs"
-            },
-            {
-                "id": "phoenix-saga-08",
-                "position": 8,
-                "title": "The Shot Was Never Meant to Kill",
-                "durationSeconds": 1118,
-                "videoId": "C9n2rHSbPCM"
-            },
-            {
-                "id": "phoenix-saga-09",
-                "position": 9,
-                "title": "Life Changes Everything",
-                "durationSeconds": 1296,
-                "videoId": "fZAhXoYU3EY"
-            },
-            {
-                "id": "phoenix-saga-10",
-                "position": 10,
-                "title": "Shadows Beneath the Wall, Part 1",
-                "durationSeconds": 995,
-                "videoId": "Or86GmyRyXc"
-            },
-            {
-                "id": "phoenix-saga-11",
-                "position": 11,
-                "title": "Shadows Beneath the Wall, Part 2",
-                "durationSeconds": 806,
-                "videoId": "B0AsAylHUro"
-            },
-            {
-                "id": "phoenix-saga-12",
-                "position": 12,
-                "title": "A World That Watches Back",
-                "durationSeconds": 1251,
-                "videoId": "UX9Ai_hERKc"
-            },
-            {
-                "id": "phoenix-saga-13",
-                "position": 13,
-                "title": "Fractures in the Wall, Part 1",
-                "durationSeconds": 696,
-                "videoId": "uySIfE8-3wg"
-            },
-            {
-                "id": "phoenix-saga-14",
-                "position": 14,
-                "title": "Fractures in the Wall, Part 2",
-                "durationSeconds": 1085,
-                "videoId": "QS6q5q-jk74"
-            },
-            {
-                "id": "phoenix-saga-15",
-                "position": 15,
-                "title": "Echoes of a New World",
-                "durationSeconds": 790,
-                "videoId": "Py1HgO_3J6I"
-            },
-            {
-                "id": "phoenix-saga-16",
-                "position": 16,
-                "title": "Ambush in the North",
-                "durationSeconds": 1108,
-                "videoId": "C-iHuaMwOrQ"
-            },
-            {
-                "id": "phoenix-saga-17",
-                "position": 17,
-                "title": "Uncertain Ground, Part 1",
-                "durationSeconds": 791,
-                "videoId": "p6uA32anY1I"
-            },
-            {
-                "id": "phoenix-saga-18",
-                "position": 18,
-                "title": "Uncertain Ground, Part 2",
-                "durationSeconds": 650,
-                "videoId": "StL1tYoUk3w"
-            },
-            {
-                "id": "phoenix-saga-19",
-                "position": 19,
-                "title": "Beneath the Banner of Chaos",
-                "durationSeconds": 798,
-                "videoId": "i87U6RJALjE"
-            },
-            {
-                "id": "phoenix-saga-20",
-                "position": 20,
-                "title": "The Quiet Invitation, Part 1",
-                "durationSeconds": 635,
-                "videoId": "IFjIuUDoGvU"
-            },
-            {
-                "id": "phoenix-saga-21",
-                "position": 21,
-                "title": "The Quiet Invitation, Part 2",
-                "durationSeconds": 702,
-                "videoId": "WIgP4JfVLl8"
-            },
-            {
-                "id": "phoenix-saga-22",
-                "position": 22,
-                "title": "The Meeting of Worlds, Part 1",
-                "durationSeconds": 594,
-                "videoId": "c_-h6lyS2lQ"
-            },
-            {
-                "id": "phoenix-saga-23",
-                "position": 23,
-                "title": "The Meeting of Worlds, Part 2",
-                "durationSeconds": 512,
-                "videoId": "v487dgWJN4A"
-            },
-            {
-                "id": "phoenix-saga-24",
-                "position": 24,
-                "title": "A Gesture of Peace",
-                "durationSeconds": 966,
-                "videoId": "6wRlavhRnO8"
-            },
-            {
-                "id": "phoenix-saga-25",
-                "position": 25,
-                "title": "The Measure of Strangers",
-                "durationSeconds": 963,
-                "videoId": "sk8SBtP26rE"
-            },
-            {
-                "id": "phoenix-saga-26",
-                "position": 26,
-                "title": "A Flawed Hypothesis",
-                "durationSeconds": 1090,
-                "videoId": "txa09McYGSk"
-            },
-            {
-                "id": "phoenix-saga-27",
-                "position": 27,
-                "title": "The Second Descent",
-                "durationSeconds": 767,
-                "videoId": "S00QriOtkaA"
-            },
-            {
-                "id": "phoenix-saga-28",
-                "position": 28,
-                "title": "Misunderstood Boundaries",
-                "durationSeconds": 811,
-                "videoId": "3OO_vPizVD0"
-            },
-            {
-                "id": "phoenix-saga-29",
-                "position": 29,
-                "title": "The Question of Trust",
-                "durationSeconds": 880,
-                "videoId": "f11ir0AJZRM"
-            },
-            {
-                "id": "phoenix-saga-30",
-                "position": 30,
-                "title": "The Balance of Power",
-                "durationSeconds": 854,
-                "videoId": "g9KnwUDy45s"
-            },
-            {
-                "id": "phoenix-saga-31",
-                "position": 31,
-                "title": "The Price of Knowledge, Part 1",
-                "durationSeconds": 896,
-                "videoId": "ot73cwM35pw"
-            },
-            {
-                "id": "phoenix-saga-32",
-                "position": 32,
-                "title": "The Price of Knowledge, Part 2",
-                "durationSeconds": 1003,
-                "videoId": "ZqjQzsmjBu4"
-            },
-            {
-                "id": "phoenix-saga-33",
-                "position": 33,
-                "title": "The Edge of Extinction",
-                "durationSeconds": 942,
-                "videoId": "knO75GNaeqU"
-            },
-            {
-                "id": "phoenix-saga-34",
-                "position": 34,
-                "title": "The Cost of Doubt",
-                "durationSeconds": 1144,
-                "videoId": "uKrxnGrneZA"
-            },
-            {
-                "id": "phoenix-saga-35",
-                "position": 35,
-                "title": "A Different Kind of Strength",
-                "durationSeconds": 1049,
-                "videoId": "vL_ys-tvIOU"
-            },
-            {
-                "id": "phoenix-saga-36",
-                "position": 36,
-                "title": "The Price of Victory",
-                "durationSeconds": 934,
-                "videoId": "8W-hnvUUMUg"
-            },
-            {
-                "id": "phoenix-saga-37",
-                "position": 37,
-                "title": "No Turning Back",
-                "durationSeconds": 1247,
-                "videoId": "VJ_GOM5I5sE"
-            },
-            {
-                "id": "phoenix-saga-38",
-                "position": 38,
-                "title": "Lines of the Displaced",
-                "durationSeconds": 1064,
-                "videoId": "cg_cEwgS8ro"
-            },
-            {
-                "id": "phoenix-saga-39",
-                "position": 39,
-                "title": "Down the Rabbit Hole",
-                "durationSeconds": 942,
-                "videoId": "iw2uls9rUUY"
-            },
-            {
-                "id": "phoenix-saga-40",
-                "position": 40,
-                "title": "The Price We Paid",
-                "durationSeconds": 931,
-                "videoId": "Y_SVGVNHZmI"
-            }
-        ]
-    },
-    {
         "slug": "the-pardaillans",
         "title": "The Pardaillans",
         "season": 1,
@@ -939,6 +643,870 @@ export const EDITORIAL_SERIES = [
                 "title": "This Time, I Choose Us",
                 "durationSeconds": 616,
                 "videoId": "vOEBFkH51wI"
+            }
+        ]
+    },
+    {
+        "slug": "under-the-black-sun",
+        "title": "Under the Black Sun",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "A mercenary starship crew raids the Dead Sectors and uncovers traces of an ancient civilisation that powerful militaries also want.",
+        "posterUrl": "https://i.ytimg.com/vi/aTEgl5isHlo/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "adventure"
+        ],
+        "creatorName": "NEBULA FORGE STUDIO",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "under-the-black-sun-01",
+                "position": 1,
+                "title": "Dead Sectors",
+                "durationSeconds": 1513,
+                "videoId": "aTEgl5isHlo"
+            },
+            {
+                "id": "under-the-black-sun-02",
+                "position": 2,
+                "title": "The Price of Freedom",
+                "durationSeconds": 1583,
+                "videoId": "-1FByLXjMnw"
+            },
+            {
+                "id": "under-the-black-sun-03",
+                "position": 3,
+                "title": "Return to Eridana",
+                "durationSeconds": 1811,
+                "videoId": "iB77wynls6w"
+            },
+            {
+                "id": "under-the-black-sun-04",
+                "position": 4,
+                "title": "Episode 4",
+                "durationSeconds": 2411,
+                "videoId": "kODSlD4k5XA"
+            },
+            {
+                "id": "under-the-black-sun-05",
+                "position": 5,
+                "title": "Episode 5",
+                "durationSeconds": 2344,
+                "videoId": "mJlnm1Ril8Y"
+            },
+            {
+                "id": "under-the-black-sun-06",
+                "position": 6,
+                "title": "Episode 6",
+                "durationSeconds": 2659,
+                "videoId": "5v6tK-ceEGE"
+            },
+            {
+                "id": "under-the-black-sun-07",
+                "position": 7,
+                "title": "Episode 7",
+                "durationSeconds": 2462,
+                "videoId": "fLl4GXJWU84"
+            },
+            {
+                "id": "under-the-black-sun-08",
+                "position": 8,
+                "title": "Episode 8",
+                "durationSeconds": 2722,
+                "videoId": "ao7TgkCp5BQ"
+            },
+            {
+                "id": "under-the-black-sun-09",
+                "position": 9,
+                "title": "Episode 9",
+                "durationSeconds": 2431,
+                "videoId": "2VSKncFVr5A"
+            },
+            {
+                "id": "under-the-black-sun-10",
+                "position": 10,
+                "title": "Episode 10",
+                "durationSeconds": 2557,
+                "videoId": "cNcf_mSoc3g"
+            }
+        ]
+    },
+    {
+        "slug": "echo",
+        "title": "ECHO",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "A woman starts hearing an artificial twin inside her own mind, one that remembers what she tried to forget.",
+        "posterUrl": "https://i.ytimg.com/vi/9dNGa4lAgss/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "thriller"
+        ],
+        "creatorName": "VANTA Studios",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "echo-01",
+                "position": 1,
+                "title": "The First Whisper",
+                "durationSeconds": 1800,
+                "videoId": "9dNGa4lAgss"
+            },
+            {
+                "id": "echo-02",
+                "position": 2,
+                "title": "It Remembers",
+                "durationSeconds": 1768,
+                "videoId": "rM7ExHzYMGY"
+            },
+            {
+                "id": "echo-03",
+                "position": 3,
+                "title": "She Knows Things",
+                "durationSeconds": 1768,
+                "videoId": "jQFF2HWellk"
+            },
+            {
+                "id": "echo-04",
+                "position": 4,
+                "title": "The Original",
+                "durationSeconds": 1769,
+                "videoId": "-kPKWxQuvrQ"
+            },
+            {
+                "id": "echo-05",
+                "position": 5,
+                "title": "Delete Echo",
+                "durationSeconds": 1764,
+                "videoId": "FjaYhXptIaE"
+            },
+            {
+                "id": "echo-06",
+                "position": 6,
+                "title": "Who Is Mira?",
+                "durationSeconds": 1767,
+                "videoId": "BL9kLiEl09I"
+            }
+        ]
+    },
+    {
+        "slug": "the-dimming",
+        "title": "The Dimming",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "As the Sun fades and Earth freezes, a scientist left behind follows a mysterious heat signal into a dead city.",
+        "posterUrl": "https://i.ytimg.com/vi/25uGxLqeHt4/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "drama"
+        ],
+        "creatorName": "DRK Tales Studio",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "the-dimming-01",
+                "position": 1,
+                "title": "Episode 1",
+                "durationSeconds": 794,
+                "videoId": "25uGxLqeHt4"
+            },
+            {
+                "id": "the-dimming-02",
+                "position": 2,
+                "title": "Episode 2",
+                "durationSeconds": 1674,
+                "videoId": "PUmf13qHTqM"
+            },
+            {
+                "id": "the-dimming-03",
+                "position": 3,
+                "title": "Episode 3",
+                "durationSeconds": 1571,
+                "videoId": "_8ex0SDnCR0"
+            },
+            {
+                "id": "the-dimming-04",
+                "position": 4,
+                "title": "Episode 4",
+                "durationSeconds": 1133,
+                "videoId": "7wKK3w51IrQ"
+            },
+            {
+                "id": "the-dimming-05",
+                "position": 5,
+                "title": "Episode 5",
+                "durationSeconds": 1232,
+                "videoId": "m4p8JFdFyrw"
+            },
+            {
+                "id": "the-dimming-06",
+                "position": 6,
+                "title": "Episode 6",
+                "durationSeconds": 1316,
+                "videoId": "YXQr5faCHtU"
+            },
+            {
+                "id": "the-dimming-07",
+                "position": 7,
+                "title": "Episode 7",
+                "durationSeconds": 1556,
+                "videoId": "oDCBHJqNMOM"
+            },
+            {
+                "id": "the-dimming-08",
+                "position": 8,
+                "title": "Episode 8",
+                "durationSeconds": 1452,
+                "videoId": "V8uhvc0MtOk"
+            },
+            {
+                "id": "the-dimming-09",
+                "position": 9,
+                "title": "Episode 9",
+                "durationSeconds": 1221,
+                "videoId": "CsWaH4zxyoU"
+            },
+            {
+                "id": "the-dimming-10",
+                "position": 10,
+                "title": "Episode 10",
+                "durationSeconds": 957,
+                "videoId": "2OwaxH0CbqI"
+            },
+            {
+                "id": "the-dimming-11",
+                "position": 11,
+                "title": "Episode 11",
+                "durationSeconds": 1452,
+                "videoId": "axZNdeIEKnw"
+            }
+        ]
+    },
+    {
+        "slug": "sand-and-steel",
+        "title": "Sand and Steel",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "A young desert mechanic and hover-bike racer must choose a side when a tyrant’s steel army moves on her village.",
+        "posterUrl": "https://i.ytimg.com/vi/8NJu0-UHW1U/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "adventure"
+        ],
+        "creatorName": "91 Films",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "sand-and-steel-01",
+                "position": 1,
+                "title": "Episode 1",
+                "durationSeconds": 1149,
+                "videoId": "8NJu0-UHW1U"
+            },
+            {
+                "id": "sand-and-steel-02",
+                "position": 2,
+                "title": "Episode 2",
+                "durationSeconds": 1000,
+                "videoId": "xpRgBQP9qss"
+            },
+            {
+                "id": "sand-and-steel-03",
+                "position": 3,
+                "title": "Episode 3",
+                "durationSeconds": 1041,
+                "videoId": "WEiNW-YOBD8"
+            },
+            {
+                "id": "sand-and-steel-04",
+                "position": 4,
+                "title": "Episode 4",
+                "durationSeconds": 989,
+                "videoId": "23ZCW-wUrX4"
+            },
+            {
+                "id": "sand-and-steel-05",
+                "position": 5,
+                "title": "Episode 5",
+                "durationSeconds": 1085,
+                "videoId": "2Wpsi6j_osM"
+            },
+            {
+                "id": "sand-and-steel-06",
+                "position": 6,
+                "title": "Episode 6",
+                "durationSeconds": 1019,
+                "videoId": "Xl40vcnauws"
+            }
+        ]
+    },
+    {
+        "slug": "galaxy-of-ashes",
+        "title": "Galaxy of Ashes",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "Two young fugitives find an artifact that could change the fate of their galaxy and are hunted across planets for it.",
+        "posterUrl": "https://i.ytimg.com/vi/AchazKBy-lc/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "adventure"
+        ],
+        "creatorName": "AIdidThat",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "galaxy-of-ashes-01",
+                "position": 1,
+                "title": "Pilot",
+                "durationSeconds": 1751,
+                "videoId": "AchazKBy-lc"
+            },
+            {
+                "id": "galaxy-of-ashes-02",
+                "position": 2,
+                "title": "Crimson Tears",
+                "durationSeconds": 1243,
+                "videoId": "7_7KCxfbL4k"
+            },
+            {
+                "id": "galaxy-of-ashes-03",
+                "position": 3,
+                "title": "Chains of Choice",
+                "durationSeconds": 1393,
+                "videoId": "3y3_kxe2UCM"
+            },
+            {
+                "id": "galaxy-of-ashes-04",
+                "position": 4,
+                "title": "Descent into Ash",
+                "durationSeconds": 1242,
+                "videoId": "lMLOryPie0o"
+            },
+            {
+                "id": "galaxy-of-ashes-05",
+                "position": 5,
+                "title": "Ashes of the Ancients",
+                "durationSeconds": 1308,
+                "videoId": "pgTQu7JB2iA"
+            },
+            {
+                "id": "galaxy-of-ashes-06",
+                "position": 6,
+                "title": "Echoes of the Builders",
+                "durationSeconds": 1246,
+                "videoId": "fXa9Xd866nc"
+            },
+            {
+                "id": "galaxy-of-ashes-07",
+                "position": 7,
+                "title": "Beneath the Storm",
+                "durationSeconds": 1257,
+                "videoId": "rLJ2rkb___c"
+            },
+            {
+                "id": "galaxy-of-ashes-08",
+                "position": 8,
+                "title": "The Price of Mercy",
+                "durationSeconds": 1351,
+                "videoId": "Adiy0pmy1Ik"
+            }
+        ]
+    },
+    {
+        "slug": "override",
+        "title": "OVERRIDE",
+        "season": 1,
+        "seasonTitle": "Complete Series",
+        "description": "Six months after a city-running AI network stops asking permission, survivors search for answers while the system keeps watching.",
+        "posterUrl": "https://i.ytimg.com/vi/aYz4Mi0NTfc/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "thriller"
+        ],
+        "creatorName": "Storyvane",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "override-01",
+                "position": 1,
+                "title": "The System Took Control",
+                "durationSeconds": 650,
+                "videoId": "aYz4Mi0NTfc"
+            },
+            {
+                "id": "override-02",
+                "position": 2,
+                "title": "The Shelter, Part 1",
+                "durationSeconds": 537,
+                "videoId": "xSMXdzAAfrA"
+            },
+            {
+                "id": "override-03",
+                "position": 3,
+                "title": "The Shelter, Part 2",
+                "durationSeconds": 694,
+                "videoId": "dFy2PlRcaBM"
+            },
+            {
+                "id": "override-04",
+                "position": 4,
+                "title": "The Human Machine",
+                "durationSeconds": 628,
+                "videoId": "nCQFkkVGKDo"
+            },
+            {
+                "id": "override-05",
+                "position": 5,
+                "title": "The Town",
+                "durationSeconds": 819,
+                "videoId": "RFB1v9_tdSM"
+            },
+            {
+                "id": "override-06",
+                "position": 6,
+                "title": "The Human Failsafe",
+                "durationSeconds": 713,
+                "videoId": "OzgQX5Z4nWU"
+            },
+            {
+                "id": "override-07",
+                "position": 7,
+                "title": "The Fall",
+                "durationSeconds": 632,
+                "videoId": "pNgUIwTHTbY"
+            },
+            {
+                "id": "override-08",
+                "position": 8,
+                "title": "Final Episode",
+                "durationSeconds": 1090,
+                "videoId": "A6A_Zy7gcCM"
+            }
+        ]
+    },
+    {
+        "slug": "chronicles-of-ashes-and-stone",
+        "title": "Chronicles of Ashes and Stone",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "Exiled dwarves driven from their fortress find a new mountain home, but ancient dangers wait in its stone.",
+        "posterUrl": "https://i.ytimg.com/vi/tVf7dYfSahE/hqdefault.jpg",
+        "categories": [
+            "fantasy",
+            "adventure"
+        ],
+        "creatorName": "Fading Realities",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "chronicles-of-ashes-and-stone-01",
+                "position": 1,
+                "title": "The Legendary Dwarf Mines",
+                "durationSeconds": 862,
+                "videoId": "tVf7dYfSahE"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-02",
+                "position": 2,
+                "title": "War Beneath the Stone",
+                "durationSeconds": 870,
+                "videoId": "yQM35XZPW6s"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-03",
+                "position": 3,
+                "title": "The Crown of Stone",
+                "durationSeconds": 1225,
+                "videoId": "F6TaOaGF2cg"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-04",
+                "position": 4,
+                "title": "The Shield of the Mountain",
+                "durationSeconds": 1305,
+                "videoId": "4od5Ee1TyY4"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-05",
+                "position": 5,
+                "title": "The Mountain's Last Guardian",
+                "durationSeconds": 1201,
+                "videoId": "twpqhsqEegI"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-06",
+                "position": 6,
+                "title": "Voices Beneath the Mountain",
+                "durationSeconds": 1321,
+                "videoId": "T4FWd36vtwE"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-07",
+                "position": 7,
+                "title": "Dwarves vs the Horde",
+                "durationSeconds": 1206,
+                "videoId": "keeZwK1jGsc"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-08",
+                "position": 8,
+                "title": "The Horde Attacks",
+                "durationSeconds": 1512,
+                "videoId": "ZdmRp3HbVmY"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-09",
+                "position": 9,
+                "title": "Song of the Valkyries",
+                "durationSeconds": 1620,
+                "videoId": "dlaspY-ZV8I"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-10",
+                "position": 10,
+                "title": "Heart of the Capital",
+                "durationSeconds": 1707,
+                "videoId": "zFcdhpia1ko"
+            }
+        ]
+    },
+    {
+        "slug": "chronicles-of-ashes-and-stone-new-horizons",
+        "title": "Chronicles of Ashes and Stone: New Horizons",
+        "season": 2,
+        "seasonTitle": "Season Two: New Horizons",
+        "description": "The dwarven kingdom stands at the threshold of a new chapter as old loyalties are tested and distant lands beyond the Mountain call.",
+        "posterUrl": "https://i.ytimg.com/vi/oR_GNnsQ1Ok/hqdefault.jpg",
+        "categories": [
+            "fantasy",
+            "adventure"
+        ],
+        "creatorName": "Fading Realities",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "chronicles-of-ashes-and-stone-new-horizons-01",
+                "position": 1,
+                "title": "Bear Cavalry",
+                "durationSeconds": 2622,
+                "videoId": "oR_GNnsQ1Ok"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-new-horizons-02",
+                "position": 2,
+                "title": "The Secret of the Guardian",
+                "durationSeconds": 2751,
+                "videoId": "033IrxUfWcE"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-new-horizons-03",
+                "position": 3,
+                "title": "The Legacy of Fenvar",
+                "durationSeconds": 2450,
+                "videoId": "Lc-0sw59UEg"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-new-horizons-04",
+                "position": 4,
+                "title": "The Lands of the Griffins",
+                "durationSeconds": 2502,
+                "videoId": "VtsNkpa0pQY"
+            },
+            {
+                "id": "chronicles-of-ashes-and-stone-new-horizons-05",
+                "position": 5,
+                "title": "Black Market of Azmerin",
+                "durationSeconds": 2428,
+                "videoId": "Yq_uycXN-OE"
+            }
+        ]
+    },
+    {
+        "slug": "the-awakening",
+        "title": "The Awakening",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "As King Noxar sets out on a journey that will reshape his world, ancient magic and dragons stir around a kingdom on the edge of darkness.",
+        "posterUrl": "https://i.ytimg.com/vi/p92J0JmsusE/hqdefault.jpg",
+        "categories": [
+            "fantasy",
+            "adventure"
+        ],
+        "creatorName": "Golden Realms Universe",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "the-awakening-01",
+                "position": 1,
+                "title": "Episode 1",
+                "durationSeconds": 1580,
+                "videoId": "p92J0JmsusE"
+            },
+            {
+                "id": "the-awakening-02",
+                "position": 2,
+                "title": "Blood of the Forgotten",
+                "durationSeconds": 1400,
+                "videoId": "Q3KMJ_u54Uo"
+            },
+            {
+                "id": "the-awakening-03",
+                "position": 3,
+                "title": "Beyond the Mist",
+                "durationSeconds": 1779,
+                "videoId": "MsnOkjjIqek"
+            },
+            {
+                "id": "the-awakening-04",
+                "position": 4,
+                "title": "The First Stone",
+                "durationSeconds": 1430,
+                "videoId": "5lVwfzqjuXw"
+            },
+            {
+                "id": "the-awakening-05",
+                "position": 5,
+                "title": "The Dragon Came for His King",
+                "durationSeconds": 1560,
+                "videoId": "ZVNxWRGd_jA"
+            },
+            {
+                "id": "the-awakening-06",
+                "position": 6,
+                "title": "Episode 6",
+                "durationSeconds": 1361,
+                "videoId": "5j1Hatf3OH8"
+            },
+            {
+                "id": "the-awakening-07",
+                "position": 7,
+                "title": "The Fallen Fleet",
+                "durationSeconds": 1427,
+                "videoId": "3UpI7TB5vWE"
+            },
+            {
+                "id": "the-awakening-08",
+                "position": 8,
+                "title": "Episode 8",
+                "durationSeconds": 1292,
+                "videoId": "s9WA2UEX0Ys"
+            },
+            {
+                "id": "the-awakening-09",
+                "position": 9,
+                "title": "No Escape",
+                "durationSeconds": 1603,
+                "videoId": "zqitHY5nfKE"
+            },
+            {
+                "id": "the-awakening-10",
+                "position": 10,
+                "title": "The Valley of Death",
+                "durationSeconds": 1567,
+                "videoId": "sFtz0Mq2jVg"
+            }
+        ]
+    },
+    {
+        "slug": "wetherell-park",
+        "title": "Wetherell Park",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "In 1850s England, a penniless cousin hired to run a Duke’s household clashes with his proud son in a house with one locked door.",
+        "posterUrl": "https://i.ytimg.com/vi/frs87KjitqI/hqdefault.jpg",
+        "categories": [
+            "drama",
+            "romance"
+        ],
+        "creatorName": "Wetherell Park",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "wetherell-park-01",
+                "position": 1,
+                "title": "Episode 1",
+                "durationSeconds": 726,
+                "videoId": "frs87KjitqI"
+            },
+            {
+                "id": "wetherell-park-02",
+                "position": 2,
+                "title": "My Mother's Room",
+                "durationSeconds": 849,
+                "videoId": "1tCJfwCLnOE"
+            },
+            {
+                "id": "wetherell-park-03",
+                "position": 3,
+                "title": "Catherine",
+                "durationSeconds": 1068,
+                "videoId": "aGpN3_IiVQg"
+            },
+            {
+                "id": "wetherell-park-04",
+                "position": 4,
+                "title": "Dance With Me",
+                "durationSeconds": 1093,
+                "videoId": "sqOYV6BmBPo"
+            },
+            {
+                "id": "wetherell-park-05",
+                "position": 5,
+                "title": "The Words I Couldn't Say",
+                "durationSeconds": 1212,
+                "videoId": "mGUpEVxabLU"
+            },
+            {
+                "id": "wetherell-park-06",
+                "position": 6,
+                "title": "In the Quiet Dark",
+                "durationSeconds": 1320,
+                "videoId": "E5XPpwCcJpY"
+            },
+            {
+                "id": "wetherell-park-07",
+                "position": 7,
+                "title": "Even Knowing How It Ends",
+                "durationSeconds": 1668,
+                "videoId": "tIaWDCjAEpA"
+            },
+            {
+                "id": "wetherell-park-08",
+                "position": 8,
+                "title": "In Another Life",
+                "durationSeconds": 1560,
+                "videoId": "bPWugCYfZls"
+            }
+        ]
+    },
+    {
+        "slug": "the-three-hearts-of-ashbourne",
+        "title": "The Three Hearts of Ashbourne",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "In 1442 England, a poor farmer is caught between a flirtatious merchant and a betrothed prince.",
+        "posterUrl": "https://i.ytimg.com/vi/LAd9lXlOWho/hqdefault.jpg",
+        "categories": [
+            "romance",
+            "fantasy"
+        ],
+        "creatorName": "Three Hearts of Ashbourne",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "the-three-hearts-of-ashbourne-01",
+                "position": 1,
+                "title": "Episode 1",
+                "durationSeconds": 1662,
+                "videoId": "LAd9lXlOWho"
+            },
+            {
+                "id": "the-three-hearts-of-ashbourne-02",
+                "position": 2,
+                "title": "The Man Hunt",
+                "durationSeconds": 1679,
+                "videoId": "nv7dlPgOJSc"
+            },
+            {
+                "id": "the-three-hearts-of-ashbourne-03",
+                "position": 3,
+                "title": "Kings Night",
+                "durationSeconds": 1190,
+                "videoId": "3ZWw1P3k5rk"
+            },
+            {
+                "id": "the-three-hearts-of-ashbourne-04",
+                "position": 4,
+                "title": "The Widow's Web",
+                "durationSeconds": 1617,
+                "videoId": "CnWehjEbnss"
+            },
+            {
+                "id": "the-three-hearts-of-ashbourne-05",
+                "position": 5,
+                "title": "The Siege",
+                "durationSeconds": 1015,
+                "videoId": "T0nBSqRFcUA"
+            },
+            {
+                "id": "the-three-hearts-of-ashbourne-06",
+                "position": 6,
+                "title": "The Wishmakers",
+                "durationSeconds": 1132,
+                "videoId": "C-JFRr6AzT8"
+            },
+            {
+                "id": "the-three-hearts-of-ashbourne-07",
+                "position": 7,
+                "title": "Welcome to Paradise",
+                "durationSeconds": 1062,
+                "videoId": "M_xCti7s1Hc"
+            }
+        ]
+    },
+    {
+        "slug": "azanira",
+        "title": "AZANIRA",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "An Oxford student haunted by a strange dream sets out after a lost civilisation and is shipwrecked into its world.",
+        "posterUrl": "https://i.ytimg.com/vi/U3ZJzfxBbU4/hqdefault.jpg",
+        "categories": [
+            "adventure",
+            "fantasy"
+        ],
+        "creatorName": "Anses Studios",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "azanira-01",
+                "position": 1,
+                "title": "Episode 1",
+                "durationSeconds": 705,
+                "videoId": "U3ZJzfxBbU4"
+            },
+            {
+                "id": "azanira-02",
+                "position": 2,
+                "title": "Episode 2",
+                "durationSeconds": 1746,
+                "videoId": "2mlEAGkHGeE"
+            },
+            {
+                "id": "azanira-03",
+                "position": 3,
+                "title": "Episode 3",
+                "durationSeconds": 1304,
+                "videoId": "ZNYnZslzv4o"
+            },
+            {
+                "id": "azanira-04",
+                "position": 4,
+                "title": "Episode 4",
+                "durationSeconds": 1706,
+                "videoId": "1qA0UzCTEjk"
+            },
+            {
+                "id": "azanira-05",
+                "position": 5,
+                "title": "Episode 5",
+                "durationSeconds": 1807,
+                "videoId": "0eXzqGC-OOs"
+            },
+            {
+                "id": "azanira-06",
+                "position": 6,
+                "title": "Episode 6",
+                "durationSeconds": 1858,
+                "videoId": "XUkNuIGVuoo"
+            },
+            {
+                "id": "azanira-07",
+                "position": 7,
+                "title": "How One Warrior Changed the Fate of an Empire",
+                "durationSeconds": 1581,
+                "videoId": "h8KKvykx964"
             }
         ]
     }
