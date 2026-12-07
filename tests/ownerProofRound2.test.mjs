@@ -39,7 +39,7 @@ test('private capability exposure covers carried images and remains model/accoun
 test('orphaned private source blocks submission but never the New generation reset',()=>{
     const source=read('app/veyrnox/app/create/page.js');const ast=ts.createSourceFile('page.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX);let expression;
     function visit(node){if(ts.isJsxOpeningElement(node)&&node.attributes.properties.some(attr=>attr.name?.text==='data-assistant-target'&&attr.initializer?.text==='create.generate')) expression=node.attributes.properties.find(attr=>attr.name?.text==='disabled').initializer.expression.getText(ast);ts.forEachChild(node,visit);}visit(ast);
-    const context={draftRecovery:{},sending:false,attachConverting:false,sourcesConverting:false,hasJobs:true,activeBatch:null,unsupportedSource:true};
+    const context={draftRecovery:{},sending:false,attachConverting:false,sourcesConverting:false,hasJobs:true,editedAfterResult:false,activeBatch:null,unsupportedSource:true};
     assert.equal(new Function(...Object.keys(context),`return !!(${expression})`)(...Object.values(context)),false);
     assert.match(source,/onClick=\{\(\) => pickSource\('image', null\)\}[^\n]*sources.image.remove/);
 });

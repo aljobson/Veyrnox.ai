@@ -12,7 +12,8 @@ const ARTWORK = {
 export type ArtworkKind = keyof typeof ARTWORK;
 export const artworkKind = (kind: string | null): ArtworkKind | null => (kind === 'image' || kind === 'video' ? kind : null);
 
-/** The picture for the chosen kind. Captioned with the model that made it. */
+/** The picture for the chosen kind. Captioned as an example with the model that made it: the form's own model may be
+ * another one (paid QA 2026-12-06 saw "Made with Nano Banana Pro" under a Sana picker). */
 export function CreateArtwork({ kind }: { kind: ArtworkKind }) {
     const s = useThemedStyles(sheets);
     return (

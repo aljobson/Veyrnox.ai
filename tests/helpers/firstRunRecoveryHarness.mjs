@@ -45,7 +45,7 @@ export function setup(t, { hidden = false, handover = true, enabled = true, inco
     '../_components/FirstRunFlag': { useFirstRunEnabled: () => enabled },
   });
   let { default: useRecovery } = load();
-  const props = { incoming: { current: incoming }, apply: value => { events.push(['apply', value.prompt]); draft = value; }, reset() {} };
+  const props = { incoming: { current: incoming }, apply: (value, reopened) => { events.push(['apply', value.prompt]); draft = reopened ? { ...value, sources: reopened } : value; }, reset() {} };
   const render = () => h.render(useRecovery, { ...props, draft });
   // The account server refused a write of this tab as stale (draft_conflict), as librarySync reports it.
   const emitConflict = id => { for (const fn of [...conflictListeners]) fn(id ?? actor, false); };
