@@ -4,6 +4,8 @@ Checked 13 October 2026. “Free to watch” does not by itself grant Veyrnox pe
 
 The active catalog is curated for substantial seasons: every series has at least six episodes (a later season of a listed series may have fewer while it airs), and every listed episode is at least eight minutes long. Smaller series and shorter clip-style episodes are excluded.
 
+AI disclosure: the creator must state somewhere on the episode page (title, description, hashtags or tags) that the series is AI-made. A statement only in hashtags or tags counts, and the row says so. A series with no AI statement at all, or one only about the narration, is held back, as is any upload that may not come from the creator's own channel. Series the creator flags as mature, or that carry a YouTube age limit, are held until the catalog has age labels.
+
 ## Active
 
 | Series | Published episodes | Source | Veyrnox delivery | Rights basis |
@@ -35,6 +37,12 @@ The active catalog is curated for substantial seasons: every series has at least
 | Green Lightning | 8 episodes, complete | Hieu AI MEDIA, `youtube.com/channel/UCrK-sTAO_hRfxkq7TDCTbjg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). English versions only; AI use stated in titles. |
 | Eclipse of the Goddess | 20 episodes, complete | Baihe & Blade, `youtube.com/channel/UCbVR7iCDy7Om9LFFiJQ9KkA` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). Narrated fantasy romance; AI use disclosed; descriptions promote a novel tie-in. |
 | The Last Elven Kingdom | 24 episodes, ongoing | Crownrift Studios, `youtube.com/channel/UCClfJBIw5T7lW3FKs_il0Rg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200). AI use disclosed; 4K compilations and the full-movie cut are excluded. |
+| The Telegraphist | 6 episodes | James AI Filmes, `youtube.com/channel/UCO3hxxt2tN0tAB6C2126lpg` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200), YouTube age limit 0. AI use disclosed. |
+| The Sky-Fallen Legacy | 16 episodes, ongoing | The Reality Foundry, `youtube.com/channel/UCLU5O0qfp7jW7FKWPHQEXnA` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200), YouTube age limit 0. AI use disclosed. |
+| New Earth | 8 episodes | AVERN PICTURES, `youtube.com/channel/UCjOr1Vrke1pr7A4OCYHeBmA` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200), YouTube age limit 0. AI use stated in tags only; full-movie cut and prequel excluded. |
+| Love After the Storm | 7 episodes, ongoing | Heart Motion, `youtube.com/channel/UCUQ-sIkMeJSaHHJoE3uLMJQ` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200), YouTube age limit 0. AI use disclosed. New channel. |
+| Married By Mistake | 8 episodes, ongoing | Sweet Caroline, `youtube.com/channel/UCJA0btGzKyMvn4jxrwxQKhw` | One privacy-enhanced YouTube embed per episode | Checked 7 December 2026: every episode public and embeddable (oEmbed 200), YouTube age limit 0. AI use stated in hashtags and tags only. |
+| The Fae Prince & the Maiden | 8 parts | One Heart Studio AI, `youtube.com/channel/UC8S11FpNjabwPzkE2IFJJsQ` | One privacy-enhanced YouTube embed per part | Checked 7 December 2026: every episode public and embeddable (oEmbed 200), YouTube age limit 0. AI use disclosed; original characters; full-movie cut and music video excluded. |
 
 ## Partnership queue
 
