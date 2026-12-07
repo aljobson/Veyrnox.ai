@@ -56,6 +56,15 @@ test('Chat reuses source keys uploaded by a guided feature without uploading the
   assert.deepEqual(result, { references: [{slot:'image',origin:'upload',key}], source_assets: [], source_keys: [{ key, slot: 'image' }] });
 });
 
+test('display-only sources and empty positions do not become uploads or consume the upload cap', async () => {
+  const result = await media.mediaGenerationSources({ media: { image: { maxFiles: 1 } } }, {
+    image: [{}, { id: 'asset' }, { label: 'Photo', previewUrl: 'blob:photo' }, { assetId: IMAGE }],
+  }, () => assert.fail('only an owned asset is eligible'));
+  assert.deepEqual(result, { references: [{ slot: 'image', origin: 'asset', asset_id: IMAGE }], source_assets: [{ slot: 'image', asset_id: IMAGE }], source_keys: [] });
+  await assert.rejects(media.mediaGenerationSources({ media: { image: {} } }, { image: { needsUpload: true } },
+    () => assert.fail('a lost upload must be reattached')), error => error.code === 'source_reattach_required');
+});
+
 test('Chat upload failure propagates before remaining files are uploaded or requests can be submitted', async () => {
   let uploads = 0;
   await assert.rejects(media.mediaGenerationSources({ media: { image: {}, endImage: {} } }, {

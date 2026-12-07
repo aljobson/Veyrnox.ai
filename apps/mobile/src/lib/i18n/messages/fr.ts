@@ -301,7 +301,7 @@ const fr = {
     'app.create.error.dispatch_acceptance_unknown': 'La réponse à cette demande a été perdue ; elle peut être en attente et avoir été facturée. Vérifiez la Bibliothèque avant de réessayer.',
     'app.create.error.outcome_unknown': 'La réponse à cette demande a été perdue ; elle peut avoir démarré et avoir été facturée. Vérifiez la Bibliothèque avant de réessayer.',
     'app.create.error.inputs_invalid:topic': 'Un sujet contient de 3 à 200 caractères de texte brut sur une ligne. Rien n’a été facturé.',
-    'app.create.error.inputs_invalid:prompt': 'Le prompt est vide ou trop long pour ce modèle (la voix accepte jusqu’à 1000 caractères). Rien n’a été facturé.',
+    'app.create.error.inputs_invalid:prompt': 'Ce prompt ne respecte pas les exigences de ce modèle. Vérifiez-le et réessayez. Rien n’a été facturé.',
     'app.create.error.inputs_invalid:voice_description': 'Décrivez la voix en 500 caractères maximum. Rien n’a été facturé.',
     'app.create.error.rate_limited': 'Trop de générations en peu de temps. Patientez un instant.',
     'app.create.error.topic_refused': 'Ce sujet ne peut pas devenir un court métrage : essayez un sujet factuel sans personnes réelles. Crédits remboursés.',

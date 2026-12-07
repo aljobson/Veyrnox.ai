@@ -124,7 +124,7 @@ function readFlag(name) {
   try { return window.localStorage.getItem(name) === '1'; } catch { return false; }
 }
 
-const LOCAL_ERRORS = {source_type_unsupported: {"code": "source_type_unsupported"}, source_reattach_required: {"code": "source_reattach_required"}, source_count_exceeded: {"code": "source_count_exceeded"},poll_unreachable: {"code": "poll_unreachable"}, model_gated: {"code": "model_gated"}, source_required: {"code": "source_required"}, consent_required: {"code": "consent_required"}, inputs_invalid_prompt: {"code": "inputs_invalid:prompt"}, inputs_invalid_voice_description: {"code": "inputs_invalid:voice_description"}, inputs_invalid_duration: {"code": "inputs_invalid:duration"}};
+const LOCAL_ERRORS = {source_type_unsupported: {"code": "source_type_unsupported"}, source_reattach_required: {"code": "source_reattach_required"}, source_count_exceeded: {"code": "source_count_exceeded"},poll_unreachable: {"code": "poll_unreachable"}, model_gated: {"code": "model_gated"}, source_required: {"code": "source_required"}, consent_required: {"code": "consent_required"}, inputs_invalid_prompt_missing: {"code": "inputs_invalid:prompt_missing"}, inputs_invalid_prompt_too_long: {"code": "inputs_invalid:prompt_too_long"}, inputs_invalid_voice_description: {"code": "inputs_invalid:voice_description"}, inputs_invalid_duration: {"code": "inputs_invalid:duration"}};
 
 function errorFor(e) {
   return e instanceof GatewayError || ['source_reattach_required', 'source_count_exceeded'].includes(e?.code) ? { code: e.code, retryAfter: e.retryAfter, expectedCredits: e.body?.expected_credits } : { code: 'internal' };
@@ -781,8 +781,8 @@ function CreateStudio() {
     if (overLimit) { inFlight.current = false; setError(LOCAL_ERRORS.source_count_exceeded); return; }
     if (missingSource) { inFlight.current = false; setError(LOCAL_ERRORS.source_required); return; }
     if (missingConsent) { inFlight.current = false; setError(LOCAL_ERRORS.consent_required); return; }
-    if (missingPrompt) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_prompt); return; }
-    if (promptTooLong) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_prompt); return; }
+    if (missingPrompt) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_prompt_missing); return; }
+    if (promptTooLong) { inFlight.current = false; setError({ ...LOCAL_ERRORS.inputs_invalid_prompt_too_long, max: number(promptLimit) }); return; }
     if (missingVoice) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_voice_description); return; }
     if (invalidAudioDuration) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_duration); return; }
     setError(null);
@@ -1027,6 +1027,7 @@ function CreateStudio() {
           <div className="mt-3 rounded-2xl border border-vx-field bg-vx-panel focus-within:border-vx-accent">
           {promptDisplay.hidden ? <TemplatePromptReady assistantTarget="create.prompt" ready={hydrated} onEdit={promptDisplay.reveal} status={promptDisplay.status} /> : <textarea
             data-assistant-target="create.prompt"
+            dir="auto"
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             readOnly={!hydrated}
@@ -1216,7 +1217,7 @@ function CreateStudio() {
             <div role="alert" className="mt-3 rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger flex items-start gap-2">
               <VeyMoment situation={veyErrorSituation(error.code)} fallback={<Icon name="close" className="mt-0.5" />} />
               <span>
-                {error.code === 'source_reattach_required' ? t('app.create.reattach') : tOr(t, `app.create.error.${error.code}`, ERROR_COPY[error.code] || t('app.create.error.unknown'))}
+                {error.code === 'source_reattach_required' ? t('app.create.reattach') : tOr(t, `app.create.error.${error.code}`, ERROR_COPY[error.code] || t('app.create.error.unknown'), { max: error.max })}
                 {error.retryAfter && t('app.create.retryIn', { seconds: locale === 'en' ? error.retryAfter : Number(error.retryAfter).toLocaleString(localeTag(locale)) })}
                 {error.note && ` ${error.note}`}
               </span>

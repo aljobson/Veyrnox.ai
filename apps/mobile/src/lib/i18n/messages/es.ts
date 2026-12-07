@@ -301,7 +301,7 @@ const es = {
     'app.create.error.dispatch_acceptance_unknown': 'Perdimos la respuesta a esta solicitud, por lo que podría estar en cola y haberse cobrado. Abra Biblioteca para comprobarlo antes de reintentar.',
     'app.create.error.outcome_unknown': 'Perdimos la respuesta a esta solicitud, por lo que podría haber comenzado y haberse cobrado. Abra Biblioteca para comprobarlo antes de reintentar.',
     'app.create.error.inputs_invalid:topic': 'El tema debe contener de 3 a 200 caracteres de texto sin formato en una línea. No se cobró nada.',
-    'app.create.error.inputs_invalid:prompt': 'El prompt está vacío o es demasiado largo para este modelo (la voz admite hasta 1000 caracteres). No se cobró nada.',
+    'app.create.error.inputs_invalid:prompt': 'Este prompt no cumple los requisitos de este modelo. Revíselo e inténtelo de nuevo. No se cobró nada.',
     'app.create.error.inputs_invalid:voice_description': 'Describa la voz en un máximo de 500 caracteres. No se cobró nada.',
     'app.create.error.rate_limited': 'Demasiadas generaciones en poco tiempo. Espere un momento.',
     'app.create.error.topic_refused': 'Ese tema no puede convertirse en un corto: pruebe un asunto factual sin personas reales. Créditos reembolsados.',

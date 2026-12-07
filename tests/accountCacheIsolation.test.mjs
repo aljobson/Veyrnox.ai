@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adoptSession, clearSession, getSession, getFreshAccessToken, getStoredUserId } from '../app/lib/authClient.js';
+import { jobHistoryLabels } from '../app/veyrnox/_lib/templatePromptVisibility.js';
+import { hydrateFromHistory } from '../app/veyrnox/_lib/libraryRows.js';
 import { readJobHistory, pushJobHistory } from '../app/veyrnox/_lib/jobHistory.js';
 import { NEW_CHAT, readDraft, writeDraft, readStars, toggleStar, readNotice, writeNotice } from '../app/veyrnox/_lib/chatLocal.js';
 
@@ -117,5 +119,16 @@ test('late gateway responses cannot populate the next account history', async ()
   release(Response.json({ jobs: [job] }));
   await assert.rejects(pending, { code: 'account_changed' });
   assert.deepEqual(readJobHistory(), []);
+  clearSession();
+});
+
+test('the new label version survives history storage and later writes', () => {
+  adoptSession(session('label-owner'));
+  pushJobHistory({ job_id: 'new-label', ...jobHistoryLabels(null, 'p'.repeat(60)) });
+  pushJobHistory({ job_id: 'another-job' });
+  const saved = readJobHistory().find(entry => entry.job_id === 'new-label');
+  assert.equal(saved.labels, 2);
+  assert.equal(hydrateFromHistory(saved).prompt, 'p'.repeat(60));
+  assert.equal(saved.name.length, 40);
   clearSession();
 });

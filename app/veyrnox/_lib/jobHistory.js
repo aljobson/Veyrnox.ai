@@ -30,7 +30,8 @@ function announceChange() {
  *  @property {number} credits
  *  @property {number} submitted_at   Date.now()
  *  @property {string} [name]         human-writable label
- *  @property {string} [prompt]       first 60 chars for display
+ *  @property {number} [labels]       display-label format version
+ *  @property {string} [prompt]       display label, up to 60 chars
  */
 
 /** @returns {JobHistoryEntry[]} newest first */
@@ -44,8 +45,8 @@ export function readJobHistory() {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     return Array.isArray(arr) ? arr.filter(r => r && typeof r.job_id === 'string').map(r => {
-      const { job_id, model_id, credits, name, prompt, submitted_at, settled, replay_check } = r;
-      return { job_id, model_id, credits, name, prompt, submitted_at, settled: historyState(settled), replay_check };
+      const { job_id, model_id, credits, name, prompt, labels, submitted_at, settled, replay_check } = r;
+      return { job_id, model_id, credits, name, prompt, labels, submitted_at, settled: historyState(settled), replay_check };
     }) : [];
   } catch {
     return [];
@@ -61,8 +62,8 @@ export function pushJobHistory(entry) {
   const existing = history.find(r => r.job_id === entry.job_id);
   const list = history.filter(r => r.job_id !== entry.job_id);
   // An allowlist keeps signed URLs and arbitrary response fields out of storage.
-  const { job_id, model_id, credits, name, prompt } = entry;
-  list.unshift({ job_id, model_id, credits, name, prompt,
+  const { job_id, model_id, credits, name, prompt, labels } = entry;
+  list.unshift({ job_id, model_id, credits, name, prompt, labels,
     submitted_at: [existing?.submitted_at, entry.submitted_at].find(value => Number.isFinite(value) && value > 0) ?? Date.now(),
     settled: existing?.settled || historyState(entry.settled),
     // Without local retry evidence or server timestamps, a first terminal read is suppressed; a fast lost-response completion can therefore be missed.

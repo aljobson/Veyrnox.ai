@@ -191,7 +191,7 @@ test('AI music validates declared duration before a synthetic refusal and preser
   await expect(generate).toBeDisabled(); await expect(page.getByText('Use a whole number from 5 to 60.', { exact: true }).first()).toBeVisible();
   expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
   await duration.fill('12'); await generate.click();
-  await expect(page.getByRole('alert').filter({ hasText: 'The prompt is empty or too long' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: "This prompt does not meet this model's requirements." })).toBeVisible();
   await expect(prompt).toHaveValue('Synthetic instrumental piano, no vocals');
   const calls = fixture.requests.filter(row => row.path === '/api/v1/generations');
   expect(calls).toHaveLength(1); expect(calls[0].body.model_id).toBe('ace-step');

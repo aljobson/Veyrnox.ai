@@ -42,7 +42,8 @@ export async function mediaGenerationSources(model, sources, uploadSource, { str
   for (const [slot, value] of Object.entries(sources || {})) {
     const spec = model?.media?.[slot];
     if (!spec) continue;
-    const files = sourceList(value);
+    // Display metadata counts as a selection, but only these handles can be submitted.
+    const files = sourceList(value).filter(source => source?.assetId || source?.file || source?.sourceKey);
     if (files.length > publicSlotMax(spec)) throw Object.assign(new Error('source_count_exceeded'), { code: 'source_count_exceeded' });
     for (const source of files) {
       if (source.assetId) {

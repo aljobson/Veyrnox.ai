@@ -12,7 +12,7 @@ globalThis.localStorage = {
     removeItem: (k) => store.delete(k),
 };
 
-const { getFreshAccessToken, getSession, getMfaFreshUntil, adoptSession, clearSession } = await import('../app/lib/authClient.js');
+const { getFreshAccessToken, getSessionRestoreInFlight, getSession, getMfaFreshUntil, adoptSession, clearSession } = await import('../app/lib/authClient.js');
 const KEY = 'veyrnox_supabase_session';
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -80,6 +80,23 @@ test('concurrent callers share one refresh', async () => {
     const calls = stubRefresh(() => okJson({ access_token: 'new', refresh_token: 'r2', expires_in: 3600 }));
     const [a, b, c] = await Promise.all([getFreshAccessToken(), getFreshAccessToken(), getFreshAccessToken()]);
     assert.deepEqual([a, b, c], ['new', 'new', 'new']);
+    assert.equal(calls.length, 1);
+});
+test('display observers can join an existing restore without starting another request', async () => {
+    seed({ expires_at: now() + 10 });
+    let finish;
+    const calls = stubRefresh(() => new Promise(resolve => { finish = resolve; }));
+    assert.equal(getSessionRestoreInFlight(), null);
+    assert.equal(calls.length, 0);
+    const request = getFreshAccessToken();
+    const observed = getSessionRestoreInFlight();
+    assert.ok(observed instanceof Promise);
+    assert.equal(getSessionRestoreInFlight(), observed);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(calls.length, 1);
+    finish(okJson({ access_token: 'observed', expires_in: 3600 }));
+    assert.deepEqual(await Promise.all([request, observed]), ['observed', 'observed']);
+    assert.equal(getSessionRestoreInFlight(), null);
     assert.equal(calls.length, 1);
 });
 

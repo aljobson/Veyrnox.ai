@@ -2,6 +2,7 @@
 // check and the dialog. This table grows with that list: a new draft field fails here until it has a case.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as sourceSlots from '../lib/generationSourceSlots.mjs';
 import * as recovery from '../lib/createDraftRecovery.js';
 import * as handovers from '../lib/firstRunHandover.js';
 import messages from '../lib/i18n/messages/app/en/create.mjs';
@@ -24,6 +25,7 @@ function dialogText(choice) {
     const { default: Dialog } = h.load('app/veyrnox/_components/DraftChoiceDialog.js', {
       '../../../components/I18nProvider': { useI18n: () => ({ t: key => messages[key] }) },
       './Modal': { Modal: 'modal' }, '../../../lib/createDraftRecovery': recovery,
+      '../../../lib/generationSourceSlots.mjs': sourceSlots,
     });
     return JSON.stringify(nodes(h.render(Dialog, { choice })).map(n => n.props?.children));
   } finally { h.dispose(); }
@@ -75,4 +77,11 @@ test('the choice for a waiting tab with typed words compares against the form th
   assert.ok(choice, 'asks');
   assert.deepEqual(choice.untouched, recovery.cleanCreateDraft(baseline), 'the choice carries the form the wait started from');
   assert.deepEqual(recovery.compareDrafts(choice.tab, choice.account, choice.untouched).notHeld, [], 'nothing the page filled in is listed');
+});
+
+test('draft choice counts the asset, not its preceding empty template position', () => {
+  const tab = recovery.cleanCreateDraft({ modelId: 'm', sources: { image: [{}, { assetId: 'second' }] } });
+  const text = dialogText({ tab, account: recovery.cleanCreateDraft({ modelId: 'm' }), keep() {}, useNew() {} });
+  assert.match(text, /"1"/);
+  assert.doesNotMatch(text, /"2"/);
 });

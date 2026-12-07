@@ -346,7 +346,7 @@ export default function Library() {
             </button>
           ))}
           <button data-testid="library-favourites" onClick={() => setFavOnly((v) => !v)} aria-pressed={favOnly} type="button" className={PILL}>
-            {t("app.library.favourites")}</button>
+            <Icon name="star" size={16} />{t("app.library.favourites")}</button>
         </div>
         <div className="mt-3 flex flex-wrap gap-x-5 border-b border-vx-border">
           {STATE_TABS.map((state) => (

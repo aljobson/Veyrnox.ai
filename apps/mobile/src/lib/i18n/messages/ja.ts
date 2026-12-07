@@ -301,7 +301,7 @@ const ja = {
     'app.create.error.dispatch_acceptance_unknown': 'このリクエストへの応答を受信できませんでした。待機中で課金済みの可能性があります。再試行前にライブラリで確認してください。',
     'app.create.error.outcome_unknown': 'このリクエストへの応答を受信できませんでした。開始済みで課金済みの可能性があります。再試行前にライブラリで確認してください。',
     'app.create.error.inputs_invalid:topic': 'テーマは一行のプレーンテキストで3〜200文字にしてください。 課金されていません.',
-    'app.create.error.inputs_invalid:prompt': 'プロンプトが空か、このモデルには長すぎます（音声は1000文字まで）。 課金されていません.',
+    'app.create.error.inputs_invalid:prompt': 'このプロンプトは、このモデルの要件を満たしていません。内容を確認して、もう一度お試しください。課金されていません。',
     'app.create.error.inputs_invalid:voice_description': '声を500文字以内で説明してください。 課金されていません.',
     'app.create.error.rate_limited': '短時間に生成が多すぎます。少しお待ちください。',
     'app.create.error.topic_refused': 'このテーマでは短編を作れません。実在の人物を含まない事実に基づくテーマを試してください。 クレジットは返還済みです.',

@@ -301,7 +301,7 @@ const ko = {
     'app.create.error.dispatch_acceptance_unknown': '이 요청의 응답을 받지 못해 대기열에 등록되고 요금이 부과되었을 수 있습니다. 다시 시도하기 전에 라이브러리에서 확인하세요.',
     'app.create.error.outcome_unknown': '이 요청의 응답을 받지 못해 작업이 시작되고 요금이 부과되었을 수 있습니다. 다시 시도하기 전에 라이브러리에서 확인하세요.',
     'app.create.error.inputs_invalid:topic': '주제는 한 줄의 일반 텍스트로 3~200자여야 합니다. 요금이 부과되지 않았습니다.',
-    'app.create.error.inputs_invalid:prompt': '프롬프트가 비어 있거나 이 모델에 사용하기에는 너무 깁니다(음성은 최대 1000자). 요금이 부과되지 않았습니다.',
+    'app.create.error.inputs_invalid:prompt': '이 프롬프트는 이 모델의 요구 사항을 충족하지 않습니다. 확인한 후 다시 시도하세요. 요금이 부과되지 않았습니다.',
     'app.create.error.inputs_invalid:voice_description': '목소리를 최대 500자로 설명하세요. 요금이 부과되지 않았습니다.',
     'app.create.error.rate_limited': '짧은 시간에 생성 요청이 너무 많습니다. 잠시 기다리세요.',
     'app.create.error.topic_refused': '이 주제는 단편으로 만들 수 없습니다. 실제 인물이 없는 사실적인 주제를 사용해 보세요. 크레딧이 환불되었습니다.',

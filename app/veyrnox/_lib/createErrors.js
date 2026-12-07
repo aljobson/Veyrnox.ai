@@ -100,7 +100,9 @@ export const ERROR_COPY = {
   run_lost:              'The video agent stopped before it finished. Credits refunded — try again.',
   output_missing:        'The video finished but could not be saved. Credits refunded.',
   output_invalid:        'The video finished but could not be saved. Credits refunded.',
-  'inputs_invalid:prompt':'The prompt is empty or too long for this model (speech takes up to 1000 characters). Nothing was charged.',
+  'inputs_invalid:prompt': 'This prompt does not meet this model\'s requirements. Check it and try again. Nothing was charged.',
+  'inputs_invalid:prompt_missing': 'Write a prompt first. Nothing was charged.',
+  'inputs_invalid:prompt_too_long': 'That prompt is too long for this model (up to {max} characters). Nothing was charged.',
   'inputs_invalid:voice_description':'Describe the voice in up to 500 characters. Nothing was charged.',
 };
 

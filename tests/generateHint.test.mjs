@@ -2,12 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateHintKey, HINT_CODES } from '../app/veyrnox/_lib/generateHint.js';
 import { readFileSync } from 'node:fs';
+import { fixture } from './helpers/publicSiteRender.mjs';
 
 const ok = { ready: true, gated: false, sending: false, hasJobs: false, promptTooLong: false, needsReattach: false, overLimit: false,
   missingSource: false, animationMismatch: false, missingConsent: false, missingPrompt: false, missingVoice: false, invalidAudioDuration: false };
 const key = flags => generateHintKey({ ...ok, ...flags });
 
 test('nothing blocks: no hint', () => assert.equal(key({}), null));
+
+test('an empty prompt hint resolves to the write-a-prompt copy', () => {
+  const { ERROR_COPY } = fixture('en', '/app/create').load('app/veyrnox/_lib/createErrors.js');
+  const code = HINT_CODES[key({ missingPrompt: true })];
+  assert.equal(code, 'inputs_invalid:prompt_missing');
+  assert.equal(ERROR_COPY[code], 'Write a prompt first. Nothing was charged.');
+});
 
 test('each fixable condition gets its own hint', () => {
   assert.equal(key({ needsReattach: true }), 'reattach');
