@@ -1,9 +1,10 @@
 'use client';
+import { templatePhotoExampleKind } from '../../../../lib/templatePhotoGuidance.mjs';
 import { SwapCreateEntry } from '../../_components/SwapCreateEntry.js';
 import { fetchSwapAvailability } from '../../_lib/templateSwapClient.mjs';
 import { swapTemplatePromptKept, swapTemplateHref } from '../../_lib/createSwapTemplate.js';
 import { imageTemplateNeedsPhoto, imageTemplateModelAvailable } from '../../_lib/imageTemplateModels.js';
-import { templatePhotoHints, templatePhotosUnavailable, templateContract, templateBoundPrompt, fidelityBlocked, fidelityTemplateId, templatePhotoError } from '../../../../lib/templateClientContract';
+import { templatePhotosUnavailable, templateContract, templateBoundPrompt, fidelityBlocked, fidelityTemplateId, templatePhotoError } from '../../../../lib/templateClientContract';
 import { generationSourceState, sourceList, publicSlotMax, editSlotSource, moveSlotSource, sourcesForModel } from '../../../../lib/generationSourceSlots.mjs';
 import { ownerProofExposure, hasOwnerProofExposure } from '../../../../lib/ownerProofOverlay.mjs';
 import LegalLink from '../../../../components/LegalLink';
@@ -1128,7 +1129,7 @@ function CreateStudio() {
           {modelId === SEEDANCE_REFERENCE_MODEL_ID && <p role="note" data-testid="reference-likeness-notice" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}
           {(activeTemplate || keptTemplate)?.kind === 'image' && templateImageRequired && !boundCount && <div className="mt-3"><TemplatePhotoExample kind="scene" /></div>}
           <div className="scroll-mt-24" data-assistant-target={Object.keys(media).length ? 'create.upload' : undefined}>
-            {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} hints={templatePhotoHints(fidelity)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
+            {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} exampleKind={templatePhotoExampleKind(activeTemplate)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
               setSources(previous => ({ image: Array.from({ length: boundCount }, (_, i) => {
                 const old = sourceList(previous.image)[i];
                 if (i !== index) return old || {};

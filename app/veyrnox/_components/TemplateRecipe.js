@@ -1,7 +1,6 @@
 'use client';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 
-import { presetStep } from '../../../lib/i18n/presetSteps.mjs';
 import { useResolvedSwap } from './TemplateSwapBoundary.js';
 import { SwapAttemptStatus } from './SwapAttemptStatus.js';
 import { useCallback, useState } from 'react';
@@ -85,11 +84,6 @@ export function TemplateRecipe({ preset: servedPreset, generatedPreview = false 
       {templateClip && <p className="mt-3 text-[13px] text-vx-fg-muted">{t("public.TemplateRecipe.templateClipUsed")}</p>}
       {hasExactSourcePrompt && sourcePromptTruncated && <p role="note" data-source-prompt-status="exact-truncated" className="mt-3 rounded-xl border border-vx-warn/40 bg-vx-warn/[0.07] px-4 py-3 text-[13px] text-vx-fg-body">{t("public.TemplateRecipe.sourcePromptTruncated")}</p>}
       {hasExactSourcePrompt && sourcePromptDuplicate && <p role="note" data-source-prompt-duplicate-of={preset.sourcePromptDuplicateOf} className="mt-3 rounded-xl border border-vx-border px-4 py-3 text-[13px] text-vx-fg-body">{t("public.TemplateRecipe.sourcePromptDuplicate")}</p>}
-      {preset.steps && (
-        <ol className="mt-5 list-decimal space-y-2 ps-5 text-sm text-vx-fg-body">
-          {preset.steps.map((step) => <li key={step}>{presetStep(t, step)}</li>)}
-        </ol>
-      )}
       <UseTemplate preset={handoffPreset} prompt={handoffPrompt} generationBlocked={sourceUnsupported || undefined} templateClip={templateClip} />
     </>
   );

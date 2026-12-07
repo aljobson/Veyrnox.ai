@@ -58,7 +58,7 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
             <span aria-hidden className="vx-leader flex-1 text-vx-fg-muted" />
             <div className="shrink-0 font-vx-mono text-[14px] font-bold text-vx-money vx-num">{offer.credits ?? '—'} cr</div>
           </div>
-          <div className="mt-0.5 text-vx-fg-muted text-xs truncate">{categoryLabel && !badge ? `${categoryLabel}${offer.model ? ' · ' : ''}` : ''}{offer.model}{preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : ''}</div>
+          <div className="mt-0.5 text-vx-fg-muted text-xs truncate">{categoryLabel && !badge ? `${categoryLabel}${offer.model ? ' · ' : ''}` : ''}{offer.model}{offer.showDuration && preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : ''}</div>
           {!isVideoTemplate(preset) && <div className="mt-1 line-clamp-1 text-[11px] text-vx-fg-muted">{preset.promptPreview ?? preset.prompt}</div>}
         </div>
       }
@@ -76,7 +76,7 @@ export function PresetCard({ preset, clip = preset.clip ?? null, size = 'md', on
             <span className="block truncate text-[12px] font-extrabold tracking-tight">{title}</span>
             <span className="mt-0.5 block truncate font-vx-mono text-[11px] text-white/70">
               {preset.isNew && <span className="me-1.5 font-bold tracking-[0.12em] text-white">{t('mobile.new')}</span>}
-              {preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : offer.model}
+              {offer.showDuration && preset.durationSeconds ? t(DURATION_KEY, { n: preset.durationSeconds }) : offer.model}
             </span>
           </span>
           <span className="shrink-0 font-vx-mono text-[11px] font-bold text-vx-money">{offer.credits ?? '—'} cr</span>

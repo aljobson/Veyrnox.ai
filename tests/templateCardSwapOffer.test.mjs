@@ -30,7 +30,7 @@ test('no live swap: the card keeps the template model and catalog price; unknown
   assert.equal(base.model, 'Kling 3.0 (image-to-video)');
   assert.ok(Number.isInteger(base.credits));
   const pending = templateCardOffer({ ...swapPreset, id: 'community-midnight-sports-drive' }, MODELS, null);
-  assert.deepEqual(pending, { credits: null, model: null }, 'a registered swap id waits for the server instead of showing the wrong price');
+  assert.deepEqual(pending, { credits: null, model: null, pending: true, showDuration: false }, 'a registered swap id waits for the server instead of showing the wrong price');
   const plain = templateCardOffer({ ...swapPreset, id: 'not-a-swap' }, MODELS, null);
   assert.equal(plain.model, 'Kling 3.0 (image-to-video)');
 });

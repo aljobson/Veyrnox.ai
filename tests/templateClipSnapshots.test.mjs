@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { previousTemplateSurfaceLayout } from './helpers/templateSurfaceLayout.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -53,13 +54,14 @@ const webMocks = {
   './UseTemplate': { UseTemplate: 'use-template' }, './TemplateGenerate': { TemplateGenerate: 'template-generate' },
   './TemplatePhotoSlots': { TemplatePhotoSlots: 'template-photo-slots' }, './TemplateClipComposer': { TemplateClipComposer: 'template-clip-composer' },
 };
-for (const name of ['TemplateRecipe', 'UseTemplate']) test(`${name}: flag-off rendered markup matches the frozen checkout`, () => {
+for (const name of ['TemplateRecipe', 'UseTemplate']) test(`${name}: flag-off markup changes only the planned duration-field layout`, () => {
   const file = `app/veyrnox/_components/${name}.js`;
   const snapshots = versions(file).map(source => {
     const Component = load(file, source, webMocks)[name];
     return renderToStaticMarkup(React.createElement(Component, { preset }));
   });
-  assert.equal(digest(snapshots[0]), FROZEN[name]);
+  if (name === 'UseTemplate') assert.match(snapshots[0], /class="col-span-2 min-w-0"/);
+  assert.equal(digest(previousTemplateSurfaceLayout(snapshots[0])), FROZEN[name]);
 });
 
 // Compare the complete render tree without a device or native event assumptions.
