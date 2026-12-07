@@ -48,12 +48,14 @@ function useVideoForm({ account, initialSong }) {
   const [songError, setSongError] = useState(null);
   const [last, setLast] = useState(null);
   const asked = useRef(0);
+  const edited = useRef(false);
+  const edit = (action) => (...args) => { edited.current = true; return action(...args); };
 
   const refit = useCallback((nextSong, nextPart, current, useLyrics = true, nextMode = 'story', template = null) => refitStoryboard(current,
     buildStoryboard(t, { lyrics: useLyrics ? nextSong.lyrics : null, part: { ...nextPart, durationMs: nextSong.durationMs }, mode: nextMode, templateId: template })), [t]);
 
   // The server decides whether a song can be used and how long it is.
-  const choose = useCallback(async (picked, automatic = false) => {
+  const choose = useCallback(async (picked, automatic = false, personEdit = true) => {
     const kept = readVideoDraft(account);
     const draft = kept?.song.versionId === picked.version_id ? kept : null;
     setLast(picked);
@@ -70,6 +72,7 @@ function useVideoForm({ account, initialSong }) {
       const nextPart = { startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds, aspect: wanted.aspect,
         resolution: ['720p', '1080p'].includes(wanted.resolution) ? wanted.resolution : '720p' };
       const nextLyricGuide = draft?.lyricGuide !== false;
+      edited.current = personEdit;
       setSong(next); setPart(nextPart); setLookId(draft?.lookId ?? null); setLook(draft?.look ?? '');
       const nextMode = draft?.mvMode ?? 'story';
       setMvMode(nextMode); setCharacter(draft?.character ?? ''); setLyricGuide(nextLyricGuide);
@@ -85,6 +88,7 @@ function useVideoForm({ account, initialSong }) {
 
   useEffect(() => {
     let live = true;
+    edited.current = false;
     // A form that was bought is finished: the page starts empty.
     if (videoPressStore(account).bought(readVideoDraft(account)?.pressed)) clearVideoDraft(account);
     const draft = readVideoDraft(account);
@@ -92,7 +96,7 @@ function useVideoForm({ account, initialSong }) {
       if (initialSong) {
         try {
           const body = await gatewayFetch(`/music/songs/${encodeURIComponent(initialSong)}`);
-          if (live) await choose({ version_id: body.version_id, title: body.title, audio_url: body.audio_url, about: body.about });
+          if (live) await choose({ version_id: body.version_id, title: body.title, audio_url: body.audio_url, about: body.about }, false, false);
         } catch (error) { if (live) setSongError(error); }
       } else {
         try {
@@ -103,8 +107,13 @@ function useVideoForm({ account, initialSong }) {
           const selected = startingSong({ songs, draft });
           if (selected) await choose(selected.resumeDraft
             ? { version_id: selected.song.versionId, title: selected.song.title, audio_url: selected.song.audioUrl, singer: selected.song.singer }
-            : selected.song, !selected.resumeDraft);
-        } catch (error) { if (live) setInitialSongList({ songs: [], error }); }
+            : selected.song, !selected.resumeDraft, false);
+        } catch (error) {
+          if (!live) return;
+          setInitialSongList({ songs: [], error });
+          const selected = startingSong({ songs: [], draft });
+          if (selected) await choose({ version_id: selected.song.versionId, title: selected.song.title, audio_url: selected.song.audioUrl, singer: selected.song.singer }, false, false);
+        }
       }
     };
     const timer = window.setTimeout(start, 0);
@@ -114,7 +123,7 @@ function useVideoForm({ account, initialSong }) {
   }, [account, initialSong]);
 
   useEffect(() => {
-    if (song && board) saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, templateId, look, mvMode, character, lyricGuide, board, ...beat });
+    if (edited.current && song && board) saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, templateId, look, mvMode, character, lyricGuide, board, ...beat });
   }, [account, song, part, lookId, templateId, look, mvMode, character, lyricGuide, board, beat]);
 
   const changePart = (patch) => {
@@ -136,10 +145,10 @@ function useVideoForm({ account, initialSong }) {
   return {
     initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, templateId, look, mvMode, character, lyricGuide, board, beat, setBeat, picking, songError, choose,
     retrySong: last && songError && ![404, 422].includes(songError.status) && songError.code !== 'song_too_short' ? () => choose(last) : undefined,
-    markPressed: (quoteId) => saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, templateId, look, mvMode, character, lyricGuide, board, ...beat, pressed: quoteId }),
-    changePart, chooseLook, chooseIdea, chooseTemplate, editShot, setLook, changeMode, setCharacter, changeLyricGuide,
-    changeSong: () => { asked.current += 1; setPicking(null); setSong(null); setSongError(null); },
-    resetBoard: () => setBoard(refit(song, part, null, lyricGuide, mvMode, templateId)),
+    markPressed: (quoteId) => saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, templateId, look, mvMode, character, lyricGuide, board, ...beat, pressed: quoteId }, { markPressed: true }),
+    edit, changePart: edit(changePart), chooseLook: edit(chooseLook), chooseIdea: edit(chooseIdea), chooseTemplate: edit(chooseTemplate), editShot: edit(editShot), setLook: edit(setLook), changeMode: edit(changeMode), setCharacter: edit(setCharacter), changeLyricGuide: edit(changeLyricGuide),
+    changeSong: () => { edited.current = false; setInitialSongList(undefined); asked.current += 1; setPicking(null); setSong(null); setSongError(null); },
+    resetBoard: edit(() => setBoard(refit(song, part, null, lyricGuide, mvMode, templateId))),
   };
 }
 
@@ -241,7 +250,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted }) {
 
           {song ? (
             <>
-              {beats ? <VideoBeatPanel key={`${song.versionId}:${part.startMs}:${part.lengthSeconds}`} song={song} part={part} speech={speech} value={form.beat} onChange={form.setBeat} choice={beatChoice} onChoice={setBeatChoice} onShorten={(lengthSeconds) => form.changePart({ lengthSeconds })} /> : null}
+              {beats ? <VideoBeatPanel key={`${song.versionId}:${part.startMs}:${part.lengthSeconds}`} song={song} part={part} speech={speech} value={form.beat} onChange={form.setBeat} choice={beatChoice} onChoice={form.edit(setBeatChoice)} onShorten={(lengthSeconds) => form.changePart({ lengthSeconds })} /> : null}
               <div data-testid="music-video-direction" className="mt-3 rounded-2xl border border-vx-border bg-vx-base/70 p-3 sm:p-4">
                 <VideoTextField id="video-look" rows={7} label={t('app.music.video.look.label')} help={t('app.music.video.look.help')} placeholder={t('app.music.video.look.help')} value={look} max={LOOK_INPUT_MAX} onChange={form.setLook} onBlur={() => setTouched((x) => ({ ...x, look: true }))}
                   problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />

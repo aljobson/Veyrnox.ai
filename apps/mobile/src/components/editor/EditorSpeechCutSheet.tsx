@@ -98,11 +98,12 @@ export function EditorSpeechCutSheet({ api, quote: initialQuote, mode, snapshot,
     const send = async () => {
         if (busy.current || unresolved || !supported || !jobId) return;
         if (!sameRevision(opening.freshness, snapshot().freshness)) { setMessage(t('editorAi.stale')); return; }
-        busy.current = true; setMessage(''); setRefunded(false); setPhase('queued'); captured.current = { ...opening, selection: selected };
-        key.current = speechKeyFor(opening.freshness.accountId, jobId, duration, randomUUID);
+        busy.current = true; setMessage(''); setRefunded(false);
         try {
             await aiConsent.ensure('/api/v1/editor/speech-analyses', 'POST', askAppConsent);
             if (controller.current.signal.aborted) return;
+            setPhase('queued'); captured.current = { ...opening, selection: selected };
+            key.current = speechKeyFor(opening.freshness.accountId, jobId, duration, randomUUID);
             receive(await wait(await startSpeech(api, { account: opening.freshness.accountId, jobId, duration, key: key.current, credits: quote.credits }, controller.current.signal))); }
         catch (error) { failed(error); } finally { busy.current = false; }
     };

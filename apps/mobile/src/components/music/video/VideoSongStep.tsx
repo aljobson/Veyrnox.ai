@@ -33,12 +33,14 @@ function SongPicker({ who, picking, onPick, initialSongList }: { initialSongList
     const [state, setState] = useState<{ songs: readonly DraftSong[]; loading: boolean; query: string; error: VideoErrorValue | null }>({ songs: [], loading: true, query: '', error: null });
     const [attempt, setAttempt] = useState(0);
     const asked = useRef(0);
+    const initialListUsed = useRef(false);
     useEffect(() => {
         const text = query.trim(), mine = (asked.current += 1);
-        if (!text && initialSongList !== undefined && attempt === 0) {
-            if (initialSongList) setState({ songs: initialSongList.songs.map(asDraftSong).filter((song): song is DraftSong => song !== null), loading: false, query: '', error: initialSongList.error });
+        if (!text && !initialListUsed.current && initialSongList !== undefined && attempt === 0) {
+            if (initialSongList) { initialListUsed.current = true; setState({ songs: initialSongList.songs.map(asDraftSong).filter((song): song is DraftSong => song !== null), loading: false, query: '', error: initialSongList.error }); }
             return;
         }
+        initialListUsed.current = true;
         const timer = setTimeout(() => {
             setState(current => ({ ...current, loading: true, error: null }));
             listSongs(who.api, { limit: 50, ...(text ? { q: text } : {}) }).then(rows => {

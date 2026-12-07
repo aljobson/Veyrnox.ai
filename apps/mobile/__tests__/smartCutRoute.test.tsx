@@ -9,6 +9,14 @@ jest.setTimeout(30000);
 const mockPush = jest.fn(), mockReplace = jest.fn(), mockListJobs = jest.fn(), mockFetchCatalog = jest.fn(), mockQuoteEdit = jest.fn();
 const mockReadSetupDraft = jest.fn(), mockWriteSetupDraft = jest.fn(), mockRemoveSetupDraft = jest.fn();
 let mockAnalysisDisabled = false;
+let mockPlanError = false;
+jest.mock('../src/lib/smartCut', () => {
+    const actual = jest.requireActual('../src/lib/smartCut');
+    return { ...actual, buildSpeechAwareCutPlan: (...args: unknown[]) => {
+        if (mockPlanError) throw new actual.SmartCutPlanError('speech_dropped');
+        return actual.buildSpeechAwareCutPlan(...args);
+    } };
+});
 let mockOwner: string, mockOwnerListeners: Set<() => void>;
 const mockApi = {};
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
@@ -69,7 +77,7 @@ async function addBoth() {
 
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-    jest.clearAllMocks(); mockOwner = 'owner'; root = createRoot();
+    jest.clearAllMocks(); mockPlanError = false; mockOwner = 'owner'; root = createRoot();
     mockReadSetupDraft.mockResolvedValue(null); mockWriteSetupDraft.mockResolvedValue(true); mockRemoveSetupDraft.mockResolvedValue(undefined);
     mockListJobs.mockResolvedValue({ jobs: [{ id: 'one' }, { id: 'two' }], next: null });
     mockFetchCatalog.mockResolvedValue([]);
@@ -229,4 +237,13 @@ test('selecting a known mismatch disables analysis and removing it clears the bl
     await press(buttons(t('edit.remove'))[1]);
     expect(mockAnalysisDisabled).toBe(false);
     expect(text()).not.toContain(t('edit.problem.mixed_shape'));
+});
+
+test('speech_dropped names the safety failure and leaves no plan to Apply', async () => {
+    await act(async () => root.render(<SmartCutRoute />));
+    await addBoth(); await press(buttons('Analyse all')[0]);
+    mockPlanError = true;
+    await press(buttons(t('app.smartCut.action.removePauses'))[0]);
+    expect(text()).toContain(t('app.smartCut.error.speechDropped'));
+    expect(buttons(t('app.smartCut.action.apply'))).toHaveLength(0);
 });

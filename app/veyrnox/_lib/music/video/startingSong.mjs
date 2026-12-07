@@ -10,7 +10,7 @@ export function startingSong({ songs = [], draft = null } = {}) {
     const a = Date.parse(best?.created_at), b = Date.parse(song.created_at);
     return !best || (Number.isFinite(a) && Number.isFinite(b) && b > a) ? song : best;
   }, null);
-  if (draft && (!newest || (validSavedAt(draft.savedAt) && Date.parse(draft.savedAt) >= Date.parse(newest.created_at)))) {
+  if (draft && (!newest || (validSavedAt(draft.savedAt) && (!Number.isFinite(Date.parse(newest.created_at)) || Date.parse(draft.savedAt) >= Date.parse(newest.created_at))))) {
     return { song: draft.song, resumeDraft: true };
   }
   return newest ? { song: newest, resumeDraft: false } : null;

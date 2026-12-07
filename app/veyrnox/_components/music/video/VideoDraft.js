@@ -44,9 +44,11 @@ export function pressedWith(account, draft) {
   return old?.pressed && form(old) === form(draft) ? old.pressed : null;
 }
 /** `pressed` is the quote this exact form was sent with. It stays until the form is changed, so a form that was bought is known as bought. */
-export function saveVideoDraft(account, draft) {
+export function saveVideoDraft(account, draft, { markPressed = false } = {}) {
+  const old = readVideoDraft(account);
+  const savedAt = markPressed || !old || form(old) !== form(draft) ? new Date().toISOString() : old.savedAt;
   const pressed = draft.pressed ?? pressedWith(account, draft) ?? undefined;
-  try { window.localStorage.setItem(name(account), JSON.stringify({ ...draft, pressed, savedAt: new Date().toISOString() })); } catch { /* not remembered */ }
+  try { window.localStorage.setItem(name(account), JSON.stringify({ ...draft, pressed, savedAt })); } catch { /* not remembered */ }
 }
 export function clearVideoDraft(account) {
   try { window.localStorage.removeItem(name(account)); } catch { /* nothing to clear */ }

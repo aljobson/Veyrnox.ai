@@ -68,7 +68,7 @@ function write(account: string, next: VideoDraft): Promise<unknown> {
 export function saveVideoDraft(account: string, draft: VideoDraft): void {
     const old = readVideoDraft(account);
     // An unsent form that was not kept is only an unsent form.
-    write(account, { ...draft, savedAt: new Date().toISOString(), pressed: old?.pressed, pressedForm: old?.pressedForm, bought: old?.bought }).catch(ignore);
+    write(account, { ...draft, savedAt: old && form(old) === form(draft) ? old.savedAt : new Date().toISOString(), pressed: old?.pressed, pressedForm: old?.pressedForm, bought: old?.bought }).catch(ignore);
 }
 /** Resolves when the form on this phone knows the quote it is about to be sent with. Rejects when it could not be kept: then nothing may be sent. */
 export async function markDraftPressed(account: string, draft: VideoDraft, quoteId: string): Promise<void> {

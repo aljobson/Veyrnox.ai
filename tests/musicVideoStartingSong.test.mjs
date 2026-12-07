@@ -33,3 +33,27 @@ test('draft timestamps round trip and do not change press identity', t => {
   saveVideoDraft('owner', { ...saved, savedAt: '2020-01-01T00:00:00.000Z', pressed: 'next' });
   assert.notEqual(readVideoDraft('owner').savedAt, '2020-01-01T00:00:00.000Z');
 });
+
+test('a dated draft resumes against an undated newest song', () => {
+  for (const created_at of [undefined, 'invalid']) assert.equal(startingSong({ songs: [{ ...newest, created_at }], draft: { ...draft, savedAt: old.created_at } }).resumeDraft, true);
+});
+test('saving an identical form keeps its original timestamp so a later song wins', t => {
+  const before = globalThis.window, store = new Map();
+  globalThis.window = { localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) } };
+  t.after(() => { globalThis.window = before; });
+  store.set('veyrnox_music_video_draft_v1:owner', JSON.stringify({ ...draft, savedAt: old.created_at }));
+  saveVideoDraft('owner', readVideoDraft('owner'));
+  assert.equal(readVideoDraft('owner').savedAt, old.created_at);
+  assert.equal(startingSong({ songs: [newest], draft: readVideoDraft('owner') }).song, newest);
+});
+
+test('an explicit press refreshes savedAt even for the same form', t => {
+  const before = globalThis.window, store = new Map();
+  globalThis.window = { localStorage: { getItem: k => store.get(k), setItem: (k, v) => store.set(k, v) } };
+  t.after(() => { globalThis.window = before; });
+  store.set('veyrnox_music_video_draft_v1:owner', JSON.stringify({ ...draft, pressed: 'quote', savedAt: old.created_at }));
+  saveVideoDraft('owner', readVideoDraft('owner'));
+  assert.equal(readVideoDraft('owner').savedAt, old.created_at);
+  saveVideoDraft('owner', { ...draft, pressed: 'quote' }, { markPressed: true });
+  assert.notEqual(readVideoDraft('owner').savedAt, old.created_at);
+});

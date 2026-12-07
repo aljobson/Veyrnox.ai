@@ -16,6 +16,7 @@ function SongPicker({ onPick, picking, initialSongList }) {
   const [query, setQuery] = useState('');
   const [state, setState] = useState({ status: 'loading', songs: [], query: '' });
   const asked = useRef(0);
+  const initialListUsed = useRef(false);
   const load = useCallback(async (text) => {
     const mine = (asked.current += 1);
     setState((current) => ({ ...current, status: 'loading', error: null }));
@@ -25,10 +26,11 @@ function SongPicker({ onPick, picking, initialSongList }) {
     } catch (error) { if (asked.current === mine) setState({ status: 'error', songs: [], query: text, error }); }
   }, []);
   useEffect(() => {
-    if (!query && initialSongList !== undefined) {
-      if (initialSongList) setState({ status: initialSongList.error ? 'error' : 'ready', songs: initialSongList.songs.filter(song => song.version_id), query: '', error: initialSongList.error });
+    if (!query && !initialListUsed.current && initialSongList !== undefined) {
+      if (initialSongList) { initialListUsed.current = true; setState({ status: initialSongList.error ? 'error' : 'ready', songs: initialSongList.songs.filter(song => song.version_id), query: '', error: initialSongList.error }); }
       return;
     }
+    initialListUsed.current = true;
     const timer = window.setTimeout(() => load(query.trim()), query ? SEARCH_PAUSE_MS : 0);
     return () => window.clearTimeout(timer);
   }, [load, query, initialSongList]);
