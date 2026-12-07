@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { templateInputs } from '../app/veyrnox/_lib/templateGenerate.js';
 import { LOCALES } from '../lib/i18n/locales.mjs';
 
 const template = { id: 'long-recipe', kind: 'video', prompt: 'Adapted recipe', sourcePrompt: 'Exact recipe '.repeat(600), sourcePromptOrigin: 'community-source-exact', negativePrompt: 'blur' };
-const page = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+const page = readCreateSource();
 const card = readFileSync('app/veyrnox/_components/TemplateHandoffCard.js', 'utf8');
 const ready = readFileSync('app/veyrnox/_components/TemplatePromptReady.js', 'utf8');
 const CODES = ['source_aspect_out_of_range', 'source_too_small', 'source_type_unsupported', 'source_frame_rate_unknown', 'source_frame_rate_out_of_range'];

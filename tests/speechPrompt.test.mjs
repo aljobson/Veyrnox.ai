@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -133,7 +134,7 @@ test('the tokens.js fallback marks the same models as speech that the capability
 
 // JSX page and a React hook, so these read the source, like createAutoShort.test.mjs.
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const page = read('../app/veyrnox/app/create/page.js');
+const page = readCreateSource();
 const catalog = read('../app/veyrnox/_lib/useCatalog.js');
 
 test('the catalog marks speech by its capability record, not by a list of ids', () => {

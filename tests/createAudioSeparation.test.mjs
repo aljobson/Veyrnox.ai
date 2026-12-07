@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -47,7 +48,7 @@ test('generic Create entry points contain image and video, not audio', () => {
 });
 
 test('the Create brief keeps files, aspect, count, dictation, prompt help and templates', () => {
-  const create = read('app/veyrnox/app/create/page.js');
+  const create = readCreateSource();
   assert.match(create, /<SourcePickers/);
   assert.match(create, /assistantTarget="create\.aspect"/);
   assert.match(create, /assistantTarget="create\.count"/);

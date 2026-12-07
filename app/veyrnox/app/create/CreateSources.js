@@ -1,0 +1,25 @@
+'use client';
+import { templatePhotoHints } from '../../../../lib/templateClientContract';
+import { sourceList, moveSlotSource } from '../../../../lib/generationSourceSlots.mjs';
+import { takesFrame } from '../../../../lib/aspectFrame.mjs';
+import { TemplatePhotoSlots } from '../../_components/TemplatePhotoSlots';
+import { SourcePickers } from '../../_components/SourcePickers';
+
+export function CreateSources({
+    media, photosUnavailable, boundCount, sourceTemplateId, modelId, accountEpoch, fidelity, sources, sending,
+    attachConverting, setTemplateSlotsBusy, setSources, setConsent, frame, prompt, pickSource, setSourcesConverting,
+    sourceEpoch, model, setDrawing, setLibraryFor
+}) {
+  return (<>          <div className="scroll-mt-24" data-assistant-target={Object.keys(media).length ? 'create.upload' : undefined}>
+            {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} hints={templatePhotoHints(fidelity)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
+              setSources(previous => ({ image: Array.from({ length: boundCount }, (_, i) => {
+                const old = sourceList(previous.image)[i];
+                if (i !== index) return old || {};
+                if (old?.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(old.previewUrl);
+                return file ? { file, previewUrl: URL.createObjectURL(file) } : {};
+              }) })); setConsent(true);
+            }} /> : <SourcePickers frame={takesFrame(modelId) ? frame : ''} tokens={/@(Image|Video|Audio)\d/i.test(prompt)} media={media} sources={sources} onPick={pickSource} onConvertingChange={setSourcesConverting} resetKey={`${modelId}|${accountEpoch}`} epochRef={sourceEpoch} locked={attachConverting} onReorder={(slot, from, to) => { setConsent(true); setSources(prev => moveSlotSource(prev, slot, from, to)); }}
+              onDraw={model?.kind === 'image' ? () => setDrawing(true) : null} onLibrary={setLibraryFor} />}
+          </div>
+</>);
+}

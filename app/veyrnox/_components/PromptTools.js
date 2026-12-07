@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
 import { dictationErrorKey } from '../_lib/dictationErrors.mjs';
@@ -45,7 +46,7 @@ export function DictateButton({ onText, disabled = false }) {
     <>
       <button type="button" disabled={disabled} aria-pressed={listening} aria-label={label} title={label} onClick={toggle}
         className={`${button} ${listening ? 'bg-vx-danger/15 text-vx-danger' : ''}`}>
-        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5" /><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" /></svg>
+        <Icon name="microphone" size={20} />
       </button>
       {errorKey && <span role="alert" className="text-xs text-vx-danger">{t(errorKey)}</span>}
     </>
@@ -63,7 +64,7 @@ export function EnhanceButton({ text, disabled = false }) {
   };
   return (
     <button type="button" disabled={disabled || !text.trim()} aria-label={label} title={label} onClick={go} className={button}>
-      <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M8 3l1.4 3.6L13 8l-3.6 1.4L8 13 6.6 9.4 3 8l3.6-1.4L8 3ZM14.5 11l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" /></svg>
+      <Icon name="sparkle" size={20} />
     </button>
   );
 }

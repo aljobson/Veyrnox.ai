@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ register('data:text/javascript,' + encodeURIComponent(
 ));
 Object.assign(process.env, { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test-service' });
 const route = await import('../app/api/v1/free-allowance/route.js');
-const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+const page = readCreateSource();
 const AUTH = '11111111-1111-4111-8111-111111111111';
 const USER = '33333333-3333-4333-8333-333333333333';
 

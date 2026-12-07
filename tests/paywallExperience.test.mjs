@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import { resolveI18nSource } from '../scripts/lib/vey-knowledge-i18n.mjs';
 import english from '../lib/i18n/messages/en.mjs';
 import test from 'node:test';
@@ -7,7 +8,7 @@ import { readFileSync } from 'node:fs';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('every insufficient-credit creation surface links to billing', () => {
-  const create = read('app/veyrnox/app/create/page.js');
+  const create = readCreateSource();
   const videoAgent = read('app/veyrnox/app/video-agent/page.js');
   const edit = read('app/veyrnox/_components/EditSheet.js');
   for (const source of [create, videoAgent, edit]) assert.match(source, /href="\/app\/credits"/);

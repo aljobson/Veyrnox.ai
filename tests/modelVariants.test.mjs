@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,6 +24,6 @@ test('a switched-off variant is not offered, and a model with no counterpart sho
 
 test('the groups are frozen and the Create page mounts the choice for video models', () => {
   assert.ok(Object.isFrozen(RESOLUTION_VARIANTS) && Object.isFrozen(RESOLUTION_VARIANTS[0]));
-  const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const page = readCreateSource();
   assert.match(page, /<ResolutionVariantChoice model=\{model\} models=\{models\}/);
 });

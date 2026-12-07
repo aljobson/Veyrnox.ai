@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 // With `firstRun` on, an untouched Create box offers the sample that matches the picture for the chosen kind
 // (ADR-0380). What a person typed, restored or was handed is never replaced, and nothing untouched is saved.
 import test from 'node:test';
@@ -42,7 +43,7 @@ test('every language has the sample for each picture', async () => {
 });
 
 test('the studio offers it only on a first-run form nothing was handed to, and still saves only typed words', () => {
-  const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const page = readCreateSource();
   assert.match(page, /const prompt = promptText\(typed, model, receiptLayout && !presetParam && swapId === null && !oddlingTransfer \? t : null\);/);
   assert.match(page, /draft: \{ modelId, goal, prompt: typed,/, 'the draft holds typed words, never the sample');
 });

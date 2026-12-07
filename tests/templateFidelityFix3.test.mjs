@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import { contractData } from '../lib/expandTemplateContract.js';
 import test from 'node:test';
 import { templateRequestFingerprint } from '../lib/templateRequestFingerprint.js';
@@ -151,7 +152,7 @@ test('existing contract class controls video blocking even if local text changes
 test('Create blocks edited video templates using its separate guard before starting a request', async () => {
   const { readFileSync } = await import('node:fs');
   const ts = await import('typescript');
-  const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const source = readCreateSource();
   const ast = ts.default.createSourceFile('create.js', source, ts.default.ScriptTarget.Latest, true, ts.default.ScriptKind.JSX);
   let submit;
   const visit = node => {

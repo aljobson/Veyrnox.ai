@@ -1,0 +1,174 @@
+'use client';
+/* eslint-disable react-hooks/immutability -- These arguments alias caller-owned useRef objects, not immutable props. Keep the extracted effects and submit body verbatim. */
+import { useEffect } from 'react';
+import { applySwapScene } from '../../_lib/swapSceneForm';
+import { sourceList, generationSlotKind, generationSourceState } from '../../../../lib/generationSourceSlots.mjs';
+import { internalModelId } from '../../../../lib/publicModelIds.js';
+import { templateModelId } from '../../_lib/tokens';
+import { takeStudioDraft } from '../../_lib/landingDraft';
+import { templateArrival, resolveTemplateDraft } from '../../_lib/templateDraft';
+import { hasTemplateMediaHandoff, templateMediaHandoffMatches, takeTemplateMediaHandoff, clearTemplateMediaHandoff } from '../../_lib/templateMediaHandoff';
+import { takeVideoSoundContinuation } from '../../_lib/resultContinuation';
+import { oddlingPortrait, buildOddlingAnimationPrompt } from '../../_lib/oddlingStudio';
+import { sanitizeOddlingPicks } from '../../_lib/character';
+import { fetchTemplate } from '../../_lib/useTemplates';
+import useCreateDraftRecovery from '../../_lib/useCreateDraftRecovery';
+import { DEFAULT_CINEMA } from '../../_lib/cinema';
+import { starterModel } from '../../_lib/starterModels';
+import { imageTemplateNeedsPhoto } from '../../_lib/imageTemplateModels.js';
+
+export function useCreateArrival({
+    swap, sourceEpoch: sourceEpochRef, setModelId, setGoal, setDuration, setPrompt, setPresetParam, setTemplateData, setConsent,
+    setAnimationPortrait, setCinemaOn, setCharacterOn, setSeed, setNegative, setSources, incomingDraft: incomingDraftRef, arrivalApplied: arrivalAppliedRef,
+    arrivalLoading, arrivalModels, catalogModels, urlModel: urlModelRef, setAttachNotice, translation, setPlannedFollowup, incomingAspect: incomingAspectRef,
+    setCharacter, setOddlingTransfer, setPortraitStatus, models, modelId, sources, goal, typed, duration, aspect, count, seed,
+    negative, voice, audioDurations, cinemaOn, cinema, characterOn, character, setRecoveredPrompt, chooseModel, setAspect,
+    setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, clearJobs, setError, attachSeq: attachSeqRef,
+    setAttachConverting, setAccountEpoch, catalogLoading, catalogLive, templateData, setMissingModel
+}) {
+  const sourceEpoch = sourceEpochRef;
+  const incomingDraft = incomingDraftRef;
+  const arrivalApplied = arrivalAppliedRef;
+  const urlModel = urlModelRef;
+  const incomingAspect = incomingAspectRef;
+  const attachSeq = attachSeqRef;
+
+  useEffect(() => {
+    if (!swap.scene) return;
+    sourceEpoch.current += 1;
+    applySwapScene(swap.scene, { setModelId, setGoal, setDuration, setPrompt });
+    setPresetParam(null); setTemplateData(null); setConsent(false); setAnimationPortrait(null);
+    setCinemaOn(false); setCharacterOn(false); setSeed(''); setNegative('');
+    setSources(current => { for (const item of Object.values(current).flatMap(sourceList)) if (item.file) URL.revokeObjectURL(item.previewUrl); return {}; });
+  }, [swap.scene]);
+
+  // ?model=<id> from landing tiles / hero cards. Read once on mount —
+  // avoids the Suspense boundary useSearchParams demands on client pages.
+  // ?duration=10s and the prompt come from the landing price slip; the
+  // duration effect below drops a length the model does not sell.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('swap')) { incomingDraft.current = true; return; }
+    const presetId = params.get('preset');
+    // Reserve the incoming recipe before waiting so recovery cannot replace it.
+    if (presetId) incomingDraft.current = true;
+    if ((presetId && arrivalApplied.current) || arrivalLoading) return;
+    const controller = new AbortController();
+    const start = (preset) => {
+      arrivalApplied.current = true;
+      const requested = internalModelId(params.get('model')) || (preset && templateModelId(preset));
+      let storedDraft = null;
+      try { storedDraft = takeStudioDraft(window.sessionStorage, requested, Date.now(), preset?.id); } catch { /* The URL recipe still works. */ }
+      const arrival = preset ? templateArrival(preset, arrivalModels || [], params, storedDraft) : null;
+      const wanted = arrival ? arrival.modelId : requested;
+      const hadTemplateMedia = hasTemplateMediaHandoff(window);
+      const matchedTemplateMedia = Boolean(preset && templateMediaHandoffMatches(window, preset.id));
+      let takenTemplateMedia = null;
+      if (preset) takenTemplateMedia = takeTemplateMediaHandoff(window, preset.id, wanted);
+      else if (hadTemplateMedia) clearTemplateMediaHandoff(window);
+      const arrivalModel = (arrivalModels || catalogModels).find((candidate) => candidate.id === wanted);
+      const handedMedia = takenTemplateMedia && arrivalModel?.media?.image && generationSlotKind('image') === 'image' ? takenTemplateMedia : null;
+      if (wanted) {
+        if (!preset && params.get('model')) urlModel.current = wanted;
+        setModelId(wanted);
+        // Show only the arriving model's kind (video template = video models), not every kind.
+        setGoal(catalogModels.find((m) => m.id === wanted)?.kind || 'all');
+      }
+      setTemplateData(preset ?? null);
+      setPresetParam(preset?.id ?? params.get('preset')); // the template's id, from its studio link (an older id resolves to it); sent only while its own model is selected
+      if (/^\d{1,2}s$/.test(params.get('duration') || '')) setDuration(params.get('duration'));
+      const videoSoundDraft = params.get('continue') === 'faceless-sound' && wanted === 'mmaudio-v2-video'
+        ? takeVideoSoundContinuation(window.sessionStorage)
+        : null;
+      const portrait = oddlingPortrait(params.get('oddlingPhoto'));
+      const draft = (arrival ? arrival.draft : resolveTemplateDraft(preset, wanted, storedDraft))
+        || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null);
+      incomingDraft.current = Boolean(draft || videoSoundDraft);
+      if (videoSoundDraft) {
+        setPrompt(videoSoundDraft.prompt);
+        setSources({ video: { assetId: videoSoundDraft.jobId, previewUrl: videoSoundDraft.assetUrl, label: videoSoundDraft.label } });
+        setConsent(true);
+      } else if (draft) setPrompt(draft.prompt);
+      const recoveredSources = draft ? storedDraft?.sources : null;
+      if (!videoSoundDraft && (recoveredSources || handedMedia)) {
+        const handedSources = handedMedia ? { image: handedMedia.images ? handedMedia.images.map(file => ({ file, previewUrl: URL.createObjectURL(file) })) : { file: handedMedia.image, previewUrl: URL.createObjectURL(handedMedia.image) } } : {};
+        setSources({ ...(recoveredSources || {}), ...handedSources });
+        setConsent(true);
+      }
+      if (matchedTemplateMedia) setAttachNotice(handedMedia ? '' : translation.current('app.create.templatePhotoHandoff'));
+      if (storedDraft?.followup) setPlannedFollowup(storedDraft.followup);
+      if (draft?.aspect) incomingAspect.current = draft.aspect;
+      if (draft?.durationSeconds && (preset || !/^\d{1,2}s$/.test(params.get('duration') || ''))) setDuration(`${draft.durationSeconds}s`);
+      if (draft?.negativePrompt) setNegative(draft.negativePrompt);
+      if (params.get('passport') === '1' && storedDraft?.oddlingPicks) {
+        const imported = sanitizeOddlingPicks(storedDraft.oddlingPicks);
+        if (Object.keys(imported).length) {
+          setCharacter(imported);
+          setCharacterOn(true);
+          setOddlingTransfer(imported);
+        }
+      }
+      if (portrait) {
+        setAnimationPortrait(portrait);
+        setPortraitStatus(translation.current('app.create.photoLoading',{name:portrait.name}));
+        fetch(portrait.image, { signal: controller.signal }).then(async (response) => {
+          if (!response.ok) throw new Error('portrait_load_failed');
+          const blob = await response.blob();
+          if (blob.type !== 'image/webp' || !blob.size || blob.size > 5 * 1024 * 1024) throw new Error('portrait_invalid');
+          if (controller.signal.aborted) return;
+          const file = new File([blob], `${portrait.id}.webp`, { type: 'image/webp' });
+          setSources((current) => ({ ...current, image: { file, previewUrl: portrait.image, label: portrait.name } }));
+          setPortraitStatus(translation.current('app.create.photoReady',{name:portrait.name}));
+        }).catch(() => {
+          if (!controller.signal.aborted) setPortraitStatus(translation.current("app.create.photoFailed"));
+        });
+      }
+    };
+    if (presetId) fetchTemplate(presetId).then((preset) => { if (!controller.signal.aborted) start(preset); });
+    else start(null);
+    return () => controller.abort();
+  }, [arrivalLoading, arrivalModels]);
+
+  // A restored upload placeholder only holds Generate while it sits in a slot the chosen model shows: the person can
+  // see it and remove or replace it. Unknown until the catalog lists the model.
+  const recoveryModel = models.find((m) => m.id === (swap.scene?.swapOffer || modelId));
+  const draftRecovery = useCreateDraftRecovery({
+    incoming: incomingDraft,
+    needsReattach: recoveryModel ? generationSourceState(recoveryModel.media, sources).needsReattach : undefined,
+    draft: { modelId, goal, prompt: typed, duration, aspect, count, sources, seed, negative, voice, audioDurations, cinemaOn, cinema, characterOn, character },
+    apply: (saved, restoredSources) => {
+      setRecoveredPrompt(saved.prompt);
+      chooseModel(saved.modelId); setGoal(saved.goal); setPrompt(saved.prompt); setDuration(saved.duration);
+      setAspect(saved.aspect); setCount(saved.count); setSeed(saved.seed); setNegative(saved.negative); setVoice(saved.voice);
+      setAudioDurations(saved.audioDurations); setCinemaOn(saved.cinemaOn); setCinema({ ...DEFAULT_CINEMA, ...saved.cinema });
+      setCharacterOn(saved.characterOn); setCharacter(sanitizeOddlingPicks(saved.character));
+      setSources(restoredSources); setConsent(true); setAnimationPortrait(null); setTier(null);
+    },
+    reset: () => {
+      setPrompt(null); setSources(current => { Object.values(current).flatMap(sourceList).forEach(source => { if (source.file) URL.revokeObjectURL(source.previewUrl); }); return {}; });
+      setConsent(true); setGoal('image'); chooseModel(starterModel(catalogModels, 'image')?.id || '');
+      setDuration('5s'); setAspect('16:9'); setResolution(''); setCount(1); setCharacterOn(false); setCharacter({}); setOddlingTransfer(null);
+      setCinemaOn(false); setCinema(DEFAULT_CINEMA); setSeed(''); setNegative(''); setVoice(''); setAudioDurations({});
+      setAnimationPortrait(null); setPresetParam(null); setTier(null); clearJobs(); setError(null);
+      // A conversion the previous account started must not land in this one's form.
+      sourceEpoch.current += 1; attachSeq.current += 1; setAttachConverting(false); setAttachNotice(''); setAccountEpoch(epoch => epoch + 1);
+    },
+  });
+
+  // If the selected id isn't in the (live or fallback) catalog, fall back to
+  // the goal's cheapest prompt-only model so cost never silently reads 0.
+  // Wait for the live catalog first: the tokens.js fallback lacks newer models,
+  // and resetting against it threw away any ?model= it didn't list.
+  useEffect(() => {
+    if (draftRecovery.restoring || catalogLoading || !catalogLive || !models.length) return;
+    if (models.some((m) => m.id === modelId) || imageTemplateNeedsPhoto(templateData)) { if (modelId === urlModel.current) urlModel.current = ''; return; }
+    const first = starterModel(models, goal) || starterModel(models, 'all') || models[0];
+    if (modelId && modelId === urlModel.current) setMissingModel({ id: modelId.slice(0, 64), name: first.name, fallbackId: first.id });
+    urlModel.current = '';
+    chooseModel(first.id);
+  }, [models, modelId, catalogLoading, catalogLive, goal, draftRecovery.restoring, templateData]);
+
+
+  return { draftRecovery };
+}

@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import { fromFallback } from '../app/veyrnox/_lib/useCatalog.js';
 import { englishAppImports } from './helpers/appI18nStub.mjs';
 import test from 'node:test';
@@ -138,7 +139,7 @@ test('the all-goal picker follows the currently selected model kind', () => {
 });
 
 test('Create loads every medium through the same template handoff', () => {
-  const page = read('app/veyrnox/app/create/page.js');
+  const page = readCreateSource();
   assert.match(page, /<TemplatePicker models=\{models\} goal=\{goal\} selectedKind=\{model\?\.kind\} onPick=\{applyTemplate\}/);
   assert.match(page, /const preset = await fetchTemplate\(card\.id\)/);
   assert.doesNotMatch(page, /async function applyTemplate\(card\) \{\n\s+setTemplatesOpen\(false\)/);

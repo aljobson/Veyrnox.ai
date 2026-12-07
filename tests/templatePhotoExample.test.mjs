@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -32,7 +33,7 @@ test('the swap status follows Generate, so progress is on screen after the tap',
 test('every image-template entry carries the scene guide, and the guide is a diagram with no real person', () => {
   assert.match(read('apps/mobile/src/app/(app)/create/presets.tsx'), /photoGuide: 'scene'/);
   assert.match(read('apps/mobile/src/app/(app)/(tabs)/index.tsx'), /photoGuide: 'scene'/);
-  assert.match(read('app/veyrnox/app/create/page.js'), /<TemplatePhotoExample kind="scene"/);
+  assert.match(readCreateSource(), /<TemplatePhotoExample kind="scene"/);
   for (const path of ['app/veyrnox/_components/TemplatePhotoExample.js', 'apps/mobile/src/components/templates/TemplatePhotoExample.tsx']) assert.doesNotMatch(read(path), /photo-(face|full-body)|<img|<Image|require\(/, path);
 });
 

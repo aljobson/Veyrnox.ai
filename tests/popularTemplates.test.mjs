@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ Object.assign(process.env, { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_R
 const popular = await import('../app/api/popular-templates/route.js');
 const generations = await import('../app/api/v1/generations/route.js');
 const gallery = readFileSync(new URL('../app/veyrnox/_components/PresetGallery.js', import.meta.url), 'utf8');
-const create = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+const create = readCreateSource();
 
 const AUTH = '11111111-1111-4111-8111-111111111111';
 const JOB = '22222222-2222-4222-8222-222222222222';

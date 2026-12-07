@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -110,7 +111,7 @@ test('the catalog publishes the bound the browser needs, and the server bound is
   assert.deepEqual([published.minAspect, published.maxAspect], [record.media.image.minAspect, record.media.image.maxAspect]);
   assert.deepEqual([record.media.image.minAspect, record.media.image.maxAspect], [0.4, 2.5]);
   assert.equal(publicCapabilities(record).media.video, undefined);
-  const page = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+  const page = readCreateSource();
   assert.match(page, /missingSource \|\| sourceFit\.blocked \|\| missingConsent/);
 });
 

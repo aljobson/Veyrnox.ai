@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -51,10 +52,10 @@ test('job results and refused submits drive Vey from one shared place each', asy
   assert.match(history, /signalVeyMood\('generation-succeeded'\)/);
   assert.match(history, /markJobSettled\(job_id, state, errorCode, credits, refunded = false\)/);
   for (const file of ['app/veyrnox/_components/JobWatcher.js', 'app/veyrnox/_lib/useStudioJobs.js']) {
-    assert.match(await readFile(new URL(file, root), 'utf8'), /\.error_code, next\.credits, next\.refunded\)/, `${file} passes the error code`);
+    assert.match(await (file === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFile(new URL(file, root), 'utf8')), /\.error_code, next\.credits, next\.refunded\)/, `${file} passes the error code`);
   }
   for (const file of ['app/veyrnox/app/create/page.js', 'app/veyrnox/app/text-to-speech/TextToSpeechStudioClient.js', 'app/veyrnox/app/dialogue/DialogueStudioClient.js', 'app/veyrnox/app/performance/PerformanceStudioClient.js', 'app/veyrnox/app/video-agent/page.js', 'app/veyrnox/_components/TemplateGenerate.js']) {
-    assert.match(await readFile(new URL(file, root), 'utf8'), /veyErrorSituation|useVeyErrorMood\(error\?\.code\)/, `${file} reports its errors to Vey`);
+    assert.match(await (file === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFile(new URL(file, root), 'utf8')), /veyErrorSituation|useVeyErrorMood\(error\?\.code\)/, `${file} reports its errors to Vey`);
   }
 });
 
@@ -65,6 +66,6 @@ test('failures, refusals and empty credits show Vey inline, not through the help
   assert.match(moment, /useReducedMotion/);
   assert.doesNotMatch(moment, /fixed|absolute|pointer-events-auto/);
   for (const file of ['app/veyrnox/app/create/page.js', 'app/veyrnox/_components/TemplateGenerate.js', 'app/veyrnox/_components/StudioJobGrid.js']) {
-    assert.match(await readFile(new URL(file, root), 'utf8'), /<VeyMoment /, `${file} shows Vey beside its failure`);
+    assert.match(await (file === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFile(new URL(file, root), 'utf8')), /<VeyMoment /, `${file} shows Vey beside its failure`);
   }
 });

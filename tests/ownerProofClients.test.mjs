@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -88,9 +89,10 @@ test('explicit strict serialization refuses an attached source before any upload
         const submit=async()=>{await mediaGenerationSources({id:'veo-3.1-lite-kie',media:{}},{[slot]:{file:{name:'source'}}},()=>{uploaded++;},{strict:true});sent++;};
         await assert.rejects(submit(),error=>error.code==='source_type_unsupported');assert.equal(sent,0);assert.equal(uploaded,0);
     }
-    const create=readFileSync('app/veyrnox/app/create/page.js','utf8');
+    const create=readCreateSource();
     assert.match(create,/if \(unsupportedSource\) \{ setError\(LOCAL_ERRORS.source_type_unsupported\); return; \}/);
-    assert.match(create,/role="alert"[^\n]+source_type_unsupported/);
+    assert.match(create,/tone = 'danger'; message = t\('app.create.error.source_type_unsupported'\)/);
+    assert.match(create,/role=\{tone === 'danger' \? 'alert' : 'status'\}/);
 });
 test('phone overlay never enters public catalog promise or persistent cache',()=>{
     const source=readFileSync('apps/mobile/src/lib/media.ts','utf8');
@@ -101,7 +103,7 @@ test('phone overlay never enters public catalog promise or persistent cache',()=
 });
 
 test('actual Create submit handler refuses a stranded attachment before any request',async()=>{
-    const source=readFileSync('app/veyrnox/app/create/page.js','utf8');
+    const source=readCreateSource();
     const ast=ts.createSourceFile('page.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX);
     let handler;
     function visit(node){if(ts.isFunctionDeclaration(node)&&node.name?.text==='onSubmit')handler=node.getText(ast);ts.forEachChild(node,visit);}
