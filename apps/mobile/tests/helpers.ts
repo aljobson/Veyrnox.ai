@@ -75,6 +75,14 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
   const tryCreate = screen.getByText('You sign up next. Nothing is sent or charged until you press Generate again.');
   const deadline = Date.now() + 180_000;
   let homeSince: number | undefined;
+  let demoMissingSince: number | undefined;
+  const demoMissing = async () => {
+    if (await demo.isVisible()) { demoMissingSince = undefined; return false; }
+    demoMissingSince ??= Date.now();
+    if (Date.now() - demoMissingSince < 5_000) return false;
+    demoMissingSince = undefined;
+    return true;
+  };
   while (Date.now() < deadline) {
     let onboarding = true;
     if (await dismissAppleAccountAlert(screen)) {
@@ -85,9 +93,15 @@ export async function openSignedIn(app: App, screen: Screen, alternativeReady?: 
       await pause(1_000);
     } else if (await agreement.isVisible()) {
       if (!(await agreement.isChecked())) await tapIfStill(agreement, { position: { x: 18, y: 22 } });
-      await tapIfStill(demo);
-      // The sign-in finishes in the background; look again before touching the button.
-      await pause(3_000);
+      if (await demo.isVisible()) {
+        await tapIfStill(demo);
+        // The sign-in finishes in the background; look again before touching the button.
+        await pause(3_000);
+      } else if (await demoMissing()) {
+        // A loaded host can miss Metro at launch; the app then runs its built-in bundle, which has no mock backend
+        // and so no demo button. Restart to load the bundle from Metro again.
+        await app.restart();
+      }
     } else if (await decline.isVisible()) {
       await tapIfStill(decline);
     } else if (await intro.isVisible()) {

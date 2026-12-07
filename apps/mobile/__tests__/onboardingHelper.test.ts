@@ -5,12 +5,12 @@ import type { Device } from '@e2e-dev/mobile';
 // 'intro' is the first-run intro, 'sign-in' the plain sign-in screen with the demo button and 'guest' the signed-out
 // preview an earlier spec can leave behind.
 type Stage = 'alert' | 'home' | 'language' | 'intro' | 'sign-in' | 'consent' | 'welcome' | 'start' | 'guest' | 'loading';
-let stage: Stage, checked: boolean, firstRunDone: boolean;
+let stage: Stage, checked: boolean, firstRunDone: boolean, builtInBundle: boolean;
 const taps: string[] = [];
 const resetCalls: string[] = [];
 const app = {
     open: jest.fn(async () => { resetCalls.push('open'); }),
-    restart: jest.fn(async () => { resetCalls.push('restart'); stage = firstRunDone ? 'sign-in' : 'language'; }),
+    restart: jest.fn(async () => { resetCalls.push('restart'); builtInBundle = false; stage = firstRunDone ? 'sign-in' : 'language'; }),
     clearState: jest.fn(async () => { resetCalls.push('clearState'); firstRunDone = false; stage = 'language'; }),
 } as unknown as App;
 const device = { clearKeychain: jest.fn(async () => { resetCalls.push('clearKeychain'); }) } as unknown as Device;
@@ -19,6 +19,7 @@ const target = (role: string, name: string, options?: { selected?: boolean }) =>
         : name === 'English' ? stage === 'language'
         : name === 'Personalise my studio' || name === 'I already have an account' ? stage === 'intro'
         : role === 'checkbox' ? stage === 'sign-in'
+        : name === 'Preview with demo data' ? stage === 'sign-in' && !builtInBundle
         : name === 'Decline' ? stage === 'consent'
         : name === 'Skip' ? stage === 'welcome'
         : name === 'Skip for now' ? stage === 'start'
@@ -40,7 +41,7 @@ const target = (role: string, name: string, options?: { selected?: boolean }) =>
 const screen = { getByRole: target, getByText: (name: string) => target('text', name) } as unknown as Screen;
 const SIGN_IN_TAPS = ['I am 18 or older and agree to the Terms and Privacy Policy.', 'Preview with demo data', 'Decline', 'Skip', 'Skip for now'];
 beforeEach(() => {
-    jest.useFakeTimers(); stage = 'language'; checked = false; firstRunDone = false; taps.length = 0; resetCalls.length = 0;
+    jest.useFakeTimers(); stage = 'language'; checked = false; firstRunDone = false; builtInBundle = false; taps.length = 0; resetCalls.length = 0;
     jest.mocked(app.open).mockClear(); jest.mocked(app.restart).mockClear(); jest.mocked(app.clearState).mockClear();
     jest.mocked(device.clearKeychain).mockClear();
 });
@@ -74,6 +75,14 @@ test('an Apple Account Verification system alert is dismissed with Not Now, neve
     const pending = openSignedIn(app, screen);
     await jest.advanceTimersByTimeAsync(5_000); await pending;
     expect(taps).toEqual(['Not Now']);
+    expect(stage).toBe('home');
+});
+test('a sign-in screen without the demo button (built-in bundle) is restarted to load from Metro', async () => {
+    stage = 'sign-in'; firstRunDone = true; builtInBundle = true;
+    const pending = openSignedIn(app, screen);
+    await jest.advanceTimersByTimeAsync(30_000); await pending;
+    expect(app.restart).toHaveBeenCalledTimes(1);
+    expect(taps).toEqual(SIGN_IN_TAPS);
     expect(stage).toBe('home');
 });
 test('a guest preview without a device fails instead of looping', async () => {
