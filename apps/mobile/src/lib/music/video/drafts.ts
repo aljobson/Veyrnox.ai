@@ -1,9 +1,9 @@
 import { getCacheUser, subscribeCacheUser, userDocStorage } from '../../appCache';
-import { LOOKS, validMusicVideoMode, type Board, type MusicVideoMode, type Part } from './shared';
+import { LOOKS, validMusicVideoMode, type Board, type MusicVideoMode, type Part, type Singer } from './shared';
 
 // The unsent form, per account. It holds no key and no price. The copy in memory is the one that is read while rendering;
 // the file brings it back after a restart and is wiped with the account's other documents on sign-out.
-export interface DraftSong { readonly versionId: string; readonly songId: string; readonly jobId: string; readonly title: string }
+export interface DraftSong { readonly versionId: string; readonly songId: string; readonly jobId: string; readonly title: string; readonly singer?: Singer | null }
 export interface VideoDraft { readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly pressed?: string; readonly pressedForm?: string; readonly bought?: string }
 export interface RedoDraft { readonly chosen: readonly number[]; readonly texts: Readonly<Record<string, string>>; readonly look: string; readonly pressed?: string; readonly pressedForm?: string }
 
@@ -22,7 +22,7 @@ function parse(raw: string | null, account: string): VideoDraft | null {
         if (owner !== account || !d || ![d.song?.versionId, d.song?.songId, d.song?.jobId, d.song?.title].every(isText)) return null;
         if (!Array.isArray(d.board?.shots) || !d.board.shots.every(isText) || !Array.isArray(d.board.edited)) return null;
         if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
-        return { ...d, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', mvMode: validMusicVideoMode(d.mvMode), character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined };
+        return { ...d, song: { ...d.song, singer: d.song.singer === 'female' || d.song.singer === 'male' ? d.song.singer : null }, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', mvMode: validMusicVideoMode(d.mvMode), character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined };
     } catch { return null; }
 }
 // Writes land in order, and never after the account is gone.

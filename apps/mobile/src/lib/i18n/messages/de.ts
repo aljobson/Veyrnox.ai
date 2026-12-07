@@ -575,6 +575,8 @@ const de = {
     'app.music.video.frame.4': 'Schlussansicht, die Kamera entfernt sich langsam.',
     'app.music.video.frame.scene.4': 'Ein weiter Himmel am Ende des Tages.',
     'app.music.video.frame.line': 'Stimmung der Zeile „{line}“. Keine Wörter im Bild.',
+    'app.music.video.frame.sing': 'Die Sängerin oder der Sänger singt „{line}“ in die Kamera, Gesicht sichtbar. Keine Wörter im Bild.',
+    'app.music.video.frame.singOpen': 'Die Sängerin oder der Sänger singt in die Kamera, Gesicht sichtbar.',
     'app.music.video.storyboard.help': 'Ein Feld für jeden Shot, ausgefüllt anhand deines Songtexts. Der Look wird jedem Shot automatisch hinzugefügt. Ändere, was du möchtest. Dafür wird kein Modell verwendet, deshalb kostet es nichts.',
     'app.music.video.storyboard.reset': 'Storyboard neu beginnen',
     'app.music.video.problem.blank': 'Schreibe hier etwas.',

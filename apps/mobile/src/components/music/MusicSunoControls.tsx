@@ -22,12 +22,12 @@ function Counter({ value, max }: { value: string; max: number }) {
     </Text>;
 }
 
-function CountedField({ label, value, max, multiline, onChange, footer, inputStyle }: {
+function CountedField({ label, value, max, multiline, onChange, inputStyle }: {
     label: string; value: string; max: number; multiline?: boolean; onChange: (value: string) => void;
-    footer?: ReactNode; inputStyle?: TextStyle;
+    inputStyle?: TextStyle;
 }) {
     return <View style={styles.field}>
-        <TextField label={label} value={value} multiline={multiline} footer={footer} style={inputStyle} onChangeText={next => onChange(capMusicText(next, max))} />
+        <TextField label={label} value={value} multiline={multiline} style={inputStyle} onChangeText={next => onChange(capMusicText(next, max))} />
         <Counter value={value} max={max} />
     </View>;
 }
@@ -69,7 +69,8 @@ export function MusicSunoControls({ input, model, rights, onChange, onRights, sh
     const styleWeight = input.styleInfluence / 100;
     return <View style={styles.section}>
         <CountedField label={t('music.create.songTitle')} value={input.title} max={titleMax} onChange={title => onChange({ title })} />
-        {!input.instrumental ? <CountedField label={t('music.create.lyrics')} value={input.lyrics} max={lyricsMax} multiline footer={instrumentalRow} inputStyle={styles.lyrics} onChange={lyrics => onChange({ lyrics })} /> : instrumentalRow}
+        {instrumentalRow}
+        {!input.instrumental ? <CountedField label={t('music.create.lyrics')} value={input.lyrics} max={lyricsMax} multiline inputStyle={styles.lyrics} onChange={lyrics => onChange({ lyrics })} /> : null}
         <StyleField kind="style" value={input.styles} max={stylesMax} onChange={styles => onChange({ styles })} />
         <StyleField kind="exclude" value={input.excludeStyles} max={excludeMax} applied={model.counters?.exclude_styles.applied}
             onChange={excludeStyles => onChange({ excludeStyles })} />

@@ -403,3 +403,11 @@ test('F3 the rights blocker has its own message, separate from the checkbox labe
     expect(text(t('music.create.rights_required'))).toHaveLength(0);
     expect(button(t('music.create.review')).props.accessibilityState.disabled).toBe(false);
 });
+
+test('Simple Instrumental switch sits below the prompt box, not inside it, so tapping it never focuses the prompt', async () => {
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? crunEntitlements : baseResponse(path, init));
+    await mount();
+    const isSwitch = (n: { type: unknown; props: Record<string, unknown> }) => n.props.accessibilityLabel === t('music.create.instrumental') && n.props.accessibilityRole === 'switch';
+    expect(root.container.queryAll(isSwitch).length).toBeGreaterThan(0);
+    expect(field(t('music.create.prompt')).parent!.queryAll(isSwitch)).toHaveLength(0);
+});
