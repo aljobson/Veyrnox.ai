@@ -9,7 +9,7 @@ export const HINT_CODES = {
   too_many: 'source_count_exceeded',
   source: 'source_required',
   consent: 'consent_required',
-  prompt: 'inputs_invalid:prompt',
+  prompt: 'inputs_invalid:prompt_missing',
   voice: 'inputs_invalid:voice_description',
 };
 

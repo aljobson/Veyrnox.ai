@@ -445,7 +445,7 @@ export function AppNav({ balance, active, readAccount = true }) {
             <NavAuthButtons account={account} />
           </>
         ) : session === undefined ? (
-          <span aria-hidden="true" className="min-h-11 rounded-full bg-vx-fg/10 px-3 text-[13px] font-bold sm:px-4 sm:text-sm" ><span className="invisible">{t("oauth.signIn")}</span></span>
+          <span aria-hidden="true" className="inline-flex min-h-11 items-center rounded-full bg-vx-fg/10 px-3 text-[13px] font-bold sm:px-4 sm:text-sm" ><span className="invisible">{t("oauth.signIn")}</span></span>
         ) : (
           <button
             type="button"

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CREATE_DRAFT_STORAGE, cleanCreateDraft, readCreateDraft, writeCreateDraft, reopenDraftSources, readVeyWorkspace, writeVeyWorkspace } from '../lib/createDraftRecovery.js';
+import { generationSourceState } from '../lib/generationSourceSlots.mjs';
 const now = 1700000000000;
 const storage = () => { const values = new Map(); return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }; };
 const draft = { modelId: 'kling-3.0-i2v', goal: 'video', duration: '5s', aspect: '16:9', prompt: 'Animate Max Rep with a small wave.', sources: { image: { assetId: 'saved-max-rep', label: 'Max Rep', previewUrl: 'https://private.invalid/old-signed-url' } }, consent: true, cost: 34, balance: 76, access_token: 'not-stored' };
@@ -123,20 +124,55 @@ test('removing the last positional template photo rewrites the draft and reloads
   assert.equal(s.render().blocked, false);
   const saved = readCreateDraft(s.tab, 'alice');
   assert.equal(saved.needsUpload, false);
-  assert.deepEqual(saved.sources.image, {});
+  assert.deepEqual(saved.sources, {});
+  assert.deepEqual(JSON.parse(s.tab.getItem(`${CREATE_DRAFT_STORAGE}:alice`)).sources, {});
+  assert.deepEqual(generationSourceState({ image: { required: true } }, saved.sources), {
+    needsReattach: false, overLimit: false, hasSource: false, missingSource: true,
+  });
   assert.equal(saved.prompt, 'My edited words');
   s.freshDocument(); s.render(); await flush(); await flush();
   assert.equal(s.render().blocked, false);
   assert.doesNotMatch(s.render().status, /reattachUploads/);
   assert.equal(s.currentDraft().prompt, 'My edited words');
+  assert.deepEqual(s.currentDraft().sources, {});
+  assert.equal(generationSourceState({ image: { required: true } }, s.currentDraft().sources).missingSource, true);
 });
 
-test('empty positional slots stay empty beside a genuine local-upload placeholder', () => {
+test('empty positional slots are dropped beside a genuine local-upload placeholder', () => {
   const s = storage();
   writeCreateDraft(s, 'alice', { ...draft, prompt: 'Edited mixed draft', sources: { image: [{}, { sourceKey: 'local-photo', label: 'portrait' }] } }, now);
   const saved = readCreateDraft(s, 'alice', now);
-  assert.deepEqual(saved.sources.image, [{}, { needsUpload: true, label: 'portrait' }]);
+  assert.deepEqual(saved.sources.image, { needsUpload: true, label: 'portrait' });
   assert.equal(saved.needsUpload, true);
   assert.equal(recovery.draftNeedsReattach(saved), true);
   assert.equal(saved.prompt, 'Edited mixed draft');
+});
+
+test('empty positional slots alone do not count as a draft before or after reload', () => {
+  const s = storage();
+  const empty = { modelId: draft.modelId, prompt: '', sources: { image: [{}] } };
+  assert.equal(recovery.hasCreateDraft(empty), false);
+  writeCreateDraft(s, 'alice', empty, now);
+  const saved = readCreateDraft(s, 'alice', now);
+  assert.deepEqual(saved.sources, {});
+  assert.equal(saved.needsUpload, false);
+  assert.equal(recovery.hasCreateDraft(saved), false);
+  for (const content of [{ prompt: 'Edited words' }, { negative: 'blur' }, { voice: 'v1' }, { seed: '42' }]) {
+    assert.equal(recovery.hasCreateDraft({ ...empty, ...content }), true);
+  }
+});
+
+test('discarding empty slots preserves asset and upload-placeholder order and protection', () => {
+  const s = storage();
+  writeCreateDraft(s, 'alice', { ...draft, prompt: '', sources: { image: [
+    {}, { assetId: 'first-photo', label: 'First' }, {},
+    { needsUpload: true, label: 'Upload' }, { assetId: 'last-photo', label: 'Last' },
+  ] } }, now);
+  const saved = readCreateDraft(s, 'alice', now);
+  assert.deepEqual(saved.sources.image, [
+    { assetId: 'first-photo', label: 'First' },
+    { needsUpload: true, label: 'Upload' }, { assetId: 'last-photo', label: 'Last' },
+  ]);
+  assert.equal(recovery.hasCreateDraft(saved), true);
+  assert.equal(recovery.draftNeedsReattach(saved), true);
 });

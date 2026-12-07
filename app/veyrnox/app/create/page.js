@@ -782,7 +782,7 @@ function CreateStudio() {
     if (missingSource) { inFlight.current = false; setError(LOCAL_ERRORS.source_required); return; }
     if (missingConsent) { inFlight.current = false; setError(LOCAL_ERRORS.consent_required); return; }
     if (missingPrompt) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_prompt_missing); return; }
-    if (promptTooLong) { inFlight.current = false; setError({ ...LOCAL_ERRORS.inputs_invalid_prompt_too_long, max: promptLimit }); return; }
+    if (promptTooLong) { inFlight.current = false; setError({ ...LOCAL_ERRORS.inputs_invalid_prompt_too_long, max: number(promptLimit) }); return; }
     if (missingVoice) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_voice_description); return; }
     if (invalidAudioDuration) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_duration); return; }
     setError(null);
