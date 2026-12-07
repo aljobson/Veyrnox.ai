@@ -228,7 +228,7 @@ test('anonymous StrictMode restoration makes one request and stays signed out', 
 test('account presentation uses stored identity while authenticated requests still obtain a fresh bearer', () => {
   assert.match(read('app/veyrnox/app/account/page.js'), /getStoredUserId/);
   assert.match(read('app/veyrnox/_components/AccountBoundary.js'), /getStoredUserId/);
-  assert.match(read('app/veyrnox/_components/NavBar.js'), /setSession\(getStoredSession\(\)\)/);
+  assert.match(read('app/veyrnox/_components/NavBar.js'), /watchNavSession\(\{\s*read: getStoredSession,\s*subscribe: onSessionChange/);
   assert.match(read('app/veyrnox/_components/JobWatcher.js'), /getStoredUserId/);
   assert.match(read('app/veyrnox/_lib/gateway.js'), /getFreshAccessToken\(\)/);
 });

@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { watchNavSession, NAV_SESSION_DEADLINE_MS } from '../app/veyrnox/_lib/navSession.mjs';
 import { readFileSync } from 'node:fs';
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function setup(restore, stored = null) {
+function setup(getPendingRestore, stored = null) {
   let listener, timer, cancelled = false;
   const values = [];
-  const stop = watchNavSession({ read: () => stored, restore, onChange: value => values.push(value),
+  const stop = watchNavSession({ read: () => stored, getPendingRestore, onChange: value => values.push(value),
     subscribe: cb => { listener = cb; return () => { listener = null; }; },
     setTimer: (cb, ms) => { assert.equal(ms, NAV_SESSION_DEADLINE_MS); timer = cb; return 1; },
     clearTimer: () => { cancelled = true; },
@@ -17,6 +17,43 @@ test('an unknown session stays neutral until the independent deadline even if re
   const s = setup(() => new Promise(() => {}));
   await flush(); assert.deepEqual(s.values, []);
   s.deadline(); assert.deepEqual(s.values, [null]); s.stop();
+});
+test('without an existing restore the deadline stays active and later session events still publish', async () => {
+  const s = setup(() => null);
+  await flush(); assert.deepEqual(s.values, []);
+  assert.equal(NAV_SESSION_DEADLINE_MS, 2500);
+  s.deadline(); assert.deepEqual(s.values, [null]);
+  const session = { user: { id: 'hydrated-later' } };
+  s.event(session); assert.deepEqual(s.values, [null, session]); s.stop();
+});
+test('a successful existing restore publishes stored identity before the deadline', async () => {
+  let finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  const s = setup(() => pending);
+  const session = { user: { id: 'restored' } };
+  s.store(session); finish(); await flush(); s.deadline();
+  assert.deepEqual(s.values, [session]); s.stop();
+});
+for (const signedOut of [false, true]) test(`NavBar session observation starts no cookie request (logout marker: ${signedOut})`, async t => {
+  const store = new Map(signedOut ? [['veyrnox_session_signed_out', '1']] : []);
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key),
+  } });
+  t.after(() => { if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage); else delete globalThis.localStorage; });
+  const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('display must not fetch'); });
+  const auth = await import(`../app/lib/authClient.js?nav-observation-${signedOut}`);
+  let deadline;
+  const values = [];
+  const stop = watchNavSession({ read: auth.getStoredSession, subscribe: auth.onSessionChange,
+    getPendingRestore: auth.getSessionRestoreInFlight, onChange: value => values.push(value),
+    setTimer: cb => { deadline = cb; return 1; }, clearTimer() {},
+  });
+  t.after(stop);
+  await flush(); assert.deepEqual(values, []);
+  deadline(); assert.deepEqual(values, [null]);
+  assert.equal(fetch.mock.callCount(), 0);
 });
 test('a late successful restore replaces the deadline sign-in state', async () => {
   let finish;
@@ -48,6 +85,7 @@ test('unmount removes the subscription and prevents later completion from publis
 test('NavBar distinguishes unknown from signed-out and keeps its neutral placeholder decorative', () => {
   const source = readFileSync('app/veyrnox/_components/NavBar.js', 'utf8');
   assert.match(source, /\[session, setSession\] = useState\(undefined\)/);
-  assert.match(source, /restore: getFreshAccessToken/);
+  assert.match(source, /getPendingRestore: getSessionRestoreInFlight/);
+  assert.doesNotMatch(source, /getFreshAccessToken/);
   assert.match(source, /session === undefined \? \(\s*<span aria-hidden="true"/);
 });

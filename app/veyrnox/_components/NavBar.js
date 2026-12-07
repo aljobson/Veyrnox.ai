@@ -9,7 +9,7 @@ import { MobileMenu } from './MobileMenu';
 import { SiteSearch } from './SiteSearch';
 import { ThemeToggle } from './ThemeToggle';
 import { gatewayFetch, GatewayError } from '../_lib/gateway';
-import { getFreshAccessToken, getStoredSession, onSessionChange } from '../../lib/authClient';
+import { getSessionRestoreInFlight, getStoredSession, onSessionChange } from '../../lib/authClient';
 import { watchNavSession } from '../_lib/navSession.mjs';
 import { accountLabel } from '../_lib/account';
 import { useProjectsEnabled } from './ProjectsFlag';
@@ -307,7 +307,7 @@ export function AppNav({ balance, active, readAccount = true }) {
   // only supplies the email, for the sessions that carry none.
   const [session, setSession] = useState(undefined);
   useEffect(() => watchNavSession({ read: getStoredSession, subscribe: onSessionChange,
-    restore: getFreshAccessToken, onChange: setSession }), []);
+    getPendingRestore: getSessionRestoreInFlight, onChange: setSession }), []);
   // One server read for all three figures: who you are, the balance and
   // the true asset count for the account (not this browser's history).
   // A generation both spends credits and stores an asset, so the existing

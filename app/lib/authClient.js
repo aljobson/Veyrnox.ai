@@ -118,6 +118,11 @@ function readStored() {
 export function getStoredSession() {
     return readStored();
 }
+// Display-only consumers may observe a restore owned by hydration or a request,
+// but must not start another cookie request (including a pending logout retry).
+export function getSessionRestoreInFlight() {
+    return refreshInFlight;
+}
 /**
  * Who the stored session belongs to, or null when signed out. Unlike
  * getSession() this still answers while an expired access token waits on its
