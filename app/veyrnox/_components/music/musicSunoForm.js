@@ -128,3 +128,18 @@ export function sunoVoiceControls(voice) {
     vocalGender: voice === 'Female vocal' ? 'female' : voice === 'Male vocal' ? 'male' : 'auto',
   };
 }
+
+/** Describe vocals stay on the provider's brief path; title/duration require custom instrumental mode. */
+export function sunoDescribeQuoteRequest({ model, prompt, instrumental, title = '', durationSeconds }) {
+  const request = sunoSimpleQuoteRequest({ model, prompt, instrumental });
+  if (!instrumental) return request;
+  if (model.controls?.title && title.trim()) request.title = title.trim();
+  if (model.controls?.duration_seconds) {
+    request.duration_seconds = sunoDuration(model, durationSeconds);
+    // An explicit 60-second duration otherwise looks like the legacy simple
+    // sentinel. Null variety selects the supported custom path without changing
+    // the provider's default variety (parseCrunMusicQuote/parseControls).
+    request.variety = null;
+  }
+  return request;
+}

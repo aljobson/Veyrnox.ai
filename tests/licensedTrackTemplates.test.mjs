@@ -101,8 +101,9 @@ test('the hook and Custom review wire the gate, and removal clears the whole dir
   assert.match(hook, /if \(startedAt !== undefined && !gate\.unchanged\(startedAt\)\) return null;/);
   assert.match(hook, /if \(!gate\.isCurrent\(mine\)\) return null;\s*setQuote\(next\);/);
   const studio = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
-  assert.match(studio, /const startedAt = quoteRevisionNow\(\);\s*const saved = await custom\.saveNow\(\);/);
-  assert.match(studio, /\}, startedAt\);/);
+  const custom = readFileSync(new URL('../app/veyrnox/_components/music/CustomDraftFields.jsx', import.meta.url), 'utf8');
+  assert.match(custom, /const startedAt = quoteRevisionNow\(\);\s*const saved = await custom\.saveNow\(\);/);
+  assert.match(custom, /\}, startedAt\);/);
   assert.match(studio, /setDescription\(''\);\s*setActiveTemplate\(null\);\s*clearQuote\(\);/);
   const preview = readFileSync(new URL('../app/veyrnox/_components/music/MusicCreateStudio.jsx', import.meta.url), 'utf8');
   assert.match(preview, /setDescription\(''\); setActiveTemplate\(null\);/);
