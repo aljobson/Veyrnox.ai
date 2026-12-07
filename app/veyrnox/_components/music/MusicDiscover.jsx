@@ -21,8 +21,10 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
 import {
   MUSIC_SAMPLE_PREVIEW_SECONDS as PREVIEW_SECONDS,
-  scheduleMusicSamplePreview,
+  startMusicSamplePreview,
 } from '../../_lib/music/samplePreview.js';
+import { musicPreviewClipFor } from '../../../../lib/musicPreviewClips.js';
+import { MusicPreviewWaveform } from './MusicPreviewWaveform.jsx';
 import { Icon } from '../Icon';
 
 const PAGE_SIZE = 24;
@@ -36,7 +38,9 @@ const SECTION_KEYS = {
   'Cinematic worlds': 'cinematicWorlds',
 };
 
-function PreviewProgress({ title, progress }) {
+function PreviewProgress({ id, title, progress }) {
+  const clip = musicPreviewClipFor(id);
+  if (clip) return <div className="mt-3"><MusicPreviewWaveform peaks={clip.peaks} progress={progress} label={`${title} preview progress`} /></div>;
   return (
     <div className="mt-3">
       <div className="flex items-center justify-between font-vx-mono text-[10px] font-bold text-vx-fg-faint">
@@ -69,7 +73,7 @@ function BeatCard({ beat, playing, progress, onToggle, onMix }) {
         <span className="rounded-full border border-vx-border px-2.5 py-1">{beat.bpm} BPM</span>
         <span className="rounded-full border border-vx-border px-2.5 py-1">{beat.musicalKey}</span>
       </div>
-      <PreviewProgress title={beat.title} progress={progress} />
+      <PreviewProgress id={beat.id} title={beat.title} progress={progress} />
       <button type="button" aria-label={t(playing ? 'musicDiscover.pause' : 'musicDiscover.play', { title: beat.title })} aria-pressed={playing} onClick={onToggle} className="vx-press mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-vx-fg px-4 text-sm font-extrabold text-vx-base hover:opacity-90">
         <Icon name={playing ? 'pause' : 'play'} size={16} /><span>{playing ? 'Pause preview' : 'Listen · 12 sec'}</span>
       </button>
@@ -113,7 +117,7 @@ function SampleMixLab({ beat, mix, mixName, savedMixId, saveNotice, playing, pro
           </div>
           <label htmlFor="sample-tempo" className="mt-4 block text-xs font-bold text-vx-fg-muted">Fine tempo · 75% to 125%</label>
           <input id="sample-tempo" aria-label="Sample tempo" type="range" min="0.75" max="1.25" step="0.05" value={mix.tempo} onChange={(event) => onChange({ ...mix, tempo: Number(event.target.value) })} className="mt-2 w-full accent-vx-accent" />
-          <PreviewProgress title={`${beat.title} mix`} progress={progress} />
+          <PreviewProgress id={beat.id} title={`${beat.title} mix`} progress={progress} />
           <button type="button" aria-pressed={playing} onClick={onToggle} className="vx-press mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-vx-fg px-5 font-extrabold text-vx-base"><Icon name={playing ? 'pause' : 'play'} size={18} />{playing ? 'Pause this mix' : 'Listen to this mix'}</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
@@ -179,7 +183,7 @@ export function MusicDiscover({ initialSample = null, initialMix = null, initial
     try {
       setPlayingKey(key);
       setProgress(0);
-      stopRef.current = scheduleMusicSamplePreview(beat, sampleMix, setProgress, () => {
+      stopRef.current = startMusicSamplePreview(beat, sampleMix, setProgress, () => {
         stopRef.current = null;
         setPlayingKey(null);
         setProgress(0);
