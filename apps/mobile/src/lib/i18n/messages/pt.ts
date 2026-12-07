@@ -301,7 +301,7 @@ const pt = {
     'app.create.error.dispatch_acceptance_unknown': 'Perdemos a resposta desta solicitação; ela pode estar na fila e ter sido cobrada. Abra a Biblioteca para verificar antes de tentar novamente.',
     'app.create.error.outcome_unknown': 'Perdemos a resposta desta solicitação; ela pode ter começado e ter sido cobrada. Abra a Biblioteca para verificar antes de tentar novamente.',
     'app.create.error.inputs_invalid:topic': 'Um tema tem de 3 a 200 caracteres de texto simples em uma linha. Nada foi cobrado.',
-    'app.create.error.inputs_invalid:prompt': 'O prompt está vazio ou é longo demais para este modelo (a fala aceita até 1000 caracteres). Nada foi cobrado.',
+    'app.create.error.inputs_invalid:prompt': 'Este prompt não atende aos requisitos deste modelo. Confira e tente novamente. Nada foi cobrado.',
     'app.create.error.inputs_invalid:voice_description': 'Descreva a voz em até 500 caracteres. Nada foi cobrado.',
     'app.create.error.rate_limited': 'Muitas gerações em pouco tempo. Aguarde um momento.',
     'app.create.error.topic_refused': 'Esse tema não pode virar um curta: tente um assunto factual sem pessoas reais. Créditos reembolsados.',

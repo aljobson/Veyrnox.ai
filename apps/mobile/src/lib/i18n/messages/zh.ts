@@ -301,7 +301,7 @@ const zh = {
     'app.create.error.dispatch_acceptance_unknown': '我们未收到此请求的回复，因此它可能已排队并扣费。请先打开资源库检查，再重试。',
     'app.create.error.outcome_unknown': '我们未收到此请求的回复，因此它可能已开始并扣费。请先打开资源库检查，再重试。',
     'app.create.error.inputs_invalid:topic': '主题须为一行3至200个字符的纯文本。 未扣费.',
-    'app.create.error.inputs_invalid:prompt': '提示词为空或超过此模型的长度限制（语音最多1000个字符）。 未扣费.',
+    'app.create.error.inputs_invalid:prompt': '此提示词不符合该模型的要求。请检查后重试。未扣费。',
     'app.create.error.inputs_invalid:voice_description': '请用最多500个字符描述声音。 未扣费.',
     'app.create.error.rate_limited': '短时间内生成次数过多。请稍等。',
     'app.create.error.topic_refused': '无法将该主题制作成短片：请尝试不涉及真实人物的事实性主题。 积分已退还.',
