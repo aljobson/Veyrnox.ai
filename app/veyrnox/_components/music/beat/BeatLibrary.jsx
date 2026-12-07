@@ -15,6 +15,7 @@ import { getShelf, getServerShelf, hydrateShelf, subscribeShelf } from '../../..
 import { prepareAsset, loadAsset } from '../../../_lib/music/beat/beatAssets';
 import { createBeatEngine } from '../../../_lib/music/beat/beatEngine';
 import BeatLibraryItem from './BeatLibraryItem';
+import BeatImportAudio from './BeatImportAudio';
 import { button, input } from './beatStyles';
 const tabs = ['Sounds', 'Mine', 'Instruments'], shelves = ['Takes', 'Songs'], categories = ['All', 'Bass', 'Keys', 'Synth', 'FX'];
 function LibraryTabIcon({ name }) {
@@ -105,6 +106,7 @@ export default function BeatLibrary({ generate, bpm, onAdd, onAddInstrument, ann
         {status === 'loading' && <p>{t('app.music.beat.ui.loading.songs')}</p>}
         {status === 'ready' && !items.length && <p>{t('app.music.beat.ui.no.songs.yet')}<Link className="underline" href="/app/music/create">{t('app.music.beat.ui.create.a.song')}</Link></p>}
       </div>}
+      {tab === 'Mine' && mine === 'Takes' && <BeatImportAudio announce={announce} />}
       {tab === 'Mine' && mine === 'Takes' && !shelf.length && <p>{t('app.music.beat.ui.no.takes.yet')}<Link className="underline" href="/app/music/instruments">{t('app.music.beat.ui.open.instruments')}</Link></p>}
       {!filtered.length && !!items.length && <BeatLibraryEmpty query={query} clear={() => { setQuery(''); setCategory('All'); }}
         chooseCategory={category => { setTab('Sounds'); setCategory(category); setQuery(''); }} generate={generate ? () => { dialog.current?.close(); generate(); } : undefined} />}
