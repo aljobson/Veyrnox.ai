@@ -11,7 +11,7 @@ const TABS = SHARED
   : [['Create', 'create'], ['Editor', 'editor'], ['Library', 'library'], ['Publish', 'publish']] as const;
 
 test('the signed-in shell exposes every primary workspace', { tags: ['smoke', 'navigation'] }, async ({ app, device, screen }) => {
-  await openSignedIn(app, screen);
+  await openSignedIn(app, screen, undefined, device);
   await expect(screen.getByRole('button', SHARED ? 'Home' : 'Explore', { selected: true })).toBeVisible();
 
   for (const [tab, route] of TABS) {
@@ -20,8 +20,8 @@ test('the signed-in shell exposes every primary workspace', { tags: ['smoke', 'n
   }
 });
 
-test('the menu exposes tools, assets and AI Social Streaming', { tags: ['smoke', 'navigation'] }, async ({ app, screen }) => {
-  await openSignedIn(app, screen);
+test('the menu exposes tools, assets and AI Social Streaming', { tags: ['smoke', 'navigation'] }, async ({ app, device, screen }) => {
+  await openSignedIn(app, screen, undefined, device);
   await screen.getByRole('button', 'Open menu').tap();
 
   // The drawer is the production navigation contract. Retired Face Filters and build-disabled Film Studio stay out;
@@ -39,7 +39,7 @@ test('the menu exposes tools, assets and AI Social Streaming', { tags: ['smoke',
 });
 
 test('the simplified Creative Tools view starts with avatars and renders the complete catalogue', { tags: ['smoke', 'creative-tools'] }, async ({ app, device, screen }) => {
-  await openSignedIn(app, screen);
+  await openSignedIn(app, screen, undefined, device);
   await device.openLink('ai.veyrnox.app://features');
 
   await expect(screen.getByRole('button', 'Back')).toBeVisible();

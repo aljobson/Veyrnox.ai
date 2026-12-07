@@ -10,10 +10,16 @@ test('Vey stays hidden until help or active guidance needs her', () => {
   assert.equal(shouldShowVeyCharacter({ actionPhase: 'tapping' }), true);
 });
 
-test('the website keeps a quiet help launcher when Vey is hidden', async () => {
+test('the help launcher is docked in the header, not floating over the page, when Vey is hidden', async () => {
   const { readFile } = await import('node:fs/promises');
   const source = await readFile(new URL('../app/veyrnox/_components/MascotAssistant.jsx', import.meta.url), 'utf8');
-  assert.match(source, /data-testid="assistant-launcher"/);
+  const launcher = await readFile(new URL('../app/veyrnox/_components/HelpLauncher.js', import.meta.url), 'utf8');
+  const nav = await readFile(new URL('../app/veyrnox/_components/NavBar.js', import.meta.url), 'utf8');
+  assert.match(launcher, /data-testid="assistant-launcher"/);
+  assert.doesNotMatch(launcher, /\bfixed\b/);
+  assert.equal(nav.match(/<HelpLauncher \/>/g)?.length, 2);
+  assert.doesNotMatch(source, /data-testid="assistant-launcher"/);
+  assert.match(source, /onHelpToggleRequest\(toggleHelper\)/);
   assert.match(source, /showCharacter \? <motion\.div/);
   assert.match(source, /if \(open\) closeHelper\(\)/);
   assert.match(source, /clearTarget\(\);\s+setOpen\(false\)/);
