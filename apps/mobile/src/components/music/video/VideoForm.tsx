@@ -41,7 +41,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
     // Replaced, not pushed: going back must not land on a form that was just bought.
     const press = useVideoPress(who, id => { router.replace({ pathname: '/music/videos/[id]', params: { id } }); });
 
-    const productionLook = buildProductionLook({ mode: mvMode, character, look });
+    const productionLook = buildProductionLook({ mode: mvMode, character, look, singer: song?.singer ?? null });
     const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look: productionLook, shots: board.shots }) : null;
     // A quote belongs to exactly the form it was asked for.
     const quote = quoted && quoted.body === body ? quoted.quote : null;
@@ -86,12 +86,12 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
         <Step n={2} title={t('app.music.video.step.look')} locked={!song}>
             <Text variant="bodyStrong">{t('app.music.video.mode.title')}</Text>
             <View style={s.row} accessibilityLabel={t('app.music.video.mode.title')}>
-                {MUSIC_VIDEO_MODES.map(id => <Chip key={id} selected={mvMode === id} label={t(`app.music.video.mode.${id}`)} onPress={() => form.setMvMode(id)} />)}
+                {MUSIC_VIDEO_MODES.map(id => <Chip key={id} selected={mvMode === id} label={t(`app.music.video.mode.${id}`)} onPress={() => form.changeMode(id)} />)}
             </View>
             <View style={s.inset}>
                 <Text variant="bodyStrong">{t('app.music.video.ideas.title')}</Text>
                 <Text variant="footnote" tone="secondary">{t('app.music.video.ideas.help')}</Text>
-                <View style={s.row}>{MUSIC_VIDEO_IDEAS.map(idea => <Chip key={idea.id} label={t(`app.music.video.idea.${idea.id}`)} onPress={() => { form.setMvMode(idea.mode); form.chooseLook(idea.lookId); }} />)}</View>
+                <View style={s.row}>{MUSIC_VIDEO_IDEAS.map(idea => <Chip key={idea.id} label={t(`app.music.video.idea.${idea.id}`)} onPress={() => { form.changeMode(idea.mode); form.chooseLook(idea.lookId); }} />)}</View>
             </View>
             <Text variant="bodyStrong">{t('app.music.video.style.title')}</Text>
             <View style={s.row} accessibilityLabel={t('app.music.video.style.title')}>

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { formatClock, remainingClock, seekFill, stripHeightClasses } from '../app/veyrnox/_lib/audioBarRules.mjs';
+import { elapsedClock, formatClock, remainingClock, seekFill, stripHeightClasses } from '../app/veyrnox/_lib/audioBarRules.mjs';
 
 test('clock text: minutes, hours, and a bad time reads 0:00', () => {
   assert.equal(formatClock(37.9), '0:37');
@@ -41,4 +41,13 @@ test('no component draws the browser\'s own audio controls', () => {
   };
   walk(root);
   assert.deepEqual(hits, []);
+});
+
+test('elapsed time carries the total length once it is known', () => {
+  assert.equal(elapsedClock(37, 296), '0:37 / 4:56');
+  assert.equal(elapsedClock(0, 296), '0:00 / 4:56');
+  assert.equal(elapsedClock(12, 0), '0:12', 'no length yet: elapsed alone, as before');
+  assert.equal(elapsedClock(12, NaN), '0:12');
+  const bar = readFileSync(new URL('../app/veyrnox/_components/AudioBar.jsx', import.meta.url), 'utf8');
+  assert.match(bar, /\{elapsedClock\(state\.time, state\.duration\)\}/);
 });

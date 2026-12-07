@@ -53,12 +53,23 @@ test('a template storyboard uses its own framings, keeps the lyric line, and sta
   assert.deepEqual(unknown, plain);
 });
 
+test('a singing template keeps its own framings and puts the singer in the shots its mode asks for', async () => {
+  const t = tOf(await appMessagesFor('en'));
+  const part = { startMs: 0, lengthSeconds: 30, durationMs: 60000 };
+  const board = buildStoryboard(t, { lyrics: 'One line\nTwo line\nThree line\nFour line', part, mode: 'sing', templateId: 'night-drive' });
+  board.forEach((shot, i) => {
+    assert.ok(shot.startsWith(t(`app.music.video.template.night-drive.frame.${i + 1}`)), `shot ${i + 1}`);
+    assert.equal(textProblem(shot, SHOT_MAX), null);
+  });
+  assert.ok(board[0].includes(t('app.music.video.frame.sing', { line: 'One line' })));
+});
+
 test('the template row sets the form and the beat choices, and a draft remembers only a known template', () => {
   const page = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
   assert.match(page, /MUSIC_VIDEO_TEMPLATES\.map\(\(tpl\) =>/);
   assert.match(page, /onClick=\{\(\) => applyTemplate\(tpl\)\}/);
   assert.match(page, /cutsOn: tpl\.cuts, wordsOn: tpl\.captions !== null/);
-  assert.match(page, /refit\(song, part, null, lyricGuide, tpl\.id\)/);
+  assert.match(page, /refit\(song, part, null, lyricGuide, tpl\.mode, tpl\.id\)/);
   const draft = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoDraft.js', import.meta.url), 'utf8');
   assert.match(draft, /templateId: templateById\(d\.templateId\)\?\.id \?\? null,/);
 });

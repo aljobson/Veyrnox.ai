@@ -9,7 +9,7 @@ import en from '../lib/i18n/messages/app/en/music-suno.mjs';
 import { en as cancelEn } from '../lib/i18n/musicCandidateCancelTranslations.mjs';
 import { createQuoteGate } from '../lib/quoteRevisionGate.js';
 import {
-  appendSunoStyle, capSunoText, isSunoContract, sunoCustomBlockReason, sunoCustomQuoteRequest, sunoCustomReady,
+  appendSunoStyle, capSunoText, isSunoContract, sunoCustomBlockReason, sunoCustomMissing, sunoCustomQuoteRequest, sunoCustomReady,
   preserveSunoDraftText, sunoControlsForModel, sunoDuration, sunoFormatEditsUnavailable,
   sunoLimit, sunoSimpleQuoteRequest,
 } from '../app/veyrnox/_components/music/musicSunoForm.js';
@@ -560,4 +560,84 @@ test('an invalid brief or title shows a specific message, not "temporarily unava
   assert.match(source, /prompt_invalid: '[^']*brief[^']*'/, 'prompt_invalid has its own message');
   assert.match(source, /title_invalid: '[^']*title[^']*'/, 'title_invalid has its own message');
   assert.doesNotMatch(source.match(/prompt_invalid: '([^']*)'/)[1], /temporarily unavailable/);
+});
+
+test('Custom Review price names the one thing still missing, in the order the form asks for it', () => {
+  const draft = { id: 'd', revision: 1, title: 'T', lyrics: 'Line', styles: 'Indie' };
+  const vocal = { instrumental: false, rightsConfirmed: true };
+  assert.equal(sunoCustomMissing({ model, draft, controls: vocal }), '');
+  assert.equal(sunoCustomMissing({ model, draft: { ...draft, styles: ' ' }, controls: vocal }), 'style_required');
+  assert.equal(sunoCustomMissing({ model, draft: { ...draft, lyrics: '' }, controls: vocal }), 'lyrics_required');
+  assert.equal(sunoCustomMissing({ model, draft, controls: { ...vocal, rightsConfirmed: false } }), 'rights_required');
+  assert.equal(sunoCustomMissing({ model, draft: { ...draft, lyrics: '' }, controls: { instrumental: true, rightsConfirmed: false } }), '');
+  assert.equal(sunoCustomReady({ model, draft, controls: { ...vocal, rightsConfirmed: false } }), false);
+});
+
+test('the grey Review price button says why next to it, so a rights box below the fold is not a mystery', () => {
+  const source = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
+  const custom = source.slice(source.indexOf('function SunoCustomDraftFields'), source.indexOf('function CustomDraftFields'));
+  assert.match(custom, /const missing = sunoCustomMissing\(\{ model, draft: custom\.draft, controls \}\);/);
+  assert.match(custom, /id="suno-custom-missing"/);
+  assert.match(custom, /aria-describedby=\{missing \? 'suno-custom-missing' : undefined\}/);
+  assert.match(custom, /t\(`app\.music\.suno\.hint\.\$\{missing\}`\)/);
+  for (const reason of ['style_required', 'lyrics_required', 'rights_required']) assert.ok(en[`app.music.suno.hint.${reason}`], reason);
+});
+
+test('a restored draft says so and can be cleared to a fresh song', async t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const timers = [];
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {} } });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'window', previous); else delete globalThis.window; });
+  const restored = { draft: { id: 'd1', provider_contract: 'crun-suno-v1', model_id: 'ace-step-1.5', lyrics: 'Harbour proof', styles: 'folk, [Smart direction: Voice: Instrumental]', title: 'Harbour Lights', revision: 4 } };
+  const harness = hookHarness();
+  const { useMusicCustomDraft } = load('app/veyrnox/_components/music/useMusicCustomDraft.js', {
+    react: harness.hooks,
+    '../../_lib/gateway': { gatewayFetch: async () => restored },
+  });
+  const render = () => harness.render(() => useMusicCustomDraft({ active: true, defaultModelId: 'ace-step-1.5' }), true);
+  let custom = render();
+  await timers.shift()();
+  custom = render();
+  assert.equal(custom.restored, true);
+  custom.clearDraft();
+  custom = render();
+  assert.deepEqual({ lyrics: custom.draft.lyrics, styles: custom.draft.styles, title: custom.draft.title, id: custom.draft.id, revision: custom.draft.revision },
+    { lyrics: '', styles: '', title: '', id: 'd1', revision: 4 });
+  assert.equal(custom.restored, false);
+  assert.equal(custom.dirty, true, 'the cleared draft is saved so it does not come back');
+});
+
+test('an empty server draft is a fresh song, not a restored one', async t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const timers = [];
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { setTimeout: fn => { timers.push(fn); return timers.length; }, clearTimeout() {} } });
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'window', previous); else delete globalThis.window; });
+  const harness = hookHarness();
+  const { useMusicCustomDraft } = load('app/veyrnox/_components/music/useMusicCustomDraft.js', {
+    react: harness.hooks,
+    '../../_lib/gateway': { gatewayFetch: async () => ({ draft: { id: 'd1', provider_contract: 'crun-suno-v1', model_id: 'ace-step-1.5', lyrics: '', styles: ' ', title: '', revision: 2 } }) },
+  });
+  const render = () => harness.render(() => useMusicCustomDraft({ active: true, defaultModelId: 'ace-step-1.5' }), true);
+  render();
+  await timers.shift()();
+  assert.equal(render().restored, false);
+});
+
+test('Custom song shows Draft restored with a Clear button that also resets the Instrumental switch', () => {
+  const source = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
+  const custom = source.slice(source.indexOf('function SunoCustomDraftFields'), source.indexOf('function CustomDraftFields'));
+  assert.match(custom, /custom\.restored \?/);
+  assert.match(custom, /t\('app\.music\.suno\.draftRestored'\)/);
+  assert.match(custom, /onClick=\{startFresh\}/);
+  assert.match(custom, /function startFresh\(\) \{[\s\S]*custom\.clearDraft\(\);[\s\S]*setControls\(SUNO_CONTROL_DEFAULTS\);[\s\S]*setDirection\(EMPTY_MUSIC_DIRECTION\);/);
+});
+
+test('every locale has its own Draft restored and Start fresh copy', async () => {
+  for (const locale of ['ar', 'de', 'en', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh']) {
+    const { default: messages } = await import(`../lib/i18n/messages/app/${locale}/music-suno.mjs`);
+    for (const key of ['app.music.suno.draftRestored', 'app.music.suno.startFresh']) {
+      assert.ok(messages[key], `${locale} ${key}`);
+      if (locale !== 'en') assert.notEqual(messages[key], en[key], `${locale} ${key}`);
+    }
+  }
 });

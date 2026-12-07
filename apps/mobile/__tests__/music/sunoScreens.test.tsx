@@ -58,3 +58,14 @@ test('song actions hide unavailable format edits and explain why', async () => {
     expect(controls('button', t('musicActions.stems.title'))).toHaveLength(1);
     expect(text(t('music.actions.editUnavailableForFormat')).length).toBeGreaterThan(0);
 });
+
+test('the Instrumental switch is its own row, never inside the lyrics box, so a tap toggles it instead of focusing the text', async () => {
+    const row = <RN.Switch testID="instrumental-switch" value={false} onValueChange={jest.fn()} />;
+    for (const instrumental of [false, true]) {
+        await act(async () => root.render(<MusicSunoControls input={{ ...crunCustom, instrumental }} model={crunEntitlements.models[1]}
+            rights={false} onChange={jest.fn()} onRights={jest.fn()} instrumentalRow={row} />));
+        expect(root.container.queryAll(node => node.props.testID === 'instrumental-switch')).not.toHaveLength(0);
+        const lyrics = root.container.queryAll(node => node.props.accessibilityLabel === t('music.create.lyrics') && typeof node.props.onChangeText === 'function')[0];
+        if (lyrics) expect(lyrics.parent!.queryAll(node => node.props.testID === 'instrumental-switch')).toHaveLength(0);
+    }
+});

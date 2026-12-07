@@ -92,12 +92,18 @@ export function sunoCustomBlockReason(model) {
   return model.available === false ? 'plan_required' : '';
 }
 
+/** The one field the person still has to fill before Review price, or '' when the form is complete. */
+export function sunoCustomMissing({ draft, controls }) {
+  if (!String(draft?.styles || '').trim()) return 'style_required';
+  if (controls.instrumental) return '';
+  if (!String(draft?.lyrics || '').trim()) return 'lyrics_required';
+  return controls.rightsConfirmed ? '' : 'rights_required';
+}
+
 export function sunoCustomReady({ model, draft, controls }) {
   if (!isSunoContract(model) || !model.generation_modes?.includes('custom') || model.available === false) return false;
   if (!draft) return false;
-  if (!String(draft.styles || '').trim()) return false;
-  if (!controls.instrumental && (!String(draft.lyrics || '').trim() || !controls.rightsConfirmed)) return false;
-  return true;
+  return sunoCustomMissing({ draft, controls }) === '';
 }
 
 export function appendSunoStyle(current, value, max) {

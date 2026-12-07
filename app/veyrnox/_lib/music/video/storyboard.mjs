@@ -45,14 +45,32 @@ export const validMusicVideoMode = (value) => MUSIC_VIDEO_MODES.includes(value) 
 // to keep the longest look inside LOOK_MAX. Text alone narrows the drift; it cannot guarantee one face.
 const PERFORMER_MODES = Object.freeze(['sing', 'sing-story']);
 const DEFAULT_PERFORMER = 'Same performer in every shot: dark hair, jacket';
+// With the song's singer known, the shared description names it, so a female-vocal song does not get a man.
+const SINGER_PERFORMER = Object.freeze({
+  female: 'Same female singer each shot: dark hair, jacket',
+  male: 'Same male singer each shot: dark hair, jacket',
+});
 // Lip sync needs a visible, forward-facing mouth. Without this the shots drift to profiles, backs and closed eyes.
 const SING_TO_CAMERA = 'Singing to camera, face visible';
 
+/**
+ * 'female' | 'male' | null: the one singer a song names in its own facts (the Library `about`: its style words, which
+ * carry a Smart direction voice, and its Instrumental flag). Two singers, or none, name no single performer.
+ */
+export function songSinger(about) {
+  if (!about || typeof about !== 'object' || about.instrumental === true) return null;
+  const style = typeof about.style === 'string' ? about.style.toLowerCase() : '';
+  const female = /\b(female|woman|women|girl)\b/.test(style);
+  const male = /\b(male|man|men|boy)\b/.test(style);
+  return female === male ? null : female ? 'female' : 'male';
+}
+
 /** The exact look sent to the provider. The editable controls remain separate in the draft. */
-export function buildProductionLook({ mode, character, look }) {
+export function buildProductionLook({ mode, character, look, singer = null }) {
   const typed = typeof character === 'string' ? character.trim() : '';
   const kind = validMusicVideoMode(mode);
-  const who = typed ? `Main character: ${typed}` : PERFORMER_MODES.includes(kind) ? DEFAULT_PERFORMER : '';
+  const who = typed ? `Main character: ${typed}`
+    : PERFORMER_MODES.includes(kind) ? SINGER_PERFORMER[singer] ?? DEFAULT_PERFORMER : '';
   const visual = typeof look === 'string' ? look.trim() : '';
   return [MODE_LOOK[kind], who, PERFORMER_MODES.includes(kind) ? SING_TO_CAMERA : '', visual].filter(Boolean).join('. ');
 }
@@ -75,15 +93,21 @@ export function pickLines(lines, { startMs, lengthSeconds, durationMs }, shots) 
   });
 }
 
+// Which shots show the singer: every shot when singing, every other one (starting on the singer) when the
+// performance is woven through the story, none otherwise.
+const performs = (mode, index) => mode === 'sing' || (mode === 'sing-story' && index % 2 === 0);
+
 /**
  * @param {string|null} [templateId] a known template's id (templates.mjs): its own framings replace the default ones
  * @returns {string[]} one description per shot, in the reader's language so it can be edited
  */
-export function buildStoryboard(t, { lyrics, part, templateId = null }) {
+export function buildStoryboard(t, { lyrics, part, mode = 'story', templateId = null }) {
   const shots = shotCount(part.lengthSeconds);
+  const kind = validMusicVideoMode(mode);
   const frame = templateById(templateId) ? `app.music.video.template.${templateId}.frame` : 'app.music.video.frame';
   return pickLines(lyricLines(lyrics), part, shots).map((line, i) => {
     const text = t(`${frame}.${i + 1}`);
+    if (performs(kind, i)) return `${text} ${line ? t('app.music.video.frame.sing', { line }) : t('app.music.video.frame.singOpen')}`;
     return `${text} ${line ? t('app.music.video.frame.line', { line }) : t(`app.music.video.frame.scene.${i + 1}`)}`;
   });
 }
