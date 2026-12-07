@@ -283,6 +283,14 @@ test('billing-off Credits has one honest unavailable state and no dead retry', a
     expect(root.container.queryAll(n => n.props.testID === 'purchase-state-unavailable')).toHaveLength(1);
     expect(controls(t('credits.hardPaywall.retry'))).toHaveLength(0);
     expect(text()).not.toContain(t('credits.notOpen'));
+    // QA 2026-12-06: no plan or pack headings over nothing when billing is off.
+    expect(text()).not.toContain(t('credits.subscriptions.title'));
+    expect(text()).not.toContain(t('credits.packs.title'));
+});
+test('the Credits lead names no other platform\'s store', async () => {
+    await mount();
+    expect(text()).toContain(t('credits.lead'));
+    expect(t('credits.lead')).not.toMatch(/Google Play|App Store/);
 });
 test('an active Generation subscriber with an empty store sees only the relevant pack message', async () => {
     mockBilling.generationActive = true; mockBilling.offerings = { current: null, all: {} } as any;

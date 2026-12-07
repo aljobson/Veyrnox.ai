@@ -200,6 +200,8 @@ export default function Credits() {
                 </PurchaseState>
             ) : null}
 
+            {/* Billing off in this build: the notice above says so; empty plan and pack headings would only promise more. */}
+            {billing.status === 'off' ? null : <>
             <View style={styles.section}>
                 <Text variant="title2" tone="primary" accessibilityRole="header" style={styles.sectionTitle}>{t('credits.subscriptions.title')}</Text>
                 <Text variant="body" tone="tertiary" style={styles.sectionBody}>{t('credits.subscriptions.body')}</Text>
@@ -239,6 +241,7 @@ export default function Credits() {
                 ))}</View>}
                 <PackTaxNote />
             </View>
+            </>}
 
             {outcome?.kind === 'credited' ? (
                 <>

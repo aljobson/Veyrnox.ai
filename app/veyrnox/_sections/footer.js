@@ -247,6 +247,9 @@ export function FooterForest({ locale = 'en', t, flush = false }) {
             <LegalLink element="Link" href="/legal/aup" className="py-2 pointer-coarse:py-3.5 transition-colors hover:text-vx-fg">{t.label('Acceptable Use')}</LegalLink>
             <LegalLink element="Link" href="/legal/cinema-content" className="py-2 pointer-coarse:py-3.5 transition-colors hover:text-vx-fg">{t.label('Cinema Content')}</LegalLink>
             <Link href="/design-system" className="py-2 pointer-coarse:py-3.5 transition-colors hover:text-vx-fg">{t.label('Design')}</Link>
+            {/* Replaces the floating back-to-top button, which sat over page
+                content. #main is focusable, so focus moves with the scroll. */}
+            <a href="#main" data-back-to-top className="py-2 pointer-coarse:py-3.5 transition-colors hover:text-vx-fg">{t('chrome.backToTop')}</a>
           </div>
         </div>
       </div>
