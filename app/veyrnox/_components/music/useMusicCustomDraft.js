@@ -114,6 +114,39 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
     }
   }, [defaultModelId, onContractStale, providerContract]);
 
+  // A save refused as stale only means the draft's identity moved on. Adopt the server's id,
+  // contract and revision, but keep every character on screen: the next autosave writes it.
+  const rebind = useCallback(async () => {
+    setError('');
+    try {
+      const result = await gatewayFetch('/music/drafts/custom');
+      const server = result.draft
+        ? { ...result.draft, provider_contract: result.draft.provider_contract || result.provider_contract }
+        : blankDraft(defaultModelId, result.provider_contract || providerContract);
+      baseDraft.current = server;
+      editSerial.current += 1;
+      setDraft((current) => {
+        const next = {
+          ...current,
+          id: server.id,
+          provider_contract: server.provider_contract,
+          revision: server.revision,
+          updated_at: server.updated_at,
+        };
+        draftRef.current = next;
+        return next;
+      });
+      setConflict(null);
+      setDirty(true);
+      setStatus('unsaved');
+      await onContractStale?.();
+    } catch {
+      setError('contract_refresh_failed');
+      setStatus('error');
+      setDirty(true);
+    }
+  }, [defaultModelId, onContractStale, providerContract]);
+
   useEffect(() => {
     if (!active || loaded) return undefined;
     const timer = window.setTimeout(load, 0);
@@ -154,17 +187,21 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
       return savedDraft;
     } catch (reason) {
       if (['contract_stale', 'draft_stale'].includes(String(reason?.code || '').toLowerCase())) {
-        draftRef.current = serial === editSerial.current ? payload : draftRef.current;
-        await refresh();
+        await rebind();
       } else if (reason?.code === 'revision_conflict' && reason?.body?.draft) {
         const server = reason.body.draft;
-        const local = serial === editSerial.current ? payload : draftRef.current;
-        const resolution = mergeDraft(baseDraft.current, local, server);
+        const base = baseDraft.current;
+        const local = draftRef.current;
+        const resolution = mergeDraft(base, local, server);
         baseDraft.current = server;
         if (resolution.overlap.length === 0) {
           editSerial.current += 1;
-          draftRef.current = resolution.merged;
-          setDraft(resolution.merged);
+          // Merge against the newest local state, so a keystroke that lands before React applies this wins.
+          setDraft((current) => {
+            const next = mergeDraft(base, current, server).merged;
+            draftRef.current = next;
+            return next;
+          });
           setConflict(null);
           setDirty(true);
           setStatus('unsaved');
@@ -182,7 +219,7 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
     } finally {
       saving.current = false;
     }
-  }, [refresh]);
+  }, [rebind]);
 
   useEffect(() => {
     if (!loaded || !dirty || needsReview || conflict || saving.current) return undefined;
@@ -200,17 +237,19 @@ export function useMusicCustomDraft({ active, defaultModelId = 'ace-step-1.5', p
     return () => window.clearTimeout(timer);
   }, [conflict, dirty, draft, loaded, needsReview, savePayload, status]);
 
+  // `value` may be a function of the field's current text, so an edit is applied to the newest state.
   const update = useCallback((field, value) => {
     editSerial.current += 1;
     setNotice('');
+    const resolve = (previous) => (typeof value === 'function' ? value(previous) : value);
     setDraft((current) => {
-      const next = { ...current, [field]: value };
+      const next = { ...current, [field]: resolve(current[field]) };
       draftRef.current = next;
       return next;
     });
     setConflict((current) => current ? {
       ...current,
-      local: { ...current.local, [field]: value },
+      local: { ...current.local, [field]: resolve(current.local[field]) },
     } : null);
     setDirty(true);
     setNeedsReview(false);

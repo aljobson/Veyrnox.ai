@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { generationSlotKind, sourceList, publicSlotMax } from '../../../lib/generationSourceSlots.mjs';
 import { pickerAccept } from '../../../lib/uploadInputTypes.mjs';
 import { prepareUpload, needsConversion, UploadConvertError } from '../_lib/uploadConvert.mjs';
+import { checkPickedFile } from '../../../lib/pickedFileCheck.mjs';
 
 // One upload field per media slot the model declares in the catalog
 // (capabilities.media): a start image, a video to lip-sync, the speech.
@@ -66,6 +67,9 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
     const token = nextToken(slot);
     const epoch = epochRef?.current;
     setConvertError(previous => ({ ...previous, [slot]: '' }));
+    const checked = await checkPickedFile(file);
+    if (tokens.current[slot] !== token) return;
+    if (!checked.ok) { setConvertError(previous => ({ ...previous, [slot]: t(`app.create.attach.${checked.code}`) })); return; }
     if (needsConversion(file)) setConverting(previous => ({ ...previous, [slot]: true }));
     try {
       const ready = await prepareUpload(file);

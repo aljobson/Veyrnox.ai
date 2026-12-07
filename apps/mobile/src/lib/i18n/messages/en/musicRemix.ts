@@ -1,8 +1,8 @@
 export default {
     "musicRemix.mashup.title": "Mash up two songs",
     "musicRemix.sample.title": "Sample this song",
-    "musicRemix.mashup.intro": "Choose exactly one other song you own. Veyrnox mixes both WAV masters, then creates two new songs. Both originals stay unchanged.",
-    "musicRemix.sample.intro": "Choose a 5 to 30 second range. Veyrnox creates two new songs from that clip while the original stays unchanged.",
+    "musicRemix.mashup.intro": "Choose exactly one other song you own. Veyrnox.ai mixes both WAV masters, then creates two new songs. Both originals stay unchanged.",
+    "musicRemix.sample.intro": "Choose a 5 to 30 second range. Veyrnox.ai creates two new songs from that clip while the original stays unchanged.",
     "musicRemix.secondSong": "Second owned song",
     "musicRemix.chooseSecondSong": "Choose one other song before reviewing a quote.",
     "musicRemix.selectedSong": "Selected: {title}",

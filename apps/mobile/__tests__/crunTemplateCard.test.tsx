@@ -35,3 +35,15 @@ test('image limits stay family-specific even when route parameters are tampered'
     expect(catalogTemplateImageBounds('vidu', 2, 8)).toEqual({ min: 2, max: 5 });
     expect(catalogTemplateImageBounds('seedance', 0, 8)).toEqual({ min: 0, max: 8 });
 });
+
+test('tapping the template picture opens it like Use, and does nothing without a price', async () => {
+    const onUse = jest.fn();
+    const preview = () => root.container.queryAll(node => node.props.accessibilityLabel === t('crunTemplates.previewLabel', { name: 'Test template' })
+        && typeof node.props.onClick === 'function')[0];
+    await act(async () => root.render(<CrunTemplateCard template={template(12)} playing={false} onPlay={() => {}} onUse={onUse} />));
+    expect(preview().props.accessibilityRole).toBe('button');
+    await act(async () => preview().props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(onUse).toHaveBeenCalledTimes(1);
+    await act(async () => root.render(<CrunTemplateCard template={template(null)} playing={false} onPlay={() => {}} onUse={onUse} />));
+    expect(preview().props.accessibilityState.disabled).toBe(true);
+});

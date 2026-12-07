@@ -10,7 +10,9 @@ for (const version of ['v2', 'v3']) test(`${version}: pure ordered translation, 
     assert.equal(result.calls[0].method, 'project.create');
     assert.deepEqual(result.calls[0].params.video, { width: 1920, height: 1080, rateNum: 30, rateDen: 1 });
     assert.equal(result.calls.at(-1).method, 'export.run');
-    assert.deepEqual(commands.filter(c => c.op === 'trimClip').map(c => [c.edge, c.delta]), [['start', 1], ['end', -7], ['end', -7], ['start', 2], ['end', -5]]);
+    // Each tail collapses to Concat's floor, then grows by the clip length less that floor (lengths 2, 3, 3 s).
+    assert.deepEqual(commands.filter(c => c.op === 'trimClip').map(c => [c.edge, Number(c.delta.toFixed(6))]),
+        [['start', 1], ['end', -86400], ['end', 1.983333], ['end', -86400], ['end', 2.983333], ['start', 2], ['end', -86400], ['end', 2.983333]]);
     assert.deepEqual(commands.filter(c => c.op === 'moveClips').map(c => c.moves[0].start), version === 'v2' ? [0, 2, 1] : [1, 3, 1]);
     assert.deepEqual(commands.filter(c => c.op === 'updateClip').map(c => c.patch), [{ volume: .5 }, { transitionIn: { id: 'concat.dissolve', duration: .5 } }, { volume: .25 }]);
     assert.equal(commands.at(-1).op, 'addTextClip');
