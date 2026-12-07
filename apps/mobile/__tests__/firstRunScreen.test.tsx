@@ -246,12 +246,15 @@ describe('one question (ADR-0380 phase 4)', () => {
     const envelope = (goal: string, role: string | null = null, destination: string | null = null) =>
         ({ goal, role, destination, version: 0, currentStep: null, completed: true, pending: true });
 
-    test('asks only what to make: image, video, audio, edit in that order, then Skip', async () => {
+    test('asks only what to make: image, video, audio, edit a video, edit music in that order, then Skip', async () => {
         await mount();
         expect(hasText(t('create.firstRun.makeTitle'))).toBe(true);
         // The first button is Vey, which is hidden from assistive technology.
-        expect(buttons().slice(-5).map(n => n.props.accessibilityLabel))
-            .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio'), t('create.firstGoal.edit'), t('create.firstGoal.skip')]);
+        expect(buttons().slice(-6).map(n => n.props.accessibilityLabel))
+            .toEqual([t('create.firstGoal.image'), t('create.firstGoal.video'), t('create.firstGoal.audio'), t('create.firstGoal.editVideo'), t('create.firstGoal.editMusic'), t('create.firstGoal.skip')]);
+        // One app takes them from making to editing to publishing.
+        expect(hasText(t('create.firstRun.journey.title'))).toBe(true);
+        for (const step of ['make', 'edit', 'share'] as const) expect(hasText(t(`create.firstRun.journey.${step}`))).toBe(true);
         // They commit and move on at once, so they are buttons and nothing is announced as a set of radios.
         expect(root.container.queryAll(n => ['radio', 'radiogroup'].includes(n.props.accessibilityRole))).toHaveLength(0);
         expect(buttons().every(n => n.props.accessibilityState?.checked === undefined)).toBe(true);
@@ -287,11 +290,18 @@ describe('one question (ADR-0380 phase 4)', () => {
         expect(mockPush).toHaveBeenCalledWith('/music/create');
     });
 
-    test('edit opens the Editor tab', async () => {
+    test('edit a video opens the Editor tab', async () => {
         await mount();
-        await press(t('create.firstGoal.edit'));
+        await press(t('create.firstGoal.editVideo'));
         expect(mockPush).toHaveBeenCalledTimes(1);
         expect(mockPush).toHaveBeenCalledWith('/editor');
+    });
+
+    test('edit music opens the Beat editor', async () => {
+        await mount();
+        await press(t('create.firstGoal.editMusic'));
+        expect(mockPush).toHaveBeenCalledTimes(1);
+        expect(mockPush).toHaveBeenCalledWith('/beats');
     });
 
     test('Skip stores "skipped" and stays Home', async () => {

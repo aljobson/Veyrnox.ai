@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
-import { ONE_QUESTION_GOALS, goalOnlyOnboarding, needsOneQuestion } from '../_lib/firstProfile';
+import { JOURNEY_STEPS, ONE_QUESTION_CHOICES, goalOnlyOnboarding, journeyStartFor, needsOneQuestion } from '../_lib/firstProfile';
 import { dismissFirstRun, isFirstRunDismissed, saveDeviceAnswers, saveDeviceOnboarding, scheduleOnboardingReplay, setFirstRunHandoff } from '../_lib/firstProfileSync';
 import { useFirstProfile } from '../_lib/useFirstProfile';
 import { getStoredUserId } from '../../lib/authClient';
@@ -22,11 +22,18 @@ const MOTION_PREVIEWS = {
     src: '/showcase/creator-community-nightlife-dj-set.mp4',
     poster: '/showcase/creator-community-nightlife-dj-set.jpg',
   },
-  edit: {
+  'edit-video': {
+    src: '/showcase/creator-edit-the-sky.mp4',
+    poster: '/showcase/creator-edit-the-sky.jpg',
+  },
+  'edit-music': {
     src: '/showcase/creator-community-music-video-duo.mp4',
     poster: '/showcase/creator-community-music-video-duo.jpg',
   },
 };
+// Where an edit button lands; the make buttons keep their own hand-off below.
+const EDIT_DESTINATION = { 'edit-video': '/app/editor', 'edit-music': '/app/music/beats' };
+const SKIP = { id: 'skipped', goal: 'skipped' };
 
 function createHandoverGuard() {
   const suppressed = new Set();
@@ -80,7 +87,7 @@ export function FirstRunQuestion() {
     void video.play().catch(() => {});
   }, [motionAllowed, previewGoal]);
 
-  function answer(goal) {
+  function answer({ id, goal }) {
     if (getStoredUserId() !== owner || answered.current.has(owner)) return;
     // A handover can arrive after the dialog rendered, before its button is pressed.
     if (handoverGuard(owner)) { setClosedFor(owner); return; }
@@ -93,12 +100,14 @@ export function FirstRunQuestion() {
     captureProductEvent('onboarding_step', { step: 'questions', action: goal === 'skipped' ? 'skip' : 'next' });
     if (getStoredUserId() !== owner) return;
     if (goal === 'audio') router.push('/app/music/create');
-    else if (goal === 'edit') router.push('/app/editor');
+    else if (EDIT_DESTINATION[id]) router.push(EDIT_DESTINATION[id]);
     else if (goal === 'image' || goal === 'video') { setFirstRunHandoff(goal); router.push('/app/create'); }
   }
 
   if (!open) return null;
   const preview = MOTION_PREVIEWS[previewGoal];
+  const previewChoice = ONE_QUESTION_CHOICES.find(({ id }) => id === previewGoal) ?? ONE_QUESTION_CHOICES[1];
+  const journeyStart = journeyStartFor(previewGoal);
   return (
     <div role="dialog" aria-modal="true" aria-label={t('app.create.firstRun.label')} data-testid="first-run-flow"
       onKeyDown={(event) => { if (event.key === 'Escape') { dismissFirstRun(owner); setClosedFor(owner); } }}
@@ -109,16 +118,16 @@ export function FirstRunQuestion() {
           <h2 ref={heading} tabIndex={-1} data-testid="first-run-title" className="vx-display mt-3 text-balance text-[32px] outline-none sm:text-[42px]">{t('app.create.firstRun.makeTitle')}</h2>
           <p className="mt-3 max-w-[42ch] text-sm leading-6 text-vx-fg-muted">{t('app.create.firstRun.personalise')}</p>
           <div className="mt-6 grid gap-2" role="group" aria-label={t('app.create.firstRun.makeTitle')}>
-            {ONE_QUESTION_GOALS.map((goal) => (
-              <button key={goal} type="button" data-testid={`first-run-goal-${goal}`} onClick={() => answer(goal)}
-                onPointerEnter={() => setPreviewGoal(goal)} onFocus={() => setPreviewGoal(goal)}
-                data-previewing={previewGoal === goal ? 'true' : undefined}
+            {ONE_QUESTION_CHOICES.map((choice) => (
+              <button key={choice.id} type="button" data-testid={`first-run-goal-${choice.id}`} onClick={() => answer(choice)}
+                onPointerEnter={() => setPreviewGoal(choice.id)} onFocus={() => setPreviewGoal(choice.id)}
+                data-previewing={previewGoal === choice.id ? 'true' : undefined}
                 className="vx-onboarding-goal min-h-12 rounded-xl border border-vx-border px-4 py-3 text-start text-sm font-bold text-vx-fg-body vx-press hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent data-[previewing=true]:border-vx-accent data-[previewing=true]:bg-vx-accent/10 data-[previewing=true]:text-vx-fg">
-                {t(`app.create.firstGoal.${goal}`)}
+                {t(`app.create.firstGoal.${choice.label}`)}
               </button>
             ))}
           </div>
-          <button type="button" data-testid="first-run-skip" onClick={() => answer('skipped')}
+          <button type="button" data-testid="first-run-skip" onClick={() => answer(SKIP)}
             className="mt-5 min-h-11 w-fit px-3 text-sm font-bold text-vx-fg-muted hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent">{t('app.create.firstGoal.skip')}</button>
         </div>
         <div data-testid="first-run-motion-preview" className="vx-onboarding-stage relative order-first min-h-[260px] overflow-hidden bg-[#06100f] lg:order-none lg:min-h-[620px]">
@@ -135,8 +144,21 @@ export function FirstRunQuestion() {
           </div>
           <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
             <p className="font-vx-mono text-[10px] font-bold tracking-[0.18em] text-[#7ff1dc]">{t('app.create.firstRun.motionStudy')}</p>
-            <p className="mt-2 text-2xl font-black tracking-[-0.03em] sm:text-3xl">{t(`app.create.firstGoal.${previewGoal}`)}</p>
-            <p className="mt-2 max-w-[34ch] text-sm leading-6 text-white/70">{t('app.create.firstRun.personalise')}</p>
+            <p className="mt-2 text-2xl font-black tracking-[-0.03em] sm:text-3xl">{t(`app.create.firstGoal.${previewChoice.label}`)}</p>
+            <p className="mt-4 text-xs font-bold text-white/70">{t('app.create.firstRun.journey.title')}</p>
+            <ol data-testid="first-run-journey" aria-label={t('app.create.firstRun.journey.title')} className="mt-2 flex flex-wrap items-center gap-2">
+              {JOURNEY_STEPS.map((step, index) => {
+                const current = step === journeyStart;
+                return (
+                  <li key={step} aria-current={current ? 'step' : undefined} className="flex items-center gap-2">
+                    {index > 0 && <span aria-hidden="true" className="inline-block text-white/50 rtl:-scale-x-100">→</span>}
+                    <span className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors duration-200 ${current ? 'border-[#7ff1dc] bg-[#7ff1dc]/15 text-white' : 'border-white/25 text-white/75'}`}>
+                      {t(`app.create.firstRun.journey.${step}`)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         </div>
       </div>

@@ -124,6 +124,18 @@ export const defaultAspectFor = (d: string | null | undefined): string | null =>
 
 export const ONE_QUESTION_GOALS = ['image', 'video', 'audio', 'edit'] as const;
 export type OneQuestionGoal = (typeof ONE_QUESTION_GOALS)[number] | 'skipped';
+// The buttons on the one question; keep in step with app/veyrnox/_lib/firstProfile.js. Both edit buttons save the goal
+// word "edit" (the stored list is fixed); the button only decides where the person lands.
+export const ONE_QUESTION_CHOICES = [
+    { id: 'image', goal: 'image', label: 'image' },
+    { id: 'video', goal: 'video', label: 'video' },
+    { id: 'audio', goal: 'audio', label: 'audio' },
+    { id: 'edit-video', goal: 'edit', label: 'editVideo' },
+    { id: 'edit-music', goal: 'edit', label: 'editMusic' },
+] as const;
+export type OneQuestionChoice = (typeof ONE_QUESTION_CHOICES)[number]['id'];
+// Make, edit and publish happen in this one app.
+export const JOURNEY_STEPS = ['make', 'edit', 'share'] as const;
 export const needsOneQuestion = ({ goal = null, role = null, completed }: { readonly goal?: string | null; readonly role?: string | null; readonly completed?: boolean } = {}): boolean =>
     goal === null && (completed === false || (completed === undefined && role === null));
 export const goalOnlyOnboarding = (goal: StoredFirstGoal, { role = null, destination = null }: Partial<FirstProfile> = {}): FirstOnboarding =>

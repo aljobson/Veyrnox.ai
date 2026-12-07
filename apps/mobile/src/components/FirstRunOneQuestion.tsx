@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
 import type { ClientTask } from '../lib/api';
 import { captureEvent } from '../lib/analytics/events';
-import { goalOnlyOnboarding, needsOneQuestion, type FirstOnboarding, type OneQuestionGoal } from '../lib/firstProfile';
+import { goalOnlyOnboarding, needsOneQuestion, type FirstOnboarding, type OneQuestionChoice, type OneQuestionGoal } from '../lib/firstProfile';
 import { loadFirstOnboarding, replayFirstOnboarding, writeFirstOnboarding } from '../lib/firstProfileStore';
 import { writeFirstGoal } from '../lib/firstGoalStore';
 import { useFirstRunUser } from '../lib/firstRunPending';
@@ -62,7 +62,7 @@ export function FirstRunOneQuestion() {
         return () => { alive = false; clearTimeout(retry); };
     }, [api, generation, loadKey, user]);
 
-    async function answer(goal: OneQuestionGoal) {
+    async function answer(goal: OneQuestionGoal, choice?: OneQuestionChoice) {
         const task = loaded.current;
         if (!task?.user || !task.current() || finishing.current) return;
         finishing.current = true; setBusy(true);
@@ -78,7 +78,7 @@ export function FirstRunOneQuestion() {
         if (!task.current()) return;
         leave();
         if (goal === 'audio') { services.current.router.push('/music/create'); return; }
-        if (goal === 'edit') { services.current.router.push('/editor'); return; }
+        if (goal === 'edit') { services.current.router.push(choice === 'edit-music' ? '/beats' : '/editor'); return; }
         if (goal === 'skipped') return;
         const models = await fetchCatalogCached(() => undefined).then(r => r.value).catch(() => null);
         if (!task.current()) return;
@@ -93,5 +93,5 @@ export function FirstRunOneQuestion() {
         if (model) services.current.router.push({ pathname: '/create/[modelId]', params: { modelId: model.id, prompt: firstRunExample(pending.role, goal) } });
         else services.current.router.push('/create');
     }
-    return <FirstRunQuestion loading={askingFor !== loadKey} busy={busy} onAnswer={goal => { void answer(goal); }} />;
+    return <FirstRunQuestion loading={askingFor !== loadKey} busy={busy} onAnswer={(goal, choice) => { void answer(goal, choice); }} />;
 }

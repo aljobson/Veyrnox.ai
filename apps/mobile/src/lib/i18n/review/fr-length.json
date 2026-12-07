@@ -1692,6 +1692,24 @@
     "ratio": 1.84
   },
   {
+    "id": "create.firstGoal.editMusic",
+    "english": "Edit music",
+    "translation": "Modifier de la musique",
+    "ratio": 2.2
+  },
+  {
+    "id": "create.firstRun.journey.title",
+    "english": "All in one app",
+    "translation": "Tout dans une seule app",
+    "ratio": 1.64
+  },
+  {
+    "id": "create.firstRun.journey.edit",
+    "english": "Edit",
+    "translation": "Modifier",
+    "ratio": 2.0
+  },
+  {
     "id": "create.firstGoal.unsure",
     "english": "Not sure yet",
     "translation": "Je ne sais pas encore",

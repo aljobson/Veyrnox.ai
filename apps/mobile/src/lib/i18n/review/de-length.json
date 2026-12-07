@@ -918,6 +918,30 @@
     "ratio": 1.61
   },
   {
+    "id": "create.firstGoal.editVideo",
+    "english": "Edit a video",
+    "translation": "Ein Video bearbeiten",
+    "ratio": 1.67
+  },
+  {
+    "id": "create.firstRun.journey.make",
+    "english": "Make",
+    "translation": "Erstellen",
+    "ratio": 2.25
+  },
+  {
+    "id": "create.firstRun.journey.edit",
+    "english": "Edit",
+    "translation": "Bearbeiten",
+    "ratio": 2.5
+  },
+  {
+    "id": "create.firstRun.journey.share",
+    "english": "Publish",
+    "translation": "Veröffentlichen",
+    "ratio": 2.14
+  },
+  {
     "id": "create.firstGoal.skip",
     "english": "Skip for now",
     "translation": "Vorerst überspringen",

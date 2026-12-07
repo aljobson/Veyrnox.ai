@@ -164,9 +164,9 @@ describe('the signed-out screen', () => {
         expect(stored()).toMatchObject({ goal: 'audio', role: 'creator', destination: 'tiktok', resume: 'sign-in', pending: true });
     });
 
-    test('edit asks both questions, then goes to the personalised sign-in, because the Editor needs an account', async () => {
+    test.each(['editVideo', 'editMusic'] as const)('%s asks both questions, then goes to the personalised sign-in, because editing needs an account', async (label) => {
         await mount();
-        await press(t('create.firstGoal.edit'));
+        await press(t(`create.firstGoal.${label}`));
         await roleAndDestination();
         expect(mockReplace).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'onboarding' } });
         expect(stored()).toMatchObject({ goal: 'edit', role: 'creator', destination: 'tiktok', resume: 'sign-in', pending: true });
