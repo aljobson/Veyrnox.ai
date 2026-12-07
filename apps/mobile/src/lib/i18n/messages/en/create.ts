@@ -11,7 +11,7 @@ export default {
     'create.firstGoal.image': 'Make an image',
     'create.firstGoal.video': 'Make a video',
     'create.firstGoal.audio': 'Make audio',
-    'create.firstGoal.edit': 'Edit something',
+    'create.firstGoal.edit': 'Edit video or music',
     'create.firstGoal.publish': 'Publish something',
     'create.firstGoal.unsure': 'Not sure yet',
     'create.firstGoal.skip': 'Skip for now',

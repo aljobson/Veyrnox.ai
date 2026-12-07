@@ -54,10 +54,11 @@ export function PreAuthOneQuestion() {
         if (leaving.current) return;
         leaving.current = true; setBusy(true);
         const goal = done.goal;
-        await completePreAuthOnboarding(done, goal === 'audio' ? 'sign-in' : 'preview');
-        if (goal !== 'audio') captureEvent('guest_browse_started', { source: 'result' });
+        const needsAccount = goal === 'audio' || goal === 'edit';
+        await completePreAuthOnboarding(done, needsAccount ? 'sign-in' : 'preview');
+        if (!needsAccount) captureEvent('guest_browse_started', { source: 'result' });
         if (goal === 'image' || goal === 'video') navigation.current.replace({ pathname: '/try-create', params: { kind: goal } });
-        else if (goal === 'audio') navigation.current.replace({ pathname: '/sign-in', params: { from: 'onboarding' } });
+        else if (needsAccount) navigation.current.replace({ pathname: '/sign-in', params: { from: 'onboarding' } });
         else {
             await markWelcomeSeen();
             navigation.current.replace('/preview');

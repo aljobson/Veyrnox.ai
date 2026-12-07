@@ -1788,7 +1788,7 @@ export default {
   "create.firstGoal.image": "एक छवि बनाएँ",
   "create.firstGoal.video": "एक वीडियो बनाएँ",
   "create.firstGoal.audio": "ऑडियो बनाएँ",
-  "create.firstGoal.edit": "कुछ एडिट करें",
+  "create.firstGoal.edit": "वीडियो या संगीत एडिट करें",
   "create.firstGoal.publish": "कुछ प्रकाशित करें",
   "create.firstGoal.unsure": "अभी तय नहीं है",
   "create.firstGoal.skip": "अभी छोड़ें",

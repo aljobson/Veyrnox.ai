@@ -1903,7 +1903,7 @@ export default {
   "create.firstGoal.image": "أنشئ صورة",
   "create.firstGoal.video": "أنشئ فيديو",
   "create.firstGoal.audio": "أنشئ صوتاً",
-  "create.firstGoal.edit": "حرّر شيئاً",
+  "create.firstGoal.edit": "حرّر فيديو أو موسيقى",
   "create.firstGoal.publish": "انشر شيئاً",
   "create.firstGoal.unsure": "لست متأكداً بعد",
   "create.firstGoal.skip": "تخطَّ الآن",

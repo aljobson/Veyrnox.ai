@@ -1758,7 +1758,7 @@ export default {
   "create.firstGoal.image": "이미지 만들기",
   "create.firstGoal.video": "영상 만들기",
   "create.firstGoal.audio": "오디오 만들기",
-  "create.firstGoal.edit": "무언가 편집하기",
+  "create.firstGoal.edit": "동영상 또는 음악 편집하기",
   "create.firstGoal.publish": "무언가 게시하기",
   "create.firstGoal.unsure": "아직 모르겠어요",
   "create.firstGoal.skip": "지금은 건너뛰기",

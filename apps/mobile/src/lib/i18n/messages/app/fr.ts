@@ -1819,7 +1819,7 @@ export default {
   "create.firstGoal.image": "Créer une image",
   "create.firstGoal.video": "Créer une vidéo",
   "create.firstGoal.audio": "Créer de l’audio",
-  "create.firstGoal.edit": "Modifier quelque chose",
+  "create.firstGoal.edit": "Modifier une vidéo ou de la musique",
   "create.firstGoal.publish": "Publier quelque chose",
   "create.firstGoal.unsure": "Je ne sais pas encore",
   "create.firstGoal.skip": "Passer pour l’instant",

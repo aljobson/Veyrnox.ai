@@ -1758,7 +1758,7 @@ export default {
   "create.firstGoal.image": "画像を作る",
   "create.firstGoal.video": "動画を作る",
   "create.firstGoal.audio": "音声を作る",
-  "create.firstGoal.edit": "何かを編集する",
+  "create.firstGoal.edit": "動画や音楽を編集する",
   "create.firstGoal.publish": "何かを公開する",
   "create.firstGoal.unsure": "まだ決めていない",
   "create.firstGoal.skip": "今はスキップ",

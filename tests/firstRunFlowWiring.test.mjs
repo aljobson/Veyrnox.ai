@@ -106,16 +106,18 @@ function oneQuestionHarness() {
     owner: v => { owner = v; }, handover: v => { handover = v; }, resolution: v => { resolution = v; } };
 }
 
-test('one dialog exposes image/video/audio/Skip in order and each answer completes with its own destination', () => {
-  for (const goal of ['image', 'video', 'audio', 'skipped']) {
+test('one dialog exposes image/video/audio/edit/Skip in order and each answer completes with its own destination', () => {
+  const goals = ['image', 'video', 'audio', 'edit'];
+  const destination = { image: '/app/create', video: '/app/create', audio: '/app/music/create', edit: '/app/editor' };
+  for (const goal of [...goals, 'skipped']) {
     const h = oneQuestionHarness();
     const tree = h.render(), buttons = nodes(tree).filter(n => n.type === 'button');
     assert.equal(tree.props.role, 'dialog'); assert.equal(tree.props['aria-modal'], 'true');
-    assert.deepEqual(buttons.map(b => b.props.children), ['image', 'video', 'audio', 'skip'].map(k => `app.create.firstGoal.${k}`));
+    assert.deepEqual(buttons.map(b => b.props.children), [...goals, 'skip'].map(k => `app.create.firstGoal.${k}`));
     assert.ok(buttons.every(b => /min-h-(11|12)/.test(b.props.className) && /focus-visible/.test(b.props.className)));
-    buttons[goal === 'skipped' ? 3 : ['image', 'video', 'audio'].indexOf(goal)].props.onClick();
+    buttons[goal === 'skipped' ? goals.length : goals.indexOf(goal)].props.onClick();
     assert.deepEqual(h.writes, [['device', { goal }], ['A', { goal, role: 'business', destination: 'reels', version: 0, currentStep: null, completed: true, pending: true }]]);
-    assert.deepEqual(h.pushes, goal === 'skipped' ? [] : [goal === 'audio' ? '/app/music/create' : '/app/create']);
+    assert.deepEqual(h.pushes, goal === 'skipped' ? [] : [destination[goal]]);
     assert.deepEqual(h.handoffs, ['image', 'video'].includes(goal) ? [goal] : []);
     assert.equal(h.render(), null);
     assert.ok(h.events.every(([, props]) => !('goal' in props)));

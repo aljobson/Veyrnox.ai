@@ -11,9 +11,9 @@ import { OnboardingChoice } from './OnboardingChoice';
 import { GoalPreviewStage } from './GoalPreviewStage';
 import { OnboardingQuestionProgress } from './OnboardingQuestionProgress';
 
-const LABEL = { image: () => t('create.firstGoal.image'), video: () => t('create.firstGoal.video'), audio: () => t('create.firstGoal.audio') };
-const ICON = { image: 'image', video: 'video', audio: 'audio' } as const;
-const HUE = { image: 'rose', video: 'iris', audio: 'sky' } as const;
+const LABEL = { image: () => t('create.firstGoal.image'), video: () => t('create.firstGoal.video'), audio: () => t('create.firstGoal.audio'), edit: () => t('create.firstGoal.edit') };
+const ICON = { image: 'image', video: 'video', audio: 'audio', edit: 'scissors' } as const;
+const HUE = { image: 'rose', video: 'iris', audio: 'sky', edit: 'mint' } as const;
 
 export function FirstRunQuestion({ loading = false, busy = false, progress, onAnswer, onExisting }: {
     loading?: boolean; busy?: boolean; progress?: { step: number; total: number }; onAnswer: (goal: OneQuestionGoal) => void; onExisting?: () => void;

@@ -22,6 +22,10 @@ const MOTION_PREVIEWS = {
     src: '/showcase/creator-community-nightlife-dj-set.mp4',
     poster: '/showcase/creator-community-nightlife-dj-set.jpg',
   },
+  edit: {
+    src: '/showcase/creator-community-music-video-duo.mp4',
+    poster: '/showcase/creator-community-music-video-duo.jpg',
+  },
 };
 
 function createHandoverGuard() {
@@ -89,6 +93,7 @@ export function FirstRunQuestion() {
     captureProductEvent('onboarding_step', { step: 'questions', action: goal === 'skipped' ? 'skip' : 'next' });
     if (getStoredUserId() !== owner) return;
     if (goal === 'audio') router.push('/app/music/create');
+    else if (goal === 'edit') router.push('/app/editor');
     else if (goal === 'image' || goal === 'video') { setFirstRunHandoff(goal); router.push('/app/create'); }
   }
 

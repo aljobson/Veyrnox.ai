@@ -1758,7 +1758,7 @@ export default {
   "create.firstGoal.image": "生成图片",
   "create.firstGoal.video": "生成视频",
   "create.firstGoal.audio": "生成音频",
-  "create.firstGoal.edit": "编辑内容",
+  "create.firstGoal.edit": "编辑视频或音乐",
   "create.firstGoal.publish": "发布内容",
   "create.firstGoal.unsure": "还没想好",
   "create.firstGoal.skip": "暂时跳过",

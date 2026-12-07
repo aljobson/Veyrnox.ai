@@ -78,6 +78,7 @@ export function FirstRunOneQuestion() {
         if (!task.current()) return;
         leave();
         if (goal === 'audio') { services.current.router.push('/music/create'); return; }
+        if (goal === 'edit') { services.current.router.push('/editor'); return; }
         if (goal === 'skipped') return;
         const models = await fetchCatalogCached(() => undefined).then(r => r.value).catch(() => null);
         if (!task.current()) return;

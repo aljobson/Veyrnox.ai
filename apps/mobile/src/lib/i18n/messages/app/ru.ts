@@ -1845,7 +1845,7 @@ export default {
   "create.firstGoal.image": "Создать изображение",
   "create.firstGoal.video": "Создать видео",
   "create.firstGoal.audio": "Создать аудио",
-  "create.firstGoal.edit": "Отредактировать что-то",
+  "create.firstGoal.edit": "Редактировать видео или музыку",
   "create.firstGoal.publish": "Опубликовать что-то",
   "create.firstGoal.unsure": "Пока не уверен",
   "create.firstGoal.skip": "Пропустить",

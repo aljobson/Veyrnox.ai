@@ -108,7 +108,7 @@ export const exampleSetFor = (r) => (r === 'creator' || r === 'business' || r ==
 const ASPECT = { tiktok: '9:16', reels: '9:16', youtube: '16:9' };
 export const defaultAspectFor = (d) => (typeof d === 'string' && Object.hasOwn(ASPECT, d) ? ASPECT[d] : null);
 
-export const ONE_QUESTION_GOALS = ['image', 'video', 'audio'];
+export const ONE_QUESTION_GOALS = ['image', 'video', 'audio', 'edit'];
 export const needsOneQuestion = ({ goal = null, role = null, completed } = {}) =>
   goal === null && (completed === false || (completed === undefined && role === null));
 export const goalOnlyOnboarding = (goal, { role = null, destination = null } = {}) =>
