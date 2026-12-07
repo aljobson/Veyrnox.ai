@@ -51,7 +51,7 @@ test('a second tab that changed only the captions does not see the first tab’s
 });
 
 test('with musicVideoBeats off the quote body is exactly today’s; on, it carries only what was found', () => {
-  const form = read('app/veyrnox/_components/music/video/VideoNew.jsx');
+  const form = read('app/veyrnox/_components/music/video/VideoNew.jsx') + read('app/veyrnox/_components/music/video/VideoMoreControls.jsx');
   assert.match(form, /const beat = beats \? form\.beat : NO_BEATS;/);
   assert.match(form, /shots: board\.shots, \.\.\.beatBody\(beat\) \}\)/);
   assert.match(form, /\.\.\.\(cutsMs \? \{ cuts_ms: cutsMs \} : \{\}\), \.\.\.\(captions \? \{ captions, caption_style: captionStyle \} : \{\}\)/);
@@ -99,5 +99,6 @@ test('the on/off choices outlive the panel, which remounts for every part', () =
   assert.doesNotMatch(panel, /useState\(value\.captions !== null\)/);
   assert.match(panel, /const \{ cutsOn, wordsOn, style \} = choice;/);
   assert.match(page, /const \[beatChoice, setBeatChoice\] = useState\(/);
-  assert.match(page, /choice=\{beatChoice\} onChoice=\{setBeatChoice\}/);
+  assert.match(read('app/veyrnox/_components/music/video/VideoMoreControls.jsx'), /choice=\{beatChoice\} onChoice=\{setBeatChoice\}/);
+  assert.match(page, /keepMounted open=\{moreOpen\}/);
 });

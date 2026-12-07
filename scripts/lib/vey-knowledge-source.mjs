@@ -151,6 +151,11 @@ function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) 
   const targets = [];
   const links = [];
 
+  // CreateShell renders its title as the route's h1 inside the shared component.
+  for (const match of combined.matchAll(/<CreateShell\b[^>]*?\btitle\s*=\s*(['"])(.*?)\1/g)) {
+    const value = normalText(match[2]);
+    if (value.length >= 2 && value.length <= 160) { headings.push(value); primaryHeadings.push(value); }
+  }
   for (const match of combined.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi)) {
     const value = jsxText(match[2]);
     if (value.length >= 2 && value.length <= 160) {
@@ -160,6 +165,10 @@ function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) 
   }
   for (const match of combined.matchAll(/<(?:button|label|summary)\b[^>]*>([\s\S]*?)<\/(?:button|label|summary)>/gi)) {
     const value = jsxText(match[1]);
+    if (value.length >= 2 && value.length <= 120) controls.push(value);
+  }
+  for (const match of combined.matchAll(/<(?:ControlChip|ControlSelect|PricedCreateButton|VideoTextField)\b[^>]*?\blabel\s*=\s*(['"])(.*?)\1/g)) {
+    const value = normalText(match[2]);
     if (value.length >= 2 && value.length <= 120) controls.push(value);
   }
   for (const match of combined.matchAll(/\b(?:aria-label|placeholder|title)\s*=\s*(['"])(.*?)\1/gi)) {
@@ -250,8 +259,8 @@ export async function buildVeyKnowledgeArtifact(root) {
       const layout = await resolveImport('./layout', path.join(directory, 'page.js'), productRoot);
       if (!layout) continue;
       if (!layoutModules.has(layout)) layoutModules.set(layout, await collectRouteSources(layout, productRoot, sourceCache));
-      for (const module of layoutModules.get(layout)) {
-        if (!included.has(module.file)) { included.add(module.file); modules.push(module); }
+      for (const routeModule of layoutModules.get(layout)) {
+        if (!included.has(routeModule.file)) { included.add(routeModule.file); modules.push(routeModule); }
       }
     }
     routes.push(extractRouteKnowledge(root, page, modules, knowledgeCache, labels));

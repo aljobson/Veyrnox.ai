@@ -21,8 +21,8 @@ function harness() {
   class GatewayError extends Error {}
   const imports = {
     ...englishAppImports,
-    react: { useState(initial) { const at = stateIndex++; if (!(at in values)) values[at] = initial; return [values[at], value => { values[at] = typeof value === 'function' ? value(values[at]) : value; }]; }, useRef(initial) { const at = refIndex++; return refs[at] ||= { current: initial }; }, useEffect() {}, useCallback: value => value },
-    '../../_lib/gateway': { GatewayError, gatewayFetch(path, options) { let resolve; const promise = new Promise(done => { resolve = done; }); calls.push({ path, body: JSON.parse(options.body), resolve }); return promise; }, notifyBalanceChanged() {} },
+    react: { useState(initial) { const at = stateIndex++; if (!(at in values)) values[at] = typeof initial === 'function' ? initial() : initial; return [values[at], value => { values[at] = typeof value === 'function' ? value(values[at]) : value; }]; }, useRef(initial) { const at = refIndex++; return refs[at] ||= { current: initial }; }, useEffect() {}, useCallback: value => value },
+    '../../_lib/gateway': { GatewayError, gatewayFetch(path, options) { let resolve, reject; const promise = new Promise((done, fail) => { resolve = done; reject = fail; }); calls.push({ path, body: JSON.parse(options.body), resolve, reject }); return promise; }, notifyBalanceChanged() {} },
     '../../../../lib/montageNarration.js': { normaliseNarration, MAX_NARRATION_LENGTH },
     '../../_lib/useStudioJobs': { useStudioJobs: () => ({ jobs: [], generating: false, startJobs() {} }) },
     '../../_lib/authenticatedMedia': { videoAgentBalanceState },
@@ -35,7 +35,7 @@ function harness() {
   const field = id => find(render(), node => (node.type === 'textarea' || node.type === PromptBox) && node.props.id === id);
   const button = name => find(render(), node => node.props['data-testid'] === name) || null;
   render();
-  return { render, field, button, calls, edit(id, value) { const target = field(id); assert.ok(target, `field ${id} exists`); target.props.onChange({ target: { value } }); }, respond(at = calls.length - 1) { const call = calls[at]; call.resolve({ plan_id: 'synthetic-ticket', idempotency_key: 'synthetic-key', credits: 165, expires_at: Date.now() / 1000 + 600, narration_text: call.body.narration_text, plan: { summary: 'Synthetic plan', narration_supported: true } }); } };
+  return { render, field, button, calls, fail(code, status) { calls.at(-1).reject(Object.assign(new GatewayError(code), { code, status })); }, edit(id, value) { const target = field(id); assert.ok(target, `field ${id} exists`); target.props.onChange({ target: { value } }); }, respond(at = calls.length - 1) { const call = calls[at]; call.resolve({ plan_id: 'synthetic-ticket', idempotency_key: 'synthetic-key', credits: 165, expires_at: Date.now() / 1000 + 600, narration_text: call.body.narration_text, plan: { summary: 'Synthetic plan', narration_supported: true } }); } };
 }
 test('exact narration is optional, bounded and visibly included in the approval snapshot', async () => {
   const page = harness();
@@ -66,4 +66,24 @@ test('control characters block planning, and the native brief default omits narr
   page.edit('narration-text', ''); const pending = page.button('agent-plan').props.onClick();
   assert.equal(Object.hasOwn(page.calls[0].body, 'narration_text'), false); page.respond(); await pending;
   assert.ok(page.button('agent-approve'));
+});
+
+test('definitively rejected plans return to Re-plan, while uncertain approvals replay the same key', async () => {
+  for (const code of ['plan_price_changed', 'plan_expired', 'plan_invalid', 'plan_mismatch', 'plan_key_mismatch']) {
+    const page = harness(); page.edit('brief', 'Synthetic blue sphere');
+    const planning = page.button('agent-plan').props.onClick(); page.respond(); await planning;
+    const approval = page.button('agent-approve').props.onClick(); page.fail(code, 409); await approval;
+    assert.equal(page.button('agent-approve'), null, code);
+    assert.equal(page.button('agent-plan').props.label, 'Re-plan');
+  }
+  for (const [code, status] of [['network_error', undefined], ['outcome_unknown', 503], ['rate_limited', 429], ['plan_expired', 503]]) {
+    const page = harness(); page.edit('brief', 'Synthetic blue sphere');
+    const planning = page.button('agent-plan').props.onClick(); page.respond(); await planning;
+    const approval = page.button('agent-approve').props.onClick(); page.fail(code, status); await approval;
+    assert.ok(page.button('agent-approve'), code);
+    const first = page.calls.at(-1).body;
+    const retry = page.button('agent-approve').props.onClick();
+    assert.deepEqual(page.calls.at(-1).body, first, code);
+    page.calls.at(-1).resolve({ job_id: 'synthetic-job' }); await retry;
+  }
 });

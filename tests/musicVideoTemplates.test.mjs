@@ -65,7 +65,7 @@ test('a singing template keeps its own framings and puts the singer in the shots
 });
 
 test('the template row sets the form and the beat choices, and a draft remembers only a known template', () => {
-  const page = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
+  const page = ['VideoNew.jsx', 'VideoMoreControls.jsx'].map(file => readFileSync(new URL(`../app/veyrnox/_components/music/video/${file}`, import.meta.url), 'utf8')).join('\n');
   assert.match(page, /MUSIC_VIDEO_TEMPLATES\.map\(\(tpl\) =>/);
   assert.match(page, /onClick=\{\(\) => applyTemplate\(tpl\)\}/);
   assert.match(page, /cutsOn: tpl\.cuts, wordsOn: tpl\.captions !== null/);

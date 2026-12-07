@@ -284,15 +284,17 @@ test('the clean composer keeps history reachable and reveals hidden scene errors
   const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
   assert.match(source, /href="\/app\/music\/videos"[\s\S]*app\.music\.video\.back/);
   assert.match(source, /const hiddenProblem = Boolean\(characterProblem \|\| shotProblems\.some\(Boolean\)\)/);
-  assert.match(source, /if \(hiddenProblem && sceneDetails\.current\) sceneDetails\.current\.open = true/);
-  assert.match(source, /if \(sceneDetails\.current\) sceneDetails\.current\.open = true/);
+  assert.match(source, /if \(hiddenProblem\) setMoreOpen\(true\)/);
+  assert.match(source, /if \(fresh\.at !== 'look'\) setMoreOpen\(true\)/);
 });
 
-test('aspect ratio and render quality are direct Music Video controls', () => {
+test('aspect ratio and render quality remain available through their control chips', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
-  assert.match(source, /select aria-label=\{t\('app\.music\.video\.part\.shape'\)\}[\s\S]*form\.changePart\(\{ aspect: event\.target\.value \}\)/);
-  assert.match(source, /select aria-label=\{t\('app\.music\.video\.output\.quality'\)\}[\s\S]*form\.changePart\(\{ resolution: event\.target\.value \}\)/);
-  assert.match(source, /option value="720p"[\s\S]*option value="1080p"/);
+  assert.match(source, /ControlChip icon="frameCorners" label=\{t\('app\.music\.video\.part\.shape'\)\}/);
+  assert.match(source, /form\.changePart\(\{ aspect \}\)/);
+  const more = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoMoreControls.jsx', import.meta.url), 'utf8');
+  assert.match(more, /select aria-label=\{t\('app\.music\.video\.output\.quality'\)\}[\s\S]*form\.changePart\(\{ resolution: event\.target\.value \}\)/);
+  assert.match(more, /option value="720p"[\s\S]*option value="1080p"/);
 });
 test('every key the screens build from a state exists in every language', async () => {
   const keys = [...['queued', 'running', 'succeeded', 'reused', 'failed', 'refunded', 'cancelled', 'refundPending'].map((s) => `shotState.${s}`),
@@ -399,10 +401,10 @@ test('a refresh reads every older video that is still live, and keeps the rows i
 test('nothing asks for a price or speaks of charges while a press is unresolved; the end and a lone shot are told rightly', () => {
   const read = (name) => readFileSync(new URL(`../app/veyrnox/_components/music/video/${name}`, import.meta.url), 'utf8');
   const receipt = read('VideoReceipt.jsx');
-  assert.equal(receipt.match(/onClick=\{onQuote\}/g).length, 3); assert.equal(receipt.match(/disabled=\{(!canQuote \|\| )?noQuote\}/g).length, 3);
+  assert.equal(receipt.match(/onClick=\{onQuote\}/g).length, 4); assert.equal(receipt.match(/disabled=\{(!canQuote \|\| )?noQuote\}/g).length, 4);
   assert.match(receipt, /const noQuote = quoting \|\| held \|\| press\.busy/);
   assert.match(receipt, /held && quoteError && !saysNothingOfPress\(quoteError\) \? null/);
-  for (const file of ['VideoNew.jsx', 'VideoRedo.jsx']) { assert.match(read(file), /if \(press\.held\) return;/); assert.match(read(file), /=== body && !press\.held \?/); }
+  for (const file of ['VideoNew.jsx', 'VideoRedo.jsx']) { assert.match(read(file), /if \(press\.held(?: \|\| [^)]*)?\) return;/); assert.match(read(file), /=== body && !press\.held \?/); }
   assert.match(read('VideoDetail.jsx'), /<div aria-live="polite">\s*<h2 id="video-state"/);
   assert.match(read('VideoLibraryFacts.jsx'), /const done = part === 'join' && state === 'succeeded'/);
   assert.match(readFileSync(new URL('../app/veyrnox/_components/LibraryJobCard.js', import.meta.url), 'utf8'), /part=\{row\.music_video\.part\}/);

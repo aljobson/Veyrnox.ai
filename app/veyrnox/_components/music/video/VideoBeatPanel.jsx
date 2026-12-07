@@ -9,14 +9,14 @@ import { CAPTION_STYLES } from '../../../_lib/music/video/cutsCaptions.mjs';
 import { lyricLines } from '../../../_lib/music/video/storyboard.mjs';
 import { lyricTimingOffer, partWords } from '../../../_lib/music/video/lyricTiming.mjs';
 import { SPEECH_PATH, pollSpeech, startSpeech } from '../../../_lib/speechCutClient.js';
-import { MusicCreateIcon } from '../MusicCreateIcon';
+import { Icon } from '../../Icon';
 import { useVideoText } from './VideoParts';
 
 // Beat-synced cuts and lyric captions (musicVideoBeats, ADR-0381 amendments). Cuts run in this browser and cost nothing.
 // Lyric timing is the paid speech analysis of the whole song: offered with its price, charged only on the person's
 // press, once per song (a song already timed is reused free).
 const SHOT_SECONDS = 8;
-const CHIP = 'vx-press inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body has-checked:border-vx-accent has-checked:text-vx-accent focus-within:outline-2 focus-within:outline-vx-accent';
+const CHIP = 'vx-press inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-bold text-vx-fg-body has-checked:border-vx-accent has-checked:text-vx-accent focus-within:outline-2 focus-within:outline-vx-accent';
 
 async function partAudio(audioUrl, startMs, lengthSeconds, sampleRate) {
   const path = privateMusicAssetPath(audioUrl);
@@ -146,7 +146,7 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
     <div data-testid="music-video-beats" className="mt-4 grid gap-3 border-t border-vx-border pt-3 sm:grid-cols-2">
       <div>
         <label className={CHIP}>
-          <MusicCreateIcon name="spark" className="h-4 w-4" />
+          <Icon name="sparkle" size={20} />
           <span>{t('app.music.video.beats.title')}</span>
           <input type="checkbox" checked={cutsOn} disabled={shots < 2} onChange={(event) => setCutsOn(event.target.checked)} className="sr-only" />
         </label>
@@ -160,14 +160,14 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
       </div>
       {served ? <div>
         <label className={CHIP}>
-          <MusicCreateIcon name="captions" className="h-4 w-4" />
+          <Icon name="captions" size={20} />
           <span>{t('app.music.video.captions.title')}</span>
           <input type="checkbox" checked={wordsOn} disabled={!lines.length || !speech} onChange={(event) => setWordsOn(event.target.checked)} className="sr-only" />
         </label>
         <p className="mt-2 text-xs text-vx-fg-muted">{t('app.music.video.captions.help')}</p>
         {wordsNote ? <p role="status" className="mt-1 text-xs text-vx-fg-body">{wordsNote}</p> : null}
         {wordsOn && timing.state === 'offer' && !timing.offer.cached ? (
-          <button type="button" data-testid="music-video-lyric-timing" onClick={() => timing.run(timing.offer.credits)} className="mt-2 inline-flex min-h-10 items-center rounded-lg border border-vx-accent px-3 text-sm font-bold text-vx-accent hover:bg-vx-accent/10 focus-visible:outline-2 focus-visible:outline-vx-accent">
+          <button type="button" data-testid="music-video-lyric-timing" onClick={() => timing.run(timing.offer.credits)} className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-vx-accent px-3 text-sm font-bold text-vx-accent hover:bg-vx-accent/10 focus-visible:outline-2 focus-visible:outline-vx-accent">
             {t('app.music.video.captions.time', { credits: timing.offer.credits })}
           </button>
         ) : null}

@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { PricedCreateButton } from '../../create/PricedCreateButton';
 import { useEffect, useRef } from 'react';
 import { needsNewQuote, saysNothingOfPress } from '../../../_lib/music/video/errors.mjs';
 import { CARD, Money, PRIMARY, SECONDARY, VideoError, useVideoText } from './VideoParts';
 
 /** The server's own lines and total, then the one press. It computes no amount. */
-export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPress, pressLabel, canQuote, boughtAs = null, compact = false }) {
+export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPress, pressLabel, canQuote, boughtAs = null, compact = false, oneScreen = false }) {
   const { t, credits, number } = useVideoText();
   // The server decides when a price has expired: this browser's clock may be wrong.
   const stale = !press.busy && needsNewQuote(press.error);
@@ -18,7 +19,7 @@ export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPre
   const titleRef = useRef(null);
   const id = quote?.quote_id;
   // The button that asked for the price is gone.
-  useEffect(() => { if (id) titleRef.current?.focus({ preventScroll: true }); }, [id]);
+  useEffect(() => { if (id && !oneScreen) titleRef.current?.focus({ preventScroll: true }); }, [id, oneScreen]);
   if (boughtAs) {
     return (
       <div role="status">
@@ -26,6 +27,21 @@ export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPre
         <Link href={`/app/music/videos/${boughtAs}`} className={`${PRIMARY} mt-4`}>{t('app.music.video.pending.open')}</Link>
       </div>
     );
+  }
+  if (oneScreen) {
+    const problem = held && quoteError && !saysNothingOfPress(quoteError) ? null : quoteError ?? shown;
+    const needsPrice = !quote || stale;
+    return <div className="space-y-3">
+      {problem && !(poor && problem.code === 'insufficient_balance') ? <VideoError error={problem} />
+        : held ? <p role="status" className="text-xs text-vx-fg-muted">{t(`app.music.video.pending.${press.pending.length ? 'title' : 'sending'}`)}</p>
+          : quote && poor ? <p role="alert" className="text-xs text-vx-danger">{t('app.music.video.err.insufficient_balance')} <Link href="/app/credits" className="inline-flex min-h-11 items-center text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent">{t('app.music.video.receipt.buyCredits')}</Link> <button type="button" onClick={onQuote} disabled={noQuote} className="min-h-11 text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent">{t('app.music.video.receipt.again')}</button></p>
+            : !canQuote ? <p role="status" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.incomplete')}</p> : null}
+      <PricedCreateButton testId={needsPrice ? 'video-quote' : 'video-press'}
+        label={needsPrice ? t('create.oneScreen.getPrice') : pressLabel} credits={needsPrice ? undefined : quote.total_credits}
+        busy={quoting || press.busy} busyLabel={quoting ? t('create.oneScreen.pricing') : t('app.music.video.receipt.sending')}
+        disabled={!canQuote || noQuote || (!needsPrice && poor)} onClick={needsPrice ? onQuote : onPress} />
+      <p role="status" className="sr-only">{quoting ? t('create.oneScreen.pricing') : ''}</p>
+    </div>;
   }
   if (!quote) {
     return (

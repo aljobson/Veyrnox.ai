@@ -3,15 +3,15 @@
 import { useI18n } from '../../../../components/I18nProvider';
 import { SPEECH_MODEL_IDS } from '../../../../lib/speechInputs.js';
 import { QwenSpeechControls } from '../../_components/QwenSpeechControls';
-import { ChipSelect } from '../../_components/ChipSelect';
 import { PromptBox } from '../../_components/PromptBox';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getStoredUserId } from '../../../lib/authClient.js';
 import { AppNav } from '../../_components/NavBar';
-import { Button } from '../../_components/Button';
+import { CreateShell } from '../../_components/create/CreateShell';
+import { ControlChip, ControlSelect } from '../../_components/create/ControlChip';
+import { PricedCreateButton } from '../../_components/create/PricedCreateButton';
 import { Chip } from '../../_components/Chip';
-import StudioExampleCard from '../../_components/StudioExampleCard';
 import { JobAssetPreview } from '../../_components/JobAssetPreview';
 import { DownloadAsset } from '../../_components/DownloadAsset';
 import { OutputFileDisclosure } from '../../_components/OutputFileDisclosure';
@@ -48,7 +48,7 @@ function errorFor(error) {
 }
 
 export default function TextToSpeechStudio() {
-  const { models, live, loading: catalogLoading } = useCatalog();
+  const { models, loading: catalogLoading } = useCatalog();
   const { t } = useI18n();
   const [modelId, setModelId] = useState('qwen3-tts');
   const availableModels = models.filter(item => SPEECH_MODEL_IDS.includes(item.id) && item.isSpeech && !item.gated);
@@ -175,46 +175,13 @@ export default function TextToSpeechStudio() {
   return (
     <div className="min-h-dvh bg-vx-base text-vx-fg">
       <AppNav balance={balance} active="create" />
-      <div className="mx-auto w-full max-w-[1280px] px-4 pb-20 pt-8 sm:px-8 sm:pt-12">
-        <header className="border-b border-vx-border pb-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="font-vx-mono text-[10px] font-bold tracking-[0.16em] text-vx-accent">TEXT TO SPEECH STUDIO</p>
-            <Chip tone="neutral">{live ? 'Live catalog' : 'Cached catalog'}</Chip>
-          </div>
-          <h1 className="vx-display mt-3 text-[40px] leading-[0.95] sm:text-[58px]">Give the script a voice.</h1>
-          <p className="mt-4 max-w-3xl text-sm leading-6 text-vx-fg-muted sm:text-base">{isQwen ? t('app.audio.qwen.intro', { limit: scriptLimit, count: contract.voices.length }) : <>Write up to {scriptLimit} characters, choose one of 17 stock voices, tune language and delivery, then approve one exact audio-job price. This studio never clones a real person&apos;s voice.</>}</p>
-        </header>
-
-        {availableModels.length > 1 && <div className="mt-6"><ChipSelect aria-label={t('app.create.generationModel')} options={availableModels.map(item => item.id)} value={modelId} onChange={switchModel} disabled={busy} formatOption={id => availableModels.find(item => item.id === id)?.name || id} /></div>}
-        <StudioExampleCard slug="text-to-speech" title="Text to Speech" />
-
-        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div>
-            <section className={`${card} p-4 sm:p-5`} aria-labelledby="tts-script-title">
-              <div className="flex items-start justify-between gap-4">
-                <div><p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">STEP 1</p><h2 id="tts-script-title" className="mt-1 text-xl font-black">Script</h2></div>
-                {cleanScript && <Chip tone="accent">Ready</Chip>}
-              </div>
-              <label htmlFor="tts-script" className="sr-only">Speech script</label>
-              <PromptBox id="tts-script" aria-label="Speech script" value={script} maxLength={scriptLimit} rows={7} disabled={busy} onChange={(event) => { setScript(event.target.value); setError(null); }} placeholder="Write exactly what the stock voice should say…">
-                <ChipSelect aria-label="Speech language" options={contract.languages} value={settings.language} disabled={busy} onChange={(language) => setSettings({ ...settings, language })} formatOption={(language) => (language === 'auto' ? 'Auto language' : language)} />
-                {!isQwen && <ChipSelect aria-label="Speaking style" options={TTS_EMOTIONS} value={settings.emotion} disabled={busy} onChange={(emotion) => setSettings({ ...settings, emotion })} formatOption={(emotion) => emotion[0].toUpperCase() + emotion.slice(1)} />}
-              </PromptBox>
-              {script.length > scriptLimit && <p role="alert" className="mt-3 text-xs text-vx-danger">{t('app.audio.qwen.tooLong', { limit: scriptLimit })}</p>}
-              <div className="mt-2 flex justify-between gap-3 text-xs text-vx-fg-muted"><span>Edits are local until you approve Generate.</span><span className="font-vx-mono">{script.length}/{scriptLimit}</span></div>
-            </section>
-            {isQwen ? <QwenSpeechControls settings={settings} onSettings={setSettings} disabled={busy} /> : <TextToSpeechControls recipeId="stock-voice" script={script} settings={settings} onSettings={setSettings} onScript={setScript} auditionVoices={auditionVoices} onAuditionVoices={setAuditionVoices} />}
-            <VoiceRecipeLibrary acceptedModels={availableModels.map(item => item.id)} onApply={applyRecipe} />
-            {reusedRecipe&&<div role="status" className={`mt-4 rounded-xl border px-4 py-3 text-xs leading-5 ${reusedRecipeMatches?'border-vx-accent/30 bg-vx-accent/[0.06] text-vx-fg-muted':'border-vx-danger/30 bg-vx-danger/[0.05] text-vx-danger'}`}><strong>{reusedRecipeMatches?'Voice Recipe loaded:':'Voice Recipe modified:'}</strong> {reusedRecipe.name}. {reusedRecipeMatches?'Add a fresh script, review every setting and approve the current price when ready. No script or audio was carried here.':'Current controls no longer match this saved recipe.'}{!reusedRecipeMatches&&<button type="button" onClick={()=>applyRecipe(reusedRecipe.settings, reusedRecipe.name)} className="ml-2 font-extrabold underline">Restore recipe</button>}</div>}
-          </div>
-
-          <aside className="space-y-5 lg:sticky lg:top-24">
+        <CreateShell title={t('label.Text to Speech')} balance={balance} results={
             <section className={`${card} overflow-hidden`}>
               <div className="flex items-center justify-between border-b border-vx-border px-5 py-4">
                 <div><p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">RESULT</p><h2 className="mt-1 font-black">{auditionResults ? 'Audition results' : 'Stock-voice audio'}</h2></div>
                 {job && !auditionResults && <Chip tone={job.state === 'failed' ? 'danger' : 'accent'}>{jobStateUi(job).label}</Chip>}
               </div>
-              <div className="min-h-44 bg-vx-base p-5">
+              <div className="bg-vx-base p-4 lg:min-h-44">
                 {auditionResults ? (
                   <div className="space-y-3" aria-label="Audition Board results">
                     {jobs.map((item) => {
@@ -224,45 +191,58 @@ export default function TextToSpeechStudio() {
                           <div className="flex items-center justify-between gap-3 border-b border-vx-border px-3 py-2.5"><p className="text-xs font-extrabold">{voice?.label || 'Stock voice'}</p><Chip tone={item.state === 'failed' ? 'danger' : 'accent'}>{jobStateUi(item).label}</Chip></div>
                           <div className="p-3">{(item?.asset_url || item?.state === 'succeeded') ? <JobAssetPreview job={item} /> : <p className="py-5 text-center text-xs text-vx-fg-muted">This provider audition is {jobStateUi(item).label.toLowerCase()}.</p>}</div>
                           {item.state === 'failed' && <p className="border-t border-vx-border px-3 py-2.5 text-xs text-vx-danger">{failedJobCopy(item)}</p>}
-                          {item.state === 'succeeded' && item.asset_url && <div className="flex flex-wrap gap-2 border-t border-vx-border px-3 py-2.5"><DownloadAsset row={item} label="Download" className="inline-flex min-h-9 items-center rounded-full bg-vx-accent px-3 text-[11px] font-extrabold text-vx-accent-ink" errorClassName="basis-full text-xs text-vx-danger" /><SaveToAudioShelfButton jobId={item.job_id} name={`Audition · ${voice?.label || 'Stock voice'}`} purpose="character-performance" queueSource="speech" voiceRecipe={item.voice_recipe} offerSignature/><Link href={`/app/performance?audio=${encodeURIComponent(item.job_id)}`} className="inline-flex min-h-9 items-center text-[11px] font-bold text-vx-accent underline">Use for lip sync</Link></div>}
+                          {item.state === 'succeeded' && item.asset_url && <div className="flex flex-wrap gap-2 border-t border-vx-border px-3 py-2.5"><DownloadAsset row={item} label="Download" className="inline-flex min-h-11 items-center rounded-full bg-vx-accent px-3 text-[11px] font-extrabold text-vx-accent-ink" errorClassName="basis-full text-xs text-vx-danger" /><SaveToAudioShelfButton jobId={item.job_id} name={`Audition · ${voice?.label || 'Stock voice'}`} purpose="character-performance" queueSource="speech" voiceRecipe={item.voice_recipe} offerSignature/><Link href={`/app/performance?audio=${encodeURIComponent(item.job_id)}`} className="inline-flex min-h-11 items-center text-[11px] font-bold text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent">Use for lip sync</Link></div>}
                         </article>
                       );
                     })}
                   </div>
-                ) : (job?.asset_url || job?.state === 'succeeded') ? <JobAssetPreview job={job} /> : <div className="flex min-h-32 items-center justify-center rounded-xl border border-dashed border-vx-border px-6 text-center text-sm text-vx-fg-muted">{boardActive ? 'Add two or three voices, then approve the clearly priced Audition Board.' : 'The finished audio will be playable here and stored in Library.'}</div>}
+                ) : (job?.asset_url || job?.state === 'succeeded') ? <JobAssetPreview job={job} /> : <div className="flex items-center justify-center p-4 lg:min-h-32 text-center text-sm text-vx-fg-muted">{boardActive ? 'Add two or three voices, then approve the clearly priced Audition Board.' : 'The finished audio will be playable here and stored in Library.'}</div>}
               </div>
               {job?.state === 'failed' && <p className="border-t border-vx-border px-5 py-4 text-sm text-vx-danger">{failedJobCopy(job)}</p>}
               {job?.state === 'succeeded' && job?.asset_url && (
                 <div className="flex flex-wrap gap-2 border-t border-vx-border px-5 py-4">
-                  <DownloadAsset row={job} label="Download audio" className="inline-flex min-h-10 items-center rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink" errorClassName="basis-full text-xs text-vx-danger" />
+                  <DownloadAsset row={job} label="Download audio" className="inline-flex min-h-11 items-center rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink" errorClassName="basis-full text-xs text-vx-danger" />
                   
-                  <SaveToAudioShelfButton jobId={job.job_id} name={`Stock voice · ${speechContractFor(job.model_id)?.voices.find((item) => item.id === (job.voice_recipe?.voice || settings.voice))?.label || 'Speech'}`} purpose="narration-presenter" queueSource="speech" voiceRecipe={job.voice_recipe} offerSignature className="inline-flex min-h-10 items-center rounded-full border border-vx-border px-4 text-xs font-extrabold disabled:opacity-60"/>
-                  <Link href={`/app/performance?audio=${encodeURIComponent(job.job_id)}`} className="inline-flex min-h-10 items-center px-2 text-xs font-bold text-vx-accent underline">Use for lip sync</Link>
-                  <button type="button" onClick={startAgain} className="min-h-10 px-2 text-xs font-bold text-vx-fg-muted underline">Adjust and make another</button>
+                  <SaveToAudioShelfButton jobId={job.job_id} name={`Stock voice · ${speechContractFor(job.model_id)?.voices.find((item) => item.id === (job.voice_recipe?.voice || settings.voice))?.label || 'Speech'}`} purpose="narration-presenter" queueSource="speech" voiceRecipe={job.voice_recipe} offerSignature className="inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-xs font-extrabold disabled:opacity-60"/>
+                  <Link href={`/app/performance?audio=${encodeURIComponent(job.job_id)}`} className="inline-flex min-h-11 items-center px-2 text-xs font-bold text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent">Use for lip sync</Link>
+                  <button type="button" onClick={startAgain} className="min-h-11 px-2 text-xs font-bold text-vx-fg-muted underline focus-visible:outline-2 focus-visible:outline-vx-accent">Adjust and make another</button>
                 </div>
               )}
-              {auditionResults && !generating && <div className="border-t border-vx-border px-5 py-4"><button type="button" onClick={startAgain} className="min-h-10 text-xs font-bold text-vx-accent underline">Adjust and audition again</button></div>}
-              <OutputFileDisclosure className="m-5" />
+              {auditionResults && !generating && <div className="border-t border-vx-border px-5 py-4"><button type="button" onClick={startAgain} className="min-h-11 text-xs font-bold text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent">Adjust and audition again</button></div>}
+              {jobs.some(item => item.state === 'succeeded' && item.asset_url) && <OutputFileDisclosure className="m-4" />}
             </section>
 
-            <section className={`${card} p-5`}>
-              <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">MODEL</p>
-              <div className="mt-3 flex items-start justify-between gap-4"><div><p className="text-sm font-black">{model?.name || 'Model unavailable'}</p>{!isQwen && <p className="mt-1 text-xs leading-5 text-vx-fg-muted">17 stock voices · 17 named languages plus auto-detect · no cloning</p>}</div>{model && <span className="font-vx-mono text-sm font-bold text-vx-money">{model.credits} cr each</span>}</div>
-            </section>
 
-            <section className={`${card} p-5`}>
-              <div className="flex items-baseline justify-between"><p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">APPROVE TOTAL</p><p className="font-vx-mono text-[11px] text-vx-fg-muted">balance {balance ?? '—'} cr</p></div>
-              <p className="mt-2 font-vx-mono text-[38px] font-black text-vx-money">−{totalCredits} cr</p>
-              <p className="mt-2 text-xs leading-5 text-vx-fg-muted">{boardActive ? `${auditionVoices.length} separate provider job${auditionVoices.length === 1 ? '' : 's'} × ${model?.credits ?? 0} credits. Submission stops at the first refusal; every accepted job keeps its own Library result and refund path.` : 'One reusable audio job. Failed jobs follow the automatic refund path; editing and voice selection spend nothing.'}</p>
-              <Button className="mt-5 w-full justify-between" cost={totalCredits} disabled={blocked} onClick={submit}>{sending ? (boardActive ? 'Submitting auditions…' : 'Submitting…') : generating ? (auditionResults ? 'Creating auditions…' : 'Creating speech…') : boardActive ? (boardReady ? `Generate ${auditionVoices.length} auditions` : 'Add one more voice') : 'Generate speech'}</Button>
-              {!cleanScript && <p className="mt-3 text-xs text-vx-fg-muted">Add a script to continue.</p>}
-              {balance != null && totalCredits > balance && <p className="mt-3 text-xs text-vx-danger">You need {totalCredits - balance} more credits. <Link href="/app/credits" className="underline">Add credits</Link>.</p>}
-              {error && <p role="alert" className="mt-3 text-xs text-vx-danger">{errorCopy}{error.retryAfter ? ` Retry in ${error.retryAfter}s.` : ''}{error.note ? ` ${error.note}` : ''}</p>}
-              <p className="mt-3 text-center font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-fg-faint">PRICE PINNED · STOCK VOICES · REFUND ON FAILURE</p>
-            </section>
-          </aside>
-        </div>
-      </div>
+        }>
+          <section className={`${card} p-4`}>
+            <label htmlFor="tts-script" className="sr-only">Speech script</label>
+            <PromptBox id="tts-script" aria-label="Speech script" value={script} maxLength={scriptLimit} rows={3} autoSize disabled={busy} onChange={(event) => { setScript(event.target.value); setError(null); }} placeholder="Write exactly what the stock voice should say…">
+              <span className="ms-auto font-vx-mono text-xs text-vx-fg-muted">{script.length}/{scriptLimit}</span>
+            </PromptBox>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {availableModels.length > 1 && <ControlChip icon="cube" label={t('app.create.generationModel')} value={model?.name}>
+                <ControlSelect label={t('app.create.generationModel')} options={availableModels.map(item => item.id)} value={modelId} onChange={switchModel} disabled={busy} formatOption={id => availableModels.find(item => item.id === id)?.name || id} />
+              </ControlChip>}
+              <ControlChip icon="microphone" label={t('create.oneScreen.voice')} value={contract.voices.find(item => item.id === settings.voice)?.label}>
+                <select aria-label={t('create.oneScreen.voice')} value={settings.voice} disabled={busy} onChange={event => setSettings({ ...settings, voice: event.target.value })} className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-base px-3 focus-visible:outline-2 focus-visible:outline-vx-accent">
+                  {contract.voices.map(voice => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
+                </select>
+              </ControlChip>
+              <ControlChip icon="sliders" label={t('create.oneScreen.more')} keepMounted>
+                <ControlSelect label="Speech language" options={contract.languages} value={settings.language} disabled={busy} onChange={(language) => setSettings({ ...settings, language })} formatOption={(language) => (language === 'auto' ? 'Auto language' : language)} />
+                {!isQwen && <ControlSelect label="Speaking style" options={TTS_EMOTIONS} value={settings.emotion} disabled={busy} onChange={(emotion) => setSettings({ ...settings, emotion })} formatOption={(emotion) => emotion[0].toUpperCase() + emotion.slice(1)} />}
+                {isQwen ? <QwenSpeechControls settings={settings} onSettings={setSettings} disabled={busy} /> : <TextToSpeechControls oneScreen recipeId="stock-voice" script={script} settings={settings} onSettings={setSettings} onScript={setScript} auditionVoices={auditionVoices} onAuditionVoices={setAuditionVoices} />}
+                <VoiceRecipeLibrary acceptedModels={availableModels.map(item => item.id)} onApply={applyRecipe} />
+              </ControlChip>
+            </div>
+          </section>
+          {error ? <p role="alert" className="text-xs text-vx-danger">{errorCopy}{error.retryAfter ? ` Retry in ${error.retryAfter}s.` : ''}{error.note ? ` ${error.note}` : ''}</p>
+            : script.length > scriptLimit ? <p role="alert" className="text-xs text-vx-danger">{t('app.audio.qwen.tooLong', { limit: scriptLimit })}</p>
+            : balance != null && totalCredits > balance ? <p role="status" className="text-xs text-vx-danger">You need {totalCredits - balance} more credits. <Link href="/app/credits" className="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-vx-accent">Add credits</Link>.</p>
+            : reusedRecipe ? <div role="status" className={`mt-4 rounded-xl border px-4 py-3 text-xs leading-5 ${reusedRecipeMatches?'border-vx-accent/30 bg-vx-accent/[0.06] text-vx-fg-muted':'border-vx-danger/30 bg-vx-danger/[0.05] text-vx-danger'}`}><strong>{reusedRecipeMatches?'Voice Recipe loaded:':'Voice Recipe modified:'}</strong> {reusedRecipe.name}. {reusedRecipeMatches?'Add a fresh script, review every setting and approve the current price when ready. No script or audio was carried here.':'Current controls no longer match this saved recipe.'}{!reusedRecipeMatches&&<button type="button" onClick={()=>applyRecipe(reusedRecipe.settings, reusedRecipe.name)} className="ml-2 min-h-11 font-extrabold underline focus-visible:outline-2 focus-visible:outline-vx-accent">Restore recipe</button>}</div>
+            : !cleanScript ? <p role="status" className="text-xs text-vx-fg-muted">Add a script to continue.</p> : null}
+          <PricedCreateButton credits={totalCredits} disabled={blocked} busy={busy} onClick={submit} label={sending ? (boardActive ? 'Submitting auditions…' : 'Submitting…') : generating ? (auditionResults ? 'Creating auditions…' : 'Creating speech…') : boardActive ? (boardReady ? `Generate ${auditionVoices.length} auditions` : 'Add one more voice') : 'Generate speech'} />
+        </CreateShell>
     </div>
   );
 }

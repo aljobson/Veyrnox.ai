@@ -142,7 +142,7 @@ test('studio example cards share one component and show only media we host', asy
   assert.match(card, /app\.features\.exampleAria/);
   assert.doesNotMatch(card, /lipsync\.video/);
   assert.match(performance, /<StudioExampleCard slug="lip-sync"/);
-  assert.match(speech, /<StudioExampleCard slug="text-to-speech"/);
+  assert.doesNotMatch(speech, /StudioExampleCard/, 'the one-screen speech form deliberately omits example cards');
   assert.doesNotMatch(performance + speech + tools, /LipSyncExampleCard/);
   for (const slug of ['lip-sync', 'text-to-speech']) {
     assert.ok(creativeFeatureExample(slug).url.startsWith('/examples/'), `${slug} must stay on owned media`);

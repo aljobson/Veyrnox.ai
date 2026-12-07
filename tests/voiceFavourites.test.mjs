@@ -30,7 +30,7 @@ test('the voice library exposes a persistent accessible favourite control and fi
   const source = readFileSync(new URL('../app/veyrnox/_components/TextToSpeechControls.js', import.meta.url), 'utf8');
   assert.match(source, /readVoiceFavourites\(window\.localStorage\)/);
   assert.match(source, /toggleVoiceFavourite\(window\.localStorage, voiceId\)/);
-  assert.match(source, /<Icon name="star" size=\{14\} className="me-1 inline-block align-\[-2px\]" \/>Favourites/);
+  assert.match(source, /<Icon name="star" size=\{oneScreen \? 20 : 14\} className="me-1 inline-block align-\[-2px\]" \/>Favourites/);
   assert.match(source, /Add \$\{voice\.label\} to favourite voices/);
   assert.match(source, /No voice sample, script, or cloned identity is stored/);
 });

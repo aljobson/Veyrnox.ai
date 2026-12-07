@@ -6,7 +6,7 @@ import { gatewayFetch } from '../../../_lib/gateway';
 import { recentSongs } from '../../../_lib/music/recentSongs.mjs';
 import { MIN_SECONDS, partBounds } from '../../../_lib/music/video/storyboard.mjs';
 import { MusicPrivateAudio } from '../../../_lib/useMusicAudioSrc';
-import { MusicCreateIcon } from '../MusicCreateIcon';
+import { Icon } from '../../Icon';
 import { CARD, FIELD, PRIMARY, SECONDARY, VideoError, useVideoText } from './VideoParts';
 
 const SEARCH_PAUSE_MS = 350;
@@ -38,13 +38,13 @@ function SongPicker({ onPick, picking }) {
       <VideoError error={state.error} onRetry={() => load(query.trim())} className="mt-4" />
       {state.status === 'loading' && !state.songs.length ? <div aria-hidden="true" className="mt-4 space-y-3">{[0, 1, 2].map((n) => <div key={n} className="vx-shimmer h-16 rounded-xl bg-vx-base" />)}</div> : null}
       {empty && !state.query ? (
-        <div className="mt-4 rounded-xl border border-dashed border-vx-border p-6">
+        <div className="mt-4 rounded-xl border border-vx-border p-6">
           <p className="text-vx-fg-body">{t('app.music.video.song.none')}</p>
           <Link href="/app/music/create" className={`${PRIMARY} mt-4`}>{t('app.music.video.song.create')}</Link>
         </div>
       ) : null}
       {empty && state.query ? (
-        <div className="mt-4 rounded-xl border border-dashed border-vx-border p-6">
+        <div className="mt-4 rounded-xl border border-vx-border p-6">
           <p role="status" className="break-words text-vx-fg-body">{t('app.music.video.song.noMatch', { query: state.query })}</p>
           <p className="mt-2 text-sm text-vx-fg-muted">{t('app.music.video.song.noMatchHelp')}</p>
           <div className="mt-4 flex flex-wrap gap-3">
@@ -59,7 +59,7 @@ function SongPicker({ onPick, picking }) {
             <li key={song.id}>
               <button type="button" disabled={Boolean(picking)} aria-busy={picking === song.version_id} onClick={() => onPick(song)}
                 className="flex min-h-14 w-full items-center justify-between gap-4 rounded-xl border border-vx-border bg-vx-base px-4 py-3 text-start hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-60">
-                <span className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-vx-accent/15 text-vx-accent"><MusicCreateIcon name="song" className="h-5 w-5" /></span><span className="min-w-0 break-words font-bold">{song.title}</span></span>
+                <span className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-vx-accent/15 text-vx-accent"><Icon name="musicNote" size={20} /></span><span className="min-w-0 break-words font-bold">{song.title}</span></span>
                 <span className="shrink-0 text-sm text-vx-accent">{picking === song.version_id ? t('app.music.video.song.checking') : t('app.music.video.song.use')}</span>
               </button>
             </li>
@@ -70,7 +70,7 @@ function SongPicker({ onPick, picking }) {
   );
 }
 
-function PartPicker({ song, part, onPart, compact = false }) {
+export function PartPicker({ song, part, onPart, compact = false }) {
   const { t, time, number } = useVideoText();
   const bounds = partBounds(song.durationMs, part.startMs, part.lengthSeconds);
   const audio = useRef(null);
@@ -99,22 +99,12 @@ function PartPicker({ song, part, onPart, compact = false }) {
           onTimeUpdate={(event) => { const at = event.currentTarget.currentTime * 1000; if (!event.currentTarget.paused && at >= end && at < end + 1000) event.currentTarget.pause(); }} />
         <button type="button" onClick={play} className={`${SECONDARY} mt-3`}>{t('app.music.video.part.play')}</button>
       </div>
-      <fieldset className="sm:col-span-2">
-        <legend className="text-sm font-bold text-vx-fg-body">{t('app.music.video.part.shape')}</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {['9:16', '16:9'].map((aspect) => (
-            <label key={aspect} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full border border-vx-border px-5 has-checked:border-vx-accent has-focus-visible:outline-2 has-focus-visible:outline-vx-accent">
-              <input type="radio" name="video-aspect" value={aspect} checked={part.aspect === aspect} onChange={() => onPart({ aspect })} className="accent-vx-accent" />
-              <span>{t(aspect === '9:16' ? 'app.music.video.part.portrait' : 'app.music.video.part.landscape')}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+
     </div>
   );
 }
 
-export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onChange, onPart, compact = false }) {
+export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onChange, onPart, compact = false, hidePart = false }) {
   const { t } = useVideoText();
   const changeRef = useRef(null);
   const chosen = song?.versionId;
@@ -127,18 +117,18 @@ export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onC
         <>
           <div className={`${compact ? 'rounded-2xl border border-vx-border bg-vx-base/55 px-3 py-2.5' : `${CARD} bg-vx-base p-4`} flex flex-wrap items-center justify-between gap-3`}>
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-vx-accent/15 text-vx-accent"><MusicCreateIcon name="song" className="h-5 w-5" /></span>
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-vx-accent/15 text-vx-accent"><Icon name="musicNote" size={20} /></span>
               <p className="min-w-0 break-words font-bold">{song.title}</p>
             </div>
             <button ref={changeRef} type="button" onClick={onChange} className={SECONDARY}>{t('app.music.video.song.change')}</button>
           </div>
-          {compact ? (
+          {hidePart ? null : compact ? (
             <details className="group mt-3">
               <summary className="vx-press flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl border border-vx-border px-3 text-sm font-bold text-vx-fg-body hover:border-vx-accent [&::-webkit-details-marker]:hidden">
-                <MusicCreateIcon name="timer" className="h-4 w-4 text-vx-accent" />
+                <Icon name="timer" size={20} className="text-vx-accent" />
                 <span className="flex-1">{t('app.music.video.step.song')}</span>
                 <span className="font-vx-mono text-xs text-vx-fg-muted">{part.lengthSeconds}s · {part.aspect}</span>
-                <MusicCreateIcon name="chevron" className="h-4 w-4 transition-transform group-open:rotate-180" />
+                <Icon name="chevronDown" size={20} />
               </summary>
               <PartPicker song={song} part={part} onPart={onPart} compact />
             </details>

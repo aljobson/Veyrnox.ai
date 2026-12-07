@@ -24,7 +24,7 @@ test('round 3 completes nine files; parsing, stable machine values and translato
   }
 });
 
-test('eighteen English render states match main including raw Ads network labels', async () => {
+test('eighteen English render states match the approved baseline including the one-screen agent', async () => {
   const baseline = JSON.parse(readFileSync('tests/fixtures/app-round3-english-main.json', 'utf8'));
   const messages = await appMessagesFor('en');
   assert.equal(baseline.length, scenarios.length);
