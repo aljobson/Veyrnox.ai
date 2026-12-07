@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useReleaseLaunchSplash } from '../lib/launchSplash';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, useCanGoBack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
 import { BrandIntro } from '../components/BrandIntro';
 import { SignedInRedirect } from '../components/SignedInRedirect';
@@ -13,11 +14,22 @@ import { t } from '../lib/i18n';
 import { playSelection } from '../lib/haptics';
 import { captureEvent } from '../lib/analytics/events';
 import { useAnnouncement } from '../lib/useAnnouncement';
+import { reopenPreAuthOnboarding } from '../lib/preAuthOnboarding';
+import { captureIssue } from '../lib/crash';
 
 export default function SignIn() {
     const { appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, status } = useAuth();
     const router = useRouter();
     const { from } = useLocalSearchParams<{ from?: string }>();
+    useReleaseLaunchSplash(status === 'signedOut');
+    const leaving = useRef(false);
+    // Back awaits a keychain write; by then the person may have signed in or left this screen.
+    const current = useRef({ mounted: true, status });
+    current.current.status = status;
+    useEffect(() => { current.current.mounted = true; return () => { current.current.mounted = false; }; }, []);
+    const stillHere = () => current.current.mounted && current.current.status === 'signedOut';
+    const canGoBack = useCanGoBack();
+    const showBack = status === 'signedOut' && (canGoBack || ['preview', 'create', 'onboarding', 'existing'].includes(from ?? ''));
     const personalised = from === 'onboarding';
     const creating = from === 'create';
     const compact = personalised || creating || from === 'existing' || from === 'preview';
@@ -31,17 +43,38 @@ export default function SignIn() {
     const blocked = busy || !agreed;
     useAnnouncement(agreed ? t('signIn.ready') : null, { everywhere: true });
     useEffect(() => { if (status === 'signedOut') captureEvent('sign_in_started', { source: entrySource }); }, [entrySource, status]);
+    const goBack = useCallback(async () => {
+        if (status !== 'signedOut' || leaving.current || running.current) return;
+        leaving.current = true;
+        // Reopening rewrites the answers a sign-in would hand to the account, so sign-in waits until Back has finished.
+        setBusy(true);
+        try {
+            if (from === 'onboarding' || from === 'existing') {
+                const reopened = await reopenPreAuthOnboarding();
+                if (!stillHere()) return;
+                if (!reopened) {
+                    captureIssue('onboarding_reopen_failed', { source: 'sign-in' });
+                    return;
+                }
+                if (router.canGoBack()) router.back();
+                else router.replace('/onboarding');
+            } else if (router.canGoBack()) router.back();
+            else if (from === 'preview' || from === 'create') router.replace('/preview');
+        } finally {
+            leaving.current = false;
+            if (current.current.mounted) setBusy(false);
+        }
+    }, [from, router, status]);
     useEffect(() => {
-        if (status !== 'signedOut') return;
+        if (!showBack) return;
         const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-            if (router.canGoBack()) router.back();
-            else router.replace(from === 'preview' ? '/preview' : '/onboarding');
+            void goBack();
             return true;
         });
         return () => subscription.remove();
-    }, [from, router, status]);
+    }, [goBack, showBack]);
     async function run(action: () => Promise<void>) {
-        if (!agreed || busy || running.current) return;
+        if (!agreed || busy || running.current || leaving.current) return;
         running.current = true;
         void playSelection();
         setBusy(true);
@@ -61,6 +94,12 @@ export default function SignIn() {
     return (
         // The ScrollView starts below the status bar, so scrolled content never draws under the clock.
         <View style={[styles.frame, { paddingTop: insets.top }]}>
+            {showBack ? (
+                <View style={{ paddingLeft: insets.left + ds.space.gutter, paddingRight: insets.right + ds.space.gutter }}>
+                    <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('preview.back')}
+                        onPress={() => void goBack()} containerStyle={styles.backButton} />
+                </View>
+            ) : null}
             <ScrollView
                 style={styles.scroll}
                 contentContainerStyle={[styles.screen, {
@@ -129,6 +168,7 @@ export default function SignIn() {
 const sheets = themedStyles((p) => ({
     frame: { flex: 1, backgroundColor: p.bg },
     scroll: { flex: 1 },
+    backButton: { alignSelf: 'flex-start' },
     screen: { flexGrow: 1, gap: ds.space.md },
     hero: { gap: ds.space.md, marginBottom: ds.space.sm },
 }));

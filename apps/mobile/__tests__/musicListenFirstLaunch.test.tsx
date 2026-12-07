@@ -1,3 +1,4 @@
+jest.mock('../src/lib/launchSplash', () => ({ holdLaunchSplash: jest.fn(), useReleaseLaunchSplash: jest.fn() }));
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import * as RN from 'react-native';

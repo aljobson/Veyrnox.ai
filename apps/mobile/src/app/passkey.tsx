@@ -1,3 +1,4 @@
+import { useReleaseLaunchSplash } from '../lib/launchSplash';
 import { Text as StatusText } from '../components/ui/Text';
 import { useRouter } from 'expo-router';
 import { SignedInRedirect } from '../components/SignedInRedirect';
@@ -17,6 +18,7 @@ export default function PasskeyAuth() {
     const { status } = useAuth();
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    useReleaseLaunchSplash(status === 'signedOut');
     if (status === 'signedIn') return <SignedInRedirect />;
     return (
         <ScrollView style={styles.screen} contentContainerStyle={[styles.body, {
