@@ -46,5 +46,7 @@ export default {
   actionTimeout: 15_000,
   assertionTimeout: 15_000,
   trace: 'retain-on-failure',
-  video: 'retain-on-failure',
+  // Some simulator runtimes have no video capture service ("Video capture service not available"), and a failed
+  // recording ends the session. E2E_VIDEO=off runs without it.
+  video: process.env.E2E_VIDEO === 'off' ? 'off' : 'retain-on-failure',
 } satisfies E2EConfig;
