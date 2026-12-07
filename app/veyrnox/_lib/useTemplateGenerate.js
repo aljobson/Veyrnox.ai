@@ -38,11 +38,18 @@ export function useTemplateGenerate({ preset, model, prompt, aspect, aspectOptio
   // While a replacement photo is being prepared the page keeps this mounted (a running job stays on screen) but cannot submit.
   const photoBlocked = preparing || (requiredCount ? files.length !== requiredCount || files.some(file => !file) : needsPhoto && !photo);
 
+  // Signed out: Generate stays pressable and asks for sign-in then, never on page load.
+  const [signedOut, setSignedOut] = useState(false);
   useEffect(() => {
     let live = true;
     const load = async () => {
-      try { const b = await gatewayFetch('/balance'); if (live) setBalance(b.balance); }
-      catch (e) { if (!(e instanceof GatewayError && e.status === 401) && live) setBalance(null); }
+      // A background read: a signed-out visitor browsing templates is not asked to sign in until they press Generate (QA 2026-12-06).
+      try { const b = await gatewayFetch('/balance', { promptOnAuth: false }); if (live) { setBalance(b.balance); setSignedOut(false); } }
+      catch (e) {
+        if (!live) return;
+        if (e instanceof GatewayError && e.status === 401) setSignedOut(true);
+        else setBalance(null);
+      }
     };
     load();
     window.addEventListener('focus', load);
@@ -59,6 +66,7 @@ export function useTemplateGenerate({ preset, model, prompt, aspect, aspectOptio
   }, [identity]);
 
   async function generate() {
+    if (signedOut) { window.dispatchEvent(new CustomEvent('veyrnox:auth-required')); return; }
     if (inFlight.current || sending || generating || !model || balance == null || payable > balance || promptBlocked || photoBlocked) return;
     inFlight.current = true;
     setError(null);
@@ -99,7 +107,7 @@ export function useTemplateGenerate({ preset, model, prompt, aspect, aspectOptio
   const confirming = Boolean(activeBatch?.confirm);
   return {
     jobs, generating, sending, error, quote, confirming, balance, promptBlocked, photoBlocked,
-    canGenerate: !!model && !promptBlocked && !photoBlocked && !sending && !generating && balance != null && payable <= balance,
+    canGenerate: !!model && !promptBlocked && !photoBlocked && !sending && !generating && (signedOut || (balance != null && payable <= balance)),
     generate, clear: () => { clearJobs(); setError(null); },
   };
 }

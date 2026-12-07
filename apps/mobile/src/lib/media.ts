@@ -1,6 +1,7 @@
 import { noteJobStarted } from './generationProgress';
 import { generationEta } from './generationEtaActivity';
 import { noteGenerationSubmitted, noteGenerationFinished } from './analytics/generations';
+import { noteLibraryChanged } from './libraryChanges';
 import { noteLocalSubmission } from './celebrate';
 import type { GenerationReference } from './sources';
 import { aiConsent } from './aiConsentStore';
@@ -222,6 +223,7 @@ export const mediaApi = (api: ApiClient) => ({
             }),
         }, owner === undefined ? undefined : { owner }).then(result => {
             noteLocalSubmission(result.job_id);
+            noteLibraryChanged();
             noteJobStarted(result.job_id, Date.now(), r.modelId);
             void noteGenerationSubmitted(result.job_id, r.modelId, r.analyticsKind);
             void markNotificationPrimerPending(r.analyticsKind);

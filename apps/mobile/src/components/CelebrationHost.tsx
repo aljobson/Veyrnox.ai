@@ -9,6 +9,10 @@ import { ds, tokensForScheme } from '../theme';
 import { Text, useAppearance, themedStyles, useThemedStyles } from './ui';
 import { useReducedMotion } from './ui/useReducedMotion';
 import { VeyCharacter } from './VeyCharacter';
+import { useOptionalSafeAreaInsets } from '../lib/safeArea';
+
+// The routine Ready toast sits just above the tab bar (49 pt), clear of every screen's title.
+const TOAST_ABOVE_TAB_BAR = 49 + ds.space.md;
 
 // Owner, 2026-10-30: 2.6 s felt too fast; the celebration holds for 5 s (tap to dismiss early).
 export const CELEBRATION_MS = 5000;
@@ -54,6 +58,7 @@ export function CelebrationHost() {
     const queue = useRef<CelebrationEvent[]>([]);
     const acknowledged = useRef<CelebrationEvent | null>(null);
     const reduced = useReducedMotion();
+    const insets = useOptionalSafeAreaInsets();
     const styles = useThemedStyles(sheets);
     const pathname = usePathname();
     const dismiss = useCallback(() => {
@@ -126,7 +131,7 @@ export function CelebrationHost() {
     useEffect(() => { if (event?.kind === 'success') acknowledge(); }, [event, acknowledge]);
     if (!event) return null;
     if (event.kind === 'success') return (
-        <View pointerEvents="none" style={styles.success}>
+        <View pointerEvents="none" style={[styles.success, { bottom: insets.bottom + TOAST_ABOVE_TAB_BAR }]}>
             <Text variant="title3">{t('library.status.ready')}</Text>
         </View>
     );
@@ -224,7 +229,7 @@ export const Confetti = memo(function Confetti() {
 });
 const confetti = StyleSheet.create({ piece: { position: 'absolute' } });
 const sheets = themedStyles((p) => ({
-    success: { position: 'absolute', top: ds.space.xxl, alignSelf: 'center', padding: ds.space.lg, borderRadius: ds.radius.lg, backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.accent, zIndex: 100 },
+    success: { position: 'absolute', alignSelf: 'center', padding: ds.space.lg, borderRadius: ds.radius.lg, backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.accent, zIndex: 100 },
     overlay: { flex: 1, backgroundColor: p.scrim, alignItems: 'center', justifyContent: 'center' },
     message: { alignItems: 'center', gap: ds.space.lg, padding: ds.space.xxl, borderRadius: ds.radius.xl, backgroundColor: p.bgElevated1, margin: ds.space.gutter },
     winsButton: { minHeight: 44, minWidth: 160, justifyContent: 'center', alignItems: 'center', padding: ds.space.md, borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderSubtle },

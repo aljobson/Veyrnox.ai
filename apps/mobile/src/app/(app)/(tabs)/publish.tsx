@@ -19,7 +19,7 @@ import { canConnectAccounts, canPublish, hasPublishPlan, publishDestinations, pu
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { VeyCardPeek, peekRoom } from '../../../components/VeyCardPeek';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
-import { ds, VIVID_HUES, type VividHue } from '../../../theme';
+import { ds } from '../../../theme';
 
 const PLAN_LABEL: Record<Interval, string> = { week: 'unlock.plan.week', month: 'unlock.plan.month', year: 'unlock.plan.year' };
 const store = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -249,7 +249,7 @@ export default function Publish() {
                                 <Text variant="title2" accessibilityRole="header" style={styles.groupTitle}>{t(`publishHome.group.${group}`)}</Text>
                                 <Text variant="footnote" style={styles.groupLead}>{t(`publishHome.group.${group}.lead`)}</Text>
                                 <View style={styles.grid}>
-                                    {items.map((id, index) => <ToolCard key={id} hue={VIVID_HUES[(GROUPS.indexOf(group) * 2 + index) % VIVID_HUES.length]} destination={DESTINATIONS[id]} onPress={() => router.push(DESTINATIONS[id].path)} />)}
+                                    {items.map((id) => <ToolCard key={id} destination={DESTINATIONS[id]} onPress={() => router.push(DESTINATIONS[id].path)} />)}
                                 </View>
                             </View>
                         );
@@ -265,8 +265,8 @@ function Stat({ value, label, danger = false }: { readonly value: number; readon
     return <Card style={styles.stat}><Text variant="title1" accessibilityRole={undefined} style={[styles.statValue, danger && styles.statDanger]}>{value}</Text><Text variant="footnote" style={styles.statLabel}>{label}</Text></Card>;
 }
 
-function ToolCard({ destination, hue, onPress }: { readonly destination: Destination; readonly hue: VividHue; readonly onPress: () => void }) {
-    return <VividCard hue={hue} icon={destination.icon} title={t(destination.title)} detail={t(destination.body)} accessibilityHint={t(destination.body)} style={stylesStatic.tool} onPress={onPress} />;
+function ToolCard({ destination, onPress }: { readonly destination: Destination; readonly onPress: () => void }) {
+    return <VividCard icon={destination.icon} title={t(destination.title)} detail={t(destination.body)} accessibilityHint={t(destination.body)} style={stylesStatic.tool} onPress={onPress} />;
 }
 
 const stylesStatic = { tool: { width: '48.5%' as const, minHeight: 160 } };

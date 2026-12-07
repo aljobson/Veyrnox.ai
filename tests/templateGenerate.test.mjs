@@ -241,4 +241,8 @@ test('the hook gates on balance and an unchanged request, and only a success sta
   assert.match(hook, /\} else continuation\.current = null;/);
   assert.match(hook, /cachedSources\(uploaded\.current/, 'the upload is cached outside the discardable run');
   assert.match(hook, /const photoBlocked = preparing \|\|/, 'a photo being prepared blocks submitting but the running job stays mounted');
+  // QA 2026-12-06: a signed-out visitor got the sign-in dialog on page load from this background balance read.
+  assert.match(hook, /gatewayFetch\('\/balance', \{ promptOnAuth: false \}\)/, 'the balance read never opens the sign-in dialog');
+  assert.match(readFileSync(new URL('../app/veyrnox/_lib/useFreeAllowance.js', import.meta.url), 'utf8'), /gatewayFetch\('\/free-allowance', \{ promptOnAuth: false \}\)/);
+  assert.match(hook, /if \(signedOut\) \{ window\.dispatchEvent\(new CustomEvent\('veyrnox:auth-required'\)\); return; \}/, 'Generate asks for sign-in instead');
 });

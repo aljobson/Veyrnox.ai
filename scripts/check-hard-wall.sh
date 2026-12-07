@@ -62,6 +62,38 @@ for term in "${BANNED[@]}"; do
   fi
 done
 
+# The bare name "Veyrnox" is the wallet company. Customer copy says "Veyrnox.ai".
+# Flags "Veyrnox" with no ".ai" after it, unless it is part of an identifier
+# (VeyrnoxLogo, X-Veyrnox-Signature), a lower-case host or path (veyrnox.ai,
+# ai.veyrnox.app), or on a comment line.
+BRAND_RE='(^|[^A-Za-z0-9_./@-])Veyrnox(\.([^a]|a[^i]|$)|[^A-Za-z0-9_.]|$)'
+BRAND_ALLOW=(
+  # The legal entity that operates Veyrnox.ai.
+  'Veyrnox Ltd'
+  # Catalog model names, owned by model_catalog; these are fallbacks for them.
+  "'Veyrnox Music( Pro)?'"
+  # Prompt prefix matched by stored drafts and e2e/music-server.spec.mjs.
+  'Veyrnox Music lyricist profile'
+  # File-format and stored labels read back by the editor, not shown as copy.
+  'Veyrnox procedural synthesizer'
+  "'Veyrnox sequence'"
+  'Veyrnox P3 interchange'
+  'Veyrnox 30 fps'
+  'Veyrnox local person processing'
+  # Wig overlay art: its bytes are hash-pinned in packages/live-edit/wigs.js and
+  # rendered into the mobile app's wigAssets.js; the SVG title is never shown.
+  'Veyrnox original stylised'
+)
+allow_re=$(IFS='|'; echo "${BRAND_ALLOW[*]}")
+brand_hits=$(grep -IRnE --exclude-dir=editor-speech "$BRAND_RE" "${SCOPE[@]}" 2>/dev/null \
+  | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|/\*|\*|#)' \
+  | grep -vE "$allow_re" || true)
+if [ -n "$brand_hits" ]; then
+  echo "HARD WALL breach — bare \"Veyrnox\" is the wallet company; write \"Veyrnox.ai\":"
+  echo "$brand_hits"
+  fail=1
+fi
+
 if [ "$fail" -eq 1 ]; then
   echo
   echo "Veyrnox.ai is the AI generation product. Wallet copy belongs in"

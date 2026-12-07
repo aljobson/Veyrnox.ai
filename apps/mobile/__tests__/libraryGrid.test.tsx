@@ -41,10 +41,10 @@ beforeEach(() => {
     mockMedia.getJob.mockResolvedValue({ state: 'succeeded', credits: 3, model_id: 'm' }); mockMedia.getAsset.mockResolvedValue(file); root = createRoot();
 });
 afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); });
-test('Library destinations use vivid navigation cards while media remains untouched', async () => {
+test('Library destinations are neutral cards, never vivid fills', async () => {
     await render();
     const fills = new Set(VIVID_HUES.map(hue => vividHue(hue, 'dark').fill));
-    expect(root.container.queryAll(node => fills.has(RN.StyleSheet.flatten(node.props.style)?.backgroundColor)).length).toBeGreaterThanOrEqual(2);
+    expect(root.container.queryAll(node => fills.has(RN.StyleSheet.flatten(node.props.style)?.backgroundColor))).toHaveLength(0);
 });
 test('grid is default; visible completed image requests one link with generated attribution', async () => {
     const image = row('a', 'succeeded'); await render([image]); expect(mockList.numColumns).toBe(2);

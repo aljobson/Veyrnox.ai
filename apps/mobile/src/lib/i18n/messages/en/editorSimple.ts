@@ -12,7 +12,7 @@ export default {
     "editorSimple.text": "Text",
     "editorSimple.layers": "Layers",
     "editorSimple.music": "Music",
-    "editorSimple.musicHint": "Add audio from your Veyrnox library",
+    "editorSimple.musicHint": "Add audio from your Veyrnox.ai library",
     "editorSimple.cleanVoice": "Clean Voice",
     "editorSimple.cleanVoiceHint": "Open noise reduction for the selected clip",
     "editorSimple.cleanVoiceSelect": "Select an audio or talking video clip first",
@@ -55,8 +55,8 @@ export default {
     "editorSimple.projectFileShareFailed": "The project backup could not be shared.",
     "editorSimple.projectFileShareUnavailable": "Sharing is not available on this device.",
     "editorSimple.projectFileOpen": "Open project backup",
-    "editorSimple.projectFileOpenHint": "Replace this edit from a Veyrnox project file",
+    "editorSimple.projectFileOpenHint": "Replace this edit from a Veyrnox.ai project file",
     "editorSimple.projectFileOpened": "Project backup opened. Relink any unavailable original media and fonts. Undo returns to the previous edit.",
-    "editorSimple.projectFileOpenFailed": "This is not a valid Veyrnox project backup. Nothing was changed.",
-    "editorSimple.projectFileTooLarge": "Choose a Veyrnox project backup up to 32 KiB."
+    "editorSimple.projectFileOpenFailed": "This is not a valid Veyrnox.ai project backup. Nothing was changed.",
+    "editorSimple.projectFileTooLarge": "Choose a Veyrnox.ai project backup up to 32 KiB."
 } as const;
