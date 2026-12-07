@@ -1,3 +1,7 @@
+export function initialSunoInstrumental(model) {
+  return Boolean(model?.instrumental_only);
+}
+
 export const SUNO_CONTRACT = 'crun-suno-v1';
 
 export const SUNO_CONTROL_DEFAULTS = Object.freeze({

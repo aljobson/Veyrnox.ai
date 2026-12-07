@@ -11,9 +11,9 @@ test('clock text: minutes, hours, and a bad time reads 0:00', () => {
   for (const bad of [NaN, -3, Infinity, undefined]) assert.equal(formatClock(bad), '0:00');
 });
 
-test('time left shows as -m:ss and stays -0:00 until the length is known', () => {
+test('time left shows as -m:ss and is hidden until the length is known', () => {
   assert.equal(remainingClock(37, 296), '-4:19');
-  assert.equal(remainingClock(10, 0), '-0:00');
+  for (const duration of [0, -1, NaN, Infinity, undefined]) assert.equal(remainingClock(10, duration), '');
   assert.equal(remainingClock(400, 296), '-0:00');
 });
 

@@ -403,7 +403,7 @@ test('nothing asks for a price or speaks of charges while a press is unresolved;
   assert.match(receipt, /const noQuote = quoting \|\| held \|\| press\.busy/);
   assert.match(receipt, /held && quoteError && !saysNothingOfPress\(quoteError\) \? null/);
   for (const file of ['VideoNew.jsx', 'VideoRedo.jsx']) { assert.match(read(file), /if \(press\.held\) return;/); assert.match(read(file), /=== body && !press\.held \?/); }
-  assert.match(read('VideoDetail.jsx'), /role="status" className="sr-only">\{open \? '' : t\(`app\.music\.video\.phase/);
+  assert.match(read('VideoDetail.jsx'), /<div aria-live=\{open \? 'off' : 'polite'\}>\s*<h2 id="video-state"/);
   assert.match(read('VideoLibraryFacts.jsx'), /const done = part === 'join' && state === 'succeeded'/);
   assert.match(readFileSync(new URL('../app/veyrnox/_components/LibraryJobCard.js', import.meta.url), 'utf8'), /part=\{row\.music_video\.part\}/);
   assert.doesNotMatch(read('VideosHome.jsx'), /slice\(0, PAGE\)/);
