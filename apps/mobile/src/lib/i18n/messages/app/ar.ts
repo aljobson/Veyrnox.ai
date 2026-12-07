@@ -9182,6 +9182,7 @@ export default {
   "editorLocalExport.save-failed": "ملف MP4 جاهز، لكن تعذّر حفظه في مكتبة الصور. تحقق من المساحة المتاحة وحاول مجددًا.",
   "editorLocalExport.share-unavailable": "المشاركة غير متاحة على هذا الجهاز.",
   "editorLocalExport.credit-check-failed": "تعذر بدء التحقق من أرصدة التحرير اليدوي. لم تتم معالجة أو تصدير أي شيء. تحقق من اتصالك وحاول مرة أخرى.",
+  "editorLocalExport.stillsPhoneOnly": "يحتوي هذا المشروع على صورة، لذا يُصدَّر على هذا الجهاز بدقة 720p. لا يمكن للتصدير السحابي تضمين الصور بعد.",
   "editorNativeMotion.title": "معالجة الحركة على هذا الـ iPhone",
   "editorNativeMotion.help": "ينشئ مقطعًا خاصًا جديدًا ويستبدل به هذا التحديد في تعديل واحد قابل للتراجع. بلا رفع وبلا أرصدة.",
   "editorNativeMotion.stabilize": "تثبيت الكاميرا",

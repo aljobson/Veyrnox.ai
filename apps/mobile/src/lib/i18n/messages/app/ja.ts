@@ -8597,6 +8597,7 @@ export default {
   "editorLocalExport.save-failed": "MP4は完成しましたが、フォトライブラリに保存できませんでした。ストレージの空き容量を確認して、もう一度お試しください。",
   "editorLocalExport.share-unavailable": "このデバイスでは共有を利用できません。",
   "editorLocalExport.credit-check-failed": "手動編集のクレジット確認を開始できませんでした。レンダリングも書き出しも行われていません。接続を確認してもう一度お試しください。",
+  "editorLocalExport.stillsPhoneOnly": "このプロジェクトには画像が含まれるため、このデバイスで720pで書き出します。クラウド書き出しはまだ画像に対応していません。",
   "editorNativeMotion.title": "このiPhoneでモーションを処理",
   "editorNativeMotion.help": "新しい非公開クリップを作成し、取り消し可能な1回の編集でこの選択範囲を置き換えます。アップロードやクレジットは不要です。",
   "editorNativeMotion.stabilize": "手ぶれを補正",

@@ -1,14 +1,16 @@
-import { useMemo } from 'react';
 import { Pressable, StyleSheet, View, type AccessibilityRole, type StyleProp, type ViewStyle } from 'react-native';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { rawText } from '../../lib/i18n/translate';
-import { ds, vividHue, type VividHue } from '../../theme';
+import { ds, featureHue, type CardInk } from '../../theme';
 import { Icon } from './Icon';
 import { Text } from './Text';
-import { useAppearance } from './AppearanceContext';
+import { themedStyles, useAppearance, useThemedStyles } from './AppearanceContext';
 import { usePressStyle } from './usePressStyle';
 
 export type VividCardLayout = 'tile' | 'wide' | 'row' | 'compact' | 'mini';
+
+// A navigation card: a neutral surface with a hairline edge and a monochrome icon. `hue` is a feature's one colour
+// (iris, sky or rose) and only ever inks the icon, never the card.
 
 export function VividCard({
     hue,
@@ -25,7 +27,7 @@ export function VividCard({
     accessibilityRole,
     style,
 }: {
-    readonly hue: VividHue;
+    readonly hue?: CardInk;
     readonly icon: MenuIcon;
     readonly title: string;
     readonly detail?: string;
@@ -40,16 +42,10 @@ export function VividCard({
     readonly style?: StyleProp<ViewStyle>;
 }) {
     const { scheme } = useAppearance();
-    const tone = vividHue(hue, scheme);
+    const themed = useThemedStyles(sheets);
+    const ink = hue ? featureHue(hue, scheme).ink : undefined;
     const isSelected = selected ?? false;
     const pressStyle = usePressStyle(layout === 'row' ? 'row' : 'card');
-    const colour = useMemo(() => ({
-        backgroundColor: tone.fill,
-        borderColor: isSelected ? tone.foreground : tone.edge,
-    }), [isSelected, tone.edge, tone.fill, tone.foreground]);
-    const selectedSurface = useMemo(() => ({ backgroundColor: tone.foreground }), [tone.foreground]);
-    const glow = useMemo(() => ({ backgroundColor: tone.glow }), [tone.glow]);
-    const iconSurface = useMemo(() => ({ backgroundColor: tone.iconSurface }), [tone.iconSurface]);
     const label = rawText(accessibilityLabel ?? [eyebrow, title, detail].filter(Boolean).join('. '));
     const row = layout === 'row' || layout === 'compact';
     const compact = layout === 'compact';
@@ -58,20 +54,19 @@ export function VividCard({
     const role = accessibilityRole ?? 'button';
     const content = (
         <>
-            <View pointerEvents="none" style={[styles.glow, row && styles.glowRow, mini && styles.glowMini, glow]} />
-            <View style={[styles.icon, row ? styles.iconRow : styles.iconTile, compact && styles.iconCompact, mini && styles.iconMini, iconSurface]}>
-                <Icon name={icon} size={compact || mini ? 24 : row ? 28 : 40} tint={tone.foreground} />
+            <View style={[styles.icon, themed.iconSurface, row ? styles.iconRow : styles.iconTile, compact && styles.iconCompact, mini && styles.iconMini]}>
+                <Icon name={icon} size={compact || mini ? 24 : row ? 28 : 40} tint={ink ?? themed.title.color} />
             </View>
             <View style={[styles.copy, row && styles.copyRow, mini && styles.copyMini]}>
-                {eyebrow ? <Text variant="caption" style={[styles.eyebrow, { color: tone.foregroundMuted }]}>{eyebrow}</Text> : null}
-                <Text variant={mini ? 'footnote' : row ? 'bodyStrong' : 'title3'} numberOfLines={mini ? 2 : undefined} style={[{ color: tone.foreground }, mini && styles.titleMini]}>{title}</Text>
-                {detail ? <Text variant="footnote" style={{ color: tone.foregroundMuted }} numberOfLines={row ? 2 : 4}>{detail}</Text> : null}
+                {eyebrow ? <Text variant="caption" tone="secondary" style={styles.eyebrow}>{eyebrow}</Text> : null}
+                <Text variant={mini ? 'footnote' : row ? 'bodyStrong' : 'title3'} tone="primary" numberOfLines={mini ? 2 : undefined} style={mini && styles.titleMini}>{title}</Text>
+                {detail ? <Text variant="footnote" tone="secondary" numberOfLines={row ? 2 : 4}>{detail}</Text> : null}
             </View>
-            {showChevron ? <View style={styles.chevron}><Icon name="caretRight" size={20} tint={tone.foreground} /></View> : null}
-            {isSelected ? <View style={[styles.selected, selectedSurface]}><Icon name="check" size={16} tint={tone.fill} /></View> : null}
+            {showChevron ? <Icon name="caretRight" size={20} /> : null}
+            {isSelected ? <View style={[styles.selected, themed.selectedBadge]}><Icon name="check" size={16} tint={themed.selectedBadge.borderColor} /></View> : null}
         </>
     );
-    const container = [styles.card, styles[layout], colour, style];
+    const container = [styles.card, themed.card, styles[layout], isSelected && themed.selected, style];
     if (onPress) return (
         <Pressable
             accessibilityRole={role}
@@ -128,17 +123,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         gap: ds.space.sm,
     },
-    glow: {
-        position: 'absolute',
-        width: 126,
-        height: 126,
-        borderRadius: ds.radius.pill,
-        right: -28,
-        top: -36,
-        opacity: 0.48,
-    },
-    glowMini: { width: 72, height: 72, right: -30, top: -34, opacity: 0.34 },
-    glowRow: { right: -46, top: -52, opacity: 0.34 },
     icon: { alignItems: 'center', justifyContent: 'center' },
     iconTile: {
         position: 'absolute',
@@ -156,7 +140,6 @@ const styles = StyleSheet.create({
     copy: { gap: ds.space.xs, paddingTop: ds.space.xxxl },
     copyRow: { flex: 1, paddingTop: 0 },
     eyebrow: { fontWeight: '600' },
-    chevron: { opacity: 0.82 },
     selected: {
         position: 'absolute',
         top: ds.space.sm,
@@ -168,3 +151,10 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
 });
+const sheets = themedStyles((p) => ({
+    card: { backgroundColor: p.bgElevated1, borderColor: p.borderSubtle },
+    selected: { borderWidth: 2, borderColor: p.accent },
+    iconSurface: { backgroundColor: p.surface },
+    title: { color: p.textPrimary },
+    selectedBadge: { backgroundColor: p.accent, borderColor: p.onAccent },
+}));

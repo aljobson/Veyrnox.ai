@@ -8597,6 +8597,7 @@ export default {
   "editorLocalExport.save-failed": "MP4가 준비되었지만 사진 보관함에 저장하지 못했습니다. 저장 공간을 확인한 후 다시 시도하세요.",
   "editorLocalExport.share-unavailable": "이 기기에서는 공유할 수 없습니다.",
   "editorLocalExport.credit-check-failed": "수동 편집 크레딧 확인을 시작하지 못했습니다. 렌더링되거나 내보낸 항목이 없습니다. 연결을 확인하고 다시 시도하세요.",
+  "editorLocalExport.stillsPhoneOnly": "이 프로젝트에는 사진이 있어 이 기기에서 720p로 내보냅니다. 클라우드 내보내기는 아직 사진을 포함할 수 없습니다.",
   "editorNativeMotion.title": "이 iPhone에서 모션 처리",
   "editorNativeMotion.help": "새 비공개 클립을 만들어 실행 취소 가능한 한 번의 편집으로 이 선택 항목을 대체합니다. 업로드나 크레딧이 필요하지 않습니다.",
   "editorNativeMotion.stabilize": "카메라 흔들림 보정",

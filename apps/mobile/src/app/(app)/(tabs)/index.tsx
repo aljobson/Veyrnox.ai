@@ -210,11 +210,11 @@ export default function Explore() {
                 <YourWinsCard />
                 {/* Home destinations stay outcome-led. Audio and Instruments live under Create; completed opted-in work lives in AI Social Streaming. */}
                 <View style={styles.startGroup} accessibilityLabel={t('explore.start.title')}>
-                    <StartOption href="/create" hue="mint" onPress={() => void recordHomeStart(api, 'create')} style={styles.startOption} icon="sparkle" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} />
+                    <StartOption href="/create" onPress={() => void recordHomeStart(api, 'create')} style={styles.startOption} icon="sparkle" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} />
                     <StartOption href="/chat" hue="sky" onPress={() => void recordHomeStart(api, 'chat')} style={styles.startOption} icon="chat" title={t('menu.chat')} body={t('explore.start.chat.body')} hint={t('explore.chat.hint')} divided />
                     <StartOption href="/cinema" hue="iris" style={styles.startOption} icon="slate" title={t('menu.cinema')} body={t('explore.start.cinema.body')} hint={t('explore.start.cinema.hint')} divided />
                     <StartOption href="/publish" hue="rose" style={styles.startOption} icon="send" title={t('menu.publish')} body={t('explore.start.publish.body')} hint={t('explore.start.publish.hint')} divided />
-                    <StartOption href="/editor" hue="amber" style={styles.startOption} icon="scissors" title={t('editor.title')} body={t('explore.start.editor.body')} hint={t('explore.start.editor.hint')} divided />
+                    <StartOption href="/editor" style={styles.startOption} icon="scissors" title={t('editor.title')} body={t('explore.start.editor.body')} hint={t('explore.start.editor.hint')} divided />
                 </View>
                 <OddlingsBanner
                     href="/oddlings"

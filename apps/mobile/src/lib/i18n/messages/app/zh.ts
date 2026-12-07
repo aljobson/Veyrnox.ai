@@ -8597,6 +8597,7 @@ export default {
   "editorLocalExport.save-failed": "MP4 已准备就绪，但无法保存到照片库。请检查可用存储空间后重试。",
   "editorLocalExport.share-unavailable": "此设备不支持分享。",
   "editorLocalExport.credit-check-failed": "无法开始手动编辑积分检查。未渲染或导出任何内容。请检查网络连接后重试。",
+  "editorLocalExport.stillsPhoneOnly": "此项目包含图片，因此将在本设备上以 720p 导出。云端导出暂不支持图片。",
   "editorNativeMotion.title": "在此 iPhone 上处理运动",
   "editorNativeMotion.help": "生成新的私密片段，并以一次可撤销的编辑替换所选内容。无需上传，不消耗积分。",
   "editorNativeMotion.stabilize": "稳定镜头",
