@@ -103,7 +103,7 @@ jobs:
         id: review
         if: steps.key.outputs.claude == 'true'
         continue-on-error: true
-        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1
+        uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -163,7 +163,7 @@ jobs:
           has() { printf '%s' "$1" | jq -e '.verdict' > /dev/null 2>&1; }
           if ! has "$CLAUDE_RESULT" && ! has "$CODEX_RESULT"; then echo "copilot=true" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.need.outputs.copilot == 'true'
         continue-on-error: true
         with:
