@@ -166,7 +166,7 @@ test('the bounded landscape/keyboard smoke uses supported deterministic device A
     expect(source).toContain("getByTestId('editor-tool-rail')");
     expect(source).toContain("getByTestId('timeline-ruler')");
     expect(source).toContain("device.openLink('ai.veyrnox.app://email')");
-    expect(source).toContain("getByRole('button', 'English')");
+    expect(source).toContain("getByRole('radio', 'English')");
     expect(source).toContain("getByRole('button', 'Continue', { exact: true }).tap()");
     expect(source).toContain("getByRole('textbox', 'Email')");
     expect(source).toContain("getByRole('button', 'Sign in and start creating')");

@@ -20,6 +20,7 @@ import { AnnouncementBar } from './AnnouncementBar';
 import { ModelsMenu } from './ModelsMenu';
 import { PaywallPrompt } from './PaywallPrompt';
 import { LanguageMenu } from './LanguageMenu';
+import { HelpLauncher } from './HelpLauncher';
 import { useI18n } from '../../../components/I18nProvider';
 import { localeTag } from '../../../lib/i18n/locales.mjs';
 import { pluralKey } from '../../../lib/i18n/translate.mjs';
@@ -82,6 +83,7 @@ export function MarketingNav({ hideAnnouncementOnMobile = false }) {
       </nav>
       <div className="flex flex-1 xl:flex-none items-center justify-end gap-1 sm:gap-2 shrink-0">
         <SiteSearch className="hidden sm:inline-flex" />
+        <HelpLauncher />
         <LanguageMenu />
         <ThemeToggle className="hidden xl:inline-flex" />
         <NavAuthButtons />
@@ -389,6 +391,7 @@ export function AppNav({ balance, active, readAccount = true }) {
       />
       <span aria-hidden="true" className="flex-1" />
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <HelpLauncher />
         <LanguageMenu />
         <ThemeToggle className="hidden md:inline-flex" />
         {account ? (

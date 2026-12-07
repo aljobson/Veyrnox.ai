@@ -2,7 +2,7 @@
 export default {
     "credits.nothingToRestore": "Nothing to restore",
     'credits.title': 'Credits and AI Generation',
-    'credits.lead': 'Choose a monthly creation plan or add one-off credits. Purchases use the App Store or Google Play in the mobile app.',
+    'credits.lead': 'Choose a monthly creation plan or add one-off credits. Purchases go through your phone\'s app store.',
     'credits.unavailable': 'Credit packs are not available right now.',
     'credits.notOpen': 'Purchases are not open yet.',
     'credits.subscriptions.title': 'Monthly subscriptions',

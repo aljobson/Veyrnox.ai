@@ -213,7 +213,7 @@ test('Back leaves a directly opened editor by returning to the Editor library', 
     await renderSimple();
     mockRouter.canGoBack.mockReturnValue(false);
     await press('Back');
-    await act(async () => Promise.resolve());
+    await act(async () => jest.advanceTimersByTimeAsync(0)); // the guard leaves one tick after releasing
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(mockRouter.replace).toHaveBeenCalledWith('/editor');
 });
@@ -477,6 +477,7 @@ test('updates canvas settings natively and saves before Done exits', async () =>
     await press('Adjust');
     await press('9:16');
     await press('Done');
+    await act(async () => jest.advanceTimersByTimeAsync(0)); // the guard leaves one tick after releasing
     expect(JSON.parse(puts()[0][1].body).document.canvas.aspect_ratio).toBe('9:16');
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
 });

@@ -120,6 +120,11 @@ const extendedAccountKnowledge = new Set([
 // The public and signed-in preset galleries now distinguish Veyrnox templates
 // from CRUN provider previews instead of presenting the old model-count line.
 const retiredTemplateCountKnowledge = new Set(['{templates} on {models}']);
+// The floating mail and back-to-top buttons no longer sit over every page:
+// support is in the help panel, the page menu and the footer, and Back to top
+// is a footer link, so studio pages without a footer no longer list either.
+// "Contact support" is still in the help panel, as a link, and links are not controls.
+const retiredFloatingChromeKnowledge = { controls: new Set(['Back to top', 'Contact support by email', 'Contact support']) };
 // Home now embeds the full unified catalogue, so its legacy 166-card gallery
 // heading, help and filter copy are intentionally replaced by the exact same
 // catalogue UI and search control as /app/templates.
@@ -169,6 +174,7 @@ test('phase B retains every app route knowledge item from origin/main', async ()
                 if (entry.route === '/app/create' && retiredCreateKnowledge[field]?.has(value)) continue;
                 if (entry.route === '/app/editor' && retiredEditorKnowledge[field]?.has(value)) continue;
                 if (retiredLegalKnowledge[entry.route]?.has(value)) continue;
+                if (retiredFloatingChromeKnowledge[field]?.has(value)) continue;
                 assert.ok(actual.has(normal(repriceKnowledge(value))), `${entry.route} ${field}: ${value}`);
             }
         }

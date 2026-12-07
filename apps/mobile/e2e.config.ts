@@ -40,7 +40,8 @@ export default {
   ],
   workers: 1,
   retries: 0,
-  timeout: 120_000,
+  // Signing in through first run can take minutes when the Mac is loaded.
+  timeout: 300_000,
   launchTimeout: 120_000,
   actionTimeout: 15_000,
   assertionTimeout: 15_000,

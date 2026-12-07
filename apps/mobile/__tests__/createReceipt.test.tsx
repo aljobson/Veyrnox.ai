@@ -30,8 +30,8 @@ jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: () => null })
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => {}, hasAgreed: async () => true } }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable];
 
-const image: CatalogModel = { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 338, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } };
-const video: CatalogModel = { ...image, id: 'clip', name: 'Clip', modality: 'text-to-video', credits: 7, durations: [5, 10] };
+const image: CatalogModel = { id: 'nano-banana', name: 'Nano Banana Pro', modality: 'text-to-image', credits: 338, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } };
+const video: CatalogModel = { ...image, id: 'clip', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 7, durations: [5, 10] };
 const speech: CatalogModel = { ...image, id: 'voice', name: 'Voice', modality: 'text-to-speech', credits: 3 };
 let root: Root;
 const all = () => root.container.queryAll(() => true);

@@ -18,6 +18,7 @@ jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () =
     usePreventRemove: (...args: unknown[]) => { mockPrevent(...args); return () => {}; } }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalogCached: (...args: unknown[]) => mockFetch(...args) }));
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => undefined, hasAgreed: async () => true } })); // agreed: Create asks before sending
 void [useEffect, RN.View, RN.Text, RN.TextInput, RN.ScrollView, RN.Pressable, RN.Modal, RN.FlatList, RN.StyleSheet];
 const model = (id: string, modality: string, over: Partial<CatalogModel> = {}): CatalogModel => ({ id, name: `Name ${id}`, modality, credits: 1, gated: false, durations: [10, 15], capabilities: { inputs: { prompt: { max: 4000 } } }, ...over });
 const catalog = [model('image', 'text-to-image'), model('video', 'text-to-video'), model('fifteen', 'text-to-video', { durations: [15] }),
@@ -243,7 +244,9 @@ test('failed leave flush opens the Stay / Leave without saving alert', async () 
     expect(choices.map((c: any) => c.text)).toEqual([t('filmWorkspace.stay'), t('filmWorkspace.leave')]);
     await act(async () => choices[0].onPress()); expect(repeat).not.toHaveBeenCalled();
     await act(async () => mockPrevent.mock.calls.at(-1)[1]({ repeat }));
-    await act(async () => (RN.Alert.alert as jest.Mock).mock.calls.at(-1)[2][1].onPress()); expect(repeat).toHaveBeenCalledTimes(1);
+    await act(async () => (RN.Alert.alert as jest.Mock).mock.calls.at(-1)[2][1].onPress());
+    await act(async () => jest.advanceTimersByTimeAsync(0)); // the guard leaves one tick after releasing
+    expect(repeat).toHaveBeenCalledTimes(1);
 });
 test('a cloud POST spanning unmount/remount and a second save creates one project then PUTs', async () => {
     const pending = deferred<unknown>(); mockRequest.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(project(2));
