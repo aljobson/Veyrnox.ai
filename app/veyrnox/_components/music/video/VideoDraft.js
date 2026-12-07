@@ -1,5 +1,6 @@
 'use client';
 
+import { validSavedAt } from '../../../_lib/music/video/startingSong.mjs';
 import { LOOKS, validMusicVideoMode } from '../../../_lib/music/video/storyboard.mjs';
 import { CAPTION_STYLES } from '../../../_lib/music/video/cutsCaptions.mjs';
 import { templateById } from '../../../_lib/music/video/templates.mjs';
@@ -16,6 +17,7 @@ export function readVideoDraft(account) {
     if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
     return {
       ...d,
+      savedAt: validSavedAt(d.savedAt) ? d.savedAt : undefined,
       song: { ...d.song, singer: ['female', 'male'].includes(d.song.singer) ? d.song.singer : null },
       part: { ...d.part, resolution: ['720p', '1080p'].includes(d.part?.resolution) ? d.part.resolution : '720p' },
       lookId: LOOKS.includes(d.lookId) ? d.lookId : null,
@@ -44,7 +46,7 @@ export function pressedWith(account, draft) {
 /** `pressed` is the quote this exact form was sent with. It stays until the form is changed, so a form that was bought is known as bought. */
 export function saveVideoDraft(account, draft) {
   const pressed = draft.pressed ?? pressedWith(account, draft) ?? undefined;
-  try { window.localStorage.setItem(name(account), JSON.stringify({ ...draft, pressed })); } catch { /* not remembered */ }
+  try { window.localStorage.setItem(name(account), JSON.stringify({ ...draft, pressed, savedAt: new Date().toISOString() })); } catch { /* not remembered */ }
 }
 export function clearVideoDraft(account) {
   try { window.localStorage.removeItem(name(account)); } catch { /* nothing to clear */ }

@@ -11,7 +11,7 @@ import { CARD, FIELD, PRIMARY, SECONDARY, VideoError, useVideoText } from './Vid
 
 const SEARCH_PAUSE_MS = 350;
 
-function SongPicker({ onPick, picking }) {
+function SongPicker({ onPick, picking, initialSongList }) {
   const { t } = useVideoText();
   const [query, setQuery] = useState('');
   const [state, setState] = useState({ status: 'loading', songs: [], query: '' });
@@ -25,9 +25,13 @@ function SongPicker({ onPick, picking }) {
     } catch (error) { if (asked.current === mine) setState({ status: 'error', songs: [], query: text, error }); }
   }, []);
   useEffect(() => {
+    if (!query && initialSongList !== undefined) {
+      if (initialSongList) setState({ status: initialSongList.error ? 'error' : 'ready', songs: initialSongList.songs.filter(song => song.version_id), query: '', error: initialSongList.error });
+      return;
+    }
     const timer = window.setTimeout(() => load(query.trim()), query ? SEARCH_PAUSE_MS : 0);
     return () => window.clearTimeout(timer);
-  }, [load, query]);
+  }, [load, query, initialSongList]);
   useEffect(() => () => { asked.current += 1; }, []);
   const empty = state.status === 'ready' && !state.songs.length;
   return (
@@ -70,7 +74,7 @@ function SongPicker({ onPick, picking }) {
   );
 }
 
-function PartPicker({ song, part, onPart, compact = false }) {
+function PartPicker({ song, part, onPart, compact = false, initialSongList }) {
   const { t, time, number } = useVideoText();
   const bounds = partBounds(song.durationMs, part.startMs, part.lengthSeconds);
   const audio = useRef(null);
@@ -114,7 +118,7 @@ function PartPicker({ song, part, onPart, compact = false }) {
   );
 }
 
-export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onChange, onPart, compact = false }) {
+export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onChange, onPart, compact = false, initialSongList }) {
   const { t } = useVideoText();
   const changeRef = useRef(null);
   const chosen = song?.versionId;
@@ -123,7 +127,7 @@ export function VideoSongStep({ song, part, picking, error, onRetry, onPick, onC
   return (
     <>
       {error ? <VideoError error={error} onRetry={onRetry} className="mb-4" /> : null}
-      {!song ? <SongPicker onPick={onPick} picking={picking} /> : (
+      {!song ? <SongPicker onPick={onPick} picking={picking} initialSongList={initialSongList} /> : (
         <>
           <div className={`${compact ? 'rounded-2xl border border-vx-border bg-vx-base/55 px-3 py-2.5' : `${CARD} bg-vx-base p-4`} flex flex-wrap items-center justify-between gap-3`}>
             <div className="flex min-w-0 items-center gap-3">

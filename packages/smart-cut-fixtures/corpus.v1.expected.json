@@ -135,7 +135,8 @@
         "warnings": [
           "review_boundaries",
           "extra_speech_omitted",
-          "join_review"
+          "join_review",
+          "kept_little"
         ],
         "warningDetails": [
           {
@@ -180,8 +181,16 @@
                 }
               ]
             }
+          },
+          {
+            "code": "kept_little",
+            "parameters": {
+              "keptSeconds": 2.3,
+              "sourceSeconds": 15
+            }
           }
-        ]
+        ],
+        "needsKeptLittleConfirm": true
       }
     },
     {
@@ -347,7 +356,8 @@
               ]
             }
           }
-        ]
+        ],
+        "needsKeptLittleConfirm": false
       }
     },
     {
@@ -461,7 +471,8 @@
             "code": "phrase_timing",
             "parameters": {}
           }
-        ]
+        ],
+        "needsKeptLittleConfirm": false
       }
     },
     {
@@ -599,7 +610,8 @@
               ]
             }
           }
-        ]
+        ],
+        "needsKeptLittleConfirm": false
       }
     }
   ]

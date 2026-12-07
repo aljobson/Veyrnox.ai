@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getSong } from '../client';
+import { startingSong, refusedStartingSong } from '../../../../../../app/veyrnox/_lib/music/video/startingSong.mjs';
+import { MUSIC_ASSET_PATH } from '../validate';
+import type { MusicSongRow } from '../types';
+import { getSong, listSongs } from '../client';
 import { asVideoError, readVideoSong } from './client';
 import { boughtWith, clearVideoDraft, markDraftPressed, pressedWith, loadVideoDraft, readVideoDraft, saveVideoDraft, type DraftSong, type VideoDraft } from './drafts';
 import { videoPressStore } from './pressStorage';
@@ -13,7 +16,8 @@ const FIRST_PART: Part = { startMs: 0, lengthSeconds: 15, aspect: '9:16' };
 const refit = (song: FormSong, part: Part, current: Board | null, lyricGuide = true, mode: MusicVideoMode = 'story'): Board =>
     refitStoryboard(current, buildStoryboard(plainT, { lyrics: lyricGuide ? song.lyrics : null, part: { ...part, durationMs: song.durationMs }, mode }));
 /** The four steps of a new music video, kept per account so that leaving does not lose them. */
-export function useVideoForm({ account, gateway, api }: VideoAccount, initialSong: string | null, songOf: (song: Awaited<ReturnType<typeof getSong>>) => DraftSong | null) {
+export function useVideoForm({ account, gateway, api }: VideoAccount, initialSong: string | null, songOf: (song: MusicSongRow) => DraftSong | null) {
+    const [initialSongList, setInitialSongList] = useState<{ songs: readonly MusicSongRow[]; error: VideoError | null } | null>(null);
     const [song, setSong] = useState<FormSong | null>(null);
     const [part, setPart] = useState<Part>(FIRST_PART);
     const [lookId, setLookId] = useState<string | null>(null);
@@ -29,7 +33,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
     const asked = useRef(0);
 
     // The server decides whether a song can be used and how long it is.
-    const choose = useCallback(async (picked: DraftSong) => {
+    const choose = useCallback(async (picked: DraftSong, automatic = false) => {
         const kept = readVideoDraft(account);
         const draft = kept?.song.versionId === picked.versionId ? kept : null;
         setLast(picked);
@@ -40,7 +44,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
             if (asked.current !== mine) return;
             const wanted = draft?.part ?? FIRST_PART;
             const bounds = partBounds(read.durationMs, wanted.startMs, wanted.lengthSeconds);
-            if (!bounds) { setSongError({ code: 'song_too_short' }); return; }
+            if (!bounds) { if (!automatic) setSongError({ code: 'song_too_short' }); return; }
             const next = { ...picked, ...read };
             const nextPart = { startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds, aspect: wanted.aspect };
             const nextLyricGuide = draft?.lyricGuide !== false;
@@ -48,7 +52,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
             const nextMode = draft?.mvMode ?? 'story';
             setMvMode(nextMode); setCharacter(draft?.character ?? ''); setLyricGuide(nextLyricGuide);
             setBoard(refit(next, nextPart, draft?.board ?? null, nextLyricGuide, nextMode));
-        } catch (reason) { if (asked.current === mine) setSongError(asVideoError(reason)); }
+        } catch (reason) { if (asked.current === mine && !(automatic && refusedStartingSong(asVideoError(reason)))) setSongError(asVideoError(reason)); }
         finally { if (asked.current === mine) setPicking(null); }
     }, [account, gateway]);
 
@@ -71,7 +75,18 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
                     setPicking(null);
                     if (found) await choose(found); else setSongError({ code: 'song_not_eligible' });
                 } catch (reason) { if (live) { setPicking(null); setSongError(asVideoError(reason)); } }
-            } else if (kept && !bought) await choose(kept.song);
+            } else {
+                try {
+                    const songs = await listSongs(api, { limit: 50 });
+                    if (!live) return;
+                    setInitialSongList({ songs, error: null });
+                    const selected = startingSong({ songs: songs.filter(song => MUSIC_ASSET_PATH.test(song.audio_url ?? '')), draft: bought ? null : kept });
+                    if (selected) {
+                        const picked = selected.resumeDraft ? selected.song : songOfRef.current(selected.song);
+                        if (picked) await choose(picked, !selected.resumeDraft);
+                    }
+                } catch (reason) { if (live) setInitialSongList({ songs: [], error: asVideoError(reason) }); }
+            }
         })();
         return () => { live = false; asked.current += 1; };
     }, [account, api, choose, initialSong]);
@@ -100,7 +115,7 @@ export function useVideoForm({ account, gateway, api }: VideoAccount, initialSon
         if (song) setBoard(current => (current ? refit(song, part, current, lyricGuide, value) : current));
     };
     return {
-        song, part, lookId, look, mvMode, character, lyricGuide, board, picking, songError, choose, ready, draft, changePart, setLook, changeMode, setCharacter, changeLyricGuide,
+        initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, look, mvMode, character, lyricGuide, board, picking, songError, choose, ready, draft, changePart, setLook, changeMode, setCharacter, changeLyricGuide,
         retrySong: last && songError && ![404, 422].includes(songError.status ?? 0) && songError.code !== 'song_too_short' ? () => void choose(last) : undefined,
         markPressed: async (quoteId: string) => { const now = draft(); if (now) await markDraftPressed(account, now, quoteId); },
         chooseLook: (id: string) => { setLookId(id); setLook(plainT(`app.music.video.look.${id}.text`)); },

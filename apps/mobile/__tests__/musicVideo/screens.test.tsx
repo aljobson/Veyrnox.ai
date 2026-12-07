@@ -99,9 +99,12 @@ const songRoute = (more: (path: string, init?: any) => unknown = () => undefined
     if (path.startsWith('/api/v1/music/videos/song?')) return { duration_ms: 60_000, lyrics: 'one\ntwo\nthree\nfour' };
     return more(path, init);
 };
-const chooseSong = async () => { await click(`Salt, ${t('app.music.video.song.use')}`); };
+// The newest ready song is chosen on arrival; the picker is only shown when nothing was preselected.
+const chooseSong = async () => {
+    if (button(`Salt, ${t('app.music.video.song.use')}`)) await click(`Salt, ${t('app.music.video.song.use')}`);
+};
 describe('making one', () => {
-    const fill = async () => { await chooseSong(); await click(t('app.music.video.look.neon.name')); };
+    const fill = async () => { await chooseSong(); expect(button(t('app.music.video.song.change'))).toBeDefined(); await click(t('app.music.video.look.neon.name')); };
     test('song, look, storyboard, receipt, one press; the look is not in the shots and the amounts are the server’s', async () => {
         route = songRoute((path) => path.endsWith('/quote') ? quote() : path.endsWith('/submit') ? accepted : undefined);
         await render(<NewMusicVideo />);

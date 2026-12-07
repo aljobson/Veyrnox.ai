@@ -94,6 +94,12 @@ test('speech readiness is all-or-nothing, filler changes stale the plan, and edi
     expect(text()).not.toContain(t('app.smartCut.mode.speechAware'));
 
     await press(buttons(t('app.smartCut.action.removePauses'))[0]);
+    // These sparse clips keep under a quarter of their length, so Apply waits for an explicit "keep only the speech".
+    await press(buttons(t('app.smartCut.action.apply'))[0]);
+    expect(buttons(t('edit.openLocal'))).toHaveLength(0);
+    const keepSpeech = root.container.queryAll(node => node.props.accessibilityLabel === rawText(t('app.smartCut.confirm.keepSpeech')) && typeof node.props.onChange === 'function')[0];
+    expect(keepSpeech).toBeDefined();
+    await act(async () => keepSpeech.props.onChange({ nativeEvent: { value: true } }));
     await press(buttons(t('app.smartCut.action.apply'))[0]);
     await press(buttons(t('edit.openLocal'))[0]);
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/editor/new', params: { cuts: expect.any(String) } });

@@ -1,10 +1,11 @@
+import { validSavedAt } from '../../../../../../app/veyrnox/_lib/music/video/startingSong.mjs';
 import { getCacheUser, subscribeCacheUser, userDocStorage } from '../../appCache';
 import { LOOKS, validMusicVideoMode, type Board, type MusicVideoMode, type Part, type Singer } from './shared';
 
 // The unsent form, per account. It holds no key and no price. The copy in memory is the one that is read while rendering;
 // the file brings it back after a restart and is wiped with the account's other documents on sign-out.
 export interface DraftSong { readonly versionId: string; readonly songId: string; readonly jobId: string; readonly title: string; readonly singer?: Singer | null }
-export interface VideoDraft { readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly pressed?: string; readonly pressedForm?: string; readonly bought?: string }
+export interface VideoDraft { readonly savedAt?: string; readonly song: DraftSong; readonly part: Part; readonly lookId: string | null; readonly look: string; readonly mvMode: MusicVideoMode; readonly character: string; readonly lyricGuide: boolean; readonly board: Board; readonly pressed?: string; readonly pressedForm?: string; readonly bought?: string }
 export interface RedoDraft { readonly chosen: readonly number[]; readonly texts: Readonly<Record<string, string>>; readonly look: string; readonly pressed?: string; readonly pressedForm?: string }
 
 const slot = (account: string) => `music-video-draft.${account}`;
@@ -22,7 +23,7 @@ function parse(raw: string | null, account: string): VideoDraft | null {
         if (owner !== account || !d || ![d.song?.versionId, d.song?.songId, d.song?.jobId, d.song?.title].every(isText)) return null;
         if (!Array.isArray(d.board?.shots) || !d.board.shots.every(isText) || !Array.isArray(d.board.edited)) return null;
         if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
-        return { ...d, song: { ...d.song, singer: d.song.singer === 'female' || d.song.singer === 'male' ? d.song.singer : null }, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', mvMode: validMusicVideoMode(d.mvMode), character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined };
+        return { ...d, savedAt: validSavedAt(d.savedAt) ? d.savedAt : undefined, song: { ...d.song, singer: d.song.singer === 'female' || d.song.singer === 'male' ? d.song.singer : null }, lookId: LOOKS.includes(d.lookId) ? d.lookId : null, look: isText(d.look) ? d.look : '', mvMode: validMusicVideoMode(d.mvMode), character: isText(d.character) ? d.character : '', lyricGuide: d.lyricGuide !== false, pressedForm: isText(d.pressedForm) ? d.pressedForm : undefined, pressed: isText(d.pressed) ? d.pressed : undefined, bought: isText(d.bought) ? d.bought : undefined };
     } catch { return null; }
 }
 // Writes land in order, and never after the account is gone.
@@ -67,11 +68,11 @@ function write(account: string, next: VideoDraft): Promise<unknown> {
 export function saveVideoDraft(account: string, draft: VideoDraft): void {
     const old = readVideoDraft(account);
     // An unsent form that was not kept is only an unsent form.
-    write(account, { ...draft, pressed: old?.pressed, pressedForm: old?.pressedForm, bought: old?.bought }).catch(ignore);
+    write(account, { ...draft, savedAt: new Date().toISOString(), pressed: old?.pressed, pressedForm: old?.pressedForm, bought: old?.bought }).catch(ignore);
 }
 /** Resolves when the form on this phone knows the quote it is about to be sent with. Rejects when it could not be kept: then nothing may be sent. */
 export async function markDraftPressed(account: string, draft: VideoDraft, quoteId: string): Promise<void> {
-    const before = readVideoDraft(account), next = { ...draft, pressed: quoteId, pressedForm: form(draft), bought: undefined };
+    const before = readVideoDraft(account), next = { ...draft, savedAt: new Date().toISOString(), pressed: quoteId, pressedForm: form(draft), bought: undefined };
     try { await write(account, next); }
     catch (error) { if (mine(account).draft === next) mine(account).draft = before; throw error; }
 }

@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { startingSong, refusedStartingSong } from '../../../_lib/music/video/startingSong.mjs';
+import { recentSongs } from '../../../_lib/music/recentSongs.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../../../_lib/gateway';
 import { CHARACTER_MAX, LOOKS, LOOK_INPUT_MAX, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, SHOT_MAX, buildProductionLook, buildStoryboard, partBounds, refitStoryboard, songSinger, textProblem } from '../../../_lib/music/video/storyboard.mjs';
@@ -32,6 +34,7 @@ function Panel({ title, icon, children, className = '' }) {
 function useVideoForm({ account, initialSong }) {
   const { t } = useVideoText();
   const [song, setSong] = useState(null);
+  const [initialSongList, setInitialSongList] = useState(null);
   const [part, setPart] = useState(FIRST_PART);
   const [lookId, setLookId] = useState(null);
   const [templateId, setTemplateId] = useState(null);
@@ -50,7 +53,7 @@ function useVideoForm({ account, initialSong }) {
     buildStoryboard(t, { lyrics: useLyrics ? nextSong.lyrics : null, part: { ...nextPart, durationMs: nextSong.durationMs }, mode: nextMode, templateId: template })), [t]);
 
   // The server decides whether a song can be used and how long it is.
-  const choose = useCallback(async (picked) => {
+  const choose = useCallback(async (picked, automatic = false) => {
     const kept = readVideoDraft(account);
     const draft = kept?.song.versionId === picked.version_id ? kept : null;
     setLast(picked);
@@ -61,7 +64,7 @@ function useVideoForm({ account, initialSong }) {
       if (asked.current !== mine) return;
       const wanted = draft?.part || FIRST_PART;
       const bounds = partBounds(body.duration_ms, wanted.startMs, wanted.lengthSeconds);
-      if (!bounds) { setSongError({ code: 'song_too_short' }); return; }
+      if (!bounds) { if (!automatic) setSongError({ code: 'song_too_short' }); return; }
       const next = { versionId: picked.version_id, title: picked.title, audioUrl: picked.audio_url, jobId: songJobId(picked), durationMs: body.duration_ms, lyrics: body.lyrics,
         singer: songSinger(picked.about) ?? picked.singer ?? null };
       const nextPart = { startMs: bounds.startMs, lengthSeconds: bounds.lengthSeconds, aspect: wanted.aspect,
@@ -76,7 +79,7 @@ function useVideoForm({ account, initialSong }) {
       // A saved draft's cuts and captions belong to its part; a part the song no longer allows starts without them.
       const samePart = draft && bounds.startMs === wanted.startMs && bounds.lengthSeconds === wanted.lengthSeconds;
       setBeat(samePart ? { cutsMs: draft.cutsMs, captions: draft.captions, captionStyle: draft.captionStyle } : NO_BEATS);
-    } catch (error) { if (asked.current === mine) setSongError(error); }
+    } catch (error) { if (asked.current === mine && !(automatic && refusedStartingSong(error))) setSongError(error); }
     finally { if (asked.current === mine) setPicking(null); }
   }, [account, refit]);
 
@@ -91,7 +94,18 @@ function useVideoForm({ account, initialSong }) {
           const body = await gatewayFetch(`/music/songs/${encodeURIComponent(initialSong)}`);
           if (live) await choose({ version_id: body.version_id, title: body.title, audio_url: body.audio_url, about: body.about });
         } catch (error) { if (live) setSongError(error); }
-      } else if (draft) await choose({ version_id: draft.song.versionId, title: draft.song.title, audio_url: draft.song.audioUrl, singer: draft.song.singer });
+      } else {
+        try {
+          const body = await gatewayFetch('/music/songs?limit=50');
+          if (!live) return;
+          const songs = recentSongs(body, []);
+          setInitialSongList({ songs, error: null });
+          const selected = startingSong({ songs, draft });
+          if (selected) await choose(selected.resumeDraft
+            ? { version_id: selected.song.versionId, title: selected.song.title, audio_url: selected.song.audioUrl, singer: selected.song.singer }
+            : selected.song, !selected.resumeDraft);
+        } catch (error) { if (live) setInitialSongList({ songs: [], error }); }
+      }
     };
     const timer = window.setTimeout(start, 0);
     return () => { live = false; asked.current += 1; window.clearTimeout(timer); };
@@ -120,7 +134,7 @@ function useVideoForm({ account, initialSong }) {
   const changeLyricGuide = (value) => { setLyricGuide(value); setBoard((current) => refit(song, part, current, value, mvMode, templateId)); };
   const editShot = (index, text) => setBoard((current) => ({ shots: current.shots.map((s, i) => (i === index ? text : s)), edited: current.edited.map((e, i) => (i === index ? true : e)) }));
   return {
-    song, part, lookId, templateId, look, mvMode, character, lyricGuide, board, beat, setBeat, picking, songError, choose,
+    initialSongList: initialSong ? undefined : initialSongList, song, part, lookId, templateId, look, mvMode, character, lyricGuide, board, beat, setBeat, picking, songError, choose,
     retrySong: last && songError && ![404, 422].includes(songError.status) && songError.code !== 'song_too_short' ? () => choose(last) : undefined,
     markPressed: (quoteId) => saveVideoDraft(account, { song: { versionId: song.versionId, title: song.title, audioUrl: song.audioUrl, singer: song.singer }, part, lookId, templateId, look, mvMode, character, lyricGuide, board, ...beat, pressed: quoteId }),
     changePart, chooseLook, chooseIdea, chooseTemplate, editShot, setLook, changeMode, setCharacter, changeLyricGuide,
@@ -223,7 +237,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted }) {
         </div>
 
         <div className="rounded-2xl border border-vx-border bg-vx-panel/80 p-3 sm:p-4">
-          <VideoSongStep compact song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
+          <VideoSongStep compact initialSongList={form.initialSongList} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
 
           {song ? (
             <>

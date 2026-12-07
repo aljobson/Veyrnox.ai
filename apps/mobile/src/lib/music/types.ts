@@ -147,6 +147,7 @@ export type MusicSongsQuery = {
 
 // GET /api/v1/music/songs/:id adds a server-built `actions` list to the song row.
 export type MusicSongRow = {
+    readonly created_at?: string;
     readonly id: string;
     readonly title: string;
     readonly job_id?: string;

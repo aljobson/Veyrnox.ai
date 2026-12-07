@@ -14,6 +14,7 @@ import { SmartCutFeedback } from './SmartCutFeedback';
 const inputClass = 'mt-1 min-h-11 w-full rounded-xl border border-vx-border bg-vx-base px-3 py-2.5 text-sm text-vx-fg focus:border-vx-accent focus:outline-hidden';
 const smartCutStorage = () => { try { return window.localStorage; } catch { return null; } };
 const SMART_CUT_WARNING_KEYS = Object.freeze({
+  kept_little: 'app.smartCut.warning.keptLittle',
   review_boundaries: 'app.smartCut.warning.reviewBoundaries',
   trim_intersects_unit: 'app.smartCut.warning.trimIntersectsUnit',
   phrase_timing: 'app.smartCut.warning.phraseTiming',
@@ -30,6 +31,7 @@ const SMART_CUT_WARNING_KEYS = Object.freeze({
   language_mixed: 'app.smartCut.warning.languageMixed',
 });
 const SMART_CUT_ERROR_KEYS = Object.freeze({
+  speech_dropped: 'app.smartCut.error.speechDropped',
   source_clip_limit_reached: 'app.smartCut.error.sourceClipLimit',
   unit_exceeds_budget: 'app.smartCut.error.unitExceedsBudget',
   trim_intersects_unit: 'app.smartCut.error.trimIntersectsAllUnits',
@@ -72,6 +74,8 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
   const [pacing, setPacing] = useState('balanced');
   const [languageOverride, setLanguageOverride] = useState('auto');
   const [plan, setPlan] = useState(null);
+  const [acknowledgedPlan, setAcknowledgedPlan] = useState(null);
+  const acknowledged = plan !== null && acknowledgedPlan === plan;
   const [feedbackTarget, setFeedbackTarget] = useState(null);
   const [view, setView] = useState('cut');
   const [notice, setNotice] = useState('');
@@ -101,7 +105,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
         : t('app.smartCut.language.auto');
   const modeLabel = t(plan?.mode === 'transcript-silence' ? 'app.smartCut.mode.speechAware' : 'app.smartCut.mode.localPreview');
   const displayedWarnings = plan?.warningDetails?.length
-    ? [...new Set(plan.warningDetails.map((warning) => t(
+    ? [...new Set(plan.warningDetails.filter(warning => warning.code !== 'kept_little').map((warning) => t(
       SMART_CUT_WARNING_KEYS[warning.code] || 'app.smartCut.notice.failed',
       warning.parameters,
     )))]
@@ -259,7 +263,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
   }, [applyRevision, t]);
 
   function apply() {
-    if (planDisabled) return;
+    if (planDisabled || (plan?.needsKeptLittleConfirm && !acknowledged)) return;
     if (!smartCutPlanWithinLimits(plan)) {
       setNotice(t('app.smartCut.notice.outsideLimits'));
       return;
@@ -425,6 +429,13 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
             </ol>
           )}
 
+          {plan.needsKeptLittleConfirm && <div role="alert" className="mt-3 rounded-xl border border-vx-accent bg-vx-base p-3 text-sm">
+            <p>{t('app.smartCut.warning.keptLittle', plan.warningDetails.find(warning => warning.code === 'kept_little')?.parameters)}</p>
+            <label className="mt-2 flex min-h-11 items-center gap-3 font-bold">
+              <input type="checkbox" checked={acknowledged} disabled={disabled} onChange={event => setAcknowledgedPlan(event.target.checked ? plan : null)} className="size-5 accent-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent" />
+              {t('app.smartCut.confirm.keepSpeech')}
+            </label>
+          </div>}
           <div className="mt-3 rounded-xl border border-vx-border bg-vx-base p-3">
             <p className="text-[10px] font-bold text-vx-fg-muted">{t('app.smartCut.warnings')}</p>
             <ul className="mt-2 grid gap-1 text-xs leading-5 text-vx-fg-muted">{displayedWarnings.map((warning) => <li key={warning}>• {warning}</li>)}</ul>
@@ -433,7 +444,7 @@ export function SmartCutPlanner({ clips, analyses = null, disabled = false, plan
           {feedbackTarget && <SmartCutFeedback key={feedbackTarget.responseId} responseId={feedbackTarget.responseId} planMode={feedbackTarget.planMode} />}
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" disabled={planDisabled} onClick={apply} className="min-h-11 rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink disabled:opacity-40">{t('app.smartCut.action.apply')}</button>
+            <button type="button" disabled={planDisabled || Boolean(plan.needsKeptLittleConfirm && !acknowledged)} onClick={apply} className="min-h-11 rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink disabled:opacity-40">{t('app.smartCut.action.apply')}</button>
             <button type="button" disabled={disabled} onClick={restart} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-accent disabled:opacity-40">{t('app.smartCut.action.restart')}</button>
           </div>
         </div>

@@ -182,3 +182,73 @@ test('applying Smart Cut does not recreate the setup draft after the clip list c
   assert.equal(writes, 0, 'the post-apply clip identity change must not schedule another draft write');
   assert.ok(removes > 0, 'a successful apply clears the prior setup draft');
 });
+
+test('over-cut confirmation belongs only to the current plan; handlers also refuse unconfirmed apply', () => {
+  const state = hooks();
+  let applied = 0, failure = false;
+  class PlanError extends Error { constructor() { super(); this.code = 'speech_dropped'; } }
+  const base = {
+    mode: 'transcript-silence', pacing: 'speech', totalDuration: 1.24, silenceRemoved: 6.66, needsKeptLittleConfirm: true,
+    warnings: ['kept_little'], warningDetails: [{ code: 'kept_little', parameters: { keptSeconds: 1.2, sourceSeconds: 7.9 } }],
+    takes: [{ id: 'a', assetId: 'a', name: 'A', duration: 7.9, rangeStart: 0, rangeEnd: 7.9 }, { id: 'b', assetId: 'b', name: 'B', duration: 7.9, rangeStart: 0, rangeEnd: 7.9 }],
+    segments: [{ id: 's', takeId: 'a', start: 3.29, end: 4.53, label: 'Thank you.', alternates: ['b'] }],
+  };
+  const { SmartCutPlanner } = load('app/veyrnox/_components/SmartCutPlanner.js', {
+    react: state.react,
+    '../../../components/I18nProvider': { useI18n: () => ({ t: key => key, locale: 'en' }) },
+    '../../../lib/i18n/locales.mjs': { localeTag: () => 'en' },
+    '../../lib/authClient': { getStoredUserId: () => 'person', onSessionChange: () => () => {} },
+    '../_lib/useAssetUrl': { useAssetUrl: () => ({ url: '' }) },
+    '../_lib/smartCutSetupDraft.mjs': { readSmartCutSetupDraft: () => null, removeSmartCutSetupDraft() {}, smartCutSetupHasWork: () => false, writeSmartCutSetupDraft() {} },
+    '../_lib/smartCutFillers': { smartCutFillerRanges: () => [] },
+    '../_lib/smartCutAnalysis': { SPEECH_CUT_LANGUAGES: ['en'], parseSmartCutAnalysis: () => ({ ok: true, analysis: { language: 'en' } }), SmartCutPlanError: PlanError,
+      buildSpeechAwareCutPlan() { if (failure) throw new PlanError(); return { ...base }; } },
+    '../_lib/smartCut': { SMART_CUT_PACING: { balanced: { labelKey: 'balanced' } }, smartCutPlanUsesAvailableTakes: () => true, smartCutPlanWithinLimits: () => true,
+      swapSmartCutTake: plan => ({ ...plan, segments: plan.segments.map(s => ({ ...s, takeId: 'b' })) }) },
+  });
+  const clips = base.takes.map(t => ({ job_id: t.id, duration: t.duration }));
+  const analyses = new Map(clips.map(c => [c.job_id, {}]));
+  const render = () => state.render(() => SmartCutPlanner({ clips, analyses, startOpen: true, onApply: () => { applied++; } }));
+  const button = (tree, key) => nodes(tree).find(n => n.type === 'button' && n.props.children === `app.smartCut.action.${key}`);
+  const confirm = tree => nodes(tree).find(n => n.type === 'input' && n.props.type === 'checkbox');
+  button(render(), 'removePauses').props.onClick();
+  let tree = render();
+  assert.ok(nodes(tree).some(n => n.props?.role === 'alert'));
+  assert.equal(button(tree, 'apply').props.disabled, true);
+  button(tree, 'apply').props.onClick(); assert.equal(applied, 0);
+  confirm(tree).props.onChange({ target: { checked: true } });
+  tree = render(); assert.equal(button(tree, 'apply').props.disabled, false);
+  nodes(tree).find(n => n.type === 'select' && n.props['aria-label'] === 'app.smartCut.takeForSection').props.onChange({ target: { value: 'b' } });
+  tree = render(); assert.equal(confirm(tree).props.checked, false); assert.equal(button(tree, 'apply').props.disabled, true);
+  confirm(tree).props.onChange({ target: { checked: true } });
+  button(render(), 'restart').props.onClick(); button(render(), 'removePauses').props.onClick();
+  tree = render(); assert.equal(confirm(tree).props.checked, false);
+  button(tree, 'apply').props.onClick(); assert.equal(applied, 0);
+  confirm(tree).props.onChange({ target: { checked: true } }); button(render(), 'apply').props.onClick(); assert.equal(applied, 1);
+  nodes(render()).find(n => n.type === 'button' && n.props.children === 'app.smartCut.action.plan').props.onClick();
+  failure = true; button(render(), 'removePauses').props.onClick(); tree = render();
+  assert.ok(nodes(tree).some(n => n.props?.children === 'app.smartCut.error.speechDropped'));
+  assert.equal(button(tree, 'apply'), undefined);
+});
+
+test('speech analysis sends no POST until the priced Analyse button is clicked', async () => {
+  const state = hooks(), calls = [];
+  const client = await import('../app/veyrnox/_lib/speechCutClient.js');
+  const fetcher = async (path, options) => {
+    calls.push({ path, options });
+    return options?.method === 'POST' ? { status: 'completed', speech: false } : { enabled: true, credits: 2, max_seconds: 60, languages: ['en'] };
+  };
+  const { SmartCutAnalyse } = load('app/veyrnox/_components/SmartCutAnalyse.js', {
+    react: state.react,
+    '../../../components/I18nProvider': { useI18n: () => ({ t: key => key, locale: 'en' }) },
+    '../../../lib/i18n/locales.mjs': { localeTag: () => 'en' },
+    '../_lib/gateway': { makeIdempotencyKey: () => 'test-key', notifyBalanceChanged() {} },
+    '../_lib/speechCutClient': client,
+  });
+  const render = () => state.render(() => SmartCutAnalyse({ clips: [{ job_id: 'a', duration: 7.9 }], analyses: new Map(), onAnalysed() {}, fetcher }));
+  render(); state.flush(); await new Promise(resolve => setImmediate(resolve));
+  const tree = render();
+  assert.equal(calls.filter(c => c.options?.method === 'POST').length, 0);
+  await nodes(tree).find(n => n.type === 'button' && n.props.children === 'app.smartCut.analyse.confirm').props.onClick();
+  assert.equal(calls.filter(c => c.path === '/editor/speech-analyses' && c.options?.method === 'POST').length, 1);
+});
