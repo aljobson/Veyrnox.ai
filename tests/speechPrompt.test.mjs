@@ -161,7 +161,7 @@ test('the create page does not send a speech request with no words', () => {
     assert.match(page, /const missingPrompt = promptIsMissing\(model, prompt\);/);
     assert.match(page, /disabled=\{[^\n]*\|\| missingPrompt[^\n]*\}/);
     const submit = page.slice(page.indexOf('async function onSubmit()'), page.indexOf('function cancel()'));
-    const guard = submit.indexOf("if (missingPrompt) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_prompt); return; }");
+    const guard = submit.indexOf("if (missingPrompt) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_prompt_missing); return; }");
     assert.ok(guard > 0, 'guard found');
     assert.ok(guard < submit.indexOf('makeIdempotencyKey()'), 'before a key is minted');
     assert.ok(guard < submit.indexOf("gatewayFetch('/generations'"), 'before the request');

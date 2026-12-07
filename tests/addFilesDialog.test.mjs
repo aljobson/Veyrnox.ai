@@ -38,26 +38,69 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 test('saved image and video blobs get previews, audio keeps its icon, and cleanup revokes every URL', async () => {
   const loads = [], created = [], revoked = [], values = [];
   const rows = ['image', 'video', 'audio'].map(kind => ({ id: kind, kind }));
-  const stop = loadDevicePreviews(rows, async id => { loads.push(id); return { blob: id }; }, value => values.push(value), {
+  const cache = loadDevicePreviews(async id => { loads.push(id); return { blob: id }; }, value => values.push(value), {
     createObjectURL: blob => { created.push(blob); return `blob:${blob}`; }, revokeObjectURL: url => revoked.push(url),
   });
+  cache.update(rows);
   await flush();
   assert.deepEqual(loads, ['image', 'video']);
   assert.deepEqual(created, ['image', 'video']);
   assert.deepEqual(values.at(-1), { 'd-image': 'blob:image', 'd-video': 'blob:video' });
-  stop(); assert.deepEqual(revoked, ['blob:image', 'blob:video']);
+  cache.dispose(); assert.deepEqual(revoked, ['blob:image', 'blob:video']);
 });
 test('a file read finishing after close creates no object URL; unreadable files retain fallback icons', async () => {
   let resolve;
-  const stop = loadDevicePreviews([{ id: 'late', kind: 'video' }, { id: 'bad', kind: 'image' }],
+  const cache = loadDevicePreviews(
     id => id === 'bad' ? Promise.reject(Error('missing')) : new Promise(done => { resolve = done; }),
     () => assert.fail('no stale updates'), { createObjectURL: () => assert.fail('no leaked URLs'), revokeObjectURL() {} });
-  await flush(); stop(); resolve({ blob: 'late' }); await flush();
+  cache.update([{ id: 'late', kind: 'video' }, { id: 'bad', kind: 'image' }]);
+  await flush(); cache.dispose(); resolve({ blob: 'late' }); await flush();
 });
 test('uploaded previews use images or muted metadata-only video without autoplay', () => {
   const source = readFileSync(FILE, 'utf8');
-  assert.match(source, /loadDevicePreviews\(rows, id => loadDeviceLibrary\(actor, id\),\s*urls => setSavedPreviews\(\{ rows, urls \}\)/);
+  assert.match(source, /loadDevicePreviews\(id => loadDeviceLibrary\(actor, id\), setSavedPreviews\)/);
   assert.match(source, /item.kind === 'image' && <img src=\{item.previewUrl\}/);
   assert.match(source, /item.kind === 'video' && <video src=\{item.previewUrl\} muted playsInline preload="metadata"/);
   assert.doesNotMatch(source, /autoPlay/);
+});
+
+test('adding and removing rows reuses previews and pending reads by identity', async () => {
+  const loads = [], revoked = [], values = [];
+  const pending = new Map();
+  const cache = loadDevicePreviews(id => {
+    loads.push(id);
+    return new Promise(resolve => pending.set(id, resolve));
+  }, value => values.push(value), {
+    createObjectURL: blob => `blob:${blob}`, revokeObjectURL: url => revoked.push(url),
+  });
+  const row = id => ({ id, kind: 'image' });
+  cache.update([row('first')]); await flush();
+  pending.get('first')({ blob: 'first' }); await flush();
+  cache.update([row('first'), row('second')]); await flush();
+  assert.deepEqual(values.at(-1), { 'd-first': 'blob:first' });
+  assert.deepEqual(revoked, []);
+  cache.update([row('first'), row('second')]); await flush();
+  assert.deepEqual(loads, ['first', 'second'], 'pending reads are reused too');
+  pending.get('second')({ blob: 'second' }); await flush();
+  assert.deepEqual(values.at(-1), { 'd-first': 'blob:first', 'd-second': 'blob:second' });
+  cache.update([row('second')]);
+  assert.deepEqual(revoked, ['blob:first']);
+  assert.deepEqual(values.at(-1), { 'd-second': 'blob:second' });
+  cache.dispose();
+  assert.deepEqual(revoked, ['blob:first', 'blob:second']);
+});
+
+test('removing then readding a pending row cannot publish its earlier read', async () => {
+  const pending = [], created = [], values = [];
+  const cache = loadDevicePreviews(() => new Promise(resolve => pending.push(resolve)), value => values.push(value), {
+    createObjectURL: blob => { created.push(blob); return `blob:${blob}`; }, revokeObjectURL() {},
+  });
+  const rows = [{ id: 'same', kind: 'video' }];
+  cache.update(rows); await flush();
+  cache.update([]); cache.update(rows); await flush();
+  pending[0]({ blob: 'stale' }); await flush();
+  assert.deepEqual(created, []);
+  pending[1]({ blob: 'current' }); await flush();
+  assert.deepEqual(values.at(-1), { 'd-same': 'blob:current' });
+  cache.dispose();
 });

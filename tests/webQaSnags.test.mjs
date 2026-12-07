@@ -60,7 +60,7 @@ test('job labels cut at a word boundary, mark truncation, and preserve template 
   assert.equal(shortJobLabel('x'.repeat(70), 60), `${'x'.repeat(59)}…`);
   assert.equal(shortJobLabel('a short title', 40), 'a short title');
   const template = { id: 'private', kind: 'video', name: 'Named template', prompt };
-  assert.deepEqual(jobHistoryLabels(template, prompt), { name: 'Named template', prompt: 'Named template' });
+  assert.deepEqual(jobHistoryLabels(template, prompt), { labels: 2, name: 'Named template', prompt: 'Named template' });
 });
 
 test('legacy server and cached labels at their old cap render with an ellipsis', () => {
@@ -72,4 +72,16 @@ test('legacy server and cached labels at their old cap render with an ellipsis',
   const cached = hydrateFromHistory({ job_id: 'cached', name: 'x'.repeat(40), prompt: label });
   assert.ok(cached.name.endsWith('…'));
   assert.ok(cached.prompt.endsWith('…'));
+});
+
+test('versioned cache labels preserve exact 40/60-character words while server fallbacks stay legacy', () => {
+  const cached = { job_id: 'current', labels: 2, name: 'n'.repeat(40), prompt: 'p'.repeat(60) };
+  for (const row of [hydrateFromHistory(cached), serverRow({ job_id: 'current', label: 's'.repeat(60) }, cached)]) {
+    assert.equal(row.name, cached.name);
+    assert.equal(row.prompt, cached.prompt);
+  }
+  const fallback = serverRow({ job_id: 'fallback', label: 's'.repeat(60) }, { labels: 2 });
+  assert.ok(fallback.name.endsWith('…'));
+  assert.ok(fallback.prompt.endsWith('…'));
+  assert.equal(jobHistoryLabels(null, 'p'.repeat(60)).labels, 2);
 });

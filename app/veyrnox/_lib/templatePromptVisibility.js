@@ -22,7 +22,7 @@ export function templatePromptHidden(template, prompt, revealedId) {
 export function jobHistoryLabels(template, prompt) {
   if (isUneditedTemplatePrompt(template, prompt)) {
     const title = presetTitle(template.name);
-    return { prompt: shortJobLabel(title, 60), name: shortJobLabel(title, 40) };
+    return { labels: 2, prompt: shortJobLabel(title, 60), name: shortJobLabel(title, 40) };
   }
-  return { prompt: shortJobLabel(prompt, 60), name: shortJobLabel(prompt, 40) };
+  return { labels: 2, prompt: shortJobLabel(prompt, 60), name: shortJobLabel(prompt, 40) };
 }

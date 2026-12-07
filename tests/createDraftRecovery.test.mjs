@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CREATE_DRAFT_STORAGE, cleanCreateDraft, readCreateDraft, writeCreateDraft, reopenDraftSources, readVeyWorkspace, writeVeyWorkspace } from '../lib/createDraftRecovery.js';
+import { mediaGenerationSources } from '../app/veyrnox/_lib/chatMedia.js';
 import { generationSourceState } from '../lib/generationSourceSlots.mjs';
 const now = 1700000000000;
 const storage = () => { const values = new Map(); return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }; };
@@ -138,11 +139,11 @@ test('removing the last positional template photo rewrites the draft and reloads
   assert.equal(generationSourceState({ image: { required: true } }, s.currentDraft().sources).missingSource, true);
 });
 
-test('empty positional slots are dropped beside a genuine local-upload placeholder', () => {
+test('empty positional slots preserve a genuine local-upload placeholder at its index', () => {
   const s = storage();
   writeCreateDraft(s, 'alice', { ...draft, prompt: 'Edited mixed draft', sources: { image: [{}, { sourceKey: 'local-photo', label: 'portrait' }] } }, now);
   const saved = readCreateDraft(s, 'alice', now);
-  assert.deepEqual(saved.sources.image, { needsUpload: true, label: 'portrait' });
+  assert.deepEqual(saved.sources.image, [{}, { needsUpload: true, label: 'portrait' }]);
   assert.equal(saved.needsUpload, true);
   assert.equal(recovery.draftNeedsReattach(saved), true);
   assert.equal(saved.prompt, 'Edited mixed draft');
@@ -162,17 +163,49 @@ test('empty positional slots alone do not count as a draft before or after reloa
   }
 });
 
-test('discarding empty slots preserves asset and upload-placeholder order and protection', () => {
+test('the three-position cap trims trailing empties without moving a saved asset', async () => {
   const s = storage();
   writeCreateDraft(s, 'alice', { ...draft, prompt: '', sources: { image: [
     {}, { assetId: 'first-photo', label: 'First' }, {},
-    { needsUpload: true, label: 'Upload' }, { assetId: 'last-photo', label: 'Last' },
+    { needsUpload: true, label: 'Outside cap' },
   ] } }, now);
   const saved = readCreateDraft(s, 'alice', now);
-  assert.deepEqual(saved.sources.image, [
-    { assetId: 'first-photo', label: 'First' },
-    { needsUpload: true, label: 'Upload' }, { assetId: 'last-photo', label: 'Last' },
-  ]);
+  assert.deepEqual(saved.sources.image, [{}, { assetId: 'first-photo', label: 'First' }]);
+  assert.equal(saved.needsUpload, false);
   assert.equal(recovery.hasCreateDraft(saved), true);
-  assert.equal(recovery.draftNeedsReattach(saved), true);
+  assert.equal(recovery.draftNeedsReattach(saved), false);
+  const { restored } = await reopenDraftSources(saved.sources, async () => ({ url: 'https://media.invalid/photo', mime_type: 'image/jpeg' }));
+  assert.deepEqual(restored.image[0], {});
+  assert.equal(restored.image[1].assetId, 'first-photo');
+  assert.deepEqual(generationSourceState({ image: { required: true, maxFiles: 1 } }, restored), {
+    needsReattach: false, overLimit: false, hasSource: true, missingSource: false,
+  });
+});
+
+test('only empty positions cannot satisfy a required image or require reattachment', () => {
+  for (const image of [[{}], [{}, {}], [{}, {}, {}, { assetId: 'outside-cap' }]]) {
+    const empty = { modelId: draft.modelId, prompt: '', sources: { image } };
+    const s = storage();
+    writeCreateDraft(s, 'alice', empty, now);
+    const saved = readCreateDraft(s, 'alice', now);
+    assert.deepEqual(saved.sources, {});
+    assert.equal(saved.needsUpload, false);
+    assert.equal(recovery.hasCreateDraft(saved), false);
+    assert.equal(recovery.draftNeedsReattach(saved), false);
+  }
+  for (const image of [[{}], [{}, {}]]) {
+    assert.deepEqual(generationSourceState({ image: { required: true } }, { image }), {
+      needsReattach: false, overLimit: false, hasSource: false, missingSource: true,
+    });
+  }
+});
+
+test('the Create upload path skips neutral positions and sends only real sources', async () => {
+  const sources = { image: [{}, { assetId: 'second-photo' }] };
+  const result = await mediaGenerationSources({ media: { image: { maxFiles: 1 } } }, sources,
+    () => assert.fail('a restored Library asset needs no upload'));
+  assert.deepEqual(result.source_assets, [{ slot: 'image', asset_id: 'second-photo' }]);
+  assert.deepEqual(result.source_keys, []);
+  assert.equal(result.references.length, 1);
+  assert.deepEqual(sources.image, [{}, { assetId: 'second-photo' }]);
 });

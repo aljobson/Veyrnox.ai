@@ -242,7 +242,8 @@ function useDeviceFiles(actor) {
   const [loose, setLoose] = useState([]);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
-  const [savedPreviews, setSavedPreviews] = useState({ rows: null, urls: {} });
+  const [savedPreviews, setSavedPreviews] = useState({});
+  const previewCache = useRef(null);
   const urls = useRef([]);
   const mounted = useRef(true);
   useEffect(() => {
@@ -250,8 +251,12 @@ function useDeviceFiles(actor) {
     listDeviceLibrary(actor).then(list => { if (active) setRows(list); }).catch(() => { if (active) setRows([]); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [actor, revision]);
-  useEffect(() => loadDevicePreviews(rows, id => loadDeviceLibrary(actor, id),
-    urls => setSavedPreviews({ rows, urls })), [actor, rows]);
+  useEffect(() => {
+    const cache = loadDevicePreviews(id => loadDeviceLibrary(actor, id), setSavedPreviews);
+    previewCache.current = cache;
+    return () => { cache.dispose(); previewCache.current = null; };
+  }, [actor]);
+  useEffect(() => { previewCache.current?.update(rows); }, [actor, rows]);
   useEffect(() => {
     mounted.current = true;
     const live = urls.current;
@@ -261,7 +266,7 @@ function useDeviceFiles(actor) {
 
   const items = [
     ...loose,
-    ...rows.filter(row => KINDS.includes(row.kind)).map(row => ({ key: `d-${row.id}`, kind: row.kind, label: row.label, deviceId: row.id, previewUrl: savedPreviews.rows === rows ? savedPreviews.urls[`d-${row.id}`] || null : null })),
+    ...rows.filter(row => KINDS.includes(row.kind)).map(row => ({ key: `d-${row.id}`, kind: row.kind, label: row.label, deviceId: row.id, previewUrl: savedPreviews[`d-${row.id}`] || null })),
   ];
 
   /** Saves each file on this device when it can; returns the new rows' keys and kinds. */

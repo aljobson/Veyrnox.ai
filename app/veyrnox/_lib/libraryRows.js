@@ -7,8 +7,8 @@ export function hydrateFromHistory(h) {
     job_id: h.job_id,
     model_id: h.model_id,
     credits: h.credits,
-    prompt: legacyJobLabel(h.prompt, 60),
-    name: legacyJobLabel(h.name, 40),
+    prompt: h.labels === 2 ? h.prompt : legacyJobLabel(h.prompt, 60),
+    name: h.labels === 2 ? h.name : legacyJobLabel(h.name, 40),
     submitted_at: h.submitted_at,
     state: 'queued',
     bg: gradientFor(h.job_id),
@@ -17,8 +17,9 @@ export function hydrateFromHistory(h) {
 
 // One account-list entry (GET /jobs) as a display row; `h` is this browser's cached name and prompt for it, if any.
 export function serverRow(j, h) {
-  return { ...hydrateFromHistory({ ...h, job_id: j.job_id, model_id: j.model_id, credits: j.credits }),
-    name: legacyJobLabel(h.name, 40) || legacyJobLabel(j.label, 60), prompt: legacyJobLabel(h.prompt || j.label, 60),
+  const cached = hydrateFromHistory({ ...h, job_id: j.job_id, model_id: j.model_id, credits: j.credits });
+  return { ...cached,
+    name: cached.name || legacyJobLabel(j.label, 60), prompt: cached.prompt || legacyJobLabel(j.label, 60),
     submitted_at: h.submitted_at || Date.parse(j.created_at) || undefined,
     ...(j.music_video ? { music_video: j.music_video } : {}),
     video_width: j.video_width, video_height: j.video_height, shape_ambiguous: j.shape_ambiguous,
