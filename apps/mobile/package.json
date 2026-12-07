@@ -38,7 +38,7 @@
     "expo-updates": "~58.0.22",
     "expo-video": "~58.0.14",
     "expo-web-browser": "~58.1.0",
-    "expo-widgets": "~58.0.29",
+    "expo-widgets": "~58.0.31",
     "fflate": "0.8.3",
     "posthog-react-native": "4.86.0",
     "react": "19.3.0",
