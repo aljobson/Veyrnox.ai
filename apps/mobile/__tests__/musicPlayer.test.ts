@@ -118,3 +118,18 @@ test('inactive during URL refresh cancels autoplay but permits the next explicit
     expect(s.ports[1].play).not.toHaveBeenCalled(); await s.controller.play();
     expect(s.ports[1].play).toHaveBeenCalledTimes(1); s.controller.dispose();
 });
+test('preload readies audio as idle with its length, records no listen, and Play starts it', async () => {
+    const s = setup(); await s.controller.load(songPlayback(song), { preload: true });
+    expect(s.controller.getState()).toMatchObject({ state: 'idle', position: 0 });
+    s.ports[0].emit({ playing: false, currentTime: 0, duration: 42 });
+    expect(s.controller.getState()).toMatchObject({ state: 'idle', duration: 42 });
+    expect(s.recordListen).not.toHaveBeenCalled();
+    await s.controller.play(); await flush();
+    expect(s.factory).toHaveBeenCalledTimes(1); expect(s.ports[0].play).toHaveBeenCalled();
+    expect(s.controller.getState().state).toBe('playing'); expect(s.recordListen).toHaveBeenCalledTimes(1);
+});
+test('a status without a real length keeps the last known length', async () => {
+    const s = setup(); await s.controller.load(songPlayback(song)); await s.controller.play();
+    s.ports[0].emit({ currentTime: 1, duration: 42 }); s.ports[0].emit({ currentTime: 2, duration: NaN }); s.ports[0].emit({ currentTime: 3, duration: 0 });
+    expect(s.controller.getState()).toMatchObject({ position: 3, duration: 42 });
+});

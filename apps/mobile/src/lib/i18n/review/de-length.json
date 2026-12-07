@@ -3816,6 +3816,12 @@
     "ratio": 1.83
   },
   {
+    "id": "music.create.draftRestored",
+    "english": "Restored your saved lyrics draft.",
+    "translation": "Dein gespeicherter Songtext-Entwurf wurde wiederhergestellt.",
+    "ratio": 1.82
+  },
+  {
     "id": "music.create.track",
     "english": "Track",
     "translation": "Musikstück",

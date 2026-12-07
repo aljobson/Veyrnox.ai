@@ -6938,6 +6938,8 @@ export default {
     "music.create.describe": "Описать",
     "music.create.moreOptions.show": "Добавить текст или расширенную настройку",
     "music.create.moreOptions.hide": "Скрыть текст и расширенную настройку",
+    "music.create.draftRestored": "Сохранённый черновик текста песни восстановлен.",
+    "music.create.startFresh": "Начать заново",
     "music.create.track": "Трек",
     "music.create.lyrics": "Текст песни",
     "music.create.smart.title": "Умное направление",

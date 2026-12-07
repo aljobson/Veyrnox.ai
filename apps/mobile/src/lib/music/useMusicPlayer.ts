@@ -51,6 +51,13 @@ export function useMusicPlayer() {
             if (!isAudioFocusOwner(focusId)) return;
             await controller.play();
         },
+        /** Loads the track without playing it; no listen is recorded and no other audio is paused. */
+        async prepare(input: PlaybackInput) {
+            const controller = ref.current;
+            if (!controller || JSON.stringify(loaded.current) === JSON.stringify(input)) return;
+            loaded.current = input;
+            await controller.load(input, { preload: true });
+        },
         pause: () => { releaseAudioFocus(focusId); ref.current?.pause(); },
         seek: (seconds: number) => ref.current?.seek(seconds),
     };

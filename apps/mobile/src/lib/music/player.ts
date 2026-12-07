@@ -30,6 +30,8 @@ export type PlayerState = { state: 'idle' | 'loading' | 'playing' | 'paused' | '
 export type PlaybackStatus = { isLoaded: boolean; playing: boolean; currentTime: number; duration: number; didJustFinish: boolean; playbackState: string; error?: string | null };
 export type PlayerPort = {
     isLoaded: boolean;
+    /** Seconds, once the native player knows it; 0 or NaN before. */
+    duration?: number;
     play(): void; pause(): void; seekTo(seconds: number): Promise<void>; remove(): void;
     addListener(event: 'playbackStatusUpdate', cb: (status: PlaybackStatus) => void): { remove(): void };
 };
@@ -53,6 +55,8 @@ export function createMusicPlayer(o: Options) {
     let state: PlayerState = { state: 'idle', position: 0, duration: 0 };
     let epoch = 0, expires = 0, disposed = false, background = false, wanted = false, recovering = false;
     let retried = false, starting = false;
+    // A native status can report 0 or NaN before the length is known: keep the last real length instead.
+    const knownDuration = (seconds: number | undefined) => typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds : state.duration;
     const emit = (patch: Partial<PlayerState>) => { state = { ...state, ...patch }; if (!disposed) o.onState(state); };
     function release() {
         cancelReady?.(); cancelReady = null;
@@ -65,7 +69,7 @@ export function createMusicPlayer(o: Options) {
         emit({ state: err instanceof ApiError && err.code === 'held' ? 'held' : 'error',
             retryAt: err instanceof ApiError && err.status === 429 ? now() + (err.retryAfterSeconds ?? 60) * 1000 : undefined });
     }
-    async function resolve(position: number): Promise<boolean> {
+    async function resolve(position: number, settled: 'paused' | 'idle' = 'paused'): Promise<boolean> {
         const ticket = ++epoch;
         release(); emit({ state: 'loading', retryAt: undefined });
         try {
@@ -92,8 +96,8 @@ export function createMusicPlayer(o: Options) {
                 if (status.didJustFinish || (input?.end !== undefined && status.currentTime >= input.end)) {
                     wanted = false; p.pause(); emit({ state: 'ended', position: input?.end ?? status.currentTime }); return;
                 }
-                emit({ position: status.currentTime, duration: status.duration,
-                    ...(state.state === 'loading' || state.state === 'ended' || state.state === 'background' ? {} : { state: status.playing ? 'playing' : 'paused' }) });
+                emit({ position: status.currentTime, duration: knownDuration(status.duration),
+                    ...(state.state === 'loading' || state.state === 'idle' || state.state === 'ended' || state.state === 'background' ? {} : { state: status.playing ? 'playing' : 'paused' }) });
             });
             if (p.isLoaded) ready(true);
             const ok = await loaded; clearTimeout(timer);
@@ -102,7 +106,7 @@ export function createMusicPlayer(o: Options) {
             if (!ok) throw new Error('audio_load_failed');
             await p.seekTo(position);
             if (ticket !== epoch || disposed) return false;
-            emit({ state: 'paused', position });
+            emit({ state: settled, position, duration: knownDuration(p.duration) });
             return true;
         } catch (error) { if (ticket === epoch && !disposed) fail(error); return false; }
     }
@@ -125,11 +129,12 @@ export function createMusicPlayer(o: Options) {
     function pause() { wanted = false; player?.pause(); if (state.state === 'playing') emit({ state: 'paused' }); }
     return {
         getState: () => state,
-        async load(next: PlaybackInput) {
+        /** `preload` readies the audio when a player opens, so its length shows and Play starts at once; it stays "Ready to play". */
+        async load(next: PlaybackInput, { preload = false }: { preload?: boolean } = {}) {
             input = next; wanted = false; retried = false;
             emit({ position: next.start, duration: 0 });
-            if (next.trackAddRequestId) { ++epoch; release(); emit({ state: 'paused' }); return true; }
-            return resolve(next.start);
+            if (next.trackAddRequestId) { ++epoch; release(); emit({ state: preload ? 'idle' : 'paused' }); return true; }
+            return resolve(next.start, preload ? 'idle' : 'paused');
         },
         async play() {
             if (disposed || !input) return;

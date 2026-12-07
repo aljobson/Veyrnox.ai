@@ -19,7 +19,7 @@ jest.mock('../src/components/VeyLoader', () => ({ VeyLoader: () => null }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush }),
     useLocalSearchParams: () => ({ id: '11111111-2222-4333-8444-555555555555' }) }));
-jest.mock('../src/lib/music/useMusicPlayer', () => ({ useMusicPlayer: () => ({ state: { state: 'idle', position: 0, duration: mockDuration }, play: mockPlay, pause: jest.fn(), seek: jest.fn() }) }));
+jest.mock('../src/lib/music/useMusicPlayer', () => ({ useMusicPlayer: () => ({ state: { state: 'idle', position: 0, duration: mockDuration }, play: mockPlay, prepare: jest.fn(async () => {}), pause: jest.fn(), seek: jest.fn() }) }));
 void [RN.View, RN.Text, RN.Pressable, RN.ScrollView];
 let root: Root;
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
