@@ -20,3 +20,9 @@ test('support and back to top stay reachable from the footer, menu and help pane
   assert.match(menu, /data-menu-contact/);
   assert.match(helper, /data-help-contact/);
 });
+
+test('the header help button reads a stable snapshot, so hydration does not re-render the page', async () => {
+  const launcher = await import('../app/veyrnox/_lib/veyHelpLauncher.js');
+  assert.equal(launcher.helpLauncherServerState(), launcher.helpLauncherServerState());
+  assert.equal(launcher.helpLauncherState(), launcher.helpLauncherServerState());
+});

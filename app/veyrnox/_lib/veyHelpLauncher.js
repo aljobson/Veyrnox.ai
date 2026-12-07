@@ -4,7 +4,9 @@
 // the header button asks it to toggle. A floating launcher used to sit over page content instead.
 
 const TOGGLE_EVENT = 'veyrnox:help-toggle';
-let state = { available: false, open: false };
+// useSyncExternalStore needs the same snapshot object back on every read, or hydration fails.
+const CLOSED = Object.freeze({ available: false, open: false });
+let state = CLOSED;
 const listeners = new Set();
 
 export const HELP_LAUNCHER_SELECTOR = '[data-help-launcher]';
@@ -15,7 +17,7 @@ export function subscribeHelpLauncher(listener) {
 }
 
 export const helpLauncherState = () => state;
-export const helpLauncherServerState = () => ({ available: false, open: false });
+export const helpLauncherServerState = () => CLOSED;
 
 export function publishHelpState(next) {
   if (next.available === state.available && next.open === state.open) return;
