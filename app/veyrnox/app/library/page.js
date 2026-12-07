@@ -26,7 +26,7 @@ import { collapseMusicVideos } from '../../_lib/musicVideoGroup.mjs';
 import { hydrateFromHistory, serverRow } from '../../_lib/libraryRows';
 import { useLibraryRefresh } from '../../_lib/useLibraryRefresh';
 import { FilmLibraryMasters } from '../../_components/film/FilmLibraryMasters';
-import { DeviceLibrary } from '../../_components/DeviceLibrary';
+import { DeviceLibrary, DeviceUploadButton } from '../../_components/DeviceLibrary';
 import { EditorLibraryRenders } from '../../_components/editor/EditorLibraryRenders';
 import { getSession, getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
 import { useOlderLibraryJobs } from '../../_lib/useOlderLibraryJobs';
@@ -325,6 +325,7 @@ export default function Library() {
             <p className="mt-2 text-sm text-vx-fg-muted">{t("app.library.refundHelp")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <DeviceUploadButton onUploaded={() => { clearFilters(); document.getElementById('device-library')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
             <PreviewToggle />
             <div className="flex rounded-full border border-vx-border p-1" role="group" data-testid="library-layout" aria-label={t("app.library.layout")}>
               {VIEWS.map((v) => (
