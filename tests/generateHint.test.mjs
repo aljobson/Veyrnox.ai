@@ -50,3 +50,11 @@ test('every hint that reuses banner copy has real copy, not the generic unknown 
   }
   assert.deepEqual(Object.keys(HINT_CODES).sort(), ['consent', 'prompt', 'source', 'too_many', 'voice']);
 });
+
+// Paid QA 2026-12-06: a restored draft held Generate with nothing on screen saying why.
+test('a draft recovery that still waits for a reattach always says so, even after a result', () => {
+  assert.equal(key({ recoveryBlocked: true }), 'reattach');
+  assert.equal(key({ recoveryBlocked: true, hasJobs: true }), 'reattach');
+  assert.equal(key({ recoveryBlocked: true, promptTooLong: true, missingPrompt: true }), 'reattach');
+  assert.equal(key({ recoveryBlocked: true, sending: true }), null);
+});

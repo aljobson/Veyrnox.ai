@@ -32,10 +32,10 @@ const short = { id: ROW.id, kind: kindOf(ROW.modality), isSpeech: capabilities.k
 const video = { id: 'wan-2.5-kie', kind: 'video', isSpeech: false, takesTopic: false };
 const image = { id: 'nano-banana', kind: 'image', isSpeech: false, takesTopic: false };
 
-test('an Auto Short starts with an empty Topic box; pictures and clips keep the starter', () => {
+test('an Auto Short starts with an empty Topic box, as pictures and clips do', () => {
     assert.deepEqual(short, { id: 'auto-short-32s', kind: 'video', isSpeech: false, takesTopic: true });
     assert.equal(promptText(null, short), '');
-    for (const model of [video, image, null]) assert.equal(promptText(null, model), STARTER_PROMPT);
+    for (const model of [video, image, null]) assert.equal(promptText(null, model), '');
 });
 
 test('a typed topic is never cleared or replaced', () => {
@@ -58,15 +58,16 @@ test('a draft handed to Auto Short is what the Topic box shows', () => {
     assert.equal(promptIsMissing(short, promptText(typed, short)), false);
 });
 
-test('Generate waits for a topic on an Auto Short; pictures and clips are left to the gateway', () => {
+test('Generate waits for a topic on an Auto Short, and for words on an empty picture or clip box', () => {
     for (const empty of ['', '   ', '\n\t ', null, undefined]) {
         assert.equal(promptIsMissing(short, empty), true, JSON.stringify(empty));
-        for (const model of [video, image, null]) assert.equal(promptIsMissing(model, empty), false);
+        for (const model of [video, image]) assert.equal(promptIsMissing(model, empty), true);
+        assert.equal(promptIsMissing(null, empty), false, 'no model yet: nothing to ask for');
     }
     assert.equal(promptIsMissing(short, '3 facts about octopuses'), false);
     // The untouched box is the empty one, so Generate is off until a topic is typed.
     assert.equal(promptIsMissing(short, promptText(null, short)), true);
-    assert.equal(promptIsMissing(video, promptText(null, video)), false);
+    assert.equal(promptIsMissing(video, promptText(null, video)), true);
 });
 
 test('the Topic box keeps its own placeholder', () => {

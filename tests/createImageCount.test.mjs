@@ -123,7 +123,8 @@ test('a new click replaces the last click\'s jobs instead of piling onto them', 
     assert.match(hook, /return \{ jobs: results, generating, startJobs, addJob, clearJobs \};/);
     // onSubmit only runs once every earlier job has settled, and its first
     // accepted job resets the list, so one image keeps the single canvas.
-    assert.match(page, /onClick=\{hasJobs && !activeBatch \? cancel : onSubmit\}/);
+    assert.match(page, /onClick=\{offerNew \? cancel : onSubmit\}/);
+    assert.match(page, /const offerNew = hasJobs && !activeBatch && !editedAfterResult;/);
     assert.equal((page.match(/\baddJob\(/g) || []).length, 0, 'addJob is never called unconditionally');
     assert.equal((page.match(/startJobs/g) || []).length, 2, 'destructured once, used once');
     assert.ok(sendOne.indexOf('(i === 0 ? startJobs : addJob)(') !== -1);
@@ -200,7 +201,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
     assert.equal(requests.length, 2, 'no automatic retry');
     context.activeBatch = run; context.quote = run.quote; context.cost = run.quote.total; context.payable = run.quote.payable;
     context.onSubmit = onSubmit;
-    context.hasJobs = true;
+    context.hasJobs = true; context.editedAfterResult = false;
     context.t = (key, values) => `${key}: ${values?.credits ?? ''}`;
     context.creditLabel = value => `${value} credits`; context.number = value => value;
     context.React = await import('react');

@@ -40,6 +40,11 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
                         setFocused(false);
                         onBlur?.(e);
                     }}
+                    // A multiline field grows as the person types: keep its new last line above the keyboard.
+                    onContentSizeChange={(e) => {
+                        if (focused && props.multiline) revealFocused?.();
+                        props.onContentSizeChange?.(e);
+                    }}
                 />
                 {trailing}
                 {footer ? <View style={s.footer}>{footer}</View> : null}
