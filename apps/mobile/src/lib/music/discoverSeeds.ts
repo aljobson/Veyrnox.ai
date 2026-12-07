@@ -6,11 +6,11 @@ export const DISCOVER_SEEDS = [
         "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
-        "bpm": 84,
+        "bpm": 86,
         "musicalKey": "C minor",
         "duration": "0:12",
         "artwork": "/music-discover/samples/neon-rain.svg",
-        "recipe": "Head-nod hip-hop instrumental at 84 BPM in C minor, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct neon rain arrangement built as a fresh original variation"
+        "recipe": "Rain-soaked boom bap: dusty swung drums, warm upright bass, muted jazz guitar loop, vinyl crackle, a lonely flugelhorn line in the second half. Instrumental, 86 BPM, C minor"
     },
     {
         "id": "pocket-theory",
@@ -18,11 +18,11 @@ export const DISCOVER_SEEDS = [
         "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
-        "bpm": 86,
+        "bpm": 92,
         "musicalKey": "F minor",
         "duration": "0:12",
         "artwork": "/music-discover/samples/pocket-theory.svg",
-        "recipe": "Head-nod hip-hop instrumental at 86 BPM in F minor, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct pocket theory arrangement built as a fresh original variation"
+        "recipe": "Bouncy West Coast-style hip-hop: rubbery synth bass, high whistle lead, clap on two and four, sunny talkbox-like chords, open drop before the hook. Instrumental, 92 BPM, F minor"
     },
     {
         "id": "eastbound-static",
@@ -30,11 +30,11 @@ export const DISCOVER_SEEDS = [
         "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
-        "bpm": 88,
+        "bpm": 78,
         "musicalKey": "D major",
         "duration": "0:12",
         "artwork": "/music-discover/samples/eastbound-static.svg",
-        "recipe": "Head-nod hip-hop instrumental at 88 BPM in D major, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct eastbound static arrangement built as a fresh original variation"
+        "recipe": "Dark drill-adjacent hip-hop: sliding 808, tight off-grid hats, eerie choir pad, detuned piano stabs, sparse and menacing. Instrumental, 78 BPM, D major"
     },
     {
         "id": "low-key-cinema",
@@ -42,11 +42,11 @@ export const DISCOVER_SEEDS = [
         "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
-        "bpm": 90,
+        "bpm": 84,
         "musicalKey": "E minor",
         "duration": "0:12",
         "artwork": "/music-discover/samples/low-key-cinema.svg",
-        "recipe": "Head-nod hip-hop instrumental at 90 BPM in E minor, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct low key cinema arrangement built as a fresh original variation"
+        "recipe": "Soul-sample hip-hop: chopped pitched-up string and horn phrases, fat kick, rimshot snare, tambourine, a big cinematic swell at the turnaround. Instrumental, 84 BPM, E minor"
     },
     {
         "id": "corner-light",
@@ -54,11 +54,11 @@ export const DISCOVER_SEEDS = [
         "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Hip-hop",
-        "bpm": 92,
+        "bpm": 96,
         "musicalKey": "A minor",
         "duration": "0:12",
         "artwork": "/music-discover/samples/corner-light.svg",
-        "recipe": "Head-nod hip-hop instrumental at 92 BPM in A minor, crisp pocket drums, warm sub bass, chopped keys and vinyl-soft melodic fragments, and a distinct corner light arrangement built as a fresh original variation"
+        "recipe": "Jazzy alternative hip-hop: live bass and drums, Rhodes chords with a flute melody, playful scratch accents, bright and conversational. Instrumental, 96 BPM, A minor"
     },
     {
         "id": "velvet-circuit",
@@ -66,11 +66,11 @@ export const DISCOVER_SEEDS = [
         "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Rock",
-        "bpm": 114,
+        "bpm": 122,
         "musicalKey": "C-sharp minor",
         "duration": "0:12",
         "artwork": "/music-discover/samples/velvet-circuit.svg",
-        "recipe": "Driving modern rock instrumental at 114 BPM in C-sharp minor, live-feeling drums, picked electric bass, wide guitars and an anthemic hook, and a distinct velvet circuit arrangement built as a fresh original variation"
+        "recipe": "Synth-driven new wave rock: chorused clean guitar arpeggios, motorik drums, pulsing synth bass, a glassy lead that doubles the hook. Instrumental, 122 BPM, C-sharp minor"
     },
     {
         "id": "iron-harbour",
@@ -78,11 +78,11 @@ export const DISCOVER_SEEDS = [
         "creator": "Veyrnox.ai Sessions",
         "section": "For you",
         "mood": "Rock",
-        "bpm": 116,
+        "bpm": 108,
         "musicalKey": "E-flat major",
         "duration": "0:12",
         "artwork": "/music-discover/samples/iron-harbour.svg",
-        "recipe": "Driving modern rock instrumental at 116 BPM in E-flat major, live-feeling drums, picked electric bass, wide guitars and an anthemic hook, and a distinct iron harbour arrangement built as a fresh original variation"
+        "recipe": "Heavy stoner rock: down-tuned fuzz guitar riff, thick bass, pounding tom grooves, half-time breakdown, sludgy and huge. Instrumental, 108 BPM, E-flat major"
     }
 ] as const;
 export type DiscoverSeed = typeof DISCOVER_SEEDS[number];
