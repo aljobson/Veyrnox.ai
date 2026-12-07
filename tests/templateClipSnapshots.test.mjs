@@ -9,6 +9,7 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as promptHelpers from '../lib/templateClipPrompt.mjs';
 import * as templateGenerate from '../app/veyrnox/_lib/templateGenerate.js';
+import * as offeredDurations from '../app/veyrnox/_lib/templateOfferedDurations.js';
 
 const preset = { id: 'medieval-runway-look', name: 'Medieval Runway Look', model: 'Seedance', modelId: 'seedance', prompt: 'Exact words', sourcePrompt: 'Exact words', sourcePromptOrigin: 'community-source-exact', clip: { video: '/showcase/example.mp4' }, durationSeconds: 5, aspect: '9:16', available: true };
 const model = { id: 'seedance', name: 'Seedance', kind: 'video', modality: 'image-to-video', credits: 85, durations: [5], media: { image: { required: true } } };
@@ -45,7 +46,9 @@ const webMocks = {
   '../_lib/templateSourceBlock': { templateSourceUnsupported: () => false },
   '../_lib/templateDraft': { TEMPLATE_PROMPT_MAX: 2000, createPromptModelAvailable: () => true, templateModelEligible: () => true },
   '../_lib/useCatalog': { useCatalog: () => ({ models: [model], live: true }) },
-  '../_lib/tokens': { templateModelId: () => model.id, modelAspectRatios: () => ['9:16'], clipCredits: () => 85, presetCredits: () => 85, presetHref: () => '/create' },
+  '../_lib/templateOfferedDurations.js': offeredDurations,
+  '../_lib/filmStudioSwitch': { FILM_STUDIO_ENABLED: false },
+  '../_lib/tokens': { MODELS: [model], templateModelId: () => model.id, modelAspectRatios: () => ['9:16'], clipCredits: () => 85, presetCredits: () => 85, presetHref: () => '/create' },
   '../_lib/templateGenerate': templateGenerate,
   '../_lib/imageTemplateModels.js': { imageTemplateNeedsPhoto: () => false, imageTemplateModelAvailable: () => true },
   '../../../lib/aspectShapes.mjs': { nearestOption: () => '9:16' },

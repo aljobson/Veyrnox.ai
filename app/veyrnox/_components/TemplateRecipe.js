@@ -4,7 +4,7 @@ import { useI18n } from '../../../components/I18nProvider.jsx';
 import { presetStep } from '../../../lib/i18n/presetSteps.mjs';
 import { templateOfferedDurations } from '../_lib/templateOfferedDurations.js';
 import { MODELS, templateModelId } from '../_lib/tokens';
-import { publicTemplateClip } from '../_lib/templateClips.js';
+import { FILM_STUDIO_ENABLED } from '../_lib/filmStudioSwitch';
 import { useResolvedSwap } from './TemplateSwapBoundary.js';
 import { SwapAttemptStatus } from './SwapAttemptStatus.js';
 import { useCallback, useState } from 'react';
@@ -38,7 +38,7 @@ function CopyPrompt({ text, label }) {
   );
 }
 
-export function TemplateRecipe({ preset: servedPreset, generatedPreview = false, offeredDurations = templateOfferedDurations(MODELS.find(model => model.id === templateModelId(servedPreset)), publicTemplateClip(servedPreset.id)) }) {
+export function TemplateRecipe({ preset: servedPreset, generatedPreview = false, offeredDurations = templateOfferedDurations(MODELS.find(model => model.id === templateModelId(servedPreset))) }) {
   const { t } = useI18n();
   const resolvedSwap = useResolvedSwap();
   // A private template (ADR-0351 amendment 23) arrives with a placeholder; Edit prompt swaps in the whole template for the signed-in caller.
@@ -51,6 +51,10 @@ export function TemplateRecipe({ preset: servedPreset, generatedPreview = false,
   const handoffPreset = hasExactSourcePrompt ? { ...preset, prompt: preset.sourcePrompt } : preset;
   const tooLong = handoffPrompt.length > TEMPLATE_PROMPT_MAX;
   const templateClip = useTemplateClipAvailable(preset.id);
+  const model = MODELS.find(model => model.id === templateModelId(preset));
+  const isVideo = model ? model.kind === 'video' : Boolean(preset.durationSeconds);
+  const showFilmStudio = FILM_STUDIO_ENABLED && !templateClip && isVideo;
+  const stepDurations = templateClip ? templateOfferedDurations(model, templateClip) : offeredDurations;
   const displayPrompt = templateClip ? (hasExactSourcePrompt ? preset.sourcePrompt : preset.prompt) : prompt;
   const onHydrate = useCallback((full) => {
     setHydrated(full);
@@ -66,7 +70,7 @@ export function TemplateRecipe({ preset: servedPreset, generatedPreview = false,
   const promptLabel = hasExactSourcePrompt ? t("public.TemplateRecipe.exactCommunityPrompt") : t("public.TemplateRecipe.prompt");
   const steps = preset.steps && (
     <ol className="mt-5 list-decimal space-y-2 ps-5 text-sm text-vx-fg-body">
-      {preset.steps.map((step) => <li key={step}>{presetStep(t, step, offeredDurations)}</li>)}
+      {preset.steps.map((step) => <li key={step}>{presetStep(t, step, stepDurations, showFilmStudio)}</li>)}
     </ol>
   );
   if (resolvedSwap?.offer) return <>{steps}<UseTemplate preset={preset} templateSwap={resolvedSwap.offer} /><SwapAttemptStatus templateId={preset.id} /></>;
