@@ -4,6 +4,8 @@ Checked 13 October 2026. “Free to watch” does not by itself grant Veyrnox pe
 
 The active catalog is curated for substantial seasons: every series has at least six episodes (a later season of a listed series may have fewer while it airs), and every listed episode is at least eight minutes long. Smaller series and shorter clip-style episodes are excluded.
 
+AI disclosure: the creator must state somewhere on the episode page (title, description, hashtags or tags) that the series is AI-made. A statement only in hashtags or tags counts, and the row says so. A series with no AI statement at all, or one only about the narration, is held back, as is any upload that may not come from the creator's own channel. Series the creator flags as mature, or that carry a YouTube age limit, are held until the catalog has age labels.
+
 ## Active
 
 | Series | Published episodes | Source | Veyrnox delivery | Rights basis |
