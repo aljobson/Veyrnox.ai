@@ -1509,5 +1509,714 @@ export const EDITORIAL_SERIES = [
                 "videoId": "h8KKvykx964"
             }
         ]
+    },
+    {
+        "slug": "echo-season-two",
+        "title": "ECHO: Season Two",
+        "season": 2,
+        "seasonTitle": "Season Two",
+        "description": "The story of ECHO continues in a new weekly season.",
+        "posterUrl": "https://i.ytimg.com/vi/h-F7JCMuA4U/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "thriller"
+        ],
+        "creatorName": "VANTA Studios",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "echo-season-two-01",
+                "position": 1,
+                "title": "Afterimage",
+                "durationSeconds": 739,
+                "videoId": "h-F7JCMuA4U"
+            }
+        ]
+    },
+    {
+        "slug": "open-late",
+        "title": "Open Late",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "Two strangers inherit half of the same 24-hour diner in Queens and move into the apartment upstairs on the same morning.",
+        "posterUrl": "https://i.ytimg.com/vi/szdzIF4vTEg/hqdefault.jpg",
+        "categories": [
+            "comedy",
+            "mystery"
+        ],
+        "creatorName": "Open Late",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "open-late-01",
+                "position": 1,
+                "title": "One Key, Forty Locks",
+                "durationSeconds": 1144,
+                "videoId": "szdzIF4vTEg"
+            },
+            {
+                "id": "open-late-02",
+                "position": 2,
+                "title": "Coffee at Four",
+                "durationSeconds": 1010,
+                "videoId": "KXAk8B29bbc"
+            },
+            {
+                "id": "open-late-03",
+                "position": 3,
+                "title": "The Tape Line",
+                "durationSeconds": 1210,
+                "videoId": "dQA_sigCNZU"
+            },
+            {
+                "id": "open-late-04",
+                "position": 4,
+                "title": "Pour-Over",
+                "durationSeconds": 1258,
+                "videoId": "mVF2ksPCS6M"
+            },
+            {
+                "id": "open-late-05",
+                "position": 5,
+                "title": "The Coffee Can",
+                "durationSeconds": 1050,
+                "videoId": "rf5po8-vy2I"
+            },
+            {
+                "id": "open-late-06",
+                "position": 6,
+                "title": "Who Left the 1-Star Review?",
+                "durationSeconds": 1176,
+                "videoId": "8lAPhyetoUo"
+            },
+            {
+                "id": "open-late-07",
+                "position": 7,
+                "title": "Open Mic, Closed Kitchen",
+                "durationSeconds": 1251,
+                "videoId": "1PI9GRj-Yn4"
+            }
+        ]
+    },
+    {
+        "slug": "the-grump-next-door",
+        "title": "The Grump Next Door",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "A young woman’s ordinary day goes wrong when she meets her cold, grumpy new neighbour.",
+        "posterUrl": "https://i.ytimg.com/vi/zmFh-6oLtqo/hqdefault.jpg",
+        "categories": [
+            "romance",
+            "comedy"
+        ],
+        "creatorName": "Story from Someone",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "the-grump-next-door-01",
+                "position": 1,
+                "title": "A Terrible Start",
+                "durationSeconds": 738,
+                "videoId": "zmFh-6oLtqo"
+            },
+            {
+                "id": "the-grump-next-door-02",
+                "position": 2,
+                "title": "A Dish of Mixed Feelings",
+                "durationSeconds": 736,
+                "videoId": "vwRsMOSovOY"
+            },
+            {
+                "id": "the-grump-next-door-03",
+                "position": 3,
+                "title": "A Complicated Kind of Neighbor",
+                "durationSeconds": 782,
+                "videoId": "bqstZSOax4A"
+            },
+            {
+                "id": "the-grump-next-door-04",
+                "position": 4,
+                "title": "A Day Gone Wrong",
+                "durationSeconds": 754,
+                "videoId": "w-2zE3kMCD0"
+            },
+            {
+                "id": "the-grump-next-door-05",
+                "position": 5,
+                "title": "A Familiar Absence",
+                "durationSeconds": 706,
+                "videoId": "gcpdN0oEWj8"
+            },
+            {
+                "id": "the-grump-next-door-06",
+                "position": 6,
+                "title": "A Storm of Misunderstandings",
+                "durationSeconds": 626,
+                "videoId": "M0ceHlog3nM"
+            }
+        ]
+    },
+    {
+        "slug": "the-last-water-tanker",
+        "title": "The Last Water Tanker",
+        "season": 1,
+        "seasonTitle": "Complete Series",
+        "description": "In a waterless desert, a small band of heroes guards the last water tanker from outlaws.",
+        "posterUrl": "https://i.ytimg.com/vi/hnyq3hjO1mc/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "adventure"
+        ],
+        "creatorName": "Dust & Plasma",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "the-last-water-tanker-01",
+                "position": 1,
+                "title": "The Last Water Tanker",
+                "durationSeconds": 600,
+                "videoId": "hnyq3hjO1mc"
+            },
+            {
+                "id": "the-last-water-tanker-02",
+                "position": 2,
+                "title": "The Cursed Gold Mine",
+                "durationSeconds": 700,
+                "videoId": "s-zoSRPsFLA"
+            },
+            {
+                "id": "the-last-water-tanker-03",
+                "position": 3,
+                "title": "Monster Under the Sand",
+                "durationSeconds": 600,
+                "videoId": "or1S4sxiI0w"
+            },
+            {
+                "id": "the-last-water-tanker-04",
+                "position": 4,
+                "title": "The Ghost Town",
+                "durationSeconds": 600,
+                "videoId": "UuOfH4TWdBQ"
+            },
+            {
+                "id": "the-last-water-tanker-05",
+                "position": 5,
+                "title": "The Last Desert Train",
+                "durationSeconds": 600,
+                "videoId": "J1N_lUGdKYo"
+            },
+            {
+                "id": "the-last-water-tanker-06",
+                "position": 6,
+                "title": "The Secret Alien Base",
+                "durationSeconds": 600,
+                "videoId": "8N5MT_h5VOM"
+            },
+            {
+                "id": "the-last-water-tanker-07",
+                "position": 7,
+                "title": "Return of Slythe",
+                "durationSeconds": 600,
+                "videoId": "gyrsioHF1eQ"
+            },
+            {
+                "id": "the-last-water-tanker-08",
+                "position": 8,
+                "title": "The Death Sheriff's Revenge",
+                "durationSeconds": 600,
+                "videoId": "wu4sTVw1HzA"
+            },
+            {
+                "id": "the-last-water-tanker-09",
+                "position": 9,
+                "title": "The Lost Robot Army Awakens",
+                "durationSeconds": 600,
+                "videoId": "4I6wHHpkhlE"
+            },
+            {
+                "id": "the-last-water-tanker-10",
+                "position": 10,
+                "title": "The Final Desert War",
+                "durationSeconds": 602,
+                "videoId": "DRnrKLIvGsE"
+            }
+        ]
+    },
+    {
+        "slug": "green-lightning",
+        "title": "Green Lightning",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "A young fighter named Leo takes on a robot army in a near-future action saga.",
+        "posterUrl": "https://i.ytimg.com/vi/-ySqqCLmEeo/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "action"
+        ],
+        "creatorName": "Hieu AI MEDIA",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "green-lightning-01",
+                "position": 1,
+                "title": "Episode 1",
+                "durationSeconds": 946,
+                "videoId": "-ySqqCLmEeo"
+            },
+            {
+                "id": "green-lightning-02",
+                "position": 2,
+                "title": "Episode 2",
+                "durationSeconds": 3078,
+                "videoId": "j0cmQIpVzng"
+            },
+            {
+                "id": "green-lightning-03",
+                "position": 3,
+                "title": "Episode 3",
+                "durationSeconds": 1592,
+                "videoId": "B42dQNop1eM"
+            },
+            {
+                "id": "green-lightning-04",
+                "position": 4,
+                "title": "Episode 4",
+                "durationSeconds": 1458,
+                "videoId": "miA4cNgekXM"
+            },
+            {
+                "id": "green-lightning-05",
+                "position": 5,
+                "title": "Episode 5",
+                "durationSeconds": 1620,
+                "videoId": "MSlwvJlBCmU"
+            },
+            {
+                "id": "green-lightning-06",
+                "position": 6,
+                "title": "Episode 6",
+                "durationSeconds": 949,
+                "videoId": "CT8L7qgMqJE"
+            },
+            {
+                "id": "green-lightning-07",
+                "position": 7,
+                "title": "Leo Infiltrates the Robot Base",
+                "durationSeconds": 1802,
+                "videoId": "RT14HQ5iQmQ"
+            },
+            {
+                "id": "green-lightning-08",
+                "position": 8,
+                "title": "Season Finale",
+                "durationSeconds": 1739,
+                "videoId": "G_u6fBLYRv0"
+            }
+        ]
+    },
+    {
+        "slug": "gak",
+        "title": "GAK",
+        "season": 1,
+        "seasonTitle": "Complete Series",
+        "description": "In a dystopian underground, a bullied young man shares his body with two other minds: a genius strategist and an unstoppable beast.",
+        "posterUrl": "https://i.ytimg.com/vi/RuZCLtFvsg8/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "thriller"
+        ],
+        "creatorName": "MAX AI MOVIE",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "gak-01",
+                "position": 1,
+                "title": "One Body, Three Minds",
+                "durationSeconds": 647,
+                "videoId": "RuZCLtFvsg8"
+            },
+            {
+                "id": "gak-02",
+                "position": 2,
+                "title": "Dr. Jeky Takes Control",
+                "durationSeconds": 535,
+                "videoId": "um5j3K-7QAg"
+            },
+            {
+                "id": "gak-03",
+                "position": 3,
+                "title": "The Villain's Origins: Edrik",
+                "durationSeconds": 849,
+                "videoId": "m0Ja1ye7MjM"
+            },
+            {
+                "id": "gak-04",
+                "position": 4,
+                "title": "Hunted by Shadows",
+                "durationSeconds": 694,
+                "videoId": "sKn-4ASWutE"
+            },
+            {
+                "id": "gak-05",
+                "position": 5,
+                "title": "The Final Form: Loading",
+                "durationSeconds": 537,
+                "videoId": "kEwlZO1Jh18"
+            },
+            {
+                "id": "gak-06",
+                "position": 6,
+                "title": "Two Stones, One Unstoppable Monster",
+                "durationSeconds": 565,
+                "videoId": "ugrBpb2NxQc"
+            },
+            {
+                "id": "gak-07",
+                "position": 7,
+                "title": "Who Is This Mystery Warrior?",
+                "durationSeconds": 791,
+                "videoId": "3A7S84GyeVc"
+            }
+        ]
+    },
+    {
+        "slug": "eclipse-of-the-goddess",
+        "title": "Eclipse of the Goddess",
+        "season": 1,
+        "seasonTitle": "Complete Series",
+        "description": "In a war-torn empire, Athena and Aphrodite become entangled with two mortal women in a slow-burn romance.",
+        "posterUrl": "https://i.ytimg.com/vi/_d3HRyH79TA/hqdefault.jpg",
+        "categories": [
+            "fantasy",
+            "romance"
+        ],
+        "creatorName": "Baihe & Blade",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "eclipse-of-the-goddess-01",
+                "position": 1,
+                "title": "Athena Fell Into a Female General’s Camp",
+                "durationSeconds": 1043,
+                "videoId": "_d3HRyH79TA"
+            },
+            {
+                "id": "eclipse-of-the-goddess-02",
+                "position": 2,
+                "title": "Aphrodite Met the One Woman She Couldn’t Seduce",
+                "durationSeconds": 867,
+                "videoId": "_tL32QfQmm0"
+            },
+            {
+                "id": "eclipse-of-the-goddess-03",
+                "position": 3,
+                "title": "Aphrodite Had Until Dawn to Prove She Was a Goddess",
+                "durationSeconds": 2157,
+                "videoId": "fuL5zIaVERo"
+            },
+            {
+                "id": "eclipse-of-the-goddess-04",
+                "position": 4,
+                "title": "Athena Predicted the Death of an Entire Army",
+                "durationSeconds": 2206,
+                "videoId": "AEW52Dpq0Pc"
+            },
+            {
+                "id": "eclipse-of-the-goddess-05",
+                "position": 5,
+                "title": "Aphrodite Entered Her Heart—and Found a Fortress",
+                "durationSeconds": 2117,
+                "videoId": "gzFyzUI6FSI"
+            },
+            {
+                "id": "eclipse-of-the-goddess-06",
+                "position": 6,
+                "title": "Athena Took an Assassin’s Bolt for the General Who Chained Her",
+                "durationSeconds": 2187,
+                "videoId": "0O_GsJjKP_w"
+            },
+            {
+                "id": "eclipse-of-the-goddess-07",
+                "position": 7,
+                "title": "Athena Woke in Her Captor’s Bed",
+                "durationSeconds": 1867,
+                "videoId": "_T_tC_z_hrE"
+            },
+            {
+                "id": "eclipse-of-the-goddess-08",
+                "position": 8,
+                "title": "To Save Athena",
+                "durationSeconds": 2042,
+                "videoId": "10Dg3NvvJIA"
+            },
+            {
+                "id": "eclipse-of-the-goddess-09",
+                "position": 9,
+                "title": "She Kissed the Goddess of Love",
+                "durationSeconds": 1632,
+                "videoId": "qbkCkOZTvi8"
+            },
+            {
+                "id": "eclipse-of-the-goddess-10",
+                "position": 10,
+                "title": "The Emperor Demanded Athena",
+                "durationSeconds": 2044,
+                "videoId": "LFOieAw6qzE"
+            },
+            {
+                "id": "eclipse-of-the-goddess-11",
+                "position": 11,
+                "title": "She Called Aphrodite Her Wife",
+                "durationSeconds": 1843,
+                "videoId": "aAxMaHoLKek"
+            },
+            {
+                "id": "eclipse-of-the-goddess-12",
+                "position": 12,
+                "title": "Created to Kill Gods",
+                "durationSeconds": 1954,
+                "videoId": "nOCB7NM1nOQ"
+            },
+            {
+                "id": "eclipse-of-the-goddess-13",
+                "position": 13,
+                "title": "The Empress Asked Athena to Teach Mortals",
+                "durationSeconds": 2276,
+                "videoId": "y7wZQk7cxYA"
+            },
+            {
+                "id": "eclipse-of-the-goddess-14",
+                "position": 14,
+                "title": "The Ice Strategist",
+                "durationSeconds": 2195,
+                "videoId": "XRql-PUqWG8"
+            },
+            {
+                "id": "eclipse-of-the-goddess-15",
+                "position": 15,
+                "title": "Athena Chose the Female General Over Heaven",
+                "durationSeconds": 1812,
+                "videoId": "E07XTPzWRk8"
+            },
+            {
+                "id": "eclipse-of-the-goddess-16",
+                "position": 16,
+                "title": "She Chained Aphrodite",
+                "durationSeconds": 1976,
+                "videoId": "U3-GLP0YBaU"
+            },
+            {
+                "id": "eclipse-of-the-goddess-17",
+                "position": 17,
+                "title": "Aphrodite Trusted the Woman Who Betrayed Her",
+                "durationSeconds": 2076,
+                "videoId": "cH0T76CZOi4"
+            },
+            {
+                "id": "eclipse-of-the-goddess-18",
+                "position": 18,
+                "title": "Aphrodite Bled Like a Mortal",
+                "durationSeconds": 2285,
+                "videoId": "djyMg3qa6ow"
+            },
+            {
+                "id": "eclipse-of-the-goddess-19",
+                "position": 19,
+                "title": "Tell Me Your Name Again",
+                "durationSeconds": 2311,
+                "videoId": "Xl_8r6EuPes"
+            },
+            {
+                "id": "eclipse-of-the-goddess-20",
+                "position": 20,
+                "title": "Who Are You—and Why Am I Crying?",
+                "durationSeconds": 1984,
+                "videoId": "9br-ME1WOp4"
+            }
+        ]
+    },
+    {
+        "slug": "the-last-elven-kingdom",
+        "title": "The Last Elven Kingdom",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "As an orc army marches on the last elven kingdom, a young elf named Elara fights to protect her people.",
+        "posterUrl": "https://i.ytimg.com/vi/9ualCgti0No/hqdefault.jpg",
+        "categories": [
+            "fantasy",
+            "adventure"
+        ],
+        "creatorName": "Crownrift Studios",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "the-last-elven-kingdom-01",
+                "position": 1,
+                "title": "The Orc Invasion",
+                "durationSeconds": 640,
+                "videoId": "9ualCgti0No"
+            },
+            {
+                "id": "the-last-elven-kingdom-02",
+                "position": 2,
+                "title": "One Elf Against an Entire Orc Army",
+                "durationSeconds": 828,
+                "videoId": "h2tCJ2tf6PI"
+            },
+            {
+                "id": "the-last-elven-kingdom-03",
+                "position": 3,
+                "title": "The Orc Army Invades the Castle",
+                "durationSeconds": 996,
+                "videoId": "s0FqavvYyrI"
+            },
+            {
+                "id": "the-last-elven-kingdom-04",
+                "position": 4,
+                "title": "She Saw Everything Burn",
+                "durationSeconds": 1150,
+                "videoId": "vrGt94nAf4M"
+            },
+            {
+                "id": "the-last-elven-kingdom-05",
+                "position": 5,
+                "title": "The Captive Prince",
+                "durationSeconds": 869,
+                "videoId": "IrTHGpjAF4s"
+            },
+            {
+                "id": "the-last-elven-kingdom-06",
+                "position": 6,
+                "title": "The Orcs Invade the Human Kingdom",
+                "durationSeconds": 890,
+                "videoId": "NPrXKtGB4g0"
+            },
+            {
+                "id": "the-last-elven-kingdom-07",
+                "position": 7,
+                "title": "She Defied the General",
+                "durationSeconds": 900,
+                "videoId": "mZgUtRNulkk"
+            },
+            {
+                "id": "the-last-elven-kingdom-08",
+                "position": 8,
+                "title": "The Beginning of a Deadly War",
+                "durationSeconds": 1087,
+                "videoId": "_vLDOH4FJmQ"
+            },
+            {
+                "id": "the-last-elven-kingdom-09",
+                "position": 9,
+                "title": "A Treacherous Ambush",
+                "durationSeconds": 1116,
+                "videoId": "7urPB7vCr_c"
+            },
+            {
+                "id": "the-last-elven-kingdom-10",
+                "position": 10,
+                "title": "The Darkest Hour Begins",
+                "durationSeconds": 1219,
+                "videoId": "gajlMkzIF1M"
+            },
+            {
+                "id": "the-last-elven-kingdom-11",
+                "position": 11,
+                "title": "A Battle for Survival",
+                "durationSeconds": 1436,
+                "videoId": "WTAbCm4RFTI"
+            },
+            {
+                "id": "the-last-elven-kingdom-12",
+                "position": 12,
+                "title": "The Battle for the Human Kingdom Begins",
+                "durationSeconds": 1366,
+                "videoId": "pfhqDrKT36w"
+            },
+            {
+                "id": "the-last-elven-kingdom-13",
+                "position": 13,
+                "title": "A Kingdom on the Brink of Destruction",
+                "durationSeconds": 1212,
+                "videoId": "tiYJHR9j-Qk"
+            },
+            {
+                "id": "the-last-elven-kingdom-14",
+                "position": 14,
+                "title": "The Awakening of Evil",
+                "durationSeconds": 1246,
+                "videoId": "oG6XkXO6X1A"
+            },
+            {
+                "id": "the-last-elven-kingdom-15",
+                "position": 15,
+                "title": "The Price of Victory",
+                "durationSeconds": 1089,
+                "videoId": "BZD8sAxdUzw"
+            },
+            {
+                "id": "the-last-elven-kingdom-16",
+                "position": 16,
+                "title": "A Promise Written in Blood",
+                "durationSeconds": 1321,
+                "videoId": "HVDSED76vBU"
+            },
+            {
+                "id": "the-last-elven-kingdom-17",
+                "position": 17,
+                "title": "The Choice That Could End the World",
+                "durationSeconds": 1146,
+                "videoId": "7w-Ton-2KlQ"
+            },
+            {
+                "id": "the-last-elven-kingdom-18",
+                "position": 18,
+                "title": "Three Deadly Trials",
+                "durationSeconds": 1597,
+                "videoId": "ujsVdErIMdo"
+            },
+            {
+                "id": "the-last-elven-kingdom-19",
+                "position": 19,
+                "title": "A Journey Into Enemy Territory",
+                "durationSeconds": 1632,
+                "videoId": "7YWrw038D7Y"
+            },
+            {
+                "id": "the-last-elven-kingdom-20",
+                "position": 20,
+                "title": "Hunted Without Mercy",
+                "durationSeconds": 1687,
+                "videoId": "9CTcekJkO_E"
+            },
+            {
+                "id": "the-last-elven-kingdom-21",
+                "position": 21,
+                "title": "A Race Against Time",
+                "durationSeconds": 1315,
+                "videoId": "4DAlnoJuSl4"
+            },
+            {
+                "id": "the-last-elven-kingdom-22",
+                "position": 22,
+                "title": "Against All Odds",
+                "durationSeconds": 1810,
+                "videoId": "d1yTQZGDotI"
+            },
+            {
+                "id": "the-last-elven-kingdom-23",
+                "position": 23,
+                "title": "A Night of Chaos",
+                "durationSeconds": 1651,
+                "videoId": "qqL6uuTMXSU"
+            },
+            {
+                "id": "the-last-elven-kingdom-24",
+                "position": 24,
+                "title": "Between Love and Duty",
+                "durationSeconds": 1855,
+                "videoId": "G1v4CMLqFfY"
+            }
+        ]
     }
 ] as const;
