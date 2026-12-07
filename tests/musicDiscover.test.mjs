@@ -53,7 +53,7 @@ test('sample mix handoff clamps controls and adds an explicit production directi
 test('discover provides playable cards, filters, cover art and a transparent recipe handoff', async () => {
   const source = await readFile(discoverUrl, 'utf8');
   assert.match(source, /musicDiscover\.sample/);
-  assert.match(source, /scheduleMusicSamplePreview/);
+  assert.match(source, /startMusicSamplePreview/);
   assert.match(source, /Listen · 12 sec/);
   assert.match(source, /Mix &amp; tempo/);
   assert.match(source, /Listen to this mix/);
@@ -98,4 +98,25 @@ test('every Discover string is translated in all eleven languages', async () => 
       assert.equal(slots(catalog[key]), slots(en[key]), `${locale} ${key} slots`);
     }
   }
+});
+
+test('preview clips resolve only known starts, each with a served file and a 48-bar waveform', async () => {
+  const { MUSIC_PREVIEW_CLIPS, musicPreviewClipFor } = await import('../lib/musicPreviewClips.js');
+  assert.equal(musicPreviewClipFor('../etc/passwd'), null);
+  assert.equal(musicPreviewClipFor(['neon-rain']), null);
+  assert.equal(musicPreviewClipFor('toString'), null);
+  for (const [id, clip] of Object.entries(MUSIC_PREVIEW_CLIPS)) {
+    assert.ok(getMusicDiscoverSeed(id), `${id} is a Discover start`);
+    assert.equal(clip.src, `/music-discover/previews/${id}.mp3`);
+    assert.ok(clip.seconds > 0 && clip.seconds <= 30);
+    assert.equal(clip.peaks.length, 48);
+    assert.ok(clip.peaks.every((peak) => peak >= 0 && peak <= 1));
+    await access(new URL(`../public${clip.src}`, import.meta.url));
+  }
+});
+
+test('every start in a genre has its own sound, not one sentence with the tempo changed', () => {
+  const styles = MUSIC_DISCOVER_BEATS.map((beat) => beat.recipe.split('. Instrumental,')[0]);
+  assert.equal(new Set(styles).size, MUSIC_DISCOVER_BEATS.length);
+  for (const beat of MUSIC_DISCOVER_BEATS) assert.match(beat.recipe, new RegExp(`Instrumental, ${beat.bpm} BPM, ${beat.musicalKey}$`));
 });

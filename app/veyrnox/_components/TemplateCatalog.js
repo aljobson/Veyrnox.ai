@@ -7,11 +7,13 @@ import { CatalogTemplateRun } from './CatalogTemplateRun.js';
 import { TemplatePreview } from './TemplatePreview.js';
 import {
   MUSIC_SAMPLE_PREVIEW_SECONDS,
-  scheduleMusicSamplePreview,
+  startMusicSamplePreview,
 } from '../_lib/music/samplePreview.js';
 import { templateCatalogCredits } from '../_lib/templateCatalogPrice.js';
 import { internalModelId } from '../../../lib/publicModelIds.js';
 import { Icon } from './Icon';
+import { MusicPreviewWaveform } from './music/MusicPreviewWaveform.jsx';
+import { musicPreviewClipFor } from '../../../lib/musicPreviewClips.js';
 
 const PROVIDERS = [
   { id: 'kling', labelKey: 'app.templates.provider.kling', detailKey: 'app.templates.provider.klingDetail' },
@@ -98,6 +100,7 @@ function ProviderCard({ item, providerId, provider, runs, t }) {
 }
 
 function SunoCard({ item, credits, playing, progress, onToggle, t }) {
+  const clip = musicPreviewClipFor(item.id);
   return (
     <li className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
       <img src={item.artwork} alt="" loading="lazy" decoding="async" className="aspect-[4/3] w-full bg-vx-base object-cover" />
@@ -105,12 +108,14 @@ function SunoCard({ item, credits, playing, progress, onToggle, t }) {
         <span className="font-vx-mono text-[9px] font-bold uppercase tracking-[0.12em] text-vx-accent">{t('app.templates.sunoStart')}</span>
         <h3 className="mt-2 text-base font-black">{item.name}</h3>
         <p className="mt-1 text-xs text-vx-fg-muted">{t('app.templates.sunoMeta', { category: item.category, bpm: item.bpm, key: item.musicalKey })}</p>
-        <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-vx-base" role="progressbar" aria-label={t('app.templates.audioProgress', { name: item.name })} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress * 100)}>
-          <span className="block h-full rounded-full bg-vx-accent transition-[width] duration-100" style={{ width: `${progress * 100}%` }} />
-        </div>
+        {clip ? <div className="mt-4"><MusicPreviewWaveform peaks={clip.peaks} progress={progress} label={t('app.templates.audioProgress', { name: item.name })} /></div> : (
+          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-vx-base" role="progressbar" aria-label={t('app.templates.audioProgress', { name: item.name })} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress * 100)}>
+            <span className="block h-full rounded-full bg-vx-accent transition-[width] duration-100" style={{ width: `${progress * 100}%` }} />
+          </div>
+        )}
         <button type="button" aria-pressed={playing} aria-label={t(playing ? 'app.templates.pauseAudio' : 'app.templates.playAudio', { name: item.name })} onClick={onToggle} className="vx-press mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-vx-border px-4 text-sm font-extrabold hover:border-vx-accent">
           <Icon name={playing ? 'pause' : 'play'} size={14} />
-          <span>{playing ? t('app.templates.pausePreview') : t('app.templates.listenPreview', { seconds: MUSIC_SAMPLE_PREVIEW_SECONDS })}</span>
+          <span>{playing ? t('app.templates.pausePreview') : t('app.templates.listenPreview', { seconds: clip?.seconds || MUSIC_SAMPLE_PREVIEW_SECONDS })}</span>
         </button>
         {credits ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.price', { count: credits })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{t('app.templates.priceUnavailable')}</p>}
         {credits ? <Link href={`/app/music/create?sample=${encodeURIComponent(item.id)}`} className="vx-press mt-4 inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink">{t('app.templates.useSuno')}</Link>
@@ -208,7 +213,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
     setAudioError('');
     try {
       setPlayingPreview(item.id);
-      stopPreviewRef.current = scheduleMusicSamplePreview(item, DEFAULT_MUSIC_MIX, setPreviewProgress, () => {
+      stopPreviewRef.current = startMusicSamplePreview(item, DEFAULT_MUSIC_MIX, setPreviewProgress, () => {
         stopPreviewRef.current = null;
         setPlayingPreview(null);
         setPreviewProgress(0);
