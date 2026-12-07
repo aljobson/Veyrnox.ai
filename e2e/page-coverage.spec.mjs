@@ -69,9 +69,12 @@ function darkRouteOutcome(status) {
 // One batch of template cards on /presets (#1631). /app shows TemplateCatalog since #2768.
 const GALLERY_BATCH = 50;
 
-// redirect() in a streamed page answers 200 and leaves the move to this tag (/m, /app/music/workspaces).
+// redirect() in a streamed page answers 200 and leaves the move to the browser (/m).
+// Next writes a refresh tag only when its server render sees the redirect; otherwise
+// the redirect is only in the flight payload, and the client router performs it.
 function streamedRedirect(html) {
-  const url = /<meta id="__next-page-redirect" http-equiv="refresh" content="\d+;url=([^"]+)"/.exec(html)?.[1];
+  const url = /<meta id="__next-page-redirect" http-equiv="refresh" content="\d+;url=([^"]+)"/.exec(html)?.[1]
+    ?? /NEXT_REDIRECT;(?:replace|push);([^;"\\]+);\d{3};/.exec(html)?.[1];
   return url ? url.replaceAll('&amp;', '&') : null;
 }
 
