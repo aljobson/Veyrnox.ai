@@ -2153,5 +2153,472 @@ export const EDITORIAL_SERIES = [
                 "videoId": "G1v4CMLqFfY"
             }
         ]
+    },
+    {
+        "slug": "the-telegraphist",
+        "title": "The Telegraphist",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "In an Old West touched by science fiction, a telegraph operator picks up a signal that should not exist.",
+        "posterUrl": "https://i.ytimg.com/vi/IWFw02d_oOQ/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "mystery"
+        ],
+        "creatorName": "James AI Filmes",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "the-telegraphist-01",
+                "position": 1,
+                "title": "The Dead Frequency",
+                "durationSeconds": 567,
+                "videoId": "IWFw02d_oOQ"
+            },
+            {
+                "id": "the-telegraphist-02",
+                "position": 2,
+                "title": "Copper & Bone",
+                "durationSeconds": 700,
+                "videoId": "Y2mPDGrQxqU"
+            },
+            {
+                "id": "the-telegraphist-03",
+                "position": 3,
+                "title": "The Hollow Receiver",
+                "durationSeconds": 790,
+                "videoId": "gMDT17xQ5Cg"
+            },
+            {
+                "id": "the-telegraphist-04",
+                "position": 4,
+                "title": "The Sandworm Run",
+                "durationSeconds": 624,
+                "videoId": "CBVA70yoMU8"
+            },
+            {
+                "id": "the-telegraphist-05",
+                "position": 5,
+                "title": "Glass Canyon",
+                "durationSeconds": 640,
+                "videoId": "YOXsDOPaOpY"
+            },
+            {
+                "id": "the-telegraphist-06",
+                "position": 6,
+                "title": "The Second Receiver",
+                "durationSeconds": 608,
+                "videoId": "1i3_QBgAsK0"
+            }
+        ]
+    },
+    {
+        "slug": "the-sky-fallen-legacy",
+        "title": "The Sky-Fallen Legacy",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "Stranded on an uncharted alien planet after a crash, an astronaut meets a tribe that holds the key to the planet’s secrets.",
+        "posterUrl": "https://i.ytimg.com/vi/lv-MnKawIt8/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "adventure"
+        ],
+        "creatorName": "The Reality Foundry",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "the-sky-fallen-legacy-01",
+                "position": 1,
+                "title": "The Shores of Nowhere",
+                "durationSeconds": 708,
+                "videoId": "lv-MnKawIt8"
+            },
+            {
+                "id": "the-sky-fallen-legacy-02",
+                "position": 2,
+                "title": "The Blood Covenant",
+                "durationSeconds": 500,
+                "videoId": "oowdmuEWSiI"
+            },
+            {
+                "id": "the-sky-fallen-legacy-03",
+                "position": 3,
+                "title": "A Greater War",
+                "durationSeconds": 587,
+                "videoId": "XSeF6uWlqnM"
+            },
+            {
+                "id": "the-sky-fallen-legacy-04",
+                "position": 4,
+                "title": "The Unbroken Bond",
+                "durationSeconds": 705,
+                "videoId": "XZwGWWT2mrU"
+            },
+            {
+                "id": "the-sky-fallen-legacy-05",
+                "position": 5,
+                "title": "Fragments of the Past",
+                "durationSeconds": 909,
+                "videoId": "UNZGLqvqE8A"
+            },
+            {
+                "id": "the-sky-fallen-legacy-06",
+                "position": 6,
+                "title": "Decades Hence",
+                "durationSeconds": 1167,
+                "videoId": "8lsRH7K2Uu4"
+            },
+            {
+                "id": "the-sky-fallen-legacy-07",
+                "position": 7,
+                "title": "The Shift",
+                "durationSeconds": 1138,
+                "videoId": "C48hJ8j2HpE"
+            },
+            {
+                "id": "the-sky-fallen-legacy-08",
+                "position": 8,
+                "title": "Scars We Carry",
+                "durationSeconds": 1655,
+                "videoId": "8ZBuM3o9u5w"
+            },
+            {
+                "id": "the-sky-fallen-legacy-09",
+                "position": 9,
+                "title": "Beyond the Threshold",
+                "durationSeconds": 1605,
+                "videoId": "jg3lAL9Pyqo"
+            },
+            {
+                "id": "the-sky-fallen-legacy-10",
+                "position": 10,
+                "title": "What We Fight For",
+                "durationSeconds": 1383,
+                "videoId": "nmgFjIoVPpY"
+            },
+            {
+                "id": "the-sky-fallen-legacy-11",
+                "position": 11,
+                "title": "The Trail",
+                "durationSeconds": 2165,
+                "videoId": "bwPhQaEy38I"
+            },
+            {
+                "id": "the-sky-fallen-legacy-12",
+                "position": 12,
+                "title": "Ashes Before Dawn",
+                "durationSeconds": 1988,
+                "videoId": "7zq5d4fMKXU"
+            },
+            {
+                "id": "the-sky-fallen-legacy-13",
+                "position": 13,
+                "title": "No Clean Deals",
+                "durationSeconds": 2641,
+                "videoId": "6_sJIuuc9nw"
+            },
+            {
+                "id": "the-sky-fallen-legacy-14",
+                "position": 14,
+                "title": "The Legacy Beneath",
+                "durationSeconds": 2600,
+                "videoId": "7dsMwQ6wWv8"
+            },
+            {
+                "id": "the-sky-fallen-legacy-15",
+                "position": 15,
+                "title": "176 Years Later",
+                "durationSeconds": 3194,
+                "videoId": "OOhf5NNtpww"
+            },
+            {
+                "id": "the-sky-fallen-legacy-16",
+                "position": 16,
+                "title": "The Unseen Threat",
+                "durationSeconds": 3517,
+                "videoId": "71nty9QktlI"
+            }
+        ]
+    },
+    {
+        "slug": "new-earth",
+        "title": "New Earth",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "As an alien invasion overwhelms humanity’s last colony, a soldier in experimental powered armour leads the fight back.",
+        "posterUrl": "https://i.ytimg.com/vi/-LADUQFL6ww/hqdefault.jpg",
+        "categories": [
+            "sci-fi",
+            "action"
+        ],
+        "creatorName": "AVERN PICTURES",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "new-earth-01",
+                "position": 1,
+                "title": "The Day Humanity Fought Back",
+                "durationSeconds": 967,
+                "videoId": "-LADUQFL6ww"
+            },
+            {
+                "id": "new-earth-02",
+                "position": 2,
+                "title": "The True King of an Alien World",
+                "durationSeconds": 1001,
+                "videoId": "GOP_8wX8Nx0"
+            },
+            {
+                "id": "new-earth-03",
+                "position": 3,
+                "title": "The Last Guardian of Nythora",
+                "durationSeconds": 1735,
+                "videoId": "9Wihw4Tgm9I"
+            },
+            {
+                "id": "new-earth-04",
+                "position": 4,
+                "title": "Save the Guardian of Nythora",
+                "durationSeconds": 785,
+                "videoId": "BVZAwnQYFnw"
+            },
+            {
+                "id": "new-earth-05",
+                "position": 5,
+                "title": "King Zugo Has Awakened",
+                "durationSeconds": 1050,
+                "videoId": "maSFH2JWOy4"
+            },
+            {
+                "id": "new-earth-06",
+                "position": 6,
+                "title": "The King Returns: Zugo's Siege of Nythora",
+                "durationSeconds": 1319,
+                "videoId": "cWpf-AAoqus"
+            },
+            {
+                "id": "new-earth-07",
+                "position": 7,
+                "title": "The Fall of Humanity's Last Fortress",
+                "durationSeconds": 1223,
+                "videoId": "vNsid1AyF-o"
+            },
+            {
+                "id": "new-earth-08",
+                "position": 8,
+                "title": "Greatest Victory, Worst Nightmare",
+                "durationSeconds": 1166,
+                "videoId": "HYmY4l4XrnI"
+            }
+        ]
+    },
+    {
+        "slug": "love-after-the-storm",
+        "title": "Love After the Storm",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "A stranger at a family’s door brings old secrets back to the surface in a gentle family drama.",
+        "posterUrl": "https://i.ytimg.com/vi/oZQ2b91FmXo/hqdefault.jpg",
+        "categories": [
+            "drama",
+            "mystery"
+        ],
+        "creatorName": "Heart Motion",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "love-after-the-storm-01",
+                "position": 1,
+                "title": "A Stranger at Our Door",
+                "durationSeconds": 843,
+                "videoId": "oZQ2b91FmXo"
+            },
+            {
+                "id": "love-after-the-storm-02",
+                "position": 2,
+                "title": "The Photo That Changed Everything",
+                "durationSeconds": 803,
+                "videoId": "ZK_ICcNVrWg"
+            },
+            {
+                "id": "love-after-the-storm-03",
+                "position": 3,
+                "title": "The Man Who Asked Him to Leave",
+                "durationSeconds": 869,
+                "videoId": "sV65djBLMGk"
+            },
+            {
+                "id": "love-after-the-storm-04",
+                "position": 4,
+                "title": "Chacha Rashid's Apology",
+                "durationSeconds": 867,
+                "videoId": "L1GRyGho8k0"
+            },
+            {
+                "id": "love-after-the-storm-05",
+                "position": 5,
+                "title": "The Box Under the Old Tree",
+                "durationSeconds": 746,
+                "videoId": "XXIP64ZIEXI"
+            },
+            {
+                "id": "love-after-the-storm-06",
+                "position": 6,
+                "title": "Who Is Kaleem?",
+                "durationSeconds": 821,
+                "videoId": "j6lpAJjObJc"
+            },
+            {
+                "id": "love-after-the-storm-07",
+                "position": 7,
+                "title": "Who Paid Kaleem?",
+                "durationSeconds": 837,
+                "videoId": "1k_AwAFmWmw"
+            }
+        ]
+    },
+    {
+        "slug": "married-by-mistake",
+        "title": "Married By Mistake",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "A chance encounter leads a woman into an accidental marriage with a billionaire, and to a secret about her own past.",
+        "posterUrl": "https://i.ytimg.com/vi/itp6n05Ij6Q/hqdefault.jpg",
+        "categories": [
+            "romance",
+            "drama"
+        ],
+        "creatorName": "Sweet Caroline",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "married-by-mistake-01",
+                "position": 1,
+                "title": "Episode 1",
+                "durationSeconds": 1135,
+                "videoId": "itp6n05Ij6Q"
+            },
+            {
+                "id": "married-by-mistake-02",
+                "position": 2,
+                "title": "Episode 2",
+                "durationSeconds": 814,
+                "videoId": "Uze6Px-fMsM"
+            },
+            {
+                "id": "married-by-mistake-03",
+                "position": 3,
+                "title": "Episode 3",
+                "durationSeconds": 737,
+                "videoId": "1PbVy1wtMOA"
+            },
+            {
+                "id": "married-by-mistake-04",
+                "position": 4,
+                "title": "Episode 4",
+                "durationSeconds": 785,
+                "videoId": "UDMnjylssB8"
+            },
+            {
+                "id": "married-by-mistake-05",
+                "position": 5,
+                "title": "Episode 5",
+                "durationSeconds": 677,
+                "videoId": "RQ4BNIHPKs0"
+            },
+            {
+                "id": "married-by-mistake-06",
+                "position": 6,
+                "title": "Episode 6",
+                "durationSeconds": 1347,
+                "videoId": "NQlVc0dJEak"
+            },
+            {
+                "id": "married-by-mistake-07",
+                "position": 7,
+                "title": "Episode 7",
+                "durationSeconds": 1313,
+                "videoId": "exY64FEQBns"
+            },
+            {
+                "id": "married-by-mistake-08",
+                "position": 8,
+                "title": "Episode 8",
+                "durationSeconds": 1361,
+                "videoId": "INZwGvgnNbQ"
+            }
+        ]
+    },
+    {
+        "slug": "the-fae-prince-and-the-maiden",
+        "title": "The Fae Prince & the Maiden",
+        "season": 1,
+        "seasonTitle": "Season One",
+        "description": "A rebellious fae prince who becomes king cannot forget the brave village girl he watched from afar.",
+        "posterUrl": "https://i.ytimg.com/vi/BcYAXzX_DvQ/hqdefault.jpg",
+        "categories": [
+            "fantasy",
+            "romance"
+        ],
+        "creatorName": "One Heart Studio AI",
+        "sourceName": "YouTube",
+        "episodes": [
+            {
+                "id": "the-fae-prince-and-the-maiden-01",
+                "position": 1,
+                "title": "The Fae Prince Saved Her",
+                "durationSeconds": 560,
+                "videoId": "BcYAXzX_DvQ"
+            },
+            {
+                "id": "the-fae-prince-and-the-maiden-02",
+                "position": 2,
+                "title": "The Fae Prince Who Couldn't Stop Wanting Her",
+                "durationSeconds": 961,
+                "videoId": "xdxDTYZGjho"
+            },
+            {
+                "id": "the-fae-prince-and-the-maiden-03",
+                "position": 3,
+                "title": "The King Found His Fated Mate",
+                "durationSeconds": 768,
+                "videoId": "RzaOFFR-tY8"
+            },
+            {
+                "id": "the-fae-prince-and-the-maiden-04",
+                "position": 4,
+                "title": "His Fated Mate Saved Him",
+                "durationSeconds": 816,
+                "videoId": "dI305Jq9_kA"
+            },
+            {
+                "id": "the-fae-prince-and-the-maiden-05",
+                "position": 5,
+                "title": "A Stranger on the Throne",
+                "durationSeconds": 855,
+                "videoId": "lq9TzjNKvhg"
+            },
+            {
+                "id": "the-fae-prince-and-the-maiden-06",
+                "position": 6,
+                "title": "Nothing Without You",
+                "durationSeconds": 1218,
+                "videoId": "2gU49UpVtJM"
+            },
+            {
+                "id": "the-fae-prince-and-the-maiden-07",
+                "position": 7,
+                "title": "He Thought He Lost Her",
+                "durationSeconds": 1507,
+                "videoId": "aZ6ylQ5160k"
+            },
+            {
+                "id": "the-fae-prince-and-the-maiden-08",
+                "position": 8,
+                "title": "Then the Pirate Lord Appeared",
+                "durationSeconds": 1657,
+                "videoId": "iSuLNjJu7Fw"
+            }
+        ]
     }
 ] as const;
