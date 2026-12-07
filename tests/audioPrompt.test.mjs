@@ -53,10 +53,10 @@ test('source-only audio does not require text, while all eight prompt-driven aud
     assert.equal(promptIsMissing(autoShort, ''), true, 'topic requirement remains');
 });
 
-test('a music or sound-effect model starts with an empty box; pictures and clips keep the starter', () => {
+test('a music or sound-effect model starts with an empty box, as pictures and clips do', () => {
     assert.equal(sounds.length, 6);
     for (const model of sounds) assert.equal(promptText(null, model), '', model.id);
-    for (const model of [video, image, null]) assert.equal(promptText(null, model), STARTER_PROMPT);
+    for (const model of [video, image, null]) assert.equal(promptText(null, model), '');
 });
 
 test('what the person typed is never cleared or replaced on a sound model', () => {
@@ -83,17 +83,18 @@ test('a draft handed to a sound model is what the box shows', () => {
     }
 });
 
-test('Generate waits for a description on a sound model; pictures and clips are left to the gateway', () => {
+test('Generate waits for a description on a sound model, and for words on an empty picture or clip box', () => {
     for (const empty of ['', '   ', '\n\t ', null, undefined]) {
         for (const model of sounds) assert.equal(promptIsMissing(model, empty), true, `${model.id} ${JSON.stringify(empty)}`);
-        for (const model of [video, image, null]) assert.equal(promptIsMissing(model, empty), false);
+        for (const model of [video, image]) assert.equal(promptIsMissing(model, empty), true);
+        assert.equal(promptIsMissing(null, empty), false);
     }
     for (const model of sounds) {
         assert.equal(promptIsMissing(model, 'Rain on a tin roof'), false);
         // The untouched box is the empty one, so Generate is off until a description is typed.
         assert.equal(promptIsMissing(model, promptText(null, model)), true);
     }
-    assert.equal(promptIsMissing(video, promptText(null, video)), false);
+    assert.equal(promptIsMissing(video, promptText(null, video)), true);
 });
 
 test('a sound model says what the box is for; every other placeholder is unchanged', () => {
@@ -158,9 +159,9 @@ test('the tokens.js fallback gives a sound model the marks the live catalog does
     }
     const fallbackSounds = MODELS.filter((m) => m.kind === 'audio' && !m.speech).map((m) => m.id);
     assert.deepEqual(fallbackSounds.sort(), Object.keys(LIVE_SOUND).sort(), 'every sound row in the fallback is checked');
-    // No picture or clip row in the fallback loses its starter.
+    // No fallback row starts with words in the box.
     for (const m of MODELS.filter((row) => row.kind !== 'audio')) {
-        assert.equal(promptText(null, { id: m.id, kind: m.kind, isSpeech: !!m.speech }), STARTER_PROMPT, m.id);
+        assert.equal(promptText(null, { id: m.id, kind: m.kind, isSpeech: !!m.speech }), '', m.id);
     }
 });
 

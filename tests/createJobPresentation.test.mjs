@@ -26,14 +26,22 @@ function harness(initialJobs, selected = audio, overrides = {}) {
   let jobs = initialJobs, cleared = 0, submitted = 0, cursor = 0;
   const models = [image, audio, slow];
   if (!models.some(model => model.id === selected.id)) models.push(selected);
-  const states = [];
+  const states = [], memos = [];
+  let memoCursor = 0;
   const react = {
     useState(initial) {
       const index = cursor++;
       if (!(index in states)) states[index] = index === 0 ? selected.id : typeof initial === 'function' ? initial() : initial;
       return [states[index], next => { states[index] = typeof next === 'function' ? next(states[index]) : next; }];
     },
-    useRef: initial => ({ current: initial }), useEffect() {}, useCallback: fn => fn, useMemo: fn => fn(), useSyncExternalStore: () => false,
+    useRef: initial => ({ current: initial }), useEffect() {}, useCallback: fn => fn, useSyncExternalStore: () => false,
+    // Kept across renders while its inputs are unchanged, as React does: the page compares the form's identity.
+    useMemo(fn, deps) {
+      const index = memoCursor++, kept = memos[index];
+      if (kept && deps && kept.deps.length === deps.length && kept.deps.every((value, i) => Object.is(value, deps[i]))) return kept.value;
+      memos[index] = { deps, value: fn() };
+      return memos[index].value;
+    },
   };
   const stubs = {
     '../../_lib/useSourceFit': { useSourceFit: () => ({ blocked: false, trimmed: false, min: '', max: '' }) },
@@ -75,8 +83,9 @@ function harness(initialJobs, selected = audio, overrides = {}) {
   }, output, output.exports);
   return {
     // Gate behavior is covered by templateSwapRender; keep this harness focused on the legacy job UI.
-    render() { cursor = 0; const entry = output.exports.default(); return entry.props.children.type(entry.props.children.props); },
+    render() { cursor = 0; memoCursor = 0; const entry = output.exports.default(); return entry.props.children.type(entry.props.children.props); },
     settle() { jobs = jobs.map(job => ({ ...job, state: 'succeeded' })); },
+    selectModel(id) { states[0] = id; },
     cleared: () => cleared, submitted: () => submitted,
   };
 }
@@ -142,12 +151,48 @@ test('New generation remains a non-billable reset if the job finishes before the
   assert.doesNotMatch(text(button(page.render())), /New generation/);
 });
 
+// Paid QA 2026-12-06: after a result, a changed model kept "New generation · No charge" beside a Total of 9.
+test('after a result, changing the model makes the primary button Generate at the new price', () => {
+  const page = harness([{ job_id: 'qa-image', model_id: image.id, state: 'succeeded' }], image);
+  page.render();
+  const before = button(page.render());
+  assert.match(text(before), /New generation/);
+  assert.match(text(before), /No charge/);
+  page.selectModel(slow.id);
+  page.render();
+  const after = button(page.render());
+  assert.doesNotMatch(text(after), /New generation|No charge/);
+  assert.match(text(after), /−9 cr/, "the price the Total shows");
+});
+
+test('a model changed while the job runs still settles on the no-charge reset, never a paid Generate', async () => {
+  const page = harness([{ job_id: 'qa-image', model_id: image.id, state: 'running' }], image);
+  page.render();
+  page.selectModel(slow.id);
+  page.render();
+  page.settle();
+  page.render();
+  const settled = button(page.render());
+  assert.match(text(settled), /New generation/);
+  assert.match(text(settled), /No charge/);
+  await settled.props.onClick();
+  assert.equal(page.submitted(), 0);
+});
+
+test('the running clock starts at the click, not when the server answers after the uploads', () => {
+  const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const submit = source.slice(source.indexOf('async function onSubmit()'), source.indexOf('function cancel()'));
+  assert.ok(submit.indexOf('const clickedAt = Date.now()') > 0);
+  assert.ok(submit.indexOf('const clickedAt = Date.now()') < submit.indexOf('await mediaGenerationSources'));
+  assert.match(submit, /pushJobHistory\(\{[^}]*submitted_at: clickedAt/);
+});
+
 test('the untouched box offers the sample under the picture only while first run is on', () => {
   const box = firstRun => find(harness([], image, {
     '../../_lib/promptBox': promptBox,
     '../../_lib/useReceiptLayout': { useReceiptLayout: () => firstRun },
   }).render(), node => node.type === 'textarea').props.value;
-  assert.equal(box(false), promptBox.STARTER_PROMPT);
+  assert.equal(box(false), '', 'off: an empty box with its placeholder (paid QA 2026-12-06)');
   assert.equal(box(true), t('app.create.firstGoal.example.image'));
 });
 

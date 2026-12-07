@@ -49,6 +49,8 @@ afterEach(async () => { await act(async () => root.unmount()); });
 test.each([['nano-banana', 'create-artwork-image'], ['clip', 'create-artwork-video']])('%s shows its own artwork above one price', async (id, artwork) => {
     await open(id);
     expect(has(artwork)).toBe(true);
+    // The picture is a sample of the kind, not of this model: say so (paid QA 2026-12-06).
+    expect(texts().some(s => s.startsWith('Example made with'))).toBe(true);
     const credits = id === 'clip' ? 7 : 338;
     expect(texts().filter(s => s === plural('library.cost', credits))).toHaveLength(1);
     expect(texts().some(s => s.includes(t('create.workspace.generate', { credits: String(credits) })))).toBe(false);

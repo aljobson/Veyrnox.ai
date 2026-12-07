@@ -23,10 +23,10 @@ const music = { id: 'ace-step', kind: 'audio' };
 const speech = { id: 'inworld-tts', kind: 'audio', isSpeech: true };
 const dialogue = { id: 'elevenlabs-dialogue', kind: 'audio', isSpeech: true };
 
-test('the starter prompt is offered to picture and clip models, never to an audio model', () => {
+test('no model starts with the starter shot in the box: it shows a placeholder (paid QA 2026-12-06)', () => {
     assert.equal(STARTER_PROMPT, 'A neon-lit Tokyo alley at 3am, low anamorphic tracking shot');
-    assert.equal(promptText(null, video), STARTER_PROMPT);
-    assert.equal(promptText(null, null), STARTER_PROMPT, 'first paint, before a model is known');
+    assert.equal(promptText(null, video), '');
+    assert.equal(promptText(null, null), '', 'first paint, before a model is known');
     assert.equal(promptText(null, speech), '');
     assert.equal(promptText(null, dialogue), '');
     // Music and sound effects make audio about the box: no starter there either (tests/audioPrompt.test.mjs).
@@ -43,11 +43,11 @@ test('what the user typed, or a restored draft, is kept on every model', () => {
     }
 });
 
-test('Generate waits for words on a speech model; picture and clip models are left to the gateway', () => {
+test('Generate waits for words on a speech model, and on picture and clip models whose box is empty', () => {
     for (const empty of ['', '   ', '\n\t ', null, undefined]) {
         assert.equal(promptIsMissing(speech, empty), true, JSON.stringify(empty));
         assert.equal(promptIsMissing(dialogue, empty), true);
-        assert.equal(promptIsMissing(video, empty), false);
+        assert.equal(promptIsMissing(video, empty), true);
         assert.equal(promptIsMissing(music, empty), true);
         assert.equal(promptIsMissing(null, empty), false);
     }

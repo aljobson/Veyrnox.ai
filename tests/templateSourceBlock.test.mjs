@@ -29,5 +29,5 @@ test('the recipe, the template page and Create all stop generation for it', () =
   const create = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
   assert.match(create, /const sourceBlocked = !!activeTemplate && templateSourceUnsupported\(activeTemplate\) && prompt === activeTemplate\.prompt;/);
   assert.match(create, /if \(catalogStatus !== 'live' \|\| sourceBlocked\) return;/, 'onSubmit refuses');
-  assert.match(create, /\(!hasJobs && \(catalogStatus !== 'live' \|\| sourceBlocked/, 'the button is disabled');
+  assert.match(create, /\(\(!hasJobs \|\| editedAfterResult\) && \(catalogStatus !== 'live' \|\| sourceBlocked/, 'the button is disabled');
 });
