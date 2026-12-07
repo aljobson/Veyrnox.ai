@@ -29,7 +29,7 @@ export default async function MusicPage({ params, searchParams }) {
   const { song } = await searchParams;
   if (path[0] === 'video' && viewOf(['videos', ...path.slice(1)])) {
     const keep = typeof song === 'string' && isUuid(song) ? `?song=${song}` : '';
-    redirect(`/app/music/videos${path[1] ? `/${path[1]}` : ''}${keep}`);
+    redirect(['/app/music/videos', path[1]].filter(Boolean).join('/') + keep);
   }
   const view = viewOf(path);
   // Local development is the product workbench: keep the complete flow visible

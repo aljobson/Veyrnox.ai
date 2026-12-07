@@ -64,7 +64,6 @@ test('all locale subtitles describe the music workspace plainly', async () => {
 test('singular video paths redirect only valid list, new and UUID paths', async () => {
   const source = read('app/veyrnox/app/music/[[...path]]/page.js');
   assert.match(source, /path\[0\] === 'video'/);
-  assert.match(source, /redirect\(`\/app\/music\/videos/);
   const { isUuid } = await import('../lib/validate.js');
   const loaded = { exports: {} };
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -89,7 +88,7 @@ test('default music metadata uses plain product copy', () => {
 test('video phase appears once inside a mounted polite live wrapper', () => {
   const video = read('app/veyrnox/_components/music/video/VideoDetail.jsx');
   assert.equal((video.match(/app\.music\.video\.phase\.\$\{d\.phase\}/g) || []).length, 1);
-  assert.match(video, /<div aria-live=\{open \? 'off' : 'polite'\}>\s*<h2 id="video-state"/);
+  assert.match(video, /<div aria-live="polite">\s*<h2 id="video-state"/);
 });
 
 test('audio bar omits the remaining-time span until duration is known', () => {

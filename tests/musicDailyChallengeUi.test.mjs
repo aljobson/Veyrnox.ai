@@ -129,7 +129,7 @@ function studioHarness(challengeSeed) {
     './musicLyricHandoff': { readMusicLyricHandoff: () => null },
     '../../../../components/I18nProvider': { useI18n: () => ({ t: key => `translated:${key}`, locale: 'en' }) },
     '../../../../lib/i18n/translate.mjs': { pluralKey: () => 'credits', tOr: (_t, _key, fallback) => fallback },
-    './musicSunoForm': { capSunoText: value => value, isSunoContract: () => false, SUNO_CONTROL_DEFAULTS: {}, sunoLimit: () => 500 },
+    './musicSunoForm': { capSunoText: value => value, initialSunoInstrumental: () => false, isSunoContract: () => false, SUNO_CONTROL_DEFAULTS: {}, sunoLimit: () => 500 },
     './musicWriting': { MUSIC_LYRIC_ASSISTANT_REQUEST_MAX: 500, MUSIC_STRUCTURE_LABELS: [], musicWritingReferences: () => [], nextMusicPrompt: value => value },
   });
   const previous = { window: globalThis.window, sessionStorage: globalThis.sessionStorage };

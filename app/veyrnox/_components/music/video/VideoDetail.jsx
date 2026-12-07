@@ -79,8 +79,8 @@ export function VideoBody({ account, id, enabled }) {
       <VideoPending press={press} />
       <section aria-labelledby="video-state" className={`${CARD} overflow-hidden`}>
         <div className="p-4 sm:p-8">
-          {/* One phase text: while the work runs the progress line speaks, so the heading is announced only at the end. */}
-          <div aria-live={open ? 'off' : 'polite'}>
+          {/* One phase text. The live region is always polite and always mounted, so the end state is never missed. */}
+          <div aria-live="polite">
             <h2 id="video-state" className="font-vx text-2xl font-black">{t(`app.music.video.phase.${d.phase}`)}</h2>
           </div>
           <div className="mt-4">
