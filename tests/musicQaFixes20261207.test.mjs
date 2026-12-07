@@ -15,7 +15,9 @@ test('Suno Describe starts with vocals unless the model requires instrumental', 
   assert.equal(sunoForm.initialSunoInstrumental(undefined), false);
   assert.match(studio, /\[sunoInstrumental, setSunoInstrumental\] = useState\(\(\) => initialSunoInstrumental\(model\)\)/);
   // Entitlements load after the first render and the model can change: the voice default follows the chosen model.
-  assert.match(studio, /useEffect\(\(\) => \{ setSunoInstrumental\(instrumentalOnly\); \}, \[model\?\.id, instrumentalOnly\]\)/);
+  assert.match(studio, /if \(voiceModelId\.current !== model\?\.id\) \{ voiceModelId\.current = model\?\.id; setSunoInstrumental\(instrumentalOnly\); \}/);
+  // A refresh of the same model keeps the person's choice unless the model can no longer sing.
+  assert.match(studio, /else if \(instrumentalOnly\) setSunoInstrumental\(true\);\n  \}, \[model\?\.id, instrumentalOnly\]\);/);
   assert.match(studio, /<SunoSimpleFields[^\n]*instrumental=\{sunoInstrumental\} setInstrumental=\{setSunoInstrumental\}/);
   assert.match(studio, /\[instrumental, setInstrumental\] = useState\(true\)/, 'non-Suno default stays unchanged');
 });
