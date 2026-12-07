@@ -200,6 +200,7 @@ export default function MusicCreate() {
                             <PromptBox><MusicLyricsPanel value={input.lyrics} max={Math.min(3000, e.custom_drafts.lyrics_max)} onChange={lyrics => edit({ lyrics })} /></PromptBox>
                             {advancedToggle}
                         </>}
+                        {restoredNotice}
                         <ComposerStatus messages={[
                             error ? { text: error, danger: true, action: input.mode === 'custom' && !state.draft ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void flow.loadDraft()} /> : null } : null,
                             pending && blockers.length ? { text: t(`music.create.${messageKey(blockers[0])}`) } : null,
@@ -272,7 +273,6 @@ export default function MusicCreate() {
                             {input.mode === 'simple' && inspirationSources.length ? <MusicInspirationCard api={api} sources={inspirationSources}
                                 onApply={prompt => edit({ prompt: prompt.slice(0, model ? modelCounterLimit(model, 'prompt') ?? 500 : 500) })} /> : null}
                             <MusicSmartDirectionControls only="rest" value={direction} onChange={updateDirection} voiceLocked={model?.controls.instrumental === 'required'} />
-                            {input.mode === 'custom' ? restoredNotice : null}
                             {input.mode === 'custom' && suno && model ? <MusicSunoControls input={input} model={model} rights={state.rights} onChange={edit} showVocalGender={false} showLyrics={false} onRights={rights => edit({}, rights)} /> : null}
                             {input.mode === 'custom' && !suno ? <>
                                 <TextField label={t('music.create.styles')} value={input.styles} maxLength={Math.min(500, e.custom_drafts.styles_max)} onChangeText={styles => edit({ styles })} />
