@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { useI18n } from '../../../components/I18nProvider';
 import { splitLocalePath } from '../../../lib/i18n/locales.mjs';
 import { usePathname } from 'next/navigation';
+import { Icon } from '../_components/Icon';
 
 const TABS = [
-  { key: 'create',  href: '/m/create',  label: 'Create',  icon: '✧' },
-  { key: 'explore', href: '/m/explore', label: 'Explore', icon: '⌘' },
-  { key: 'library', href: '/m/library', label: 'Library', icon: '▤' },
-  { key: 'credits', href: '/m/credits', label: 'Credits', icon: '$' },
+  { key: 'create',  href: '/m/create',  label: 'Create',  icon: 'sparkle' },
+  { key: 'explore', href: '/m/explore', label: 'Explore', icon: 'compass' },
+  { key: 'library', href: '/m/library', label: 'Library', icon: 'books' },
+  { key: 'credits', href: '/m/credits', label: 'Credits', icon: 'coins' },
 ];
 
 export function MobileTabs() {
@@ -27,7 +28,7 @@ export function MobileTabs() {
                 active ? 'text-vx-fg' : 'text-vx-fg-muted'
               }`}
             >
-              <span className={`text-lg leading-none ${active ? 'text-vx-accent' : ''}`}>{t.icon}</span>
+              <Icon name={t.icon} size={20} className={active ? 'text-vx-accent' : ''} />
               <span className="font-vx-mono text-[9px] tracking-[0.1em] font-bold">{translate.label(t.label).toLocaleUpperCase()}</span>
             </Link>
           );

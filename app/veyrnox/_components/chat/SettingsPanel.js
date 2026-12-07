@@ -6,6 +6,7 @@ import { useId, useState } from 'react';
 import { CostFilter, Dots, ModelPicker } from './ModelPicker';
 import { tierLabel, tierOf } from '../../_lib/chatModels';
 import { PersonaPicker } from './PersonaPicker';
+import { Icon } from '../Icon';
 
 function credits(t, locale, n) { return t(pluralKey(t, locale, 'app.chat.settings.credits', n), { count: locale === 'en' ? String(n) : n.toLocaleString(localeTag(locale)) }); }
 // About three words for every four tokens, rounded to ten, from the model's own reply cap.
@@ -19,7 +20,7 @@ function Section({ id, title, open, onToggle, children }) {
       <h3>
         <button type="button" data-persona-header={id === 'persona' ? '' : undefined} aria-expanded={open} aria-controls={`${uid}-${id}`} onClick={() => onToggle(id)}
           className="flex w-full items-center justify-between px-4 py-3 text-start text-sm font-semibold">
-          {title}<span aria-hidden="true" className="text-vx-fg-muted">{open ? '▴' : '▾'}</span>
+          {title}<Icon name={open ? 'chevronUp' : 'chevronDown'} size={12} className="text-vx-fg-muted" />
         </button>
       </h3>
       {open && <div id={`${uid}-${id}`} className="space-y-3 px-4 pb-4 text-sm">{children}</div>}

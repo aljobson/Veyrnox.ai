@@ -19,6 +19,7 @@ function load(file, react, mocks) {
     if (id === 'react') return react;
     if (id === 'react/jsx-runtime') return jsx;
     if (Object.hasOwn(mocks, id)) return mocks[id];
+    if (id === './Icon') return { Icon: () => null };
     throw Error(`missing mock ${id}`);
   }, mod, mod.exports);
   return mod.exports;

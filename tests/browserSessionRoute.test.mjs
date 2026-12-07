@@ -46,7 +46,20 @@ test('refresh reads only the HttpOnly cookie and logout expires it', async () =>
     assert.deepEqual(body, { refresh_token: 'cookie-refresh' });
     const cleared = await handle(request({ action: 'clear' }));
     assert.match(cleared.headers.get('set-cookie'), /Max-Age=0/);
-    assert.equal((await handle(request({ action: 'refresh' }))).status, 401);
+    const signedOut = await handle(request({ action: 'refresh' }));
+    assert.equal(signedOut.status, 200);
+    assert.deepEqual(await signedOut.json(), { signed_in: false });
+    assert.equal(signedOut.headers.get('set-cookie'), null);
+    assert.equal((await handle(request({ action: 'establish', refresh_token: '' }))).status, 401);
+});
+
+test('a signed-out answer reaches callers as no_session without a failed request', async () => {
+    const { browserSessionRequest } = await import('../app/lib/browserSessionClient.js');
+    const saved = globalThis.fetch;
+    globalThis.fetch = async () => Response.json({ signed_in: false });
+    try {
+        await assert.rejects(browserSessionRequest({ action: 'refresh' }), err => err.status === 401 && err.code === 'no_session');
+    } finally { globalThis.fetch = saved; }
 });
 
 test('transient upstream failures preserve cookies; definitive invalid refresh expires them', async () => {
@@ -78,4 +91,50 @@ test('Origin comparison honors the actual hostname and port without trusting for
     assert.equal((await handle(local('http://localhost:3100'))).status, 200);
     assert.equal((await handle(local('http://localhost:3000'))).status, 403);
     assert.equal((await handle(local('https://attacker.test'))).status, 403);
+});
+
+// ADR-0395: Auth limits refreshes per IP, so the Worker passes on the browser's address.
+const forwarding = { ...cfg, secretKey: 'sb_secret_test' };
+async function sentHeaders(config, headers) {
+    let sent;
+    const handle = createBrowserSessionHandler(config, async (_url, init) => { sent = init.headers; return Response.json(session); });
+    const res = await handle(request({ action: 'refresh' }, { cookie: '__Host-veyrnox_refresh=old', ...headers }));
+    return { res, sent: new Headers(sent) };
+}
+
+test('with a secret key, refresh forwards CF-Connecting-IP to Auth as Sb-Forwarded-For', async () => {
+    for (const [raw, expected] of [['203.0.113.9', '203.0.113.9'], ['2001:DB8::1', '2001:db8::1']]) {
+        const { res, sent } = await sentHeaders(forwarding, { 'cf-connecting-ip': raw });
+        assert.equal(res.status, 200);
+        assert.equal(sent.get('apikey'), 'sb_secret_test');
+        assert.equal(sent.get('sb-forwarded-for'), expected);
+        assert.equal(sent.get('authorization'), null);
+    }
+});
+
+test('forwarding never uses client-set address headers and falls back without a valid Cloudflare address', async () => {
+    const spoofed = { 'x-forwarded-for': '198.51.100.7', forwarded: 'for=198.51.100.7', 'true-client-ip': '198.51.100.7', 'x-real-ip': '198.51.100.7' };
+    for (const cf of [undefined, '', 'not-an-ip', '999.1.1.1', '1.2.3.4, 5.6.7.8']) {
+        const { sent } = await sentHeaders(forwarding, cf === undefined ? spoofed : { ...spoofed, 'cf-connecting-ip': cf });
+        assert.equal(sent.get('sb-forwarded-for'), null, `no forwarded address for ${cf}`);
+        assert.equal(sent.get('apikey'), 'public-anon', 'the secret key is only sent with a forwarded address');
+    }
+    const { sent } = await sentHeaders(forwarding, { ...spoofed, 'cf-connecting-ip': '203.0.113.9' });
+    assert.equal(sent.get('sb-forwarded-for'), '203.0.113.9');
+});
+
+test('without a secret key the refresh request is unchanged (publishable key, no forwarded address)', async () => {
+    const { sent } = await sentHeaders(cfg, { 'cf-connecting-ip': '203.0.113.9' });
+    assert.equal(sent.get('apikey'), 'public-anon');
+    assert.equal(sent.get('sb-forwarded-for'), null);
+});
+
+test('the secret key never reaches a response, even when Auth echoes it back', async () => {
+    for (const status of [200, 400, 429, 502]) {
+        const handle = createBrowserSessionHandler(forwarding, async () => Response.json(
+            status === 200 ? { ...session, apikey: 'sb_secret_test' } : { error_code: 'refresh_token_not_found', msg: 'sb_secret_test' }, { status }));
+        const res = await handle(request({ action: 'refresh' }, { cookie: '__Host-veyrnox_refresh=old', 'cf-connecting-ip': '203.0.113.9' }));
+        const text = await res.text() + JSON.stringify([...res.headers]);
+        assert.ok(!text.includes('sb_secret_test'), `status ${status}`);
+    }
 });

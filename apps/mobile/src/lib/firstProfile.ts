@@ -122,8 +122,20 @@ export const exampleSetFor = (r: string | null | undefined): 'work' | 'everyday'
 const ASPECT: Readonly<Record<string, string>> = { tiktok: '9:16', reels: '9:16', youtube: '16:9' };
 export const defaultAspectFor = (d: string | null | undefined): string | null => (typeof d === 'string' && Object.prototype.hasOwnProperty.call(ASPECT, d) ? ASPECT[d] : null);
 
-export const ONE_QUESTION_GOALS = ['image', 'video', 'audio'] as const;
+export const ONE_QUESTION_GOALS = ['image', 'video', 'audio', 'edit'] as const;
 export type OneQuestionGoal = (typeof ONE_QUESTION_GOALS)[number] | 'skipped';
+// The buttons on the one question; keep in step with app/veyrnox/_lib/firstProfile.js. Both edit buttons save the goal
+// word "edit" (the stored list is fixed); the button only decides where the person lands.
+export const ONE_QUESTION_CHOICES = [
+    { id: 'image', goal: 'image', copyKey: 'image' },
+    { id: 'video', goal: 'video', copyKey: 'video' },
+    { id: 'audio', goal: 'audio', copyKey: 'audio' },
+    { id: 'edit-video', goal: 'edit', copyKey: 'editVideo' },
+    { id: 'edit-music', goal: 'edit', copyKey: 'editMusic' },
+] as const;
+export type OneQuestionChoice = (typeof ONE_QUESTION_CHOICES)[number]['id'];
+// Make, edit and publish happen in this one app.
+export const JOURNEY_STEPS = ['make', 'edit', 'share'] as const;
 export const needsOneQuestion = ({ goal = null, role = null, completed }: { readonly goal?: string | null; readonly role?: string | null; readonly completed?: boolean } = {}): boolean =>
     goal === null && (completed === false || (completed === undefined && role === null));
 export const goalOnlyOnboarding = (goal: StoredFirstGoal, { role = null, destination = null }: Partial<FirstProfile> = {}): FirstOnboarding =>

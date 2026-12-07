@@ -23,24 +23,25 @@ import { useAssetUrl } from '../_lib/useAssetUrl';
 import { libraryEditorHref } from '../_lib/editorMedia.mjs';
 import { useEditorEnabled } from './EditorFlag';
 import { MusicPrivateAudio } from '../_lib/useMusicAudioSrc';
-import { SongTape, VideoCover } from './MediaTape';
+import { SongCover, VideoCover } from './MediaTape';
+import { Icon } from './Icon';
 
 const VideoLibraryFacts = dynamic(() => import('./music/video/VideoLibraryFacts').then((module) => module.VideoLibraryFacts), { ssr: false });
 
 // Account list is authoritative; local history supplies cached display names.
 const STATE_UI = {
-  queued:    { chip: 'accent', glyph: '●' },
-  running:   { chip: 'accent', glyph: '●' },
-  succeeded: { chip: 'accent', glyph: '✓' },
+  queued:    { chip: 'accent', icon: 'dot' },
+  running:   { chip: 'accent', icon: 'dot' },
+  succeeded: { chip: 'accent', icon: 'check' },
   // FAILED is not REFUNDED: the refund is a second call, and /jobs/:id says
   // whether it has landed. Claiming it either way was the old bug.
-  failed:    { chip: 'danger', glyph: '✕' },
-  failed_pending: { chip: 'danger', glyph: '✕' },
+  failed:    { chip: 'danger', icon: 'close' },
+  failed_pending: { chip: 'danger', icon: 'close' },
   // We could not read this job's state: it 404s (not ours, or aged out of the
   // window) or the server was unreachable. Deliberately neutral — claiming
   // either DONE or FAILED · REFUNDED would assert something about the ledger
   // that we have not checked.
-  unknown:   { chip: 'neutral', glyph: '?' },
+  unknown:   { chip: 'neutral', icon: 'question' },
 };
 
 // A label on a picture is read against the picture, not the page, so it is the same in both themes.
@@ -101,7 +102,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         )}
         {row.asset_url && row.mime_type?.startsWith('audio/') && (
           <div className="absolute inset-0 flex flex-col">
-            <SongTape id={row.job_id} moving className="min-h-0 w-full flex-1 pt-8" />
+            <SongCover className="min-h-0 w-full flex-1 pt-8" />
             <MusicPrivateAudio src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} controls className="w-full" />
           </div>
         )}
@@ -112,7 +113,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         {/* A finished card shows its file, which says so; the word stays for a screen reader. */}
         <div className={row.state === 'succeeded' && row.asset_url ? 'sr-only' : 'absolute top-3 start-3 end-3'}>
           <Chip tone={s.chip} noGlyph className={row.asset_url ? OVER_MEDIA : ''}>
-            <span aria-hidden="true" className="text-[10px] me-1">{s.glyph}</span>
+            <Icon name={s.icon} size={10} className="me-1" />
             <span data-library-status={refundPending ? 'failed_pending' : row.state}>{row.music_video && row.state === 'failed' ? t('app.music.video.phase.failed') : tOr(t, `app.library.status.${refundPending ? 'failed_pending' : row.state}`, t('app.library.status.queued'))}</span>
           </Chip>
         </div>
@@ -128,7 +129,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
             className="absolute top-0 end-0 grid size-11 place-items-center">
             <span aria-hidden="true" className={`grid size-7 place-items-center rounded-full border-2 text-sm font-bold ${
               selected ? 'bg-vx-accent border-vx-accent text-vx-accent-ink' : 'bg-black/50 border-white/70 text-transparent'
-            }`}>✓</span>
+            }`}><Icon name="check" size={16} /></span>
           </button>
         )}
       </div>
@@ -154,7 +155,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           </div>
           <button onClick={onStar} aria-pressed={starred} data-testid="library-favourite" aria-label={t("app.library.favourite")} type="button"
             className={`grid size-11 shrink-0 place-items-center rounded-full text-lg leading-none hover:bg-vx-panel-raised ${starred ? 'text-vx-accent' : 'text-vx-fg-muted hover:text-vx-fg'}`}>
-            {starred ? '★' : '☆'}
+            <Icon name={starred ? 'starFill' : 'star'} size={20} />
           </button>
           {row.state === 'succeeded' ? (
             <LibraryCardMenu name={title}>

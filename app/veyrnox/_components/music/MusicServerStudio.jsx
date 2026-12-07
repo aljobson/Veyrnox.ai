@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getStoredUserId } from '../../../lib/authClient';
+import { getStoredUserId, onSessionChange } from '../../../lib/authClient';
 import { addToDraft, NEW_CHAT, readDraft } from '../../_lib/chatLocal';
 import { Modal } from '../Modal';
 import { useMusicServerState } from './useMusicServerState';
@@ -24,8 +24,8 @@ import { MusicSunoControls } from './MusicSunoControls';
 import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
 import {
-  capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomReady,
-  sunoLimit, sunoSimpleQuoteRequest,
+  capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomMissing, sunoCustomReady,
+  sunoLimit, sunoSimpleQuoteRequest, sunoVoiceControls,
 } from './musicSunoForm';
 import {
   augmentMusicStyle, buildMusicLyricAssistantPrompt, buildMusicLyricSelectionPrompt, insertMusicStructureLabel, musicWritingReferences,
@@ -35,6 +35,7 @@ import { MusicCreationModeTabs } from './MusicCreationModeTabs';
 import {
   buildMusicDirection, canMergeMusicStyleDirection, EMPTY_MUSIC_DIRECTION, mergeMusicStyleDirection, MusicAdvancedDirectionFields,
 } from './MusicAdvancedDirectionFields';
+import { replaceMusicStyleText, splitMusicStyleDirection } from './musicStyleDirection';
 
 function sunoError(t, code) {
   return tOr(t, `app.music.suno.err.${code}`, String(code || '').includes(' ') ? code : t('app.music.suno.err.unknown'));
@@ -202,8 +203,15 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
   const { t, locale } = useI18n();
   const model = entitlements?.models?.find((item) => item.provider_contract === 'crun-suno-v1' && item.generation_modes?.includes('custom'));
   const [controls, setControls] = useState(SUNO_CONTROL_DEFAULTS);
-  const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
   const [directionError, setDirectionError] = useState('');
+  // The saved style carries the Smart Direction suffix; the chips show it and the style box shows only the user's words.
+  const style = splitMusicStyleDirection(custom.draft.styles);
+  const direction = style.direction;
+  const [voiceSynced, setVoiceSynced] = useState(false);
+  if (custom.loaded && !voiceSynced) {
+    setVoiceSynced(true);
+    if (direction.voice) setControls((current) => ({ ...current, ...sunoVoiceControls(direction.voice) }));
+  }
 
   useEffect(() => {
     if (custom.loaded && model?.id && custom.draft.model_id !== model.id) custom.update('model_id', model.id);
@@ -222,12 +230,21 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
     }
     const voiceChanged = next.voice !== direction.voice;
     setDirectionError('');
-    setDirection(next);
     custom.update('styles', mergeMusicStyleDirection(custom.draft.styles, next, sunoLimit(model, 'styles')));
-    if (voiceChanged) {
-      updateControl('instrumental', next.voice === 'Instrumental');
-      updateControl('vocalGender', next.voice === 'Female vocal' ? 'female' : next.voice === 'Male vocal' ? 'male' : 'auto');
-    }
+    if (voiceChanged) setControls((current) => ({ ...current, ...sunoVoiceControls(next.voice) }));
+    clearQuote();
+  }
+
+  function updateDraft(field, value) {
+    if (field !== 'styles') return custom.update(field, value);
+    return custom.update('styles', (current) => replaceMusicStyleText(current, value, sunoLimit(model, 'styles') ?? Infinity));
+  }
+
+  function startFresh() {
+    custom.clearDraft();
+    setControls(SUNO_CONTROL_DEFAULTS);
+    setDirection(EMPTY_MUSIC_DIRECTION);
+    setDirectionError('');
     clearQuote();
   }
 
@@ -257,13 +274,18 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
   if (blockReason) return <p role="status" className="rounded-2xl border border-vx-border bg-vx-base p-4 text-sm text-vx-fg-muted">{t(`app.music.suno.hint.${blockReason}`)}</p>;
 
   const ready = sunoCustomReady({ model, draft: custom.draft, controls }) && hasSharedSlot && !custom.conflict;
+  const missing = sunoCustomMissing({ model, draft: custom.draft, controls });
   return (
     <>
+      {custom.restored ? <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vx-border bg-vx-base p-3 text-sm text-vx-fg-body">
+        <span>{t('app.music.suno.draftRestored')}</span>
+        <button type="button" onClick={startFresh} className="min-h-11 rounded-full border border-vx-border-boost px-4 text-sm font-bold text-vx-fg hover:border-vx-accent">{t('app.music.suno.startFresh')}</button>
+      </div> : null}
       {custom.notice ? <p role="status" className="rounded-xl border border-vx-accent/40 bg-vx-accent/[0.06] p-3 text-sm text-vx-fg-body">{t(`app.music.suno.${custom.notice}`)}</p> : null}
       {custom.previousText ? <button type="button" onClick={custom.copyPreviousText} className="min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.copyPreviousText')}</button> : null}
       <MusicAdvancedDirectionFields value={direction} onChange={updateDirection} />
       {directionError ? <p role="alert" className="text-sm text-vx-danger">{directionError}</p> : null}
-      <MusicSunoControls model={model} draft={custom.draft} updateDraft={custom.update} controls={controls} updateControl={updateControl} showVocalGender={false}
+      <MusicSunoControls model={model} draft={{ ...custom.draft, styles: style.text }} updateDraft={updateDraft} controls={controls} updateControl={updateControl} showVocalGender={false}
         lyricsFooter={<label className="flex min-h-11 items-center justify-between gap-4 text-sm font-bold text-vx-fg-body">
           <span>{t('app.music.suno.instrumental')}</span>
           <input type="checkbox" checked={controls.instrumental} onChange={(event) => updateDirection({ ...direction, voice: event.target.checked ? 'Instrumental' : '' })} className="h-5 w-5 accent-vx-accent" />
@@ -279,7 +301,8 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
         </div> : null}
         {quote?.mode === 'custom'
           ? <button type="button" onClick={() => confirmQuote({ title: custom.draft.title.trim(), onContractStale: refreshQuoteRequest })} disabled={!quote.affordable || Boolean(busy) || !hasSharedSlot} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'confirming' ? t('app.music.suno.sending') : t('app.music.suno.sendWithCredits', { credits: musicCredits(t, locale, quote.total_credits) })}</button>
-          : <button type="button" onClick={review} disabled={!ready || Boolean(busy)} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'quoting' ? t('app.music.suno.quoting') : t('app.music.suno.reviewPrice')}</button>}
+          : <button type="button" onClick={review} disabled={!ready || Boolean(busy)} aria-describedby={missing ? 'suno-custom-missing' : undefined} className="min-h-12 w-full rounded-full bg-vx-accent px-5 font-extrabold text-vx-accent-ink disabled:opacity-40">{busy === 'quoting' ? t('app.music.suno.quoting') : t('app.music.suno.reviewPrice')}</button>}
+        {quote?.mode !== 'custom' && missing ? <p id="suno-custom-missing" className="text-sm text-vx-fg-muted">{t(`app.music.suno.hint.${missing}`)}</p> : null}
       </div>
     </>
   );
@@ -293,8 +316,14 @@ function CustomDraftFields({ custom, entitlements, quote, busy, clearQuote, quot
   const [lyricHandoff, setLyricHandoff] = useState(null);
   const [lyricistProfileId, setLyricistProfileId] = useState('');
   const [instrumental, setInstrumental] = useState(false);
-  const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
   const [directionError, setDirectionError] = useState('');
+  const style = splitMusicStyleDirection(custom.draft.styles);
+  const direction = style.direction;
+  const [voiceSynced, setVoiceSynced] = useState(false);
+  if (custom.loaded && !voiceSynced) {
+    setVoiceSynced(true);
+    if (direction.voice) setInstrumental(direction.voice === 'Instrumental');
+  }
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [generationError, setGenerationError] = useState('');
   const [upgradeBusy, setUpgradeBusy] = useState(false);
@@ -454,7 +483,6 @@ function CustomDraftFields({ custom, entitlements, quote, busy, clearQuote, quot
     }
     const voiceChanged = next.voice !== direction.voice;
     setDirectionError('');
-    setDirection(next);
     custom.update('styles', mergeMusicStyleDirection(custom.draft.styles, next, limits.styles_max));
     if (voiceChanged) setInstrumental(next.voice === 'Instrumental');
     clearQuote();
@@ -497,12 +525,12 @@ function CustomDraftFields({ custom, entitlements, quote, busy, clearQuote, quot
       ) : null}
       <label className="block text-sm font-bold text-vx-fg-body">
         Style direction
-        <textarea value={custom.draft.styles} onChange={(event) => custom.update('styles', event.target.value)} maxLength={limits.styles_max} rows={3} placeholder="Warm piano, restrained percussion, 84 bpm" className="mt-2 w-full resize-y rounded-xl border border-vx-border-boost bg-vx-base px-4 py-3 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" />
+        <textarea value={style.text} onChange={(event) => { const text = event.target.value; custom.update('styles', (current) => replaceMusicStyleText(current, text, limits.styles_max)); }} maxLength={limits.styles_max} rows={3} placeholder="Warm piano, restrained percussion, 84 bpm" className="mt-2 w-full resize-y rounded-xl border border-vx-border-boost bg-vx-base px-4 py-3 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" />
         <span className="mt-1 block text-right font-vx-mono text-xs font-normal text-vx-fg-faint">{custom.draft.styles.length}/{limits.styles_max}</span>
       </label>
       <MusicAdvancedDirectionFields value={direction} onChange={updateDirection} />
       {directionError ? <p role="alert" className="text-sm text-vx-danger">{directionError}</p> : null}
-      <button type="button" onClick={() => custom.update('styles', augmentMusicStyle(custom.draft.styles, limits.styles_max))} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-border-boost">Expand style direction</button>
+      <button type="button" onClick={() => custom.update('styles', (current) => replaceMusicStyleText(current, augmentMusicStyle(splitMusicStyleDirection(current).text, limits.styles_max), limits.styles_max))} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-border-boost">Expand style direction</button>
       <label className="block text-sm font-bold text-vx-fg-body">
         Working title <span className="font-normal text-vx-fg-muted">(optional)</span>
         <input value={custom.draft.title} onChange={(event) => custom.update('title', event.target.value)} maxLength={limits.title_max} placeholder="Harbour Frame" className="mt-2 min-h-12 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-none" />
@@ -624,6 +652,9 @@ function CustomDraftFields({ custom, entitlements, quote, busy, clearQuote, quot
   );
 }
 
+// Being signed out is not a failure: these codes get a neutral notice with Sign in instead of the error banner.
+const SIGN_IN_CODES = new Set(['no_token', 'unauthenticated']);
+
 export function MusicServerStudio({ sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   const { t, locale } = useI18n();
   const challengePrompt = challengeSeed ? t(challengeSeed.prompt_key) : '';
@@ -642,6 +673,7 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   const [tempoKey, setTempoKey] = useState({ bpm: '', keyScale: '', timeSignature: '' });
   const [instrumental, setInstrumental] = useState(true);
   const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
+  const signedOut = SIGN_IN_CODES.has(errorCode);
   const model = useMemo(() => entitlements?.models?.find((item) => item.id === modelId) || entitlements?.models?.[0], [entitlements, modelId]);
   const baseModelName = entitlements?.models?.find((item) => !item.requires_paid_plan)?.name || 'Veyrnox Music';
   const sunoCustomModel = entitlements?.models?.find((item) => isSunoContract(item) && item.generation_modes?.includes('custom'));
@@ -665,6 +697,12 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('mode') === 'custom') setMode('custom');
   }, []);
+
+  // After signing in from the notice, the balance and models load without a page reload.
+  useEffect(() => {
+    if (!signedOut) return undefined;
+    return onSessionChange((session) => { if (session) reload(); });
+  }, [signedOut, reload]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -725,14 +763,16 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
           <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Make a Song</h1>
           <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">{mode === 'simple' ? 'Describe the sound, shape it with clean controls, then review the exact price.' : customReady ? 'Bring your own lyrics and direction, then review the exact price.' : 'Choose a compatible model to continue.'}</p>
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-vx-border bg-vx-panel px-3 py-2">
-          <div><span className="block text-sm text-vx-fg-muted">Spendable balance</span><span className="block text-xs text-vx-fg-faint">Active tracks {activeGenerationCount}/{concurrencyLimit}</span></div>
-          <div className="text-right"><strong data-testid="music-credits" className="font-vx-mono text-lg text-vx-money">{entitlements ? entitlements.balance : '—'} cr</strong>
+        {entitlements ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-vx-border bg-vx-panel px-3 py-2">
+            <div><span className="block text-sm text-vx-fg-muted">Spendable balance</span><span className="block text-xs text-vx-fg-faint">Active tracks {activeGenerationCount}/{concurrencyLimit}</span></div>
+            <div className="text-right"><strong data-testid="music-credits" className="font-vx-mono text-lg text-vx-money">{entitlements.balance} cr</strong></div>
           </div>
-        </div>
+        ) : null}
       </div>
 
-      {error ? <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={reload} className="min-h-9 rounded-full border border-current px-3 font-bold">Retry</button></div> : null}
+      {signedOut ? <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail: { mode: 'sign_in' } }))} className="vx-press min-h-11 rounded-full bg-vx-accent px-4 font-bold text-vx-accent-ink hover:bg-vx-accent-hover">{t('oauth.signIn')}</button></div> : null}
+      {error && !signedOut ? <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={reload} className="min-h-9 rounded-full border border-current px-3 font-bold">Retry</button></div> : null}
 
       <div className="grid gap-4 xl:grid-cols-12">
         <form onSubmit={review} className="self-start rounded-2xl border border-vx-border bg-vx-panel/95 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.18)] xl:sticky xl:top-20 xl:col-span-5 sm:p-5">

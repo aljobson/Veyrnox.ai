@@ -24,6 +24,7 @@ const local = {
   '../_lib/tokens.js': tokens,
   '../_lib/useTemplates.js': { useTemplateCards: () => ({ templates: [], categories: ['ALL', 'NEW'], ready: false }) },
   './AudioBar': { VxAudio: () => null },
+  './Icon': { Icon: () => null },
   './Modal': { Modal: ({ children, onCancel, initialFocusRef, ...labels }) => createElement('dialog', { open: true, ...labels }, children) },
 };
 const compiledModule = { exports: {} };

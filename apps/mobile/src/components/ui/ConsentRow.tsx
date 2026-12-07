@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { LegalSheet } from '../legal/LegalSheet';
 import type { LegalDoc } from '../../lib/legal';
 import { MIN_AGE } from '../../lib/account';
-import { t } from '../../lib/i18n';
+import { getLocale, t } from '../../lib/i18n';
 import { english } from '../../lib/i18n/binding';
 import { Checkbox } from './Checkbox';
 import { Button } from './Button';
@@ -14,7 +14,12 @@ import { themedStyles, useThemedStyles } from './AppearanceContext';
 export function ConsentRow({ agreed, onChange }: { agreed: boolean; onChange: (value: boolean) => void }) {
     const [document, setDocument] = useState<LegalDoc | null>(null);
     const styles = useThemedStyles(sheets);
-    const label = english('signIn.agree', { age: MIN_AGE, terms: english('label.Terms'), privacy: english('chrome.privacyPolicy') });
+    const locale = getLocale();
+    const label = locale === 'fr'
+        ? `J’ai ${MIN_AGE} ans ou plus et j’accepte les ${t('label.Terms')} et la ${t('chrome.privacyPolicy')}.`
+        : locale === 'de'
+            ? `Ich bin mindestens ${MIN_AGE} Jahre alt und stimme den ${t('label.Terms')} und der ${t('chrome.privacyPolicy')} zu.`
+            : english('signIn.agree', { age: MIN_AGE, terms: english('label.Terms'), privacy: english('chrome.privacyPolicy') });
     return (<>
         <View style={styles.row}>
             <Checkbox checked={agreed} onChange={onChange} accessibilityLabel={rawText(label)} accessibilityLanguage="en" />

@@ -14,7 +14,7 @@ import { t } from '../lib/i18n';
 import { markWelcomeSeen } from '../lib/markWelcomeSeen';
 import { browsePreAuthOnboarding, completePreAuthOnboarding, readPreAuthOnboarding, savePreAuthAnswers, skipPreAuthOnboarding, type PreAuthAnswers } from '../lib/preAuthOnboarding';
 import { captureEvent } from '../lib/analytics/events';
-import { ds, VIVID_HUES } from '../theme';
+import { ds } from '../theme';
 
 type Stage = 'intro' | 'role' | 'goal' | 'destination' | 'result';
 type QuestionStage = Exclude<Stage, 'intro' | 'result'>;
@@ -72,6 +72,7 @@ function LegacyOnboarding() {
     const [editing, setEditing] = useState<QuestionStage | null>(null);
     const [answers, setAnswers] = useState<PreAuthAnswers>(EMPTY);
     const [loading, setLoading] = useState(true);
+    const questionScroll = useRef<any>(null);
     const leaving = useRef(false);
     const startedTracked = useRef(false);
     const resultTracked = useRef(false);
@@ -160,6 +161,7 @@ function LegacyOnboarding() {
         setStage(stage === 'role' ? 'intro' : stage === 'goal' ? 'role' : stage === 'destination' ? 'goal' : 'destination');
     };
     const edit = (next: QuestionStage) => { setEditing(next); setStage(next); };
+    useEffect(() => { if (stage !== 'intro' && stage !== 'result') questionScroll.current?.scrollTo({ y: 0, animated: false }); }, [stage]);
 
     return (
         <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -191,18 +193,18 @@ function LegacyOnboarding() {
                     <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                         {QUESTIONS.map((item, index) => <View key={item} style={[styles.progressBar, index <= questionIndex && styles.progressBarOn]} />)}
                     </View>
-                    <ScrollView contentContainerStyle={styles.questionBody} showsVerticalScrollIndicator={false}>
+                    <ScrollView ref={questionScroll} contentContainerStyle={styles.questionBody} showsVerticalScrollIndicator={false}>
                         <Text variant="title1" accessibilityRole="header">
                             {stage === 'role' ? t('onboarding.role.title') : stage === 'goal' ? t('onboarding.goal.title') : t('onboarding.destination.title')}
                         </Text>
                         <Text tone="secondary">{t('create.firstRun.personalise')}</Text>
                         <View style={styles.options}>
-                            {stage === 'role' ? FIRST_ROLES.map((value, index) => (
-                                <Choice key={value} icon={ROLE_ICON[value]} label={ROLE_LABEL[value]()} toneIndex={index} onPress={() => choose('role', value)} styles={styles} />
-                            )) : stage === 'goal' ? FIRST_GOALS.map((value, index) => (
-                                <Choice key={value} icon={GOAL_ICON[value]} label={GOAL_LABEL[value]()} toneIndex={index + 2} onPress={() => choose('goal', value)} styles={styles} />
-                            )) : FIRST_DESTINATIONS.map((value, index) => (
-                                <Choice key={value} icon={DESTINATION_ICON[value]} label={DESTINATION_LABEL[value]()} toneIndex={index + 1} onPress={() => choose('destination', value)} styles={styles} />
+                            {stage === 'role' ? FIRST_ROLES.map((value) => (
+                                <Choice key={value} icon={ROLE_ICON[value]} label={ROLE_LABEL[value]()} onPress={() => choose('role', value)} styles={styles} />
+                            )) : stage === 'goal' ? FIRST_GOALS.map((value) => (
+                                <Choice key={value} icon={GOAL_ICON[value]} label={GOAL_LABEL[value]()} onPress={() => choose('goal', value)} styles={styles} />
+                            )) : FIRST_DESTINATIONS.map((value) => (
+                                <Choice key={value} icon={DESTINATION_ICON[value]} label={DESTINATION_LABEL[value]()} onPress={() => choose('destination', value)} styles={styles} />
                             ))}
                         </View>
                     </ScrollView>
@@ -212,8 +214,8 @@ function LegacyOnboarding() {
     );
 }
 
-function Choice({ icon, label, toneIndex, onPress, styles }: { icon: MenuIcon; label: string; toneIndex: number; onPress: () => void; styles: ReturnType<typeof sheets> }) {
-    return <VividCard hue={VIVID_HUES[toneIndex % VIVID_HUES.length]} icon={icon} title={label} onPress={onPress} style={styles.choice} />;
+function Choice({ icon, label, onPress, styles }: { icon: MenuIcon; label: string; onPress: () => void; styles: ReturnType<typeof sheets> }) {
+    return <VividCard icon={icon} title={label} onPress={onPress} style={styles.choice} />;
 }
 
 function Result({ answers, onBack, onEdit, onFinish }: { answers: PreAuthAnswers; onBack: () => void; onEdit: (stage: QuestionStage) => void; onFinish: (destination: 'sign-in' | 'preview') => Promise<void> }) {
@@ -235,10 +237,10 @@ function Result({ answers, onBack, onEdit, onFinish }: { answers: PreAuthAnswers
             <Card style={styles.starterCard}>
                 <View style={styles.starterHeading}><Icon name="sparkle" size={24} /><Text variant="bodyStrong">{t('onboarding.result.workspace')}</Text></View>
                 <View style={styles.resultTiles}>
-                    <ResultTile toneIndex={0} icon={GOAL_ICON[goalKey]} label={t('onboarding.result.tool')} value={tool} styles={styles} />
-                    <ResultTile toneIndex={1} icon="phone" label={aspect ? t('onboarding.result.format') : t('onboarding.result.private')} value={aspect ? `${aspect} · ${destination}` : destination} styles={styles} />
-                    <ResultTile wide toneIndex={2} icon="hourglass" label={t('onboarding.result.timing')} value={timing} styles={styles} />
-                    {example ? <ResultTile wide toneIndex={3} icon="lightbulb" label={t('onboarding.result.example')} value={example} styles={styles} /> : null}
+                    <ResultTile icon={GOAL_ICON[goalKey]} label={t('onboarding.result.tool')} value={tool} styles={styles} />
+                    <ResultTile icon="phone" label={aspect ? t('onboarding.result.format') : t('onboarding.result.private')} value={aspect ? `${aspect} · ${destination}` : destination} styles={styles} />
+                    <ResultTile wide icon="hourglass" label={t('onboarding.result.timing')} value={timing} styles={styles} />
+                    {example ? <ResultTile wide icon="lightbulb" label={t('onboarding.result.example')} value={example} styles={styles} /> : null}
                 </View>
             </Card>
             <Card style={styles.resultCard}>
@@ -253,8 +255,8 @@ function Result({ answers, onBack, onEdit, onFinish }: { answers: PreAuthAnswers
     );
 }
 
-function ResultTile({ toneIndex, icon, label, value, wide = false, styles }: { toneIndex: number; icon: MenuIcon; label: string; value: string; wide?: boolean; styles: ReturnType<typeof sheets> }) {
-    return <VividCard hue={VIVID_HUES[toneIndex % VIVID_HUES.length]} icon={icon} eyebrow={label} title={value} layout={wide ? 'wide' : 'tile'} style={[styles.resultTile, wide && styles.resultTileWide]} />;
+function ResultTile({ icon, label, value, wide = false, styles }: { icon: MenuIcon; label: string; value: string; wide?: boolean; styles: ReturnType<typeof sheets> }) {
+    return <VividCard icon={icon} eyebrow={label} title={value} layout={wide ? 'wide' : 'tile'} style={[styles.resultTile, wide && styles.resultTileWide]} />;
 }
 
 function ResultRow({ icon, label, value, onChange, styles }: { icon: MenuIcon; label: string; value: string; onChange?: () => void; styles: ReturnType<typeof sheets> }) {

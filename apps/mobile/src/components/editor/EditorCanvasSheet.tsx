@@ -4,7 +4,7 @@ import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { studioColors as colors, fonts } from '../../theme';
 import type { Canvas, CanvasAspect, Timeline } from '../../lib/nativeEditorModel';
 import { customCanvasParts, formatCustomCanvasAspect } from '../../lib/nativeEditorModel';
-import { Icon } from '../ui';
+import { Icon, IconLabel } from '../ui';
 import { ColourField } from './tools/ColourField';
 import { Slider } from './tools/Slider';
 import { t } from '../../lib/i18n';
@@ -98,7 +98,7 @@ export function EditorCanvasSheet({ visible, canvas, timeline, onClose, onCanvas
                 <Text accessibilityRole="header" style={styles.sectionTitle}>{t('editorParity.fitMode')}</Text>
                 <View style={styles.segmented}>
                     <Pressable accessibilityRole="button" accessibilityState={{ selected: fit === 'contain' }} onPress={() => setFit('contain')} style={[styles.segment, fit === 'contain' && styles.segmentSelected]}><Text style={[styles.segmentText, fit === 'contain' && styles.segmentTextSelected]}>{t('editorParity.fit')}</Text></Pressable>
-                    <Pressable accessibilityRole="button" accessibilityState={{ selected: fit === 'cover' }} onPress={() => setFit('cover')} style={[styles.segment, fit === 'cover' && styles.segmentSelected]}><Text style={[styles.segmentText, fit === 'cover' && styles.segmentTextSelected]}>{fit === 'cover' ? '✓  ' : ''}{t('editorParity.fill')}</Text></Pressable>
+                    <Pressable accessibilityRole="button" accessibilityState={{ selected: fit === 'cover' }} onPress={() => setFit('cover')} style={[styles.segment, fit === 'cover' && styles.segmentSelected]}><IconLabel icon={fit === 'cover' ? 'check' : null} tint={colors.accent}><Text style={[styles.segmentText, fit === 'cover' && styles.segmentTextSelected]}>{t('editorParity.fill')}</Text></IconLabel></Pressable>
                 </View>
                 <Text style={styles.help}>{t(fit === 'cover' ? 'editorParity.fillHelp' : 'editorParity.fitHelp')}</Text>
 

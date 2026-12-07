@@ -26,11 +26,12 @@ import { collapseMusicVideos } from '../../_lib/musicVideoGroup.mjs';
 import { hydrateFromHistory, serverRow } from '../../_lib/libraryRows';
 import { useLibraryRefresh } from '../../_lib/useLibraryRefresh';
 import { FilmLibraryMasters } from '../../_components/film/FilmLibraryMasters';
-import { DeviceLibrary } from '../../_components/DeviceLibrary';
+import { DeviceLibrary, DeviceUploadButton } from '../../_components/DeviceLibrary';
 import { EditorLibraryRenders } from '../../_components/editor/EditorLibraryRenders';
 import { getSession, getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
 import { useOlderLibraryJobs } from '../../_lib/useOlderLibraryJobs';
 import { markSmartCutIntent, useSmartCutIntent } from '../../_lib/useSmartCutIntent';
+import { Icon } from '../../_components/Icon';
 const LibraryJobCard = dynamic(() => import('../../_components/LibraryJobCard').then((module) => module.LibraryJobCard), { ssr: false });
 const POLL_MS = 3000;
 // ~1 minute of consecutive failure before we stop and say so.
@@ -294,7 +295,7 @@ export default function Library() {
       {listLive === false && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
           <div role="status" className="rounded-lg border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body flex items-start gap-2">
-            <span aria-hidden="true">△</span>
+            <Icon name="warning" size={14} />
             <span>{t("app.library.cached")}</span>
           </div>
         </div>
@@ -303,7 +304,7 @@ export default function Library() {
       {unreachable && (
         <div className="max-w-[1500px] mx-auto px-4 sm:px-8 pt-4">
           <div role="alert" className="rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
-            <span aria-hidden="true">△</span>
+            <Icon name="warning" size={14} />
             <span>{t("app.library.unreachable")}</span>
             {/* A new array restarts the polling effect, which stopped itself when it gave up.
                 The banner and this button stay until the first tick that answers clears them. */}
@@ -324,6 +325,7 @@ export default function Library() {
             <p className="mt-2 text-sm text-vx-fg-muted">{t("app.library.refundHelp")}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <DeviceUploadButton onUploaded={() => { clearFilters(); document.getElementById('device-library')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} />
             <PreviewToggle />
             <div className="flex rounded-full border border-vx-border p-1" role="group" data-testid="library-layout" aria-label={t("app.library.layout")}>
               {VIEWS.map((v) => (

@@ -29,11 +29,11 @@
   },
   {
     "area": "sheet",
-    "text": "Edit 1 clip✕1. User clip unchanged↑↓✕InSet to playheadOutSet to playheadAudio (optional)No audio0.0 s outputCreate video"
+    "text": "Edit 1 clip1. User clip unchangedInSet to playheadOutSet to playheadAudio (optional)No audio0.0 s outputCreate video"
   },
   {
     "area": "settings",
-    "text": "Model filter▴Show only models at these prices per reply. Pick none to see them all.Model▴System prompt▴Instructions for this chatUser instructions unchangedUsed from your first message.27/4000About this model▴ModelModel name unchangedFamilyModel family unchangedPrice1 Credit per reply  LowReply lengthUp to about 770 wordsThinking+1 CreditWeb search+2 CreditsImages+1 CreditThe price is fixed per reply. It shows before you send, and a failed reply returns the Credits.Reset allClose all"
+    "text": "Model filterShow only models at these prices per reply. Pick none to see them all.ModelSystem promptInstructions for this chatUser instructions unchangedUsed from your first message.27/4000About this modelModelModel name unchangedFamilyModel family unchangedPrice1 Credit per reply  LowReply lengthUp to about 770 wordsThinking+1 CreditWeb search+2 CreditsImages+1 CreditThe price is fixed per reply. It shows before you send, and a failed reply returns the Credits.Reset allClose all"
   },
   {
     "area": "chat",

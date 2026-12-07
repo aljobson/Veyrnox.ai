@@ -34,16 +34,38 @@ export async function readFirstOnboarding(owner: string): Promise<FirstOnboardin
 }
 
 let onboardingWrites: Promise<void> = Promise.resolve();
-export function writeFirstOnboarding(owner: string, state: FirstOnboarding, task?: ClientTask): Promise<void> {
+// Resolves true only when the keychain holds this record: reads prefer the keychain, so the cache alone could be hidden
+// by an older keychain copy. A stale task or a failed keychain write resolves false, so a caller handing answers over
+// keeps its own copy and retries.
+export function writeFirstOnboarding(owner: string, state: FirstOnboarding, task?: ClientTask): Promise<boolean> {
+    let saved = false;
     const run = async () => {
         if (!owner || (task && !task.current())) return;
         const raw = serializeFirstOnboarding(owner, state);
-        await SecureStore.setItemAsync(FIRST_ONBOARDING_SLOT, raw).catch(() => undefined);
-        if (task && !task.current()) return;
+        saved = await SecureStore.setItemAsync(FIRST_ONBOARDING_SLOT, raw).then(() => true, () => false);
+        if (task && !task.current()) { saved = false; return; }
         await appStorage.set(FIRST_ONBOARDING_SLOT, raw).catch(() => undefined);
     };
     onboardingWrites = onboardingWrites.then(run, run);
-    return onboardingWrites;
+    return onboardingWrites.then(() => saved);
+}
+
+// A handoff's write: like writeFirstOnboarding, but checked inside the write queue so an unsent record the account saved
+// after `seen` was read is never replaced. Resolves false (nothing written) when such a record is there.
+export function writeFirstOnboardingOver(owner: string, state: FirstOnboarding, task: ClientTask, seen: FirstOnboarding | null): Promise<boolean> {
+    let saved = false;
+    const run = async () => {
+        if (!owner || !task.current()) return;
+        const latest = await readFirstOnboarding(owner);
+        if (!task.current()) return;
+        if (latest?.pending && !samePendingIntent(latest, state) && !(seen?.pending && samePendingIntent(latest, seen))) return;
+        const raw = serializeFirstOnboarding(owner, state);
+        saved = await SecureStore.setItemAsync(FIRST_ONBOARDING_SLOT, raw).then(() => true, () => false);
+        if (!task.current()) { saved = false; return; }
+        await appStorage.set(FIRST_ONBOARDING_SLOT, raw).catch(() => undefined);
+    };
+    onboardingWrites = onboardingWrites.then(run, run);
+    return onboardingWrites.then(() => saved);
 }
 
 let onboardingReplays: Promise<FirstOnboarding | null> = Promise.resolve(null);
@@ -126,7 +148,9 @@ export function replayFirstOnboarding(api: Pick<ApiClient, 'request'>, task: Cli
     return result;
 }
 
-export async function loadFirstOnboarding(api: Pick<ApiClient, 'request'>, task: ClientTask): Promise<FirstOnboarding | null> {
+// `requireAccount` answers null unless the account itself was read, so a caller can wait for its real answers.
+export async function loadFirstOnboarding(api: Pick<ApiClient, 'request'>, task: ClientTask,
+    options?: { readonly requireAccount?: boolean }): Promise<FirstOnboarding | null> {
     if (!task.user || !task.current()) return null;
     const local = await readFirstOnboarding(task.user);
     if (!task.current()) return null;
@@ -151,6 +175,7 @@ export async function loadFirstOnboarding(api: Pick<ApiClient, 'request'>, task:
         await writeFirstProfile({ role: remote.role, destination: remote.destination });
         return task.current() ? state : null;
     }
+    if (options?.requireAccount) return null;
     if (local?.pending && local.version !== 0) void replayFirstOnboarding(api, task, local);
     return local;
 }

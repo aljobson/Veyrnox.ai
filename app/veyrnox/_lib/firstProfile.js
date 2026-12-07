@@ -108,7 +108,19 @@ export const exampleSetFor = (r) => (r === 'creator' || r === 'business' || r ==
 const ASPECT = { tiktok: '9:16', reels: '9:16', youtube: '16:9' };
 export const defaultAspectFor = (d) => (typeof d === 'string' && Object.hasOwn(ASPECT, d) ? ASPECT[d] : null);
 
-export const ONE_QUESTION_GOALS = ['image', 'video', 'audio'];
+export const ONE_QUESTION_GOALS = ['image', 'video', 'audio', 'edit'];
+// The buttons on the one question. Both edit buttons save the goal word "edit" (the stored list is fixed); the button
+// only decides where the person lands. `copyKey` is the copy key under app.create.firstGoal / create.firstGoal.
+export const ONE_QUESTION_CHOICES = [
+  { id: 'image', goal: 'image', copyKey: 'image' },
+  { id: 'video', goal: 'video', copyKey: 'video' },
+  { id: 'audio', goal: 'audio', copyKey: 'audio' },
+  { id: 'edit-video', goal: 'edit', copyKey: 'editVideo' },
+  { id: 'edit-music', goal: 'edit', copyKey: 'editMusic' },
+];
+// Make, edit and publish happen in this one app; a choice starts the journey at its own step.
+export const JOURNEY_STEPS = ['make', 'edit', 'share'];
+export const journeyStartFor = (choice) => (typeof choice === 'string' && choice.startsWith('edit-') ? 'edit' : 'make');
 export const needsOneQuestion = ({ goal = null, role = null, completed } = {}) =>
   goal === null && (completed === false || (completed === undefined && role === null));
 export const goalOnlyOnboarding = (goal, { role = null, destination = null } = {}) =>

@@ -2,6 +2,7 @@
 import { useI18n } from '../../../components/I18nProvider';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 
 // Copy-to-clipboard with an inline confirmation. Used for model ids on the
 // pricing table — the one string on this site somebody retypes by hand.
@@ -37,7 +38,7 @@ export function CopyButton({ value, label, copiedLabel, title, className = '' })
         state === 'copied' ? 'border-vx-accent text-vx-accent' : state === 'failed' ? 'border-vx-danger text-vx-danger' : 'text-vx-fg-muted'
       } ${className}`}
     >
-      <span aria-hidden="true">{state === 'copied' ? '✓' : state === 'failed' ? '✕' : '⧉'}</span>
+      <Icon name={state === 'copied' ? 'check' : state === 'failed' ? 'close' : 'copy'} size={10} />
       <span>{state === 'copied' ? copiedLabel : state === 'failed' ? t('public.copy.failed') : label}</span>
       <span role="status" aria-live="polite" className="sr-only">
         {state === 'copied' ? t('public.copy.done', { value }) : state === 'failed' ? t('public.copy.error') : ''}

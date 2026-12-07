@@ -14,6 +14,14 @@ test('web Create exposes exactly four outcomes, including separate Song and AI V
   assert.doesNotMatch(source, /href="\/app\/music"/);
 });
 
+test('the web goal picker offers a music video next to image and video', () => {
+  const source = read('../app/veyrnox/_components/CreateGoalPicker.js');
+  assert.match(source, /href="\/app\/music\/videos\/new"/);
+  assert.match(source, /data-testid="create-goal-music-video"/);
+  assert.match(source, /t\('app\.music\.video\.home\.make'\)/);
+  assert.doesNotMatch(source, /href="\/app\/music"/);
+});
+
 test('mobile Create exposes exactly four native outcomes', () => {
   const source = read('../apps/mobile/src/app/(app)/(tabs)/create.tsx');
   for (const key of ['create.goal.image', 'create.goal.video', 'create.goal.musicVideo', 'create.goal.song']) assert.match(source, new RegExp(key.replaceAll('.', '\\.')));

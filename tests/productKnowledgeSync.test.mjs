@@ -120,6 +120,11 @@ const extendedAccountKnowledge = new Set([
 // The public and signed-in preset galleries now distinguish Veyrnox templates
 // from CRUN provider previews instead of presenting the old model-count line.
 const retiredTemplateCountKnowledge = new Set(['{templates} on {models}']);
+// The floating mail and back-to-top buttons no longer sit over every page:
+// support is in the help panel, the page menu and the footer, and Back to top
+// is a footer link, so studio pages without a footer no longer list either.
+// "Contact support" is still in the help panel, as a link, and links are not controls.
+const retiredFloatingChromeKnowledge = { controls: new Set(['Back to top', 'Contact support by email', 'Contact support']) };
 // Home now embeds the full unified catalogue, so its legacy 166-card gallery
 // heading, help and filter copy are intentionally replaced by the exact same
 // catalogue UI and search control as /app/templates.
@@ -169,6 +174,7 @@ test('phase B retains every app route knowledge item from origin/main', async ()
                 if (entry.route === '/app/create' && retiredCreateKnowledge[field]?.has(value)) continue;
                 if (entry.route === '/app/editor' && retiredEditorKnowledge[field]?.has(value)) continue;
                 if (retiredLegalKnowledge[entry.route]?.has(value)) continue;
+                if (retiredFloatingChromeKnowledge[field]?.has(value)) continue;
                 assert.ok(actual.has(normal(repriceKnowledge(value))), `${entry.route} ${field}: ${value}`);
             }
         }
@@ -186,9 +192,18 @@ test('automatic knowledge inventories product routes and approved documentation'
     for (const route of ['/app', '/app/create', '/app/chat', '/app/film-studio', '/app/library', '/app/credits', '/app/publish', '/models', '/presets', '/tools', '/mcp', '/social-cinema']) {
         assert.ok(routes.has(route), `missing generated route ${route}`);
     }
-    assert.ok(AUTO_PRODUCT_INVENTORY.every((entry) => entry.title && entry.sourceHash));
+    assert.ok(AUTO_PRODUCT_INVENTORY.every((entry) => entry.title && entry.source));
     assert.ok(AUTO_PRODUCT_DOCS.some((entry) => entry.source === 'docs/product/film-studio.md'));
-    assert.ok(AUTO_PRODUCT_DOCS.every((entry) => entry.text && entry.sourceHash));
+    assert.ok(AUTO_PRODUCT_DOCS.every((entry) => entry.text && entry.source));
+});
+
+// Whole-file and per-route hashes change whenever any imported file changes, so two PRs that
+// regenerate this file conflicted on lines no reader uses. The file holds only extracted content.
+test('the generated knowledge carries no hashes, so independent PRs merge without conflicts', async () => {
+    const generated = await readFile(path.join(root, 'lib/generatedProductInventory.js'), 'utf8');
+    assert.doesNotMatch(generated, /GENERATED_KNOWLEDGE_VERSION/);
+    assert.doesNotMatch(generated, /"sourceHash"/);
+    assert.ok([...AUTO_PRODUCT_INVENTORY, ...AUTO_PRODUCT_DOCS].every((entry) => !('sourceHash' in entry)));
 });
 
 test('ancestor layout notices retain knowledge after selectors switch to stable hooks', () => {
@@ -261,6 +276,8 @@ test('all main route knowledge survives localization except the retired unknown-
                 // brand name is still the page title and the logo's name.
                 if (route === '/' && field === 'headings' && expected === 'Veyrnox.ai') continue;
                 if (route === '/presets/[id]' && field === 'headings' && expected === 'PROMPT') continue;
+                // The design-system legend now names Phosphor icons, not typed glyphs.
+                if (route === '/design-system' && field === 'descriptions' && expected.startsWith('Every semantic state carries an unambiguous glyph.')) continue;
                 if (route === '/presets/[id]' && field === 'controls' && expected === 'Template prompt') continue;
                 assert.ok(actual.has(normal(repriceKnowledge(expected))), `${route} ${field}: ${expected}`);
             }

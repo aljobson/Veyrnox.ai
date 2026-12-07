@@ -1,6 +1,5 @@
 import { test, expect, installProductFixtures, SYNTHETIC_MODELS } from './fixtures/authenticated-product.mjs';
 import { capabilityFor, publicCapabilities, lengthsFor } from '../lib/modelCapabilities.js';
-import { STARTER_PROMPT } from '../app/veyrnox/_lib/starterPrompt.mjs';
 
 // Film Studio is hidden (ADR-0344): the page answers 404 and nothing links to it.
 test('Film Studio is hidden: the workspace answers 404 and the home has no Film Studio card', async ({ page }) => {
@@ -68,12 +67,14 @@ test('Video Agent returning focus refreshes the balance without submitting and b
   } finally { release(); }
 });
 
-test('Create keeps its untouched starter and preserves typed text across model initialization', async ({ page }) => {
+test('Create starts with an empty prompt box and preserves typed text across model initialization', async ({ page }) => {
   const fixture = await installProductFixtures(page);
   await fixture.open('/app/create?model=flux-2-pro');
   const prompt = page.locator('[data-assistant-target="create.prompt"]');
   await expect(prompt).toHaveAttribute('data-client-ready', 'true');
-  await expect(prompt).toHaveValue(STARTER_PROMPT);
+  // Paid QA 2026-12-06: the box held a real starter shot and typing appended to it. It is a placeholder now.
+  await expect(prompt).toHaveValue('');
+  await expect(prompt).toHaveAttribute('placeholder', /\S/);
   await prompt.fill('Keep this prompt through model initialization');
   await page.getByTestId('create-goal-video').click();
   await expect(prompt).toHaveValue('Keep this prompt through model initialization');
@@ -118,6 +119,7 @@ test('Create keeps the submitted image label and frame while its next draft swit
     return false;
   } });
   await fixture.open('/app/create?model=nano-banana');
+  await expect(page.locator('[data-assistant-target="create.prompt"]')).toHaveAttribute('data-client-ready', 'true');
   await page.locator('[data-assistant-target="create.prompt"]').fill('Synthetic portrait-format still life');
   await chooseChip(page, 'ASPECT', { name: /^9:16( ·|$)/ });
   await page.locator('[data-assistant-target="create.generate"]').click();
@@ -148,6 +150,7 @@ test('Create completion cannot turn the no-charge New generation action into a s
     return false;
   } });
   await fixture.open('/app/create?model=flux-2-pro');
+  await expect(page.locator('[data-assistant-target="create.prompt"]')).toHaveAttribute('data-client-ready', 'true');
   await page.locator('[data-assistant-target="create.prompt"]').fill('Synthetic reset-race image');
   await page.locator('[data-assistant-target="create.generate"]').click();
   const reset = page.locator('[data-assistant-target="create.generate"]');
@@ -180,6 +183,7 @@ test('AI music validates declared duration before a synthetic refusal and preser
   expect(response.status()).toBe(200);
   const prompt = page.locator('[data-assistant-target="create.prompt"]');
   const generate = page.locator('[data-assistant-target="create.generate"]');
+  await expect(prompt).toHaveAttribute('data-client-ready', 'true');
   await expect(prompt).toHaveValue(''); await expect(generate).toBeDisabled();
   await prompt.fill('Synthetic instrumental piano, no vocals');
   const duration = page.getByRole('spinbutton', { name: 'Audio duration in seconds', exact: true });
@@ -201,6 +205,7 @@ test('AI speech requires user words and retains them after a synthetic uncertain
   expect(response.status()).toBe(200);
   const prompt = page.locator('[data-assistant-target="create.prompt"]');
   const generate = page.locator('[data-assistant-target="create.generate"]');
+  await expect(prompt).toHaveAttribute('data-client-ready', 'true');
   await expect(prompt).toHaveAttribute('placeholder', 'Type the words to say…');
   await expect(prompt).toHaveValue(''); await expect(generate).toBeDisabled();
   await prompt.fill('   '); await expect(generate).toBeDisabled();

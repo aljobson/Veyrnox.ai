@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useI18n } from '../../../../components/I18nProvider';
 import { getStoredUserId, onSessionChange } from '../../../lib/authClient.js';
-import { AUDIO_QUEUE_KEY, audioQueueEntryKey, canPersistAudioQueue, cleanAudioQueueEntry, permittedAudioQueue, privateOwnedAssetPath, publicAudioQueueEntry, readAudioQueue, writeAudioQueue } from '../../_lib/audioQueueStorage.mjs';
+import { AUDIO_QUEUE_KEY, audioQueueEntryKey, canPersistAudioQueue, cleanAudioQueueEntry, permittedAudioQueue, privateOwnedAssetPath, sameAudioQueueState, publicAudioQueueEntry, readAudioQueue, writeAudioQueue } from '../../_lib/audioQueueStorage.mjs';
 import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
 import { AudioBar } from '../AudioBar';
 
@@ -29,7 +29,8 @@ export function MusicQueueProvider({ publicEnabled: publicFlag, ownedEnabled = f
       writeAudioQueue(window.localStorage, accountId, { ...permitted, queue: [...permitted.queue, ...hiddenPublic.current] });
     }
     loaded.current = true;
-    setState({ ...permitted, playing: false });
+    const next = { ...permitted, playing: false };
+    setState((current) => (sameAudioQueueState(current, next) ? current : next));
   }, [accountId, publicEnabled, ownedEnabled]);
 
   useEffect(() => {

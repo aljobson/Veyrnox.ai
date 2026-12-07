@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { useAssetUrl } from '../_lib/useAssetUrl';
+import { Icon } from './Icon';
 
 const TOOLS = [
   ['smart-cut', 'app.smartCut.workbench.tool.smartCut', 'smart-cut-panel'],
@@ -123,9 +124,9 @@ export function SmartCutWorkbench({ showText = true, items, output, showSlow, di
             </div>
           </div>
           <div className="mt-3 flex items-center justify-center gap-2">
-            <button type="button" disabled={disabled || activeIndex === 0} onClick={() => stepClip(-1)} aria-label={t('app.smartCut.workbench.previous')} className="grid min-h-10 min-w-10 place-items-center rounded-full border border-vx-border disabled:opacity-35">‹</button>
+            <button type="button" disabled={disabled || activeIndex === 0} onClick={() => stepClip(-1)} aria-label={t('app.smartCut.workbench.previous')} className="grid min-h-10 min-w-10 place-items-center rounded-full border border-vx-border disabled:opacity-35"><Icon name="chevronLeft" size={16} className="rtl:-scale-x-100" /></button>
             <button type="button" disabled={disabled || !active} onClick={togglePlayback} className="min-h-10 min-w-24 rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink disabled:opacity-35">{t(playing ? 'app.smartCut.workbench.pause' : 'app.smartCut.workbench.play')}</button>
-            <button type="button" disabled={disabled || activeIndex >= items.length - 1} onClick={() => stepClip(1)} aria-label={t('app.smartCut.workbench.next')} className="grid min-h-10 min-w-10 place-items-center rounded-full border border-vx-border disabled:opacity-35">›</button>
+            <button type="button" disabled={disabled || activeIndex >= items.length - 1} onClick={() => stepClip(1)} aria-label={t('app.smartCut.workbench.next')} className="grid min-h-10 min-w-10 place-items-center rounded-full border border-vx-border disabled:opacity-35"><Icon name="chevronRight" size={16} className="rtl:-scale-x-100" /></button>
           </div>
           <label className="mt-3 grid gap-1 text-[10px] font-bold text-vx-fg-muted">{t('app.smartCut.workbench.playhead')}
             <input type="range" min={start} max={Math.max(start, end)} step="0.01" value={Math.min(end, Math.max(start, playhead))} disabled={disabled || !active || end <= start} onChange={(event) => seek(event.target.value)} className="w-full accent-[rgb(var(--vx-accent))]" />

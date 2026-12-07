@@ -28,6 +28,7 @@ import { SwapAttemptStatus } from './SwapAttemptStatus.js';
 import { TemplatePhotoExample } from './TemplatePhotoExample.js';
 import { useResolvedSwap, TemplateSwapBoundary, TemplateSwapSummary } from './TemplateSwapBoundary.js';
 import { nearestOption } from '../../../lib/aspectShapes.mjs';
+import { Icon } from './Icon';
 
 // All standalone callers resolve availability; TemplateRecipe passes its shared result.
 export function UseTemplate(props) {
@@ -202,7 +203,7 @@ export function LegacyUseTemplate({ preset, prompt = preset.prompt, generationBl
           {templateClip && <p role="note" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}
           {preset.kind === 'image' && <div className="mt-3"><TemplatePhotoExample kind="scene" /></div>}
           <div className="mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-dashed border-vx-border bg-vx-base p-2.5">
-            <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-vx-panel font-vx-mono text-sm text-vx-accent">{photoBusy ? '…' : photo ? '✓' : '+'}</span>
+            <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-vx-panel font-vx-mono text-sm text-vx-accent">{photoBusy ? '…' : photo ? <Icon name="check" size={18} /> : '+'}</span>
             <span role={photoBusy ? 'status' : undefined} className="min-w-0 flex-1 truncate text-xs text-vx-fg-muted">{photoBusy ? t('presets.use.photoPreparing') : photo?.name || t('presets.use.photoHint')}</span>
             <label className="vx-press relative inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-full border border-vx-accent px-4 text-xs font-extrabold text-vx-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vx-accent">
               {photo ? t('presets.use.photoReplace') : t('presets.use.photoChoose')}

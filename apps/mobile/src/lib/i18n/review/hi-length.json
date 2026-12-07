@@ -474,6 +474,12 @@
     "ratio": 1.63
   },
   {
+    "id": "create.firstRun.journey.edit",
+    "english": "Edit",
+    "translation": "एडिट करें",
+    "ratio": 2.25
+  },
+  {
     "id": "create.startFrom",
     "english": "Start from",
     "translation": "यहाँ से शुरू करें",

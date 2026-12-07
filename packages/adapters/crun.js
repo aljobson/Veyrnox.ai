@@ -23,6 +23,7 @@
 import { seedance25Task, buildSeedance25Request } from '../../lib/crunSeedance25.js';
 import { readBoundedBody } from '../../lib/boundedBody.js';
 import { crunTaskTiming } from '../../lib/crunTaskTiming.js';
+import { SUNO_SEPARATION_MODEL, buildSunoSeparationRequest, interpretSeparationSuccess } from '../../lib/crunSunoSeparation.js';
 import { CRUN_FLUX_2_PRO_ASPECTS, CRUN_FLUX_2_PRO_PROMPT_MAX, CRUN_KLING_AVATAR_PROMPT_MAX } from '../../lib/crunPrimaryCapabilities.js';
 import { templateFacePrompt } from '../../lib/templateFaceWording.mjs';
 import { SEEDANCE_R2V_MODEL, buildSeedanceReferenceRequest } from '../../lib/crunSeedanceReference.js';
@@ -41,6 +42,9 @@ const MODELS = {
     // Seedance has an `audio` switch that defaults to off (the 2026-10-24 probe clip was silent). The offer it backs
     // asks for synchronized audio by default, so the request always sends it. Veo makes its own audio.
     'bytedance/seedance2-0-fast-t2v': { seconds: new Set([5]), resolutions: new Set(['720p']), aspects: new Set(['16:9', '9:16', '1:1']), audio: true },
+    // MAGI-2 (Sand AI, docs.crun.ai/models/sandai/magi-2-text-to-video, read 2026-12-06): 4-30 s, 1080p only, audio
+    // through `generate_audio` (defaults on; sent explicitly). Sold as one 5 s unit (migration 0668).
+    'sandai/magi-2-t2v': { seconds: new Set([5]), resolutions: new Set(['1080p']), aspects: new Set(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']), audioField: 'generate_audio' },
 };
 for (const model of ['google/veo3-1-lite', 'google/veo3-1-fast', 'google/veo3-1']) {
     MODELS[`${model}-i2v`] = MODELS[`${model}-t2v`];
@@ -98,13 +102,13 @@ const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 export function parseEndpoint(endpoint) {
     if (typeof endpoint === 'string' && endpoint.startsWith('crun:') && seedance25Task(endpoint.slice(5))) return { model: endpoint.slice(5) };
     const m = ENDPOINT_RE.exec(String(endpoint || ''));
-    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || isKlingO1Swap(m[1])) ? { model: m[1] } : null;
+    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || m[1] === SUNO_SEPARATION_MODEL || isKlingO1Swap(m[1])) ? { model: m[1] } : null;
 }
 
-/** 'video', 'image', 'audio' (music) or 'speech' for a Crun endpoint this adapter owns, else null. */
+/** 'video', 'image', 'audio' (music), 'stems' (vocal split) or 'speech' for a Crun endpoint this adapter owns, else null. */
 export function endpointKind(endpoint) {
     const target = parseEndpoint(endpoint);
-    return target ? ([SUNO_MODEL, SUNO_SOUNDS_MODEL].includes(target.model) ? 'audio' : target.model === QWEN_ENDPOINT ? 'speech' : IMAGE_MODELS[target.model] || CRUN_IMAGE_TOOL_MODELS.includes(target.model) ? 'image' : 'video') : null;
+    return target ? ([SUNO_MODEL, SUNO_SOUNDS_MODEL].includes(target.model) ? 'audio' : target.model === SUNO_SEPARATION_MODEL ? 'stems' : target.model === QWEN_ENDPOINT ? 'speech' : IMAGE_MODELS[target.model] || CRUN_IMAGE_TOOL_MODELS.includes(target.model) ? 'image' : 'video') : null;
 }
 
 /**
@@ -118,6 +122,7 @@ export function buildRequest(target, inputs) {
     if (seedance25Task(target.model)) return buildSeedance25Request(seedance25Task(target.model), inputs);
     if (target.model === SUNO_MODEL) return buildSunoRequest(inputs);
     if (target.model === SUNO_SOUNDS_MODEL) return buildSunoSoundsRequest(inputs);
+    if (target.model === SUNO_SEPARATION_MODEL) return buildSunoSeparationRequest(inputs);
     if (target.model === WAN_ANIMATE_MODEL) return buildWanAnimateRequest(inputs);
     if (isKlingO1Swap(target.model)) return buildKlingO1SwapRequest(inputs, KLING_O1_SWAP_TIERS[target.model]);
     if (target.model === FLUX_2_PRO_MODEL) return buildFluxRequest(inputs);
@@ -157,7 +162,7 @@ export function buildRequest(target, inputs) {
     }
     return {
         ok: true,
-        body: { model: target.model, input: { prompt, duration: seconds, resolution: [...spec.resolutions][0], aspect_ratio: aspect, ...(spec.audio ? { audio: true } : {}) } },
+        body: { model: target.model, input: { prompt, duration: seconds, resolution: [...spec.resolutions][0], aspect_ratio: aspect, ...(spec.audio ? { audio: true } : {}), ...(spec.audioField ? { [spec.audioField]: true } : {}) } },
     };
 }
 
@@ -562,6 +567,7 @@ export function interpretTask(data, kind = 'video') {
     const task = data && data.data;
     if (!task || typeof task.status !== 'string') return { ok: false, error: 'crun task info missing' };
     if (task.status === 'success') {
+        if (kind === 'stems') return interpretSeparationSuccess(task);
         const url = kind === 'audio'
             ? (Array.isArray(task.suno_data) ? task.suno_data[0]?.suno_audio_url : task.result?.suno_data?.[0]?.suno_audio_url)
             : task.result && Array.isArray(task.result.media_urls) ? task.result.media_urls[0] : null;

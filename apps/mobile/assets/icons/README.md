@@ -27,7 +27,7 @@ gauge, aperture.
 
 google-g.png is the multicolour Google "G" mark (Google sign-in branding guidelines). It is never tinted.
 
-Instruments card: piano-keys.png is drawn in the same 96 x 96 white, 6 px stroke style (not from the Phosphor package; no licence impact).
+Instruments card: piano-keys.png is Phosphor regular 2.1.1 (same render steps; it replaced an earlier hand-drawn icon).
 
 Audio parity additions (Phosphor regular 2.1.1, same render steps: replace `currentColor` with `#ffffff`, then `rsvg-convert -w 96 -h 96`): vinyl-record, microphone, headphones, chats-circle, swap, crosshair, scissors, arrows-horizontal, pause-circle, arrow-counter-clockwise, arrow-clockwise.
 
@@ -38,6 +38,8 @@ Speech studio addition: wave-sine (Phosphor regular, same render steps), for pit
 
 Music P4c additions: broadcast (publish), globe-x (unpublish), share-network (native link sharing). Phosphor regular 2.1.1, cached package SVGs rendered white at 96 × 96 with rsvg-convert; no dependency install.
 
-Music Editor instrument additions: guitar and keyboard use Phosphor regular 2.1.1 (MIT), rendered white at 96 × 96 with rsvg-convert. Drum uses Lucide's drum icon (MIT, https://lucide.dev), rendered with the same white 96 × 96 process. These identify actual instrument families instead of reusing generic audio glyphs.
+Music Editor instrument additions: guitar and keyboard use Phosphor regular 2.1.1 (MIT), rendered white at 96 × 96 with rsvg-convert. Drum uses Lucide's drum icon (MIT, https://lucide.dev), rendered with the same white 96 × 96 process: Phosphor 2.1.1 has no drum, so it stays the one non-Phosphor menu icon. These identify actual instrument families instead of reusing generic audio glyphs.
 
-Library delete: trash.png is drawn in the same 96 x 96 white, 6 px stroke style (not from the Phosphor package; no licence impact).
+Library delete: trash.png is Phosphor regular 2.1.1 (same render steps; it replaced an earlier hand-drawn icon).
+
+Icon consistency pass: record (MIDI record button; vinyl-record stays for Albums), check-square and square (checkboxes), Phosphor regular 2.1.1, same render steps.

@@ -9,7 +9,6 @@ import { editorMediaArtifacts } from '../../lib/editorMedia/artifacts';
 import { canvasPixelSize, canvasResolutionSize, framesIn, type Canvas, type Timeline } from '../../lib/nativeEditorModel';
 import { formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
-import { touchTarget } from '../../lib/a11y';
 import { studioColors as colors } from '../../theme';
 import { withEditorExportSources, type EditorExportSourceFailureCode, type EditorExportSourceResult } from '../../lib/editorExportSources';
 import type { ApiClient } from '../../lib/api';
@@ -18,6 +17,8 @@ import { editorFontStore } from '../../lib/editorFontFiles';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { ExportFootagePreview } from './ExportFootagePreview';
+import { Button as UiButton, Chip, Icon } from '../ui';
+import type { MenuIcon } from '../../lib/menuIcons';
 import { optionalEditorMediaModule } from '../../lib/editorMedia/native';
 
 type Props = { visible: boolean; api: Pick<ApiClient, 'request'>; account: string; projectId: string; revision: number; timeline: Timeline; canvas: Canvas;
@@ -36,6 +37,10 @@ export const fittedLocalExportDimensions = (canvas: Canvas) => {
     const scale = Math.sqrt(MAX_LOCAL_EXPORT_PIXELS / (desired.width * desired.height));
     return { width: Math.max(2, Math.floor(desired.width * scale / 2) * 2), height: Math.max(2, Math.floor(desired.height * scale / 2) * 2) };
 };
+// Cloud rendering refuses picture and graphic clips (editor_render_unsupported media.image / media.graphic) and quotes no
+// price for them, so a project with one exports on this device, where the compositor draws stills, at the 720p it supports.
+export const cloudExportRefusesStills = (timeline: Timeline): boolean =>
+    timeline.video.some(clip => ['image', 'graphic'].includes(timeline.media[clip.mediaId ?? '']?.kind ?? ''));
 export type LocalExportQuality = 'compact' | 'standard' | 'high';
 export type LocalExportCodec = 'h264' | 'hevc';
 export type LocalExportResolution = '720p' | '1080p' | '4k';
@@ -85,7 +90,9 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
     const [progress, setProgress] = useState<EditorLocalExportProgress | null>(null);
     const [artifact, setArtifact] = useState<ExportArtifact | null>(null), [output, setOutput] = useState<Output>('video');
     const [quality, setQuality] = useState<LocalExportQuality>('standard'), [codec, setCodec] = useState<LocalExportCodec>('h264');
-    const [resolution, setResolution] = useState<LocalExportResolution>('1080p');
+    const [chosenResolution, setResolution] = useState<LocalExportResolution>('1080p');
+    const stillsOnPhone = useMemo(() => cloudExportRefusesStills(timeline), [timeline]);
+    const resolution: LocalExportResolution = stillsOnPhone ? '720p' : chosenResolution;
     const [frameRate, setFrameRate] = useState<LocalExportFrameRate>([24, 25, 30, 60].includes(timeline.fps) ? timeline.fps as LocalExportFrameRate : 30);
     const [autoSave, setAutoSave] = useState(true), [saved, setSaved] = useState(false), [saving, setSaving] = useState(false), [confirming, setConfirming] = useState(false);
     const [pendingCredits, setPendingCredits] = useState<number | null>(null);
@@ -266,6 +273,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         } catch { setError('write-failed'); }
     };
     const openCloud = () => { void cancelReservation(); onCloud(); };
+    const cloudIsPrimary = output === 'video' && resolution !== '720p', onReadyScreen = phase === 'idle' || phase === 'error' && pendingCredits === null;
     const value = Math.round((progress?.value ?? 0) * 100), messageKey = error ? `editorLocalExport.${error}` as Parameters<typeof t>[0] : null;
     const announcedValue = Math.floor(value / 10) * 10, totalFrames = progress?.frames ?? editorLocalExportFrameCount(timeline, frameRate);
     const announcement = messageKey ? t(messageKey) : phase === 'done' && artifact ? t('editorLocalExport.done', { size: formatNumber(artifact.size / 1_000_000, 1) })
@@ -282,45 +290,41 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         {phase === 'exporting' ? <><Text style={styles.text}>{t(`editorLocalExport.${progress?.stage ?? 'preparing'}` as Parameters<typeof t>[0])}</Text>
             <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: value }} style={styles.track}><View style={[styles.fill, { width: `${value}%` }]} /></View>
             <Text style={styles.text}>{t('editorLocalExport.progress', { percent: value, frame: progress?.frame ?? 0, total: progress?.frames ?? editorLocalExportFrameCount(timeline, frameRate) })}</Text>
-            <Button label={t('editorScenes.cancel')} onPress={() => controller.current?.abort()} /></> : null}
+            <Button icon="close" label={t('editorScenes.cancel')} onPress={() => controller.current?.abort()} /></> : null}
         {phase === 'verifying' ? <Text style={styles.text}>{t('editorLocalExport.verifying')}</Text> : null}
         {messageKey ? <Text style={styles.error}>{t(messageKey)}</Text> : null}
-        {phase === 'error' && artifact && pendingCredits !== null && commitAttempted ? <Button label={t('musicExport.retry')} disabled={confirming} onPress={() => void retryCommit()} /> : null}
-        {phase === 'idle' || phase === 'error' && pendingCredits === null ? <><View style={styles.readyCard}><View style={styles.readyIcon}><Text style={styles.readyIconText}>{output === 'audio' ? '♫' : '▣'}</Text></View><View style={{ flex: 1 }}><Text style={styles.readyTitle}>{t('editorParity.readyToExport')}</Text><Text style={styles.readyMeta}>{output === 'audio' ? t('editorParity.audioExportMeta', { size: formatNumber(estimatedLocalAudioBytes(timeline) / 1_000_000, 1) }) : t('editorParity.videoExportMeta', { width: selectedLocalExportDimensions(canvas, resolution).width, height: selectedLocalExportDimensions(canvas, resolution).height, fps: frameRate, size: formatNumber(estimatedLocalExportBytes(timeline, quality) / 1_000_000, 1) })}</Text></View></View>
-            <Text style={styles.label}>{t('editorParity.output')}</Text><View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.output')} style={styles.outputSegment}>{(['video', 'audio'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')} accessibilityState={{ checked: output === value }} onPress={() => setOutput(value)} style={[styles.outputChoice, output === value && styles.outputSelected]}><Text style={output === value ? styles.outputSelectedText : styles.outputChoiceText}>{t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')}</Text></Pressable>)}</View>
-            {output === 'video' ? <><Text style={styles.label}>{t('editorParity.resolution')}</Text>
-            <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.resolution')} style={styles.row}>{(['720p', '1080p', '4k'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={value === '4k' ? t('editorParity.fourK') : value.toUpperCase()} accessibilityState={{ checked: resolution === value }} onPress={() => setResolution(value)} style={[styles.choice, resolution === value && styles.choiceSelected]}><Text style={styles.text}>{value === '4k' ? t('editorParity.fourK') : value.toUpperCase()}</Text></Pressable>)}</View>
+        {phase === 'error' && artifact && pendingCredits !== null && commitAttempted ? <Button icon="swap" label={t('musicExport.retry')} disabled={confirming} onPress={() => void retryCommit()} /> : null}
+        {phase === 'idle' || phase === 'error' && pendingCredits === null ? <><View style={styles.readyCard}><View style={styles.readyIcon}><Icon name={output === 'audio' ? 'audio' : 'video'} size={24} tint={colors.accent} /></View><View style={{ flex: 1 }}><Text style={styles.readyTitle}>{t('editorParity.readyToExport')}</Text><Text style={styles.readyMeta}>{output === 'audio' ? t('editorParity.audioExportMeta', { size: formatNumber(estimatedLocalAudioBytes(timeline) / 1_000_000, 1) }) : t('editorParity.videoExportMeta', { width: selectedLocalExportDimensions(canvas, resolution).width, height: selectedLocalExportDimensions(canvas, resolution).height, fps: frameRate, size: formatNumber(estimatedLocalExportBytes(timeline, quality) / 1_000_000, 1) })}</Text></View></View>
+            <Label icon="film" text={t('editorParity.output')} /><View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.output')} style={styles.outputSegment}>{(['video', 'audio'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')} accessibilityState={{ checked: output === value }} onPress={() => setOutput(value)} style={[styles.outputChoice, output === value && styles.outputSelected]}><Text style={output === value ? styles.outputSelectedText : styles.outputChoiceText}>{t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')}</Text></Pressable>)}</View>
+            {output === 'video' ? <><Label icon="monitorPlay" text={t('editorParity.resolution')} />
+            <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.resolution')} style={styles.row}>{(stillsOnPhone ? ['720p'] as const : ['720p', '1080p', '4k'] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value === '4k' ? t('editorParity.fourK') : value.toUpperCase()))} accessibilityLabel={value === '4k' ? t('editorParity.fourK') : value.toUpperCase()} accessibilityState={{ checked: resolution === value }} selected={resolution === value} onPress={() => setResolution(value)} />)}</View>
             {resolution === '4k' ? <Text style={styles.help}>{t('editorParity.fourKHelp')}</Text> : null}
-            <Text style={styles.label}>{t('editorParity.frameRate')}</Text>
-            <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.frameRate')} style={styles.row}>{([24, 25, 30, 60] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t('editorParity.fps', { n: value })} accessibilityState={{ checked: frameRate === value }} onPress={() => setFrameRate(value)} style={[styles.choice, frameRate === value && styles.choiceSelected]}><Text style={styles.text}>{value}</Text></Pressable>)}</View>
-            <Text style={styles.label}>{t('editorLocalExport.quality')}</Text>
-            <View accessibilityRole="radiogroup" accessibilityLabel={rawText(t('editorLocalExport.quality'))} style={styles.row}>{(['compact', 'standard', 'high'] as const).map(value => <Pressable key={value} accessibilityRole="radio"
-                accessibilityLabel={rawText(t(`editorLocalExport.quality.${value}` as Parameters<typeof t>[0]))} accessibilityState={{ checked: quality === value }} onPress={() => setQuality(value)} style={[styles.choice, quality === value && styles.choiceSelected]}>
-                <Text style={styles.text}>{t(`editorLocalExport.quality.${value}` as Parameters<typeof t>[0])}</Text></Pressable>)}</View>
-            <Text style={styles.label}>{t('editorLocalExport.codec')}</Text>
-            <View accessibilityRole="radiogroup" accessibilityLabel={rawText(t('editorLocalExport.codec'))} style={styles.row}>{(['h264', 'hevc'] as const).map(value => <Pressable key={value} accessibilityRole="radio"
-                accessibilityLabel={rawText(t(`editorLocalExport.codec.${value}` as Parameters<typeof t>[0]))} accessibilityState={{ checked: codec === value }}
-                onPress={() => setCodec(value)} style={[styles.choice, codec === value && styles.choiceSelected]}>
-                <Text style={styles.text}>{t(`editorLocalExport.codec.${value}` as Parameters<typeof t>[0])}</Text></Pressable>)}</View>
+            {stillsOnPhone ? <Text style={styles.help}>{t('editorLocalExport.stillsPhoneOnly')}</Text> : null}
+            <Label icon="gauge" text={t('editorParity.frameRate')} />
+            <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.frameRate')} style={styles.row}>{([24, 25, 30, 60] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value))} accessibilityLabel={t('editorParity.fps', { n: value })} accessibilityState={{ checked: frameRate === value }} selected={frameRate === value} onPress={() => setFrameRate(value)} />)}</View>
+            <Label icon="sliders" text={t('editorLocalExport.quality')} />
+            <View accessibilityRole="radiogroup" accessibilityLabel={rawText(t('editorLocalExport.quality'))} style={styles.row}>{(['compact', 'standard', 'high'] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(t(`editorLocalExport.quality.${value}` as Parameters<typeof t>[0])))} accessibilityLabel={rawText(t(`editorLocalExport.quality.${value}` as Parameters<typeof t>[0]))} accessibilityState={{ checked: quality === value }} selected={quality === value} onPress={() => setQuality(value)} />)}</View>
+            <Label icon="cpu" text={t('editorLocalExport.codec')} />
+            <View accessibilityRole="radiogroup" accessibilityLabel={rawText(t('editorLocalExport.codec'))} style={styles.row}>{(['h264', 'hevc'] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(t(`editorLocalExport.codec.${value}` as Parameters<typeof t>[0])))} accessibilityLabel={rawText(t(`editorLocalExport.codec.${value}` as Parameters<typeof t>[0]))} accessibilityState={{ checked: codec === value }} selected={codec === value} onPress={() => setCodec(value)} />)}</View>
             <Text style={styles.text}>{t(codec === 'hevc' ? 'editorLocalExport.codec.hevcHelp' : 'editorLocalExport.codec.h264Help')}</Text>
             <Text style={styles.text}>{t('editorLocalExport.estimate', { size: formatNumber(estimatedLocalExportBytes(timeline, quality) / 1_000_000, 1) })}</Text>
             <View style={styles.switchRow}><Text style={styles.text}>{t('editorLocalExport.autoSave')}</Text><Switch accessibilityLabel={rawText(t('editorLocalExport.autoSave'))}
                 value={autoSave} onValueChange={setAutoSave} /></View></> : <Text style={styles.help}>{t('editorParity.audioExportHelp')}</Text>}
-            <Button label={output === 'video' && resolution !== '720p' ? t('editorLocalExport.cloud') : output === 'audio' ? t('editorParity.exportAudio') : t('editorLocalExport.start')} disabled={confirming} onPress={() => void start()} /></> : null}
+            <Button variant="primary" icon={cloudIsPrimary ? 'globe' : output === 'audio' ? 'waveform' : 'film'} label={cloudIsPrimary ? t('editorLocalExport.cloud') : output === 'audio' ? t('editorParity.exportAudio') : t('editorLocalExport.start')} disabled={confirming} onPress={() => void start()} /></> : null}
         {artifact && (phase === 'done' || phase === 'error' && pendingCredits !== null) ? <><Text style={styles.text}>{t('editorLocalExport.done', { size: formatNumber(artifact.size / 1_000_000, 1) })}</Text>
             {artifact.kind === 'mp4' ? saving ? <Text style={styles.text}>{t('editorLocalExport.saving')}</Text> : saved ? <Text style={styles.text}>{t('editorLocalExport.saved')}</Text>
-                : <Button label={t('editorLocalExport.save')} onPress={() => void save()} /> : <Text style={styles.help}>{t('editorParity.shareWavHelp')}</Text>}
-            <Button label={t('editorServerExport.share')} disabled={saving} onPress={() => void share()} /></> : null}
-        {phase !== 'exporting' && phase !== 'verifying' && !saving ? <Button label={t('editorLocalExport.cloud')} disabled={confirming} onPress={openCloud} /> : null}<Button label={t('editorServerExport.close')} disabled={phase === 'exporting' || phase === 'verifying' || saving || confirming} onPress={close} />
+                : <Button variant="primary" icon="arrowDown" label={t('editorLocalExport.save')} onPress={() => void save()} /> : <Text style={styles.help}>{t('editorParity.shareWavHelp')}</Text>}
+            <Button icon="send" label={t('editorServerExport.share')} disabled={saving} onPress={() => void share()} /></> : null}
+        {phase !== 'exporting' && phase !== 'verifying' && !saving && !stillsOnPhone && !(onReadyScreen && cloudIsPrimary) ? <Button icon="globe" label={t('editorLocalExport.cloud')} disabled={confirming} onPress={openCloud} /> : null}<Button variant="tertiary" icon="close" label={t('editorServerExport.close')} disabled={phase === 'exporting' || phase === 'verifying' || saving || confirming} onPress={close} />
         </ScrollView></View></Modal>;
 }
-function Button({ label, disabled = false, onPress }: { label: string; disabled?: boolean; onPress(): void }) { return <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)}
-    accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, touchTarget, disabled && styles.disabled, pressed && styles.pressed]}><Text style={styles.text}>{label}</Text></Pressable>; }
+function Button({ label, disabled = false, onPress, variant = 'secondary', icon }: { label: string; disabled?: boolean; onPress(): void; variant?: 'primary' | 'secondary' | 'tertiary'; icon?: MenuIcon }) {
+    return <UiButton label={label} icon={icon} variant={variant} size="md" disabled={disabled} onPress={onPress} />;
+}
+function Label({ icon, text }: { icon: MenuIcon; text: string }) { return <View style={styles.labelRow}><Icon name={icon} size={20} tint={colors.muted} /><Text style={styles.label}>{text}</Text></View>; }
 const styles = StyleSheet.create({ backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#0009' }, sheet: { maxHeight: '90%', backgroundColor: colors.background }, content: { padding: 24, gap: 12 },
     heading: { fontSize: 22, fontWeight: '700', color: colors.text }, label: { color: colors.text, fontSize: 14, fontWeight: '700' }, text: { color: colors.text, fontSize: 16 }, error: { color: colors.danger, fontSize: 16 },
-    button: { justifyContent: 'center', paddingHorizontal: 12, marginVertical: 4, borderWidth: 1, borderColor: colors.muted, borderRadius: 8 }, disabled: { opacity: .45 }, pressed: { opacity: .7 },
-    readyCard: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.accentSoft }, readyIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: `${colors.accent}28` }, readyIconText: { color: colors.accent, fontSize: 24 }, readyTitle: { color: colors.text, fontSize: 17, fontWeight: '800' }, readyMeta: { marginTop: 3, color: colors.muted, fontSize: 13 },
+    readyCard: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.accentSoft }, readyIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: `${colors.accent}28` }, readyTitle: { color: colors.text, fontSize: 17, fontWeight: '800' }, readyMeta: { marginTop: 3, color: colors.muted, fontSize: 13 },
     outputSegment: { height: 44, flexDirection: 'row', padding: 3, borderRadius: 22, backgroundColor: colors.surface }, outputChoice: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 19 }, outputSelected: { backgroundColor: colors.text }, outputSelectedText: { color: colors.background, fontWeight: '800' }, outputChoiceText: { color: colors.text, fontWeight: '700' }, help: { color: colors.muted, fontSize: 14, lineHeight: 20 }, settingRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }, settingValue: { color: colors.accent, fontSize: 16, fontWeight: '800' },
-    row: { flexDirection: 'row', gap: 8 }, choice: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.muted, borderRadius: 8 },
-    choiceSelected: { borderColor: colors.accent, backgroundColor: `${colors.accent}22` }, switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }, switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     track: { height: 6, backgroundColor: colors.muted, borderRadius: 3, overflow: 'hidden' }, fill: { height: 6, backgroundColor: colors.accent } });

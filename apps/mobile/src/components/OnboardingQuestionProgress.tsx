@@ -1,0 +1,34 @@
+import { View } from 'react-native';
+import { t } from '../lib/i18n';
+import { ds } from '../theme';
+import { Button, Text, themedStyles, useThemedStyles } from './ui';
+
+interface Props {
+    readonly step: number;
+    readonly total: number;
+    readonly busy?: boolean;
+    readonly onBack?: () => void;
+}
+
+// The row above every pre-sign-in question: Back (when there is somewhere to go back to), "Question n of total" and one bar segment per question.
+export function OnboardingQuestionProgress({ step, total, busy = false, onBack }: Props) {
+    const styles = useThemedStyles(sheets);
+    return <>
+        <View style={styles.top}>
+            {onBack ? <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('onboarding.back')} disabled={busy} onPress={onBack} /> : <View />}
+            <Text variant="footnote" tone="secondary">{t('onboarding.progress', { current: step, total })}</Text>
+        </View>
+        <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {Array.from({ length: total }, (_, index) => index < step
+                ? <View key={index} testID="onboarding-progress-on" style={[styles.bar, styles.barOn]} />
+                : <View key={index} testID="onboarding-progress-off" style={styles.bar} />)}
+        </View>
+    </>;
+}
+
+const sheets = themedStyles(p => ({
+    top: { minHeight: 52, paddingHorizontal: ds.space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    progress: { flexDirection: 'row', gap: ds.space.sm, paddingHorizontal: ds.space.gutter },
+    bar: { flex: 1, height: 4, borderRadius: ds.radius.pill, backgroundColor: p.borderSubtle },
+    barOn: { backgroundColor: p.accent },
+}));

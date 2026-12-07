@@ -50,6 +50,8 @@ const CATALOG = [
     'byteplus:seedance-2.5', 'byteplus:seedance-1.0-pro-fast',
     // Crun text-to-video routes, standby since migration 0369 (ADR-0256): the records ship before any route is active.
     'crun:google/veo3-1-lite-t2v', 'crun:google/veo3-1-fast-t2v', 'crun:google/veo3-1-t2v', 'crun:bytedance/seedance2-0-fast-t2v',
+    // MAGI-2 text to video, staged inactive by migration 0668.
+    'crun:sandai/magi-2-t2v',
     // Crun text-to-image, added with the image adapter (ADR-0256).
     'crun:google/nano-banana', 'crun:bytedance/seedream-4',
     // Crun Kling, staged standby (2026-11-03).

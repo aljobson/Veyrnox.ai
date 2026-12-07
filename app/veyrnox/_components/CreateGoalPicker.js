@@ -1,9 +1,11 @@
 'use client';
+import Link from 'next/link';
 import { tOr } from '../../../lib/i18n/translate.mjs';
 import { useI18n } from '../../../components/I18nProvider';
 
 
 import { CREATE_GOALS } from '../_lib/starterModels';
+import { Icon } from './Icon';
 
 export function CreateGoalPicker({ goal, onChange }) {
   const { t } = useI18n();
@@ -27,6 +29,14 @@ export function CreateGoalPicker({ goal, onChange }) {
             {tOr(t, `app.create.goal.${option.id}`, option.label)}
           </button>
         ))}
+        <Link
+          href="/app/music/videos/new"
+          data-testid="create-goal-music-video"
+          className="vx-press flex min-h-11 items-center gap-2 rounded-xl border border-vx-border px-3 py-2 text-start text-sm font-bold text-vx-fg-body transition-colors hover:border-vx-accent hover:text-vx-fg"
+        >
+          <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full bg-vx-accent/10 text-vx-accent"><Icon name="musicNote" /></span>
+          <span>{t('app.music.video.home.make')}</span>
+        </Link>
       </div>
       <p className="mt-2 text-xs text-vx-fg-muted">{t("app.create.goal.help")}</p>
     </div>

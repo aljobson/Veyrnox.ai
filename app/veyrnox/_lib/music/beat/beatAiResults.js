@@ -14,7 +14,7 @@ export async function loadAiResults(record, status, doc, t = beatEnglish) {
     if (!['ready', 'succeeded', 'stored'].includes(c.state?.toLowerCase())) continue;
     const name = record.op === 'stems' ? (ordinal === 0 ? 'Vocals' : 'Instrumental')
       : record.op === 'targetStems' ? (ordinal === 0 ? record.instrument : `Without ${record.instrument}`)
-        : `✦ ${record.prompt.slice(0, 24)} ${label}`;
+        : `${record.prompt.slice(0, 24)} ${label}`;
     if (placedAlready(doc, record, ordinal)) {
       results.push({ ordinal, name, asset: doc.assets[record.placementIds[ordinal].asset] }); continue;
     }

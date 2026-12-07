@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
+import { Icon } from '../../../components/ui/Icon';
 import { touchTarget } from '../../../lib/a11y';
 import { t } from '../../../lib/i18n';
 import { brandStore, fetchBrands, reconcileBrand, roleLabel, type Brand } from '../../../lib/publishBrand';
@@ -50,7 +51,7 @@ export default function Brands() {
                                     <Text style={styles.name}>{t('brands.mine')}</Text>
                                     <Text style={styles.muted}>{t('brands.mineNote')}</Text>
                                 </View>
-                                {selected === null ? <Text style={styles.check} accessibilityElementsHidden>✓</Text> : null}
+                                {selected === null ? <Icon name="check" size={20} tint={colors.accent} /> : null}
                             </Pressable>
                         </View>
                     }
@@ -61,7 +62,7 @@ export default function Brands() {
                                 <Text style={styles.name}>{item.label}</Text>
                                 <Text style={styles.muted}>{roleLabel(item.role)}{item.timezone ? ` · ${item.timezone}` : ''}{item.paid ? '' : ` · ${t('brands.noPlan')}`}</Text>
                             </View>
-                            {selected === item.id ? <Text style={styles.check} accessibilityElementsHidden>✓</Text> : null}
+                            {selected === item.id ? <Icon name="check" size={20} tint={colors.accent} /> : null}
                         </Pressable>
                     )}
                 />
@@ -77,6 +78,5 @@ const styles = StyleSheet.create({
     text: { flex: 1, gap: 2 },
     name: { color: colors.text, fontSize: 16 },
     muted: { color: colors.muted, fontSize: 13 },
-    check: { color: colors.accent, fontSize: 20 },
     error: { color: colors.danger, paddingTop: 16 },
 });

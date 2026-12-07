@@ -14,7 +14,9 @@ export const HINT_CODES = {
 };
 
 export function generateHintKey({ ready, gated, sending, hasJobs, promptTooLong, needsReattach, overLimit, missingSource,
-  animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration }) {
+  animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration, recoveryBlocked = false }) {
+  // A restored draft that still holds a local upload placeholder disables Generate whatever else is true.
+  if (recoveryBlocked && !sending) return 'reattach';
   if (!ready || gated || sending || hasJobs || promptTooLong) return null;
   if (needsReattach) return 'reattach';
   if (overLimit) return 'too_many';

@@ -1,36 +1,51 @@
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, I18nManager, ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { ONE_QUESTION_GOALS, type OneQuestionGoal } from '../lib/firstProfile';
+import { JOURNEY_STEPS, ONE_QUESTION_CHOICES, type OneQuestionChoice, type OneQuestionGoal } from '../lib/firstProfile';
 import { t } from '../lib/i18n';
 import { rawText } from '../lib/i18n/translate';
 import { useAnnouncement } from '../lib/useAnnouncement';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
 import { ds } from '../theme';
-import { Button, Text, themedStyles, useThemedStyles } from './ui';
+import { Button, Icon, Text, themedStyles, useThemedStyles } from './ui';
 import { OnboardingChoice } from './OnboardingChoice';
-import { VeyCharacter } from './VeyCharacter';
+import { GoalPreviewStage } from './GoalPreviewStage';
+import { OnboardingQuestionProgress } from './OnboardingQuestionProgress';
 
-const LABEL = { image: () => t('create.firstGoal.image'), video: () => t('create.firstGoal.video'), audio: () => t('create.firstGoal.audio') };
-const ICON = { image: 'image', video: 'video', audio: 'audio' } as const;
-const HUE = { image: 'rose', video: 'iris', audio: 'sky' } as const;
+const LABEL: Record<OneQuestionChoice, () => string> = {
+    image: () => t('create.firstGoal.image'), video: () => t('create.firstGoal.video'), audio: () => t('create.firstGoal.audio'),
+    'edit-video': () => t('create.firstGoal.editVideo'), 'edit-music': () => t('create.firstGoal.editMusic'),
+};
+const ICON = { image: 'image', video: 'video', audio: 'audio', 'edit-video': 'scissors', 'edit-music': 'scissors' } as const;
+const HUE = { image: 'rose', video: 'iris', audio: 'sky', 'edit-video': 'mint', 'edit-music': 'amber' } as const;
+const STEP = { make: () => t('create.firstRun.journey.make'), edit: () => t('create.firstRun.journey.edit'), share: () => t('create.firstRun.journey.share') };
 
-export function FirstRunQuestion({ loading = false, busy = false, onAnswer, onExisting }: {
-    loading?: boolean; busy?: boolean; onAnswer: (goal: OneQuestionGoal) => void; onExisting?: () => void;
+export function FirstRunQuestion({ loading = false, busy = false, progress, onAnswer, onExisting }: {
+    loading?: boolean; busy?: boolean; progress?: { step: number; total: number }; onAnswer: (goal: OneQuestionGoal, choice?: OneQuestionChoice) => void; onExisting?: () => void;
 }) {
     const styles = useThemedStyles(sheets);
     const insets = useOptionalSafeAreaInsets();
     useAnnouncement(loading ? null : rawText(t('create.firstRun.makeTitle')), { everywhere: true });
     return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+        {progress && !loading ? <OnboardingQuestionProgress step={progress.step} total={progress.total} busy={busy} /> : null}
         {loading ? <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={rawText(t('common.loading'))}>
             <ActivityIndicator /><Text tone="secondary">{t('common.loading')}</Text>
         </View> : <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-            <View style={styles.hero} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><VeyCharacter width={120} interactive /></View>
+            <GoalPreviewStage />
             <Text variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
             <Text tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
+            <View testID="first-run-journey" accessible accessibilityLabel={[t('create.firstRun.journey.title'), ...JOURNEY_STEPS.map(step => STEP[step]())].map(rawText).join(', ')} style={styles.journey}>
+                <Text variant="footnote" tone="secondary">{t('create.firstRun.journey.title')}</Text>
+                <View style={styles.steps}>
+                    {JOURNEY_STEPS.map((step, index) => <View key={step} style={styles.step}>
+                        {index > 0 ? <View style={styles.arrow}><Icon name="arrowRight" size={16} tone="tertiary" /></View> : null}
+                        <View style={styles.pill}><Text variant="footnote" tone="primary">{STEP[step]()}</Text></View>
+                    </View>)}
+                </View>
+            </View>
             <View style={styles.list}>
-                {ONE_QUESTION_GOALS.map((goal, index) => <OnboardingChoice key={goal} label={LABEL[goal]()} icon={ICON[goal]} tone={HUE[goal]} index={index}
-                    layout="row" role="button" disabled={busy} onPress={() => onAnswer(goal)} />)}
+                {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={ICON[choice.id]} tone={HUE[choice.id]} index={index}
+                    layout="row" role="button" disabled={busy} onPress={() => onAnswer(choice.goal, choice.id)} />)}
             </View>
             <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => onAnswer('skipped')} />
             {onExisting ? <Button variant="tertiary" label={t('onboarding.existing')} disabled={busy} onPress={onExisting} /> : null}
@@ -41,8 +56,12 @@ const sheets = themedStyles(p => ({
     screen: { flex: 1, backgroundColor: p.bg },
     loading: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: ds.space.md },
     body: { flexGrow: 1, justifyContent: 'center', width: '100%', maxWidth: 720, alignSelf: 'center', padding: ds.space.gutter, gap: ds.space.lg },
-    hero: { alignItems: 'center' },
     text: { textAlign: 'center' },
     title: { textAlign: 'center' },
     list: { gap: ds.space.md },
+    journey: { alignItems: 'center', gap: ds.space.sm },
+    steps: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: ds.space.sm },
+    step: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
+    arrow: { transform: [{ scaleX: I18nManager.isRTL ? -1 : 1 }] },
+    pill: { borderWidth: 1, borderColor: p.borderStrong, borderRadius: ds.radius.pill, paddingHorizontal: ds.space.md, paddingVertical: ds.space.xs },
 }));

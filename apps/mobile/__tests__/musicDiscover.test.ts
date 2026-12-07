@@ -4,8 +4,11 @@ import { DISCOVER_SEEDS, buildSamplePrompt } from '../src/lib/music/discoverSeed
 import enPlaylists from '../src/lib/i18n/messages/en/musicPlaylists';
 import enDiscover from '../src/lib/i18n/messages/en/musicDiscover';
 import { CATALOGS, LOCALE_CODES, createTranslator } from '../src/lib/i18n';
-const source = readFileSync(resolve(__dirname, '../../../lib/musicDiscover.js'), 'utf8').replace(/export /g, '');
-// The web module is pure and import-free. Evaluate this repo file only; never import it in the app bundle.
+// The web modules are pure. Evaluate the repo files only (recipes first, then the module without its
+// one local import); never import them in the app bundle.
+const readWeb = (file: string) => readFileSync(resolve(__dirname, '../../../lib', file), 'utf8')
+    .replace(/^import .*$/gm, '').replace(/export /g, '');
+const source = `${readWeb('musicDiscoverRecipes.js')}\n${readWeb('musicDiscover.js')}`;
 const web = new Function(`${source}; return { seeds: MUSIC_DISCOVER_LISTED_BEATS, prompt: buildMusicSamplePrompt };`)();
 test('all listed seeds match every copied web field, including recipes', () => {
     expect(DISCOVER_SEEDS).toHaveLength(web.seeds.length);

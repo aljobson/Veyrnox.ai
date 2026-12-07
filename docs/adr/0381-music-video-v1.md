@@ -423,3 +423,114 @@ one shot and one song: it is not a benchmark, and 8 s is under Crun's recommende
   Crun's recorded cost is a probe reading, not an invoice.
 - **Rollback.** Restore 0658's `record_music_video_lip_sync` and delete the route row, or unset `CRUN_ENABLED`: the
   Worker then uses fal as before. Jobs already with Crun finish through the sweep.
+
+## Amendment: beat-synced cuts and lyric captions (2026-12-06)
+
+Status: Accepted for build behind `musicVideoBeats` (an `APP_RUNTIME_FLAGS` key; absent = off).
+
+- A quote may carry `cuts_ms` (one cut per shot boundary, every segment 2..8 s, measured from the part start),
+  `captions` (1..10 lines of `{text,start_ms,end_ms}`, text 1..120 characters inside the Basic Multilingual Plane,
+  no control character or line separator, each at least 500 ms, sorted, not overlapping, inside the part) and
+  `caption_style` (`bottom`, `middle` or `top`; required with captions). The bounds equal the schema-v2 render
+  document (`maxTexts` 10, `maxTextChars` 120), so the join never refuses what the quote accepted. Migration 0666
+  adds the columns, CHECK constraints and the overloads; the older eleven- and nine-argument functions stay as
+  wrappers, so a Worker built before 0666 keeps quoting.
+- The length stays a whole number of seconds and the shot count stays `(length+7)/8`. Cuts only move inside the
+  spare time (`shots*8 - length`); a part that is an exact multiple of 8 s has none, so it keeps even cuts and the
+  web offers a one-second-shorter part.
+- **Price, ledger and refunds do not change.** The total is the same formula with or without the new fields
+  (`tests/musicVideoCutsCaptionsMigration.test.mjs`, the acceptance suite). Dispatch payloads to the supplier are
+  unchanged: cuts and captions only change the join timeline (absolute frame boundaries at 30 fps, rounded once;
+  if a segment is longer than its shot, the old sequential fill is used and the join still succeeds).
+- Caption text is screened with the look and shot text in the same request, failing closed, field `caption`.
+- Redo keeps the source quote's cuts, captions and style. Deleting a creation clears the captions with the prompts
+  and the look; the immutability trigger allows only that.
+- The browser finds the beat and the words on this device: a beat tracker on the decoded part
+  (`app/veyrnox/_lib/music/video/beats.mjs`) and the existing local Whisper worker for the words, aligned to the
+  song's saved lyrics (`captions.mjs`). No paid call, no new host. Phones are unchanged: even cuts, no captions.
+
+## Amendment: cost check, per line (2026-12-06)
+
+Read only; no price changes. Recorded costs on this base, per line of the first 8 s 9:16 720p video (152 credits):
+
+| Line | Source of the recorded cost | Recorded cost |
+|---|---|---|
+| Shot (Veo 3.1 Lite on Crun) | `veo-3.1-lite-kie` route, `crun:google/veo3-1-lite-t2v` | read the live `model_routes.cost_per_unit`; not in a migration on this base |
+| Join render | `editor-server-render`, migration 0400 | `provider_cost_per_unit` 0.0100 per second, noted there as far above the real Fly cost |
+| Lip-sync finishing pass | Vidu Lip Sync on Crun, migration 0664 | 24 Crun credits, about $0.12 (paid probe 2026-12-05, not an invoice) |
+| Lip-sync standby | fal `latentsync`, migration 0664 | about $0.20 |
+
+The shot line is the one that sets the price and it is not readable from the repository. The next step is a
+read-only query of `model_routes` on production for `veo-3.1-lite-kie`, then a compare against a Crun invoice.
+
+## Amendment: lyric timing on the server (proposed, 2026-12-06)
+
+Status: **Proposed.** Nothing here is reachable in production. It waits on the probe below and on the owner's choice
+of how the new supplier calls are paid for.
+
+**Why.** Captions are hidden (#3020) because the local Whisper model cannot hear sung words reliably. The aligner
+(`captions.mjs`), the quote's caption fields (0666) and the join's text layer all work; only the timing source fails.
+
+**Proposal.**
+- A song version that is the unedited output of a Crun Suno job has its Crun task id (`jobs.provider_job_id`) and
+  its Suno track id (`music_supplier_tracks.supplier_track_id`, 0632). For those, Crun's Suno vocal split
+  (`crun:suno/vocal-separatio`, vocal mode, two stems) gives a clean vocal. The adapter route exists
+  (`lib/crunSunoSeparation.js`, `packages/adapters/crun.js`); there is no catalog row, so nothing can call it.
+- ElevenLabs Scribe v2 (the `elevenlabs-scribe-v2` row Smart Cut already uses) transcribes the vocal stem with word
+  times, and `alignCaptions` places the song's stored lyric lines on them. A line that cannot be placed is dropped,
+  as today.
+- The stem and the word times are kept per song version, so one song is split and transcribed once, however many
+  videos and redos use it. The stem is also the better input for the lip-sync finishing pass (it carries no drums
+  for the mouth to follow); that switch is a separate change.
+- A song with no Suno track id (fal standby takes, edits that move time) gets Scribe on the full mix if the probe
+  shows that is good enough, otherwise no captions, as today.
+
+**Money (owner decision).** Two supplier calls per song version. Options: (a) one catalog-priced "lyric timing" line
+in the music video quote, charged on the first video of a song version and refunded on any supplier failure, with
+the idempotency and refund-path tests the money spine requires; (b) absorb the cost. Recommended: (a), priced once
+the probe has recorded the supplier cost.
+
+**Probe.** `scripts/probe-music-video-lyrics.mjs` (Crun and fal keys, paid): one 45 s Suno song with known lyrics,
+its vocal split, and Scribe on the mix and on the stem, each aligned with the real aligner. Rule: the source that
+places at least 7 of 8 lines, with starts that sound right against the mix, is the one to build; if the mix alone
+does, the split is skipped and the price is one call.
+
+**Probe result (2026-12-06, owner ran it).** Scribe on the full mix placed 8 of 8 lines; Scribe on the vocal stem also
+placed 8 of 8. Every line's start on the mix was within 0.06 s of its start on the stem (seven of eight within
+0.02 s). By the rule above the split is skipped: lyric timing is one Scribe call on the full mix, and it no longer
+depends on a Suno track id, so it covers every song version with stored lyrics. The vocal split route stays in the
+adapter, uncatalogued, for the lip-sync finishing pass. One song, one genre (pop with a clear lead vocal); a dense mix
+or rap is not yet tested. Supplier cost to be read from the fal dashboard before the line is priced.
+
+**Owner decision (2026-12-06): charge it.** The charge reuses the existing paid transcription instead of a new quote line.
+`/api/v1/editor/speech-analyses` (Best Cut mode, `BEST_CUT_ENABLED`) already admits an owned stored job as its source,
+prices from the `elevenlabs-scribe-v2` row per started 60 s block, debits, refunds on any supplier failure, and reuses
+a finished analysis of the same file (fingerprint cache) at no charge. The music video song is such a job
+(`private.music_video_song`: a stored `ace-step` / `ace-step-1.5` job with an MP3 asset), so the first video of a song
+pays one Scribe line for the whole song and every later video or redo of it reuses the result. Scribe's analysis
+chunks are single words in seconds, which is the aligner's input. No migration, no new debit or refund path: the
+money spine is unchanged. The music video page shows the line and its price before the person asks for it, and
+`musicVideoCaptions` keeps gating the feature until a staging run passes.
+
+## Amendment: joins refused as `render_invalid`; a failed assembly settles at once (2026-12-06)
+
+Every production join on 2026-12-06 (request `664f3d30…` and an earlier one, both a Crun Suno song) rendered,
+uploaded, and was then refused by the Worker's output check as `render_invalid`, refunded. No lip-sync request
+reached Crun because the finishing pass waits for the assembly.
+
+- **Cause.** The translator (`lib/editorServerRenderTranslate.js`) trimmed each clip's tail by
+  `media.frames - in - len`, relative to *our* measured length. Concat sizes a new clip from its *own* probe of the
+  file. A Crun Suno MP3 without a length header measured 88.656 s on our side and 92.7 s in Concat, so the song clip
+  came out about 4 s too long (19.1 s for a 15 s video) and the export overran the length the Worker accepts. Songs
+  from earlier suppliers carry an accurate length, which is why yesterday's joins passed.
+- **Fix.** Each clip's tail is collapsed to Concat's floor (1/60 s) before the move and grown to exactly `len` after
+  it, so the clip length no longer depends on either probe. `tests/editorServerRenderClipLength.test.mjs` replays the
+  plan with Concat's trim rules at three song lengths.
+- **One state on failure (migration 0670).** The finishing line used to be refunded by the next
+  `music_video_settle_lip_sync` sweep, up to a minute later (33 s on the failed request). In between the page read
+  "Joining 83%" beside "refunded" and the receipt still showed the 62 Credit finishing line charged.
+  `private.music_video_job_settled` now refunds a finishing job still `WAITING` with no supplier id in the same
+  transaction as the assembly's refund (`job_submit_rejected`, `ledger_refund`, code
+  `music_video_assembly_failed`), so the request is `failed` with both refunds in one commit. Refunds stay one
+  compensating row per debit; the sweep remains the backstop for a row it could not lock (`SKIP LOCKED`).
+- **Rollback.** Restore 0658's body of `private.music_video_job_settled`: the sweep refunds as before.

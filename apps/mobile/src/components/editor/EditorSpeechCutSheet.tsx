@@ -14,6 +14,7 @@ import { applySpeechRanges, keptAfterRemovals, retakeRanges, silenceRemovalPropo
 import { fetchSpeechQuote, forgetSpeechKey, pollSpeech, recoverSpeech, speechKeyFor, speechMessage, startSpeech, type SpeechOutcome, type SpeechQuote } from '../../lib/speechAnalysis';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { Text } from '../ui/Text';
+import { IconLabel } from '../ui/IconLabel';
 import { studioColors as colors, ds, text, tokensForScheme } from '../../theme';
 import { useOptionalSafeAreaInsets } from '../../lib/safeArea';
 import { bottomSheetSafePadding } from '../../lib/modalLayout';
@@ -135,7 +136,7 @@ export function EditorSpeechCutSheet({ api, quote: initialQuote, mode, snapshot,
                 <Text style={styles.muted}>{t('editorSpeech.review')}</Text>
                 {removals.map((range, i) => <Pressable key={i} accessibilityRole="checkbox" accessibilityState={{ checked: checked[i] }} accessibilityLabel={rawText(t('editorSpeech.remove', { time: stamp(range) }))}
                     style={[styles.button, touchTarget]} onPress={() => setChecked(values => values.map((v, index) => index === i ? !v : v))}>
-                    <Text style={styles.body}>{checked[i] ? '☑ ' : '☐ '}{t('editorSpeech.remove', { time: stamp(range) })}</Text>{!!range.label && <Text style={styles.muted}>{range.label}</Text>}
+                    <IconLabel icon={checked[i] ? 'checkSquare' : 'square'}><Text style={styles.body}>{t('editorSpeech.remove', { time: stamp(range) })}</Text></IconLabel>{!!range.label && <Text style={styles.muted}>{range.label}</Text>}
                 </Pressable>)}
                 {kept.map((range, i) => <Text key={i} style={styles.body}>{t('editorSpeech.keep', { time: stamp(range) })}</Text>)}
                 {!next && <Text style={styles.body}>{t('editorSpeech.limits')}</Text>}

@@ -9,6 +9,7 @@ import {
 import { makeNoise, playEvent, renderTake } from '../../_lib/music/instrumentEngine';
 import { addShelfTake } from '../../_lib/music/instrumentShelf';
 import { deleteSavedTake, listSavedTakes, putSavedTake } from '../../_lib/music/instrumentTakeDb';
+import { Icon } from '../Icon';
 
 const TYPING_KEYS = Object.freeze('awsedftgyhujkolp;'.split(''));
 const STRUM_GAP = 0.028;
@@ -262,7 +263,7 @@ export function MusicInstruments() {
       </section>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={toggleRecord} aria-pressed={recording} className={`min-h-12 rounded-full px-6 font-bold ${recording ? 'bg-red-500 text-white' : 'bg-vx-fg text-vx-base'}`}>{recording ? '■ Stop' : '● Record'}</button>
+        <button type="button" onClick={toggleRecord} aria-pressed={recording} className={`min-h-12 rounded-full px-6 font-bold ${recording ? 'bg-red-500 text-white' : 'bg-vx-fg text-vx-base'}`}><Icon name={recording ? 'stop' : 'record'} size={18} className="me-2 inline-block align-[-3px]" />{recording ? 'Stop' : 'Record'}</button>
         <p role="status" aria-live="polite" className="text-sm text-vx-fg-muted">{message}</p>
       </div>
 

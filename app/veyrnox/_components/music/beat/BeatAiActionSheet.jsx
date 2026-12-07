@@ -8,6 +8,7 @@ import { assetState, subscribeAssets } from '../../../_lib/music/beat/beatAssets
 import { AI_LABELS, AI_INSTRUMENTS, BEAT_AI_KEYS, EXAMPLE_PROMPT_KEYS, startExampleRotation, actionEligibility, aiText, actionBody, aiPaths, generateBody, trackCapacity, aiError } from '../../../_lib/music/beat/beatAi.mjs';
 import { tickSeconds } from '../../../_lib/music/beat/beatAudioSegments.mjs';
 import { action, button, input } from './beatStyles';
+import { Icon } from '../../Icon';
 const idle = Object.freeze({ status: 'ready' });
 export default function BeatAiActionSheet({ request, doc, afterTrackId }) {
   const { t } = useI18n();
@@ -54,7 +55,7 @@ export default function BeatAiActionSheet({ request, doc, afterTrackId }) {
   const seconds = tickSeconds(doc.cycle.end - doc.cycle.start, doc.tempo.bpm);
   return <dialog data-beat-read ref={dialog} aria-labelledby="beat-ai-title" onCancel={e => { e.preventDefault(); request.close(); }}
     className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-vx-border bg-vx-panel p-5 text-vx-fg backdrop:bg-vx-base/80 md:inset-y-0 md:start-auto md:end-0 md:max-h-dvh md:max-w-md md:rounded-none">
-    <div className="flex items-center justify-between gap-3"><h2 id="beat-ai-title" className="text-xl font-bold"><span aria-hidden="true">✦ </span>{aiText(AI_LABELS[op], t)}</h2><button className={button} disabled={!!busy} onClick={request.close} aria-label={t('app.music.beat.ui.close.ai.parts')}>{t('app.music.beat.close')}</button></div>
+    <div className="flex items-center justify-between gap-3"><h2 id="beat-ai-title" className="text-xl font-bold"><Icon name="sparkle" size={18} className="me-1.5 inline-block align-[-2px]" />{aiText(AI_LABELS[op], t)}</h2><button className={button} disabled={!!busy} onClick={request.close} aria-label={t('app.music.beat.ui.close.ai.parts')}>{t('app.music.beat.close')}</button></div>
     <p className="my-3 text-sm text-vx-fg-muted">{t('app.music.beat.ui.see.the.exact.price.before.send.results.also.stay.in.your.music.librar')}</p>
     <fieldset disabled={!!busy || !!record} className="space-y-4">
       {promptNeeded && <label className="flex flex-col gap-2">{t('app.music.beat.ui.describe.the.part')}<textarea autoFocus className={`${input} min-h-28`} maxLength={400} value={prompt} placeholder={t(EXAMPLE_PROMPT_KEYS[example])} onChange={e => change(setPrompt, e.target.value)} onBlur={() => setPromptTouched(true)} aria-invalid={showPromptError} aria-describedby="beat-ai-prompt-error" /><span id="beat-ai-prompt-error" className="text-sm text-vx-danger">{showPromptError ? promptError : ''}</span></label>}

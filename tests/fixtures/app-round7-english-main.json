@@ -28,7 +28,7 @@
   },
   {
     "area": "sources",
-    "text": "START IMAGE · OPTIONALUser file.pngDrawReplace✕END IMAGE · OPTIONALFrom library: User imageReplace✕✓VIDEO · OPTIONALFrom library: User videoReplace✕✓AUDIO · OPTIONALUser audio.wavReplace✕",
+    "text": "START IMAGE · OPTIONALUser file.pngDrawReplaceEND IMAGE · OPTIONALFrom library: User imageReplaceVIDEO · OPTIONALFrom library: User videoReplaceAUDIO · OPTIONALUser audio.wavReplace",
     "labels": [
       "alt=\"Start image\"",
       "aria-label=\"Remove start image\"",
@@ -168,14 +168,14 @@
   },
   {
     "area": "credits",
-    "text": "Editor &amp; Credits×Your editor is includedCreate freely. Top up only when you generate.Editing does not require a paid plan. Buy non-expiring Credits only when you want to generate image, video or audio.IncludedVeyrnox.ai Editor$0✓Full multitrack video editor✓Local preview and export✓Cloud projects and version history✓No card requiredTop up when you need to.One-off Credit Packs. No renewal. Purchased Credits never expire.Open Credits &amp; billingCredit Pack1,234cr1,234 credits — $10 + applicable taxOne-off purchase · Never expiresBuy 1,234 creditsPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for Credit Pack purchases and shows the final total before payment. The existing Credits &amp; billing flow requires purchase consent before opening Stripe Checkout. Refund policy.",
+    "text": "Editor &amp; Credits×Your editor is includedCreate freely. Top up only when you generate.Editing does not require a paid plan. Buy non-expiring Credits only when you want to generate image, video or audio.IncludedVeyrnox.ai Editor$0Full multitrack video editorLocal preview and exportCloud projects and version historyNo card requiredTop up when you need to.One-off Credit Packs. No renewal. Purchased Credits never expire.Open Credits &amp; billingCredit Pack1,234cr1,234 credits — $10 + applicable taxOne-off purchase · Never expiresBuy 1,234 creditsPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for Credit Pack purchases and shows the final total before payment. The existing Credits &amp; billing flow requires purchase consent before opening Stripe Checkout. Refund policy.",
     "labels": [
       "aria-label=\"Close Editor and Credits\""
     ]
   },
   {
     "area": "credits",
-    "text": "Editor &amp; Credits×Your editor is includedCreate freely. Top up only when you generate.Editing does not require a paid plan. Buy non-expiring Credits only when you want to generate image, video or audio.IncludedVeyrnox.ai Editor$0✓Full multitrack video editor✓Local preview and export✓Cloud projects and version history✓No card requiredTop up when you need to.One-off Credit Packs. No renewal. Purchased Credits never expire.Open Credits &amp; billingCould not load RetryPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for Credit Pack purchases and shows the final total before payment. The existing Credits &amp; billing flow requires purchase consent before opening Stripe Checkout. Refund policy.",
+    "text": "Editor &amp; Credits×Your editor is includedCreate freely. Top up only when you generate.Editing does not require a paid plan. Buy non-expiring Credits only when you want to generate image, video or audio.IncludedVeyrnox.ai Editor$0Full multitrack video editorLocal preview and exportCloud projects and version historyNo card requiredTop up when you need to.One-off Credit Packs. No renewal. Purchased Credits never expire.Open Credits &amp; billingCould not load RetryPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for Credit Pack purchases and shows the final total before payment. The existing Credits &amp; billing flow requires purchase consent before opening Stripe Checkout. Refund policy.",
     "labels": [
       "aria-label=\"Close Editor and Credits\""
     ]
@@ -242,7 +242,7 @@
   },
   {
     "area": "composer",
-    "text": "◇Chat▧Image▷Video◖Audio",
+    "text": "ChatImageVideoAudio",
     "labels": [
       "aria-label=\"Composer type\""
     ]

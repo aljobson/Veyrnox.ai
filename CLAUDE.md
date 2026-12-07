@@ -235,7 +235,7 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
     (prices, packs, published titles, ranked template ids, the template gallery priced
     from the catalog for the mobile app, the slim gallery list, one template and template
     search for the web so no page bundles the catalog). Nothing per-user. `/api/templates`
-    carries no price and reads no database. `/api/template-catalog` returns only cached template metadata through the server proxy; `/api/template-catalog/ready` returns the identity-free ready catalogue seed shared by Home and Templates. Neither reads an identity header or exposes a server API key. `/api/catalog?template_clip=<id>` is an anonymous no-store availability/price projection (ADR-0333); no identity or source media is exposed. `/api/catalog?template_swap=<id>` is the anonymous no-store O1 swap availability/price projection (ADR-0351); it reads no identity header and exposes no source media. `/api/catalog?template_swap_row=1` (the curated "Put yourself in" row) is anonymous and cached 60 s: it lists only live `{ id, credits }` pairs and is empty while the swap switch is off.
+    carries no price and reads no database. `/api/template-catalog` returns only cached template metadata through the server proxy; `/api/template-catalog/ready` returns the identity-free ready catalogue seed shared by Home and Templates. Neither reads an identity header or exposes a server API key. `/api/catalog?template_clip=<id>` is an anonymous no-store availability/price projection (ADR-0333); no identity or source media is exposed. `/api/catalog?template_swap=<id>` is the anonymous no-store O1 swap availability/price projection (ADR-0351); it reads no identity header and exposes no source media. `/api/catalog?template_swap_row=1` (the curated "Put yourself in" row) is anonymous and cached 60 s: it lists only live `{ id, credits }` pairs and is empty while the swap switch is off. `/api/catalog?template_swaps=1` is the same projection for every registered swap template (`{ id, credits, model }`, cached 60 s) so template cards show the price their page charges; anonymous, no identity, no source media.
   - `/api/cinema/voting`, `/api/cinema/discovery`, `/api/cinema/winners`, `/api/cinema/comments`, `/api/cinema/story-polls`, `/api/credit-subscription-plans`, `/api/cinema-pass-plans` — anonymous read-only, explicitly gated, no-store projections. Factories use `authed: false`, ignore inbound identity headers, and never return another account’s votes, pending comments, reports or billing records.
   - `/api/music/public/:slug[/asset]`, `/api/music/profiles/:handle`, `/api/music/shared/:token[/asset]`, `/api/music/best-of`, `/api/music/albums/:slug[/artwork]` — anonymous, GET-only, no-store reads behind the published Music pages, Explore's Best of playlists (0535), first-class releases (0600) and listen-only links. Each is off unless its Music switch (`publication` / `distribution`) is on, checks a strict id shape, and returns only the public projection (no job id or storage key; audio and artwork are 302s to short-lived presigned URLs). A share token is matched by its hash. They read no identity header.
   - `/api/webhook/*` — the provider's signature (see Provider webhooks).
@@ -365,8 +365,11 @@ developer surface is `/api/v1/developer/*` and requires a verified OAuth
   `.env` committed to git.
 - Rotate any secret that leaves the machine (posted in Slack, pasted into a
   chat) within 24 hours.
-- `SUPABASE_SERVICE_ROLE_KEY`, `FAL_KEY`, `R2_SECRET_ACCESS_KEY` — service
-  credentials. Never log them, never echo them, never mirror to `NEXT_PUBLIC_*`.
+- `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_AUTH_SECRET_KEY`, `FAL_KEY`,
+  `R2_SECRET_ACCESS_KEY` — service credentials. Never log them, never echo them,
+  never mirror to `NEXT_PUBLIC_*`. `SUPABASE_AUTH_SECRET_KEY` (an `sb_secret_` key)
+  is used only by `/api/auth/session` to forward the browser's address on refresh
+  (ADR-0395).
 - `SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` —
   public. `wrangler.jsonc` `vars` is the right home.
 

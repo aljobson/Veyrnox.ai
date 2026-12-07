@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { Button, SegmentedControl, Text, themedStyles, useThemedStyles } from '../ui';
+import { IconLabel } from '../ui/IconLabel';
 import { StrengthSlider } from '../StrengthSlider';
 import { instrumentLabel, type MidiTrackDoc } from '../../lib/beatNative/midi';
 import { ds } from '../../theme';
@@ -31,15 +32,15 @@ export function MixerStrip({ track, index, canRemove, structuralLocked = false, 
             <View style={s.buttons}>
                 <Button size="md" variant={track.mute ? 'primary' : 'secondary'} label={t('beat.mute.short')} accessibilityLabel={t('beat.mute', { track: name })}
                     accessibilityState={{ selected: track.mute }} onPress={() => onMute(!track.mute)} containerStyle={s.flex} style={track.mute ? s.selected : undefined}>
-                    <Text testID={track.mute ? `mute-selected-${track.id}` : undefined} variant="bodyStrong" tone={track.mute ? 'onAccent' : 'primary'}>
-                        {track.mute ? '✓ ' : ''}{t('beat.mute.short')}
-                    </Text>
+                    <IconLabel icon={track.mute ? 'check' : null} tone="onAccent">
+                        <Text testID={track.mute ? `mute-selected-${track.id}` : undefined} variant="bodyStrong" tone={track.mute ? 'onAccent' : 'primary'}>{t('beat.mute.short')}</Text>
+                    </IconLabel>
                 </Button>
                 <Button size="md" variant={track.solo ? 'primary' : 'secondary'} label={t('beat.solo.short')} accessibilityLabel={t('beat.solo', { track: name })}
                     accessibilityState={{ selected: track.solo }} onPress={() => onSolo(!track.solo)} containerStyle={s.flex} style={track.solo ? s.selected : undefined}>
-                    <Text testID={track.solo ? `solo-selected-${track.id}` : undefined} variant="bodyStrong" tone={track.solo ? 'onAccent' : 'primary'}>
-                        {track.solo ? '✓ ' : ''}{t('beat.solo.short')}
-                    </Text>
+                    <IconLabel icon={track.solo ? 'check' : null} tone="onAccent">
+                        <Text testID={track.solo ? `solo-selected-${track.id}` : undefined} variant="bodyStrong" tone={track.solo ? 'onAccent' : 'primary'}>{t('beat.solo.short')}</Text>
+                    </IconLabel>
                 </Button>
                 {canRemove ? <Button size="md" variant="tertiary" label={t('beat.track.remove', { track: name })} disabled={structuralLocked} onPress={onRemove} containerStyle={s.flex} /> : null}
             </View>

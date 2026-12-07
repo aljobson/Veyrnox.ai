@@ -256,7 +256,7 @@ test('web Escape dismissal belongs to one owner for this tab session', async () 
 
 test('one-question predicate and owner envelope retain personalisation without asking established goals', async () => {
   const { ONE_QUESTION_GOALS, needsOneQuestion, goalOnlyOnboarding } = await import('../app/veyrnox/_lib/firstProfile.js');
-  assert.deepEqual(ONE_QUESTION_GOALS, ['image', 'video', 'audio']);
+  assert.deepEqual(ONE_QUESTION_GOALS, ['image', 'video', 'audio', 'edit']);
   assert.equal(needsOneQuestion({ goal: null, role: 'business', completed: false }), true);
   assert.equal(needsOneQuestion({ goal: null, completed: true }), false);
   assert.equal(needsOneQuestion({}), true);

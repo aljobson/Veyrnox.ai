@@ -23,9 +23,10 @@ export function journeyTotalFor(goal: string | undefined, step: number): number 
 
 // Goal gradient: the bar starts part-filled (step 1 is already a fraction of the way), and near the end it names what is
 // left ("Two to go") rather than what is done. Earlier, and on the last screen, the plain "Step n of total" stands.
-export function stepsLeftKey(step: number, total: number): 'welcome.toGo.one' | 'welcome.toGo.two' | null {
-    const left = total - step;
-    return left === 1 ? 'welcome.toGo.one' : left === 2 ? 'welcome.toGo.two' : null;
+const STEPS_LEFT_KEYS = ['welcome.toGo.last', 'welcome.toGo.one', 'welcome.toGo.two', 'welcome.toGo.three'] as const;
+
+export function stepsLeftKey(step: number, total: number): (typeof STEPS_LEFT_KEYS)[number] | null {
+    return STEPS_LEFT_KEYS[total - step] ?? null;
 }
 
 export function hasSeenWelcome(raw: string | null | undefined): boolean {

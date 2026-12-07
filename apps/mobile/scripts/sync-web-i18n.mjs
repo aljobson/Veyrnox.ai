@@ -20,7 +20,13 @@ const CODES = ['es', 'zh', 'hi', 'ar', 'fr', 'pt', 'ru', 'ja', 'de', 'ko'];
 // its own, so nothing here loads runtime code.
 function readImports(source, path) {
     const bindings = {};
-    const text = source.replace(/^import\s*\{([^}]*)\}\s*from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match, names, spec) => {
+    // A locale catalog may also spread another catalog file it imports whole (Smart Cut: `import en from
+    // '../en/smart-cut.mjs';` then `...en,`). That file is read the same way, as text.
+    const own = source.replace(/^import\s+(\w+)\s+from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match, name, spec) => {
+        bindings[name] = readCatalog(resolve(dirname(path), spec));
+        return '';
+    });
+    const text = own.replace(/^import\s*\{([^}]*)\}\s*from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match, names, spec) => {
         const file = resolve(dirname(path), spec);
         const body = readFileSync(file, 'utf8');
         if (/(?:^\s*import\b)|(?:[^.\w$]import\s*\()/m.test(body)) throw new Error(`${file}: a helper imported by a catalog cannot import anything`);
@@ -97,8 +103,8 @@ export function syncWebI18n(check = false) {
             ...readCatalog(join(WEB, 'app', code, 'data-errors.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'create.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'publish.mjs')),
-            // Smart Cut is currently English-first on the site; locale modules re-export this catalog.
-            ...readCatalog(join(WEB, 'app', 'en', 'smart-cut.mjs')),
+            // Smart Cut is English-first on the site: each locale module spreads English and overrides what it translates.
+            ...readCatalog(join(WEB, 'app', code, 'smart-cut.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'editor-sheet.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'account-mfa.mjs')),
             ...readCatalog(join(WEB, 'app', code, 'music-video.mjs')),

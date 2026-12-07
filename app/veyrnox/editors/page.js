@@ -3,6 +3,7 @@ import { getT } from '../../../lib/i18n/server';
 import { MarketingNav } from '../_components/NavBar';
 import { Main } from '../_components/Main';
 import { FooterForest } from '../_sections/footer';
+import { Icon } from '../_components/Icon';
 
 export async function generateMetadata() {
   const { t } = await getT();
@@ -56,7 +57,7 @@ function TimelinePreview({ t }) {
       </div>
 
       <div className="my-3 flex items-center justify-center gap-2 font-vx-mono text-[10px] font-bold text-vx-accent">
-        <span aria-hidden="true">↓</span> {t('editors.preview.plan')} <span aria-hidden="true">↓</span>
+        <Icon name="arrowDown" size={14} className="inline-block" /> {t('editors.preview.plan')} <Icon name="arrowDown" size={14} className="inline-block" />
       </div>
 
       <div className="rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-3">
@@ -90,7 +91,7 @@ export default async function EditorsPage() {
             <p className="mt-6 max-w-[54ch] text-lg leading-8 text-vx-fg-body sm:text-xl">{t('editors.hero.lead')}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/app/library#smart-cut" className="vx-press inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
-                {t('editors.hero.start')} <span aria-hidden="true" className="ml-2">→</span>
+                {t('editors.hero.start')} <Icon name="arrowRight" size={16} className="ms-2 inline-block rtl:-scale-x-100" />
               </Link>
               <a href="#editor-suite" className="vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-5 text-sm font-bold text-vx-fg-body hover:border-vx-accent hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
                 {t('editors.hero.compare')}
@@ -116,7 +117,7 @@ export default async function EditorsPage() {
                 <article key={editor.id} className="flex min-h-full flex-col rounded-2xl border border-vx-border bg-vx-panel p-6 sm:p-7">
                   <div className="flex items-start justify-between gap-4">
                     <p className="font-vx-mono text-[10px] font-bold tracking-[0.12em] text-vx-accent">{t(`editors.card.${editor.id}.eyebrow`)}</p>
-                    <span className="font-vx-mono text-xl font-black text-vx-border-boost">{editor.number}</span>
+                    <span className="font-vx-mono text-xl font-black text-vx-fg-muted">{editor.number}</span>
                   </div>
                   <h3 className="mt-5 text-3xl font-black tracking-[-0.03em]">{t(`editors.card.${editor.id}.title`)}</h3>
                   <p className="mt-3 text-sm leading-6 text-vx-fg-body">{t(`editors.card.${editor.id}.intro`)}</p>
@@ -125,7 +126,7 @@ export default async function EditorsPage() {
                   </ul>
                   <p className="mt-6 rounded-2xl bg-vx-base p-4 text-xs leading-5 text-vx-fg-muted"><strong className="text-vx-fg-body">{t('editors.boundary')} </strong>{t(`editors.card.${editor.id}.note`)}</p>
                   <Link href={editor.href} className="vx-press mt-6 inline-flex min-h-11 items-center justify-between rounded-full border border-vx-border px-4 text-sm font-extrabold text-vx-fg hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
-                    {t(`editors.card.${editor.id}.action`)} <span aria-hidden="true">→</span>
+                    {t(`editors.card.${editor.id}.action`)} <Icon name="arrowRight" size={14} className="inline-block rtl:-scale-x-100" />
                   </Link>
                 </article>
               ))}
@@ -164,7 +165,7 @@ export default async function EditorsPage() {
 
             <div className="mt-12 flex flex-col items-start justify-between gap-5 rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-6 sm:flex-row sm:items-center sm:p-8">
               <div><p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('editors.final.kicker')}</p><p className="mt-2 text-xl font-black">{t('editors.final.text')}</p></div>
-              <Link href="/app/library#smart-cut" className="vx-press inline-flex min-h-11 shrink-0 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t('editors.final.action')} <span aria-hidden="true" className="ml-2">→</span></Link>
+              <Link href="/app/library#smart-cut" className="vx-press inline-flex min-h-11 shrink-0 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t('editors.final.action')} <Icon name="arrowRight" size={16} className="ms-2 inline-block rtl:-scale-x-100" /></Link>
             </div>
           </div>
         </section>

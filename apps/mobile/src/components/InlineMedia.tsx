@@ -8,7 +8,7 @@ import { Icon, themedStyles, useThemedStyles } from './ui';
 import { ds } from '../theme';
 import { t } from '../lib/i18n';
 import { AudioSeekBar } from './AudioSeekBar';
-import { CassetteReels } from './CassetteReels';
+import { SongCover } from './library/MediaTape';
 import { claimAudioFocus, releaseAudioFocus } from '../lib/audioFocus';
 
 export function InlineMedia({ url, label, audio = false, onReady }: { url: string; label: string; audio?: boolean; onReady?: () => void }) {
@@ -56,7 +56,7 @@ export function InlineMedia({ url, label, audio = false, onReady }: { url: strin
     // on the same player. The view stays mounted (out of sight) so playback is unchanged.
     if (audio) return (
         <View style={styles.deck}>
-            <CassetteReels playing={playing} />
+            <View style={styles.songTile}><SongCover /></View>
             <VideoView player={player} nativeControls={false} style={styles.hidden} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" />
             <AudioControls player={player} playing={playing} label={label} />
         </View>
@@ -123,4 +123,5 @@ const sheets = themedStyles(p => ({
     pauseGlyph: { flexDirection: 'row', gap: ds.space.xs },
     pauseBar: { width: 4, height: 16, borderRadius: ds.radius.pill, backgroundColor: p.textSecondary },
     deck: { gap: ds.space.md },
+    songTile: { alignSelf: 'center', width: 160, height: 160, borderRadius: ds.radius.md, overflow: 'hidden' },
 }));

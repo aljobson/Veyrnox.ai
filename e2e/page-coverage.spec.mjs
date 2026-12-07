@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPageManifest, sitemapPaths } from './page-manifest.mjs';
+import { createRefreshPacer } from './refreshPacer.mjs';
 
 async function handlePrivacyChoices(page) {
   // Consent hydrates after the document loads; handle it at actionability time,
@@ -65,12 +66,22 @@ function darkRouteOutcome(status) {
   throw new Error(`Dark route answered ${status}; expected 200 (flag on) or 404 (flag off)`);
 }
 
-// One batch of template cards on /app and /presets (#1631).
+// One batch of template cards on /presets (#1631). /app shows TemplateCatalog since #2768.
 const GALLERY_BATCH = 50;
+
+// redirect() in a streamed page answers 200 and leaves the move to the browser (/m).
+// Next writes a refresh tag only when its server render sees the redirect; otherwise
+// the redirect is only in the flight payload, and the client router performs it.
+function streamedRedirect(html) {
+  const url = /<meta id="__next-page-redirect" http-equiv="refresh" content="\d+;url=([^"]+)"/.exec(html)?.[1]
+    ?? /NEXT_REDIRECT;(?:replace|push);([^;"\\]+);\d{3};/.exec(html)?.[1];
+  return url ? url.replaceAll('&amp;', '&') : null;
+}
 
 test('every page template and every sitemap page renders within accessibility and performance budgets', async ({ page, context, request, baseURL }, testInfo) => {
   await handlePrivacyChoices(page);
   const blockedWrites = [];
+  const refreshPacer = createRefreshPacer();
   await context.route('**/*', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -79,6 +90,7 @@ test('every page template and every sitemap page renders within accessibility an
     if (process.env.QA_ANONYMOUS_READ_ONLY !== '1' && sameOrigin && url.pathname === '/api/auth/session' && req.method() === 'POST') {
       try { refresh = req.postDataJSON()?.action === 'refresh'; } catch { /* malformed requests remain blocked */ }
     }
+    if (refresh) refreshPacer.record();
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method()) && !refresh) {
       blockedWrites.push({ method: req.method(), pathname: url.pathname });
       return route.abort('blockedbyclient');
@@ -110,6 +122,8 @@ test('every page template and every sitemap page renders within accessibility an
     authentication.before = true;
   }
   for (const entry of manifest) {
+    // Each signed-in page load refreshes the session; keep this browser under its share of Auth's limit.
+    if (authenticated) await refreshPacer.waitForRoom();
     const label = entry.sensitive ? entry.template : entry.pathname;
     const result = { ...entry, pathname: label };
     results.push(result);
@@ -133,7 +147,21 @@ test('every page template and every sitemap page renders within accessibility an
           return;
         }
         const res = await page.goto(entry.pathname, { waitUntil: 'load' });
-        if (entry.pathname === '/m') await page.waitForURL(new URL('/m/create', baseURL).href, { waitUntil: 'load' });
+        const redirectTo = streamedRedirect(await res?.text().catch(() => '') ?? '');
+        if (redirectTo) {
+          // Inspect the page it lands on: the redirect fires after load and would
+          // otherwise destroy the checks below or interrupt the next entry's navigation.
+          const target = new URL(redirectTo, baseURL);
+          expect(target.origin, `streamed redirect stays on this site: ${label}`).toBe(new URL(baseURL).origin);
+          // Wait to leave this address, not to reach the target: the target can move on
+          // again (beats/new drops ?song) before this wait starts.
+          const start = new URL(entry.pathname, baseURL).href;
+          await page.waitForURL(url => url.href !== start, { waitUntil: 'load' });
+          // The client router's move is same-document: it resolves before the new route mounts
+          // its title. A page with no title at all still fails axe below.
+          await page.waitForFunction(() => document.title !== '', null, { timeout: 10_000 }).catch(() => {});
+          result.redirectedTo = new URL(page.url()).pathname;
+        }
         const status = res?.status() || 0;
         const gated = entry.access === 'admin-gate' && (new URL(page.url()).hostname !== new URL(baseURL).hostname || [401, 403].includes(status));
         const metrics = await page.evaluate(() => {
@@ -159,7 +187,7 @@ test('every page template and every sitemap page renders within accessibility an
         expect(metrics.domNodes, `DOM node budget: ${label}`).toBeLessThan(3000);
         expect(metrics.htmlBytes, `uncompressed HTML budget: ${label}`).toBeLessThan(800 * 1024);
         expect(metrics.ttfbMs, `cold navigation TTFB budget: ${label}`).toBeLessThan(5000);
-        if (entry.pathname === '/app' || entry.pathname === '/presets') {
+        if (entry.pathname === '/presets') {
           // The first batch is rendered on the client, so wait for it rather than counting too early.
           const cards = page.locator('#preset-gallery-results > a');
           await expect(cards, 'first gallery batch renders').toHaveCount(GALLERY_BATCH);

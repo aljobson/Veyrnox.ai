@@ -11,8 +11,15 @@ const ARTWORK = {
 } as const;
 export type ArtworkKind = keyof typeof ARTWORK;
 export const artworkKind = (kind: string | null): ArtworkKind | null => (kind === 'image' || kind === 'video' ? kind : null);
+/** The sample only when the chosen model made it: under any other model it would promise a look that model may not give
+ * (QA 2026-12-06: "Made with Nano Banana Pro" under Sana v1.5). No sample for that model, no picture. */
+export function sampleFor(kind: string | null, modelName: string | null | undefined): ArtworkKind | null {
+    const own = artworkKind(kind);
+    return own && modelName?.trim().toLowerCase() === ARTWORK[own].model.toLowerCase() ? own : null;
+}
 
-/** The picture for the chosen kind. Captioned with the model that made it. */
+/** The picture for the chosen kind. Captioned as an example with the model that made it: the form's own model may be
+ * another one (paid QA 2026-12-06 saw "Made with Nano Banana Pro" under a Sana picker). */
 export function CreateArtwork({ kind }: { kind: ArtworkKind }) {
     const s = useThemedStyles(sheets);
     return (

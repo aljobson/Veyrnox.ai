@@ -18,6 +18,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppNav } from '../../_components/NavBar';
+import { Icon } from '../../_components/Icon';
 import { Main } from '../../_components/Main';
 import { Chip } from '../../_components/Chip';
 import { clipCredits, modelAspectRatios, templateModelId } from '../../_lib/tokens';
@@ -208,6 +209,9 @@ function CreateStudio() {
   const [plannedFollowup, setPlannedFollowup] = useState(null);
   const [continuationError, setContinuationError] = useState('');
   const [attachNotice, setAttachNotice] = useState('');
+  // A ?model= the catalog does not have: say so instead of silently opening another model.
+  const urlModel = useRef('');
+  const [missingModel, setMissingModel] = useState(null);
   // Files the open model has no slot for, and the model that takes them: moved only when the person taps Switch.
   const [switchOffer, setSwitchOffer] = useState(null);
 
@@ -270,6 +274,7 @@ function CreateStudio() {
       const arrivalModel = (arrivalModels || catalogModels).find((candidate) => candidate.id === wanted);
       const handedMedia = takenTemplateMedia && arrivalModel?.media?.image && generationSlotKind('image') === 'image' ? takenTemplateMedia : null;
       if (wanted) {
+        if (!preset && params.get('model')) urlModel.current = wanted;
         setModelId(wanted);
         // Show only the arriving model's kind (video template = video models), not every kind.
         setGoal(catalogModels.find((m) => m.id === wanted)?.kind || 'all');
@@ -329,8 +334,12 @@ function CreateStudio() {
     return () => controller.abort();
   }, [arrivalLoading, arrivalModels]);
 
+  // A restored upload placeholder only holds Generate while it sits in a slot the chosen model shows: the person can
+  // see it and remove or replace it. Unknown until the catalog lists the model.
+  const recoveryModel = models.find((m) => m.id === (swap.scene?.swapOffer || modelId));
   const draftRecovery = useCreateDraftRecovery({
     incoming: incomingDraft,
+    needsReattach: recoveryModel ? generationSourceState(recoveryModel.media, sources).needsReattach : undefined,
     draft: { modelId, goal, prompt: typed, duration, aspect, count, sources, seed, negative, voice, audioDurations, cinemaOn, cinema, characterOn, character },
     apply: (saved, restoredSources) => {
       setRecoveredPrompt(saved.prompt);
@@ -357,8 +366,10 @@ function CreateStudio() {
   // and resetting against it threw away any ?model= it didn't list.
   useEffect(() => {
     if (draftRecovery.restoring || catalogLoading || !catalogLive || !models.length) return;
-    if (models.some((m) => m.id === modelId) || imageTemplateNeedsPhoto(templateData)) return;
+    if (models.some((m) => m.id === modelId) || imageTemplateNeedsPhoto(templateData)) { if (modelId === urlModel.current) urlModel.current = ''; return; }
     const first = starterModel(models, goal) || starterModel(models, 'all') || models[0];
+    if (modelId && modelId === urlModel.current) setMissingModel({ id: modelId.slice(0, 64), name: first.name, fallbackId: first.id });
+    urlModel.current = '';
     chooseModel(first.id);
   }, [models, modelId, catalogLoading, catalogLive, goal, draftRecovery.restoring, templateData]);
 
@@ -472,12 +483,6 @@ function CreateStudio() {
   const takesCamera = !isShort && (model?.kind === 'image' || model?.kind === 'video');
   const preparedPromptLength = isShort ? prompt.trim().length : finalPrompt().length;
   const promptTooLong = preparedPromptLength > promptLimit;
-  // Why Generate is greyed out (see _lib/generateHint): empty when there is nothing the person can fix.
-  const hintKey = generateHintKey({ ready: catalogStatus === 'live' && balance != null, gated: !!model?.gated, sending, hasJobs, promptTooLong,
-    needsReattach, overLimit, missingSource, animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration });
-  const hintText = !hintKey ? '' : hintKey === 'reattach' ? t('app.create.reattach')
-    : hintKey === 'duration' ? t('app.create.durationInvalid', { min: number(audioDurationControl?.min), max: number(audioDurationControl?.max) })
-    : tOr(t, `app.create.error.${HINT_CODES[hintKey]}`, ERROR_COPY[HINT_CODES[hintKey]] || t('app.create.error.unknown'));
   // Only offer aspect ratios explicitly declared by this model's provider contract.
   const aspectOptions = isShort ? [] : modelAspectRatios(model);
   useFirstRunCreate({ t, blocked: !!presetParam || !!activeTemplate || swapId !== null, catalogLoading, recovery: draftRecovery, typed, pickGoal, setPrompt, aspect, aspectOptions, setAspect });
@@ -494,6 +499,22 @@ function CreateStudio() {
   const continuation = useRef(null);
   const [batchView, setBatchView] = useState(null);
   const activeBatch = batchView?.identity === formIdentity ? batchView : null;
+  // The form a shown result was made from. Once the model, words or settings change, the primary button is Generate
+  // again, with the new price, instead of "New generation · No charge" beside a Total that disagrees (paid QA 2026-12-06).
+  const [resultForm, setResultForm] = useState(null);
+  // Edits made while a job still runs belong to the next draft, not to this result: the button settles on the no-charge
+  // reset, so completion never turns the button under a waiting pointer into a paid Generate.
+  if (hasJobs && (!resultForm || (generating && resultForm !== formIdentity))) setResultForm(formIdentity);
+  if (!hasJobs && resultForm) setResultForm(null);
+  const editedAfterResult = hasJobs && !!resultForm && resultForm !== formIdentity && !generating;
+  const offerNew = hasJobs && !activeBatch && !editedAfterResult;
+  // Why Generate is greyed out (see _lib/generateHint): empty when there is nothing the person can fix.
+  const hintKey = generateHintKey({ ready: catalogStatus === 'live' && balance != null, gated: !!model?.gated, sending, hasJobs: hasJobs && !editedAfterResult, promptTooLong,
+    needsReattach, overLimit, missingSource, animationMismatch, missingConsent, missingPrompt, missingVoice, invalidAudioDuration,
+    recoveryBlocked: draftRecovery.blocked });
+  const hintText = !hintKey ? '' : hintKey === 'reattach' ? t('app.create.reattach')
+    : hintKey === 'duration' ? t('app.create.durationInvalid', { min: number(audioDurationControl?.min), max: number(audioDurationControl?.max) })
+    : tOr(t, `app.create.error.${HINT_CODES[hintKey]}`, ERROR_COPY[HINT_CODES[hintKey]] || t('app.create.error.unknown'));
   const quote = activeBatch?.quote ?? allocationSnapshot(activeBatch ?? { accepted: Array(n).fill(null), unknown: new Set() }, activeBatch?.unit ?? unitCost, freeLeft);
   const cost = quote.total;
   // Presentation only: the total rolls in when it changes, not on the first
@@ -766,6 +787,8 @@ function CreateStudio() {
     if (invalidAudioDuration) { inFlight.current = false; setError(LOCAL_ERRORS.inputs_invalid_duration); return; }
     setError(null);
     setSending(true);
+    // The running clock counts from the click: uploads and the request itself are part of the wait (paid QA 2026-12-06).
+    const clickedAt = Date.now();
     const submittedTask = getJourney().task;
     const submittedPresentation = {
       model_name: model.name,
@@ -815,7 +838,7 @@ function CreateStudio() {
         (i === 0 ? startJobs : addJob)({ job_id: submitted.job_id, state: 'queued', credits: jobCredits, model_id: modelId, ...submittedPresentation });
         if (i === 0) trackJourneyJob(submitted.job_id, model.kind, submittedTask);
         pushJobHistory({
-          idempotent: submitted.idempotent, recovering: run.unknown.has(i), job_id: submitted.job_id,
+          idempotent: submitted.idempotent, recovering: run.unknown.has(i), job_id: submitted.job_id, submitted_at: clickedAt,
           model_id: modelId,
           credits: jobCredits,
           ...jobHistoryLabels(activeTemplate || keptTemplate, prompt),
@@ -956,7 +979,7 @@ function CreateStudio() {
                   {generating ? (
                     <div className="text-center">
                       <div className="font-vx-mono text-[11px] tracking-[0.14em] text-vx-accent">
-                        <span aria-hidden="true">●</span> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)} · {resultModelName.toUpperCase()}
+                        <Icon name="dot" size={10} className="inline-block align-[1px]" /> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)} · {resultModelName.toUpperCase()}
                       </div>
                       <GeneratingProgress jobId={job.job_id} />
                       {SLOW_MODEL_WAIT[job?.model_id] && (
@@ -967,7 +990,7 @@ function CreateStudio() {
                   ) : job?.state === 'failed' ? (
                     <div className="text-center max-w-md px-6">
                       <div className="font-vx-mono text-[11px] tracking-[0.14em] text-vx-danger">
-                        <span aria-hidden="true">✕</span> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
+                        <Icon name="close" size={12} className="inline-block align-middle" /> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
                       </div>
                       <div className="mt-2 text-sm text-vx-fg-body">
                         {failedCreationCopy(t, locale, job, failedJobCopy(job))}
@@ -1087,17 +1110,19 @@ function CreateStudio() {
           {!fidelity && (activeTemplate || keptTemplate)?.kind !== 'image' && (activeTemplate || keptTemplate) && !templateBlocked && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.fidelity.previewNotice')}</p>}
           {fidelity && !templateBlocked && ((fidelity.class === 'bound' && fidelity.slotCount > 1) || !fidelityTemplateId(fidelity, templateBoundPrompt(fidelity, prompt, modelId, fidelity?.slotCount || 1), modelId, { aspect_ratio: aspectOptions.length ? aspect : undefined, duration_seconds: model?.kind === 'video' ? Number(duration.replace('s', '')) : undefined, ...settingsInputs(model, { seed, negative, voice, duration: audioDuration }) }) || cinemaOn || characterOn) && <p role="status" className="mt-3 text-sm text-vx-fg-muted">{t('presets.fidelity.previewNotice')}</p>}
           {photoContract && !boundCount && <p className="mt-3 text-sm text-vx-fg-muted">{t(photoContract.photoGuidance)}</p>}
-          {activeTemplate && templateImageCount > 0 && (
+          {/* An image template's photo is its input, not a scene override (QA 2026-12-06: it read "the whole video"). */}
+          {activeTemplate && activeTemplate.kind !== 'image' && templateImageCount > 0 && (
             <p role="status" data-testid="template-reference-overrides" className="mt-3 rounded-xl border border-vx-accent/30 bg-vx-panel p-3 text-xs text-vx-fg-body">
               {t(templateImageRequired ? 'app.create.templateReferenceRequired' : 'app.create.templateReferenceOverrides')}</p>
           )}
           {model?.takesVoice && <VoiceDescription value={voice} onChange={setVoice} />}
 
           {animationPortrait && <div role="status" className="mt-4 rounded-xl border border-vx-accent/30 bg-vx-panel p-4 text-sm text-vx-fg-body">{portraitStatus}{animationMismatch && <p className="mt-2 text-vx-danger">{t("app.create.animationModel")}</p>}</div>}
+          {missingModel && modelId === missingModel.fallbackId && <p role="status" data-testid="create-model-not-found" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.modelNotFound', { id: missingModel.id, name: missingModel.name })}</p>}
           {attachNotice && <p role="status" className="mt-2 text-xs text-vx-fg-muted">{attachNotice}</p>}
           <SourceFitNotice fit={sourceFit} />
           {switchOffer && <button type="button" onClick={switchForFiles} className="mt-2 rounded-full border border-vx-border px-3 py-1.5 text-xs text-vx-fg hover:border-vx-accent">{t('app.create.attach.switchTo', { name: switchOffer.model.name })}</button>}
-          {addFilesOpen && !photosUnavailable && <AddFilesDialog capacity={attachCapacity(model)} onAdd={attachFiles} onClose={() => setAddFilesOpen(false)} />}
+          {addFilesOpen && !photosUnavailable && <AddFilesDialog capacity={attachCapacity(model, models)} onAdd={attachFiles} onClose={() => setAddFilesOpen(false)} />}
           {templatesOpen && <TemplatePicker models={models} goal={goal} selectedKind={model?.kind} onPick={applyTemplate} busy={templatePicking} error={templatePickError} onClose={() => { setTemplatePickError(''); setTemplatesOpen(false); }} />}
           {['swap-recast', 'swap-quick'].includes(modelId) && <p role="note" data-testid="swap-consent-notice" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.swapConsentNotice')}</p>}
           {modelId === SEEDANCE_REFERENCE_MODEL_ID && <p role="note" data-testid="reference-likeness-notice" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}
@@ -1152,13 +1177,13 @@ function CreateStudio() {
           <ParticleButton
             data-assistant-target="create.generate"
             aria-describedby={hintText ? 'vx-generate-why' : undefined}
-            onClick={hasJobs && !activeBatch ? cancel : onSubmit}
+            onClick={offerNew ? cancel : onSubmit}
             className="scroll-mt-24 mt-4 w-full flex items-center justify-between bg-vx-accent text-vx-accent-ink rounded-full px-6 py-3.5 font-extrabold hover:bg-vx-accent-hover disabled:opacity-40 disabled:cursor-not-allowed"
-            disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || (!hasJobs && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
-            aria-label={sending ? undefined : hasJobs && !activeBatch ? t("app.create.newNoCharge") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
+            disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
+            aria-label={sending ? undefined : offerNew ? t("app.create.newNoCharge") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
           >
-            <span>{sending ? t("app.publish.inbox.sending") : hasJobs && !activeBatch ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : n > 1 ? t('app.create.generateCount',{count:number(n)}) : t("label.Generate")}</span>
-            {(!receiptLayout || (hasJobs && !activeBatch)) && <span className="font-vx-mono text-sm">{hasJobs && !activeBatch ? t("app.create.noCharge") : generationCostLabel(cost)}</span>}
+            <span>{sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : n > 1 ? t('app.create.generateCount',{count:number(n)}) : t("label.Generate")}</span>
+            {(!receiptLayout || offerNew) && <span className="font-vx-mono text-sm">{offerNew ? t("app.create.noCharge") : generationCostLabel(cost)}</span>}
           </ParticleButton>
           {(!receiptLayout || model?.gated) && <div className="mt-2 font-vx-mono text-[11px] tracking-[0.1em] text-vx-fg-muted text-center">
             {model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")}
@@ -1189,7 +1214,7 @@ function CreateStudio() {
           )}
           {error && (
             <div role="alert" className="mt-3 rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger flex items-start gap-2">
-              <VeyMoment situation={veyErrorSituation(error.code)} fallback={<span aria-hidden="true">✕</span>} />
+              <VeyMoment situation={veyErrorSituation(error.code)} fallback={<Icon name="close" className="mt-0.5" />} />
               <span>
                 {error.code === 'source_reattach_required' ? t('app.create.reattach') : tOr(t, `app.create.error.${error.code}`, ERROR_COPY[error.code] || t('app.create.error.unknown'))}
                 {error.retryAfter && t('app.create.retryIn', { seconds: locale === 'en' ? error.retryAfter : Number(error.retryAfter).toLocaleString(localeTag(locale)) })}
@@ -1216,7 +1241,7 @@ function CreateStudio() {
               <span className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.modelHeading")}</span>
               {catalogStatus === 'live' ? (
                 <span className="inline-flex items-center gap-1 font-vx-mono text-[9px] tracking-[0.12em] text-vx-accent">
-                  <span aria-hidden="true">●</span>{' '}{t("app.create.livePrices")}</span>
+                  <Icon name="dot" size={10} className="inline-block align-[1px]" />{' '}{t("app.create.livePrices")}</span>
               ) : catalogStatus === 'loading' ? (
                 <span className="font-vx-mono text-[9px] tracking-[0.12em] text-vx-fg-muted">{t("app.create.checkingPrices")}</span>
               ) : (

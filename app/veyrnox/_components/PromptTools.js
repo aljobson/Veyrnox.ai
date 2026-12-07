@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
+import { dictationErrorKey } from '../_lib/dictationErrors.mjs';
 
 export const ENHANCE_HANDOFF_KEY = 'veyrnox_enhance_prompt';
 const button = 'grid h-9 w-9 shrink-0 place-items-center rounded-full text-vx-fg-muted transition-colors hover:text-vx-fg disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11';
@@ -16,6 +17,7 @@ export function DictateButton({ onText, disabled = false }) {
   const { t, locale } = useI18n();
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
+  const [errorKey, setErrorKey] = useState(null);
   const recognition = useRef(null);
   // Support is a browser fact known only after mount.
   useEffect(() => { setSupported(Boolean(recognitionClass())); return () => recognition.current?.abort?.(); }, []);
@@ -23,6 +25,7 @@ export function DictateButton({ onText, disabled = false }) {
   const label = t(listening ? 'app.promptTools.stopDictation' : 'app.promptTools.dictate');
   const toggle = () => {
     if (listening) { recognition.current?.stop(); return; }
+    setErrorKey(null);
     const Recognition = recognitionClass();
     const next = new Recognition();
     next.lang = document.documentElement.lang || locale || 'en';
@@ -34,15 +37,18 @@ export function DictateButton({ onText, disabled = false }) {
       if (said.trim()) onText(said.trim());
     };
     next.onend = () => setListening(false);
-    next.onerror = () => setListening(false);
+    next.onerror = (event) => { setListening(false); setErrorKey(dictationErrorKey(event?.error)); };
     recognition.current = next;
-    try { next.start(); setListening(true); } catch { setListening(false); }
+    try { next.start(); setListening(true); } catch { setListening(false); setErrorKey(dictationErrorKey('start-failed')); }
   };
   return (
-    <button type="button" disabled={disabled} aria-pressed={listening} aria-label={label} title={label} onClick={toggle}
-      className={`${button} ${listening ? 'bg-vx-danger/15 text-vx-danger' : ''}`}>
-      <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5" /><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" /></svg>
-    </button>
+    <>
+      <button type="button" disabled={disabled} aria-pressed={listening} aria-label={label} title={label} onClick={toggle}
+        className={`${button} ${listening ? 'bg-vx-danger/15 text-vx-danger' : ''}`}>
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5" /><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" /></svg>
+      </button>
+      {errorKey && <span role="alert" className="text-xs text-vx-danger">{t(errorKey)}</span>}
+    </>
   );
 }
 

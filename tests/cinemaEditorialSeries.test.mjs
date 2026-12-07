@@ -12,23 +12,48 @@ import {
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('the public catalog contains only long-form AI story series with at least 6 episodes', () => {
-  assert.equal(editorialSeries.length, 9);
+test('the public catalog contains only long-form AI story series with at least 6 episodes (or a later season of one)', () => {
+  assert.equal(editorialSeries.length, 33);
   assert.deepEqual(editorialSeries.map((series) => [series.slug, series.episodes.length]), [
     ['black-dwarf', 9],
     ['humanoid-space-odyssey', 8],
     ['the-shadow-realm', 13],
     ['the-buried-citadel', 6],
-    ['phoenix-saga', 40],
     ['the-pardaillans', 11],
     ['i-fell-for-my-sisters-best-friend', 6],
     ['rapunzel-2-mage-academy', 10],
     ['a-web-of-love-and-lies', 11],
+    ['under-the-black-sun', 10],
+    ['echo', 6],
+    ['the-dimming', 11],
+    ['sand-and-steel', 6],
+    ['galaxy-of-ashes', 8],
+    ['override', 8],
+    ['chronicles-of-ashes-and-stone', 10],
+    ['chronicles-of-ashes-and-stone-new-horizons', 5],
+    ['the-awakening', 10],
+    ['wetherell-park', 8],
+    ['the-three-hearts-of-ashbourne', 7],
+    ['azanira', 7],
+    ['echo-season-two', 1],
+    ['open-late', 7],
+    ['the-grump-next-door', 6],
+    ['the-last-water-tanker', 10],
+    ['green-lightning', 8],
+    ['eclipse-of-the-goddess', 20],
+    ['the-last-elven-kingdom', 24],
+    ['the-telegraphist', 6],
+    ['the-sky-fallen-legacy', 16],
+    ['new-earth', 8],
+    ['love-after-the-storm', 7],
+    ['married-by-mistake', 8],
+    ['the-fae-prince-and-the-maiden', 8],
   ]);
   const allEpisodes = editorialSeries.flatMap((series) => series.episodes);
-  assert.equal(allEpisodes.length, 114);
-  assert.equal(new Set(allEpisodes.map((episode) => episode.id)).size, 114);
-  assert.ok(editorialSeries.every((series) => series.episodes.length >= 6));
+  assert.equal(allEpisodes.length, 299);
+  assert.equal(new Set(allEpisodes.map((episode) => episode.id)).size, 299);
+  assert.ok(editorialSeries.every((series) => series.episodes.length >= 6
+    || editorialSeries.some((other) => series.title.startsWith(other.title) && other.season < series.season && other.episodes.length >= 6)));
   assert.ok(allEpisodes.every((episode) => episode.posterUrl?.startsWith('https://i.ytimg.com/vi/')));
   assert.ok(allEpisodes.every((episode) => episode.durationSeconds >= 480));
 
@@ -39,7 +64,7 @@ test('the public catalog contains only long-form AI story series with at least 6
   assert.ok(series.posterUrl.startsWith('https://i.ytimg.com/vi/'));
 
   const cards = editorialSeriesCards();
-  assert.equal(cards.length, 9);
+  assert.equal(cards.length, 33);
   const [card] = cards;
   assert.equal(card.content_type, 'SERIES');
   assert.equal(card.episode_count, 9);

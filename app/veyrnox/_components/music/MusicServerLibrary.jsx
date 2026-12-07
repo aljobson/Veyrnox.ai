@@ -11,10 +11,12 @@ import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
 import { PlayInBarButton } from './MusicMiniPlayer';
 import dynamic from 'next/dynamic';
 import { recordMusicListen } from './musicListen';
-import { SongTape } from '../MediaTape';
+import { SongCover } from '../MediaTape';
 import { PreviewToggle } from '../PreviewToggle';
 import { ShelfIcon } from '../ShelfIcon';
 import { VxAudio } from '../AudioBar';
+import { useI18n } from '../../../../components/I18nProvider';
+import { trackAbout } from '../../_lib/music/trackAbout.mjs';
 
 // The Library tabs load only when the switch is on and a tab or the waveform view opens.
 const lazyTab = (name) => dynamic(() => import('./MusicLibraryTabs').then((module) => module[name]), { ssr: false });
@@ -23,12 +25,23 @@ const MusicHooksCollection = lazyTab('MusicHooksCollection');
 const MusicCoverArtCollection = lazyTab('MusicCoverArtCollection');
 const MusicWaveform = lazyTab('MusicWaveform');
 
+function TrackAbout({ about, workspaceName }) {
+  const { t } = useI18n();
+  const { style, facts } = trackAbout(about, t);
+  return (
+    <div data-testid="music-track-about" className="mt-2 text-sm">
+      {style ? <p className="line-clamp-2 break-words text-vx-fg-body">{style}</p> : null}
+      <p className="text-vx-fg-muted">{[...facts, workspaceName].filter(Boolean).join(' · ')}</p>
+    </div>
+  );
+}
+
 function ServerSongRow({ song, checked, onToggle, onFeedback, onTrash, busy, waveform = false, tabsEnabled = false, beatEditor = false }) {
   return (
     <article className="rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">
       <div className="flex min-w-0 items-start gap-3">
         <input type="checkbox" checked={checked} onChange={() => onToggle(song.id)} aria-label={`Select ${song.title}`} className="mt-3 h-5 w-5 shrink-0 accent-vx-accent" />
-        <SongTape id={song.job_id || song.id} moving className="h-20 w-20 rounded-xl sm:h-28 sm:w-28" />
+        <SongCover className="h-20 w-20 rounded-xl sm:h-28 sm:w-28" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/app/music/songs/${song.id}`} className="break-words font-bold text-vx-fg underline-offset-4 hover:underline">{song.title}</Link>
@@ -36,7 +49,7 @@ function ServerSongRow({ song, checked, onToggle, onFeedback, onTrash, busy, wav
             <span className="rounded-full border border-vx-border px-2 py-1 text-xs text-vx-fg-muted">Private</span>
             <MusicSongActions beatEditor={beatEditor} songId={song.id} jobId={song.job_id} title={song.title} actions={beatEditor ? ['view_lineage', 'open_studio', 'open_editor', 'organize'] : ['view_lineage', 'open_editor', 'organize']} />
           </div>
-          <p className="mt-2 text-sm text-vx-fg-muted">{song.workspace_name}</p>
+          <TrackAbout about={song.about} workspaceName={song.workspace_name} />
           {waveform && song.audio_url ? <MusicWaveform src={song.audio_url} label={song.title} /> : null}
           {song.audio_url ? <MusicPrivateAudio className="mt-3 w-full" controls preload="none" src={song.audio_url} aria-label={`Play ${song.title}`} onPlay={tabsEnabled ? () => recordMusicListen(song.id) : undefined} /> : null}
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Feedback for ${song.title}`}>
@@ -55,7 +68,7 @@ function TrashedSongRow({ song, onRestore, busy }) {
   return (
     <article className="rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3"><SongTape id={song.job_id || song.id} className="h-14 w-14 rounded-xl opacity-60 grayscale" /><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words font-bold text-vx-fg">{song.title}</h3><span className="rounded-full border border-vx-border px-2 py-1 text-xs text-vx-fg-muted">Trash</span></div><p className="mt-2 text-sm text-vx-fg-muted">{song.workspace_name} · original audio retained privately</p></div></div>
+        <div className="flex min-w-0 items-center gap-3"><SongCover className="h-14 w-14 rounded-xl opacity-60" /><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words font-bold text-vx-fg">{song.title}</h3><span className="rounded-full border border-vx-border px-2 py-1 text-xs text-vx-fg-muted">Trash</span></div><p className="mt-2 text-sm text-vx-fg-muted">{song.workspace_name} · original audio retained privately</p></div></div>
         <button type="button" onClick={() => onRestore(song)} disabled={busy} className="min-h-11 shrink-0 rounded-full bg-vx-accent px-5 text-sm font-bold text-vx-accent-ink disabled:opacity-40">{busy ? 'Restoring…' : 'Restore'}</button>
       </div>
     </article>
@@ -121,7 +134,7 @@ function MusicUploadsCollection({ active }) {
       ) : null}
       {!loading && !error && sources.length ? <div data-testid="music-upload-items" className="grid gap-3 md:grid-cols-2">{sources.map((source) => (
         <article key={source.id} className="min-w-0 rounded-2xl border border-vx-border bg-vx-panel p-4 shadow-lg">
-          <div className="flex items-start justify-between gap-3"><SongTape id={source.id} className="h-14 w-14 rounded-xl" /><div className="min-w-0 flex-1"><h3 className="truncate font-bold text-vx-fg">{source.filename}</h3><p className="mt-1 text-xs text-vx-fg-muted">{sourceDuration(source.duration_seconds)} · {sourceSize(source.size_bytes)} · rights verified</p></div><span className="rounded-full bg-vx-accent/15 px-2 py-1 text-xs font-bold text-vx-accent">Private</span></div>
+          <div className="flex items-start justify-between gap-3"><SongCover className="h-14 w-14 rounded-xl" /><div className="min-w-0 flex-1"><h3 className="truncate font-bold text-vx-fg">{source.filename}</h3><p className="mt-1 text-xs text-vx-fg-muted">{sourceDuration(source.duration_seconds)} · {sourceSize(source.size_bytes)} · rights verified</p></div><span className="rounded-full bg-vx-accent/15 px-2 py-1 text-xs font-bold text-vx-accent">Private</span></div>
           {source.preview_url ? <VxAudio className="mt-4 w-full" preload="none" src={source.preview_url} aria-label={`Play owned upload ${source.filename}`} /> : <p className="mt-4 text-xs text-vx-fg-muted">Preview is temporarily unavailable.</p>}
           <p className="mt-3 text-xs text-vx-fg-muted">Original {source.mime_type === 'audio/wav' ? 'WAV' : 'MP3'} · immutable rights record</p>
         </article>

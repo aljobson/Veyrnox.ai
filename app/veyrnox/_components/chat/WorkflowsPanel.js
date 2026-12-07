@@ -8,6 +8,7 @@ import { FILM_STUDIO_ENABLED } from '../../_lib/filmStudioSwitch';
 import { StudioSkillIcon } from './StudioSkillIcon';
 import { StudioWorkflowIcon } from './StudioWorkflowIcon';
 import { WorkflowDetailsDialog } from './WorkflowDetailsDialog';
+import { Icon } from '../Icon';
 
 export function WorkflowsPanel() {
   const { t } = useI18n();
@@ -50,7 +51,7 @@ export function WorkflowsPanel() {
                   <StudioSkillIcon key={skillId} skillId={skillId} className={index ? '-ml-2' : ''} />
                 ))}
                 {workflow.steps.length > 5 && <span className="-ml-2 grid size-11 place-items-center rounded-xl border border-vx-border bg-vx-base font-vx-mono text-[10px] text-vx-fg-muted">+{workflow.steps.length - 5}</span>}
-                <span className="ml-auto text-xs font-bold text-vx-accent">{t('app.chat.workflows.view')} →</span>
+                <span className="ml-auto text-xs font-bold text-vx-accent">{t('app.chat.workflows.view')} <Icon name="arrowRight" size={12} className="inline-block rtl:-scale-x-100" /></span>
               </span>
             </button>
           </li>

@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { gatewayFetch } from '../_lib/gateway';
-import { SongTape } from './MediaTape';
+import { SongCover } from './MediaTape';
 import { coverJobId } from '../_lib/projectCover.mjs';
+import { Icon } from './Icon';
 
 // Signed links last at most 15 minutes, so the cache keeps them for 10.
 const LINK_TTL_MS = 10 * 60_000;
@@ -43,9 +44,8 @@ function useNearViewport(ref) {
   return near;
 }
 
-const GLYPH = { video: '▶', image: '▧' };
 
-// The picture of one creation: the image, the first frame of a video, or a cassette for audio.
+// The picture of one creation: the image, the first frame of a video, or the waveform tile for audio.
 // It resolves its link only when it is about to be seen, so a long list does not fetch every file.
 export function JobThumb({ jobId, label = '', size = 56, className = '' }) {
   const ref = useRef(null);
@@ -63,9 +63,9 @@ export function JobThumb({ jobId, label = '', size = 56, className = '' }) {
     <span ref={ref} data-testid="job-thumb" style={box} className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-vx-panel text-vx-fg-muted ${className}`}>
       {file?.url && mime.startsWith('image/') && <img src={file.url} alt={label} width={size} height={size} loading="lazy" decoding="async" className="h-full w-full object-cover" />}
       {file?.url && mime.startsWith('video/') && <video src={`${file.url}#t=0.1`} aria-label={label} muted playsInline preload="metadata" tabIndex={-1} className="h-full w-full object-cover" />}
-      {file?.url && mime.startsWith('audio/') && <SongTape id={jobId} className="h-full w-full" />}
-      {!file?.url && <span aria-hidden="true" className="text-xl">{file ? GLYPH.image : ''}</span>}
-      {file?.url && mime.startsWith('video/') && <span aria-hidden="true" className="absolute bottom-1 end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 text-[8px] text-white">{GLYPH.video}</span>}
+      {file?.url && mime.startsWith('audio/') && <SongCover className="h-full w-full" />}
+      {!file?.url && <span aria-hidden="true" className="text-xl">{file ? <Icon name="image" size={20} /> : null}</span>}
+      {file?.url && mime.startsWith('video/') && <span aria-hidden="true" className="absolute bottom-1 end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 text-[8px] text-white"><Icon name="play" size={10} /></span>}
     </span>
   );
 }
@@ -84,7 +84,7 @@ export function ProjectThumb({ projectId, label = '', size = 56, className = '' 
   return (
     <span ref={ref} className="inline-flex shrink-0">
       {jobId ? <JobThumb jobId={jobId} label={label} size={size} className={className} />
-        : <span aria-hidden="true" style={{ width: size, height: size }} className={`inline-flex items-center justify-center rounded-lg bg-vx-panel text-xl text-vx-fg-muted before:content-['▤'] ${className}`} />}
+        : <span aria-hidden="true" style={{ width: size, height: size }} className={`inline-flex items-center justify-center rounded-lg bg-vx-panel text-xl text-vx-fg-muted ${className}`}><Icon name="image" size={20} /></span>}
     </span>
   );
 }

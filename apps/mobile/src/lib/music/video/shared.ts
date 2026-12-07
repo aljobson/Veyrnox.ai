@@ -25,6 +25,7 @@ export interface PressStorage { readonly length: number; key(i: number): string 
 export interface Part { readonly startMs: number; readonly lengthSeconds: number; readonly aspect: '9:16' | '16:9' }
 export interface Board { readonly shots: string[]; readonly edited: boolean[] }
 export type MusicVideoMode = 'story' | 'sing-story' | 'sing' | 'scenery';
+export type Singer = 'female' | 'male';
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
 const press = pressRules as unknown as {
@@ -42,19 +43,21 @@ const board = boardRules as unknown as {
     MUSIC_VIDEO_IDEAS: readonly { readonly id: string; readonly mode: MusicVideoMode; readonly lookId: string }[];
     textProblem(value: unknown, max: number): 'blank' | 'long' | 'characters' | null;
     validMusicVideoMode(value: unknown): MusicVideoMode;
-    buildProductionLook(input: { mode: MusicVideoMode; character: string; look: string }): string;
-    buildStoryboard(t: Translate, input: { lyrics: string | null; part: Part & { durationMs: number } }): string[];
+    buildProductionLook(input: { mode: MusicVideoMode; character: string; look: string; singer?: Singer | null }): string;
+    buildStoryboard(t: Translate, input: { lyrics: string | null; part: Part & { durationMs: number }; mode?: MusicVideoMode }): string[];
+    songSinger(about: { style?: unknown; instrumental?: unknown } | null | undefined): Singer | null;
     refitStoryboard(current: Board | null, fresh: string[]): Board;
     partBounds(durationMs: number, startMs: number, lengthSeconds: number): { startMs: number; lengthSeconds: number; maxStartMs: number; maxLength: number } | null;
 };
-export const { LOOKS, LOOK_MAX, LOOK_INPUT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, buildStoryboard, refitStoryboard, partBounds } = board;
+export const { LOOKS, LOOK_MAX, LOOK_INPUT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES, MUSIC_VIDEO_IDEAS, SHOT_MAX, MIN_SECONDS, textProblem, validMusicVideoMode, buildProductionLook, buildStoryboard, songSinger, refitStoryboard, partBounds } = board;
 
 const view = viewRules as unknown as {
     describeVideo(video: MusicVideo): VideoFacts;
     refreshOlder(videos: readonly MusicVideo[], newest: readonly MusicVideo[], read: (id: string) => Promise<MusicVideo>): Promise<MusicVideo[]>;
     pollDelay(input: { live: boolean; failures?: number; retryAfter?: number; ageMs?: number }): number | null;
+    redoOneShot(video: MusicVideo, ordinal: number): number[] | null;
 };
-export const { describeVideo, refreshOlder, pollDelay } = view;
+export const { describeVideo, refreshOlder, pollDelay, redoOneShot } = view;
 
 const errors = errorRules as unknown as {
     errorKey(error: VideoError): string; needsNewQuote(error?: VideoError | null): boolean; saysNothingOfPress(error?: VideoError | null): boolean;

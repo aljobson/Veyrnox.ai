@@ -43,6 +43,7 @@ export function gateHarness(ctx, overrides = {}) {
     }]));
     const mocks = {
         react: hooks,
+        '../app/veyrnox/_components/Icon': { Icon: 'span' },
         '../app/lib/authClient.js': { ...api, getSession: () => null, onSessionChange: () => () => {} },
         '../app/lib/turnstileFailure.js': captcha,
     };

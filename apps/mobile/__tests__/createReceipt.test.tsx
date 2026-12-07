@@ -30,8 +30,8 @@ jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: () => null })
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => {}, hasAgreed: async () => true } }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable];
 
-const image: CatalogModel = { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 338, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } };
-const video: CatalogModel = { ...image, id: 'clip', name: 'Clip', modality: 'text-to-video', credits: 7, durations: [5, 10] };
+const image: CatalogModel = { id: 'nano-banana', name: 'Nano Banana Pro', modality: 'text-to-image', credits: 338, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } };
+const video: CatalogModel = { ...image, id: 'clip', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 7, durations: [5, 10] };
 const speech: CatalogModel = { ...image, id: 'voice', name: 'Voice', modality: 'text-to-speech', credits: 3 };
 let root: Root;
 const all = () => root.container.queryAll(() => true);
@@ -49,6 +49,8 @@ afterEach(async () => { await act(async () => root.unmount()); });
 test.each([['nano-banana', 'create-artwork-image'], ['clip', 'create-artwork-video']])('%s shows its own artwork above one price', async (id, artwork) => {
     await open(id);
     expect(has(artwork)).toBe(true);
+    // The picture is a sample of the kind, not of this model: say so (paid QA 2026-12-06).
+    expect(texts().some(s => s.startsWith('Example made with'))).toBe(true);
     const credits = id === 'clip' ? 7 : 338;
     expect(texts().filter(s => s === plural('library.cost', credits))).toHaveLength(1);
     expect(texts().some(s => s.includes(t('create.workspace.generate', { credits: String(credits) })))).toBe(false);

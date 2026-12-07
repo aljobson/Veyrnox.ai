@@ -1,6 +1,8 @@
 'use client';
 
 import { LOOKS, validMusicVideoMode } from '../../../_lib/music/video/storyboard.mjs';
+import { CAPTION_STYLES } from '../../../_lib/music/video/cutsCaptions.mjs';
+import { templateById } from '../../../_lib/music/video/templates.mjs';
 
 // The unsent form, kept per account in this browser so leaving or an expired sign-in does not lose it. It holds no key and no price.
 const name = (account) => `veyrnox_music_video_draft_v1:${account}`;
@@ -14,16 +16,26 @@ export function readVideoDraft(account) {
     if (!Number.isFinite(d.part?.startMs) || !Number.isInteger(d.part?.lengthSeconds) || !['9:16', '16:9'].includes(d.part?.aspect)) return null;
     return {
       ...d,
+      song: { ...d.song, singer: ['female', 'male'].includes(d.song.singer) ? d.song.singer : null },
       part: { ...d.part, resolution: ['720p', '1080p'].includes(d.part?.resolution) ? d.part.resolution : '720p' },
       lookId: LOOKS.includes(d.lookId) ? d.lookId : null,
+      templateId: templateById(d.templateId)?.id ?? null,
       look: text(d.look) ? d.look : '',
       mvMode: validMusicVideoMode(d.mvMode),
       character: text(d.character) ? d.character : '',
       lyricGuide: d.lyricGuide !== false,
+      ...beatFields(d),
     };
   } catch { return null; }
 }
-const form = (d) => JSON.stringify([d.song?.versionId, d.part?.startMs, d.part?.lengthSeconds, d.part?.aspect, d.part?.resolution || '720p', validMusicVideoMode(d.mvMode), text(d.character) ? d.character : '', d.lyricGuide !== false, d.look, d.board?.shots]);
+// Cuts, captions and caption style (musicVideoBeats) as sent; a draft saved before them has none of the three.
+function beatFields(d) {
+  const cutsMs = Array.isArray(d.cutsMs) && d.cutsMs.every(Number.isInteger) ? d.cutsMs : null;
+  const captions = Array.isArray(d.captions) && d.captions.every((c) => text(c?.text) && Number.isInteger(c?.start_ms) && Number.isInteger(c?.end_ms)) ? d.captions : null;
+  const captionStyle = captions && CAPTION_STYLES.includes(d.captionStyle) ? d.captionStyle : null;
+  return { cutsMs, captions, captionStyle };
+}
+const form = (d) => { const b = beatFields(d); return JSON.stringify([d.song?.versionId, d.part?.startMs, d.part?.lengthSeconds, d.part?.aspect, d.part?.resolution || '720p', validMusicVideoMode(d.mvMode), text(d.character) ? d.character : '', d.lyricGuide !== false, d.look, d.board?.shots, b.cutsMs, b.captions, b.captionStyle]); };
 /** The quote exactly this form was sent with, if it was. Read while rendering, so it must not lag behind an edit. */
 export function pressedWith(account, draft) {
   const old = readVideoDraft(account);

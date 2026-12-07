@@ -165,12 +165,17 @@ describe('where the welcome shows', () => {
 import { ONBOARDING_TOTAL, journeyTotalFor, stepsLeftKey } from '../src/lib/firstRun';
 
 describe('the bar names what is left near the end (goal gradient)', () => {
-    test('only the last two steps before the recap say how many are left', () => {
-        expect([1, 2, 3, 4].map((n) => stepsLeftKey(n, ONBOARDING_TOTAL))).toEqual([null, 'welcome.toGo.two', 'welcome.toGo.one', null]);
+    test('every step says how many are left, and the recap says it is the last one', () => {
+        expect([1, 2, 3, 4].map((n) => stepsLeftKey(n, ONBOARDING_TOTAL))).toEqual(['welcome.toGo.three', 'welcome.toGo.two', 'welcome.toGo.one', 'welcome.toGo.last']);
     });
-    test('both strings exist in English', () => {
+    test('a journey without the recap still names every step', () => {
+        expect([1, 2, 3].map((n) => stepsLeftKey(n, ONBOARDING_TOTAL - 1))).toEqual(['welcome.toGo.two', 'welcome.toGo.one', 'welcome.toGo.last']);
+    });
+    test('the strings exist in English', () => {
+        expect(en['welcome.toGo.three']).toBe('Three to go');
         expect(en['welcome.toGo.one']).toBe('One to go');
         expect(en['welcome.toGo.two']).toBe('Two to go');
+        expect(en['welcome.toGo.last']).toBe('Last step');
     });
 });
 

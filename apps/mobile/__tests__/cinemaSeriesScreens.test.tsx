@@ -126,7 +126,7 @@ test.each(['closed', 'error'] as const)('editorial rows survive first-page %s wi
     expect(allText()).not.toMatch(/not open|retry/i);
 });
 test('closed category without editorial matches and voting keep existing copy', async () => {
-    await render(<DiscoveryList mode="series" category="comedy" />);
+    await render(<DiscoveryList mode="series" category="documentary" />);
     expect(allText()).toContain('AI Social Streaming viewing is not open yet.');
     await render(<DiscoveryList key="voting" mode="voting" category={null} />);
     expect(allText()).toContain('Community voting is not open yet.');
@@ -134,7 +134,7 @@ test('closed category without editorial matches and voting keep existing copy', 
 });
 test('error without editorial matches retains retry, and an empty result retains empty copy', async () => {
     jest.mocked(fetchDiscovery).mockResolvedValueOnce({ kind: 'error' });
-    await render(<DiscoveryList mode="series" category="comedy" />);
+    await render(<DiscoveryList mode="series" category="documentary" />);
     expect(allText()).toContain('Could not load Cinema. Tap to retry.');
     jest.mocked(fetchDiscovery).mockResolvedValueOnce({ kind: 'ok', page: { titles: [], next: null } });
     await press(nodes('button')[0]);

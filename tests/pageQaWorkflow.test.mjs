@@ -126,10 +126,29 @@ test('privacy handler is installed before navigation and on replacement pages wi
   assert.match(config, /retries: 0/);
 });
 
-test('page sweep waits for the mobile root streamed redirect before inspecting its document', () => {
-  assert.match(sweep, /if \(entry\.pathname === '\/m'\) await page\.waitForURL\(new URL\('\/m\/create', baseURL\)\.href, \{ waitUntil: 'load' \}\)/);
-  const navigation = sweep.indexOf("if (entry.pathname === '/m')");
+test('page sweep follows any streamed redirect before inspecting its document', () => {
+  assert.match(sweep, /const redirectTo = streamedRedirect\(await res\?\.text\(\)/);
+  assert.match(sweep, /await page\.waitForURL\(url => url\.href !== start, \{ waitUntil: 'load' \}\)/);
+  // Not an exact target: the target page may move the address again first.
+  assert.doesNotMatch(sweep, /waitForURL\(target\.href/);
+  // Same-document moves resolve before the next route's title mounts; a missing title still reaches axe.
+  assert.match(sweep, /await page\.waitForFunction\(\(\) => document\.title !== '', null, \{ timeout: 10_000 \}\)\.catch\(\(\) => \{\}\);/);
+  assert.ok(sweep.indexOf("document.title !== ''") < sweep.indexOf('new AxeBuilder'));
+  assert.match(sweep, /streamed redirect stays on this site/);
+  const navigation = sweep.indexOf('const redirectTo = streamedRedirect(');
   assert.ok(navigation >= 0 && navigation < sweep.indexOf('const metrics = await page.evaluate'));
+});
+
+test('streamed redirect tag is read the way Next writes it', async () => {
+  const source = sweep.slice(sweep.indexOf('function streamedRedirect('), sweep.indexOf('\n}\n', sweep.indexOf('function streamedRedirect(')) + 2);
+  const streamedRedirect = new Function(`${source}; return streamedRedirect;`)();
+  assert.equal(streamedRedirect('<meta id="__next-page-redirect" http-equiv="refresh" content="0;url=/app/music/library"/>'), '/app/music/library');
+  assert.equal(streamedRedirect('<meta id="__next-page-redirect" http-equiv="refresh" content="1;url=/m/create?a=1&amp;b=2"/>'), '/m/create?a=1&b=2');
+  assert.equal(streamedRedirect('<html><body>no redirect</body></html>'), null);
+  // Without the tag, the redirect is only in the flight payload, inside an escaped script string (staging, 2026-12-07).
+  assert.equal(streamedRedirect('self.__next_f.push([1,"9:E{\\"digest\\":\\"NEXT_REDIRECT;replace;/app/music/library;307;\\"}"])'), '/app/music/library');
+  assert.equal(streamedRedirect('"digest\\":\\"NEXT_REDIRECT;replace;/app/music/library;308;\\""'), '/app/music/library');
+  assert.equal(streamedRedirect('NEXT_REDIRECT;replace;//evil.com;307;'), '//evil.com');
 });
 
 test('missing authentication fails explicitly without running or overwriting anonymous coverage', () => {
@@ -300,7 +319,9 @@ test('production explicitly disables the session refresh write exception without
   const routeSource = sweep.match(/await context\.route\('\*\*\/\*', (async \(route\) => \{[\s\S]*?)\n  \}\);/);
   assert.ok(routeSource, 'route guard must remain independently testable');
   for (const readOnly of [undefined, '1']) {
-    const handler = runInNewContext(`(${routeSource[1]}\n})`, { URL, baseURL: 'https://veyrnox.ai', blockedWrites: [], process: { env: { QA_ANONYMOUS_READ_ONLY: readOnly } } });
+    let refreshes = 0;
+    const refreshPacer = { record: () => { refreshes += 1; } };
+    const handler = runInNewContext(`(${routeSource[1]}\n})`, { URL, baseURL: 'https://veyrnox.ai', blockedWrites: [], refreshPacer, process: { env: { QA_ANONYMOUS_READ_ONLY: readOnly } } });
     const classify = async (method, pathname, action = 'refresh', origin = 'https://veyrnox.ai') => handler({
       request: () => ({ url: () => `${origin}${pathname}`, method: () => method, postDataJSON: () => ({ action }) }),
       abort: () => 'blocked', continue: () => 'allowed',
@@ -310,6 +331,7 @@ test('production explicitly disables the session refresh write exception without
     for (const method of ['POST', 'PATCH', 'DELETE']) assert.equal(await classify(method, '/api/v1/jobs'), 'blocked');
     assert.equal(await classify('POST', '/api/auth/session', 'establish'), 'blocked');
     assert.equal(await classify('POST', '/api/auth/session', 'refresh', 'https://example.invalid'), 'blocked');
+    assert.equal(refreshes, readOnly === '1' ? 0 : 1, 'the pacer counts each allowed session refresh');
   }
 });
 

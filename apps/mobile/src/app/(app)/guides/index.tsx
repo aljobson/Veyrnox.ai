@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { VividCard } from '../../../components/ui';
 import { HELP_GUIDES } from '../../../lib/helpGuidesData';
 import { t } from '../../../lib/i18n';
-import { colors, fonts, LIST_END_PADDING, VIVID_HUES } from '../../../theme';
+import { colors, fonts, LIST_END_PADDING } from '../../../theme';
 
 export default function HelpGuides() {
     const router = useRouter();
@@ -15,7 +15,6 @@ export default function HelpGuides() {
             {HELP_GUIDES.map((guide, index) => (
                 <VividCard
                     key={guide.id}
-                    hue={VIVID_HUES[index % VIVID_HUES.length]}
                     icon={index % 3 === 0 ? 'lightbulb' : index % 3 === 1 ? 'listChecks' : 'sparkle'}
                     title={t(guide.title)}
                     detail={`${t(guide.summary)} · ${t('helpGuides.steps', { count: guide.steps.length })}`}

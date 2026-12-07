@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getFreshAccessToken, getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, readCreateDraftAt, readCreateDraftRevision, reopenDraftSources, toSharedDraft, writeCreateDraft,
-  hasCreateDraft, compareDrafts, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
+  hasCreateDraft, draftNeedsReattach, compareDrafts, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
 import { createDraftFollower, fetchLibrarySync, fetchLibrarySyncForHandover, onDraftWriteResult } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
@@ -10,7 +10,8 @@ import { deviceStorage, markFirstRunHandoverApplied, readFirstRunHandover, wasFi
 import { useFirstRunEnabled } from '../_components/FirstRunFlag';
 import { useI18n } from '../../../components/I18nProvider';
 
-const actorSnapshot = () => getStoredUserId() || 'signed-out';
+const SIGNED_OUT = 'signed-out';
+const actorSnapshot = () => getStoredUserId() || SIGNED_OUT;
 const REMOTE_SAVE_MS = 1500;
 const TOKEN_WAIT_MS = 8000; // the longest an ordinary restore waits for the session's access token
 const RELEASE_READ_MS = 800; // after the last keystroke, before the fresh account read that may release a wait
@@ -37,7 +38,9 @@ const hasChoices = value => hasCreateDraft(value) || (!!value
 const withoutModel = value => { const clean = cleanCreateDraft(value); if (clean) delete clean.modelId; return JSON.stringify(clean); };
 const changedSinceWait = (value, hold) => !!value && !!hold?.base?.goal && withoutModel(value) !== withoutModel(hold.base);
 const ownWords = changedSinceWait;
-export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
+// `needsReattach`, when the page knows its model, says whether a placeholder sits in a slot that model shows; without
+// it every slot in the draft counts.
+export default function useCreateDraftRecovery({ draft, apply, reset, incoming, needsReattach }) {
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
   const actor = useSyncExternalStore(onSessionChange, actorSnapshot, () => null);
@@ -59,6 +62,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   const askedFor = useRef(null); // the edit a found account copy already made us ask about, so a flaky read cannot loop
   const follower = useRef(null); // one per account, kept across a retry
   useEffect(() => { latest.current = { draft, apply, reset }; });
+  const release = () => { saveBlocked.current = false; setFailed(false); setBlocked(false); setStatus(''); };
   useEffect(() => {
     if (!actor) return;
     let cancelled = false;
@@ -297,9 +301,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       } else if (supersededAccounts.has(actor)) supersededAccounts.set(actor, recovered.prompt);
       saveBlocked.current = failed.length > 0 || saved.needsUpload;
       setFailed(failed.length > 0); setBlocked(saveBlocked.current);
-      setStatus(unread ? 'app.create.draftChoice.waiting' : failed.length ? 'Some saved Library sources could not reopen. Retry recovery or choose them again; nothing was generated.'
-        : saved.needsUpload ? 'Settings restored. Reattach local uploads before continuing; Library sources have been reopened.'
-        : 'Draft restored for this account. Review the current price and confirm source rights yourself before generating.');
+      setStatus(unread ? 'app.create.draftChoice.waiting' : failed.length ? 'app.create.draftRecovery.sourcesFailed'
+        : saved.needsUpload ? 'app.create.draftRecovery.reattachUploads'
+        : actor === SIGNED_OUT ? '' : 'app.create.draftRecovery.restored');
       foundDraft();
       setLoaded(actor);
     };
@@ -312,6 +316,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       keptHold.current = null;
       try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
     }
+    // The block lasts only while a placeholder is still in the form: removing it, by any control or by a model switch
+    // that drops its slot, lets Generate and saving resume (paid QA 2026-12-06).
+    if (saveBlocked.current && !(needsReattach ?? draftNeedsReattach(draft))) release();
     if (saveBlocked.current) return;
     if (supersededAccounts.has(actor) && draft.prompt !== supersededAccounts.get(actor)) supersededAccounts.delete(actor);
     try {
@@ -325,7 +332,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       void follower.current.follow(toSharedDraft(draft));
     }, REMOTE_SAVE_MS);
     return () => clearTimeout(timer);
-  }, [actor, loaded, draft, released]);
+  }, [actor, loaded, draft, released, needsReattach]);
   // Editing a tab that waits for the other tab's account copy releases the wait only while the account copy is still
   // empty, read fresh now. A copy that has appeared is never overwritten: recovery runs again and asks.
   useEffect(() => {
@@ -361,8 +368,8 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
     });
   }, [actor, firstRun]);
   return { restoring: loaded !== actor || !actor, restored: found.restored, keepsDraft: found.keepsDraft, choice: choice?.actor === actor ? choice : null,
-    status: status === 'app.create.draftChoice.waiting' ? t(status) : status, saved, failed, blocked,
+    status: status.startsWith('app.create.') ? t(status) : status, saved, failed, blocked,
     retry: () => setRetry(value => value + 1),
-    sourceEdited: () => { saveBlocked.current = false; setFailed(false); setBlocked(false); setStatus(''); },
+    sourceEdited: release,
   };
 }

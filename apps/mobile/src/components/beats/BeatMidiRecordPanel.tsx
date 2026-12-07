@@ -1,5 +1,6 @@
 import { Switch, View } from 'react-native';
 import { Button, Card, Text, themedStyles, useThemedStyles } from '../ui';
+import { IconLabel } from '../ui/IconLabel';
 import { BeatKeyboard, type BeatKeyboardProps } from './BeatKeyboard';
 import { BeatExternalMidiCapture } from './BeatExternalMidiCapture';
 import type { BeatEditorLayout } from '../../lib/beatNative/editorLayout';
@@ -47,15 +48,15 @@ export function BeatMidiRecordPanel({
         <View style={[s.heading, layout === 'accessible' && s.stack]}>
             <View style={s.headingText}>
                 <Text variant="title3">{t('beat.midiRecord.title')}</Text>
-                <Text testID="beat-midi-record-status" variant="bodyStrong">
-                    {phase === 'recording' || phase === 'finishing' ? '■ ' : ''}{status}
-                </Text>
+                <IconLabel icon={phase === 'recording' || phase === 'finishing' ? 'record' : null} tone="danger">
+                    <Text testID="beat-midi-record-status" variant="bodyStrong">{status}</Text>
+                </IconLabel>
             </View>
             <View style={s.headingActions}>
                 <Text testID="beat-midi-record-note-count" variant="footnote" tone="secondary">
                     {t('beat.midiRecord.recorded', { count: noteCount })}
                 </Text>
-                {onRecord && phase === 'idle' ? <Button testID="beat-midi-panel-record" size="md" icon="vinylRecord" iconOnly
+                {onRecord && phase === 'idle' ? <Button testID="beat-midi-panel-record" size="md" icon="record" iconOnly
                     variant="primary" label={t('beat.midiRecord.record')}
                     accessibilityHint={recordHint}
                     disabled={recordDisabled} onPress={onRecord} /> : null}

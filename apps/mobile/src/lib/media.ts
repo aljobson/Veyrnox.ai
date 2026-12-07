@@ -1,5 +1,7 @@
 import { noteJobStarted } from './generationProgress';
+import { generationEta } from './generationEtaActivity';
 import { noteGenerationSubmitted, noteGenerationFinished } from './analytics/generations';
+import { noteLibraryChanged } from './libraryChanges';
 import { noteLocalSubmission } from './celebrate';
 import type { GenerationReference } from './sources';
 import { aiConsent } from './aiConsentStore';
@@ -53,7 +55,7 @@ export interface Job {
     readonly created_at: string;
     readonly label?: string;
     readonly has_asset: boolean;
-    readonly output_type?: 'editor-render';
+    readonly output_type?: 'editor-render' | 'clip-edit';
     readonly render_id?: string | null;
     // On a moderation hold: the file is not served. Absent on older servers.
     readonly held?: boolean;
@@ -221,14 +223,16 @@ export const mediaApi = (api: ApiClient) => ({
             }),
         }, owner === undefined ? undefined : { owner }).then(result => {
             noteLocalSubmission(result.job_id);
+            noteLibraryChanged();
             noteJobStarted(result.job_id, Date.now(), r.modelId);
             void noteGenerationSubmitted(result.job_id, r.modelId, r.analyticsKind);
             void markNotificationPrimerPending(r.analyticsKind);
+            void generationEta().start(result.job_id, r.modelId);
             return result;
         });
     },
     getJob: (id: string) =>
-        api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; output_type?: 'editor-render'; render_id?: string | null }>(`/api/v1/jobs/${encodeURIComponent(id)}`),
+        api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; output_type?: 'editor-render' | 'clip-edit'; render_id?: string | null }>(`/api/v1/jobs/${encodeURIComponent(id)}`),
     listJobs: (cursor?: JobPage['next']) => {
         const q = new URLSearchParams({ limit: '24' });
         if (cursor) {
@@ -277,6 +281,7 @@ export async function waitForJob(
         onState(last);
         if (last === 'succeeded' || last === 'failed') {
             void noteGenerationFinished(id, job.error_code === 'user_cancelled' ? 'cancelled' : last);
+            void generationEta().end(id, last);
             return last;
         }
         await sleep(POLL_MS);

@@ -107,13 +107,13 @@ export function BeatEditorTransport({ playing, starting, locked, availableHeight
                 : t('beat.midiRecord.record');
     const midiActive = midiRecordPhase !== undefined && midiRecordPhase !== 'idle';
     const midiControl = midiRecordPhase !== undefined ? <Button ref={midiRecordControlRef} testID="beat-midi-record-control" size="md"
-        variant={midiActive ? 'destructive' : focusedDock ? 'tertiary' : 'primary'} icon="vinylRecord" iconOnly={compactIcons && !focusedDock} label={midiLabel}
+        variant={midiActive ? 'destructive' : focusedDock ? 'tertiary' : 'primary'} icon="record" iconOnly={compactIcons && !focusedDock} label={midiLabel}
         accessibilityHint={midiRecordHint}
         accessibilityState={{ busy: midiRecordPhase === 'starting' || midiRecordPhase === 'finishing' }}
         disabled={!onMidiRecord || (!midiActive && midiRecordDisabled)}
         onPress={onMidiRecord} containerStyle={focusedDock ? s.dockAction : compactIcons ? s.recordCompact : s.recordControl}
         style={focusedDock ? [s.dockButton, compactViewport && s.dockButtonCompact] : undefined}>
-        {focusedDock ? <><Icon name="vinylRecord" size={20} tint={midiActive ? s.onDanger.color : s.inactiveIcon.color} />
+        {focusedDock ? <><Icon name="record" size={20} tint={midiActive ? s.onDanger.color : s.inactiveIcon.color} />
             {showDockLabel ? <Text variant="caption" numberOfLines={1} style={midiActive ? s.onDanger : s.dockLabel}>{midiLabel}</Text> : null}</> : undefined}
     </Button> : null;
     const playControl = <Button testID="beat-editor-play" size="md" variant={focusedDock ? 'tertiary' : 'primary'} icon={active ? 'pauseCircle' : 'play'} iconOnly={compactIcons && !focusedDock}

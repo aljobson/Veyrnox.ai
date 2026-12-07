@@ -2,12 +2,12 @@
   {
     "area": "threads",
     "name": "ThreadList",
-    "text": "New chatSearch chatsFolderAll chats (1)Unfiled (0)User folder unchanged (1234)New folderRenameDelete◆User chat unchangedUnpinMoveRenameDelete"
+    "text": "New chatSearch chatsFolderAll chats (1)Unfiled (0)User folder unchanged (1234)New folderRenameDeleteUser chat unchangedUnpinMoveRenameDelete"
   },
   {
     "area": "threads",
     "name": "ThreadList",
-    "text": "New chatSearch chatsFolderAll chats (1)Unfiled (0)User folder unchanged (1234)Delete this folder? Its chats stay.DeleteKeep◆User chat unchangedUnpinMoveRenameDelete"
+    "text": "New chatSearch chatsFolderAll chats (1)Unfiled (0)User folder unchanged (1234)Delete this folder? Its chats stay.DeleteKeepUser chat unchangedUnpinMoveRenameDelete"
   },
   {
     "area": "delivery",
@@ -87,7 +87,7 @@
   {
     "area": "packs",
     "name": "TopUpPacks",
-    "text": "Choose a credit packCREDIT PACK✓+100 cr100 credits — $10 + applicable tax$0.10 per creditNever expire≈ 20 5s videos or 25 imagesPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for credit pack purchases and charges and remits any VAT or sales tax for your location; your total including tax is shown at checkout before you pay.I want my credits added to my account straight away. I understand that once I use any of these credits to generate, I lose my right to cancel this purchase. Refund policyBuy creditsSECURE CHECKOUT BY STRIPE · STRIPE, INC. IS MERCHANT OF RECORD"
+    "text": "Choose a credit packCREDIT PACK+100 cr100 credits — $10 + applicable tax$0.10 per creditNever expire≈ 20 5s videos or 25 imagesPrices are in USD and exclude tax. Stripe, Inc. is the Merchant of Record for credit pack purchases and charges and remits any VAT or sales tax for your location; your total including tax is shown at checkout before you pay.I want my credits added to my account straight away. I understand that once I use any of these credits to generate, I lose my right to cancel this purchase. Refund policyBuy creditsSECURE CHECKOUT BY STRIPE · STRIPE, INC. IS MERCHANT OF RECORD"
   },
   {
     "area": "packs",
@@ -117,7 +117,7 @@
   {
     "area": "inbox",
     "name": "default",
-    "text": "Inbox analyticsMessage volume and team response performance across this inbox.Period7 days30 days90 daysConversations1234Received12Sent10Failed2Marked read9Median response2mDaily activity■ Received · ■ SentPlatformsInstagram12 received · 10 sent · 2 failedArrival heatmap (UTC)"
+    "text": "Inbox analyticsMessage volume and team response performance across this inbox.Period7 days30 days90 daysConversations1234Received12Sent10Failed2Marked read9Median response2mDaily activity Received ·  SentPlatformsInstagram12 received · 10 sent · 2 failedArrival heatmap (UTC)"
   },
   {
     "area": "animation",

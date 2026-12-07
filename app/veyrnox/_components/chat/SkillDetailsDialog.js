@@ -8,6 +8,7 @@ import { Modal } from '../Modal';
 import { skillOverview } from '../../_lib/studioSkills';
 import { StudioSkillIcon } from './StudioSkillIcon';
 import { tOr } from '../../../../lib/i18n/translate.mjs';
+import { Icon } from '../Icon';
 
 export function SkillDetailsDialog({ skill, onClose }) {
   const { t } = useI18n();
@@ -80,7 +81,7 @@ export function SkillDetailsDialog({ skill, onClose }) {
 
         <footer className="mt-6 flex flex-wrap items-center gap-3">
           <Link href={`/app/chat?skill=${encodeURIComponent(skill.id)}`} className="vx-press inline-flex flex-1 items-center justify-center rounded-full bg-vx-accent px-6 py-3 text-sm font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover sm:flex-none">
-            {t('app.chat.skillDetails.use')} →
+            {t('app.chat.skillDetails.use')} <Icon name="arrowRight" size={14} className="inline-block rtl:-scale-x-100" />
           </Link>
           <CopyButton value={shareHref} label={t('common.copy')} copiedLabel={t('common.copied')} className="px-4 py-2.5 text-[10px]" />
           <span className="w-full text-xs text-vx-fg-muted sm:ml-auto sm:w-auto">{t('app.chat.skillDetails.priceNote')}</span>

@@ -15,10 +15,10 @@ test('with first run on, the untouched sample follows the kind that has a pictur
   assert.deepEqual(Object.keys(CREATE_ARTWORK).sort(), ['image', 'video']);
 });
 
-test('off is unchanged: the starter shot stays', () => {
+test('off: the box starts empty and shows its placeholder (paid QA 2026-12-06)', () => {
   for (const model of [image, video, null]) {
-    assert.equal(promptText(null, model), STARTER_PROMPT);
-    assert.equal(promptText(null, model, null), STARTER_PROMPT);
+    assert.equal(promptText(null, model), '');
+    assert.equal(promptText(null, model, null), '');
   }
 });
 
@@ -26,12 +26,12 @@ test('typed, restored or handed-over words are never replaced, including an empt
   for (const typed of ['A lighthouse at dusk', '', STARTER_PROMPT]) assert.equal(promptText(typed, image, t), typed);
 });
 
-test('models that use the box as it stands stay empty, and an unknown model keeps the starter', () => {
+test('models that use the box as it stands stay empty, and so does an unknown model', () => {
   for (const model of [{ kind: 'audio' }, { kind: 'audio', isSpeech: true }, { kind: 'video', takesTopic: true }]) {
     assert.equal(promptText(null, model, t), '');
   }
-  assert.equal(promptText(null, null, t), STARTER_PROMPT);
-  assert.equal(promptText(null, { kind: 'toString' }, t), STARTER_PROMPT);
+  assert.equal(promptText(null, null, t), '');
+  assert.equal(promptText(null, { kind: 'toString' }, t), '');
 });
 
 test('every language has the sample for each picture', async () => {

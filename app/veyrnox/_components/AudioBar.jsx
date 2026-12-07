@@ -2,10 +2,10 @@
 
 import { forwardRef, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { claimAudioFocus, releaseAudioFocus } from '../_lib/audioFocus';
-import { DEFAULT_LABELS, ICON, SEEK_CLASS, formatClock, remainingClock, seekFill, seekTo, stripHeightClasses, toggleLoop, toggleMute, togglePlay } from '../_lib/audioBarRules.mjs';
+import { DEFAULT_LABELS, ICON, SEEK_CLASS, elapsedClock, formatClock, remainingClock, seekFill, seekTo, stripHeightClasses, toggleLoop, toggleMute, togglePlay } from '../_lib/audioBarRules.mjs';
 
 // The one look for every audio player in the app: a dark rounded bar with a round play button, a thin
-// white progress line with the elapsed time on the left and the time left on the right, and a volume
+// white progress line with the elapsed time and total length on the left and the time left on the right, and a volume
 // button. It draws controls for an <audio> element it is handed and never owns playback itself, so a
 // page that already runs its own element (the queue, the mini player, a Library card) keeps its rules.
 
@@ -70,7 +70,7 @@ export function AudioBar({ audio, variant = 'inline', title, subtitle, coverUrl,
   const silent = state.muted || state.volume === 0;
   const progress = (
     <div className="flex min-w-0 flex-1 items-center gap-3">
-      <span className="w-10 shrink-0 text-right text-xs tabular-nums text-vx-fg-muted">{formatClock(state.time)}</span>
+      <span className="min-w-10 shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-vx-fg-muted">{elapsedClock(state.time, state.duration)}</span>
       <Seek audio={audio} state={state} label={text.seek} />
       <span className="w-12 shrink-0 text-xs tabular-nums text-vx-fg-muted">{remainingClock(state.time, state.duration)}</span>
     </div>

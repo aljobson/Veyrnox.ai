@@ -6,6 +6,7 @@ import { gatewayFetch } from '../_lib/gateway';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { jobsPagePath } from '../../../lib/jobListCursor';
 import { Modal } from './Modal';
+import { Icon } from './Icon';
 
 // "From library": a recent finished image (or, with kind="video", video) of the
 // caller's own, used without downloading and re-uploading it. The studio and
@@ -84,7 +85,7 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
         <div className="flex items-center justify-between">
           <h2 className="font-vx-mono text-[11px] tracking-[0.14em] text-vx-fg-muted">{sourceLabel ? t('public.library.from', { type: t.label(sourceLabel) }) : t("public.LibraryPicker.fromYourLibrary")}</h2>
           <button type="button" ref={closeRef} onClick={onClose} aria-label={t("authGate.close")}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-vx-fg-muted hover:text-vx-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent"><span aria-hidden="true">✕</span></button>
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-vx-fg-muted hover:text-vx-fg focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="close" /></button>
         </div>
         {error && <p role="alert" className="mt-4 text-sm text-vx-danger">{t("public.LibraryPicker.yourLibraryCouldNotBeLoaded")}</p>}
         {!error && items == null && <p className="mt-4 text-sm text-vx-fg-muted">{t('public.library.loading', { type: plural })}</p>}
@@ -96,7 +97,7 @@ export function LibraryPicker({ onPick, onClose, kind = 'image', sourceLabel, mi
                 className="aspect-square overflow-hidden rounded-lg border border-vx-border hover:border-vx-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-vx-accent">
                 {kind === 'video'
                   ? <video src={it.url} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="h-full w-full object-cover" />
-                  : kind === 'audio' ? <span className="p-2 text-xs"><span aria-hidden="true">♫</span> {it.label}</span> : <img loading="lazy" decoding="async" src={it.url} alt="" className="h-full w-full object-cover" />}
+                  : kind === 'audio' ? <span className="p-2 text-xs"><Icon name="music" size={14} className="me-1 inline-block align-[-2px]" />{it.label}</span> : <img loading="lazy" decoding="async" src={it.url} alt="" className="h-full w-full object-cover" />}
               </button>
             ))}
           </div>

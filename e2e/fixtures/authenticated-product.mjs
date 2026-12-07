@@ -185,6 +185,7 @@ export async function installProductFixtures(page, options = {}) {
         if (url.pathname === '/api/v1/wins') return state.user ? json({ error: 'not_found' }, 404) : json({ error: 'not_authenticated' }, 401);
         // First-goal answer (ADR-0336) and first-run answers (ADR-0339): already answered, so neither the Create question card nor the first-run questions open over the page.
         if (url.pathname === '/api/v1/first-goal') return state.user ? json({ goal: 'skipped', role: 'skipped', destination: 'skipped' }) : json({ error: 'not_authenticated' }, 401);
+        if (url.pathname === '/api/v1/creator-profile') return state.user ? json({ status: 'skipped' }) : json({ error: 'not_authenticated' }, 401);
         if (url.pathname === '/api/v1/free-allowance') return json({ enabled: false, left: {} });
         if (url.pathname === '/api/v1/jobs') return json({ jobs: [], next: null });
         if (url.pathname === '/api/v1/library/masters') return json({ masters: [], next: null });
@@ -199,7 +200,7 @@ export async function installProductFixtures(page, options = {}) {
       fixture.unhandled.push({ method, path: url.pathname });
       return ['GET', 'HEAD', 'OPTIONS'].includes(method) ? json({ error: 'synthetic_route_unhandled' }, 501) : route.abort('blockedbyclient');
     }
-    const knownPage = PAGE_TEMPLATES.some(({ route }) => templateMatches(route, url.pathname));
+    const knownPage = url.pathname === '/app/music' || url.pathname.startsWith('/app/music/') || PAGE_TEMPLATES.some(({ route }) => templateMatches(route, url.pathname));
     const knownStatic = url.pathname.startsWith('/_next/static/') || publicFiles.has(decodeURI(url.pathname));
     if (!['GET', 'HEAD'].includes(method) || request.headers().authorization || (!knownPage && !knownStatic)) {
       fixture.unhandled.push({ method, path: url.pathname }); return route.abort('blockedbyclient');

@@ -7,8 +7,8 @@ const VideosHome = dynamic(() => import('./VideosHome').then((module) => module.
 const VideoNew = dynamic(() => import('./VideoNew').then((module) => module.VideoNew), { ssr: false, loading });
 const VideoDetail = dynamic(() => import('./VideoDetail').then((module) => module.VideoDetail), { ssr: false, loading });
 
-export function MusicVideoLoader({ view, id, enabled, initialSong }) {
+export function MusicVideoLoader({ view, id, enabled, initialSong, beats = false, speech = false }) {
   if (view === 'home') return <VideosHome />;
-  if (view === 'new') return <VideoNew initialSong={initialSong} />;
+  if (view === 'new') return <VideoNew initialSong={initialSong} beats={beats} speech={speech} />;
   return <VideoDetail id={id} enabled={enabled} />;
 }
