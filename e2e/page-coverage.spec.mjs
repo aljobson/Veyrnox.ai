@@ -153,8 +153,14 @@ test('every page template and every sitemap page renders within accessibility an
           // otherwise destroy the checks below or interrupt the next entry's navigation.
           const target = new URL(redirectTo, baseURL);
           expect(target.origin, `streamed redirect stays on this site: ${label}`).toBe(new URL(baseURL).origin);
-          await page.waitForURL(target.href, { waitUntil: 'load' });
-          result.redirectedTo = target.pathname;
+          // Wait to leave this address, not to reach the target: the target can move on
+          // again (beats/new drops ?song) before this wait starts.
+          const start = new URL(entry.pathname, baseURL).href;
+          await page.waitForURL(url => url.href !== start, { waitUntil: 'load' });
+          // The client router's move is same-document: it resolves before the new route mounts
+          // its title. A page with no title at all still fails axe below.
+          await page.waitForFunction(() => document.title !== '', null, { timeout: 10_000 }).catch(() => {});
+          result.redirectedTo = new URL(page.url()).pathname;
         }
         const status = res?.status() || 0;
         const gated = entry.access === 'admin-gate' && (new URL(page.url()).hostname !== new URL(baseURL).hostname || [401, 403].includes(status));

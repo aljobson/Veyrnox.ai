@@ -128,7 +128,12 @@ test('privacy handler is installed before navigation and on replacement pages wi
 
 test('page sweep follows any streamed redirect before inspecting its document', () => {
   assert.match(sweep, /const redirectTo = streamedRedirect\(await res\?\.text\(\)/);
-  assert.match(sweep, /await page\.waitForURL\(target\.href, \{ waitUntil: 'load' \}\)/);
+  assert.match(sweep, /await page\.waitForURL\(url => url\.href !== start, \{ waitUntil: 'load' \}\)/);
+  // Not an exact target: the target page may move the address again first.
+  assert.doesNotMatch(sweep, /waitForURL\(target\.href/);
+  // Same-document moves resolve before the next route's title mounts; a missing title still reaches axe.
+  assert.match(sweep, /await page\.waitForFunction\(\(\) => document\.title !== '', null, \{ timeout: 10_000 \}\)\.catch\(\(\) => \{\}\);/);
+  assert.ok(sweep.indexOf("document.title !== ''") < sweep.indexOf('new AxeBuilder'));
   assert.match(sweep, /streamed redirect stays on this site/);
   const navigation = sweep.indexOf('const redirectTo = streamedRedirect(');
   assert.ok(navigation >= 0 && navigation < sweep.indexOf('const metrics = await page.evaluate'));
