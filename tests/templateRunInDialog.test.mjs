@@ -98,7 +98,7 @@ function dialog(runs, answer = async (n) => ({ job_id: `job-${n}` }), session = 
   const { CatalogTemplateRun } = load('app/veyrnox/_components/CatalogTemplateRun.js', hooks, {
     '../../lib/authClient.js': { getSession: () => (session() ? { user: { id: session() } } : null) },
     '../_lib/gateway.js': { gatewayFetch: async (path, options) => { posts.push(path); bodies.push(JSON.parse(options.body)); return answer(posts.length); }, makeIdempotencyKey: () => `key-${++keys}`, notifyBalanceChanged() {} },
-    '../_lib/jobHistory.js': { pushJobHistory: (entry) => history.push(entry) },
+    '../_lib/jobHistory.js': { pushJobHistory: (entry) => history.push(entry) }, resizeJobHistoryBatch: () => {}, writeGenerationReplay: () => true,
     '../_lib/uploadSourceFile.js': { uploadSourceFile: async () => 'source' },
     './Modal.js': { Modal },
     './TemplateRunResult.js': { TemplateRunResult: Result },

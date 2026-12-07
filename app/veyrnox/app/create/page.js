@@ -800,7 +800,8 @@ function CreateStudio() {
       ...(isShort ? { aspect_ratio: '9:16' } : aspectOptions.length ? { aspect_ratio: aspect } : {}),
     };
     const run = (continuation.current?.identity === formIdentity ? continuation.current : null) ?? { ...createBatch(n, () => makeIdempotencyKey()), identity: formIdentity, unit: unitCost, swap: model.swap };
-    run.batchId ??= n > 1 ? makeIdempotencyKey() : null;
+    // A batch id groups the Ready card; it is not an idempotency key and is never sent to the server.
+    run.batchId ??= n > 1 ? `batch-${crypto.randomUUID()}` : null;
     continuation.current = run;
     run.quote = quote;
     run.confirm = false;

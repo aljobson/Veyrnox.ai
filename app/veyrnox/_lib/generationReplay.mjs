@@ -47,5 +47,5 @@ export function clearGenerationReplays(storage = globalThis.localStorage) {
   } catch { /* storage unavailable */ }
 }
 
-if (typeof window !== 'undefined') window.addEventListener('veyrnox:history-cleared', () => clearGenerationReplays());
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('veyrnox:history-cleared', () => clearGenerationReplays());
 

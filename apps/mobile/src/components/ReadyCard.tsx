@@ -10,6 +10,7 @@ import { ds } from '../theme';
 import { Button, Icon, Text, themedStyles, useThemedStyles } from './ui';
 import { VeyCharacter } from './VeyCharacter';
 import { t } from '../lib/i18n';
+import { useAnnouncement } from '../lib/useAnnouncement';
 
 export const READY_MOTION_MS = 2800;
 
@@ -41,6 +42,7 @@ export function ReadyCard({ ready, queued = 0, motion, onDismiss, onAction = onD
     }, [api, ready.jobId]);
     const play = ready.mime.startsWith('audio/') || ready.mime.startsWith('video/');
     const title = ready.count && ready.count > 1 ? t('ready.results', { count: ready.count }) : t('ready.title');
+    useAnnouncement(title, { eventKey: ready.jobId });
     const charged = Number.isFinite(ready.credits)
         ? t(balance === null ? 'ready.receipt' : 'ready.receiptBalance', { credits: ready.credits!, balance: balance ?? 0 })
         : null;

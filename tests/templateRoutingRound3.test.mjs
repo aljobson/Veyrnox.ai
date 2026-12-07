@@ -55,7 +55,7 @@ test('Create arrival restores an edited bound-model draft without a model URL pa
   const source = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
   const requestedExpression = source.match(/const requested = (.*);/)[1];
   const params = new URLSearchParams({ preset: preset.id });
-  const requested = new Function('params', 'preset', 'templateModelId', 'internalModelId', `return ${requestedExpression}`)(params, preset, templateModelId, internalModelId);
+  const requested = new Function('params', 'preset', 'templateModelId', 'internalModelId', 'replay', `return ${requestedExpression}`)(params, preset, templateModelId, internalModelId, null);
   const values = new Map();
   const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
   const prompt = 'Edited draft: keep these exact words.  ';
