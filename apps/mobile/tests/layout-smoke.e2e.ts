@@ -5,7 +5,7 @@ import { openSignedIn } from './helpers.js';
 
 for (const orientation of LANDSCAPE_ORIENTATIONS) {
   test(`the creation prompt remains usable with a ${orientation} keyboard`, { tags: ['smoke', 'layout'], platforms: ['ios'] }, async ({ app, device, screen }) => {
-    await openSignedIn(app, screen);
+    await openSignedIn(app, screen, undefined, device);
 
     try {
       await device.setOrientation(orientation);
@@ -27,7 +27,7 @@ for (const orientation of LANDSCAPE_ORIENTATIONS) {
   });
 
   test(`the Studio directory remains usable in ${orientation} without project fixtures`, { tags: ['smoke', 'layout', 'editor'], platforms: ['ios'] }, async ({ app, device, screen }) => {
-    await openSignedIn(app, screen);
+    await openSignedIn(app, screen, undefined, device);
 
     try {
       await device.setOrientation(orientation);
@@ -52,7 +52,7 @@ for (const orientation of LANDSCAPE_ORIENTATIONS) {
       await device.clearKeychain();
       await app.clearState();
       await app.open();
-      const english = screen.getByRole('button', 'English');
+      const english = screen.getByRole('radio', 'English');
       await expect(english).toBeVisible({ timeout: 30_000 });
       await english.tap();
       await screen.getByRole('button', 'Continue', { exact: true }).tap();
@@ -71,7 +71,7 @@ for (const orientation of LANDSCAPE_ORIENTATIONS) {
     } finally {
       try { await device.dismissKeyboard(); } catch { /* keyboard may already be closed */ }
       await device.setOrientation('portrait');
-      await openSignedIn(app, screen);
+      await openSignedIn(app, screen, undefined, device);
     }
   });
 }

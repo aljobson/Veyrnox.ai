@@ -36,6 +36,7 @@ jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: jest.fn((
 jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
 jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: jest.fn(() => null) }));
 jest.mock('../src/components/AttachFromDevice', () => ({ AttachFromDevice: () => null }));
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => undefined, hasAgreed: async () => true } })); // agreed: Create asks before sending
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable];
 let root: Root;
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };

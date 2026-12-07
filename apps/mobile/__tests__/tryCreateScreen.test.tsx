@@ -30,8 +30,8 @@ jest.mock('../src/lib/signupDraft', () => ({
     writeSignupDraft: jest.fn(async () => true),
 }));
 
-const image: CatalogModel = { id: 'cheap-image', name: 'Cheap image', modality: 'text-to-image', credits: 3, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } };
-const video: CatalogModel = { id: 'cheap-video', name: 'Cheap video', modality: 'text-to-video', credits: 20, durations: [5, 10], gated: false, capabilities: { inputs: { prompt: {} } } };
+const image: CatalogModel = { id: 'cheap-image', name: 'Nano Banana Pro', modality: 'text-to-image', credits: 3, durations: [], gated: false, capabilities: { inputs: { prompt: {} } } };
+const video: CatalogModel = { id: 'cheap-video', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 20, durations: [5, 10], gated: false, capabilities: { inputs: { prompt: {} } } };
 
 let root: Root;
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
@@ -152,6 +152,13 @@ test('errors are announced on iOS and the error text is a live alert', async () 
     expect(all().some(n => n.props.accessibilityRole === 'alert' && n.props.accessibilityLiveRegion === 'polite')).toBe(true);
     if (rn.Platform.OS === 'ios') expect(announce).toHaveBeenCalledWith(t('tryCreate.saveFailed'));
     announce.mockRestore();
+});
+
+test('no sample when the chosen model did not make it', async () => {
+    jest.mocked(fetchCatalog).mockResolvedValue([video, { ...image, name: 'Sana v1.5' }]);
+    await mount();
+    expect(all().some(n => String(n.props.testID).startsWith('create-artwork'))).toBe(false);
+    expect(all().some(n => n.children.includes('Nano Banana Pro'))).toBe(false);
 });
 
 test('shows the artwork of the chosen kind, then the words, then one price with the refund promise, then Generate', async () => {
