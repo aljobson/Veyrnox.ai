@@ -23,7 +23,8 @@ test('a draft restored with a local upload blocks until it is reattached', async
   s.render(); await flush(); await flush();
   const view = s.render();
   assert.equal(view.blocked, true);
-  assert.match(view.status, /Reattach local uploads/);
+  // The notice text, or its key where the test run has no message catalog loaded.
+  assert.match(view.status, /Reattach local uploads|draftRecovery\.reattachUploads/);
 });
 
 test('removing the upload releases the block, clears the notice and saves the form again', async t => {

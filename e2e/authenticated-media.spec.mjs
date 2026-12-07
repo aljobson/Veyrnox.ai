@@ -205,6 +205,7 @@ test('AI speech requires user words and retains them after a synthetic uncertain
   expect(response.status()).toBe(200);
   const prompt = page.locator('[data-assistant-target="create.prompt"]');
   const generate = page.locator('[data-assistant-target="create.generate"]');
+  await expect(prompt).toHaveAttribute('data-client-ready', 'true');
   await expect(prompt).toHaveAttribute('placeholder', 'Type the words to say…');
   await expect(prompt).toHaveValue(''); await expect(generate).toBeDisabled();
   await prompt.fill('   '); await expect(generate).toBeDisabled();
