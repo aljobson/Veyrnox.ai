@@ -82,7 +82,6 @@ export default function Preview() {
 
     // While Back is reopening onboarding, going forward would hand on half-rewritten answers.
     const signIn = () => { if (!leaving.current) router.push({ pathname: '/sign-in', params: { from: 'preview' } }); };
-    const tryCreate = () => { if (!leaving.current) router.push('/try-create'); };
     const loading = tab === 'templates' ? presets === null : titles === null;
     return (
         <View style={[styles.screen, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
@@ -128,7 +127,7 @@ export default function Preview() {
             </ScrollView>
             <View style={[styles.footer, { paddingBottom: 16 + insets.bottom }]}>
                 {firstRunEnabled() ? (
-                    <Pressable accessibilityRole="button" style={[styles.primary, touchTarget]} onPress={tryCreate}>
+                    <Pressable accessibilityRole="button" style={[styles.primary, touchTarget]} onPress={() => { if (!leaving.current) router.push('/try-create'); }}>
                         <Text variant="inherit" style={styles.primaryText}>{t('tryCreate.open')}</Text>
                     </Pressable>
                 ) : null}
