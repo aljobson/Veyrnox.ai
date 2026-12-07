@@ -1,6 +1,11 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "ready.title": "Listo",
+  "ready.results": "{count} resultados listos",
+  "ready.receipt": "−{credits} créditos",
+  "ready.receiptBalance": "−{credits} créditos · quedan {balance}",
+  "ready.more": "+{count} más listos",
   "chat.priceChanged": "El precio cambió. Revisa el precio actualizado y vuelve a enviar. No se usaron créditos.",
   "create.firstRun.makeTitle": "¿Qué quieres crear?",
   "explore.templateTotalWithCrun": "{previews} plantillas",

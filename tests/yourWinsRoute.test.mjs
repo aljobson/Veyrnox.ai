@@ -156,7 +156,8 @@ test('web check-in visibility notifies a waiting wins candidate on close without
         const candidate=await client.claimWinsCelebration(auth,[milestone('creations_10','2026-10-28')]);
         // Exercise the real celebration component with its pending event already reserved.
         const Celebration=load('app/veyrnox/_components/YourWinsCelebration.jsx',{
-            react:{...React,useState:()=>[{owner:auth,...candidate},()=>{}],useEffect:()=>{},useRef:()=>({current:null})},
+            // readyOpen (a lazy initial value) stays closed; the event state holds the reserved candidate.
+            react:{...React,useState:initial=>typeof initial==='function'?[false,()=>{}]:[{owner:auth,...candidate},()=>{}],useEffect:()=>{},useRef:()=>({current:null})},
             'react/jsx-runtime':jsx,'motion/react':{useReducedMotion:()=>true},
             'next/link':{__esModule:true,default:({children,...props})=>createElement('a',props,children)},
             '../../../components/I18nProvider':{useI18n:()=>({t:translator('en',messages)})},

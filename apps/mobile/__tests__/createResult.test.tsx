@@ -29,7 +29,8 @@ jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscri
 jest.mock('../src/lib/celebrate', () => ({
     captureCelebrationAccount: () => jest.requireActual('../src/lib/celebrate').captureCelebrationAccount(),
     isCelebrationAccountCurrent: (token: unknown) => jest.requireActual('../src/lib/celebrate').isCelebrationAccountCurrent(token),
-    celebrateOutput: jest.fn(), afterCelebration: jest.fn(() => () => {}), noteLocalSubmission: jest.fn() }));
+    celebrateOutput: jest.fn(), afterCelebration: jest.fn(() => () => {}), noteLocalSubmission: jest.fn(),
+    noteFailedOutput: jest.fn(), resizeLocalSubmissionBatch: jest.fn() }));
 jest.mock('../src/lib/analytics/generations', () => ({ noteGenerationSubmitted: jest.fn(), noteGenerationFinished: jest.fn() }));
 jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => {}, hasAgreed: async () => true } }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: async () => [mockModel, mockSound] }));

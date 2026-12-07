@@ -7,6 +7,7 @@ const LOOP = { duration: 1.8, repeat: Infinity, ease: 'easeInOut' };
 const QUICK_LOOP = { duration: 0.52, repeat: Infinity, ease: 'easeInOut' };
 const CHEER_LOOP = { duration: 0.9, repeat: Infinity, ease: 'easeInOut' };
 const HOP_ONCE = { duration: 0.72, times: [0, 0.38, 0.62, 0.8, 1], ease: 'easeOut' };
+const CLAP_ONCE = { duration: 1.2, times: [0, 0.12, 0.25, 0.37, 0.5, 0.62, 0.75, 1], ease: 'easeInOut' };
 
 function animated(reducedMotion, active, still) {
   return reducedMotion ? still : active;
@@ -28,7 +29,8 @@ export default function VeyCharacter({ pose: poseProp = 'idle', mood = null, red
   const thinking = pose === 'thinking';
   const listening = pose === 'listening';
   const hopping = pose === 'hop';
-  const cheering = pose === 'cheer' || hopping;
+  const clapping = pose === 'clap';
+  const cheering = pose === 'cheer' || hopping || clapping;
   const worried = pose === 'worried';
   const aimed = pointing && hand;
   const dx = hand ? hand.x - VEY_SHOULDER.x : 0, dy = hand ? hand.y - VEY_SHOULDER.y : 0;
@@ -36,7 +38,9 @@ export default function VeyCharacter({ pose: poseProp = 'idle', mood = null, red
   const angle = Math.atan2(dy, dx) * 180 / Math.PI;
 
   const headAnimation = animated(reducedMotion,
-    cheering
+    clapping
+      ? { rotate: [-3, 3, -3, 3, -3, 3, -3, 0], y: [0, -2, 0, -2, 0, -2, 0, 0] }
+      : cheering
       ? { rotate: [-5, 5, -5], y: [0, -4, 0] }
       : drooping
         ? { rotate: [0, 0, 0], y: [0, 0, 0] }
@@ -56,7 +60,9 @@ export default function VeyCharacter({ pose: poseProp = 'idle', mood = null, red
     { rotate: pointing ? 4 : worried ? -5 : 0, y: 0 });
 
   const leftArmAnimation = animated(reducedMotion,
-    cheering
+    clapping
+      ? { rotate: [-14, -100, -14, -100, -14, -100, -14, -17] }
+      : cheering
       ? { rotate: [82, 92, 82] }
       : drooping
         ? { rotate: [-52, -50, -52] }
@@ -80,7 +86,9 @@ export default function VeyCharacter({ pose: poseProp = 'idle', mood = null, red
     { rotate: cheering ? 86 : drooping ? -52 : waiting ? -14 : firm || playing ? -35 : shrugging ? 20 : worried ? 53 : waving ? -30 : listening ? -18 : 0 });
 
   const rightArmAnimation = animated(reducedMotion,
-    cheering
+    clapping
+      ? { rotate: [14, 100, 14, 100, 14, 100, 14, 17] }
+      : cheering
       ? { rotate: [-14, -22, -14] }
       : waving
         ? { rotate: [-20, -14, -20] }
@@ -107,15 +115,17 @@ export default function VeyCharacter({ pose: poseProp = 'idle', mood = null, red
             : { rotate: [12, 5, 12] },
     { rotate: cheering ? -17 : pointing ? -34 : thinking ? -60 : waving ? -17 : playing ? -24 : waiting ? 36 : shrugging ? 40 : firm ? -9 : drooping ? 116 : worried ? 19 : 8 });
 
-  const armTransition = cheering ? CHEER_LOOP : walking ? QUICK_LOOP : LOOP;
+  const armTransition = clapping ? CLAP_ONCE : cheering ? CHEER_LOOP : walking ? QUICK_LOOP : LOOP;
   const jump = animated(reducedMotion,
     hopping
       ? { y: [0, -30, 0, -12, 0] }
+      : clapping
+        ? { y: [0, -4, 0, -4, 0, -4, 0, -12] }
       : cheering
         ? { y: [0, -12, 0] }
         : { y: 0 },
     { y: 0 });
-  const jumpTransition = hopping ? HOP_ONCE : cheering ? CHEER_LOOP : { duration: 0.2 };
+  const jumpTransition = hopping ? HOP_ONCE : clapping ? CLAP_ONCE : cheering ? CHEER_LOOP : { duration: 0.2 };
 
   return (
     <svg
@@ -151,7 +161,7 @@ export default function VeyCharacter({ pose: poseProp = 'idle', mood = null, red
         cx="80" cy="157" rx="39" ry="7"
         fill="rgb(0 0 0 / 0.32)"
         animate={animated(reducedMotion, hopping ? { rx: [39, 24, 39, 31, 39], opacity: [0.32, 0.14, 0.32, 0.22, 0.32] } : cheering ? { rx: [39, 30, 39], opacity: [0.32, 0.2, 0.32] } : walking ? { rx: [33, 42, 33], opacity: [0.26, 0.38, 0.26] } : { rx: [36, 39, 36] }, { rx: 39 })}
-        transition={hopping ? HOP_ONCE : cheering ? CHEER_LOOP : walking ? QUICK_LOOP : LOOP}
+        transition={hopping ? HOP_ONCE : clapping ? CLAP_ONCE : cheering ? CHEER_LOOP : walking ? QUICK_LOOP : LOOP}
       />
 
       {drooping && <ellipse data-part="pillow" cx="30" cy="124" rx="24" ry="16" fill="#5aaee0" fillOpacity="0.35" stroke="#5aaee0" strokeWidth="1.5" />}
@@ -251,7 +261,7 @@ export default function VeyCharacter({ pose: poseProp = 'idle', mood = null, red
         data-part="head"
         style={{ transformBox: 'fill-box', transformOrigin: 'center bottom' }}
         animate={headAnimation}
-        transition={thinking ? { duration: 0.72, repeat: Infinity, ease: 'easeInOut' } : cheering ? CHEER_LOOP : walking ? QUICK_LOOP : LOOP}
+        transition={clapping ? CLAP_ONCE : thinking ? { duration: 0.72, repeat: Infinity, ease: 'easeInOut' } : cheering ? CHEER_LOOP : walking ? QUICK_LOOP : LOOP}
       >
         <path d="M28 28 C34 10 55 9 80 31 C105 9 126 10 132 28 C139 53 121 86 81 96 C40 86 21 53 28 28Z" fill="url(#vey-shell)" stroke="#83a6aa" strokeWidth="2.5" />
         <path d="M36 30 C42 18 56 18 80 40 C104 18 118 18 124 30 C131 50 114 77 80 85 C46 77 29 50 36 30Z" fill="url(#vey-visor)" stroke="#1ee6c2" strokeWidth="2" />

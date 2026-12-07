@@ -12,7 +12,7 @@ import { InlineMedia } from '../InlineMedia';
 import { GeneratedChip } from '../library/GeneratedChip';
 import { useJobResult, soundPassFor } from '../../lib/createResult';
 import { stageCreativeSourceHandoff } from '../../lib/creativeSourceHandoff';
-import { captureCelebrationAccount, isCelebrationAccountCurrent, celebrateOutput } from '../../lib/celebrate';
+import { captureCelebrationAccount, isCelebrationAccountCurrent, celebrateOutput, noteFailedOutput } from '../../lib/celebrate';
 import { subscribeCacheUser } from '../../lib/appCache';
 import { settleFirstMilestones } from '../../lib/milestoneHistory';
 import { parseRatio } from '../../lib/templateHandoff';
@@ -24,6 +24,7 @@ import { usePersistentAudioQueue } from '../music/PersistentAudioQueueContext';
 
 export interface ResultBatch {
     ids: string[]; modelId: string; kind: Kind | null; aspect: string | null; duration: number | null; count: number;
+    prompt?: string; momentId?: string;
 }
 
 export function CreateResult({ api, batch, catalog, onTerminal }: { api: ApiClient; batch: ResultBatch; catalog: CatalogModel[]; onTerminal: (state: 'succeeded' | 'failed') => void }) {
@@ -39,17 +40,25 @@ export function CreateResult({ api, batch, catalog, onTerminal }: { api: ApiClie
         const off = subscribeCacheUser(() => { if (!isCelebrationAccountCurrent(run.token)) run.live = false; });
         return () => { run.live = false; off(); };
     }, [accountToken]);
-    const celebrate = (id: string, mime: string) => {
+    const celebrate = (id: string, asset: { mime_type: string; url?: string }, credits?: number) => {
         const run = lifetime.current;
         if (!run?.live || !isCelebrationAccountCurrent(run.token) || run.jobs.has(id)) return;
         run.jobs.add(id);
         void settleFirstMilestones(apiRef.current, catalog, run.token).then(() => {
-            if (run.live && isCelebrationAccountCurrent(run.token)) celebrateOutput(id, mime, true, run.token);
+            if (run.live && isCelebrationAccountCurrent(run.token)) celebrateOutput(id, asset.mime_type, true, run.token, {
+                url: asset.url,
+                credits: Number.isFinite(credits) ? credits : null,
+                modelId: batch.modelId,
+                prompt: batch.prompt,
+                momentId: batch.momentId,
+                count: batch.count,
+                index: batch.ids.indexOf(id),
+            });
         });
     };
     return <View style={batch.count > 1 ? styles.grid : styles.single}>{batch.ids.map(id => <ResultTile key={id} api={api} id={id} batch={batch} catalog={catalog} onTerminal={onTerminal} onSuccess={celebrate} />)}</View>;
 }
-function ResultTile({ api, id, batch, catalog, onTerminal, onSuccess }: { api: ApiClient; id: string; batch: ResultBatch; catalog: CatalogModel[]; onTerminal: (state: 'succeeded' | 'failed') => void; onSuccess: (id: string, mime: string) => void }) {
+function ResultTile({ api, id, batch, catalog, onTerminal, onSuccess }: { api: ApiClient; id: string; batch: ResultBatch; catalog: CatalogModel[]; onTerminal: (state: 'succeeded' | 'failed') => void; onSuccess: (id: string, asset: { mime_type: string; url?: string }, credits?: number) => void }) {
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const result = useJobResult(api, id);
@@ -58,8 +67,12 @@ function ResultTile({ api, id, batch, catalog, onTerminal, onSuccess }: { api: A
     const callback = useRef(onTerminal); callback.current = onTerminal;
     const terminal = result.state === 'succeeded' || result.state === 'failed';
     const refunded = result.job?.refunded;
-    useEffect(() => { if (terminal && result.job) callback.current(result.state as 'succeeded' | 'failed'); }, [terminal, !!result.job, refunded]);
-    useEffect(() => { if (result.asset) success.current(id, result.asset.mime_type); }, [id, result.asset]);
+    useEffect(() => {
+        if (!terminal || !result.job) return;
+        if (result.state === 'failed') noteFailedOutput(id, result.job.credits, result.job.refunded);
+        callback.current(result.state as 'succeeded' | 'failed');
+    }, [id, result.state, terminal, !!result.job, refunded]);
+    useEffect(() => { if (result.asset) success.current(id, result.asset, result.job?.credits); }, [id, result.asset, result.job?.credits]);
     const file = result.asset;
     const generatedModel = catalog.find(model => model.id === batch.modelId);
     const queueSource = generatedModel?.modality.includes('music') ? 'music'

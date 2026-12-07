@@ -1,6 +1,11 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "ready.title": "준비 완료",
+  "ready.results": "결과 {count}개 준비 완료",
+  "ready.receipt": "−{credits} 크레딧",
+  "ready.receiptBalance": "−{credits} 크레딧 · {balance} 남음",
+  "ready.more": "+{count}개 더 준비됨",
   "chat.priceChanged": "가격이 변경되었습니다. 새 가격을 확인한 뒤 다시 보내세요. 크레딧은 사용되지 않았습니다.",
   "create.firstRun.makeTitle": "무엇을 만들고 싶으세요?",
   "explore.templateTotalWithCrun": "템플릿 {previews}개",

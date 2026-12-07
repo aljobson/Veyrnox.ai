@@ -1,6 +1,11 @@
 // Machine translated (ADR-0270); native review pending
 // App-only catalog. Generated website entries are merged over these values at runtime.
 export default {
+  "ready.title": "已就绪",
+  "ready.results": "{count} 个结果已就绪",
+  "ready.receipt": "−{credits} 积分",
+  "ready.receiptBalance": "−{credits} 积分 · 剩余 {balance}",
+  "ready.more": "+还有 {count} 个已就绪",
   "chat.priceChanged": "价格已更改。请查看新价格后重新发送。未扣除积分。",
   "create.firstRun.makeTitle": "你想创作什么？",
   "explore.templateTotalWithCrun": "{previews} 个模板",
