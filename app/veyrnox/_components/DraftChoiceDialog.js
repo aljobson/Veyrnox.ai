@@ -3,13 +3,12 @@ import { useRef } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { Modal } from './Modal';
 
-import { hasGenerationSource } from '../../../lib/generationSourceSlots.mjs';
 import { compareDrafts, draftFieldValue } from '../../../lib/createDraftRecovery';
 // A field's value in plain words. The list of fields comes from the draft itself (lib/createDraftRecovery), so a new
 // field is compared and shown without anyone remembering to add it here.
 function show(field, value) {
   if (value === null || value === undefined || value === '' || value === false) return '—';
-  if (field === 'sources') return `${Object.values(value.sources || {}).flat().filter(hasGenerationSource).length || (value.needsUpload ? 1 : 0)}`;
+  if (field === 'sources') return `${Object.values(value.sources || {}).flat().filter(source => source !== null && typeof source === 'object' && Reflect.ownKeys(source).length > 0).length || (value.needsUpload ? 1 : 0)}`;
   if (typeof value === 'object') return Object.entries(value).map(([key, val]) => `${key}: ${val}`).join(', ') || '—';
   return String(value);
 }
