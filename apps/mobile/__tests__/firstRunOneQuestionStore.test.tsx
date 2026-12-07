@@ -29,8 +29,8 @@ beforeEach(() => { mockDisk.clear(); jest.clearAllMocks(); });
 test('the question list and "who is asked" rule match the web', () => {
     const fs = require('fs'), path = require('path');
     const web = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'app', 'veyrnox', '_lib', 'firstProfile.js'), 'utf8');
-    expect(web).toContain("ONE_QUESTION_GOALS = ['image', 'video', 'audio']");
-    expect([...ONE_QUESTION_GOALS]).toEqual(['image', 'video', 'audio']);
+    expect(web).toContain("ONE_QUESTION_GOALS = ['image', 'video', 'audio', 'edit']");
+    expect([...ONE_QUESTION_GOALS]).toEqual(['image', 'video', 'audio', 'edit']);
     expect(needsOneQuestion({ goal: null, completed: false })).toBe(true);
     expect(needsOneQuestion({ goal: null, role: null })).toBe(true);
     expect(needsOneQuestion({ goal: null, role: 'pro' })).toBe(false);
@@ -162,6 +162,14 @@ describe('the signed-out screen', () => {
         await roleAndDestination();
         expect(mockReplace).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'onboarding' } });
         expect(stored()).toMatchObject({ goal: 'audio', role: 'creator', destination: 'tiktok', resume: 'sign-in', pending: true });
+    });
+
+    test.each(['editVideo', 'editMusic'] as const)('%s asks both questions, then goes to the personalised sign-in, because editing needs an account', async (label) => {
+        await mount();
+        await press(t(`create.firstGoal.${label}`));
+        await roleAndDestination();
+        expect(mockReplace).toHaveBeenCalledWith({ pathname: '/sign-in', params: { from: 'onboarding' } });
+        expect(stored()).toMatchObject({ goal: 'edit', role: 'creator', destination: 'tiktok', resume: 'sign-in', pending: true });
     });
 
     test('Skip on every question opens the signed-out home', async () => {
