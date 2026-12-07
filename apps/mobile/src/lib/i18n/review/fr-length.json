@@ -5736,6 +5736,12 @@
     "ratio": 2
   },
   {
+    "id": "music.create.draftRestored",
+    "english": "Restored your saved lyrics draft.",
+    "translation": "Votre brouillon de paroles enregistré a été restauré.",
+    "ratio": 1.61
+  },
+  {
     "id": "music.create.smart.controls",
     "english": "Smart music controls",
     "translation": "Commandes musicales intelligentes",

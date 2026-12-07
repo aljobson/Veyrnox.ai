@@ -15,8 +15,11 @@ export function MusicPlayer({ input, onDuration, autoPlay = false, name }: { inp
     const { state } = player;
     const play = useRef(player.play);
     play.current = player.play;
+    const prepare = useRef(player.prepare);
+    prepare.current = player.prepare;
     useEffect(() => {
         if (autoPlay) void play.current(input);
+        else void prepare.current(input);
     }, [autoPlay, input]);
     useEffect(() => { if (state.duration > 0) onDuration?.(state.duration); }, [onDuration, state.duration]);
     const message = t(`music.player.${state.state}`);
@@ -28,6 +31,8 @@ export function MusicPlayer({ input, onDuration, autoPlay = false, name }: { inp
         {state.state === 'loading' ? <VeyLoader label={message} showLabel /> : null}
         {state.retryAt ? <Text variant="footnote">{t('music.cooldown')}</Text> : null}
         {(() => { const position = Math.floor(Math.max(0, state.position - input.start)), duration = Math.floor(Math.max(0, (input.end ?? state.duration) - input.start));
+            // Before the length is known and nothing has played, a bare "0 seconds" says nothing: show no line.
+            if (duration <= 0 && position === 0 && (state.state === 'idle' || state.state === 'loading')) return null;
             return <Text variant="footnote" tone="secondary">{duration > 0 ? t('music.progress', { position, duration }) : t('music.progressUnknown', { position })}</Text>; })()}
         <Button icon={state.state === 'playing' ? 'pauseCircle' : state.state === 'error' || state.state === 'held' ? undefined : 'play'} label={t(state.state === 'playing' ? 'music.pause' : state.state === 'error' || state.state === 'held' ? 'music.retry' : 'music.play')} accessibilityLabel={named(toggle)}
             disabled={state.state === 'loading'} onPress={() => state.state === 'playing' ? player.pause() : void player.play(input)} />

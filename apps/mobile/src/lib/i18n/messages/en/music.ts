@@ -115,6 +115,8 @@ export default {
     "music.create.describe": "Describe",
     "music.create.moreOptions.show": "Add lyrics or advanced customisation",
     "music.create.moreOptions.hide": "Hide lyrics and advanced customisation",
+    "music.create.draftRestored": "Restored your saved lyrics draft.",
+    "music.create.startFresh": "Start fresh",
     "music.create.track": "Track",
     "music.create.lyrics": "Lyrics",
     "music.create.smart.title": "Smart direction",

@@ -2082,6 +2082,12 @@
     "ratio": 1.84
   },
   {
+    "id": "music.create.startFresh",
+    "english": "Start fresh",
+    "translation": "नए सिरे से शुरू करें",
+    "ratio": 1.82
+  },
+  {
     "id": "music.create.lyrics",
     "english": "Lyrics",
     "translation": "गीत के बोल",

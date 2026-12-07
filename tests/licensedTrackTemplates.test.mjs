@@ -115,5 +115,5 @@ test('the Create page ignores a template when a sample is present', () => {
 
 test('the server studio consumes the stored draft without overriding a handoff', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
-  assert.match(source, /if \(!sampleSeed && !licensedTemplate && !challengeSeed && restored\) setDescription\(restored\);\s*sessionStorage\.removeItem\(MUSIC_PUBLIC_DRAFT_KEY\);/);
+  assert.match(source, /if \(!sampleSeed && !licensedTemplate && !challengeSeed && restored\) \{\s*setDescription\(restored\);\s*setDescribeRestored\(true\);\s*\}\s*sessionStorage\.removeItem\(MUSIC_PUBLIC_DRAFT_KEY\);/);
 });

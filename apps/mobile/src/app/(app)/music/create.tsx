@@ -148,6 +148,12 @@ export default function MusicCreate() {
     const advancedToggle = <Button variant="secondary" accessibilityRole="button" accessibilityState={{ expanded: input.mode === 'custom' }}
         label={t(input.mode === 'custom' ? 'music.create.moreOptions.hide' : 'music.create.moreOptions.show')}
         onPress={() => switchMode(input.mode === 'custom' ? 'simple' : 'custom')} />;
+    // Saved words never fill a new song silently: the screen says they were restored and offers a clean start.
+    const restoredNotice = input.mode === 'custom' && state.restored ? <View style={s.startFrom}>
+        <MusicNotice message={t('music.create.draftRestored')} />
+        <Button size="sm" variant="secondary" label={t('music.create.startFresh')} disabled={Boolean(pending) || state.busy}
+            onPress={() => { flow.startFresh(); setLyricReview(null); }} />
+    </View> : null;
     const ready = state.status === 'on' && Boolean(e && e.models.length);
     const showReview = !pending || (!ambiguous && blockers.length > 0);
     const instrumentalRow = (disabled?: boolean) => <View style={s.switchRow}>
@@ -221,6 +227,7 @@ export default function MusicCreate() {
                             {advancedToggle}
                         </> : suno && model ? <>
                             {advancedToggle}
+                            {restoredNotice}
                             <MusicSunoControls input={input} model={model} rights={state.rights} onChange={edit} showVocalGender={false} instrumentalRow={instrumentalRow()}
                                 onRights={rights => edit({}, rights)} />
                             <MusicSmartDirectionControls value={direction} onChange={updateDirection} />
@@ -228,6 +235,7 @@ export default function MusicCreate() {
                             {!input.instrumental && !state.rights ? <MusicNotice message={t('music.create.rights_required')} /> : null}
                         </> : <>
                                 {advancedToggle}
+                                {restoredNotice}
                                 <MusicLyricsPanel value={input.lyrics} max={Math.min(3000, e.custom_drafts.lyrics_max)} onChange={lyrics => edit({ lyrics })} />
                                 <TextField label={t('music.create.styles')} value={input.styles} maxLength={Math.min(500, e.custom_drafts.styles_max)} onChangeText={styles => edit({ styles })} />
                                 <MusicSmartDirectionControls value={direction} onChange={updateDirection}

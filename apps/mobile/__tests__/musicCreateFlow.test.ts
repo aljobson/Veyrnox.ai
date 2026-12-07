@@ -3,7 +3,7 @@ import { createMusicCreateFlow } from '../src/lib/music/createFlow';
 import { createGenerationTracker } from '../src/lib/music/queue';
 import { createGenerationAttempts } from '../src/lib/music/attempts';
 import { MUSIC_KEY_SCALES, MUSIC_TIME_SIGNATURES } from '../src/lib/music/shared';
-import { custom, draft, entitlements, generation, input, quote, view } from './fixtures/musicCreate';
+import { crunEntitlements, custom, draft, entitlements, generation, input, quote, view } from './fixtures/musicCreate';
 const deferred = () => { let resolve!: (value: any) => void; const promise = new Promise<any>(r => { resolve = r; }); return { promise, resolve }; };
 let request: jest.Mock, flow: ReturnType<typeof createMusicCreateFlow>;
 function makeFlow() {
@@ -316,4 +316,30 @@ test('an accepted generation clears what it sent but keeps text typed while it w
     flow.edit({ prompt: 'Song B' });
     wait.resolve(generation); await confirming;
     expect(flow.snapshot().input.prompt).toBe('Song B');
+});
+test('a saved draft fills an empty form only with a restored flag, and Start fresh clears its words', async () => {
+    const saved = { ...draft, revision: 3, title: 'Paper lanterns', lyrics: '[Verse]\nold words', styles: 'folk' };
+    request.mockImplementation(async (path: string) => path.endsWith('/drafts/custom') ? { draft: saved } : entitlements);
+    flow.edit({ mode: 'custom', title: '', lyrics: '', styles: '' }); await flow.loadDraft();
+    expect(flow.snapshot()).toMatchObject({ restored: true, input: { lyrics: saved.lyrics, title: saved.title } });
+    flow.startFresh();
+    expect(flow.snapshot()).toMatchObject({ restored: false, input: { title: '', lyrics: '', styles: '' }, draft: { revision: 3 } });
+});
+test('words typed while the draft loads are kept; the draft only supplies its revision', async () => {
+    const saved = { ...draft, revision: 4, lyrics: 'old words' };
+    const wait = deferred();
+    request.mockImplementation(async (path: string) => path.endsWith('/drafts/custom') ? wait.promise : entitlements);
+    flow.edit({ mode: 'custom', title: '', lyrics: '', styles: '' });
+    const loading = flow.loadDraft(); flow.edit({ lyrics: 'my new words' });
+    wait.resolve({ draft: saved }); await loading;
+    expect(flow.snapshot()).toMatchObject({ restored: false, input: { lyrics: 'my new words' }, draft: { revision: 4 } });
+});
+test('a Suno model starts with vocals; a model without a voice stays instrumental', async () => {
+    request.mockImplementation(async () => ({ ...crunEntitlements, models: [crunEntitlements.models[1]] }));
+    const suno = makeFlow(); await suno.load();
+    expect(suno.snapshot().input.instrumental).toBe(false); suno.dispose();
+    request.mockImplementation(async () => crunEntitlements);
+    const required = makeFlow(); await required.load();
+    expect(required.snapshot().input.instrumental).toBe(true); required.dispose();
+    expect(flow.snapshot().input.instrumental).toBe(true);
 });

@@ -20,11 +20,12 @@ import { MusicLyricistProfiles } from './MusicLyricistProfiles';
 import { buildMusicSamplePrompt, MUSIC_SAMPLE_DIRECTION_MAX } from '../../../../lib/musicDiscover.js';
 import { MUSIC_PUBLIC_DRAFT_KEY } from './MusicPublicPrompt';
 import { clearMusicLyricHandoff, readMusicLyricHandoff, replaceMusicLyricSelection, writeMusicLyricHandoff } from './musicLyricHandoff';
+import { MusicDescribeRestoredNotice } from './MusicDescribeRestoredNotice';
 import { MusicSunoControls } from './MusicSunoControls';
 import { useI18n } from '../../../../components/I18nProvider';
 import { pluralKey, tOr } from '../../../../lib/i18n/translate.mjs';
 import {
-  capSunoText, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomMissing, sunoCustomReady,
+  capSunoText, initialSunoInstrumental, isSunoContract, SUNO_CONTROL_DEFAULTS, sunoCustomQuoteRequest, sunoCustomBlockReason, sunoCustomMissing, sunoCustomReady,
   sunoLimit, sunoSimpleQuoteRequest, sunoVoiceControls,
 } from './musicSunoForm';
 import {
@@ -138,7 +139,7 @@ function LyricsFocusEditor({ value, onChange, maxLength, onSelectionAssistant, a
   );
 }
 
-function SunoSimpleFields({ entitlements, model, modelId, setModelId, description, setDescription, sampleSeed, sampleMix, onRemoveSample, instrumental, setInstrumental, quote, busy, clearQuote, reviewQuote, confirmQuote, canQuote, hasSharedSlot }) {
+function SunoSimpleFields({ describeRestored, setDescribeRestored, entitlements, model, modelId, setModelId, description, setDescription, sampleSeed, sampleMix, onRemoveSample, instrumental, setInstrumental, quote, busy, clearQuote, reviewQuote, confirmQuote, canQuote, hasSharedSlot }) {
   const { t, locale } = useI18n();
   const promptMax = sunoLimit(model, 'prompt');
   const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
@@ -164,8 +165,17 @@ function SunoSimpleFields({ entitlements, model, modelId, setModelId, descriptio
     clearQuote();
   }
 
+  function startFresh() {
+    setDescription('');
+    setDirection(EMPTY_MUSIC_DIRECTION);
+    setInstrumental(initialSunoInstrumental(model));
+    setDescribeRestored(false);
+    clearQuote();
+  }
+
   return (
     <>
+      {describeRestored ? <MusicDescribeRestoredNotice onStartFresh={startFresh} /> : null}
       <MusicSampleSeedCard seed={sampleSeed} mix={sampleMix} onRemove={onRemoveSample} />
       {(entitlements?.models || []).length > 1 ? <fieldset>
         <legend className="sr-only text-sm font-bold text-vx-fg-body sm:not-sr-only">{t('app.music.suno.offer')}</legend>
@@ -243,7 +253,6 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
   function startFresh() {
     custom.clearDraft();
     setControls(SUNO_CONTROL_DEFAULTS);
-    setDirection(EMPTY_MUSIC_DIRECTION);
     setDirectionError('');
     clearQuote();
   }
@@ -279,7 +288,7 @@ function SunoCustomDraftFields({ custom, entitlements, quote, busy, clearQuote, 
     <>
       {custom.restored ? <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vx-border bg-vx-base p-3 text-sm text-vx-fg-body">
         <span>{t('app.music.suno.draftRestored')}</span>
-        <button type="button" onClick={startFresh} className="min-h-11 rounded-full border border-vx-border-boost px-4 text-sm font-bold text-vx-fg hover:border-vx-accent">{t('app.music.suno.startFresh')}</button>
+        <button type="button" onClick={startFresh} disabled={Boolean(custom.conflict)} className="min-h-11 rounded-full border border-vx-border-boost px-4 text-sm font-bold text-vx-fg hover:border-vx-accent disabled:opacity-40 disabled:hover:border-vx-border-boost">{t('app.music.suno.startFresh')}</button>
       </div> : null}
       {custom.notice ? <p role="status" className="rounded-xl border border-vx-accent/40 bg-vx-accent/[0.06] p-3 text-sm text-vx-fg-body">{t(`app.music.suno.${custom.notice}`)}</p> : null}
       {custom.previousText ? <button type="button" onClick={custom.copyPreviousText} className="min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.copyPreviousText')}</button> : null}
@@ -672,9 +681,11 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   const [excludeStyles, setExcludeStyles] = useState('');
   const [tempoKey, setTempoKey] = useState({ bpm: '', keyScale: '', timeSignature: '' });
   const [instrumental, setInstrumental] = useState(true);
+  const [describeRestored, setDescribeRestored] = useState(false);
   const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
   const signedOut = SIGN_IN_CODES.has(errorCode);
   const model = useMemo(() => entitlements?.models?.find((item) => item.id === modelId) || entitlements?.models?.[0], [entitlements, modelId]);
+  const [sunoInstrumental, setSunoInstrumental] = useState(() => initialSunoInstrumental(model));
   const baseModelName = entitlements?.models?.find((item) => !item.requires_paid_plan)?.name || 'Veyrnox Music';
   const sunoCustomModel = entitlements?.models?.find((item) => isSunoContract(item) && item.generation_modes?.includes('custom'));
   const sunoActive = Boolean(entitlements?.models?.some(isSunoContract));
@@ -710,7 +721,10 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
         const saved = JSON.parse(sessionStorage.getItem(MUSIC_PUBLIC_DRAFT_KEY) || 'null');
         // An explicit sample or template handoff wins; the stored draft is still consumed.
         const restored = resolveInitialDescription({ sampleSeed, licensedTemplate, challengePrompt, savedPrompt: saved?.prompt });
-        if (!sampleSeed && !licensedTemplate && !challengeSeed && restored) setDescription(restored);
+        if (!sampleSeed && !licensedTemplate && !challengeSeed && restored) {
+          setDescription(restored);
+          setDescribeRestored(true);
+        }
         sessionStorage.removeItem(MUSIC_PUBLIC_DRAFT_KEY);
       } catch {
         sessionStorage.removeItem(MUSIC_PUBLIC_DRAFT_KEY);
@@ -783,7 +797,7 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
 
           <div className="mt-4 space-y-4">
             {mode === 'simple' ? (
-              sunoActive ? <SunoSimpleFields entitlements={entitlements} model={model} modelId={modelId} setModelId={setModelId} description={sunoField} setDescription={setDescription} sampleSeed={activeSeed} sampleMix={activeMix} onRemoveSample={() => { setActiveSeed(null); setActiveMix(null); clearQuote(); }} instrumental={instrumental} setInstrumental={setInstrumental} quote={quote} busy={busy} clearQuote={clearQuote} reviewQuote={reviewQuote} confirmQuote={confirmQuote} canQuote={canQuote} hasSharedSlot={hasSharedSlot} /> : <>
+              sunoActive ? <SunoSimpleFields describeRestored={describeRestored} setDescribeRestored={setDescribeRestored} entitlements={entitlements} model={model} modelId={modelId} setModelId={setModelId} description={sunoField} setDescription={setDescription} sampleSeed={activeSeed} sampleMix={activeMix} onRemoveSample={() => { setActiveSeed(null); setActiveMix(null); clearQuote(); }} instrumental={sunoInstrumental} setInstrumental={setSunoInstrumental} quote={quote} busy={busy} clearQuote={clearQuote} reviewQuote={reviewQuote} confirmQuote={confirmQuote} canQuote={canQuote} hasSharedSlot={hasSharedSlot} /> : <>
             <MusicSampleSeedCard seed={activeSeed} mix={activeMix} onRemove={() => { setActiveSeed(null); setActiveMix(null); clearQuote(); }} />
             <LicensedTemplateCard template={activeTemplate} disabled={Boolean(busy)} onRemove={() => {
               // The description began as the template direction, so it goes with the template; any reviewed quote goes too.

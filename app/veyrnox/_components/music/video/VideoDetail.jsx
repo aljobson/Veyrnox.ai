@@ -79,9 +79,10 @@ export function VideoBody({ account, id, enabled }) {
       <VideoPending press={press} />
       <section aria-labelledby="video-state" className={`${CARD} overflow-hidden`}>
         <div className="p-4 sm:p-8">
-          <h2 id="video-state" className="font-vx text-2xl font-black">{t(`app.music.video.phase.${d.phase}`)}</h2>
-          {/* Stays mounted, so the end is said: the progress line that spoke until now is gone by then. */}
-          <p role="status" className="sr-only">{open ? '' : t(`app.music.video.phase.${d.phase}`)}</p>
+          {/* One phase text. The live region is always polite and always mounted, so the end state is never missed. */}
+          <div aria-live="polite">
+            <h2 id="video-state" className="font-vx text-2xl font-black">{t(`app.music.video.phase.${d.phase}`)}</h2>
+          </div>
           <div className="mt-4">
             {open ? <VideoProgress d={d} /> : null}
             {lines.length ? <div role="status"><ul className={`space-y-2 text-vx-fg-body ${open ? 'mt-4' : ''}`}>{lines.map((line) => <li key={line}>{line}</li>)}</ul></div> : null}

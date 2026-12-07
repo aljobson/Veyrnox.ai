@@ -13,10 +13,12 @@ type State = Readonly<{
     status: 'loading' | 'on' | 'off' | 'error'; entitlements: MusicEntitlements | null;
     input: MusicInputSnapshot; rights: boolean; draft: MusicDraft | null; conflict: MusicDraft | null;
     busy: boolean; error: string | null; previousText: Pick<MusicInputSnapshot, 'title' | 'lyrics' | 'styles'> | null;
+    // True while the form shows words that came from the saved server draft, so the screen can say so and offer Start fresh.
+    restored: boolean;
 }>;
 export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof createGenerationTracker>, mintKey?: () => string) {
     const attempts = createGenerationAttempts(api, mintKey), gate = createQuoteGate();
-    let state: State = { status: 'loading', entitlements: null, input: empty, rights: false, draft: null, conflict: null, busy: false, error: null, previousText: null };
+    let state: State = { status: 'loading', entitlements: null, input: empty, rights: false, draft: null, conflict: null, busy: false, error: null, previousText: null, restored: false };
     let disposed = false, loading = false, confirming = false, refreshing = false;
     const listeners = new Set<() => void>();
     const emit = () => listeners.forEach(fn => fn());
@@ -47,7 +49,7 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                 input = normalizeInput(input, model);
             }
         }
-        update({ input, rights, busy: false, error: null, conflict: null });
+        update({ input, rights, busy: false, error: null, conflict: null, ...(patch.mode === 'simple' ? { restored: false } : {}) });
     }
     async function loadDraft() {
         if (disposed || state.status !== 'on' || state.draft || state.input.mode !== 'custom' || !state.entitlements?.custom_drafts.available) return;
@@ -59,8 +61,12 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                 if (gate.isLatestStart(token) && !state.draft) update({ draft });
                 return;
             }
+            // Words the person typed while the draft loaded are kept; the draft then only supplies its revision.
+            const typed = Boolean(state.input.title || state.input.lyrics || state.input.styles);
+            const saved = Boolean(draft.title || draft.lyrics || draft.styles);
+            if (typed || !saved) { update({ draft }); return; }
             const model = state.entitlements.models.find(m => m.id === draft.model_id && m.available && m.generation_modes.includes('custom'));
-            update({ draft, input: { ...state.input, lyrics: draft.lyrics, styles: draft.styles, title: draft.title,
+            update({ draft, restored: true, input: { ...state.input, lyrics: draft.lyrics, styles: draft.styles, title: draft.title,
                 ...(model ? { model_id: model.id } : {}) } });
         } catch (error) { if (!disposed && (isMusicOff(error) || gate.isCurrent(token))) fail(error); }
         finally { if (gate.isLatestStart(token)) update({ busy: false }); }
@@ -77,11 +83,14 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
             if (result.state === 'error') { update({ status: 'error', error: result.code }); return; }
             const model = result.data.models.find(m => m.available && m.generation_modes.includes('simple'));
             update({ status: 'on', entitlements: result.data, input: model
-                ? normalizeInput({ ...empty, ...(model.provider_contract === 'crun-suno-v1' ? { variety: 25, styleInfluence: 50 } : {}),
+                // Suno sings by default, as on the web; models without a voice stay instrumental through normalizeInput.
+                ? normalizeInput({ ...empty, ...(model.provider_contract === 'crun-suno-v1' ? { variety: 25, styleInfluence: 50, instrumental: false } : {}),
                     model_id: model.id, duration: model.controls.duration_seconds?.default
                     ?? model.limits?.duration_seconds.default ?? empty.duration }, model) : empty });
         },
         edit, loadDraft,
+        /** Clears the restored draft's words from the form; the next review saves the new words over it. */
+        startFresh() { edit({ title: '', lyrics: '', styles: '' }); update({ restored: false }); },
         async refreshEntitlements() {
             if (disposed || refreshing || state.status !== 'on' || !state.entitlements) return;
             refreshing = true;

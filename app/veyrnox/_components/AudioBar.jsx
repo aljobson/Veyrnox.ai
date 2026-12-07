@@ -68,11 +68,12 @@ export function AudioBar({ audio, variant = 'inline', title, subtitle, coverUrl,
   const mute = () => toggleMute(audio);
   const repeat = () => toggleLoop(audio);
   const silent = state.muted || state.volume === 0;
+  const remaining = remainingClock(state.time, state.duration);
   const progress = (
     <div className="flex min-w-0 flex-1 items-center gap-3">
       <span className="min-w-10 shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-vx-fg-muted">{elapsedClock(state.time, state.duration)}</span>
       <Seek audio={audio} state={state} label={text.seek} />
-      <span className="w-12 shrink-0 text-xs tabular-nums text-vx-fg-muted">{remainingClock(state.time, state.duration)}</span>
+      {remaining ? <span className="w-12 shrink-0 text-xs tabular-nums text-vx-fg-muted">{remaining}</span> : null}
     </div>
   );
   const playButton = (big) => (
