@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import type { OneQuestionChoice } from '../lib/firstProfile';
 import { config } from '../lib/config';
 import { t } from '../lib/i18n';
+import { touchTarget } from '../lib/a11y';
 import { ds } from '../theme';
-import { Text, themedStyles, useThemedStyles } from './ui';
+import { Icon, Text, themedStyles, useThemedStyles } from './ui';
 import { useReducedMotion } from './ui/useReducedMotion';
 
 type PreviewGoal = OneQuestionChoice;
@@ -36,37 +37,47 @@ export function nextPreviewGoal(goal: PreviewGoal): PreviewGoal {
 }
 
 // Decorative: a muted, looping clip of what each goal makes, rotating through the goals. Reduced motion keeps the
-// still poster of the video goal and does not rotate. Screen readers skip it; the choices below carry the meaning.
+// still poster of the video goal and does not rotate. Screen readers skip the media, but can reach the pause control.
 export function GoalPreviewStage() {
     const styles = useThemedStyles(sheets);
     const reduceMotion = useReducedMotion();
     const [goal, setGoal] = useState<PreviewGoal>('video');
+    const [paused, setPaused] = useState(false);
     const media = goalPreviewMedia(goal);
     const player = useVideoPlayer(null, (p) => { p.muted = true; p.loop = true; });
 
     useEffect(() => {
-        if (reduceMotion) return;
+        if (reduceMotion || paused) return;
         const timer = setInterval(() => setGoal(nextPreviewGoal), GOAL_PREVIEW_CYCLE_MS);
         return () => clearInterval(timer);
-    }, [reduceMotion]);
+    }, [reduceMotion, paused]);
 
     useEffect(() => {
-        if (reduceMotion) { player.pause(); return; }
+        if (reduceMotion || paused) { player.pause(); return; }
         let live = true;
         // A clip that cannot load leaves the poster underneath on screen.
         player.replaceAsync(media.video).then(() => { if (live) player.play(); }).catch(() => {});
         return () => { live = false; };
-    }, [media.video, player, reduceMotion]);
+    }, [media.video, player, reduceMotion, paused]);
 
-    return <View testID="goal-preview-stage" style={styles.stage} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Image source={{ uri: media.poster }} contentFit="cover" style={StyleSheet.absoluteFill} />
-        {reduceMotion ? null : <VideoView player={player} nativeControls={false} contentFit="cover" style={StyleSheet.absoluteFill} />}
-        <View style={styles.caption}><Text variant="caption" style={styles.captionText}>{CAPTION[goal]()}</Text></View>
+    return <View testID="goal-preview-stage" style={styles.stage}>
+        <View testID="goal-preview-media" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Image source={{ uri: media.poster }} contentFit="cover" style={StyleSheet.absoluteFill} />
+            {reduceMotion ? null : <VideoView player={player} nativeControls={false} contentFit="cover" style={StyleSheet.absoluteFill} />}
+            <View style={styles.caption}><Text variant="caption" style={styles.captionText}>{CAPTION[goal]()}</Text></View>
+        </View>
+        {reduceMotion ? null : <Pressable testID="goal-preview-pause" accessibilityRole="button"
+            accessibilityLabel={t(paused ? 'oddlings.puppet.play' : 'oddlings.puppet.pause')}
+            accessibilityState={{ selected: paused }} onPress={() => setPaused(value => !value)}
+            style={[touchTarget, styles.pause]}>
+            <Icon name={paused ? 'play' : 'pauseCircle'} tint={styles.captionText.color} />
+        </Pressable>}
     </View>;
 }
 
 const sheets = themedStyles(p => ({
     stage: { height: 220, borderRadius: ds.radius.lg, overflow: 'hidden', backgroundColor: p.bgElevated1 },
+    pause: { position: 'absolute', top: ds.space.md, end: ds.space.md, alignItems: 'center', borderRadius: ds.radius.md, backgroundColor: p.scrim },
     caption: { position: 'absolute', left: ds.space.md, bottom: ds.space.md, paddingHorizontal: ds.space.sm, paddingVertical: ds.space.xs, borderRadius: ds.radius.pill, backgroundColor: p.scrim },
     captionText: { color: p.onMedia, fontWeight: '700' },
 }));

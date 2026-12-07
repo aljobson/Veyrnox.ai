@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
 import { Icon } from './Icon';
+import { PreviewToggle } from './PreviewToggle';
+import { usePreviewsPaused } from '../_lib/previewMotion';
 import { JOURNEY_STEPS, ONE_QUESTION_CHOICES, goalOnlyOnboarding, journeyStartFor, needsOneQuestion } from '../_lib/firstProfile';
 import { dismissFirstRun, isFirstRunDismissed, saveDeviceAnswers, saveDeviceOnboarding, scheduleOnboardingReplay, setFirstRunHandoff } from '../_lib/firstProfileSync';
 import { useFirstProfile } from '../_lib/useFirstProfile';
@@ -62,6 +64,7 @@ export function FirstRunQuestion() {
   const [previewFocusInside, setPreviewFocusInside] = useState(false);
   const previewHeld = previewPointerInside || previewFocusInside;
   const [motionAllowed, setMotionAllowed] = useState(true);
+  const previewsPaused = usePreviewsPaused();
   const answered = useRef(new Set());
   const heading = useRef(null);
   const previewVideo = useRef(null);
@@ -69,6 +72,12 @@ export function FirstRunQuestion() {
   const suppressed = useSyncExternalStore(subscribeHandover, () => handoverGuard(owner), () => false);
   const dismissed = closedFor === owner || isFirstRunDismissed(owner) || suppressed;
   const open = profile.signedIn && profile.ready && !profile.unresolved && !profile.uiComplete && !dismissed && needsOneQuestion(profile);
+  useEffect(() => {
+    setPreviewPointerInside(false);
+    setPreviewFocusInside(false);
+    setHoveredGoal(null);
+    setPreviewGoal('video');
+  }, [open, owner]);
   useEffect(() => {
     if (!open) return;
     heading.current?.focus();
@@ -83,22 +92,22 @@ export function FirstRunQuestion() {
     return () => preference.removeEventListener?.('change', syncMotion);
   }, [open]);
   useEffect(() => {
-    if (!open || !motionAllowed || previewHeld) return undefined;
+    if (!open || !motionAllowed || previewHeld || previewsPaused) return undefined;
     const timer = setInterval(() => {
       setPreviewGoal(goal => PREVIEW_ORDER[(PREVIEW_ORDER.indexOf(goal) + 1) % PREVIEW_ORDER.length]);
     }, 5000);
     return () => clearInterval(timer);
-  }, [open, motionAllowed, previewHeld]);
+  }, [open, motionAllowed, previewHeld, previewsPaused]);
   useEffect(() => {
     const video = previewVideo.current;
     if (!video) return;
-    if (!motionAllowed) {
+    if (!motionAllowed || previewsPaused) {
       video.pause();
-      video.currentTime = 0;
+      if (!motionAllowed) video.currentTime = 0;
       return;
     }
     void video.play().catch(() => {});
-  }, [motionAllowed, previewGoal]);
+  }, [open, motionAllowed, previewGoal, previewsPaused]);
 
   function answer({ id, goal }) {
     if (getStoredUserId() !== owner || answered.current.has(owner)) return;
@@ -149,8 +158,9 @@ export function FirstRunQuestion() {
             className="mt-5 min-h-11 w-fit px-3 text-sm font-bold text-vx-fg-muted hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-vx-accent">{t('app.create.firstGoal.skip')}</button>
         </div>
         <div data-testid="first-run-motion-preview" className="vx-onboarding-stage relative order-first min-h-[260px] overflow-hidden bg-[#06100f] lg:order-none lg:min-h-[620px]">
+          <PreviewToggle className="absolute end-4 top-4 z-10 min-h-11 bg-vx-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent" />
           <video key={preview.src} ref={previewVideo} src={preview.src} poster={preview.poster}
-            autoPlay={motionAllowed} muted loop playsInline preload="metadata" aria-hidden="true"
+            autoPlay={motionAllowed && !previewsPaused} muted loop playsInline preload="metadata" aria-hidden="true"
             className="absolute inset-0 h-full w-full object-cover opacity-80" />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(4,12,11,.1),rgba(4,12,11,.62))]" />
           <div aria-hidden="true" className="vx-onboarding-grid absolute inset-0" />

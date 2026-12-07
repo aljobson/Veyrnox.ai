@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { GOAL_PREVIEW_CYCLE_MS, GoalPreviewStage, goalPreviewMedia, nextPreviewGoal } from '../src/components/GoalPreviewStage';
 import { t } from '../src/lib/i18n';
@@ -23,6 +23,8 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); jest.useRealTimers(); });
 
 const nodes = (type: string) => root.container.queryAll(n => n.type === type);
+const pauseButton = () => root.container.queryAll(n => n.props.testID === 'goal-preview-pause')[0];
+const pressEvent = { nativeEvent: {}, currentTarget: 1, target: 1, stopPropagation() {} };
 const caption = (goal: 'image' | 'video' | 'audio' | 'editVideo' | 'editMusic') => root.container.queryAll(n => n.children.includes(t(`create.firstGoal.${goal}`)));
 
 test('each goal streams the same showcase clip and poster as the web first-run question', () => {
@@ -64,21 +66,69 @@ test('with motion allowed it plays the video clip muted and looping, then moves 
     expect(mockPlayer.replaceAsync).toHaveBeenLastCalledWith(expect.stringMatching(/\/showcase\/creator-community-music-video-duo\.mp4$/));
 });
 
-test('with reduced motion it shows only the still poster and does not rotate', async () => {
+test('pausing holds the caption and video across cycles, and pressing again resumes both', async () => {
+    jest.useFakeTimers();
+    await act(async () => root.render(<GoalPreviewStage />));
+    await act(async () => { await jest.advanceTimersByTimeAsync(GOAL_PREVIEW_CYCLE_MS); });
+    expect(caption('image').length).toBeGreaterThan(0);
+    mockPlayer.pause.mockClear();
+    mockPlayer.play.mockClear();
+    mockPlayer.replaceAsync.mockClear();
+
+    await act(async () => pauseButton().props.onClick(pressEvent));
+    expect(mockPlayer.pause).toHaveBeenCalledTimes(1);
+    expect(pauseButton().props.accessibilityLabel).toBe(t('oddlings.puppet.play'));
+    expect(pauseButton().props.accessibilityState.selected).toBe(true);
+    for (let cycle = 0; cycle < 7; cycle++) {
+        await act(async () => { await jest.advanceTimersByTimeAsync(GOAL_PREVIEW_CYCLE_MS); });
+        expect(caption('image').length).toBeGreaterThan(0);
+        expect(caption('audio')).toHaveLength(0);
+    }
+    expect(mockPlayer.replaceAsync).not.toHaveBeenCalled();
+    expect(mockPlayer.play).not.toHaveBeenCalled();
+
+    await act(async () => pauseButton().props.onClick(pressEvent));
+    expect(pauseButton().props.accessibilityLabel).toBe(t('oddlings.puppet.pause'));
+    expect(pauseButton().props.accessibilityState.selected).toBe(false);
+    expect(mockPlayer.play).toHaveBeenCalled();
+    await act(async () => { await jest.advanceTimersByTimeAsync(GOAL_PREVIEW_CYCLE_MS - 1); });
+    expect(caption('image').length).toBeGreaterThan(0);
+    await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+    expect(caption('audio').length).toBeGreaterThan(0);
+    expect(mockPlayer.replaceAsync).toHaveBeenLastCalledWith(expect.stringMatching(/\/showcase\/creator-community-nightlife-dj-set\.mp4$/));
+});
+
+test('with reduced motion it shows only the still poster and does not rotate or offer a pause button', async () => {
     reduceMotion = true;
     jest.useFakeTimers();
     await act(async () => root.render(<GoalPreviewStage />));
     expect(nodes('VideoView')).toHaveLength(0);
     expect(nodes('Image')).toHaveLength(1);
+    expect(pauseButton()).toBeUndefined();
     expect(mockPlayer.play).not.toHaveBeenCalled();
     await act(async () => { await jest.advanceTimersByTimeAsync(GOAL_PREVIEW_CYCLE_MS * 5); });
     expect(caption('video').length).toBeGreaterThan(0);
     expect(caption('image')).toHaveLength(0);
+    expect(pauseButton()).toBeUndefined();
 });
 
-test('the stage is decorative: screen readers skip it', async () => {
+test('screen readers skip the decorative media and caption but can reach the pause button', async () => {
     await act(async () => root.render(<GoalPreviewStage />));
     const stage = root.container.queryAll(n => n.props.testID === 'goal-preview-stage')[0];
-    expect(stage.props.accessibilityElementsHidden).toBe(true);
-    expect(stage.props.importantForAccessibility).toBe('no-hide-descendants');
+    const media = stage.queryAll(n => n.props.testID === 'goal-preview-media')[0];
+    expect(stage.props.accessibilityElementsHidden).not.toBe(true);
+    expect(stage.props.importantForAccessibility).not.toBe('no-hide-descendants');
+    expect(media.props.accessibilityElementsHidden).toBe(true);
+    expect(media.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(media.queryAll(n => n.type === 'Image')).toHaveLength(1);
+    expect(media.queryAll(n => n.type === 'VideoView')).toHaveLength(1);
+    expect(media.queryAll(n => n.children.includes(t('create.firstGoal.video'))).length).toBeGreaterThan(0);
+    expect(media.queryAll(n => n.props.testID === 'goal-preview-pause')).toHaveLength(0);
+    const button = pauseButton();
+    expect(button.props.accessible).toBe(true);
+    expect(button.props.accessibilityRole).toBe('button');
+    expect(button.props.accessibilityLabel).toBe(t('oddlings.puppet.pause'));
+    expect(button.props.accessibilityElementsHidden).not.toBe(true);
+    expect(button.props.importantForAccessibility).not.toBe('no-hide-descendants');
+    expect(StyleSheet.flatten(button.props.style)).toMatchObject({ minWidth: 44, minHeight: 44 });
 });

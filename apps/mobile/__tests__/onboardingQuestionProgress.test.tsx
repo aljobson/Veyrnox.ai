@@ -24,21 +24,21 @@ afterEach(() => act(() => root.unmount()));
 
 const hasText = (text: string) => root.container.queryAll(n => n.children.includes(text)).length > 0;
 
-test('question 1 shows the same progress as the follow-ups when it is step 1 of 3', () => {
-    act(() => root.render(<FirstRunQuestion progress={{ step: 1, total: 3 }} onAnswer={() => undefined} />));
+test('question 1 shows the same progress as the follow-ups when it is step 1 of 3', async () => {
+    await act(async () => root.render(<FirstRunQuestion progress={{ step: 1, total: 3 }} onAnswer={() => undefined} />));
     expect(hasText(t('onboarding.progress', { current: 1, total: 3 }))).toBe(true);
     expect(root.container.queryAll(n => n.props.testID === 'onboarding-progress-on')).toHaveLength(1);
     expect(root.container.queryAll(n => n.props.testID === 'onboarding-progress-off')).toHaveLength(2);
     expect(hasText(t('onboarding.back'))).toBe(false);
     const label = root.container.queryAll(n => n.props.testID === 'onboarding-progress-label')[0];
-    expect(label.props.numberOfLines).toBe(1);
+    expect(label.props.numberOfLines).toBe(2);
     expect(StyleSheet.flatten(label.props.style)).toMatchObject({ flexShrink: 1, textAlign: 'right' });
     const row = root.container.queryAll(n => StyleSheet.flatten(n.props.style)?.minHeight === 52)[0];
-    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ paddingHorizontal: ds.space.gutter, gap: ds.space.sm, flexDirection: 'row' });
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ minHeight: 52, paddingHorizontal: ds.space.gutter, gap: ds.space.sm, flexDirection: 'row', alignItems: 'center' });
 });
 
-test('question 1 without progress keeps its old look', () => {
-    act(() => root.render(<FirstRunQuestion onAnswer={() => undefined} />));
+test('question 1 without progress keeps its old look', async () => {
+    await act(async () => root.render(<FirstRunQuestion onAnswer={() => undefined} />));
     expect(hasText(t('onboarding.progress', { current: 1, total: 3 }))).toBe(false);
     expect(root.container.queryAll(n => n.props.testID === 'onboarding-progress-on' || n.props.testID === 'onboarding-progress-off')).toHaveLength(0);
 });

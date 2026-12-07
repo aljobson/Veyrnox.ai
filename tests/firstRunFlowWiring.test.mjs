@@ -20,12 +20,18 @@ test('the flow is a modal dialog mounted on the app home, inside the age gate\'s
   assert.match(flow, /captureProductEvent\('onboarding_step'/);
   const question = await read('app/veyrnox/_components/FirstRunQuestion.js');
   assert.match(question, /data-testid="first-run-motion-preview"/);
-  assert.match(question, /autoPlay=\{motionAllowed\}/);
+  assert.match(question, /autoPlay=\{motionAllowed && !previewsPaused\}/);
+  assert.match(question, /<PreviewToggle className="[^"]*end-4[^"]*z-10[^"]*min-h-11[^"]*focus-visible/);
+  assert.match(question, /const previewsPaused = usePreviewsPaused\(\)/);
+  assert.match(question, /if \(!motionAllowed \|\| previewsPaused\) \{\s*video\.pause\(\)/);
   assert.match(question, /muted loop playsInline preload="metadata"/);
   assert.match(question, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
   assert.match(question, /vx-onboarding-wireframe/);
   assert.match(question, /const PREVIEW_ORDER = \['video', 'image', 'audio', 'edit-video', 'edit-music'\]/);
-  assert.match(question, /if \(!open \|\| !motionAllowed \|\| previewHeld\) return undefined;/);
+  assert.match(question, /if \(!open \|\| !motionAllowed \|\| previewHeld \|\| previewsPaused\) return undefined;/);
+  const css = await read('app/veyrnox/veyrnox.css');
+  assert.match(css, /html\[data-vx-previews-paused\] \.vx-onboarding-wireframe,\s*html\[data-vx-previews-paused\] \.vx-onboarding-orbit\s*\{ animation-play-state: paused; \}/);
+  assert.match(question, /useEffect\(\(\) => \{\s*setPreviewPointerInside\(false\);\s*setPreviewFocusInside\(false\);\s*setHoveredGoal\(null\);\s*setPreviewGoal\('video'\);\s*\}, \[open, owner\]\)/);
   assert.match(question, /}, 5000\)/);
   assert.doesNotMatch(question, /data-previewing=\{[^}]*previewGoal/);
   assert.match(question, /data-previewing=\{hoveredGoal === choice\.id/);
@@ -88,11 +94,12 @@ import { hookHarness, nodes } from './helpers/editorRoundHarness.mjs';
 import * as firstProfile from '../app/veyrnox/_lib/firstProfile.js';
 import * as firstGoal from '../app/veyrnox/_lib/firstGoal.js';
 import { readCatalog } from '../apps/mobile/scripts/sync-web-i18n.mjs';
-function oneQuestionHarness() {
-  const h = hookHarness();
+function oneQuestionHarness({ reducedMotion = false } = {}) {
+  const h = hookHarness({ browser: { matchMedia: () => ({ matches: reducedMotion }) } });
   const profile = { userId: 'A', signedIn: true, ready: true, unresolved: false, uiComplete: false, goal: null, role: 'business', destination: 'reels', completed: false };
   const writes = [], pushes = [], handoffs = [], events = [];
-  let owner = 'A', handover = null, resolution = null;
+  let owner = 'A', handover = null, resolution = null, paused = false;
+  const PreviewToggle = () => null;
   const sync = {
     isFirstRunDismissed: () => false, dismissFirstRun: () => {},
     saveDeviceAnswers: v => writes.push(['device', v]), saveDeviceOnboarding: (id, v) => writes.push([id, v]),
@@ -101,13 +108,15 @@ function oneQuestionHarness() {
   const { FirstRunQuestion } = h.load('app/veyrnox/_components/FirstRunQuestion.js', {
     'next/navigation': { useRouter: () => ({ push: v => pushes.push(v) }) },
     '../../../components/I18nProvider': { useI18n: () => ({ t: k => k }) },
+    './PreviewToggle': { PreviewToggle },
+    '../_lib/previewMotion': { usePreviewsPaused: () => paused },
     '../_lib/firstProfile': firstProfile, '../_lib/firstProfileSync': sync,
     '../_lib/useFirstProfile': { useFirstProfile: () => profile },
     '../../lib/authClient': { getStoredUserId: () => owner },
     '../../lib/analyticsClient': { captureProductEvent: (...v) => events.push(v) },
     '../../../lib/firstRunHandover': { deviceStorage: () => ({}), readFirstRunHandover: () => handover, firstRunHandoverResolutionAfter: () => resolution },
   });
-  return { h, profile, writes, pushes, handoffs, events, render: () => h.render(FirstRunQuestion),
+  return { h, profile, writes, pushes, handoffs, events, PreviewToggle, pause: v => { paused = v; }, render: () => h.render(FirstRunQuestion),
     owner: v => { owner = v; }, handover: v => { handover = v; }, resolution: v => { resolution = v; } };
 }
 
@@ -207,6 +216,61 @@ test('the preview cycles through all five choices and stays held until both poin
     assert.equal(h.render(), null);
     assert.equal(h.h.timers.size, 0, 'closing the dialog clears the cycle');
   } finally { h.h.dispose(); }
+});
+
+test('the persistent preview switch stops cycling and autoplay, resumes, and never overrides reduced motion', async () => {
+  for (const reducedMotion of [false, true]) {
+    const h = oneQuestionHarness({ reducedMotion });
+    const video = tree => nodes(tree).find(n => n.type === 'video');
+    try {
+      h.render();
+      let tree = h.render();
+      const stage = nodes(tree).find(n => n.props?.['data-testid'] === 'first-run-motion-preview');
+      assert.equal(nodes(stage).filter(n => n.type === h.PreviewToggle).length, 1);
+      assert.equal(video(tree).props.autoPlay, !reducedMotion);
+      h.pause(true);
+      tree = h.render();
+      const src = video(tree).props.src;
+      assert.equal(video(tree).props.autoPlay, false);
+      assert.equal(h.h.timers.size, 0);
+      for (let cycle = 0; cycle < 7; cycle++) await h.h.tick();
+      assert.equal(video(h.render()).props.src, src);
+      h.pause(false);
+      tree = h.render();
+      assert.equal(video(tree).props.autoPlay, !reducedMotion);
+      assert.equal(h.h.timers.size, reducedMotion ? 0 : 1);
+      await h.h.tick();
+      assert.equal(video(h.render()).props.src === src, reducedMotion);
+    } finally { h.h.dispose(); }
+  }
+});
+
+test('closing or changing accounts clears pointer, focus and hover holds and restarts at video', async () => {
+  for (const close of ['Escape', 'click', 'owner-change', 'closed']) {
+    const h = oneQuestionHarness();
+    try {
+      let tree = h.render();
+      const group = nodes(tree).find(n => n.props?.role === 'group');
+      group.props.onPointerEnter();
+      group.props.onFocus();
+      nodes(tree).find(n => n.props?.['data-testid'] === 'first-run-goal-edit-music').props.onFocus();
+      tree = h.render();
+      assert.equal(h.h.timers.size, 0);
+      if (close === 'Escape') tree.props.onKeyDown({ key: 'Escape' });
+      if (close === 'click') nodes(tree).find(n => n.props?.['data-testid'] === 'first-run-goal-image').props.onClick();
+      if (close === 'closed') h.profile.ready = false;
+      if (close !== 'owner-change') assert.equal(h.render(), null);
+      if (close !== 'closed') { h.owner('B'); h.profile.userId = 'B'; }
+      h.profile.ready = true;
+      h.render(); // Flush the reset effect before inspecting its next render.
+      tree = h.render();
+      assert.equal(nodes(tree).find(n => n.type === 'video').props.src, '/showcase/viral-modern-montage.mp4');
+      assert.equal(nodes(tree).filter(n => n.props?.['data-previewing'] === 'true').length, 0);
+      assert.equal(h.h.timers.size, 1);
+      await h.h.tick();
+      assert.equal(nodes(h.render()).find(n => n.type === 'video').props.src, '/showcase/viral-flash-comic.mp4');
+    } finally { h.h.dispose(); }
+  }
 });
 
 test('Escape stores no answers; stale owners cannot answer; pending or resolved handovers suppress for the page session', () => {

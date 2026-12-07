@@ -16,7 +16,7 @@ export function OnboardingQuestionProgress({ step, total, busy = false, onBack }
     return <>
         <View style={styles.top}>
             {onBack ? <Button variant="tertiary" size="sm" icon="arrowLeft" label={t('onboarding.back')} disabled={busy} onPress={onBack} /> : <View />}
-            <Text testID="onboarding-progress-label" variant="footnote" tone="secondary" numberOfLines={1} style={styles.label}>{t('onboarding.progress', { current: step, total })}</Text>
+            <Text testID="onboarding-progress-label" variant="footnote" tone="secondary" numberOfLines={2} style={styles.label}>{t('onboarding.progress', { current: step, total })}</Text>
         </View>
         <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {Array.from({ length: total }, (_, index) => index < step
