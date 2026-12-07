@@ -11,6 +11,8 @@ import { noteOnboardingCompleted } from '../src/lib/celebrate';
 import { createDraftToKeep } from '../src/lib/createDraftStore';
 import { markWelcomeSeen } from '../src/lib/markWelcomeSeen';
 import { fetchPresets } from '../src/lib/presets';
+import { AppearanceContext } from '../src/components/ui/AppearanceContext';
+import { DEFAULT_APPEARANCE, tokensForScheme } from '../src/theme';
 
 // The first test pays for loading the screen and its modules cold, which can pass 5 s on a busy machine.
 jest.setTimeout(20000);
@@ -62,8 +64,8 @@ test('asks the goal first (under Vey\'s hello), then where it will go, then the 
     const goalCards = root.container.queryAll(n => n.props.testID === 'onboarding-choice-tile');
     expect(goalCards).toHaveLength(6);
     expect(goalCards.every(card => card.props.accessibilityRole === 'radio' && card.props.accessibilityState.checked === false)).toBe(true);
-    const vividSurfaces = new Set(goalCards.map(card => RN.StyleSheet.flatten(card.props.style).backgroundColor));
-    expect(vividSurfaces.size).toBeGreaterThanOrEqual(5);
+    const surfaces = new Set(goalCards.map(card => RN.StyleSheet.flatten(card.props.style).backgroundColor));
+    expect(surfaces.size).toBe(1);
     for (const card of goalCards) {
         const icon = card.queryAll(n => n.props.testID === 'onboarding-choice-icon')[0];
         const label = card.queryAll(n => n.props.testID === 'onboarding-choice-label')[0];
@@ -101,7 +103,7 @@ test('account-backed resume loading is visible and named instead of presenting a
     expect(hasText(t('common.loading'))).toBe(true);
 });
 
-test('landscape AX journey keeps colourful choices inside both physical side insets', async () => {
+test('landscape AX journey keeps neutral choices inside both physical side insets', async () => {
     windowDimensions.mockReturnValue({ width: 844, height: 390, scale: 3, fontScale: 1.3 });
     await act(async () => {
         root.render(<SafeAreaInsetsContext.Provider value={{ top: 0, right: 59, bottom: 21, left: 59 }}><FirstRun /></SafeAreaInsetsContext.Provider>);
@@ -121,12 +123,22 @@ test('a goal card keeps its icon when a real template preview is available', asy
     jest.mocked(fetchPresets).mockResolvedValue([
         { id: 'image-preview', available: true, modality: 'text-to-image', posterUrl: 'https://example.invalid/onboarding.jpg' },
     ] as never);
-    await act(async () => root.render(<FirstRun />));
+    const settings = { ...DEFAULT_APPEARANCE, theme: 'light' as const };
+    const palette = tokensForScheme('light', settings);
+    await act(async () => root.render(<AppearanceContext.Provider value={settings}><FirstRun /></AppearanceContext.Provider>));
     const image = labelled(t('create.firstGoal.image'))!;
     expect(image.queryAll(n => n.props.testID === 'onboarding-choice-icon')).toHaveLength(1);
     expect(image.queryAll(n => n.props.testID === 'onboarding-choice-label')).toHaveLength(1);
     const preview = image.queryAll(n => n.props.testID === 'onboarding-choice-photo')[0];
-    expect(RN.StyleSheet.flatten(preview.props.style).opacity).toBeLessThan(0.5);
+    expect(RN.StyleSheet.flatten(preview.props.style).opacity ?? 1).toBe(1);
+    const shade = image.queryAll(n => n.props.testID === 'onboarding-choice-shade')[0];
+    expect(RN.StyleSheet.flatten(shade.props.style)).toMatchObject({ ...RN.StyleSheet.absoluteFill, backgroundColor: palette.mediaShade });
+    const layers = image.queryAll(n => ['onboarding-choice-photo', 'onboarding-choice-shade', 'onboarding-choice-label'].includes(n.props.testID));
+    expect(layers.map(n => n.props.testID)).toEqual(['onboarding-choice-photo', 'onboarding-choice-shade', 'onboarding-choice-label']);
+    const label = image.queryAll(n => n.props.testID === 'onboarding-choice-label')[0];
+    expect(RN.StyleSheet.flatten(label.props.style).color).toBe(palette.onMedia);
+    const badge = image.queryAll(n => n.props.testID === 'onboarding-choice-icon')[0];
+    expect(RN.StyleSheet.flatten(badge.props.style).backgroundColor).toBe(palette.scrim);
 });
 
 test('a creation goal opens that kind\'s starter form with the work example for a creator', async () => {

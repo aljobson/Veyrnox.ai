@@ -156,9 +156,9 @@ test('credits and assets come from the endpoint, the name from the session', () 
     // The browser-local ring buffer is capped at 50 and empty on a fresh
     // browser — it was never the account's real asset count.
     assert.ok(!/readJobHistory/.test(raw), 'the nav must not count job history any more');
-    // null until mount, so the server and client markup agree.
+    // Pending identity and summary keep server and first-client markup equal.
     assert.match(appNav, /const \[summary, setSummary\] = useState\(null\);/);
-    assert.match(appNav, /const \[session, setSession\] = useState\(null\);/);
+    assert.match(appNav, /const \[session, setSession\] = useState\(undefined\);/);
 });
 
 // What the header actually renders, through the helper AppNav calls.

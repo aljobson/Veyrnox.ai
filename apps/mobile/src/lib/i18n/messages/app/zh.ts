@@ -6686,6 +6686,8 @@ export default {
     "music.create.describe": "描述",
     "music.create.moreOptions.show": "添加歌词或高级自定义",
     "music.create.moreOptions.hide": "隐藏歌词和高级自定义",
+    "music.create.draftRestored": "已恢复你保存的歌词草稿。",
+    "music.create.startFresh": "重新开始",
     "music.create.track": "曲目",
     "music.create.lyrics": "歌词",
     "music.create.smart.title": "智能编排",

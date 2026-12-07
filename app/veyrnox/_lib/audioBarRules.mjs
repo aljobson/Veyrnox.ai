@@ -10,15 +10,16 @@ export function formatClock(seconds) {
   return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
 
-/** The time left as "-4:19"; "-0:00" until the length is known. */
 /** Elapsed time, followed by the total length once the length is known: "0:37 / 4:56". */
 export function elapsedClock(time, duration) {
   const elapsed = formatClock(Number(time) || 0);
   return Number.isFinite(duration) && duration > 0 ? `${elapsed} / ${formatClock(duration)}` : elapsed;
 }
 
+/** The time left as "-4:19", or no text until the length is known. */
 export function remainingClock(time, duration) {
-  const left = Number.isFinite(duration) && duration > 0 ? Math.max(0, duration - (Number(time) || 0)) : 0;
+  if (!Number.isFinite(duration) || duration <= 0) return '';
+  const left = Math.max(0, duration - (Number(time) || 0));
   return `-${formatClock(left)}`;
 }
 

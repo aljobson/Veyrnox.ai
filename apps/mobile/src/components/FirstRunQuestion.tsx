@@ -5,6 +5,7 @@ import { t } from '../lib/i18n';
 import { rawText } from '../lib/i18n/translate';
 import { useAnnouncement } from '../lib/useAnnouncement';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
+import type { MenuIcon } from '../lib/menuIcons';
 import { ds } from '../theme';
 import { Button, Icon, Text, themedStyles, useThemedStyles } from './ui';
 import { OnboardingChoice } from './OnboardingChoice';
@@ -15,8 +16,7 @@ const LABEL: Record<OneQuestionChoice, () => string> = {
     image: () => t('create.firstGoal.image'), video: () => t('create.firstGoal.video'), audio: () => t('create.firstGoal.audio'),
     'edit-video': () => t('create.firstGoal.editVideo'), 'edit-music': () => t('create.firstGoal.editMusic'),
 };
-const ICON = { image: 'image', video: 'video', audio: 'audio', 'edit-video': 'scissors', 'edit-music': 'scissors' } as const;
-const HUE = { image: 'rose', video: 'iris', audio: 'sky', 'edit-video': 'mint', 'edit-music': 'amber' } as const;
+export const GOAL_CHOICE_ICON = { image: 'image', video: 'video', audio: 'audio', 'edit-video': 'film', 'edit-music': 'waveform' } as const satisfies Record<OneQuestionChoice, MenuIcon>;
 const STEP = { make: () => t('create.firstRun.journey.make'), edit: () => t('create.firstRun.journey.edit'), share: () => t('create.firstRun.journey.share') };
 
 export function FirstRunQuestion({ loading = false, busy = false, progress, onAnswer, onExisting }: {
@@ -30,7 +30,7 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
         {progress && !loading ? <OnboardingQuestionProgress step={progress.step} total={progress.total} busy={busy} /> : null}
         {loading ? <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={rawText(t('common.loading'))}>
             <ActivityIndicator /><Text tone="secondary">{t('common.loading')}</Text>
-        </View> : <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        </View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             <GoalPreviewStage />
             <Text variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
             <Text tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>
@@ -44,7 +44,7 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
                 </View>
             </View>
             <View style={styles.list}>
-                {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={ICON[choice.id]} tone={HUE[choice.id]} index={index}
+                {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} index={index}
                     layout="row" role="button" disabled={busy} onPress={() => onAnswer(choice.goal, choice.id)} />)}
             </View>
             <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => onAnswer('skipped')} />

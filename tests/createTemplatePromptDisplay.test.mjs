@@ -63,7 +63,7 @@ test('video templates are hidden on every web surface; image and audio templates
   assert.equal(isVideoTemplate({ id: 'a', kind: 'audio', prompt: 'x' }), false);
   assert.equal(templatePromptHidden({ id: 'i', kind: 'image', prompt: 'x' }, 'x', null), false);
   assert.doesNotMatch(JSON.stringify(jobHistoryLabels({ ...template, name: 'Long recipe' }, template.sourcePrompt)), /Exact recipe/);
-  assert.deepEqual(jobHistoryLabels(template, 'my own words'), { prompt: 'my own words', name: 'my own words' });
+  assert.deepEqual(jobHistoryLabels(template, 'my own words'), { labels: 2, prompt: 'my own words', name: 'my own words' });
   for (const [file, pattern] of [
     ['app/veyrnox/_components/PresetCard.js', /!isVideoTemplate\(preset\) && <div/],
     ['app/veyrnox/_components/TemplatePicker.js', /kind !== 'video' && <p/],

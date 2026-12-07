@@ -6686,6 +6686,8 @@ export default {
     "music.create.describe": "説明",
     "music.create.moreOptions.show": "歌詞や詳細カスタマイズを追加",
     "music.create.moreOptions.hide": "歌詞と詳細カスタマイズを隠す",
+    "music.create.draftRestored": "保存した歌詞の下書きを復元しました。",
+    "music.create.startFresh": "最初から始める",
     "music.create.track": "トラック",
     "music.create.lyrics": "歌詞",
     "music.create.smart.title": "スマート設定",

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CREATE_DRAFT_STORAGE, cleanCreateDraft, readCreateDraft, writeCreateDraft, reopenDraftSources, readVeyWorkspace, writeVeyWorkspace } from '../lib/createDraftRecovery.js';
+import { mediaGenerationSources } from '../app/veyrnox/_lib/chatMedia.js';
+import { generationSourceState } from '../lib/generationSourceSlots.mjs';
 const now = 1700000000000;
 const storage = () => { const values = new Map(); return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) }; };
 const draft = { modelId: 'kling-3.0-i2v', goal: 'video', duration: '5s', aspect: '16:9', prompt: 'Animate Max Rep with a small wave.', sources: { image: { assetId: 'saved-max-rep', label: 'Max Rep', previewUrl: 'https://private.invalid/old-signed-url' } }, consent: true, cost: 34, balance: 76, access_token: 'not-stored' };
@@ -108,4 +110,113 @@ test('a shared draft reopens as a web draft with no sources and no upload to red
   assert.equal(fromSharedDraft({ v: 2, modelId: 'veo-3', prompt: 'x' }), null);
   assert.equal(fromSharedDraft(null), null);
   assert.equal(fromSharedDraft({ v: 1, modelId: 'veo-3', prompt: 'x'.repeat(40000) }), null);
+});
+
+import { setup, flush } from './helpers/firstRunRecoveryHarness.mjs';
+test('removing the last positional template photo rewrites the draft and reloads edited words', async t => {
+  const s = setup(t, { handover: false, enabled: false });
+  writeCreateDraft(s.tab, 'alice', { ...draft, prompt: 'Old template '.repeat(1500), sources: { image: [{ file: {} }] } });
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush(); await flush();
+  assert.equal(s.render().blocked, true);
+  const { needsUpload: _unused, ...live } = s.currentDraft();
+  s.draft({ ...live, prompt: 'My edited words', sources: { image: [{}] } });
+  s.render(); await flush();
+  assert.equal(s.render().blocked, false);
+  const saved = readCreateDraft(s.tab, 'alice');
+  assert.equal(saved.needsUpload, false);
+  assert.deepEqual(saved.sources, {});
+  assert.deepEqual(JSON.parse(s.tab.getItem(`${CREATE_DRAFT_STORAGE}:alice`)).sources, {});
+  assert.deepEqual(generationSourceState({ image: { required: true } }, saved.sources), {
+    needsReattach: false, overLimit: false, hasSource: false, missingSource: true,
+  });
+  assert.equal(saved.prompt, 'My edited words');
+  s.freshDocument(); s.render(); await flush(); await flush();
+  assert.equal(s.render().blocked, false);
+  assert.doesNotMatch(s.render().status, /reattachUploads/);
+  assert.equal(s.currentDraft().prompt, 'My edited words');
+  assert.deepEqual(s.currentDraft().sources, {});
+  assert.equal(generationSourceState({ image: { required: true } }, s.currentDraft().sources).missingSource, true);
+});
+
+test('empty positional slots preserve a genuine local-upload placeholder at its index', () => {
+  const s = storage();
+  writeCreateDraft(s, 'alice', { ...draft, prompt: 'Edited mixed draft', sources: { image: [{}, { sourceKey: 'local-photo', label: 'portrait' }] } }, now);
+  const saved = readCreateDraft(s, 'alice', now);
+  assert.deepEqual(saved.sources.image, [{}, { needsUpload: true, label: 'portrait' }]);
+  assert.equal(saved.needsUpload, true);
+  assert.equal(recovery.draftNeedsReattach(saved), true);
+  assert.equal(saved.prompt, 'Edited mixed draft');
+});
+
+test('empty positional slots alone do not count as a draft before or after reload', () => {
+  const s = storage();
+  const empty = { modelId: draft.modelId, prompt: '', sources: { image: [{}] } };
+  assert.equal(recovery.hasCreateDraft(empty), false);
+  writeCreateDraft(s, 'alice', empty, now);
+  const saved = readCreateDraft(s, 'alice', now);
+  assert.deepEqual(saved.sources, {});
+  assert.equal(saved.needsUpload, false);
+  assert.equal(recovery.hasCreateDraft(saved), false);
+  for (const content of [{ prompt: 'Edited words' }, { negative: 'blur' }, { voice: 'v1' }, { seed: '42' }]) {
+    assert.equal(recovery.hasCreateDraft({ ...empty, ...content }), true);
+  }
+});
+
+test('the three-source cap preserves positions and real sources beyond the third position', async () => {
+  const s = storage();
+  const image = [{}, { assetId: 'first-photo', label: 'First' }, {}, { needsUpload: true, label: 'Local' }, {}, { assetId: 'third-photo', label: 'Third' }, {}, { assetId: 'dropped-photo' }];
+  writeCreateDraft(s, 'alice', { ...draft, prompt: '', sources: { image } }, now);
+  const saved = readCreateDraft(s, 'alice', now);
+  assert.deepEqual(saved.sources.image, image.slice(0, 6));
+  assert.equal(saved.needsUpload, true);
+  assert.equal(recovery.draftNeedsReattach(saved), true);
+  const { restored } = await reopenDraftSources(saved.sources, async () => ({ url: 'https://media.invalid/photo', mime_type: 'image/jpeg' }));
+  assert.deepEqual(restored.image[0], {});
+  assert.equal(restored.image[1].assetId, 'first-photo');
+  assert.equal(restored.image[5].assetId, 'third-photo');
+});
+
+test('draft positions stop at MAX_SLOT_FILES and dropped uploads still require reattachment', () => {
+  const assets = ['a', 'b', 'c'].map(assetId => ({ assetId, label: '' }));
+  for (const dropped of [{ file: {} }, { sourceKey: 'local' }, { needsUpload: true }]) {
+    for (const image of [[...assets, dropped], [...Array.from({ length: 9 }, () => ({})), dropped]]) {
+      const saved = cleanCreateDraft({ ...draft, sources: { image } });
+      assert.equal(saved.needsUpload, true);
+      assert.deepEqual(saved.sources, image.length === 4 ? { image: assets } : {});
+    }
+  }
+  const saved = cleanCreateDraft({ ...draft, sources: { image: [...Array.from({ length: 8 }, () => ({})), { assetId: 'last' }, { assetId: 'outside' }] } });
+  assert.equal(saved.sources.image.length, 9);
+  assert.equal(saved.sources.image[8].assetId, 'last');
+  const trimmed = cleanCreateDraft({ ...draft, sources: { image: [{}, { assetId: 'a' }, {}, {}] } });
+  assert.deepEqual(trimmed.sources.image, [{}, { assetId: 'a', label: '' }]);
+});
+
+test('only empty positions cannot satisfy a required image or require reattachment', () => {
+  for (const image of [[{}], [{}, {}]]) {
+    const empty = { modelId: draft.modelId, prompt: '', sources: { image } };
+    const s = storage();
+    writeCreateDraft(s, 'alice', empty, now);
+    const saved = readCreateDraft(s, 'alice', now);
+    assert.deepEqual(saved.sources, {});
+    assert.equal(saved.needsUpload, false);
+    assert.equal(recovery.hasCreateDraft(saved), false);
+    assert.equal(recovery.draftNeedsReattach(saved), false);
+  }
+  for (const image of [[{}], [{}, {}]]) {
+    assert.deepEqual(generationSourceState({ image: { required: true } }, { image }), {
+      needsReattach: false, overLimit: false, hasSource: false, missingSource: true,
+    });
+  }
+});
+
+test('the Create upload path skips neutral positions and sends only real sources', async () => {
+  const sources = { image: [{}, { assetId: 'second-photo' }] };
+  const result = await mediaGenerationSources({ media: { image: { maxFiles: 1 } } }, sources,
+    () => assert.fail('a restored Library asset needs no upload'));
+  assert.deepEqual(result.source_assets, [{ slot: 'image', asset_id: 'second-photo' }]);
+  assert.deepEqual(result.source_keys, []);
+  assert.equal(result.references.length, 1);
+  assert.deepEqual(sources.image, [{}, { assetId: 'second-photo' }]);
 });

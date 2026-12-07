@@ -6857,6 +6857,8 @@ export default {
     "music.create.describe": "Describir",
     "music.create.moreOptions.show": "Añadir letra o personalización avanzada",
     "music.create.moreOptions.hide": "Ocultar letra y personalización avanzada",
+    "music.create.draftRestored": "Se restauró tu borrador de letra guardado.",
+    "music.create.startFresh": "Empezar de cero",
     "music.create.track": "Pista",
     "music.create.lyrics": "Letra",
     "music.create.smart.title": "Dirección inteligente",

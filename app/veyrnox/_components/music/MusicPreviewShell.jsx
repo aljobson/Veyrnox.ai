@@ -57,7 +57,7 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
   return (
     <MusicPlayerProvider>
     <div className="min-h-screen bg-vx-base text-vx-fg">
-      <AppNav active="music" readAccount={false} />
+      <AppNav active="music" readAccount={serverMode} />
       {!(serverMode || enabled) && /^\/app\/music\/videos\/[0-9a-f-]{36}$/i.test(pathname) ? (
         // A music video was paid for: its page stays reachable whatever is switched off.
         <Main>{children}</Main>
@@ -91,9 +91,6 @@ export function MusicPreviewShell({ children, initialEnabled = false, serverMode
                   <p className="hidden truncate text-xs text-vx-fg-muted md:block">{shell(libraryMode ? 'subtitleLibrary' : serverMode ? 'subtitleServer' : 'subtitleLocal')}</p>
                 </div>
               </div>
-              <Link href="/app/credits" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-vx-border bg-vx-base px-3 text-xs font-bold text-vx-fg-body hover:border-vx-accent hover:text-vx-fg">
-                <span className="h-2 w-2 rounded-full bg-vx-money" aria-hidden="true" /> Credits
-              </Link>
             </div>
           </div>
           <div className="mx-auto grid min-h-[calc(100dvh-8rem)] max-w-[1600px] lg:grid-cols-[96px_minmax(0,1fr)]">

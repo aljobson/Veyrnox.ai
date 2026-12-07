@@ -629,7 +629,9 @@ test('Custom song shows Draft restored with a Clear button that also resets the 
   assert.match(custom, /custom\.restored \?/);
   assert.match(custom, /t\('app\.music\.suno\.draftRestored'\)/);
   assert.match(custom, /onClick=\{startFresh\}/);
-  assert.match(custom, /function startFresh\(\) \{[\s\S]*custom\.clearDraft\(\);[\s\S]*setControls\(SUNO_CONTROL_DEFAULTS\);[\s\S]*setDirection\(EMPTY_MUSIC_DIRECTION\);/);
+  assert.doesNotMatch(custom, /\bsetDirection\(/);
+  assert.match(custom, /onClick=\{startFresh\} disabled=\{Boolean\(custom\.conflict\)\}/);
+  assert.match(custom, /function startFresh\(\) \{[\s\S]*custom\.clearDraft\(\);[\s\S]*setControls\(SUNO_CONTROL_DEFAULTS\);[\s\S]*setDirectionError\(\x27\x27\);[\s\S]*clearQuote\(\);/);
 });
 
 test('every locale has its own Draft restored and Start fresh copy', async () => {

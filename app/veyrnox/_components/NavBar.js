@@ -9,7 +9,8 @@ import { MobileMenu } from './MobileMenu';
 import { SiteSearch } from './SiteSearch';
 import { ThemeToggle } from './ThemeToggle';
 import { gatewayFetch, GatewayError } from '../_lib/gateway';
-import { getStoredSession, onSessionChange } from '../../lib/authClient';
+import { getSessionRestoreState, getStoredSession, onSessionChange } from '../../lib/authClient';
+import { watchNavSession } from '../_lib/navSession.mjs';
 import { accountLabel } from '../_lib/account';
 import { useProjectsEnabled } from './ProjectsFlag';
 import { usePublishEnabled } from './PublishFlag';
@@ -304,11 +305,9 @@ export function AppNav({ balance, active, readAccount = true }) {
   // network to draw the nav while the HttpOnly session restores. Google puts
   // one in user_metadata, and public.users has no such column. The endpoint
   // only supplies the email, for the sessions that carry none.
-  const [session, setSession] = useState(null);
-  useEffect(() => {
-    setSession(getStoredSession());
-    return onSessionChange(setSession);
-  }, []);
+  const [session, setSession] = useState(undefined);
+  useEffect(() => watchNavSession({ read: getStoredSession, subscribe: onSessionChange,
+    getRestoreState: getSessionRestoreState, onChange: setSession }), []);
   // One server read for all three figures: who you are, the balance and
   // the true asset count for the account (not this browser's history).
   // A generation both spends credits and stores an asset, so the existing
@@ -445,6 +444,8 @@ export function AppNav({ balance, active, readAccount = true }) {
                 session, with /account's verified email behind it. */}
             <NavAuthButtons account={account} />
           </>
+        ) : session === undefined ? (
+          <span aria-hidden="true" className="inline-flex min-h-11 items-center rounded-full bg-vx-fg/10 px-3 text-[13px] font-bold sm:px-4 sm:text-sm" ><span className="invisible">{t("oauth.signIn")}</span></span>
         ) : (
           <button
             type="button"

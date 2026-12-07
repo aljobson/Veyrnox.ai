@@ -8,7 +8,7 @@ import { compareDrafts, draftFieldValue } from '../../../lib/createDraftRecovery
 // field is compared and shown without anyone remembering to add it here.
 function show(field, value) {
   if (value === null || value === undefined || value === '' || value === false) return '—';
-  if (field === 'sources') return `${Object.values(value.sources || {}).flat().length || (value.needsUpload ? 1 : 0)}`;
+  if (field === 'sources') return `${Object.values(value.sources || {}).flat().filter(source => source !== null && typeof source === 'object' && Reflect.ownKeys(source).length > 0).length || (value.needsUpload ? 1 : 0)}`;
   if (typeof value === 'object') return Object.entries(value).map(([key, val]) => `${key}: ${val}`).join(', ') || '—';
   return String(value);
 }

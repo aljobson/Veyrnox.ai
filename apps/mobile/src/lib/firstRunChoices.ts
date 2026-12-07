@@ -1,7 +1,6 @@
 import type { MenuIcon } from './menuIcons';
 import { FIRST_DESTINATIONS, FIRST_ROLES, type FirstDestination, type FirstRole } from './firstProfile';
 import { t } from './i18n';
-import type { FeatureHue } from '../theme';
 
 // The fixed answers to the two follow-up first-run questions: who the person is and where their work will be posted.
 export const ROLE_LABEL: Record<FirstRole, () => string> = {
@@ -23,9 +22,6 @@ export const DESTINATION_LABEL: Record<FirstDestination, () => string> = {
 export const DESTINATION_ICON: Record<FirstDestination, MenuIcon> = {
     tiktok: 'phone', reels: 'video', youtube: 'play', private: 'shieldCheck',
 };
-
-const HUES: readonly FeatureHue[] = ['mint', 'iris', 'sky', 'rose', 'amber'];
-export const choiceHue = (index: number): FeatureHue => HUES[index % HUES.length];
 
 export type FollowUpQuestion = 'role' | 'destination';
 export interface FollowUpOption { readonly value: string; readonly label: string; readonly icon: MenuIcon }

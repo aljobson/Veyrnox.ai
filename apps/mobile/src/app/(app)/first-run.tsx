@@ -29,7 +29,7 @@ import { OnboardingChoice } from '../../components/OnboardingChoice';
 import { VeyCharacter } from '../../components/VeyCharacter';
 import { creditsCardKeys, hasRecap, journeyTotalFor } from '../../lib/firstRun';
 import type { MenuIcon } from '../../lib/menuIcons';
-import { TEXT_SCALE, type FeatureHue } from '../../theme';
+import { TEXT_SCALE } from '../../theme';
 import { onboardingChoiceLayout } from '../../lib/onboardingLayout';
 import { useAppearance } from '../../components/ui/AppearanceContext';
 
@@ -64,9 +64,6 @@ const DESTINATION_LABEL: Record<(typeof FIRST_DESTINATIONS)[number], () => strin
 const ROLE_ICON: Record<(typeof FIRST_ROLES)[number], MenuIcon> = { creator: 'video', business: 'store', pro: 'brush', hobbyist: 'smiley', beginner: 'lightbulb' };
 const GOAL_ICON: Record<FirstGoal, MenuIcon> = { image: 'image', video: 'video', audio: 'audio', edit: 'magicWand', publish: 'send', unsure: 'sparkle' };
 const DESTINATION_ICON: Record<(typeof FIRST_DESTINATIONS)[number], MenuIcon> = { tiktok: 'video', reels: 'camera', youtube: 'monitorPlay', private: 'eyeOff' };
-const ROLE_HUE: Record<(typeof FIRST_ROLES)[number], FeatureHue> = { creator: 'iris', business: 'mint', pro: 'sky', hobbyist: 'rose', beginner: 'amber' };
-const GOAL_HUE: Record<FirstGoal, FeatureHue> = { image: 'rose', video: 'iris', audio: 'sky', edit: 'mint', publish: 'rose', unsure: 'amber' };
-const DESTINATION_HUE: Record<(typeof FIRST_DESTINATIONS)[number], FeatureHue> = { tiktok: 'rose', reels: 'iris', youtube: 'sky', private: 'mint' };
 
 // The first-run journey (ADR-0339), the first screen a new person sees after sign-in: Vey says hello above what to make
 // first, then where it will go, then which describes you best, then a recap of the idea to start from. One per screen,
@@ -292,8 +289,6 @@ function LegacyFirstRun() {
                 : FIRST_DESTINATIONS.map((id) => ({ id, label: DESTINATION_LABEL[id](), icon: DESTINATION_ICON[id] }));
     const title = key === 'goal' ? t('create.firstGoal.title') : key === 'destination' ? t('create.firstRun.destTitle') : t('create.firstRun.roleTitle');
     const picked = key === 'role' ? shown.role : key === 'goal' ? shown.goal : shown.destination;
-    const tone = (id: string): FeatureHue => key === 'role' ? ROLE_HUE[id as (typeof FIRST_ROLES)[number]]
-        : key === 'goal' ? GOAL_HUE[id as FirstGoal] : DESTINATION_HUE[id as (typeof FIRST_DESTINATIONS)[number]];
 
     return (
         <OnboardingShell step={step + 1} total={journeyTotal}
@@ -312,7 +307,7 @@ function LegacyFirstRun() {
                 {/* Every journey question uses the same visual card grid; narrow and AX text layouts become full-width rows. */}
                 <View accessibilityRole="radiogroup" accessibilityLabel={rawText(title)} style={choiceLayout === 'tile' ? styles.grid : styles.list}>
                     {options.map((option, index) => (
-                        <OnboardingChoice key={`${key}-${option.id}`} label={option.label} icon={option.icon} tone={tone(option.id)} layout={choiceLayout}
+                        <OnboardingChoice key={`${key}-${option.id}`} label={option.label} icon={option.icon} layout={choiceLayout}
                             selected={picked === option.id} imageUri={key === 'goal' && choiceLayout === 'tile' ? photos[option.id as FirstGoal] ?? null : null} index={index} onPress={() => answer(option.id)} />
                     ))}
                 </View>
