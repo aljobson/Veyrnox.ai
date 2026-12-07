@@ -75,7 +75,7 @@ test('renders a modal-local problem as an alert', async () => {
 test('shows the selected font as visibly in use and exposes its selected state', async () => {
     await render(makeActions(), { selected: family });
 
-    expect(root.container.queryAll(node => textContent(node) === `✓ ${t('editorFont.inUse')}`, { matchDeepestOnly: true })).toHaveLength(1);
+    expect(root.container.queryAll(node => textContent(node) === t('editorFont.inUse'), { matchDeepestOnly: true })).toHaveLength(1);
     const selectedName = root.container.queryAll(node => node.children.includes(font.name) && node.props.accessibilityState?.selected === true);
     expect(selectedName).toHaveLength(1);
 });

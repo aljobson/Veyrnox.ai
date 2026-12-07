@@ -23,7 +23,7 @@ import { useAssetUrl } from '../_lib/useAssetUrl';
 import { libraryEditorHref } from '../_lib/editorMedia.mjs';
 import { useEditorEnabled } from './EditorFlag';
 import { MusicPrivateAudio } from '../_lib/useMusicAudioSrc';
-import { SongTape, VideoCover } from './MediaTape';
+import { SongCover, VideoCover } from './MediaTape';
 import { Icon } from './Icon';
 
 const VideoLibraryFacts = dynamic(() => import('./music/video/VideoLibraryFacts').then((module) => module.VideoLibraryFacts), { ssr: false });
@@ -102,7 +102,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         )}
         {row.asset_url && row.mime_type?.startsWith('audio/') && (
           <div className="absolute inset-0 flex flex-col">
-            <SongTape id={row.job_id} moving className="min-h-0 w-full flex-1 pt-8" />
+            <SongCover className="min-h-0 w-full flex-1 pt-8" />
             <MusicPrivateAudio src={asset.url} onError={asset.onError} onLoadedData={asset.onLoad} controls className="w-full" />
           </div>
         )}

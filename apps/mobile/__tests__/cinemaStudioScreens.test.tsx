@@ -38,6 +38,7 @@ jest.mock('../src/components/cinema/creator/RulesLinks', () => ({
 }));
 jest.mock('../src/components/ui/Button', () => ({ Button: 'Button' }));
 jest.mock('../src/components/ui/Text', () => ({ Text: 'Text' }));
+jest.mock('../src/components/ui/Icon', () => ({ Icon: 'Icon' }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'owner', subscribeCacheUser: () => () => undefined }));
 jest.mock('../src/lib/cinemaUploadStore', () => ({ cinemaUploadStore: {
     subscribe: () => () => undefined, running: () => mockRunning(), runningHref: () => ({ pathname: '/cinema/creator/[id]', params: { id: mockRunning() } }), live: () => mockLive, read: (...a: any[]) => mockRead(...a),

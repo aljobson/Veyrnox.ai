@@ -16,9 +16,9 @@ test('shows the picture itself for an image', async () => {
     expect(root.container.queryAll(n => n.props.source?.uri === 'https://files.test/a.png')).toHaveLength(1);
 });
 
-test('shows a cassette for audio and a play mark for video, never a blank box', async () => {
+test('shows the song tile for audio and a play mark for video, never a blank box', async () => {
     await act(async () => root.render(<JobThumb links={links({ kind: 'file', url: 'u', mime: 'audio/mpeg', expiresAt: null })} jobId="a1" />));
-    expect(root.container.queryAll(n => n.props.testID === 'song-tape')).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.testID === 'song-cover')).toHaveLength(1);
     await act(async () => root.render(<JobThumb links={links({ kind: 'file', url: 'u', mime: 'video/mp4', expiresAt: null })} jobId="v1" />));
     expect(root.container.queryAll(n => n.props.testID === 'icon:playTriangle').length).toBeGreaterThan(0);
 });
