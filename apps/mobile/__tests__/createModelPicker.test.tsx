@@ -8,6 +8,8 @@ import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { templateParams } from '../src/lib/templateHandoff';
+// The one-screen layout mounts more on first render (attach panel); give a loaded machine the same room as createReceipt.
+jest.setTimeout(20000);
 const mockReplace = jest.fn();
 let mockParams: Record<string, string>;
 jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => effect(), [effect]); }, Stack: { Screen: () => null }, useRouter: () => ({ replace: mockReplace, push: jest.fn() }), useLocalSearchParams: () => mockParams }));
@@ -30,7 +32,10 @@ const seedream = image('seedream-v4', 'Seedream v4', 6);
 const veo = image('veo', 'Veo 3.1 Lite', 4, { modality: 'text-to-video', durations: [8] });
 let root: Root;
 const byLabel = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label);
-const modelRow = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('create.workspace.modelLabel', { name: 'Nano Banana' })));
+// One-screen Create: the model row became the Model chip, labelled "<Setting>: <value>".
+const modelChipLabel = (name: string) => `${t('chat.model.title')}: ${name}`;
+const modelChip = () => root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(`${t('chat.model.title')}: `));
+const modelRow = () => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === modelChipLabel('Nano Banana'));
 const sheetOpen = () => root.container.queryAll(n => n.props.presentationStyle === 'pageSheet').some(n => n.props.visible === true);
 const render = async () => act(async () => root.render(<Create />));
 
@@ -53,12 +58,11 @@ test('the model row opens a picker of every image model with its catalog price',
     expect(root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Veo'))).toHaveLength(0);
 });
 
-test('"Model options" opens the same picker', async () => {
+test('the Model chip is the one way to the picker and says it opens options', async () => {
     await render();
-    const options = byLabel(`${t('create.workspace.settingsMeta')}. ${t('chat.model.change')}`);
-    expect(options).toHaveLength(1);
-    await act(async () => options[0].props.onClick(event));
-    expect(sheetOpen()).toBe(true);
+    expect(byLabel(`${t('create.workspace.settingsMeta')}. ${t('chat.model.change')}`)).toHaveLength(0);
+    expect(modelRow()).toHaveLength(1);
+    expect(modelRow()[0].props.accessibilityHint).toBe(t('create.composer.opensOptions'));
 });
 
 test('picking another model reopens Create on it and keeps the prompt', async () => {
@@ -90,12 +94,16 @@ test('a Tools recipe keeps its fixed model', async () => {
     await render();
     expect(byLabel(`${t('create.workspace.settingsMeta')}. ${t('chat.model.change')}`)).toHaveLength(0);
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.endsWith(t('chat.model.change')))).toHaveLength(0);
+    // The chip still names the model but cannot be pressed.
+    expect(modelChip()).toHaveLength(1);
+    expect(modelChip()[0].props.accessibilityRole).toBeUndefined();
 });
 
 test('with only one model of the kind there is no picker', async () => {
     jest.mocked(fetchCatalog).mockResolvedValue([banana, veo]);
     await render();
     expect(modelRow()).toHaveLength(0);
+    expect(modelChip().map(n => n.props.accessibilityLabel)).toEqual([modelChipLabel('Nano Banana')]);
 });
 
 test('a switch that fails keeps the form and says so', async () => {

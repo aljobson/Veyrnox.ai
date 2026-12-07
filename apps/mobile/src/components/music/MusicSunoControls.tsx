@@ -51,9 +51,9 @@ function StyleField({ kind, value, max, applied, onChange }: {
     </View>;
 }
 
-export function MusicSunoControls({ input, model, rights, onChange, onRights, showVocalGender = true, instrumentalRow }: {
+export function MusicSunoControls({ input, model, rights, onChange, onRights, showVocalGender = true, instrumentalRow, showLyrics = true }: {
     input: MusicInputSnapshot; model: MusicModel; rights: boolean;
-    onChange: (patch: Partial<MusicInputSnapshot>) => void; onRights: (value: boolean) => void; showVocalGender?: boolean; instrumentalRow?: ReactNode;
+    onChange: (patch: Partial<MusicInputSnapshot>) => void; onRights: (value: boolean) => void; showVocalGender?: boolean; showLyrics?: boolean; instrumentalRow?: ReactNode;
 }) {
     const titleMax = modelCounterLimit(model, 'title')!;
     const lyricsMax = modelCounterLimit(model, 'lyrics')!;
@@ -70,7 +70,7 @@ export function MusicSunoControls({ input, model, rights, onChange, onRights, sh
     return <View style={styles.section}>
         <CountedField label={t('music.create.songTitle')} value={input.title} max={titleMax} onChange={title => onChange({ title })} />
         {instrumentalRow}
-        {!input.instrumental ? <CountedField label={t('music.create.lyrics')} value={input.lyrics} max={lyricsMax} multiline inputStyle={styles.lyrics} onChange={lyrics => onChange({ lyrics })} /> : null}
+        {showLyrics && !input.instrumental ? <CountedField label={t('music.create.lyrics')} value={input.lyrics} max={lyricsMax} multiline inputStyle={styles.lyrics} onChange={lyrics => onChange({ lyrics })} /> : null}
         <StyleField kind="style" value={input.styles} max={stylesMax} onChange={styles => onChange({ styles })} />
         <StyleField kind="exclude" value={input.excludeStyles} max={excludeMax} applied={model.counters?.exclude_styles.applied}
             onChange={excludeStyles => onChange({ excludeStyles })} />

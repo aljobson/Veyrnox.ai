@@ -1,0 +1,34 @@
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
+import type { MenuIcon } from '../../lib/menuIcons';
+import { MIN_TARGET } from '../../lib/a11y';
+import { rawText, t } from '../../lib/i18n';
+
+export function ComposerIconButton({ icon, label, onPress }: { icon: MenuIcon; label: string; onPress: () => void }) {
+    const s = useThemedStyles(sheets);
+    return <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} onPress={onPress} style={s.icon}>
+        <Icon name={icon} size={22} />
+    </Pressable>;
+}
+export function OptionChipRow({ children }: { children: ReactNode }) {
+    const s = useThemedStyles(sheets);
+    return <ScrollView testID="create-option-chips" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.row}>{children}</ScrollView>;
+}
+export function OptionChip({ icon, setting, value, onPress, disabled, selected }: {
+    icon: MenuIcon; setting: string; value: string; onPress?: () => void; disabled?: boolean; selected?: boolean;
+}) {
+    const s = useThemedStyles(sheets);
+    const content = <><Icon name={icon} size={22} tone={selected ? 'accent' : 'secondary'} /><Text variant="footnote" tone={selected ? 'accent' : 'secondary'} numberOfLines={1}>{value}</Text></>;
+    const label = rawText(`${setting}: ${value}`);
+    if (!onPress) return <View accessibilityLabel={label} style={s.chip}>{content}</View>;
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t('create.composer.opensOptions')}
+        accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={onPress}
+        style={[s.chip, selected && s.selected, disabled && s.disabled]}>{content}</Pressable>;
+}
+const sheets = themedStyles(p => ({
+    row: { gap: 8, alignItems: 'center' },
+    chip: { minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 24, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
+    selected: { borderColor: p.accent }, disabled: { opacity: 0.5 },
+    icon: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
+}));

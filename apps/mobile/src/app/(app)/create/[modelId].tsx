@@ -1,3 +1,9 @@
+import { CreateComposer } from '../../../components/create/CreateComposer';
+import { PromptBox } from '../../../components/create/PromptBox';
+import { OptionChip, OptionChipRow } from '../../../components/create/OptionChip';
+import { OptionSheet } from '../../../components/create/OptionSheet';
+import { AttachSheet, SourceTiles } from '../../../components/create/AttachSheet';
+import { ComposerStatus } from '../../../components/create/ComposerStatus';
 import { readAccountDestinationAspect } from '../../../lib/firstProfileStore';
 import { useOwnerProofCreate } from '../../../lib/useOwnerProofCreate'; import { SmartCutShapeHint, SmartCutShapeSession } from '../../../components/create/SmartCutShapeHint';
 import { useTemplateContract } from '../../../lib/useTemplateContract'; import { internalModelId } from '../../../lib/publicModelIds';
@@ -11,27 +17,21 @@ import { acceptedSettings, createHandoff, nearestDuration, skillPromptHref } fro
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { rawText } from '../../../lib/i18n/translate';
 import { Image } from 'expo-image';
-import { CostTick, CreateResult, type ResultBatch } from '../../../components/create/CreateResult';
+import { CreateResult, type ResultBatch } from '../../../components/create/CreateResult';
 import { refreshBalance } from '../../../lib/createResult';
 import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
-import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
-import { KeyboardScreen } from '../../../components/KeyboardScreen';
-import { CreateArtwork, sampleFor } from '../../../components/create/CreateArtwork';
-import { PriceReceipt } from '../../../components/create/PriceReceipt';
-import { CreateStatusNotes, costLine } from '../../../components/create/CreateStatusNotes';
+import { costLine } from '../../../components/create/CreateStatusNotes';
 import { RevealOnFirstLayout } from '../../../components/create/RevealOnFirstLayout';
 import { ModelUnavailable } from '../../../components/create/ModelUnavailable';
-import { FormHeader } from '../../../components/create/FormHeader';
 import { ModelPickerSheet } from '../../../components/create/ModelPickerSheet';
 import { useModelSwitch } from '../../../components/create/useModelSwitch';
-import { ResolutionVariantChips, hasResolutionVariants, useFrameChoice } from '../../../components/create/ResolutionVariantChips';
-import { SectionLabel } from '../../../components/create/SectionLabel';
+import { ResolutionVariantChips, useFrameChoice } from '../../../components/create/ResolutionVariantChips';
 import { SourceDurationCard } from '../../../components/create/SourceDurationCard';
-import { Text, TextField, Button, Card, Chip, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Text, Button, Chip, useThemedStyles } from '../../../components/ui';
 import { GENERATION_PROMPT_MAX } from '../../../lib/promptLimits';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'; import { useSwapRedirect } from '../../../lib/templateSwap/availability';
+import { useLocalSearchParams, useRouter } from 'expo-router'; import { useSwapRedirect } from '../../../lib/templateSwap/availability';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { API_BASE, ApiError } from '../../../lib/api';
 import { canDraw } from '../../../lib/drawOnImage';
@@ -48,7 +48,7 @@ import { recoverCreateDraft } from '../../../lib/recoverCreateDraft';
 import { useCreateDraftPersistence } from '../../../lib/useCreateDraftPersistence';
 import { firstRunEnabled, captureSignupDecision, retireSignupDraft } from '../../../lib/signupDraft';
 import { clearDraft, connectDraftAccount } from '../../../lib/createDraftStore';
-import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, hasAnyOption, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
+import { modelChoices, type CreateDraft, audioLengthInvalid, freeLeftFor, imageCount, inputsForIndex, optionsFor, resolveAudio, resolveResolution, resolveTier, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
 import { loadVibe } from '../../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../../lib/creatorTaste';
 import { TemplatePromptReady } from '../../../components/templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../../lib/privateTemplate'; import { hostOf, nearestAspect, parseRatio, activeTemplate, normalizeTemplateCarry, templateOnOriginalModel } from '../../../lib/templateHandoff';
@@ -59,7 +59,7 @@ import { useFreeLeftState } from '../../../lib/useFreeLeft';
 import { isAudioDriven, isSoundPass, isSpeechModel, missingNeedKey, missingRequiredSlots } from '../../../lib/createModelKind';
 import { estimateCredits, fetchCatalog, kindOf, promptRequired, textInput, type CatalogModel } from '../../../lib/media';
 import { expectedDurationMs } from '../../../lib/generationProgress';
-import { MIN_TARGET, selectedState } from '../../../lib/a11y';
+import { selectedState } from '../../../lib/a11y';
 import { portraitAsPickedFile, startOddlingId } from '../../../lib/oddlingsAnimate';
 import { legacyReferences, replaceSlotReferences, slotsFor, type GenerationReference, type PickedFile, type SlotName } from '../../../lib/sources';
 import { ds } from '../../../theme';
@@ -110,6 +110,7 @@ export default function CreateWithModel() {
     const [results, setResults] = useState<ResultBatch | null>(null);
     const [complete, setComplete] = useState(false);
     const [settled, setSettled] = useState(0);
+    const [sheet, setSheet] = useState<string | null>(null); const [sourceSlot, setSourceSlot] = useState<string | null>(null);
     const [attaching, setAttaching] = useState(false);
     const [confirmed, setConfirmed] = useState(0);
     const batch = useRef(0);
@@ -298,8 +299,6 @@ export default function CreateWithModel() {
     // Only an unchanged request retains its confirmed items and retry price.
     const quote = matchingRetry?.quote ?? pending.current.snapshot(request, n, matchingRetry?.unit ?? unit, freeLeft);
     const price = quote.total, stillNeeded = missingRequiredSlots(model, references, !!startFile);
-    const stageLine = template ? t('create.workspace.stageTemplate', { name: template.title })
-        : hasReference && stillNeeded.length ? t('create.workspace.stageNeeds', { items: stillNeeded.join(', ') }) : t(hasReference ? 'create.workspace.stageReference' : text.trim() ? 'create.workspace.stagePrompt' : 'create.workspace.stageEmpty');
     const modelLabel = swapScene?.name ?? creativeFeature(typeof recipe === 'string' ? recipe : undefined)?.title ?? model.name;
     async function generate() {
         if (unsupportedProofSource || !model || (!ready && !matchingRetry) || busy || freeLoading || waiting || !(await consentFirst(aiConsent, asking, setError))) return;
@@ -368,34 +367,9 @@ export default function CreateWithModel() {
     const needKey = complete || busy || waiting || inProgress || missing > 0 ? null : missingNeedKey(model, references, !!startFile, promptRequired(model) && !text.trim());
     const needText = needKey ? t(needKey) : null;
     const expectedMinutes = isVideo && (busy || inProgress) ? Math.max(1, Math.round(expectedDurationMs(model.id, 'video') / 60000)) : 0;
-    // ADR-0380 phase 5: the price is printed once, in the receipt, under the kind's artwork.
-    const receiptLayout = firstRunEnabled(), artwork = receiptLayout && !template && !swapScene && !hasReference && !recipe ? sampleFor(kindOf(model.modality), model.name) : null;
-    const plainGenerate = n > 1 ? t('opt.generateCount', { count: String(n) }) : t('slip.generate');
+    const receiptLayout = firstRunEnabled();
     const generateLabel = matchingRetry?.quote ? t('app.create.confirmPrice', { credits: String(price) }) : `${n > 1 ? t('opt.generateCount', { count: String(n) }) : t('slip.generate')}. ${costLine(price, n, freeLeft, unit)}`;
-    return (
-        <SmartCutShapeSession key={owner}><KeyboardScreen style={styles.screen}>
-            <Stack.Screen options={{ title: t('label.Create') }} />
-            <KeyboardFormScrollView ref={scrollRef} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-                <FormHeader modelLabel={modelLabel} modality={kindOf(model.modality) ?? model.modality} stageLine={stageLine} stage={results ? <RevealOnFirstLayout scroll={scrollRef}><CreateResult api={api} batch={results} catalog={catalog} onTerminal={resultSettled} /></RevealOnFirstLayout> : artwork ? <CreateArtwork kind={artwork} /> : undefined}
-                    onChangeModel={changeModel} onTemplates={!template && !results ? () => router.push('/create/presets') : undefined} />
-                <ModelPickerSheet visible={modelSwitch.picking} models={choices} currentId={model.id} freeLeft={freeMap} onClose={modelSwitch.close} onPick={(id) => void modelSwitch.change(model, catalog.find(m => m.id === id), (target) => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined))} />
-                {contract && !boundCount && <Text accessibilityLiveRegion="polite">{t(contract.photoGuidance)}</Text>}{photosUnavailable && <Text tone="danger" accessibilityLiveRegion="polite">{t('presets.fidelity.photosUnavailable')}</Text>}
-                {contractMissing && (contractLoading ? <ActivityIndicator /> : <><Text accessibilityLiveRegion="polite">{t('presets.couldnotloadtemplatesCheckyourconnection')}</Text><Button label={t('recovery.retry')} onPress={retryContract} /></>)}
-                {fidelityBlocked(contract, template ? text : '') && <Text tone="danger" accessibilityLiveRegion="polite">{t('public.TemplateRecipe.sourceVideoUnsupported')}</Text>}{template && !templatePreset && <Text accessibilityLiveRegion="polite">{t('presets.fidelity.modelSwitch')}</Text>}
-                {template && !fidelityBlocked(contract, text) && !request.templateId && <Text accessibilityLiveRegion="polite">{t('presets.fidelity.previewNotice')}</Text>}
-                <SmartCutShapeHint api={api} video={isVideo} options={options.aspects} value={opts.aspect} onChange={aspect => editDraft(() => setOpts(current => ({ ...current, aspect })))} />
-                {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
-                {startId && takesStartImage ? <Text variant="caption" tone="tertiary" style={styles.consent} accessibilityLiveRegion="polite">{startProblem ?? t('oddlings.animate.startNote')}</Text> : null}
-                {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary" style={styles.consent}>{t('app.create.swapConsentNotice')}</Text> : null}
-                {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}{slots.length && !photosUnavailable ? (
-                    <View style={styles.section}>
-                        <View style={styles.sectionTop}>
-                            <SectionLabel style={styles.sectionLabel}>{t('create.workspace.references')}</SectionLabel>
-                            <SectionLabel style={styles.sectionMeta}>{t('create.workspace.referencesMeta')}</SectionLabel>
-                        </View>
-                        <UploadLimitNote model={model} />
-                        <View pointerEvents={attaching ? 'none' : 'auto'} style={{ gap: ds.space.md }}>
-                        {boundCount ? <TemplatePhotoSlots key={`${template?.id}:${modelId}`} count={boundCount} hints={phonePhotoHints(contract)} model={model} api={api} references={references} onReferences={setReferences} onBusy={busy => setSending(previous => ({ ...previous, image: busy }))} /> : slots.map((s) => (
+    const sourceItems = boundCount || photosUnavailable ? [] : slots.map(s => ({ key: s.slot, label: s.label, content: <View pointerEvents={attaching ? 'none' : 'auto'}>
                             <SourcePicker
                                 key={s.slot}
                                 slot={s}
@@ -410,89 +384,81 @@ export default function CreateWithModel() {
                                 initial={s.slot === 'image' ? startFile : null}
                                 initialReady={references.some(ref => ref.slot === s.slot)}
                                 hint={s.slot === 'image' && model.id === 'seedance-2.0-reference' ? t('app.create.referenceLikenessNotice') : s.slot === 'image' && template?.needs ? t('create.template.needs', { what: template.needs }) : undefined}
-                            />
-                        ))}
-                        </View>
+                            /></View> }));
+    const optionProps = { options, values: opts, showCount: takesImageCount(model), resolution, audio, tier, onChange: (value: OptionValues) => editDraft(() => setOpts(value)) };
+    const footer = <>
+                    <Button variant="primary" accessibilityRole="button" accessibilityLabel={rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel)} accessibilityHint={needText ? rawText(needText) : undefined} accessibilityState={{ busy: busy || inProgress, disabled }} disabled={disabled} onPress={complete ? newGeneration : generate} label={inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : price === 0 ? t('create.workspace.generateFree') : t('create.workspace.generate', { credits: String(price) })} loading={busy || inProgress} />
+                    <View style={styles.terms}>
+                        <Text variant="caption" tone="tertiary">{t('create.workspace.terms')}{' '}</Text>
+                        <Button variant="tertiary" size="sm" accessibilityRole="link" onPress={() => void router.push('/legal/terms')} label={t('create.workspace.termsLink')} />
                     </View>
-                ) : null}
-                {!swapScene && !boundCount && <View style={styles.section}><AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={waiting} onBusy={setAttaching} onPlaced={placeAttached} /></View>}
-                {text_ ? (
-                    <View style={styles.section}>
-                        <View style={styles.sectionTop}>
-                            <SectionLabel style={styles.sectionLabel}>{text_.key === 'topic' ? t('form.topic') : speech ? t('create.workspace.script') : t('create.workspace.prompt')}</SectionLabel>
-                            {templatePromptHidden ? null : <Text variant="footnote" tone="secondary">{text.length}/{text_.max}</Text>}
-                        </View>
-                        {templatePromptHidden ? <TemplatePromptReady status={revealing} onEdit={revealTemplatePrompt} /> : <TextField {...(revealedPrompt !== null && revealedPrompt === presetPrompt ? { autoFocus: true } : {})}
-                            style={[styles.prompt, text_.key === 'topic' && styles.topic]}
+    </>;
+    return <SmartCutShapeSession key={owner}>
+        <CreateComposer scrollRef={scrollRef} footer={footer} onTemplates={!template && !results ? () => router.push('/create/presets') : undefined}
+            attach={<AttachSheet visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
+                <UploadLimitNote model={model} />
+                {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={waiting} onBusy={setAttaching} onPlaced={placeAttached} />}
+                {photoGuide === 'scene' && !boundCount && !photosUnavailable && kindOf(model.modality) === 'image' && <TemplatePhotoExample kind="scene" />}
+            </AttachSheet>}>
+            {results ? <RevealOnFirstLayout scroll={scrollRef}><CreateResult api={api} batch={results} catalog={catalog} onTerminal={resultSettled} /></RevealOnFirstLayout> : null}
+            {boundCount && !photosUnavailable ? <TemplatePhotoSlots key={`${template?.id}:${modelId}`} count={boundCount} hints={phonePhotoHints(contract)} model={model} api={api} references={references} onReferences={setReferences} onBusy={busy => setSending(previous => ({ ...previous, image: busy }))} /> : null}
+            {sourceItems.length > 0 && <SourceTiles items={sourceItems} onPick={key => { setSourceSlot(key); setSheet('attach'); }} />}
+            {text_ ? templatePromptHidden ? <TemplatePromptReady status={revealing} onEdit={revealTemplatePrompt} /> : <PromptBox {...(revealedPrompt !== null && revealedPrompt === presetPrompt ? { autoFocus: true } : {})}
                             value={prompt}
                             onChangeText={value => editDraft(() => setPrompt(value))}
                             placeholder={t(PLACEHOLDER[text_.key] ?? (speech ? 'form.describeSpeech' : isSoundPass(model) ? 'form.describeSoundPass' : promptRequired(model) ? 'form.describeCreate' : isVideo ? 'form.describeMotion' : kindOf(model.modality) === 'audio' ? 'form.describeSound' : 'form.describeChange'))}
                             placeholderTextColor={styles.mutedInk.color}
                             accessibilityLabel={rawText(text_.key === 'topic' ? t('form.topic') : speech ? t('create.workspace.script') : t('mobile.prompt'))}
-                            multiline
-                        />}
-                        {promptTooLong ? <Text tone="danger" accessibilityLiveRegion="polite">{t(text_.key === 'topic' ? 'public.TemplateRecipe.topicTooLong' : text_.max < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong', { count: text.length, max: text_.max })}</Text> : null}
-                        {templatePromptHidden ? null : <View style={styles.skillsRow}>
-                            <Text variant="caption" tone="tertiary" style={styles.skillsIntro}>{t('create.workspace.skills')}</Text>
-                            <Button variant="tertiary" accessibilityRole="link" onPress={() => router.push(skillPromptHref('prompt-writer', prompt, model.id))} label={t('create.workspace.promptWriter')} />
-                            <Button variant="tertiary" accessibilityRole="link" onPress={() => router.push(skillPromptHref('fix-my-prompt', prompt, model.id))} label={t('create.workspace.fixPrompt')} />
-                        </View>}
-                    </View>
-                ) : null}
-                {restored ? (
-                    <View style={styles.restored}>
-                        <Text variant="body" tone="secondary" accessibilityLiveRegion="polite" style={styles.restoredText}>{t('opt.draftRestored')}</Text>
-                        <Button variant="tertiary" accessibilityRole="button" accessibilityLabel={t('opt.draftClear')} onPress={discardDraft} label={t('opt.draftClear')} />
-                    </View>
-                ) : null}
-                {((isVideo && model.durations.length > 1) || hasResolutionVariants(model, catalog) || hasAnyOption(options) || takesImageCount(model) || takesCharacter || takesCamera) ? (
-                    <View style={styles.settingsSection}>
-                        <View style={styles.sectionTop}>
-                            <SectionLabel style={styles.sectionLabel}>{t('create.workspace.settings')}</SectionLabel>
-                            {changeModel ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(`${t('create.workspace.settingsMeta')}. ${t('chat.model.change')}`)} onPress={changeModel} hitSlop={12}><SectionLabel style={[styles.sectionMeta, styles.accentInk]}>{t('create.workspace.settingsMeta')}</SectionLabel></Pressable> : <SectionLabel style={styles.sectionMeta}>{t('create.workspace.settingsMeta')}</SectionLabel>}
-                        </View>
-                        {isVideo && model.durations.length > 1 ? (
-                            <View style={styles.chips}>
-                                {model.durations.map((d) => (
-                                    <Chip key={d} label={receiptLayout && duration === d ? rawText(plural('form.seconds', d)) : t('create.lengthCost', { value1: d, credits: String(estimateCredits(model, d, tier)) })} accessibilityRole="button" accessibilityLabel={`${rawText(plural('form.seconds', d))}, ${t('create.workspace.cost', { credits: String(estimateCredits(model, d, tier)) })}`} accessibilityState={selectedState(duration === d)} selected={duration === d} onPress={() => editDraft(() => setDuration(d))} />
-                                ))}
-                            </View>
-                        ) : null}
-                        {frame.node}<ResolutionVariantChips hideSelectedPrice={receiptLayout} model={model} catalog={catalog} duration={duration} onPick={(id) => void modelSwitch.change(model, catalog.find(m => m.id === id), (target) => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined))} />
-                        {hasAnyOption(options) || takesImageCount(model) ? <CreateOptions options={options} values={opts} showCount={takesImageCount(model)} resolution={resolution} audio={audio} tier={tier} tierLabel={(id) => receiptLayout && id === tier ? (id === '4k' ? '4K' : id) : `${id === '4k' ? '4K' : id} · ${estimateCredits(model, duration, id)}`} outputPrice={receiptLayout ? undefined : plural('opt.outputPriceSame', unit)} onChange={value => editDraft(() => setOpts(value))} /> : null}
-                        {takesCharacter ? <CharacterPanel on={characterOn} picks={character} onToggle={value => editDraft(() => setCharacterOn(value))} onChange={value => editDraft(() => setCharacter(value))} /> : null}
-                        {takesCamera ? <CameraPanel on={cameraOn} value={cinema} onToggle={value => editDraft(() => setCameraOn(value))} onChange={value => editDraft(() => setCinema(value))} /> : null}
-                    </View>
-                ) : null}
+                            counter={`${text.length}/${text_.max}`} onAttach={() => { setSourceSlot(null); setSheet('attach'); }}
+                            onEnhance={() => router.push(skillPromptHref('prompt-writer', prompt, model.id))}
+                        /> : null}
+            {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}
+            <OptionChipRow>
+                <OptionChip icon="cpu" setting={t('chat.model.title')} value={modelLabel} onPress={changeModel} />
+                {options.aspects.length > 0 || frame.node ? <OptionChip icon="crop" setting={t('opt.aspect')} value={opts.aspect || frame.value || t('create.frameOriginal')} onPress={() => setSheet('aspect')} /> : null}
+                {isVideo && model.durations.length > 1 && <OptionChip icon="hourglass" setting={t('create.workspace.settings')} value={rawText(plural('form.seconds', duration ?? 0))} onPress={() => setSheet('duration')} />}
+                <OptionChip icon="sliders" setting={t('create.composer.more')} value={t('create.composer.more')} onPress={() => setSheet('more')} />
+            </OptionChipRow>
+            <ComposerStatus messages={[
+                error ? { text: error, danger: true, action: matchingRetry && !disabled ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void generate()} /> : null } : null,
+                promptTooLong && text_ ? { text: t(text_.key === 'topic' ? 'public.TemplateRecipe.topicTooLong' : text_.max < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong', { count: text.length, max: text_.max }), danger: true } : null,
+                missing > 0 ? { text: plural('create.short', missing, { have: String(balance ?? 0), need: String(payable) }), action: <Button variant="tertiary" label={t('lowBalance.buy')} onPress={async () => { await flushDraft(); router.push('/credits'); }} /> } : null,
+                unsupportedProofSource ? { text: t('form.err.sourceMismatch'), danger: true, action: <Button variant="tertiary" label={t('chat.attach.removeN', { n: 1 })} onPress={removeProofImage} /> } : null,
+                photosUnavailable ? { text: t('presets.fidelity.photosUnavailable'), danger: true } : null,
+                contractMissing ? { text: t('presets.couldnotloadtemplatesCheckyourconnection'), action: contractLoading ? <ActivityIndicator /> : <Button variant="tertiary" label={t('recovery.retry')} onPress={retryContract} /> } : null,
+                fidelityBlocked(contract, template ? text : '') ? { text: t('public.TemplateRecipe.sourceVideoUnsupported'), danger: true } : null,
+                template && !templatePreset ? { text: t('presets.fidelity.modelSwitch') } : null,
+                template && !fidelityBlocked(contract, text) && !request.templateId ? { text: t('presets.fidelity.previewNotice') } : null,
+                contract && !boundCount ? { text: t(contract.photoGuidance) } : null,
+                startId && takesStartImage ? { text: startProblem ?? t('oddlings.animate.startNote') } : null,
+                note ? { text: note } : null,
+                restored ? { text: t('opt.draftRestored'), action: <Button variant="tertiary" label={t('opt.draftClear')} onPress={discardDraft} /> } : null,
+                needText ? { text: needText, testID: 'create-needs' } : null,
+                expectedMinutes ? { text: t('create.expectedVideo', { minutes: String(expectedMinutes) }), testID: 'create-expected' } : null,
+            ]} />
+            {!complete && results ? <Button variant="secondary" label={t('libraryCreate.newGeneration')} accessibilityLabel={t('libraryCreate.newNoCharge')} disabled={busy} onPress={newGeneration} /> : null}
+            <ModelPickerSheet visible={modelSwitch.picking} models={choices} currentId={model.id} freeLeft={freeMap} onClose={modelSwitch.close} onPick={(id) => void modelSwitch.change(model, catalog.find(m => m.id === id), (target) => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined))} />
+            <OptionSheet title={t('opt.aspect')} visible={sheet === 'aspect'} onClose={() => setSheet(null)}>
+                {frame.node}<CreateOptions {...optionProps} only="aspect" />
+            </OptionSheet>
+            <OptionSheet title={t('create.workspace.settings')} visible={sheet === 'duration'} onClose={() => setSheet(null)}>
+                {model.durations.map(d => <Chip key={d} label={t('create.lengthCost', { value1: d, credits: String(estimateCredits(model, d, tier)) })} accessibilityRole="button" accessibilityLabel={`${rawText(plural('form.seconds', d))}, ${t('create.workspace.cost', { credits: String(estimateCredits(model, d, tier)) })}`} accessibilityState={selectedState(duration === d)} selected={duration === d} onPress={() => editDraft(() => setDuration(d))} />)}
+            </OptionSheet>
+            <OptionSheet title={t('create.composer.more')} visible={sheet === 'more'} onClose={() => setSheet(null)}>
+                <ResolutionVariantChips hideSelectedPrice={receiptLayout} model={model} catalog={catalog} duration={duration} onPick={(id) => void modelSwitch.change(model, catalog.find(m => m.id === id), (target) => createHandoff(target, attachCarry, { opts, cameraOn, cinema, characterOn, character, frame: frame.value }, references, handedSources ?? undefined))} />
+                <CreateOptions only="rest" options={options} values={opts} showCount={takesImageCount(model)} resolution={resolution} audio={audio} tier={tier} tierLabel={(id) => receiptLayout && id === tier ? (id === '4k' ? '4K' : id) : `${id === '4k' ? '4K' : id} · ${estimateCredits(model, duration, id)}`} outputPrice={receiptLayout ? undefined : plural('opt.outputPriceSame', unit)} onChange={value => editDraft(() => setOpts(value))} />
+                {takesCharacter ? <CharacterPanel on={characterOn} picks={character} onToggle={value => editDraft(() => setCharacterOn(value))} onChange={value => editDraft(() => setCharacter(value))} /> : null}
+                {takesCamera ? <CameraPanel on={cameraOn} value={cinema} onToggle={value => editDraft(() => setCameraOn(value))} onChange={value => editDraft(() => setCinema(value))} /> : null}
+                <SmartCutShapeHint api={api} video={isVideo} options={options.aspects} value={opts.aspect} onChange={aspect => editDraft(() => setOpts(current => ({ ...current, aspect })))} />
                 <SourceDurationCard model={model} />
-                {missing > 0 ? (
-                    <View style={styles.short}>
-                        <Text variant="callout" tone="secondary" accessibilityLiveRegion="polite" style={styles.shortText}>{plural('create.short', missing, { have: String(balance ?? 0), need: String(payable) })}</Text>
-                        <Button variant="tertiary" accessibilityRole="button" accessibilityLabel={t('lowBalance.buy')} onPress={async () => { await flushDraft(); router.push('/credits'); }} label={t('lowBalance.buy')} />
-                    </View>
-                ) : null}{unsupportedProofSource ? <View><Text variant="body" tone="danger" accessibilityLiveRegion="polite">{t('form.err.sourceMismatch')}</Text><Button variant="secondary" label={t('chat.attach.removeN', { n: 1 })} onPress={removeProofImage} /></View> : null}
-                {error ? <Text variant="body" tone="danger" style={styles.error} accessibilityLiveRegion="polite">{error}</Text> : null}
-                {error && matchingRetry && !disabled ? <Button variant="secondary" accessibilityRole="button" label={t('recovery.retry')} onPress={() => void generate()} /> : null}
-                {note ? <Text variant="caption" tone="tertiary" style={styles.consent} accessibilityLiveRegion="polite">{note}</Text> : null}
-                {!complete && results ? <>{receiptLayout ? null : <Text variant="caption">{t('libraryCreate.retryUpTo', { credits: String(price) })}</Text>}<Button variant="secondary" label={t('libraryCreate.newGeneration')} accessibilityLabel={t('libraryCreate.newNoCharge')} disabled={busy} onPress={newGeneration} /></> : null}
-                <Card style={styles.costCard}>
-                    {receiptLayout ? <PriceReceipt item={[modelLabel, isVideo && duration ? rawText(plural('form.seconds', duration)) : null, n > 1 ? `×${n}` : null].filter(Boolean).join(' · ')} credits={price} /> : null}
-                    <View style={styles.costTop}>
-                        {receiptLayout ? null : <View>
-                            <SectionLabel style={styles.sectionLabel}>{t('create.workspace.total')}</SectionLabel>
-                            <CostTick value={price}><Text variant="title1" tone="warning" style={styles.cost} accessibilityLiveRegion="polite">{price === 0 ? t('opt.costFree') : t('create.workspace.cost', { credits: String(price) })}</Text></CostTick>
-                        </View>}
-                        <Text variant="caption" tone="secondary" style={styles.balance}>{t('create.workspace.balance', { credits: balance === null ? '—' : String(balance) })}</Text>
-                    </View>
-                    <Button variant="primary" accessibilityRole="button" accessibilityLabel={rawText(inProgress ? t('job.running') : complete ? t('libraryCreate.newNoCharge') : generateLabel)} accessibilityHint={needText ? rawText(needText) : undefined} accessibilityState={{ busy: busy || inProgress, disabled }} disabled={disabled} onPress={complete ? newGeneration : generate} label={inProgress ? t('job.running') : complete ? t('libraryCreate.newGeneration') : matchingRetry?.quote ? generateLabel : receiptLayout ? plainGenerate : price === 0 ? t('create.workspace.generateFree') : t('create.workspace.generate', { credits: String(price) })} loading={busy || inProgress} />
-                    <CreateStatusNotes need={needText} expectedMinutes={expectedMinutes} />
-                    {receiptLayout ? null : <SectionLabel style={styles.refund}>{t('create.workspace.refund')}</SectionLabel>}
-                    <View style={styles.terms}>
-                        <Text variant="caption" tone="tertiary">{t('create.workspace.terms')}{' '}</Text>
-                        <Button variant="tertiary" size="sm" accessibilityRole="link" onPress={() => void router.push('/legal/terms')} label={t('create.workspace.termsLink')} />
-                    </View>
-                </Card>
-            </KeyboardFormScrollView>
-        </KeyboardScreen></SmartCutShapeSession>
-    );
+                {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
+                {contract && !boundCount && <Text>{t(contract.photoGuidance)}</Text>}
+                {template && !templatePreset && <Text>{t('presets.fidelity.modelSwitch')}</Text>}
+                {template && !fidelityBlocked(contract, text) && !request.templateId && <Text>{t('presets.fidelity.previewNotice')}</Text>}
+                {note ? <Text>{note}</Text> : null}
+                <Text variant="caption">{t('create.workspace.refund')}</Text>
+                <Button variant="tertiary" accessibilityRole="link" onPress={() => router.push(skillPromptHref('fix-my-prompt', prompt, model.id))} label={t('create.workspace.fixPrompt')} />
+            </OptionSheet>
+        </CreateComposer>
+    </SmartCutShapeSession>;
 }

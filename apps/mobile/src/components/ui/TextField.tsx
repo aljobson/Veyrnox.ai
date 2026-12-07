@@ -9,8 +9,8 @@ import { BODY_MAX_FONT_SCALE } from '../../lib/a11y';
 import { ds } from '../../theme';
 import { Text } from './Text';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
-export type TextFieldProps = TextInputProps & { label?: string; error?: string | boolean; trailing?: ReactNode; footer?: ReactNode; containerStyle?: ViewProps['style'] };
-export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldProps>(function TextField({ label, error, trailing, footer, style, containerStyle, onFocus, onBlur, ...props }, ref) {
+export type TextFieldProps = TextInputProps & { label?: string; error?: string | boolean; trailing?: ReactNode; footer?: ReactNode; containerStyle?: ViewProps['style']; shellStyle?: ViewProps['style'] };
+export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldProps>(function TextField({ label, error, trailing, footer, style, containerStyle, shellStyle, onFocus, onBlur, ...props }, ref) {
     const revealFocused = useContext(KeyboardFocusContext);
     const [focused, setFocused] = useState(false);
     const loadedFonts = useContext(FontStatus);
@@ -21,7 +21,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextFieldPro
             {label ? (
                 <Text variant="footnote" tone="secondary">{label}</Text>
             ) : null}
-            <View style={[s.shell, !!footer && s.stacked, focused && s.focus, !!error && s.error]}>
+            <View style={[s.shell, !!footer && s.stacked, focused && s.focus, !!error && s.error, shellStyle]}>
                 <TextInput
                     {...props}
                     ref={ref}

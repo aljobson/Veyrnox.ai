@@ -1,5 +1,10 @@
 // English strings for create. Add keys here; keep their original wording and placeholders.
 export default {
+    'create.composer.auditionGenerateCost': 'Generate {count} auditions · {credits} credits',
+    'create.composer.auditionRetryCost': 'Retry · up to {credits} credits',
+
+    'create.composer.opensOptions': 'Opens options',
+    'create.composer.more': 'More',
     'create.firstRun.makeTitle': 'What do you want to make?',
     'create.eyebrow': 'STUDIO · NEW CREATION',
     'create.intro': 'Choose an image or video model. Every price is shown before you generate.',

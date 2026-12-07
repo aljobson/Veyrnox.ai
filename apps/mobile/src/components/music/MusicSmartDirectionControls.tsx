@@ -54,10 +54,11 @@ export function mergeSmartDirectionText(base: string, value: MusicSmartDirection
     return [clean, suffix].filter(Boolean).join('\n');
 }
 
-export function MusicSmartDirectionControls({ value, onChange, voiceLocked = false }: {
+export function MusicSmartDirectionControls({ value, onChange, voiceLocked = false, only }: {
     value: MusicSmartDirection;
     onChange: (next: MusicSmartDirection) => void;
     voiceLocked?: boolean;
+    only?: 'voice' | 'rest';
 }) {
     const s = useThemedStyles(sheets);
     const [open, setOpen] = useState<DirectionKey | null>(null);
@@ -79,7 +80,7 @@ export function MusicSmartDirectionControls({ value, onChange, voiceLocked = fal
             <Text variant="footnote" tone="tertiary">{t('modelPage.fact.optional')}</Text>
         </View>
         <View accessibilityLabel={t('music.create.smart.controls')} style={s.strip}>
-            {KEYS.map(key => {
+            {KEYS.filter(key => !only || (only === 'voice' ? key === 'voice' : key !== 'voice')).map(key => {
                 const selected = !!value[key] || locked(key);
                 return <Pressable key={key} accessibilityRole="button" accessibilityLabel={t('music.create.smart.selected', { label: label(key), value: visible(key) })}
                     accessibilityState={{ expanded: open === key, disabled: locked(key) }} disabled={locked(key)}

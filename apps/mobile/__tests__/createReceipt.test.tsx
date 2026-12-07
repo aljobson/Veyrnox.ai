@@ -37,6 +37,11 @@ let root: Root;
 const all = () => root.container.queryAll(() => true);
 const texts = () => all().flatMap(n => n.children.filter((c): c is string => typeof c === 'string'));
 const has = (testID: string) => all().some(n => n.props.testID === testID);
+const pressButton = async (match: (label: string) => boolean) => {
+    const button = all().find(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && match(n.props.accessibilityLabel));
+    expect(button).toBeDefined();
+    await act(async () => { button!.props.onClick({ nativeEvent: {} }); });
+};
 const open = async (modelId: string) => { mockParams = { modelId, prompt: 'A red kite' }; await act(async () => root.render(<Create />)); };
 
 beforeEach(async () => {
@@ -46,16 +51,18 @@ beforeEach(async () => {
 });
 afterEach(async () => { await act(async () => root.unmount()); });
 
-test.each([['nano-banana', 'create-artwork-image'], ['clip', 'create-artwork-video']])('%s shows its own artwork above one price', async (id, artwork) => {
+// One-screen Create (PLAN.md): the empty-stage artwork and the receipt card are gone; the price is said once, on the
+// pinned Generate button, and the refund line moved into the More sheet.
+test.each([['nano-banana', 338], ['clip', 7]])('%s says its price once, on the Generate button', async (id, credits) => {
     await open(id);
-    expect(has(artwork)).toBe(true);
-    // The picture is a sample of the kind, not of this model: say so (paid QA 2026-12-06).
-    expect(texts().some(s => s.startsWith('Example made with'))).toBe(true);
-    const credits = id === 'clip' ? 7 : 338;
-    expect(texts().filter(s => s === plural('library.cost', credits))).toHaveLength(1);
-    expect(texts().some(s => s.includes(t('create.workspace.generate', { credits: String(credits) })))).toBe(false);
+    expect(all().some(n => String(n.props.testID).startsWith('create-artwork'))).toBe(false);
+    expect(has('create-receipt')).toBe(false);
+    expect(texts().filter(s => s === t('create.workspace.generate', { credits: String(credits) }))).toHaveLength(1);
+    expect(texts()).not.toContain(plural('library.cost', credits));
     expect(texts()).not.toContain(t('create.workspace.refund'));
-    expect(texts()).toContain(t('create.receipt.refund'));
+    expect(texts()).not.toContain(t('create.receipt.refund'));
+    await pressButton(label => label === `${t('create.composer.more')}: ${t('create.composer.more')}`);
+    expect(texts()).toContain(t('create.workspace.refund'));
 });
 
 test('Generate keeps the price in its accessible name', async () => {
@@ -64,9 +71,11 @@ test('Generate keeps the price in its accessible name', async () => {
     expect(button.props.accessibilityLabel).toContain(plural('form.costs', 338));
 });
 
-test('the selected length drops its figure and the other lengths keep theirs', async () => {
+test('the length chip shows the selected length without a figure and its sheet keeps the other lengths\' figures', async () => {
     await open('clip');
     expect(texts()).toContain(plural('form.seconds', 5));
+    expect(texts()).not.toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
+    await pressButton(label => label === `${t('create.workspace.settings')}: ${plural('form.seconds', 5)}`);
     expect(texts()).toContain(t('create.lengthCost', { value1: '10', credits: '14' }));
 });
 
@@ -81,7 +90,8 @@ test('with the switch off the form is the earlier one', async () => {
     await open('nano-banana');
     expect(has('create-receipt')).toBe(false);
     expect(has('create-artwork-image')).toBe(false);
-    expect(texts()).toContain(t('create.workspace.cost', { credits: '338' }));
+    // The separate cost card was removed with the one-screen layout; the button still carries the price.
+    expect(texts()).not.toContain(t('create.workspace.cost', { credits: '338' }));
     expect(texts()).toContain(t('create.workspace.generate', { credits: '338' }));
 });
 
@@ -91,35 +101,31 @@ test('a free run promises no refund', async () => {
     expect(texts()).not.toContain(t('create.receipt.refund'));
 });
 
-// Walk failure 1 (ADR-0380): after a refused price the receipt must show the new figure and "Try again" must confirm it.
+// Walk failure 1 (ADR-0380): after a refused price the button must show the new figure and "Try again" must confirm it.
 const generationPosts = () => mockRequest.mock.calls.filter(([path]) => String(path).includes('/generations')).map(([, init]) => JSON.parse(init.body));
-const pressButton = async (match: (label: string) => boolean) => {
-    const button = all().find(n => n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && match(n.props.accessibilityLabel));
-    expect(button).toBeDefined();
-    await act(async () => { button!.props.onClick({ nativeEvent: {} }); });
-};
 
-test.each(['price_changed', 'credit_confirmation_mismatch'])('%s: the receipt shows the quoted price and the next press confirms exactly that', async (code) => {
+test.each(['price_changed', 'credit_confirmation_mismatch'])('%s: the button shows the quoted price and the next press confirms exactly that', async (code) => {
     mockRequest.mockImplementation(async (path: string) => {
         if (!path.includes('/generations')) return {};
         throw new ApiError(409, code, { expected_credits: 900 });
     });
     await open('nano-banana');
     await pressButton(label => label.startsWith(`${t('slip.generate')}. `));
-    expect(texts().filter(s => s === plural('library.cost', 900))).toHaveLength(1);
-    expect(texts()).not.toContain(plural('library.cost', 338));
+    expect(texts().filter(s => s === t('app.create.confirmPrice', { credits: '900' }))).toHaveLength(1);
+    expect(texts().some(s => s.includes('338'))).toBe(false);
     mockRequest.mockClear();
     await pressButton(label => label === t('app.create.confirmPrice', { credits: '900' }));
     const [again] = generationPosts();
     expect(again.confirmed_credits).toBe(900);
 });
 
-test('credit_confirmation_mismatch without a quote re-reads the catalog and shows its price', async () => {
+test('credit_confirmation_mismatch without a quote re-reads the catalog and shows its price on the button', async () => {
     mockRequest.mockImplementation(async (path: string) => { if (!path.includes('/generations')) return {}; throw new ApiError(409, 'credit_confirmation_mismatch', {}); });
     await open('nano-banana');
     jest.mocked(fetchCatalog).mockResolvedValue([{ ...image, credits: 500 }, video, speech]);
     await pressButton(label => label.startsWith(`${t('slip.generate')}. `));
-    expect(texts().filter(s => s === plural('library.cost', 500))).toHaveLength(1);
+    expect(texts().filter(s => s === t('app.create.confirmPrice', { credits: '500' }))).toHaveLength(1);
+    expect(texts().some(s => s.includes('338'))).toBe(false);
     mockRequest.mockClear();
     await pressButton(label => label === t('app.create.confirmPrice', { credits: '500' }));
     expect(generationPosts()[0].confirmed_credits).toBe(500);

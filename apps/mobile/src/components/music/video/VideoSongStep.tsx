@@ -63,7 +63,7 @@ function SongPicker({ who, picking, onPick }: { who: VideoAccount; picking: stri
     </View>;
 }
 
-function PartPicker({ song, durationMs, part, onPart }: { song: DraftSong; durationMs: number; part: Part; onPart: (patch: Partial<Part>) => void }) {
+export function PartPicker({ song, durationMs, part, onPart }: { song: DraftSong; durationMs: number; part: Part; onPart: (patch: Partial<Part>) => void }) {
     const s = useThemedStyles(videoSheets);
     const bounds = partBounds(durationMs, part.startMs, part.lengthSeconds)!;
     const end = part.startMs + part.lengthSeconds * 1000;
