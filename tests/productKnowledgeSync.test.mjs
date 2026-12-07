@@ -192,9 +192,18 @@ test('automatic knowledge inventories product routes and approved documentation'
     for (const route of ['/app', '/app/create', '/app/chat', '/app/film-studio', '/app/library', '/app/credits', '/app/publish', '/models', '/presets', '/tools', '/mcp', '/social-cinema']) {
         assert.ok(routes.has(route), `missing generated route ${route}`);
     }
-    assert.ok(AUTO_PRODUCT_INVENTORY.every((entry) => entry.title && entry.sourceHash));
+    assert.ok(AUTO_PRODUCT_INVENTORY.every((entry) => entry.title && entry.source));
     assert.ok(AUTO_PRODUCT_DOCS.some((entry) => entry.source === 'docs/product/film-studio.md'));
-    assert.ok(AUTO_PRODUCT_DOCS.every((entry) => entry.text && entry.sourceHash));
+    assert.ok(AUTO_PRODUCT_DOCS.every((entry) => entry.text && entry.source));
+});
+
+// Whole-file and per-route hashes change whenever any imported file changes, so two PRs that
+// regenerate this file conflicted on lines no reader uses. The file holds only extracted content.
+test('the generated knowledge carries no hashes, so independent PRs merge without conflicts', async () => {
+    const generated = await readFile(path.join(root, 'lib/generatedProductInventory.js'), 'utf8');
+    assert.doesNotMatch(generated, /GENERATED_KNOWLEDGE_VERSION/);
+    assert.doesNotMatch(generated, /"sourceHash"/);
+    assert.ok([...AUTO_PRODUCT_INVENTORY, ...AUTO_PRODUCT_DOCS].every((entry) => !('sourceHash' in entry)));
 });
 
 test('ancestor layout notices retain knowledge after selectors switch to stable hooks', () => {
