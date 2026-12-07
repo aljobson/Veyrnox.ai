@@ -212,8 +212,8 @@ export default function MusicCreate() {
                         </View> : null}
                         {input.mode === 'simple' ? <>
                             <TextField label={t('music.create.prompt')} value={input.prompt} multiline scrollEnabled={false} style={s.prompt}
-                                footer={suno && model?.controls.instrumental ? instrumentalRow(model.controls.instrumental === 'required') : undefined}
                                 maxLength={suno && model ? modelCounterLimit(model, 'prompt') ?? undefined : 500} onChangeText={prompt => edit({ prompt })} />
+                            {suno && model?.controls.instrumental ? instrumentalRow(model.controls.instrumental === 'required') : null}
                             {inspirationSources.length ? <MusicInspirationCard api={api} sources={inspirationSources}
                                 onApply={prompt => edit({ prompt: prompt.slice(0, model ? modelCounterLimit(model, 'prompt') ?? 500 : 500) })} /> : null}
                             <MusicSmartDirectionControls value={direction} onChange={updateDirection}

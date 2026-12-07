@@ -9,8 +9,11 @@ import { AssetLoadStatus } from '../../AssetLoadStatus';
 import { VideoDelete } from './VideoDelete';
 import { VideoError, useVideoText } from './VideoParts';
 
+// A paused video at 0 can stay black in some browsers; stepping just past it paints the first frame as a poster.
+const FIRST_FRAME_SECONDS = 0.001;
+
 /** One stored file of the video: its player, download, how long it is kept and the report link. */
-export function VideoClip({ jobId, label, aspect, modelId = 'veo-3.1-lite-kie', canDelete = false, onDeleted }) {
+export function VideoClip({ jobId, label, aspect, modelId = 'veo-3.1-lite-kie', preload = 'metadata', canDelete = false, onDeleted }) {
   const { t } = useVideoText();
   const [asset, setAsset] = useState(null);
   const [error, setError] = useState(null);
@@ -21,6 +24,7 @@ export function VideoClip({ jobId, label, aspect, modelId = 'veo-3.1-lite-kie', 
   useEffect(() => { void load(); }, [load]);
   const [deleted, setDeleted] = useState(false);
   const source = useAssetUrl(jobId, asset?.url);
+  const showFirstFrame = (event) => { const video = event.currentTarget; if (video.paused && video.currentTime === 0) video.currentTime = FIRST_FRAME_SECONDS; };
   if (deleted) return <p role="status" className="p-4 text-sm text-vx-fg-muted">{t('app.music.video.clip.deleted')}</p>;
   if (error?.code === 'held') return <p className="p-4 text-sm text-vx-fg-muted">{t('app.music.video.clip.held')}</p>;
   if (error && [404, 410].includes(error.status)) return <p className="p-4 text-sm text-vx-fg-muted">{t('app.music.video.clip.gone')}</p>;
@@ -28,7 +32,7 @@ export function VideoClip({ jobId, label, aspect, modelId = 'veo-3.1-lite-kie', 
   return (
     <>
       <div className="relative bg-black">
-        {source.url ? <video controls playsInline preload="metadata" src={`${source.url}#t=0.001`} onError={source.onError} onLoadedData={source.onLoad} aria-label={label} className={aspect === '16:9' ? 'aspect-video w-full' : 'mx-auto aspect-9/16 max-h-160 max-w-full'} />
+        {source.url ? <video controls playsInline preload={preload} src={`${source.url}#t=${FIRST_FRAME_SECONDS}`} onError={source.onError} onLoadedMetadata={showFirstFrame} onLoadedData={source.onLoad} aria-label={label} className={aspect === '16:9' ? 'aspect-video w-full' : 'mx-auto aspect-9/16 max-h-160 max-w-full'} />
           : <div aria-hidden="true" className={`vx-shimmer bg-vx-panel ${aspect === '16:9' ? 'aspect-video w-full' : 'mx-auto aspect-9/16 max-h-160 max-w-full'}`} />}
         <AssetLoadStatus asset={source} />
       </div>

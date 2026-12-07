@@ -575,6 +575,8 @@ const pt = {
     'app.music.video.frame.4': 'Vista final, a câmera se afasta lentamente.',
     'app.music.video.frame.scene.4': 'Um céu amplo no fim do dia.',
     'app.music.video.frame.line': 'Clima do verso “{line}”. Sem palavras na tela.',
+    'app.music.video.frame.sing': 'Quem canta interpreta “{line}” para a câmera, com o rosto visível. Sem palavras na tela.',
+    'app.music.video.frame.singOpen': 'Quem canta se apresenta para a câmera, com o rosto visível.',
     'app.music.video.storyboard.help': 'Um quadro para cada tomada, preenchido a partir da sua letra. O visual é acrescentado a cada tomada automaticamente. Mude o que quiser. Nenhum modelo é usado para isso, então não custa nada.',
     'app.music.video.storyboard.reset': 'Recomeçar o storyboard',
     'app.music.video.problem.blank': 'Escreva algo aqui.',

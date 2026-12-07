@@ -374,6 +374,8 @@ export default {
     'app.music.video.frame.4': 'Final view, the camera pulling slowly away.',
     'app.music.video.frame.scene.4': 'A wide sky at the end of the day.',
     'app.music.video.frame.line': 'Mood of the line “{line}”. No words on screen.',
+    'app.music.video.frame.sing': 'The singer sings “{line}” to camera, face visible. No words on screen.',
+    'app.music.video.frame.singOpen': 'The singer performs to camera, face visible.',
     'app.music.video.storyboard.help': 'One box for each shot, filled in from your lyrics. The look is added to every shot for you. Change anything you like. No model is used for this, so it costs nothing.',
     'app.music.video.storyboard.reset': 'Start the storyboard again',
     'app.music.video.problem.blank': 'Write something here.',

@@ -11,6 +11,12 @@ export function formatClock(seconds) {
 }
 
 /** The time left as "-4:19"; "-0:00" until the length is known. */
+/** Elapsed time, followed by the total length once the length is known: "0:37 / 4:56". */
+export function elapsedClock(time, duration) {
+  const elapsed = formatClock(Number(time) || 0);
+  return Number.isFinite(duration) && duration > 0 ? `${elapsed} / ${formatClock(duration)}` : elapsed;
+}
+
 export function remainingClock(time, duration) {
   const left = Number.isFinite(duration) && duration > 0 ? Math.max(0, duration - (Number(time) || 0)) : 0;
   return `-${formatClock(left)}`;
