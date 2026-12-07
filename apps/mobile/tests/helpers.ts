@@ -141,6 +141,21 @@ async function dismissAppleAccountAlert(screen: Screen): Promise<boolean> {
   return true;
 }
 
+// simctl's openurl makes iOS ask "Open in “Veyrnox.ai”?" before it hands a deep link to the app. Accept that prompt;
+// the app's own button names never include "Open" on its own.
+export async function openDeepLink(device: Device, screen: Screen, url: string) {
+  await device.openLink(url);
+  const prompt = screen.getByText('Open in “Veyrnox.ai”?');
+  const open = screen.getByRole('button', 'Open', { exact: true });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    if (await prompt.isVisible()) {
+      if (await open.isVisible()) await open.tap();
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 1_000));
+  }
+}
+
 type Tappable = ReadyTarget & { tap(): Promise<void> };
 
 // A tap that lands while a screen is still animating in is reported as done but does nothing, so tap again until the

@@ -1,13 +1,13 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { openSignedIn } from './helpers.js';
+import { openDeepLink, openSignedIn } from './helpers.js';
 
 const prompt = 'Museum-grade editorial photograph of a hand-blown obsidian perfume bottle suspended above a honed black-basalt plinth. Narrow cyan rim light traces the glass; a warm tungsten key reveals amber liquid and micro-bubbles. 85mm macro lens, f/5.6, eye-level three-quarter view, disciplined negative space, deep charcoal seamless backdrop, physically accurate reflections, subtle film grain, premium colour grade. No text, logos, hands, duplicate objects, warped glass, bloom, or watermark.';
 const jobLabel = prompt.slice(0, 60).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('creates an image, renders the result, and records it in Library', { tags: ['generation', 'smoke'] }, async ({ app, device, screen }) => {
   await openSignedIn(app, screen, undefined, device);
-  await device.openLink('ai.veyrnox.app://create/nano-banana');
+  await openDeepLink(device, screen, 'ai.veyrnox.app://create/nano-banana');
 
   // iOS combines the TextInput label and placeholder into its accessible name.
   const promptInput = screen.getByRole('textbox', { name: /^Prompt/ });
@@ -55,7 +55,7 @@ test('creates an image, renders the result, and records it in Library', { tags: 
   await expect(result).toBeVisible({ timeout: 30_000 });
   await app.screenshot('generation-rendered-output');
 
-  await device.openLink('ai.veyrnox.app://library');
+  await openDeepLink(device, screen, 'ai.veyrnox.app://library');
   const libraryEntry = screen.getByRole('button', { name: new RegExp(`^${jobLabel}, Ready,`) });
   await expect(libraryEntry).toBeVisible({ timeout: 30_000 });
   await app.screenshot('generation-library-proof');

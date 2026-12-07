@@ -1,10 +1,10 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { openSignedIn } from './helpers.js';
+import { openDeepLink, openSignedIn } from './helpers.js';
 
 test('the native Editor is available and can open an existing project', { tags: ['smoke', 'editor'] }, async ({ app, device, screen }) => {
   await openSignedIn(app, screen, undefined, device);
-  await device.openLink('ai.veyrnox.app://editor');
+  await openDeepLink(device, screen, 'ai.veyrnox.app://editor');
 
   await expect(screen.getByRole('button', 'Editor', { selected: true })).toBeVisible({ timeout: 30_000 });
   await expect(screen.getByRole('button', 'Professional')).toBeVisible();

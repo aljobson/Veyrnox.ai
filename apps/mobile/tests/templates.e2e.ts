@@ -1,10 +1,10 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { openSignedIn } from './helpers.js';
+import { openDeepLink, openSignedIn } from './helpers.js';
 
 test('a runnable template opens Create with its prompt', { tags: ['templates', 'smoke'] }, async ({ app, device, screen }) => {
   await openSignedIn(app, screen, undefined, device);
-  await device.openLink('ai.veyrnox.app://templates/mock-hero');
+  await openDeepLink(device, screen, 'ai.veyrnox.app://templates/mock-hero');
 
   // The page offers Generate (run as is) and Edit before generating, which opens Create with the prompt carried over.
   const edit = screen.getByRole('button', 'Edit before generating');
@@ -22,7 +22,7 @@ test('a runnable template opens Create with its prompt', { tags: ['templates', '
 // exact community prompt behind Edit prompt, a Copy button and Use template.
 test('copy-only templates are runnable with the exact community prompt', { tags: ['templates'] }, async ({ app, device, screen }) => {
   await openSignedIn(app, screen, undefined, device);
-  await device.openLink('ai.veyrnox.app://templates/mock-copy-only');
+  await openDeepLink(device, screen, 'ai.veyrnox.app://templates/mock-copy-only');
   await expect(screen.getByText('Copy Only Dance')).toBeVisible({ timeout: 30_000 });
   await expect(screen.getByText('Template prompt ready')).toBeVisible();
   await screen.getByRole('button', 'Edit prompt').tap();

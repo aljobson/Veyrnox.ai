@@ -1,7 +1,7 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 import { LANDSCAPE_ORIENTATIONS } from '../e2e.contracts.js';
-import { openSignedIn } from './helpers.js';
+import { openDeepLink, openSignedIn } from './helpers.js';
 
 for (const orientation of LANDSCAPE_ORIENTATIONS) {
   test(`the creation prompt remains usable with a ${orientation} keyboard`, { tags: ['smoke', 'layout'], platforms: ['ios'] }, async ({ app, device, screen }) => {
@@ -9,7 +9,7 @@ for (const orientation of LANDSCAPE_ORIENTATIONS) {
 
     try {
       await device.setOrientation(orientation);
-      await device.openLink('ai.veyrnox.app://create/nano-banana');
+      await openDeepLink(device, screen, 'ai.veyrnox.app://create/nano-banana');
 
       const prompt = screen.getByRole('textbox', { name: /^Prompt/ });
       await expect(prompt).toBeVisible({ timeout: 30_000 });
@@ -31,7 +31,7 @@ for (const orientation of LANDSCAPE_ORIENTATIONS) {
 
     try {
       await device.setOrientation(orientation);
-      await device.openLink('ai.veyrnox.app://editor');
+      await openDeepLink(device, screen, 'ai.veyrnox.app://editor');
 
       // Project rows depend on seeded account data. The directory and editor entry
       // are the deterministic contract for a clean or populated Studio account.
@@ -39,7 +39,7 @@ for (const orientation of LANDSCAPE_ORIENTATIONS) {
       await expect(screen.getByRole('button', 'Beats')).toBeVisible();
       await expect(screen.getByRole('button', 'Professional')).toBeVisible();
 
-      await device.openLink('ai.veyrnox.app://editor/new?blank=1');
+      await openDeepLink(device, screen, 'ai.veyrnox.app://editor/new?blank=1');
       await expect(screen.getByTestId('editor-tool-rail')).toBeVisible({ timeout: 30_000 });
       await expect(screen.getByTestId('timeline-ruler')).toBeVisible({ timeout: 30_000 });
     } finally {
@@ -57,7 +57,7 @@ for (const orientation of LANDSCAPE_ORIENTATIONS) {
       await english.tap();
       await screen.getByRole('button', 'Continue', { exact: true }).tap();
       await device.setOrientation(orientation);
-      await device.openLink('ai.veyrnox.app://email');
+      await openDeepLink(device, screen, 'ai.veyrnox.app://email');
 
       const email = screen.getByRole('textbox', 'Email');
       await expect(email).toBeVisible({ timeout: 30_000 });

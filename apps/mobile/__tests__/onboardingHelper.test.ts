@@ -103,3 +103,19 @@ test('missing onboarding and home screens fail within the overall timeout', asyn
     const check = expect(openSignedIn(app, screen)).rejects.toThrow('within 180 seconds');
     await jest.advanceTimersByTimeAsync(180_000); await check;
 });
+
+test('a deep link accepts the iOS "Open in Veyrnox.ai?" prompt and only taps Open', async () => {
+    const { openDeepLink } = jest.requireActual('../tests/helpers');
+    const taps: string[] = [];
+    let prompt = true;
+    const target = (name: string) => ({
+        isVisible: async () => (name === 'Open in “Veyrnox.ai”?' || name === 'Open') && prompt,
+        tap: async () => { taps.push(name); prompt = false; },
+    });
+    const linkScreen = { getByText: target, getByRole: (_role: string, name: string) => target(name) } as unknown as Screen;
+    const opened: string[] = [];
+    const linkDevice = { openLink: async (url: string) => { opened.push(url); } } as unknown as Device;
+    await openDeepLink(linkDevice, linkScreen, 'ai.veyrnox.app://create');
+    expect(opened).toEqual(['ai.veyrnox.app://create']);
+    expect(taps).toEqual(['Open']);
+});

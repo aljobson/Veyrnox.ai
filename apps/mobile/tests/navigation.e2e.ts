@@ -1,7 +1,7 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 import { NAVIGATION_MENU_LABELS, SHARED_NAVIGATION_MENU_LABELS } from '../e2e.contracts.js';
-import { openSignedIn } from './helpers.js';
+import { openDeepLink, openSignedIn } from './helpers.js';
 
 // Matches the app under test: a build with the shared menu has Home, Create, Music, Editor, Library (ADR-0380 phase 7).
 const SHARED = process.env.EXPO_PUBLIC_SHARED_NAV_ENABLED === 'true';
@@ -15,7 +15,7 @@ test('the signed-in shell exposes every primary workspace', { tags: ['smoke', 'n
   await expect(screen.getByRole('button', SHARED ? 'Home' : 'Explore', { selected: true })).toBeVisible();
 
   for (const [tab, route] of TABS) {
-    await device.openLink(`ai.veyrnox.app://${route}`);
+    await openDeepLink(device, screen, `ai.veyrnox.app://${route}`);
     await expect(screen.getByRole('button', tab, { selected: true })).toBeVisible();
   }
 });
@@ -40,7 +40,7 @@ test('the menu exposes tools, assets and AI Social Streaming', { tags: ['smoke',
 
 test('the simplified Creative Tools view starts with avatars and renders the complete catalogue', { tags: ['smoke', 'creative-tools'] }, async ({ app, device, screen }) => {
   await openSignedIn(app, screen, undefined, device);
-  await device.openLink('ai.veyrnox.app://features');
+  await openDeepLink(device, screen, 'ai.veyrnox.app://features');
 
   await expect(screen.getByRole('button', 'Back')).toBeVisible();
   await expect(screen.getByText('Avatars')).toBeVisible();

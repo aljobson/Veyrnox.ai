@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { openSignedIn } from './helpers.js';
+import { openDeepLink, openSignedIn } from './helpers.js';
 
 const tools = [
   ['ai-avatar-generator', 'AI Avatar Generator', 1, false],
@@ -26,7 +26,7 @@ const tools = [
 for (const [slug, title, uploadCount, scriptUpload] of tools) {
   test(`${title} exposes its example and required uploads`, { tags: ['creative-tools', 'uploads'] }, async ({ app, device, screen }) => {
     await openSignedIn(app, screen, undefined, device);
-    await device.openLink(`ai.veyrnox.app://features/${slug}`);
+    await openDeepLink(device, screen, `ai.veyrnox.app://features/${slug}`);
 
     // Native exposes both the stack title and the page title with the same text.
     await expect(screen.getByText(title).first()).toBeVisible({ timeout: 30_000 });
