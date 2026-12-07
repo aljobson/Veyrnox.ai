@@ -13,10 +13,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: pr-agent-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
   pr_agent:
     # Bots (Dependabot, other agents) are skipped. Fork PRs get no secrets on
@@ -33,6 +29,11 @@ jobs:
          startsWith(github.event.comment.body, '/') &&
          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
       )
+    # Job-level, so a comment the `if` skips never takes the queued slot of a
+    # real command.
+    concurrency:
+      group: pr-agent-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

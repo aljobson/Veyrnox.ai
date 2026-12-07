@@ -26,3 +26,8 @@ test('pr-agent reviews automatically but leaves the PR description alone', () =>
   assert.match(wf, /github_action_config\.auto_improve: "false"/);
   assert.match(wf, /ANTHROPIC\.KEY: \$\{\{ secrets\.ANTHROPIC_API_KEY \}\}/);
 });
+
+test('concurrency is held only by runs that pass the job if', () => {
+  assert.doesNotMatch(wf, /^concurrency:/m);
+  assert.match(wf, /\n {4}concurrency:\n {6}group: pr-agent-/);
+});
