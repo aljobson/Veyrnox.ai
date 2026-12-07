@@ -1686,6 +1686,12 @@
     "ratio": 2.5
   },
   {
+    "id": "create.firstGoal.edit",
+    "english": "Edit video or music",
+    "translation": "Modifier une vidéo ou de la musique",
+    "ratio": 1.84
+  },
+  {
     "id": "create.firstGoal.unsure",
     "english": "Not sure yet",
     "translation": "Je ne sais pas encore",
