@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import type { VideoThumbnail } from 'expo-video';
 import { Text, Icon, themedStyles, useThemedStyles } from '../ui';
-import { SongTape, VideoCover } from './MediaTape';
+import { SongCover, VideoCover } from './MediaTape';
 import { LibraryVideoPreview } from './LibraryVideoPreview';
 import { useReducedMotion } from '../ui/useReducedMotion';
 import { usePreviewsPaused } from '../../lib/previewMotion';
@@ -18,7 +18,7 @@ export interface LibraryMediaProps {
     audio?: { playing: boolean; toggle(): void };
     /** A thumbnail too small for the label: the row prints it beside the title instead. */
     labelOutside?: boolean;
-    /** On screen now: a video plays silently and a tape turns. */
+    /** On screen now: a video plays silently. */
     moving?: boolean;
 }
 export function LibraryMedia({ job, kind, link, poster, audio, labelOutside = false, moving = false }: LibraryMediaProps) {
@@ -33,7 +33,7 @@ export function LibraryMedia({ job, kind, link, poster, audio, labelOutside = fa
             : status === 'creating' ? <LoadingState label={t('library.status.creating')} size="small" />
             : file?.mime.startsWith('image/') ? <Image source={{ uri: file.url }} cachePolicy="memory" contentFit="cover" style={styles.fill} accessibilityLabel={t('job.title')} />
             : file?.mime.startsWith('video/') ? <>{poster ? <Image source={poster} cachePolicy="memory" contentFit="cover" style={styles.fill} /> : <VideoCover />}{moving && !still && !paused ? <LibraryVideoPreview url={file.url} /> : null}<View style={styles.play}><Icon name="video" size={16} /></View></>
-            : status === 'ready' && (file?.mime.startsWith('audio/') || kind === 'audio') ? <><SongTape id={job.job_id} moving={moving || audio?.playing} />
+            : status === 'ready' && (file?.mime.startsWith('audio/') || kind === 'audio') ? <><SongCover />
                 {file && audio ? <Pressable accessibilityRole="button" accessibilityLabel={rawText(t(audio.playing ? 'cinemaUpload.pause' : 'cinemaBrowse.play'))} style={styles.control}
                     onPress={event => { event.stopPropagation(); audio.toggle(); }}><View style={styles.dot}><Icon name={audio.playing ? 'pauseCircle' : 'play'} size={16} tint={styles.dotInk.color} /></View></Pressable> : null}</>
             : status === 'ready' && kind === 'video' ? <VideoCover />
