@@ -9,6 +9,7 @@ import type { VideoThumbnail } from 'expo-video';
 import { createAssetLinks, type AssetLink } from '../../../lib/libraryMedia';
 import { posterFor, clearPosters } from '../../../lib/videoPoster';
 import { appendPage, applyStatus, inFlightIds, mergePage } from '../../../lib/libraryPoll';
+import { onLibraryChanged } from '../../../lib/libraryChanges';
 import { Text, Button, Chip, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -260,6 +261,8 @@ export default function Library() {
         setRefreshing(true);
         try { await load(); } finally { setRefreshing(false); setShapeRefreshKey(key => key + 1); }
     }, [load]);
+    // A creation started or finished elsewhere shows here without a pull to refresh.
+    useEffect(() => onLibraryChanged(() => { void load(); }), [load]);
 
     // What is switched on in the filter row, in its own words, so an empty result can say what was asked for.
     const activeFilters = [
@@ -325,9 +328,9 @@ export default function Library() {
             <Stack.Screen options={{ title: t('label.Library') }} />
             <Text variant="title2" tone="primary" style={styles.heading} accessibilityRole="header">{t('label.Library')}</Text>
             <View style={styles.headerActions}>
-                {musicAvailable ? <VividCard hue="purple" icon="vinylRecord" title={t('music.title')} layout="mini" accessibilityLabel={t('music.title')} onPress={() => router.push('/music' as never)} /> : null}
-                <VividCard hue="orange" icon="scissors" title={t('app.library.openSmartCut')} layout="mini" accessibilityLabel={t('app.library.openSmartCut')} accessibilityHint={t('app.explore.smartCutStart')} onPress={() => router.push('/smart-cut')} />
-                <VividCard hue="blue" icon="folder" title={t('library.videoFiles')} layout="mini" accessibilityLabel={t('library.videoFilesLabel')} onPress={() => router.push('/library/files')} />
+                {musicAvailable ? <VividCard hue="rose" icon="vinylRecord" title={t('music.title')} layout="mini" accessibilityLabel={t('music.title')} onPress={() => router.push('/music' as never)} /> : null}
+                <VividCard icon="scissors" title={t('app.library.openSmartCut')} layout="mini" accessibilityLabel={t('app.library.openSmartCut')} accessibilityHint={t('app.explore.smartCutStart')} onPress={() => router.push('/smart-cut')} />
+                <VividCard icon="folder" title={t('library.videoFiles')} layout="mini" accessibilityLabel={t('library.videoFilesLabel')} onPress={() => router.push('/library/files')} />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.barScroll} contentContainerStyle={styles.bar} accessibilityLabel={t('library.filter.type')}>
                 {KIND_FILTERS.map((f) => (

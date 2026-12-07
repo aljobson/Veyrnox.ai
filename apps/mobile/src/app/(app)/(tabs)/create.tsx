@@ -20,10 +20,10 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { fetchAgentListing } from '../../../lib/montage';
 import { type MenuIcon } from '../../../lib/menuIcons';
 import { type FeatureIcon } from '../../../lib/featureIcons';
-import { ds, TEXT_SCALE, LIST_END_PADDING, type VividHue } from '../../../theme';
+import { ds, TEXT_SCALE, LIST_END_PADDING, type CardInk } from '../../../theme';
 import { t } from '../../../lib/i18n';
 
-export function EntryTile({ icon, label, hue = 'blue', layout = 'compact', accessibilityLabel, full = false, onPress }: { readonly full?: boolean; readonly icon: MenuIcon; readonly label: string; readonly hue?: VividHue; readonly layout?: VividCardLayout; readonly accessibilityLabel?: string; readonly onPress: () => void }) {
+export function EntryTile({ icon, label, hue, layout = 'compact', accessibilityLabel, full = false, onPress }: { readonly full?: boolean; readonly icon: MenuIcon; readonly label: string; readonly hue?: CardInk; readonly layout?: VividCardLayout; readonly accessibilityLabel?: string; readonly onPress: () => void }) {
     const styles = useThemedStyles(sheets);
     const { width, fontScale } = useWindowDimensions();
     const { settings } = useAppearance();
@@ -104,10 +104,10 @@ export default function Create() {
     const workflow = (<>
         <SectionLabel style={styles.sectionTop}>{t('label.Create')}</SectionLabel>
         <View style={styles.entries}>
-            {starters.some((starter) => starter.kind === 'image') ? <EntryTile hue="blue" icon="image" label={t('create.goal.image')} onPress={() => openStarter('image')} /> : null}
-            {starters.some((starter) => starter.kind === 'video') ? <EntryTile hue="purple" icon="video" label={t('create.goal.video')} onPress={() => openStarter('video')} /> : null}
-            <EntryTile hue="pink" icon="filmReel" label={t('create.goal.musicVideo')} onPress={() => router.push('/music/videos/new')} />
-            <EntryTile hue="pink" icon="audio" label={t('create.goal.song')} onPress={() => router.push('/music/create')} />
+            {starters.some((starter) => starter.kind === 'image') ? <EntryTile hue="sky" icon="image" label={t('create.goal.image')} onPress={() => openStarter('image')} /> : null}
+            {starters.some((starter) => starter.kind === 'video') ? <EntryTile hue="iris" icon="video" label={t('create.goal.video')} onPress={() => openStarter('video')} /> : null}
+            <EntryTile hue="rose" icon="filmReel" label={t('create.goal.musicVideo')} onPress={() => router.push('/music/videos/new')} />
+            <EntryTile hue="rose" icon="audio" label={t('create.goal.song')} onPress={() => router.push('/music/create')} />
         </View>
     </>);
 
@@ -141,13 +141,13 @@ export default function Create() {
                     <SectionLabel style={styles.sectionTop}>{t('create.startFrom')}</SectionLabel>
                     <View style={styles.entries}>
                         {/* One Templates entry: the screen switches Video / Image / Templates inside. Long labels get a full-width row so no word breaks mid-word. */}
-                        <EntryTile full hue="green" icon="squares" label={t('label.Templates')} onPress={() => router.push('/create/presets')} />
-                        <EntryTile full hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
+                        <EntryTile full icon="squares" label={t('label.Templates')} onPress={() => router.push('/create/presets')} />
+                        <EntryTile full hue="rose" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
                         {showMore ? <>
-                            {models.some(m => m.id === 'wan-2.5-kie' && !m.gated) ? <EntryTile full hue="pink" icon="film" label={t('facelessReel.chip')} onPress={() => router.push('/faceless-reel')} /> : null}
-                            {agent ? <EntryTile full hue="teal" icon="filmReel" label={t('create.agentTitle')} accessibilityLabel={rawText(`${t('create.agentTitle')}. ${t('create.agentHint')}`)} onPress={() => router.push('/create/agent')} /> : null}
-                            <EntryTile full hue="green" icon="chat" label={t('chat.skills.title')} onPress={() => router.push('/chat/skills')} />
-                        </> : <EntryTile full hue="purple" icon="plus" label={t('create.more')} onPress={() => setShowMore(true)} />}
+                            {models.some(m => m.id === 'wan-2.5-kie' && !m.gated) ? <EntryTile full icon="film" label={t('facelessReel.chip')} onPress={() => router.push('/faceless-reel')} /> : null}
+                            {agent ? <EntryTile full icon="filmReel" label={t('create.agentTitle')} accessibilityLabel={rawText(`${t('create.agentTitle')}. ${t('create.agentHint')}`)} onPress={() => router.push('/create/agent')} /> : null}
+                            <EntryTile full icon="chat" label={t('chat.skills.title')} onPress={() => router.push('/chat/skills')} />
+                        </> : <EntryTile full icon="plus" label={t('create.more')} onPress={() => setShowMore(true)} />}
                     </View>
                 </ScrollView>
             )}

@@ -362,7 +362,5 @@ a06eb781d7ff2d08309e24f4c4320b294674678b:app/veyrnox/_lib/templateClips.js:gener
 579c00f954fe4491e6e9c724a896058447bb39d4:apps/mobile/src/lib/installReset.ts:generic-api-key:7
 # Same reviewed localStorage key after the onboarding PR was squash-merged to main (#2719); not a credential.
 b405e6622c4249adfa62cca2f8c042e76bdc9ad7:apps/mobile/src/lib/installReset.ts:generic-api-key:7
-# Synthetic speech-analysis idempotency key (mvlyrics-abc12345) in the lyric timing client test, not a credential.
-3f08ace658cdf15836e3fcc018877a50b0616605:tests/webSpeechCut.test.mjs:generic-api-key:133
-# Test idempotency key in a fixture, not a credential (#3026).
+# Synthetic speech-analysis idempotency key in the music-video lyric timing test (PR #3026 branch); not a credential.
 3f08ace658cdf15836e3fcc018877a50b0616605:tests/webSpeechCut.test.mjs:generic-api-key:133
