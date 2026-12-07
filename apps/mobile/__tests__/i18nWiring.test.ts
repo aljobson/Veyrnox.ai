@@ -21,7 +21,12 @@ const dirname = (path: string): string => (require('path') as { dirname: (p: str
 function readModule(path: string): Record<string, string> {
     const names: string[] = [];
     const values: unknown[] = [];
-    const source = readFileSync(path, 'utf8').replace(/^import\s*\{([^}]*)\}\s*from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match: string, list: string, spec: string) => {
+    // A whole catalog imported for spreading (`import en from '../en/smart-cut.mjs';` then `...en,`).
+    const source = readFileSync(path, 'utf8').replace(/^import\s+(\w+)\s+from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match: string, name: string, spec: string) => {
+        names.push(name);
+        values.push(readModule(join(dirname(path), spec)));
+        return '';
+    }).replace(/^import\s*\{([^}]*)\}\s*from\s*'(\.{1,2}\/[^']+\.mjs)';[ \t]*\r?\n?/gm, (_match: string, list: string, spec: string) => {
         const body = readFileSync(join(dirname(path), spec), 'utf8');
         const exported = [...body.matchAll(/^export (?:const|function) (\w+)/gm)].map((m) => m[1]);
         const helper = new Function(`${body.replace(/^export (?=const|function)/gm, '')}\nreturn { ${exported.join(', ')} };`)() as Record<string, unknown>;
@@ -46,8 +51,8 @@ function readWebCatalog(code: string): Record<string, string> {
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'music-video.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'account.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'publish.mjs')),
-        // Smart Cut locale modules currently re-export the English-first catalog.
-        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', 'en', 'smart-cut.mjs')),
+        // Smart Cut locale modules spread the English-first catalog and override what they translate.
+        ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'smart-cut.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'editor-sheet.mjs')),
         ...readModule(join(repo, 'lib', 'i18n', 'messages', 'app', code, 'seedance25.mjs')),
     };

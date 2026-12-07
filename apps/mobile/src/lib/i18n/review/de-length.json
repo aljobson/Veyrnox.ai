@@ -5802,6 +5802,24 @@
     "ratio": 3.33
   },
   {
+    "id": "app.smartCut.entry.title",
+    "english": "Make a first cut in minutes.",
+    "translation": "Mach in wenigen Minuten einen ersten Schnitt.",
+    "ratio": 1.61
+  },
+  {
+    "id": "app.smartCut.action.undo",
+    "english": "Undo Smart Cut",
+    "translation": "Smart Cut rückgängig machen",
+    "ratio": 1.93
+  },
+  {
+    "id": "app.smartCut.match.transcript",
+    "english": "Matched to timed transcript.",
+    "translation": "Dem zeitlich erfassten Transkript zugeordnet.",
+    "ratio": 1.61
+  },
+  {
     "id": "presets.swap.terms",
     "english": "Terms",
     "translation": "Bedingungen",
