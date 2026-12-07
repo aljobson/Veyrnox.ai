@@ -50,7 +50,7 @@ test('neither new component computes a price', () => {
 test('the studio shows the catalog price once on the button in either experiment state', () => {
   const page = readCreateSource();
   assert.match(page, /const receiptLayout = useReceiptLayout\(\);/);
-  assert.equal((page.match(/<PricedCreateButton\b/g) || []).length, 1);
+  assert.equal((page.match(/<PricedGenerateButton\b/g) || []).length, 1);
   assert.match(page, /price=\{offerNew \? t\("app.create.noCharge"\) : model && catalogStatus === 'live' \? generationCostLabel\(cost\) : null\}/);
   assert.doesNotMatch(page, /<CreateReceipt|app\.create\.totalCost/);
   assert.match(page, /const showArtwork = receiptLayout && !jobs\.length && !job && /, 'never over a job');

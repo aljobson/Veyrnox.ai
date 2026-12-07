@@ -21,15 +21,15 @@ function load(name) {
   return module.exports[name];
 }
 const html = (name, props) => renderToStaticMarkup(React.createElement(load(name), props));
-test('ControlChip is initially closed and announces the selected value', () => {
-  const output = html('ControlChip', { label: 'Aspect', value: '16:9', icon: 'frameCorners', children: 'Options' });
+test('CreateControlMenu is initially closed and announces the selected value', () => {
+  const output = html('CreateControlMenu', { label: 'Aspect', value: '16:9', icon: 'frameCorners', children: 'Options' });
   assert.match(output, /aria-expanded="false"/);
   assert.match(output, /aria-label="Aspect: 16:9"/);
   assert.match(output, /role="dialog"[^>]*hidden=""/);
 });
-test('PricedCreateButton prints the supplied price exactly once and omits unknown prices', () => {
-  assert.match(html('PricedCreateButton', { label: 'Generate', price: '9 cr' }), /Generate · 9 cr/);
-  const unknown = html('PricedCreateButton', { label: 'Generate', price: null });
+test('PricedGenerateButton prints the supplied price exactly once and omits unknown prices', () => {
+  assert.match(html('PricedGenerateButton', { label: 'Generate', price: '9 cr' }), /Generate · 9 cr/);
+  const unknown = html('PricedGenerateButton', { label: 'Generate', price: null });
   assert.match(unknown, />Generate</);
   assert.doesNotMatch(unknown, / · |null/);
 });

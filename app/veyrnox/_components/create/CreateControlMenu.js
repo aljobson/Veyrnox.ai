@@ -6,7 +6,7 @@ const focusable = ['button:not([disabled])', 'a[href]', 'input:not([disabled])',
 const findTarget = (root, target) => [...(root?.querySelectorAll('[data-assistant-target]') || [])].find(node => node.dataset.assistantTarget === target);
 
 // Panels remain mounted: character passports and other stateful controls initialise once.
-export function ControlChip({ label, value, icon = 'sliders', children, assistantTarget, disabled = false,
+export function CreateControlMenu({ label, value, icon = 'sliders', children, assistantTarget, disabled = false,
   open: controlledOpen, onOpenChange, closeLabel, closeOnSelect = true, triggerProps = {}, ...props }) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;

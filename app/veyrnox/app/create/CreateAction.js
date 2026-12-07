@@ -1,7 +1,7 @@
 'use client';
 import { pluralKey } from '../../../../lib/i18n/translate.mjs';
 import { rich } from '../../../../lib/i18n/rich';
-import { PricedCreateButton } from '../../_components/create/PricedCreateButton';
+import { PricedGenerateButton } from '../../_components/create/PricedGenerateButton';
 import LegalLink from '../../../../components/LegalLink';
 
 export function CreateAction({
@@ -13,7 +13,7 @@ export function CreateAction({
   return (<>
   <div data-create-cost-card className="sticky bottom-3 z-30 rounded-2xl bg-vx-panel py-2 lg:static">
     <div data-assistant-target="create.cost" className="scroll-mt-24">
-      <PricedCreateButton assistantTarget="create.generate" describedBy="vx-generate-why"
+      <PricedGenerateButton assistantTarget="create.generate" describedBy="vx-generate-why"
         onClick={offerNew ? cancel : onSubmit}
         disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
         ariaLabel={catalogStatus !== 'live' && !offerNew ? undefined : sending ? undefined : offerNew ? t("app.create.newNoCharge") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}

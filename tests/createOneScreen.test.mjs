@@ -8,7 +8,7 @@ test('Create uses the shared one-screen shell and a single catalog-priced action
   const source = readCreateSource();
   for (const file of createSourceFiles()) assert.ok(read(file).split('\n').length <= 500, `${file} exceeds 500 lines`);
   assert.match(source, /<CreateShell/);
-  assert.equal((source.match(/<PricedCreateButton\b/g) || []).length, 1);
+  assert.equal((source.match(/<PricedGenerateButton\b/g) || []).length, 1);
   assert.doesNotMatch(source, /<CreateReceipt|<CreateWorkflow|studio-model|app\.create\.totalCost/);
   assert.match(source, /price=\{[^\n]*catalogStatus === 'live'[^\n]*generationCostLabel\(cost\)/);
   assert.match(source, /const cost = quote\.total/);
@@ -17,15 +17,15 @@ test('Create uses the shared one-screen shell and a single catalog-priced action
   assert.equal(arithmetic.length, 2, 'only the two existing resolution-tier expressions moved');
   for (const line of arithmetic) assert.match(line, /Math.max\(model.credits, Math.ceil\(model.credits \*/);
   for (const file of createSourceFiles().filter(file => file.includes('_components/create/'))) assert.doesNotMatch(read(file), /Math\.(ceil|round)|credits \*|app\/create/, file);
-  assert.match(read('app/veyrnox/_components/ChipSelect.js'), /<ControlChip/);
+  assert.match(read('app/veyrnox/_components/ChipSelect.js'), /<CreateControlMenu/);
   assert.match(source, /ariaLabel=\{catalogStatus !== 'live' && !offerNew \? undefined/);
 
   for (const target of ['models', 'aspect', 'duration', 'count', 'more']) assert.match(source, new RegExp(`assistantTarget="create\\.${target}"`));
   assert.doesNotMatch(source, /border-dashed|bg-gradient|\p{Extended_Pictographic}/u);
   const more = read('app/veyrnox/app/create/CreateChips.js');
-  assert.match(more, /<ControlChip[^>]*assistantTarget="create.more"[\s\S]*<CreateMorePanel/);
+  assert.match(more, /<CreateControlMenu[^>]*assistantTarget="create.more"[\s\S]*<CreateMorePanel/);
   assert.doesNotMatch(more, /\bopen\s*&&\s*<CreateMorePanel/);
-  const chip = read('app/veyrnox/_components/create/ControlChip.js');
+  const chip = read('app/veyrnox/_components/create/CreateControlMenu.js');
   assert.match(chip, /hidden=\{!open\}/);
   assert.doesNotMatch(chip, /open &&/);
 });

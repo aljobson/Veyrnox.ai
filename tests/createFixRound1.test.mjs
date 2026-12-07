@@ -22,8 +22,8 @@ function load(path, mocks = {}) {
 }
 
 test('legacy chips retain closed text, a small chevron and no leading icon; Create opts into the sheet', () => {
-  const { ControlChip } = load('app/veyrnox/_components/create/ControlChip.js');
-  const { ChipSelect } = load('app/veyrnox/_components/ChipSelect.js', { './create/ControlChip': { ControlChip } });
+  const { CreateControlMenu } = load('app/veyrnox/_components/create/CreateControlMenu.js');
+  const { ChipSelect } = load('app/veyrnox/_components/ChipSelect.js', { './create/CreateControlMenu': { CreateControlMenu } });
   const props = { 'aria-label': 'Aspect', value: '16:9', options: ['16:9', '9:16'], onChange() {} };
   const old = renderToStaticMarkup(React.createElement(ChipSelect, props));
   assert.equal(old.replace(/<[^>]*>/g, ''), '16:9');

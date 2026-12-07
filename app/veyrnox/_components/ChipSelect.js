@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { useI18n } from '../../../components/I18nProvider';
-import { ControlChip } from './create/ControlChip';
+import { CreateControlMenu } from './create/CreateControlMenu';
 
 // One compact chip that shows the current choice and opens a small menu of the others.
 // The group name is passed as aria-label so Vey's knowledge scan reads it. Used in the prompt box toolbar so ratio, size, length and count live beside the prompt.
@@ -44,12 +44,12 @@ export function ChipSelect({ 'aria-label': label, options, value, onChange, form
   const { t } = useI18n();
   if (placement === 'up') return <UpwardChipSelect aria-label={label} options={options} value={value} onChange={onChange} formatOption={formatOption} formatValue={formatValue} assistantTarget={assistantTarget} disabled={disabled} icon={icon} />;
   const shown = (formatValue || formatOption)(value);
-  return <ControlChip label={label} value={shown} icon={icon} assistantTarget={assistantTarget} disabled={disabled} closeLabel={t('app.templates.close')}>
+  return <CreateControlMenu label={label} value={shown} icon={icon} assistantTarget={assistantTarget} disabled={disabled} closeLabel={t('app.templates.close')}>
     <div role="group" aria-label={label} className="flex flex-col gap-1">
       {options.map(option => <button key={option} type="button" data-chip-option aria-pressed={value === option} onClick={() => onChange(option)}
         className={`min-h-11 rounded-xl px-3 py-2 text-start text-xs font-bold focus-visible:outline-2 focus-visible:outline-vx-accent ${value === option ? 'text-vx-accent' : 'text-vx-fg-muted hover:text-vx-fg'}`}>
         {formatOption(option)}
       </button>)}
     </div>
-  </ControlChip>;
+  </CreateControlMenu>;
 }

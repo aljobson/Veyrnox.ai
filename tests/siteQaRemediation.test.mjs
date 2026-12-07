@@ -8,7 +8,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 
 test('mobile Studio has a compact model picker and a visible cost action', () => {
   const src = readCreateSource();
-  assert.match(src, /<ControlChip assistantTarget="create.models"/);
+  assert.match(src, /<CreateControlMenu assistantTarget="create.models"/);
   assert.match(src, /'data-testid': 'create-model-chip'/);
   assert.match(src, /onClick=\{\(\) => chooseModel\(m.id\)\}/);
   assert.match(src, /number\(m.credits\)/);

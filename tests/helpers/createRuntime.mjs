@@ -15,9 +15,9 @@ export function loadCreateFlow(external, transform = (file, text) => text) {
   const element = (type, props) => expanded.has(type) ? type(props) : jsx.jsx(type, props);
   const slots = {
     CreateShell: props => jsx.jsx('main', { children: [props.switcher, props.form, props.results] }),
-    ControlChip: props => jsx.jsx('div', { ...props, 'data-assistant-target': props.assistantTarget }),
+    CreateControlMenu: props => jsx.jsx('div', { ...props, 'data-assistant-target': props.assistantTarget }),
     PromptBox: ({ replacement, footer, children, count, max, ...props }) => jsx.jsx(jsx.Fragment, { children: [replacement || jsx.jsx('textarea', props), children, footer, `${count}/${max}`] }),
-    PricedCreateButton: ({ label, price, ariaLabel, describedBy, assistantTarget, ...props }) => jsx.jsx('button', { ...props, 'aria-label': ariaLabel, 'aria-describedby': describedBy, 'data-assistant-target': assistantTarget, children: price == null ? label : `${label} · ${price}` }),
+    PricedGenerateButton: ({ label, price, ariaLabel, describedBy, assistantTarget, ...props }) => jsx.jsx('button', { ...props, 'aria-label': ariaLabel, 'aria-describedby': describedBy, 'data-assistant-target': assistantTarget, children: price == null ? label : `${label} · ${price}` }),
   };
   function load(file) {
     if (cache.has(file)) return cache.get(file);
