@@ -158,7 +158,7 @@ export async function middleware(req, event) {
         if (music) {
             const target = new URL(requestUrl.origin);
             target.pathname = music.pathname;
-            target.search = requestUrl.search;
+            target.search = music.search ?? requestUrl.search;
             return NextResponse.redirect(target, { status: music.status, headers: { 'cache-control': 'private, no-store, max-age=0' } });
         }
         const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
