@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -36,39 +36,59 @@ export function nextPreviewGoal(goal: PreviewGoal): PreviewGoal {
     return ORDER[(ORDER.indexOf(goal) + 1) % ORDER.length];
 }
 
+function GoalClip({ goal, paused, onShown, onFailed }: {
+    goal: PreviewGoal; paused: boolean; onShown: (goal: PreviewGoal) => void; onFailed: (goal: PreviewGoal) => void;
+}) {
+    const player = useVideoPlayer(goalPreviewMedia(goal).video, p => { p.muted = true; p.loop = true; });
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        const fail = () => { setFailed(true); onFailed(goal); };
+        const subscription = player.addListener('statusChange', ({ status }) => {
+            if (status === 'error') fail();
+        });
+        if (player.status === 'error') fail();
+        return () => subscription.remove();
+    }, [goal, onFailed, player]);
+
+    useEffect(() => {
+        if (paused) player.pause();
+        else player.play();
+    }, [paused, player]);
+
+    return failed ? null : <VideoView player={player} nativeControls={false} contentFit="cover"
+        style={StyleSheet.absoluteFill} onFirstFrameRender={() => onShown(goal)} />;
+}
+
 // Decorative: a muted, looping clip of what each goal makes, rotating through the goals. Reduced motion keeps the
 // still poster of the video goal and does not rotate. Screen readers skip the media, but can reach the pause control.
 export function GoalPreviewStage() {
     const styles = useThemedStyles(sheets);
     const reduceMotion = useReducedMotion();
-    const [goal, setGoal] = useState<PreviewGoal>('video');
+    const [{ shown, next }, setPreview] = useState<{ shown: PreviewGoal; next: PreviewGoal | null }>({ shown: 'video', next: null });
     const [paused, setPaused] = useState(false);
+    const goal = reduceMotion ? 'video' : shown;
     const media = goalPreviewMedia(goal);
-    const player = useVideoPlayer(null, (p) => { p.muted = true; p.loop = true; });
+    const commit = useCallback((goal: PreviewGoal) => {
+        setPreview(current => current.next === goal ? { shown: goal, next: null } : current);
+    }, []);
 
     useEffect(() => {
-        if (reduceMotion || paused) return;
-        const timer = setInterval(() => setGoal(nextPreviewGoal), GOAL_PREVIEW_CYCLE_MS);
-        return () => clearInterval(timer);
-    }, [reduceMotion, paused]);
-
-    useEffect(() => {
-        if (reduceMotion || paused) { player.pause(); return; }
-        let live = true;
-        // A clip that cannot load leaves the poster underneath on screen.
-        player.replaceAsync(media.video).then(() => { if (live) player.play(); }).catch(() => {});
-        return () => { live = false; };
-    }, [media.video, player, reduceMotion, paused]);
+        if (reduceMotion || paused || next !== null) return;
+        const timer = setTimeout(() => setPreview({ shown, next: nextPreviewGoal(shown) }), GOAL_PREVIEW_CYCLE_MS);
+        return () => clearTimeout(timer);
+    }, [reduceMotion, paused, shown, next]);
 
     return <View testID="goal-preview-stage" style={styles.stage}>
         <View testID="goal-preview-media" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Image source={{ uri: media.poster }} contentFit="cover" style={StyleSheet.absoluteFill} />
-            {reduceMotion ? null : <VideoView player={player} nativeControls={false} contentFit="cover" style={StyleSheet.absoluteFill} />}
+            {reduceMotion ? null : (next === null ? [shown] : [shown, next]).map(clip =>
+                <GoalClip key={clip} goal={clip} paused={paused} onShown={commit} onFailed={commit} />)}
             <View style={styles.caption}><Text variant="caption" style={styles.captionText}>{CAPTION[goal]()}</Text></View>
         </View>
         {reduceMotion ? null : <Pressable testID="goal-preview-pause" accessibilityRole="button"
             accessibilityLabel={t(paused ? 'oddlings.puppet.play' : 'oddlings.puppet.pause')}
-            accessibilityState={{ selected: paused }} onPress={() => setPaused(value => !value)}
+            onPress={() => setPaused(value => !value)}
             style={[touchTarget, styles.pause]}>
             <Icon name={paused ? 'play' : 'pauseCircle'} tint={styles.captionText.color} />
         </Pressable>}

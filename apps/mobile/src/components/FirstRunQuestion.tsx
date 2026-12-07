@@ -30,7 +30,7 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
         {progress && !loading ? <OnboardingQuestionProgress step={progress.step} total={progress.total} busy={busy} /> : null}
         {loading ? <View style={styles.loading} accessible accessibilityRole="progressbar" accessibilityLabel={rawText(t('common.loading'))}>
             <ActivityIndicator /><Text tone="secondary">{t('common.loading')}</Text>
-        </View> : <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        </View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             <GoalPreviewStage />
             <Text variant="title1" accessibilityRole="header" style={styles.title}>{t('create.firstRun.makeTitle')}</Text>
             <Text tone="secondary" style={styles.text}>{t('create.firstRun.personalise')}</Text>

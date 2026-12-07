@@ -29,7 +29,7 @@ export function FirstRunFollowUp({ question, step, total, busy = false, onAnswer
     return <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
         <OnboardingQuestionProgress step={step} total={total} busy={busy} onBack={onBack} />
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
             <Text variant="title1" accessibilityRole="header">{title}</Text>
             <Text tone="secondary">{t('create.firstRun.personalise')}</Text>
             <View style={styles.list}>

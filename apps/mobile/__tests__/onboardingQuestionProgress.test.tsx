@@ -6,6 +6,8 @@ import { t } from '../src/lib/i18n';
 import { ds, DEFAULT_APPEARANCE, tokensForScheme } from '../src/theme';
 import { AppearanceContext } from '../src/components/ui/AppearanceContext';
 import { OnboardingChoice } from '../src/components/OnboardingChoice';
+import { FirstRunFollowUp } from '../src/components/FirstRunFollowUp';
+import { OnboardingQuestionProgress } from '../src/components/OnboardingQuestionProgress';
 
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
 jest.mock('expo-video', () => ({
@@ -34,7 +36,41 @@ test('question 1 shows the same progress as the follow-ups when it is step 1 of 
     expect(label.props.numberOfLines).toBe(2);
     expect(StyleSheet.flatten(label.props.style)).toMatchObject({ flexShrink: 1, textAlign: 'right' });
     const row = root.container.queryAll(n => StyleSheet.flatten(n.props.style)?.minHeight === 52)[0];
-    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ minHeight: 52, paddingHorizontal: ds.space.gutter, gap: ds.space.sm, flexDirection: 'row', alignItems: 'center' });
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ minHeight: 52, alignSelf: 'stretch', gap: ds.space.sm, flexDirection: 'row', alignItems: 'center' });
+});
+
+test.each(['light', 'dark', 'oled'] as const)('the %s progress header shares an opaque screen background and one gutter for both rows', async theme => {
+    const settings = { ...DEFAULT_APPEARANCE, theme };
+    const palette = tokensForScheme(theme === 'light' ? 'light' : 'dark', settings);
+    await act(async () => root.render(<AppearanceContext.Provider value={settings}>
+        <OnboardingQuestionProgress step={2} total={3} onBack={() => undefined} />
+    </AppearanceContext.Provider>));
+    const header = root.container.queryAll(n => n.props.testID === 'onboarding-progress-header')[0];
+    expect(StyleSheet.flatten(header.props.style)).toMatchObject({
+        backgroundColor: palette.bg, zIndex: 1, paddingBottom: ds.space.sm, paddingHorizontal: ds.space.gutter,
+    });
+    expect(header.children).toHaveLength(2);
+    for (const row of header.children) {
+        if (typeof row === 'string') throw new Error('Expected a header row');
+        const style = StyleSheet.flatten(row.props.style);
+        for (const key of ['padding', 'paddingHorizontal', 'paddingLeft', 'paddingRight', 'paddingStart', 'paddingEnd']) {
+            expect(style[key] ?? 0).toBe(0);
+        }
+    }
+});
+
+test.each([1, 2, 3])('question %i places the solid header before and outside the flexible scroll area', async step => {
+    await act(async () => root.render(step === 1
+        ? <FirstRunQuestion progress={{ step, total: 3 }} onAnswer={() => undefined} />
+        : <FirstRunFollowUp question={step === 2 ? 'role' : 'destination'} step={step} total={3} onAnswer={() => undefined} onBack={() => undefined} />));
+    const header = root.container.queryAll(n => n.props.testID === 'onboarding-progress-header')[0];
+    const scroll = root.container.queryAll(n => n.props.contentContainerStyle !== undefined)[0];
+    expect(scroll).toBeDefined();
+    expect(header.parent).toBe(scroll.parent);
+    expect(header.parent!.children.indexOf(header)).toBeLessThan(header.parent!.children.indexOf(scroll));
+    expect(StyleSheet.flatten(header.props.style).backgroundColor).toBe(StyleSheet.flatten(header.parent!.props.style).backgroundColor);
+    expect(StyleSheet.flatten(scroll.props.style)).toMatchObject({ flex: 1 });
+    expect(scroll.queryAll(n => n.props.testID === 'onboarding-progress-header')).toHaveLength(0);
 });
 
 test('question 1 without progress keeps its old look', async () => {
