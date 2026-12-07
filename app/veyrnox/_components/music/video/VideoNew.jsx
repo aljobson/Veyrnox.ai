@@ -13,7 +13,6 @@ import { VideoSongStep } from './VideoSongStep';
 import { VideoBeatPanel } from './VideoBeatPanel';
 import { useMusicVideoAccount } from './useMusicVideoAccount';
 import { useVideoPress, videoPressStore } from './useVideoPress';
-import { MusicCreationTypeNav } from '../MusicCreationTypeNav';
 import { MusicCreateIcon } from '../MusicCreateIcon';
 import { songJobId } from '../../../_lib/music/video/lyricTiming.mjs';
 import { MUSIC_VIDEO_TEMPLATES, templateById } from '../../../_lib/music/video/templates.mjs';
@@ -356,8 +355,7 @@ export function VideoNew({ initialSong = null, beats = false, speech = false }) 
   useEffect(() => { if (startedId) heading.current?.focus(); }, [startedId]);
   return (
     <div data-testid="music-video-workbench" className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-5">
-      <MusicCreationTypeNav active="music-video" />
-      <div className="mt-5 flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-vx-mono text-[11px] font-bold uppercase tracking-[0.18em] text-vx-accent">{t('app.music.video.title')}</p>
           <h1 ref={heading} tabIndex={-1} className="mt-1 outline-none focus:outline-none font-vx text-2xl font-black tracking-tight sm:text-3xl">{t('app.music.video.new.title')}</h1>

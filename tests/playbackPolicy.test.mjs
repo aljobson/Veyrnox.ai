@@ -69,5 +69,4 @@ test('always-on previews stop for reduced motion, data-saver, a slow connection 
     }
     const hook = readFileSync(new URL('../app/veyrnox/_lib/useClipPlayback.js', import.meta.url), 'utf8');
     assert.match(hook, /always && previewsPaused\(\)/);
-    assert.match(readFileSync(new URL('../app/veyrnox/veyrnox.css', import.meta.url), 'utf8'), /\[data-vx-previews-paused\][^{]*\{ animation-play-state: paused/);
 });

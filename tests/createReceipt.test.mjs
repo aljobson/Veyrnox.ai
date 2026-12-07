@@ -51,7 +51,7 @@ test('the studio shows the receipt, or exactly the earlier card when the switch 
   assert.match(page, /const receiptLayout = useReceiptLayout\(\);/);
   assert.match(page, /receiptLayout \? <CreateReceipt assistantTarget="create\.cost"[\s\S]{0,400}price=\{model && catalogStatus === 'live' \? generationCostLabel\(cost\) : null\}[\s\S]{0,80}refund=\{!model\?\.gated && cost > 0\} \/> : <>/s);
   assert.match(page, /const showArtwork = receiptLayout && !jobs\.length && !job && /, 'never over a job');
-  assert.match(page, /\(!receiptLayout \|\| \(hasJobs && !activeBatch\)\) && <span/);
+  assert.match(page, /\(!receiptLayout \|\| offerNew\) && <span/);
   assert.match(page, /aria-label=\{sending \? undefined[\s\S]{0,400}generatePaid/, 'the accessible name keeps the price');
   assert.match(source('app/veyrnox/_lib/useReceiptLayout.js'), /useReceiptLayout = useFirstRunEnabled/);
 });

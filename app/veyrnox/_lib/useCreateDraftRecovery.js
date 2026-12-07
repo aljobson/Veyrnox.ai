@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getFreshAccessToken, getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { CREATE_DRAFT_STORAGE, cleanCreateDraft, fromSharedDraft, readCreateDraft, readCreateDraftAt, readCreateDraftRevision, reopenDraftSources, toSharedDraft, writeCreateDraft,
-  hasCreateDraft, compareDrafts, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
+  hasCreateDraft, draftNeedsReattach, compareDrafts, readDraftAccountHold, writeDraftAccountHold, clearDraftAccountHold } from '../../../lib/createDraftRecovery';
 import { createDraftFollower, fetchLibrarySync, fetchLibrarySyncForHandover, onDraftWriteResult } from './librarySync';
 import { gatewayFetch } from './gateway';
 import { internalModelId } from '../../../lib/publicModelIds.js';
@@ -38,7 +38,9 @@ const hasChoices = value => hasCreateDraft(value) || (!!value
 const withoutModel = value => { const clean = cleanCreateDraft(value); if (clean) delete clean.modelId; return JSON.stringify(clean); };
 const changedSinceWait = (value, hold) => !!value && !!hold?.base?.goal && withoutModel(value) !== withoutModel(hold.base);
 const ownWords = changedSinceWait;
-export default function useCreateDraftRecovery({ draft, apply, reset, incoming }) {
+// `needsReattach`, when the page knows its model, says whether a placeholder sits in a slot that model shows; without
+// it every slot in the draft counts.
+export default function useCreateDraftRecovery({ draft, apply, reset, incoming, needsReattach }) {
   const firstRun = useFirstRunEnabled();
   const { t } = useI18n();
   const actor = useSyncExternalStore(onSessionChange, actorSnapshot, () => null);
@@ -60,6 +62,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   const askedFor = useRef(null); // the edit a found account copy already made us ask about, so a flaky read cannot loop
   const follower = useRef(null); // one per account, kept across a retry
   useEffect(() => { latest.current = { draft, apply, reset }; });
+  const release = () => { saveBlocked.current = false; setFailed(false); setBlocked(false); setStatus(''); };
   useEffect(() => {
     if (!actor) return;
     let cancelled = false;
@@ -313,6 +316,9 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       keptHold.current = null;
       try { clearDraftAccountHold(sessionStorage, actor); } catch { /* Storage disabled. */ }
     }
+    // The block lasts only while a placeholder is still in the form: removing it, by any control or by a model switch
+    // that drops its slot, lets Generate and saving resume (paid QA 2026-12-06).
+    if (saveBlocked.current && !(needsReattach ?? draftNeedsReattach(draft))) release();
     if (saveBlocked.current) return;
     if (supersededAccounts.has(actor) && draft.prompt !== supersededAccounts.get(actor)) supersededAccounts.delete(actor);
     try {
@@ -326,7 +332,7 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
       void follower.current.follow(toSharedDraft(draft));
     }, REMOTE_SAVE_MS);
     return () => clearTimeout(timer);
-  }, [actor, loaded, draft, released]);
+  }, [actor, loaded, draft, released, needsReattach]);
   // Editing a tab that waits for the other tab's account copy releases the wait only while the account copy is still
   // empty, read fresh now. A copy that has appeared is never overwritten: recovery runs again and asks.
   useEffect(() => {
@@ -364,6 +370,6 @@ export default function useCreateDraftRecovery({ draft, apply, reset, incoming }
   return { restoring: loaded !== actor || !actor, restored: found.restored, keepsDraft: found.keepsDraft, choice: choice?.actor === actor ? choice : null,
     status: status.startsWith('app.create.') ? t(status) : status, saved, failed, blocked,
     retry: () => setRetry(value => value + 1),
-    sourceEdited: () => { saveBlocked.current = false; setFailed(false); setBlocked(false); setStatus(''); },
+    sourceEdited: release,
   };
 }
