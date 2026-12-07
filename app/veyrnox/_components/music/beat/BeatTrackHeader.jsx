@@ -9,6 +9,7 @@ import { COLOUR_BAR, COLOUR_SWATCH, TRACK_COLOURS } from '../../../_lib/music/be
 import { addMidiRegion, setTrackInstrument, familyInstrument, INSTRUMENT_FAMILIES } from '../../../_lib/music/beat/beatMidiOps.mjs';
 import * as ops from '../../../_lib/music/beat/beatOps.mjs';
 import { button, input } from './beatStyles';
+import { Icon } from '../../Icon';
 
 const titleSpan = 'col-span-2';
 export default function BeatTrackHeader({ colour, onColour, onHeight, armedId, onArm, mode = 'song', recording = false, automationLane, onAutomation, track, edit, locator, last, selected, onSelect }) {
@@ -100,7 +101,7 @@ export default function BeatTrackHeader({ colour, onColour, onHeight, armedId, o
         data-beat-live aria-label={t('app.music.beat.labels.l45', { p0: track.name })}
         aria-pressed={track.solo} onClick={() => field(ops.setTrackSolo, !track.solo,
           `${track.solo ? 'unsolo' : 'solo'} ${track.name}`)}>{t('app.music.beat.ui.s.3')}</button>
-      {track.kind === 'audio' && <button className={`${button} min-h-9 min-w-9 rounded-full px-1 py-1 text-xs`} aria-label={t('app.music.beat.labels.l46', { p0: track.name })} aria-pressed={armedId === track.id} onClick={() => onArm(armedId === track.id ? null : track.id)}><span aria-hidden="true" className="text-vx-hue-rose">●</span></button>}
+      {track.kind === 'audio' && <button className={`${button} min-h-9 min-w-9 rounded-full px-1 py-1 text-xs`} aria-label={t('app.music.beat.labels.l46', { p0: track.name })} aria-pressed={armedId === track.id} onClick={() => onArm(armedId === track.id ? null : track.id)}><Icon name="recordFill" size={14} className="text-vx-hue-rose" /></button>}
     </div>
     <label data-beat-live className="mt-1 block text-xs">{t('app.music.beat.ui.gain.2')}{gain.disabled ? t('app.music.beat.ui.automated') : t('app.music.beat.labels.l43', { p0: Math.round(track.gain * 100) })}
       <input aria-label={t('app.music.beat.labels.l7', { p0: track.name })} disabled={gain.disabled} aria-describedby={gain.disabled ? `${track.id}-gain-visible` : undefined} type="range" min="0" max="100" value={track.gain * 100}

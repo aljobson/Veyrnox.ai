@@ -10,6 +10,7 @@ import { presetCredits, presetTitle } from '../_lib/tokens.js';
 import { useTemplateCards } from '../_lib/useTemplates.js';
 import { Modal } from './Modal';
 import { VxAudio } from './AudioBar';
+import { Icon } from './Icon';
 
 // A video template's preview plays in place with its own controls (sound on); the poster shows until it is played or if the clip fails to load.
 function VideoPreview({ src, poster, title }) {
@@ -45,7 +46,7 @@ export function TemplatePicker({ models, goal, selectedKind, onPick, onClose, ga
             <div className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-accent">{t('app.create.templates.title')} · {t(`app.create.goal.${kind}`)}</div>
             <h2 id="create-template-picker-title" className="mt-1 text-xl font-extrabold text-vx-fg">{rows.length ? `${t('app.create.templates.title')} · ${rows.length}` : t('app.create.templates.title')}</h2>
           </div>
-          <button ref={closeButton} type="button" onClick={onClose} aria-label={t('authGate.close')} className="min-h-11 min-w-11 text-vx-fg-muted hover:text-vx-fg">✕</button>
+          <button ref={closeButton} type="button" onClick={onClose} aria-label={t('authGate.close')} className="grid min-h-11 min-w-11 place-items-center text-vx-fg-muted hover:text-vx-fg"><Icon name="close" /></button>
         </div>
         {loading ? <p role="status" data-testid="create-template-picker-loading" className="mt-4 text-sm text-vx-fg-muted">{t('app.create.templates.loading')}</p> : rows.length ? <p className="mt-2 max-w-2xl text-sm leading-6 text-vx-fg-muted">{t('app.create.templates.help')}</p> : (
           <div data-testid="create-template-picker-empty" className="mt-4 rounded-xl border border-dashed border-vx-border p-6 text-center">

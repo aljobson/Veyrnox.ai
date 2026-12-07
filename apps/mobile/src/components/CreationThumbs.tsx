@@ -4,11 +4,13 @@ import type { ApiClient } from '../lib/api';
 import { projectCoverFor } from '../lib/projectCoverCache';
 import type { ProjectCover } from '../lib/projectCover';
 import { colors } from '../theme';
+import { Icon } from './ui/Icon';
+import type { MenuIcon } from '../lib/menuIcons';
 import { JobThumb, type AssetLinks } from './JobThumb';
 
-interface Blank { readonly size: number; readonly glyph: string; readonly background?: string }
+interface Blank { readonly size: number; readonly glyph: MenuIcon; readonly background?: string }
 function Blank({ size, glyph, background }: Blank) {
-    return <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.blank, { width: size, height: size }, background ? { backgroundColor: background } : null]}><Text style={styles.glyph}>{glyph}</Text></View>;
+    return <View accessible={false} importantForAccessibility="no-hide-descendants" style={[styles.blank, { width: size, height: size }, background ? { backgroundColor: background } : null]}><Icon name={glyph} size={20} tint={colors.muted} /></View>;
 }
 
 interface ProjectProps { readonly api: ApiClient; readonly links: AssetLinks; readonly projectId: string; readonly size?: number }
@@ -22,7 +24,7 @@ export function ProjectThumb({ api, links, projectId, size = 56 }: ProjectProps)
     }, [api, projectId]);
     return <View style={{ width: size, height: size }}>
         {cover?.jobId ? <JobThumb links={links} jobId={cover.jobId} size={size} posterTimeSeconds={cover.posterTimeSeconds} />
-            : <Blank size={size} glyph="▤" background={cover?.background} />}
+            : <Blank size={size} glyph="folder" background={cover?.background} />}
         {cover?.text ? <View pointerEvents="none" style={styles.coverTextWrap}><Text numberOfLines={2} adjustsFontSizeToFit
             style={[styles.coverText, { color: cover.textColor, fontSize: Math.max(8, Math.round(size * .18)) }]}>{cover.text}</Text></View> : null}
     </View>;
@@ -36,7 +38,7 @@ export function PostThumb({ links, media, size = 56 }: PostProps) {
     const first = media.find(item => item.jobId);
     return (
         <View>
-            {first?.jobId ? <JobThumb links={links} jobId={first.jobId} size={size} /> : <Blank size={size} glyph={media[0].mediaType === 'video' ? '▶' : '▧'} />}
+            {first?.jobId ? <JobThumb links={links} jobId={first.jobId} size={size} /> : <Blank size={size} glyph={media[0].mediaType === 'video' ? 'playTriangle' : 'image'} />}
             {media.length > 1 ? <View style={styles.count}><Text style={styles.countText}>{media.length}</Text></View> : null}
         </View>
     );
@@ -44,7 +46,6 @@ export function PostThumb({ links, media, size = 56 }: PostProps) {
 
 const styles = StyleSheet.create({
     blank: { borderRadius: 8, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-    glyph: { color: colors.muted, fontSize: 20 },
     coverTextWrap: { position: 'absolute', inset: 3, justifyContent: 'flex-end' },
     coverText: { fontWeight: '900', textAlign: 'center', textShadowColor: 'rgba(0,0,0,.9)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
     count: { position: 'absolute', top: -4, end: -4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },

@@ -10,6 +10,7 @@ import { getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { clearOpenedFilm, cloudStatus, fetchCloudFilms, loadActiveStudio } from '../../../lib/filmCloud';
 import { formatLocale, plural, t } from '../../../lib/i18n';
 import { colors } from '../../../theme';
+import { IconLabel } from '../../../components/ui/IconLabel';
 
 type CloudFailure = 'connection' | 'account' | 'server';
 const FAILURE_COPY = { connection: 'filmCloud.linkOffline', account: 'filmCloud.linkAccount', server: 'filmCloud.linkFailed' } as const;
@@ -130,9 +131,9 @@ export default function FilmStudio() {
             <Text style={styles.heading} accessibilityRole="header">{t('film.stages')}</Text>
             {stages.map((s, i) => (
                 <View key={s.id} style={styles.row} accessible accessibilityLabel={rawText(t('film.stage', { value1: i + 1, value2: s.title, value3: s.done ? t('film.done') : t('film.remaining', { count: s.open }) }))}>
-                    <Text style={styles.name}>
-                        {s.done ? '✓' : '•'} {i + 1}. {s.title}
-                    </Text>
+                    <IconLabel icon={s.done ? 'check' : 'circle'} tint={s.done ? colors.accent : colors.muted}>
+                        <Text style={styles.name}>{i + 1}. {s.title}</Text>
+                    </IconLabel>
                     {s.done ? null : (
                         <>
                             <Text style={styles.muted}>{t('film.tofix', { value1: s.open, value2: s.first ?? '' })}</Text>

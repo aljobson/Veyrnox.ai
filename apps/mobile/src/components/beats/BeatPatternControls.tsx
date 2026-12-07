@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { Button, SegmentedControl, Text, themedStyles, useThemedStyles } from '../ui';
+import { IconLabel } from '../ui/IconLabel';
 import { t } from '../../lib/i18n';
 import type { PatternSlot, StepCount } from '../../lib/beatNative/doc';
 import { ds } from '../../theme';
@@ -41,9 +42,11 @@ export function BeatPatternControls({ pattern, uses, swing, metronome, steps, di
             <Button testID="beat-pattern-metronome" variant="secondary" label={t('beat.pattern.metronome')}
                 accessibilityRole="switch" accessibilityState={{ checked: metronome }} disabled={disabled}
                 onPress={() => onMetronome(!metronome)}>
-                <Text testID={metronome ? 'beat-pattern-metronome-on' : 'beat-pattern-metronome-off'} variant="bodyStrong">
-                    {metronome ? '✓ ' : ''}{t('beat.pattern.metronome')}: {t(metronome ? 'beat.pattern.on' : 'beat.pattern.off')}
-                </Text>
+                <IconLabel icon={metronome ? 'check' : null} tone="primary">
+                    <Text testID={metronome ? 'beat-pattern-metronome-on' : 'beat-pattern-metronome-off'} variant="bodyStrong">
+                        {t('beat.pattern.metronome')}: {t(metronome ? 'beat.pattern.on' : 'beat.pattern.off')}
+                    </Text>
+                </IconLabel>
             </Button>
         </View>
         <View style={s.section}>

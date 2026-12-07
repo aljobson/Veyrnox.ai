@@ -7,6 +7,7 @@ import { ds } from '../../../theme';
 import { themedStyles, useThemedStyles } from '../../ui/AppearanceContext';
 import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
+import { Icon } from '../../ui/Icon';
 
 export type ClipFinderAvailability = 'checking' | 'available' | 'unsupported';
 export type ClipFinderStatus = 'idle' | 'preparing' | 'reading-picture' | 'reading-sound' | 'ranking' | 'done' | 'error';
@@ -97,7 +98,7 @@ export function ClipFinderPanel({ availability, blocker, status, progress, fps, 
                         accessibilityState={{ checked: row.ticked, disabled: running }} disabled={running} onPress={() => onToggle(row.id)}
                         style={({ pressed }) => [styles.checkboxHit, pressed && styles.pressed]}>
                         <View style={[styles.checkbox, row.ticked && styles.checkboxChecked]}>
-                            <Text variant="bodyStrong" tone={row.ticked ? 'onAccent' : 'secondary'}>{row.ticked ? '✓' : ''}</Text>
+                            {row.ticked ? <Icon name="check" size={16} tone="onAccent" /> : null}
                         </View>
                         <Text variant="bodyStrong">{t('editorClips.select', { value1: row.rank })}</Text>
                     </Pressable>

@@ -12,6 +12,7 @@ import { assetsOf, nextAssetKey, toAssetRows, type AssetRow, type BrandAsset } f
 import { BrandTextStyles } from './BrandTextStyles';
 import { BrandAssetsEditor } from './BrandAssetsEditor';
 import { colors } from '../../theme';
+import { Icon } from '../ui/Icon';
 
 const SWATCH_NAMES: Record<string, () => string> = {
     teal: () => t('brand.swatch.teal'), blue: () => t('brand.swatch.blue'), purple: () => t('brand.swatch.purple'), pink: () => t('brand.swatch.pink'),
@@ -108,7 +109,7 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
                                 onPress={() => toggleColour(hex)}
                                 style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: hex, borderWidth: on ? 3 : 1, borderColor: on ? colors.accent : colors.border, alignItems: 'center', justifyContent: 'center' }}
                             >
-                                {on ? <Text style={{ fontSize: 20, fontWeight: '800', color: LIGHT_SWATCHES.has(hex) ? '#000' : '#fff' }}>✓</Text> : null}
+                                {on ? <Icon name="check" size={20} tint={LIGHT_SWATCHES.has(hex) ? '#000' : '#fff'} /> : null}
                             </Pressable>
                         );
                     })}
@@ -127,7 +128,7 @@ export function BrandKitEditor({ workspaceId, state, onSaved, catalog = null, pr
                             onPress={() => toggleFont(font)}
                             style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}
                         >
-                            <Text style={{ color: colors.accent, width: 20 }}>{on ? '✓' : ''}</Text>
+                            <View style={{ width: 20 }}>{on ? <Icon name="check" size={20} tint={colors.accent} /> : null}</View>
                             <Text style={{ color: colors.text, fontSize: 16, fontFamily: font === 'monospace' || font === 'Courier New' ? 'Courier' : undefined }}>{font}</Text>
                         </Pressable>
                     );

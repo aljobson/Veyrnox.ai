@@ -26,7 +26,8 @@ test('shows the complete pattern contract with explicit states and 44pt actions'
     await act(async () => (metro.props.onClick ?? metro.props.onPress)({ nativeEvent: {} }));
     expect(props.onMetronome).toHaveBeenCalledWith(true);
     await act(async () => root.render(<BeatPatternControls {...props} metronome />));
-    expect(root.container.queryAll(n => n.props.testID === 'beat-pattern-metronome-on' && n.children.some(child => String(child).includes('✓')))).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.testID === 'beat-pattern-metronome-on')).toHaveLength(1);
+    expect(root.container.queryAll(n => n.props.testID === 'icon:check')).toHaveLength(1);
     for (const target of ['B', 'C', 'D'] as const) expect(node(t('beat.pattern.copy', { from: 'A', to: target }))).toBeDefined();
     expect(node(t('beat.pattern.clear', { pattern: 'A' })).props.accessibilityState.disabled).toBe(false);
     const interactive = root.container.queryAll(n => ['button', 'tab', 'switch', 'adjustable'].includes(n.props.accessibilityRole) && typeof (n.props.onClick ?? n.props.onPress ?? n.props.onAccessibilityAction) === 'function');

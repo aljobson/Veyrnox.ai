@@ -201,7 +201,7 @@ export function EditorTimeline({ timeline, selections, ppf, total, frame, playin
                                 accessibilityState={{ selected: range.selected }} style={[local.clipRange, range.selected ? local.clipRangeSelected : local.clipRangeUnselected,
                                     { left: start * ppf, width: Math.max(8, (end - start) * ppf) }]}>
                                 <View testID={`clip-range-${range.id}-start`} style={[local.clipRangeCap, local.clipRangeCapStart]} />
-                                <Text testID={`clip-range-${range.id}-rank`} numberOfLines={1} style={local.clipRangeRank}>{`${range.selected ? '✓ ' : ''}${range.rank}`}</Text>
+                                <View style={local.clipRangeRankRow}>{range.selected ? <Icon name="check" size={16} tint={colors.accent} /> : null}<Text testID={`clip-range-${range.id}-rank`} numberOfLines={1} style={local.clipRangeRank}>{`${range.rank}`}</Text></View>
                                 <View testID={`clip-range-${range.id}-end`} style={[local.clipRangeCap, local.clipRangeCapEnd]} />
                             </View>;
                         })}
@@ -274,7 +274,7 @@ const local = StyleSheet.create({
     clipRange: { position: 'absolute', top: 5, height: 22, minWidth: 8, borderColor: colors.accent, backgroundColor: colors.accentSoft, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
     clipRangeSelected: { borderWidth: 2, borderStyle: 'solid' }, clipRangeUnselected: { borderWidth: 1, borderStyle: 'dashed' },
     clipRangeCap: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: colors.accent },
-    clipRangeCapStart: { left: 0 }, clipRangeCapEnd: { right: 0 }, clipRangeRank: { color: colors.accent, fontSize: 12, fontWeight: '700', lineHeight: 14 },
+    clipRangeCapStart: { left: 0 }, clipRangeCapEnd: { right: 0 }, clipRangeRankRow: { flexDirection: 'row', alignItems: 'center', gap: 2 }, clipRangeRank: { color: colors.accent, fontSize: 12, fontWeight: '700', lineHeight: 14 },
     playhead: { position: 'absolute', top: 0, width: 2, backgroundColor: colors.accent }, ghost: { opacity: 0.6, borderColor: colors.accent, borderWidth: 2 },
     handle: { position: 'absolute', height: 44, top: 6, zIndex: 2, alignItems: 'center', justifyContent: 'center' }, handleLine: { width: 3, height: 24, borderRadius: 2, backgroundColor: colors.accent },
 });

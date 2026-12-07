@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
-import { Text, themedStyles, useThemedStyles } from '../ui';
+import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
 import { ds } from '../../theme';
 import { t } from '../../lib/i18n';
 import { DRUM_PADS, type PadId } from '../../lib/beatNative/doc';
@@ -49,8 +49,8 @@ function Pad({ id, selected, onHit, recordingState, recordingHint, mutationDisab
                 if (reset.current) { clearTimeout(reset.current); reset.current = null; }
             }}
             style={[s.pad, selected && s.padOn]}>
-            {selected ? <Text testID={`pad-selected-${id}`} accessible={false} accessibilityElementsHidden
-                variant="caption" tone="onAccent" style={s.mark}>✓</Text> : null}
+            {selected ? <View testID={`pad-selected-${id}`} accessible={false} accessibilityElementsHidden style={s.mark}>
+                <Icon name="check" size={16} tone="onAccent" /></View> : null}
             <Text variant="footnote" tone={selected ? 'onAccent' : 'primary'} style={s.label}>{name}</Text>
         </Pressable>
     );

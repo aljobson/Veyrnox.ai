@@ -9,6 +9,7 @@ import { ComingToApp } from '../../ComingToApp';
 import { cinemaUploadStore } from '../../../lib/cinemaUploadStore';
 import { t } from '../../../lib/i18n';
 import { colors } from '../../../theme';
+import { IconLabel } from '../../ui/IconLabel';
 import { useOptionalSafeAreaInsets } from '../../../lib/safeArea';
 import { screenSafePadding } from '../../SafeContentScrollView';
 
@@ -16,7 +17,7 @@ export function Action({ label, onPress, disabled = false }: { label: string; on
     return <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[ui.button, disabled && { opacity: 0.5 }]}><Text style={ui.link}>{label}</Text></Pressable>;
 }
 export function Check({ label, checked, onPress, disabled = false, english = false }: { label: string; checked: boolean; onPress(): void; disabled?: boolean; english?: boolean }) {
-    return <Pressable accessibilityRole="checkbox" accessibilityLabel={rawText(label)} accessibilityLanguage={english ? 'en' : undefined} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onPress} style={ui.button}><Text style={ui.text}>{checked ? '☑ ' : '☐ '}{label}</Text></Pressable>;
+    return <Pressable accessibilityRole="checkbox" accessibilityLabel={rawText(label)} accessibilityLanguage={english ? 'en' : undefined} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={onPress} style={ui.button}><IconLabel icon={checked ? 'checkSquare' : 'square'} tint={colors.accent}><Text style={ui.text}>{label}</Text></IconLabel></Pressable>;
 }
 export function CreatorClosed({ message = 'cinemaUpload.closed' }: { message?: string }) {
     const insets = useOptionalSafeAreaInsets();

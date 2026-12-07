@@ -6,6 +6,7 @@ import { useI18n } from '../../../components/I18nProvider';
 import { pluralKey } from '../../../lib/i18n/translate.mjs';
 import { Modal } from './Modal';
 import { gatewayFetch } from '../_lib/gateway';
+import { Icon } from './Icon';
 
 export function CheckInDialog({ status, onClose, onClaim, onDisabled }) {
   const { t, locale } = useI18n();
@@ -58,7 +59,7 @@ export function CheckInDialog({ status, onClose, onClaim, onDisabled }) {
             </span>
             <span className="text-xs font-semibold uppercase tracking-wide text-vx-fg-muted">{i === 5 ? t('checkin.lastDay') : t('checkin.day', { day: i + 1 })}</span>
             <span className="text-xs text-vx-fg-muted">{t(pluralKey(t, locale, 'checkin.credits', credits), { credits })}</span>
-            <span className="h-4">{status.claimed_today && current && <><span aria-hidden="true">✓</span><span className="sr-only">{t('checkin.claimed')}</span></>}</span>
+            <span className="h-4">{status.claimed_today && current && <><Icon name="check" size={16} /><span className="sr-only">{t('checkin.claimed')}</span></>}</span>
           </li>;
         })}
       </ol>
@@ -68,8 +69,8 @@ export function CheckInDialog({ status, onClose, onClaim, onDisabled }) {
       </button>
       <div className="mt-5 border-t border-vx-border pt-4 text-center">
         <Link href="/app/credits" onClick={onClose} className="inline-flex min-h-11 items-center gap-3 text-base text-vx-fg-muted hover:text-vx-fg">
-          <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-vx-accent text-vx-accent-ink">↗</span>
-          {t('app.create.addCredits')}<span aria-hidden="true">›</span>
+          <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-vx-accent text-vx-accent-ink"><Icon name="arrowUpRight" size={18} /></span>
+          {t('app.create.addCredits')}<Icon name="chevronRight" size={14} className="rtl:-scale-x-100" />
         </Link>
       </div>
     </div>

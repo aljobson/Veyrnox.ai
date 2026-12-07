@@ -1,5 +1,6 @@
 import { Alert, View } from 'react-native';
 import { Button, Card, Text, themedStyles, useThemedStyles } from '../ui';
+import { IconLabel } from '../ui/IconLabel';
 import { rawText } from '../../lib/i18n/translate';
 import { t } from '../../lib/i18n';
 import { ds } from '../../theme';
@@ -43,9 +44,9 @@ export function BeatMidiRecoveryCard({
     return <Card testID="beat-midi-recovery-card" style={s.card} accessible={false}>
         <View style={s.copy} accessible accessibilityLabel={`${t('beat.midiRecord.recovery.title')}. ${detail}`}>
             <Text variant="title3">{t('beat.midiRecord.recovery.title')}</Text>
-            <Text variant="body" tone={mode === 'conflict' || mode === 'discardOnly' ? 'warning' : 'secondary'}>
-                {mode === 'conflict' || mode === 'discardOnly' ? '⚠ ' : ''}{detail}
-            </Text>
+            <IconLabel icon={mode === 'conflict' || mode === 'discardOnly' ? 'warning' : null} tone="warning">
+                <Text variant="body" tone={mode === 'conflict' || mode === 'discardOnly' ? 'warning' : 'secondary'}>{detail}</Text>
+            </IconLabel>
         </View>
         <View style={s.actions}>
             {mode === 'restore' ? <Button testID="beat-midi-restore" label={t('beat.midiRecord.recovery.restore')}

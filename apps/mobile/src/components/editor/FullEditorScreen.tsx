@@ -732,30 +732,30 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
             </View> : null}
         </View> : null}
         {advanced ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.commandStrip} contentContainerStyle={styles.commandContent}>
-            <Command icon="↶" label={t('editor.undo')} disabled={!history.canUndo} onPress={() => travel('undo')} />
-            <Command icon="↷" label={t('editor.redo')} disabled={!history.canRedo} onPress={() => travel('redo')} />
+            <Command icon="undo" label={t('editor.undo')} disabled={!history.canUndo} onPress={() => travel('undo')} />
+            <Command icon="redo" label={t('editor.redo')} disabled={!history.canRedo} onPress={() => travel('redo')} />
             <View style={styles.commandDivider} />
-            <Command icon="◉" label={t('editor.selectmultiple')} selected={multiSelect} onPress={toggleMultiSelect} />
-            <Command icon="⧉" label={t('editor.duplicate')} disabled={!selection} onPress={duplicateSelection} />
-            <Command icon="✂" label={t('editor.split')} disabled={!selection} onPress={splitSelection} />
-            <Command icon="□" label={t('editor.copy')} disabled={!selection} onPress={() => setClipboard(copySelections(timeline, selections.length ? selections : selection ? [selection] : []))}
+            <Command icon="selectMany" label={t('editor.selectmultiple')} selected={multiSelect} onPress={toggleMultiSelect} />
+            <Command icon="duplicate" label={t('editor.duplicate')} disabled={!selection} onPress={duplicateSelection} />
+            <Command icon="scissors" label={t('editor.split')} disabled={!selection} onPress={splitSelection} />
+            <Command icon="copy" label={t('editor.copy')} disabled={!selection} onPress={() => setClipboard(copySelections(timeline, selections.length ? selections : selection ? [selection] : []))}
                 />
-            <Command icon="▣" label={t('editor.pasteatplayhead')} disabled={!clipboard} onPress={paste} />
-            <Command icon="⌫" label={t('editor.delete')} danger disabled={!selection} onPress={removeSelection} />
-            <Command icon="⌘" label={t('editor.group')} disabled={selections.length < 2} onPress={() => setGrouped(true)} />
-            <Command icon="⌁" label={t('editor.ungroup')} disabled={!selectedGroup} onPress={() => setGrouped(false)} />
+            <Command icon="paste" label={t('editor.pasteatplayhead')} disabled={!clipboard} onPress={paste} />
+            <Command icon="trash" label={t('editor.delete')} danger disabled={!selection} onPress={removeSelection} />
+            <Command icon="link" label={t('editor.group')} disabled={selections.length < 2} onPress={() => setGrouped(true)} />
+            <Command icon="unlink" label={t('editor.ungroup')} disabled={!selectedGroup} onPress={() => setGrouped(false)} />
             <View style={styles.commandDivider} />
-            <Command icon="▣+" label={t('editor.addvideotrack')} onPress={() => addTimelineTrack('video')} />
-            <Command icon="♫+" label={t('editor.addaudiotrack')} onPress={() => addTimelineTrack('audio')} />
-            <Command icon="T+" label={t('editor.addtexttrack')} onPress={() => addTimelineTrack('text')} />
-            <Command icon="▣−" label={t('editor.removeemptytrack')} disabled={!trackActions.emptyCount} onPress={trackActions.removeEmptyTracks} />
-            <Command icon="◆" label={t('editor.addmarker')} onPress={addTimelineMarker} />
-            <Command icon="＋" label={t('editor.addtext')} onPress={addText} />
+            <Command icon="video" label={t('editor.addvideotrack')} onPress={() => addTimelineTrack('video')} />
+            <Command icon="audio" label={t('editor.addaudiotrack')} onPress={() => addTimelineTrack('audio')} />
+            <Command icon="textT" label={t('editor.addtexttrack')} onPress={() => addTimelineTrack('text')} />
+            <Command icon="minusCircle" label={t('editor.removeemptytrack')} disabled={!trackActions.emptyCount} onPress={trackActions.removeEmptyTracks} />
+            <Command icon="flag" label={t('editor.addmarker')} onPress={addTimelineMarker} />
+            <Command icon="textSize" label={t('editor.addtext')} onPress={addText} />
             <View style={styles.commandDivider} />
-            <Command icon="⇩" label={t('editor.export')} onPress={openExport} />
-            <Command icon="◈" label={t('editor.credits')} onPress={() => void openWorkflow('/credits')} />
+            <Command icon="export" label={t('editor.export')} onPress={openExport} />
+            <Command icon="coins" label={t('editor.credits')} onPress={() => void openWorkflow('/credits')} />
             <View style={styles.commandDivider} />
-            <Command icon="◧" label={t('editorSimple.simpleView')} onPress={() => setAdvanced(false)} />
+            <Command icon="layout" label={t('editorSimple.simpleView')} onPress={() => setAdvanced(false)} />
         </ScrollView> : null}
         {advanced ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.optionStrip} contentContainerStyle={styles.optionContent}>
             <Choice label={t('editor.snap')} selected={snap} onPress={() => setSnap((value) => !value)} compact />

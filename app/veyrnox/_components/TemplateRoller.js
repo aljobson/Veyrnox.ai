@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { useI18n } from '../../../components/I18nProvider';
 import { PresetCard } from './PresetCard';
 import styles from './TemplateRoller.module.css';
+import { Icon } from './Icon';
 
 // A compact two-row collage for scanning real previews quickly. The full card
 // layout remains immediately below it; this is an additional browsing path.
@@ -31,8 +32,8 @@ export function TemplateRoller({ presets, catalog, className = '', headingLevel 
           <p className="mt-1 text-sm text-vx-fg-muted">{t('presets.quick.hint')}</p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <button type="button" onClick={() => move(-1)} aria-label={t('presets.quick.previous')} className="vx-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-vx-border text-lg text-vx-fg-body hover:border-vx-accent hover:text-vx-fg"><span aria-hidden="true" className="inline-block rtl:-scale-x-100">←</span></button>
-          <button type="button" onClick={() => move(1)} aria-label={t('presets.quick.next')} className="vx-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-vx-border text-lg text-vx-fg-body hover:border-vx-accent hover:text-vx-fg"><span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span></button>
+          <button type="button" onClick={() => move(-1)} aria-label={t('presets.quick.previous')} className="vx-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-vx-border text-lg text-vx-fg-body hover:border-vx-accent hover:text-vx-fg"><Icon name="arrowLeft" size={16} className="rtl:-scale-x-100" /></button>
+          <button type="button" onClick={() => move(1)} aria-label={t('presets.quick.next')} className="vx-press inline-flex h-11 w-11 items-center justify-center rounded-full border border-vx-border text-lg text-vx-fg-body hover:border-vx-accent hover:text-vx-fg"><Icon name="arrowRight" size={16} className="rtl:-scale-x-100" /></button>
         </div>
       </div>
       <div

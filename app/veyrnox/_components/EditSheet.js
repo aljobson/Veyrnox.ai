@@ -236,7 +236,6 @@ export function EditSheet({ clips, audios, credits5s: initialCredits5s, onClose,
         <div className="mb-4 flex shrink-0 items-center justify-between px-4 pt-4 sm:px-6 sm:pt-6">
           <h2 id="edit-sheet-title" className="text-xl font-black">{t(pluralKey(t, locale, 'app.editor.sheet.title', items.length), { count: number(items.length) })}</h2>
           <button onClick={onClose} disabled={busy} aria-label={t("app.editor.workspace.close")} className="grid min-h-11 min-w-11 place-items-center rounded-full border border-transparent text-vx-fg-muted hover:border-vx-border hover:text-vx-fg">
-            <span aria-hidden="true" className="sr-only">✕</span>
             <EditorIcon name="close" />
           </button>
         </div>
@@ -394,9 +393,9 @@ function ClipRow({ item, mismatch, index, count, showSlow, onChange, onEditEnd, 
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-bold truncate">{number(index + 1)}. {item.name || item.job_id.slice(0, 8)}</span>
           <span className="flex shrink-0 gap-1">
-            <button onClick={() => onMove(-1)} disabled={index === 0} aria-label={t("app.editor.legacy.earlier")} className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-vx-border text-vx-fg-muted hover:text-vx-fg disabled:opacity-30"><span aria-hidden="true" className="sr-only">↑</span><EditorIcon name="earlier" /></button>
-            <button onClick={() => onMove(1)} disabled={index === count - 1} aria-label={t("app.editor.legacy.later")} className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-vx-border text-vx-fg-muted hover:text-vx-fg disabled:opacity-30"><span aria-hidden="true" className="sr-only">↓</span><EditorIcon name="later" /></button>
-            <button onClick={onRemove} aria-label={t("app.editor.sheet.remove")} className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-vx-border text-vx-fg-muted hover:border-vx-danger hover:text-vx-danger"><span aria-hidden="true" className="sr-only">✕</span><EditorIcon name="remove" /></button>
+            <button onClick={() => onMove(-1)} disabled={index === 0} aria-label={t("app.editor.legacy.earlier")} className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-vx-border text-vx-fg-muted hover:text-vx-fg disabled:opacity-30"><EditorIcon name="earlier" /></button>
+            <button onClick={() => onMove(1)} disabled={index === count - 1} aria-label={t("app.editor.legacy.later")} className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-vx-border text-vx-fg-muted hover:text-vx-fg disabled:opacity-30"><EditorIcon name="later" /></button>
+            <button onClick={onRemove} aria-label={t("app.editor.sheet.remove")} className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-vx-border text-vx-fg-muted hover:border-vx-danger hover:text-vx-danger"><EditorIcon name="remove" /></button>
           </span>
         </div>
         <VideoShapeBadge item={item} mismatch={mismatch} />

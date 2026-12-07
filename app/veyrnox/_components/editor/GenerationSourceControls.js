@@ -7,6 +7,7 @@ import { Button } from '../Button';
 import { generationSlotKind,sourceList,publicSlotMax } from '../../../../lib/generationSourceSlots.mjs';
 import { pickerAccept } from '../../../../lib/uploadInputTypes.mjs';
 import { generationSourceLabel } from '../../_lib/editorGeneration.mjs';
+import { Icon } from '../Icon';
 function SourcePreview({source,label}) {
     const image=useRef(null);
     useEffect(()=>{if(!source.file)return;const url=URL.createObjectURL(source.file);if(image.current)image.current.src=url;return()=>URL.revokeObjectURL(url);},[source.file]);
@@ -34,8 +35,8 @@ export function GenerationSourceControls({model,sources,onFile,onLibrary,onClear
             {source&&kind==='image'&&<SourcePreview source={source} label={label}/>}
             {source&&<p aria-label={t("app.editor.sources.selection",{label})}>{source.label} · {source.file?t("app.editor.sources.device"):t("label.Library")}</p>}
             <Button size="sm" variant="ghost" onClick={()=>onClear(slot,index)}>{t('app.publish.smartlink.remove')}</Button>
-            {index>0&&<Button size="sm" aria-label={t('app.create.sources.moveEarlier')} disabled={Object.values(converting).some(Boolean)} onClick={()=>onReorder(slot,index,index-1)}>↑</Button>}
-            {index<files.length-1&&<Button size="sm" aria-label={t('app.create.sources.moveLater')} disabled={Object.values(converting).some(Boolean)} onClick={()=>onReorder(slot,index,index+1)}>↓</Button>}
+            {index>0&&<Button size="sm" aria-label={t('app.create.sources.moveEarlier')} disabled={Object.values(converting).some(Boolean)} onClick={()=>onReorder(slot,index,index-1)}><Icon name="arrowUp" size={14} /></Button>}
+            {index<files.length-1&&<Button size="sm" aria-label={t('app.create.sources.moveLater')} disabled={Object.values(converting).some(Boolean)} onClick={()=>onReorder(slot,index,index+1)}><Icon name="arrowDown" size={14} /></Button>}
             </div>)}
             {(files.length<publicSlotMax(spec)||publicSlotMax(spec)===1)&&<div>
             <label className="block">{t("app.editor.sources.chooseDevice",{label:locale === 'en' ? label.toLowerCase() : label})}<input aria-label={t("app.editor.sources.chooseDevice",{label})} type="file" accept={pickerAccept(kind)} disabled={Object.values(converting).some(Boolean)} className="block w-full text-xs" onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)onFile(slot,file);}}/></label>

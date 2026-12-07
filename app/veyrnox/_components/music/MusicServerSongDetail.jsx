@@ -21,6 +21,7 @@ import { MusicPrivateAudio } from '../../_lib/useMusicAudioSrc';
 import { PlayInBarButton } from './MusicMiniPlayer';
 import { MusicLyricsPanel } from './MusicLyricsPanel';
 import { MusicSecondTake } from './MusicSecondTake';
+import { Icon } from '../Icon';
 
 const MusicRemixDialog = dynamic(
   () => import('./MusicRemixDialog').then((module) => module.MusicRemixDialog),
@@ -125,10 +126,10 @@ export function MusicServerSongDetail({ id, beatEditor = false, musicVideo = fal
   );
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      <Link href="/app/music/library" className="text-sm font-bold text-vx-fg-muted underline-offset-4 hover:text-vx-fg hover:underline">← Music Library</Link>
+      <Link href="/app/music/library" className="text-sm font-bold text-vx-fg-muted underline-offset-4 hover:text-vx-fg hover:underline"><Icon name="arrowLeft" size={14} className="me-1 inline-block align-[-2px] rtl:-scale-x-100" />Music Library</Link>
       <article className="mt-6 overflow-hidden rounded-2xl border border-vx-border bg-vx-panel shadow-2xl">
         <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-2">
-          <div className="grid min-h-72 place-items-center rounded-2xl border border-vx-border bg-vx-panel-raised"><div className="text-center"><span aria-hidden="true" className="font-vx text-8xl font-black text-vx-accent">♪</span><p className="mt-3 font-vx-mono text-xs uppercase tracking-widest text-vx-fg-muted">Private server version</p></div></div>
+          <div className="grid min-h-72 place-items-center rounded-2xl border border-vx-border bg-vx-panel-raised"><div className="text-center"><span className="inline-block text-vx-accent"><Icon name="musicNote" size={96} /></span><p className="mt-3 font-vx-mono text-xs uppercase tracking-widest text-vx-fg-muted">Private server version</p></div></div>
           <div className="min-w-0 self-center">
             <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-vx-accent/15 px-3 py-1 text-xs font-bold text-vx-accent">Ready</span><span className="rounded-full border border-vx-border px-3 py-1 text-xs text-vx-fg-muted">Private</span></div>
             <div className="mt-4 flex items-start gap-3"><h1 className="min-w-0 flex-1 break-words font-vx text-4xl font-black tracking-tight sm:text-5xl">{song.title}</h1><MusicSongActions beatEditor={beatEditor} videoHref={musicVideo && song.current_version?.operation === 'generation' ? `/app/music/videos/new?song=${encodeURIComponent(song.id)}` : null} songId={song.id} jobId={song.job_id} title={song.title} actions={song.actions} capabilities={song.current_version?.capabilities} onViewLineage={focusLineage} onShare={() => setDistributionMode('share')} onDownload={() => setDistributionMode('download')} onPublish={() => setDistributionMode('publish')} onCover={() => setDistributionMode('cover')} onMashup={() => setDistributionMode('mashup')} onSample={() => setDistributionMode('sample')} onExtend={() => setDistributionMode('extend')} onReplace={() => setDistributionMode('replace')} onAddSection={() => setDistributionMode('add-section')} onReuse={() => setDistributionMode('reuse')} onStems={() => setDistributionMode('stems')} onTargetStem={() => setDistributionMode('target-stem')} onAddTrack={() => setDistributionMode('add-track')} onCrop={() => setDistributionMode('crop')} onRender={() => setDistributionMode('render')} onReverse={() => setDistributionMode('render-reverse')} onSpeed={() => setDistributionMode('render-speed')} externalTriggerRef={actionsTriggerRef} sourceDurationSeconds={measuredSource.url === playbackUrl ? measuredSource.seconds : null} /></div>

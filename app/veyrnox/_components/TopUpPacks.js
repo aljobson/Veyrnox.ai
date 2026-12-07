@@ -12,6 +12,7 @@ import { useCatalog } from '../_lib/useCatalog';
 import { VeyCardPeek } from './VeyCardPeek';
 import { ReceiptPrinter } from './ReceiptPrinter';
 import { Bones, Skeleton } from './Skeleton';
+import { Icon } from './Icon';
 
 // Supply Consent (CONTEXT.md), approved as v1 in #99: keep the text verbatim.
 // Changing it needs a new sign-off and a new version, here and in
@@ -245,7 +246,7 @@ export function TopUpPacks({ signedIn }) {
                 >
                   {on && <VeyCardPeek />}
                   <input type="radio" name="credit-pack" value={p.id} checked={on} onChange={() => { setSelected(p.id); setIdempotencyKey(makeIdempotencyKey()); }} className="sr-only" />
-                  <span className="flex w-full items-center justify-between gap-3 font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">{t("app.credits.packs.pack")}{best && <span className="rounded-full bg-vx-money px-2 py-0.5 text-[9px] font-bold tracking-[0.1em] text-vx-base">{t("app.credits.packs.bestValue")}</span>}{on && <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-vx-money text-[11px] font-bold text-vx-base">✓</span>}</span>
+                  <span className="flex w-full items-center justify-between gap-3 font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">{t("app.credits.packs.pack")}{best && <span className="rounded-full bg-vx-money px-2 py-0.5 text-[9px] font-bold tracking-[0.1em] text-vx-base">{t("app.credits.packs.bestValue")}</span>}{on && <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-vx-money text-[11px] font-bold text-vx-base"><Icon name="check" size={12} /></span>}</span>
                   <span className="mt-4 flex items-center gap-2 rounded-lg bg-vx-money/[0.12] px-3 py-2.5 font-vx-mono text-[18px] font-bold text-vx-money vx-num">
                     <Diamond />
                     +{number.format(p.credits)} cr

@@ -31,7 +31,7 @@ function load(name) {
   const source = readFileSync(new URL(`../app/veyrnox/_components/music/beat/${name}.jsx`, import.meta.url), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const compiled = { exports: {} };
-  new Function('require', 'module', 'exports', code)(id => stubs[id] || require(id), compiled, compiled.exports);
+  new Function('require', 'module', 'exports', code)(id => stubs[id] || (id === '../../Icon' ? { Icon: () => null } : require(id)), compiled, compiled.exports);
   stubs[`./${name}`] = compiled.exports; return compiled.exports;
 }
 load('BeatMixControl');

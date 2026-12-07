@@ -357,8 +357,8 @@ export default function OddlingStudio() {
               {references.map((item, index) => <div key={`${item.file.lastModified}:${item.file.size}:${index}`}>
                 <OddlingReferencePreview file={item.file} alt={t('app.oddlings.referenceAlt',{name:item.name})} />
                 <button type="button" onClick={() => removeReference(index)} className="mt-2 font-vx-mono text-[9px] font-bold text-vx-fg-muted underline">{t('app.oddlings.removeReference')}</button>
-                {index > 0 && <button type="button" className={chip(false)} aria-label={t('app.create.sources.moveEarlier')} onClick={() => moveReference(index, index - 1)}>↑</button>}
-                {index < references.length - 1 && <button type="button" className={chip(false)} aria-label={t('app.create.sources.moveLater')} onClick={() => moveReference(index, index + 1)}>↓</button>}
+                {index > 0 && <button type="button" className={chip(false)} aria-label={t('app.create.sources.moveEarlier')} onClick={() => moveReference(index, index - 1)}><Icon name="arrowUp" size={14} /></button>}
+                {index < references.length - 1 && <button type="button" className={chip(false)} aria-label={t('app.create.sources.moveLater')} onClick={() => moveReference(index, index + 1)}><Icon name="arrowDown" size={14} /></button>}
               </div>)}
               <input value={referenceNote} onChange={(event) => setReferenceNote(event.target.value)} maxLength={180} className={`${field} mt-3`} placeholder={t("app.oddlings.referencePlaceholder")} />
             </div>
