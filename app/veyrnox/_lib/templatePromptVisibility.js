@@ -1,3 +1,4 @@
+import { shortJobLabel } from './jobLabels.mjs';
 import { MODELS, presetTitle, templateModelId } from './tokens.js';
 
 // Display only. A video template's words stay in state and are sent exactly as before, and they still reach the browser
@@ -21,7 +22,7 @@ export function templatePromptHidden(template, prompt, revealedId) {
 export function jobHistoryLabels(template, prompt) {
   if (isUneditedTemplatePrompt(template, prompt)) {
     const title = presetTitle(template.name);
-    return { prompt: title.slice(0, 60), name: title.slice(0, 40) };
+    return { prompt: shortJobLabel(title, 60), name: shortJobLabel(title, 40) };
   }
-  return { prompt: prompt.slice(0, 60), name: prompt.slice(0, 40) };
+  return { prompt: shortJobLabel(prompt, 60), name: shortJobLabel(prompt, 40) };
 }

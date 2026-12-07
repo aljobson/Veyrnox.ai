@@ -134,8 +134,8 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="px-3 pt-3">
-          <div className="line-clamp-2 break-words text-sm font-bold">{row.music_video ? <span dir="auto">{row.music_video.song_title || t('app.music.video.title')}</span> : title}</div>
+        <div className="min-w-0 shrink-0 px-3 pt-3">
+          <div className="line-clamp-2 whitespace-normal [overflow-wrap:anywhere] text-sm font-bold">{row.music_video ? <span dir="auto">{row.music_video.song_title || t('app.music.video.title')}</span> : title}</div>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-vx-fg-muted">
             <span className="min-w-0 truncate">
               {row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : model?.name || row.model_id}

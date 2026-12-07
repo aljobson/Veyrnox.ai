@@ -10,6 +10,7 @@ import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { jobsPagePath } from '../../../lib/jobListCursor';
 import { listDeviceLibrary, loadDeviceLibrary, saveDeviceLibrary } from '../_lib/deviceLibrary.mjs';
 import { probeMedia } from '../_lib/editorMedia.mjs';
+import { loadDevicePreviews } from '../_lib/devicePreviews.mjs';
 import { Modal } from './Modal';
 
 // "Add files" for Create and for a template: pick several references at once from
@@ -241,19 +242,26 @@ function useDeviceFiles(actor) {
   const [loose, setLoose] = useState([]);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
-  const [previews, setPreviews] = useState({}); // object URLs for files added in this dialog
+  const [savedPreviews, setSavedPreviews] = useState({ rows: null, urls: {} });
   const urls = useRef([]);
+  const mounted = useRef(true);
   useEffect(() => {
     let active = true;
     listDeviceLibrary(actor).then(list => { if (active) setRows(list); }).catch(() => { if (active) setRows([]); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [actor, revision]);
-  useEffect(() => { const live = urls.current; return () => { for (const url of live) URL.revokeObjectURL(url); }; }, []);
-  const preview = (key, file) => { const url = URL.createObjectURL(file); urls.current.push(url); setPreviews(previous => ({ ...previous, [key]: url })); return url; };
+  useEffect(() => loadDevicePreviews(rows, id => loadDeviceLibrary(actor, id),
+    urls => setSavedPreviews({ rows, urls })), [actor, rows]);
+  useEffect(() => {
+    mounted.current = true;
+    const live = urls.current;
+    return () => { mounted.current = false; for (const url of live.splice(0)) URL.revokeObjectURL(url); };
+  }, []);
+  const preview = (file) => { const url = URL.createObjectURL(file); urls.current.push(url); return url; };
 
   const items = [
     ...loose,
-    ...rows.filter(row => KINDS.includes(row.kind)).map(row => ({ key: `d-${row.id}`, kind: row.kind, label: row.label, deviceId: row.id, previewUrl: previews[`d-${row.id}`] || null })),
+    ...rows.filter(row => KINDS.includes(row.kind)).map(row => ({ key: `d-${row.id}`, kind: row.kind, label: row.label, deviceId: row.id, previewUrl: savedPreviews.rows === rows ? savedPreviews.urls[`d-${row.id}`] || null : null })),
   ];
 
   /** Saves each file on this device when it can; returns the new rows' keys and kinds. */
@@ -262,20 +270,22 @@ function useDeviceFiles(actor) {
     for (const file of files) {
       // The first bytes must be the kind the name says: a text file named x.png is refused, not shown broken.
       const checked = await checkPickedFile(file);
+      if (!mounted.current) return added;
       if (!checked.ok) { report(`app.create.attach.${checked.code}`); continue; }
       const { kind } = checked;
       try {
-        const row = await saveDeviceLibrary(actor, file, await probeMedia(file), { isCurrent: () => actor === actorNow() });
-        preview(`d-${row.id}`, file);
+        const row = await saveDeviceLibrary(actor, file, await probeMedia(file), { isCurrent: () => mounted.current && actor === actorNow() });
         added.push({ key: `d-${row.id}`, kind });
       } catch {
         // HEIC and other types the browser cannot play, or a full device store: use it now, keep it for this visit only.
+        if (!mounted.current) return added;
         const key = `s-${crypto.randomUUID()}`;
-        setLoose(previous => [{ key, kind, label: file.name, file, previewUrl: preview(key, file) }, ...previous]);
+        const previewUrl = kind === 'audio' ? null : preview(file);
+        setLoose(previous => [{ key, kind, label: file.name, file, previewUrl }, ...previous]);
         added.push({ key, kind, file, label: file.name });
       }
     }
-    setRevision(n => n + 1);
+    if (mounted.current) setRevision(n => n + 1);
     return added;
   }
   return { items, loading, add };

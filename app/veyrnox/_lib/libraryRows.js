@@ -1,3 +1,4 @@
+import { legacyJobLabel } from './jobLabels.mjs';
 // Display rows for the Library grid: from this browser's job history, and from the account list (GET /jobs).
 
 // Turn a history entry into a display row.
@@ -6,8 +7,8 @@ export function hydrateFromHistory(h) {
     job_id: h.job_id,
     model_id: h.model_id,
     credits: h.credits,
-    prompt: h.prompt,
-    name: h.name,
+    prompt: legacyJobLabel(h.prompt, 60),
+    name: legacyJobLabel(h.name, 40),
     submitted_at: h.submitted_at,
     state: 'queued',
     bg: gradientFor(h.job_id),
@@ -17,7 +18,7 @@ export function hydrateFromHistory(h) {
 // One account-list entry (GET /jobs) as a display row; `h` is this browser's cached name and prompt for it, if any.
 export function serverRow(j, h) {
   return { ...hydrateFromHistory({ ...h, job_id: j.job_id, model_id: j.model_id, credits: j.credits }),
-    name: h.name || j.label, prompt: h.prompt || j.label,
+    name: legacyJobLabel(h.name, 40) || legacyJobLabel(j.label, 60), prompt: legacyJobLabel(h.prompt || j.label, 60),
     submitted_at: h.submitted_at || Date.parse(j.created_at) || undefined,
     ...(j.music_video ? { music_video: j.music_video } : {}),
     video_width: j.video_width, video_height: j.video_height, shape_ambiguous: j.shape_ambiguous,

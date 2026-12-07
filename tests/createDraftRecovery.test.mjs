@@ -109,3 +109,34 @@ test('a shared draft reopens as a web draft with no sources and no upload to red
   assert.equal(fromSharedDraft(null), null);
   assert.equal(fromSharedDraft({ v: 1, modelId: 'veo-3', prompt: 'x'.repeat(40000) }), null);
 });
+
+import { setup, flush } from './helpers/firstRunRecoveryHarness.mjs';
+test('removing the last positional template photo rewrites the draft and reloads edited words', async t => {
+  const s = setup(t, { handover: false, enabled: false });
+  writeCreateDraft(s.tab, 'alice', { ...draft, prompt: 'Old template '.repeat(1500), sources: { image: [{ file: {} }] } });
+  s.remote({ kind: 'ok', draft: null });
+  s.render(); await flush(); await flush();
+  assert.equal(s.render().blocked, true);
+  const { needsUpload: _unused, ...live } = s.currentDraft();
+  s.draft({ ...live, prompt: 'My edited words', sources: { image: [{}] } });
+  s.render(); await flush();
+  assert.equal(s.render().blocked, false);
+  const saved = readCreateDraft(s.tab, 'alice');
+  assert.equal(saved.needsUpload, false);
+  assert.deepEqual(saved.sources.image, {});
+  assert.equal(saved.prompt, 'My edited words');
+  s.freshDocument(); s.render(); await flush(); await flush();
+  assert.equal(s.render().blocked, false);
+  assert.doesNotMatch(s.render().status, /reattachUploads/);
+  assert.equal(s.currentDraft().prompt, 'My edited words');
+});
+
+test('empty positional slots stay empty beside a genuine local-upload placeholder', () => {
+  const s = storage();
+  writeCreateDraft(s, 'alice', { ...draft, prompt: 'Edited mixed draft', sources: { image: [{}, { sourceKey: 'local-photo', label: 'portrait' }] } }, now);
+  const saved = readCreateDraft(s, 'alice', now);
+  assert.deepEqual(saved.sources.image, [{}, { needsUpload: true, label: 'portrait' }]);
+  assert.equal(saved.needsUpload, true);
+  assert.equal(recovery.draftNeedsReattach(saved), true);
+  assert.equal(saved.prompt, 'Edited mixed draft');
+});

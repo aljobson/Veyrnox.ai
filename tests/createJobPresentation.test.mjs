@@ -22,9 +22,9 @@ const image = { id: 'nano-banana', name: 'Nano Banana', kind: 'image', credits: 
 const audio = { id: 'ace-step', name: 'ACE-Step', kind: 'audio', credits: 1 };
 const slow = { id: 'slow-video', name: 'Slow Video', kind: 'video', credits: 9 };
 
-function harness(initialJobs, selected = audio, overrides = {}) {
+function harness(initialJobs, selected = audio, overrides = {}, balance = null) {
   let jobs = initialJobs, cleared = 0, submitted = 0, cursor = 0;
-  const models = [image, audio, slow];
+  const models = [image, audio, slow].map(model => model.id === selected.id ? selected : model);
   if (!models.some(model => model.id === selected.id)) models.push(selected);
   const states = [], memos = [];
   let memoCursor = 0;
@@ -73,7 +73,8 @@ function harness(initialJobs, selected = audio, overrides = {}) {
     '../../_lib/createErrors': { ERROR_COPY: {}, failedJobCopy: () => 'Failed' },
   };
   Object.assign(stubs, overrides);
-  const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8')
+    .replace('const [balance, setBalance] = useState(null);', `const [balance, setBalance] = useState(${JSON.stringify(balance)});`);
   const output = { exports: {} };
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   new Function('require', 'module', 'exports', code)(id => {
@@ -203,3 +204,16 @@ test('every accepted job snapshots submitted presentation before any upload or r
   assert.ok(submit.indexOf('const submittedPresentation') < submit.indexOf('await mediaGenerationSources'));
   assert.match(submit, /model_id: modelId, \.\.\.submittedPresentation/);
 });
+
+for (const prompt of ['', '   ', 'a'.repeat(21)]) {
+  test(`Create submit reports the right prompt error for ${JSON.stringify(prompt)}`, async () => {
+    const page = harness([], { ...image, promptMax: 20 }, {
+      '../../_lib/promptBox': { ...promptBox, promptText: () => prompt },
+    }, 100);
+    await button(page.render()).props.onClick();
+    assert.match(text(page.render()), prompt.trim()
+      ? /That prompt is too long for this model \(up to 20 characters\). Nothing was charged\./
+      : /Write a prompt first\. Nothing was charged\./);
+    assert.equal(page.submitted(), 0);
+  });
+}

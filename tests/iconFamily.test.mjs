@@ -103,3 +103,14 @@ test('every studio destination has a sidebar icon', () => {
   const map = nameMap('app/veyrnox/_components/NavBar.js', 'SIDE_ICONS');
   for (const [, icon] of navigation.matchAll(/icon: '(\w+)'/g)) assert.ok(map[icon], icon);
 });
+
+test('favourites and the home FAQ never regain retired text icons in any locale', async () => {
+  const { LOCALES } = await import('../lib/i18n/locales.mjs');
+  for (const { code } of LOCALES) {
+    const library = (await import(`../lib/i18n/messages/app/${code}/library.mjs`)).default;
+    const home = (await import(`../lib/i18n/messages/${code}.mjs`)).default;
+    assert.doesNotMatch(library['app.library.favourites'], /[★◆]/u, code);
+    assert.doesNotMatch(home['home.faq.1.a'], /[★◆]/u, code);
+  }
+  assert.match(readFileSync('app/veyrnox/app/library/page.js', 'utf8'), /<Icon name="star"[^>]*\/>\{t\("app.library.favourites"\)\}/);
+});

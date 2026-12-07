@@ -32,3 +32,32 @@ test('Create opens Add files from its button and from a template, keeping the op
   assert.match(page, /<AddFilesDialog capacity=\{attachCapacity\(model, models\)\} onAdd=\{attachFiles\}/);
   assert.match(page, /const pool = attachPool\(currentModels, currentModel\);/);
 });
+
+import { loadDevicePreviews } from '../app/veyrnox/_lib/devicePreviews.mjs';
+const flush = () => new Promise(resolve => setImmediate(resolve));
+test('saved image and video blobs get previews, audio keeps its icon, and cleanup revokes every URL', async () => {
+  const loads = [], created = [], revoked = [], values = [];
+  const rows = ['image', 'video', 'audio'].map(kind => ({ id: kind, kind }));
+  const stop = loadDevicePreviews(rows, async id => { loads.push(id); return { blob: id }; }, value => values.push(value), {
+    createObjectURL: blob => { created.push(blob); return `blob:${blob}`; }, revokeObjectURL: url => revoked.push(url),
+  });
+  await flush();
+  assert.deepEqual(loads, ['image', 'video']);
+  assert.deepEqual(created, ['image', 'video']);
+  assert.deepEqual(values.at(-1), { 'd-image': 'blob:image', 'd-video': 'blob:video' });
+  stop(); assert.deepEqual(revoked, ['blob:image', 'blob:video']);
+});
+test('a file read finishing after close creates no object URL; unreadable files retain fallback icons', async () => {
+  let resolve;
+  const stop = loadDevicePreviews([{ id: 'late', kind: 'video' }, { id: 'bad', kind: 'image' }],
+    id => id === 'bad' ? Promise.reject(Error('missing')) : new Promise(done => { resolve = done; }),
+    () => assert.fail('no stale updates'), { createObjectURL: () => assert.fail('no leaked URLs'), revokeObjectURL() {} });
+  await flush(); stop(); resolve({ blob: 'late' }); await flush();
+});
+test('uploaded previews use images or muted metadata-only video without autoplay', () => {
+  const source = readFileSync(FILE, 'utf8');
+  assert.match(source, /loadDevicePreviews\(rows, id => loadDeviceLibrary\(actor, id\),\s*urls => setSavedPreviews\(\{ rows, urls \}\)/);
+  assert.match(source, /item.kind === 'image' && <img src=\{item.previewUrl\}/);
+  assert.match(source, /item.kind === 'video' && <video src=\{item.previewUrl\} muted playsInline preload="metadata"/);
+  assert.doesNotMatch(source, /autoPlay/);
+});
