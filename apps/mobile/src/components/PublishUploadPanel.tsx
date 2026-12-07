@@ -181,7 +181,10 @@ export function PublishUploadPanel(props: Props) {
         <Text accessibilityRole="header" style={styles.heading}>{t('publishUploads.title')}</Text>
         <Text style={styles.text}>{t('publishUploads.limits')}</Text>
         <Pressable accessibilityRole="checkbox" accessibilityLanguage="en" accessibilityLabel={english('publishUploads.rights')} accessibilityState={{ checked, disabled: busy }} disabled={busy} onPress={() => setChecked(v => !v)} style={touchTarget}>
-            <Text style={styles.text}>{checked ? '☑ ' : '☐ '}{english('publishUploads.rights')}</Text>
+            <View style={styles.consent}>
+                <Icon name={checked ? 'checkSquare' : 'square'} size={20} tint={colors.accent} />
+                <Text style={[styles.text, styles.consentText]}>{english('publishUploads.rights')}</Text>
+            </View>
         </Pressable>
         {button('publishUploads.library', () => void pick('library'), !checked || busy || remaining === 0, undefined, undefined, true)}
         {button('publishUploads.files', () => void pick('files'), !checked || busy || remaining === 0, undefined, undefined, true)}
@@ -202,5 +205,5 @@ export function PublishUploadPanel(props: Props) {
 }
 const styles = StyleSheet.create({
     panel: { gap: 8 }, heading: { color: colors.text, fontSize: 16, fontWeight: '700' }, text: { color: colors.text },
-    button: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8 }, row: { gap: 4 }, preview: { width: 80, height: 80 },
+    button: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderWidth: 1, borderColor: colors.border, borderRadius: 8 }, row: { gap: 4 }, consent: { flexDirection: 'row', alignItems: 'center', gap: 8 }, consentText: { flexShrink: 1 }, preview: { width: 80, height: 80 },
 });

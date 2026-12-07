@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { MusicAudioPlayer } from './MusicAudioPlayer';
 import { useMusicPreviewState } from './useMusicPreviewState';
+import { Icon } from '../Icon';
 
 export function MusicSongDetail({ id }) {
   const { state, find } = useMusicPreviewState();
@@ -17,7 +18,7 @@ export function MusicSongDetail({ id }) {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      <Link href="/app/music/library" className="text-sm font-bold text-vx-fg-muted underline-offset-4 hover:text-vx-fg hover:underline">← Music Library</Link>
+      <Link href="/app/music/library" className="text-sm font-bold text-vx-fg-muted underline-offset-4 hover:text-vx-fg hover:underline"><Icon name="arrowLeft" size={14} className="me-1 inline-block align-[-2px] rtl:-scale-x-100" />Music Library</Link>
       <article className="mt-6 overflow-hidden rounded-2xl border border-vx-border bg-vx-panel shadow-2xl">
         <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-2">
           <div className="grid min-h-72 place-items-center rounded-2xl border border-vx-border bg-vx-panel-raised">

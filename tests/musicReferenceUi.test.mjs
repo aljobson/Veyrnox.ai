@@ -46,6 +46,7 @@ function harness({ signedIn = false, referencesEnabled = true, sourcesEnabled = 
       onSessionChange: (listener) => { sessionListener = listener; return () => { sessionListener = null; }; },
     },
     '../../_lib/gateway': { gatewayFetch },
+    '../Icon': { Icon: 'span' },
   };
   new Function('require', 'module', 'exports', js)((id) => imports[id] ?? require(id), loaded, loaded.exports);
   return {

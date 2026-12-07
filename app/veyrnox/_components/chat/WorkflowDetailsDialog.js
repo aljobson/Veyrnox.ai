@@ -8,6 +8,7 @@ import { Modal } from '../Modal';
 import { workflowStartHref, workflowSteps } from '../../_lib/studioWorkflows';
 import { StudioSkillIcon } from './StudioSkillIcon';
 import { StudioWorkflowIcon } from './StudioWorkflowIcon';
+import { Icon } from '../Icon';
 
 export function WorkflowDetailsDialog({ workflow, onClose }) {
   const { t } = useI18n();
@@ -69,7 +70,7 @@ export function WorkflowDetailsDialog({ workflow, onClose }) {
 
         <footer className="mt-6 flex items-center gap-3">
           <Link href={workflowStartHref(workflow)} className="vx-press inline-flex items-center justify-center rounded-full bg-vx-accent px-6 py-3 text-sm font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover">
-            {t('app.chat.workflows.start')} →
+            {t('app.chat.workflows.start')} <Icon name="arrowRight" size={14} className="inline-block rtl:-scale-x-100" />
           </Link>
           <span className="text-xs text-vx-fg-muted">{t('app.chat.workflows.priceNote')}</span>
         </footer>

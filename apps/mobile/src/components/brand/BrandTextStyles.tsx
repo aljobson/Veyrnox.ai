@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Action, Card, Status, styles as ui } from '../account/shared';
+import { IconLabel } from '../ui/IconLabel';
 import { FONTS } from '../../lib/brandKit';
 import { emptyStyleForm, formFromStyle, styleFromForm, textStyleProblem, STYLE_MAX, STYLE_NAME_MAX, type StyleForm, type TextStyle } from '../../lib/brandKitStyles';
 import { t } from '../../lib/i18n';
@@ -18,7 +19,7 @@ export function BrandTextStyles({ styles, locked, onChange }: { styles: readonly
     const choices = (key: 'font' | 'weight' | 'align', values: readonly string[]) => <View>
         <Text style={ui.label}>{t(`brand.style.${key}`)}</Text>
         {values.map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={rawText(key === 'font' ? value : t(`brand.style.${value as 'normal' | 'bold' | 'left' | 'center' | 'right'}`))} accessibilityState={{ checked: form[key] === value }} style={ui.action} onPress={() => setForm({ ...form, [key]: value })}>
-            <Text style={ui.actionText}>{form[key] === value ? '✓ ' : ''}{key === 'font' ? value : t(`brand.style.${value as 'normal' | 'bold' | 'left' | 'center' | 'right'}`)}</Text>
+            <IconLabel icon={form[key] === value ? 'check' : null} tint={ui.actionText.color}><Text style={ui.actionText}>{key === 'font' ? value : t(`brand.style.${value as 'normal' | 'bold' | 'left' | 'center' | 'right'}`)}</Text></IconLabel>
         </Pressable>)}
     </View>;
     const done = () => {
@@ -45,7 +46,7 @@ export function BrandTextStyles({ styles, locked, onChange }: { styles: readonly
         {!locked && editing ? <View style={{ gap: 12 }}>
             {field('name')}{field('size')}{choices('font', FONTS)}{field('color')}{field('background')}{field('backgroundOpacity')}{field('stroke')}{field('strokeWidth')}
             {choices('weight', ['normal', 'bold'])}{choices('align', ['left', 'center', 'right'])}
-            {(['italic', 'underline'] as const).map(key => <Pressable key={key} accessibilityRole="switch" accessibilityLabel={t(`brand.style.${key}`)} accessibilityState={{ checked: form[key] }} style={ui.action} onPress={() => setForm({ ...form, [key]: !form[key] })}><Text style={ui.actionText}>{form[key] ? '✓ ' : ''}{t(`brand.style.${key}`)}</Text></Pressable>)}
+            {(['italic', 'underline'] as const).map(key => <Pressable key={key} accessibilityRole="switch" accessibilityLabel={t(`brand.style.${key}`)} accessibilityState={{ checked: form[key] }} style={ui.action} onPress={() => setForm({ ...form, [key]: !form[key] })}><IconLabel icon={form[key] ? 'check' : null} tint={ui.actionText.color}><Text style={ui.actionText}>{t(`brand.style.${key}`)}</Text></IconLabel></Pressable>)}
             <Status text={error} error /><Action label={t('brand.style.done')} onPress={done} /><Action label={t('brand.style.cancel')} onPress={() => setEditing(null)} />
         </View> : null}
     </Card>;

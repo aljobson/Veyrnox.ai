@@ -89,6 +89,33 @@ test('ordinary punctuation remains valid in JSX, strings and templates', () => {
     expect(textIcons('// A → B is a comment\nconst value = "Words";')).toEqual([]);
     expect("{ fontWeight: '700' }").not.toMatch(heavyWeight);
 });
+// Every screen, not only the migrated ones: icons are Phosphor PNGs drawn with <Icon>, never characters typed into text.
+// The exceptions are text, not icons: an arrow between two values in a sentence, and the Live Activity widgets, whose
+// runtime draws text only and cannot load the PNG icons.
+const glyphExceptions: Record<string, string[]> = {
+    'components/GenerationEtaLiveActivity.tsx': ['✦', '✦ '],
+    'components/smart-cut/SmartCutLiveActivity.tsx': ['✦', '✦ '],
+    'components/developer/DeveloperWebhooks.tsx': [' → '],
+    'lib/editorAgentPlan.ts': [' → '],
+};
+function sourceFiles(dir: string, base = ''): string[] {
+    return fs.readdirSync(path.join(dir, base)).flatMap(name => {
+        const rel = base ? `${base}/${name}` : name;
+        if (/\.(tsx?|jsx?)$/.test(name)) return [rel];
+        if (name.includes('.') || rel === 'lib/i18n/messages') return [];
+        return sourceFiles(dir, rel);
+    });
+}
+test('no screen draws an icon with a typed character', () => {
+    const offenders = sourceFiles(root).flatMap(file => {
+        const allowed = glyphExceptions[file] ?? [];
+        return textIcons(fs.readFileSync(path.join(root, file), 'utf8')).filter(text => !allowed.includes(text)).map(text => `${file}: ${JSON.stringify(text)}`);
+    });
+    expect(offenders).toEqual([]);
+});
+test('every glyph exception still exists', () => {
+    for (const [file, texts] of Object.entries(glyphExceptions)) expect(textIcons(fs.readFileSync(path.join(root, file), 'utf8'))).toEqual(expect.arrayContaining(texts));
+});
 test.each(migrated)('%s uses tokens, the ramp and real icons', (file) => {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
     expect(source).not.toMatch(/#[\da-f]{3,8}\b|rgba?\(/i);

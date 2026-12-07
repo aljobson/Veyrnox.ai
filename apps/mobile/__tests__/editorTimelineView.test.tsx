@@ -8,7 +8,7 @@ import { HEADER_MAX_FONT_SCALE } from '../src/lib/a11y';
 import { EDITOR_DECORATIVE_RULER_FONT_SIZE, EDITOR_MEANINGFUL_LABEL_MIN_SIZE } from '../src/components/editor/fullEditorStyles';
 void [ScrollView, StyleSheet, Text, View];
 jest.mock('../src/lib/haptics', () => ({ playSelection: jest.fn() }));
-jest.mock('../src/components/ui/Icon', () => ({ Icon: () => null }));
+jest.mock('../src/components/ui/Icon', () => ({ Icon: ({ name }: { name: string }) => require('react').createElement('Icon', { testID: `icon:${name}` }) }));
 jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => true }));
 let root: Root, timeline: Timeline;
 const onSeek = jest.fn(), onSelect = jest.fn(), onApply = jest.fn(), onViewport = jest.fn();
@@ -93,7 +93,10 @@ test('clip suggestions render as bounded, ranked ranges with non-colour selectio
     expect(node('clip-range-pick-1').props.accessibilityLabel).toBe('Suggestion 1, 00:00:02:15 to 00:00:04:15, selected');
     expect(node('clip-range-pick-1').props.accessibilityState).toEqual({ selected: true });
     expect(node('clip-range-pick-2').props.accessibilityState).toEqual({ selected: false });
-    expect(node('clip-range-pick-1-rank').props.children).toBe('✓ 1');
+    expect(node('clip-range-pick-1-rank').props.children).toBe('1');
+    // The selected range (and only it) carries a check icon beside its rank, so selection is not shown by colour alone.
+    expect(node('clip-range-pick-1').queryAll(n => n.props.testID === 'icon:check')).toHaveLength(1);
+    expect(node('clip-range-pick-2').queryAll(n => n.props.testID === 'icon:check')).toHaveLength(0);
     expect(node('clip-range-pick-2-rank').props.children).toBe('2');
     expect(StyleSheet.flatten(node('clip-range-pick-1-start').props.style)).toMatchObject({ left: 0, width: 2 });
     expect(StyleSheet.flatten(node('clip-range-pick-1-end').props.style)).toMatchObject({ right: 0, width: 2 });

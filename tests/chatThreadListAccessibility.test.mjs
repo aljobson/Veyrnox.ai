@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const source = readFileSync(new URL('../app/veyrnox/_components/chat/ThreadList.js', import.meta.url), 'utf8');
 const output = { exports: {} };
 const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-new Function('require', 'module', 'exports', code)(id => englishAppImports[id] ?? (id === '../../_lib/chatFolders' ? folderLogic : require(id)), output, output.exports);
+new Function('require', 'module', 'exports', code)(id => englishAppImports[id] ?? (id === '../../_lib/chatFolders' ? folderLogic : id === '../Icon' ? { Icon: () => null } : require(id)), output, output.exports);
 const { ThreadList } = output.exports;
 const props = { threads: [], folders: [] };
 const ids = html => [...html.matchAll(/<(?:input|select)\b[^>]*\bid="([^"]+)"/g)].map(match => match[1]);

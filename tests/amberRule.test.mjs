@@ -38,5 +38,5 @@ test('U8: the design-system page shows the receipt slip and the warn colour', ()
   for (const cls of ['vx-paper-shadow', 'vx-paper ', 'vx-leader', 'vx-perf']) assert.ok(page.includes(cls), cls);
   assert.match(page, /token: 'warn'/);
   assert.doesNotMatch(page, /amber △/);
-  assert.match(page, /text-vx-warn bg-vx-warn\/\[0\.07\]">\s*<span aria-hidden="true">△<\/span>ATTENTION/);
+  assert.match(page, /text-vx-warn bg-vx-warn\/\[0\.07\]">\s*<Icon name="warning" size=\{10\} \/>ATTENTION/);
 });

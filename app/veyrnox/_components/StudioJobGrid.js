@@ -4,6 +4,7 @@ import { jobStateUi } from '../_lib/studioStates';
 import { failedJobCopy } from '../_lib/createErrors';
 import VeyMoment from './VeyMoment';
 import { veyErrorSituation } from '../../../lib/veyMood.js';
+import { Icon } from './Icon';
 
 // The studio canvas when one click made 2–4 images: one tile per job.
 export function StudioJobGrid({ jobs, aspect }) {
@@ -24,7 +25,7 @@ export function StudioJobGrid({ jobs, aspect }) {
               <div className="absolute inset-0 flex items-center justify-center text-center px-4">
                 <div>
                   <div className={`font-vx-mono text-[10px] tracking-[0.14em] ${ui.tone === 'danger' ? 'text-vx-danger' : 'text-vx-accent'}`}>
-                    <span aria-hidden="true">{ui.glyph}</span> {ui.label} · {i + 1}/{jobs.length}
+                    <Icon name={ui.icon} size={12} className="inline-block align-[-1px]" /> {ui.label} · {i + 1}/{jobs.length}
                   </div>
                   {job.state === 'failed' && (
                     <div className="mt-2 flex items-center justify-center gap-2 text-xs text-vx-fg-body">

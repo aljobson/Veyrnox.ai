@@ -8,6 +8,7 @@ import { touchTarget } from '../../lib/a11y';
 import { GENERATION_PROMPT_MAX } from '../../lib/promptLimits';
 import { colors } from '../../theme';
 import { Button } from '../ui';
+import { IconLabel } from '../ui/IconLabel';
 import { Field } from './FilmFields';
 import { FilmSelect } from './FilmSelect';
 
@@ -92,7 +93,7 @@ export function FilmBreakdownStage({ film, change, scrollTo }: { film: Film; cha
                     error={key === 'id' && problem ? errors[problem] : undefined} inputRef={key === 'location' ? locationInput : undefined} /></View>)}
             </View>)}
             <Pressable onLayout={event => { spots.current.oneAction = event.nativeEvent.layout.y; }} accessibilityRole="checkbox" accessibilityLabel={t('filmWorkspace.oneAction')} accessibilityState={{ checked: shot.oneAction }}
-                style={touchTarget} onPress={() => { Keyboard.dismiss(); edit('oneAction', !shot.oneAction); }}><Text style={{ color: colors.body }}>{shot.oneAction ? '✓ ' : ''}{t('filmWorkspace.oneAction')}</Text></Pressable>
+                style={touchTarget} onPress={() => { Keyboard.dismiss(); edit('oneAction', !shot.oneAction); }}><IconLabel icon={shot.oneAction ? 'checkSquare' : 'square'} tint={colors.accent}><Text style={{ color: colors.body }}>{t('filmWorkspace.oneAction')}</Text></IconLabel></Pressable>
             <Text accessibilityRole="header" style={{ color: colors.accent, fontWeight: '700' }}>{t('filmWorkspace.textTask')}</Text>
             <Text style={{ color: colors.muted }}>{t('filmWorkspace.textHelp')}</Text>
             <Field label={t('filmWorkspace.exactText')} value={String(shot.text ?? '')} onChange={v => edit('text', v)} />

@@ -1,6 +1,7 @@
 import { rawText } from '../lib/i18n/translate';
 import { isCheckinStatus } from '../lib/responseShapes';
 import { Text as StatusText } from './ui/Text';
+import { Icon } from './ui/Icon';
 import { useFirstRunPending } from '../lib/firstRunPending';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { usePathname } from 'expo-router';
@@ -107,9 +108,10 @@ function CheckInForUser({ owner, api }: { owner: string; api: ApiClient }) {
                     style={[styles.tile, day === i + 1 && styles.current, i + 1 < day && styles.past]}>
                     <Text style={styles.body}>{i === 5 ? t('checkin.lastDay') : t('checkin.day', { day: i + 1 })}</Text>
                     <Text style={styles.amount}>{plural('checkin.credits', credits, { credits })}</Text>
-                    <Text style={styles.tick} accessibilityLabel={rawText(status.claimed_today && day === i + 1 ? t('checkin.claimed') : undefined)}>
-                        {status.claimed_today && day === i + 1 ? '✓' : ''}
-                    </Text>
+                    <View style={styles.tick} accessible={status.claimed_today && day === i + 1}
+                        accessibilityLabel={rawText(status.claimed_today && day === i + 1 ? t('checkin.claimed') : undefined)}>
+                        {status.claimed_today && day === i + 1 ? <Icon name="check" size={20} tint={colors.accent} /> : null}
+                    </View>
                 </View>)}
             </View>
             <StatusText variant="inherit" accessibilityLiveRegion="polite" style={styles.message}>{error ? t(error) : status.claimed_today ? t('checkin.claimed') : ''}</StatusText>
@@ -130,7 +132,7 @@ const styles = StyleSheet.create({
     tile: { width: '30%', flexGrow: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 8, alignItems: 'center' },
     current: { borderColor: colors.accent }, past: { opacity: 0.5 },
     amount: { color: colors.text, fontWeight: '700', marginTop: 8 },
-    tick: { color: colors.accent, minHeight: 22 },
+    tick: { minHeight: 22, justifyContent: 'center' },
     message: { color: colors.body, minHeight: 44 },
     primary: { ...touchTarget, backgroundColor: colors.accent, borderRadius: 12, alignItems: 'center' },
     primaryText: { color: colors.accentInk, fontWeight: '700' },

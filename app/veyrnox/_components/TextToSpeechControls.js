@@ -25,6 +25,7 @@ import {
 } from '../_lib/voicePalettes';
 import { VOICE_TEMPLATE_LANGUAGES, voiceTemplateSample } from '../_lib/voiceTemplateSamples';
 import { MAX_AUDITION_VOICES, toggleAuditionVoice } from '../_lib/voiceAuditions';
+import { Icon } from './Icon';
 
 const pressable = 'transition-[border-color,background-color,color,scale] duration-[120ms] ease-(--vx-ease-out) motion-safe:active:scale-[0.97]';
 const selectClass = 'min-h-11 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-semibold text-vx-fg outline-hidden transition-[border-color,box-shadow] focus:border-vx-accent focus:shadow-[0_0_0_3px_rgba(102,232,207,0.12)]';
@@ -186,7 +187,7 @@ export function TextToSpeechControls({
             <div className="mt-3 flex items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-bold text-vx-fg-muted"><span className="vx-num text-vx-fg">{voices.length}</span> stock voices</p>
-                <button type="button" aria-pressed={favouriteOnly} onClick={() => setFavouriteOnly((value) => !value)} className={`${pillClass} min-h-8 py-1 aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/[0.08] aria-pressed:text-vx-accent`}>★ Favourites <span className="vx-num">{favourites.length}</span></button>
+                <button type="button" aria-pressed={favouriteOnly} onClick={() => setFavouriteOnly((value) => !value)} className={`${pillClass} min-h-8 py-1 aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/[0.08] aria-pressed:text-vx-accent`}><Icon name="star" size={14} className="me-1 inline-block align-[-2px]" />Favourites <span className="vx-num">{favourites.length}</span></button>
               </div>
               {(query || gender !== 'all' || age !== 'all' || favouriteOnly) && <button type="button" onClick={() => { setQuery(''); setGender('all'); setAge('all'); setFavouriteOnly(false); }} className={`${pressable} min-h-10 px-2 text-xs font-bold text-vx-accent`}>Clear filters</button>}
             </div>
@@ -202,7 +203,7 @@ export function TextToSpeechControls({
                     <div className={`grid w-14 shrink-0 border-l border-vx-border ${onAuditionVoices ? 'grid-rows-3' : 'grid-rows-2'}`}>
                       <button type="button" aria-label={`Prepare ${voice.label} audition`} onClick={() => prepareAudition(voice.id)} className={`${pressable} border-b border-vx-border text-[10px] font-black text-vx-fg-faint hover:text-vx-accent`}>TEST</button>
                       {onAuditionVoices && <button type="button" aria-pressed={auditionVoices.includes(voice.id)} disabled={auditionVoices.length >= MAX_AUDITION_VOICES && !auditionVoices.includes(voice.id)} aria-label={auditionVoices.includes(voice.id) ? `Remove ${voice.label} from Audition Board` : `Add ${voice.label} to Audition Board`} onClick={() => toggleAudition(voice.id)} className={`${pressable} border-b border-vx-border text-[9px] font-black text-vx-fg-faint hover:text-vx-accent aria-pressed:bg-vx-accent/[0.08] aria-pressed:text-vx-accent disabled:cursor-not-allowed disabled:opacity-30`}>BOARD</button>}
-                      <button type="button" aria-pressed={favourites.includes(voice.id)} aria-label={favourites.includes(voice.id) ? `Remove ${voice.label} from favourite voices` : `Add ${voice.label} to favourite voices`} onClick={() => toggleFavourite(voice.id)} className={`${pressable} text-lg text-vx-fg-faint hover:text-vx-accent aria-pressed:text-vx-accent`}>★</button>
+                      <button type="button" aria-pressed={favourites.includes(voice.id)} aria-label={favourites.includes(voice.id) ? `Remove ${voice.label} from favourite voices` : `Add ${voice.label} to favourite voices`} onClick={() => toggleFavourite(voice.id)} className={`${pressable} text-lg text-vx-fg-faint hover:text-vx-accent aria-pressed:text-vx-accent`}><Icon name={favourites.includes(voice.id) ? 'starFill' : 'star'} size={18} /></button>
                     </div>
                   </div>
                 ))}
@@ -332,7 +333,7 @@ export function TextToSpeechControls({
             ))}
           </div>
         </div>}
-        <p className="mt-4 flex items-center gap-2 rounded-xl bg-vx-accent/[0.06] px-3 py-2.5 text-[11px] leading-5 text-vx-fg-muted"><span aria-hidden="true" className="text-vx-accent">✓</span>Stock voices only. This workflow does not copy or clone a real person&apos;s voice.</p>
+        <p className="mt-4 flex items-center gap-2 rounded-xl bg-vx-accent/[0.06] px-3 py-2.5 text-[11px] leading-5 text-vx-fg-muted"><Icon name="check" size={14} className="text-vx-accent" />Stock voices only. This workflow does not copy or clone a real person&apos;s voice.</p>
       </div>
     </section>
   );

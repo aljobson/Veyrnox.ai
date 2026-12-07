@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { LAB_GENRES, spinGenre } from '../../_lib/music/labs.mjs';
+import { Icon } from '../Icon';
 
 const MusicLabsRank = dynamic(() => import('./MusicLabsRank').then((module) => module.MusicLabsRank), { ssr: false });
 
@@ -30,7 +31,7 @@ export function MusicLabs({ beatsEnabled = false, rankingEnabled = false }) {
         <p className="mt-2 text-sm text-vx-fg-muted">Spin for one of {LAB_GENRES.length} genres and a starting idea, then shape it in Create. You see the price there before anything is made.</p>
         <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row">
           <div aria-hidden="true" className="grid h-40 w-40 shrink-0 place-items-center rounded-full border-4 border-vx-accent/60 bg-vx-base">
-            <span className="font-vx text-5xl font-black text-vx-accent">♪</span>
+            <span className="text-vx-accent"><Icon name="musicNote" size={48} /></span>
           </div>
           <div className="min-w-0 flex-1" aria-live="polite">
             {pick ? (

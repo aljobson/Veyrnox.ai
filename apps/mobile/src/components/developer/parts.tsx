@@ -2,7 +2,10 @@ import { rawText } from '../../lib/i18n/translate';
 import { Pressable, Share, Text, View } from 'react-native';
 import { formatLocale, t } from '../../lib/i18n';
 import { colors } from '../../theme';
+import { Icon } from '../ui/Icon';
 import { Action, Card, styles } from '../account/shared';
+
+const choiceMark = { width: 20 } as const;
 
 // A key or signing secret, shown once. It lives only in the screen's memory: "I have saved it" removes it, and so does
 // leaving the screen. Share opens the system sheet so it can go to a password manager; nothing is logged or stored.
@@ -26,7 +29,7 @@ export function Choice({ label, hint, on, onPress, disabled }: { label: string; 
             onPress={onPress}
             style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}
         >
-            <Text style={{ color: colors.accent, width: 20 }}>{on ? '✓' : ''}</Text>
+            <View style={choiceMark}>{on ? <Icon name="check" size={20} tint={colors.accent} /> : null}</View>
             <View style={{ flexShrink: 1 }}>
                 <Text style={{ color: colors.text, fontSize: 15 }}>{label}</Text>
                 {hint ? <Text style={{ color: colors.muted, fontSize: 12 }}>{rawText(hint)}</Text> : null}

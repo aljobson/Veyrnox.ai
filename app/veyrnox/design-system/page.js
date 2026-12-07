@@ -1,5 +1,6 @@
 import { Logo } from '../_components/Logo';
 import { Main } from '../_components/Main';
+import { Icon } from '../_components/Icon';
 
 const COLORS = [
   { name: 'Base',      hex: '#0A0A0B', token: 'bg-base',    use: 'True-black app background. OLED-dark.' },
@@ -11,7 +12,7 @@ const COLORS = [
   { name: 'Aqua',      hex: '#3EE6C4', token: 'accent',     use: 'Actions, selection, live states. Hover #6FF2D8. Ink text #06231F on fills.' },
   { name: 'Amber',     hex: '#E4A93C', token: 'money',      use: 'Credit amounts & money — everywhere, only money.' },
   { name: 'Red',       hex: '#FF5C47', token: 'danger',     use: 'Failure and errors. A refund is credits coming back, so it is not red.' },
-  { name: 'Blue',      hex: '#8BA7FF', token: 'warn',       use: 'Warnings and notices, with the △ glyph. Never amber.' },
+  { name: 'Blue',      hex: '#8BA7FF', token: 'warn',       use: 'Warnings and notices, with the warning icon. Never amber.' },
 ];
 
 export default function DesignSystem() {
@@ -87,7 +88,7 @@ export default function DesignSystem() {
         <div className="border border-vx-border rounded-2xl p-7 flex flex-wrap gap-3 items-center">
           <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-border text-vx-fg-muted">NEUTRAL</span>
           <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">RECOMMENDED</span>
-          <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-money/40 text-vx-money bg-vx-money/[0.07]">PREMIUM ◆</span>
+          <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-money/40 text-vx-money bg-vx-money/[0.07] gap-1.5">PREMIUM <Icon name="diamond" size={10} /></span>
           <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full px-3 py-1.5 bg-vx-money text-vx-money-ink">MOST PICKED</span>
           <span className="inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-danger/40 text-vx-danger bg-vx-danger/[0.07]">FAILED · REFUNDED</span>
         </div>
@@ -99,7 +100,7 @@ export default function DesignSystem() {
           <div className="max-w-[300px] rounded-2xl border border-vx-border bg-vx-panel overflow-hidden">
             <div className="h-48 relative" style={{ background: 'linear-gradient(135deg,#1b0632,#5a0e6a,#e4318f)' }}>
               <span className="absolute top-3 left-3 inline-flex items-center font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-border text-vx-fg-muted bg-black/45 backdrop-blur-sm">CACHED</span>
-              <span className="absolute top-3 right-3 font-vx-mono text-[11px] font-bold text-white/85 bg-black/45 backdrop-blur-sm rounded-full px-2.5 py-1 vx-num">▶ 5.8k</span>
+              <span className="absolute top-3 right-3 font-vx-mono text-[11px] font-bold text-white/85 bg-black/45 backdrop-blur-sm rounded-full px-2.5 py-1 vx-num inline-flex items-center gap-1"><Icon name="play" size={10} />5.8k</span>
             </div>
             <div className="px-4 py-3 flex items-start justify-between gap-3">
               <div className="min-w-0">
@@ -136,41 +137,41 @@ export default function DesignSystem() {
           <div>
             <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted">NEVER COLOUR ALONE</div>
             <p className="mt-2 text-[13px] text-vx-fg-body leading-[1.6]">
-              Every semantic state carries an unambiguous glyph. Aqua ✓ (action / success),
-              amber ◆ (money / premium), red ✕ (failure), blue △ (warning), amber ★ (featured).
+              Every semantic state carries an unambiguous Phosphor icon. Aqua check (action / success),
+              amber diamond (money / premium), red x (failure), blue warning (warning), amber star (featured).
               A monochrome print, deutan / protan / tritan vision, or Windows High Contrast
               still separates them.
             </p>
             <ul className="mt-4 space-y-2 text-[13px] text-vx-fg-body">
-              <li className="flex gap-2"><span className="text-vx-accent">✓</span> Body text at #C9C9CF on #0A0A0B — 12.6:1, AAA</li>
-              <li className="flex gap-2"><span className="text-vx-accent">✓</span> Aqua on black only for large text / buttons / chart edges</li>
-              <li className="flex gap-2"><span className="text-vx-accent">✓</span> Amber reserved for money / premium — same rule, same glyph</li>
-              <li className="flex gap-2"><span className="text-vx-accent">✓</span> Red used only with ✕ glyph and a text label</li>
-              <li className="flex gap-2"><span className="text-vx-accent">✓</span> Focus ring 2px aqua, offset 2px, on every interactive element</li>
-              <li className="flex gap-2"><span className="text-vx-accent">✓</span> <code>prefers-contrast: more</code> boosts hairlines and mutes</li>
-              <li className="flex gap-2"><span className="text-vx-accent">✓</span> <code>prefers-reduced-motion</code> kills every animation</li>
+              <li className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-vx-accent" /> Body text at #C9C9CF on #0A0A0B — 12.6:1, AAA</li>
+              <li className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-vx-accent" /> Aqua on black only for large text / buttons / chart edges</li>
+              <li className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-vx-accent" /> Amber reserved for money / premium — same rule, same icon</li>
+              <li className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-vx-accent" /> Red used only with the x icon and a text label</li>
+              <li className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-vx-accent" /> Focus ring 2px aqua, offset 2px, on every interactive element</li>
+              <li className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-vx-accent" /> <code>prefers-contrast: more</code> boosts hairlines and mutes</li>
+              <li className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 text-vx-accent" /> <code>prefers-reduced-motion</code> kills every animation</li>
             </ul>
           </div>
           <div>
-            <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted mb-3">STATE CHIPS · WITH GLYPH</div>
+            <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-muted mb-3">STATE CHIPS · WITH ICON</div>
             <div className="flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">
-                <span aria-hidden="true">✓</span>DONE
+                <Icon name="check" size={10} />DONE
               </span>
               <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-accent/40 text-vx-accent bg-vx-accent/[0.07]">
-                <span aria-hidden="true">●</span>RUNNING
+                <Icon name="dot" size={10} />RUNNING
               </span>
               <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-danger/40 text-vx-danger bg-vx-danger/[0.07]">
-                <span aria-hidden="true">✕</span>FAILED · REFUNDED
+                <Icon name="close" size={10} />FAILED · REFUNDED
               </span>
               <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-money/40 text-vx-money bg-vx-money/[0.07]">
-                <span aria-hidden="true">◆</span>PREMIUM
+                <Icon name="diamond" size={10} />PREMIUM
               </span>
               <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full border px-3 py-1.5 border-vx-warn/40 text-vx-warn bg-vx-warn/[0.07]">
-                <span aria-hidden="true">△</span>ATTENTION
+                <Icon name="warning" size={10} />ATTENTION
               </span>
               <span className="inline-flex items-center gap-1.5 font-vx-mono text-[10px] font-bold uppercase tracking-[0.12em] rounded-full px-3 py-1.5 bg-vx-money text-vx-money-ink">
-                <span aria-hidden="true">★</span>MOST PICKED
+                <Icon name="starFill" size={10} />MOST PICKED
               </span>
             </div>
             <div className="font-vx-mono text-[10px] tracking-[0.12em] text-vx-fg-faint mt-6">

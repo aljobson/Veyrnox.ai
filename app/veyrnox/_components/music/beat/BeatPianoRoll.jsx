@@ -9,10 +9,21 @@ import { noteKey, quantisedSelection } from '../../../_lib/music/beat/beatMidiRu
 import * as midi from '../../../_lib/music/beat/beatMidiOps.mjs';
 import BeatPianoToolbar from './BeatPianoToolbar';
 import { button, input } from './beatStyles';
+import { Icon } from '../../Icon';
+
+// The phone's nudge buttons for a selected note: move earlier, later, up a pitch, down a pitch.
+const NUDGES = [
+  { icon: 'chevronLeft', axis: 'time', sign: '−', tick: -1, pitch: 0 },
+  { icon: 'chevronRight', axis: 'time', sign: '+', tick: 1, pitch: 0 },
+  { icon: 'chevronUp', axis: 'pitch', sign: '+', tick: 0, pitch: 1 },
+  { icon: 'chevronDown', axis: 'pitch', sign: '−', tick: 0, pitch: -1 },
+];
+
 const ROW = 44, SCALE = 0.15;
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 // role=application is scoped to the grid: the live cursor description and note
 // buttons expose all commands without letting musical typing consume grid keys.
+
 export default function BeatPianoRoll({ doc, region, edit, snap, setSnap, close, playback }) {
   const { t, locale } = useI18n();
   const clip = doc.clips[region.clipId], scroller = useRef(null), drag = useRef(null);
@@ -137,6 +148,6 @@ export default function BeatPianoRoll({ doc, region, edit, snap, setSnap, close,
       </div>
       <div aria-label={t('app.music.beat.ui.velocity.lane')} data-beat-velocity className="relative ms-14 h-28 border-t border-vx-border" style={{ width }} onKeyDown={(e) => e.stopPropagation()}>{clip.notes.map((n) => <button key={noteKey(n)} aria-label={t('app.music.beat.labels.l28', { p0: noteLabel(n[2]), p1: formatPosition(n[0], t), p2: n[3] })} aria-pressed={selected.includes(noteKey(n))} className="absolute bottom-0 h-full touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-vx-accent" style={{ left: n[0] * SCALE, width: Math.max(8, n[1] * SCALE - 2) }} onPointerDown={(e) => down(e, n, true)} onPointerUp={up} onKeyDown={(e) => { if (['+', '-', '=', 'Enter', ' '].includes(e.key)) key(e, n); }}><span aria-hidden="true" className="absolute inset-x-0 bottom-0 border border-vx-hue-rose bg-vx-hue-rose/40" style={{ height: `${n[3] / 127 * 100}%` }} /></button>)}</div>
     </div>
-    {!!selected.length && <div className="flex flex-wrap gap-1 p-2 md:hidden" aria-label={t('app.music.beat.ui.selected.note.actions')}>{[['◀', () => move(-unit, 0)], ['▶', () => move(unit, 0)], ['▲', () => move(0, 1)], ['▼', () => move(0, -1)], [t('app.music.beat.enum.e36'), () => resize(-unit)], [t('app.music.beat.enum.e37'), () => resize(unit)], [t('app.music.beat.enum.e38'), () => velocity(-16)], [t('app.music.beat.enum.e39'), () => velocity(16)], [t('app.music.beat.enum.e40'), remove]].map(([label, action]) => <button key={label} aria-label={label === '◀' ? `${t('app.music.beat.control.position')} −` : label === '▶' ? `${t('app.music.beat.control.position')} +` : label === '▲' ? `${t('app.music.beat.control.cursorPitch')} +` : label === '▼' ? `${t('app.music.beat.control.cursorPitch')} −` : label} className={button} onClick={action}>{beatLabel(label, t)}</button>)}</div>}
+    {!!selected.length && <div className="flex flex-wrap gap-1 p-2 md:hidden" aria-label={t('app.music.beat.ui.selected.note.actions')}>{NUDGES.map(({ icon, axis, sign, tick, pitch }) => <button key={icon} aria-label={`${axis === 'pitch' ? t('app.music.beat.control.cursorPitch') : t('app.music.beat.control.position')} ${sign}`} className={button} onClick={() => move(tick * unit, pitch)}><Icon name={icon} size={14} /></button>)}{[[t('app.music.beat.enum.e36'), () => resize(-unit)], [t('app.music.beat.enum.e37'), () => resize(unit)], [t('app.music.beat.enum.e38'), () => velocity(-16)], [t('app.music.beat.enum.e39'), () => velocity(16)], [t('app.music.beat.enum.e40'), remove]].map(([label, action]) => <button key={label} aria-label={label} className={button} onClick={action}>{beatLabel(label, t)}</button>)}</div>}
   </section>;
 }

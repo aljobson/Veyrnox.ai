@@ -1,9 +1,10 @@
 import { AUTO_PRODUCT_INVENTORY } from '../lib/generatedProductInventory.js';
 
 export const PAGE_TEMPLATES = AUTO_PRODUCT_INVENTORY.map(({ route, source }) => ({ route, source }));
-// Routes worker.js answers with an empty 404 while their flag is off (lib/photoStudioGate.mjs).
-// Photo Studio is on in production and off on staging (EDITOR_RUNTIME_FLAGS in wrangler.jsonc).
-export const DARK_ROUTES = new Set(['/app/photo-studio']);
+// Routes that answer 404 while their switch is off. Photo Studio: worker.js answers an empty 404
+// (lib/photoStudioGate.mjs); on in production, off on staging (EDITOR_RUNTIME_FLAGS in wrangler.jsonc).
+// Film Studio: hidden everywhere (ADR-0344, app/veyrnox/_lib/filmStudioSwitch.js); the page calls notFound().
+export const DARK_ROUTES = new Set(['/app/photo-studio', '/app/film-studio']);
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function templateMatches(template, pathname) {
   const pattern = template.split('/').map((part) => /^\[.+\]$/.test(part) ? '[^/]+' : escape(part)).join('/');

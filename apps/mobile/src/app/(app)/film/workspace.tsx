@@ -5,6 +5,7 @@ import { rawText } from '../../../lib/i18n/translate';
 import { Text as StatusText } from '../../../components/ui/Text';
 import { plural, t } from '../../../lib/i18n';
 import { Button } from '../../../components/ui';
+import { IconLabel } from '../../../components/ui/IconLabel';
 import { Field, Choices } from '../../../components/film/FilmFields';
 import { FilmSetupStage } from '../../../components/film/FilmSetupStage';
 import { FilmBreakdownStage } from '../../../components/film/FilmBreakdownStage';
@@ -139,7 +140,7 @@ export default function FilmWorkspace() {
                 {FILM_STAGES.map(([, title], index) => {
                     const open = stageIssues(film, index).length;
                     return <Pressable key={title} accessibilityRole="tab" accessibilityLabel={rawText(title)} disabled={index > available} accessibilityState={{ selected: stage === index, disabled: index > available }} style={[styles.stageChip, stage === index && styles.stageChipOn, index > available && styles.stageChipDisabled]} onPress={() => setStage(index)}>
-                        <Text style={[styles.stageChipText, stage === index && styles.stageChipTextOn]}>{index + 1}. {title}{open ? ` · ${open}` : ' · ✓'}</Text>
+                        <IconLabel icon={open ? null : 'check'} tint={(stage === index ? styles.stageChipTextOn : styles.stageChipText).color} after><Text style={[styles.stageChipText, stage === index && styles.stageChipTextOn]}>{index + 1}. {title}{open ? ` · ${open}` : ''}</Text></IconLabel>
                     </Pressable>;
                 })}
             </ScrollView>

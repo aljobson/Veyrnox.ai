@@ -15,6 +15,7 @@ function control(name, pathname, enabled = true, saveAccountLanguage = () => {})
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
   const dependencies = {
+    './Icon': { Icon: 'span' },
     '../../lib/accountLanguageClient.js': { saveAccountLanguage },
     react: { useState: () => [true, () => {}], useRef: () => ({ current: null }), useEffect() {} },
     'next/navigation': { usePathname: () => pathname },

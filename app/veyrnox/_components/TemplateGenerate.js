@@ -12,6 +12,7 @@ import { veyErrorSituation } from '../../../lib/veyMood.js';
 import { jobStateUi } from '../_lib/studioStates';
 import { useTemplateGenerate } from '../_lib/useTemplateGenerate';
 import { JobAssetPreview } from './JobAssetPreview';
+import { Icon } from './Icon';
 
 // Generate on the template page, for a template that needs no media or only one photo (templateGenerate.inlineBlockReason). The price is the
 // catalog's (unitCost comes from the live model row), the quote caps the charge, and a failure is refunded by the
@@ -42,7 +43,7 @@ export function TemplateGenerate({ preset, model, prompt, aspect, aspectOptions,
             <div className="absolute inset-0 flex items-center justify-center px-6 text-center">
               <div>
                 <div className={`font-vx-mono text-[11px] tracking-[0.14em] ${failed ? 'text-vx-danger' : 'text-vx-accent'}`}>
-                  <span aria-hidden="true">{jobStateUi(job).glyph}</span> {tOr(t, `app.library.status.${failed && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
+                  <Icon name={jobStateUi(job).icon} size={12} className="inline-block align-[-1px]" /> {tOr(t, `app.library.status.${failed && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
                 </div>
                 {failed && <div className="mt-2 text-sm text-vx-fg-body">{failedCreationCopy(t, locale, job, failedJobCopy(job))}</div>}
                 {g.generating && <div className="mt-2 text-xs text-vx-fg-muted">{t('app.create.keepRunning')}</div>}
@@ -53,7 +54,7 @@ export function TemplateGenerate({ preset, model, prompt, aspect, aspectOptions,
       )}
       {error && (
         <div ref={errorCard} role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-4 py-3 text-sm text-vx-danger">
-          <VeyMoment situation={veyErrorSituation(error.code)} fallback={<span aria-hidden="true">✕</span>} />
+          <VeyMoment situation={veyErrorSituation(error.code)} fallback={<Icon name="close" className="mt-0.5" />} />
           <span>
             {tOr(t, `app.create.error.${error.code}`, ERROR_COPY[error.code] || tOr(t, 'app.create.error.unknown', ERROR_COPY.unknown))}
             {!ERROR_COPY[error.code] && error.code && <span className="ms-1 font-vx-mono text-[11px] opacity-70" data-testid="template-error-code">({error.code})</span>}

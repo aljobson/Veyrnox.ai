@@ -7,6 +7,7 @@ import { StudioJobGrid } from '../StudioJobGrid';
 import { failedJobCopy } from '../../_lib/createErrors';
 import { jobStateUi } from '../../_lib/studioStates';
 import { MusicServerCandidate } from '../music/MusicServerCandidate';
+import { Icon } from '../Icon';
 
 
 export function MediaCanvas({ kind, media }) {
@@ -15,7 +16,7 @@ export function MediaCanvas({ kind, media }) {
     const latest = media.generations[0];
     if (!latest) return (
       <div className="mx-auto flex h-full max-w-[760px] flex-col items-center justify-center px-4 py-12 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-vx-border text-2xl text-vx-accent" aria-hidden="true">◖</div>
+        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-vx-border text-2xl text-vx-accent" aria-hidden="true"><Icon name="music" size={24} /></div>
         <h1 className="vx-display mt-5 text-[32px]">{t('app.music.suno.canvasTitle')}</h1>
         <p className="mt-2 max-w-xl text-vx-fg-muted">{t('app.music.suno.canvasHelp')}</p>
       </div>
@@ -36,7 +37,7 @@ export function MediaCanvas({ kind, media }) {
     return (
       <div className="mx-auto flex h-full max-w-[760px] flex-col items-center justify-center px-4 py-12 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full border border-vx-border text-2xl text-vx-accent" aria-hidden="true">
-          {kind === 'video' ? '▷' : kind === 'audio' ? '◖' : '▧'}
+          <Icon name={kind === 'video' ? 'play' : kind === 'audio' ? 'music' : 'image'} size={24} />
         </div>
         <h1 className="vx-display mt-5 text-[32px]">{t("app.chat.media.create",{kind:label})}</h1>
         <p className="mt-2 max-w-xl text-vx-fg-muted">{t("app.chat.media.help")}</p>
@@ -61,7 +62,7 @@ export function MediaCanvas({ kind, media }) {
             <div className="absolute inset-0 flex items-center justify-center px-6 text-center">
               <div>
                 <p className={`font-vx-mono text-[11px] uppercase tracking-[0.14em] ${job?.state === 'failed' ? 'text-vx-danger' : 'text-vx-accent'}`}>
-                  <span aria-hidden="true">{jobStateUi(job).glyph}</span> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
+                  <Icon name={jobStateUi(job).icon} size={12} className="inline-block align-[-1px]" /> {tOr(t, `app.library.status.${job.state === 'failed' && job.refunded !== true ? 'failed_pending' : job.state}`, jobStateUi(job).label)}
                 </p>
                 {job?.state === 'failed'
                   ? <p className="mt-2 text-sm text-vx-fg-body">{failedJobCopy(job)}</p>

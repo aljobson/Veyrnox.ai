@@ -23,6 +23,7 @@ import {
   MUSIC_SAMPLE_PREVIEW_SECONDS as PREVIEW_SECONDS,
   scheduleMusicSamplePreview,
 } from '../../_lib/music/samplePreview.js';
+import { Icon } from '../Icon';
 
 const PAGE_SIZE = 24;
 const DEFAULT_MIX = Object.freeze({ tempo: 1, drums: 100, bass: 100, melody: 100 });
@@ -70,7 +71,7 @@ function BeatCard({ beat, playing, progress, onToggle, onMix }) {
       </div>
       <PreviewProgress title={beat.title} progress={progress} />
       <button type="button" aria-label={t(playing ? 'musicDiscover.pause' : 'musicDiscover.play', { title: beat.title })} aria-pressed={playing} onClick={onToggle} className="vx-press mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-vx-fg px-4 text-sm font-extrabold text-vx-base hover:opacity-90">
-        <span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span><span>{playing ? 'Pause preview' : 'Listen · 12 sec'}</span>
+        <Icon name={playing ? 'pause' : 'play'} size={16} /><span>{playing ? 'Pause preview' : 'Listen · 12 sec'}</span>
       </button>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button type="button" onClick={onMix} className="min-h-10 rounded-full border border-vx-border px-3 text-sm font-bold text-vx-fg-body hover:border-vx-accent hover:text-vx-accent">Mix &amp; tempo</button>
@@ -113,7 +114,7 @@ function SampleMixLab({ beat, mix, mixName, savedMixId, saveNotice, playing, pro
           <label htmlFor="sample-tempo" className="mt-4 block text-xs font-bold text-vx-fg-muted">Fine tempo · 75% to 125%</label>
           <input id="sample-tempo" aria-label="Sample tempo" type="range" min="0.75" max="1.25" step="0.05" value={mix.tempo} onChange={(event) => onChange({ ...mix, tempo: Number(event.target.value) })} className="mt-2 w-full accent-vx-accent" />
           <PreviewProgress title={`${beat.title} mix`} progress={progress} />
-          <button type="button" aria-pressed={playing} onClick={onToggle} className="vx-press mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-vx-fg px-5 font-extrabold text-vx-base"><span aria-hidden="true">{playing ? 'Ⅱ' : '▶'}</span>{playing ? 'Pause this mix' : 'Listen to this mix'}</button>
+          <button type="button" aria-pressed={playing} onClick={onToggle} className="vx-press mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-vx-fg px-5 font-extrabold text-vx-base"><Icon name={playing ? 'pause' : 'play'} size={18} />{playing ? 'Pause this mix' : 'Listen to this mix'}</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
           <MixControl id="sample-drums" label="Drums" value={mix.drums} onChange={(drums) => onChange({ ...mix, drums })} />

@@ -83,7 +83,7 @@ test('real web card hides unavailable data and omits all streak content when abs
         '../../../lib/i18n/translate.mjs':{pluralKey},
         '../../../components/I18nProvider':{useI18n:()=>({t:translator('en',messages),locale:'en'})},
         '../_lib/yourWins':{useYourWins:()=>({data,owner:auth}),nextMilestone:helpers.nextMilestone},
-        './VeyCardPeek':{VeyCardPeek:()=>null},'./YourWinsCelebration':{YourWinsCelebration:()=>null},
+        './VeyCardPeek':{VeyCardPeek:()=>null},'./Icon':{Icon:()=>null},'./YourWinsCelebration':{YourWinsCelebration:()=>null},
     }).YourWinsCard;
     assert.equal(renderToStaticMarkup(createElement(Card)),'');data=fixture();delete data.streak;data.milestones=data.milestones.filter(m=>m.key!=='streak_7');
     const html=renderToStaticMarkup(createElement(Card));assert.match(html,/Your wins/);assert.match(html,/Posts published/);assert.match(html,/aria-label="Your wins\. Creations: 12\. Posts published: 1\. Next: First image · 0 of 1"/);assert.doesNotMatch(html,/streak|check-in/i);

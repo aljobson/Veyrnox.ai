@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { SegmentedControl, Text, themedStyles, useThemedStyles } from '../ui';
+import { Icon, SegmentedControl, Text, themedStyles, useThemedStyles } from '../ui';
 import { ds } from '../../theme';
 import { t } from '../../lib/i18n';
 import { type BeatDoc, type PadId } from '../../lib/beatNative/doc';
@@ -67,10 +67,10 @@ function StepCell({ step, total, padName, velocity, current, selected, disabled,
             style={[s.cell, on && s.cellOn, disabled && s.disabled]}>
             {selected ? <View testID={`step-edit-target-${step}`} pointerEvents="none" accessible={false}
                 accessibilityElementsHidden style={s.editOutline} /> : null}
-            {current ? <Text testID={`step-playhead-${step}`} accessible={false} accessibilityElementsHidden
-                variant="caption" tone={on ? 'onAccent' : 'primary'} style={s.playhead}>▶</Text> : null}
-            {on ? <Text testID={`step-selected-${step}`} accessible={false} accessibilityElementsHidden
-                variant="caption" tone="onAccent" style={s.mark}>✓</Text> : null}
+            {current ? <View testID={`step-playhead-${step}`} accessible={false} accessibilityElementsHidden style={s.playhead}>
+                <Icon name="playTriangle" size={16} tone={on ? 'onAccent' : 'primary'} /></View> : null}
+            {on ? <View testID={`step-selected-${step}`} accessible={false} accessibilityElementsHidden style={s.mark}>
+                <Icon name="check" size={16} tone="onAccent" /></View> : null}
             <Text variant="caption" tone={on ? 'onAccent' : 'secondary'}>{step + 1}</Text>
             {on ? <Text testID={`step-velocity-${step}`} accessible={false} accessibilityElementsHidden
                 variant="caption" tone="onAccent" style={s.velocity}>{velocity}</Text> : null}

@@ -15,6 +15,7 @@ import { getT } from '../../lib/i18n/server';
 import { LOCALES, languageAlternates, localeInfo, localesEnabled } from '../../lib/i18n/locales.mjs';
 import { rich } from '../../lib/i18n/rich';
 import { OG_IMAGE, OPEN_GRAPH_BASE } from '../seo';
+import { Icon } from './_components/Icon';
 
 // FAQPage built from the same messages the page renders, so the markup and
 // the structured data cannot drift apart.
@@ -129,7 +130,7 @@ export default async function VeyrnoxLanding() {
           })}
         </p>
         <p className="mt-6">
-          <a href="/publish" className="font-bold underline underline-offset-4 hover:text-vx-accent">{t('home.publish.more')} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span></a>
+          <a href="/publish" className="font-bold underline underline-offset-4 hover:text-vx-accent">{t('home.publish.more')} <Icon name="arrowRight" size={14} className="inline-block rtl:-scale-x-100" /></a>
         </p>
         </div>
         </div>

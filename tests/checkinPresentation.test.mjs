@@ -41,6 +41,7 @@ test('the real web dialog renders a hidden claimed label and an aria-hidden tick
         '../../../components/I18nProvider': { useI18n: () => ({ t: translator('en'), locale: 'en' }) },
         '../../../lib/i18n/translate.mjs': { pluralKey },
         './Modal': { Modal: ({ children }) => createElement('div', null, children) },
+        './Icon': { Icon: ({ name }) => createElement('svg', { 'aria-hidden': 'true', 'data-icon': name }) },
         '../_lib/gateway': {},
         '../../../lib/veyMood': { signalVeyMood() {} },
         'next/link': { __esModule: true, default: ({ children, href }) => createElement('a', { href }, children) },
@@ -49,7 +50,7 @@ test('the real web dialog renders a hidden claimed label and an aria-hidden tick
     new Function('require', 'exports', output)(name => { assert.ok(name in stubs, name); return stubs[name]; }, exports);
     const status = { claimed_today: true, streak: 3, next_day: 4, rewards: [1, 1, 2, 2, 2, 3] };
     const html = renderToStaticMarkup(createElement(exports.CheckInDialog, { status }));
-    assert.match(html, /<span aria-hidden="true">✓<\/span><span class="sr-only">Claimed today<\/span>/);
+    assert.match(html, /<svg aria-hidden="true" data-icon="check"><\/svg><span class="sr-only">Claimed today<\/span>/);
     assert.equal((html.match(/class="sr-only"/g) || []).length, 1);
     assert.match(html, /2 credits/);
     const pill = (st) => renderToStaticMarkup(createElement(exports.CheckInDialog, { status: st }))

@@ -60,6 +60,7 @@ import { dubbingBatchQuote, dubbingLocaleRetryQuote, normalizeDubbingBatch } fro
 import { TALKING_PHOTO_SAMPLES, talkingPhotoSampleById } from '../../_lib/talkingPhotoSamples';
 import { readDialogueDubbingHandoff } from '../../_lib/dialogueDubbingHandoff';
 import { VxAudio } from '../../_components/AudioBar';
+import { Icon } from '../../_components/Icon';
 
 const card = 'rounded-2xl border border-vx-border bg-vx-panel';
 const input = 'w-full rounded-xl border border-vx-border bg-vx-base px-4 py-3 text-sm text-vx-fg placeholder:text-vx-fg-faint focus:border-vx-accent focus:outline-hidden';
@@ -245,10 +246,10 @@ function AvatarPassportPicker({ profiles, selectedId, requestedMissing, onSelect
                       <span className="block text-sm font-black">{profile.name}</span>
                       <span className="mt-1 block text-[11px] text-vx-fg-muted">{profile.role || 'Reusable avatar'} · {voice?.label || 'Stock voice'}</span>
                     </span>
-                    <span className={`font-vx-mono text-[9px] font-bold tracking-[0.1em] ${selected ? 'text-vx-accent' : 'text-vx-fg-faint'}`}>{selected ? '● ACTIVE' : '○ SELECT'}</span>
+                    <span className={`font-vx-mono text-[9px] font-bold tracking-[0.1em] ${selected ? 'text-vx-accent' : 'text-vx-fg-faint'}`}>{selected ? <><Icon name="dot" size={8} className="me-1 inline-block align-[1px]" />ACTIVE</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />SELECT</>}</span>
                   </span>
                   <span className="mt-3 block text-xs font-bold text-vx-fg-body">Latest look · {look.label}</span>
-                  <span className={`mt-1 block font-vx-mono text-[9px] font-bold tracking-[0.08em] ${look.assetJobId ? 'text-vx-accent' : 'text-vx-fg-faint'}`}>{look.assetJobId ? '● OWNED PORTRAIT LINKED' : '○ PORTRAIT NOT LINKED'}</span>
+                  <span className={`mt-1 block font-vx-mono text-[9px] font-bold tracking-[0.08em] ${look.assetJobId ? 'text-vx-accent' : 'text-vx-fg-faint'}`}>{look.assetJobId ? <><Icon name="dot" size={8} className="me-1 inline-block align-[1px]" />OWNED PORTRAIT LINKED</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />PORTRAIT NOT LINKED</>}</span>
                   <span className="mt-1 line-clamp-2 block text-[11px] leading-4 text-vx-fg-muted">{look.appearance}</span>
                   {profile.canon && <span className="mt-2 line-clamp-2 block text-[11px] leading-4 text-vx-fg-faint">Canon: {profile.canon}</span>}
                 </button>
@@ -1809,7 +1810,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
                   <span className="mt-2 block text-[11px] leading-4 text-vx-fg-muted">{item.description}</span>
                   {engineContract && <span className="mt-2 block font-vx-mono text-[9px] font-bold uppercase tracking-[0.08em] text-vx-fg-faint">{engineContract.modelLabel} · {engineContract.maxSeconds}s max</span>}
                   <span className={`mt-3 block font-vx-mono text-[9px] font-bold tracking-[0.1em] ${item.status === 'planned' ? 'text-vx-fg-faint' : 'text-vx-accent'}`}>
-                    {item.status === 'available' ? available ? '● AVAILABLE' : '○ UNAVAILABLE' : item.href ? '↗ OPEN TOOL' : '○ PLANNED'}
+                    {item.status === 'available' ? available ? <><Icon name="dot" size={8} className="me-1 inline-block align-[1px]" />AVAILABLE</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />UNAVAILABLE</> : item.href ? <><Icon name="arrowUpRight" size={10} className="me-1 inline-block align-[-1px]" />OPEN TOOL</> : <><Icon name="circle" size={8} className="me-1 inline-block align-[1px]" />PLANNED</>}
                   </span>
                 </>
               );
@@ -2061,7 +2062,7 @@ export default function PerformanceStudio({ initialWorkflowId = null, initialRec
                     <FilePreview source={visual} kind={workflow.sourceKind} />
                     {(sending || generating) && (
                       <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/72 px-6 text-center">
-                        <span className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">● {stage === 'speech' ? 'CREATING SPEECH' : stage === 'uploading' ? 'CHECKING SOURCES' : stage === 'captioning' ? 'BURNING SUBTITLES' : 'SYNCING PERFORMANCE'}</span>
+                        <span className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent"><Icon name="dot" size={8} className="me-1 inline-block align-[1px]" />{stage === 'speech' ? 'CREATING SPEECH' : stage === 'uploading' ? 'CHECKING SOURCES' : stage === 'captioning' ? 'BURNING SUBTITLES' : 'SYNCING PERFORMANCE'}</span>
                         <span className="mt-3 text-xs leading-5 text-white/70">You can leave this page after the paid job is queued. Library keeps the result and refund state.</span>
                       </div>
                     )}

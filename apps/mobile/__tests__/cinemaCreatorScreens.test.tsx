@@ -29,6 +29,7 @@ jest.mock('expo-router', () => ({
 jest.mock('../src/lib/safeArea', () => ({ useOptionalSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
 jest.mock('../src/components/ui/Button', () => ({ Button: ({ label, ...props }: any) => require('react').createElement('Pressable', props, label) }));
 jest.mock('../src/components/ui/Text', () => ({ Text: 'Text' }));
+jest.mock('../src/components/ui/Icon', () => ({ Icon: 'Icon' }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({ FileMode: { ReadOnly: 'r' } }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => '55555555-5555-4555-8555-555555555555' }));

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useI18n } from '../../../components/I18nProvider';
+import { Icon } from './Icon';
 
 const ICONS = {
   image: <><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.5" /><path d="m4 18 5-5 4 4 3-3 4 4" /></>,
@@ -17,7 +18,7 @@ function WorkflowIcon({ name }) {
 const actionClass = 'group flex min-h-28 w-full flex-col items-start rounded-2xl border border-vx-border bg-vx-panel p-4 text-start text-vx-fg transition-[border-color,background-color,scale] hover:border-vx-accent hover:bg-vx-base active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-vx-accent';
 
 function Action({ href, onClick, icon, label, description, testid }) {
-  const content = <><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-vx-accent/10 text-vx-accent"><WorkflowIcon name={icon} /></span><span className="mt-4 text-sm font-black">{label}</span>{description ? <span className="mt-1 text-xs leading-5 text-vx-fg-muted">{description}</span> : null}<span aria-hidden="true" className="mt-auto pt-3 text-vx-accent transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5">→</span></>;
+  const content = <><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-vx-accent/10 text-vx-accent"><WorkflowIcon name={icon} /></span><span className="mt-4 text-sm font-black">{label}</span>{description ? <span className="mt-1 text-xs leading-5 text-vx-fg-muted">{description}</span> : null}<span aria-hidden="true" className="mt-auto pt-3 text-vx-accent transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"><Icon name="arrowRight" size={16} className="rtl:-scale-x-100" /></span></>;
   if (href) return <Link href={href} prefetch={false} data-testid={testid} className={actionClass}>{content}</Link>;
   return <button type="button" data-testid={testid} onClick={onClick} className={actionClass}>{content}</button>;
 }
