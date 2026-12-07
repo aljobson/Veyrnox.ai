@@ -23,6 +23,11 @@ export default function SignIn() {
     const { from } = useLocalSearchParams<{ from?: string }>();
     useReleaseLaunchSplash(status === 'signedOut');
     const leaving = useRef(false);
+    // Back awaits a keychain write; by then the person may have signed in or left this screen.
+    const current = useRef({ mounted: true, status });
+    current.current.status = status;
+    useEffect(() => { current.current.mounted = true; return () => { current.current.mounted = false; }; }, []);
+    const stillHere = () => current.current.mounted && current.current.status === 'signedOut';
     const canGoBack = useCanGoBack();
     const showBack = status === 'signedOut' && (canGoBack || ['preview', 'create', 'onboarding', 'existing'].includes(from ?? ''));
     const personalised = from === 'onboarding';
@@ -39,11 +44,13 @@ export default function SignIn() {
     useAnnouncement(agreed ? t('signIn.ready') : null, { everywhere: true });
     useEffect(() => { if (status === 'signedOut') captureEvent('sign_in_started', { source: entrySource }); }, [entrySource, status]);
     const goBack = useCallback(async () => {
-        if (status !== 'signedOut' || leaving.current) return;
+        if (status !== 'signedOut' || leaving.current || running.current) return;
         leaving.current = true;
         try {
             if (from === 'onboarding' || from === 'existing') {
-                if (!await reopenPreAuthOnboarding()) {
+                const reopened = await reopenPreAuthOnboarding();
+                if (!stillHere()) return;
+                if (!reopened) {
                     captureIssue('onboarding_reopen_failed', { source: 'sign-in' });
                     return;
                 }

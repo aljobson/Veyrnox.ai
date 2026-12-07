@@ -28,6 +28,11 @@ export default function Preview() {
     const insets = useSafeAreaInsets();
     useReleaseLaunchSplash(status === 'signedOut');
     const leaving = useRef(false);
+    // Back awaits a keychain write; by then the person may have signed in or left this screen.
+    const current = useRef({ mounted: true, status });
+    current.current.status = status;
+    useEffect(() => { current.current.mounted = true; return () => { current.current.mounted = false; }; }, []);
+    const stillHere = () => current.current.mounted && current.current.status === 'signedOut';
     const [tab, setTab] = useState<Tab>('templates');
     const [presets, setPresets] = useState<Preset[] | null>(null);
     const [titles, setTitles] = useState<CinemaTitle[] | null>(null);
@@ -53,8 +58,12 @@ export default function Preview() {
         leaving.current = true;
         try {
             if (router.canGoBack()) router.back();
-            else if (await reopenPreAuthOnboarding()) router.replace('/onboarding');
-            else captureIssue('onboarding_reopen_failed', { source: 'preview' });
+            else {
+                const reopened = await reopenPreAuthOnboarding();
+                if (!stillHere()) return;
+                if (reopened) router.replace('/onboarding');
+                else captureIssue('onboarding_reopen_failed', { source: 'preview' });
+            }
         } finally {
             leaving.current = false;
         }

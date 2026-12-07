@@ -127,6 +127,32 @@ test.each(['preview', 'sign-in'])('%s ignores a double press while saving', asyn
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
 });
 
+test.each(['preview', 'sign-in'])('%s back does not navigate if the person signs in while the save is pending', async screen => {
+    mockFrom = 'onboarding';
+    const write = deferred<void>();
+    jest.mocked(SecureStore.setItemAsync).mockReturnValueOnce(write.promise);
+    const element = () => (screen === 'preview' ? <Preview /> : <SignIn />);
+    await act(async () => root.render(element()));
+    await pressBack();
+    mockStatus = 'signedIn';
+    await act(async () => root.render(element()));
+    await act(async () => write.resolve());
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/onboarding');
+    expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
+test.each(['preview', 'sign-in'])('%s back does not navigate after the screen has gone', async screen => {
+    mockFrom = 'onboarding';
+    const write = deferred<void>();
+    jest.mocked(SecureStore.setItemAsync).mockReturnValueOnce(write.promise);
+    await act(async () => root.render(screen === 'preview' ? <Preview /> : <SignIn />));
+    await pressBack();
+    await act(async () => root.render(<></>));
+    await act(async () => write.resolve());
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
 test.each(['create', 'preview'])('sign-in from %s without history returns to Preview without rewriting answers', async from => {
     mockFrom = from;
     await act(async () => root.render(<SignIn />));

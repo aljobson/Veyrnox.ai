@@ -300,6 +300,16 @@ test.each([
     expect(await readPreAuthOnboarding()).toEqual({ ...partial, completed: false, pending: false, owner: null, resume: 'sign-in' });
 });
 
+test('reopening after a failed read writes nothing and keeps the saved answers', async () => {
+    await completePreAuthOnboarding(answers, 'preview');
+    jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error('locked'));
+    const writes = jest.mocked(SecureStore.setItemAsync).mock.calls.length;
+    await expect(reopenPreAuthOnboarding()).resolves.toBe(false);
+    expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(writes);
+    expect(await readPreAuthOnboarding()).toEqual({ ...answers, completed: true, pending: true, resume: 'preview', owner: null });
+    await expect(reopenPreAuthOnboarding()).resolves.toBe(true);
+});
+
 test('reopening reports failed persistence and never throws', async () => {
     await completePreAuthOnboarding(answers, 'preview');
     jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('locked'));

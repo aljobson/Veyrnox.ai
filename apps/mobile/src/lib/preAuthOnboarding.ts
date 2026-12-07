@@ -67,7 +67,8 @@ export async function readPreAuthOnboarding(): Promise<PreAuthOnboarding> {
 // stay that account's: reopening them starts the questions afresh, so no later account can take them.
 export async function reopenPreAuthOnboarding(): Promise<boolean> {
     try {
-        const current = await readPreAuthOnboarding();
+        // A failed read must not look like an empty record: that would overwrite the saved answers.
+        const current = parsePreAuthOnboarding(await SecureStore.getItemAsync(PRE_AUTH_ONBOARDING_SLOT));
         if (current.owner) return await write({ ...EMPTY, resume: current.resume });
         return await write({
             ...current,
