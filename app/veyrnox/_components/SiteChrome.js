@@ -3,16 +3,15 @@ import LegalLink from '../../../components/LegalLink';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { SUPPORT_EMAIL } from '../_lib/tokens';
 import { clearAttribution } from '../_lib/utm';
 import { applyStoredTheme } from './ThemeToggle';
 import ReferralBridge from './ReferralBridge';
-import { Icon } from './Icon';
 import { rich } from '../../../lib/i18n/rich';
 import { useI18n } from '../../../components/I18nProvider';
 
-// Everything that floats over every page: the read-progress bar, the
-// back-to-top button, the contact button, and the one-time storage notice.
+// Site-wide chrome: the read-progress bar and the one-time storage notice.
+// Nothing here sits over page content: support is reached from the footer,
+// the page menus and the help panel, and "Back to top" is a footer link.
 // Mounted once from app/layout.js so it also covers /app/* and /legal/*.
 //
 // Each piece is `data-print="hide"` — none of it means anything on paper.
@@ -20,7 +19,6 @@ import { useI18n } from '../../../components/I18nProvider';
 const NOTICE_KEY = 'veyrnox_storage_notice';
 // Bumped when the notice gains an item (2026-10: the referral code), so visitors who dismissed the old wording see the new one once.
 const NOTICE_ACK = 'ack-2026-10-referral';
-const TOP_AT = 700; // px scrolled before the back-to-top button earns its place
 
 const never = () => () => {};
 const noticeUnread = () => {
@@ -79,7 +77,6 @@ export default function SiteChrome({ analyticsEnabled = false }) {
     <>
       <ScrollProgress />
       <ReferralBridge />
-      <FloatingActions />
       {noticeOpen && (
         <div ref={noticeRef} data-print="hide" className="fixed inset-x-0 bottom-0 z-[70]">
           <StorageNotice onDismiss={ackNotice} />
@@ -134,59 +131,6 @@ function ScrollProgress() {
       aria-hidden="true"
       style={{ transform: 'scaleX(0)' }}
     />
-  );
-}
-
-/* ─── Back to top + contact, upper-right utility rail ─── */
-function FloatingActions() {
-  const { t } = useI18n();
-  const [showTop, setShowTop] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setShowTop(window.scrollY > TOP_AT);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  const toTop = useCallback(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-    // Send focus somewhere sensible rather than leaving it on a button that
-    // is about to disappear.
-    document.getElementById('main')?.focus?.({ preventScroll: true });
-  }, []);
-
-  return (
-    <aside
-      aria-label={t('chrome.contact')}
-      data-print="hide"
-      data-site-actions
-      className="fixed right-2 top-[9.75rem] z-50 flex flex-col items-center gap-2"
-    >
-      {/* `invisible` as well as transparent: a see-through button still
-          took a Tab stop at the top of every page. */}
-      <button
-        type="button"
-        onClick={toTop}
-        aria-label={t('chrome.backToTop')}
-        className={`inline-flex h-11 w-11 items-center justify-center rounded-full border border-vx-border bg-vx-panel text-vx-fg-body shadow-lg transition-[opacity,visibility] duration-200 hover:border-vx-accent hover:text-vx-fg ${
-          showTop ? 'pointer-events-auto visible opacity-100' : 'invisible opacity-0'
-        }`}
-      >
-        <Icon name="arrowUp" size={18} />
-      </button>
-      <a
-        href={`mailto:${SUPPORT_EMAIL}`}
-        aria-label={t('chrome.contact')}
-        title={t('chrome.contactTitle')}
-        className="hidden sm:inline-flex h-11 w-11 items-center justify-center rounded-full bg-vx-accent text-sm font-extrabold text-vx-accent-ink shadow-lg hover:bg-vx-accent-hover"
-      >
-        {/* Not on a phone, where it sat over prices and text: the menu
-            carries the same address there (MobileMenu.js). */}
-        <Icon name="mail" />
-      </a>
-    </aside>
   );
 }
 

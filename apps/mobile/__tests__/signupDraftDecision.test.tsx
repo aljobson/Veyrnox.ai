@@ -40,6 +40,7 @@ jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
 jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: () => null }));
 jest.mock('../src/components/AttachFromDevice', () => ({ AttachFromDevice: () => null }));
 jest.mock('../src/lib/generationSubmit', () => ({ ...jest.requireActual('../src/lib/generationSubmit'), createGenerationSubmit: () => ({ ...jest.requireActual('../src/lib/generationSubmit').createGenerationSubmit(), run: mockRun }) }));
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => undefined, hasAgreed: async () => true } })); // agreed: Create asks before sending
 const words = { kind: 'image', modelId: 'flux-schnell', prompt: 'New signed-out words' } as const;
 const old = { v: 1 as const, modelId: 'wan-2.5-kie', prompt: 'Older saved words', duration: 5, aspect: '16:9', count: 1, seed: '123', negative: 'blur' };
 const video: CatalogModel = { id: old.modelId, name: 'Wan', modality: 'text-to-video', credits: 2, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { max: 800 }, aspect_ratio: { values: ['16:9', '9:16'] } } } };
