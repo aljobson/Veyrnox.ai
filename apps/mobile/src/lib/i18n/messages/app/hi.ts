@@ -8715,6 +8715,7 @@ export default {
   "editorLocalExport.save-failed": "MP4 तैयार है, लेकिन फ़ोटो लाइब्रेरी में सेव नहीं हो सका। खाली स्टोरेज जाँचें और फिर कोशिश करें।",
   "editorLocalExport.share-unavailable": "इस डिवाइस पर शेयर करना उपलब्ध नहीं है।",
   "editorLocalExport.credit-check-failed": "मैन्युअल एडिट क्रेडिट जाँच शुरू नहीं हो सकी। कुछ भी रेंडर या एक्सपोर्ट नहीं हुआ। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "editorLocalExport.stillsPhoneOnly": "इस प्रोजेक्ट में एक तस्वीर है, इसलिए यह इसी डिवाइस पर 720p में एक्सपोर्ट होगा। क्लाउड एक्सपोर्ट में अभी तस्वीरें शामिल नहीं हो सकतीं।",
   "editorNativeMotion.title": "इस iPhone पर मोशन प्रोसेस करें",
   "editorNativeMotion.help": "एक नई निजी क्लिप बनाता है और इस चयन को एक ही पूर्ववत होने वाले एडिट में बदल देता है। न अपलोड, न क्रेडिट।",
   "editorNativeMotion.stabilize": "कैमरा स्थिर करें",

@@ -37,6 +37,10 @@ export const fittedLocalExportDimensions = (canvas: Canvas) => {
     const scale = Math.sqrt(MAX_LOCAL_EXPORT_PIXELS / (desired.width * desired.height));
     return { width: Math.max(2, Math.floor(desired.width * scale / 2) * 2), height: Math.max(2, Math.floor(desired.height * scale / 2) * 2) };
 };
+// Cloud rendering refuses picture and graphic clips (editor_render_unsupported media.image / media.graphic) and quotes no
+// price for them, so a project with one exports on this device, where the compositor draws stills, at the 720p it supports.
+export const cloudExportRefusesStills = (timeline: Timeline): boolean =>
+    timeline.video.some(clip => ['image', 'graphic'].includes(timeline.media[clip.mediaId ?? '']?.kind ?? ''));
 export type LocalExportQuality = 'compact' | 'standard' | 'high';
 export type LocalExportCodec = 'h264' | 'hevc';
 export type LocalExportResolution = '720p' | '1080p' | '4k';
@@ -86,7 +90,9 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
     const [progress, setProgress] = useState<EditorLocalExportProgress | null>(null);
     const [artifact, setArtifact] = useState<ExportArtifact | null>(null), [output, setOutput] = useState<Output>('video');
     const [quality, setQuality] = useState<LocalExportQuality>('standard'), [codec, setCodec] = useState<LocalExportCodec>('h264');
-    const [resolution, setResolution] = useState<LocalExportResolution>('1080p');
+    const [chosenResolution, setResolution] = useState<LocalExportResolution>('1080p');
+    const stillsOnPhone = useMemo(() => cloudExportRefusesStills(timeline), [timeline]);
+    const resolution: LocalExportResolution = stillsOnPhone ? '720p' : chosenResolution;
     const [frameRate, setFrameRate] = useState<LocalExportFrameRate>([24, 25, 30, 60].includes(timeline.fps) ? timeline.fps as LocalExportFrameRate : 30);
     const [autoSave, setAutoSave] = useState(true), [saved, setSaved] = useState(false), [saving, setSaving] = useState(false), [confirming, setConfirming] = useState(false);
     const [pendingCredits, setPendingCredits] = useState<number | null>(null);
@@ -291,8 +297,9 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
         {phase === 'idle' || phase === 'error' && pendingCredits === null ? <><View style={styles.readyCard}><View style={styles.readyIcon}><Text style={styles.readyIconText}>{output === 'audio' ? '♫' : '▣'}</Text></View><View style={{ flex: 1 }}><Text style={styles.readyTitle}>{t('editorParity.readyToExport')}</Text><Text style={styles.readyMeta}>{output === 'audio' ? t('editorParity.audioExportMeta', { size: formatNumber(estimatedLocalAudioBytes(timeline) / 1_000_000, 1) }) : t('editorParity.videoExportMeta', { width: selectedLocalExportDimensions(canvas, resolution).width, height: selectedLocalExportDimensions(canvas, resolution).height, fps: frameRate, size: formatNumber(estimatedLocalExportBytes(timeline, quality) / 1_000_000, 1) })}</Text></View></View>
             <Label icon="film" text={t('editorParity.output')} /><View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.output')} style={styles.outputSegment}>{(['video', 'audio'] as const).map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')} accessibilityState={{ checked: output === value }} onPress={() => setOutput(value)} style={[styles.outputChoice, output === value && styles.outputSelected]}><Text style={output === value ? styles.outputSelectedText : styles.outputChoiceText}>{t(value === 'video' ? 'editorSimple.video' : 'editorParity.audioOnly')}</Text></Pressable>)}</View>
             {output === 'video' ? <><Label icon="monitorPlay" text={t('editorParity.resolution')} />
-            <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.resolution')} style={styles.row}>{(['720p', '1080p', '4k'] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value === '4k' ? t('editorParity.fourK') : value.toUpperCase()))} accessibilityLabel={value === '4k' ? t('editorParity.fourK') : value.toUpperCase()} accessibilityState={{ checked: resolution === value }} selected={resolution === value} onPress={() => setResolution(value)} />)}</View>
+            <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.resolution')} style={styles.row}>{(stillsOnPhone ? ['720p'] as const : ['720p', '1080p', '4k'] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value === '4k' ? t('editorParity.fourK') : value.toUpperCase()))} accessibilityLabel={value === '4k' ? t('editorParity.fourK') : value.toUpperCase()} accessibilityState={{ checked: resolution === value }} selected={resolution === value} onPress={() => setResolution(value)} />)}</View>
             {resolution === '4k' ? <Text style={styles.help}>{t('editorParity.fourKHelp')}</Text> : null}
+            {stillsOnPhone ? <Text style={styles.help}>{t('editorLocalExport.stillsPhoneOnly')}</Text> : null}
             <Label icon="gauge" text={t('editorParity.frameRate')} />
             <View accessibilityRole="radiogroup" accessibilityLabel={t('editorParity.frameRate')} style={styles.row}>{([24, 25, 30, 60] as const).map(value => <Chip key={value} accessibilityRole="radio" label={rawText(String(value))} accessibilityLabel={t('editorParity.fps', { n: value })} accessibilityState={{ checked: frameRate === value }} selected={frameRate === value} onPress={() => setFrameRate(value)} />)}</View>
             <Label icon="sliders" text={t('editorLocalExport.quality')} />
@@ -308,7 +315,7 @@ export function LocalExportSheet({ visible, api, account, projectId, revision, t
             {artifact.kind === 'mp4' ? saving ? <Text style={styles.text}>{t('editorLocalExport.saving')}</Text> : saved ? <Text style={styles.text}>{t('editorLocalExport.saved')}</Text>
                 : <Button variant="primary" icon="arrowDown" label={t('editorLocalExport.save')} onPress={() => void save()} /> : <Text style={styles.help}>{t('editorParity.shareWavHelp')}</Text>}
             <Button icon="send" label={t('editorServerExport.share')} disabled={saving} onPress={() => void share()} /></> : null}
-        {phase !== 'exporting' && phase !== 'verifying' && !saving && !(onReadyScreen && cloudIsPrimary) ? <Button icon="globe" label={t('editorLocalExport.cloud')} disabled={confirming} onPress={openCloud} /> : null}<Button variant="tertiary" icon="close" label={t('editorServerExport.close')} disabled={phase === 'exporting' || phase === 'verifying' || saving || confirming} onPress={close} />
+        {phase !== 'exporting' && phase !== 'verifying' && !saving && !stillsOnPhone && !(onReadyScreen && cloudIsPrimary) ? <Button icon="globe" label={t('editorLocalExport.cloud')} disabled={confirming} onPress={openCloud} /> : null}<Button variant="tertiary" icon="close" label={t('editorServerExport.close')} disabled={phase === 'exporting' || phase === 'verifying' || saving || confirming} onPress={close} />
         </ScrollView></View></Modal>;
 }
 function Button({ label, disabled = false, onPress, variant = 'secondary', icon }: { label: string; disabled?: boolean; onPress(): void; variant?: 'primary' | 'secondary' | 'tertiary'; icon?: MenuIcon }) {

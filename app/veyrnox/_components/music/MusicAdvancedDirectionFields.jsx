@@ -2,57 +2,13 @@
 
 import { useState } from 'react';
 import { MusicCreateIcon } from './MusicCreateIcon';
+import {
+  MUSIC_DIRECTION_CHIPS as CHIPS, MUSIC_DIRECTION_LABELS as LABELS, MUSIC_DIRECTION_OPTIONS as OPTIONS,
+} from './musicStyleDirection';
 
-export const EMPTY_MUSIC_DIRECTION = Object.freeze({ voice: '', genre: '', mood: '', tempo: '', structure: '' });
-
-const OPTIONS = {
-  voice: ['Female vocal', 'Male vocal', 'Duet', 'Choir', 'Spoken word', 'Instrumental'],
-  genre: ['Pop', 'Rock', 'Hip-hop', 'R&B', 'Electronic', 'Cinematic', 'Folk', 'Jazz', 'Classical'],
-  mood: ['Uplifting', 'Melancholic', 'Romantic', 'Dark', 'Dreamy', 'Energetic', 'Calm', 'Triumphant'],
-  tempo: ['72 BPM · Slow', '84 BPM · Steady', '108 BPM · Driving', '128 BPM · Fast'],
-  structure: ['Verse · chorus', 'Verse · pre-chorus · chorus', 'Intro · verse · chorus · bridge · outro', 'Loop / ambient progression'],
-};
-
-const LABELS = { voice: 'Voice', genre: 'Genre', mood: 'Mood', tempo: 'Tempo', structure: 'Song structure' };
-const CHIPS = ['voice', 'genre', 'mood', 'tempo', 'structure'];
-
-export function musicAdvancedDirectionText(value) {
-  return Object.entries(LABELS)
-    .map(([key, label]) => value?.[key] ? `${label}: ${value[key]}` : '')
-    .filter(Boolean)
-    .join('; ');
-}
-
-function boundedJoin(base, suffix, max, separator) {
-  const clean = (base || '').trim();
-  if (!Number.isFinite(max)) return [clean, suffix].filter(Boolean).join(separator);
-  if (!suffix) return Array.from(clean).slice(0, max).join('');
-  const suffixText = Array.from(suffix);
-  if (suffixText.length >= max) return suffixText.slice(0, max).join('');
-  const remaining = Math.max(0, max - suffixText.length - separator.length);
-  return [Array.from(clean).slice(0, remaining).join('').trimEnd(), suffix].filter(Boolean).join(separator);
-}
-
-export function buildMusicDirection(base, value, max = Infinity) {
-  const advanced = musicAdvancedDirectionText(value);
-  return boundedJoin(base, advanced, max, '\n\n');
-}
-
-export function canMergeMusicStyleDirection(base, value, max = Infinity) {
-  if (!Number.isFinite(max)) return true;
-  const clean = (base || '').replace(/\n?\[Smart direction: [^\]]*\]\s*$/u, '').trimEnd();
-  const advanced = musicAdvancedDirectionText(value);
-  if (!advanced) return true;
-  return Array.from(`${clean}${clean ? '\n' : ''}[Smart direction: ${advanced}]`).length <= max;
-}
-
-export function mergeMusicStyleDirection(base, value, max = Infinity) {
-  const clean = (base || '').replace(/\n?\[Smart direction: [^\]]*\]\s*$/u, '').trimEnd();
-  const advanced = musicAdvancedDirectionText(value);
-  if (!advanced) return clean;
-  if (!canMergeMusicStyleDirection(base, value, max)) return base || '';
-  return `${clean}${clean ? '\n' : ''}[Smart direction: ${advanced}]`;
-}
+export {
+  buildMusicDirection, canMergeMusicStyleDirection, EMPTY_MUSIC_DIRECTION, mergeMusicStyleDirection, musicAdvancedDirectionText,
+} from './musicStyleDirection';
 
 export function MusicAdvancedDirectionFields({ value, onChange, voiceLocked = false }) {
   const [openKey, setOpenKey] = useState('');

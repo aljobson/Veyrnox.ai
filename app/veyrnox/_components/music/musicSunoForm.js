@@ -110,3 +110,11 @@ export function capSunoText(value, max) {
   const points = Array.from(String(value || ''));
   return Number.isSafeInteger(max) && max >= 0 && points.length > max ? points.slice(0, max).join('') : points.join('');
 }
+
+/** The Suno voice controls a Smart Direction voice choice implies. */
+export function sunoVoiceControls(voice) {
+  return {
+    instrumental: voice === 'Instrumental',
+    vocalGender: voice === 'Female vocal' ? 'female' : voice === 'Male vocal' ? 'male' : 'auto',
+  };
+}

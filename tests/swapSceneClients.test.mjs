@@ -64,7 +64,7 @@ test('mobile wire request carries swap and omits a duration for the scene handof
   let wire;
   const { mediaApi } = load('apps/mobile/src/lib/media.ts', {
     './appCache': { getCacheUser: () => 'owner' }, './network': { ensureOnline: async () => {} }, './aiConsentStore': { aiConsent: { ensure: async () => {}, hasAgreed: async () => true } },
-    './celebrate': { noteLocalSubmission() {} }, './generationProgress': { noteJobStarted() {} }, './generationEtaActivity': { generationEta: () => ({ start: async () => {}, end: async () => {} }) }, './analytics/generations': { noteGenerationSubmitted: async () => {} },
+    './celebrate': { noteLocalSubmission() {} }, './libraryChanges': { noteLibraryChanged() {} }, './generationProgress': { noteJobStarted() {} }, './generationEtaActivity': { generationEta: () => ({ start: async () => {}, end: async () => {} }) }, './analytics/generations': { noteGenerationSubmitted: async () => {} },
     './notificationPrimer': { markNotificationPrimerPending: async () => {} },
   });
   await mediaApi({ request: async (_path, init) => { wire = JSON.parse(init.body); return { job_id: 'fixture' }; } }).createGeneration({ modelId: 'swap-recast', swap: scenes[0].id, prompt: '', durationSeconds: null, idempotencyKey: 'key', references: [{ slot: 'image', origin: 'asset', asset_id: 'photo' }], sourceRights: true });

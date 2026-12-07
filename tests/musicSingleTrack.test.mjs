@@ -9,7 +9,7 @@ test('create surfaces use direct smart controls and one-track language', async (
   const [web, server, advanced, controls, mobile] = await Promise.all([
     read('app/veyrnox/_components/music/MusicCreateStudio.jsx'),
     read('app/veyrnox/_components/music/MusicServerStudio.jsx'),
-    read('app/veyrnox/_components/music/MusicAdvancedDirectionFields.jsx'),
+    Promise.all(['MusicAdvancedDirectionFields.jsx', 'musicStyleDirection.js'].map((name) => read(`app/veyrnox/_components/music/${name}`))).then((parts) => parts.join('\n')),
     read('app/veyrnox/_components/music/MusicSunoControls.jsx'),
     read('apps/mobile/src/components/music/MusicSmartDirectionControls.tsx'),
   ]);
