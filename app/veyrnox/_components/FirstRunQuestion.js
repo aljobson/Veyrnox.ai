@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider';
+import { Icon } from './Icon';
 import { JOURNEY_STEPS, ONE_QUESTION_CHOICES, goalOnlyOnboarding, journeyStartFor, needsOneQuestion } from '../_lib/firstProfile';
 import { dismissFirstRun, isFirstRunDismissed, saveDeviceAnswers, saveDeviceOnboarding, scheduleOnboardingReplay, setFirstRunHandoff } from '../_lib/firstProfileSync';
 import { useFirstProfile } from '../_lib/useFirstProfile';
@@ -123,7 +124,7 @@ export function FirstRunQuestion() {
                 onPointerEnter={() => setPreviewGoal(choice.id)} onFocus={() => setPreviewGoal(choice.id)}
                 data-previewing={previewGoal === choice.id ? 'true' : undefined}
                 className="vx-onboarding-goal min-h-12 rounded-xl border border-vx-border px-4 py-3 text-start text-sm font-bold text-vx-fg-body vx-press hover:border-vx-accent focus-visible:outline-2 focus-visible:outline-vx-accent data-[previewing=true]:border-vx-accent data-[previewing=true]:bg-vx-accent/10 data-[previewing=true]:text-vx-fg">
-                {t(`app.create.firstGoal.${choice.label}`)}
+                {t(`app.create.firstGoal.${choice.copyKey}`)}
               </button>
             ))}
           </div>
@@ -144,14 +145,14 @@ export function FirstRunQuestion() {
           </div>
           <div className="absolute inset-x-0 bottom-0 p-5 text-white sm:p-7">
             <p className="font-vx-mono text-[10px] font-bold tracking-[0.18em] text-[#7ff1dc]">{t('app.create.firstRun.motionStudy')}</p>
-            <p className="mt-2 text-2xl font-black tracking-[-0.03em] sm:text-3xl">{t(`app.create.firstGoal.${previewChoice.label}`)}</p>
+            <p className="mt-2 text-2xl font-black tracking-[-0.03em] sm:text-3xl">{t(`app.create.firstGoal.${previewChoice.copyKey}`)}</p>
             <p className="mt-4 text-xs font-bold text-white/70">{t('app.create.firstRun.journey.title')}</p>
             <ol data-testid="first-run-journey" aria-label={t('app.create.firstRun.journey.title')} className="mt-2 flex flex-wrap items-center gap-2">
               {JOURNEY_STEPS.map((step, index) => {
                 const current = step === journeyStart;
                 return (
                   <li key={step} aria-current={current ? 'step' : undefined} className="flex items-center gap-2">
-                    {index > 0 && <span aria-hidden="true" className="inline-block text-white/50 rtl:-scale-x-100">→</span>}
+                    {index > 0 && <span aria-hidden="true" className="text-white/50"><Icon name="arrowRight" size={14} className="rtl:-scale-x-100" /></span>}
                     <span className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors duration-200 ${current ? 'border-[#7ff1dc] bg-[#7ff1dc]/15 text-white' : 'border-white/25 text-white/75'}`}>
                       {t(`app.create.firstRun.journey.${step}`)}
                     </span>

@@ -7,7 +7,7 @@ export const FIRST_GOALS = [
   { id: 'image', label: 'Make an image' },
   { id: 'video', label: 'Make a video' },
   { id: 'audio', label: 'Make audio' },
-  { id: 'edit', label: 'Edit something' },
+  { id: 'edit', label: 'Edit video or music' },
   { id: 'publish', label: 'Publish something' },
   { id: 'unsure', label: 'Not sure yet' },
 ];

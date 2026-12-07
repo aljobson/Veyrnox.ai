@@ -6,7 +6,7 @@ import { rawText } from '../lib/i18n/translate';
 import { useAnnouncement } from '../lib/useAnnouncement';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
 import { ds } from '../theme';
-import { Button, Text, themedStyles, useThemedStyles } from './ui';
+import { Button, Icon, Text, themedStyles, useThemedStyles } from './ui';
 import { OnboardingChoice } from './OnboardingChoice';
 import { GoalPreviewStage } from './GoalPreviewStage';
 import { OnboardingQuestionProgress } from './OnboardingQuestionProgress';
@@ -38,7 +38,7 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
                 <Text variant="footnote" tone="secondary">{t('create.firstRun.journey.title')}</Text>
                 <View style={styles.steps}>
                     {JOURNEY_STEPS.map((step, index) => <View key={step} style={styles.step}>
-                        {index > 0 ? <Text tone="tertiary" style={styles.arrow}>→</Text> : null}
+                        {index > 0 ? <View style={styles.arrow}><Icon name="arrowRight" size={16} tone="tertiary" /></View> : null}
                         <View style={styles.pill}><Text variant="footnote" tone="primary">{STEP[step]()}</Text></View>
                     </View>)}
                 </View>
