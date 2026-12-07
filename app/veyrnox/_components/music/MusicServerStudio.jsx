@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getStoredUserId } from '../../../lib/authClient';
+import { getStoredUserId, onSessionChange } from '../../../lib/authClient';
 import { addToDraft, NEW_CHAT, readDraft } from '../../_lib/chatLocal';
 import { Modal } from '../Modal';
 import { useMusicServerState } from './useMusicServerState';
@@ -638,6 +638,9 @@ function CustomDraftFields({ custom, entitlements, quote, busy, clearQuote, quot
   );
 }
 
+// Being signed out is not a failure: these codes get a neutral notice with Sign in instead of the error banner.
+const SIGN_IN_CODES = new Set(['no_token', 'unauthenticated']);
+
 export function MusicServerStudio({ sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   const { t, locale } = useI18n();
   const challengePrompt = challengeSeed ? t(challengeSeed.prompt_key) : '';
@@ -656,6 +659,7 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   const [tempoKey, setTempoKey] = useState({ bpm: '', keyScale: '', timeSignature: '' });
   const [instrumental, setInstrumental] = useState(true);
   const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
+  const signedOut = SIGN_IN_CODES.has(errorCode);
   const model = useMemo(() => entitlements?.models?.find((item) => item.id === modelId) || entitlements?.models?.[0], [entitlements, modelId]);
   const baseModelName = entitlements?.models?.find((item) => !item.requires_paid_plan)?.name || 'Veyrnox Music';
   const sunoCustomModel = entitlements?.models?.find((item) => isSunoContract(item) && item.generation_modes?.includes('custom'));
@@ -679,6 +683,12 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('mode') === 'custom') setMode('custom');
   }, []);
+
+  // After signing in from the notice, the balance and models load without a page reload.
+  useEffect(() => {
+    if (!signedOut) return undefined;
+    return onSessionChange((session) => { if (session) reload(); });
+  }, [signedOut, reload]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -739,14 +749,16 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
           <h1 className="mt-1 font-vx text-2xl font-black tracking-tight sm:text-3xl">Make a Song</h1>
           <p className="mt-2 hidden max-w-2xl text-sm text-vx-fg-body sm:block">{mode === 'simple' ? 'Describe the sound, shape it with clean controls, then review the exact price.' : customReady ? 'Bring your own lyrics and direction, then review the exact price.' : 'Choose a compatible model to continue.'}</p>
         </div>
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-vx-border bg-vx-panel px-3 py-2">
-          <div><span className="block text-sm text-vx-fg-muted">Spendable balance</span><span className="block text-xs text-vx-fg-faint">Active tracks {activeGenerationCount}/{concurrencyLimit}</span></div>
-          <div className="text-right"><strong data-testid="music-credits" className="font-vx-mono text-lg text-vx-money">{entitlements ? entitlements.balance : '—'} cr</strong>
+        {entitlements ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-vx-border bg-vx-panel px-3 py-2">
+            <div><span className="block text-sm text-vx-fg-muted">Spendable balance</span><span className="block text-xs text-vx-fg-faint">Active tracks {activeGenerationCount}/{concurrencyLimit}</span></div>
+            <div className="text-right"><strong data-testid="music-credits" className="font-vx-mono text-lg text-vx-money">{entitlements.balance} cr</strong></div>
           </div>
-        </div>
+        ) : null}
       </div>
 
-      {error ? <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={reload} className="min-h-9 rounded-full border border-current px-3 font-bold">Retry</button></div> : null}
+      {signedOut ? <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail: { mode: 'sign_in' } }))} className="vx-press min-h-11 rounded-full bg-vx-accent px-4 font-bold text-vx-accent-ink hover:bg-vx-accent-hover">{t('oauth.signIn')}</button></div> : null}
+      {error && !signedOut ? <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={reload} className="min-h-9 rounded-full border border-current px-3 font-bold">Retry</button></div> : null}
 
       <div className="grid gap-4 xl:grid-cols-12">
         <form onSubmit={review} className="self-start rounded-2xl border border-vx-border bg-vx-panel/95 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.18)] xl:sticky xl:top-20 xl:col-span-5 sm:p-5">

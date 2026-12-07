@@ -22,9 +22,10 @@ test('workspace management is consolidated into Music Library', async () => {
 });
 
 test('Music keeps Song, AI Video, Music Editor and Library in its primary surfaces', async () => {
-  const [shell, create, creationTypes] = await Promise.all([
+  const [shell, create, videoNew, creationTypes] = await Promise.all([
     source('app/veyrnox/_components/music/MusicPreviewShell.jsx'),
     source('app/veyrnox/_components/music/MusicCreateStudio.jsx'),
+    source('app/veyrnox/_components/music/video/VideoNew.jsx'),
     source('app/veyrnox/_components/music/MusicCreationTypeNav.jsx'),
   ]);
 
@@ -33,7 +34,9 @@ test('Music keeps Song, AI Video, Music Editor and Library in its primary surfac
   assert.match(shell, /if \(link\.videos\) return videosMode/);
   assert.match(shell, /if \(link\.editor\) return editorMode/);
   assert.match(shell, /if \(link\.library\) return !serverMode \|\| libraryMode/);
-  assert.match(create, /MusicCreationTypeNav active="track"/);
+  // The Music rail already offers Song and AI Video, so the create pages do not repeat that choice.
+  assert.doesNotMatch(create, /MusicCreationTypeNav/);
+  assert.doesNotMatch(videoNew, /MusicCreationTypeNav/);
   assert.match(creationTypes, /app\.create\.workflow\.song\.label/);
   assert.match(creationTypes, /app\.music\.video\.new\.title/);
   assert.doesNotMatch(creationTypes, /Sound effect|voice|speech/i);
