@@ -1,4 +1,3 @@
-jest.mock('../src/lib/crash', () => ({ captureIssue: jest.fn() }));
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -42,6 +41,7 @@ jest.mock('../src/lib/i18n', () => {
     };
 });
 jest.mock('expo', () => ({ ...jest.requireActual('expo'), reloadAppAsync: jest.fn() }));
+jest.mock('../src/lib/crash', () => ({ captureIssue: jest.fn() }));
 jest.mock('expo-router', () => ({
     Link: ({ children }: any) => children, Stack: { Screen: () => null }, Redirect: () => null,
     useRouter: () => mockRouter, useCanGoBack: () => false, useLocalSearchParams: () => ({}), usePathname: () => '/',

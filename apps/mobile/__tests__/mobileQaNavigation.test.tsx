@@ -141,6 +141,33 @@ test.each(['preview', 'sign-in'])('%s back does not navigate if the person signs
     expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
+test('sign-in auth stays disabled while Back is reopening, and the saved record ends reopened', async () => {
+    mockFrom = 'onboarding';
+    const write = deferred<void>();
+    jest.mocked(SecureStore.setItemAsync).mockImplementationOnce(async (key: string, value: string) => { await write.promise; mockDisk.set(key, value); });
+    await act(async () => root.render(<SignIn />));
+    await pressBack();
+    const providers = () => root.container.queryAll(n => n.props.provider !== undefined && n.props.busy !== undefined);
+    expect(providers().length).toBeGreaterThan(0);
+    expect(providers().every(n => n.props.busy === true)).toBe(true);
+    await act(async () => write.resolve());
+    expect(providers().every(n => n.props.busy === false)).toBe(true);
+    expect((await readPreAuthOnboarding()).completed).toBe(false);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/onboarding');
+});
+
+test('Preview forward buttons do nothing while Back is reopening', async () => {
+    const write = deferred<void>();
+    jest.mocked(SecureStore.setItemAsync).mockImplementationOnce(async (key: string, value: string) => { await write.promise; mockDisk.set(key, value); });
+    await act(async () => root.render(<Preview />));
+    await pressBack();
+    const forward = root.container.queryAll(n => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && n.props.accessibilityLabel !== t('preview.back'));
+    await act(async () => { for (const n of forward) n.props.onPress(); });
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await act(async () => write.resolve());
+    expect(mockRouter.replace).toHaveBeenCalledWith('/onboarding');
+});
+
 test.each(['preview', 'sign-in'])('%s back does not navigate after the screen has gone', async screen => {
     mockFrom = 'onboarding';
     const write = deferred<void>();

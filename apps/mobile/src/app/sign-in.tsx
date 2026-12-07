@@ -46,6 +46,8 @@ export default function SignIn() {
     const goBack = useCallback(async () => {
         if (status !== 'signedOut' || leaving.current || running.current) return;
         leaving.current = true;
+        // Reopening rewrites the answers a sign-in would hand to the account, so sign-in waits until Back has finished.
+        setBusy(true);
         try {
             if (from === 'onboarding' || from === 'existing') {
                 const reopened = await reopenPreAuthOnboarding();
@@ -60,6 +62,7 @@ export default function SignIn() {
             else if (from === 'preview' || from === 'create') router.replace('/preview');
         } finally {
             leaving.current = false;
+            if (current.current.mounted) setBusy(false);
         }
     }, [from, router, status]);
     useEffect(() => {
@@ -71,7 +74,7 @@ export default function SignIn() {
         return () => subscription.remove();
     }, [goBack, showBack]);
     async function run(action: () => Promise<void>) {
-        if (!agreed || busy || running.current) return;
+        if (!agreed || busy || running.current || leaving.current) return;
         running.current = true;
         void playSelection();
         setBusy(true);
