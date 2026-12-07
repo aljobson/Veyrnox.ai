@@ -124,8 +124,8 @@ export function MobileMenu({ items: allItems, className = '', buttonLabel = 'Men
             ) : (
               <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{renderLinks(items)}</ul>
             )}
-            {/* The floating mail button is hidden on phones (it covered
-                prices and text), so the menu carries the support address. */}
+            {/* No support button floats over the page, so the menu carries
+                the support address (as do the footer and the help panel). */}
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
               onClick={() => setOpen(false)}

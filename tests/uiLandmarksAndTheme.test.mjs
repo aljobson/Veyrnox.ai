@@ -42,8 +42,9 @@ test('the nav is a <header> outside <main>, and the footer follows it', () => {
     // The studio nav keeps its current tab in view by moving the strip itself:
     // scrollIntoView() also moves where the next Tab starts, past the skip link.
     assert.doesNotMatch(read('app/veyrnox/_components/NavBar.js'), /\.scrollIntoView\(/);
-    // Back to top lands on the same element, without a second scroll of its own.
-    assert.match(read('app/veyrnox/_components/SiteChrome.js'), /getElementById\('main'\)\?\.focus\?\.\(\{ preventScroll: true \}\)/);
+    // Back to top is a footer link to the same focusable element, so focus moves with the scroll.
+    assert.match(read('app/veyrnox/_sections/footer.js'), /<a href="#main" data-back-to-top /);
+    assert.match(read('app/veyrnox/_components/Main.js'), /<main id="main" tabIndex=\{-1\}/);
 });
 
 test('the account button opens a list of links, not an ARIA menu, and takes focus back', () => {

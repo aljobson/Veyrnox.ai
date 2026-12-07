@@ -34,13 +34,12 @@ test('Video Agent owns descriptive no-index metadata', async () => {
   assert.deepEqual(metadata.robots, { index: false, follow: false });
 });
 
-test('floating utilities avoid bottom actions and remain compact', () => {
+test('support and back to top sit in the page, not over it', () => {
   const src = read('app/veyrnox/_components/SiteChrome.js');
-  assert.match(src, /fixed right-2 top-\[9\.75rem\]/);
-  // The label is catalog text (ADR-0107).
-  assert.match(src, /aria-label=\{t\('chrome\.contact'\)\}/);
-  assert.match(read('lib/i18n/messages/en.mjs'), /'chrome\.contact': 'Contact support by email'/);
-  assert.doesNotMatch(src, /usePathname|raised=\{|tucked=\{/);
+  assert.doesNotMatch(src, /data-site-actions|mailto:|fixed right-/);
+  // Support is a link in the help panel and the page menu; the label is catalog text (ADR-0107).
+  assert.match(read('app/veyrnox/_components/MascotAssistant.jsx'), /data-help-contact[^>]*>\{t\('chrome\.contactTitle'\)\}/);
+  assert.match(read('app/veyrnox/_sections/footer.js'), /data-back-to-top[^>]*>\{t\('chrome\.backToTop'\)\}/);
 });
 
 test('sitemap entries do not pretend every page changed on every request', () => {
