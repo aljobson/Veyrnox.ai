@@ -144,6 +144,8 @@ function LegacyOnboarding() {
         router.push({ pathname: '/sign-in', params: { from: 'existing' } });
     };
 
+    useEffect(() => { if (stage !== 'intro' && stage !== 'result') questionScroll.current?.scrollTo({ y: 0, animated: false }); }, [stage]);
+
     if (loading) return (
         <View style={[styles.screen, styles.loading]}>
             <Stack.Screen options={{ headerShown: false }} />
@@ -161,7 +163,6 @@ function LegacyOnboarding() {
         setStage(stage === 'role' ? 'intro' : stage === 'goal' ? 'role' : stage === 'destination' ? 'goal' : 'destination');
     };
     const edit = (next: QuestionStage) => { setEditing(next); setStage(next); };
-    useEffect(() => { if (stage !== 'intro' && stage !== 'result') questionScroll.current?.scrollTo({ y: 0, animated: false }); }, [stage]);
 
     return (
         <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
