@@ -111,6 +111,9 @@ test('a signed-in MCP client gets a 15-minute presigned PUT for a PNG, keyed to 
   assert.deepEqual(grant.accepted_content_types.map((entry) => entry.content_type), MCP_UPLOAD_TYPES);
   assert.ok(paths.some((p) => p.endsWith('/read_user_balance')), 'the uploads route still checks the balance');
   assert.match(result.content[0].text, /reserved upload uploads\//);
+  // A client that shows the model only the text content must still see where and how to PUT the file.
+  assert.ok(result.content[0].text.includes(grant.upload_url), 'the text content carries the upload_url');
+  assert.ok(result.content[0].text.includes('"Content-Type": "image/png"'), 'the text content carries the headers');
 });
 
 test('through the real handler, a type outside the allowlist and an oversize file are refused by the schema before the uploads route is reached', async (t) => {
