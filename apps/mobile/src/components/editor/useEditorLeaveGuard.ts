@@ -20,6 +20,8 @@ export function useEditorLeaveGuard(leaveEditor: () => Promise<boolean>, goBack:
         } finally { busy.current = false; }
     }, [leaveEditor]);
     const disablePrevention = usePreventRemove(!allowLeave, ({ repeat }) => { void run(repeat); });
+    const release = useRef(disablePrevention);
+    useEffect(() => { release.current = disablePrevention; }); // runs before the leave effect below
     // The router keeps which screens block removal in its own state, published by usePreventRemove's layout effect. That
     // update renders after this commit's effects, so navigating from here met the old block and the first Back did
     // nothing (QA 2026-12-06: two taps). Release explicitly, then navigate once that render has happened.
@@ -27,10 +29,10 @@ export function useEditorLeaveGuard(leaveEditor: () => Promise<boolean>, goBack:
         if (!allowLeave || !continuation.current) return;
         const repeat = continuation.current;
         continuation.current = null;
-        disablePrevention(); // stable: the router builds it with useLatestCallback
+        release.current(); // read from a ref: a new identity on a later render must not cancel the pending leave
         const timer = setTimeout(repeat, 0);
         return () => clearTimeout(timer);
-    }, [allowLeave, disablePrevention]);
+    }, [allowLeave]);
     const teardown = useCallback((navigate?: () => void) => {
         tearingDown.current = true;
         continuation.current = null;
