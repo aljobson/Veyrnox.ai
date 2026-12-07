@@ -293,6 +293,8 @@
 @keyframes vxOnboardingOrbit {
   to { transform: translate(-50%, -50%) rotateX(72deg) rotateZ(376deg); }
 }
+html[data-vx-previews-paused] .vx-onboarding-wireframe,
+html[data-vx-previews-paused] .vx-onboarding-orbit { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .vx-onboarding-wireframe, .vx-onboarding-orbit { animation: none; }
 }

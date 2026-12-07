@@ -272,7 +272,7 @@ const sheets = themedStyles((p) => ({
     promiseCard: { gap: ds.space.md, backgroundColor: p.accentSubtle, borderColor: p.accent },
     promiseRow: { flexDirection: 'row', gap: ds.space.md, alignItems: 'center' },
     questionShell: { flex: 1 },
-    questionTop: { minHeight: 52, paddingHorizontal: ds.space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    questionTop: { minHeight: 52, paddingHorizontal: ds.space.gutter, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     progress: { flexDirection: 'row', gap: ds.space.sm, paddingHorizontal: ds.space.gutter },
     progressBar: { flex: 1, height: 4, borderRadius: ds.radius.pill, backgroundColor: p.borderSubtle },
     progressBarOn: { backgroundColor: p.accent },
