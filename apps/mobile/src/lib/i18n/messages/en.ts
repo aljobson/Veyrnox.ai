@@ -227,6 +227,7 @@ import area_push from './en/push';
 import area_queue from './en/queue';
 import area_queues from './en/queues';
 import area_rate from './en/rate';
+import area_ready from './en/ready';
 import area_recovery from './en/recovery';
 import area_referrals from './en/referrals';
 import area_report from './en/report';
@@ -499,6 +500,7 @@ const catalog = {
     ...area_queue,
     ...area_queues,
     ...area_rate,
+    ...area_ready,
     ...area_recovery,
     ...area_referrals,
     ...area_report,
