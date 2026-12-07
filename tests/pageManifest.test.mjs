@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPageManifest, DARK_ROUTES, PAGE_TEMPLATES, sitemapPaths, templateMatches } from '../e2e/page-manifest.mjs';
 import { photoStudioRouteDisabled } from '../lib/photoStudioGate.mjs';
+import { FILM_STUDIO_ENABLED } from '../app/veyrnox/_lib/filmStudioSwitch.js';
 
 test('page sweep covers every canonical template and expands all concrete public paths', () => {
   const manifest = buildPageManifest(['/presets/a', '/presets/b', '/legal/privacy']);
@@ -58,11 +59,16 @@ test('only an explicit valid saved-version fixture can classify Editor Review as
 });
 
 test('a route the Worker answers 404 while its flag is off is swept as a dark route, not a render', () => {
-  assert.deepEqual([...DARK_ROUTES], ['/app/photo-studio']);
+  assert.deepEqual([...DARK_ROUTES], ['/app/photo-studio', '/app/film-studio']);
   for (const route of DARK_ROUTES) {
     assert.ok(PAGE_TEMPLATES.some(entry => entry.route === route), `${route} is still in the route inventory`);
-    assert.equal(photoStudioRouteDisabled(route, {}), true, 'with the flag off the Worker answers 404');
-    assert.equal(photoStudioRouteDisabled(route, { PHOTO_STUDIO_ENABLED: 'true' }), false);
+    if (route === '/app/photo-studio') {
+      assert.equal(photoStudioRouteDisabled(route, {}), true, 'with the flag off the Worker answers 404');
+      assert.equal(photoStudioRouteDisabled(route, { PHOTO_STUDIO_ENABLED: 'true' }), false);
+    } else {
+      assert.equal(route, '/app/film-studio');
+      assert.equal(FILM_STUDIO_ENABLED, false, 'Film Studio stays hidden (ADR-0344), so its page answers 404');
+    }
     for (const sitemap of [[], [route]]) {
       const entries = buildPageManifest(sitemap).filter(entry => entry.template === route);
       assert.deepEqual(entries.map(({ pathname, mode, access }) => ({ pathname, mode, access })), [{ pathname: route, mode: 'dark-route', access: 'account' }]);
