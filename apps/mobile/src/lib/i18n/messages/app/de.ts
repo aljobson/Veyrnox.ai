@@ -7972,7 +7972,6 @@ export default {
     "beat.value.decrease": "{field} verringern",
     "beat.value.increase": "{field} erhöhen",
     "beat.audio.reverse": "Umkehren",
-    "beat.audio.webOnly": "Audioregionen werden vorerst nur im Web abgespielt",
     "beat.audio.partialFade": "Teilblende: {field} behält den bestehenden Ankerpunkt.",
     "beatMix.title": "Mixer",
     "beatMix.dock.tracks": "Spuren",

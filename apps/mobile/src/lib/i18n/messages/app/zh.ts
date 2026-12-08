@@ -7869,7 +7869,6 @@ export default {
     "beat.value.decrease": "减小{field}",
     "beat.value.increase": "增大{field}",
     "beat.audio.reverse": "反向",
-    "beat.audio.webOnly": "音频片段目前仅在网页版播放",
     "beat.audio.partialFade": "部分淡化：{field}保留现有锚点。",
     "beatMix.title": "混音器",
     "beatMix.dock.tracks": "轨道",

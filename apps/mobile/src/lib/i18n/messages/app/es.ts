@@ -8074,7 +8074,6 @@ export default {
     "beat.value.decrease": "Reducir {field}",
     "beat.value.increase": "Aumentar {field}",
     "beat.audio.reverse": "Invertir",
-    "beat.audio.webOnly": "Por ahora, las regiones de audio se reproducen en la web",
     "beat.audio.partialFade": "Fundido parcial: {field} conserva su punto de anclaje actual.",
     "beatMix.title": "Mezclador",
     "beatMix.dock.tracks": "Pistas",

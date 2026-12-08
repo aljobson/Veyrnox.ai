@@ -8074,7 +8074,6 @@ export default {
     "beat.value.decrease": "Réduire {field}",
     "beat.value.increase": "Augmenter {field}",
     "beat.audio.reverse": "Inverser",
-    "beat.audio.webOnly": "Pour le moment, les régions audio se lisent sur le web",
     "beat.audio.partialFade": "Fondu partiel : {field} conserve son point d’ancrage existant.",
     "beatMix.title": "Mixeur",
     "beatMix.dock.tracks": "Pistes",

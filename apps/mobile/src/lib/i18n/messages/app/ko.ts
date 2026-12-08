@@ -7869,7 +7869,6 @@ export default {
     "beat.value.decrease": "{field} 줄이기",
     "beat.value.increase": "{field} 늘리기",
     "beat.audio.reverse": "역방향",
-    "beat.audio.webOnly": "오디오 영역은 현재 웹에서만 재생됩니다",
     "beat.audio.partialFade": "부분 페이드: {field}의 기존 기준점을 유지합니다.",
     "beatMix.title": "믹서",
     "beatMix.dock.tracks": "트랙",

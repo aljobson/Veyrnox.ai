@@ -8374,7 +8374,6 @@ export default {
     "beat.value.decrease": "تقليل {field}",
     "beat.value.increase": "زيادة {field}",
     "beat.audio.reverse": "عكس",
-    "beat.audio.webOnly": "تُشغّل المناطق الصوتية على الويب فقط حاليًا",
     "beat.audio.partialFade": "تلاشٍ جزئي: يحتفظ {field} بنقطة الارتكاز الحالية.",
     "beatMix.title": "المزج",
     "beatMix.dock.tracks": "المسارات",

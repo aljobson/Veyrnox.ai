@@ -7869,7 +7869,6 @@ export default {
     "beat.value.decrease": "{field}を下げる",
     "beat.value.increase": "{field}を上げる",
     "beat.audio.reverse": "逆再生",
-    "beat.audio.webOnly": "現在、オーディオリージョンの再生はウェブ版のみ対応しています",
     "beat.audio.partialFade": "部分フェード：{field}の既存の基準点を保持します。",
     "beatMix.title": "ミキサー",
     "beatMix.dock.tracks": "トラック",
