@@ -1,6 +1,8 @@
 'use client';
 
 import { useI18n } from '../../../../components/I18nProvider';
+import { pluralKey } from '../../../../lib/i18n/translate.mjs';
+import { localeTag } from '../../../../lib/i18n/locales.mjs';
 import { SPEECH_MODEL_IDS } from '../../../../lib/speechInputs.js';
 import { QwenSpeechControls } from '../../_components/QwenSpeechControls';
 import { PromptBox } from '../../_components/PromptBox';
@@ -9,7 +11,8 @@ import Link from 'next/link';
 import { getStoredUserId } from '../../../lib/authClient.js';
 import { AppNav } from '../../_components/NavBar';
 import { CreateShell } from '../../_components/create/CreateShell';
-import { ControlChip, ControlSelect } from '../../_components/create/ControlChip';
+import { ControlPopover } from '../../_components/create/ControlPopover';
+import { ControlSelect } from '../../_components/create/ControlSelect';
 import { PricedCreateButton } from '../../_components/create/PricedCreateButton';
 import { Chip } from '../../_components/Chip';
 import { JobAssetPreview } from '../../_components/JobAssetPreview';
@@ -49,7 +52,7 @@ function errorFor(error) {
 
 export default function TextToSpeechStudio() {
   const { models, loading: catalogLoading } = useCatalog();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [modelId, setModelId] = useState('qwen3-tts');
   const availableModels = models.filter(item => SPEECH_MODEL_IDS.includes(item.id) && item.isSpeech && !item.gated);
   const model = availableModels.find(item => item.id === modelId) || null;
@@ -220,20 +223,20 @@ export default function TextToSpeechStudio() {
               <span className="ms-auto font-vx-mono text-xs text-vx-fg-muted">{script.length}/{scriptLimit}</span>
             </PromptBox>
             <div className="mt-3 flex flex-wrap gap-2">
-              {availableModels.length > 1 && <ControlChip icon="cube" label={t('app.create.generationModel')} value={model?.name}>
+              {availableModels.length > 1 && <ControlPopover closeLabel={t('create.oneScreen.close')} icon="cube" label={t('app.create.generationModel')} value={model?.name}>
                 <ControlSelect label={t('app.create.generationModel')} options={availableModels.map(item => item.id)} value={modelId} onChange={switchModel} disabled={busy} formatOption={id => availableModels.find(item => item.id === id)?.name || id} />
-              </ControlChip>}
-              <ControlChip icon="microphone" label={t('create.oneScreen.voice')} value={contract.voices.find(item => item.id === settings.voice)?.label}>
+              </ControlPopover>}
+              <ControlPopover closeLabel={t('create.oneScreen.close')} icon="microphone" label={t('create.oneScreen.voice')} value={contract.voices.find(item => item.id === settings.voice)?.label}>
                 <select aria-label={t('create.oneScreen.voice')} value={settings.voice} disabled={busy} onChange={event => setSettings({ ...settings, voice: event.target.value })} className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-base px-3 focus-visible:outline-2 focus-visible:outline-vx-accent">
                   {contract.voices.map(voice => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
                 </select>
-              </ControlChip>
-              <ControlChip icon="sliders" label={t('create.oneScreen.more')} wide keepMounted>
+              </ControlPopover>
+              <ControlPopover closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide keepMounted>
                 <ControlSelect label="Speech language" options={contract.languages} value={settings.language} disabled={busy} onChange={(language) => setSettings({ ...settings, language })} formatOption={(language) => (language === 'auto' ? 'Auto language' : language)} />
                 {!isQwen && <ControlSelect label="Speaking style" options={TTS_EMOTIONS} value={settings.emotion} disabled={busy} onChange={(emotion) => setSettings({ ...settings, emotion })} formatOption={(emotion) => emotion[0].toUpperCase() + emotion.slice(1)} />}
                 {isQwen ? <QwenSpeechControls settings={settings} onSettings={setSettings} disabled={busy} /> : <TextToSpeechControls oneScreen recipeId="stock-voice" script={script} settings={settings} onSettings={setSettings} onScript={setScript} auditionVoices={auditionVoices} onAuditionVoices={setAuditionVoices} />}
                 <VoiceRecipeLibrary acceptedModels={availableModels.map(item => item.id)} oneScreen onApply={applyRecipe} />
-              </ControlChip>
+              </ControlPopover>
             </div>
           </section>
           {error ? <p role="alert" className="text-xs text-vx-danger">{errorCopy}{error.retryAfter ? ` Retry in ${error.retryAfter}s.` : ''}{error.note ? ` ${error.note}` : ''}</p>
@@ -242,7 +245,7 @@ export default function TextToSpeechStudio() {
             : balance != null && totalCredits > balance ? <p role="status" className="text-xs text-vx-danger">You need {totalCredits - balance} more credits. <Link href="/app/credits" className="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-vx-accent">Add credits</Link>.</p>
             : reusedRecipe ? <div role="status" className={`mt-4 rounded-xl border px-4 py-3 text-xs leading-5 ${reusedRecipeMatches?'border-vx-accent/30 bg-vx-accent/[0.06] text-vx-fg-muted':'border-vx-danger/30 bg-vx-danger/[0.05] text-vx-danger'}`}><strong>{reusedRecipeMatches?'Voice Recipe loaded:':'Voice Recipe modified:'}</strong> {reusedRecipe.name}. {reusedRecipeMatches?'Add a fresh script, review every setting and approve the current price when ready. No script or audio was carried here.':'Current controls no longer match this saved recipe.'}{!reusedRecipeMatches&&<button type="button" onClick={()=>applyRecipe(reusedRecipe.settings, reusedRecipe.name)} className="ml-2 min-h-11 font-extrabold underline focus-visible:outline-2 focus-visible:outline-vx-accent">Restore recipe</button>}</div>
             : !cleanScript ? <p role="status" className="text-xs text-vx-fg-muted">Add a script to continue.</p> : null}
-          <PricedCreateButton credits={model ? totalCredits : undefined} disabled={blocked} busy={busy} onClick={submit} label={sending ? (boardActive ? 'Submitting auditions…' : 'Submitting…') : generating ? (auditionResults ? 'Creating auditions…' : 'Creating speech…') : boardActive ? (boardReady ? `Generate ${auditionVoices.length} auditions` : 'Add one more voice') : 'Generate speech'} />
+          <PricedCreateButton creditsText={model ? t(pluralKey(t, locale, 'app.create.credits', totalCredits), { count: totalCredits.toLocaleString(localeTag(locale)) }) : undefined} disabled={blocked} busy={busy} onPress={submit} label={sending ? (boardActive ? 'Submitting auditions…' : 'Submitting…') : generating ? (auditionResults ? 'Creating auditions…' : 'Creating speech…') : boardActive ? (boardReady ? `Generate ${auditionVoices.length} auditions` : 'Add one more voice') : 'Generate speech'} />
         </CreateShell>
     </div>
   );

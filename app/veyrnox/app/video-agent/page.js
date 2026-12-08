@@ -8,7 +8,8 @@ import Link from 'next/link';
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
 import { CreateShell } from '../../_components/create/CreateShell';
-import { ControlChip, ControlSelect } from '../../_components/create/ControlChip';
+import { ControlPopover } from '../../_components/create/ControlPopover';
+import { ControlSelect } from '../../_components/create/ControlSelect';
 import { PricedCreateButton } from '../../_components/create/PricedCreateButton';
 import { JobAssetPreview } from '../../_components/JobAssetPreview';
 import { gatewayFetch, notifyBalanceChanged, GatewayError } from '../../_lib/gateway';
@@ -180,14 +181,14 @@ export default function VideoAgent() {
             <p id="narration-help" data-testid="agent-narration-help" className="mt-2 text-xs text-vx-fg-muted">{t('app.videoAgent.narrationHelpShort')}</p>
             {!narration.ok && <p role="alert" className="mt-2 text-xs text-vx-danger">{t('app.videoAgent.narrationLimit')}</p>}
             <div className="mt-3 flex flex-wrap gap-2">
-              <ControlChip icon="frameCorners" label={t('label.Aspect ratio')} value={aspect}>
+              <ControlPopover closeLabel={t('create.oneScreen.close')} icon="frameCorners" label={t('label.Aspect ratio')} value={aspect}>
                 <ControlSelect label={t('label.Aspect ratio')} options={ASPECTS} value={aspect} disabled={approving || generating} onChange={a => editDraft(setAspect, a)} />
-              </ControlChip>
-              <ControlChip icon="sliders" label={t('create.oneScreen.more')}>
+              </ControlPopover>
+              <ControlPopover closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide>
                 <ul className="list-disc space-y-2 ps-4 text-sm text-vx-fg-body">{BRIEF_TIPS.map(key => <li key={key}>{t(key)}</li>)}</ul>
                 <p className="mt-3 text-xs text-vx-fg-muted">{t('app.videoAgent.freePlanning')}</p>
                 <p className="mt-3 text-xs text-vx-fg-muted">{t('app.videoAgent.narrationHelp')}</p>
-              </ControlChip>
+              </ControlPopover>
             </div>
           </div>
         {error && (
@@ -227,8 +228,8 @@ export default function VideoAgent() {
 
 
           {plan && !stalePlan
-            ? <PricedCreateButton data-testid="agent-approve" label={t('app.videoAgent.approveShort')} credits={expired ? undefined : plan.credits} busy={busy} disabled={busy || expired || cannotAfford || stalePlan || !narration.ok} onClick={onApprove} />
-            : <PricedCreateButton data-testid="agent-plan" label={hasPlanned ? t('app.videoAgent.replan') : t('app.videoAgent.makePlan')} busyLabel={t('app.videoAgent.planning')} busy={busy} disabled={!briefOk || !narration.ok || busy || generating} onClick={onPlan} />}
+            ? <PricedCreateButton testId="agent-approve" label={t('app.videoAgent.approveShort')} creditsText={expired ? undefined : t(pluralKey(t, locale, 'app.create.credits', plan.credits), { count: number(plan.credits) })} busy={busy} disabled={busy || expired || cannotAfford || stalePlan || !narration.ok} onPress={onApprove} />
+            : <PricedCreateButton testId="agent-plan" label={hasPlanned ? t('app.videoAgent.replan') : t('app.videoAgent.makePlan')} busyText={busy ? t('app.videoAgent.planning') : undefined} busy={busy} disabled={!briefOk || !narration.ok || busy || generating} onPress={onPlan} />}
         </CreateShell>
       </Main>
     </div>

@@ -14,7 +14,7 @@ import { useMusicVideoAccount } from './useMusicVideoAccount';
 import { useVideoPress, videoPressStore } from './useVideoPress';
 import { Icon } from '../../Icon';
 import { CreateShell } from '../../create/CreateShell';
-import { ControlChip } from '../../create/ControlChip';
+import { ControlPopover } from '../../create/ControlPopover';
 import { PricedCreateButton } from '../../create/PricedCreateButton';
 import { VideoMoreControls } from './VideoMoreControls';
 import { useVideoBalance } from './useVideoBalance';
@@ -226,20 +226,20 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
             problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <ControlChip icon="musicNote" label={t('create.oneScreen.song')} value={song?.title}>
+          <ControlPopover closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('create.oneScreen.song')} value={song?.title}>
             <VideoSongStep hidePart song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong} onPick={form.choose} onChange={form.changeSong} onPart={form.changePart} />
             <Link href="/app/music/create" className={`${SECONDARY} mt-3`}>{t('app.music.video.song.create')}</Link>
-          </ControlChip>
+          </ControlPopover>
           {song && <>
-            <ControlChip icon="timer" label={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: part.lengthSeconds })}>
+            <ControlPopover closeLabel={t('create.oneScreen.close')} icon="timer" label={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: part.lengthSeconds })}>
               <PartPicker song={song} part={part} onPart={form.changePart} />
-            </ControlChip>
-            <ControlChip icon="frameCorners" label={t('app.music.video.part.shape')} value={part.aspect}>
+            </ControlPopover>
+            <ControlPopover closeLabel={t('create.oneScreen.close')} icon="frameCorners" label={t('app.music.video.part.shape')} value={part.aspect}>
               <div className="flex gap-2">{['9:16', '16:9'].map(aspect => <button key={aspect} type="button" aria-pressed={part.aspect === aspect} onClick={() => form.changePart({ aspect })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{aspect}</button>)}</div>
-            </ControlChip>
-            <ControlChip icon="sliders" label={t('create.oneScreen.more')} wide keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
+            </ControlPopover>
+            <ControlPopover closeLabel={t('create.oneScreen.close')} icon="sliders" label={t('create.oneScreen.more')} wide keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
               <VideoMoreControls form={form} beats={beats} speech={speech} beatChoice={beatChoice} setBeatChoice={setBeatChoice} applyTemplate={applyTemplate} touched={touched} setTouched={setTouched} fresh={fresh} characterProblem={characterProblem} shotProblems={shotProblems} quote={quote} />
-            </ControlChip>
+            </ControlPopover>
           </>}
         </div>
       </section>

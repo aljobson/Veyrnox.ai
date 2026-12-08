@@ -167,11 +167,14 @@ function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) 
     const value = jsxText(match[1]);
     if (value.length >= 2 && value.length <= 120) controls.push(value);
   }
-  for (const match of combined.matchAll(/<(?:ControlChip|ControlSelect|PricedCreateButton|VideoTextField)\b[^>]*?\blabel\s*=\s*(['"])(.*?)\1/g)) {
+  for (const match of combined.matchAll(/<(?:ControlChip|ControlPopover|ControlSelect|PricedCreateButton|VideoTextField)\b[^>]*?\blabel\s*=\s*(['"])(.*?)\1/g)) {
     const value = normalText(match[2]);
     if (value.length >= 2 && value.length <= 120) controls.push(value);
   }
   for (const match of combined.matchAll(/\b(?:aria-label|placeholder|title)\s*=\s*(['"])(.*?)\1/gi)) {
+    if (match[2].length >= 2 && match[2].length <= 160) controls.push(match[2]);
+  }
+  for (const match of combined.matchAll(/<ControlPopover\b[^>]*?\bcloseLabel\s*=\s*(['"])(.*?)\1/g)) {
     if (match[2].length >= 2 && match[2].length <= 160) controls.push(match[2]);
   }
   for (const match of combined.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)) {

@@ -74,7 +74,7 @@ function text(node) {
   if (Array.isArray(node)) return node.map(text).join(' ');
   return !node || typeof node === 'boolean' ? '' : typeof node === 'object' ? text(node.props?.children) : String(node);
 }
-const approve = tree => find(tree, node => node.props['data-testid'] === 'agent-approve');
+const approve = tree => find(tree, node => node.props.testId === 'agent-approve');
 
 test('Video Agent refreshes on focus and visible return, blocking approval until the fresh balance arrives', async () => {
   const page = harness();
@@ -144,10 +144,10 @@ for (const [reason, initialPlan, message] of [
     assert.doesNotMatch(text(tree), /refunded|refund/i);
     if (reason === 'expired') {
       assert.equal(approve(tree).props.disabled, true);
-      assert.equal(approve(tree).props.credits, undefined);
+      assert.equal(approve(tree).props.creditsText, undefined);
     } else {
       assert.equal(approve(tree), null);
-      assert.ok(find(tree, node => node.props['data-testid'] === 'agent-plan'));
+      assert.ok(find(tree, node => node.props.testId === 'agent-plan'));
     }
   } finally { page.restore(); }
 });

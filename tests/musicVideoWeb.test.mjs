@@ -290,7 +290,7 @@ test('the clean composer keeps history reachable and reveals hidden scene errors
 
 test('aspect ratio and render quality remain available through their control chips', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
-  assert.match(source, /ControlChip icon="frameCorners" label=\{t\('app\.music\.video\.part\.shape'\)\}/);
+  assert.match(source, /ControlPopover[^>]* icon="frameCorners" label=\{t\('app\.music\.video\.part\.shape'\)\}/);
   assert.match(source, /form\.changePart\(\{ aspect \}\)/);
   const more = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoMoreControls.jsx', import.meta.url), 'utf8');
   assert.match(more, /select aria-label=\{t\('app\.music\.video\.output\.quality'\)\}[\s\S]*form\.changePart\(\{ resolution: event\.target\.value \}\)/);

@@ -209,6 +209,17 @@ test('generated Vey knowledge matches the current product source', async () => {
     assert.equal(generated, renderVeyKnowledgeModule(artifact), 'run npm run sync:vey-knowledge');
 });
 
+test('aligned popovers preserve their trigger and close labels in product knowledge', () => {
+    for (const [route, labels] of [
+        ['/app/music/[[...path]]', ['Song', 'Length', 'Shape', 'More', 'Close']],
+        ['/app/text-to-speech', ['Generation model', 'Voice', 'More', 'Close']],
+        ['/app/video-agent', ['Aspect ratio', 'More', 'Close']],
+    ]) {
+        const controls = AUTO_PRODUCT_INVENTORY.find(entry => entry.route === route)?.controls;
+        for (const label of labels) assert.ok(controls?.includes(label), `${route}: ${label}`);
+    }
+});
+
 test('automatic knowledge inventories product routes and approved documentation', () => {
     const routes = new Set(AUTO_PRODUCT_INVENTORY.map((entry) => entry.route));
     for (const route of ['/app', '/app/create', '/app/chat', '/app/film-studio', '/app/library', '/app/credits', '/app/publish', '/models', '/presets', '/tools', '/mcp', '/social-cinema']) {

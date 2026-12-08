@@ -1,7 +1,9 @@
-'use client';
-export function PricedCreateButton({ label, credits, busy, busyLabel, disabled, onClick, testId, ...rest }) {
-  return <button {...rest} type="button" data-testid={testId ?? rest['data-testid']} onClick={onClick} disabled={disabled || busy} aria-busy={Boolean(busy)}
-    className="flex min-h-13 w-full items-center justify-center gap-1 rounded-xl bg-vx-accent px-4 py-3 text-sm font-bold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:cursor-not-allowed disabled:opacity-40">
-    {busy && busyLabel ? busyLabel : label}{typeof credits === 'number' && <> · <span className="rounded-xl bg-vx-panel px-2 font-vx-mono text-vx-money">{credits} cr</span></>}
-  </button>;
+export function PricedCreateButton({ label, creditsText, disabled, busyText, finePrint, onPress, describedBy, testId, busy, ...rest }) {
+  const aria = Object.fromEntries(Object.entries(rest).filter(([key]) => key.startsWith('aria-')));
+  return <div>
+    <button data-priced-create-press aria-describedby={describedBy} {...aria} data-testid={testId} aria-busy={busy === undefined ? aria['aria-busy'] : Boolean(busy)} type="button" onClick={onPress} disabled={disabled || busy} className="min-h-13 w-full rounded-full bg-vx-accent px-4 font-bold text-vx-accent-ink disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
+      {busyText || <>{label}{creditsText ? ` · ${creditsText}` : ''}</>}
+    </button>
+    {finePrint ? <p className="mt-2 text-center text-xs text-vx-fg-muted">{finePrint}</p> : null}
+  </div>;
 }

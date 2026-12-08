@@ -38,9 +38,9 @@ export function VideoReceipt({ quote, quoting, quoteError, press, onQuote, onPre
             : !canQuote ? <p role="status" className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.incomplete')}</p> : null}
       {!quote && <p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p>}
       <PricedCreateButton testId={needsPrice ? 'video-quote' : 'video-press'}
-        label={needsPrice ? t('create.oneScreen.getPrice') : pressLabel} credits={needsPrice ? undefined : quote.total_credits}
-        busy={quoting || press.busy} busyLabel={quoting ? t('create.oneScreen.pricing') : t('app.music.video.receipt.sending')}
-        disabled={!canQuote || noQuote || (!needsPrice && poor)} onClick={needsPrice ? onQuote : onPress} />
+        label={needsPrice ? t('create.oneScreen.getPrice') : pressLabel} creditsText={needsPrice ? undefined : credits(quote.total_credits)}
+        busy={quoting || press.busy} busyText={quoting ? t('create.oneScreen.pricing') : press.busy ? t('app.music.video.receipt.sending') : undefined}
+        disabled={!canQuote || noQuote || (!needsPrice && poor)} onPress={needsPrice ? onQuote : onPress} />
       {quote && <p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.rules')}</p>}
       <p role="status" className="sr-only">{quoting ? t('create.oneScreen.pricing') : ''}</p>
     </div>;
