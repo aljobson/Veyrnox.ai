@@ -74,7 +74,7 @@ test('every Studio skill has one distinctive icon and no orphan icon remains', (
   assert.equal(new Set(Object.values(STUDIO_SKILL_ICONS).map((icon) => icon.path)).size, SKILLS.length);
   for (const skill of SKILLS) {
     const icon = studioSkillIcon(skill.id);
-    assert.deepEqual(Object.keys(icon), ['path'], `${skill.id} is a monochrome line icon`);
+    assert.match(icon.color, /^#[0-9a-f]{6}$/i, skill.id);
     assert.ok(icon.path.length > 12, skill.id);
   }
   assert.equal(studioSkillIcon('not-a-skill'), null);
