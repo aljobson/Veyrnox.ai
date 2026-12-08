@@ -9,7 +9,7 @@ export const PHONE_ORIENTATIONS = Object.freeze([
     'UIInterfaceOrientationLandscapeLeft',
     'UIInterfaceOrientationLandscapeRight',
 ]);
-export const SPEECH_USAGE = 'Veyrnox creates editable captions from audio on this device.';
+export const SPEECH_USAGE = 'Veyrnox.ai creates editable captions from audio on this device.';
 export const MICROPHONE_USAGE = 'Veyrnox.ai uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));

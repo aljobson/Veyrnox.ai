@@ -5,7 +5,7 @@ const { createHash } = require('node:crypto');
 const { resolve, join } = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const SPEECH_USAGE = 'Veyrnox creates editable captions from audio on this device.';
+const SPEECH_USAGE = 'Veyrnox.ai creates editable captions from audio on this device.';
 const MICROPHONE_USAGE = 'Veyrnox.ai uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.';
 const MEDIAPIPE_LINK_MARKER = '# Veyrnox: retain MediaPipe graph symbols for each Apple platform.';
 
