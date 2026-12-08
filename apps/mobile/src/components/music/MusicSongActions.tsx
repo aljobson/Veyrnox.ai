@@ -41,7 +41,7 @@ export function MusicSongActions({ song }: { song: MusicSongDetail }) {
     const actions: Action[] = [];
     if (videosOn) actions.push({ key: 'video', icon: 'video', label: t('app.music.video.home.make'), href: { pathname: '/music/videos/new', params: { song: song.id } } });
     if (render.editing && has('render')) actions.push({ key: 'render', icon: 'faders', label: t('musicRender.title'), href: { pathname: '/music/render', params: id } });
-    if (!exportOff && song.actions.includes('download_mp3')) actions.push({ key: 'export', icon: 'arrowDown', label: t('musicExport.title'), href: { pathname: '/music/export', params: id } });
+    if (!exportOff && song.actions.includes('download_mp3')) actions.push({ key: 'export', icon: 'download', label: t('musicExport.title'), href: { pathname: '/music/export', params: id } });
     if (!trackAddOff && has('add_track') && capability(capabilities, 'track_add')) actions.push({ key: 'track-add', icon: 'plus', label: t('musicTrackAdd.title'), href: { pathname: '/music/track-add', params: id } });
     for (const name of ['add_section', 'replace_section'] as const) if (has(name)) actions.push({ key: name, icon: name === 'add_section' ? 'plus' : 'swap', label: t(`musicSectionActions.${name}.title`), href: { pathname: name === 'add_section' ? '/music/add-section' : '/music/replace-section', params: id } });
     for (const name of ['stems', 'crop'] as const) if (has(name)) actions.push({ key: name, icon: name === 'stems' ? 'faders' : 'scissors', label: t(`musicActions.${name}.title`), href: { pathname: `/music/${name}`, params: id } });

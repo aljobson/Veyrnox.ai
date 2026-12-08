@@ -65,15 +65,15 @@ export function MusicShares({ song }: { song: MusicSongDetail }) {
         <Text variant="footnote">{t('music.shareVersion')}</Text>
         <View style={s.versions}>{song.versions.map(v => <Chip key={v.id} disabled={busy} selected={version === v.id}
             label={t('music.version', { number: v.version_number })} onPress={() => { attempts.select(v.id); setVersion(v.id); setCreatedUrl(null); setMessage(''); }} />)}</View>
-        <Button variant="secondary" disabled={busy} label={t('music.createShare')} onPress={() => Alert.alert(rawText(t('music.createShare')), rawText(t('music.shareConfirm')), [
+        <Button variant="secondary" disabled={busy} icon="link" label={t('music.createShare')} onPress={() => Alert.alert(rawText(t('music.createShare')), rawText(t('music.shareConfirm')), [
             { text: rawText(t('music.cancel')), style: 'cancel' }, { text: rawText(t('music.createShare')), onPress: () => void create() },
         ])} />
-        {createdUrl ? <Button variant="secondary" label={t('music.openShare')} disabled={busy} onPress={() => void openSheet(createdUrl)} /> : null}
+        {createdUrl ? <Button variant="secondary" icon="export" label={t('music.openShare')} disabled={busy} onPress={() => void openSheet(createdUrl)} /> : null}
         {links?.state === 'on' && links.data.length === 0 ? <Text variant="callout">{t('music.noShares')}</Text> : null}
         {links?.state === 'on' ? links.data.map(link => <View key={link.id} style={s.box}>
             <Text variant="footnote">{t('music.linkCreated', { date: link.created_at })}</Text>
             <Text variant="footnote">{t(link.revoked_at ? 'music.linkRevoked' : 'music.linkActive')}</Text>
-            {!link.revoked_at ? <Button variant="tertiary" disabled={busy} label={t('music.revoke')} accessibilityLabel={t('music.revokeNamed', { date: link.created_at })} onPress={() => void revoke(link.id)} /> : null}
+            {!link.revoked_at ? <Button variant="tertiary" disabled={busy} icon="unlink" label={t('music.revoke')} accessibilityLabel={t('music.revokeNamed', { date: link.created_at })} onPress={() => void revoke(link.id)} /> : null}
         </View>) : null}
     </View>;
 }

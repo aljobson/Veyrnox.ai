@@ -134,6 +134,9 @@ export const MENU_ICONS = {
     scissors: require('../../assets/icons/scissors.png'),
     arrowsHorizontal: require('../../assets/icons/arrows-horizontal.png'),
     pauseCircle: require('../../assets/icons/pause-circle.png'),
+    playFill: require('../../assets/icons/play-fill.png'),
+    pauseFill: require('../../assets/icons/pause-fill.png'),
+    download: require('../../assets/icons/download-simple.png'),
     seekBack: require('../../assets/icons/arrow-counter-clockwise.png'),
     seekForward: require('../../assets/icons/arrow-clockwise.png'),
 } as const;

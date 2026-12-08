@@ -83,14 +83,14 @@ export default function SongDetail() {
         {busy ? <VeyLoader label={t('music.saving')} showLabel /> : null}
         {trashed ? <View style={s.group}>
             <Text variant="callout">{t('music.trashBanner')}</Text>
-            {lifecycle ? <Button label={t('music.restore')} disabled={busy} onPress={() => void mutate('restore')} /> : null}
+            {lifecycle ? <Button icon="undo" label={t('music.restore')} disabled={busy} onPress={() => void mutate('restore')} /> : null}
         </View> : song ? <>
             {!busy && playback ? <MusicPlayer input={playback} /> : !busy ? <MusicNotice message={t('music.player.error')} /> : null}
-            {playback && queue?.ownedEnabled ? <Button variant="secondary" label={t('music.queue.add')}
+            {playback && queue?.ownedEnabled ? <Button variant="secondary" icon="playlist" label={t('music.queue.add')}
                 onPress={() => queue.addOwned({ jobId: song.job_id, songId: song.id, title: song.title, source: 'music' })} /> : null}
             {!busy ? <MusicSecondTake key={song.id} song={song} /> : null}
             <MusicSongActions song={song} />
-            <Button variant="secondary" label={t('beatLabs.makeBeat')} onPress={() => router.push({ pathname: '/beats/new', params: { song: song.id } } as never)} />
+            <Button variant="secondary" icon="drum" label={t('beatLabs.makeBeat')} onPress={() => router.push({ pathname: '/beats/new', params: { song: song.id } } as never)} />
             <MusicPublication song={song} />
             <Text variant="title3" accessibilityRole="header">{t('music.versions')}</Text>
             <Text variant="footnote" tone="secondary">{t('music.versionsBody')}</Text>
@@ -99,7 +99,7 @@ export default function SongDetail() {
                 <Text variant="footnote" tone="secondary">{v.created_at}</Text>
             </View>)}
             {song.actions.includes('share_link') ? <MusicShares key={song.id} song={song} /> : null}
-            {lifecycle ? <Button variant="tertiary" tone="danger" label={t('music.trash')} disabled={busy}
+            {lifecycle ? <Button variant="tertiary" tone="danger" icon="trash" label={t('music.trash')} disabled={busy}
                 onPress={() => Alert.alert(rawText(t('music.trash')), rawText(t('music.trashConfirm')), [
                     { text: rawText(t('music.cancel')), style: 'cancel' }, { text: rawText(t('music.trash')), style: 'destructive', onPress: () => void mutate('trash') },
                 ])} /> : null}

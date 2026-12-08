@@ -220,8 +220,8 @@ test('literal icon props and badge assignments in the affected screens all exist
     const icon = new Function('state', `return ${propExpression(file, 'Button', 'icon')}`);
     const label = new Function('state', 't', `return ${propExpression(file, 'Button', 'label')}`);
     for (const [state, key, expectedIcon] of [
-        ['playing', 'music.pause', 'pauseCircle'], ['error', 'music.retry', undefined], ['held', 'music.retry', undefined],
-        ['idle', 'music.play', 'play'], ['paused', 'music.play', 'play'], ['loading', 'music.play', 'play'],
+        ['playing', 'music.pause', 'pauseFill'], ['error', 'music.retry', undefined], ['held', 'music.retry', undefined],
+        ['idle', 'music.play', 'playFill'], ['paused', 'music.play', 'playFill'], ['loading', 'music.play', 'playFill'],
     ] as const) {
         expect([label({ state }, t), icon({ state })]).toEqual([t(key), expectedIcon]);
     }
@@ -241,7 +241,7 @@ test('song-action buttons pin the eight semantic icons without changing their la
         const icons = root.container.queryAll(node => node.type === 'Icon').map(node => node.props.name);
         const buttons = labels.map((label, index) => ({ props: { label, icon: icons[index] } }));
         expect(buttons.map(button => [button.props.label, button.props.icon])).toEqual([
-            ['musicExport.title', 'arrowDown'], ['musicSectionActions.add_section.title', 'plus'], ['musicSectionActions.replace_section.title', 'swap'],
+            ['musicExport.title', 'download'], ['musicSectionActions.add_section.title', 'plus'], ['musicSectionActions.replace_section.title', 'swap'],
             ['musicActions.stems.title', 'faders'], ['musicActions.crop.title', 'scissors'],
             ['musicTargetStems.title', 'crosshair'], ['musicGenerationActions.extend.title', 'arrowsHorizontal'],
             ['musicGenerationActions.cover.title', 'magicWand'],

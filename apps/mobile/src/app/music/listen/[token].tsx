@@ -46,7 +46,7 @@ export default function ListenScreen() {
         {error === 'error' ? <Button label={t('music.retry')} onPress={() => setRound(n => n + 1)} /> : null}
         {song ? <>
             <Text>{t('music.version', { number: song.version_number })}</Text>
-            <Button icon={state.state === 'playing' ? 'pauseCircle' : 'play'} label={t(state.state === 'playing' ? 'music.pause' : 'music.play')}
+            <Button icon={state.state === 'playing' ? 'pauseFill' : 'playFill'} label={t(state.state === 'playing' ? 'music.pause' : 'music.play')}
                 disabled={state.state === 'loading'} onPress={() => { if (state.state === 'playing') ref.current?.pause(); else void ref.current?.start(); }} />
             <Text accessibilityLiveRegion="polite">{t(`music.player.${state.state}`)}</Text>
             <Text>{t('music.foreground')}</Text>

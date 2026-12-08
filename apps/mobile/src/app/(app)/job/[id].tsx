@@ -427,35 +427,35 @@ export default function JobScreen() {
                         <View style={styles.nextBlock}>
                             <Text variant="title3" tone="primary" style={styles.nextTitle} accessibilityRole="header">{t('job.next.title')}</Text>
                             <View style={styles.nextRow}>
-                                {asset.mime.startsWith('image/') ? <Button variant="secondary" label={t('chatDepth.ask')} accessibilityLabel={t('chatDepth.ask')} onPress={() => router.push(askAboutHref(id))} /> : null}
+                                {asset.mime.startsWith('image/') ? <Button variant="secondary" icon="chat" label={t('chatDepth.ask')} accessibilityLabel={t('chatDepth.ask')} onPress={() => router.push(askAboutHref(id))} /> : null}
                                 {next.edit ? (
-                                    <Button variant="secondary" accessibilityRole="button" onPress={() => router.push(editHref(id))} label={t('job.next.edit')} />
+                                    <Button variant="secondary" accessibilityRole="button" icon="penNib" onPress={() => router.push(editHref(id))} label={t('job.next.edit')} />
                                 ) : null}
                                 {next.publish ? (
-                                    <Button variant="secondary" accessibilityRole="button" onPress={() => router.push(publishHref(id))} label={t('job.next.publish')} />
+                                    <Button variant="secondary" accessibilityRole="button" icon="broadcast" onPress={() => router.push(publishHref(id))} label={t('job.next.publish')} />
                                 ) : null}
                                 {next.makeAnother && modelId ? (
-                                    <Button variant="secondary" accessibilityRole="button" onPress={() => void reopen(false)} label={t('job.next.makeAnother')} />
+                                    <Button variant="secondary" accessibilityRole="button" icon="plus" onPress={() => void reopen(false)} label={t('job.next.makeAnother')} />
                                 ) : null}
                                 {next.reuse && reusableKind ? (
-                                    <Button variant="secondary" accessibilityRole="button" onPress={() => router.push(creativeReuseHref(id, reusableKind))} label={t('job.next.reuse')} />
+                                    <Button variant="secondary" accessibilityRole="button" icon="swap" onPress={() => router.push(creativeReuseHref(id, reusableKind))} label={t('job.next.reuse')} />
                                 ) : null}
                             </View>
                         </View>
                     ) : null}
                     <View style={styles.row}>
                         {canSave ? (
-                            <Button variant="secondary" containerStyle={styles.grow} accessibilityRole="button" disabled={!!acting} onPress={() => run('save')} label={acting === 'save' ? t('social.saving') : t('job.savePhotos')} />
+                            <Button variant="secondary" containerStyle={styles.grow} accessibilityRole="button" disabled={!!acting} icon="download" onPress={() => run('save')} label={acting === 'save' ? t('social.saving') : t('job.savePhotos')} />
                         ) : null}
-                        <Button variant="secondary" containerStyle={styles.grow} accessibilityRole="button" disabled={!!acting} onPress={() => run('share')} label={acting === 'share' ? t('cinema.share.preparing') : t('cinema.share.share')} />
+                        <Button variant="secondary" containerStyle={styles.grow} accessibilityRole="button" disabled={!!acting} icon="export" onPress={() => run('share')} label={acting === 'share' ? t('cinema.share.preparing') : t('cinema.share.share')} />
                     </View>
                     {note ? <Text variant="body" tone="secondary" style={styles.note} accessibilityLiveRegion="polite">{note}</Text> : null}
                     <FacelessSoundCard jobId={id} followup={followup} state={state} modelId={modelId} mime={asset?.mime} />
                     <JobProvenance api={api} jobId={id} />
                     <Link href={{ pathname: '/report', params: { kind: 'job', id } }} asChild>
-                        <Button variant="tertiary" accessibilityRole="button" label={t('job.report')} />
+                        <Button variant="tertiary" accessibilityRole="button" icon="flag" label={t('job.report')} />
                     </Link>
-                    <HoldToConfirmButton disabled={deleting} label={deleting ? t('job.deleting') : t('job.holdToDelete')} hint={t('job.holdToDeleteHint')}
+                    <HoldToConfirmButton icon="trash" disabled={deleting} label={deleting ? t('job.deleting') : t('job.holdToDelete')} hint={t('job.holdToDeleteHint')}
                         onConfirm={() => void confirmDelete(true)} onTap={() => setNote(t('job.holdToDeleteTap'))} onAccessibilityActivate={() => void confirmDelete()} />
                 </ScrollView>
             ) : null}

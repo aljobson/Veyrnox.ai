@@ -3,6 +3,8 @@ import { Animated, Easing, Pressable, View, type AccessibilityActionEvent } from
 import { ds } from '../theme';
 import { playSuccess } from '../lib/haptics';
 import { Text } from './ui/Text';
+import { Icon } from './ui/Icon';
+import type { MenuIcon } from '../lib/menuIcons';
 import { themedStyles, useThemedStyles } from './ui/AppearanceContext';
 
 export const HOLD_MS = 1600;
@@ -13,6 +15,8 @@ const TAP_MS = 250;
 export interface HoldToConfirmButtonProps {
     label: string;
     hint: string;
+    // Leading glyph, drawn in the label's danger colour.
+    icon?: MenuIcon;
     disabled?: boolean;
     onConfirm: () => void;
     // A tap instead of a hold: the screen says how to use the button.
@@ -22,7 +26,7 @@ export interface HoldToConfirmButtonProps {
 }
 
 // Press and hold to confirm a destructive action. Letting go early rolls the fill back and nothing happens.
-export function HoldToConfirmButton({ label, hint, disabled, onConfirm, onTap, onAccessibilityActivate }: HoldToConfirmButtonProps) {
+export function HoldToConfirmButton({ label, hint, icon, disabled, onConfirm, onTap, onAccessibilityActivate }: HoldToConfirmButtonProps) {
     const s = useThemedStyles(sheets);
     const progress = useRef(new Animated.Value(0)).current;
     const pressedAt = useRef(0);
@@ -67,7 +71,8 @@ export function HoldToConfirmButton({ label, hint, disabled, onConfirm, onTap, o
         >
             <Animated.View pointerEvents="none" style={[s.fill, { width }]} />
             <View pointerEvents="none" style={s.labelRow}>
-                <Text variant="bodyStrong" style={s.ink}>{label}</Text>
+                {icon ? <Icon name={icon} size={20} tint={s.ink.color} /> : null}
+                <Text variant="bodyStrong" style={[s.ink, s.label]}>{label}</Text>
             </View>
         </Pressable>
     );
@@ -76,7 +81,9 @@ export function HoldToConfirmButton({ label, hint, disabled, onConfirm, onTap, o
 const sheets = themedStyles((p) => ({
     base: { minHeight: 52, borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.danger, overflow: 'hidden', justifyContent: 'center' },
     fill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: p.danger, opacity: 0.24 },
-    labelRow: { alignItems: 'center', paddingHorizontal: ds.space.lg },
+    labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ds.space.sm, paddingHorizontal: ds.space.lg },
     ink: { color: p.danger },
+    // Beside the icon the label shrinks and wraps, so a long translation stays inside the border.
+    label: { flexShrink: 1, textAlign: 'center' },
     disabled: { opacity: 0.5 },
 }));
