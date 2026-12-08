@@ -67,11 +67,11 @@ export function CustomDraftFields({ custom, entitlements, busy, clearQuote, quot
       <section role="alert" className="rounded-2xl border border-vx-danger/50 bg-vx-danger/10 p-5 text-sm text-vx-fg-body">
         <p className="font-bold text-vx-danger">Draft unavailable</p>
         <p className="mt-2">{sunoError(t, custom.error)}</p>
-        <button type="button" onClick={custom.retry} className="mt-4 min-h-10 rounded-full border border-vx-danger px-4 font-bold text-vx-danger">Retry draft load</button>
+        <button type="button" onClick={custom.retry} className="mt-4 min-h-11 rounded-full border border-vx-danger px-4 font-bold text-vx-danger">Retry draft load</button>
       </section>
     );
   }
-  const previousTextAction = custom.previousText ? <button type="button" onClick={custom.copyPreviousText} className="min-h-10 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.copyPreviousText')}</button> : null;
+  const previousTextAction = custom.previousText ? <button type="button" onClick={custom.copyPreviousText} className="min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold">{t('app.music.suno.copyPreviousText')}</button> : null;
 
   async function reviewCustomQuote() {
     if (!canQuoteCustom) return;
@@ -176,8 +176,8 @@ export function CustomDraftFields({ custom, entitlements, busy, clearQuote, quot
             })}
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={custom.loadNewer} className="min-h-10 rounded-full border border-vx-border px-4 font-bold">Use server version</button>
-            <button type="button" onClick={custom.keepMine} className="min-h-10 rounded-full bg-vx-accent px-4 font-bold text-vx-accent-ink">Keep my version</button>
+            <button type="button" onClick={custom.loadNewer} className="min-h-11 rounded-full border border-vx-border px-4 font-bold">Use server version</button>
+            <button type="button" onClick={custom.keepMine} className="min-h-11 rounded-full bg-vx-accent px-4 font-bold text-vx-accent-ink">Keep my version</button>
           </div>
         </section>
       ) : null}
