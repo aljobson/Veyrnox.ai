@@ -5,10 +5,11 @@ import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { MIN_TARGET } from '../../lib/a11y';
 import { rawText, t } from '../../lib/i18n';
+import { playSelection } from '../../lib/haptics';
 
 export function ComposerIconButton({ icon, label, onPress }: { icon: MenuIcon; label: string; onPress: () => void }) {
     const s = useThemedStyles(sheets);
-    return <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} onPress={onPress} style={s.icon}>
+    return <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} onPress={() => { void playSelection(); onPress(); }} style={s.icon}>
         <Icon name={icon} size={22} />
     </Pressable>;
 }
@@ -25,7 +26,7 @@ export function OptionChip({ icon, setting, value, onPress, disabled, selected }
     const label = rawText(value === undefined ? setting : `${setting}: ${value}`);
     if (!onPress) return <View accessibilityLabel={label} style={s.chip}>{content}</View>;
     return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t('create.composer.opensOptions')}
-        accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={onPress}
+        accessibilityState={{ disabled: !!disabled, selected: !!selected }} disabled={disabled} onPress={() => { void playSelection(); onPress(); }}
         style={[s.chip, selected && s.selected, disabled && s.disabled]}>{content}</Pressable>;
 }
 const sheets = themedStyles(p => ({
