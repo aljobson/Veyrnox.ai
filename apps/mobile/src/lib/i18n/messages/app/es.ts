@@ -1823,7 +1823,7 @@ export default {
   "create.firstGoal.title": "¿Qué quieres crear primero?",
   "create.firstGoal.image": "Crear una imagen",
   "create.firstGoal.video": "Crear un vídeo",
-  "create.firstGoal.audio": "Crear audio",
+  "create.firstGoal.audio": "Crear una canción",
   "create.firstGoal.edit": "Editar vídeo o música",
   "create.firstGoal.editVideo": "Editar un vídeo",
   "create.firstGoal.editMusic": "Editar música",

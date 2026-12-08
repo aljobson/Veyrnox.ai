@@ -6,7 +6,7 @@ export const FIRST_GOAL_SLOT = `veyrnox.firstGoal.v${FIRST_GOAL_VERSION}`;
 export const FIRST_GOALS = [
   { id: 'image', label: 'Make an image' },
   { id: 'video', label: 'Make a video' },
-  { id: 'audio', label: 'Make audio' },
+  { id: 'audio', label: 'Make a Song' },
   { id: 'edit', label: 'Edit video or music' },
   { id: 'publish', label: 'Publish something' },
   { id: 'unsure', label: 'Not sure yet' },
@@ -20,7 +20,7 @@ const GOAL_IDS = new Set([...FIRST_GOALS.map(({ id }) => id), 'skipped']);
 // Where a goal leads: a Create model filter, or another area of the app. Unknown values fall back to all models.
 export function firstGoalTarget(goal) {
   if (goal === 'image' || goal === 'video') return { createGoal: goal, href: null };
-  if (goal === 'audio') return { createGoal: null, href: '/app/audio' };
+  if (goal === 'audio') return { createGoal: null, href: '/app/music/create' };
   if (goal === 'edit') return { createGoal: null, href: '/app/editor' };
   if (goal === 'publish') return { createGoal: null, href: '/app/publish' };
   return { createGoal: 'all', href: null };

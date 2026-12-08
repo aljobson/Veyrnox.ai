@@ -60,3 +60,17 @@ test('tour selectors for fixed controls use the attributes the app renders', () 
   const library = FEATURE_TOURS.find((t) => t.id === 'library');
   assert.ok(library.steps.some((s) => s.selector === '[data-testid="library-download"]'));
 });
+
+test('the tour card docks at the top when the bottom band would hide the highlighted control or the Create button', async () => {
+  const { tourCardDock } = await import('../lib/featureTours.js');
+  // 390x844 phone, card about 190 px tall: the Video agent brief sits mid-screen, its Create button near the bottom.
+  const phone = { viewportHeight: 844, cardHeight: 190 };
+  const brief = { top: 372, height: 100 };
+  const create = { top: 700, height: 52 };
+  assert.equal(tourCardDock({ ...phone, target: brief, createButtons: [create] }), 'top');
+  assert.equal(tourCardDock({ ...phone, target: brief, createButtons: [] }), 'bottom');
+  assert.equal(tourCardDock({ ...phone, target: create, createButtons: [create] }), 'top');
+  // Both bands are busy: the highlighted control wins over the Create button.
+  assert.equal(tourCardDock({ ...phone, target: { top: 40, height: 60 }, createButtons: [create] }), 'bottom');
+  assert.equal(tourCardDock({ ...phone, target: null, createButtons: [] }), 'bottom');
+});

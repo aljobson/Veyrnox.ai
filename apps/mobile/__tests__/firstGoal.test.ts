@@ -23,7 +23,7 @@ describe('the first-goal question', () => {
     test('image and video open Create; Audio, Edit and Publish use their canonical areas', () => {
         expect(firstGoalTarget('image')).toEqual({ kind: 'create', goal: 'image' });
         expect(firstGoalTarget('video')).toEqual({ kind: 'create', goal: 'video' });
-        expect(firstGoalTarget('audio')).toEqual({ kind: 'tab', href: '/audio' });
+        expect(firstGoalTarget('audio')).toEqual({ kind: 'tab', href: '/music/create' });
         expect(firstGoalTarget('edit')).toEqual({ kind: 'tab', href: '/editor' });
         expect(firstGoalTarget('publish')).toEqual({ kind: 'tab', href: '/publish' });
         expect(firstGoalTarget('unsure')).toEqual({ kind: 'stay' });
@@ -39,7 +39,7 @@ describe('the first-goal question', () => {
         expect(screen).not.toContain("params: { kind: 'audio' }");
         const presets = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', '(app)', 'create', 'presets.tsx'), 'utf8');
         expect(presets.match(/const KINDS:[\s\S]*?;/)?.[0]).not.toContain("'audio'");
-        expect(firstGoalTarget('audio')).toEqual({ kind: 'tab', href: '/audio' });
+        expect(firstGoalTarget('audio')).toEqual({ kind: 'tab', href: '/music/create' });
     });
 
     test('the stored choice is versioned and anything unreadable reads as "never chose"', () => {
@@ -61,7 +61,7 @@ describe('the first-goal question', () => {
     test('"not sure" offers one example for each creation area', () => {
         expect([...FIRST_GOAL_EXAMPLES]).toEqual(['image', 'video', 'audio']);
         for (const goal of ['image', 'video'] as const) expect(firstGoalTarget(goal)).toEqual({ kind: 'create', goal });
-        expect(firstGoalTarget('audio')).toEqual({ kind: 'tab', href: '/audio' });
+        expect(firstGoalTarget('audio')).toEqual({ kind: 'tab', href: '/music/create' });
     });
 
     test('the server reply is read strictly: a listed word, none yet, or unavailable', () => {

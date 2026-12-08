@@ -151,3 +151,18 @@ for (const [reason, initialPlan, message] of [
     }
   } finally { page.restore(); }
 });
+
+test('a ready plan shows its price once, on the approve button, and keeps the shortfall and refund lines', async () => {
+  const page = harness();
+  try {
+    page.reads[0].resolve({ balance: 100 }); await tick();
+    const tree = page.render();
+    assert.equal(find(tree, node => node.props['data-testid'] === 'agent-balance'), null);
+    assert.match(approve(tree).props.creditsText, /165/);
+    const status = find(tree, node => node.props.role === 'status');
+    assert.doesNotMatch(text(status), /165|\bcr\b|balance/i, 'the status line repeats neither price nor balance');
+    assert.match(text(status), /About|Synthetic shot/);
+    assert.ok(find(status, node => node.props['data-testid'] === 'agent-shortfall'));
+    assert.match(text(status), /come back automatically/);
+  } finally { page.restore(); }
+});

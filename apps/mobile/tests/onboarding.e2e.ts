@@ -18,7 +18,7 @@ test('first run asks role, goal and destination, then offers an account or a gue
   const goal = screen.getByText('What do you want to make first?');
   await tapUntil(screen.getByRole('button', 'Content creator'), goal);
   await expect(goal).toBeVisible({ timeout: 15_000 });
-  for (const label of ['Make an image', 'Make a video', 'Make audio', 'Edit something', 'Publish something', 'Not sure yet']) {
+  for (const label of ['Make an image', 'Make a video', 'Make a Song', 'Edit something', 'Publish something', 'Not sure yet']) {
     await expect(screen.getByRole('button', label)).toBeAttached();
   }
   await app.screenshot('onboarding-goal-colour-grid');
