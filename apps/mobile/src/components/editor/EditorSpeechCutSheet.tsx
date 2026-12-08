@@ -1,5 +1,8 @@
+import { AI_CONSENT_TEXT } from '../../lib/aiConsent';
+import { aiConsent } from '../../lib/aiConsentStore';
+import { LegalSheetContent } from '../legal/LegalSheet';
 import type { DocumentApplyResult } from '../../lib/editorDocumentGate';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { ApiError, type ApiClient } from '../../lib/api';
@@ -26,6 +29,10 @@ export function EditorSpeechCutSheet({ api, quote: initialQuote, mode, snapshot,
     const [opening] = useState(snapshot), [selected, setSelected] = useState(opening.selection), [quote, setQuote] = useState(initialQuote);
     const [phase, setPhase] = useState<Phase>('quoting'), [message, setMessage] = useState(''), [refunded, setRefunded] = useState(false);
     const [removals, setRemovals] = useState<SpeechRange[]>([]), [checked, setChecked] = useState<boolean[]>([]);
+    const [appConsentOpen, setAppConsentOpen] = useState(false), [readingPrivacy, setReadingPrivacy] = useState(false);
+    const appConsentAnswer = useRef<((agreed: boolean) => void) | null>(null);
+    const askAppConsent = useCallback(() => new Promise<boolean>(resolve => { appConsentAnswer.current = resolve; setReadingPrivacy(false); setAppConsentOpen(true); }), []);
+    const answerAppConsent = (agreed: boolean) => { const resolve = appConsentAnswer.current; appConsentAnswer.current = null; setAppConsentOpen(false); setReadingPrivacy(false); resolve?.(agreed); };
     const captured = useRef<Snapshot | null>(null), key = useRef<string | null>(null), busy = useRef(false), controller = useRef(new AbortController());
     const reduced = useReducedMotion(), target = speechClip(opening.timeline, selected), media = target?.clip.mediaId ? opening.timeline.media[target.clip.mediaId] : undefined;
     const jobId = !media?.assetSource && /^j-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(media?.id || '') ? media!.id.slice(2) : null;
@@ -44,7 +51,7 @@ export function EditorSpeechCutSheet({ api, quote: initialQuote, mode, snapshot,
             setQuote(value); setPhase('idle');
         }).catch(error => { if (!abort.signal.aborted) { setMessage(speechMessage(error)); setPhase('error'); } });
         const unsubscribe = subscribeCacheUser(() => { abort.abort(); onClose(); });
-        return () => { abort.abort(); unsubscribe(); };
+        return () => { abort.abort(); unsubscribe(); appConsentAnswer.current?.(false); appConsentAnswer.current = null; };
     }, [api]);
     const receive = (result: SpeechOutcome) => {
         if (controller.current.signal.aborted) return;
@@ -91,9 +98,13 @@ export function EditorSpeechCutSheet({ api, quote: initialQuote, mode, snapshot,
     const send = async () => {
         if (busy.current || unresolved || !supported || !jobId) return;
         if (!sameRevision(opening.freshness, snapshot().freshness)) { setMessage(t('editorAi.stale')); return; }
-        busy.current = true; setMessage(''); setRefunded(false); setPhase('queued'); captured.current = { ...opening, selection: selected };
-        key.current = speechKeyFor(opening.freshness.accountId, jobId, duration, randomUUID);
-        try { receive(await wait(await startSpeech(api, { account: opening.freshness.accountId, jobId, duration, key: key.current, credits: quote.credits }, controller.current.signal))); }
+        busy.current = true; setMessage(''); setRefunded(false);
+        try {
+            await aiConsent.ensure('/api/v1/editor/speech-analyses', 'POST', askAppConsent);
+            if (controller.current.signal.aborted) return;
+            setPhase('queued'); captured.current = { ...opening, selection: selected };
+            key.current = speechKeyFor(opening.freshness.accountId, jobId, duration, randomUUID);
+            receive(await wait(await startSpeech(api, { account: opening.freshness.accountId, jobId, duration, key: key.current, credits: quote.credits }, controller.current.signal))); }
         catch (error) { failed(error); } finally { busy.current = false; }
     };
     const recover = async () => {
@@ -119,10 +130,17 @@ export function EditorSpeechCutSheet({ api, quote: initialQuote, mode, snapshot,
     const button = (label: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityState={{ disabled }} disabled={disabled} onPress={action} style={[styles.button, touchTarget, disabled && styles.disabled]}><Text style={styles.action}>{label}</Text></Pressable>;
     const stamp = (r: SpeechRange) => `${r.start.toFixed(2)}–${r.end.toFixed(2)} s`;
     const sheetInsets = bottomSheetSafePadding(insets, ds.space.gutter, ds.space.gutter, ds.space.xxxl);
-    return <Modal visible transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={onClose} accessibilityViewIsModal>
+    if (appConsentOpen && readingPrivacy) return <Modal visible animationType={reduced ? 'none' : 'slide'} onRequestClose={() => setReadingPrivacy(false)}><LegalSheetContent doc="privacy" onClose={() => setReadingPrivacy(false)} /></Modal>;
+    return <Modal visible transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={() => appConsentOpen ? answerAppConsent(false) : onClose()} accessibilityViewIsModal>
         <View style={styles.backdrop}><View style={styles.sheet}><ScrollView contentContainerStyle={[styles.content, sheetInsets]}>
             <Text variant="title2" accessibilityRole="header" style={styles.heading}>{heading}</Text>
-            {phase !== 'preview' ? <>
+            {appConsentOpen ? <View accessibilityViewIsModal style={{ gap: ds.space.md }}>
+                <Text variant="title2" accessibilityRole="header">{AI_CONSENT_TEXT.title}</Text>
+                <Text accessibilityLanguage="en">{AI_CONSENT_TEXT.body}</Text>
+                <Pressable accessibilityRole="link" accessibilityLabel={rawText(AI_CONSENT_TEXT.privacyLabel)} onPress={() => setReadingPrivacy(true)} style={[styles.button, touchTarget]}><Text style={styles.action}>{AI_CONSENT_TEXT.privacyLabel}</Text></Pressable>
+                {button(AI_CONSENT_TEXT.agree, () => answerAppConsent(true))}
+                {button(AI_CONSENT_TEXT.decline, () => answerAppConsent(false))}
+            </View> : phase !== 'preview' ? <>
                 <Text style={styles.body}>{t('editorSpeech.clip')}</Text>
                 {(['video', 'audio'] as const).flatMap(track => opening.timeline[track].map(clip => <Pressable key={`${track}:${clip.id}`} disabled={unresolved} style={[styles.button, touchTarget]} accessibilityRole="radio"
                     accessibilityState={{ checked: target?.clip.id === clip.id && target.track === track, disabled: unresolved }} accessibilityLabel={rawText(opening.timeline.media[clip.mediaId || '']?.name || clip.id)}

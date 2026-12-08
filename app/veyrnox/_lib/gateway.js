@@ -246,6 +246,18 @@ export function gatewayFetch(path, init = {}, brandRetried = false, brandSnapsho
   return shared.then(body => (body && typeof body === 'object' ? structuredClone(body) : body));
 }
 
+// Settlement-sensitive reads must start after the server reported the terminal job. They intentionally do not
+// join an older GET that may have begun before the debit, refund, or milestone write committed.
+export function invalidateGatewayRead(path) {
+  const prefix = `${getSession()?.user?.id ?? ''}|${getSelectedSocialBrand() ?? ''}|${path}`;
+  inFlightReads.delete(prefix);
+}
+
+export function gatewayFetchFresh(path) {
+  invalidateGatewayRead(path);
+  return sendGateway(path, { method: 'GET' });
+}
+
 /** Authenticated binary download with the same account/brand guards as gatewayFetch. */
 export async function gatewayDownload(path) {
   const token = await getFreshAccessToken();

@@ -24,7 +24,7 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
         ))}
       </div>
 
-    {beats ? <VideoBeatPanel key={`${song.versionId}:${part.startMs}:${part.lengthSeconds}`} oneScreen song={song} part={part} speech={speech} value={form.beat} onChange={form.setBeat} choice={beatChoice} onChoice={setBeatChoice} onShorten={(lengthSeconds) => form.changePart({ lengthSeconds })} /> : null}
+    {beats ? <VideoBeatPanel key={`${song.versionId}:${part.startMs}:${part.lengthSeconds}`} oneScreen song={song} part={part} speech={speech} value={form.beat} onChange={form.setBeat} choice={beatChoice} onChoice={form.edit(setBeatChoice)} onShorten={(lengthSeconds) => form.changePart({ lengthSeconds })} /> : null}
     <div data-testid="music-video-templates" className="mb-4 rounded-2xl border border-vx-border bg-vx-base/45 p-4">
       <p className="text-sm font-bold text-vx-fg">{t('app.music.video.templates.title')}</p>
       <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.templates.help')}</p>

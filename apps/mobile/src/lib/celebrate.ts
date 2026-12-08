@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { playSuccess } from './haptics';
 import type { Job } from './media';
-import { emitCelebration, type CelebrationKind } from './veyMotion';
+import { emitCelebration, emitReadyFailure, type CelebrationKind, type ReadyResult } from './veyMotion';
 import { noteLibraryChanged } from './libraryChanges';
 import { getCacheUser, subscribeCacheUser } from './appCache';
 
@@ -11,7 +11,17 @@ const FIRST_SLOT = 'veyrnox.celebrate.first.v1';
 const VIDEO_SLOT = 'veyrnox.celebrate.video.v1';
 const ONBOARDING_SLOT = 'veyrnox.celebrate.onboarding.v1';
 const DAY = 24 * 60 * 60 * 1000;
-export type LocalSubmission = { jobId: string; expiresAt: number };
+const MAX_STORED_PROMPT = 512;
+const MAX_SUBMISSIONS_BYTES = 16 * 1024;
+const utf8Bytes = (value: string) => {
+    let bytes = 0;
+    for (const character of value) {
+        const point = character.codePointAt(0) ?? 0;
+        bytes += point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4;
+    }
+    return bytes;
+};
+export type LocalSubmission = { jobId: string; expiresAt: number; momentId?: string; size?: number; index?: number; modelId?: string; prompt?: string };
 const read = (key: string) => {
     try {
         return SecureStore.getItem(key);
@@ -33,7 +43,13 @@ export function parseSubmissions(raw: string | null, now: number): LocalSubmissi
         const unique = new Map<string, LocalSubmission>();
         for (const item of value)
             if (item && typeof item.jobId === 'string' && item.jobId && Number.isFinite(item.expiresAt) && item.expiresAt > now)
-                unique.set(item.jobId, { jobId: item.jobId, expiresAt: item.expiresAt });
+                unique.set(item.jobId, { jobId: item.jobId, expiresAt: item.expiresAt,
+                    ...(typeof item.momentId === 'string' && item.momentId ? { momentId: item.momentId } : {}),
+                    ...(Number.isInteger(item.size) && item.size > 0 ? { size: item.size } : {}),
+                    ...(Number.isInteger(item.index) && item.index >= 0 ? { index: item.index } : {}),
+                    ...(typeof item.modelId === 'string' && item.modelId ? { modelId: item.modelId } : {}),
+                    ...(typeof item.prompt === 'string' && item.prompt ? { prompt: item.prompt } : {}),
+                });
         return [...unique.values()].slice(-50);
     } catch {
         return [];
@@ -54,7 +70,16 @@ const pending = new Set<string>();
 let active: CelebrationResult | null = null;
 let firstPending = false;
 let videoPending = false;
-const persist = () => write(SUBMISSIONS_SLOT, JSON.stringify(submissions));
+const storedSubmissions = () => {
+    let safe = submissions.map(entry => ({ ...entry, ...(entry.prompt ? { prompt: entry.prompt.slice(0, MAX_STORED_PROMPT) } : {}) }));
+    let encoded = JSON.stringify(safe);
+    while (safe.length > 1 && utf8Bytes(encoded) > MAX_SUBMISSIONS_BYTES) {
+        safe = safe.slice(1);
+        encoded = JSON.stringify(safe);
+    }
+    return utf8Bytes(encoded) <= MAX_SUBMISSIONS_BYTES ? encoded : '[]';
+};
+const persist = () => write(SUBMISSIONS_SLOT, storedSubmissions());
 function prune() {
     submissions = submissions.filter((entry) => entry.expiresAt > Date.now()).slice(-50);
     persist();
@@ -86,11 +111,33 @@ export function isCelebrationAccountCurrent(token: CelebrationAccount): boolean 
     checkOwner();
     return token.owner === owner && token.epoch === epoch;
 }
-export function noteLocalSubmission(jobId: string): void {
+export function noteLocalSubmission(jobId: string, batch: Omit<LocalSubmission, 'jobId' | 'expiresAt'> = {}): void {
     if (!jobId) return;
     checkOwner();
     prune();
-    submissions = [...submissions.filter((entry) => entry.jobId !== jobId), { jobId, expiresAt: Date.now() + DAY }].slice(-50);
+    submissions = [...submissions.filter((entry) => entry.jobId !== jobId), { jobId, expiresAt: Date.now() + DAY, ...batch }].slice(-50);
+    persist();
+}
+export function resizeLocalSubmissionBatch(momentId: string, submittedCount: number): void {
+    if (!momentId || !Number.isInteger(submittedCount) || submittedCount < 1) return;
+    let changed = false;
+    submissions = submissions.map(entry => {
+        if (entry.momentId !== momentId || entry.size === submittedCount) return entry;
+        changed = true;
+        return { ...entry, size: submittedCount };
+    });
+    if (changed) persist();
+}
+export function localSubmission(jobId: string): LocalSubmission | null {
+    prune();
+    return submissions.find((entry) => entry.jobId === jobId) ?? null;
+}
+export function noteFailedOutput(jobId: string, credits?: number, refunded = false): void {
+    const submission = localSubmission(jobId);
+    if (!submission?.momentId || !submission.size || submission.size <= 1) return;
+    emitReadyFailure({ jobId, momentId: submission.momentId, count: submission.size, index: submission.index,
+        receiptKnown: refunded === true || credits === 0 });
+    submissions = submissions.filter(entry => entry.jobId !== jobId);
     persist();
 }
 // "First" is a fact about the account, not this phone: a person who already made things (on another phone, or before
@@ -119,7 +166,7 @@ export function newlyFinished(previous: ReadonlyMap<string, boolean> | null, job
 }
 export type CelebrationResult = { big: boolean; done: Promise<void> };
 const quiet: CelebrationResult = { big: false, done: Promise.resolve() };
-export function celebrateOutput(jobId: string, mime: string, sawUnfinished: boolean, token = captureCelebrationAccount()): CelebrationResult {
+export function celebrateOutput(jobId: string, mime: string, sawUnfinished: boolean, token = captureCelebrationAccount(), ready?: Omit<ReadyResult, 'jobId' | 'mime'>): CelebrationResult {
     if (!isCelebrationAccountCurrent(token)) return quiet;
     noteLibraryChanged();
     const previous = completed.get(jobId);
@@ -127,6 +174,15 @@ export function celebrateOutput(jobId: string, mime: string, sawUnfinished: bool
     prune();
     if (!isNewCompletion({ jobId, succeeded: true, sawUnfinished, submissions, now: Date.now() })) return quiet;
     const video = mime.startsWith('video/');
+    const submission = localSubmission(jobId);
+    const readyResult: ReadyResult = { jobId, mime,
+        ...(submission?.momentId ? { momentId: submission.momentId } : {}),
+        ...(submission?.size ? { count: submission.size } : {}),
+        ...(submission?.index !== undefined ? { index: submission.index } : {}),
+        ...(submission?.modelId ? { modelId: submission.modelId } : {}),
+        ...(submission?.prompt ? { prompt: submission.prompt } : {}),
+        ...ready,
+    };
     const kind: CelebrationKind | null = !(firstShown || firstPending)
         ? onboarding
             ? 'afterOnboarding'
@@ -147,6 +203,7 @@ export function celebrateOutput(jobId: string, mime: string, sawUnfinished: bool
         if (video) videoPending = true;
         const accepted = emitCelebration({
             kind,
+            ready: readyResult,
             onShown: () => {
                 if (!isCelebrationAccountCurrent(token)) return;
                 shown = true;
@@ -185,7 +242,7 @@ export function celebrateOutput(jobId: string, mime: string, sawUnfinished: bool
         return quiet;
     }
     let shown = false;
-    const accepted = emitCelebration({ kind: 'success',
+    const accepted = emitCelebration({ kind: 'success', ready: readyResult,
         onShown: () => {
             if (!isCelebrationAccountCurrent(token)) return;
             shown = true;
@@ -209,6 +266,7 @@ export function celebrateFinished(jobs: readonly Job[], loadOutput?: (id: string
     const generation = captureCelebrationAccount();
     prune();
     const finished = new Set(newlyFinished(seen, jobs).map((job) => job.job_id));
+    jobs.filter(job => job.state === 'failed' && isLocalSubmission(job.job_id)).forEach(job => noteFailedOutput(job.job_id, job.credits, job.refunded));
     const done = jobs.filter(
         (job) =>
             isNewCompletion({ jobId: job.job_id, succeeded: job.state === 'succeeded', sawUnfinished: finished.has(job.job_id), submissions, now: Date.now() }) &&
@@ -228,7 +286,11 @@ export function celebrateFinished(jobs: readonly Job[], loadOutput?: (id: string
         void loadOutput(job.job_id)
             .then((output) => {
                 if (signal?.aborted || !isCelebrationAccountCurrent(generation)) return;
-                celebrateOutput(job.job_id, output.mime_type, finished.has(job.job_id), generation);
+                celebrateOutput(job.job_id, output.mime_type, finished.has(job.job_id), generation, {
+                    credits: job.credits,
+                    modelId: job.model_id,
+                    ...('url' in output && typeof output.url === 'string' ? { url: output.url } : {}),
+                });
             })
             .catch(() => {})
             .finally(() => {

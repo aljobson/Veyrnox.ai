@@ -104,6 +104,9 @@ async function handedOn(statement, file, productRoot) {
 async function collectRouteSources(pageFile, productRoot, sourceCache) {
   const visited = new Set();
   const queue = [pageFile];
+  // The detail page's consent, price and legal links must survive the bounded source walk.
+  const priorityFile = pageFile === path.join(productRoot, 'veyrnox/presets/[id]/page.js')
+    ? path.join(productRoot, 'veyrnox/_components/SwapComposer.js') : null;
   // 128, not 96, since the 2026-11-15 template imports: each import batch adds a data module to the catalog's
   // import graph, and at 96 the home page's receipt component fell outside the walk.
   while (queue.length && visited.size < 128) {
@@ -123,7 +126,10 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
     for (const match of [...followed.matchAll(importPattern), ...source.matchAll(dynamicPattern)]) {
       const resolved = await resolveImport(match[1], file, productRoot);
       for (const next of (await handedOn(match[0], resolved, productRoot)) ?? [resolved]) {
-        if (next && !visited.has(next)) queue.push(next);
+        if (next && !visited.has(next)) {
+          if (next === priorityFile) queue.unshift(next);
+          else queue.push(next);
+        }
       }
     }
   }

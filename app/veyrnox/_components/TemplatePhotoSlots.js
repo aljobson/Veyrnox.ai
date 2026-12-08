@@ -6,7 +6,7 @@ import { prepareUpload } from '../_lib/uploadConvert.mjs';
 import { TemplatePhotoExample } from './TemplatePhotoExample.js';
 
 // Fixed positions: removing Photo 2 never moves Photo 3 into its place.
-export function TemplatePhotoSlots({ count, hints = [], files, onChange, onBusy, locked = false }) {
+export function TemplatePhotoSlots({ count, exampleKind = 'face', files, onChange, onBusy, locked = false }) {
   const { t } = useI18n();
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState({});
@@ -44,13 +44,13 @@ export function TemplatePhotoSlots({ count, hints = [], files, onChange, onBusy,
   }
   return <fieldset className="mt-4 space-y-4 rounded-2xl border border-vx-border p-4">
     <legend className="px-2 font-bold">{count === 1 ? t('presets.fidelity.orderedPhotoOne') : t('presets.fidelity.orderedPhotos', { count })}</legend>
-    <TemplatePhotoExample kind="fullBody" />
+    <TemplatePhotoExample kind={exampleKind} />
     {Array.from({ length: count }, (_, index) => {
       const label = t('presets.fidelity.photoSlot', { number: index + 1 });
       const file = files[index];
       return <div key={index} className="space-y-2 rounded-xl bg-vx-panel p-4">
         <p className="font-bold">{label}</p>
-        {hints[index] && <p className="text-sm text-vx-fg-muted" dir="auto">{hints[index]}</p>}
+        {count > 1 && <p className="text-sm text-vx-fg-muted">{t('presets.fidelity.photoSlotGuidance', { number: index + 1 })}</p>}
         <p role="status" className="text-sm text-vx-fg-muted">{busy[index] ? t('presets.use.photoPreparing') : file?.name || (file ? t('presets.fidelity.photoReady') : t('presets.use.photoHint'))}</p>
         <div className="flex flex-wrap gap-2">
           <label className="relative inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-vx-accent px-4 text-vx-accent focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-vx-accent">

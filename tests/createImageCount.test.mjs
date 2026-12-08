@@ -185,7 +185,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
             if (requests.length === 2) throw { code: 'price_changed', expectedCredits: 9 };
             return { job_id: `job-${body.idempotency_key}`, balance_after: 99 };
         },
-        startJobs: result => accepted.push(result), addJob: result => accepted.push(result), trackJourneyJob: () => {}, pushJobHistory: () => {}, jobHistoryLabels: () => ({}), activeTemplate: null, keptTemplate: null, sourceFit: { blocked: false },
+        startJobs: result => accepted.push(result), addJob: result => accepted.push(result), trackJourneyJob: () => {}, pushJobHistory: () => {}, resizeJobHistoryBatch: () => {}, writeGenerationReplay: () => true, jobHistoryLabels: () => ({}), activeTemplate: null, keptTemplate: null, sourceFit: { blocked: false },
         setBalance: () => {}, notifyBalanceChanged: () => {}, reloadCatalog: () => { events.push('catalog'); }, errorFor: value => value, submitErrorCode: code => code,
         freeLeftFor: (map, id) => map?.[id] ?? 0, batchNote: () => '', setBatchView: () => {},
     };
@@ -256,7 +256,7 @@ async function retryHandlerHarness(count, replies) {
             if (reply?.code) throw reply;
             return reply ?? { job_id: `job-${body.idempotency_key}` };
         },
-        startJobs: job => jobs.push(job), addJob: job => jobs.push(job), trackJourneyJob: () => {}, pushJobHistory: entry => history.push(entry), jobHistoryLabels: () => ({}), activeTemplate: null, keptTemplate: null, sourceFit: { blocked: false },
+        startJobs: job => jobs.push(job), addJob: job => jobs.push(job), trackJourneyJob: () => {}, pushJobHistory: entry => history.push(entry), resizeJobHistoryBatch: () => {}, writeGenerationReplay: () => true, jobHistoryLabels: () => ({}), activeTemplate: null, keptTemplate: null, sourceFit: { blocked: false },
         setBalance: () => {}, notifyBalanceChanged: () => {}, reloadCatalog: () => {}, errorFor: error => error,
         freeLeftFor: () => 0, setBatchView: value => { context.activeBatch = value; },
     };

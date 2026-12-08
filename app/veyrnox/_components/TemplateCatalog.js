@@ -9,6 +9,8 @@ import {
   MUSIC_SAMPLE_PREVIEW_SECONDS,
   startMusicSamplePreview,
 } from '../_lib/music/samplePreview.js';
+import { templateReadyCardOffer } from '../_lib/templateCardOffer.js';
+import { useTemplateSwapPrices } from '../_lib/useTemplateSwapPrices.js';
 import { templateCatalogCredits } from '../_lib/templateCatalogPrice.js';
 import { internalModelId } from '../../../lib/publicModelIds.js';
 import { Icon } from './Icon';
@@ -40,7 +42,8 @@ function Empty({ query, t }) {
 
 const validCreditPrice = value => Number.isInteger(value) && value > 0 ? value : null;
 
-function ReadyCard({ item, badge, credits, t }) {
+function ReadyCard({ item, badge, offer, t }) {
+  const { credits } = offer;
   return (
     <li className="overflow-hidden rounded-2xl border border-vx-border bg-vx-panel">
       <div className="relative aspect-[4/3] overflow-hidden bg-[radial-gradient(circle_at_top_left,var(--color-vx-accent),transparent_58%),linear-gradient(145deg,#0d1824,#152d3f)]">
@@ -50,12 +53,12 @@ function ReadyCard({ item, badge, credits, t }) {
       </div>
       <div className="p-4">
         <h3 className="text-base font-black">{item.name}</h3>
-        <p className="mt-1 text-xs text-vx-fg-muted">{item.category} · {item.model}{item.durationSeconds ? ` · ${item.durationSeconds}s` : ''}</p>
-        {credits ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.price', { count: credits })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{t('app.templates.priceUnavailable')}</p>}
+        <p className="mt-1 text-xs text-vx-fg-muted">{item.category}{offer.model ? ` · ${offer.model}` : ''}{offer.showDuration && item.durationSeconds ? ` · ${item.durationSeconds}s` : ''}</p>
+        {credits ? <p className="mt-3 text-sm font-bold text-vx-money">{t('app.templates.price', { count: credits })}</p> : <p className="mt-3 text-sm font-bold text-vx-fg-muted">{offer.pending ? '—' : t('app.templates.priceUnavailable')}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           {/* The clip at full size, uncropped. The card shows it cut to the card's shape. */}
           {item.video && <a href={item.video} target="_blank" rel="noreferrer" className="vx-press inline-flex min-h-11 items-center rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-accent">{t('app.templates.openPreview')}</a>}
-          {credits ? <Link href={`/presets/${encodeURIComponent(item.id)}`} className="vx-press inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink">{t('app.templates.openTemplate')}</Link>
+          {credits || offer.pending ? <Link href={`/presets/${encodeURIComponent(item.id)}`} className="vx-press inline-flex min-h-11 items-center rounded-full bg-vx-accent px-5 text-sm font-extrabold text-vx-accent-ink">{t('app.templates.openTemplate')}</Link>
             : <button type="button" disabled className="inline-flex min-h-11 items-center rounded-full border border-vx-border px-5 text-sm font-extrabold opacity-50">{t('app.templates.openTemplate')}</button>}
         </div>
       </div>
@@ -131,6 +134,8 @@ export function TemplateCatalog({ kling, seedance, suno }) {
   const [query, setQuery] = useState('');
   const [crunPreviewCount, setCrunPreviewCount] = useState(null);
   const [modelPrices, setModelPrices] = useState({});
+  const [catalog, setCatalog] = useState([]);
+  const swaps = useTemplateSwapPrices();
   const [remote, setRemote] = useState({ kling: null, seedance: null, vidu: null });
   const [loading, setLoading] = useState(null);
   const [error, setError] = useState({});
@@ -162,6 +167,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
       .then(response => response.ok ? response.json() : null)
       .then(body => {
         if (!live || !Array.isArray(body?.models)) return;
+        setCatalog(body.models);
         setModelPrices(Object.fromEntries(body.models
           .map(model => [internalModelId(model.id), validCreditPrice(Number(model.credits))])
           .filter(([, credits]) => credits)));
@@ -268,7 +274,7 @@ export function TemplateCatalog({ kling, seedance, suno }) {
           <div className="mb-4 mt-8 flex items-end justify-between gap-3">
             <div><h3 className="text-xl font-black">{t('app.templates.readyCount', { count: visibleLocal.length })}</h3><p className="mt-1 text-xs text-vx-fg-muted">{t('app.templates.readyHelp')}</p></div>
           </div>
-          {visibleLocal.length ? <><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <ReadyCard key={item.id} item={item} badge={t('app.templates.ready')} credits={creditsFor(item)} t={t} />)}</ul>{moreReady}</>
+          {visibleLocal.length ? <><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <ReadyCard key={item.id} item={item} badge={t('app.templates.ready')} offer={templateReadyCardOffer(item, modelPrices, swaps, catalog)} t={t} />)}</ul>{moreReady}</>
             : needle ? <Empty query={query} t={t} />
               : <p className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.noLocal')}</p>}
           <div className="mb-4 mt-12">

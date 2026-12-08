@@ -208,8 +208,6 @@ const videoTemplates = ALL_TEMPLATES.filter(isVideoTemplate);
 const probes = videoTemplates.flatMap(t => [ownTemplatePrompt(t), t.prompt].filter(Boolean).map(text => text.replace(/\s+/g, ' ').slice(20, 70))).filter(s => s.length >= 40);
 const leaks = (value) => { const text = JSON.stringify(value).replace(/\\n|\\r|\s+/g, ' '); return probes.filter(p => text.includes(p.replace(/\\/g, '\\\\').replace(/"/g, '\\"'))).length; };
 const withFlag = (value, fn) => { const old = process.env.APP_RUNTIME_FLAGS; const restore = () => { if (old === undefined) delete process.env.APP_RUNTIME_FLAGS; else process.env.APP_RUNTIME_FLAGS = old; }; if (value === undefined) delete process.env.APP_RUNTIME_FLAGS; else process.env.APP_RUNTIME_FLAGS = value; let out; try { out = fn(); } catch (e) { restore(); throw e; } if (out && typeof out.then === 'function') return out.finally(restore); restore(); return out; };
-// A bound template's photo-slot hints are the one deliberate exception: the words around each photo token, so a person knows which photo goes where.
-const withoutHints = (value) => (value?.fidelity ? { ...value, fidelity: { ...value.fidelity, photoHints: undefined, photoHintsPhone: undefined } } : value);
 const ON = JSON.stringify({ templatePromptsPrivate: true });
 
 test('the key is on only for a literal true', () => {
@@ -242,12 +240,12 @@ test('key on: no public answer for a video template carries any of its words', (
     assert.ok(cards.filter(c => c.kind !== 'image').every(c => !('promptPreview' in c) && 'name' in c && 'clip' in c));
     for (const t of videoTemplates) {
         const detail = templateDetail(t.id, { hidePrompt: true });
-        assert.equal(leaks(withoutHints(detail)), 0, t.id);
+        assert.equal(leaks(detail), 0, t.id);
         assert.equal(detail.prompt, templatePromptPlaceholder(t.id));
         assert.equal(detail.promptPrivate, true);
         assert.equal(detail.name, templateDetail(t.id).name);
         if (detail.fidelity) assert.equal(detail.fidelity.prompt, templatePromptPlaceholder(t.id));
-        assert.equal(leaks(withoutHints(privateTemplateRecipe(t))), 0, `${t.id} page data`);
+        assert.equal(leaks(privateTemplateRecipe(t)), 0, `${t.id} page data`);
     }
 }));
 
@@ -260,13 +258,11 @@ test('key on: image and audio templates keep their public prompts', () => withFl
     }
 }));
 
-test('key on: a bound template\'s photo-slot hints and contract still work without its text', () => withFlag(ON, () => {
+test('key on: a bound contract keeps metadata but carries no photo-slot excerpts', () => withFlag(ON, () => {
     const detail = templateDetail(bound.id, { hidePrompt: true });
     assert.equal(detail.fidelity.class, 'bound');
-    assert.equal(detail.fidelity.photoHints.length, bound.slotCount);
-    assert.equal(detail.fidelity.photoHintsPhone.length, bound.slotCount);
-    assert.ok(detail.fidelity.photoHints.every(h => typeof h === 'string' && h.length <= 120));
-    assert.ok(detail.fidelity.photoHintsPhone.every(h => typeof h === 'string' && h.length <= 222));
+    assert.deepEqual(detail.fidelity.photoHints, []);
+    assert.deepEqual(detail.fidelity.photoHintsPhone, []);
     assert.equal('photoPrompt' in detail.fidelity, false);
     assert.equal(detail.fidelity.prompt, detail.fidelity.sourcePrompt, 'the client\'s equality tests still read "unedited"');
 }));
@@ -346,3 +342,23 @@ test('an audio template keeps its prompt with the key on, because the signed-in 
   assert.equal(detail.prompt, templateDetail(audio.id).prompt);
   assert.ok(!String(detail.prompt).includes('[[template-prompt:'));
 });
+
+// The shipped phone reader falls back to sourcePrompt only when the hint field is absent.
+test('private offset-zero bound contracts suppress mobile fallback in API and page projections', async () => withFlag(ON, async () => {
+    const { fixture } = await import('./helpers/publicSiteRender.mjs');
+    const phone = fixture('en', '/').load('apps/mobile/src/lib/templatePhotoHintText.ts');
+    const id = 'dreamworks-castle';
+    const contract = templateContract(id);
+    assert.equal(contract.tokenMap[0].offset, 0);
+    const detail = templateDetail(id, { hidePrompt: true });
+    const page = privateTemplateRecipe(ALL_TEMPLATES.find(t => t.id === id));
+    const api = await getJson(detailRoute.GET, 'https://veyrnox.test/api/templates/' + id, { params: Promise.resolve({ id }) });
+    const spread = withoutPromptText({ id, fidelity: { ...contract, photoHints: ['private excerpt'], photoHintsPhone: ['private excerpt'] } });
+    for (const value of [detail, page, api.body.template, spread]) {
+        assert.deepEqual(value.fidelity.photoHints, []);
+        assert.deepEqual(value.fidelity.photoHintsPhone, []);
+        assert.deepEqual(phone.phonePhotoHints(value.fidelity), []);
+        assert.equal(leaks(value), 0);
+        assert.equal(JSON.stringify(value).includes('private excerpt'), false);
+    }
+}));

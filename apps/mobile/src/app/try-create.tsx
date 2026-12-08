@@ -1,3 +1,4 @@
+import { useReleaseLaunchSplash } from '../lib/launchSplash';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
@@ -22,6 +23,7 @@ import { ds } from '../theme';
 // uploaded, generated or charged. Generate keeps the words on the phone and goes to sign-up.
 export default function TryCreate() {
     const { status } = useAuth();
+    useReleaseLaunchSplash(status === 'signedOut' && firstRunEnabled());
     if (!firstRunEnabled() || status === 'signedIn') return <Redirect href="/" />;
     return <SignedOutCreate />;
 }

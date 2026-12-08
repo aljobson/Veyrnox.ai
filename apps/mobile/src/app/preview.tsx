@@ -1,8 +1,9 @@
+import { useReleaseLaunchSplash } from '../lib/launchSplash';
 import { rawText } from '../lib/i18n/translate';
 import { Icon, Text } from '../components/ui';
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthProvider';
@@ -14,6 +15,8 @@ import { colors } from '../theme';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { captureEvent } from '../lib/analytics/events';
 import { firstRunEnabled } from '../lib/signupDraft';
+import { reopenPreAuthOnboarding } from '../lib/preAuthOnboarding';
+import { captureIssue } from '../lib/crash';
 
 type Tab = 'templates' | 'cinema';
 
@@ -23,6 +26,13 @@ export default function Preview() {
     const { status } = useAuth();
     const router = useRouter();
     const insets = useSafeAreaInsets();
+    useReleaseLaunchSplash(status === 'signedOut');
+    const leaving = useRef(false);
+    // Back awaits a keychain write; by then the person may have signed in or left this screen.
+    const current = useRef({ mounted: true, status });
+    current.current.status = status;
+    useEffect(() => { current.current.mounted = true; return () => { current.current.mounted = false; }; }, []);
+    const stillHere = () => current.current.mounted && current.current.status === 'signedOut';
     const [tab, setTab] = useState<Tab>('templates');
     const [presets, setPresets] = useState<Preset[] | null>(null);
     const [titles, setTitles] = useState<CinemaTitle[] | null>(null);
@@ -43,24 +53,40 @@ export default function Preview() {
         };
     }, [status]);
 
+    const goBack = useCallback(async () => {
+        if (status !== 'signedOut' || leaving.current) return;
+        leaving.current = true;
+        try {
+            if (router.canGoBack()) router.back();
+            else {
+                const reopened = await reopenPreAuthOnboarding();
+                if (!stillHere()) return;
+                if (reopened) router.replace('/onboarding');
+                else captureIssue('onboarding_reopen_failed', { source: 'preview' });
+            }
+        } finally {
+            leaving.current = false;
+        }
+    }, [router, status]);
+
     useEffect(() => {
         if (status !== 'signedOut') return;
         const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-            if (router.canGoBack()) router.back();
-            else router.replace('/onboarding');
+            void goBack();
             return true;
         });
         return () => subscription.remove();
-    }, [router, status]);
+    }, [goBack, status]);
 
     if (status === 'signedIn') return <Redirect href="/" />;
 
-    const signIn = () => router.push({ pathname: '/sign-in', params: { from: 'preview' } });
+    // While Back is reopening onboarding, going forward would hand on half-rewritten answers.
+    const signIn = () => { if (!leaving.current) router.push({ pathname: '/sign-in', params: { from: 'preview' } }); };
     const loading = tab === 'templates' ? presets === null : titles === null;
     return (
         <View style={[styles.screen, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
             <View style={styles.bar}>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('preview.back')} style={[styles.back, touchTarget]} onPress={() => (router.canGoBack() ? router.back() : router.replace('/onboarding'))}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('preview.back')} style={[styles.back, touchTarget]} onPress={() => void goBack()}>
                     <Icon name="arrowLeft" size={24} tint={styles.backText.color} />
                 </Pressable>
                 <Text variant="inherit" style={styles.barTitle} accessibilityRole="header">{t('preview.title')}</Text>
@@ -101,7 +127,7 @@ export default function Preview() {
             </ScrollView>
             <View style={[styles.footer, { paddingBottom: 16 + insets.bottom }]}>
                 {firstRunEnabled() ? (
-                    <Pressable accessibilityRole="button" style={[styles.primary, touchTarget]} onPress={() => router.push('/try-create')}>
+                    <Pressable accessibilityRole="button" style={[styles.primary, touchTarget]} onPress={() => { if (!leaving.current) router.push('/try-create'); }}>
                         <Text variant="inherit" style={styles.primaryText}>{t('tryCreate.open')}</Text>
                     </Pressable>
                 ) : null}

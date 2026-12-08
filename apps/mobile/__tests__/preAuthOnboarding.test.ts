@@ -9,6 +9,7 @@ import {
     completePreAuthOnboarding,
     parsePreAuthOnboarding,
     readPreAuthOnboarding,
+    reopenPreAuthOnboarding,
     savePreAuthAnswers,
 } from '../src/lib/preAuthOnboarding';
 import type { ApiClient, ClientTask } from '../src/lib/api';
@@ -265,4 +266,55 @@ describe('one question (ADR-0380 phase 4)', () => {
         await expect(applyPendingPreAuthOnboarding({ request })).resolves.toBe(false);
         expect(await readPreAuthOnboarding()).toMatchObject({ pending: true });
     });
+});
+
+
+test('reopening a complete record keeps Q1/Q2 and resume, opens Q3 and retires the handoff', async () => {
+    mockDisk.set(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ version: 1, ...answers, completed: true, pending: true, resume: 'preview' }));
+    await expect(reopenPreAuthOnboarding()).resolves.toBe(true);
+    expect(await readPreAuthOnboarding()).toEqual({ ...answers, destination: null, completed: false, pending: false, owner: null, resume: 'preview' });
+});
+
+test('reopening answers claimed by an account starts afresh, so another account never receives them', async () => {
+    mockDisk.set(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ version: 1, ...answers, completed: true, pending: true, owner: 'account-a', resume: 'preview' }));
+    await expect(reopenPreAuthOnboarding()).resolves.toBe(true);
+    expect(await readPreAuthOnboarding()).toEqual({ role: null, goal: null, destination: null, completed: false, pending: false, owner: null, resume: 'preview' });
+
+    const reAnswered = { role: 'business', goal: 'image', destination: 'reels' } as const;
+    await completePreAuthOnboarding(reAnswered, 'preview');
+    const request = jest.fn(async <T,>() => ({} as T)) as unknown as jest.MockedFunction<ApiClient['request']>;
+    jest.mocked(loadFirstOnboarding).mockResolvedValue(fresh);
+    await expect(applyPendingPreAuthOnboarding({ request }, { gen: 1, user: 'account-b', current: () => true })).resolves.toBe(true);
+    expect(writeFirstProfile).toHaveBeenCalledWith({ role: 'business', destination: 'reels' });
+    expect(writeFirstProfile).not.toHaveBeenCalledWith(expect.objectContaining({ role: answers.role }));
+    expect(writeFirstGoal).not.toHaveBeenCalledWith(answers.goal);
+});
+
+test.each([
+    { role: 'creator', goal: null, destination: 'skipped' },
+    { role: null, goal: 'image', destination: null },
+    { role: 'business', goal: 'audio', destination: null },
+])('reopening partial answers preserves them: %s', async partial => {
+    mockDisk.set(PRE_AUTH_ONBOARDING_SLOT, JSON.stringify({ version: 1, ...partial, completed: true, pending: true, resume: 'sign-in' }));
+    await expect(reopenPreAuthOnboarding()).resolves.toBe(true);
+    expect(await readPreAuthOnboarding()).toEqual({ ...partial, completed: false, pending: false, owner: null, resume: 'sign-in' });
+});
+
+test('reopening after a failed read writes nothing and keeps the saved answers', async () => {
+    await completePreAuthOnboarding(answers, 'preview');
+    jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error('locked'));
+    const writes = jest.mocked(SecureStore.setItemAsync).mock.calls.length;
+    await expect(reopenPreAuthOnboarding()).resolves.toBe(false);
+    expect(SecureStore.setItemAsync).toHaveBeenCalledTimes(writes);
+    expect(await readPreAuthOnboarding()).toEqual({ ...answers, completed: true, pending: true, resume: 'preview', owner: null });
+    await expect(reopenPreAuthOnboarding()).resolves.toBe(true);
+});
+
+test('reopening reports failed persistence and never throws', async () => {
+    await completePreAuthOnboarding(answers, 'preview');
+    jest.mocked(SecureStore.setItemAsync).mockRejectedValueOnce(new Error('locked'));
+    await expect(reopenPreAuthOnboarding()).resolves.toBe(false);
+    expect((await readPreAuthOnboarding()).completed).toBe(true);
+    jest.mocked(SecureStore.setItemAsync).mockImplementationOnce(() => { throw new Error('native failure'); });
+    await expect(reopenPreAuthOnboarding()).resolves.toBe(false);
 });

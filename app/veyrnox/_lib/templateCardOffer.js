@@ -1,4 +1,6 @@
 import { MODELS, presetCredits, templateModelId } from './tokens.js';
+import { templateCatalogCredits } from './templateCatalogPrice.js';
+import { TEMPLATE_SWAPS_UNAVAILABLE } from './templateSwapPriceStore.js';
 import { swapOfferName } from './templateSwapOffer.js';
 
 export { swapOfferName, parseTemplateSwapPrices } from './templateSwapOffer.js';
@@ -12,11 +14,26 @@ import { TEMPLATE_SWAP_CLIPS } from './templateSwapClips.js';
  * What a template card shows. `swaps` is the live swap price map, or null while it is still loading: a registered swap
  * template then shows no price rather than its base model's, which it would not be charged.
  */
+function swapCardOffer(preset, catalog, swaps) {
+  const swap = swaps instanceof Map ? swaps.get(preset.id) : null;
+  if (swap) return { credits: swap.credits, model: swapOfferName(swap.model, catalog), showDuration: false };
+  if ((swaps == null || swaps === TEMPLATE_SWAPS_UNAVAILABLE) && preset.kind !== 'image' && TEMPLATE_SWAP_CLIPS.includes(preset.id)) {
+    return { credits: null, model: null, pending: true, showDuration: false };
+  }
+  return null;
+}
+
 export function templateCardOffer(preset, catalog, swaps) {
-  const swap = swaps?.get(preset.id);
-  if (swap) return { credits: swap.credits, model: swapOfferName(swap.model, catalog) };
-  if (!swaps && preset.kind !== 'image' && TEMPLATE_SWAP_CLIPS.includes(preset.id)) return { credits: null, model: null };
-  return { credits: presetCredits(preset, catalog), model: templateModelName(preset) };
+  return swapCardOffer(preset, catalog, swaps)
+    || { credits: presetCredits(preset, catalog), model: templateModelName(preset), showDuration: true };
+}
+
+export function templateReadyCardOffer(item, modelPrices, swaps, catalog) {
+  return swapCardOffer(item, catalog, swaps) || {
+    credits: templateCatalogCredits(item, modelPrices),
+    model: MODELS.find(model => model.id === item.modelId)?.name || item.model,
+    showDuration: true,
+  };
 }
 
 /** The model a template runs on, by the name its page shows; the template's own label only when that model is unknown. */

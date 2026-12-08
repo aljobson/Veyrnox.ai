@@ -30,10 +30,20 @@ test('Vey is articulated into independently animated body parts', async () => {
     for (const part of ['head', 'left-arm', 'left-hand', 'right-arm', 'right-hand', 'left-leg', 'right-leg', 'eyes']) {
         assert.match(source, new RegExp(`data-part="${part}"`), `missing articulated ${part}`);
     }
-    for (const pose of ['idle', 'listening', 'walking', 'thinking', 'guiding', 'tapping']) {
+    for (const pose of ['idle', 'listening', 'walking', 'thinking', 'guiding', 'tapping', 'clap']) {
         assert.match(source, new RegExp(`['"]${pose}['"]`), `missing ${pose} pose`);
     }
     assert.match(source, /reducedMotion/);
+    assert.match(source, /data-vey-pose=\{pose\}/);
+});
+
+test('the clap keeps head motion small and brings both arms together with finite transitions', async () => {
+    const source = await readFile(new URL('app/veyrnox/_components/VeyCharacter.jsx', root), 'utf8');
+    assert.match(source, /clapping\s*\? \{ rotate: \[-3, 3, -3, 3, -3, 3, -3, 0\], y:/);
+    assert.match(source, /clapping\s*\? \{ rotate: \[-14, -100, -14, -100, -14, -100, -14, -17\] \}/);
+    assert.match(source, /clapping\s*\? \{ rotate: \[14, 100, 14, 100, 14, 100, 14, 17\] \}/);
+    assert.match(source, /const armTransition = clapping \? CLAP_ONCE/);
+    assert.match(source, /transition=\{clapping \? CLAP_ONCE : thinking/);
 });
 
 test('Vey visibly points and taps before activating an approved target', async () => {

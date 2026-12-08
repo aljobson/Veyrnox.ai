@@ -12,8 +12,14 @@ export function YourWinsCelebration({ owner, data }) {
     const { t } = useI18n();
     const reduced = useReducedMotion();
     const checkinOpen = useCheckinDialogOpen();
+    const [readyOpen, setReadyOpen] = useState(() => typeof document !== 'undefined' && Boolean(document.querySelector('[data-ready-card]')));
     const [event, setEvent] = useState(null);
     const close = useRef(null);
+    useEffect(() => {
+        const changed = event => setReadyOpen(event.detail?.open === true);
+        window.addEventListener('veyrnox:ready-visibility', changed);
+        return () => window.removeEventListener('veyrnox:ready-visibility', changed);
+    }, []);
     useEffect(() => {
         let live = true, claim = null;
         if (data) void claimWinsCelebration(owner, data.milestones).then(result => {
@@ -25,12 +31,12 @@ export function YourWinsCelebration({ owner, data }) {
     }, [owner, data]);
     // Modal opens in its child effect; this parent effect runs after showModal().
     useEffect(() => {
-        if (!checkinOpen && data && event?.owner === owner && close.current?.closest('dialog')?.open) event.onShown();
-    }, [checkinOpen, data, event, owner]);
-    const showing = !checkinOpen && Boolean(data) && event?.owner === owner;
+        if (!checkinOpen && !readyOpen && data && event?.owner === owner && close.current?.closest('dialog')?.open) event.onShown();
+    }, [checkinOpen, readyOpen, data, event, owner]);
+    const showing = !checkinOpen && !readyOpen && Boolean(data) && event?.owner === owner;
     const milestoneKey = showing ? event.milestone.key : null;
     useEffect(() => { if (milestoneKey) playCelebrationSound(); }, [milestoneKey]);
-    if (checkinOpen || !data || !event || event.owner !== owner) return null;
+    if (checkinOpen || readyOpen || !data || !event || event.owner !== owner) return null;
     return <Modal onCancel={() => setEvent(null)} initialFocusRef={close} instant={Boolean(reduced)} aria-labelledby="wins-celebration-title" className="items-center justify-center p-4">
         <div className="w-full max-w-sm rounded-2xl border border-vx-border bg-vx-panel p-6 text-center">
             <ConfettiBurst />

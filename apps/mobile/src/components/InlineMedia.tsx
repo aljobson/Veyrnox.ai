@@ -11,19 +11,32 @@ import { AudioSeekBar } from './AudioSeekBar';
 import { SongCover } from './library/MediaTape';
 import { claimAudioFocus, releaseAudioFocus } from '../lib/audioFocus';
 
-export function InlineMedia({ url, label, audio = false, onReady }: { url: string; label: string; audio?: boolean; onReady?: () => void }) {
+export function InlineMedia({ url, label, audio = false, onReady, autoplay = false }: { url: string; label: string; audio?: boolean; onReady?: () => void; autoplay?: boolean }) {
     const styles = useThemedStyles(sheets);
     const started = useRef(false);
+    const autoplayConsumed = useRef(false);
     const focusId = useRef(Symbol('inline-media')).current;
     const [playing, setPlaying] = useState(false);
     const player = useVideoPlayer(url, instance => { instance.muted = true; instance.loop = false; instance.timeUpdateEventInterval = 0.5; });
     useEffect(() => {
         if (player.status === 'readyToPlay') onReady?.();
-        const ready = player.addListener('statusChange', ({ status }) => { if (status === 'readyToPlay') onReady?.(); });
+        const ready = player.addListener('statusChange', ({ status }) => {
+            if (status !== 'readyToPlay') return;
+            onReady?.();
+            if (autoplay && !autoplayConsumed.current) {
+                autoplayConsumed.current = true;
+                player.play();
+            }
+        });
         return () => ready.remove();
-    }, [player, onReady]);
+    }, [autoplay, player, onReady]);
     useEffect(() => {
-        // No autoplay or decorative motion, including when Reduce Motion is enabled.
+        if (!autoplay || autoplayConsumed.current || player.status !== 'readyToPlay') return;
+        autoplayConsumed.current = true;
+        player.play();
+    }, [autoplay, player, player.status]);
+    useEffect(() => {
+        // User controls remain authoritative after the one-shot Ready-card intent is consumed.
         const playingListener = player.addListener('playingChange', ({ isPlaying }) => {
             setPlaying(isPlaying);
             if (isPlaying) claimAudioFocus(focusId, () => player.pause()); else releaseAudioFocus(focusId);

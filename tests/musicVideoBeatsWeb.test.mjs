@@ -99,6 +99,6 @@ test('the on/off choices outlive the panel, which remounts for every part', () =
   assert.doesNotMatch(panel, /useState\(value\.captions !== null\)/);
   assert.match(panel, /const \{ cutsOn, wordsOn, style \} = choice;/);
   assert.match(page, /const \[beatChoice, setBeatChoice\] = useState\(/);
-  assert.match(read('app/veyrnox/_components/music/video/VideoMoreControls.jsx'), /choice=\{beatChoice\} onChoice=\{setBeatChoice\}/);
+  assert.match(read('app/veyrnox/_components/music/video/VideoMoreControls.jsx'), /choice=\{beatChoice\} onChoice=\{form\.edit\(setBeatChoice\)\}/);
   assert.match(page, /keepMounted open=\{moreOpen\}/);
 });
