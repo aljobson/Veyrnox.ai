@@ -12,6 +12,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
+import { aiConsent } from '../../../lib/aiConsentStore';
 import { ApiError } from '../../../lib/api';
 import { MIN_TARGET } from '../../../lib/a11y';
 import { t } from '../../../lib/i18n';
@@ -78,8 +79,10 @@ export default function Agent() {
 
     async function makePlan() {
         if (problem || !narrationResult.ok || busy) return;
-        setBusy('planning');
         setError(null);
+        // Ask before the spinner: the button only shows busy once the person has agreed to send the brief.
+        try { await aiConsent.ensure('/api/v1/montage/plan', 'POST'); } catch (err) { setError(planMessage(err)); return; }
+        setBusy('planning');
         setShowLibrary(false);
         try {
             setPlan(await requestPlan(api, brief, aspect, narration));

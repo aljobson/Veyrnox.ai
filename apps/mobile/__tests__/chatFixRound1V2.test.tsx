@@ -41,6 +41,7 @@ jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media')
 jest.mock('../src/lib/montage', () => ({ ...jest.requireActual('../src/lib/montage'), requestPlan: async () => ({
     planId: 'plan', idempotencyKey: 'key', credits: 20, summary: 'A calm film', aspect: '9:16', expiresAt: Math.floor(Date.now() / 1000) + 1800,
 }) }));
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => {}, hasAgreed: async () => true } }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable, RN.Image, RN.ActivityIndicator];
 let root: Root;
 const event = { nativeEvent: {}, currentTarget: 1, target: 1, persist: jest.fn() };

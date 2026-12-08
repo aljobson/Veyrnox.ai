@@ -13,6 +13,8 @@ let mockBalance = 100;
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ children }: any) => children, useRouter: () => ({ replace: mockReplace }), useFocusEffect: (fn: any) => require('react').useEffect(fn, []) }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => mockBalance }));
+const mockEnsure = jest.fn(async (..._args: unknown[]) => {});
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: (...args: unknown[]) => mockEnsure(...args), hasAgreed: async () => true } }));
 jest.mock('../src/lib/montage', () => ({ ...jest.requireActual('../src/lib/montage'), requestPlan: jest.fn(), approvePlan: jest.fn() }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable, RN.ActivityIndicator];
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
@@ -31,6 +33,7 @@ beforeEach(() => {
         aspect: '9:16', narrationText: 'Exact words', expiresAt: Math.floor(Date.now() / 1000) + 1800 };
     jest.mocked(requestPlan).mockReset().mockImplementation(async () => plan);
     jest.mocked(approvePlan).mockReset().mockResolvedValue('job');
+    mockEnsure.mockReset().mockResolvedValue(undefined);
 });
 afterEach(async () => { await act(async () => root.unmount()); });
 async function render() {
@@ -106,4 +109,19 @@ test('the whole plan summary and narration show before a paid approval, never cl
         expect(node).toBeDefined();
         expect(node.props.numberOfLines).toBeUndefined();
     }
+});
+
+test('Not now on the consent sheet says nothing was sent and never shows the planning spinner', async () => {
+    const { ConsentDeclinedError } = jest.requireActual('../src/lib/aiConsent');
+    let decline!: () => void;
+    mockEnsure.mockImplementation(() => new Promise<void>((_, reject) => { decline = () => reject(new ConsentDeclinedError()); }));
+    await render();
+    await fill();
+    act(() => { control(planLabel).props.onClick(event); });
+    expect(mockEnsure).toHaveBeenCalledWith('/api/v1/montage/plan', 'POST');
+    expect(control(planLabel).props.accessibilityState.busy).toBe(false); // the sheet is up; no spinner behind it
+    await act(async () => decline());
+    expect(requestPlan).not.toHaveBeenCalled();
+    expect(root.container.queryAll(n => n.props.children === t('aiConsent.youneedtoaccepttouseAI')).length).toBeGreaterThan(0);
+    expect(root.container.queryAll(n => n.props.children === t('montage.somethingwentwrongTryagain'))).toHaveLength(0);
 });

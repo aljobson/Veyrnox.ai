@@ -92,6 +92,7 @@ jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 100 }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: (fn: () => void) => { mockAccountChange = fn; return () => { mockAccountChange = undefined; }; } }));
 jest.mock('../src/lib/media', () => ({ mediaApi: () => ({ listJobs: mockList }) }));
 jest.mock('../src/lib/montage', () => ({ ...jest.requireActual('../src/lib/montage'), requestPlan: jest.fn(), approvePlan: jest.fn() }));
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => {}, hasAgreed: async () => true } }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable, RN.ActivityIndicator];
 let root: Root;
 const listeners = new Set<(state: RN.AppStateStatus) => void>();
