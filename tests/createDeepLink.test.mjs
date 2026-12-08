@@ -1,9 +1,10 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 // JSX page, so this reads the source, like authGateLifecycle.test.mjs.
-const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+const page = readCreateSource();
 
 test('?model= fallback waits for the live catalog', () => {
     // useCatalog starts from the tokens.js list. A model only the live

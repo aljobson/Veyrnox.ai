@@ -1,10 +1,11 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 // Page and card sources are read, like createImageCount.test.mjs: they are client components.
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const create = read('../app/veyrnox/app/create/page.js');
+const create = readCreateSource();
 const library = read('../app/veyrnox/_components/LibraryJobCard.js');
 const migration = read('../packages/db/schema/supabase/0207_reconcile_includes_free_allowance.sql');
 const prior = read('../packages/db/schema/supabase/0184_subscription_credit_cycle.sql');

@@ -15,7 +15,7 @@ import { VideoSongStep, PartPicker } from './VideoSongStep';
 import { useMusicVideoAccount } from './useMusicVideoAccount';
 import { useVideoPress, videoPressStore } from './useVideoPress';
 import { Icon } from '../../Icon';
-import { CreateShell } from '../../create/CreateShell';
+import { CreatePageLayout } from '../../create/CreatePageLayout';
 import { ControlPopover } from '../../create/ControlPopover';
 import { PricedCreateButton } from '../../create/PricedCreateButton';
 import { VideoMoreControls } from './VideoMoreControls';
@@ -242,7 +242,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   const boughtAs = body ? press.bought(pressedWith(account, { song, part, look, mvMode, character, lyricGuide, board, ...form.beat })) : null;
 
   return (
-    <CreateShell title={t('app.music.video.new.title')} balance={balance} headingRef={headingRef} modes={<VideoLibraryLink />} results={<VideoPending press={press} />}>
+    <CreatePageLayout title={t('app.music.video.new.title')} balance={balance} headingRef={headingRef} modes={<VideoLibraryLink />} results={<VideoPending press={press} />}>
       <section data-testid="music-video-composer" aria-label={t('app.music.video.new.title')} className={`${CARD} p-4`}>
         <div data-testid="music-video-direction">
           <VideoTextField id="video-look" rows={3} prompt label={t('app.music.video.look.label')} placeholder={t('app.music.video.look.help')} value={look} max={LOOK_INPUT_MAX} onChange={form.setLook} onBlur={() => setTouched(x => ({ ...x, look: true }))}
@@ -268,7 +268,7 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
       </section>
       {song ? <VideoReceipt oneScreen quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} />
         : <div className="space-y-3"><p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p><PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} /></div>}
-    </CreateShell>
+    </CreatePageLayout>
   );
 }
 
@@ -298,9 +298,9 @@ export function VideoNew({ initialSong = null, beats = false, speech = false }) 
 function VideoFinished({ account, startedId, heading, onNew }) {
   const { t } = useVideoText();
   const { balance } = useVideoBalance(account);
-  return <CreateShell title={t('app.music.video.new.title')} balance={balance} headingRef={heading} modes={<VideoLibraryLink />}
+  return <CreatePageLayout title={t('app.music.video.new.title')} balance={balance} headingRef={heading} modes={<VideoLibraryLink />}
     results={account && startedId ? <VideoBody key={`${account}:${startedId}`} account={account} id={startedId} enabled /> : null}>
     {account && startedId ? <button type="button" onClick={onNew} className={SECONDARY}>{t('app.music.video.new.title')}</button>
       : account === null ? <VideoSignIn /> : <div aria-hidden="true" className="vx-shimmer h-48 rounded-2xl bg-vx-panel" />}
-  </CreateShell>;
+  </CreatePageLayout>;
 }

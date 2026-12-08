@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getStoredUserId } from '../../../lib/authClient.js';
 import { AppNav } from '../../_components/NavBar';
-import { CreateShell } from '../../_components/create/CreateShell';
+import { CreatePageLayout } from '../../_components/create/CreatePageLayout';
 import { ControlPopover } from '../../_components/create/ControlPopover';
 import { ControlSelect } from '../../_components/create/ControlSelect';
 import { PricedCreateButton } from '../../_components/create/PricedCreateButton';
@@ -178,7 +178,7 @@ export default function TextToSpeechStudio() {
   return (
     <div className="min-h-dvh bg-vx-base text-vx-fg">
       <AppNav balance={balance} active="create" />
-        <CreateShell title={t('label.Text to Speech')} balance={balance} results={
+        <CreatePageLayout title={t('label.Text to Speech')} balance={balance} results={
             <section className={`${card} overflow-hidden`}>
               <div className="flex items-center justify-between border-b border-vx-border px-5 py-4">
                 <div><p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-fg-muted">RESULT</p><h2 className="mt-1 font-black">{auditionResults ? 'Audition results' : 'Stock-voice audio'}</h2></div>
@@ -246,7 +246,7 @@ export default function TextToSpeechStudio() {
             : reusedRecipe ? <div role="status" className={`mt-4 rounded-xl border px-4 py-3 text-xs leading-5 ${reusedRecipeMatches?'border-vx-accent/30 bg-vx-accent/[0.06] text-vx-fg-muted':'border-vx-danger/30 bg-vx-danger/[0.05] text-vx-danger'}`}><strong>{reusedRecipeMatches?'Voice Recipe loaded:':'Voice Recipe modified:'}</strong> {reusedRecipe.name}. {reusedRecipeMatches?'Add a fresh script, review every setting and approve the current price when ready. No script or audio was carried here.':'Current controls no longer match this saved recipe.'}{!reusedRecipeMatches&&<button type="button" onClick={()=>applyRecipe(reusedRecipe.settings, reusedRecipe.name)} className="ml-2 min-h-11 font-extrabold underline focus-visible:outline-2 focus-visible:outline-vx-accent">Restore recipe</button>}</div>
             : !cleanScript ? <p role="status" className="text-xs text-vx-fg-muted">Add a script to continue.</p> : null}
           <PricedCreateButton creditsText={model ? t(pluralKey(t, locale, 'app.create.credits', totalCredits), { count: totalCredits.toLocaleString(localeTag(locale)) }) : undefined} disabled={blocked} busy={busy} onPress={submit} label={sending ? (boardActive ? 'Submitting auditions…' : 'Submitting…') : generating ? (auditionResults ? 'Creating auditions…' : 'Creating speech…') : boardActive ? (boardReady ? `Generate ${auditionVoices.length} auditions` : 'Add one more voice') : 'Generate speech'} />
-        </CreateShell>
+        </CreatePageLayout>
     </div>
   );
 }

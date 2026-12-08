@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -14,11 +15,11 @@ import * as sourceSlots from '../lib/generationSourceSlots.mjs';
 import * as inputTypes from '../lib/uploadInputTypes.mjs';
 import * as convert from '../app/veyrnox/_lib/uploadConvert.mjs';
 
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const read = path => (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const require = createRequire(import.meta.url);
 function load(path, imports = {}) {
   const module = { exports: {} };
-  const code = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const code = ts.transpileModule((path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(path)), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   new Function('require', 'module', 'exports', code)(id => imports[id] ?? {}, module, module.exports);
   return module.exports;
 }
@@ -91,7 +92,7 @@ test('all eleven locales share Swap keys and bound-agnostic errors with mobile',
 
 test('the short consent notice is scoped to both Swap models in each existing Create flow', () => {
   for (const path of ['app/veyrnox/app/create/page.js', 'apps/mobile/src/app/(app)/create/[modelId].tsx']) {
-    const source = read(path);
+    const source = (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(path));
     assert.match(source, /\['swap-recast', 'swap-quick'\]\.includes\(model(?:Id|\.id)\)[^\n]+t\('app\.create\.swapConsentNotice'\)/);
     assert.equal((source.match(/app\.create\.swapConsentNotice/g) || []).length, 1);
   }

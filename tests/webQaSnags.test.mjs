@@ -46,7 +46,9 @@ test('no message value contains a leaked Tailwind size token', () => {
 });
 
 test('Create and Chat prompt textareas infer direction from the entered text', () => {
-  for (const [file, marker] of [['app/veyrnox/app/create/page.js', 'data-assistant-target="create.prompt"'], ['app/veyrnox/_components/chat/ChatWorkspace.js', 'id="chat-msg"']]) {
+  // Create's prompt is the shared PromptBox: dir="auto" comes after the props spread, so no caller can drop it.
+  assert.match(readFileSync('app/veyrnox/app/create/CreateForm.js', 'utf8'), /<PromptBox data-assistant-target="create\.prompt"/);
+  for (const [file, marker] of [['app/veyrnox/_components/create/PromptBox.js', '{...props} ref={textarea} dir="auto"'], ['app/veyrnox/_components/chat/ChatWorkspace.js', 'id="chat-msg"']]) {
     const source = readFileSync(file, 'utf8');
     const opening = [...source.matchAll(/<textarea\b[\s\S]*?\/>/g)].map(match => match[0]).find(tag => tag.includes(marker));
     assert.match(opening || '', /dir="auto"/, file);

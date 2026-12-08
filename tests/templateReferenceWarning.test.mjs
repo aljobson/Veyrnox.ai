@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -5,7 +6,7 @@ import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 
 const LOCALES = ['en', 'ar', 'de', 'es', 'fr', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh'];
 const KEYS = ['app.create.templateReferenceOverrides', 'app.create.templateReferenceRequired'];
-const page = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+const page = readCreateSource();
 
 test('a template run with a picture attached warns that the picture sets the scene', () => {
   // Only the selected model's own image slots count; the linked-template guard keeps
@@ -19,7 +20,7 @@ test('a template run with a picture attached warns that the picture sets the sce
 });
 
 test('a template on a model that takes no files offers no Add files slot', () => {
-  assert.match(page, /!\(activeTemplate && Object\.keys\(media\)\.length === 0\) && <>/);
+  assert.match(page, /!\(activeTemplate && Object\.keys\(media\)\.length === 0\) && <button/);
   assert.match(page, /data-testid="create-add-files"[^>]*onClick=\{\(\) => setAddFilesOpen\(true\)\}/);
 });
 

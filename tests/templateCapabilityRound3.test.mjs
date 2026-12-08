@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ const dormant = contract ? false : 'no multi-photo bound contract: none has a pe
 const preset = contract && PRESETS.find(p => p.id === contract.id);
 const paths = ['app/veyrnox/_components/UseTemplate.js', 'app/veyrnox/app/create/page.js', 'apps/mobile/src/app/(app)/templates/[id].tsx', 'apps/mobile/src/app/(app)/create/[modelId].tsx'];
 function expression(path, name) {
-  const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile(path, (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(path, 'utf8')), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let found;
   const visit = node => { if (ts.isVariableDeclaration(node) && node.name.getText(source) === name) found = node.initializer.getText(source); ts.forEachChild(node, visit); }; visit(source);
   assert.ok(found, `${path}: ${name}`);
@@ -30,7 +31,7 @@ for (const flag of ['false', 'true']) test(`live capability gates web and mobile
   for (const path of paths) {
     const unavailable = new Function('context', `with(context) { return ${expression(path, 'photosUnavailable')}; }`)(context);
     assert.equal(unavailable, flag !== 'true', path);
-    const source = readFileSync(path, 'utf8');
+    const source = (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(path, 'utf8'));
     assert.match(source, /photosUnavailable/);
     if (path.includes('/create/')) {
       assert.match(source, path.endsWith('.tsx') ? /slots\.length && !photosUnavailable/ : /photosUnavailable \? null : boundCount/);

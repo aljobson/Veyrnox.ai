@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import { compressContractData, contractData } from '../lib/expandTemplateContract.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -98,7 +99,7 @@ test('every photo-driven template receives the same reference-priority instructi
 test('Create blocks an edited video-dependent template before starting a request', async () => {
   const { fidelityBlocked } = await import('../lib/templateFidelityRuntime.js');
   const c = contracts.find(c => c.class === 'blocked-needs-video');
-  const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const source = readCreateSource();
   const guard = source.match(/const sourceReferenceBlocked = useMemo\(\(\) => (.+), \[swapId, sourceContract, activeTemplate, keptTemplate\]\);/);
   assert.ok(guard, 'template blocking stays separate and memoized with its dependencies');
   assert.doesNotMatch(source, /model\.templateBlocked\s*=/, 'rendering must not mutate the catalog model');

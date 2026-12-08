@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -110,7 +111,7 @@ test('as staged (inactive) the model cannot be bought', async (t) => {
 
 // JSX, so these read the source, like createAutoShort.test.mjs.
 test('the create page asks for the voice when the catalog says the model takes one', () => {
-    const page = read('../app/veyrnox/app/create/page.js');
+    const page = readCreateSource();
     assert.match(read('../app/veyrnox/_lib/useCatalog.js'), /takesVoice: !!m\.capabilities\?\.inputs\?\.voice_description/);
     assert.match(page, /\{model\?\.takesVoice && <VoiceDescription value=\{voice\} onChange=\{setVoice\} \/>\}/);
     assert.match(page, /\.\.\.settingsInputs\(model, \{ seed, negative, voice, duration: audioDuration \}\)/);

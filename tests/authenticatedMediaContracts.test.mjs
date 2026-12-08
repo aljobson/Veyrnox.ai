@@ -88,7 +88,7 @@ function agent(balance, loading = false) {
   const fakeReact = { ...React, useState: initial => [stateIndex++ === 2 ? 'A lighthouse' : initial === null ? nullStates.shift() : initial === true ? loading : initial, () => {}], useEffect() {}, useCallback: fn => fn, useRef: value => ({ current: value }) };
   const { default: Page } = load('app/veyrnox/app/video-agent/page.js', {
     react: fakeReact,
-    '../../_components/create/CreateShell': load('app/veyrnox/_components/create/CreateShell.jsx'),
+    '../../_components/create/CreatePageLayout': load('app/veyrnox/_components/create/CreatePageLayout.jsx'),
     '../../_components/create/ControlPopover': load('app/veyrnox/_components/create/ControlPopover.jsx', { './ControlChip': load('app/veyrnox/_components/create/ControlChip.jsx'), '../Modal': load('app/veyrnox/_components/Modal.js') }),
     '../../_components/create/ControlSelect': load('app/veyrnox/_components/create/ControlSelect.jsx'),
     '../../_components/create/PricedCreateButton': load('app/veyrnox/_components/create/PricedCreateButton.jsx'),

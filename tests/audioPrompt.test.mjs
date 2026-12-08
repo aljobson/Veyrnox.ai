@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -213,7 +214,7 @@ test('a sound model is known by its kind from the catalog row, not by a list of 
     assert.match(catalog, /id: m\.id, name: m\.name, kind: m\.kind,/);
     assert.match(catalog, /id: internalModelId\(m\.id\), name: m\.name, kind: kindOf\(m\.modality\),/);
     // The wording lives in the helper; the page only asks for it.
-    const page = read('../app/veyrnox/app/create/page.js');
+    const page = readCreateSource();
     assert.match(page, /placeholder=\{helperCopy\(t, locale, promptPlaceholder\(model\)\)\}/);
     assert.doesNotMatch(page, /Describe the sound/);
 });

@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -119,7 +120,7 @@ test('the app route and sidebar expose the workflow suite', async () => {
 });
 
 test('Creative tools owns guided outcomes once while Audio keeps its existing workflows', async () => {
-  const create = await readFile(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const create = await readCreateSource();
   const audio = ['text-to-speech', 'lip-sync', 'ai-talking-photo-generator', 'singing-photo', 'video-dubbing'];
   assert.deepEqual(CREATIVE_FEATURES.filter((item) => creativeFeatureOwner(item) === 'audio').map((item) => item.slug), audio);
   assert.equal(CREATIVE_FEATURE_DIRECTORY.length, CREATIVE_FEATURES.length - audio.length - 1);

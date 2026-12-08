@@ -15,8 +15,8 @@ export function PromptBox({ value = '', onChange, maxLength, disabled = false, e
         className={`block w-full resize-none bg-transparent ${autoSize ? 'p-3 focus-visible:outline-2 focus-visible:outline-vx-accent' : 'p-3.5'} text-sm text-vx-fg outline-hidden placeholder:text-vx-fg-faint disabled:opacity-60`} />
       <div className="flex flex-wrap items-center gap-2 rounded-b-2xl border-t border-vx-border/60 bg-vx-base/40 px-2 py-1.5">
         <span className="flex items-center gap-1">
-          <DictateButton phosphor={autoSize} disabled={disabled} onText={dictated} />
-          {enhance && <EnhanceButton phosphor={autoSize} disabled={disabled} text={value} />}
+          <DictateButton disabled={disabled} onText={dictated} />
+          {enhance && <EnhanceButton disabled={disabled} text={value} />}
         </span>
         {children}
       </div>

@@ -1,0 +1,30 @@
+'use client';
+import { pluralKey } from '../../../../lib/i18n/translate.mjs';
+import { rich } from '../../../../lib/i18n/rich';
+import { PricedGenerateButton } from '../../_components/create/PricedGenerateButton';
+import LegalLink from '../../../../components/LegalLink';
+
+export function CreateAction({
+    offerNew, cancel, onSubmit, draftRecovery, sending, attachConverting, sourcesConverting, hasJobs, editedAfterResult,
+    catalogStatus, sourceBlocked, templateBlocked, model, animationMismatch, missingPrompt, promptTooLong, missingVoice,
+    invalidAudioDuration, balance, payable, missingSource, sourceFit, missingConsent, activeBatch, unsupportedSource, t, n,
+    locale, cost, number, creditLabel, generationCostLabel, freeLeft
+}) {
+  return (<>
+  <div data-create-cost-card className="sticky bottom-3 z-30 rounded-2xl bg-vx-panel py-2 lg:static">
+    <div data-assistant-target="create.cost" className="scroll-mt-24">
+      <PricedGenerateButton assistantTarget="create.generate" describedBy="vx-generate-why"
+        onClick={offerNew ? cancel : onSubmit}
+        disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
+        ariaLabel={catalogStatus !== 'live' && !offerNew ? undefined : sending ? undefined : offerNew ? t("app.create.newGeneration") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
+        label={sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : n > 1 ? t('app.create.generateCount',{count:number(n)}) : t("label.Generate")}
+        price={offerNew ? null : model && catalogStatus === 'live' ? generationCostLabel(cost) : null} />
+    </div>
+    <div className="mt-2 text-center text-[11px] text-vx-fg-muted">
+      {model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")}{' '}
+      <p className="inline">{rich(t('app.create.commercial'),{terms:<LegalLink element="Link" href="/legal/terms" className="text-vx-accent underline underline-offset-2">{t('home.publish.terms')}</LegalLink>})}</p>
+    </div>
+  </div>
+  {activeBatch && <button type="button" disabled={sending} onClick={cancel} className="min-h-11 w-full p-2 text-xs">{t('app.create.startNewBatch')}</button>}
+  {freeLeft > 0 && <p role="status" className="text-xs text-vx-fg-muted">{n > freeLeft ? t(pluralKey(t,locale,'app.create.freePartial',freeLeft),{free:number(freeLeft),total:number(n),left:number(freeLeft)}) : t(pluralKey(t,locale,'app.create.freeLeft',freeLeft),{count:number(freeLeft)})}</p>}</>);
+}

@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import appEnglish from '../lib/i18n/messages/app/en.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -79,7 +80,7 @@ test('a failed job\'s body copy claims the refund only once it has landed, whate
 
 test('no surface claims a refund the ledger has not made', () => {
     const watcher = readFileSync(new URL('../app/veyrnox/_components/JobWatcher.js', import.meta.url), 'utf8');
-    const create = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+    const create = readCreateSource();
     const credits = readFileSync(new URL('../app/veyrnox/app/credits/page.js', import.meta.url), 'utf8');
     const library = readFileSync(new URL('../app/veyrnox/_components/LibraryJobCard.js', import.meta.url), 'utf8');
     const grid = readFileSync(new URL('../app/veyrnox/_components/StudioJobGrid.js', import.meta.url), 'utf8');

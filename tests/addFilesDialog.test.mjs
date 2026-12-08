@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,7 +27,7 @@ test('Add files renders translated copy with no raw keys', async () => {
 });
 
 test('Create opens Add files from its button and from a template, keeping the open model (a template model stays)', () => {
-  const page = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+  const page = readCreateSource();
   assert.match(page, /data-testid="create-add-files"[^>]*onClick=\{\(\) => setAddFilesOpen\(true\)\}/);
   assert.match(page, /onChooseSource=\{\(\) => setAddFilesOpen\(true\)\}/);
   assert.match(page, /<AddFilesDialog capacity=\{attachCapacity\(model, models\)\} onAdd=\{attachFiles\}/);

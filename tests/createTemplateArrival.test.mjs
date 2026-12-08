@@ -1,3 +1,5 @@
+import { loadCreateFlow } from './helpers/createRuntime.mjs';
+import { readCreateSource } from './helpers/createSource.mjs';
 import * as createAttach from '../lib/createAttach.mjs';
 import * as ownerProofOverlay from '../lib/ownerProofOverlay.mjs';
 import { IMAGE_TEMPLATES } from '../app/veyrnox/_lib/imageTemplates.js';
@@ -24,137 +26,14 @@ import * as templateStart from '../lib/templateStartCheck.js';
 import * as promptLimits from '../lib/generationPromptLimits.js';
 import * as publicModelIds from '../lib/publicModelIds.js';
 
-const jsxRuntime = {
-  Fragment: Symbol('Fragment'),
-  jsx: (type, props, key) => ({ type, key, props: props || {} }),
-  jsxs: (type, props, key) => ({ type, key, props: props || {} }),
-};
-const original = { id: 'kling-2.6-pro-kie', name: 'Kling 2.6 Pro', kind: 'video', modality: 'image-to-video', credits: 17, durations: [5, 10], aspects: ['16:9', '9:16'], takesNegative: true };
-const other = { ...original, id: 'wan-2.5-kie', name: 'Wan 2.5', credits: 31, aspects: ['1:1', '4:5'] };
-const audio = { ...original, id: 'ace-step-1-5', name: 'ACE-Step 1.5', kind: 'audio', modality: 'text-to-audio', durations: [] };
-const preset = { id: 'exact-template', name: 'Exact template', model: original.name, prompt: 'Exact community prompt with reference images.', sourcePromptOrigin: 'community-source-exact', sourcePromptRunnable: false, aspect: '9:16', durationSeconds: 10, negativePrompt: 'No distortion' };
-const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
-assert.match(source, /takeTemplateMediaHandoff\(window, preset\.id, wanted\)/);
-assert.match(source, /previewUrl: URL\.createObjectURL\(file\)/);
-const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-const HandoffCard = () => null;
-const TemplatePicker = () => null;
-const SourcePickers = () => null;
-const AddFilesDialog = () => null;
-function find(tree, predicate) {
-  if (Array.isArray(tree)) return tree.map(node => find(node, predicate)).find(Boolean);
-  if (!tree || typeof tree !== 'object') return undefined;
-  return predicate(tree) ? tree : find(tree.props?.children, predicate);
-}
-const control = (tree, name) => find(tree, node => node.props?.assistantTarget === `create.${name}`);
-const generate = tree => find(tree, node => node.props?.['data-assistant-target'] === 'create.generate');
-const prompt = tree => find(tree, node => node.type === 'textarea');
-// The explanation region is always mounted (a polite live region); empty text means there is nothing to fix.
-const why = tree => String(find(tree, node => node.props?.id === 'vx-generate-why')?.props.children ?? '');
-const card = tree => find(tree, node => node.type === HandoffCard);
-const sourcePickers = tree => find(tree, node => node.type === SourcePickers);
-const addFilesDialog = tree => find(tree, node => node.type === AddFilesDialog);
-
-// Execute the real page's hooks/effects and event handlers offline. Only I/O
-// and unrelated child components are stubbed; recipe and submit logic is real.
-function harness(params, { saved, handoff, handoffModelId, handoffTemplateId = preset.id, fetchedPreset = preset, blocked = false, models = [original, other], loading = false, upload } = {}) {
-  const values = new Map();
-  const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
-  if (saved) landingDraft.writeStudioDraft(storage, saved);
-  const previousWindow = globalThis.window;
-  globalThis.window = { location: { search: `?${new URLSearchParams({ preset: preset.id, ...params })}` },
-    get sessionStorage() { if (blocked) throw Error('storage blocked'); return storage; },
-    addEventListener() {}, removeEventListener() {},
-  };
-  if (handoff) templateMediaHandoff.writeTemplateMediaHandoff(globalThis.window, { templateId: handoffTemplateId, modelId: handoffModelId || params.model || original.id, image: handoff });
-  const slots = [], effects = [], requests = [], navigations = [];
-  let draftActions;
-  let cursor = 0, dirty = true, tree, catalog = { models, loading, live: !loading };
-  const changed = (before, after) => !before || !after || before.length !== after.length || before.some((value, index) => !Object.is(value, after[index]));
-  const react = {
-    useState(initial) {
-      const index = cursor++;
-      if (!(index in slots)) slots[index] = typeof initial === 'function' ? initial() : initial;
-      return [slots[index], value => { const next = typeof value === 'function' ? value(slots[index]) : value; if (!Object.is(slots[index], next)) { slots[index] = next; dirty = true; } }];
-    },
-    useRef(initial) { const index = cursor++; return slots[index] ??= { current: initial }; },
-    useEffect(fn, deps) { const index = cursor++; if (changed(slots[index]?.deps, deps)) { effects.push(() => { slots[index]?.cleanup?.(); slots[index] = { deps, cleanup: fn() }; }); } },
-    useCallback(fn, deps) { const index = cursor++; if (changed(slots[index]?.deps, deps)) slots[index] = { deps, fn }; return slots[index].fn; },
-    useMemo(fn, deps) { const index = cursor++; if (changed(slots[index]?.deps, deps)) slots[index] = { deps, value: fn() }; return slots[index].value; },
-    useSyncExternalStore: () => false,
-  };
-  const stubs = {
-    '../../_lib/useSourceFit': { useSourceFit: () => ({ blocked: false, trimmed: false, min: '', max: '' }) },
-    '../../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) },
-    '../../_lib/templatePromptVisibility': { jobHistoryLabels: (_template, prompt) => ({ prompt: prompt.slice(0, 60), name: prompt.slice(0, 40) }) },
-    react,
-    '../../../../lib/i18n/locales.mjs': { localeTag: () => 'en-GB' },
-    '../../../../components/I18nProvider': { useI18n: () => ({ t: (key, values) => values ? `${key}:${JSON.stringify(values)}` : key, locale: 'en' }) },
-    '../../../../lib/i18n/translate.mjs': { tOr: (t, key, fallback) => fallback, pluralKey: (t, locale, key) => key },
-    '../../../../lib/ownerProofOverlay.mjs': ownerProofOverlay,
-    '../../../../lib/generationSourceSlots.mjs': generationSlots,
-    '../../../../lib/generationPromptLimits.js': promptLimits,
-    '../../../../lib/aspectShapes.mjs': aspectShapes,
-    '../../../../lib/templateStartCheck': templateStart,
-    '../../_lib/templateDraft': templateDraft,
-    '../../_lib/imageTemplateModels.js': imageTemplateModels,
-    '../../_lib/templateMediaHandoff': templateMediaHandoff,
-    '../../_lib/landingDraft': landingDraft,
-    '../../../../lib/publicModelIds.js': publicModelIds,
-    '../../_lib/tokens': tokens,
-    '../../_lib/generationSettings': generationSettings,
-    '../../_lib/imageBatch': imageBatch,
-    '../../_lib/freeAllowance': freeAllowance,
-    '../../_lib/promptBox': promptBox,
-    '../../_lib/generateHint': generateHint,
-    '../../_lib/useOwnerProofModels.js': { useOwnerProofCatalog: models => models },
-    '../../_lib/useCatalog': { useCatalog: () => catalog },
-    '../../_lib/useTemplates': { fetchTemplate: async () => fetchedPreset },
-    '../../_lib/useCreateDraftRecovery': { __esModule: true, default: options => { draftActions = options; return { restoring: false, blocked: false, sourceEdited() {} }; } },
-    '../../../../lib/createAttach.mjs': createAttach,
-    '../../_lib/useFreeAllowance': { useFreeAllowance: () => ({}) },
-    '../../_lib/useStudioJobs': { useStudioJobs: () => ({ jobs: [], generating: false, startJobs() {}, addJob() {} }) },
-    '../../_lib/starterModels': { starterModel: () => original, modelsForGoal: models => models },
-    '../../_lib/modelTiers': { TIERS: [], filterByTier: models => models },
-    '../../_lib/gateway': { gatewayFetch: async (path, options) => {
-      if (path === '/balance') return { balance: 1000 };
-      assert.equal(path, '/generations'); requests.push(JSON.parse(options.body)); return { job_id: 'test-job' };
-    }, makeIdempotencyKey: () => 'test-key', notifyBalanceChanged() {}, GatewayError: class extends Error {} },
-    '../../_lib/chatMedia': { ...chatMedia, mediaGenerationSources: upload ? (model, sources, _uploadSource, options) => chatMedia.mediaGenerationSources(model, sources, upload, options) : async () => ({ references: [], source_keys: [], source_assets: [] }) },
-    '../../_lib/veyJourneyStore': { getJourney: () => ({}), trackJourneyJob() {} },
-    '../../_components/TemplatePicker': { TemplatePicker },
-    '../../_components/TemplateHandoffCard': { TemplateHandoffCard: HandoffCard },
-    '../../_components/SourcePickers': { SourcePickers },
-    '../../_components/AddFilesDialog': { AddFilesDialog },
-    'next/navigation': { useRouter: () => ({ push: path => navigations.push(path) }) },
-  };
-  const output = { exports: {} };
-  new Function('require', 'module', 'exports', code)(id => stubs[id] || (id === 'react/jsx-runtime' ? jsxRuntime : new Proxy({}, { get: () => () => null })), output, output.exports);
-  return {
-    requests,
-    navigations,
-    restore(saved, sources) { draftActions.apply(saved, sources); },
-    async settle() {
-      for (let i = 0; i < 20; i++) {
-        if (dirty) { cursor = 0; dirty = false; // The availability boundary is covered by templateSwapRender; this harness exercises its legacy child.
-          const entry = output.exports.default(); tree = entry.props.children.type(entry.props.children.props); }
-        while (effects.length) effects.shift()();
-        await new Promise(resolve => setImmediate(resolve));
-        if (!dirty && !effects.length) return tree;
-      }
-      throw Error('Page failed to settle');
-    },
-    catalogReady(nextModels = models) { models = nextModels; catalog = { models, live: true, loading: false }; dirty = true; },
-    close() { for (const slot of slots) slot?.cleanup?.(); globalThis.window = previousWindow; },
-  };
-}
+import { TemplatePicker, harness, find, control, generate, prompt, why, card, sourcePickers, addFilesDialog, original, other, audio, preset } from './helpers/createArrivalHarness.mjs';
 
 test('Create opens audio templates in-page and leaves the current draft mounted', async () => {
   const h = harness({ preset: '', model: audio.id }, { fetchedPreset: null, models: [original, audio] });
   try {
     const tree = await h.settle();
     const button = find(tree, node => node.props?.['data-testid'] === 'create-open-templates');
-    assert.equal(button.props.children, 'app.create.templates.open');
+    assert.equal(button.props['aria-label'], 'label.Templates');
     button.props.onClick();
     const after = await h.settle();
     assert.deepEqual(h.navigations, []);
@@ -167,7 +46,7 @@ test('Create keeps image template browsing in its picker with the generic label'
   try {
     let tree = await h.settle();
     const button = find(tree, node => node.props?.['data-testid'] === 'create-open-templates');
-    assert.equal(button.props.children, 'app.create.templates.open');
+    assert.equal(button.props['aria-label'], 'label.Templates');
     button.props.onClick();
     tree = await h.settle();
     assert.ok(find(tree, node => node.type === TemplatePicker));
@@ -192,7 +71,6 @@ test('Create arrival applies URL recipe and submits original-model attribution o
         model: model.name,
         aspect: model === original ? '9:16' : '4:5',
         duration: `${durationSeconds}s`,
-        cost: `app.create.cost:${JSON.stringify({ count: tokens.clipCredits(model.credits, durationSeconds) })}`,
         sourceRequired: false,
         sourceLabel: '',
       });
@@ -229,7 +107,7 @@ test('changing model inside Create keeps personal edits and never reapplies the 
     let tree = await h.settle();
     prompt(tree).props.onChange({ target: { value: 'Personal edit after arrival' } });
     control(tree, 'duration').props.onChange('5s');
-    find(tree, node => node.props?.id === 'studio-model').props.onChange({ target: { value: other.id } });
+    find(tree, node => node.props?.['data-model-id'] === other.id).props.onClick();
     tree = await h.settle();
     assert.equal(prompt(tree).props.value, 'Personal edit after arrival');
     assert.equal(control(tree, 'duration').props.value, '5s');
@@ -254,7 +132,6 @@ test('the linked template summary follows live prompt, duration and aspect edits
       model: original.name,
       aspect: '16:9',
       duration: '5s',
-      cost: `app.create.cost:${JSON.stringify({ count: tokens.clipCredits(original.credits, 5) })}`,
       sourceRequired: false,
       sourceLabel: '',
     });
@@ -397,7 +274,7 @@ test('Create still refuses missing required sources and prompts over 30,000', as
     prompt(await h.settle()).props.onChange({ target: { value: 'x'.repeat(30001) } });
     const tree = await h.settle();
     assert.equal(generate(tree).props.disabled, true);
-    assert.equal(why(tree), '', 'an over-long prompt already has its own message beside the box');
+    assert.match(why(tree), /promptTooLong|productPromptTooLong/, 'the single status line explains the over-long prompt');
     await generate(tree).props.onClick();
     assert.equal(h.requests.length, 0);
   } finally { h.close(); }
@@ -522,7 +399,7 @@ test('public model switch keeps ordinary Generate available and ignores the old 
     prompt(tree).props.onChange({target:{value:'Public custom prompt'}});
     sourcePickers(tree).props.onPick('image',null,{id:'public-photo',url:'https://fixture.test/photo.png'});
     tree=await h.settle();
-    find(tree,node=>node.props?.id==='studio-model').props.onChange({target:{value:other.id}});
+    find(tree,node=>node.props?.['data-model-id']===other.id).props.onClick();
     tree=await h.settle();
     assert.equal(generate(tree).props.disabled,false);
     await generate(tree).props.onClick();
@@ -569,7 +446,7 @@ for (const placement of ['Switch', 'draft restore', 'carried image']) test(`${pl
     } else {
       sourcePickers(tree).props.onPick('image', null, asset);
       tree = await h.settle();
-      find(tree, node => node.props?.id === 'studio-model').props.onChange({ target: { value: other.id } });
+      find(tree, node => node.props?.['data-model-id'] === other.id).props.onClick();
     }
     tree = await h.settle();
     assert.ok(sourcePickers(tree).props.media.image);
@@ -579,6 +456,17 @@ for (const placement of ['Switch', 'draft restore', 'carried image']) test(`${pl
     await generate(tree).props.onClick(); assert.equal(h.requests.length, 0);
     const remove = find(tree, node => node.type === 'button' && node.props?.children === 'app.create.sources.image.remove');
     assert.ok(remove); remove.props.onClick(); tree = await h.settle();
+    assert.equal(generate(tree).props.disabled, false);
+  } finally { h.close(); }
+});
+
+for (const receiptLayout of [false, true]) test(`template arrival prints its total only on Generate (receipt flag ${receiptLayout})`, async () => {
+  const h = harness({ model: original.id }, { receiptLayout });
+  try {
+    const tree = await h.settle();
+    assert.ok(card(tree));
+    assert.equal(Object.hasOwn(card(tree).props.settings, 'cost'), false);
+    assert.match(generate(tree).props.children, / · /);
     assert.equal(generate(tree).props.disabled, false);
   } finally { h.close(); }
 });

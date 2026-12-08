@@ -109,7 +109,9 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
     ? path.join(productRoot, 'veyrnox/_components/SwapComposer.js') : null;
   // 128, not 96, since the 2026-11-15 template imports: each import batch adds a data module to the catalog's
   // import graph, and at 96 the home page's receipt component fell outside the walk.
-  while (queue.length && visited.size < 128) {
+  // Create now separates its state and controls into small modules. Keep its complete UI in the bounded scan.
+  const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 192 : 128;
+  while (queue.length && visited.size < moduleLimit) {
     const file = queue.shift();
     if (visited.has(file)) continue;
     visited.add(file);
@@ -157,8 +159,8 @@ function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) 
   const targets = [];
   const links = [];
 
-  // CreateShell renders its title as the route's h1 inside the shared component.
-  for (const match of combined.matchAll(/<CreateShell\b[^>]*?\btitle\s*=\s*(['"])(.*?)\1/g)) {
+  // CreateShell and CreatePageLayout render their title as the route's h1 inside the shared component.
+  for (const match of combined.matchAll(/<(?:CreateShell|CreatePageLayout)\b[^>]*?\btitle\s*=\s*(['"])(.*?)\1/g)) {
     const value = normalText(match[2]);
     if (value.length >= 2 && value.length <= 160) { headings.push(value); primaryHeadings.push(value); }
   }
@@ -187,7 +189,7 @@ function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) 
     const value = jsxText(match[1]);
     if (value.length >= 20 && value.length <= 320) descriptions.push(value);
   }
-  for (const match of references.matchAll(/\bdata-assistant-target\s*=\s*(['"])(.*?)\1/gi)) targets.push(match[2]);
+  for (const match of references.matchAll(/\bdata-assistant-target\s*=\s*(['"])(.*?)\1/gi)) if (!match[2].includes('${')) targets.push(match[2]);
   for (const match of references.matchAll(/\bhref\s*=\s*(['"])(\/[^'"]*)\1/gi)) links.push(match[2]);
 
   const cleanHeadings = unique(headings, Infinity);

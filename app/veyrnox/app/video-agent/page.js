@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AppNav } from '../../_components/NavBar';
 import { Main } from '../../_components/Main';
-import { CreateShell } from '../../_components/create/CreateShell';
+import { CreatePageLayout } from '../../_components/create/CreatePageLayout';
 import { ControlPopover } from '../../_components/create/ControlPopover';
 import { ControlSelect } from '../../_components/create/ControlSelect';
 import { PricedCreateButton } from '../../_components/create/PricedCreateButton';
@@ -155,7 +155,7 @@ export default function VideoAgent() {
     <div className="min-h-dvh">
       <AppNav balance={balance} active="agent" />
       <Main>
-        <CreateShell title={t('app.videoAgent.title')} balance={balance} results={job && (
+        <CreatePageLayout title={t('app.videoAgent.title')} balance={balance} results={job && (
           <div className={`mt-4 relative rounded-2xl border border-vx-border bg-vx-panel overflow-hidden ${generating ? 'vx-shimmer' : ''}`} style={{ aspectRatio: aspect.replace(':', '/') }}>
             {(job?.asset_url || job?.state === 'succeeded') ? <JobAssetPreview job={job} /> : (
               <div className="absolute inset-0 flex items-center justify-center text-center px-6">
@@ -230,7 +230,7 @@ export default function VideoAgent() {
           {plan && !stalePlan
             ? <PricedCreateButton testId="agent-approve" label={t('app.videoAgent.approveShort')} creditsText={expired ? undefined : t(pluralKey(t, locale, 'app.create.credits', plan.credits), { count: number(plan.credits) })} busy={busy} disabled={busy || expired || cannotAfford || stalePlan || !narration.ok} onPress={onApprove} />
             : <PricedCreateButton testId="agent-plan" label={hasPlanned ? t('app.videoAgent.replan') : t('app.videoAgent.makePlan')} busyText={busy ? t('app.videoAgent.planning') : undefined} busy={busy} disabled={!briefOk || !narration.ok || busy || generating} onPress={onPlan} />}
-        </CreateShell>
+        </CreatePageLayout>
       </Main>
     </div>
   );

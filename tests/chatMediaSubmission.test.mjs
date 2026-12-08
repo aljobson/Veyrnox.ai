@@ -1,10 +1,11 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as media from '../app/veyrnox/_lib/chatMedia.js';
 import { readGenerationSources, resolveGenerationSources } from '../lib/generationSources.js';
 
-const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const read = (path) => (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const IMAGE = '11111111-1111-4111-8111-111111111111';
 const AUDIO = '22222222-2222-4222-8222-222222222222';
 const VIDEO = '33333333-3333-4333-8333-333333333333';
@@ -85,13 +86,13 @@ test('both Chat UI and submit guard use model-aware prompts and the hook emits t
 
 test('Create and chat use incomplete-source readiness and the existing localized reattach message', () => {
   for (const path of ['app/veyrnox/app/create/page.js','app/veyrnox/_components/chat/useChatMediaGeneration.js']) {
-    const code = read(path);
+    const code = (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(path));
     assert.match(code,/generationSourceState\(media, sources\)/);
     assert.match(code,/if \(needsReattach\)/);
     assert.match(code,/'source_reattach_required'[^\n]*'source_count_exceeded'|'source_count_exceeded'[^\n]*'source_reattach_required'/, 'local refusals are recognised, not reported as an unknown outcome');
     assert.match(code,/if \(overLimit\)/);
   }
   for (const path of ['app/veyrnox/app/create/page.js','app/veyrnox/_components/chat/MediaComposer.js']) {
-    assert.match(read(path),/error.code === 'source_reattach_required' \? t\('app.create.reattach'\)/);
+    assert.match((path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(path)),/error.code === 'source_reattach_required' \? t\('app.create.reattach'\)/);
   }
 });

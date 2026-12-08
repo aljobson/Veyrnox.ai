@@ -1,9 +1,10 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { appMessagesFor } from '../lib/i18n/appMessages.mjs';
 
-const page = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+const page = readCreateSource();
 
 test('an unknown ?model= says it was not found instead of silently opening another model', () => {
   assert.match(page, /if \(!preset && params\.get\('model'\)\) urlModel\.current = wanted;/);

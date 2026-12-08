@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -47,7 +48,7 @@ test('the flow is a modal dialog mounted on the app home, inside the age gate\'s
 });
 
 test('Create reads the answers through one hook and the page stays small', async () => {
-  const create = await read('app/veyrnox/app/create/page.js');
+  const create = await read('app/veyrnox/app/create/useCreateState.js');
   assert.match(create, /useFirstRunCreate\(/);
   assert.ok(!/firstProfile|firstRun/i.test(create.replace(/useFirstRunCreate/g, '')), 'no first-run logic grows the Create page');
 });

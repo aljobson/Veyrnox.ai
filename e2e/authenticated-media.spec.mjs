@@ -186,11 +186,12 @@ test('AI music validates declared duration before a synthetic refusal and preser
   await expect(prompt).toHaveAttribute('data-client-ready', 'true');
   await expect(prompt).toHaveValue(''); await expect(generate).toBeDisabled();
   await prompt.fill('Synthetic instrumental piano, no vocals');
+  await page.locator('[data-assistant-target="create.more"] > button').click();
   const duration = page.getByRole('spinbutton', { name: 'Audio duration in seconds', exact: true });
   await expect(duration).toHaveValue('60'); await duration.fill('61');
   await expect(generate).toBeDisabled(); await expect(page.getByText('Use a whole number from 5 to 60.', { exact: true }).first()).toBeVisible();
   expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
-  await duration.fill('12'); await generate.click();
+  await duration.fill('12'); await duration.press('Escape'); await generate.click();
   await expect(page.getByRole('alert').filter({ hasText: "This prompt does not meet this model's requirements." })).toBeVisible();
   await expect(prompt).toHaveValue('Synthetic instrumental piano, no vocals');
   const calls = fixture.requests.filter(row => row.path === '/api/v1/generations');

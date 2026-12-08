@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -49,7 +50,7 @@ test('an image the browser cannot decode is sent as it is', async () => {
 });
 
 test('the frame never becomes a job input or a price: Create reads it only for the upload and the thumbnail', () => {
-  const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const page = readCreateSource();
   const uses = page.split('\n').filter((line) => /\bframe\b/.test(line) && !/^import/.test(line));
   for (const line of uses) assert.doesNotMatch(line, /aspect_ratio|credits|quote|cost/i, line);
   assert.match(page, /frameUploader\(modelId, frame, uploadSourceFile\)/);

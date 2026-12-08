@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -130,7 +131,7 @@ test('web, API, MCP and mobile boundaries all reference the shared 30,000 contra
   const mobileFilmPrompts = readFileSync('apps/mobile/src/components/film/FilmPromptsStage.tsx', 'utf8');
   const webFilmPrompts = readFileSync('app/veyrnox/_components/film/FilmPrompts.js', 'utf8');
   const mcpRoute = readFileSync('app/api/v1/mcp/route.js', 'utf8');
-  const webCreate = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+  const webCreate = readCreateSource();
   const webTemplate = readFileSync('app/veyrnox/_components/TemplateRecipe.js', 'utf8');
   const priceSlip = readFileSync('app/veyrnox/_components/PriceSlip.js', 'utf8');
   assert.match(validation, /prompt: \{ kind: 'string', max: GENERATION_PROMPT_MAX \}/);
