@@ -75,8 +75,10 @@ test('neither figure is a bare number to a screen reader', () => {
     // Both digits sit in their own element; the meaning is on the link.
     assert.ok(signedIn.includes("aria-label={t('app.nav.balance'"), 'the balance needs a spoken label');
     assert.ok(signedIn.includes("aria-label={t('app.nav.libraryCount'"), 'and the count needs one that reads as a sentence');
-    assert.match(signedIn, /aria-hidden="true" className="h-1\.5 w-1\.5 rounded-full bg-vx-money"/,
-        'the amber dot is decoration, not content');
+    assert.match(signedIn, /<SharedIcon name="coins" size=\{20\} \/>/,
+        'the coins glyph matches the header icons and is decoration (Icon renders aria-hidden)');
+    assert.match(signedIn, /aria-hidden="true" className="hidden max-\[359px\]:inline">\{fmtCompact\}/,
+        'the compact figure is visual only; the link label keeps the full balance');
 });
 
 test('the summary follows veyrnox:balance-changed', () => {
@@ -192,7 +194,7 @@ test('a raw id never reaches the header, and a failed read never lies', () => {
 
 test('amber means credits and nothing else', () => {
     assert.equal((signedIn.match(/text-vx-money/g) || []).length, 1, 'only the credit figure is amber');
-    assert.equal((signedIn.match(/bg-vx-money/g) || []).length, 1, 'only the credit dot is amber');
+    assert.equal((signedIn.match(/bg-vx-money/g) || []).length, 0, 'no amber fill: the coins glyph takes the header icon colour');
     assert.match(signedIn, /text-vx-fg-body vx-num">\{assetFmt\}/, 'the asset count is body text');
 });
 
