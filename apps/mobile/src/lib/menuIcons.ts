@@ -41,6 +41,7 @@ export const MENU_ICONS = {
     shieldCheck: require('../../assets/icons/shield-check.png'),
     check: require('../../assets/icons/check.png'),
     plus: require('../../assets/icons/plus.png'),
+    minus: require('../../assets/icons/minus.png'),
     gear: require('../../assets/icons/gear-six.png'),
     arrowLeft: require('../../assets/icons/arrow-left.png'),
     search: require('../../assets/icons/magnifying-glass.png'),
@@ -139,6 +140,12 @@ export const MENU_ICONS = {
     download: require('../../assets/icons/download-simple.png'),
     seekBack: require('../../assets/icons/arrow-counter-clockwise.png'),
     seekForward: require('../../assets/icons/arrow-clockwise.png'),
+    speakerHifi: require('../../assets/icons/speaker-hifi.png'),
+    waves: require('../../assets/icons/waves.png'),
+    waveSawtooth: require('../../assets/icons/wave-sawtooth.png'),
+    megaphone: require('../../assets/icons/megaphone-simple.png'),
+    musicNote: require('../../assets/icons/music-note-simple.png'),
+    thumbsDown: require('../../assets/icons/thumbs-down.png'),
 } as const;
 
 export type MenuIcon = keyof typeof MENU_ICONS;

@@ -1,5 +1,5 @@
 import { TextInput, View } from 'react-native';
-import { Button, Text, themedStyles, useThemedStyles } from '../ui';
+import { IconChoiceGrid, StepperRow, Text, themedStyles, useThemedStyles } from '../ui';
 import { plural, t } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { SECTION_POSITIONS, SECTION_DURATIONS } from '../../lib/music/sectionActionTypes';
@@ -16,18 +16,14 @@ export function MusicSectionForm({ kind, parameters: p, edit, locked, duration }
             value={String(p[key] ?? '')} onChangeText={value => edit({ [key]: value })} style={s.input} />
     </View>;
     return kind === 'add_section' ? <>
-        <View accessibilityRole="radiogroup" accessibilityLabel={t('musicSectionActions.position')}>
-            <Text>{t('musicSectionActions.position')}</Text>
-            {SECTION_POSITIONS.map(position => <Button key={position} variant="secondary" accessibilityRole="radio"
-                accessibilityState={{ checked: p.position === position }} label={t(`musicSectionActions.position.${position}`)}
-                disabled={locked} onPress={() => edit({ position })} />)}
-        </View>
-        <View accessibilityRole="radiogroup" accessibilityLabel={t('musicSectionActions.duration')}>
-            <Text>{t('musicSectionActions.duration')}</Text>
-            {SECTION_DURATIONS.map(duration_seconds => <Button key={duration_seconds} variant="secondary" accessibilityRole="radio"
-                accessibilityState={{ checked: p.duration_seconds === duration_seconds }} label={t(`musicSectionActions.duration.${duration_seconds}`)}
-                disabled={locked} onPress={() => edit({ duration_seconds })} />)}
-        </View>
+        <Text>{t('musicSectionActions.position')}</Text>
+        <IconChoiceGrid accessibilityLabel={t('musicSectionActions.position')} disabled={locked}
+            value={SECTION_POSITIONS.find(position => position === p.position)} onChange={position => edit({ position })}
+            options={SECTION_POSITIONS.map(position => ({ value: position, icon: position === 'beginning' ? 'arrowLeft' : 'arrowRight' as const, label: t(`musicSectionActions.position.${position}`) }))} />
+        <Text>{t('musicSectionActions.duration')}</Text>
+        <IconChoiceGrid accessibilityLabel={t('musicSectionActions.duration')} disabled={locked}
+            value={SECTION_DURATIONS.find(seconds => seconds === p.duration_seconds)} onChange={duration_seconds => edit({ duration_seconds })}
+            options={SECTION_DURATIONS.map(seconds => ({ value: seconds, label: t(`musicSectionActions.duration.${seconds}`) }))} />
         {field('styles', t('musicSectionActions.styles'), MUSIC_STYLES_MAX)}
         {field('lyrics', t('musicSectionActions.lyrics'), MUSIC_LYRICS_MAX)}
         <Text>{t('musicSectionActions.lyricsHint')}</Text>
@@ -36,9 +32,10 @@ export function MusicSectionForm({ kind, parameters: p, edit, locked, duration }
         {(['start', 'end'] as const).map(edge => {
             const key = `${edge}_half`, value = Number(p[key]);
             return <View key={edge}>
-                <Text accessibilityLiveRegion="polite">{t(`musicSectionActions.${edge}`, { seconds: plural('form.seconds', value / 2) })}</Text>
-                <Button variant="secondary" label={t(`musicSectionActions.${edge}Less`)} disabled={locked || value <= 0} onPress={() => edit({ [key]: Math.max(0, value - 1) })} />
-                <Button variant="secondary" label={t(`musicSectionActions.${edge}More`)} disabled={locked || value >= bound} onPress={() => edit({ [key]: Math.min(bound, value + 1) })} />
+                <StepperRow value={t(`musicSectionActions.${edge}`, { seconds: plural('form.seconds', value / 2) })}
+                    lessLabel={t(`musicSectionActions.${edge}Less`)} moreLabel={t(`musicSectionActions.${edge}More`)}
+                    lessDisabled={locked || value <= 0} moreDisabled={locked || value >= bound}
+                    onLess={() => edit({ [key]: Math.max(0, value - 1) })} onMore={() => edit({ [key]: Math.min(bound, value + 1) })} />
             </View>;
         })}
         {!validReplaceRange(range.start_seconds, range.end_seconds) ? <Text accessibilityRole="alert">{t('musicSectionActions.rangeInvalid', { max: MUSIC_REPLACE_RANGE_MAX })}</Text> : null}
