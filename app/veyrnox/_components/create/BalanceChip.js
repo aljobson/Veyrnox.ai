@@ -4,7 +4,7 @@ import { Icon } from '../Icon';
 
 export function BalanceChip({ balance, locale = 'en-US', label }) {
   const number = balance == null ? '—' : new Intl.NumberFormat(locale).format(balance);
-  return <Link href="/app/credits" aria-label={label} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-vx-border bg-vx-panel px-3 text-xs focus-visible:outline-2 focus-visible:outline-vx-accent">
+  return <Link href="/app/credits" data-testid="app-credit-balance" aria-label={label} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-vx-border bg-vx-panel px-3 text-xs focus-visible:outline-2 focus-visible:outline-vx-accent">
     <Icon name="coins" size={20} />
     <span><span className="font-vx-mono text-vx-money vx-num">{number}</span> cr</span>
   </Link>;
