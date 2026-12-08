@@ -1,0 +1,21 @@
+jest.mock('expo-crypto', () => ({ getRandomBytes: (n: number) => new Uint8Array(require('node:crypto').randomBytes(n)), randomUUID: () => require('node:crypto').randomUUID() }));
+import { act } from 'react';
+import { createRoot, type Root } from 'test-renderer';
+import { MusicShares } from '../src/components/music/MusicShares';
+import { t } from '../src/lib/i18n';
+import { dateText } from '../src/lib/music/video/text';
+import { link, song } from './fixtures/music';
+const mockApi = { request: jest.fn() };
+jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
+let root: Root;
+const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
+beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); mockApi.request.mockResolvedValue({ links: [link] }); });
+afterEach(async () => { await act(async () => root.unmount()); });
+test('a share link shows its creation date in a readable form, not as a raw timestamp', async () => {
+    await act(async () => root.render(<MusicShares song={song as never} />));
+    const readable = dateText(link.created_at);
+    expect(text(t('music.linkCreated', { date: readable })).length).toBeGreaterThan(0);
+    expect(text(t('music.linkCreated', { date: link.created_at }))).toHaveLength(0);
+    const revoke = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('music.revokeNamed', { date: readable }));
+    expect(revoke.length).toBeGreaterThan(0);
+});

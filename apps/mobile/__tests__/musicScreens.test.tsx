@@ -8,6 +8,7 @@ import SongDetail from '../src/app/(app)/music/[id]';
 import { useMusicAvailable } from '../src/lib/music/useMusicAvailable';
 import { ApiError } from '../src/lib/api';
 import { t } from '../src/lib/i18n';
+import { dateText } from '../src/lib/music/video/text';
 import { song, trashedRow, hook } from './fixtures/music';
 const mockApi = { request: jest.fn() };
 const mockPush = jest.fn();
@@ -98,6 +99,11 @@ test.each([[404, 'not_found'], [400, 'song_id_invalid']])('a %s %s song link sho
     expect(text(t('music.missing')).length).toBeGreaterThan(0);
     expect(text(t('music.loadError'))).toHaveLength(0);
     expect(button(t('music.retry'))).toBeUndefined();
+});
+test('the version date is shown in a readable form, not as a raw timestamp', async () => {
+    await act(async () => root.render(<SongDetail />));
+    expect(text(song.versions[0].created_at)).toHaveLength(0);
+    expect(text(dateText(song.versions[0].created_at)).length).toBeGreaterThan(0);
 });
 function Entry() { return <RN.Text>{useMusicAvailable() ? 'available' : 'hidden'}</RN.Text>; }
 test.each([new ApiError(404, 'music_unavailable'), new ApiError(500, 'internal')])('entry stays hidden on %p', async error => {
