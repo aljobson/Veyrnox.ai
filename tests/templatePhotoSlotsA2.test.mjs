@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as React from 'react';
@@ -94,7 +95,7 @@ test('actual web Create preparation accepts only exactly N filled slots for ever
   const { nearestOption } = await import('../lib/aspectShapes.mjs');
   const { templateArrival } = await import('../app/veyrnox/_lib/templateDraft.js');
   const { fallbackCapabilitiesFor } = await import('../lib/fallbackModelCapabilities.js');
-  const source = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+  const source = readCreateSource();
   const ast = ts.createSourceFile('create.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
   let prepare;
   const visit = node => { if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'prepareTemplateRun') prepare = node.initializer.arguments[0].getText(ast); ts.forEachChild(node, visit); }; visit(ast);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { NAV_CATEGORIES, PRIMARY_NAV_CATEGORIES, SECONDARY_NAV_CATEGORIES } from '../app/veyrnox/_lib/tokens.js';
 
 // The public pages read as one site: one nav, two page-title sizes, one left
@@ -12,7 +12,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 // Every source file once: [path, text]. Untracked files count, so a new
 // component is checked before its first commit.
 const SOURCES = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'app', 'components'], { encoding: 'utf8' })
-    .split('\n').filter((f) => /\.(js|jsx|css)$/.test(f)).map((f) => [f, read(f)]);
+    .split('\n').filter((f) => /\.(js|jsx|css)$/.test(f) && existsSync(f)).map((f) => [f, read(f)]);
 
 // The home page is not in either list: its visible value proposition is
 // checked below and keeps the larger index size.

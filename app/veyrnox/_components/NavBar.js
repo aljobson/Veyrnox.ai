@@ -283,7 +283,7 @@ function AppSidebar({ sections, homeLabel, logoLabel, accountLabel, accountHref,
 // out it is a single sign-in button and no figures at all.
 // If `balance` prop is provided the parent owns it; otherwise the pill
 // self-fetches and subscribes to veyrnox:balance-changed.
-export function AppNav({ balance, active, readAccount = true }) {
+export function AppNav({ balance, active, readAccount = true, hideBalance = false }) {
   const { t, locale } = useI18n();
   const pathname = usePathname();
   const projectsEnabled = useProjectsEnabled();
@@ -420,7 +420,7 @@ export function AppNav({ balance, active, readAccount = true }) {
                 <span aria-hidden="true" className="absolute end-1 top-1 h-1.5 w-1.5 animate-pulse rounded-full bg-vx-accent" />
               )}
               {(summaryState === 'ready' || (summaryState === 'loading' && summary !== null)) && <>
-              <Link
+              {!hideBalance && <Link
                 href="/app/credits"
                 data-testid="app-credit-balance"
                 aria-label={t('app.nav.balance', { count: fmt })}
@@ -432,7 +432,7 @@ export function AppNav({ balance, active, readAccount = true }) {
                   <span aria-hidden="true" className="hidden max-[359px]:inline">{fmtCompact}</span>
                   {' '}<span className="font-medium text-vx-fg-muted">cr</span>
                 </span>
-              </Link>
+              </Link>}
               <Link
                 href="/app/library"
                 aria-label={t('app.nav.libraryCount', { count: assetFmt, unit: assetWord })}

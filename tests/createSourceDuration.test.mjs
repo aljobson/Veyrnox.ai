@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -37,7 +38,7 @@ test('fixed or selectable generated lengths keep their own duration controls', (
     const record = capabilityFor(endpoint);
     assert.equal(SourceDurationCard({ model: { kind: record.kind, capabilities: publicCapabilities(record) } }), '');
   }
-  const page = read('app/veyrnox/app/create/page.js');
+  const page = readCreateSource();
   assert.match(page, /model\?\.kind === 'video' && !fixedDurationLabel && !sourceDurationMax/);
   assert.match(page, /<SourceDurationCard model=\{model\} \/>/);
   assert.match(page, /duration_seconds: model\.kind === 'video' \? Number\(duration\.replace\('s', ''\)\) : undefined/);

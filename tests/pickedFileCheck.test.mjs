@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -59,6 +60,6 @@ test('Add files checks the bytes before keeping a file and narrows the picker to
   const dialog = readFileSync('app/veyrnox/_components/AddFilesDialog.js', 'utf8');
   assert.match(dialog, /await checkPickedFile\(file\)/);
   assert.match(dialog, /accept=\{attachAcceptFor\(capacity\)\}/);
-  const page = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+  const page = readCreateSource();
   assert.match(page, /attachCapacity\(model, models\)/);
 });

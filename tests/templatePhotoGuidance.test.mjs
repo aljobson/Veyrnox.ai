@@ -23,7 +23,7 @@ test('slots never render source excerpts and only multiple slots get ordered gui
   const full = f.render(React.createElement(Slots, { count: 1, exampleKind: 'fullBody', files: [], onChange() {}, onBusy() {} }));
   assert.match(full, /head to feet/);
   assert.doesNotMatch(readFileSync('app/veyrnox/_components/TemplatePhotoSlots.js', 'utf8'), /hints\[|hints =/);
-  for (const path of ['app/veyrnox/_components/UseTemplate.js', 'app/veyrnox/app/create/page.js']) {
+  for (const path of ['app/veyrnox/_components/UseTemplate.js', 'app/veyrnox/app/create/CreateSources.js']) {
     const source = readFileSync(path, 'utf8');
     assert.doesNotMatch(source, /hints=\{templatePhotoHints/);
     assert.match(source, /exampleKind=/);

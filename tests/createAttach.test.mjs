@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { attachPool, attachSlotFor, planAttachments } from '../lib/createAttach.mjs';
@@ -85,7 +86,7 @@ test('a model with no picture slot gets no plan, and the fuller pool names the m
 
 test('Create offers the switch and only moves the page when Switch is tapped', async () => {
   const { readFileSync } = await import('node:fs');
-  const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const page = readCreateSource();
   assert.match(page, /setSwitchOffer\(other\)/);
   assert.match(page, /onClick=\{switchForFiles\}/);
   assert.match(page, /function switchForFiles\(\)[\s\S]*placePlan\(offer/);

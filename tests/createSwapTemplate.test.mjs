@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -5,7 +6,7 @@ import { swapTemplatePromptKept, swapTemplateHref } from '../app/veyrnox/_lib/cr
 import { translator } from '../lib/i18n/translate.mjs';
 
 const swap = { id: 'community-kitchen-dance-swap', sourcePrompt: 'Change character to <<<image_1>>> scene 1980s Czechoslovakia', prompt: 'Change character to <<<image_1>>> scene 1980s Czechoslovakia' };
-const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+const page = readCreateSource();
 
 test('a swap prompt left as the template wrote it is blocked on any model; an edited prompt is a custom run', () => {
   assert.equal(swapTemplatePromptKept(swap, swap.prompt), true);

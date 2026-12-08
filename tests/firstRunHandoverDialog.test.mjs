@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,7 +36,7 @@ test('dialog shows every differing copy privately and dismissal keeps the saved 
   } finally { h.dispose(); }
 });
 test('Create only renders the choice; first-run decisions remain in the hook', () => {
-  const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8') + readFileSync(new URL('../app/veyrnox/app/create/useCreateState.js', import.meta.url), 'utf8');
   assert.match(page, /<DraftChoiceDialog choice=\{draftRecovery.choice\} \/>/);
   assert.doesNotMatch(page.replaceAll('useFirstRunCreate', ''), /firstRun|firstProfile/i);
 });
