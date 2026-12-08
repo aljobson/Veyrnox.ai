@@ -35,8 +35,13 @@ export async function GET(req) {
     // Every live swap template and its price ({ id, credits, model }), so a template card shows the offer its page charges.
     // Same gate and cache as the row; [] while the swap switch is off.
     if (req?.url && new URL(req.url).searchParams.has('template_swaps')) {
-        const items = await loadTemplateSwapRow(TEMPLATE_SWAP_CLIPS, cfg, { r2cfg: r2EnvConfig() });
-        return NextResponse.json({ items: items.map(item => ({ ...item, model: TEMPLATE_SWAP_CLIP_MODEL })) }, { headers: { 'cache-control': 'public, max-age=30, s-maxage=60' } });
+        try {
+            const items = await loadTemplateSwapRow(TEMPLATE_SWAP_CLIPS, cfg, { r2cfg: r2EnvConfig(), strict: true });
+            return NextResponse.json({ items: items.map(item => ({ ...item, model: TEMPLATE_SWAP_CLIP_MODEL })) }, { headers: { 'cache-control': 'public, max-age=30, s-maxage=60' } });
+        } catch {
+            console.error('[api/catalog] template_swaps_unavailable');
+            return NextResponse.json({ error: 'template_swaps_unavailable' }, { status: 503, headers: { 'cache-control': 'no-store' } });
+        }
     }
     const templateSwapId = req?.url ? new URL(req.url).searchParams.get('template_swap') : null;
     if (templateSwapId !== null) {

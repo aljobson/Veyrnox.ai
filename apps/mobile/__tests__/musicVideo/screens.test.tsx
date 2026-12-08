@@ -1,3 +1,4 @@
+import { readVideoDraft } from '../../src/lib/music/video/drafts';
 import { act, type ReactElement } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -99,9 +100,15 @@ const songRoute = (more: (path: string, init?: any) => unknown = () => undefined
     if (path.startsWith('/api/v1/music/videos/song?')) return { duration_ms: 60_000, lyrics: 'one\ntwo\nthree\nfour' };
     return more(path, init);
 };
-const chooseSong = async () => { await click(`Salt, ${t('app.music.video.song.use')}`); };
+// The newest ready song is chosen on arrival; the picker is only shown when nothing was preselected.
+const chooseSong = async () => {
+    expect(button(`Salt, ${t('app.music.video.song.use')}`)).toBeUndefined();
+    expect(button(t('app.music.video.song.change'))).toBeDefined();
+    expect(text()).toContain('Salt');
+    expect(nodes(p => p.testID === 'player')[0].props.input).toMatchObject({ songId: ID(4), jobId: ID(6) });
+};
 describe('making one', () => {
-    const fill = async () => { await chooseSong(); await click(t('app.music.video.look.neon.name')); };
+    const fill = async () => { await chooseSong(); expect(button(t('app.music.video.song.change'))).toBeDefined(); await click(t('app.music.video.look.neon.name')); };
     test('song, look, storyboard, receipt, one press; the look is not in the shots and the amounts are the server’s', async () => {
         route = songRoute((path) => path.endsWith('/quote') ? quote() : path.endsWith('/submit') ? accepted : undefined);
         await render(<NewMusicVideo />);
@@ -197,6 +204,23 @@ describe('making one', () => {
         expect(text()).toContain(t('musicVideo.storageBlocked'));
         set.mockRestore();
     });
+    test('failed submit keeps the pressed timestamp and resumes the recent older-song draft on reload', async () => {
+        route = songRoute(path => { if (path.endsWith('/quote')) return quote(); if (path.endsWith('/submit')) throw new ApiError(422, 'text_refused'); return undefined; });
+        await render(<NewMusicVideo />); await fill();
+        await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        expect(posts('submit')).toHaveLength(1);
+        const saved = readVideoDraft(`screens-${n}`)!;
+        expect(saved.savedAt).toBeDefined(); expect(saved.pressed).toBeDefined();
+        await act(async () => root.unmount()); root = createRoot();
+        const previous = route;
+        route = (path, init) => path === '/api/v1/music/songs?limit=50'
+            ? { songs: [{ ...SONG, title: 'Newer song', version_id: ID('f'), created_at: new Date(Date.parse(saved.savedAt!) - 1000).toISOString() }] }
+            : previous(path, init);
+        await render(<NewMusicVideo />);
+        expect(text()).toContain('Salt');
+        expect(nodes(p => p.testID === 'player')[0].props.input).toMatchObject({ songId: ID(4), jobId: ID(6) });
+        expect(readVideoDraft(`screens-${n}`)?.savedAt).toBe(saved.savedAt);
+    });
     test('changing the part is another player', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);
@@ -277,7 +301,8 @@ describe('making one', () => {
     test.each([['song_not_eligible', 404], ['song_too_large', 422], ['rate_limited', 429], ['song_read_unavailable', 503]])('a song the server refuses says why: %s', async (code, status) => {
         route = path => path.startsWith('/api/v1/music/songs') ? { songs: [SONG] } : (() => { throw new ApiError(status, code); })();
         await render(<NewMusicVideo />);
-        await chooseSong();
+        expect(button(`Salt, ${t('app.music.video.song.use')}`)).toBeDefined();
+        await click(`Salt, ${t('app.music.video.song.use')}`);
         expect(text()).toContain(t(`app.music.video.err.${code}`));
         expect(text()).toContain(t('app.music.video.locked'));
     });

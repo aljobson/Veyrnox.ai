@@ -89,11 +89,11 @@ export function PresetGallery({ size = 'lg', columns = 'lg:columns-3', taste = n
           </button>
         ))}
       </div>
-      <p className="mt-8 mb-6 text-[14px] text-vx-fg-muted" aria-live="polite">
+      {(!query.trim() || ordered.length > 0) && <p className="mt-8 mb-6 text-[14px] text-vx-fg-muted" aria-live="polite">
         {crunPreviewCount === null
           ? t('presets.runnableCount', { count: matches.length.toLocaleString() })
           : t('presets.countWithCrun', { ready: matches.length.toLocaleString(), previews: crunPreviewCount.toLocaleString() })}
-      </p>
+      </p>}
       <TemplateRoller presets={rollerPresets} catalog={models} className="mb-10" />
       <div id="preset-gallery-results" className={`columns-1 sm:columns-2 ${columns} gap-6 [&>a]:mb-10 [&>a]:break-inside-avoid`}>
         {ordered.slice(0, visibleCount).map((p) => (

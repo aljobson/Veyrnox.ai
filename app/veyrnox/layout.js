@@ -2,7 +2,7 @@ import localFont from 'next/font/local';
 import './veyrnox.css';
 import { JobWatcher } from './_components/JobWatcher';
 import { GenerationStatusBar } from './_components/GenerationStatusBar';
-import { GenerationCelebration } from './_components/GenerationCelebration';
+import { ReadyCelebration } from './_components/ReadyCelebration';
 import { AccountBoundary } from './_components/AccountBoundary';
 import { FirstRunFlagProvider, SharedNavProvider } from './_components/FirstRunFlag';
 import { FirstRunSinceProvider } from './_components/FirstRunSince';
@@ -52,7 +52,7 @@ export default function VeyrnoxLayout({ children }) {
               <SharedNavProvider enabled={appRuntimeFlag('sharedNav')} music={musicUiEnabled()}>
               <AccountBoundary>
                 <MusicQueueProvider publicEnabled={musicRailsEnabled()} ownedEnabled={musicRuntimeFlag('persistentQueue')}>
-                <GenerationCelebration />
+                <ReadyCelebration />
                 {children}
                 <JobWatcher />
                 <GenerationStatusBar />
