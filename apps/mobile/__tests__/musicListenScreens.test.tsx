@@ -49,7 +49,7 @@ test('close returns to the screen the link was opened from, with no detour throu
 test.each([false, true])('close returns to the app screen shown before the link, not Home (history: %s)', async history => {
     mockCanGoBack = history; rememberAppRoute('/music/0123456789abcdef01234567'); rememberAppRoute(`/music/listen/${token}`);
     await mount(); await click('music.play'); await click('common.close');
-    expect(mockNative.pause).toHaveBeenCalled(); expect(mockReplace).toHaveBeenCalledWith('/music/0123456789abcdef01234567'); expect(mockBack).not.toHaveBeenCalled();
+    expect(mockNative.pause).toHaveBeenCalled(); expect(mockReplace).toHaveBeenCalledWith('/music/0123456789abcdef01234567', { withAnchor: true }); expect(mockBack).not.toHaveBeenCalled();
 });
 test('not_found is a dead link, never a rollout-off state or sign-in', async () => {
     jest.mocked(getSharedSong).mockRejectedValueOnce(new ApiError(404, 'not_found')); await mount();
