@@ -5,7 +5,7 @@ import { mockInbox } from './mockInbox.mjs';
 // previewed in the simulator without an account. Development only: `node dev/mock-server.mjs` (port 8799).
 import { mockSocialUploads, uploadsEnabled, validateUploadMedia } from './mockSocialUploads.mjs';
 import { mockQaJobs, qaAsset } from './mockQaJobs.mjs';
-import { mockMusicRemix } from './mockMusicRemix.mjs';
+import { mockMusicRemix, mockMusicRemixSongs } from './mockMusicRemix.mjs';
 import { mockMusicVideo, musicVideoJob, musicVideoJobs } from './mockMusicVideo.mjs';
 import { mockSecurity } from './mockSecurityFixtures.mjs';
 import { mockWins } from './mockWins.mjs';
@@ -276,7 +276,7 @@ createServer(async (req, res) => {
         return res.end(buf);
     }
     if (path === '/asset.png') { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(PNG); }
-    if (path === '/api/v1/music/songs' && req.method === 'GET') return send(res, 200, { songs: state.musicLibraryFixture === 'empty' ? [] : MUSIC_SONGS });
+    if (path === '/api/v1/music/songs' && req.method === 'GET') return send(res, 200, { songs: state.musicLibraryFixture === 'empty' ? [] : [...MUSIC_SONGS, ...mockMusicRemixSongs] });
     if ((m = path.match(/^\/api\/v1\/music\/songs\/([0-9a-f-]+)$/i)) && req.method === 'GET') {
         const song = MUSIC_SONG_DETAILS.get(m[1].toLowerCase());
         return song ? send(res, 200, song) : send(res, 404, { error: 'not_found' });
