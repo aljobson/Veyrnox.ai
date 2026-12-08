@@ -228,20 +228,21 @@ export default function TextToSpeechStudio() {
                   {contract.voices.map(voice => <option key={voice.id} value={voice.id}>{voice.label}</option>)}
                 </select>
               </ControlChip>
-              <ControlChip icon="sliders" label={t('create.oneScreen.more')} keepMounted>
+              <ControlChip icon="sliders" label={t('create.oneScreen.more')} wide keepMounted>
                 <ControlSelect label="Speech language" options={contract.languages} value={settings.language} disabled={busy} onChange={(language) => setSettings({ ...settings, language })} formatOption={(language) => (language === 'auto' ? 'Auto language' : language)} />
                 {!isQwen && <ControlSelect label="Speaking style" options={TTS_EMOTIONS} value={settings.emotion} disabled={busy} onChange={(emotion) => setSettings({ ...settings, emotion })} formatOption={(emotion) => emotion[0].toUpperCase() + emotion.slice(1)} />}
                 {isQwen ? <QwenSpeechControls settings={settings} onSettings={setSettings} disabled={busy} /> : <TextToSpeechControls oneScreen recipeId="stock-voice" script={script} settings={settings} onSettings={setSettings} onScript={setScript} auditionVoices={auditionVoices} onAuditionVoices={setAuditionVoices} />}
-                <VoiceRecipeLibrary acceptedModels={availableModels.map(item => item.id)} onApply={applyRecipe} />
+                <VoiceRecipeLibrary acceptedModels={availableModels.map(item => item.id)} oneScreen onApply={applyRecipe} />
               </ControlChip>
             </div>
           </section>
           {error ? <p role="alert" className="text-xs text-vx-danger">{errorCopy}{error.retryAfter ? ` Retry in ${error.retryAfter}s.` : ''}{error.note ? ` ${error.note}` : ''}</p>
+            : !catalogLoading && !model ? <p role="status" className="text-xs text-vx-fg-muted">{t('app.create.pricingUnavailable')}</p>
             : script.length > scriptLimit ? <p role="alert" className="text-xs text-vx-danger">{t('app.audio.qwen.tooLong', { limit: scriptLimit })}</p>
             : balance != null && totalCredits > balance ? <p role="status" className="text-xs text-vx-danger">You need {totalCredits - balance} more credits. <Link href="/app/credits" className="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-vx-accent">Add credits</Link>.</p>
             : reusedRecipe ? <div role="status" className={`mt-4 rounded-xl border px-4 py-3 text-xs leading-5 ${reusedRecipeMatches?'border-vx-accent/30 bg-vx-accent/[0.06] text-vx-fg-muted':'border-vx-danger/30 bg-vx-danger/[0.05] text-vx-danger'}`}><strong>{reusedRecipeMatches?'Voice Recipe loaded:':'Voice Recipe modified:'}</strong> {reusedRecipe.name}. {reusedRecipeMatches?'Add a fresh script, review every setting and approve the current price when ready. No script or audio was carried here.':'Current controls no longer match this saved recipe.'}{!reusedRecipeMatches&&<button type="button" onClick={()=>applyRecipe(reusedRecipe.settings, reusedRecipe.name)} className="ml-2 min-h-11 font-extrabold underline focus-visible:outline-2 focus-visible:outline-vx-accent">Restore recipe</button>}</div>
             : !cleanScript ? <p role="status" className="text-xs text-vx-fg-muted">Add a script to continue.</p> : null}
-          <PricedCreateButton credits={totalCredits} disabled={blocked} busy={busy} onClick={submit} label={sending ? (boardActive ? 'Submitting auditions…' : 'Submitting…') : generating ? (auditionResults ? 'Creating auditions…' : 'Creating speech…') : boardActive ? (boardReady ? `Generate ${auditionVoices.length} auditions` : 'Add one more voice') : 'Generate speech'} />
+          <PricedCreateButton credits={model ? totalCredits : undefined} disabled={blocked} busy={busy} onClick={submit} label={sending ? (boardActive ? 'Submitting auditions…' : 'Submitting…') : generating ? (auditionResults ? 'Creating auditions…' : 'Creating speech…') : boardActive ? (boardReady ? `Generate ${auditionVoices.length} auditions` : 'Add one more voice') : 'Generate speech'} />
         </CreateShell>
     </div>
   );

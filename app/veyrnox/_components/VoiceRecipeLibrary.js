@@ -16,7 +16,7 @@ const currentAccount = () => getStoredUserId() || '';
 const serverAccount = () => '';
 const purposeLabel = (id) => AUDIO_REFERENCE_PURPOSES.find(([value]) => value === id)?.[1] || 'Audio reference';
 
-export function VoiceRecipeLibrary({ onApply, acceptedModels, title = 'My Voice Recipes' }) {
+export function VoiceRecipeLibrary({ onApply, acceptedModels, title = 'My Voice Recipes', oneScreen = false }) {
   const { t } = useI18n();
   const accountId = useSyncExternalStore(onSessionChange, currentAccount, serverAccount);
   const [recipes, setRecipes] = useState([]);
@@ -36,7 +36,7 @@ export function VoiceRecipeLibrary({ onApply, acceptedModels, title = 'My Voice 
     </summary>
     <p className="mt-1 max-w-2xl text-[11px] leading-5 text-vx-fg-muted">Reuse the validated stock voice and delivery controls saved with your own Audio Shelf results. Applying a recipe changes settings only; it never restores a script, plays audio, generates media or spends credits.</p>
     {!accountId ? <p className="mt-3 text-xs text-vx-fg-muted">Sign in to see Voice Recipes saved for this account in this browser.</p>
-      : recipes.length ? <ul className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="My Voice Recipes">
+      : recipes.length ? <ul className={`mt-3 grid gap-2 ${oneScreen ? '@md:grid-cols-2' : 'sm:grid-cols-2'}`} aria-label="My Voice Recipes">
         {[...recipes].sort((a, b) => Number(signatureIds.includes(b.id)) - Number(signatureIds.includes(a.id))).map((item) => {
           const accepted = !!acceptedVoiceRecipe(item.voiceRecipe, acceptedModels);
           const signature = signatureIds.includes(item.id);

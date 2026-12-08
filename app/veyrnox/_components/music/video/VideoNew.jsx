@@ -237,14 +237,14 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
             <ControlChip icon="frameCorners" label={t('app.music.video.part.shape')} value={part.aspect}>
               <div className="flex gap-2">{['9:16', '16:9'].map(aspect => <button key={aspect} type="button" aria-pressed={part.aspect === aspect} onClick={() => form.changePart({ aspect })} className={`${SECONDARY} aria-pressed:border-vx-accent`}>{aspect}</button>)}</div>
             </ControlChip>
-            <ControlChip icon="sliders" label={t('create.oneScreen.more')} keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
+            <ControlChip icon="sliders" label={t('create.oneScreen.more')} wide keepMounted open={moreOpen} onOpenChange={setMoreOpen}>
               <VideoMoreControls form={form} beats={beats} speech={speech} beatChoice={beatChoice} setBeatChoice={setBeatChoice} applyTemplate={applyTemplate} touched={touched} setTouched={setTouched} fresh={fresh} characterProblem={characterProblem} shotProblems={shotProblems} quote={quote} />
             </ControlChip>
           </>}
         </div>
       </section>
       {song ? <VideoReceipt oneScreen quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={boughtAs} onQuote={askQuote} onPress={() => { if (!quote || !complete || press.held || press.busy) return; form.markPressed(quote.quote_id); press.press(quote); }} pressLabel={t('app.music.video.receipt.make')} />
-        : <PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} />}
+        : <div className="space-y-3"><p className="text-xs text-vx-fg-muted">{t('app.music.video.receipt.before')}</p><PricedCreateButton disabled label={t('create.oneScreen.chooseSong')} /></div>}
     </CreateShell>
   );
 }

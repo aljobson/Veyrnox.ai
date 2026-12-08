@@ -206,26 +206,28 @@ export default function VideoAgent() {
               <p className="whitespace-pre-wrap break-words text-xs">{plan.narrationText}</p>
               <p className="text-xs text-vx-fg-muted">{t("app.videoAgent.reviewNarration")}</p>
             </section>}
-            <div className="flex items-center justify-between">
-              <span data-testid="agent-balance" className="font-vx-mono text-[12px] text-vx-money vx-num">{t('app.videoAgent.balance', { credits: number(plan.credits), balance: balance == null ? '—' : number(balance) })}</span>
+            {expired ? <p className="text-xs text-vx-danger">{tOr(t, 'app.create.error.plan_expired', ERROR_COPY.plan_expired)}</p>
+              : stalePlan ? <p className="text-xs text-vx-danger">{tOr(t, 'app.create.error.plan_mismatch', ERROR_COPY.plan_mismatch)}</p> : <>
+              <div className="flex items-center justify-between">
+                <span data-testid="agent-balance" className="font-vx-mono text-[12px] text-vx-money vx-num">{t('app.videoAgent.balance', { credits: number(plan.credits), balance: balance == null ? '—' : number(balance) })}</span>
 
-            </div>
-            {expired && <p className="text-xs text-vx-danger">{tOr(t, 'app.create.error.plan_expired', ERROR_COPY.plan_expired)}</p>}
-            {balanceState === 'unavailable' && <div className="text-xs text-vx-fg-muted">
-              <p data-testid="agent-balance-status" role="status">{balanceLoading ? t("app.videoAgent.checkingBalance") : t("app.videoAgent.balanceUnavailable")}</p>
-              <button type="button" disabled={balanceLoading || busy} data-testid="agent-retry-balance" onClick={refreshBalance} className="min-h-11 text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-40">{t("app.videoAgent.retryBalance")}</button>
-            </div>}
-            {balanceState === 'insufficient' && <div className="text-xs">
-              <p data-testid="agent-shortfall" className="text-vx-fg">{t(pluralKey(t, locale, 'app.videoAgent.moreCredits', plan.credits - balance), { count: number(plan.credits - balance) })}</p>
-              <Link href="/app/credits" className="mt-2 inline-flex min-h-11 items-center font-bold text-vx-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-vx-accent">{t("app.videoAgent.compare")}</Link>
-            </div>}
-            <p className="text-xs text-vx-fg-muted">{t("app.videoAgent.refund")}</p>
+              </div>
+              {balanceState === 'unavailable' && <div className="text-xs text-vx-fg-muted">
+                <p data-testid="agent-balance-status" role="status">{balanceLoading ? t("app.videoAgent.checkingBalance") : t("app.videoAgent.balanceUnavailable")}</p>
+                <button type="button" disabled={balanceLoading || busy} data-testid="agent-retry-balance" onClick={refreshBalance} className="min-h-11 text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-40">{t("app.videoAgent.retryBalance")}</button>
+              </div>}
+              {balanceState === 'insufficient' && <div className="text-xs">
+                <p data-testid="agent-shortfall" className="text-vx-fg">{t(pluralKey(t, locale, 'app.videoAgent.moreCredits', plan.credits - balance), { count: number(plan.credits - balance) })}</p>
+                <Link href="/app/credits" className="mt-2 inline-flex min-h-11 items-center font-bold text-vx-accent underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-vx-accent">{t("app.videoAgent.compare")}</Link>
+              </div>}
+              <p className="text-xs text-vx-fg-muted">{t("app.videoAgent.refund")}</p>
+            </>}
           </div>
         )}
 
 
-          {plan && !expired && !stalePlan
-            ? <PricedCreateButton data-testid="agent-approve" label={t('app.videoAgent.approveShort')} credits={plan.credits} busy={busy} disabled={busy || expired || cannotAfford || stalePlan || !narration.ok} onClick={onApprove} />
+          {plan && !stalePlan
+            ? <PricedCreateButton data-testid="agent-approve" label={t('app.videoAgent.approveShort')} credits={expired ? undefined : plan.credits} busy={busy} disabled={busy || expired || cannotAfford || stalePlan || !narration.ok} onClick={onApprove} />
             : <PricedCreateButton data-testid="agent-plan" label={hasPlanned ? t('app.videoAgent.replan') : t('app.videoAgent.makePlan')} busyLabel={t('app.videoAgent.planning')} busy={busy} disabled={!briefOk || !narration.ok || busy || generating} onClick={onPlan} />}
         </CreateShell>
       </Main>

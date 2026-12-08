@@ -14,7 +14,7 @@ export function CreateShell({ title, modes, balance, children, results, headingR
     </header>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-3">{children}</div>
-      {results && <aside className="max-h-40 min-w-0 overflow-auto lg:max-h-none">{results}</aside>}
+      {results && <aside className="min-w-0">{results}</aside>}
     </div>
   </div>;
 }

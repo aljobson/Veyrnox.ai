@@ -45,11 +45,12 @@ test('closed persistent controls keep the same content hidden and named dialogs 
   const { ControlChip } = load('create/ControlChip.jsx');
   const content = React.createElement('input', { id: 'video-character' });
   const closed = html(ControlChip, { icon: 'sliders', label: 'More', keepMounted: true, open: false, children: content });
+  assert.match(closed, /aria-controls="[^"]+"/);
   assert.match(closed, /hidden=""/); assert.match(closed, /id="video-character"/); assert.match(closed, /aria-expanded="false"/);
   const open = html(ControlChip, { icon: 'microphone', label: 'Voice', value: 'Aster', open: true, children: content });
   assert.match(open, /aria-label="Voice: Aster"/); assert.match(open, /role="dialog" aria-label="Voice"/);
   assert.doesNotMatch(open, /hidden=""/);
-  assert.doesNotMatch(html(ControlChip, { label: 'More', open: false, children: content }), /video-character/);
+  assert.doesNotMatch(html(ControlChip, { label: 'More', open: false, children: content }), /video-character|aria-controls/);
   const source = read('create/ControlChip.jsx');
   for (const pattern of [/max-width: 639px/, /event.key === 'Escape'/, /event.key !== 'Tab'/, /button\?\.focus/, /pointerdown/]) assert.match(source, pattern);
 });

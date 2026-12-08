@@ -98,9 +98,9 @@ function useLyricTiming(song, wanted) {
  *   value: {cutsMs: number[]|null, captions: object[]|null, captionStyle: string|null},
  *   onChange: (value: {cutsMs: number[]|null, captions: object[]|null, captionStyle: string|null}) => void,
  *   choice: {cutsOn: boolean, wordsOn: boolean, style: string}, onChoice: (choice: {cutsOn: boolean, wordsOn: boolean, style: string}) => void,
- *   onShorten: (lengthSeconds: number) => void, speech?: boolean }} props
+ *   onShorten: (lengthSeconds: number) => void, speech?: boolean, oneScreen?: boolean }} props
  */
-export function VideoBeatPanel({ song, part, speech: served = false, value, onChange, choice, onChoice, onShorten }) {
+export function VideoBeatPanel({ song, part, speech: served = false, value, onChange, choice, onChoice, onShorten, oneScreen = false }) {
   const { t } = useVideoText();
   // The on/off choices live with the page: this panel remounts for every part, and while a new part is analysed the
   // form briefly holds no captions, which must not read as the person turning lyrics off.
@@ -143,7 +143,7 @@ export function VideoBeatPanel({ song, part, speech: served = false, value, onCh
     : t('app.music.video.captions.placed', { count: aligned.placed });
 
   return (
-    <div data-testid="music-video-beats" className="mt-4 grid gap-3 border-t border-vx-border pt-3 sm:grid-cols-2">
+    <div data-testid="music-video-beats" className={`mt-4 grid gap-3 border-t border-vx-border pt-3 ${oneScreen ? '@md:grid-cols-2' : 'sm:grid-cols-2'}`}>
       <div>
         <label className={CHIP}>
           <Icon name="sparkle" size={20} />

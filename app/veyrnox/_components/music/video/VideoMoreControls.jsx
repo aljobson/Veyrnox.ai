@@ -24,11 +24,11 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
         ))}
       </div>
 
-    {beats ? <VideoBeatPanel key={`${song.versionId}:${part.startMs}:${part.lengthSeconds}`} song={song} part={part} speech={speech} value={form.beat} onChange={form.setBeat} choice={beatChoice} onChoice={setBeatChoice} onShorten={(lengthSeconds) => form.changePart({ lengthSeconds })} /> : null}
+    {beats ? <VideoBeatPanel key={`${song.versionId}:${part.startMs}:${part.lengthSeconds}`} oneScreen song={song} part={part} speech={speech} value={form.beat} onChange={form.setBeat} choice={beatChoice} onChoice={setBeatChoice} onShorten={(lengthSeconds) => form.changePart({ lengthSeconds })} /> : null}
     <div data-testid="music-video-templates" className="mb-4 rounded-2xl border border-vx-border bg-vx-base/45 p-4">
       <p className="text-sm font-bold text-vx-fg">{t('app.music.video.templates.title')}</p>
       <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.templates.help')}</p>
-      <div role="group" aria-label={t('app.music.video.templates.title')} className="mt-3 grid gap-2 sm:grid-cols-2">
+      <div role="group" aria-label={t('app.music.video.templates.title')} className="mt-3 grid gap-2 @lg:grid-cols-2">
         {MUSIC_VIDEO_TEMPLATES.map((tpl) => (
           <button key={tpl.id} type="button" aria-pressed={form.templateId === tpl.id} onClick={() => applyTemplate(tpl)}
             className="vx-press min-h-14 rounded-xl border border-vx-border px-3 py-2 text-start hover:border-vx-accent aria-pressed:border-vx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
@@ -60,7 +60,7 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
     </div>
 
               <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.storyboard.help')}</p>
-              <div role="group" aria-label={t('app.music.video.step.storyboard')} className="mt-4 grid gap-5 md:grid-cols-2">
+              <div role="group" aria-label={t('app.music.video.step.storyboard')} className="mt-4 grid gap-5 @lg:grid-cols-2">
     {(board?.shots || []).map((text, i) => (
       <VideoTextField key={i} id={`video-shot-${i + 1}`} rows={5} label={t('app.music.video.shot', { n: number(i + 1) })} value={text} max={SHOT_MAX} onChange={(value) => form.editShot(i, value)}
         problem={fresh?.at === i ? t('app.music.video.problem.refused') : problemText(t, shotProblems[i])} />
