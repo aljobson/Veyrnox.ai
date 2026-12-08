@@ -6,7 +6,7 @@ import { rawText } from '../../lib/i18n/translate';
 import { t } from '../../lib/i18n';
 import { SMART_CUT_FEEDBACK_COMMENT_MAX, submitSmartCutFeedback, type SmartCutFeedbackMode, type SmartCutFeedbackRating } from '../../lib/smartCutFeedback';
 import { ds } from '../../theme';
-import { Button, Card, Text, themedStyles, useThemedStyles } from '../ui';
+import { Button, Card, IconChoiceGrid, Text, themedStyles, useThemedStyles } from '../ui';
 
 export function SmartCutFeedback({ api, responseId, planMode }: {
     readonly api: Pick<ApiClient, 'request'>;
@@ -31,10 +31,8 @@ export function SmartCutFeedback({ api, responseId, planMode }: {
     if (state === 'sent') return <Card style={styles.card}><Text accessibilityLiveRegion="polite" variant="footnote">{t('app.smartCut.feedback.thanks')}</Text></Card>;
     return <Card style={styles.card}>
         <Text variant="bodyStrong">{t('app.smartCut.feedback.title')}</Text>
-        <View style={styles.actions} accessibilityRole="radiogroup" accessibilityLabel={rawText(t('app.smartCut.feedback.title'))}>
-            <Button label={t('app.smartCut.feedback.up')} variant={rating === 'up' ? 'primary' : 'secondary'} accessibilityRole="radio" accessibilityState={{ checked: rating === 'up' }} onPress={() => choose('up')} />
-            <Button label={t('app.smartCut.feedback.down')} variant={rating === 'down' ? 'primary' : 'secondary'} accessibilityRole="radio" accessibilityState={{ checked: rating === 'down' }} onPress={() => choose('down')} />
-        </View>
+        <IconChoiceGrid accessibilityLabel={rawText(t('app.smartCut.feedback.title'))} value={rating ?? undefined} onChange={choose}
+            options={[{ value: 'up', icon: 'thumbsUp', label: t('app.smartCut.feedback.up') }, { value: 'down', icon: 'thumbsDown', label: t('app.smartCut.feedback.down') }] as const} />
         {rating ? <>
             <Text variant="footnote" tone="secondary">{t('app.smartCut.feedback.comment')}</Text>
             <TextInput accessibilityLabel={rawText(t('app.smartCut.feedback.comment'))} value={comment} multiline maxLength={SMART_CUT_FEEDBACK_COMMENT_MAX} placeholder={t('app.smartCut.feedback.placeholder')} placeholderTextColor={styles.placeholder.color} onChangeText={(value) => edit(() => setComment(value))} style={styles.input} />
@@ -48,6 +46,5 @@ export function SmartCutFeedback({ api, responseId, planMode }: {
 const sheets = themedStyles((p) => ({
     placeholder: { color: p.textTertiary },
     card: { padding: ds.space.md, gap: ds.space.sm, backgroundColor: p.bg },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     input: { minHeight: 88, paddingHorizontal: ds.space.md, paddingVertical: ds.space.sm, color: p.textPrimary, backgroundColor: p.bgElevated1, borderColor: p.borderStrong, borderWidth: 1, borderRadius: ds.radius.md, textAlignVertical: 'top' },
 }));

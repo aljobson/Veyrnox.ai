@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { Button, IconChoiceGrid, Text } from '../ui';
+import { IconChoiceGrid, StepperRow, Text } from '../ui';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { t } from '../../lib/i18n';
 import { RENDER_OPERATIONS, stepRenderValue, type RenderForm } from '../../lib/music/renderForm';
@@ -15,11 +15,12 @@ export function MusicRenderForm({ form, duration, reverse, locked, edit }: {
         const label = t(`musicRender.${field}`), value = form[field];
         const disabled = locked || ((field === 'fadeIn' || field === 'fadeOut' || field === 'split') && duration === null);
         return <View key={field}>
-            <Text>{label}</Text><Text accessibilityLiveRegion="polite">{value.toFixed(step === 0.05 ? 2 : 1)}</Text>
-            <Button variant="secondary" label={t('musicRender.less', { field: label })} disabled={disabled || value <= min}
-                onPress={() => edit({ [field]: stepRenderValue(value, step, -1, min, max) })} />
-            <Button variant="secondary" label={t('musicRender.more', { field: label })} disabled={disabled || value + step > max}
-                onPress={() => edit({ [field]: stepRenderValue(value, step, 1, min, max) })} />
+            <Text>{label}</Text>
+            <StepperRow value={value.toFixed(step === 0.05 ? 2 : 1)}
+                lessLabel={t('musicRender.less', { field: label })} moreLabel={t('musicRender.more', { field: label })}
+                lessDisabled={disabled || value <= min} moreDisabled={disabled || value + step > max}
+                onLess={() => edit({ [field]: stepRenderValue(value, step, -1, min, max) })}
+                onMore={() => edit({ [field]: stepRenderValue(value, step, 1, min, max) })} />
         </View>;
     };
     return <>

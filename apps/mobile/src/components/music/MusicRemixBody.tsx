@@ -12,7 +12,7 @@ import { t } from '../../lib/i18n';
 import { useAnnouncement } from '../../lib/useAnnouncement';
 import { ds } from '../../theme';
 import { SafeKeyboardFormScrollView } from '../SafeContentScrollView';
-import { Button, Card, Text, themedStyles, useThemedStyles } from '../ui';
+import { Button, Card, Icon, ListRow, StepperRow, Text, themedStyles, useThemedStyles } from '../ui';
 import { MusicActionQuoteCard } from './MusicActionQuoteCard';
 import { MusicCandidateCard } from './MusicCandidateCard';
 import { MusicNotice } from './MusicNotice';
@@ -100,41 +100,34 @@ export function MusicRemixBody({ id, kind }: { id: string; kind: RemixActionKind
                             {songsState === 'ready' && !others.length ? <MusicNotice message={activeSongQuery
                                 ? t('music.noResults', { query: activeSongQuery }) : t('musicRemix.noOtherSongs')} /> : null}
                             <View style={s.group} accessibilityRole="radiogroup" accessibilityLabel={t('musicRemix.secondSong')}>
-                                {others.map((song, index) => <Button key={song.id} variant="secondary" accessibilityRole="radio"
-                                    accessibilityState={{ checked: song.id === secondId }} accessibilityValue={{ text: `${index + 1}/${others.length}` }}
-                                    label={song.title} disabled={!!locked}
+                                {others.map((song, index) => <ListRow key={song.id} accessibilityRole="radio" icon="musicNote" accessibilityLabel={song.title}
+                                    accessibilityState={{ checked: song.id === secondId, disabled: !!locked }} accessibilityValue={{ text: `${index + 1}/${others.length}` }}
+                                    title={song.title} disabled={!!locked}
+                                    trailing={song.id === secondId ? <Icon name="check" size={20} /> : <View style={s.checkSlot} />}
                                     onPress={() => edit({ second_song_id: song.id, second_version_id: song.version_id })} />)}
                             </View>
                             <Text accessibilityLiveRegion="polite">{secondId
                                 ? t('musicRemix.selectedSong', { title: others.find(song => song.id === secondId)?.title ?? '' })
                                 : t('musicRemix.chooseSecondSong')}</Text>
                         </View> : <View style={s.group}>
-                            <Text accessibilityLiveRegion="polite">{t('musicRemix.sample.start', { seconds: start })}</Text>
-                            <View style={s.row}><Button variant="secondary" label={t('musicRemix.sample.startLess')} disabled={!!locked || start <= 0}
-                                onPress={() => edit({ start_seconds: Math.max(0, start - 5), end_seconds: Math.max(0, start - 5) + length })} />
-                            <Button variant="secondary" label={t('musicRemix.sample.startMore')} disabled={!!locked || start >= 1800}
-                                onPress={() => edit({ start_seconds: Math.min(1800, start + 5), end_seconds: Math.min(1800, start + 5) + length })} /></View>
-                            <Text accessibilityLiveRegion="polite">{t('musicRemix.sample.length', { seconds: length })}</Text>
-                            <View style={s.row}><Button variant="secondary" label={t('musicRemix.sample.shorter')} disabled={!!locked || length <= 5}
-                                onPress={() => edit({ end_seconds: start + Math.max(5, length - 1) })} />
-                            <Button variant="secondary" label={t('musicRemix.sample.longer')} disabled={!!locked || length >= 30}
-                                onPress={() => edit({ end_seconds: start + Math.min(30, length + 1) })} /></View>
-                            <Text accessibilityLiveRegion="polite">{t('musicRemix.sample.extend', { seconds: extend })}</Text>
-                            <View style={s.row}><Button variant="secondary" label={t('musicRemix.sample.extendLess')} disabled={!!locked || extend <= 10}
-                                onPress={() => edit({ extend_seconds: Math.max(10, extend - 5) })} />
-                            <Button variant="secondary" label={t('musicRemix.sample.extendMore')} disabled={!!locked || extend >= 90}
-                                onPress={() => edit({ extend_seconds: Math.min(90, extend + 5) })} /></View>
+                            <StepperRow value={t('musicRemix.sample.start', { seconds: start })}
+                                lessLabel={t('musicRemix.sample.startLess')} lessDisabled={!!locked || start <= 0} onLess={() => edit({ start_seconds: Math.max(0, start - 5), end_seconds: Math.max(0, start - 5) + length })}
+                                moreLabel={t('musicRemix.sample.startMore')} moreDisabled={!!locked || start >= 1800} onMore={() => edit({ start_seconds: Math.min(1800, start + 5), end_seconds: Math.min(1800, start + 5) + length })} />
+                            <StepperRow value={t('musicRemix.sample.length', { seconds: length })}
+                                lessLabel={t('musicRemix.sample.shorter')} lessDisabled={!!locked || length <= 5} onLess={() => edit({ end_seconds: start + Math.max(5, length - 1) })}
+                                moreLabel={t('musicRemix.sample.longer')} moreDisabled={!!locked || length >= 30} onMore={() => edit({ end_seconds: start + Math.min(30, length + 1) })} />
+                            <StepperRow value={t('musicRemix.sample.extend', { seconds: extend })}
+                                lessLabel={t('musicRemix.sample.extendLess')} lessDisabled={!!locked || extend <= 10} onLess={() => edit({ extend_seconds: Math.max(10, extend - 5) })}
+                                moreLabel={t('musicRemix.sample.extendMore')} moreDisabled={!!locked || extend >= 90} onMore={() => edit({ extend_seconds: Math.min(90, extend + 5) })} />
                             {rangeError ? <MusicNotice message={remixActionMessage(rangeError, kind)} /> : null}
                         </View>}
                         <Text variant="bodyStrong">{t('musicRemix.prompt')}</Text>
                         <TextInput accessibilityLabel={t('musicRemix.prompt')} multiline maxLength={MUSIC_REMIX_PROMPT_MAX}
                             editable={!locked} value={prompt} onChangeText={value => edit({ prompt: value })} style={s.input} />
                         {kind === 'mashup' ? <View style={s.group}>
-                            <Text accessibilityLiveRegion="polite">{t('musicRemix.influence', { value: influence })}</Text>
-                            <View style={s.row}><Button variant="secondary" label={t('musicRemix.influenceLess')} disabled={!!locked || influence <= 10}
-                                onPress={() => edit({ source_influence: Math.max(10, influence - 10) })} />
-                            <Button variant="secondary" label={t('musicRemix.influenceMore')} disabled={!!locked || influence >= 90}
-                                onPress={() => edit({ source_influence: Math.min(90, influence + 10) })} /></View>
+                            <StepperRow value={t('musicRemix.influence', { value: influence })}
+                                lessLabel={t('musicRemix.influenceLess')} lessDisabled={!!locked || influence <= 10} onLess={() => edit({ source_influence: Math.max(10, influence - 10) })}
+                                moreLabel={t('musicRemix.influenceMore')} moreDisabled={!!locked || influence >= 90} onMore={() => edit({ source_influence: Math.min(90, influence + 10) })} />
                         </View> : null}
                         <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: state.input.rights_confirmed }}
                             label={t(`musicRemix.${kind}.rights`)} disabled={!!locked}
@@ -171,6 +164,7 @@ const sheets = themedStyles(p => ({
     content: { gap: ds.space.md },
     group: { gap: ds.space.sm },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
+    checkSlot: { width: 20 },
     searchInput: { color: p.textPrimary, borderColor: p.borderSubtle, borderWidth: 1, borderRadius: 12,
         paddingHorizontal: ds.space.md, minHeight: 48 },
     input: { color: p.textPrimary, borderColor: p.borderSubtle, borderWidth: 1, borderRadius: 12,

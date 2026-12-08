@@ -144,6 +144,7 @@ export const MENU_ICONS = {
     waveSawtooth: require('../../assets/icons/wave-sawtooth.png'),
     megaphone: require('../../assets/icons/megaphone-simple.png'),
     musicNote: require('../../assets/icons/music-note-simple.png'),
+    thumbsDown: require('../../assets/icons/thumbs-down.png'),
 } as const;
 
 export type MenuIcon = keyof typeof MENU_ICONS;

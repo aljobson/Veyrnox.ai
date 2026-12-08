@@ -7,7 +7,7 @@ import { GeneratedChip } from '../../../components/library/GeneratedChip';
 import { ApiError } from '../../../lib/api';
 import { FacelessSoundCard } from '../../../components/FacelessSoundCard';
 import { GenerationProgress } from '../../../components/GenerationProgress';
-import { Text, Button, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Text, Button, ToolGrid, themedStyles, useThemedStyles } from '../../../components/ui';
 import { useReducedMotion } from '../../../components/ui/useReducedMotion';
 import { Image } from 'expo-image';
 import { InlineMedia } from '../../../components/InlineMedia';
@@ -423,32 +423,16 @@ export default function JobScreen() {
                         </>
                     ) : null}
                     {videoOf ? <Button variant="secondary" label={t('app.music.video.library.open')} onPress={() => router.push({ pathname: '/music/videos/[id]', params: { id: videoOf } })} /> : null}
-                    {next.edit || next.publish || next.makeAnother || next.reuse ? (
-                        <View style={styles.nextBlock}>
-                            <Text variant="title3" tone="primary" style={styles.nextTitle} accessibilityRole="header">{t('job.next.title')}</Text>
-                            <View style={styles.nextRow}>
-                                {asset.mime.startsWith('image/') ? <Button variant="secondary" icon="chat" label={t('chatDepth.ask')} accessibilityLabel={t('chatDepth.ask')} onPress={() => router.push(askAboutHref(id))} /> : null}
-                                {next.edit ? (
-                                    <Button variant="secondary" accessibilityRole="button" icon="penNib" onPress={() => router.push(editHref(id))} label={t('job.next.edit')} />
-                                ) : null}
-                                {next.publish ? (
-                                    <Button variant="secondary" accessibilityRole="button" icon="broadcast" onPress={() => router.push(publishHref(id))} label={t('job.next.publish')} />
-                                ) : null}
-                                {next.makeAnother && modelId ? (
-                                    <Button variant="secondary" accessibilityRole="button" icon="plus" onPress={() => void reopen(false)} label={t('job.next.makeAnother')} />
-                                ) : null}
-                                {next.reuse && reusableKind ? (
-                                    <Button variant="secondary" accessibilityRole="button" icon="swap" onPress={() => router.push(creativeReuseHref(id, reusableKind))} label={t('job.next.reuse')} />
-                                ) : null}
-                            </View>
-                        </View>
-                    ) : null}
-                    <View style={styles.row}>
-                        {canSave ? (
-                            <Button variant="secondary" containerStyle={styles.grow} accessibilityRole="button" disabled={!!acting} icon="download" onPress={() => run('save')} label={acting === 'save' ? t('social.saving') : t('job.savePhotos')} />
-                        ) : null}
-                        <Button variant="secondary" containerStyle={styles.grow} accessibilityRole="button" disabled={!!acting} icon="export" onPress={() => run('share')} label={acting === 'share' ? t('cinema.share.preparing') : t('cinema.share.share')} />
-                    </View>
+                    <Text variant="title3" tone="primary" style={styles.nextTitle} accessibilityRole="header">{t('job.next.title')}</Text>
+                    <ToolGrid items={[
+                        ...(canSave ? [{ key: 'save', icon: 'download' as const, disabled: !!acting, onPress: () => run('save'), label: acting === 'save' ? t('social.saving') : t('job.savePhotos') }] : []),
+                        { key: 'share', icon: 'export' as const, disabled: !!acting, onPress: () => run('share'), label: acting === 'share' ? t('cinema.share.preparing') : t('cinema.share.share') },
+                        ...(asset.mime.startsWith('image/') ? [{ key: 'ask', icon: 'chat' as const, onPress: () => router.push(askAboutHref(id)), label: t('chatDepth.ask') }] : []),
+                        ...(next.edit ? [{ key: 'edit', icon: 'penNib' as const, onPress: () => router.push(editHref(id)), label: t('job.next.edit') }] : []),
+                        ...(next.publish ? [{ key: 'publish', icon: 'broadcast' as const, onPress: () => router.push(publishHref(id)), label: t('job.next.publish') }] : []),
+                        ...(next.makeAnother && modelId ? [{ key: 'again', icon: 'plus' as const, onPress: () => void reopen(false), label: t('job.next.makeAnother') }] : []),
+                        ...(next.reuse && reusableKind ? [{ key: 'reuse', icon: 'swap' as const, onPress: () => router.push(creativeReuseHref(id, reusableKind)), label: t('job.next.reuse') }] : []),
+                    ]} />
                     {note ? <Text variant="body" tone="secondary" style={styles.note} accessibilityLiveRegion="polite">{note}</Text> : null}
                     <FacelessSoundCard jobId={id} followup={followup} state={state} modelId={modelId} mime={asset?.mime} />
                     <JobProvenance api={api} jobId={id} />
@@ -476,11 +460,8 @@ const sheets = themedStyles((p) => ({
     outputInline: { gap: ds.space.sm },
     image: { flex: 1, width: '100%' },
     actions: { flexGrow: 0, flexShrink: 1 },
-    nextBlock: { gap: ds.space.sm },
     nextTitle: { color: p.textPrimary, },
-    nextRow: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     actionsBody: { gap: ds.space.sm, paddingTop: ds.space.md },
     grow: { flex: 1 },
-    row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     note: { color: p.textSecondary, textAlign: 'center' },
 }));
