@@ -13,7 +13,7 @@ type StepperRowProps = {
 export function StepperRow({ value, lessLabel, moreLabel, onLess, onMore, lessDisabled, moreDisabled }: StepperRowProps) {
     const s = useThemedStyles(sheets);
     return <View style={s.row}>
-        <Button variant="secondary" size="md" icon="minusCircle" iconOnly label={lessLabel} accessibilityLabel={lessLabel} disabled={lessDisabled} onPress={onLess} />
+        <Button variant="secondary" size="md" icon="minus" iconOnly label={lessLabel} accessibilityLabel={lessLabel} disabled={lessDisabled} onPress={onLess} />
         <Text variant="bodyStrong" accessibilityLiveRegion="polite" style={s.value}>{value}</Text>
         <Button variant="secondary" size="md" icon="plus" iconOnly label={moreLabel} accessibilityLabel={moreLabel} disabled={moreDisabled} onPress={onMore} />
     </View>;

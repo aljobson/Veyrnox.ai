@@ -41,6 +41,7 @@ export const MENU_ICONS = {
     shieldCheck: require('../../assets/icons/shield-check.png'),
     check: require('../../assets/icons/check.png'),
     plus: require('../../assets/icons/plus.png'),
+    minus: require('../../assets/icons/minus.png'),
     gear: require('../../assets/icons/gear-six.png'),
     arrowLeft: require('../../assets/icons/arrow-left.png'),
     search: require('../../assets/icons/magnifying-glass.png'),
