@@ -7,6 +7,7 @@ import ts from 'typescript';
 import { translator, tOr } from '../lib/i18n/translate.mjs';
 import en from '../lib/i18n/messages/app/en/music-suno.mjs';
 import { en as cancelEn } from '../lib/i18n/musicCandidateCancelTranslations.mjs';
+import * as confirmation from '../app/veyrnox/_components/music/musicConfirmation.js';
 import { createQuoteGate } from '../lib/quoteRevisionGate.js';
 import {
   appendSunoStyle, capSunoText, isSunoContract, sunoCustomBlockReason, sunoCustomMissing, sunoCustomQuoteRequest, sunoCustomReady,
@@ -180,6 +181,7 @@ test('quote hook refreshes stale identity and retries once with the active draft
     throw new Error(path);
   };
   const { useMusicServerState } = load('app/veyrnox/_components/music/useMusicServerState.js', {
+    './musicConfirmation': confirmation,
     react: harness.hooks,
     '../../../../lib/quoteRevisionGate.js': { createQuoteGate },
     '../../_lib/gateway': { gatewayFetch, makeIdempotencyKey: () => 'key', notifyBalanceChanged() {} },
@@ -260,8 +262,10 @@ test('Custom song has no block reason when its model is available', () => {
 });
 
 test('Create music shows the Custom block reason that Chat shows', () => {
-  const source = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../app/veyrnox/_components/music/SunoCustomDraftFields.jsx', import.meta.url), 'utf8');
   assert.match(source, /const blockReason = sunoCustomBlockReason\(model\);/);
+  assert.match(source, /const ready = !blockReason && sunoCustomReady/);
+  assert.match(source, /if \(sunoCustomBlockReason\(model\) \|\| !sunoCustomReady/);
   assert.doesNotMatch(source, /hint\.plan_required/);
 });
 
@@ -397,6 +401,7 @@ test('web generation refresh sequence rejects older responses in both completion
     throw new Error(path);
   };
   const { useMusicServerState } = load('app/veyrnox/_components/music/useMusicServerState.js', {
+    './musicConfirmation': confirmation,
     react: harness.hooks,
     '../../../../lib/quoteRevisionGate.js': { createQuoteGate },
     '../../_lib/gateway': { gatewayFetch, makeIdempotencyKey: () => 'key', notifyBalanceChanged: () => notifications.push(true) },
@@ -472,8 +477,9 @@ test('draft saves and pair confirmation carry contract identity and refresh stal
   assert.match(reuse, /draft_id: context\.draft_id/);
   assert.match(reuse, /reason\?\.code === 'contract_stale'/);
   const studio = await readFile(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
-  assert.match(studio, /provider_contract: selectedModel\?\.provider_contract/);
-  assert.match(studio, /draft_id: saved\.id/);
+  const custom = await readFile(new URL('../app/veyrnox/_components/music/CustomDraftFields.jsx', import.meta.url), 'utf8');
+  assert.match(custom, /provider_contract: selectedModel\?\.provider_contract/);
+  assert.match(custom, /draft_id: saved\.id/);
   assert.match(studio, /provider_contract: model\.provider_contract/);
 });
 
@@ -500,7 +506,8 @@ test('queued candidate cancellation is wired through Studio, chat, iOS queue and
   assert.match(candidate, /error_code === 'user_cancelled'/);
   assert.match(candidate, /role=\{userCancelled \? 'status'/);
   assert.match(candidate, /candidate\.credits > 0[\s\S]*candidate\.credits === 0/);
-  assert.match(studio, /onCancelled=\{\(\) => refreshGeneration\(generation\.id\)\}/);
+  const results = await readFile(new URL('../app/veyrnox/_components/music/MusicCreateResults.jsx', import.meta.url), 'utf8');
+  assert.match(results, /onCancelled=\{\(\) => refreshGeneration\(generation\.id\)\}/);
   assert.match(chat, /onCancelled=\{\(\) => media\.refreshGeneration\(latest\.id\)\}/);
   assert.match(queue, /afterCancel/);
   assert.match(action, /afterCancel: flow\.refreshBalance/);
@@ -543,7 +550,7 @@ test('core Web music creation renders Veyrnox-facing model copy, never implement
   const studio = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
   const controls = readFileSync(new URL('../app/veyrnox/_components/music/MusicSunoControls.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(studio, /ACE-Step/);
-  assert.match(studio, /\{model\.name\}/);
+  assert.match(readFileSync(new URL('../app/veyrnox/_components/music/MusicSimpleFields.jsx', import.meta.url), 'utf8'), /\{model\.name\}/);
   assert.doesNotMatch(controls, />\{value\}<\/option>/);
 });
 
@@ -573,12 +580,16 @@ test('Custom Review price names the one thing still missing, in the order the fo
   assert.equal(sunoCustomReady({ model, draft, controls: { ...vocal, rightsConfirmed: false } }), false);
 });
 
-test('the grey Review price button says why next to it, so a rights box below the fold is not a mystery', () => {
+test('the Create button describes the missing input and keeps rights visible', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
-  const custom = source.slice(source.indexOf('function SunoCustomDraftFields'), source.indexOf('function CustomDraftFields'));
-  assert.match(custom, /const missing = sunoCustomMissing\(\{ model, draft: custom\.draft, controls \}\);/);
-  assert.match(custom, /id="suno-custom-missing"/);
-  assert.match(custom, /aria-describedby=\{missing \? 'suno-custom-missing' : undefined\}/);
+  const custom = readFileSync(new URL('../app/veyrnox/_components/music/SunoCustomDraftFields.jsx', import.meta.url), 'utf8');
+  assert.match(custom, /const missing = blockReason \|\| sunoCustomMissing\(\{ model, draft: custom\.draft, controls \}\);/);
+  const action = readFileSync(new URL('../app/veyrnox/_components/music/MusicCreateAction.jsx', import.meta.url), 'utf8');
+  const button = readFileSync(new URL('../app/veyrnox/_components/create/PricedCreateButton.jsx', import.meta.url), 'utf8');
+  assert.match(custom, /statusId="suno-custom-missing"/);
+  assert.match(action, /id=\{statusId\}/);
+  assert.match(action, /describedBy=\{status \? statusId : undefined\}/);
+  assert.match(button, /aria-describedby=\{describedBy\}/);
   assert.match(custom, /t\(`app\.music\.suno\.hint\.\$\{missing\}`\)/);
   for (const reason of ['style_required', 'lyrics_required', 'rights_required']) assert.ok(en[`app.music.suno.hint.${reason}`], reason);
 });
@@ -625,12 +636,12 @@ test('an empty server draft is a fresh song, not a restored one', async t => {
 
 test('Custom song shows Draft restored with a Clear button that also resets the Instrumental switch', () => {
   const source = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
-  const custom = source.slice(source.indexOf('function SunoCustomDraftFields'), source.indexOf('function CustomDraftFields'));
+  const custom = readFileSync(new URL('../app/veyrnox/_components/music/SunoCustomDraftFields.jsx', import.meta.url), 'utf8');
   assert.match(custom, /custom\.restored \?/);
-  assert.match(custom, /t\('app\.music\.suno\.draftRestored'\)/);
-  assert.match(custom, /onClick=\{startFresh\}/);
+  assert.match(readFileSync(new URL('../app/veyrnox/_components/music/MusicDescribeRestoredNotice.jsx', import.meta.url), 'utf8'), /t\('app\.music\.suno\.draftRestored'\)/);
+  assert.match(custom, /onStartFresh=\{startFresh\}/);
   assert.doesNotMatch(custom, /\bsetDirection\(/);
-  assert.match(custom, /onClick=\{startFresh\} disabled=\{Boolean\(custom\.conflict\)\}/);
+  assert.match(custom, /onStartFresh=\{startFresh\} disabled=\{Boolean\(custom\.conflict\)\}/);
   assert.match(custom, /function startFresh\(\) \{[\s\S]*custom\.clearDraft\(\);[\s\S]*setControls\(SUNO_CONTROL_DEFAULTS\);[\s\S]*setDirectionError\(\x27\x27\);[\s\S]*clearQuote\(\);/);
 });
 

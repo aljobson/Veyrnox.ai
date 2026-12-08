@@ -46,7 +46,7 @@ for (const [surface, canMerge, merge] of [
 }
 
 test('web and mobile only change vocal mode after an explicit Voice change', () => {
-  const webSource = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
+  const webSource = readFileSync(new URL('../app/veyrnox/_components/music/SunoCustomDraftFields.jsx', import.meta.url), 'utf8');
   const mobileSource = readFileSync(new URL('../apps/mobile/src/app/(app)/music/create.tsx', import.meta.url), 'utf8');
   assert.match(webSource, /const voiceChanged = next\.voice !== direction\.voice;/);
   assert.match(webSource, /if \(voiceChanged\) setControls\(\(current\) => \(\{ \.\.\.current, \.\.\.sunoVoiceControls\(next\.voice\) \}\)\);/);

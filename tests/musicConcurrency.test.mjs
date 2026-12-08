@@ -24,7 +24,9 @@ test('client retains and independently polls multiple accepted track requests', 
   assert.match(state, /const \[generations, setGenerations\] = useState\(\[\]\)/);
   assert.match(state, /Promise\.all\(ids\.map/);
   assert.match(state, /\[accepted, \.\.\.current\.filter/);
-  assert.match(studio, /Active tracks \{activeGenerationCount\}\/\{concurrencyLimit\}/);
-  assert.match(studio, /generations\.map\(\(generation, index\)/);
-  assert.match(studio, /All four shared request slots are active/);
+  assert.match(studio, /const hasSharedSlot = activeGenerationCount < concurrencyLimit/);
+  assert.match(await readFile(new URL('../app/veyrnox/_components/music/MusicCreateResults.jsx', import.meta.url), 'utf8'), /generations\.map\(\(generation, index\)/);
+  const action = await readFile(new URL('../app/veyrnox/_components/music/MusicCreateAction.jsx', import.meta.url), 'utf8');
+  assert.match(action, /!hasSharedSlot \? 'slotsFull'/);
+  assert.match(action, /slotsFull: t\('app.music.suno.slotsFull'\)/);
 });

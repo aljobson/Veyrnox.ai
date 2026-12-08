@@ -1,5 +1,7 @@
 'use client';
 
+import { getStoredUserId, getStoredSession } from '../../../lib/authClient';
+import { validMusicReceipt, definitiveMusicRejection, canRetryMusicConfirmation, savePendingConfirmation, loadPendingConfirmation } from './musicConfirmation';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { createQuoteGate } from '../../../../lib/quoteRevisionGate.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -30,14 +32,16 @@ export function musicServerError(error) {
     draft_stale: 'draft_stale',
     quote_already_used: 'That quote was already used. Review a new quote to create again.',
     pair_acceptance_unknown: 'We could not confirm the result. Retry safely with the same request key.',
+    receipt_unknown: 'We could not verify the result. Retry safely with the same request key.',
     network_error: 'The network is unavailable. Your quote has not been confirmed.',
+    storage_unavailable: 'This browser could not keep a safe retry record, so nothing was charged. Allow site storage and try again.',
     rate_limited: 'Music is receiving too many requests. Wait a moment and try again.',
     concurrency_limit: 'Four shared Music requests are already active. Let one finish before confirming another.',
   };
   return copy[code] || 'Music is temporarily unavailable. No new request was confirmed.';
 }
 
-export function useMusicServerState({ active = true } = {}) {
+export function useMusicServerState({ active = true, guardConfirmation = false } = {}) {
   const [entitlements, setEntitlements] = useState(null);
   const [quote, setQuote] = useState(null);
   const [generations, setGenerations] = useState([]);
@@ -46,6 +50,24 @@ export function useMusicServerState({ active = true } = {}) {
   const [error, setError] = useState('');
   const [errorCode, setErrorCode] = useState('');
   const confirmKey = useRef(null);
+  const pendingRef = useRef(null);
+  const [pendingConfirmation, setPendingConfirmation] = useState(null);
+  const [reconciled, setReconciled] = useState(0);
+  const updatePending = useCallback((value) => {
+    pendingRef.current = value;
+    setPendingConfirmation(value);
+    return guardConfirmation ? savePendingConfirmation(globalThis.sessionStorage, value) : true;
+  }, [guardConfirmation]);
+  // After a reload, an unresolved confirmation comes back with its quote and key so the retry is the same request.
+  useEffect(() => {
+    if (!guardConfirmation || pendingRef.current) return;
+    const saved = loadPendingConfirmation(globalThis.sessionStorage);
+    if (!saved) return;
+    pendingRef.current = saved;
+    confirmKey.current = { quoteId: saved.quoteId, key: saved.key };
+    setPendingConfirmation(saved);
+    setQuote(saved.quote);
+  }, [guardConfirmation]);
   const confirming = useRef(false);
   const lastQuoteRequest = useRef(null);
   // A quote response that arrives after the input changed is discarded instead
@@ -105,11 +127,18 @@ export function useMusicServerState({ active = true } = {}) {
   }, [active, loadEntitlements]);
 
   const clearQuote = useCallback(() => {
+    if (guardConfirmation && pendingRef.current) return;
     gate.invalidate();
     setQuote(null);
     confirmKey.current = null;
     lastQuoteRequest.current = null;
-  }, [gate]);
+  }, [gate, guardConfirmation]);
+
+  const abandonConfirmation = useCallback(() => {
+    if (confirming.current) return;
+    updatePending(null);
+    clearQuote();
+  }, [clearQuote, updatePending]);
 
   const quoteRevisionNow = useCallback(() => gate.current(), [gate]);
   const clearGenerations = useCallback(() => setGenerations([]), []);
@@ -117,6 +146,7 @@ export function useMusicServerState({ active = true } = {}) {
   // `startedAt` is the revision captured before slow preparation (for example a
   // draft save); if anything invalidated the quote meanwhile, do not request one.
   const reviewQuote = useCallback(async (request, startedAt, onContractStale) => {
+    if (guardConfirmation && pendingRef.current) return null;
     if (startedAt !== undefined && !gate.unchanged(startedAt)) return null;
     let mine = gate.start();
     setBusy('quoting');
@@ -166,16 +196,28 @@ export function useMusicServerState({ active = true } = {}) {
     } finally {
       if (gate.isLatestStart(mine)) setBusy('');
     }
-  }, [gate, loadEntitlements]);
+  }, [gate, loadEntitlements, guardConfirmation]);
 
   const confirmQuote = useCallback(async (context = {}) => {
     if (!quote?.quote_id || confirming.current) return null;
+    if (guardConfirmation && !getStoredUserId()) return null;
+    if (guardConfirmation && pendingRef.current && !canRetryMusicConfirmation(pendingRef.current, getStoredUserId())) return null;
     confirming.current = true;
     setBusy('confirming');
     setError('');
     setErrorCode('');
     if (confirmKey.current?.quoteId !== quote.quote_id) {
       confirmKey.current = { quoteId: quote.quote_id, key: makeIdempotencyKey() };
+    }
+    // The key must survive a reload before any credits can move; without that, send nothing.
+    if (guardConfirmation && !pendingRef.current
+      && !updatePending({ quoteId: quote.quote_id, key: confirmKey.current.key, credits: quote.total_credits, quote, userId: getStoredUserId(), userEmail: getStoredSession?.()?.user?.email || null })) {
+      updatePending(null);
+      confirming.current = false;
+      setBusy('');
+      setErrorCode('storage_unavailable');
+      setError(musicServerError({ code: 'storage_unavailable' }));
+      return null;
     }
     try {
       const result = await gatewayFetch('/music/generations', {
@@ -186,6 +228,8 @@ export function useMusicServerState({ active = true } = {}) {
           provider_contract: quote.provider_contract,
         }),
       });
+      if (!validMusicReceipt(result)) throw Object.assign(new Error('Invalid generation receipt'), { code: 'receipt_unknown' });
+      if (guardConfirmation) updatePending(null);
       registerCelebration(result, quote.total_credits);
       const accepted = {
         id: result.generation_id,
@@ -207,7 +251,13 @@ export function useMusicServerState({ active = true } = {}) {
       return result;
     } catch (reason) {
       const code = normalizedCode(reason);
-      if (REQUOTE_ERRORS.has(code)) {
+      if (guardConfirmation && definitiveMusicRejection(reason)) updatePending(null);
+      if (guardConfirmation && reason?.code === 'quote_already_used' && !(Number(reason?.status) >= 500)) {
+        await loadEntitlements();
+        updatePending(null);
+        setReconciled((value) => value + 1);
+      }
+      if (guardConfirmation ? definitiveMusicRejection(reason) || (code === 'quote_already_used' && !pendingRef.current) : REQUOTE_ERRORS.has(code)) {
         const previous = lastQuoteRequest.current;
         setQuote(null);
         confirmKey.current = null;
@@ -227,7 +277,7 @@ export function useMusicServerState({ active = true } = {}) {
       confirming.current = false;
       setBusy('');
     }
-  }, [loadEntitlements, quote, registerCelebration, reviewQuote]);
+  }, [loadEntitlements, quote, registerCelebration, reviewQuote, guardConfirmation, updatePending]);
 
   const activeGenerationKey = generations
     .filter((item) => item?.id && !TERMINAL_STATES.has(item.state))
@@ -273,7 +323,7 @@ export function useMusicServerState({ active = true } = {}) {
   }, [activeGenerationKey, applyGeneration, readGeneration]);
 
   return {
-    entitlements, quote, generations, busy, error, errorCode, quoteRevisionNow,
+    entitlements, quote, generations, busy, error, errorCode, quoteRevisionNow, pendingConfirmation, abandonConfirmation, reconciled,
     clearQuote, clearGenerations, reviewQuote, confirmQuote, refreshGeneration, reload: loadEntitlements,
   };
 }

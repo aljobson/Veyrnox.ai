@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
+import en from '../lib/i18n/messages/app/en/music-suno.mjs';
+import { translator } from '../lib/i18n/translate.mjs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as pricing from '../app/veyrnox/_lib/music/durationPrice.js';
 import { createQuoteGate } from '../lib/quoteRevisionGate.js';
@@ -19,15 +21,16 @@ function load(name, imports = {}, suffix = '') {
     ?? (id === 'react/jsx-runtime' ? require(id) : {}), loaded, loaded.exports);
   return loaded.exports;
 }
+const i18n = { '../../../../components/I18nProvider': { useI18n: () => ({ t: translator('en', en), locale: 'en' }) } };
 const priceImport = { '../../_lib/music/durationPrice.js': pricing };
 const sunoForm = load('musicSunoForm.js');
-const { MusicDurationField } = load('MusicDurationField.jsx', priceImport);
+const { MusicDurationField } = load('MusicDurationField.jsx', { ...priceImport, ...i18n });
 function* elements(node) {
   if (Array.isArray(node)) { for (const child of node) yield* elements(child); }
   else if (node?.props) {
     yield node;
     if (node.type === MusicDurationField) yield* elements(MusicDurationField(node.props));
-    else yield* elements(node.props.children);
+    else { yield* elements(node.props.children); if (node.type === 'test-controls-row') { yield* elements(node.props.duration); yield* elements(node.props.models); yield* elements(node.props.style); } }
   }
 }
 const all = node => [...elements(node)];
@@ -48,7 +51,7 @@ for (const [id, ariaLabel] of [['music-duration', 'Song duration'], ['custom-mus
   test(`${ariaLabel}: switch-off markup preserves the original label, output, slider and hint`, () => {
     const simple = id === 'music-duration';
     const className = simple ? 'block rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm font-bold text-vx-fg-body' : 'block text-sm font-bold text-vx-fg-body';
-    const hint = simple ? '<span class="mt-2 block font-normal leading-5 text-vx-fg-muted">The quoted candidate price covers any selected length from 10 to 60 seconds.</span>' : '';
+    const hint = simple ? '<span class="mt-2 block font-normal leading-5 text-vx-fg-muted">The quote covers the selected duration.</span>' : '';
     assert.equal(renderToStaticMarkup(MusicDurationField({ id, ariaLabel, value: 60, onChange() {} })),
       `<label class="${className}"><span class="flex items-center justify-between gap-3"><span>Song duration</span><output for="${id}" class="font-vx-mono text-xs text-vx-accent">60 seconds</output></span><input id="${id}" aria-label="${ariaLabel}" type="range" min="10" max="60" step="5" class="mt-3 w-full accent-vx-accent" value="60"/>${hint}</label>`);
   });
@@ -57,7 +60,7 @@ for (const [id, ariaLabel] of [['music-duration', 'Song duration'], ['custom-mus
 test('long-song hints describe 60-second price steps without numbers, and warn only above 60 seconds', () => {
   const props = { id: 'music-duration', ariaLabel: 'Song duration', bounds: { min: 10, max: 180 }, blockSeconds: 60 };
   const long = text(MusicDurationField({ ...props, value: 180 }));
-  assert.match(long, /The price grows with length in 60-second steps\. Review the quote to see the exact price before any credits move\./);
+  assert.match(long, /Price changes in 60-second steps\./);
   assert.match(long, /Longer songs take longer to generate\./);
   assert.doesNotMatch(long, /credits per version|Estimate|about \d/);
   assert.doesNotMatch(text(MusicDurationField({ ...props, value: 60 })), /Longer songs/);
@@ -105,33 +108,44 @@ function formHarness(mode) {
       server.quote = { mode, credits_per_candidate: 13, total_credits: 13, affordable: true, expires_at: new Date().toISOString() };
     },
   };
-  const custom = { loaded: true, status: 'saved', draft: { model_id: 'ace-step-1.5', styles: 'Warm piano', lyrics: 'Original words', title: 'Draft', revision: 1 }, saveNow: async () => custom.draft };
-  const compiled = load('MusicServerStudio.jsx', {
+  const custom = { update(field, value) { custom.draft = { ...custom.draft, [field]: typeof value === 'function' ? value(custom.draft[field]) : value }; }, loaded: true, status: 'saved', draft: { model_id: 'ace-step-1.5', styles: 'Warm piano', lyrics: 'Original words', title: 'Draft', revision: 1 }, saveNow: async () => custom.draft };
+  const imports = {
     react: hooks,
     './useMusicDuration': { useMusicDuration },
     './MusicDurationField': { MusicDurationField },
     './useMusicServerState': { useMusicServerState: () => server },
     './useMusicCustomDraft': { useMusicCustomDraft: () => custom },
     '../../../../lib/licensedTrackTemplates.js': { resolveInitialDescription: () => 'Warm piano' },
-    '../../../lib/authClient': { getStoredUserId: () => null },
+    '../../../lib/authClient': { getStoredUserId: () => null, onSessionChange: () => () => {} },
+    './MusicCreateSession': { MusicCreateSession: { Provider: 'test-provider' }, useMusicCreateSession: () => ({}) },
+    './MusicSimpleFields': { MusicSimpleFields: 'test-simple-fields' },
+    './MusicCreateControlsRow': { MusicCreateControlsRow: 'test-controls-row', MusicModelChoices: 'test-model-choices' },
+    './MusicCreateAction': { MusicCreateAction: 'test-create-action' },
+    './useMusicLyricsAssistant': { useMusicLyricsAssistant: () => ({ proposal: null }) },
     './musicLyricHandoff': { readMusicLyricHandoff: () => null },
     './musicSunoForm': sunoForm,
     './MusicAdvancedDirectionFields': {
       EMPTY_MUSIC_DIRECTION: { voice: '', genre: '', mood: '', tempo: '', structure: '' },
-      buildMusicDirection: () => '', mergeMusicStyleDirection: value => value,
+      buildMusicDirection: value => value, canMergeMusicStyleDirection: () => true, mergeMusicStyleDirection: value => value,
       MusicAdvancedDirectionFields: () => null,
     },
     './musicStyleDirection': styleDirection,
     '../../../../components/I18nProvider': { useI18n: () => ({ t: (key, vars) => vars?.count ?? key, locale: 'en' }) },
-  }, '\nexport { CustomDraftFields };');
+  };
+  const compiled = load('MusicServerStudio.jsx', imports);
+  const { CustomDraftFields } = load('CustomDraftFields.jsx', imports);
+  const { MusicSimpleFields } = load('MusicSimpleFields.jsx', imports);
   return {
     server, custom, gate, requests, get clears() { return clears; },
     render() {
       let tree, attempts = 0;
       do {
         assert.ok(++attempts < 10, 'effects settle'); cursor = 0; dirty = false; effects = [];
-        tree = mode === 'simple' ? compiled.MusicServerStudio({})
-          : compiled.CustomDraftFields({ ...server, custom, hasSharedSlot: true });
+        if (mode === 'simple') {
+          const root = compiled.MusicServerStudio({});
+          const props = all(root).find(node => node.type === 'test-simple-fields').props;
+          tree = MusicSimpleFields(props);
+        } else tree = CustomDraftFields({ ...server, custom, hasSharedSlot: true });
         for (const effect of effects) effect();
       } while (dirty);
       return tree;
@@ -139,8 +153,7 @@ function formHarness(mode) {
     refresh(max) { server.entitlements = { ...server.entitlements, models: [model('ace-step-1.5', max), model('ace-step', 60)] }; },
     slider(tree) { return all(tree).find(e => e.type === 'input' && e.props.type === 'range'); },
     async review(tree) {
-      if (mode === 'simple') await all(tree).find(e => e.type === 'form').props.onSubmit({ preventDefault() {} });
-      else await all(tree).find(e => e.type === 'button' && text(e) === 'Review Custom quote').props.onClick();
+      await all(tree).find(e => e.type === 'test-create-action').props.review();
     },
   };
 }
@@ -153,18 +166,19 @@ for (const mode of ['simple', 'custom']) {
     const ui = formHarness(mode);
     let tree = ui.render();
     if (mode === 'simple') {
-      all(tree).find(e => e.type === 'button' && text(e) === 'ace-step-1.5').props.onClick();
+      all(tree).find(e => e.type === 'test-model-choices').props.onSelect('ace-step-1.5');
       tree = ui.render();
     }
     if (mode === 'custom') {
-      all(tree).find(e => e.props['aria-label'] === 'Create an instrumental').props.onChange({ target: { checked: true } });
+      all(tree).find(e => e.type === 'test-controls-row').props.onInstrumental(true);
       tree = ui.render();
     }
     ui.slider(tree).props.onChange({ target: { value: '180', type: 'range' } });
     tree = ui.render();
     await ui.review(tree);
     assert.equal(ui.requests.at(-1).duration_seconds, 180);
-    assert.match(text(ui.render()), /1 track13 credits/); // The API quote is the only price shown.
+    ui.render();
+    assert.equal(ui.server.quote.total_credits, 13); // Rendering this server price is covered by musicAutoQuote.test.mjs.
     const pending = ui.gate.start(), clearsBefore = ui.clears;
     ui.refresh(60); tree = ui.render();
     assert.equal(ui.slider(tree).props.value, 60);
@@ -174,7 +188,7 @@ for (const mode of ['simple', 'custom']) {
     assert.equal(ui.clears, clearsBefore + 1);
     assert.equal(ui.gate.isCurrent(pending), false);
     tree = ui.render();
-    assert.doesNotMatch(text(tree), /1 track13 credits/);
+    assert.equal(ui.server.quote, null);
     await ui.review(tree);
     assert.equal(ui.requests.at(-1).duration_seconds, 60);
     const quote = ui.server.quote;
@@ -193,7 +207,7 @@ for (const mode of ['simple', 'custom']) {
     ui.refresh(180); tree = ui.render();
     ui.slider(tree).props.onChange({ target: { value: '180', type: 'range' } });
     tree = ui.render();
-    if (mode === 'simple') all(tree).find(e => e.type === 'button' && text(e) === 'ace-step').props.onClick();
+    if (mode === 'simple') all(tree).find(e => e.type === 'test-model-choices').props.onSelect('ace-step');
     else ui.custom.draft = { ...ui.custom.draft, model_id: 'ace-step' };
     tree = ui.render();
     assert.equal(ui.slider(tree).props.value, 60);

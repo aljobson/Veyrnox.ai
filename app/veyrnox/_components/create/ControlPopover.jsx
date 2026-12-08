@@ -15,11 +15,12 @@ export function ControlPopover({ icon, label, value, children, disabled, iconOnl
   const root = useRef(null), trigger = useRef(null), panel = useRef(null);
   const id = useId();
   const restoreFocusRef = useRef(true);
-  const wasOpen = useRef(false);
-  const close = useCallback(({ restoreFocus = false } = {}) => { restoreFocusRef.current = restoreFocus; setOpen(false); if (restoreFocus) trigger.current?.focus(); }, [setOpen]);
+  const wasOpen = useRef(false), closedHere = useRef(false);
+  const close = useCallback(({ restoreFocus = false } = {}) => { closedHere.current = true; restoreFocusRef.current = restoreFocus; setOpen(false); if (restoreFocus) trigger.current?.focus(); }, [setOpen]);
   useEffect(() => {
     if (open) restoreFocusRef.current = true;
-    else if (wasOpen.current && restoreFocusRef.current) trigger.current?.focus();
+    else if (wasOpen.current && restoreFocusRef.current && !closedHere.current) trigger.current?.focus();
+    closedHere.current = false;
     wasOpen.current = open;
   }, [open]);
   useEffect(() => {
