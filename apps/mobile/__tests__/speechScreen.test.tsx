@@ -33,7 +33,7 @@ jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () =>
 jest.mock('../src/lib/celebrate', () => ({
     captureCelebrationAccount: () => jest.requireActual('../src/lib/celebrate').captureCelebrationAccount(),
     isCelebrationAccountCurrent: (token: unknown) => jest.requireActual('../src/lib/celebrate').isCelebrationAccountCurrent(token),
-    noteLocalSubmission: jest.fn(), celebrateOutput: jest.fn() }));
+    noteLocalSubmission: jest.fn(), celebrateOutput: jest.fn(), noteFailedOutput: jest.fn() }));
 jest.mock('../src/lib/milestoneHistory', () => ({ settleFirstMilestones: async () => {} }));
 jest.mock('../src/lib/analytics/generations', () => ({ noteGenerationSubmitted: jest.fn() }));
 jest.mock('../src/lib/generationProgress', () => ({ noteJobStarted: jest.fn() }));

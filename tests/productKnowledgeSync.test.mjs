@@ -44,6 +44,9 @@ const retiredCreateKnowledge = {
 // paragraphs that described asking for the tick now say the statement is made by attaching a file.
 // Project JSON save/open controls were removed from the editor (JSON is too technical for users).
 const retiredEditorKnowledge = { links: new Set(['/legal/aup']), controls: new Set(['Download project file','Files Project files','Choose project JSON file','Local project files']), descriptions: new Set(['Opening project file…','Timestamped VTT and enhanced LRC retain word timing. JSON accepts word/start/end in seconds. ASS retains text and cue timing; its style tags use your editor style.','Detach from the cloud project before opening a local project file.','Project files contain your edits and media details. Keep the original media and font files; reopening may require relinking them.']) };
+// The layout's success card used to link to the Library ("Open Library"). The Ready card that replaced it
+// opens the result itself, so legal pages (whose only Library link came from that card) no longer list it.
+const retiredReadyCardLibraryLink = new Set(['/legal/aup', '/legal/cinema-content', '/legal/gdpr', '/legal/privacy', '/legal/refund', '/legal/terms']);
 const retiredLegalKnowledge = {
     '/legal/aup': new Set(['Before you upload a photo, a video or a recording of a voice, you must either own it or have the permission of everyone identifiable in it. When a generation takes an upload, we ask you to confirm that, and we record the confirmation against that job. Confirming it falsely is a breach of these terms.']),
     '/legal/terms': new Set(['You keep whatever rights you hold in the prompts and reference files you upload. You grant us a licence to process them solely to run the service.']),
@@ -269,6 +272,7 @@ test('all main route knowledge survives localization except the retired unknown-
                 if (route === '/app/create' && retiredCreateKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/editor' && retiredEditorKnowledge[field]?.has(expected)) continue;
                 if (retiredLegalKnowledge[route]?.has(expected)) continue;
+                if (field === 'links' && expected === '/app/library' && retiredReadyCardLibraryLink.has(route)) continue;
                 if (['/app', '/presets'].includes(route) && field === 'descriptions' && retiredTemplateCountKnowledge.has(expected)) continue;
                 if (route === '/app' && retiredHomeTemplateKnowledge[field]?.has(expected)) continue;
                 if (isRetiredSupplierDisclosure(route, field, expected)) continue;

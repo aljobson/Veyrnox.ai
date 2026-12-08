@@ -32,30 +32,32 @@ function swing(value: Animated.Value, duration: number) {
 // The art stays decorative; an optional, separate button carries touch semantics.
 type VeyCharacterProps = {
     width?: number; mood?: VeyMood; interactive?: boolean; onReact?: (kind: 'tap' | 'hold') => void;
+    /** Freeze every animation, including the idle blink. Used after one-shot celebration motion finishes. */
+    still?: boolean;
 };
 
 // The chosen character: Vey's robot by default, or a wobnimo mascot (picked under Appearance). The robot keeps its
 // touch reactions; a mascot is a picture, and the button around it carries the semantics.
 export function VeyCharacter(props: VeyCharacterProps) {
     const character = useSyncExternalStore(subscribeVeyCharacter, getVeyCharacter, getVeyCharacter);
-    const [still, setStill] = useState(true);
+    const [reduced, setReduced] = useState(true);
     // If the mascot's engine cannot start (for example a Skia compile failure), the robot stands in until the choice changes.
     const [failedFor, setFailedFor] = useState<string | null>(null);
     useEffect(() => {
         let alive = true;
-        AccessibilityInfo.isReduceMotionEnabled().then((on) => alive && setStill(on)).catch(() => {});
-        const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+        AccessibilityInfo.isReduceMotionEnabled().then((on) => alive && setReduced(on)).catch(() => {});
+        const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
         return () => { alive = false; sub.remove(); };
     }, []);
     if (!isWobnimoCharacter(character) || failedFor === character) return <VeyRobot {...props} />;
     // Loaded only when a mascot is shown, so the native shader programs are not pulled in for the robot.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { WobnimoView } = require('./WobnimoView') as typeof import('./WobnimoView');
-    return <WobnimoView character={character} width={props.width ?? 72} state={still ? 'idle' : wobnimoStateForMood(props.mood)}
+    return <WobnimoView character={character} width={props.width ?? 72} state={props.still || reduced ? 'idle' : wobnimoStateForMood(props.mood)}
         onFailure={() => setFailedFor(character)} />;
 }
 
-function VeyRobot({ width = 72, mood = 'idle', interactive = false, onReact }: VeyCharacterProps) {
+function VeyRobot({ width = 72, mood = 'idle', interactive = false, onReact, still: forcedStill = false }: VeyCharacterProps) {
     const k = width / CANVAS.width;
     const sway = useRef(new Animated.Value(0.5)).current;
     const wave = useRef(new Animated.Value(0.5)).current;
@@ -69,14 +71,15 @@ function VeyRobot({ width = 72, mood = 'idle', interactive = false, onReact }: V
     const busy = useRef(new Animated.Value(0.5)).current;
     const glow = useRef(new Animated.Value(1)).current;
     const react = useRef<(kind: VeyReaction) => void>(() => {});
-    const [still, setStill] = useState(true);
+    const [reduced, setReduced] = useState(true);
+    const still = forcedStill || reduced;
 
     const gestures = useVeyGestures({ interactive, still, mood, scale: k, react, onReact });
 
     useEffect(() => {
         let alive = true;
-        AccessibilityInfo.isReduceMotionEnabled().then((on) => alive && setStill(on)).catch(() => {});
-        const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+        AccessibilityInfo.isReduceMotionEnabled().then((on) => alive && setReduced(on)).catch(() => {});
+        const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
         return () => {
             alive = false;
             sub.remove();
