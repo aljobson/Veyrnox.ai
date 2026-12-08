@@ -28,7 +28,11 @@ test('a press needing a price quotes only; a later press confirms at equal or di
 });
 function serverHarness(guardConfirmation = true, { keepStorage = false } = {}) {
   // Each test is a fresh browser tab unless it is simulating a reload of the same tab.
-  if (!keepStorage) globalThis.sessionStorage?.removeItem(confirmation.MUSIC_PENDING_KEY);
+  if (!keepStorage) {
+    // Every Node version gets the same in-memory tab storage a browser provides.
+    const store = new Map();
+    globalThis.sessionStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  }
   const harness = musicHookHarness();
   let userId = 'original', outcome, keys = 0, celebrations = 0;
   const posts = [];
@@ -213,7 +217,7 @@ test('a page reload restores the unknown confirmation, so the retry reuses its q
   const previous = globalThis.sessionStorage;
   globalThis.sessionStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
   try {
-    const first = serverHarness();
+    const first = serverHarness(true, { keepStorage: true });
     await first.render().reviewQuote({ mode: 'simple' });
     first.setOutcome(Object.assign(Error('network_error'), { code: 'network_error' }));
     await first.render().confirmQuote();
