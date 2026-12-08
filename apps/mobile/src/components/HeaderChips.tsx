@@ -1,27 +1,38 @@
 import { rawText } from '../lib/i18n/translate';
 import { useBalance } from '../lib/useBalance';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { HEADER_MAX_FONT_SCALE } from '../lib/a11y';
-import { plural, t } from '../lib/i18n';
+import { formatLocale, formatNumber, plural, t } from '../lib/i18n';
 import { applyAppearance, ds, paletteForScheme, toggledTheme, type Palette } from '../theme';
 import { Icon, Text, themedStyles, useThemedStyles, useAppearance } from './ui';
 function usePalette(override?: Palette) {
     const { settings, scheme } = useAppearance();
     return override ?? paletteForScheme(scheme, settings);
 }
+// Below this width the header cannot fit a full balance beside the logo, search and account.
+const COMPACT_BALANCE_BELOW = 360;
+function balanceText(balance: number, compact: boolean): string {
+    if (compact && balance >= 1000) {
+        try {
+            return new Intl.NumberFormat(formatLocale('en'), { notation: 'compact', maximumFractionDigits: 1 }).format(balance);
+        } catch { /* An OS image without compact notation shows the full figure. */ }
+    }
+    return formatNumber(balance);
+}
 export function CreditsChip({ palette: override }: { palette?: Palette }) {
     const palette = usePalette(override);
     const styles = useThemedStyles(sheets);
     const router = useRouter();
     const balance = useBalance();
+    const { width } = useWindowDimensions();
     const label = balance === null ? t('tabs.creditsUnknown') : plural('home.credits', balance);
     return (
-        <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityHint={t('tabs.creditsHint')} style={({ pressed }) => [styles.chip, pressed && styles.pressed]} onPress={() => router.push('/credits')}>
-            <Icon name="coins" size={16} tint={palette.money} />
+        <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} accessibilityHint={t('tabs.creditsHint')} hitSlop={4} style={({ pressed }) => [styles.chip, pressed && styles.pressed]} onPress={() => router.push('/credits')}>
+            <Icon name="coins" size={20} tint={palette.text} />
             <Text variant="caption" style={styles.chipText} maxFontSizeMultiplier={HEADER_MAX_FONT_SCALE} numberOfLines={1}>
-                {balance === null ? '—' : balance}
+                {balance === null ? '—' : balanceText(balance, width < COMPACT_BALANCE_BELOW)}
             </Text>
         </Pressable>
     );
@@ -82,19 +93,20 @@ export function HeaderRight({ palette }: { palette?: Palette }) {
 const sheets = themedStyles((p) => ({
     row: { flexDirection: 'row', alignItems: 'center', gap: ds.space.xs, marginEnd: ds.space.sm },
     chip: {
-        minHeight: 44,
+        // 36 pt drawn, 44 pt to the touch through hitSlop: level with the search and account glyphs.
+        minHeight: 36,
         minWidth: 44,
         flexDirection: 'row',
         gap: ds.space.xs,
-        paddingHorizontal: ds.space.md,
+        paddingHorizontal: ds.space.sm,
         borderRadius: ds.radius.pill,
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 1,
         borderColor: p.borderSubtle,
-        backgroundColor: p.bgElevated1,
+        backgroundColor: 'transparent',
     },
-    chipText: { color: p.warning, fontVariant: ['tabular-nums'] },
+    chipText: { color: p.warning, fontWeight: '600', fontVariant: ['tabular-nums'] },
     pressed: { opacity: 0.7 },
     hit: { width: 44, height: 44, borderRadius: ds.radius.pill, justifyContent: 'center', alignItems: 'center' },
 }));

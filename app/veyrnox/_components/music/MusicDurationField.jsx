@@ -1,4 +1,6 @@
+import { useI18n } from '../../../../components/I18nProvider';
 export function MusicDurationField({ id, ariaLabel, value, onChange, bounds, blockSeconds }) {
+  const { t } = useI18n();
   const { min = 10, max = 60 } = bounds || {};
   const simple = id === 'music-duration';
 
@@ -8,10 +10,10 @@ export function MusicDurationField({ id, ariaLabel, value, onChange, bounds, blo
       <input id={id} aria-label={ariaLabel} type="range" min={min} max={max} step="5" value={value} onChange={onChange} className="mt-3 w-full accent-vx-accent" />
       {blockSeconds ? (
         <>
-          <span className="mt-2 block font-normal leading-5 text-vx-fg-muted">The price grows with length in {blockSeconds}-second steps. Review the quote to see the exact price before any credits move.</span>
+          <span className="mt-2 block font-normal leading-5 text-vx-fg-muted">{t('app.music.suno.durationPrice', { count: blockSeconds })}</span>
           {value > 60 ? <span className="mt-2 block font-normal leading-5 text-vx-fg-muted">Longer songs take longer to generate.</span> : null}
         </>
-      ) : simple ? <span className="mt-2 block font-normal leading-5 text-vx-fg-muted">The quoted candidate price covers any selected length from 10 to 60 seconds.</span> : null}
+      ) : simple ? <span className="mt-2 block font-normal leading-5 text-vx-fg-muted">{t('app.music.suno.durationFixed')}</span> : null}
     </label>
   );
 }

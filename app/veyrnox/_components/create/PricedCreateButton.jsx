@@ -1,0 +1,8 @@
+export function PricedCreateButton({ label, creditsText, disabled, busyText, finePrint, onPress, describedBy }) {
+  return <div>
+    <button data-priced-create-press aria-describedby={describedBy} type="button" onClick={onPress} disabled={disabled} className="min-h-13 w-full rounded-full bg-vx-accent px-4 font-bold text-vx-accent-ink disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">
+      {busyText || <>{label}{creditsText ? ` · ${creditsText}` : ''}</>}
+    </button>
+    {finePrint ? <p className="mt-2 text-center text-xs text-vx-fg-muted">{finePrint}</p> : null}
+  </div>;
+}

@@ -73,7 +73,7 @@ function Slider({ id, label, value, onChange, bounds }) {
   );
 }
 
-export function MusicSunoControls({ model, draft, updateDraft, controls, updateControl, compact = false, showTextFields = true, showRights = true, showVocalGender = true, lyricsFooter = null }) {
+export function MusicSunoControls({ model, draft, updateDraft, controls, updateControl, compact = false, showTextFields = true, showRights = true, showVocalGender = true, lyricsFooter = null, showLyrics = true, showModel = true, showDuration = true, directionFields = null }) {
   const { t } = useI18n();
   const titleMax = sunoLimit(model, 'title');
   const lyricsMax = sunoLimit(model, 'lyrics');
@@ -90,7 +90,8 @@ export function MusicSunoControls({ model, draft, updateDraft, controls, updateC
           <span className="flex items-center justify-between gap-3"><span>{t('app.music.suno.title')}</span><Counter id="suno-title-count" value={draft.title} max={titleMax} /></span>
           <input value={draft.title} onChange={(event) => updateDraft('title', capSunoText(event.target.value, titleMax))} aria-describedby="suno-title-count" className="mt-2 min-h-12 w-full rounded-xl border border-vx-border-boost bg-vx-base px-4 text-vx-fg focus:border-vx-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-vx-accent" />
         </label>
-        {!controls.instrumental ? <div>
+        {directionFields}
+        {showLyrics && !controls.instrumental ? <div>
           <label htmlFor="suno-lyrics" className="flex items-center justify-between gap-3 text-sm font-bold text-vx-fg-body"><span>{t('app.music.suno.lyrics')}</span><Counter id="suno-lyrics-count" value={draft.lyrics} max={lyricsMax} /></label>
           <div className="mt-2 rounded-2xl border border-vx-border-boost bg-vx-base focus-within:border-vx-accent focus-within:ring-2 focus-within:ring-vx-accent">
             <textarea id="suno-lyrics" value={draft.lyrics} onChange={(event) => updateDraft('lyrics', capSunoText(event.target.value, lyricsMax))} aria-describedby="suno-lyrics-count" rows={compact ? 4 : 12} className="block w-full resize-y bg-transparent px-4 py-3 font-vx-mono text-sm leading-6 text-vx-fg focus:outline-none" />
@@ -104,12 +105,12 @@ export function MusicSunoControls({ model, draft, updateDraft, controls, updateC
       <StylePicker label={t('app.music.suno.exclude')} value={controls.excludeStyles} onChange={(value) => updateControl('excludeStyles', value)} max={excludeMax} counter="suno-exclude"
         note={t('app.music.suno.excludeNote', { count: excludeApplied })} />
 
-      <fieldset>
+      {showModel ? <fieldset>
         <legend className="text-sm font-bold text-vx-fg-body">{t('app.music.suno.model')}</legend>
         <div className="mt-2 flex flex-wrap gap-1 rounded-2xl bg-vx-base p-1">
           {(model?.controls?.suno_model || []).map((value) => <button key={value} type="button" aria-pressed={controls.sunoModel === value} onClick={() => updateControl('sunoModel', value)} className={`min-h-11 flex-auto rounded-xl px-3 text-sm font-bold ${controls.sunoModel === value ? 'bg-vx-panel-raised text-vx-fg' : 'text-vx-fg-muted hover:text-vx-fg'}`}>{model?.controls?.suno_model_labels?.[value] || value}</button>)}
         </div>
-      </fieldset>
+      </fieldset> : null}
 
       {showVocalGender && !controls.instrumental ? <fieldset>
         <legend className="text-sm font-bold text-vx-fg-body">{t('app.music.suno.vocalGender')}</legend>
@@ -124,7 +125,7 @@ export function MusicSunoControls({ model, draft, updateDraft, controls, updateC
       <Slider id="suno-style-weight" label={t('app.music.suno.styleWeight')} value={controls.styleWeight} onChange={(value) => updateControl('styleWeight', value)} bounds={model?.limits?.style_weight} />
       <Slider id="suno-weirdness" label={t('app.music.suno.weirdness')} value={controls.weirdness} onChange={(value) => updateControl('weirdness', value)} bounds={model?.limits?.weirdness} />
 
-      {model?.controls?.duration_seconds ? <label className="block text-sm font-bold text-vx-fg-body">
+      {showDuration && model?.controls?.duration_seconds ? <label className="block text-sm font-bold text-vx-fg-body">
         <span className="flex items-center justify-between gap-3"><span>{t('app.music.suno.duration')}</span><output htmlFor="suno-duration" className="font-vx-mono text-xs text-vx-accent">{duration} {t('app.music.suno.seconds')}</output></span>
         <input id="suno-duration" aria-label={t('app.music.suno.duration')} type="range" min={model.controls.duration_seconds.min} max={model.controls.duration_seconds.max} step="1" value={duration} onChange={(event) => updateControl('durationSeconds', Number(event.target.value))} aria-valuetext={`${duration} ${t('app.music.suno.seconds')}`} className="mt-3 min-h-11 w-full accent-vx-accent" />
       </label> : null}

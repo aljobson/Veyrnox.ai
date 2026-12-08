@@ -60,8 +60,8 @@ test('dialog shows both copies when only a setting differs, and the differing va
 });
 test('Escape and the scrim call the keep handler, and the keep handler restores the tab draft', () => {
   const modal = readFileSync(new URL('../app/veyrnox/_components/Modal.js', import.meta.url), 'utf8');
-  assert.match(modal, /onCancel=\{event => \{ event\.preventDefault\(\); onCancel\(\); \}\}/);
-  assert.match(modal, /event\.target === event\.currentTarget\) onCancel\(\)/);
+  assert.match(modal, /onCancel=\{event => \{ event\.preventDefault\(\); if \(restoreFocusRef\) onCancel\(event\); else onCancel\(\); \}\}/);
+  assert.match(modal, /event\.target === event\.currentTarget\) \{ if \(restoreFocusRef\) onCancel\(event\); else onCancel\(\); \}/);
   const dialog = readFileSync(new URL('../app/veyrnox/_components/DraftChoiceDialog.js', import.meta.url), 'utf8');
   assert.match(dialog, /<Modal onCancel=\{keep\}/);
 });
