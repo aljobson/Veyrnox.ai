@@ -16,3 +16,4 @@ export * from './PriceText';
 export * from './IconBadge';
 export * from './VividCard';
 export * from './usePressStyle';
+export * from './IconChoiceGrid';

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
-import { Button, Card, Text, themedStyles, useThemedStyles } from '../ui';
+import { Button, Card, IconChoiceGrid, Text, themedStyles, useThemedStyles } from '../ui';
 import { MusicNotice } from './MusicNotice';
 import { useAuth } from '../../auth/AuthProvider';
 import { getCacheUser, subscribeCacheUser } from '../../lib/appCache';
@@ -33,12 +33,9 @@ export function MusicExportBody({ id }: { id: string }) {
             {state.song ? <>
                 {!state.result ? <>
                     <Text variant="callout">{t('musicExport.stored')}</Text>
-                    <View accessibilityRole="radiogroup" accessibilityLabel={t('musicExport.choose')} style={s.choices}>
-                        {EXPORT_FORMATS.map(format => <Button key={format} variant={state.format === format ? 'primary' : 'secondary'}
-                            label={t(`musicExport.format.${format}`)} accessibilityRole="radio"
-                            accessibilityState={{ selected: state.format === format, checked: state.format === format }}
-                            disabled={busy || ambiguous} onPress={() => flow.edit(format)} />)}
-                    </View>
+                    <IconChoiceGrid accessibilityLabel={t('musicExport.choose')} disabled={busy || ambiguous} value={state.format}
+                        onChange={format => flow.edit(format)}
+                        options={EXPORT_FORMATS.map(format => ({ value: format, icon: 'audio' as const, label: t(`musicExport.format.${format}`) }))} />
                     <Text variant="footnote">{t('musicExport.freeReview')}</Text>
                     <Button label={t('musicExport.review')} disabled={busy || ambiguous} onPress={() => void flow.review()} />
                     {quote ? <Card>
@@ -60,4 +57,4 @@ export function MusicExportBody({ id }: { id: string }) {
     </SafeContentScrollView>;
 }
 const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg },
-    content: { gap: ds.space.md }, choices: { gap: ds.space.sm } }));
+    content: { gap: ds.space.md } }));

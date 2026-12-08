@@ -1,5 +1,5 @@
 import { TextInput, View } from 'react-native';
-import { Button, Text, themedStyles, useThemedStyles } from '../ui';
+import { Button, IconChoiceGrid, Text, themedStyles, useThemedStyles } from '../ui';
 import { t } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { SECTION_POSITIONS, SECTION_DURATIONS } from '../../lib/music/sectionActionTypes';
@@ -16,18 +16,14 @@ export function MusicSectionForm({ kind, parameters: p, edit, locked, duration }
             value={String(p[key] ?? '')} onChangeText={value => edit({ [key]: value })} style={s.input} />
     </View>;
     return kind === 'add_section' ? <>
-        <View accessibilityRole="radiogroup" accessibilityLabel={t('musicSectionActions.position')}>
-            <Text>{t('musicSectionActions.position')}</Text>
-            {SECTION_POSITIONS.map(position => <Button key={position} variant="secondary" accessibilityRole="radio"
-                accessibilityState={{ checked: p.position === position }} label={t(`musicSectionActions.position.${position}`)}
-                disabled={locked} onPress={() => edit({ position })} />)}
-        </View>
-        <View accessibilityRole="radiogroup" accessibilityLabel={t('musicSectionActions.duration')}>
-            <Text>{t('musicSectionActions.duration')}</Text>
-            {SECTION_DURATIONS.map(duration_seconds => <Button key={duration_seconds} variant="secondary" accessibilityRole="radio"
-                accessibilityState={{ checked: p.duration_seconds === duration_seconds }} label={t(`musicSectionActions.duration.${duration_seconds}`)}
-                disabled={locked} onPress={() => edit({ duration_seconds })} />)}
-        </View>
+        <Text>{t('musicSectionActions.position')}</Text>
+        <IconChoiceGrid accessibilityLabel={t('musicSectionActions.position')} disabled={locked}
+            value={SECTION_POSITIONS.find(position => position === p.position)} onChange={position => edit({ position })}
+            options={SECTION_POSITIONS.map(position => ({ value: position, icon: position === 'beginning' ? 'arrowLeft' : 'arrowRight' as const, label: t(`musicSectionActions.position.${position}`) }))} />
+        <Text>{t('musicSectionActions.duration')}</Text>
+        <IconChoiceGrid accessibilityLabel={t('musicSectionActions.duration')} disabled={locked}
+            value={SECTION_DURATIONS.find(seconds => seconds === p.duration_seconds)} onChange={duration_seconds => edit({ duration_seconds })}
+            options={SECTION_DURATIONS.map(seconds => ({ value: seconds, label: t(`musicSectionActions.duration.${seconds}`) }))} />
         {field('styles', t('musicSectionActions.styles'), MUSIC_STYLES_MAX)}
         {field('lyrics', t('musicSectionActions.lyrics'), MUSIC_LYRICS_MAX)}
         <Text>{t('musicSectionActions.lyricsHint')}</Text>
