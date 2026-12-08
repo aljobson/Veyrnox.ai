@@ -11,6 +11,7 @@ import { bindCacheUser, resetCacheUser } from '../../src/lib/appCache';
 import { resetVideosState } from '../../src/lib/music/video/videosState';
 import { buildProductionLook } from '../../src/lib/music/video/shared';
 import { t } from '../../src/lib/i18n';
+import { credits } from '../../src/lib/music/video/text';
 import { ID, accepted, joinRefunded, quote, shot, video } from '../fixtures/musicVideo';
 
 const mockRequest = jest.fn(), mockPush = jest.fn(), mockReplace = jest.fn();
@@ -100,15 +101,24 @@ const songRoute = (more: (path: string, init?: any) => unknown = () => undefined
     if (path.startsWith('/api/v1/music/videos/song?')) return { duration_ms: 60_000, lyrics: 'one\ntwo\nthree\nfour' };
     return more(path, init);
 };
-// The newest ready song is chosen on arrival; the picker is only shown when nothing was preselected.
+// One-screen form: each setting lives in a sheet opened from a chip labelled "<Setting>: <value>".
+const SHEET = { song: t('beat.view.song'), part: t('app.music.video.part.length'), shape: t('app.music.video.part.shape'),
+    look: t('app.music.video.step.look'), shots: t('app.music.video.step.storyboard'), more: t('create.composer.more') };
+const chip = (setting: string) => nodes(p => p.accessibilityRole === 'button' && ((l: string) => l === setting || l.startsWith(`${setting}: `))(String(p.accessibilityLabel ?? '')))[0];
+const openSheet = async (setting: string) => { await act(async () => chip(setting).props.onClick({ nativeEvent: {} })); await flush(); await act(async () => { await new Promise(r => setTimeout(r, 5)); }); await flush(); };
+const inScroll = (node: { type: unknown; parent: unknown } | null) => { for (let x = node; x; x = x.parent as typeof x) if (/ScrollView/.test(String(x.type))) return true; return false; };
+// The pinned footer button carries the server's total once a fresh quote is in.
+const MAKE = `${t('app.music.video.receipt.make')} · ${credits(41)}`;
+// The newest ready song is chosen on arrival: the Song chip names it, and its sheet shows Change, not the picker.
 const chooseSong = async () => {
+    expect(chip(SHEET.song).props.accessibilityLabel).toBe(`${SHEET.song}: Salt`);
+    await openSheet(SHEET.song);
     expect(button(`Salt, ${t('app.music.video.song.use')}`)).toBeUndefined();
     expect(button(t('app.music.video.song.change'))).toBeDefined();
-    expect(text()).toContain('Salt');
     expect(nodes(p => p.testID === 'player')[0].props.input).toMatchObject({ songId: ID(4), jobId: ID(6) });
 };
 describe('making one', () => {
-    const fill = async () => { await chooseSong(); expect(button(t('app.music.video.song.change'))).toBeDefined(); await click(t('app.music.video.look.neon.name')); };
+    const fill = async () => { await chooseSong(); await openSheet(SHEET.look); await click(t('app.music.video.look.neon.name')); };
     test('song, look, storyboard, receipt, one press; the look is not in the shots and the amounts are the server’s', async () => {
         route = songRoute((path) => path.endsWith('/quote') ? quote() : path.endsWith('/submit') ? accepted : undefined);
         await render(<NewMusicVideo />);
@@ -121,24 +131,31 @@ describe('making one', () => {
         expect(body.shots).toHaveLength(2);
         for (const prompt of body.shots) expect(prompt).not.toContain(body.look);
         expect(text()).toContain('41 Credits');
-        expect(nodes(p => p.accessibilityLabel === `${t('app.music.video.receipt.total')}, 41 Credits`)).not.toHaveLength(0);
-        await click(t('app.music.video.receipt.make'));
+        // The receipt card is not on the form: its total is the label of the pinned footer button.
+        expect(inScroll(button(MAKE))).toBe(false);
+        expect(nodes(p => p.testID === 'video-receipt')).toHaveLength(0);
+        expect(nodes(p => p.accessibilityLabel === `${t('app.music.video.receipt.total')}, 41 Credits`)).toHaveLength(0);
+        await click(MAKE);
         expect(posts('submit')).toHaveLength(1);
         expect(mockReplace).toHaveBeenCalledWith({ pathname: '/music/videos/[id]', params: { id: ID(3) } });
     });
     const slide = async (id: string, name: string) => { const node = nodes(p => p.testID === id)[0]; await act(async () => node.props.onAccessibilityAction({ nativeEvent: { actionName: name } })); await flush(); };
     const radio = async (label: string) => { const node = nodes(p => p.accessibilityRole === 'radio' && p.accessibilityLabel === label)[0]; await act(async () => node.props.onClick({ nativeEvent: {} })); await flush(); };
     test.each<[string, () => Promise<void>]>([
-        ['the look', () => click(t('app.music.video.look.noir.name'))], ['the start', () => slide('video-start', 'increment')], ['the length', () => slide('video-length', 'increment')],
-        ['the shape', () => radio(t('app.music.video.part.landscape'))], ['a shot', async () => { const f = fields().filter(x => x.props.testID === 'video-shot-2')[0]; await act(async () => f.props.onChangeText('mine')); await flush(); }],
-        ['the song', () => click(t('app.music.video.song.change'))],
+        ['the look', () => click(t('app.music.video.look.noir.name'))],
+        ['the start', async () => { await openSheet(SHEET.part); await slide('video-start', 'increment'); }],
+        ['the length', async () => { await openSheet(SHEET.part); await slide('video-length', 'increment'); }],
+        ['the shape', async () => { await openSheet(SHEET.shape); await radio(t('app.music.video.part.landscape')); }],
+        ['a shot', async () => { await openSheet(SHEET.shots); const f = fields().filter(x => x.props.testID === 'video-shot-2')[0]; await act(async () => f.props.onChangeText('mine')); await flush(); }],
+        ['the song', async () => { await openSheet(SHEET.song); await click(t('app.music.video.song.change')); }],
     ])('changing %s drops the price', async (_name, change) => {
         route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
         await render(<NewMusicVideo />);
         await fill(); await click(t('app.music.video.receipt.review'));
-        expect(button(t('app.music.video.receipt.make'))).toBeDefined();
+        expect(button(MAKE)).toBeDefined();
         await change();
-        expect(button(t('app.music.video.receipt.make'))).toBeUndefined();
+        expect(button(MAKE)).toBeUndefined();
+        expect(button(t('app.music.video.receipt.review'))).toBeDefined();
     });
     test('the part moves by its buttons, and only by a sideways drag', async () => {
         const create = jest.spyOn(RN.PanResponder, 'create');
@@ -159,22 +176,23 @@ describe('making one', () => {
         let release: (v: unknown) => void = () => undefined;
         route = songRoute(path => path.endsWith('/quote') ? quote({ quote_id: ID('b') }) : path.endsWith('/submit') ? new Promise(r => { release = r; }) : undefined);
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        await fill(); await click(t('app.music.video.receipt.review')); await click(MAKE);
         await act(async () => leave());
         await act(async () => release({ ...accepted, request_id: ID('c') })); await flush();
         expect(mockReplace).not.toHaveBeenCalled();
         expect(nodes(p => p.testID === 'video-notice')).not.toHaveLength(0);
-        expect(button(t('app.music.video.receipt.make'))).toBeUndefined();
+        expect(button(MAKE)).toBeUndefined();
     });
     test('the keychain locks while a press is out: it stays pending, nothing is said to be not bought, and no new price can be asked for', async () => {
         let fail: (e: unknown) => void = () => undefined;
         route = songRoute(path => path.endsWith('/quote') ? quote({ quote_id: ID('f') }) : path.endsWith('/submit') ? new Promise((_, r) => { fail = r; }) : undefined);
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        await fill(); await click(t('app.music.video.receipt.review')); await click(MAKE);
         const get = jest.spyOn(mockKeychain, 'get').mockImplementation(() => { throw new Error('locked'); });
         const set = jest.spyOn(mockKeychain, 'set').mockImplementation(() => { throw new Error('locked'); });
         await act(async () => fail(new ApiError(0, 'network'))); await flush();
         expect(text()).not.toContain(t('app.music.video.pending.notBought'));
+        await openSheet(SHEET.shots);
         const shot2 = () => fields().filter(x => x.props.testID === 'video-shot-2')[0];
         await act(async () => shot2().props.onChangeText('changed')); await flush();
         expect(button(t('app.music.video.receipt.review')).props.accessibilityState.disabled).toBe(true);
@@ -199,7 +217,7 @@ describe('making one', () => {
         await render(<NewMusicVideo />);
         await fill(); await click(t('app.music.video.receipt.review'));
         const set = jest.spyOn(userDocStorage, 'set').mockRejectedValue(new Error('full'));
-        await click(t('app.music.video.receipt.make'));
+        await click(MAKE);
         expect(posts('submit')).toHaveLength(0);
         expect(text()).toContain(t('musicVideo.storageBlocked'));
         set.mockRestore();
@@ -207,7 +225,7 @@ describe('making one', () => {
     test('failed submit keeps the pressed timestamp and resumes the recent older-song draft on reload', async () => {
         route = songRoute(path => { if (path.endsWith('/quote')) return quote(); if (path.endsWith('/submit')) throw new ApiError(422, 'text_refused'); return undefined; });
         await render(<NewMusicVideo />); await fill();
-        await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        await click(t('app.music.video.receipt.review')); await click(MAKE);
         expect(posts('submit')).toHaveLength(1);
         const saved = readVideoDraft(`screens-${n}`)!;
         expect(saved.savedAt).toBeDefined(); expect(saved.pressed).toBeDefined();
@@ -217,7 +235,8 @@ describe('making one', () => {
             ? { songs: [{ ...SONG, title: 'Newer song', version_id: ID('f'), created_at: new Date(Date.parse(saved.savedAt!) - 1000).toISOString() }] }
             : previous(path, init);
         await render(<NewMusicVideo />);
-        expect(text()).toContain('Salt');
+        expect(chip(SHEET.song).props.accessibilityLabel).toBe(`${SHEET.song}: Salt`);
+        await openSheet(SHEET.song);
         expect(nodes(p => p.testID === 'player')[0].props.input).toMatchObject({ songId: ID(4), jobId: ID(6) });
         expect(readVideoDraft(`screens-${n}`)?.savedAt).toBe(saved.savedAt);
     });
@@ -235,7 +254,7 @@ describe('making one', () => {
         route = songRoute(path => path.endsWith('/quote') ? quote() : path.endsWith('/submit') ? new Promise(() => undefined) : undefined);
         await render(<NewMusicVideo />);
         await fill(); await click(t('app.music.video.receipt.review'));
-        const make = button(t('app.music.video.receipt.make'));
+        const make = button(MAKE);
         await act(async () => { make.props.onClick({ nativeEvent: {} }); make.props.onClick({ nativeEvent: {} }); });
         await flush();
         expect(posts('submit')).toHaveLength(1);
@@ -249,10 +268,10 @@ describe('making one', () => {
             return undefined;
         });
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        await fill(); await click(t('app.music.video.receipt.review')); await click(MAKE);
         expect(nodes(p => p.testID === 'video-pending')).not.toHaveLength(0);
         expect(text()).not.toContain('Nothing was charged');
-        expect(button(t('app.music.video.receipt.make')).props.accessibilityState.disabled).toBe(true);
+        expect(button(MAKE).props.accessibilityState.disabled).toBe(true);
         await click(t('app.music.video.pending.check'));
         expect(mockReplace).toHaveBeenCalledWith({ pathname: '/music/videos/[id]', params: { id: ID(7) } });
         expect(posts('submit')).toHaveLength(1);
@@ -266,7 +285,7 @@ describe('making one', () => {
             return undefined;
         });
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review')); await click(t('app.music.video.receipt.make'));
+        await fill(); await click(t('app.music.video.receipt.review')); await click(MAKE);
         await click(t('app.music.video.pending.check'));
         expect(text()).toContain(t('app.music.video.pending.missing'));
         await click(t('app.music.video.pending.retry'));
@@ -286,7 +305,7 @@ describe('making one', () => {
     test.each([['shot', { field: 'shot', ordinal: 2 }], ['look', { field: 'look' }]])('refused text is marked at its own box: %s', async (_name, detail) => {
         route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(422, 'text_refused', { error: 'text_refused', ...detail }); return undefined; });
         await render(<NewMusicVideo />);
-        await fill(); await click(t('app.music.video.receipt.review'));
+        await fill(); await click(t('app.music.video.receipt.review')); await openSheet(SHEET.shots);
         const marked = fields().filter(f => f.props.accessibilityLabel.includes(t('app.music.video.problem.refused')));
         expect(marked.map(f => f.props.testID)).toEqual([detail.field === 'look' ? 'video-look' : 'video-shot-2']);
     });
@@ -294,17 +313,22 @@ describe('making one', () => {
         route = songRoute(path => path.endsWith('/quote') ? quote({ affordable: false, balance: 3 }) : undefined);
         await render(<NewMusicVideo />);
         await fill(); await click(t('app.music.video.receipt.review'));
-        expect(button(t('app.music.video.receipt.make'))).toBeUndefined();
+        expect(button(MAKE)).toBeUndefined();
+        expect(button(`${t('app.music.video.receipt.make')} · ${credits(41)}`)).toBeUndefined();
+        expect(text()).toContain(t('app.music.video.err.insufficient_balance'));
+        expect(button(t('app.music.video.receipt.again'))).toBeDefined();
         await click(t('app.music.video.receipt.buyCredits'));
         expect(mockPush).toHaveBeenCalledWith('/credits');
     });
     test.each([['song_not_eligible', 404], ['song_too_large', 422], ['rate_limited', 429], ['song_read_unavailable', 503]])('a song the server refuses says why: %s', async (code, status) => {
         route = path => path.startsWith('/api/v1/music/songs') ? { songs: [SONG] } : (() => { throw new ApiError(status, code); })();
         await render(<NewMusicVideo />);
+        await openSheet(SHEET.song); // nothing was preselected, so the picker shows in the Song sheet
         expect(button(`Salt, ${t('app.music.video.song.use')}`)).toBeDefined();
         await click(`Salt, ${t('app.music.video.song.use')}`);
         expect(text()).toContain(t(`app.music.video.err.${code}`));
-        expect(text()).toContain(t('app.music.video.locked'));
+        // Locked steps are now disabled chips (was: a locked step card with app.music.video.locked text).
+        for (const setting of [SHEET.part, SHEET.shape, SHEET.look, SHEET.shots]) expect(chip(setting).props.accessibilityState.disabled).toBe(true);
     });
     test('declining the AI question says so and charges nothing', async () => {
         route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(400, 'consent_declined'); return undefined; });

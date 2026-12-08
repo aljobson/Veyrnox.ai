@@ -23,6 +23,7 @@ export interface OptionValues {
 }
 
 interface Props {
+    readonly only?: 'aspect' | 'rest';
     readonly options: ModelOptions;
     readonly values: OptionValues;
     // True for image models: they can make one to four images in one go.
@@ -39,7 +40,7 @@ interface Props {
 
 // The web Create page's shape, image count and Settings (seed, leave out), for the options a model's catalog entry
 // declares (ADR-0153). The server checks every value again, so a control that does not apply is simply not shown.
-export function CreateOptions({ options, values, showCount, resolution, audio, outputPrice, tier, tierLabel, onChange }: Props) {
+export function CreateOptions({ only, options, values, showCount, resolution, audio, outputPrice, tier, tierLabel, onChange }: Props) {
     const styles = useThemedStyles(sheets);
     const [open, setOpen] = useState(values.seed !== '' || values.negative !== '');
     const bad = seedIsInvalid(values.seed);
@@ -48,13 +49,14 @@ export function CreateOptions({ options, values, showCount, resolution, audio, o
 
     return (
         <View style={styles.wrap}>
-            {options.aspects.length > 0 ? (
+            {only !== 'rest' && options.aspects.length > 0 ? (
                 <Group label={t('opt.aspect')}>
                     {options.aspects.map((a) => (
                         <Chip key={a} label={aspectLabel(a)} accessibilityLabel={rawText(a)} selected={values.aspect === a} onPress={() => set({ aspect: a })} />
                     ))}
                 </Group>
             ) : null}
+            {only !== 'aspect' && <>
             {options.resolutions.length > 0 ? (
                 <Group label={t('opt.resolution')}>
                     {options.resolutions.map((r) => (
@@ -165,6 +167,7 @@ export function CreateOptions({ options, values, showCount, resolution, audio, o
                     ) : null}
                 </View>
             ) : null}
+            </>}
         </View>
     );
 }

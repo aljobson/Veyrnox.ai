@@ -52,6 +52,15 @@ const button = (label: string) => root.container.queryAll(node => node.props.acc
 const generate = () => button(plural('speech.generate', 6));
 const click = async (node: TestInstance) => { await act(async () => node.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 })); };
 const render = async () => { await act(async () => root.render(<Speech />)); };
+// One-screen layout: controls live in option sheets opened by "<Setting>: <value>" chips.
+const chip = (setting: string) => root.container.queryAll(node => typeof node.props.onClick === 'function'
+    && ((l: string) => l === rawText(setting) || l.startsWith(`${rawText(setting)}: `))(String(node.props.accessibilityLabel ?? '')))[0];
+const openSheet = async (setting: string) => click(chip(setting));
+const openVoice = () => openSheet(t('speech.voice'));
+const openMore = () => openSheet(t('create.composer.more'));
+const openModel = () => openSheet(t('create.model'));
+const openExamples = () => click(button(t('speech.examples')));
+const statusText = () => { const node = root.container.queryAll(n => n.props.testID === 'create-status', { matchDeepestOnly: true })[0]; return node ? textOf(node) : ''; };
 const write = async (value: string) => {
     const input = root.container.queryAll(node => node.props.accessibilityLabel === t('speech.script') && typeof node.props.onChangeText === 'function')[0];
     await act(async () => input.props.onChangeText(value));
@@ -68,9 +77,9 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); });
 test('catalog price and balance are visible; shortfall blocks Generate and opens credits', async () => {
     mockBalance = 2; await render(); await write('Hello');
-    expect(textOf(root.container)).toContain(plural('speech.price', 6));
-    expect(textOf(root.container)).toContain(plural('speech.balance', 2));
-    expect(textOf(root.container)).toContain(plural('speech.shortfall', 4));
+    // The price card is gone: the footer button carries the catalog price; the balance moved to the header chip.
+    expect(generate().props.accessibilityLabel).toBe(rawText(plural('speech.generate', 6)));
+    expect(statusText()).toContain(plural('speech.shortfall', 4));
     expect(generate().props.accessibilityState.disabled).toBe(true);
     await click(generate()); expect(mockRequest).not.toHaveBeenCalled();
     await click(button(t('speech.addCredits'))); expect(mockRouter.push).toHaveBeenCalledWith('/credits');
@@ -86,7 +95,7 @@ test.each([{ rows: [] }, { rows: [{ ...mockModel, gated: true }] }])('missing or
 test('empty/oversize text blocks; an oversized cue leaves the script unchanged and announces the limit', async () => {
     await render(); expect(generate().props.accessibilityState.disabled).toBe(true);
     await write('x'.repeat(501)); expect(generate().props.accessibilityState.disabled).toBe(true);
-    await write('x'.repeat(498)); await click(button(t('speech.pauseSeconds', { seconds: 1 })));
+    await write('x'.repeat(498)); await openExamples(); await click(button(t('speech.pauseSeconds', { seconds: 1 })));
     expect(textOf(root.container)).toContain(t('speech.tooLong'));
     const input = root.container.queryAll(node => node.props.onChangeText && node.props.value === 'x'.repeat(498));
     expect(input.length).toBeGreaterThan(0);
@@ -137,7 +146,8 @@ test('after a lost reply, the retry stays possible at zero balance once the edit
 test.each([new OfflineError(), new ApiError(400, 'consent_declined'), new ApiError(402, 'subscription_required')])('submission errors remain visible and retryable: %p', async error => {
     mockRequest.mockRejectedValueOnce(error);
     await render(); await write('Hello'); await click(generate());
-    expect(root.container.queryAll(node => node.props.accessibilityRole === 'alert').length).toBeGreaterThan(0);
+    // Errors now show in the single status line (danger tone, polite live region) instead of an alert-role Text.
+    expect(statusText().length).toBeGreaterThan(0);
     expect(generate().props.accessibilityState.disabled).toBe(false);
 });
 test('account changes clear script and result', async () => {
@@ -184,18 +194,25 @@ test('voice tones are translated in the selected button, rows and accessibility 
     const voice = TTS_VOICES[0];
     const tone = t(`speech.tone.${voice.tone}`), gender = t(`speech.gender.${voice.gender}`);
     expect(tone).not.toBe(voice.tone);
-    await click(button(`${voice.label} · ${tone} · ${gender}`));
+    await openVoice(); await click(button(`${voice.label} · ${tone} · ${gender}`));
     expect(textOf(root.container)).toContain(`${tone} · ${gender}`);
     expect(root.container.queryAll(node => node.props.accessibilityRole === 'radio' && node.props.accessibilityLabel === `${voice.label}, ${tone}, ${gender}`).length).toBeGreaterThan(0);
 });
 test.each([1, 2])('price panel uses credit plurals for %s', async count => {
     await act(async () => root.render(<SpeechPricePanel price={count} payable={count * 2} balance={count} disabled={false} busy={false} onGenerate={() => {}} onCredits={() => {}} />));
-    for (const family of ['speech.price', 'speech.balance', 'speech.shortfall', 'speech.generate']) expect(textOf(root.container)).toContain(plural(family, count));
-    expect(textOf(root.container)).toContain(count === 1 ? '1 credit' : '2 credits');
+    // The panel is now only the footer button; shortfall moved to the screen's status line (covered above).
+    const cta = root.container.queryAll(node => typeof node.props.onClick === 'function')[0];
+    expect(cta.props.accessibilityLabel).toBe(rawText(plural('speech.generate', count)));
+    expect(cta.props.accessibilityLabel).toContain(count === 1 ? '1 credit' : '2 credits');
+    expect(cta.props.accessibilityState.disabled).toBe(true); // payable exceeds balance
 });
 test('unknown balance is not formatted as a numeric plural', async () => {
-    mockBalance = null; await render();
-    expect(textOf(root.container)).toContain(t('speech.balanceUnknown'));
+    // The in-body balance line was removed (balance lives in the header chip); an unknown balance must not
+    // render a numeric plural, a shortfall or block the priced button.
+    mockBalance = null; await render(); await write('Hello');
+    expect(textOf(root.container)).not.toMatch(/null|NaN/);
+    expect(statusText()).toBe('');
+    expect(generate().props.accessibilityState.disabled).toBe(false);
 });
 
 
@@ -238,18 +255,23 @@ const qwenModel: CatalogModel = { ...mockModel, id: 'qwen3-tts', name: 'Qwen3 TT
 const qwenGenerate = () => button(plural('speech.generate', 2));
 test('model chooser is absent for MiniMax alone and present when both models are available', async () => {
     await render();
+    expect(chip(t('create.model'))).toBeUndefined();
     expect(button(mockModel.name)).toBeUndefined();
     expect(button(qwenModel.name)).toBeUndefined();
     await act(async () => root.unmount()); root = createRoot();
     mockCatalog = [qwenModel, mockModel]; await render();
+    expect(chip(t('create.model')).props.accessibilityLabel).toBe(rawText(`${t('create.model')}: ${mockModel.name}`));
+    await openModel();
     expect(button(mockModel.name)).toBeDefined(); expect(button(qwenModel.name)).toBeDefined();
     expect(generate()).toBeDefined(); // MiniMax remains the default, independent of catalog order.
 });
 test('Qwen hides MiniMax delivery controls and audition actions, uses 600 characters and submits two credits', async () => {
-    mockCatalog = [mockModel, qwenModel]; await render(); await click(button(qwenModel.name));
-    for (const key of ['emotion', 'speed', 'volume', 'pitch', 'pauses', 'interjections', 'audition.title']) {
-        expect(textOf(root.container)).not.toContain(t(`speech.${key}`));
-    }
+    mockCatalog = [mockModel, qwenModel]; await render(); await openModel(); await click(button(qwenModel.name));
+    await openMore(); expect(textOf(root.container)).toContain(t('speech.language'));
+    for (const key of ['emotion', 'speed', 'volume', 'pitch']) expect(textOf(root.container)).not.toContain(t(`speech.${key}`));
+    await openExamples(); expect(textOf(root.container)).toContain(t('speech.example.0'));
+    for (const key of ['pauses', 'interjections']) expect(textOf(root.container)).not.toContain(t(`speech.${key}`));
+    await openVoice(); expect(textOf(root.container)).not.toContain(t('speech.audition.title'));
     const voiceButton = button(`Cherry · ${t('speech.gender.female')}`);
     await click(voiceButton);
     expect(button(t('speech.audition.testVoice', { voice: 'Cherry' }))).toBeUndefined();
@@ -264,20 +286,20 @@ test('Qwen hides MiniMax delivery controls and audition actions, uses 600 charac
     expect(mockRemember.mock.calls[0][1]).toMatchObject({ confirmedCredits: 2, extraInputs: { tts_voice: 'Cherry', tts_language: 'auto' } });
 });
 test('switching models resets voice/language and flags an over-limit script without cutting it', async () => {
-    mockCatalog = [mockModel, qwenModel]; await render(); await click(button('English'));
-    await click(button(qwenModel.name));
-    expect(button(t('speech.auto')).props.accessibilityState.selected).toBe(true);
-    expect(button(`Cherry · ${t('speech.gender.female')}`)).toBeDefined();
+    mockCatalog = [mockModel, qwenModel]; await render(); await openMore(); await click(button('English'));
+    await openModel(); await click(button(qwenModel.name));
+    await openMore(); expect(button(t('speech.auto')).props.accessibilityState.selected).toBe(true);
+    await openVoice(); expect(button(`Cherry · ${t('speech.gender.female')}`)).toBeDefined();
     await click(button(`Cherry · ${t('speech.gender.female')}`));
-    await click(button(`Serena, ${t('speech.gender.female')}`)); await click(button('French'));
-    await write('x'.repeat(600)); await click(button(mockModel.name));
+    await click(button(`Serena, ${t('speech.gender.female')}`)); await openMore(); await click(button('French'));
+    await write('x'.repeat(600)); await openModel(); await click(button(mockModel.name));
     const voice = TTS_VOICES[0];
-    expect(button(`${voice.label} · ${t(`speech.tone.${voice.tone}`)} · ${t(`speech.gender.${voice.gender}`)}`)).toBeDefined();
+    await openVoice(); expect(button(`${voice.label} · ${t(`speech.tone.${voice.tone}`)} · ${t(`speech.gender.${voice.gender}`)}`)).toBeDefined();
     expect(generate().props.accessibilityState.disabled).toBe(true);
-    expect(button(t('speech.auto')).props.accessibilityState.selected).toBe(true);
-    expect(textOf(root.container)).toContain(t('speech.tooLong'));
+    await openMore(); expect(button(t('speech.auto')).props.accessibilityState.selected).toBe(true);
+    expect(statusText()).toContain(t('speech.tooLong'));
     expect(root.container.queryAll(node => node.props.onChangeText && node.props.value === 'x'.repeat(600)).length).toBeGreaterThan(0);
-    await click(button(qwenModel.name)); await click(qwenGenerate());
+    await openModel(); await click(button(qwenModel.name)); await click(qwenGenerate());
     expect(JSON.parse(mockRequest.mock.calls[0][1].body).inputs).toEqual({ prompt: 'x'.repeat(600), tts_voice: 'Cherry', tts_language: 'auto' });
 });
 test('reopened Qwen restores model, script, voice and language together', async () => {
@@ -287,7 +309,7 @@ test('reopened Qwen restores model, script, voice and language together', async 
     expect(JSON.parse(mockRequest.mock.calls[0][1].body)).toMatchObject({ model_id: qwenModel.id, inputs: { prompt: 'Bonjour', tts_voice: 'Serena', tts_language: 'French' } });
 });
 test('a MiniMax saved recipe switches to MiniMax instead of replaying its controls on Qwen', async () => {
-    mockCatalog = [mockModel, qwenModel]; await render(); await click(button(qwenModel.name));
+    mockCatalog = [mockModel, qwenModel]; await render(); await openModel(); await click(button(qwenModel.name));
     mockReopen = 'mini-recipe';
     mockSavedList.mockResolvedValue([{ id: mockReopen, request: { modelId: mockModel.id, prompt: 'Saved MiniMax', extraInputs: {
         tts_voice: 'Friendly_Person', tts_language: 'English', tts_emotion: 'happy', tts_speed: 1.2, tts_volume: 2, tts_pitch: 3,

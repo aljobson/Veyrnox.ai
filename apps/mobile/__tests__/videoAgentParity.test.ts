@@ -10,8 +10,9 @@ describe('the native Video Agent mirrors the website flow', () => {
     const mock = read('dev', 'mock-server.mjs');
 
     test('keeps the same brief, plan, price and approval hierarchy', () => {
-        expect(screen).toContain("t('videoAgent.title')");
-        expect(screen).toContain('STEPS.map');
+        // One-screen form: compact header with the balance chip, narration behind its own chip.
+        expect(screen).toContain("title: t('agent.videoAgent'), headerRight: () => <HeaderCredits />");
+        expect(screen).toContain("setSheet('narration')");
         expect(screen).toContain("t('videoAgent.narration')");
         expect(screen).toContain('requestPlan(api, brief, aspect, narration)');
         expect(screen).toContain('useBalance()');

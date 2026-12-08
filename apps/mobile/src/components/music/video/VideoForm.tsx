@@ -1,33 +1,33 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ds } from '../../../theme';
+import { useEffect, useRef, useState } from 'react';
 import { Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, Chip, Text, useThemedStyles } from '../../ui';
+import { Button, Chip, Text, useThemedStyles } from '../../ui';
 import { LoadingSkeleton } from '../../LoadingSkeleton';
 import { t } from '../../../lib/i18n';
+import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
 import { boughtWith, pressedWith } from '../../../lib/music/video/drafts';
 import { CHARACTER_MAX, LOOKS, LOOK_INPUT_MAX, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, SHOT_MAX, buildProductionLook, textProblem } from '../../../lib/music/video/shared';
-import { number, plainT, shotName } from '../../../lib/music/video/text';
+import { number, plainT, shotName, credits, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
 import { useVideoForm } from '../../../lib/music/video/useVideoForm';
 import { useVideoPress } from '../../../lib/music/video/useVideoPress';
 import { noteVideosOff } from '../../../lib/music/video/videosState';
 import { VideoPending } from './VideoPending';
-import { VideoReceipt } from './VideoReceipt';
-import { VideoSongStep, asDraftSong } from './VideoSongStep';
+import { videoReceiptAction } from '../../../lib/music/video/videoReceiptAction';
+import { SafeKeyboardFormScrollView } from '../../SafeContentScrollView';
+import { PromptBox } from '../../create/PromptBox';
+import { OptionChip, OptionChipRow } from '../../create/OptionChip';
+import { OptionSheet } from '../../create/OptionSheet';
+import { ComposerStatus } from '../../create/ComposerStatus';
+import { VideoSongStep, PartPicker, asDraftSong } from './VideoSongStep';
 import { VideoTextField, videoSheets } from './VideoParts';
-
-function Step({ n, title, locked, children }: { n: number; title: string; locked?: boolean; children: ReactNode }) {
-    const s = useThemedStyles(videoSheets);
-    return <Card style={s.group}>
-        <Text variant="title3">{`${number(n)}. ${title}`}</Text>
-        {locked ? <Text tone="secondary">{t('app.music.video.locked')}</Text> : children}
-    </Card>;
-}
 
 export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong: string | null }) {
     const s = useThemedStyles(videoSheets);
+    const [sheet, setSheet] = useState<string | null>(null);
     const router = useRouter();
     const { account, gateway } = who;
     const form = useVideoForm(who, initialSong, asDraftSong);
@@ -45,6 +45,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
     const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look: productionLook, shots: board.shots }) : null;
     // A quote belongs to exactly the form it was asked for.
     const quote = quoted && quoted.body === body ? quoted.quote : null;
+    useAnnouncement(quoting ? t('app.music.video.receipt.quoting') : quote ? `${t('app.music.video.receipt.ready')}: ${credits(quote.total_credits)}` : null, { everywhere: true });
     const fresh = refused && refused.body === body && !press.held ? refused : null;
     const problem = (p: ReturnType<typeof textProblem>) => (p ? t(`app.music.video.problem.${p}`) : null);
     const lookProblem = textProblem(look, LOOK_INPUT_MAX);
@@ -77,13 +78,44 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
         await press.press(quote);
     };
     const now = form.draft();
-    return <View style={s.content}>
+    const action = videoReceiptAction({ quote, quoting, quoteError, press, canQuote: complete,
+        boughtAs: now ? press.bought(pressedWith(account, now)) ?? boughtWith(account, now) : null,
+        onQuote: () => void askQuote(), onPress: () => void make(), pressLabel: t('app.music.video.receipt.make') }, {
+        open: id => router.push({ pathname: '/music/videos/[id]', params: { id } }), credits: () => router.push('/credits'),
+    });
+    const footer = <View style={s.tight}>
+        <Button testID={action.testID} label={action.kind === 'buy' && !press.busy && action.credits !== null ? `${action.label} · ${credits(action.credits)}` : action.label}
+            disabled={action.disabled} loading={action.loading} onPress={action.onPress} />
+        {action.reQuote ? <Button variant="tertiary" disabled={action.noQuote} loading={quoting} label={action.again} onPress={action.reQuote} /> : null}
+    </View>;
+    return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={footer}>
         <VideoPending press={press} />
-        <Step n={1} title={t('app.music.video.step.song')}>
+        <PromptBox testID="video-look" accessibilityLabel={[t('app.music.video.look.label'), fresh?.at === 'look' ? t('app.music.video.problem.refused') : touched || look ? problem(lookProblem) : null].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
+            value={look} onChangeText={text => form.setLook([...text].slice(0, LOOK_INPUT_MAX).join(''))} onBlur={() => setTouched(true)}
+            counter={`${number([...look].length)}/${number(LOOK_INPUT_MAX)}`} onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
+        <OptionChipRow>
+            <OptionChip icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />
+            <OptionChip icon="crop" setting={t('app.music.video.part.shape')} value={part.aspect} disabled={!song} onPress={() => setSheet('part')} />
+            <OptionChip icon="hourglass" setting={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })} disabled={!song} onPress={() => setSheet('part')} />
+            <OptionChip icon="palette" setting={t('app.music.video.step.look')} value={t(`app.music.video.look.${lookId}.name`)} disabled={!song} onPress={() => setSheet('look')} />
+            <OptionChip icon="slideshow" setting={t('app.music.video.step.storyboard')} disabled={!song} onPress={() => setSheet('shots')} />
+            <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
+        </OptionChipRow>
+        <ComposerStatus messages={[
+            action.status,
+            form.songError ? { text: videoErrorText(form.songError), danger: true } : null,
+            fresh?.at === 'look' ? { text: t('app.music.video.problem.refused'), danger: true } : null,
+            (touched || look) && lookProblem ? { text: problem(lookProblem)!, danger: true } : null,
+            !complete && song ? { text: t('app.music.video.receipt.incomplete') } : null,
+        ]} />
+        <OptionSheet title={t('app.music.video.step.song')} visible={sheet === 'song'} onClose={() => setSheet(null)}>
             {form.ready ? <VideoSongStep initialSongList={form.initialSongList} who={who} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong}
                 onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}
-        </Step>
-        <Step n={2} title={t('app.music.video.step.look')} locked={!song}>
+        </OptionSheet>
+        <OptionSheet title={t('app.music.video.part.length')} visible={sheet === 'part'} onClose={() => setSheet(null)}>
+            {song ? <PartPicker song={song} durationMs={song.durationMs} part={part} onPart={form.changePart} /> : <Text>{t('app.music.video.locked')}</Text>}
+        </OptionSheet>
+        <OptionSheet title={t('app.music.video.step.look')} visible={sheet === 'look'} onClose={() => setSheet(null)}>
             <Text variant="bodyStrong">{t('app.music.video.mode.title')}</Text>
             <View style={s.row} accessibilityLabel={t('app.music.video.mode.title')}>
                 {MUSIC_VIDEO_MODES.map(id => <Chip key={id} selected={mvMode === id} label={t(`app.music.video.mode.${id}`)} onPress={() => form.changeMode(id)} />)}
@@ -97,10 +129,16 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
             <View style={s.row} accessibilityLabel={t('app.music.video.style.title')}>
                 {LOOKS.map(id => <Chip key={id} selected={lookId === id && look === plainT(`app.music.video.look.${id}.text`)} label={t(`app.music.video.look.${id}.name`)} onPress={() => form.chooseLook(id)} />)}
             </View>
-            <VideoTextField testID="video-look" label={t('app.music.video.look.label')} help={t('app.music.video.look.help')} value={look} max={LOOK_INPUT_MAX} onChange={form.setLook} onBlur={() => setTouched(true)}
-                problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : touched || look ? problem(lookProblem) : null} />
             <VideoTextField testID="video-character" label={t('app.music.video.character.label')} help={t('app.music.video.character.help')} value={character} max={CHARACTER_MAX} onChange={form.setCharacter}
                 problem={character ? problem(characterProblem) : null} />
+        </OptionSheet>
+        <OptionSheet title={t('app.music.video.step.storyboard')} visible={sheet === 'shots'} onClose={() => setSheet(null)}>
+            <Text tone="secondary">{t('app.music.video.storyboard.help')}</Text>
+            {(board?.shots ?? []).map((text, i) => <VideoTextField key={i} testID={`video-shot-${i + 1}`} label={shotName(i + 1)} value={text} max={SHOT_MAX} onChange={value => form.editShot(i, value)}
+                problem={fresh?.at === i ? t('app.music.video.problem.refused') : problem(shotProblems[i])} />)}
+            <Button variant="secondary" disabled={!board?.edited.some(Boolean)} label={t('app.music.video.storyboard.reset')} onPress={form.resetBoard} />
+        </OptionSheet>
+        <OptionSheet title={t('create.composer.more')} visible={sheet === 'more'} onClose={() => setSheet(null)}>
             <View style={s.switchRow}>
                 <View style={s.grow}><Text variant="bodyStrong">{t('app.music.video.lyrics.title')}</Text><Text variant="footnote" tone="secondary">{t('app.music.video.lyrics.help')}</Text></View>
                 <Switch accessibilityLabel={t('app.music.video.lyrics.title')} value={lyricGuide} onValueChange={form.changeLyricGuide} />
@@ -109,17 +147,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
                 <Text variant="caption" tone="tertiary">{t('app.music.video.output.quality')}</Text><Text variant="caption" tone="tertiary">{part.aspect}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noWatermark')}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noText')}</Text>
             </View>
             <Text variant="footnote" tone="secondary">{t('app.music.video.private')}</Text>
-        </Step>
-        <Step n={3} title={t('app.music.video.step.storyboard')} locked={!song}>
-            <Text tone="secondary">{t('app.music.video.storyboard.help')}</Text>
-            {(board?.shots ?? []).map((text, i) => <VideoTextField key={i} testID={`video-shot-${i + 1}`} label={shotName(i + 1)} value={text} max={SHOT_MAX} onChange={value => form.editShot(i, value)}
-                problem={fresh?.at === i ? t('app.music.video.problem.refused') : problem(shotProblems[i])} />)}
-            <Button variant="secondary" disabled={!board?.edited.some(Boolean)} label={t('app.music.video.storyboard.reset')} onPress={form.resetBoard} />
-        </Step>
-        <Step n={4} title={t('app.music.video.step.receipt')} locked={!song}>
-            {!complete && song ? <Text tone="secondary">{t('app.music.video.receipt.incomplete')}</Text> : null}
-            <VideoReceipt quote={quote} quoting={quoting} quoteError={quoteError} press={press} canQuote={complete} boughtAs={now ? press.bought(pressedWith(account, now)) ?? boughtWith(account, now) : null}
-                onQuote={() => void askQuote()} onPress={() => void make()} pressLabel={t('app.music.video.receipt.make')} />
-        </Step>
-    </View>;
+            <Text tone="secondary">{t('app.music.video.receipt.rules')}</Text>
+        </OptionSheet>
+    </SafeKeyboardFormScrollView>;
 }

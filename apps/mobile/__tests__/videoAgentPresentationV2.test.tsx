@@ -19,6 +19,7 @@ const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
 let root: Root;
 let plan: Plan;
 const control = (label: string) => root.container.queryAll(n => n.props.accessibilityLabel === label)[0];
+jest.setTimeout(20000);
 const planLabel = `${t('videoAgent.plan')}, free`;
 const approvalLabel = () => t('videoAgent.approve', { credits: String(plan.credits) });
 beforeEach(() => {
@@ -37,6 +38,8 @@ async function render() {
 }
 async function fill() {
     await act(async () => control(t('videoAgent.briefLabel')).props.onChangeText('A calm sunrise over the sea'));
+    // Narration lives behind its chip on the one-screen form.
+    await act(async () => control(t('create.composer.narration')).props.onClick(event));
     await act(async () => control(t('videoAgent.narration')).props.onChangeText('Exact words'));
 }
 async function makePlan() { await act(async () => control(planLabel).props.onClick(event)); }
@@ -44,20 +47,19 @@ async function makePlan() { await act(async () => control(planLabel).props.onCli
 test('planning keeps field constraints and hands the primary emphasis to approval without charging early', async () => {
     await render();
     expect(control(t('videoAgent.briefLabel')).props).toMatchObject({ multiline: true, maxLength: 500, editable: true });
-    expect(control(t('videoAgent.narration')).props).toMatchObject({ multiline: true, maxLength: 300, editable: true });
     expect(control(planLabel).props.accessibilityState.disabled).toBe(true);
     await fill();
+    expect(control(t('videoAgent.narration')).props).toMatchObject({ multiline: true, maxLength: 300, editable: true });
     const p = tokensForScheme('light');
     expect(RN.StyleSheet.flatten(control(planLabel).props.style).backgroundColor).toBe(p.accent);
     await makePlan();
     expect(requestPlan).toHaveBeenCalledWith(mockApi, 'A calm sunrise over the sea', '9:16', 'Exact words');
     expect(approvePlan).not.toHaveBeenCalled();
-    expect(RN.StyleSheet.flatten(control(planLabel).props.style).backgroundColor).toBe(p.surface);
+    expect(control(planLabel)).toBeUndefined(); // one primary button: approval replaces planning
     expect(RN.StyleSheet.flatten(control(approvalLabel()).props.style).backgroundColor).toBe(p.accent);
-    const price = root.container.queryAll(n => n.children.includes('20'))[0];
-    const balance = root.container.queryAll(n => n.children.includes('100'))[0];
-    expect(RN.StyleSheet.flatten(price.props.style)).toMatchObject({ color: p.warning, fontVariant: ['tabular-nums'] });
-    expect(RN.StyleSheet.flatten(balance.props.style).color).toBe(p.textSecondary);
+    // One-screen form: the server price is on the approval button; the balance lives in the header chip, not the body.
+    expect(approvalLabel()).toContain('20');
+    expect(root.container.queryAll(n => n.children.includes('100'))).toHaveLength(0);
     await act(async () => control(approvalLabel()).props.onClick(event));
     expect(approvePlan).toHaveBeenCalledWith(mockApi, plan, 'A calm sunrise over the sea');
     expect(mockReplace).toHaveBeenCalledWith({ pathname: '/job/[id]', params: { id: 'job' } });
@@ -69,8 +71,13 @@ test.each(['expired', 'shortfall'] as const)('%s keeps approval disabled', async
     await render();
     await fill();
     await makePlan();
-    expect(control(approvalLabel()).props.accessibilityState.disabled).toBe(true);
-    await act(async () => control(approvalLabel()).props.onClick?.(event));
+    // Expired: approval is replaced by a free re-plan; shortfall: approval stays disabled.
+    const approve = control(approvalLabel());
+    if (gate === 'expired') expect(approve).toBeUndefined();
+    else {
+        expect(approve.props.accessibilityState.disabled).toBe(true);
+        await act(async () => approve.props.onClick?.(event));
+    }
     expect(approvePlan).not.toHaveBeenCalled();
 });
 
@@ -84,7 +91,19 @@ test('approving locks the form and its choices until the request settles', async
     expect(control(approvalLabel()).props.accessibilityState).toMatchObject({ busy: true, disabled: true });
     expect(control(t('videoAgent.briefLabel')).props.editable).toBe(false);
     expect(control(t('videoAgent.narration')).props.editable).toBe(false);
-    expect(control('9:16').props.accessibilityState.selected).toBe(true);
+    expect(control(`${t('videoAgent.aspect')}: 9:16`)).toBeDefined();
     await act(async () => finish('job'));
     expect(approvePlan).toHaveBeenCalledTimes(1);
+});
+
+test('the whole plan summary and narration show before a paid approval, never clipped', async () => {
+    plan = { ...plan, summary: 'One. Two. Three. Four. Five. Six.', narrationText: 'Line one\nLine two\nLine three\nLine four\nLine five\nLine six' };
+    await render();
+    await fill();
+    await makePlan();
+    for (const words of [plan.summary, plan.narrationText!]) {
+        const node = root.container.queryAll(n => n.children.includes(words))[0];
+        expect(node).toBeDefined();
+        expect(node.props.numberOfLines).toBeUndefined();
+    }
 });

@@ -2,25 +2,28 @@ import { rawText } from '../../../lib/i18n/translate';
 import { getCacheUser } from '../../../lib/appCache';
 import { markSpend, publishBalance } from '../../../lib/balanceEvents';
 import { observe } from '../../../lib/network';
-import { KeyboardFormScrollView } from '../../../components/KeyboardFormScrollView';
-import { KeyboardScreen } from '../../../components/KeyboardScreen';
-import { Link, Stack, useRouter } from 'expo-router';
+import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
+import { HeaderCredits } from '../../../components/HeaderChips';
+import { PromptBox } from '../../../components/create/PromptBox';
+import { OptionChip, OptionChipRow } from '../../../components/create/OptionChip';
+import { OptionSheet } from '../../../components/create/OptionSheet';
+import { ComposerStatus } from '../../../components/create/ComposerStatus';
+import { Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { ApiError } from '../../../lib/api';
 import { MIN_TARGET } from '../../../lib/a11y';
-import { splitSlots, t } from '../../../lib/i18n';
+import { t } from '../../../lib/i18n';
 import { ASPECTS, videoAgentBalanceState, approvePlan, briefProblem, MAX_NARRATION_LENGTH, minutesLeft, normaliseNarration, planMessage, requestPlan, type Aspect, type Plan } from '../../../lib/montage';
 import { useBalance } from '../../../lib/useBalance';
 import { useAgentResume } from '../../../lib/useAgentResume';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { Text, TextField, Button, Card, Chip, themedStyles, useThemedStyles } from '../../../components/ui';
-import { radius } from '../../../theme';
+import { ds } from '../../../theme';
 
 const MAX_BRIEF = 500;
 const REPLAN = new Set(['plan_expired', 'plan_price_changed', 'plan_invalid', 'plan_mismatch', 'plan_key_mismatch']);
-const STEPS = [1, 2, 3] as const;
 const TIPS = [1, 2, 3, 4] as const;
 
 export default function Agent() {
@@ -29,6 +32,7 @@ export default function Agent() {
     const router = useRouter();
     const balance = useBalance();
     const resume = useAgentResume(api);
+    const [sheet, setSheet] = useState<string | null>(null);
     const [brief, setBrief] = useState('');
     const [narration, setNarration] = useState('');
     const [aspect, setAspect] = useState<Aspect>('9:16');
@@ -116,51 +120,56 @@ export default function Agent() {
         }
     }
 
-    return (
-        <KeyboardScreen style={styles.screen}>
-            <Stack.Screen options={{ title: t('agent.videoAgent') }} />
-            <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-                <View style={styles.hero}>
-                    <Text variant="caption" style={styles.eyebrow}>{t('videoAgent.eyebrow')}</Text>
-                    <Text variant="display" style={styles.title} accessibilityRole="header">{t('videoAgent.title')}</Text>
-                    <Text variant="callout" style={styles.lead}>{t('videoAgent.intro')}</Text>
-                </View>
-
-                <View accessibilityLabel={t('videoAgent.how')} style={styles.steps}>
-                    {STEPS.map((number) => (
-                        <Card key={number} style={styles.step}>
-                            <Text variant="caption" style={styles.stepNumber}>{t('videoAgent.step', { number: String(number) })}</Text>
-                            <Text variant="callout" style={styles.stepTitle}>{t(`videoAgent.step${number}.title`)}</Text>
-                            <Text variant="footnote" style={styles.stepBody}>{t(`videoAgent.step${number}.body`)}</Text>
-                        </Card>
-                    ))}
-                </View>
-
-                {resume.job && busy !== 'approving' ? (
-                    <Card style={styles.card} accessibilityLiveRegion="polite">
-                        <Text variant="title2" accessibilityRole="header">{t('agentResume.title')}</Text>
-                        <Text>{t('agentResume.body')}</Text>
-                        <Button label={t('agentResume.open')} onPress={() => router.push({ pathname: '/job/[id]', params: { id: resume.job!.jobId } })} />
-                    </Card>
-                ) : null}
-                <Card style={styles.card}>
-                    <View style={styles.labelRow}>
-                        <Text variant="caption" style={styles.label}>{t('videoAgent.brief')}</Text>
-                        <Text variant="caption" style={styles.count}>{brief.length}/{MAX_BRIEF}</Text>
-                    </View>
-                    <TextField
-                        containerStyle={styles.inputGap}
-                        style={[styles.input, styles.brief]}
-                        value={brief}
-                        onChangeText={changeBrief}
-                        placeholder={t('videoAgent.briefPlaceholder')}
-
-                        multiline
-                        maxLength={MAX_BRIEF}
-                        editable={!formDisabled}
-                        accessibilityLabel={t('videoAgent.briefLabel')}
-                    />
-
+    const footer = <View style={{ gap: ds.space.xs }}>
+        {plan && !expired ? <>
+            <Button accessibilityRole="button" accessibilityLabel={rawText(t('videoAgent.approve', { credits: String(plan.credits) }))} accessibilityState={{ busy: busy === 'approving' }}
+                disabled={!!busy || balanceState !== 'ready'} onPress={() => void approve()} loading={busy === 'approving'} label={t('videoAgent.approve', { credits: String(plan.credits) })} />
+            <Button variant="tertiary" disabled={!!busy} label={t('videoAgent.change')} onPress={() => { setPlan(null); setError(null); }} />
+        </> : <Button accessibilityRole="button" accessibilityState={{ busy: busy === 'planning' }} disabled={!!problem || !narrationResult.ok || !!busy}
+            onPress={() => void makePlan()} loading={busy === 'planning'} label={t('agent.free', { value1: t(plan ? 'videoAgent.replan' : 'videoAgent.plan') })} />}
+    </View>;
+    const libraryButton = <Button variant="tertiary" label={t('videoAgent.library')} onPress={() => router.push('/library')} />;
+    const resumeJob = busy !== 'approving' ? resume.job : null;
+    const resumeMessage = resumeJob ? { text: t('agentResume.title'), action: <View style={styles.statusActions}>
+        <Button variant="tertiary" label={t('agentResume.open')} onPress={() => router.push({ pathname: '/job/[id]', params: { id: resumeJob.jobId } })} />
+        {showLibrary ? libraryButton : null}
+    </View> } : null;
+    return <SafeKeyboardFormScrollView style={styles.screen} contentContainerStyle={styles.body} gutter={ds.space.gutter} footer={footer} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: t('agent.videoAgent'), headerRight: () => <HeaderCredits /> }} />
+        <PromptBox value={brief} onChangeText={changeBrief} placeholder={t('videoAgent.briefPlaceholder')} maxLength={MAX_BRIEF}
+            editable={!formDisabled} accessibilityLabel={t('videoAgent.briefLabel')} counter={`${brief.length}/${MAX_BRIEF}`} />
+        {/* The whole plan and narration show before a paid approval; the body scrolls and the button stays pinned. */}
+        {plan ? <Card style={styles.card}>
+                        <Text variant="callout" style={styles.summary}>{plan.summary}</Text>
+                        <Text variant="caption" style={styles.meta}>{plan.seconds ? t('videoAgent.duration', { seconds: String(plan.seconds), aspect: plan.aspect }) : t('videoAgent.format', { aspect: plan.aspect })}</Text>
+                        {plan.narrationText ? (
+                            <View style={styles.narrationPreview} accessibilityLabel={t('videoAgent.narrationPreview')}>
+                                <Text variant="callout" style={styles.stepTitle}>{t('videoAgent.narrationPreview')}</Text>
+                                <Text variant="callout" style={styles.narrationWords}>{plan.narrationText}</Text>
+                                <Text variant="caption" style={styles.help}>{t('videoAgent.narrationReview')}</Text>
+                            </View>
+                        ) : null}
+            <Text variant="caption" tone={expired ? 'danger' : 'secondary'}>{expired ? t('videoAgent.expired') : t('videoAgent.expires', { minutes: String(left) })}</Text>
+        </Card> : null}
+        <OptionChipRow>
+            <OptionChip icon="crop" setting={t('videoAgent.aspect')} value={aspect} onPress={() => setSheet('aspect')} />
+            <OptionChip icon="microphone" setting={t('create.composer.narration')} onPress={() => setSheet('narration')} />
+            <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
+        </OptionChipRow>
+        <ComposerStatus messages={[
+            showLibrary ? resumeMessage : null,
+            error ? { text: error, danger: true, action: showLibrary ? libraryButton : null } : null,
+            !narrationResult.ok ? { text: t('videoAgent.narrationLimit'), danger: true } : null,
+            plan && balanceState === 'insufficient' ? { text: t('videoAgent.shortfall', { count: String(shortfall) }), action: <Button variant="tertiary" label={t('videoAgent.buy')} onPress={() => router.push('/credits')} /> } : null,
+            plan && balanceState === 'unavailable' ? { text: t(retrying ? 'videoAgentBalance.checking' : 'videoAgentBalance.unavailable'), action: <Button variant="tertiary" label={t('videoAgentBalance.retry')} disabled={retrying || !!busy} onPress={() => void retryBalance()} /> } : null,
+            resumeMessage,
+        ]} />
+        <OptionSheet title={t('videoAgent.aspect')} visible={sheet === 'aspect'} onClose={() => setSheet(null)}>
+            <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t('videoAgent.aspect')}>
+                {ASPECTS.map(value => <Chip key={value} accessibilityRole="radio" accessibilityState={{ selected: aspect === value }} disabled={formDisabled} onPress={() => changeAspect(value)} label={value} selected={aspect === value} />)}
+            </View>
+        </OptionSheet>
+        <OptionSheet title={t('videoAgent.narration')} visible={sheet === 'narration'} onClose={() => setSheet(null)}>
                     <View style={[styles.labelRow, styles.fieldGap]}>
                         <Text variant="callout" style={styles.fieldLabel}>{t('videoAgent.narration')}</Text>
                         <Text variant="caption" style={styles.count}>{narration.length}/{MAX_NARRATION_LENGTH}</Text>
@@ -180,74 +189,12 @@ export default function Agent() {
                     <Text variant="caption" style={styles.help}>{t('videoAgent.narrationHelp')}</Text>
                     {!narrationResult.ok ? <Text variant="caption" style={styles.inlineError} accessibilityRole="alert">{t('videoAgent.narrationLimit')}</Text> : null}
 
-                    <Text variant="callout" style={[styles.fieldLabel, styles.fieldGap]}>{t('videoAgent.aspect')}</Text>
-                    <View style={styles.actionRow} accessibilityRole="radiogroup" accessibilityLabel={t('videoAgent.aspect')}>
-                        <View style={styles.chips}>
-                            {ASPECTS.map((value) => (
-                                <Chip key={value} accessibilityRole="radio" accessibilityState={{ selected: aspect === value }} disabled={formDisabled} onPress={() => changeAspect(value)} label={(value)} selected={aspect === value} />
-                            ))}
-                        </View>
-                        <Button accessibilityRole="button" accessibilityLabel={rawText(t('agent.free', { value1: t('videoAgent.plan') }))} accessibilityState={{ busy: busy === 'planning' }}
-                            disabled={!!problem || !narrationResult.ok || !!busy} onPress={() => void makePlan()}
-                            variant={plan ? 'secondary' : 'primary'} loading={busy === 'planning'} label={plan ? t('videoAgent.replan') : t('videoAgent.plan')} />
-                    </View>
-                    <Text variant="caption" style={styles.help}>{t('videoAgent.free')}</Text>
-                </Card>
-
-                {error ? <Text variant="callout" style={styles.error} accessibilityRole="alert">{error}</Text> : null}
-
-                {plan ? (
-                    <Card style={styles.card}>
-                        <Text variant="caption" style={styles.label}>{t('videoAgent.planEyebrow')}</Text>
-                        <Text variant="callout" style={styles.summary}>{plan.summary}</Text>
-                        <Text variant="caption" style={styles.meta}>{plan.seconds ? t('videoAgent.duration', { seconds: String(plan.seconds), aspect: plan.aspect }) : t('videoAgent.format', { aspect: plan.aspect })}</Text>
-                        {plan.narrationText ? (
-                            <View style={styles.narrationPreview} accessibilityLabel={t('videoAgent.narrationPreview')}>
-                                <Text variant="callout" style={styles.stepTitle}>{t('videoAgent.narrationPreview')}</Text>
-                                <Text variant="callout" style={styles.narrationWords}>{plan.narrationText}</Text>
-                                <Text variant="caption" style={styles.help}>{t('videoAgent.narrationReview')}</Text>
-                            </View>
-                        ) : null}
-                        <View style={styles.priceRow}>
-                            <View style={styles.priceCopy}>
-                                <Text variant="callout" style={styles.price}>
-                                    {splitSlots(t('videoAgent.price'), ['credits', 'balance']).map((piece, index) => typeof piece === 'string' ? piece : (
-                                        <Text key={index} variant="callout" tone={piece.slot === 'credits' ? 'warning' : 'secondary'}>
-                                            {piece.slot === 'credits' ? String(plan.credits) : balance === null ? '—' : String(balance)}
-                                        </Text>
-                                    ))}
-                                </Text>
-                                <Text variant="caption" style={expired ? styles.inlineError : styles.expiry}>{expired ? t('videoAgent.expired') : t('videoAgent.expires', { minutes: String(left) })}</Text>
-                            </View>
-                            <Button accessibilityRole="button" accessibilityLabel={rawText(t('videoAgent.approve', { credits: String(plan.credits) }))} accessibilityState={{ busy: busy === 'approving' }}
-                                disabled={!!busy || expired || balanceState !== 'ready'} onPress={() => void approve()} variant="primary"
-                                loading={busy === 'approving'} textStyle={styles.approveText} label={t('videoAgent.approve', { credits: String(plan.credits) })} />
-                        </View>
-                        {balanceState === 'unavailable' ? (
-                            <View>
-                                <Text accessibilityLiveRegion="polite" variant="footnote">{t(retrying ? 'videoAgentBalance.checking' : 'videoAgentBalance.unavailable')}</Text>
-                                <Button label={t('videoAgentBalance.retry')} disabled={retrying || !!busy} onPress={() => void retryBalance()} />
-                            </View>
-                        ) : null}
-                        {balanceState === 'insufficient' ? (
-                            <View style={styles.shortfall}>
-                                <Text variant="footnote" style={styles.shortfallText}>{t('videoAgent.shortfall', { count: String(shortfall) })}</Text>
-                                <Link href="/credits" asChild><Button accessibilityRole="link" containerStyle={styles.inlineLink} variant="tertiary" size="md" label={(t('videoAgent.buy'))}><Text variant="footnote" style={styles.inlineLinkText}>{t('videoAgent.buy')}</Text></Button></Link>
-                            </View>
-                        ) : null}
-                        <Text variant="caption" style={styles.help}>{t('videoAgent.refund')}</Text>
-                        <Button accessibilityRole="button" disabled={!!busy} containerStyle={styles.secondary} onPress={() => { setPlan(null); setError(null); }} variant="secondary" size="md" label={(t('videoAgent.change'))}>
-                            <Text variant="callout" style={styles.secondaryText}>{t('videoAgent.change')}</Text>
-                        </Button>
-                    </Card>
-                ) : null}
-
-                {showLibrary ? (
-                    <Link href="/library" asChild>
-                        <Button accessibilityRole="button" containerStyle={styles.secondary} variant="secondary" size="md" label={(t('videoAgent.library'))}><Text variant="callout" style={styles.secondaryText}>{t('videoAgent.library')}</Text></Button>
-                    </Link>
-                ) : null}
-
+        </OptionSheet>
+        <OptionSheet title={t('create.composer.more')} visible={sheet === 'more'} onClose={() => setSheet(null)}>
+            <Button variant="tertiary" label={t('videoAgent.before')} onPress={() => setSheet('help')} />
+            <Text variant="caption">{t('videoAgent.refund')}</Text>
+        </OptionSheet>
+        <OptionSheet title={t('videoAgent.before')} visible={sheet === 'help'} onClose={() => setSheet(null)}>
                 <Card style={[styles.card, styles.before]}>
                     <Text variant="title2" style={styles.beforeTitle}>{t('videoAgent.before')}</Text>
                     <Text variant="callout" style={styles.stepTitle}>{t('videoAgent.writing')}</Text>
@@ -259,56 +206,56 @@ export default function Agent() {
                     <Text variant="callout" style={[styles.stepTitle, styles.helpHeading]}>{t('videoAgent.money')}</Text>
                     <Text variant="footnote" style={styles.stepBody}>{t('videoAgent.moneyHelp')}</Text>
                 </Card>
-            </KeyboardFormScrollView>
-        </KeyboardScreen>
-    );
+        </OptionSheet>
+    </SafeKeyboardFormScrollView>;
 }
 
 const sheets = themedStyles((p) => ({
     screen: { flex: 1, backgroundColor: p.bg },
-    body: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 48, gap: 14 },
-    hero: { gap: 7, marginBottom: 2 },
+    body: { gap: ds.space.md },
+    hero: { gap: ds.space.sm, marginBottom: ds.space.xxs },
     eyebrow: { color: p.textTertiary },
     title: { color: p.textPrimary },
     lead: { color: p.textSecondary },
-    steps: { gap: 8 },
-    step: { borderRadius: 16, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: 14 },
+    steps: { gap: ds.space.sm },
+    step: { borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: ds.space.lg },
     stepNumber: { color: p.accent },
-    stepTitle: { color: p.textPrimary, marginTop: 4 },
-    stepBody: { color: p.textTertiary, marginTop: 3 },
-    card: { borderRadius: 20, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: 16 },
-    labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    stepTitle: { color: p.textPrimary, marginTop: ds.space.xs },
+    stepBody: { color: p.textTertiary, marginTop: ds.space.xs },
+    card: { borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: ds.space.lg },
+    labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.md },
     label: { color: p.textTertiary },
     count: { color: p.textTertiary },
     input: { textAlignVertical: 'top' },
-    inputGap: { marginTop: 8 },
+    inputGap: { marginTop: ds.space.sm },
     brief: { minHeight: 126 },
     narration: { minHeight: 92 },
-    fieldGap: { marginTop: 16 },
+    fieldGap: { marginTop: ds.space.lg },
     fieldLabel: { color: p.textPrimary },
-    help: { color: p.textTertiary, marginTop: 8 },
-    inlineError: { color: p.danger, marginTop: 8 },
-    actionRow: { gap: 10, marginTop: 8 },
-    chips: { flexDirection: 'row', gap: 7 },
-    error: { color: p.danger, borderRadius: radius.md, borderWidth: 1, borderColor: p.danger, backgroundColor: p.bgElevated1, padding: 13 },
-    summary: { color: p.textSecondary, marginTop: 9 },
-    meta: { color: p.textTertiary, marginTop: 5 },
-    narrationPreview: { borderRadius: radius.md, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bg, padding: 12, marginTop: 13 },
-    narrationWords: { color: p.textPrimary, marginTop: 7 },
-    priceRow: { gap: 12, marginTop: 15 },
-    priceCopy: { gap: 3 },
+    help: { color: p.textTertiary, marginTop: ds.space.sm },
+    inlineError: { color: p.danger, marginTop: ds.space.sm },
+    actionRow: { gap: ds.space.md, marginTop: ds.space.sm },
+    chips: { flexDirection: 'row', gap: ds.space.sm },
+    error: { color: p.danger, borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.danger, backgroundColor: p.bgElevated1, padding: ds.space.md },
+    summary: { color: p.textSecondary, marginTop: ds.space.sm },
+    meta: { color: p.textTertiary, marginTop: ds.space.xs },
+    narrationPreview: { borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bg, padding: ds.space.md, marginTop: ds.space.md },
+    narrationWords: { color: p.textPrimary, marginTop: ds.space.sm },
+    statusActions: { flexDirection: 'row', alignItems: 'center' },
+    priceRow: { gap: ds.space.md, marginTop: ds.space.lg },
+    priceCopy: { gap: ds.space.xs },
     approveText: { fontVariant: ['tabular-nums'] },
     price: { color: p.textSecondary, fontVariant: ['tabular-nums'] },
     expiry: { color: p.textTertiary },
-    shortfall: { borderRadius: radius.md, borderWidth: 1, borderColor: p.borderSubtle, padding: 12, marginTop: 12 },
+    shortfall: { borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, padding: ds.space.md, marginTop: ds.space.md },
     shortfallText: { color: p.textPrimary },
     inlineLink: { minHeight: MIN_TARGET, alignSelf: 'flex-start', justifyContent: 'center' },
     inlineLinkText: { color: p.accent, textDecorationLine: 'underline' },
-    secondary: { minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+    secondary: { minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center', marginTop: ds.space.md },
     secondaryText: { color: p.textPrimary },
-    before: { marginTop: 12 },
-    beforeTitle: { color: p.textPrimary, marginBottom: 8 },
-    tips: { gap: 5, marginTop: 7 },
+    before: { marginTop: ds.space.md },
+    beforeTitle: { color: p.textPrimary, marginBottom: ds.space.sm },
+    tips: { gap: ds.space.xs, marginTop: ds.space.sm },
     tip: { color: p.textSecondary },
-    helpHeading: { marginTop: 16 },
+    helpHeading: { marginTop: ds.space.lg },
 }));

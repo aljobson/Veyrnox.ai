@@ -118,6 +118,7 @@ test('Discover filters without network and routes the selected sample to Create'
 test('valid sample prefills untouched Create without a paid request', async () => {
     mockParams = { sample: 'neon-rain' }; await mount(<MusicCreate />);
     expect(field(t('music.create.prompt')).props.value).toBe(buildSamplePrompt(DISCOVER_SEEDS[0]));
+    await click(t('create.composer.more')); // the song title lives in More on the one-screen form
     expect(field(t('music.create.songTitle')).props.value).toBe('Neon Rain');
     expect(mockApi.request.mock.calls.every(([path]) => path.endsWith('/entitlements'))).toBe(true);
 });

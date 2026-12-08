@@ -36,7 +36,7 @@ test('phone public flow and swap scenes have no withdrawal guard without private
             ownerProofExposure,hasOwnerProofExposure,busy:false,waiting:false,inProgress:false,complete:false,freeLoading:false,ready:true,matchingRetry:null,missing:0};
         const view=evaluate(context);assert.equal(view.unsupportedProofSource,false);assert.equal(view.disabled,false);
     }
-    assert.match(phone,/unsupportedProofSource \? <View><Text[^\n]+form.err.sourceMismatch/);
+    assert.match(phone,/unsupportedProofSource \? \{ text: t\('form.err.sourceMismatch'\), danger: true/);
     assert.match(phone,/label=\{t\('chat.attach.removeN', \{ n: 1 \}\)\} onPress=\{removeProofImage\}/);
 });
 test('0607 requires both 0604 schema markers before the telemetry wrapper changes',()=>{

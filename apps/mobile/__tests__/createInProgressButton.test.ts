@@ -16,7 +16,9 @@ describe('Create primary button states', () => {
     });
     it('says under the button what is missing, and gives video a rough time', () => {
         expect(source).toContain('missingNeedKey(model, references, !!startFile');
-        expect(source).toContain('<CreateStatusNotes need={needText} expectedMinutes={expectedMinutes} />');
+        // One-screen form: the status line under the button carries both notes.
+        expect(source).toContain("needText ? { text: needText, testID: 'create-needs' } : null");
+        expect(source).toContain("expectedMinutes ? { text: t('create.expectedVideo', { minutes: String(expectedMinutes) }), testID: 'create-expected' } : null");
         expect(source).toContain("accessibilityHint={needText ? rawText(needText) : undefined}");
         expect(readFileSync(join(__dirname, '..', 'src', 'components', 'create', 'CreateStatusNotes.tsx'), 'utf8')).toContain("t('create.expectedVideo'");
     });

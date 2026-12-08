@@ -1,16 +1,22 @@
+import { ds } from '../../theme';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useAuth } from '../../auth/AuthProvider';
-import { Button, Chip, Text, TextField, themedStyles, useThemedStyles } from '../ui';
-import { KeyboardScreen } from '../KeyboardScreen';
-import { KeyboardFormScrollView } from '../KeyboardFormScrollView';
+import { Button, Chip, Text, themedStyles, useThemedStyles } from '../ui';
+import { SafeKeyboardFormScrollView } from '../SafeContentScrollView';
+import { HeaderCredits } from '../HeaderChips';
+import { PromptBox } from '../create/PromptBox';
+import { OptionChip, OptionChipRow } from '../create/OptionChip';
+import { OptionSheet } from '../create/OptionSheet';
+import { ComposerStatus } from '../create/ComposerStatus';
+import { shortfall } from '../../lib/lowBalance';
 import { CreateResult } from '../create/CreateResult';
 import { ModelUnavailable } from '../create/ModelUnavailable';
 import { fetchCatalog, estimateCredits, type CatalogModel } from '../../lib/media';
 import { useBalance } from '../../lib/useBalance';
 import { useAnnouncement } from '../../lib/useAnnouncement';
-import { t } from '../../lib/i18n';
+import { plural, t } from '../../lib/i18n';
 import { Example } from '../ExampleCard';
 import { creativeFeature } from '../../lib/creativeFeatures';
 import { DEFAULT_TTS_SETTINGS, defaultSpeechSettings, speechContractFor, TTS_EXAMPLES, auditionCost, toggleAuditionVoice, voiceAuditionScript, type SpeechSettings } from '../../lib/speech/shared';
@@ -19,7 +25,7 @@ import { auditionQuote, buildAuditionRequest, validateAudition } from '../../lib
 import { AuditionBoard } from './AuditionBoard';
 import { AuditionResults } from './AuditionResults';
 import { speechModel, speechModels } from '../../lib/speech/model';
-import { SpeechLabel, speechLayout } from './SpeechFields';
+import { speechLayout } from './SpeechFields';
 import { VoicePicker } from './VoicePicker';
 import { SpeechControls } from './SpeechControls';
 import { InsertBar } from './InsertBar';
@@ -42,6 +48,7 @@ export function SpeechStudio({ reopen }: { reopen?: string | string[] }) {
     const contract = speechContractFor(modelId)!;
     const isQwen = modelId === 'qwen3-tts';
     const availableModels = speechModels(catalog ?? []);
+    const [sheet, setSheet] = useState<string | null>(null);
     const [script, setScript] = useState('');
     const [settings, setSettings] = useState<SpeechSettings>({ ...DEFAULT_TTS_SETTINGS });
     const [voices, setVoices] = useState<string[]>([]);
@@ -92,35 +99,56 @@ export function SpeechStudio({ reopen }: { reopen?: string | string[] }) {
     const quote = request ? boardActive ? auditionQuote(pending.current, request, unit) : pending.current.snapshot(request, 1, unit, 0)
         : { total: price, payable: price, ceilings: Array(count).fill(unit) };
     const showRemaining = quote.total !== price || jobs.length > 0 || !!request && pending.current.hasUnknownOutcome(request, count);
-    return <KeyboardScreen style={styles.screen}>
-        <Stack.Screen options={{ title: t('speech.title') }} />
-        <KeyboardFormScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-            <SpeechLabel icon="microphone" label={t('speech.title')} />
-            <Text tone="secondary">{t(isQwen ? 'speech.qwen.intro' : 'speech.intro')}</Text>
-            {availableModels.length > 1 && <View style={speechLayout.chips}>{availableModels.map(item => <Chip key={item.id} label={item.name} selected={modelId === item.id} disabled={busy || restored.loading} onPress={() => {
-                if (busy || restored.loading || modelId === item.id) return;
-                editAttempt(true); setModelId(item.id); setSettings(defaultSpeechSettings(item.id)); setVoices([]); restored.dismiss();
-            }} />)}</View>}
-            {restored.unavailable && <Text accessibilityLiveRegion="polite">{t('dialogue.restoreUnavailable')}</Text>}
-            {textToSpeechExample ? <Example feature={textToSpeechExample} /> : null}
-            {result || complete ? <><Text accessibilityLiveRegion="polite">{t('speech.accepted')}</Text>{result ? <CreateResult api={api} batch={result} catalog={catalog ?? []} onTerminal={settled} /> : <AuditionResults api={api} jobs={jobs} modelId={model.id} catalog={catalog ?? []} onTerminal={settled} />}
-                <Button label={t('speech.adjust')} disabled={busy} onPress={resetAttempt} /></> : <>
-                <TextField label={t('speech.script')} value={script} onChangeText={editScript} maxLength={contract.scriptLimit} multiline editable={!busy && !restored.loading} style={styles.script} />
-                <Text variant="caption">{t('speech.counter', { count: script.length, max: contract.scriptLimit })}</Text>
-                {validation && script.length > 0 && <Text tone="danger" accessibilityLiveRegion="polite">{t(validation, { limit: contract.scriptLimit })}</Text>}
-                <View pointerEvents={busy || restored.loading ? 'none' : 'auto'} accessibilityElementsHidden={busy} importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'} style={speechLayout.section}>
-                    <SpeechLabel icon="lightbulb" label={t('speech.examples')} />
+    const missing = shortfall(balance, quote.payable);
+    const footer = !result && !complete ? <SpeechPricePanel price={boardActive ? price : quote.total}
+        audition={boardActive ? { count, unit, remaining: showRemaining ? quote.total : null } : undefined}
+        payable={quote.payable} balance={balance} disabled={!!validation || restored.loading} busy={busy}
+        onGenerate={() => { restored.dismiss(); void generate(request, model, voices, quote, balance); }} onCredits={() => router.push('/credits')} /> : undefined;
+    return <SafeKeyboardFormScrollView style={styles.screen} contentContainerStyle={styles.body} gutter={ds.space.gutter} footer={footer} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: t('speech.title'), headerRight: () => <HeaderCredits /> }} />
+        {result || complete ? <><Text accessibilityLiveRegion="polite">{t('speech.accepted')}</Text>{result ? <CreateResult api={api} batch={result} catalog={catalog ?? []} onTerminal={settled} /> : <AuditionResults api={api} jobs={jobs} modelId={model.id} catalog={catalog ?? []} onTerminal={settled} />}
+            <Button label={t('speech.adjust')} disabled={busy} onPress={resetAttempt} /></> : <>
+            <PromptBox accessibilityLabel={t('speech.script')} value={script} onChangeText={editScript} maxLength={contract.scriptLimit}
+                editable={!busy && !restored.loading} counter={t('speech.counter', { count: script.length, max: contract.scriptLimit })}
+                enhanceLabel={t('speech.examples')} onEnhance={() => setSheet('examples')} />
+            <OptionChipRow>
+                {availableModels.length > 1 && <OptionChip icon="cpu" setting={t('create.model')} value={model.name} onPress={() => setSheet('model')} />}
+                <OptionChip icon="microphone" setting={t('speech.voice')} value={contract.voices.find(voice => voice.id === settings.voice)?.label ?? t('speech.voice')} onPress={() => setSheet('voice')} />
+                <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
+            </OptionChipRow>
+            <ComposerStatus messages={[
+                error ? { text: error, danger: true } : null,
+                validation && script.length > 0 ? { text: t(validation, { limit: contract.scriptLimit }), danger: true } : null,
+                missing > 0 ? { text: plural('speech.shortfall', missing), action: <Button variant="tertiary" label={t('speech.addCredits')} onPress={() => router.push('/credits')} /> } : null,
+                restored.unavailable ? { text: t('dialogue.restoreUnavailable') } : null,
+            ]} />
+            <OptionSheet title={t('chat.model.title')} visible={sheet === 'model'} onClose={() => setSheet(null)}>
+                <View style={speechLayout.chips}>{availableModels.map(item => <Chip key={item.id} label={item.name} selected={modelId === item.id} disabled={busy || restored.loading} onPress={() => {
+                    if (busy || restored.loading || modelId === item.id) return;
+                    editAttempt(true); setModelId(item.id); setSettings(defaultSpeechSettings(item.id)); setVoices([]); restored.dismiss();
+                }} />)}</View>
+            </OptionSheet>
+            <OptionSheet title={t('speech.examples')} visible={sheet === 'examples'} onClose={() => setSheet(null)}>
+                <View pointerEvents={busy || restored.loading ? 'none' : 'auto'} accessibilityElementsHidden={busy} importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'}>
                     <View style={speechLayout.chips}>{TTS_EXAMPLES.map((example, index) => <Chip key={example.title} label={t(`speech.example.${index}`)} onPress={() => editScript(example.text)} />)}</View>
                     {!isQwen && <InsertBar onInsert={cue => { const next = insertCue(script, cue, contract.scriptLimit); if (next.tooLong) setError(t('speech.tooLong')); else editScript(next.script); }} />}
+                </View>
+            </OptionSheet>
+            <OptionSheet title={t('speech.voice')} visible={sheet === 'voice'} onClose={() => setSheet(null)}>
+                <View pointerEvents={busy || restored.loading ? 'none' : 'auto'} accessibilityElementsHidden={busy} importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'}>
                     <VoicePicker key={modelId} modelId={modelId} value={settings.voice} onChange={voice => editSettings({ ...settings, voice })} board={voices} onToggle={voice => editVoices(toggleAuditionVoice(voices, voice))} onTest={testVoice} />
                     {!isQwen && <AuditionBoard voices={voices} onRemove={voice => editVoices(toggleAuditionVoice(voices, voice))} onClear={() => editVoices([])} />}
+                </View>
+            </OptionSheet>
+            <OptionSheet title={t('create.composer.more')} visible={sheet === 'more'} onClose={() => setSheet(null)}>
+                <View pointerEvents={busy || restored.loading ? 'none' : 'auto'} accessibilityElementsHidden={busy} importantForAccessibility={busy ? 'no-hide-descendants' : 'auto'}>
                     <SpeechControls modelId={modelId} value={settings} onChange={editSettings} />
                 </View>
-                {error && <Text tone="danger" accessibilityRole="alert" accessibilityLiveRegion="polite">{error}</Text>}
-                <SpeechPricePanel price={boardActive ? price : quote.total} audition={boardActive ? { count, unit, remaining: showRemaining ? quote.total : null } : undefined} payable={quote.payable} balance={balance} disabled={!!validation || restored.loading} busy={busy} onGenerate={() => { restored.dismiss(); void generate(request, model, voices, quote, balance); }} onCredits={() => router.push('/credits')} />
-                {jobs.length > 0 && <AuditionResults api={api} jobs={jobs} modelId={model.id} catalog={catalog ?? []} onTerminal={settled} />}
-            </>}
-        </KeyboardFormScrollView>
-    </KeyboardScreen>;
+                {textToSpeechExample ? <Example feature={textToSpeechExample} /> : null}
+                <Text variant="caption" tone="secondary">{t(boardActive ? 'speech.audition.jobsNote' : 'speech.refund')}</Text>
+            </OptionSheet>
+            {jobs.length > 0 && <AuditionResults api={api} jobs={jobs} modelId={model.id} catalog={catalog ?? []} onTerminal={settled} />}
+        </>}
+    </SafeKeyboardFormScrollView>;
 }
-const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, body: { padding: 16, gap: 20, paddingBottom: 40 }, script: { minHeight: 140, textAlignVertical: 'top' } }));
+const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, body: { gap: ds.space.md } }));
