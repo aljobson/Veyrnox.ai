@@ -275,7 +275,7 @@
         {
           "photosPermission": "Veyrnox.ai reads the photo or video you choose, to use as a starting point for a creation or to post with Publish.",
           "cameraPermission": "Veyrnox.ai uses the camera when you take a photo to post with Publish.",
-          "microphonePermission": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions."
+          "microphonePermission": "Veyrnox.ai uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions."
         }
       ],
       [
@@ -289,7 +289,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.",
+          "microphonePermission": "Veyrnox.ai uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.",
           "recordAudioAndroid": false,
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
@@ -299,7 +299,7 @@
         "react-native-audio-api",
         {
           "iosBackgroundMode": true,
-          "iosMicrophonePermission": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.",
+          "iosMicrophonePermission": "Veyrnox.ai uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.",
           "androidPermissions": [
             "android.permission.MODIFY_AUDIO_SETTINGS",
             "android.permission.FOREGROUND_SERVICE",
@@ -313,7 +313,7 @@
       ]
     ],
     "scheme": "ai.veyrnox.app",
-    "runtimeVersion": "1.0.32",
+    "runtimeVersion": "1.0.33",
     "updates": {
       "url": "https://u.expo.dev/92f5cecd-0926-48d7-a292-a8510b43e1d8",
       "checkAutomatically": "ON_LOAD",

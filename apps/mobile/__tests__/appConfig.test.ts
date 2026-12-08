@@ -1,6 +1,6 @@
 import appJson from '../app.json';
 
-const MICROPHONE_USAGE = 'Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.';
+const MICROPHONE_USAGE = 'Veyrnox.ai uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.';
 
 // Store-review facts that live in app.json (ADR-0127). A change here should be deliberate.
 const expo = appJson.expo;
