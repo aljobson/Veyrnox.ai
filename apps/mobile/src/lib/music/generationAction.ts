@@ -6,6 +6,7 @@ import { STEM_REJECTIONS } from './stemsAction';
 import { validActionPrompt, validSourceInfluence } from './validateGenerationActions';
 import { getMusicCreateSession } from './createSession';
 import { notifySongChanged } from './songChanges';
+import { noteLibraryChanged } from '../libraryChanges';
 import type { ActionSpec } from './actionTypes';
 import type { MusicGenerationView } from './types';
 import type { GenerationActionKind, GenerationActionStart } from './generationActionTypes';
@@ -30,6 +31,7 @@ export function generationAction(kind: GenerationActionKind, songId: string): Ac
         },
         confirm: (api, quoteId, key) => (kind === 'extend' ? startExtend : startCover)(api, songId, quoteId, key),
         accepted(api, result, input, quote) {
+            noteLibraryChanged();
             getMusicCreateSession(api).tracker.add(result, { mode: 'simple', model_id: quote.model_id,
                 prompt: String(input.parameters?.prompt ?? '').trim(), title: '', lyrics: '', styles: '', instrumental: true, duration: 30,
                 variety: 50, styleInfluence: 0, excludeStyles: '', sunoModel: 'v6', vocalGender: 'auto', weirdness: 0.5,

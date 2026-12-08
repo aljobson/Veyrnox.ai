@@ -51,7 +51,7 @@ export function useInlineProgress(jobId) {
   }, [jobId]);
 }
 
-/** `{ percent, elapsedMs }` for a job the bar is tracking, else null. */
+/** `{ percent, submittedAt }` for a job the bar is tracking, else null. */
 export function useGenerationProgress(jobId) {
   return useSyncExternalStore(watchProgress, () => progress.get(jobId) ?? null, noProgress);
 }
@@ -83,7 +83,7 @@ function useBarRows() {
       setRows(next);
       progress = new Map(next.map((row) => [row.job_id, {
         percent: row.percent,
-        elapsedMs: now - (history.find((h) => h.job_id === row.job_id)?.submitted_at || now),
+        submittedAt: history.find((h) => h.job_id === row.job_id)?.submitted_at || now,
       }]));
       watchers.forEach((notify) => notify());
       if (done.length) {
@@ -100,11 +100,16 @@ function useBarRows() {
     timer = setInterval(refresh, TICK_MS);
     window.addEventListener(JOBS_CHANGED_EVENT, refresh);
     window.addEventListener('storage', refresh);
+    const refreshVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', refreshVisible);
+    window.addEventListener('focus', refresh);
     return () => {
       clearInterval(timer);
       holds.forEach(clearTimeout);
       window.removeEventListener(JOBS_CHANGED_EVENT, refresh);
       window.removeEventListener('storage', refresh);
+      document.removeEventListener('visibilitychange', refreshVisible);
+      window.removeEventListener('focus', refresh);
       // Nothing is working the figures out any more: a page reading them
       // (Create's clock) goes back to "no reading", not a frozen last value.
       progress = new Map();

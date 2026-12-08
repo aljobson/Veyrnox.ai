@@ -5,6 +5,7 @@ import * as boardRules from '../../../../../../app/veyrnox/_lib/music/video/stor
 import * as viewRules from '../../../../../../app/veyrnox/_lib/music/video/view.mjs';
 import * as errorRules from '../../../../../../app/veyrnox/_lib/music/video/errors.mjs';
 import type { MusicVideo, VideoError, VideoFacts, VideoGateway } from './types';
+import { noteLibraryChanged } from '../../libraryChanges';
 
 export interface SavedPress { readonly quoteId: string; readonly expires: string | null; readonly key: string; readonly at: number; readonly state: string }
 export interface PressStore {
@@ -35,7 +36,17 @@ const press = pressRules as unknown as {
     gatewayFor(account: string, gateway: VideoGateway, current: () => string | undefined): VideoGateway;
     onPressChange(listener: () => void): () => void;
 };
-export const { createPressStore, pressVideo, resolvePress, gatewayFor, onPressChange } = press;
+export const { createPressStore, gatewayFor, onPressChange } = press;
+export async function pressVideo(input: Parameters<typeof press.pressVideo>[0]): Promise<PressResult> {
+    const result = await press.pressVideo(input);
+    if (result.kind === 'accepted') noteLibraryChanged();
+    return result;
+}
+export async function resolvePress(input: Parameters<typeof press.resolvePress>[0]): Promise<PressResult> {
+    const result = await press.resolvePress(input);
+    if (result.kind === 'accepted') noteLibraryChanged();
+    return result;
+}
 
 const board = boardRules as unknown as {
     LOOKS: readonly string[]; LOOK_MAX: number; LOOK_INPUT_MAX: number; CHARACTER_MAX: number; SHOT_MAX: number; MIN_SECONDS: number; MAX_SECONDS: number;
@@ -53,11 +64,12 @@ export const { LOOKS, LOOK_MAX, LOOK_INPUT_MAX, CHARACTER_MAX, MUSIC_VIDEO_MODES
 
 const view = viewRules as unknown as {
     describeVideo(video: MusicVideo): VideoFacts;
+    ledgerView(video: MusicVideo): { charges: MusicVideo['receipt']; refunded: number | null };
     refreshOlder(videos: readonly MusicVideo[], newest: readonly MusicVideo[], read: (id: string) => Promise<MusicVideo>): Promise<MusicVideo[]>;
     pollDelay(input: { live: boolean; failures?: number; retryAfter?: number; ageMs?: number }): number | null;
     redoOneShot(video: MusicVideo, ordinal: number): number[] | null;
 };
-export const { describeVideo, refreshOlder, pollDelay, redoOneShot } = view;
+export const { describeVideo, ledgerView, refreshOlder, pollDelay, redoOneShot } = view;
 
 const errors = errorRules as unknown as {
     errorKey(error: VideoError): string; needsNewQuote(error?: VideoError | null): boolean; saysNothingOfPress(error?: VideoError | null): boolean;

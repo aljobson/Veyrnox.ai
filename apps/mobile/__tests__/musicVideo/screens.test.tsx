@@ -392,6 +392,17 @@ describe('one video', () => {
         expect(text()).not.toMatch(/were refunded|all (your )?credits/i);
         expect(nodes(p => p.testID === 'clip')).not.toHaveLength(0);
     });
+    test('two refund receipt rows are shown once as the server total', async () => {
+        await show(video({ refunded_credits: 129, receipt: [
+            { kind: 'shot', ordinal: 1, type: 'debit', credits: 40, created_at: '2026-12-01T10:00:00Z' },
+            { kind: 'join', ordinal: null, type: 'debit', credits: 89, created_at: '2026-12-01T10:00:00Z' },
+            { kind: 'shot', ordinal: 1, type: 'refund', credits: 67, created_at: '2026-12-01T10:30:00Z' },
+            { kind: 'join', ordinal: null, type: 'refund', credits: 62, created_at: '2026-12-01T10:30:00Z' },
+        ] }));
+        expect(nodes(p => p.accessibilityLabel === `${t('app.music.video.ledger.refunded')}, 129 Credits`)).toHaveLength(1);
+        expect(nodes(p => String(p.accessibilityLabel).includes('67 Credits'))).toHaveLength(0);
+        expect(nodes(p => String(p.accessibilityLabel).includes('62 Credits'))).toHaveLength(0);
+    });
     test('with the feature off everything paid is still there, and redo is not', async () => {
         flag = 'off';
         await show(joinRefunded());

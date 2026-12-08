@@ -21,6 +21,7 @@ import {
     validateEdit,
     type Clip,
 } from '../src/lib/clipEdit';
+import { onLibraryChanged } from '../src/lib/libraryChanges';
 
 const clip = (o: Partial<Clip> = {}): Clip => ({ jobId: '3f2b8a52-6c0e-4d7a-9b1f-0a1b2c3d4e5f', label: 'Teaser', length: 10, start: 0, end: 10, ...o });
 const apiWith = (impl: (path: string, init?: RequestInit) => unknown) => {
@@ -139,7 +140,11 @@ describe('quoteEdit', () => {
     });
     test('if the server accepts the 0 and makes a job, that job is reported, not hidden', async () => {
         const { api } = apiWith(() => ({ job_id: 'j9' }));
-        expect(await quoteEdit(api, [clip()], null, 'draft-a')).toEqual({ kind: 'created', jobId: 'j9' });
+        const changed = jest.fn(), off = onLibraryChanged(changed);
+        try {
+            expect(await quoteEdit(api, [clip()], null, 'draft-a')).toEqual({ kind: 'created', jobId: 'j9' });
+            expect(changed).toHaveBeenCalledTimes(1);
+        } finally { off(); }
     });
     test('a refusal without a price is an error, not a price of zero', async () => {
         const { api } = apiWith(() => new ApiError(409, 'credit_confirmation_mismatch', { error: 'credit_confirmation_mismatch' }));
@@ -150,8 +155,19 @@ describe('quoteEdit', () => {
 describe('submitEdit and priceChanged', () => {
     test('sends the exact price that was shown and returns the job', async () => {
         const { api, request } = apiWith(() => ({ job_id: 'j1', balance_after: 40 }));
-        expect(await submitEdit(api, [clip()], null, 12, 'draft-a')).toEqual({ jobId: 'j1' });
-        expect(body(request).confirmed_credits).toBe(12);
+        const changed = jest.fn(), off = onLibraryChanged(changed);
+        try {
+            expect(await submitEdit(api, [clip()], null, 12, 'draft-a')).toEqual({ jobId: 'j1' });
+            expect(body(request).confirmed_credits).toBe(12);
+            expect(changed).toHaveBeenCalledTimes(1);
+        } finally { off(); }
+    });
+    test('a refused edit does not announce a Library change', async () => {
+        const changed = jest.fn(), off = onLibraryChanged(changed);
+        try {
+            await expect(submitEdit(apiWith(() => new ApiError(402, 'insufficient_credits')).api, [clip()], null, 12, 'draft-a')).rejects.toBeInstanceOf(ApiError);
+            expect(changed).not.toHaveBeenCalled();
+        } finally { off(); }
     });
     test('a changed price is a number to show again, never a charge', () => {
         expect(priceChanged(new ApiError(409, 'credit_confirmation_mismatch', { expected_credits: 15 }))).toBe(15);

@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { Text, useThemedStyles } from '../../ui';
 import { rawText, t } from '../../../lib/i18n';
+import { ledgerView } from '../../../lib/music/video/shared';
 import { credits, dateText, phaseText, shotName } from '../../../lib/music/video/text';
 import type { MusicVideo, VideoFacts } from '../../../lib/music/video/types';
 import { MoneyLine, videoSheets } from './VideoParts';
@@ -21,13 +22,14 @@ export function VideoProgress({ d }: { d: VideoFacts }) {
 
 export function VideoLedger({ video, balance }: { video: MusicVideo; balance: number | null }) {
     const s = useThemedStyles(videoSheets);
+    const ledger = ledgerView(video);
     return <View style={s.tight}>
-        {video.receipt.map((line, i) => <MoneyLine key={`${line.type}${line.kind}${line.ordinal}${i}`} ruled={i > 0}
-            label={t(line.type === 'refund' ? 'app.music.video.ledger.refund' : 'app.music.video.ledger.charge', { what: line.kind === 'join' ? t('app.music.video.join') : shotName(line.ordinal ?? 0) })}
-            amount={credits(line.credits, line.type === 'refund' ? '+' : '−')} sub={dateText(line.created_at)} />)}
+        {ledger.charges.map((line, i) => <MoneyLine key={`${line.type}${line.kind}${line.ordinal}${i}`} ruled={i > 0}
+            label={t('app.music.video.ledger.charge', { what: line.kind === 'join' ? t('app.music.video.join') : shotName(line.ordinal ?? 0) })}
+            amount={credits(line.credits, '−')} sub={dateText(line.created_at)} />)}
         <MoneyLine strong label={t('app.music.video.ledger.charged')} amount={credits(video.charged_credits)} />
-        {video.refunded_credits > 0 ? <>
-            <MoneyLine strong label={t('app.music.video.ledger.refunded')} amount={credits(video.refunded_credits)} />
+        {ledger.refunded !== null ? <>
+            <MoneyLine strong label={t('app.music.video.ledger.refunded')} amount={credits(ledger.refunded)} />
             <Text variant="footnote" tone="secondary">{t('app.music.video.ledger.expiry')}</Text>
         </> : null}
         {balance !== null ? <Text variant="footnote" tone="secondary">{t('app.music.video.ledger.left')} {credits(balance)}</Text> : null}

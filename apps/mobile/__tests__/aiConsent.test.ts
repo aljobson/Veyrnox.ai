@@ -24,6 +24,17 @@ describe('which calls carry content', () => {
 });
 
 describe('the gate', () => {
+    test('can ask only when an account and prompter are both present', () => {
+        const gate = createConsentGate(memory());
+        expect(gate.canAsk()).toBe(false);
+        gate.setUser('u');
+        expect(gate.canAsk()).toBe(false);
+        gate.setPrompter(async () => true);
+        expect(gate.canAsk()).toBe(true);
+        gate.setUser(null);
+        expect(gate.canAsk()).toBe(false);
+    });
+
     test('asks once, stores the answer per account, and lets the call through', async () => {
         const storage = memory();
         const gate = createConsentGate(storage);

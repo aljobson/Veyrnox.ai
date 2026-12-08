@@ -75,7 +75,7 @@ export function pushJobHistory(entry) {
     ...(typeof batch_id === 'string' && batch_id ? { batch_id } : {}),
     ...(Number.isInteger(batch_size) && batch_size > 0 ? { batch_size } : {}),
     ...(Number.isInteger(batch_index) && batch_index >= 0 ? { batch_index } : {}),
-    submitted_at: [existing?.submitted_at, entry.submitted_at].find(value => Number.isFinite(value) && value > 0) ?? Date.now(),
+    submitted_at: [existing?.submitted_at, entry.submitted_at].filter(value => Number.isFinite(value) && value > 0).sort((a, b) => a - b)[0] ?? Date.now(),
     settled: existing?.settled || historyState(entry.settled),
     ...(Number.isInteger(existing?.settled_credits) ? { settled_credits: existing.settled_credits } : {}),
     ...(typeof existing?.refunded === 'boolean' ? { refunded: existing.refunded } : {}),

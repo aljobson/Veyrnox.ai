@@ -2,6 +2,11 @@
 const active = (state) => state === 'queued' || state === 'running';
 const ordinals = (shots, keep) => shots.filter(keep).map((shot) => shot.ordinal);
 
+export const ledgerView = (video) => ({
+  charges: (video.receipt || []).filter((line) => line.type === 'debit'),
+  refunded: video.refunded_credits > 0 ? video.refunded_credits : null,
+});
+
 export function describeVideo(video) {
   const { shots, join, status } = video;
   const open = status === 'debited' || status === 'joining';

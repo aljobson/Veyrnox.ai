@@ -35,7 +35,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-
 import { useAuth } from '../../../auth/AuthProvider';
 import { API_BASE, ApiError } from '../../../lib/api';
 import { canDraw } from '../../../lib/drawOnImage';
-import { consentFirst, createGenerationSubmit, isPriceRefusal, quotedUnit, withConfirmedUnit, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, generationMessage, type SubmitRequest } from '../../../lib/generationSubmit'; import { aiConsent } from '../../../lib/aiConsentStore';
+import { consentFirst, createGenerationSubmit, isPriceRefusal, quotedUnit, withConfirmedUnit, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, generationMessage, type SubmitRequest } from '../../../lib/generationSubmit'; import { aiConsent } from '../../../lib/aiConsentStore'; import { useConsentOnEntry } from '../../../lib/consentOnEntry';
 import { CameraPanel } from '../../../components/CameraPanel';
 import { CharacterPanel } from '../../../components/CharacterPanel';
 import { CreateOptions, type OptionValues } from '../../../components/CreateOptions';
@@ -90,7 +90,7 @@ export default function CreateWithModel() {
     // Storage keys of the files already uploaded, by slot, and the slots still uploading.
     const [references, setReferences] = useState<readonly GenerationReference[]>(() => handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
     const [sending, setSending] = useState<Partial<Record<SlotName, boolean>>>({});
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null); useConsentOnEntry(aiConsent, asking, setError); // AI consent on entry, before a prompt (QA 2026-12-07)
     const [opts, setOpts] = useState<OptionValues>({ aspect: null, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' });
     const [cameraOn, setCameraOn] = useState(false);
     const [cinema, setCinema] = useState<Cinema>(DEFAULT_CINEMA);

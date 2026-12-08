@@ -11,7 +11,8 @@ export function GeneratingProgress({ jobId }) {
   const reduced = useReducedMotion();
   const progress = useGenerationProgress(jobId);
   useInlineProgress(jobId);
-  const seconds = progress ? Math.floor(progress.elapsedMs / 1000) : 0;
+  // eslint-disable-next-line react-hooks/purity -- each bar refresh intentionally renders the clock from wall time.
+  const seconds = progress ? Math.floor(Math.max(0, Date.now() - progress.submittedAt) / 1000) : 0;
   return (
     <>
       <div className="mt-2 flex items-center justify-center gap-3">
