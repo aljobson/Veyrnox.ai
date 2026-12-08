@@ -13,6 +13,7 @@ import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicPlayer } from '../../../components/music/MusicPlayer';
 import { MusicSecondTake } from '../../../components/music/MusicSecondTake';
 import { MusicShares } from '../../../components/music/MusicShares';
+import { dateText } from '../../../lib/music/video/text';
 import { useVideosState } from '../../../lib/music/video/useVideosAvailable';
 import { getSong } from '../../../lib/music/client';
 import { probeMusic, type MusicProbe } from '../../../lib/music/probe';
@@ -98,7 +99,7 @@ export default function SongDetail() {
             <Text variant="footnote" tone="secondary">{t('music.versionsBody')}</Text>
             {song.versions.map(v => <View key={v.id} style={s.group}>
                 <Text variant="bodyStrong">{t(v.is_current ? 'music.currentVersion' : 'music.version', { number: v.version_number })}</Text>
-                <Text variant="footnote" tone="secondary">{v.created_at}</Text>
+                <Text variant="footnote" tone="secondary">{dateText(v.created_at)}</Text>
             </View>)}
             {song.actions.includes('share_link') ? <MusicShares key={song.id} song={song} /> : null}
             {lifecycle ? <Button variant="tertiary" tone="danger" icon="trash" label={t('music.trash')} disabled={busy}

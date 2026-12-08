@@ -9,6 +9,7 @@ import { probeMusic, type MusicProbe } from '../../lib/music/probe';
 import type { MusicShareLink, MusicSongDetail } from '../../lib/music/types';
 import { t, rawText } from '../../lib/i18n';
 import { ds } from '../../theme';
+import { dateText } from '../../lib/music/video/text';
 
 export function MusicShares({ song }: { song: MusicSongDetail }) {
     const { api } = useAuth(); const s = useThemedStyles(sheets);
@@ -71,9 +72,9 @@ export function MusicShares({ song }: { song: MusicSongDetail }) {
         {createdUrl ? <Button variant="secondary" icon="export" label={t('music.openShare')} disabled={busy} onPress={() => void openSheet(createdUrl)} /> : null}
         {links?.state === 'on' && links.data.length === 0 ? <Text variant="callout">{t('music.noShares')}</Text> : null}
         {links?.state === 'on' ? links.data.map(link => <View key={link.id} style={s.box}>
-            <Text variant="footnote">{t('music.linkCreated', { date: link.created_at })}</Text>
+            <Text variant="footnote">{t('music.linkCreated', { date: dateText(link.created_at) })}</Text>
             <Text variant="footnote">{t(link.revoked_at ? 'music.linkRevoked' : 'music.linkActive')}</Text>
-            {!link.revoked_at ? <Button variant="tertiary" disabled={busy} icon="unlink" label={t('music.revoke')} accessibilityLabel={t('music.revokeNamed', { date: link.created_at })} onPress={() => void revoke(link.id)} /> : null}
+            {!link.revoked_at ? <Button variant="tertiary" disabled={busy} icon="unlink" label={t('music.revoke')} accessibilityLabel={t('music.revokeNamed', { date: dateText(link.created_at) })} onPress={() => void revoke(link.id)} /> : null}
         </View>) : null}
     </View>;
 }
