@@ -713,6 +713,9 @@ const pt = {
     'app.music.video.pending.notBought': 'Esse pedido não foi comprado.',
     'app.music.video.clip.deleteFailed': 'O arquivo não foi excluído. Tente de novo.',
     'app.music.video.library.open': 'Abrir tomadas e recibo',
+    'app.smartCut.warning.keptLittle': 'This keeps only {keptSeconds} s of {sourceSeconds} s. Most of the clip may be music or other sound rather than speech. Nothing is cut or rendered until you choose to keep only the speech.',
+    'app.smartCut.confirm.keepSpeech': 'Keep only the speech anyway',
+    'app.smartCut.error.speechDropped': 'Smart Cut could not keep the speech safely, so no edit was applied or rendered and no render credits were charged. Credits for a finished speech analysis are not returned. Try another pacing or trim by hand.',
 } as const;
 
 export default pt;

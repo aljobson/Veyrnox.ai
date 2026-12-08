@@ -1,3 +1,4 @@
+import { startingSong } from '../../../../app/veyrnox/_lib/music/video/startingSong.mjs';
 import { bindCacheUser, resetCacheUser, userDocStorage } from '../../src/lib/appCache';
 import { boughtWith, clearVideoDraft, loadVideoDraft, markDraftBought, markDraftPressed, pressedWith, readRedoDraft, readVideoDraft, redoPressedWith, saveRedoDraft, saveVideoDraft, type VideoDraft } from '../../src/lib/music/video/drafts';
 import { ID } from '../fixtures/musicVideo';
@@ -75,4 +76,22 @@ test('redo text is kept in memory for its video and account', async () => {
     expect(redoPressedWith(owner, ID(9), { ...redo, look: 'n' })).toBeNull();
     await bindCacheUser('next');
     expect(readRedoDraft('next', ID(9))).toBeNull();
+});
+
+test('savedAt round trips, identical saves preserve it, and a later press refreshes it', async () => {
+    const first = '2026-12-07T09:00:00.000Z', pressedAt = '2026-12-07T11:00:00.000Z';
+    const clock = jest.spyOn(Date.prototype, 'toISOString').mockReturnValue(first);
+    saveVideoDraft(owner, draft()); await settle();
+    clock.mockReturnValue(pressedAt);
+    saveVideoDraft(owner, draft()); await settle();
+    expect(readVideoDraft(owner)?.savedAt).toBe(first);
+    await markDraftPressed(owner, draft(), ID(2));
+    expect(readVideoDraft(owner)?.savedAt).toBe(pressedAt);
+    expect(pressedWith(owner, { ...draft(), savedAt: first } as VideoDraft)).toBe(ID(2));
+    // Unsuccessful submission never marks the press bought. Restart from the stored file.
+    resetCacheUser(); await bindCacheUser(owner);
+    const loaded = await loadVideoDraft(owner);
+    expect(loaded?.savedAt).toBe(pressedAt); expect(boughtWith(owner, draft())).toBeNull();
+    expect(startingSong({ songs: [{ version_id: ID(8), audio_url: `/api/v1/jobs/${ID(7)}/asset`, created_at: '2026-12-07T10:00:00.000Z' }], draft: loaded })?.resumeDraft).toBe(true);
+    clock.mockRestore();
 });
