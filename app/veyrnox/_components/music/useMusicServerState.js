@@ -1,7 +1,7 @@
 'use client';
 
 import { getStoredUserId, getStoredSession } from '../../../lib/authClient';
-import { validMusicReceipt, definitiveMusicRejection, canRetryMusicConfirmation } from './musicConfirmation';
+import { validMusicReceipt, definitiveMusicRejection, canRetryMusicConfirmation, savePendingConfirmation, loadPendingConfirmation } from './musicConfirmation';
 import { useMusicCelebrations } from '../../_lib/useMusicCelebrations';
 import { createQuoteGate } from '../../../../lib/quoteRevisionGate.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -55,7 +55,18 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
   const updatePending = useCallback((value) => {
     pendingRef.current = value;
     setPendingConfirmation(value);
-  }, []);
+    if (guardConfirmation) savePendingConfirmation(globalThis.sessionStorage, value);
+  }, [guardConfirmation]);
+  // After a reload, an unresolved confirmation comes back with its quote and key so the retry is the same request.
+  useEffect(() => {
+    if (!guardConfirmation || pendingRef.current) return;
+    const saved = loadPendingConfirmation(globalThis.sessionStorage);
+    if (!saved) return;
+    pendingRef.current = saved;
+    confirmKey.current = { quoteId: saved.quoteId, key: saved.key };
+    setPendingConfirmation(saved);
+    setQuote(saved.quote);
+  }, [guardConfirmation]);
   const confirming = useRef(false);
   const lastQuoteRequest = useRef(null);
   // A quote response that arrives after the input changed is discarded instead
@@ -198,7 +209,7 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
       confirmKey.current = { quoteId: quote.quote_id, key: makeIdempotencyKey() };
     }
     if (guardConfirmation && !pendingRef.current) {
-      updatePending({ quoteId: quote.quote_id, key: confirmKey.current.key, credits: quote.total_credits, userId: getStoredUserId(), userEmail: getStoredSession?.()?.user?.email || null });
+      updatePending({ quoteId: quote.quote_id, key: confirmKey.current.key, credits: quote.total_credits, quote, userId: getStoredUserId(), userEmail: getStoredSession?.()?.user?.email || null });
     }
     try {
       const result = await gatewayFetch('/music/generations', {

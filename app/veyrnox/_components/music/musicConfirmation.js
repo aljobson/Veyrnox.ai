@@ -16,3 +16,23 @@ export function definitiveMusicRejection(error) {
 export function canRetryMusicConfirmation(pending, userId) {
   return Boolean(userId && pending?.userId === userId);
 }
+
+// A confirmation whose result is unknown must survive a page reload: the retry
+// has to reuse the same quote and idempotency key, or a second song is charged.
+export const MUSIC_PENDING_KEY = 'veyrnox.music.pendingConfirmation';
+
+export function savePendingConfirmation(storage, pending) {
+  try {
+    if (pending) storage?.setItem(MUSIC_PENDING_KEY, JSON.stringify(pending));
+    else storage?.removeItem(MUSIC_PENDING_KEY);
+  } catch { /* storage unavailable: the in-memory record still guards this tab */ }
+}
+
+export function loadPendingConfirmation(storage) {
+  try {
+    const value = JSON.parse(storage?.getItem(MUSIC_PENDING_KEY) || 'null');
+    const valid = value && typeof value.key === 'string' && typeof value.userId === 'string'
+      && value.quote && typeof value.quote.quote_id === 'string' && value.quote.quote_id === value.quoteId;
+    return valid ? value : null;
+  } catch { return null; }
+}

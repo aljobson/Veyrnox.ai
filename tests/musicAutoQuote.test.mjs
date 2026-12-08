@@ -26,7 +26,9 @@ test('a press needing a price quotes only; a later press confirms at equal or di
   assert.equal(pressDecision({ pendingConfirmation: {}, accountMatches: false }), 'wait');
   assert.equal(pressDecision({ pendingConfirmation: {}, busy: 'confirming' }), 'wait');
 });
-function serverHarness(guardConfirmation = true) {
+function serverHarness(guardConfirmation = true, { keepStorage = false } = {}) {
+  // Each test is a fresh browser tab unless it is simulating a reload of the same tab.
+  if (!keepStorage) globalThis.sessionStorage?.removeItem(confirmation.MUSIC_PENDING_KEY);
   const harness = musicHookHarness();
   let userId = 'original', outcome, keys = 0, celebrations = 0;
   const posts = [];
@@ -205,4 +207,32 @@ test('Describe requests respect the unchanged Suno contract, including its custo
   const basic = { id: 'ace-step', ...crunEntitlement({ id: 'ace-step' }) };
   const request = sunoDescribeQuoteRequest({ model: basic, prompt: 'Harbour instrumental', instrumental: true, title: 'Unsupported title', durationSeconds: 120 });
   assert.equal(parseCrunMusicQuote(request).ok, true); assert.equal(request.title, undefined); assert.equal(request.duration_seconds, undefined);
+});
+test('a page reload restores the unknown confirmation, so the retry reuses its quote and key', async () => {
+  const store = new Map();
+  const previous = globalThis.sessionStorage;
+  globalThis.sessionStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+  try {
+    const first = serverHarness();
+    await first.render().reviewQuote({ mode: 'simple' });
+    first.setOutcome(Object.assign(Error('network_error'), { code: 'network_error' }));
+    await first.render().confirmQuote();
+    const sent = first.posts.find(p => p.path === '/music/generations');
+    assert.ok(store.has(confirmation.MUSIC_PENDING_KEY), 'the unresolved confirmation is kept for the next page load');
+    const reloaded = serverHarness(true, { keepStorage: true });
+    reloaded.render(); await new Promise(resolve => setTimeout(resolve, 0)); reloaded.render();
+    assert.equal(reloaded.render().pendingConfirmation?.key, sent.idempotency_key);
+    assert.equal(reloaded.render().quote?.quote_id, 'q1');
+    assert.equal(await reloaded.render().reviewQuote({ mode: 'simple' }), null, 'no fresh quote while the first request is unresolved');
+    reloaded.setOutcome({ generation_id: 'done', balance_after: 82, state: 'queued' });
+    await reloaded.render().confirmQuote();
+    const retry = reloaded.posts.find(p => p.path === '/music/generations');
+    assert.deepEqual({ quote_id: retry.quote_id, idempotency_key: retry.idempotency_key }, { quote_id: sent.quote_id, idempotency_key: sent.idempotency_key });
+    assert.equal(store.has(confirmation.MUSIC_PENDING_KEY), false, 'a valid receipt clears the saved record');
+  } finally { globalThis.sessionStorage = previous; }
+});
+test('a malformed saved confirmation is ignored', () => {
+  const storage = { getItem: () => '{"key":"k","userId":"u","quoteId":"q1","quote":{"quote_id":"other"}}' };
+  assert.equal(confirmation.loadPendingConfirmation(storage), null);
+  assert.equal(confirmation.loadPendingConfirmation({ getItem: () => 'not json' }), null);
 });
