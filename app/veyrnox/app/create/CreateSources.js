@@ -4,11 +4,12 @@ import { sourceList, moveSlotSource } from '../../../../lib/generationSourceSlot
 import { takesFrame } from '../../../../lib/aspectFrame.mjs';
 import { TemplatePhotoSlots } from '../../_components/TemplatePhotoSlots';
 import { SourcePickers } from '../../_components/SourcePickers';
+import { SourceDurationCard } from '../../_components/SourceDurationCard';
 
 export function CreateSources({
     media, photosUnavailable, boundCount, sourceTemplateId, modelId, accountEpoch, fidelity, sources, sending,
     attachConverting, setTemplateSlotsBusy, setSources, setConsent, frame, prompt, pickSource, setSourcesConverting,
-    sourceEpoch, model, setDrawing, setLibraryFor
+    sourceEpoch, model, setDrawing, setLibraryFor, sourceDurationMax
 }) {
   return (<>          <div className="scroll-mt-24" data-assistant-target={Object.keys(media).length ? 'create.upload' : undefined}>
             {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} hints={templatePhotoHints(fidelity)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
@@ -21,5 +22,7 @@ export function CreateSources({
             }} /> : <SourcePickers frame={takesFrame(modelId) ? frame : ''} tokens={/@(Image|Video|Audio)\d/i.test(prompt)} media={media} sources={sources} onPick={pickSource} onConvertingChange={setSourcesConverting} resetKey={`${modelId}|${accountEpoch}`} epochRef={sourceEpoch} locked={attachConverting} onReorder={(slot, from, to) => { setConsent(true); setSources(prev => moveSlotSource(prev, slot, from, to)); }}
               onDraw={model?.kind === 'image' ? () => setDrawing(true) : null} onLibrary={setLibraryFor} />}
           </div>
+          {/* The source limit sits beside the uploads it governs, not behind More. */}
+          {(model?.kind === 'video' || model?.kind === 'audio') && sourceDurationMax && <SourceDurationCard model={model} />}
 </>);
 }

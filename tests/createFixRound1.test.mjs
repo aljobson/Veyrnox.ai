@@ -6,6 +6,17 @@ import React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+// Visible text of server-rendered markup: characters outside tags. A test helper, not a sanitizer.
+function textOf(markup) {
+  let text = '', inTag = false;
+  for (const char of markup) {
+    if (char === '<') inTag = true;
+    else if (char === '>') inTag = false;
+    else if (!inTag) text += char;
+  }
+  return text;
+}
+
 function load(path, mocks = {}) {
   const source = readFileSync(new URL('../' + path, import.meta.url), 'utf8');
   const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -26,7 +37,7 @@ test('legacy chips retain closed text, a small chevron and no leading icon; Crea
   const { ChipSelect } = load('app/veyrnox/_components/ChipSelect.js', { './create/CreateControlMenu': { CreateControlMenu } });
   const props = { 'aria-label': 'Aspect', value: '16:9', options: ['16:9', '9:16'], onChange() {} };
   const old = renderToStaticMarkup(React.createElement(ChipSelect, props));
-  assert.equal(old.replace(/<[^>]*>/g, ''), '16:9');
+  assert.equal(textOf(old), '16:9');
   assert.match(old, /data-icon="chevronDown" data-size="10"/);
   assert.equal((old.match(/data-icon=/g) || []).length, 1);
   assert.doesNotMatch(old, /role="dialog"/);

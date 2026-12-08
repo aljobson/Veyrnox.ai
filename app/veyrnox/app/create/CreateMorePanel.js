@@ -3,7 +3,6 @@ import { clipCredits } from '../../_lib/tokens';
 import { ChipSelect } from '../../_components/ChipSelect';
 import { ResolutionVariantChoice } from '../../_components/ResolutionVariantChoice';
 import { FrameChoice } from '../../_components/FrameChoice';
-import { SourceDurationCard } from '../../_components/SourceDurationCard';
 import { CharacterPanel } from '../../_components/CharacterPanel';
 import { GenerationSettings } from '../../_components/GenerationSettings';
 import { CameraPanel } from '../../_components/CameraPanel';
@@ -22,7 +21,6 @@ export function CreateMorePanel({
               )}
               {model?.kind === 'video' && <ResolutionVariantChoice model={model} models={models} seconds={Number(duration.replace('s', ''))} onChoose={chooseModel} ariaLabel={t('app.create.resolutionHeading')} />}
               <FrameChoice modelId={model?.id} value={frame} onChange={setFrame} />
-          {(model?.kind === 'video' || model?.kind === 'audio') && sourceDurationMax && <SourceDurationCard model={model} />}
           {(model?.kind === 'video' || model?.kind === 'audio') && fixedDurationLabel && (
             <div data-assistant-target="create.duration" tabIndex={-1} className="scroll-mt-24 rounded-2xl border border-vx-border bg-vx-panel p-5">
               <div className="font-vx-mono text-[10px] tracking-[0.14em] text-vx-fg-muted">{t("app.create.fixedOutput")}</div>

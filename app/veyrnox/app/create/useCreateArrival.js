@@ -162,6 +162,9 @@ export function useCreateArrival({
   // and resetting against it threw away any ?model= it didn't list.
   useEffect(() => {
     if (draftRecovery.restoring || catalogLoading || !catalogLive || !models.length) return;
+    // A ?model= arrival and this check can run in the same commit, before the arrival's model reaches state:
+    // a listed arriving model is about to be selected, so wait for it instead of replacing it with a starter.
+    if (urlModel.current && urlModel.current !== modelId && models.some((m) => m.id === urlModel.current)) return;
     if (models.some((m) => m.id === modelId) || imageTemplateNeedsPhoto(templateData)) { if (modelId === urlModel.current) urlModel.current = ''; return; }
     const first = starterModel(models, goal) || starterModel(models, 'all') || models[0];
     if (modelId && modelId === urlModel.current) setMissingModel({ id: modelId.slice(0, 64), name: first.name, fallbackId: first.id });
