@@ -6,7 +6,7 @@ import { MusicLinkShare } from '../src/components/music/MusicLinkShare';
 import { MusicPublication } from '../src/components/music/MusicPublication';
 import Track from '../src/app/(app)/music/track/[slug]';
 import Creator from '../src/app/(app)/music/creator/[handle]';
-import { publicTrackUrl, publicCreatorUrl } from '../src/lib/music/musicLinks';
+import { linkShareContent, publicTrackUrl, publicCreatorUrl } from '../src/lib/music/musicLinks';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { t } from '../src/lib/i18n';
 import { publication, detail } from './fixtures/musicPublication';
@@ -29,8 +29,13 @@ async function share(view: React.ReactElement, key: string, url: string) {
     await act(async () => root.render(view));
     const button = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t(key))[0];
     expect(button).toBeDefined(); await act(async () => button.props.onClick({ nativeEvent: {} }));
-    expect(RN.Share.share).toHaveBeenLastCalledWith({ message: url, url });
+    expect(RN.Share.share).toHaveBeenLastCalledWith(linkShareContent(url));
 }
+test('a link is shared as one item: url only on iOS, message only on Android', () => {
+    const url = 'https://veyrnox.ai/listen/abc';
+    expect(linkShareContent(url, 'ios')).toEqual({ url });
+    expect(linkShareContent(url, 'android')).toEqual({ message: url });
+});
 test('URL builders only produce validated production track/creator URLs', () => {
     expect(publicTrackUrl(slug)).toBe(`https://veyrnox.ai/music/tracks/${slug}`);
     expect(publicCreatorUrl('artist_one')).toBe('https://veyrnox.ai/music/creators/artist_one');

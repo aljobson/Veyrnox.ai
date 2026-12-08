@@ -5,6 +5,7 @@ import { Button, Chip, Text, themedStyles, useThemedStyles } from '../ui';
 import { MusicNotice } from './MusicNotice';
 import { useAuth } from '../../auth/AuthProvider';
 import { createShareAttempts, listShareLinks, revokeShareLink } from '../../lib/music/share';
+import { linkShareContent } from '../../lib/music/musicLinks';
 import { probeMusic, type MusicProbe } from '../../lib/music/probe';
 import type { MusicShareLink, MusicSongDetail } from '../../lib/music/types';
 import { t, rawText } from '../../lib/i18n';
@@ -27,7 +28,7 @@ export function MusicShares({ song }: { song: MusicSongDetail }) {
     }, [api, song.id]);
     useEffect(() => { live.current = true; void load(); return () => { live.current = false; }; }, [load]);
     async function openSheet(url: string) {
-        try { await Share.share({ message: url, url }); }
+        try { await Share.share(linkShareContent(url)); }
         catch { if (live.current) setMessage(t('music.shareSheetError')); }
     }
     async function create() {
