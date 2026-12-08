@@ -35,6 +35,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, View } from 'react-
 import { useAuth } from '../../../auth/AuthProvider';
 import { API_BASE, ApiError } from '../../../lib/api';
 import { canDraw } from '../../../lib/drawOnImage';
+import { useConsentOnEntry } from '../../../lib/consentOnEntry';
 import { consentFirst, createGenerationSubmit, isPriceRefusal, quotedUnit, withConfirmedUnit, generationSignature, unknownGenerationOutcome, type ChargeSnapshot, generationMessage, type SubmitRequest } from '../../../lib/generationSubmit'; import { aiConsent } from '../../../lib/aiConsentStore';
 import { CameraPanel } from '../../../components/CameraPanel';
 import { CharacterPanel } from '../../../components/CharacterPanel';
@@ -91,6 +92,7 @@ export default function CreateWithModel() {
     const [references, setReferences] = useState<readonly GenerationReference[]>(() => handedSources?.references ?? legacyReferences(handedSources?.uploaded ?? {}, handedSources?.fromLibrary ?? {}));
     const [sending, setSending] = useState<Partial<Record<SlotName, boolean>>>({});
     const [error, setError] = useState<string | null>(null);
+    useConsentOnEntry(aiConsent, asking, setError);
     const [opts, setOpts] = useState<OptionValues>({ aspect: null, count: 1, seed: '', negative: template?.negativePrompt || '', voice: '', audioSeconds: '' });
     const [cameraOn, setCameraOn] = useState(false);
     const [cinema, setCinema] = useState<Cinema>(DEFAULT_CINEMA);

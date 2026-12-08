@@ -14,3 +14,23 @@ export function onLibraryChanged(listener: Listener): () => void {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
 }
+
+export function createReloadCoalescer(load: () => Promise<void>): () => Promise<void> {
+    let active: Promise<void> | null = null;
+    let pending = false;
+    return () => {
+        if (active) {
+            pending = true;
+            return active;
+        }
+        active = (async () => {
+            try {
+                do {
+                    pending = false;
+                    await load();
+                } while (pending);
+            } finally { active = null; }
+        })();
+        return active;
+    };
+}

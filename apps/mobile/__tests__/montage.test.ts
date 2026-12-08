@@ -1,5 +1,6 @@
 import { ApiError, type ApiClient } from '../src/lib/api';
 import { approvePlan, briefProblem, fetchAgentListing, MAX_NARRATION_LENGTH, minutesLeft, normaliseNarration, planMessage, requestPlan, type Plan } from '../src/lib/montage';
+import { onLibraryChanged } from '../src/lib/libraryChanges';
 
 const apiWith = (result: unknown) => {
     const request = jest.fn(async () => {
@@ -124,7 +125,19 @@ describe('approvePlan', () => {
     });
 
     test('an answer without a job id is an error, not a silent success', async () => {
-        await expect(approvePlan(apiWith({}).api, plan, 'how bees make honey')).rejects.toMatchObject({ code: 'unknown' });
+        const changed = jest.fn(), off = onLibraryChanged(changed);
+        try {
+            await expect(approvePlan(apiWith({}).api, plan, 'how bees make honey')).rejects.toMatchObject({ code: 'unknown' });
+            expect(changed).not.toHaveBeenCalled();
+        } finally { off(); }
+    });
+
+    test('an accepted plan announces the new Library job', async () => {
+        const changed = jest.fn(), off = onLibraryChanged(changed);
+        try {
+            await approvePlan(apiWith({ job_id: 'job-1' }).api, plan, 'how bees make honey');
+            expect(changed).toHaveBeenCalledTimes(1);
+        } finally { off(); }
     });
 });
 

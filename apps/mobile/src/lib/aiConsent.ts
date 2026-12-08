@@ -62,6 +62,7 @@ export interface ConsentStorage {
 export interface ConsentGate {
     setUser(userId: string | null): void;
     setPrompter(ask: (() => Promise<boolean>) | null): void;
+    canAsk(): boolean;
     // Resolves when the call may go on; throws ApiError(400, 'consent_declined') when the person says Not now.
     // `prompt` asks instead of the app-wide prompter: a screen already presented as a sheet must ask inside it,
     // because iOS shows one sheet at a time and the app-wide one would open hidden underneath.
@@ -88,6 +89,7 @@ export function createConsentGate(storage: ConsentStorage, version = AI_CONSENT_
         setPrompter: (fn) => {
             ask = fn;
         },
+        canAsk: () => !!userId && !!ask,
         hasAgreed: async () => (userId ? agreed(userId) : false),
         async forget() {
             const id = userId;

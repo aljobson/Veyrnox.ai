@@ -64,7 +64,7 @@ export function pushJobHistory(entry) {
   // An allowlist keeps signed URLs and arbitrary response fields out of storage.
   const { job_id, model_id, credits, name, prompt, labels } = entry;
   list.unshift({ job_id, model_id, credits, name, prompt, labels,
-    submitted_at: [existing?.submitted_at, entry.submitted_at].find(value => Number.isFinite(value) && value > 0) ?? Date.now(),
+    submitted_at: [existing?.submitted_at, entry.submitted_at].filter(value => Number.isFinite(value) && value > 0).sort((a, b) => a - b)[0] ?? Date.now(),
     settled: existing?.settled || historyState(entry.settled),
     // Without local retry evidence or server timestamps, a first terminal read is suppressed; a fast lost-response completion can therefore be missed.
     replay_check: Number.isFinite(existing?.submitted_at) && existing.submitted_at > 0 ? existing.replay_check : !!(entry.idempotent && !entry.recovering),

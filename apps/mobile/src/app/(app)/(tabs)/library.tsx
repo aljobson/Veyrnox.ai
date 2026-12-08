@@ -9,7 +9,7 @@ import type { VideoThumbnail } from 'expo-video';
 import { createAssetLinks, type AssetLink } from '../../../lib/libraryMedia';
 import { posterFor, clearPosters } from '../../../lib/videoPoster';
 import { appendPage, applyStatus, inFlightIds, mergePage } from '../../../lib/libraryPoll';
-import { onLibraryChanged } from '../../../lib/libraryChanges';
+import { createReloadCoalescer, onLibraryChanged } from '../../../lib/libraryChanges';
 import { Text, Button, Chip, VividCard, themedStyles, useThemedStyles } from '../../../components/ui';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -254,15 +254,16 @@ export default function Library() {
             }
         }
     }, [api]);
+    const reload = useMemo(() => createReloadCoalescer(load), [load]);
 
     // Pull to refresh shows its spinner for as long as the read takes.
     const [refreshing, setRefreshing] = useState(false);
     const refresh = useCallback(async () => {
         setRefreshing(true);
-        try { await load(); } finally { setRefreshing(false); setShapeRefreshKey(key => key + 1); }
-    }, [load]);
+        try { await reload(); } finally { setRefreshing(false); setShapeRefreshKey(key => key + 1); }
+    }, [reload]);
     // A creation started or finished elsewhere shows here without a pull to refresh.
-    useEffect(() => onLibraryChanged(() => { void load(); }), [load]);
+    useEffect(() => onLibraryChanged(() => { void reload(); }), [reload]);
 
     // What is switched on in the filter row, in its own words, so an empty result can say what was asked for.
     const activeFilters = [
@@ -281,7 +282,7 @@ export default function Library() {
     useFocusEffect(
         useCallback(() => {
             setFocused(true);
-            void load();
+            void reload();
             const generation = version.current;
             // This phone's stars show first; with library sync on (ADR-0340) the account's list replaces them.
             const owner = getCacheUser();
@@ -296,7 +297,7 @@ export default function Library() {
             fetchCatalogCached((list) => setModels(list)).catch(() => undefined);
             fetchAllCatalog().then((list) => setOffers(list.filter((m) => m.id === 'seedance-2.5-edit' || m.id === 'seedance-2.5-extend'))).catch(() => undefined);
             return () => { setFocused(false); };
-        }, [load, api]),
+        }, [reload, api]),
     );
 
     async function more() {

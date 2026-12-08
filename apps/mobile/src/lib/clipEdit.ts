@@ -1,6 +1,7 @@
 import { mixedShapes, shapeValue, type ShapeItem } from './videoShape';
 export { sameShape, SAME_SHAPE_TOLERANCE, mixedShapes } from './videoShape';
 import { noteLocalSubmission } from './celebrate';
+import { noteLibraryChanged } from './libraryChanges';
 import { ApiError, type ApiClient } from './api';
 import { ensureOnline } from './network';
 
@@ -139,7 +140,7 @@ export function editBody(clips: readonly Clip[], captions: string | null, confir
 }
 
 const post = (api: ApiClient, body: Record<string, unknown>) =>
-    api.request<{ job_id?: string }>('/api/v1/generations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(result => { if (result.job_id) noteLocalSubmission(result.job_id); return result; });
+    api.request<{ job_id?: string }>('/api/v1/generations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(result => { if (result.job_id) { noteLocalSubmission(result.job_id); noteLibraryChanged(); } return result; });
 
 export type Quote = { readonly kind: 'quote'; readonly credits: number } | { readonly kind: 'created'; readonly jobId: string };
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { progressPercent } from '../../../_lib/music/video/view.mjs';
+import { ledgerView, progressPercent } from '../../../_lib/music/video/view.mjs';
 import { Money, useVideoText } from './VideoParts';
 
 /** Every fact of a finished or failed press, each on its own line. Nothing here says that everything was refunded. */
@@ -37,20 +37,21 @@ export function VideoProgress({ d }) {
 
 export function VideoLedger({ video }) {
   const { t, credits, number, date } = useVideoText();
+  const ledger = ledgerView(video);
   return (
     <div>
       <ul className="divide-y divide-vx-border text-sm">
-        {video.receipt.map((line, i) => (
+        {ledger.charges.map((line, i) => (
           <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-            <span>{t(line.type === 'refund' ? 'app.music.video.ledger.refund' : 'app.music.video.ledger.charge', { what: line.kind === 'join' ? t('app.music.video.join') : t('app.music.video.shot', { n: number(line.ordinal) }) })}
+            <span>{t('app.music.video.ledger.charge', { what: line.kind === 'join' ? t('app.music.video.join') : t('app.music.video.shot', { n: number(line.ordinal) }) })}
               <span className="block text-xs text-vx-fg-muted">{date(line.created_at)}</span></span>
-            <Money><span dir="ltr">{line.type === 'refund' ? '+' : '−'}</span>{credits(line.credits)}</Money>
+            <Money><span dir="ltr">−</span>{credits(line.credits)}</Money>
           </li>
         ))}
         <li className="flex items-baseline justify-between gap-4 py-3 font-bold"><span>{t('app.music.video.ledger.charged')}</span><Money>{credits(video.charged_credits)}</Money></li>
-        {video.refunded_credits > 0 ? <li className="flex items-baseline justify-between gap-4 py-3 font-bold"><span>{t('app.music.video.ledger.refunded')}</span><Money>{credits(video.refunded_credits)}</Money></li> : null}
+        {ledger.refunded !== null ? <li className="flex items-baseline justify-between gap-4 py-3 font-bold"><span>{t('app.music.video.ledger.refunded')}</span><Money>{credits(ledger.refunded)}</Money></li> : null}
       </ul>
-      {video.refunded_credits > 0 ? <p className="mt-2 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.ledger.expiry')}</p> : null}
+      {ledger.refunded !== null ? <p className="mt-2 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.ledger.expiry')}</p> : null}
     </div>
   );
 }

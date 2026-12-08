@@ -7,6 +7,7 @@ import { forgetVideoPresses, videoPressSlots, videoPressStore, type VideoPressSt
 import { errorKey, pressVideo, resolvePress } from '../../src/lib/music/video/shared';
 import { videoErrorText } from '../../src/lib/music/video/text';
 import { t } from '../../src/lib/i18n';
+import { onLibraryChanged } from '../../src/lib/libraryChanges';
 import { ID, accepted, quote, secrets, video } from '../fixtures/musicVideo';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => require('crypto').randomUUID() }));
@@ -23,17 +24,29 @@ const as = () => store.owner;
 const go = () => pressVideo({ quote: quote(), store, gateway: videoGateway(api, as()) });
 
 test('the key is saved in the keychain before the request leaves, and removed once the outcome is known', async () => {
+    const changed = jest.fn(), off = onLibraryChanged(changed);
     let during = 0;
     request.mockImplementation(async () => { during = store.all().length; return accepted; });
-    expect(await go()).toEqual({ kind: 'accepted', requestId: ID(3), quoteId: ID(2) });
-    expect(during).toBe(1);
-    expect(store.all()).toEqual([]);
-    expect(store.bought(ID(2))).toBe(ID(3));
-    const [path, init, call] = request.mock.calls[0];
-    expect(path).toBe('/api/v1/music/videos/submit');
-    expect(JSON.parse(init.body)).toEqual({ quote_id: ID(2), idempotency_key: expect.stringMatching(/^mvp-[0-9a-f-]{36}$/) });
-    expect(init.signal).toBeUndefined();
-    expect(call).toEqual({ owner: as(), timeoutMs: 45_000 });
+    try {
+        expect(await go()).toEqual({ kind: 'accepted', requestId: ID(3), quoteId: ID(2) });
+        expect(changed).toHaveBeenCalledTimes(1);
+        expect(during).toBe(1);
+        expect(store.all()).toEqual([]);
+        expect(store.bought(ID(2))).toBe(ID(3));
+        const [path, init, call] = request.mock.calls[0];
+        expect(path).toBe('/api/v1/music/videos/submit');
+        expect(JSON.parse(init.body)).toEqual({ quote_id: ID(2), idempotency_key: expect.stringMatching(/^mvp-[0-9a-f-]{36}$/) });
+        expect(init.signal).toBeUndefined();
+        expect(call).toEqual({ owner: as(), timeoutMs: 45_000 });
+    } finally { off(); }
+});
+test('a refused music-video press does not announce a Library change', async () => {
+    const changed = jest.fn(), off = onLibraryChanged(changed);
+    request.mockRejectedValue(new ApiError(402, 'insufficient_balance'));
+    try {
+        expect((await go()).kind).toBe('refused');
+        expect(changed).not.toHaveBeenCalled();
+    } finally { off(); }
 });
 test.each([
     ['no connection', new ApiError(0, 'network')], ['a timeout', new ApiError(0, 'network', { timedOut: true })], ['an unreadable answer', new ApiError(200, 'bad_response')],
@@ -61,13 +74,17 @@ test('the same stop says nothing of an earlier send that was lost', async () => 
     expect(store.all()).toHaveLength(1);
 });
 test('a lost press is found in the list by its key, also on an older page', async () => {
+    const changed = jest.fn(), off = onLibraryChanged(changed);
     request.mockRejectedValueOnce(new ApiError(0, 'network'));
     await go();
     const saved = store.all()[0];
     const other = { ...video({ idempotency_key: 'mvp-another-0001', created_at: new Date().toISOString() }) };
     request.mockResolvedValueOnce({ videos: [other], next_before: ID(9) }).mockResolvedValueOnce({ videos: [video({ id: ID(7), idempotency_key: saved.key })], next_before: null });
-    expect(await resolvePress({ press: saved, store, gateway: videoGateway(api, as()) })).toEqual({ kind: 'accepted', requestId: ID(7), quoteId: ID(2) });
-    expect(store.all()).toEqual([]);
+    try {
+        expect(await resolvePress({ press: saved, store, gateway: videoGateway(api, as()) })).toEqual({ kind: 'accepted', requestId: ID(7), quoteId: ID(2) });
+        expect(changed).toHaveBeenCalledTimes(1);
+        expect(store.all()).toEqual([]);
+    } finally { off(); }
 });
 test('a press that the keychain does not keep is not sent', async () => {
     for (const bad of [{ getItem: () => null, setItem: () => undefined }, { getItem: () => { throw new Error('locked'); }, setItem: () => { throw new Error('locked'); } }]) {

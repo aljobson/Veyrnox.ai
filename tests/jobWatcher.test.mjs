@@ -74,6 +74,16 @@ test('history upsert preserves settlement/time and strips signed asset URLs', as
     assert.ok(!JSON.stringify([...h.storage.data]).includes('signed.invalid'));
   } finally {delete globalThis.localStorage;delete globalThis.window;}
 });
+test('history upsert keeps the earliest valid submission time', () => {
+  const h = historyHarness();
+  const now = Date.now;
+  try {
+    Date.now = () => 100;
+    h.pushJobHistory({ job_id: 'early' });
+    h.pushJobHistory({ job_id: 'early', submitted_at: 50 });
+    assert.equal(h.readJobHistory()[0].submitted_at, 50);
+  } finally { Date.now = now; delete globalThis.localStorage; delete globalThis.window; }
+});
 test('unchanged running reads do not broadcast job-history changes', async () => {
   const h = historyHarness();
   try {

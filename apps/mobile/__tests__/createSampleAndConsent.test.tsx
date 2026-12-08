@@ -16,6 +16,7 @@ jest.setTimeout(20000);
 let mockParams: Record<string, string>;
 const mockRequest = jest.fn();
 const mockEnsure = jest.fn();
+const mockHasAgreed = jest.fn();
 jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => effect(), [effect]); }, Stack: { Screen: () => null }, useRouter: () => ({ replace: jest.fn(), push: jest.fn() }), useLocalSearchParams: () => mockParams }));
 jest.mock('../src/auth/AuthProvider', () => { const api = { request: (...args: unknown[]) => mockRequest(...args) }; const task = { user: 'A', current: () => true }; return { useAuth: () => ({ generation: 1, beginSessionTask: () => task, api }) }; });
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
@@ -27,7 +28,7 @@ jest.mock('../src/lib/createDraftStore', () => ({ connectDraftAccount: jest.fn()
 jest.mock('../src/components/CharacterPanel', () => ({ CharacterPanel: () => null }));
 jest.mock('../src/components/CameraPanel', () => ({ CameraPanel: () => null }));
 jest.mock('../src/components/SourcePicker', () => ({ SourcePicker: () => null }));
-jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: (...args: unknown[]) => mockEnsure(...args), hasAgreed: async () => true } }));
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: (...args: unknown[]) => mockEnsure(...args), hasAgreed: () => mockHasAgreed(), canAsk: () => true } }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable];
 
 const pro: CatalogModel = { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro', modality: 'text-to-image', credits: 12, gated: false, durations: [], capabilities: { inputs: { prompt: { max: 800 } } } };
@@ -46,6 +47,7 @@ beforeEach(async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot();
     mockRequest.mockReset(); mockRequest.mockImplementation(async () => ({ job_id: 'job-1', balance_after: 990 }));
     mockEnsure.mockReset(); mockEnsure.mockResolvedValue(undefined);
+    mockHasAgreed.mockReset(); mockHasAgreed.mockResolvedValue(true);
     jest.mocked(fetchCatalog).mockResolvedValue([pro, sana]);
 });
 afterEach(async () => { await act(async () => root.unmount()); });
@@ -73,19 +75,18 @@ test('Nano Banana Pro keeps its own sample', async () => {
 });
 
 test('consent is asked before the spinner starts and before anything is sent', async () => {
-    let answer!: (agreed: boolean) => void;
-    // Like the real gate: one sheet, and once agreed every later check passes at once (the send checks again).
-    let agreed = false;
-    mockEnsure.mockImplementation(() => agreed ? Promise.resolve() : new Promise<void>((resolve, reject) => { answer = ok => { agreed = ok; if (ok) resolve(); else reject(new ConsentDeclinedError()); }; }));
+    let answer!: () => void;
+    mockHasAgreed.mockResolvedValue(false);
+    mockEnsure.mockImplementation(() => new Promise<void>(resolve => { answer = resolve; }));
     await open('sana-v1.5');
-    await press();
+    expect(mockEnsure).toHaveBeenCalledTimes(1);
     expect(mockEnsure).toHaveBeenCalledWith('/api/v1/generations', 'POST');
-    expect(generateButton().props.accessibilityState.busy).toBe(false);
     expect(generations()).toHaveLength(0);
     await press();
     expect(mockEnsure).toHaveBeenCalledTimes(1);
-    await act(async () => answer(true));
-    expect(generations()).toHaveLength(1);
+    expect(generateButton().props.accessibilityState.busy).toBe(false);
+    expect(generations()).toHaveLength(0);
+    await act(async () => answer());
 });
 
 test('Not now keeps the form idle with the no-charge message', async () => {

@@ -6,6 +6,7 @@ import { createActionAttempts } from '../src/lib/music/actionAttempts';
 import { generationAction, GENERATION_ACTION_REJECTIONS } from '../src/lib/music/generationAction';
 import { getMusicCreateSession } from '../src/lib/music/createSession';
 import { subscribeSongChanges } from '../src/lib/music/songChanges';
+import { onLibraryChanged } from '../src/lib/libraryChanges';
 import type { GenerationActionStart } from '../src/lib/music/generationActionTypes';
 import type { MusicGenerationView } from '../src/lib/music/types';
 import { generationSong, extendQuote, coverQuote, generationStart, generationReplay, generationView, readyView } from './fixtures/musicGenerationActions';
@@ -93,11 +94,22 @@ for (const kind of ['extend', 'cover'] as const) describe(kind, () => {
         expect(changed).toHaveBeenCalledTimes(1); stop();
     });
     test('accepted generation survives screen disposal in P2 queue; account change stops all polling', async () => {
-        await flow.review(); await flow.confirm(); const tracker = getMusicCreateSession(api).tracker;
-        expect(tracker.snapshot().entries[0].id).toBe(generationStart.generation_id);
-        flow.dispose(); expect(tracker.snapshot().entries).toHaveLength(1);
-        await bindCacheUser('other-user'); const count = request.mock.calls.length; await jest.advanceTimersByTimeAsync(10000);
-        expect(request).toHaveBeenCalledTimes(count); expect(tracker.snapshot().entries).toHaveLength(0);
+        const changed = jest.fn(), off = onLibraryChanged(changed);
+        try {
+            await flow.review(); await flow.confirm(); const tracker = getMusicCreateSession(api).tracker;
+            expect(changed).toHaveBeenCalledTimes(1);
+            expect(tracker.snapshot().entries[0].id).toBe(generationStart.generation_id);
+            flow.dispose(); expect(tracker.snapshot().entries).toHaveLength(1);
+            await bindCacheUser('other-user'); const count = request.mock.calls.length; await jest.advanceTimersByTimeAsync(10000);
+            expect(request).toHaveBeenCalledTimes(count); expect(tracker.snapshot().entries).toHaveLength(0);
+        } finally { off(); }
+    });
+    test('a refused generation does not announce a Library change', async () => {
+        const changed = jest.fn(), off = onLibraryChanged(changed);
+        try {
+            await flow.review(); request.mockRejectedValueOnce(new ApiError(409, 'prompt_invalid')); await flow.confirm();
+            expect(changed).not.toHaveBeenCalled();
+        } finally { off(); }
     });
     test('a failing tracker adoption never blocks polling or reports a false failure after acceptance', async () => {
         const add = jest.spyOn(getMusicCreateSession(api).tracker, 'add').mockImplementation(() => { throw new Error('tracker down'); });

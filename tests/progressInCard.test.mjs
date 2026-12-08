@@ -22,3 +22,9 @@ test('the registry of card-drawn jobs adds on mount and removes on unmount', () 
   assert.match(hook, /inline = new Set\(\[\.\.\.inline, jobId\]\)/);
   assert.match(hook, /inline = new Set\(\[\.\.\.inline\]\.filter\(\(id\) => id !== jobId\)\)/);
 });
+
+test('the card clock derives elapsed time from the published submission timestamp', () => {
+  assert.match(bar, /submittedAt:/);
+  assert.match(card, /Date\.now\(\) - progress\.submittedAt/);
+  assert.doesNotMatch(card, /elapsedMs/);
+});
