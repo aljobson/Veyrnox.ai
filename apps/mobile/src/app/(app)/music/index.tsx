@@ -13,6 +13,7 @@ import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicPlayer } from '../../../components/music/MusicPlayer';
 import { MusicOwnedSourcesCard } from '../../../components/music/MusicOwnedSourcesCard';
 import { listSongs, getEntitlements, getLibraryTab } from '../../../lib/music/client';
+import { loadSongCovers } from '../../../lib/music/songCovers';
 import { useVideosState } from '../../../lib/music/video/useVideosAvailable';
 import { probeMusic, type MusicProbe } from '../../../lib/music/probe';
 import { hookPlayback } from '../../../lib/music/player';
@@ -38,6 +39,7 @@ export default function MusicLibrary() {
     const [voicesOn, setVoicesOn] = useState(false);
     const [sourcesOn, setSourcesOn] = useState(false);
     const [hook, setHook] = useState<MusicHook | null>(null);
+    const [covers, setCovers] = useState<ReadonlyMap<string, string>>(new Map());
     const epoch = useRef(0);
     const load = useCallback(async () => {
         const ticket = ++epoch.current; setLoading(true);
@@ -66,6 +68,9 @@ export default function MusicLibrary() {
         setPrevious(old => ({ ...old, ...Object.fromEntries(Object.entries({ songs, history, hooks }).map(([key, value]) =>
             [key, value.state === 'on' ? value.data : value.state === 'off' ? [] : old[key as Tab]])) }));
         setLoading(false);
+        // Cover art arrives after the list, so a slow or refused picture never holds the songs back.
+        if (songs.state === 'on') void loadSongCovers(api, songs.data.map(row => row.id))
+            .then(found => { if (ticket === epoch.current) setCovers(found); }, () => undefined);
     }, [api, applied]);
     useFocusEffect(useCallback(() => { void load(); return () => { epoch.current++; setHook(null); }; }, [load]));
     // After the songs: they are what the screen is waiting for.
@@ -119,7 +124,7 @@ export default function MusicLibrary() {
                 <ListRow title={row.title} leading={<View style={s.tape}><SongCover /></View>} subtitle={row.song_title} accessibilityLabel={t('music.playNamed', { title: row.title })}
                     onPress={() => setHook(row)} />
                 {hook?.id === row.id ? <MusicPlayer key={row.id} input={hookPlayback(row)} /> : null}
-            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} title={row.title} leading={<View style={s.tape}><SongCover /></View>}
+            </View>) : (rows as readonly MusicSongRow[]).map(row => <ListRow key={row.id} title={row.title} leading={<View style={s.tape}><SongCover uri={covers.get(row.id)} /></View>}
                 subtitle={trackAboutLine(row.about, t) ?? row.workspace_name} accessibilityLabel={t('music.openNamed', { title: row.title })} onPress={() => open(row)} />)}
         </>}
     </SafeKeyboardFormScrollView>;
