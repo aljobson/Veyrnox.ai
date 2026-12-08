@@ -6670,6 +6670,7 @@ export default {
   "music.linkRevoked": "해제됨",
   "music.revoke": "링크 해제",
   "music.revokeNamed": "{date}에 만든 링크 해제",
+  "music.revokeConfirm": "이 링크가 있는 사람은 더 이상 들을 수 없습니다. 이 작업은 되돌릴 수 없습니다.",
   "music.trash": "휴지통으로 이동",
   "music.trashConfirm": "이 곡을 휴지통으로 이동할까요? 나중에 복원할 수 있습니다.",
   "music.trashed": "곡을 휴지통으로 이동했습니다.",

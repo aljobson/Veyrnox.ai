@@ -6670,6 +6670,7 @@ export default {
   "music.linkRevoked": "已撤销",
   "music.revoke": "撤销链接",
   "music.revokeNamed": "撤销创建于{date}的链接",
+  "music.revokeConfirm": "拥有此链接的人将无法再收听。此操作无法撤销。",
   "music.trash": "移至回收站",
   "music.trashConfirm": "将这首歌曲移至回收站？之后可以恢复。",
   "music.trashed": "已将歌曲移至回收站。",

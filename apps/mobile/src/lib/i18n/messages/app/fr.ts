@@ -6841,6 +6841,7 @@ export default {
   "music.linkRevoked": "Révoqué",
   "music.revoke": "Révoquer le lien",
   "music.revokeNamed": "Révoquer le lien créé le {date}",
+  "music.revokeConfirm": "Les personnes disposant de ce lien ne pourront plus écouter. Cette action est irréversible.",
   "music.trash": "Déplacer dans la corbeille",
   "music.trashConfirm": "Déplacer cette chanson dans la corbeille ? Vous pourrez la restaurer ensuite.",
   "music.trashed": "Chanson déplacée dans la corbeille.",
