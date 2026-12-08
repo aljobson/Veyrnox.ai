@@ -189,7 +189,7 @@ export default function MusicCreate() {
                     : e && e.models.length === 0 ? <MusicNotice message={t('music.create.unavailable')} />
                         : e ? <>
                         {input.mode === 'simple' ? <>
-                            <PromptBox accessibilityLabel={t('music.create.prompt')} value={input.prompt}
+                            <PromptBox accessibilityLabel={t('music.create.prompt')} placeholder={t('music.create.prompt')} value={input.prompt}
                                 counter={t('music.create.counter', { count: input.prompt.length, max: suno && model ? modelCounterLimit(model, 'prompt') ?? 500 : 500 })}
                                 maxLength={suno && model ? modelCounterLimit(model, 'prompt') ?? undefined : 500} onChangeText={prompt => edit({ prompt })} />
                             {advancedToggle}

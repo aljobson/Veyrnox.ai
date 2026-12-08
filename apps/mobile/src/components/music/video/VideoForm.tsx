@@ -91,7 +91,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={footer}>
         <VideoPending press={press} />
         <PromptBox testID="video-look" accessibilityLabel={[t('app.music.video.look.label'), fresh?.at === 'look' ? t('app.music.video.problem.refused') : touched || look ? problem(lookProblem) : null].filter(Boolean).join(', ')} accessibilityHint={t('app.music.video.look.help')}
-            value={look} onChangeText={text => form.setLook([...text].slice(0, LOOK_INPUT_MAX).join(''))} onBlur={() => setTouched(true)}
+            placeholder={t('app.music.video.look.cinematic.text')} value={look} onChangeText={text => form.setLook([...text].slice(0, LOOK_INPUT_MAX).join(''))} onBlur={() => setTouched(true)}
             counter={`${number([...look].length)}/${number(LOOK_INPUT_MAX)}`} onEnhance={() => setSheet('look')} enhanceLabel={t('app.music.video.ideas.title')} />
         <OptionChipRow>
             <OptionChip icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />

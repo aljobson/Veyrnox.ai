@@ -142,6 +142,10 @@ test.each([new ApiError(404, 'music_unavailable'), { ...entitlements, available:
     await mount(); expect(text(t('music.off')).length).toBeGreaterThan(0); expect(mockApi.request).toHaveBeenCalledTimes(1);
     await remount(); expect(mockApi.request).toHaveBeenCalledTimes(1);
 });
+test('the empty prompt box says what to write', async () => {
+    await mount();
+    expect(field(t('music.create.prompt')).props.placeholder).toBe(t('music.create.prompt'));
+});
 test('price and balance after appear before confirm and only confirm spends', async () => {
     await mount(); expect(button(t('music.create.confirm', { credits: 10 }))).toBeUndefined();
     await edit('prompt', 'Quiet piano'); await click(t('music.create.review'));
