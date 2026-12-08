@@ -67,6 +67,16 @@ BEGIN
  RETURN NEW;
 END $$;
 
+-- A song is saved before its version and its generation candidate point at it, so the title is looked at again
+-- when either link lands: setting the placeholder again makes the trigger above pick the best title.
+CREATE OR REPLACE FUNCTION private.music_song_link_retitles()
+RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NEW.song_id IS NULL THEN RETURN NEW; END IF;
+ UPDATE public.music_songs SET title = 'Music draft' WHERE id = NEW.song_id AND title = 'Music draft';
+ RETURN NEW;
+END $$;
+
 DROP TRIGGER IF EXISTS music_songs_title_placeholder ON public.music_songs;
 CREATE TRIGGER music_songs_title_placeholder BEFORE INSERT OR UPDATE OF title ON public.music_songs
  FOR EACH ROW EXECUTE FUNCTION private.music_song_title_placeholder();
@@ -75,10 +85,19 @@ DROP TRIGGER IF EXISTS music_supplier_tracks_title_song ON public.music_supplier
 CREATE TRIGGER music_supplier_tracks_title_song AFTER INSERT ON public.music_supplier_tracks
  FOR EACH ROW EXECUTE FUNCTION private.music_supplier_track_titles_song();
 
+DROP TRIGGER IF EXISTS music_song_versions_retitle ON public.music_song_versions;
+CREATE TRIGGER music_song_versions_retitle AFTER INSERT ON public.music_song_versions
+ FOR EACH ROW EXECUTE FUNCTION private.music_song_link_retitles();
+
+DROP TRIGGER IF EXISTS music_generation_candidates_retitle ON public.music_generation_candidates;
+CREATE TRIGGER music_generation_candidates_retitle AFTER INSERT OR UPDATE OF song_id ON public.music_generation_candidates
+ FOR EACH ROW EXECUTE FUNCTION private.music_song_link_retitles();
+
 REVOKE ALL ON FUNCTION private.music_title_from_prompt(TEXT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.music_song_best_title(UUID) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.music_song_title_placeholder() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION private.music_supplier_track_titles_song() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.music_song_link_retitles() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.music_title_from_prompt(TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION private.music_song_best_title(UUID) TO service_role;
 

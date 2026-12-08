@@ -15,6 +15,6 @@ export function titleFromPrompt(prompt: string | null | undefined): string | nul
         if (result && result.length + 1 + word.length > MAX) break;
         result = result ? `${result} ${word}` : word;
     }
-    result = result.slice(0, 80).replace(/[\p{P}\s]+$/u, '').trim();
+    result = Array.from(result).slice(0, 80).join('').replace(/[\p{P}\p{S}\s]+$/u, '').trim();
     return result ? result.charAt(0).toUpperCase() + result.slice(1) : null;
 }

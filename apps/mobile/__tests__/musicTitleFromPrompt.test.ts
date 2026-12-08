@@ -14,3 +14,8 @@ test('gives no title when nothing is left to name the song with', () => {
 test('never runs past 80 characters', () => {
     expect(titleFromPrompt('x'.repeat(120) + ' tail')!.length).toBe(80);
 });
+
+test('trims trailing symbols like the database and never splits an emoji', () => {
+    expect(titleFromPrompt('Dance beat +')).toBe('Dance beat');
+    expect(titleFromPrompt('𝒜'.repeat(90))).toBe('𝒜'.repeat(80));
+});
