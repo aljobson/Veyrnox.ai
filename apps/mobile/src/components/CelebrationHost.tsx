@@ -70,8 +70,8 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
     const [queued, setQueued] = useState(0);
     // Where the Ready card sits on screen, so its confetti bursts from the card rather than from a point the card's own
     // small box would place below the screen.
-    const [cardTop, setCardTop] = useState<number | null>(null);
-    const { height: screenHeight } = useWindowDimensions();
+    // Measured once per Ready card and then held, so a later change in the card's height cannot move a burst in flight.
+    const [cardTop, setCardTop] = useState<{ jobId: string; top: number } | null>(null);
     const active = useRef<CelebrationEvent | null>(null);
     const queue = useRef<CelebrationEvent[]>([]);
     const acknowledged = useRef<CelebrationEvent | null>(null);
@@ -204,12 +204,20 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
     if (!event) return null;
     if (event.kind === 'success' && event.ready) return (
         <>
-            {motion && cardTop !== null ? (
+            {motion && cardTop?.jobId === event.ready.jobId ? (
                 <View pointerEvents="none" style={styles.confettiLayer}>
-                    <Confetti key={event.ready.jobId} durationMs={READY_MOTION_MS} pieceCount={40} originY={(cardTop + READY_MASCOT_OFFSET) / screenHeight} />
+                    <Confetti key={event.ready.jobId} durationMs={READY_MOTION_MS} pieceCount={40} originTop={cardTop.top + READY_MASCOT_OFFSET} />
                 </View>
             ) : null}
-            <View pointerEvents="box-none" style={[styles.success, { bottom: insets.bottom + TOAST_ABOVE_TAB_BAR }]} onLayout={(e) => setCardTop(e.nativeEvent.layout.y)}>
+            <View
+                pointerEvents="box-none"
+                style={[styles.success, { bottom: insets.bottom + TOAST_ABOVE_TAB_BAR }]}
+                onLayout={(e) => {
+                    const { jobId } = event.ready!;
+                    const { y } = e.nativeEvent.layout;
+                    setCardTop((held) => (held?.jobId === jobId ? held : { jobId, top: y }));
+                }}
+            >
                 <ReadyCard api={api} ready={event.ready} queued={queued} motion={motion} onDismiss={dismiss} onAction={act} />
             </View>
         </>
@@ -243,7 +251,9 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
         </Modal>
     );
 }
-export const Confetti = memo(function Confetti({ durationMs = CELEBRATION_MS, pieceCount = CONFETTI_COUNT, originY = 0.42 }: { durationMs?: number; pieceCount?: number; originY?: number }) {
+// originTop places the burst in the layer's own coordinates (points from its top); otherwise originY is a share of the
+// window height.
+export const Confetti = memo(function Confetti({ durationMs = CELEBRATION_MS, pieceCount = CONFETTI_COUNT, originY = 0.42, originTop }: { durationMs?: number; pieceCount?: number; originY?: number; originTop?: number }) {
     const { width, height } = useWindowDimensions();
     const { settings, scheme } = useAppearance();
     const p = tokensForScheme(scheme, settings);
@@ -272,7 +282,7 @@ export const Confetti = memo(function Confetti({ durationMs = CELEBRATION_MS, pi
                             confetti.piece,
                             {
                                 left: width / 2 - piece.width / 2,
-                                top: height * originY,
+                                top: originTop ?? height * originY,
                                 width: piece.width,
                                 height: piece.height,
                                 borderRadius: piece.round ? piece.width / 2 : 2,

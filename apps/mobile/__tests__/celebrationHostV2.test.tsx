@@ -75,8 +75,11 @@ test.each([true, false])('routine success is visible, non-blocking and acknowled
             // The burst lives in a full-screen layer, not inside the card's own box, and starts at the mascot.
             const [layer] = root.container.queryAll(n => n.props.pointerEvents === 'none' && RN.StyleSheet.flatten(n.props.style)?.zIndex === 101);
             expect(RN.StyleSheet.flatten(layer.props.style)).toMatchObject({ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 });
-            expect(RN.StyleSheet.flatten(pieces[0].props.style).top).toBeCloseTo(644, 0);
+            expect(RN.StyleSheet.flatten(pieces[0].props.style).top).toBe(644);
             expect(card.queryAll(n => n.props.testID === 'confetti-piece')).toHaveLength(0);
+            // A later change in the card's height does not move a burst in flight.
+            await act(async () => card.props.onLayout({ nativeEvent: { layout: { x: 0, y: 560, width: 390, height: 190 } } }));
+            expect(RN.StyleSheet.flatten(root.container.queryAll(n => n.props.testID === 'confetti-piece')[0].props.style).top).toBe(644);
         }
         expect(onShown).toHaveBeenCalledTimes(1);
         expect(mockSuccess).toHaveBeenCalledTimes(1);
