@@ -961,8 +961,12 @@ export default function BeatEditor() {
                         onRemove={trackId => { apply(d => removeTrack(d, trackId)); }} /> : null} />
             </KeyboardScreen>
             {exporting && <BeatExportSheet doc={doc} replacing={replacing}
-                recording={['opening', 'armed', 'recording', 'finishing'].includes(takes.view.status) || midiPhase !== 'idle'}
-                prepare={async () => { await settleEditorRecorders('preserve'); stop(); await closeEditorAudio(); }}
+                recording={['opening', 'recording', 'finishing'].includes(takes.view.status) || midiPhase !== 'idle'}
+                prepare={async () => {
+                    // An armed lane only holds the microphone open: release it so the export does not close the engine under it.
+                    if (takes.view.status === 'armed') await takes.controller.finishAndDisarm();
+                    await settleEditorRecorders('preserve'); stop(); await closeEditorAudio();
+                }}
                 heldAssets={heldAssets}
                 onClose={() => setExporting(false)} />}
             {patternControls && <BeatPatternControls pattern={doc.currentPattern}

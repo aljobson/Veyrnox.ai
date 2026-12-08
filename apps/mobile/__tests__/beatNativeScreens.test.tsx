@@ -145,6 +145,24 @@ describe('beat editor', () => {
         expect(byLabel(t('beat.play'))).toBeDefined();
         await press(t('beat.play')); expect(mockAudio.play).toHaveBeenCalledTimes(2);
     });
+    test('an armed lane that is not recording does not block export, and export disarms it first', async () => {
+        const original = recordingHook.useTakeRecording; let controller!: ReturnType<typeof original>['controller'];
+        let status: ReturnType<typeof original>['view']['status'] = 'armed';
+        const hook = jest.spyOn(recordingHook, 'useTakeRecording').mockImplementation((...args) => {
+            const result = original(...args); controller = result.controller;
+            return { ...result, view: { ...result.view, status } };
+        });
+        try {
+            await open(); await press(t('beatExport.title'));
+            expect(mockExportProps?.recording).toBe(false);
+            const disarm = jest.spyOn(controller, 'finishAndDisarm');
+            await act(async () => { await mockExportProps!.prepare(); });
+            expect(disarm).toHaveBeenCalledTimes(1);
+            status = 'recording';
+            await act(async () => root.render(<BeatEditor />));
+            expect(mockExportProps?.recording).toBe(true);
+        } finally { hook.mockRestore(); }
+    });
     test('N7-R4: the editor forwards a held replacement lease to the export sheet', async () => {
         const doc = await open(); await press(t('beatExport.title'));
         let release!: () => void;
