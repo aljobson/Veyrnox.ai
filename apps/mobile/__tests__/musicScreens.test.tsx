@@ -91,6 +91,14 @@ test('detail without numeric revision hides trash; sharing requires its action',
     expect(button(t('music.trash'))).toBeUndefined();
     expect(root.container.queryAll(n => n.props.testID === 'music-shares')).toHaveLength(0);
 });
+test.each([[404, 'not_found'], [400, 'song_id_invalid']])('a %s %s song link shows the not-found message, not the load error', async (status, code) => {
+    mockParams = { id: 'video', revision: '' };
+    mockApi.request.mockImplementation(async (path: string) => { if (path.startsWith('/api/v1/music/songs/video')) throw new ApiError(status, code); return { songs: [] }; });
+    await act(async () => root.render(<SongDetail />));
+    expect(text(t('music.missing')).length).toBeGreaterThan(0);
+    expect(text(t('music.loadError'))).toHaveLength(0);
+    expect(button(t('music.retry'))).toBeUndefined();
+});
 function Entry() { return <RN.Text>{useMusicAvailable() ? 'available' : 'hidden'}</RN.Text>; }
 test.each([new ApiError(404, 'music_unavailable'), new ApiError(500, 'internal')])('entry stays hidden on %p', async error => {
     mockApi.request.mockRejectedValue(error); await act(async () => root.render(<Entry />));
