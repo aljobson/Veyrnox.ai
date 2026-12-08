@@ -9,7 +9,7 @@ import { ApiError } from '../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { resetNetworkState } from '../src/lib/network';
 import { MUSIC_COVER_PROMPT_MAX, MUSIC_STYLES_MAX, MUSIC_REPLACE_DURATION_MAX, MUSIC_ADD_SECTION_SOURCE_MAX } from '../src/lib/music/shared';
-import { t } from '../src/lib/i18n';
+import { plural, t } from '../src/lib/i18n';
 import { SONG_ID } from './fixtures/musicActions';
 import { sectionSong as generationSong, addSectionQuote as extendQuote, replaceQuote as coverQuote, generationStart, generationReplay, generationView, readyView } from './fixtures/musicSectionActions';
 const mockApi = { request: jest.fn() }, mockPush = jest.fn(), mockPlay = jest.fn();
@@ -140,7 +140,7 @@ for (const kind of ['add_section', 'replace_section'] as const) describe(kind, (
             for (const key of ['startLess', 'startMore', 'endLess', 'endMore'])
                 expect(RN.StyleSheet.flatten(button(t(`musicSectionActions.${key}`)).props.style).minHeight).toBeGreaterThanOrEqual(44);
             await click(t('musicSectionActions.startMore'));
-            expect(text(t('musicSectionActions.start', { seconds: 0.5 })).length).toBeGreaterThan(0);
+            expect(text(t('musicSectionActions.start', { seconds: plural('form.seconds', 0.5) })).length).toBeGreaterThan(0);
             expect(button(t('musicActions.action.confirm', { credits: 10 }))).toBeUndefined();
             expect(button(t('musicActions.action.review')).props.accessibilityState.disabled).toBe(true);
             await click(t('musicSectionActions.endMore')); await click(t('musicActions.action.review'));
