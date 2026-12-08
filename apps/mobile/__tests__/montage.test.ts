@@ -152,6 +152,7 @@ describe('minutesLeft', () => {
 describe('planMessage', () => {
     test('words each server answer in plain language', () => {
         expect(planMessage(new ApiError(404, 'video_agent_unavailable'))).toMatch(/not available/i);
+        expect(planMessage(new ApiError(400, 'consent_declined'))).toMatch(/nothing was sent/i);
         expect(planMessage(new ApiError(502, 'plan_unavailable'))).toMatch(/could not make a plan/i);
         expect(planMessage(new ApiError(503, 'video_agent_offline'))).toMatch(/try again/i);
         expect(planMessage(new ApiError(409, 'video_agent_in_progress'))).toMatch(/already have one/i);

@@ -187,6 +187,8 @@ export function planMessage(err: unknown): string {
             return t('montage.notenoughcreditsforthis');
         case 'network':
             return t('montage.noconnectionCheckitandtryagain');
+        case 'consent_declined':
+            return t('aiConsent.youneedtoaccepttouseAI');
         default:
             return t('montage.somethingwentwrongYouwerenotcharged');
     }

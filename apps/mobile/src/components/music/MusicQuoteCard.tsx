@@ -1,5 +1,5 @@
 import { Card, Text } from '../ui';
-import { t } from '../../lib/i18n';
+import { formatNumber, t } from '../../lib/i18n';
 import type { MusicQuote } from '../../lib/music/types';
 export function MusicQuoteCard({ quote }: { quote: MusicQuote }) {
     const covered = quote.daily_free_candidates ?? 0;
@@ -13,7 +13,7 @@ export function MusicQuoteCard({ quote }: { quote: MusicQuote }) {
         {covered > 0 ? <Text>{quote.total_credits === 0
             ? t('music.create.noAccountCredits')
             : t('music.create.payableCredits', { credits: quote.total_credits })}</Text> : null}
-        <Text>{t('music.create.balance', { balance: quote.balance, after: quote.balance_after })}</Text>
+        <Text>{t('music.create.balance', { balance: formatNumber(quote.balance), after: formatNumber(quote.balance_after) })}</Text>
         <Text>{t('music.create.expires', { time: new Date(quote.expires_at).toLocaleTimeString() })}</Text>
         {!quote.affordable ? <Text accessibilityRole="alert">{t('music.create.not_affordable')}</Text> : null}
     </Card>;

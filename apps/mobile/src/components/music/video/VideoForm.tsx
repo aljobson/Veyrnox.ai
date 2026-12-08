@@ -97,7 +97,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
             <OptionChip icon="audio" setting={t('beat.view.song')} value={song?.title || undefined} onPress={() => setSheet('song')} />
             <OptionChip icon="crop" setting={t('app.music.video.part.shape')} value={part.aspect} disabled={!song} onPress={() => setSheet('part')} />
             <OptionChip icon="hourglass" setting={t('app.music.video.part.length')} value={t('app.music.video.part.seconds', { count: number(part.lengthSeconds) })} disabled={!song} onPress={() => setSheet('part')} />
-            <OptionChip icon="palette" setting={t('app.music.video.step.look')} value={t(`app.music.video.look.${lookId}.name`)} disabled={!song} onPress={() => setSheet('look')} />
+            <OptionChip icon="palette" setting={t('app.music.video.step.look')} value={lookId ? t(`app.music.video.look.${lookId}.name`) : undefined} disabled={!song} onPress={() => setSheet('look')} />
             <OptionChip icon="slideshow" setting={t('app.music.video.step.storyboard')} disabled={!song} onPress={() => setSheet('shots')} />
             <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
         </OptionChipRow>

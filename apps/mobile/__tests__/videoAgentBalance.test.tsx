@@ -17,6 +17,7 @@ jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, Link: ({ childr
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: () => () => {}, appCache: { swr: jest.fn().mockRejectedValue(Error('offline')) } }));
 jest.mock('../src/lib/montage', () => ({ ...jest.requireActual('../src/lib/montage'), requestPlan: jest.fn(), approvePlan: jest.fn() }));
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: async () => {}, hasAgreed: async () => true } }));
 void [RN.View, RN.Text, RN.TextInput, RN.Pressable];
 let root: Root;
 const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
