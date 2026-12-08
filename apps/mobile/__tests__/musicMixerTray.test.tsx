@@ -387,3 +387,21 @@ test('compact automated fader shows a visible shortcut to its clearable lane', a
     expect(root.container.queryAll(node => node.props.testID === 'music-mixer-compact-advanced-level')).toHaveLength(1);
     expect(root.container.queryAll(node => node.props.children === t('beatMix.lane.clear'))).toHaveLength(1);
 });
+
+test('non-compact Advanced asks the editor for room and gives it back', async () => {
+    const doc = addKitTrack(newBeat('Full mixer room'), '808');
+    const actions = callbacks();
+    await act(async () => root.render(<MusicMixerTray doc={doc} selectedTrackId={doc.tracks[0].id}
+        {...live} mixDisabled={false} structuralDisabled={false} {...actions} />));
+    await press('music-mixer-advanced');
+    expect(root.container.queryAll(node => node.props.testID === 'music-mixer-advanced-panel')).toHaveLength(1);
+    expect(actions.onExpansionChange).toHaveBeenLastCalledWith(true);
+    await press('music-mixer-advanced-back');
+    expect(actions.onExpansionChange).toHaveBeenLastCalledWith(false);
+    await press('music-mixer-advanced');
+    await press('music-mixer-advanced');
+    expect(actions.onExpansionChange).toHaveBeenLastCalledWith(false);
+    await press('music-mixer-advanced');
+    await press('music-mixer-track-tools');
+    expect(actions.onExpansionChange).toHaveBeenLastCalledWith(false);
+});
