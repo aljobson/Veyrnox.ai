@@ -405,3 +405,21 @@ test('non-compact Advanced asks the editor for room and gives it back', async ()
     await press('music-mixer-track-tools');
     expect(actions.onExpansionChange).toHaveBeenLastCalledWith(false);
 });
+
+test('non-compact Advanced gives the room back on a track change or a recording lock', async () => {
+    const doc = addKitTrack(newBeat('Full mixer resets'), '808');
+    const actions = callbacks();
+    const render = (trackId: string, locked: boolean) => root.render(<MusicMixerTray doc={doc} selectedTrackId={trackId}
+        {...live} mixDisabled={false} structuralDisabled={locked} {...actions} />);
+    await act(async () => render(doc.tracks[0].id, false));
+    await press('music-mixer-advanced');
+    expect(actions.onExpansionChange).toHaveBeenLastCalledWith(true);
+    await act(async () => render(doc.tracks[1].id, false));
+    expect(actions.onExpansionChange).toHaveBeenLastCalledWith(false);
+    expect(root.container.queryAll(node => node.props.testID === 'music-mixer-advanced-panel')).toHaveLength(0);
+    await press('music-mixer-advanced');
+    expect(actions.onExpansionChange).toHaveBeenLastCalledWith(true);
+    await act(async () => render(doc.tracks[1].id, true));
+    expect(actions.onExpansionChange).toHaveBeenLastCalledWith(false);
+    expect(root.container.queryAll(node => node.props.testID === 'music-mixer-advanced-panel')).toHaveLength(0);
+});
