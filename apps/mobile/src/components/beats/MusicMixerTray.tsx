@@ -195,12 +195,12 @@ export function MusicMixerTray({ doc, selectedTrackId, audio, playing, step, not
                     label={t('beat.track.controls')} accessibilityState={{ expanded: toolsOpen }} onPress={() => {
                         const next = !toolsOpen;
                         setToolsOpen(next);
-                        if (next) { setAdvancedOpen(false); setDetails(null); setLane(null); }
+                        if (next) { if (advancedOpen) onExpansionChange?.(false); setAdvancedOpen(false); setDetails(null); setLane(null); }
                     }}
                     containerStyle={s.utilityAction} />
                 <Button ref={advancedTrigger} testID="music-mixer-advanced" size="md" variant={advancedOpen ? 'secondary' : 'tertiary'} icon="faders" iconOnly
                     label={t('beatMix.advanced.show')} accessibilityState={{ expanded: advancedOpen }}
-                    disabled={mixDisabled || structuralDisabled} onPress={() => { setToolsOpen(false); setAdvancedOpen(value => !value); }}
+                    disabled={mixDisabled || structuralDisabled} onPress={() => { setToolsOpen(false); const next = !advancedOpen; setAdvancedOpen(next); onExpansionChange?.(next); }}
                     containerStyle={s.utilityAction} />
             </View>
         </View>
@@ -225,7 +225,7 @@ export function MusicMixerTray({ doc, selectedTrackId, audio, playing, step, not
         {!compact && advancedOpen ? <ScrollView testID="music-mixer-advanced-panel" style={[s.toolsScroll, { maxHeight: Math.max(180, Math.round(height * (width > height ? 0.34 : 0.4))) }]}
             contentContainerStyle={s.toolsContent} nestedScrollEnabled>
             <Button testID="music-mixer-advanced-back" size="sm" variant="tertiary" icon="arrowLeft"
-                label={t('beatMix.advanced.back')} onPress={() => { setAdvancedOpen(false); setDetails(null); setLane(null); restoreFocus(advancedTrigger); }} />
+                label={t('beatMix.advanced.back')} onPress={() => { setAdvancedOpen(false); setDetails(null); setLane(null); onExpansionChange?.(false); restoreFocus(advancedTrigger); }} />
             {notice ? <MusicNotice message={notice} /> : null}
             <BeatChannelStrip doc={mix} track={selectedMixTrack} audio={audio} apply={mixApply}
                 detailsTestID="music-mixer-selected-track-details"
