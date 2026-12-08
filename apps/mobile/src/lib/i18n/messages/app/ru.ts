@@ -8172,7 +8172,6 @@ export default {
     "beat.value.decrease": "Уменьшить {field}",
     "beat.value.increase": "Увеличить {field}",
     "beat.audio.reverse": "Реверс",
-    "beat.audio.webOnly": "Аудиорегионы пока воспроизводятся только в веб-версии",
     "beat.audio.partialFade": "Частичный фейд: {field} сохраняет исходную опорную точку.",
     "beatMix.title": "Микшер",
     "beatMix.dock.tracks": "Дорожки",

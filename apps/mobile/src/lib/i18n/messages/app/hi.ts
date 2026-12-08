@@ -7971,7 +7971,6 @@ export default {
     "beat.value.decrease": "{field} घटाएँ",
     "beat.value.increase": "{field} बढ़ाएँ",
     "beat.audio.reverse": "उल्टा करें",
-    "beat.audio.webOnly": "फ़िलहाल ऑडियो रीजन वेब पर ही चलते हैं",
     "beat.audio.partialFade": "आंशिक फ़ेड: {field} का मौजूदा आधार बिंदु बना रहता है।",
     "beatMix.title": "मिक्सर",
     "beatMix.dock.tracks": "ट्रैक",

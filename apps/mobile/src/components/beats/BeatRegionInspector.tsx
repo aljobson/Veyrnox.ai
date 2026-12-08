@@ -38,7 +38,6 @@ function AudioControls({ region, apply, disabled }: Pick<Props, 'region' | 'appl
         </View>)}
         <Button size="md" variant="tertiary" icon="seekBack" iconOnly label={t('beat.audio.reverse')} accessibilityState={{ selected: !!region.reverse }} disabled={disabled}
             onPress={() => apply(d => setAudioRegion(d, region.id, { reverse: !region.reverse }), t('beat.region.changed'))} />
-        <Text variant="footnote" tone="secondary">{t('beat.audio.webOnly')}</Text>
     </>;
 }
 export function BeatRegionInspector({ doc, track, region, snap, locator, ripple, disabled, apply }: Props) {

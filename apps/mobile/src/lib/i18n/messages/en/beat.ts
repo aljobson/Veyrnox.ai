@@ -326,6 +326,5 @@ export default {
     "beat.value.decrease": "Decrease {field}",
     "beat.value.increase": "Increase {field}",
     "beat.audio.reverse": "Reverse",
-    "beat.audio.webOnly": "Audio regions play on the web for now",
     "beat.audio.partialFade": "Partial fade: {field} keeps its existing anchor.",
 } as const;
