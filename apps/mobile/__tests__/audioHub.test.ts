@@ -217,8 +217,8 @@ test('literal icon props and badge assignments in the affected screens all exist
     expect(mobileFeature('audio')).toMatchObject({ href: '/audio', icon: 'headphones' });
     expect(MENU_SECTIONS.flatMap(section => section.items).some(item => item.key === 'audio')).toBe(false);
     const file = 'src/components/music/MusicPlayer.tsx';
-    const icon = new Function('state', `return ${propExpression(file, 'Button', 'icon')}`);
-    const label = new Function('state', 't', `return ${propExpression(file, 'Button', 'label')}`);
+    const icon = new Function('state', `return ${propExpression(file, 'Button', 'icon', 'pauseFill')}`);
+    const label = new Function('state', 't', `return ${propExpression(file, 'Button', 'label', 'music.pause')}`);
     for (const [state, key, expectedIcon] of [
         ['playing', 'music.pause', 'pauseFill'], ['error', 'music.retry', undefined], ['held', 'music.retry', undefined],
         ['idle', 'music.play', 'playFill'], ['paused', 'music.play', 'playFill'], ['loading', 'music.play', 'playFill'],
@@ -238,7 +238,7 @@ test('song-action buttons pin the eight semantic icons without changing their la
             song: { id: 'song', lifecycle_status: 'active', actions } as unknown as MusicSongDetail,
         })));
         const labels = root.container.queryAll(node => node.props.accessibilityRole === 'button').map(node => node.props.accessibilityLabel);
-        const icons = root.container.queryAll(node => node.type === 'Icon').map(node => node.props.name);
+        const icons = root.container.queryAll(node => node.type === 'Icon' && node.props.name !== 'caretRight').map(node => node.props.name);
         const buttons = labels.map((label, index) => ({ props: { label, icon: icons[index] } }));
         expect(buttons.map(button => [button.props.label, button.props.icon])).toEqual([
             ['musicExport.title', 'download'], ['musicSectionActions.add_section.title', 'plus'], ['musicSectionActions.replace_section.title', 'swap'],
