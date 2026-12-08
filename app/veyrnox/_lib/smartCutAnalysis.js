@@ -1,3 +1,5 @@
+import { updateKeptLittleWarning, assertSpeechRetention } from './smartCutSafety.js';
+export { updateKeptLittleWarning, assertSpeechRetention } from './smartCutSafety.js';
 import { speechCutLanguage } from '../../../lib/speechCutLanguage.js';
 export { SPEECH_CUT_LANGUAGES } from '../../../lib/speechCutLanguage.js';
 export const SMART_CUT_ANALYSIS_VERSION = 1;
@@ -691,6 +693,7 @@ export function buildSpeechAwareCutPlan({ clips, analyses, script = '', notes = 
   );
   if (!segments.length) throw new Error('No usable speech sections fit inside the Clip Editor limits.');
 
+  assertSpeechRetention(candidateGroups, segments, [...limited.omitted, ...outputOmitted]);
   const totalDuration = round(segments.reduce((sum, segment) => sum + segment.end - segment.start, 0));
   const detectedLanguages = [...new Set([...parsed.values()].map((analysis) => analysis.detectedLanguage))];
   const effectiveLanguages = [...new Set([...parsed.values()].map((analysis) => analysis.language))];
@@ -738,7 +741,13 @@ export function buildSpeechAwareCutPlan({ clips, analyses, script = '', notes = 
   if (quality.riskyJoins.length) warningDetails.push({ code: 'join_review', parameters: { count: quality.riskyJoins.length, joins: quality.riskyJoins } });
   const warnings = warningDetails.map((warning) => warning.code);
 
-  return {
+  const deliberateOmissions = [...falseStarts.omitted, ...repeatedTakes.omitted, ...aligned.extraGroups, ...knownRemovals,
+    ...aligned.groups.flatMap(group => group.alternateCandidates || []),
+    ...aligned.groups.flatMap(group => {
+      const entries = group.entries.filter(word => segments.some(s => s.takeId === group.takeId && s.start <= word.start && s.end >= word.end));
+      return entries.length ? [{ takeId: group.takeId, start: entries[0].start, end: entries.at(-1).end }] : [];
+    })];
+  return updateKeptLittleWarning({
     mode: 'transcript-silence',
     pacing: 'speech',
     pacingLabel: 'Speech aware',
@@ -757,7 +766,7 @@ export function buildSpeechAwareCutPlan({ clips, analyses, script = '', notes = 
     qualityChecks: quality.checks,
     warnings,
     warningDetails,
-  };
+  }, deliberateOmissions);
 }
 
 export function swapSpeechAwareCutTake(plan, segmentId, takeId) {
@@ -805,5 +814,5 @@ export function swapSpeechAwareCutTake(plan, segmentId, takeId) {
   if (quality.checks.some((check) => check.code === 'source_overlap' || check.code === 'clipped_timed_unit')) return plan;
   const warningDetails = (plan.warningDetails || []).filter((warning) => warning.code !== 'join_review');
   if (quality.riskyJoins.length) warningDetails.push({ code: 'join_review', parameters: { count: quality.riskyJoins.length, joins: quality.riskyJoins } });
-  return { ...plan, segments, totalDuration: offset, qualityChecks: quality.checks, warningDetails, warnings: warningDetails.map((warning) => warning.code) };
+  return updateKeptLittleWarning({ ...plan, segments, totalDuration: offset, qualityChecks: quality.checks, warningDetails, warnings: warningDetails.map((warning) => warning.code) }, undefined, plan);
 }

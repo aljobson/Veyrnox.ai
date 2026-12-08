@@ -54,7 +54,7 @@ import { loadVibe } from '../../../lib/creatorProfileStore';
 import { defaultAspect, readDestinationAspect } from '../../../lib/creatorTaste';
 import { TemplatePromptReady } from '../../../components/templates/TemplatePromptReady'; import { fetchPrivatePrompt, placeholderTemplateId } from '../../../lib/privateTemplate'; import { hostOf, nearestAspect, parseRatio, activeTemplate, normalizeTemplateCarry, templateOnOriginalModel } from '../../../lib/templateHandoff';
 import { buildCharacterPrompt, sanitizePicks, type Picks } from '../../../lib/oddlingsBuilder';
-import { useBalance } from '../../../lib/useBalance';
+import { useBalance } from '../../../lib/useBalance'; import { noteLocalSubmission, resizeLocalSubmissionBatch } from '../../../lib/celebrate';
 import { shortfall } from '../../../lib/lowBalance';
 import { useFreeLeftState } from '../../../lib/useFreeLeft';
 import { isAudioDriven, isSoundPass, isSpeechModel, missingNeedKey, missingRequiredSlots } from '../../../lib/createModelKind';
@@ -308,9 +308,8 @@ export default function CreateWithModel() {
         if (retry.current && !matchingRetry) newGeneration();
         const run: NonNullable<typeof retry.current> = matchingRetry ?? { signature, request, count: n, unit };
         retry.current = run;
-        const generation = batch.current;
-        const owner = getCacheUser();
-        const session = sceneServices.current.beginSessionTask();
+        const generation = batch.current; const momentId = `create:${generation}:${Date.now()}`;
+        const owner = getCacheUser(); const session = sceneServices.current.beginSessionTask();
         const decision = captureSignupDecision();
         const current = () => generation === batch.current && owner === getCacheUser() && session.current() && decision();
         setBusy(true); setError(null); setNote(null);
@@ -322,9 +321,9 @@ export default function CreateWithModel() {
                 if (!current()) return;
                 if (owner) void retireSignupDraft(owner, current);
                 void rememberFilmJob(id, attachCarry, prompt);
-                const extraInputs = inputsForIndex(run.request.extraInputs ?? {}, index, run.count);
+                const extraInputs = inputsForIndex(run.request.extraInputs ?? {}, index, run.count); noteLocalSubmission(id, { momentId, size: run.count, index, modelId: model.id, prompt });
                 void rememberSubmitted(id, { ...run.request, extraInputs }, attachCarry, { opts: { ...opts, count: 1, seed: extraInputs.seed === undefined ? opts.seed : String(extraInputs.seed) }, cameraOn, cinema, characterOn, character });
-                setResults(previous => previous ? { ...previous, ids: previous.ids.includes(id) ? previous.ids : [...previous.ids, id] } : { ids: [id], modelId: model.id, kind: kindOf(model.modality), aspect: opts.aspect, duration, count: run.count });
+                setResults(previous => previous ? { ...previous, ids: previous.ids.includes(id) ? previous.ids : [...previous.ids, id] } : { ids: [id], modelId: model.id, kind: kindOf(model.modality), aspect: opts.aspect, duration, count: run.count, prompt, momentId });
             }, quote);
             if (!current()) return;
             clearDraft(undefined, owner, sceneServices.current.api, current, draftForm.current).catch(() => undefined);
@@ -334,6 +333,7 @@ export default function CreateWithModel() {
             else setComplete(true);
         } catch (err) {
             if (!current()) return;
+            if (started > 0 && started < run.count) resizeLocalSubmissionBatch(momentId, started);
             // A refused price (price_changed, or credit_confirmation_mismatch with the ceiling off) means the shown figure is stale:
             // take the server's quote, else re-read the catalog, show it in the receipt and confirm that figure on the next press.
             let unitNow = quotedUnit(err);

@@ -66,6 +66,8 @@ type CompareView = 'raw' | 'cut';
 type Preview = { readonly url: string; readonly label: string; readonly start: number; readonly end: number };
 const seconds = (value: number) => (Math.round(value * 10) / 10).toFixed(1);
 const SMART_CUT_WARNING_KEYS: Record<SmartCutWarning['code'], string> = {
+    kept_little: 'app.smartCut.warning.keptLittle',
+    speech_dropped: 'app.smartCut.error.speechDropped',
     review_boundaries: 'app.smartCut.warning.reviewBoundaries',
     trim_intersects_unit: 'app.smartCut.warning.trimIntersectsUnit',
     phrase_timing: 'app.smartCut.warning.phraseTiming',
@@ -94,6 +96,7 @@ const messageParameters = (parameters: Readonly<Record<string, unknown>>): Recor
 };
 const warningText = (warning: SmartCutWarning) => t(SMART_CUT_WARNING_KEYS[warning.code], messageParameters(warning.parameters));
 const SMART_CUT_ERROR_KEYS: Partial<Record<SmartCutWarning['code'], string>> = {
+    speech_dropped: 'app.smartCut.error.speechDropped',
     source_clip_limit_reached: 'app.smartCut.error.sourceClipLimit',
     unit_exceeds_budget: 'app.smartCut.error.unitExceedsBudget',
     trim_intersects_unit: 'app.smartCut.error.trimIntersectsAllUnits',
@@ -134,6 +137,8 @@ export default function SmartCutRoute() {
     const [removeFillers, setRemoveFillers] = useState(false);
     const [skippedFillers, setSkippedFillers] = useState<readonly string[]>([]);
     const [plan, setPlan] = useState<SmartCutPlan | null>(null);
+    const [acknowledgedPlan, setAcknowledgedPlan] = useState<SmartCutPlan | null>(null);
+    const acknowledged = plan !== null && acknowledgedPlan === plan;
     const [feedbackTarget, setFeedbackTarget] = useState<{ readonly responseId: string; readonly planMode: SmartCutFeedbackMode } | null>(null);
     const [compare, setCompare] = useState<CompareView>('cut');
     const [stage, setStage] = useState<Stage>('plan');
@@ -411,6 +416,7 @@ export default function SmartCutRoute() {
     }
 
     function applyPlan() {
+        if (analysisBusy || (plan?.needsKeptLittleConfirm && !acknowledged)) return;
         if (!smartCutPlanWithinLimits(plan) || !smartCutPlanUsesAvailableTakes(plan, sources) || !plan) {
             setProblem(t('app.smartCut.notice.clipsChanged'));
             return;
@@ -601,11 +607,18 @@ export default function SmartCutRoute() {
                         })}
                         <Card style={styles.warning}>
                             <Text variant="footnote" tone="secondary">{t('app.smartCut.warnings')}</Text>
-                            {(plan.warningDetails?.length ? [...new Set(plan.warningDetails.map(warningText))] : plan.warnings).map((warning) => <Text key={warning} variant="footnote" tone="secondary">• {warning}</Text>)}
+                            {(plan.warningDetails?.length ? [...new Set(plan.warningDetails.filter(warning => warning.code !== 'kept_little').map(warningText))] : plan.warnings).map((warning) => <Text key={warning} variant="footnote" tone="secondary">• {warning}</Text>)}
                         </Card>
                         {feedbackTarget ? <SmartCutFeedback key={feedbackTarget.responseId} api={api} responseId={feedbackTarget.responseId} planMode={feedbackTarget.planMode} /> : null}
+                        {plan.needsKeptLittleConfirm && <Card style={styles.warning}>
+                            <Text accessibilityRole="alert">{warningText(plan.warningDetails!.find(warning => warning.code === 'kept_little')!)}</Text>
+                            <View style={styles.switchRow}>
+                                <Text style={styles.rowCopy}>{t('app.smartCut.confirm.keepSpeech')}</Text>
+                                <Switch accessibilityLabel={rawText(t('app.smartCut.confirm.keepSpeech'))} disabled={analysisBusy} value={acknowledged} onValueChange={value => setAcknowledgedPlan(value ? plan : null)} />
+                            </View>
+                        </Card>}
                         <View style={styles.actions}>
-                            <Button label={t('app.smartCut.action.apply')} disabled={analysisBusy} onPress={applyPlan} />
+                            <Button label={t('app.smartCut.action.apply')} disabled={analysisBusy || Boolean(plan.needsKeptLittleConfirm && !acknowledged)} onPress={applyPlan} />
                             <Button label={t('app.smartCut.action.restart')} variant="tertiary" onPress={() => { setPlan(null); setFeedbackTarget(null); }} />
                             {plan.mode === 'transcript-silence' ? <Button label={t('app.smartCut.action.discard')} variant="tertiary" tone="danger" disabled={analysisBusy} onPress={discardAnalysisResult} /> : null}
                         </View>

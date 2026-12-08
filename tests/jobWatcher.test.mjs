@@ -84,6 +84,39 @@ test('history upsert keeps the earliest valid submission time', () => {
     assert.equal(h.readJobHistory()[0].submitted_at, 50);
   } finally { Date.now = now; delete globalThis.localStorage; delete globalThis.window; }
 });
+
+test('a partial-submit batch uses the accepted member count and presents once', async () => {
+  const h = historyHarness();
+  try {
+    h.pushJobHistory({ job_id: 'only', batch_id: 'partial', batch_size: 3, batch_index: 0, submitted_at: Date.now(), model_id: 'm', credits: 9 });
+    h.resizeJobHistoryBatch('partial', 1);
+    await h.markJobSettled('only', 'succeeded', undefined, 9, false);
+    const successes = h.events.filter(event => event.type === h.GENERATION_SUCCEEDED_EVENT);
+    assert.equal(successes.length, 1);
+    assert.deepEqual(successes[0].detail.job_ids, ['only']);
+    assert.equal(successes[0].detail.count, 1);
+    assert.equal(successes[0].detail.credits, 9);
+  } finally { delete globalThis.localStorage; delete globalThis.window; }
+});
+
+test('consuming a job first preserves an unrelated reached milestone', async () => {
+  const storage = memoryStorage();
+  globalThis.localStorage = storage;
+  const h = hookHarness();
+  const wins = h.load('app/veyrnox/_lib/yourWins.js', {
+    '../../lib/authClient.js': { getStoredUserId: () => 'A', onSessionChange: () => () => {} },
+    './gateway.js': { gatewayFetch: async () => null, gatewayFetchFresh: async () => null },
+  });
+  try {
+    const key = await wins.seenStorageKey('A');
+    storage.setItem(key, JSON.stringify(['first_share']));
+    await wins.consumeWinsMilestone('A', 'first_image');
+    assert.deepEqual(JSON.parse(storage.getItem(key)), ['first_share', 'first_image']);
+    const source = readFileSync(new URL('../app/veyrnox/_components/ReadyCelebration.jsx', import.meta.url), 'utf8');
+    assert.match(source, /result\?\.newlyReached \? consumeWinsMilestone\(owner, result\.key\)/);
+    assert.doesNotMatch(source, /consumeWinsMilestones/);
+  } finally { h.dispose(); delete globalThis.localStorage; }
+});
 test('unchanged running reads do not broadcast job-history changes', async () => {
   const h = historyHarness();
   try {
@@ -112,20 +145,20 @@ test('celebration uses one live region, CSS reduced motion, and no success toast
   const read = path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
   assert.match(read('app/veyrnox/veyrnox.css'), /prefers-reduced-motion: reduce[\s\S]*vx-celebrate-card[\s\S]*animation: none/);
   assert.doesNotMatch(read('app/veyrnox/_components/JobWatcher.js'), /toast.success/);
-  assert.equal((read('app/veyrnox/_components/GenerationCelebration.js').match(/aria-live=/g)||[]).length,1);
+  assert.equal((read('app/veyrnox/_components/ReadyCelebration.jsx').match(/aria-live=/g)||[]).length,2);
 });
 
 import { createGenerationQueue } from '../app/veyrnox/_lib/generationQueue.mjs';
 import { hookHarness } from './helpers/editorRoundHarness.mjs';
-test('queue shows each unique result, coalesces bursts, and clears on account exit', () => {
-  const shown=[], timers=new Map(); let serial=0;
-  const q=createGenerationQueue({show:x=>shown.push(x),isPresent:id=>id!=='away',schedule:(fn,ms)=>{timers.set(++serial,{fn,ms});return serial;},cancel:id=>timers.delete(id)});
+test('queue persists each unique result, reports waiting work, and clears on account exit', () => {
+  const shown=[];
+  const q=createGenerationQueue({show:x=>shown.push(x)});
   q.push({job_id:'a',credits:2}); q.push({job_id:'a',credits:2});
-  assert.equal(shown.length,1); assert.equal(timers.get(1).ms,2800);
+  assert.equal(shown.length,1);
   for(const id of ['b','c','d','away']) q.push({job_id:id,credits:1});
-  timers.get(1).fn();
-  assert.equal(shown[1].count,4);assert.equal(shown[1].credits,4);assert.equal(timers.get(2).ms,10000);
-  q.clear(); assert.equal(shown.at(-1),null);assert.equal(timers.has(2),false);
+  assert.equal(shown.at(-1).job_id,'a'); assert.equal(shown.at(-1).more,4);
+  q.dismiss(); assert.equal(shown.at(-1).job_id,'b'); assert.equal(shown.at(-1).more,3);
+  q.clear(); assert.equal(shown.at(-1),null);
 });
 
 test('queue retains only its latest 200 seen ids; shared settlement claims still handle older replays', () => {
@@ -351,54 +384,31 @@ test('AbortError does not consume the asset failure budget', async t => {
 });
 
 test('route dismissal keeps queued results and their deduplication claims', () => {
-  const shown = [], timers = new Map(); let serial = 0;
-  const q = createGenerationQueue({ show: item => shown.push(item), isPresent: () => false,
-    schedule: (fn, ms) => { timers.set(++serial, { fn, ms }); return serial; }, cancel: id => timers.delete(id) });
+  const shown = [];
+  const q = createGenerationQueue({ show: item => shown.push(item) });
   q.push({ job_id: 'visible' }); q.push({ job_id: 'queued' }); q.push({ job_id: 'last' });
   q.dismiss();
-  assert.equal(timers.has(1), false);
-  assert.deepEqual(shown.map(item => item?.job_id), ['visible', 'queued']);
+  assert.equal(shown.at(-1)?.job_id, 'queued');
+  const beforeDuplicates = shown.length;
   q.push({ job_id: 'visible' }); q.push({ job_id: 'queued' });
+  assert.equal(shown.length, beforeDuplicates);
   q.dismiss(); q.dismiss();
-  assert.deepEqual(shown.map(item => item?.job_id), ['visible', 'queued', 'last', undefined]);
+  assert.equal(shown.at(-1), null);
   q.clear();
 });
 
-test('celebration listener survives navigation and uses localized credits without reserving a layout row', () => {
-  const listeners = new Map(), seen = [];
-  const browser = { addEventListener: (type, fn) => { seen.push(type); listeners.set(type, fn); }, removeEventListener: type => listeners.delete(type) };
-  const h = hookHarness({ browser }); let pathname = '/app/create';
-  const component = h.load('app/veyrnox/_components/GenerationCelebration.js', {
-    'next/navigation': { usePathname: () => pathname }, 'next/link': 'a',
-    '../../../components/I18nProvider': { useI18n: () => ({ t: (key, args) => key === 'pricing.cards.credits' ? `${args.credits} crédits` : key }) },
-    '../../lib/authClient': { getSession: () => ({ user: { id: 'A' } }), onSessionChange: () => () => {} },
-    '../_lib/jobHistory': { GENERATION_SUCCEEDED_EVENT: 'success' },
-    '../_lib/generationQueue.mjs': { createGenerationQueue }, '../_lib/resultPresence': { resultIsPresent: () => true },
-    '../_lib/celebrationSound': { playCelebrationSound() {} }, './ConfettiBurst': { ConfettiBurst: () => null },
-    './VeyCharacter': { default: () => null }, 'motion/react': { useReducedMotion: () => true },
-  });
-  const render = () => h.render(component.GenerationCelebration, {});
-  try {
-    render();
-    listeners.get('success')({ detail: { job_id: 'a', credits: 3 } });
-    listeners.get('success')({ detail: { job_id: 'b', credits: 5 } });
-    render(); pathname = '/app/library'; render(); const tree = render();
-    assert.deepEqual(seen, ['success']);
-    assert.equal(tree.props.children.key, 'b');
-    assert.match(JSON.stringify(tree), /5 crédits/);
-    assert.doesNotMatch(JSON.stringify(tree), /5 cr"/);
-    const css = readFileSync(new URL('../app/veyrnox/veyrnox.css', import.meta.url), 'utf8');
-    assert.match(css, /\.vx-generation-notice \{[^}]*pointer-events: none;[^}]*position: fixed/);
-    assert.match(css, /top: calc\(env\(safe-area-inset-top, 0px\) \+ 72px\)/);
-    assert.match(css, /@media \(max-width: 639px\)[\s\S]*\.vx-generation-notice \{ width: auto; max-width: none; inset-inline: 16px;/);
-    assert.match(css, /\.vx-celebrate-card \{ flex-wrap: nowrap;[^}]*padding: 4px 12px;/);
-    assert.match(css, /\.vx-celebrate-link \{ flex: none; padding: 0 8px; white-space: nowrap;/);
-    assert.match(css, /\.vx-celebrate-link \{[^}]*pointer-events: auto/);
-    assert.doesNotMatch(css, /--vx-generation-notice-height|\.vx-generation-notice:has/);
-    const source = readFileSync(new URL('../app/veyrnox/_components/GenerationCelebration.js', import.meta.url), 'utf8');
-    assert.doesNotMatch(source, /useLayoutEffect|ResizeObserver|getBoundingClientRect|style\.setProperty/);
-  } finally { h.dispose(); }
-  assert.equal(listeners.size, 0);
+test('the root Ready arbiter survives navigation without reserving a layout row', () => {
+  const source = readFileSync(new URL('../app/veyrnox/_components/ReadyCelebration.jsx', import.meta.url), 'utf8');
+  const layout = readFileSync(new URL('../app/veyrnox/layout.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../app/veyrnox/veyrnox.css', import.meta.url), 'utf8');
+  assert.equal((layout.match(/<ReadyCelebration \/>/g) || []).length, 1);
+  assert.doesNotMatch(layout, /<GenerationCelebration \/>/);
+  assert.match(source, /GENERATION_SUCCEEDED_EVENT/);
+  assert.match(source, /previousPath\.current !== pathname/);
+  assert.match(source, /readyReceiptBalance/);
+  assert.match(css, /\.vx-generation-notice \{ pointer-events: none; position: fixed/);
+  assert.match(css, /\.vx-celebrate-card \{ pointer-events: auto;[^}]*display: grid/);
+  assert.doesNotMatch(css, /--vx-generation-notice-height|\.vx-generation-notice:has/);
 });
 test('asset retries remain separate from terminal state and recover on explicit retry', async () => {
   const h=hookHarness(), settled=[];let assetReads=0, recovered=false;

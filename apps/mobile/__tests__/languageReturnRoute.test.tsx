@@ -1,3 +1,4 @@
+jest.mock('../src/lib/launchSplash', () => ({ holdLaunchSplash: jest.fn(), useReleaseLaunchSplash: jest.fn() }));
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { act, type ReactNode } from 'react';

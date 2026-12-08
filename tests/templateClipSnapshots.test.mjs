@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { previousTemplateSurfaceLayout } from './helpers/templateSurfaceLayout.mjs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,6 +9,7 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as promptHelpers from '../lib/templateClipPrompt.mjs';
 import * as templateGenerate from '../app/veyrnox/_lib/templateGenerate.js';
+import * as offeredDurations from '../app/veyrnox/_lib/templateOfferedDurations.js';
 
 const preset = { id: 'medieval-runway-look', name: 'Medieval Runway Look', model: 'Seedance', modelId: 'seedance', prompt: 'Exact words', sourcePrompt: 'Exact words', sourcePromptOrigin: 'community-source-exact', clip: { video: '/showcase/example.mp4' }, durationSeconds: 5, aspect: '9:16', available: true };
 const model = { id: 'seedance', name: 'Seedance', kind: 'video', modality: 'image-to-video', credits: 85, durations: [5], media: { image: { required: true } } };
@@ -44,7 +46,9 @@ const webMocks = {
   '../_lib/templateSourceBlock': { templateSourceUnsupported: () => false },
   '../_lib/templateDraft': { TEMPLATE_PROMPT_MAX: 2000, createPromptModelAvailable: () => true, templateModelEligible: () => true },
   '../_lib/useCatalog': { useCatalog: () => ({ models: [model], live: true }) },
-  '../_lib/tokens': { templateModelId: () => model.id, modelAspectRatios: () => ['9:16'], clipCredits: () => 85, presetCredits: () => 85, presetHref: () => '/create' },
+  '../_lib/templateOfferedDurations.js': offeredDurations,
+  '../_lib/filmStudioSwitch': { FILM_STUDIO_ENABLED: false },
+  '../_lib/tokens': { MODELS: [model], templateModelId: () => model.id, modelAspectRatios: () => ['9:16'], clipCredits: () => 85, presetCredits: () => 85, presetHref: () => '/create' },
   '../_lib/templateGenerate': templateGenerate,
   '../_lib/imageTemplateModels.js': { imageTemplateNeedsPhoto: () => false, imageTemplateModelAvailable: () => true },
   '../../../lib/aspectShapes.mjs': { nearestOption: () => '9:16' },
@@ -53,13 +57,14 @@ const webMocks = {
   './UseTemplate': { UseTemplate: 'use-template' }, './TemplateGenerate': { TemplateGenerate: 'template-generate' },
   './TemplatePhotoSlots': { TemplatePhotoSlots: 'template-photo-slots' }, './TemplateClipComposer': { TemplateClipComposer: 'template-clip-composer' },
 };
-for (const name of ['TemplateRecipe', 'UseTemplate']) test(`${name}: flag-off rendered markup matches the frozen checkout`, () => {
+for (const name of ['TemplateRecipe', 'UseTemplate']) test(`${name}: flag-off markup changes only the planned duration-field layout`, () => {
   const file = `app/veyrnox/_components/${name}.js`;
   const snapshots = versions(file).map(source => {
     const Component = load(file, source, webMocks)[name];
     return renderToStaticMarkup(React.createElement(Component, { preset }));
   });
-  assert.equal(digest(snapshots[0]), FROZEN[name]);
+  if (name === 'UseTemplate') assert.match(snapshots[0], /class="col-span-2 min-w-0"/);
+  assert.equal(digest(previousTemplateSurfaceLayout(snapshots[0])), FROZEN[name]);
 });
 
 // Compare the complete render tree without a device or native event assumptions.

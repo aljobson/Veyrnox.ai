@@ -1,25 +1,18 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { parseTemplateSwapPrices } from './templateSwapOffer.js';
+import { createTemplateSwapPriceStore } from './templateSwapPriceStore.js';
 
-// One request per page for every card: the live swap templates and their prices.
-let pending = null;
+const store = createTemplateSwapPriceStore();
 
-function load() {
-  pending ??= fetch('/api/catalog?template_swaps=1', { signal: AbortSignal.timeout(4000) })
-    .then(response => (response.ok ? response.json() : null))
-    .then(parseTemplateSwapPrices)
-    .catch(() => { pending = null; return new Map(); });
-  return pending;
-}
-
-/** Map of live swap template id -> { credits, model }; null until the answer arrives (an error answers an empty map). */
+/** Live map, null while loading, or 'unavailable'. Only a successful empty map means swaps are off. */
 export function useTemplateSwapPrices() {
   const [prices, setPrices] = useState(null);
   useEffect(() => {
-    let live = true;
-    load().then(map => { if (live) setPrices(map); });
-    return () => { live = false; };
+    const unsubscribe = store.subscribe(setPrices);
+    const refresh = () => { void store.load(); };
+    queueMicrotask(refresh);
+    window.addEventListener('focus', refresh);
+    return () => { unsubscribe(); window.removeEventListener('focus', refresh); };
   }, []);
   return prices;
 }

@@ -1,3 +1,4 @@
+import { useReleaseLaunchSplash } from '../lib/launchSplash';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { SignedInRedirect } from '../components/SignedInRedirect';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -106,6 +107,7 @@ export default function EmailAuth() {
         }
     }, [captcha]);
 
+    useReleaseLaunchSplash(status === 'signedOut');
     if (status === 'signedIn') return <SignedInRedirect />;
 
     function onCaptcha(m: TurnstileMessage) {
