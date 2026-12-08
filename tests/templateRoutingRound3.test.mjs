@@ -1,4 +1,7 @@
 import test from 'node:test';
+import { previousTemplateSurfaceLayout } from './helpers/templateSurfaceLayout.mjs';
+import { presetStep } from '../lib/i18n/presetSteps.mjs';
+import { translator } from '../lib/i18n/translate.mjs';
 import { duplicateKeeperId } from '../app/veyrnox/_lib/duplicateTemplateIds.js';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -82,15 +85,26 @@ test('detail runnable verdict and /api/templates detail agree for every bound te
 // Compare the static recipe/detail against base with the same interactive controls
 // on both sides: picker availability and hints have their own F3/F5 render tests.
 const controls = { '../_components/UseTemplate': { UseTemplate: () => null }, './UseTemplate': { UseTemplate: () => null } };
-test('all non-bound non-blocked recipe/detail markup is byte-identical to base', async () => {
+test('non-bound recipe/detail markup changes only planned duration guidance and layout', async () => {
   const old = fixture('en', '/presets', { sourceOverrides: { [page]: base(page), [recipe]: base(recipe), [framing]: base(framing), 'app/veyrnox/_components/UseTemplate.js': base('app/veyrnox/_components/UseTemplate.js') } });
   // The prompt box is deliberately hidden by default; everything else on the page must stay byte-identical.
   const now = fixture('en', '/presets', { moduleMocks: { '../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) } } });
+  const t = translator('en');
+  const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#x27;');
+  function compare(after, before, preset, surface) {
+    const select = after.match(/<select aria-label="Direct clip length"[^>]*>(.*?)<\/select>/)?.[1] || '';
+    const durations = [...select.matchAll(/<option value="(\d+)"/g)].map(match => Number(match[1]));
+    let expected = before;
+    for (const step of preset.steps || []) {
+      expected = expected.replace(`<li>${escapeText(presetStep(t, step))}</li>`, `<li>${escapeText(presetStep(t, step, durations))}</li>`);
+    }
+    assert.equal(previousTemplateSurfaceLayout(after), expected, `${preset.id}: ${surface}`);
+  }
   const checked = [];
   for (const preset of PRESETS.filter(p => !duplicateKeeperId(p.id) && !['bound', 'blocked-needs-video'].includes(templateContract(p.id)?.class))) {
-    assert.equal(now.render(React.createElement(now.load(recipe).TemplateRecipe, { preset })), old.render(React.createElement(old.load(recipe).TemplateRecipe, { preset })), `${preset.id}: recipe`);
+    compare(now.render(React.createElement(now.load(recipe).TemplateRecipe, { preset })), old.render(React.createElement(old.load(recipe).TemplateRecipe, { preset })), preset, 'recipe');
     const params = Promise.resolve({ id: preset.id });
-    assert.equal(now.render(await now.load(page).default({ params })), old.render(await old.load(page).default({ params })), `${preset.id}: detail`);
+    compare(now.render(await now.load(page).default({ params })), old.render(await old.load(page).default({ params })), preset, 'detail');
     checked.push(preset.id);
   }
   assert.ok(checked.filter(id => templateContract(id)?.class === 'like-for-like-safe').length >= 3);
