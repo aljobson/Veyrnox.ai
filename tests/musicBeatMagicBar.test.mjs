@@ -64,7 +64,7 @@ for (const [state, idempotent, expected] of [['partial', false, ['ready']], ['su
       await find(h.tree, node => node.type === 'button' && node.props.onClick?.name === 'confirm').props.onClick(); await h.settle();
       h.render(); await h.settle();
       assert.deepEqual(successes, expected);
-      if (expected.length === 2) assert.deepEqual(amounts, [4, undefined], 'the actual Magic Bar forwards one server total for two loops');
+      assert.ok(amounts.every(amount => amount === undefined), 'the Magic Bar never forwards the quote total as a charge');
       if (expected.length) assert.equal(notices.length, 1, 'only the submission cost uses the local announcer');
     } finally { h.close(); }
   });
@@ -98,7 +98,7 @@ test('music polling submits each candidate to the shared claim once despite new 
   } finally { h.close(); }
 });
 
-test('two ready loops offer the server generation spend once, including a coalesced burst', async () => {
+test('two ready loops never present the generation quote as a charge', async () => {
   const h = harness(), claimed = [], shown = [], timers = [];
   const queue = createGenerationQueue({ show: value => shown.push(value), isPresent: () => true, schedule: fn => { timers.push(fn); return timers.length; }, cancel() {} });
   const { useMusicCelebrations } = h.load('../../../_lib/useMusicCelebrations', {
@@ -113,12 +113,9 @@ test('two ready loops offer the server generation spend once, including a coales
   try {
     queue.push({ job_id: 'visible' });
     h.render(Probe); register({ generation_id: 'g' }, 5); await h.settle();
-    assert.deepEqual(claimed.map(entry => entry.credits), [5, undefined]);
-    assert.equal(claimed.reduce((sum, entry) => sum + (entry.credits || 0), 0), 5);
-    queue.push({ job_id: 'another-1' }); queue.push({ job_id: 'another-2' });
-    timers[0]();
-    assert.equal(shown.at(-1).count, 4);
-    assert.equal(shown.at(-1).credits, null, 'unpriced members omit the coalesced figure rather than multiply the quote');
+    // A quote total is never shown as the charge: music results are non-job and carry no credits (Ready moment, R12).
+    assert.deepEqual(claimed.map(entry => entry.credits), [undefined, undefined]);
+    assert.deepEqual(claimed.map(entry => entry.non_job), [true, true]);
     h.render(); await h.settle(); assert.equal(claimed.length, 2);
     assert.match(source, /registerCelebration\(accepted, quote\.total_credits\)/);
     for (const name of ['MusicAddSectionDialog.jsx', 'MusicCoverDialog.jsx', 'MusicExtendDialog.jsx', 'MusicRemixDialog.jsx', 'MusicReplaceSectionDialog.jsx', 'MusicStemDialog.jsx', 'MusicTargetStemDialog.jsx', 'MusicTrackAddDialog.jsx', 'useMusicServerState.js']) {

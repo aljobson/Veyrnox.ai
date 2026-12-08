@@ -25,13 +25,13 @@ test('wins has real labeled buttons, header, still cheer, no confetti, and no le
     await button('See your wins');expect(mockPush).toHaveBeenCalledWith('/wins');expect(done).toHaveBeenCalledTimes(1);expect(celebrationBusy()).toBe(false);
     act(()=>{emitCelebration({kind:'winsMilestone',milestone:'first_post',onShown:()=>{},onDone:done});});await button('Close');expect(mockPush).toHaveBeenCalledTimes(1);expect(done).toHaveBeenCalledTimes(2);
 });
-test.each(['firstCreation','firstVideo','afterOnboarding'] as CelebrationKind[])('legacy %s retains the decorative overlay and timing',async kind=>{
+test.each(['firstCreation','firstVideo','afterOnboarding'] as CelebrationKind[])('%s settles its motion but persists until dismissal',async kind=>{
     act(()=>root.render(<CelebrationHost/>));const done=jest.fn();
     act(()=>{emitCelebration({kind,onShown:()=>{},onDone:done});});
-    expect(root.container.queryAll(n=>n.props.pointerEvents==='none').length).toBeGreaterThan(0);
     expect(root.container.queryAll(n=>n.props.accessibilityRole==='button')).toHaveLength(1);
     expect(root.container.queryAll(n=>n.props.accessibilityLabel==='See your wins')).toHaveLength(0);
-    act(()=>jest.advanceTimersByTime(CELEBRATION_MS));expect(done).toHaveBeenCalledTimes(1);
+    act(()=>jest.advanceTimersByTime(CELEBRATION_MS));expect(done).not.toHaveBeenCalled();
+    await button('Dismiss celebration');expect(done).toHaveBeenCalledTimes(1);
 });
 
 test('a failed wins refresh dismisses wins while retaining a queued legacy celebration',async()=>{
@@ -43,5 +43,6 @@ test('a failed wins refresh dismisses wins while retaining a queued legacy celeb
     });
     expect(winsDone).toHaveBeenCalledTimes(1);expect(legacyDone).not.toHaveBeenCalled();expect(celebrationBusy()).toBe(true);
     expect(root.container.queryAll(n=>n.props.accessibilityLabel==='See your wins')).toHaveLength(0);
-    act(()=>jest.advanceTimersByTime(CELEBRATION_MS));expect(legacyDone).toHaveBeenCalledTimes(1);
+    act(()=>jest.advanceTimersByTime(CELEBRATION_MS));expect(legacyDone).not.toHaveBeenCalled();
+    await button('Dismiss celebration');expect(legacyDone).toHaveBeenCalledTimes(1);
 });

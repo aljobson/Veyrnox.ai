@@ -1,17 +1,21 @@
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
-import { CelebrationHost, Confetti, CELEBRATION_MS, CLAP_MS, CONFETTI_COUNT, BURST_END } from '../src/components/CelebrationHost';
+import { CelebrationHost, Confetti, CELEBRATION_MS, CONFETTI_COUNT, BURST_END, BATCH_FALLBACK_MS } from '../src/components/CelebrationHost';
+import { READY_MOTION_MS } from '../src/components/ReadyCard';
 import { emitCelebration } from '../src/lib/veyMotion';
+import { celebrationBusy } from '../src/lib/veyMotion';
 import { celebrateOutput, resetCelebrations, settleMilestones } from '../src/lib/celebrate';
 const mockSuccess = jest.fn();
 let mockReduced = true;
 let mockPath = '/';
+// The host subscribes when its module loads, before this file's own consts exist, so the set lives on globalThis.
+const mockCacheUsers: Set<() => void> = ((globalThis as { mockCacheUsers?: Set<() => void> }).mockCacheUsers ??= new Set());
 jest.mock('../src/lib/haptics', () => ({ playSuccess: () => mockSuccess() }));
 jest.mock('../src/components/ui/useReducedMotion', () => ({ useReducedMotion: () => mockReduced }));
 jest.mock('../src/components/VeyCharacter', () => ({ VeyCharacter: (props: object) => require('react').createElement(require('react-native').View, { ...props, testID: 'vey' }) }));
 jest.mock('expo-router', () => ({ usePathname: () => mockPath }));
-jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'a', subscribeCacheUser: () => () => {} }));
+jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => 'a', subscribeCacheUser: (listener: () => void) => { const users: Set<() => void> = ((globalThis as { mockCacheUsers?: Set<() => void> }).mockCacheUsers ??= new Set()); users.add(listener); return () => users.delete(listener); } }));
 void [RN.View, RN.Text, RN.Pressable, RN.Modal];
 let root: Root;
 beforeEach(() => {
@@ -20,6 +24,7 @@ beforeEach(() => {
     mockReduced = true;
     mockPath = '/';
     mockSuccess.mockClear();
+    mockCacheUsers.clear();
     jest.useFakeTimers();
 });
 afterEach(async () => {
@@ -56,11 +61,11 @@ test.each([true, false])('routine success is visible, non-blocking and acknowled
     const onShown = jest.fn(), onDone = jest.fn();
     try {
         await act(async () => root.render(<CelebrationHost />));
-        await act(async () => { emitCelebration({ kind: 'success', onShown, onDone }); });
+        await act(async () => { emitCelebration({ kind: 'success', ready: { jobId: 'routine', mime: 'image/png', credits: 9 }, onShown, onDone }); });
         expect(root.container.queryAll(n => n.children.includes('Ready')).length).toBeGreaterThan(0);
-        expect(root.container.queryAll(n => n.props.pointerEvents === 'none').length).toBeGreaterThan(0);
+        expect(root.container.queryAll(n => n.props.pointerEvents === 'box-none').length).toBeGreaterThan(0);
         expect(root.container.queryAll(n => typeof n.props.onShow === 'function')).toHaveLength(0);
-        expect(root.container.queryAll(n => n.props.testID === 'confetti-piece')).toHaveLength(0);
+        expect(root.container.queryAll(n => n.props.testID === 'confetti-piece')).toHaveLength(reduced ? 0 : 40);
         expect(onShown).toHaveBeenCalledTimes(1);
         expect(mockSuccess).toHaveBeenCalledTimes(1);
         expect(announce).toHaveBeenCalledTimes(1);
@@ -70,25 +75,34 @@ test.each([true, false])('routine success is visible, non-blocking and acknowled
         expect(onDone).not.toHaveBeenCalled();
         expect(mockSuccess).toHaveBeenCalledTimes(1);
         await act(async () => jest.advanceTimersByTime(1));
+        expect(onDone).not.toHaveBeenCalled();
+        expect(root.container.queryAll(n => n.children.includes('Ready'))).toHaveLength(1);
+        expect(root.container.queryAll(n => n.props.testID === 'confetti-piece')).toHaveLength(0);
+        await act(async () => root.container.queryAll(n => n.props.accessibilityLabel === 'Close')[0].props.onClick());
         expect(onDone).toHaveBeenCalledTimes(1);
-        expect(root.container.queryAll(n => n.children.includes('Ready'))).toHaveLength(0);
     } finally { announce.mockRestore(); }
 });
-test('routine events arriving together share one moment while acknowledging every job', async () => {
-    const first = { kind: 'success' as const, onShown: jest.fn(), onDone: jest.fn() };
-    const second = { kind: 'success' as const, onShown: jest.fn(), onDone: jest.fn() };
+test('a zero-credit result uses the existing free wording', async () => {
+    await act(async () => root.render(<CelebrationHost />));
+    await act(async () => { emitCelebration({ kind: 'success', ready: { jobId: 'free', mime: 'image/png', credits: 0 }, onShown: jest.fn(), onDone: jest.fn() }); });
+    expect(root.container.queryAll(n => n.children.includes('Free'))).toHaveLength(1);
+    expect(root.container.queryAll(n => n.children.includes('−0 credits'))).toHaveLength(0);
+});
+test('unrelated routine events serialize and advertise the waiting card', async () => {
+    const first = { kind: 'success' as const, ready: { jobId: 'one', mime: 'image/png' }, onShown: jest.fn(), onDone: jest.fn() };
+    const second = { kind: 'success' as const, ready: { jobId: 'two', mime: 'image/png' }, onShown: jest.fn(), onDone: jest.fn() };
     await act(async () => root.render(<CelebrationHost />));
     await act(async () => { emitCelebration(first); emitCelebration(second); });
     expect(first.onShown).toHaveBeenCalledTimes(1);
-    expect(second.onShown).toHaveBeenCalledTimes(1);
-    await act(async () => jest.advanceTimersByTime(2800));
+    expect(second.onShown).not.toHaveBeenCalled();
+    expect(root.container.queryAll(n => n.children.includes('+1 more ready'))).toHaveLength(1);
+    await act(async () => root.container.queryAll(n => n.props.accessibilityLabel === 'Close')[0].props.onClick());
     expect(first.onDone).toHaveBeenCalledTimes(1);
     expect(second.onShown).toHaveBeenCalledTimes(1);
+    expect(second.onDone).not.toHaveBeenCalled();
+    expect(mockSuccess).toHaveBeenCalledTimes(2);
+    await act(async () => root.container.queryAll(n => n.props.accessibilityLabel === 'Close')[0].props.onClick());
     expect(second.onDone).toHaveBeenCalledTimes(1);
-    expect(mockSuccess).toHaveBeenCalledTimes(1);
-    await act(async () => jest.advanceTimersByTime(2800));
-    expect(second.onDone).toHaveBeenCalledTimes(1);
-    expect(mockSuccess).toHaveBeenCalledTimes(1);
 });
 test('a routine job through celebrateOutput shows one moment and plays one haptic across repeated settlements', async () => {
     resetCelebrations();
@@ -102,8 +116,9 @@ test('a routine job through celebrateOutput shows one moment and plays one hapti
     expect(mockSuccess).toHaveBeenCalledTimes(1);
     await act(async () => jest.advanceTimersByTime(2800));
     await act(async () => { celebrateOutput('routine-job', 'image/png', true); });
-    expect(root.container.queryAll(n => n.children.includes('Ready'))).toHaveLength(0);
+    expect(root.container.queryAll(n => n.children.includes('Ready'))).toHaveLength(1);
     expect(mockSuccess).toHaveBeenCalledTimes(1);
+    await act(async () => root.container.queryAll(n => n.props.accessibilityLabel === 'Close')[0].props.onClick());
 });
 test('four routine batch jobs show one moment and one haptic, then dedupe across consumers', async () => {
     resetCelebrations(); settleMilestones({ creation: true, video: true });
@@ -111,19 +126,38 @@ test('four routine batch jobs show one moment and one haptic, then dedupe across
     const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility'); announce.mockClear();
     try {
         await act(async () => root.render(<CelebrationHost />));
-        await act(async () => { ids.forEach(id => celebrateOutput(id, 'image/png', true)); });
-        expect(root.container.queryAll(n => n.children.includes('Ready'))).toHaveLength(1);
+        await act(async () => { ids.forEach((id, index) => celebrateOutput(id, 'image/png', true, undefined, { momentId: 'batch', count: 4, index })); });
+        expect(root.container.queryAll(n => n.children.includes('4 results ready'))).toHaveLength(1);
         expect(mockSuccess).toHaveBeenCalledTimes(1);
         expect(announce).toHaveBeenCalledTimes(1);
         await act(async () => jest.advanceTimersByTime(2800));
-        await act(async () => { ids.forEach(id => celebrateOutput(id, 'image/png', true)); });
-        expect(root.container.queryAll(n => n.children.includes('Ready'))).toHaveLength(0);
+        await act(async () => { ids.forEach((id, index) => celebrateOutput(id, 'image/png', true, undefined, { momentId: 'batch', count: 4, index })); });
+        expect(root.container.queryAll(n => n.children.includes('4 results ready'))).toHaveLength(1);
         expect(mockSuccess).toHaveBeenCalledTimes(1);
+        await act(async () => root.container.queryAll(n => n.props.accessibilityLabel === 'Close')[0].props.onClick());
     } finally { announce.mockRestore(); }
 });
-test.each([true, false])('a milestone takes precedence over the routine members of a four-job batch (first: %s)', async milestoneFirst => {
-    const milestone = { kind: 'firstVideo' as const, onShown: jest.fn(), onDone: jest.fn() };
-    const routine = Array.from({ length: 3 }, () => ({ kind: 'success' as const, onShown: jest.fn(), onDone: jest.fn() }));
+test('a partially submitted batch presents its successful members after the bounded fallback', async () => {
+    const only = { kind: 'success' as const, ready: { jobId: 'only', mime: 'image/png', momentId: 'partial', count: 3, index: 0 }, onShown: jest.fn(), onDone: jest.fn() };
+    await act(async () => root.render(<CelebrationHost />));
+    await act(async () => { emitCelebration(only); });
+    expect(root.container.queryAll(n => n.children.includes('Ready'))).toHaveLength(0);
+    await act(async () => jest.advanceTimersByTime(BATCH_FALLBACK_MS));
+    expect(root.container.queryAll(n => n.children.includes('Ready'))).toHaveLength(1);
+    expect(only.onShown).toHaveBeenCalledTimes(1);
+});
+test('an account change resolves every held batch member and returns the celebration bus to idle', async () => {
+    const held = { kind: 'success' as const, ready: { jobId: 'held', mime: 'image/png', momentId: 'pending', count: 2, index: 0 }, onShown: jest.fn(), onDone: jest.fn() };
+    await act(async () => root.render(<CelebrationHost />));
+    await act(async () => { emitCelebration(held); });
+    expect(celebrationBusy()).toBe(true);
+    await act(async () => { mockCacheUsers.forEach(listener => listener()); });
+    expect(held.onDone).toHaveBeenCalledTimes(1);
+    expect(celebrationBusy()).toBe(false);
+});
+test.each([true, false])('a milestone takes precedence over the routine members of an explicit four-job batch (first: %s)', async milestoneFirst => {
+    const milestone = { kind: 'firstVideo' as const, ready: { jobId: 'first', mime: 'video/mp4', momentId: 'batch', count: 4, index: 0 }, onShown: jest.fn(), onDone: jest.fn() };
+    const routine = Array.from({ length: 3 }, (_, index) => ({ kind: 'success' as const, ready: { jobId: `routine-${index}`, mime: 'video/mp4', momentId: 'batch', count: 4, index: index + 1 }, onShown: jest.fn(), onDone: jest.fn() }));
     await act(async () => root.render(<CelebrationHost />));
     await act(async () => {
         (milestoneFirst ? [milestone, ...routine] : [...routine, milestone]).forEach(emitCelebration);
@@ -134,23 +168,25 @@ test.each([true, false])('a milestone takes precedence over the routine members 
     await act(async () => modal[0].props.onShow());
     for (const event of [milestone, ...routine]) expect(event.onShown).toHaveBeenCalledTimes(1);
     expect(mockSuccess).toHaveBeenCalledTimes(1);
-    await act(async () => jest.advanceTimersByTime(CELEBRATION_MS));
+    await act(async () => jest.advanceTimersByTime(READY_MOTION_MS));
+    for (const event of [milestone, ...routine]) expect(event.onDone).not.toHaveBeenCalled();
+    await act(async () => root.container.queryAll(n => n.props.accessibilityLabel === 'Close')[0].props.onClick());
     for (const event of [milestone, ...routine]) expect(event.onDone).toHaveBeenCalledTimes(1);
     expect(mockSuccess).toHaveBeenCalledTimes(1);
 });
-test('full motion renders the confetti burst, changes to clap and finishes at 5 seconds', async () => {
+test('full-screen first motion settles at 2.8 seconds while the card persists', async () => {
     mockReduced = false;
     const event = await show();
     expect(root.container.queryAll((n) => n.props.testID === 'confetti-piece')).toHaveLength(CONFETTI_COUNT);
-    await act(async () => jest.advanceTimersByTime(CLAP_MS));
     expect(root.container.queryAll((n) => n.props.testID === 'vey')[0].props.mood).toBe('clap');
-    await act(async () => jest.advanceTimersByTime(CELEBRATION_MS - CLAP_MS - 1));
+    await act(async () => jest.advanceTimersByTime(READY_MOTION_MS - 1));
     expect(event.onDone).not.toHaveBeenCalled();
     expect(root.container.queryAll((n) => n.props.testID === 'vey')).toHaveLength(1);
     expect(root.container.queryAll((n) => n.props.testID === 'confetti-piece')).toHaveLength(CONFETTI_COUNT);
     await act(async () => jest.advanceTimersByTime(1));
-    expect(event.onDone).toHaveBeenCalledTimes(1);
+    expect(event.onDone).not.toHaveBeenCalled();
     expect(root.container.queryAll((n) => n.props.testID === 'confetti-piece')).toHaveLength(0);
+    expect(root.container.queryAll((n) => n.props.testID === 'vey')[0].props.still).toBe(true);
 });
 test('confetti explodes from the centre in every direction, then falls below the screen and fades only in the final 600ms', async () => {
     const timing = jest.spyOn(RN.Animated, 'timing');
@@ -200,7 +236,7 @@ test('navigation and unmount resolve pending celebrations and clear their timers
 test('the app layout mounts one host beside AI consent', () => {
     const fs = require('fs');
     const source = fs.readFileSync(require('path').join(__dirname, '../src/app/(app)/_layout.tsx'), 'utf8');
-    expect(source.match(/<CelebrationHost\s*\/>/g)).toHaveLength(1);
-    expect(source).toMatch(/<AiConsentHost\s*\/>\s*<CelebrationHost/);
+    expect(source.match(/<CelebrationHost api=\{api\}\s*\/>/g)).toHaveLength(1);
+    expect(source).toMatch(/<AiConsentHost\s*\/>\s*<CelebrationHost api=\{api\}/);
 });
 declare const __dirname: string;

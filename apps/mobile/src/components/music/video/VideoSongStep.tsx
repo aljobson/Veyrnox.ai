@@ -25,15 +25,22 @@ export function asDraftSong(song: Pick<MusicSongRow, 'id' | 'title' | 'version_i
     return song.version_id && jobId ? { versionId: song.version_id, songId: song.id, jobId, title: song.title, singer: songSinger(song.about) } : null;
 }
 
-function SongPicker({ who, picking, onPick }: { who: VideoAccount; picking: string | null; onPick: (song: DraftSong) => void }) {
+type InitialSongList = { songs: readonly MusicSongRow[]; error: VideoErrorValue | null } | null;
+function SongPicker({ who, picking, onPick, initialSongList }: { initialSongList?: InitialSongList; who: VideoAccount; picking: string | null; onPick: (song: DraftSong) => void }) {
     const s = useThemedStyles(videoSheets);
     const router = useRouter();
     const [query, setQuery] = useState('');
     const [state, setState] = useState<{ songs: readonly DraftSong[]; loading: boolean; query: string; error: VideoErrorValue | null }>({ songs: [], loading: true, query: '', error: null });
     const [attempt, setAttempt] = useState(0);
     const asked = useRef(0);
+    const initialListUsed = useRef(false);
     useEffect(() => {
         const text = query.trim(), mine = (asked.current += 1);
+        if (!text && !initialListUsed.current && initialSongList !== undefined && attempt === 0) {
+            if (initialSongList) { initialListUsed.current = true; setState({ songs: initialSongList.songs.map(asDraftSong).filter((song): song is DraftSong => song !== null), loading: false, query: '', error: initialSongList.error }); }
+            return;
+        }
+        initialListUsed.current = true;
         const timer = setTimeout(() => {
             setState(current => ({ ...current, loading: true, error: null }));
             listSongs(who.api, { limit: 50, ...(text ? { q: text } : {}) }).then(rows => {
@@ -41,7 +48,7 @@ function SongPicker({ who, picking, onPick }: { who: VideoAccount; picking: stri
             }, reason => { if (asked.current === mine) setState({ songs: [], loading: false, query: text, error: toVideoError(reason) }); });
         }, text ? SEARCH_PAUSE_MS : 0);
         return () => { clearTimeout(timer); asked.current += 1; };
-    }, [who.api, query, attempt]);
+    }, [who.api, query, attempt, initialSongList]);
     const empty = !state.loading && !state.error && state.songs.length === 0;
     useAnnouncement(state.loading ? t('app.music.video.song.loading') : empty && state.query ? t('app.music.video.song.noMatch', { query: state.query }) : null, { everywhere: true });
     return <View style={s.group}>
@@ -86,14 +93,15 @@ export function PartPicker({ song, durationMs, part, onPart }: { song: DraftSong
 }
 
 interface Props {
+    readonly initialSongList?: InitialSongList;
     readonly who: VideoAccount; readonly song: (DraftSong & { durationMs: number }) | null; readonly part: Part; readonly picking: string | null;
     readonly error: VideoErrorValue | null; readonly onRetry?: () => void; readonly onPick: (song: DraftSong) => void; readonly onChange: () => void; readonly onPart: (patch: Partial<Part>) => void;
 }
-export function VideoSongStep({ who, song, part, picking, error, onRetry, onPick, onChange, onPart }: Props) {
+export function VideoSongStep({ who, song, part, picking, error, onRetry, onPick, onChange, onPart, initialSongList }: Props) {
     const s = useThemedStyles(videoSheets);
     return <View style={s.group}>
         <VideoError error={error} onRetry={onRetry} />
-        {!song ? <SongPicker who={who} picking={picking} onPick={onPick} /> : <>
+        {!song ? <SongPicker who={who} picking={picking} onPick={onPick} initialSongList={initialSongList} /> : <>
             <Card style={s.group}>
                 <Text variant="bodyStrong">{song.title}</Text>
                 <Button variant="secondary" label={t('app.music.video.song.change')} onPress={onChange} />

@@ -15,10 +15,10 @@ let root: Root;
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); root = createRoot(); });
 afterEach(async () => { await act(async () => root.unmount()); jest.useRealTimers(); });
 
-test('the Ready toast sits above the tab bar, clear of screen titles', async () => {
+test('the Ready card sits above the tab bar, clear of screen titles', async () => {
     await act(async () => root.render(<CelebrationHost />));
-    await act(async () => { emitCelebration({ kind: 'success', onShown: jest.fn(), onDone: jest.fn() }); });
-    const toast = root.container.queryAll(node => node.props.pointerEvents === 'none' && node.props.style !== undefined)[0];
+    await act(async () => { emitCelebration({ kind: 'success', ready: { jobId: 'j', mime: 'image/png', credits: 9 }, onShown: jest.fn(), onDone: jest.fn() }); });
+    const toast = root.container.queryAll(node => node.props.pointerEvents === 'box-none' && node.props.style !== undefined)[0];
     const style = RN.StyleSheet.flatten(toast.props.style);
     expect(style.top).toBeUndefined();
     expect(style.bottom).toBeGreaterThanOrEqual(49);

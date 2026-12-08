@@ -1,0 +1,12 @@
+{
+  "_provenance": "Synthetic, modelled on the QA street-musician clip; the real transcript was not read.",
+  "text": "(guitar music) Thank you. (guitar music)",
+  "language_code": "eng",
+  "words": [
+    { "type": "audio_event", "start": 0, "end": 3.41, "text": "(guitar music)" },
+    { "type": "word", "start": 3.41, "end": 3.9, "text": "Thank" },
+    { "type": "spacing", "text": " " },
+    { "type": "word", "start": 3.95, "end": 4.41, "text": "you." },
+    { "type": "audio_event", "start": 4.41, "end": 7.9, "text": "(guitar music)" }
+  ]
+}

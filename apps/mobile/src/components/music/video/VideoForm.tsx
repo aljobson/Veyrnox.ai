@@ -109,7 +109,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
             !complete && song ? { text: t('app.music.video.receipt.incomplete') } : null,
         ]} />
         <OptionSheet title={t('app.music.video.step.song')} visible={sheet === 'song'} onClose={() => setSheet(null)}>
-            {form.ready ? <VideoSongStep who={who} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong}
+            {form.ready ? <VideoSongStep initialSongList={form.initialSongList} who={who} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong}
                 onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}
         </OptionSheet>
         <OptionSheet title={t('app.music.video.part.length')} visible={sheet === 'part'} onClose={() => setSheet(null)}>

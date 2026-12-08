@@ -28,7 +28,8 @@ test('U3: warnings and notices do not use amber', () => {
 test('U3: debits and tile prices are amber', () => {
   assert.match(read('app/veyrnox/_components/CreditStatement.js'), /entry\.delta > 0 \? 'text-vx-accent' : 'text-vx-money'/);
   assert.match(read('app/veyrnox/_sections/footer.js'), /l\.delta > 0 \? 'text-vx-accent' : 'text-vx-money'/);
-  assert.match(read('app/veyrnox/_sections/showcase.js'), /text-vx-money vx-num/);
+  assert.match(read('app/veyrnox/_components/ShowcaseTemplateCard.js'), /text-vx-money vx-num/);
+  assert.match(read('app/veyrnox/_sections/showcase.js'), /text-vx-money/);
   assert.match(read('app/veyrnox/_sections/hero.js'), /row \? 'text-vx-money' : ''/);
 });
 

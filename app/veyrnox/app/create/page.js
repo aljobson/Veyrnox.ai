@@ -1,9 +1,10 @@
 'use client';
+import { templatePhotoExampleKind } from '../../../../lib/templatePhotoGuidance.mjs';
 import { SwapCreateEntry } from '../../_components/SwapCreateEntry.js';
 import { fetchSwapAvailability } from '../../_lib/templateSwapClient.mjs';
 import { swapTemplatePromptKept, swapTemplateHref } from '../../_lib/createSwapTemplate.js';
 import { imageTemplateNeedsPhoto, imageTemplateModelAvailable } from '../../_lib/imageTemplateModels.js';
-import { templatePhotoHints, templatePhotosUnavailable, templateContract, templateBoundPrompt, fidelityBlocked, fidelityTemplateId, templatePhotoError } from '../../../../lib/templateClientContract';
+import { templatePhotosUnavailable, templateContract, templateBoundPrompt, fidelityBlocked, fidelityTemplateId, templatePhotoError } from '../../../../lib/templateClientContract';
 import { generationSourceState, sourceList, publicSlotMax, editSlotSource, moveSlotSource, sourcesForModel } from '../../../../lib/generationSourceSlots.mjs';
 import { ownerProofExposure, hasOwnerProofExposure } from '../../../../lib/ownerProofOverlay.mjs';
 import LegalLink from '../../../../components/LegalLink';
@@ -32,7 +33,8 @@ import { gatewayFetch, makeIdempotencyKey, notifyBalanceChanged, GatewayError } 
 import { failedCreationCopy } from '../../../../lib/i18n/createCopy.mjs';
 import { ERROR_COPY, failedJobCopy } from '../../_lib/createErrors';
 import { SEEDANCE_REFERENCE_MODEL_ID, FRAME_MODEL_ID, REFERENCE_LIKENESS_ERROR } from '../../_lib/seedanceReference';
-import { pushJobHistory } from '../../_lib/jobHistory';
+import { pushJobHistory, resizeJobHistoryBatch } from '../../_lib/jobHistory';
+import { readGenerationReplay, writeGenerationReplay } from '../../_lib/generationReplay.mjs';
 import { JobAssetPreview } from '../../_components/JobAssetPreview';
 import { StudioJobGrid } from '../../_components/StudioJobGrid';
 import { useStudioJobs } from '../../_lib/useStudioJobs';
@@ -232,6 +234,7 @@ function CreateStudio() {
   // fallback after a failed read) resolves the selected model's real capabilities.
   const incomingAspect = useRef('');
   const arrivalApplied = useRef(false);
+  const [readyArrival, setReadyArrival] = useState(null);
   const [templateEntry] = useState(() => typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('preset')));
   // Ordinary studio entries must not restart (or cancel media loads) when the catalog arrives.
   const arrivalModels = templateEntry ? catalogModels : null;
@@ -252,16 +255,17 @@ function CreateStudio() {
   // duration effect below drops a length the model does not sell.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(readyArrival?.search ?? window.location.search);
     if (params.has('swap')) { incomingDraft.current = true; return; }
-    const presetId = params.get('preset');
+    const replay = params.get('again') ? readGenerationReplay(params.get('again')) : null;
+    const presetId = params.get('preset') || replay?.preset || null;
     // Reserve the incoming recipe before waiting so recovery cannot replace it.
     if (presetId) incomingDraft.current = true;
     if ((presetId && arrivalApplied.current) || arrivalLoading) return;
     const controller = new AbortController();
     const start = (preset) => {
       arrivalApplied.current = true;
-      const requested = internalModelId(params.get('model')) || (preset && templateModelId(preset));
+      const requested = internalModelId(params.get('model')) || replay?.model_id || (preset && templateModelId(preset));
       let storedDraft = null;
       try { storedDraft = takeStudioDraft(window.sessionStorage, requested, Date.now(), preset?.id); } catch { /* The URL recipe still works. */ }
       const arrival = preset ? templateArrival(preset, arrivalModels || [], params, storedDraft) : null;
@@ -287,6 +291,7 @@ function CreateStudio() {
         : null;
       const portrait = oddlingPortrait(params.get('oddlingPhoto'));
       const draft = (arrival ? arrival.draft : resolveTemplateDraft(preset, wanted, storedDraft))
+        || (replay?.prompt ? { prompt: replay.prompt } : null)
         || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null);
       incomingDraft.current = Boolean(draft || videoSoundDraft);
       if (videoSoundDraft) {
@@ -332,7 +337,7 @@ function CreateStudio() {
     if (presetId) fetchTemplate(presetId).then((preset) => { if (!controller.signal.aborted) start(preset); });
     else start(null);
     return () => controller.abort();
-  }, [arrivalLoading, arrivalModels]);
+  }, [arrivalLoading, arrivalModels, readyArrival]);
 
   // A restored upload placeholder only holds Generate while it sits in a slot the chosen model shows: the person can
   // see it and remove or replace it. Unknown until the catalog lists the model.
@@ -796,6 +801,8 @@ function CreateStudio() {
       ...(isShort ? { aspect_ratio: '9:16' } : aspectOptions.length ? { aspect_ratio: aspect } : {}),
     };
     const run = (continuation.current?.identity === formIdentity ? continuation.current : null) ?? { ...createBatch(n, () => makeIdempotencyKey()), identity: formIdentity, unit: unitCost, swap: model.swap };
+    // A batch id groups the Ready card; it is not an idempotency key and is never sent to the server.
+    run.batchId ??= n > 1 ? `batch-${crypto.randomUUID()}` : null;
     continuation.current = run;
     run.quote = quote;
     run.confirm = false;
@@ -841,13 +848,18 @@ function CreateStudio() {
           idempotent: submitted.idempotent, recovering: run.unknown.has(i), job_id: submitted.job_id, submitted_at: clickedAt,
           model_id: modelId,
           credits: jobCredits,
+          ...(run.batchId ? { batch_id: run.batchId, batch_size: n, batch_index: i } : {}),
           ...jobHistoryLabels(activeTemplate || keptTemplate, prompt),
         });
+        // Replay is optional UX metadata. History is already durable before this best-effort write.
+        writeGenerationReplay({ job_id: submitted.job_id, model_id: modelId,
+          ...(activeTemplate && prompt === activeTemplate.prompt ? { preset: activeTemplate.id } : { prompt }) });
         if (submitted.balance_after != null) setBalance(submitted.balance_after);
         return submitted;
       }, run, makeIdempotencyKey);
       if (started > 0) notifyBalanceChanged();
       if (failure) {
+        if (run.batchId && started > 0 && started < n) resizeJobHistoryBatch(run.batchId, started);
         const err = errorFor(failure);
         const code = submitErrorCode(err.code);
         failureCode = code;
@@ -884,6 +896,19 @@ function CreateStudio() {
     clearJobs();
     setError(null);
   }
+  const cancelRef = useRef(cancel);
+  useEffect(() => { cancelRef.current = cancel; });
+  useEffect(() => {
+    const makeAnother = (event) => {
+      const search = event.detail?.search;
+      if (typeof search !== 'string' || !search.startsWith('?')) return;
+      cancelRef.current();
+      arrivalApplied.current = false;
+      setReadyArrival({ search, at: Date.now() });
+    };
+    window.addEventListener('veyrnox:ready-make-another', makeAnother);
+    return () => window.removeEventListener('veyrnox:ready-make-another', makeAnother);
+  }, []);
 
   function continueWithGeneratedSound() {
     setContinuationError('');
@@ -1129,7 +1154,7 @@ function CreateStudio() {
           {modelId === SEEDANCE_REFERENCE_MODEL_ID && <p role="note" data-testid="reference-likeness-notice" className="mt-2 text-xs text-vx-fg-muted">{t('app.create.referenceLikenessNotice')}</p>}
           {(activeTemplate || keptTemplate)?.kind === 'image' && templateImageRequired && !boundCount && <div className="mt-3"><TemplatePhotoExample kind="scene" /></div>}
           <div className="scroll-mt-24" data-assistant-target={Object.keys(media).length ? 'create.upload' : undefined}>
-            {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} hints={templatePhotoHints(fidelity)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
+            {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} exampleKind={templatePhotoExampleKind(activeTemplate)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
               setSources(previous => ({ image: Array.from({ length: boundCount }, (_, i) => {
                 const old = sourceList(previous.image)[i];
                 if (i !== index) return old || {};
@@ -1181,10 +1206,10 @@ function CreateStudio() {
             onClick={offerNew ? cancel : onSubmit}
             className="scroll-mt-24 mt-4 w-full flex items-center justify-between bg-vx-accent text-vx-accent-ink rounded-full px-6 py-3.5 font-extrabold hover:bg-vx-accent-hover disabled:opacity-40 disabled:cursor-not-allowed"
             disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
-            aria-label={sending ? undefined : offerNew ? t("app.create.newNoCharge") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
+            aria-label={sending ? undefined : offerNew ? t("app.create.newGeneration") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
           >
             <span>{sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : n > 1 ? t('app.create.generateCount',{count:number(n)}) : t("label.Generate")}</span>
-            {(!receiptLayout || offerNew) && <span className="font-vx-mono text-sm">{offerNew ? t("app.create.noCharge") : generationCostLabel(cost)}</span>}
+            {!offerNew && !receiptLayout && <span className="font-vx-mono text-sm">{generationCostLabel(cost)}</span>}
           </ParticleButton>
           {(!receiptLayout || model?.gated) && <div className="mt-2 font-vx-mono text-[11px] tracking-[0.1em] text-vx-fg-muted text-center">
             {model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")}

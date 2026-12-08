@@ -99,5 +99,5 @@ test('the on/off choices outlive the panel, which remounts for every part', () =
   assert.doesNotMatch(panel, /useState\(value\.captions !== null\)/);
   assert.match(panel, /const \{ cutsOn, wordsOn, style \} = choice;/);
   assert.match(page, /const \[beatChoice, setBeatChoice\] = useState\(/);
-  assert.match(page, /choice=\{beatChoice\} onChoice=\{setBeatChoice\}/);
+  assert.match(page, /choice=\{beatChoice\} onChoice=\{form\.edit\(setBeatChoice\)\}/);
 });

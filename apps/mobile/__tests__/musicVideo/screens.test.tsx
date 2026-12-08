@@ -1,3 +1,4 @@
+import { readVideoDraft } from '../../src/lib/music/video/drafts';
 import { act, type ReactElement } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -108,7 +109,14 @@ const openSheet = async (setting: string) => { await act(async () => chip(settin
 const inScroll = (node: { type: unknown; parent: unknown } | null) => { for (let x = node; x; x = x.parent as typeof x) if (/ScrollView/.test(String(x.type))) return true; return false; };
 // The pinned footer button carries the server's total once a fresh quote is in.
 const MAKE = `${t('app.music.video.receipt.make')} · ${credits(41)}`;
-const chooseSong = async () => { await openSheet(SHEET.song); await click(`Salt, ${t('app.music.video.song.use')}`); };
+// The newest ready song is chosen on arrival: the Song chip names it, and its sheet shows Change, not the picker.
+const chooseSong = async () => {
+    expect(chip(SHEET.song).props.accessibilityLabel).toBe(`${SHEET.song}: Salt`);
+    await openSheet(SHEET.song);
+    expect(button(`Salt, ${t('app.music.video.song.use')}`)).toBeUndefined();
+    expect(button(t('app.music.video.song.change'))).toBeDefined();
+    expect(nodes(p => p.testID === 'player')[0].props.input).toMatchObject({ songId: ID(4), jobId: ID(6) });
+};
 describe('making one', () => {
     const fill = async () => { await chooseSong(); await openSheet(SHEET.look); await click(t('app.music.video.look.neon.name')); };
     test('song, look, storyboard, receipt, one press; the look is not in the shots and the amounts are the server’s', async () => {
@@ -214,6 +222,24 @@ describe('making one', () => {
         expect(text()).toContain(t('musicVideo.storageBlocked'));
         set.mockRestore();
     });
+    test('failed submit keeps the pressed timestamp and resumes the recent older-song draft on reload', async () => {
+        route = songRoute(path => { if (path.endsWith('/quote')) return quote(); if (path.endsWith('/submit')) throw new ApiError(422, 'text_refused'); return undefined; });
+        await render(<NewMusicVideo />); await fill();
+        await click(t('app.music.video.receipt.review')); await click(MAKE);
+        expect(posts('submit')).toHaveLength(1);
+        const saved = readVideoDraft(`screens-${n}`)!;
+        expect(saved.savedAt).toBeDefined(); expect(saved.pressed).toBeDefined();
+        await act(async () => root.unmount()); root = createRoot();
+        const previous = route;
+        route = (path, init) => path === '/api/v1/music/songs?limit=50'
+            ? { songs: [{ ...SONG, title: 'Newer song', version_id: ID('f'), created_at: new Date(Date.parse(saved.savedAt!) - 1000).toISOString() }] }
+            : previous(path, init);
+        await render(<NewMusicVideo />);
+        expect(chip(SHEET.song).props.accessibilityLabel).toBe(`${SHEET.song}: Salt`);
+        await openSheet(SHEET.song);
+        expect(nodes(p => p.testID === 'player')[0].props.input).toMatchObject({ songId: ID(4), jobId: ID(6) });
+        expect(readVideoDraft(`screens-${n}`)?.savedAt).toBe(saved.savedAt);
+    });
     test('changing the part is another player', async () => {
         route = songRoute();
         await render(<NewMusicVideo />);
@@ -297,7 +323,9 @@ describe('making one', () => {
     test.each([['song_not_eligible', 404], ['song_too_large', 422], ['rate_limited', 429], ['song_read_unavailable', 503]])('a song the server refuses says why: %s', async (code, status) => {
         route = path => path.startsWith('/api/v1/music/songs') ? { songs: [SONG] } : (() => { throw new ApiError(status, code); })();
         await render(<NewMusicVideo />);
-        await chooseSong();
+        await openSheet(SHEET.song); // nothing was preselected, so the picker shows in the Song sheet
+        expect(button(`Salt, ${t('app.music.video.song.use')}`)).toBeDefined();
+        await click(`Salt, ${t('app.music.video.song.use')}`);
         expect(text()).toContain(t(`app.music.video.err.${code}`));
         // Locked steps are now disabled chips (was: a locked step card with app.music.video.locked text).
         for (const setting of [SHEET.part, SHEET.shape, SHEET.look, SHEET.shots]) expect(chip(setting).props.accessibilityState.disabled).toBe(true);

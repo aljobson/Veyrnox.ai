@@ -9,6 +9,14 @@ jest.setTimeout(30000);
 const mockPush = jest.fn(), mockReplace = jest.fn(), mockListJobs = jest.fn(), mockFetchCatalog = jest.fn(), mockQuoteEdit = jest.fn();
 const mockReadSetupDraft = jest.fn(), mockWriteSetupDraft = jest.fn(), mockRemoveSetupDraft = jest.fn();
 let mockAnalysisDisabled = false;
+let mockPlanError = false;
+jest.mock('../src/lib/smartCut', () => {
+    const actual = jest.requireActual('../src/lib/smartCut');
+    return { ...actual, buildSpeechAwareCutPlan: (...args: unknown[]) => {
+        if (mockPlanError) throw new actual.SmartCutPlanError('speech_dropped');
+        return actual.buildSpeechAwareCutPlan(...args);
+    } };
+});
 let mockOwner: string, mockOwnerListeners: Set<() => void>;
 const mockApi = {};
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
@@ -69,7 +77,7 @@ async function addBoth() {
 
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-    jest.clearAllMocks(); mockOwner = 'owner'; root = createRoot();
+    jest.clearAllMocks(); mockPlanError = false; mockOwner = 'owner'; root = createRoot();
     mockReadSetupDraft.mockResolvedValue(null); mockWriteSetupDraft.mockResolvedValue(true); mockRemoveSetupDraft.mockResolvedValue(undefined);
     mockListJobs.mockResolvedValue({ jobs: [{ id: 'one' }, { id: 'two' }], next: null });
     mockFetchCatalog.mockResolvedValue([]);
@@ -94,6 +102,12 @@ test('speech readiness is all-or-nothing, filler changes stale the plan, and edi
     expect(text()).not.toContain(t('app.smartCut.mode.speechAware'));
 
     await press(buttons(t('app.smartCut.action.removePauses'))[0]);
+    // These sparse clips keep under a quarter of their length, so Apply waits for an explicit "keep only the speech".
+    await press(buttons(t('app.smartCut.action.apply'))[0]);
+    expect(buttons(t('edit.openLocal'))).toHaveLength(0);
+    const keepSpeech = root.container.queryAll(node => node.props.accessibilityLabel === rawText(t('app.smartCut.confirm.keepSpeech')) && typeof node.props.onChange === 'function')[0];
+    expect(keepSpeech).toBeDefined();
+    await act(async () => keepSpeech.props.onChange({ nativeEvent: { value: true } }));
     await press(buttons(t('app.smartCut.action.apply'))[0]);
     await press(buttons(t('edit.openLocal'))[0]);
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/editor/new', params: { cuts: expect.any(String) } });
@@ -223,4 +237,13 @@ test('selecting a known mismatch disables analysis and removing it clears the bl
     await press(buttons(t('edit.remove'))[1]);
     expect(mockAnalysisDisabled).toBe(false);
     expect(text()).not.toContain(t('edit.problem.mixed_shape'));
+});
+
+test('speech_dropped names the safety failure and leaves no plan to Apply', async () => {
+    await act(async () => root.render(<SmartCutRoute />));
+    await addBoth(); await press(buttons('Analyse all')[0]);
+    mockPlanError = true;
+    await press(buttons(t('app.smartCut.action.removePauses'))[0]);
+    expect(text()).toContain(t('app.smartCut.error.speechDropped'));
+    expect(buttons(t('app.smartCut.action.apply'))).toHaveLength(0);
 });
