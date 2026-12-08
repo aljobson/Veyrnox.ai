@@ -21,7 +21,7 @@ export function OptionChip({ icon, setting, value, onPress, disabled, selected }
     icon: MenuIcon; setting: string; value?: string; onPress?: () => void; disabled?: boolean; selected?: boolean;
 }) {
     const s = useThemedStyles(sheets);
-    const content = <><Icon name={icon} size={22} tone={selected ? 'accent' : 'secondary'} /><Text variant="footnote" tone={selected ? 'accent' : 'secondary'} numberOfLines={1}>{value ?? setting}</Text></>;
+    const content = <><Icon name={icon} size={22} tone={selected ? 'accent' : 'secondary'} /><Text variant="footnote" tone={selected ? 'accent' : 'secondary'} numberOfLines={1} style={s.label}>{value ?? setting}</Text></>;
     const label = rawText(value === undefined ? setting : `${setting}: ${value}`);
     if (!onPress) return <View accessibilityLabel={label} style={s.chip}>{content}</View>;
     return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={t('create.composer.opensOptions')}
@@ -30,7 +30,7 @@ export function OptionChip({ icon, setting, value, onPress, disabled, selected }
 }
 const sheets = themedStyles(p => ({
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm, alignItems: 'center' },
-    chip: { minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, paddingHorizontal: ds.space.md, borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
-    selected: { borderColor: p.accent }, disabled: { opacity: 0.5 },
+    chip: { minHeight: MIN_TARGET, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, paddingHorizontal: ds.space.md, borderRadius: ds.radius.sm, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
+    label: { flexShrink: 1 }, selected: { borderColor: p.accent }, disabled: { opacity: 0.5 },
     icon: { minWidth: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
 }));

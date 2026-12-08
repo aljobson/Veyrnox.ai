@@ -197,3 +197,10 @@ test('the chip row wraps onto a new line instead of hiding chips past the screen
     expect(row.props.horizontal).toBeUndefined();
     expect(RN.StyleSheet.flatten(row.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
 });
+
+test('a chip never grows wider than the row, so a long value ellipsizes', async () => {
+    await open('clip');
+    const [row] = byTestID('create-option-chips');
+    const chip = row.queryAll(n => n.props.accessibilityRole === 'button')[0];
+    expect(RN.StyleSheet.flatten(chip.props.style)).toMatchObject({ maxWidth: '100%' });
+});
