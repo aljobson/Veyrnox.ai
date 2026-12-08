@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { touchTarget } from '../../../lib/a11y';
 import { guideById, guideDestination, presentGuide } from '../../../lib/helpGuides';
 import { t } from '../../../lib/i18n';
-import { colors, fonts, LIST_END_PADDING } from '../../../theme';
+import { colors, fonts, LIST_END_PADDING, VIVID_HUES } from '../../../theme';
 
 export default function HelpGuide() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,6 +42,7 @@ export default function HelpGuide() {
                     <Text style={styles.body}>{guide.summary}</Text>
                     {guide.steps.map((step, index) => <VividCard
                         key={index}
+                        hue={VIVID_HUES[index % VIVID_HUES.length]}
                         icon="listChecks"
                         title={t('helpGuides.step', { number: index + 1, title: step.title })}
                         detail={step.body}
@@ -49,7 +50,7 @@ export default function HelpGuide() {
                     />)}
                     {guide.links.length > 0 && <Text style={styles.heading} accessibilityRole="header">{t('helpGuides.links')}</Text>}
                     {guide.links.map(link => (
-                        <VividCard key={link.href} icon="externalLink" title={link.label} layout="compact" showChevron accessibilityRole="link" onPress={() => void open(link.href)} />
+                        <VividCard key={link.href} hue="teal" icon="externalLink" title={link.label} layout="compact" showChevron accessibilityRole="link" onPress={() => void open(link.href)} />
                     ))}
                 </>
             ) : <Text style={styles.body}>{t('helpGuides.unavailable')}</Text>}
