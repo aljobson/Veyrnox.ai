@@ -9403,5 +9403,18 @@ export default {
   "credits.hardPaywall.titleAudio": "До вашего первого трека — один тариф",
   "onboarding.notifications.previewTitleImage": "Ваше изображение готово",
   "onboarding.notifications.previewTitleVideo": "Ваше видео готово",
-  "onboarding.notifications.previewTitleAudio": "Ваше аудио готово"
+  "onboarding.notifications.previewTitleAudio": "Ваше аудио готово",
+  "app.music.songTool.video": "Видео",
+  "app.music.songTool.render": "Мастер",
+  "app.music.songTool.export": "Скачать",
+  "app.music.songTool.trackAdd": "Добавить партию",
+  "app.music.songTool.addSection": "Добавить часть",
+  "app.music.songTool.replaceSection": "Заменить",
+  "app.music.songTool.stems": "Стемы",
+  "app.music.songTool.crop": "Обрезать",
+  "app.music.songTool.targetStems": "Выделить",
+  "app.music.songTool.extend": "Продлить",
+  "app.music.songTool.cover": "Кавер",
+  "app.music.songTool.mashup": "Мэшап",
+  "app.music.songTool.sample": "Сэмпл"
 } as const;

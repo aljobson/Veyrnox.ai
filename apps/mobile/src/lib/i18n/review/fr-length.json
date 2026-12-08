@@ -7926,6 +7926,12 @@
     "ratio": 1.63
   },
   {
+    "id": "app.music.songTool.trackAdd",
+    "english": "Add part",
+    "translation": "Ajouter piste",
+    "ratio": 1.63
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Ajouter",

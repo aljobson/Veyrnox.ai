@@ -9168,5 +9168,18 @@ export default {
   "credits.hardPaywall.titleAudio": "आपका पहला ट्रैक बस एक प्लान दूर है",
   "onboarding.notifications.previewTitleImage": "आपकी इमेज तैयार है",
   "onboarding.notifications.previewTitleVideo": "आपका वीडियो तैयार है",
-  "onboarding.notifications.previewTitleAudio": "आपका ऑडियो तैयार है"
+  "onboarding.notifications.previewTitleAudio": "आपका ऑडियो तैयार है",
+  "app.music.songTool.video": "वीडियो",
+  "app.music.songTool.render": "मास्टर",
+  "app.music.songTool.export": "डाउनलोड",
+  "app.music.songTool.trackAdd": "पार्ट जोड़ें",
+  "app.music.songTool.addSection": "सेक्शन जोड़ें",
+  "app.music.songTool.replaceSection": "बदलें",
+  "app.music.songTool.stems": "स्टेम्स",
+  "app.music.songTool.crop": "ट्रिम",
+  "app.music.songTool.targetStems": "अलग करें",
+  "app.music.songTool.extend": "बढ़ाएँ",
+  "app.music.songTool.cover": "कवर",
+  "app.music.songTool.mashup": "मैशअप",
+  "app.music.songTool.sample": "सैंपल"
 } as const;

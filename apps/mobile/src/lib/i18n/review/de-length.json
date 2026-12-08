@@ -5604,6 +5604,24 @@
     "ratio": 1.61
   },
   {
+    "id": "app.music.songTool.trackAdd",
+    "english": "Add part",
+    "translation": "Spur hinzufügen",
+    "ratio": 1.88
+  },
+  {
+    "id": "app.music.songTool.addSection",
+    "english": "Add section",
+    "translation": "Abschnitt hinzufügen",
+    "ratio": 1.82
+  },
+  {
+    "id": "app.music.songTool.extend",
+    "english": "Extend",
+    "translation": "Verlängern",
+    "ratio": 1.67
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Hinzufügen",

@@ -9639,5 +9639,18 @@ export default {
   "credits.hardPaywall.titleAudio": "مقطعك الصوتي الأول على بُعد خطة واحدة",
   "onboarding.notifications.previewTitleImage": "صورتك جاهزة",
   "onboarding.notifications.previewTitleVideo": "الفيديو جاهز",
-  "onboarding.notifications.previewTitleAudio": "الصوت جاهز"
+  "onboarding.notifications.previewTitleAudio": "الصوت جاهز",
+  "app.music.songTool.video": "فيديو",
+  "app.music.songTool.render": "ماستر",
+  "app.music.songTool.export": "تنزيل",
+  "app.music.songTool.trackAdd": "إضافة مسار",
+  "app.music.songTool.addSection": "إضافة مقطع",
+  "app.music.songTool.replaceSection": "استبدال",
+  "app.music.songTool.stems": "المسارات",
+  "app.music.songTool.crop": "قص",
+  "app.music.songTool.targetStems": "عزل",
+  "app.music.songTool.extend": "تمديد",
+  "app.music.songTool.cover": "نسخة",
+  "app.music.songTool.mashup": "مزج",
+  "app.music.songTool.sample": "عينة"
 } as const;

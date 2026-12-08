@@ -5082,6 +5082,12 @@
     "ratio": 1.92
   },
   {
+    "id": "app.music.songTool.trackAdd",
+    "english": "Add part",
+    "translation": "Adicionar faixa",
+    "ratio": 1.88
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Adicionar",

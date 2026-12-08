@@ -227,7 +227,7 @@ test('literal icon props and badge assignments in the affected screens all exist
     }
 });
 
-test('song-action buttons pin the eight semantic icons without changing their labels', async () => {
+test('song-action tools pin the eight semantic icons, show short names and keep full spoken labels', async () => {
     const actions = ['download_mp3', 'add_section', 'replace_section', 'stems', 'crop', 'target_stem', 'extend', 'cover'];
     const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
     const previous = environment.IS_REACT_ACT_ENVIRONMENT;
@@ -246,6 +246,8 @@ test('song-action buttons pin the eight semantic icons without changing their la
             ['musicTargetStems.title', 'crosshair'], ['musicGenerationActions.extend.title', 'arrowsHorizontal'],
             ['musicGenerationActions.cover.title', 'magicWand'],
         ].map(([key, icon]) => [t(key), icon]));
+        const shortNames = root.container.queryAll(node => node.type === 'Text' && typeof node.props.children === 'string').map(node => node.props.children as string);
+        expect(shortNames).toEqual(['export', 'addSection', 'replaceSection', 'stems', 'crop', 'targetStems', 'extend', 'cover'].map(key => t(`app.music.songTool.${key}`)));
     } finally {
         await act(async () => root.unmount());
         environment.IS_REACT_ACT_ENVIRONMENT = previous;

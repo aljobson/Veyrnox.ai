@@ -9050,5 +9050,18 @@ export default {
   "credits.hardPaywall.titleAudio": "プランを選べば、最初のトラックを作れます",
   "onboarding.notifications.previewTitleImage": "画像ができあがりました",
   "onboarding.notifications.previewTitleVideo": "動画ができあがりました",
-  "onboarding.notifications.previewTitleAudio": "音声ができあがりました"
+  "onboarding.notifications.previewTitleAudio": "音声ができあがりました",
+  "app.music.songTool.video": "動画",
+  "app.music.songTool.render": "マスター",
+  "app.music.songTool.export": "ダウンロード",
+  "app.music.songTool.trackAdd": "パート追加",
+  "app.music.songTool.addSection": "セクション追加",
+  "app.music.songTool.replaceSection": "置き換え",
+  "app.music.songTool.stems": "ステム",
+  "app.music.songTool.crop": "トリム",
+  "app.music.songTool.targetStems": "分離",
+  "app.music.songTool.extend": "延長",
+  "app.music.songTool.cover": "カバー",
+  "app.music.songTool.mashup": "マッシュアップ",
+  "app.music.songTool.sample": "サンプル"
 } as const;
