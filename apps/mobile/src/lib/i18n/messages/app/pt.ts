@@ -6839,6 +6839,7 @@ export default {
   "music.linkRevoked": "Revogado",
   "music.revoke": "Revogar link",
   "music.revokeNamed": "Revogar link criado em {date}",
+  "music.revokeConfirm": "Quem tiver este link não poderá mais ouvir. Isso não pode ser desfeito.",
   "music.trash": "Mover para a lixeira",
   "music.trashConfirm": "Mover esta música para a lixeira? Você pode restaurá-la depois.",
   "music.trashed": "Música movida para a lixeira.",

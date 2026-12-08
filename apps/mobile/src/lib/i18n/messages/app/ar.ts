@@ -7090,6 +7090,7 @@ export default {
   "music.linkRevoked": "ملغى",
   "music.revoke": "إلغاء الرابط",
   "music.revokeNamed": "إلغاء الرابط الذي أُنشئ في {date}",
+  "music.revokeConfirm": "لن يتمكن أي شخص لديه هذا الرابط من الاستماع بعد الآن. لا يمكن التراجع عن ذلك.",
   "music.trash": "نقل إلى سلة المهملات",
   "music.trashConfirm": "هل تريد نقل هذه الأغنية إلى سلة المهملات؟ يمكنك استعادتها لاحقًا.",
   "music.trashed": "تم نقل الأغنية إلى سلة المهملات.",

@@ -75,7 +75,9 @@ export function MusicShares({ song }: { song: MusicSongDetail }) {
         {links?.state === 'on' ? links.data.map(link => <View key={link.id} style={s.box}>
             <Text variant="footnote">{t('music.linkCreated', { date: dateText(link.created_at) })}</Text>
             <Text variant="footnote">{t(link.revoked_at ? 'music.linkRevoked' : 'music.linkActive')}</Text>
-            {!link.revoked_at ? <Button variant="tertiary" disabled={busy} icon="unlink" label={t('music.revoke')} accessibilityLabel={t('music.revokeNamed', { date: dateText(link.created_at) })} onPress={() => void revoke(link.id)} /> : null}
+            {!link.revoked_at ? <Button variant="tertiary" disabled={busy} icon="unlink" label={t('music.revoke')} accessibilityLabel={t('music.revokeNamed', { date: dateText(link.created_at) })} onPress={() => Alert.alert(rawText(t('music.revoke')), rawText(t('music.revokeConfirm')), [
+                { text: rawText(t('music.cancel')), style: 'cancel' }, { text: rawText(t('music.revoke')), style: 'destructive', onPress: () => void revoke(link.id) },
+            ])} /> : null}
         </View>) : null}
     </View>;
 }

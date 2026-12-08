@@ -6755,6 +6755,7 @@ export default {
   "music.linkRevoked": "निरस्त",
   "music.revoke": "लिंक निरस्त करें",
   "music.revokeNamed": "{date} को बनाया गया लिंक निरस्त करें",
+  "music.revokeConfirm": "जिनके पास यह लिंक है, वे अब नहीं सुन पाएँगे। इसे पूर्ववत नहीं किया जा सकता।",
   "music.trash": "ट्रैश में डालें",
   "music.trashConfirm": "इस गाने को ट्रैश में डालें? आप बाद में इसे बहाल कर सकते हैं।",
   "music.trashed": "गाना ट्रैश में डाल दिया गया।",

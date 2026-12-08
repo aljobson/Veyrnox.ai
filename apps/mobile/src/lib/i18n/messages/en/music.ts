@@ -77,6 +77,7 @@ export default {
     'music.linkRevoked': 'Revoked',
     'music.revoke': 'Revoke link',
     'music.revokeNamed': 'Revoke link created {date}',
+    'music.revokeConfirm': 'Anyone who has this link can no longer listen. This cannot be undone.',
     'music.trash': 'Move to trash',
     'music.trashConfirm': 'Move this song to trash? You can restore it afterwards.',
     'music.trashed': 'Song moved to trash.',
