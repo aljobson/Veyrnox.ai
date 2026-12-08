@@ -8,13 +8,16 @@ import { ComposerIconButton } from './OptionChip';
 import { themedStyles, useThemedStyles } from '../ui';
 import { t } from '../../lib/i18n';
 
-export function CreateComposer({ children, footer, attach, onTemplates, scrollRef }: {
-    children: ReactNode; footer: ReactNode; attach: ReactNode; onTemplates?: () => void;
+export function CreateComposer({ children, footer, attach, attachOpen = false, onTemplates, scrollRef }: {
+    children: ReactNode; footer: ReactNode; attach: ReactNode; attachOpen?: boolean; onTemplates?: () => void;
     scrollRef: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
     const s = useThemedStyles(sheets);
     return <View style={s.screen}>
-        <Stack.Screen options={{ title: t('label.Create'), headerRight: () => <HeaderCredits lead={onTemplates && <ComposerIconButton icon="squares" label={t('label.Templates')} onPress={onTemplates} />} /> }} />
+        {/* The attach panel is not a native modal, so while it is open the header offers nothing to press: no back, credits or Templates. */}
+        <Stack.Screen options={attachOpen
+            ? { title: t('label.Create'), headerLeft: () => null, headerBackVisible: false, gestureEnabled: false, headerRight: () => null }
+            : { title: t('label.Create'), headerLeft: undefined, headerBackVisible: true, gestureEnabled: true, headerRight: () => <HeaderCredits lead={onTemplates && <ComposerIconButton icon="squares" label={t('label.Templates')} onPress={onTemplates} />} /> }} />
         <SafeKeyboardFormScrollView ref={scrollRef} style={s.screen} gutter={ds.space.gutter} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled" footer={footer}>{children}</SafeKeyboardFormScrollView>
         {attach}
     </View>;

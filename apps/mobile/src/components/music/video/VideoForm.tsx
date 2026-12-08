@@ -102,6 +102,9 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
             <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
         </OptionChipRow>
         <ComposerStatus messages={[
+            // A refused shot sits in the Shots sheet, so the general "marked above" line would point at nothing on the form.
+            typeof fresh?.at === 'number' ? { text: `${shotName(fresh.at + 1)}: ${t('app.music.video.problem.refused')}`, danger: true, testID: 'video-shot-refused',
+                action: <Button variant="tertiary" label={t('app.music.video.step.storyboard')} onPress={() => setSheet('shots')} /> } : null,
             action.status,
             form.songError ? { text: videoErrorText(form.songError), danger: true } : null,
             fresh?.at === 'look' ? { text: t('app.music.video.problem.refused'), danger: true } : null,
