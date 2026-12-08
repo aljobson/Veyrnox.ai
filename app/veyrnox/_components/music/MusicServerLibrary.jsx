@@ -177,7 +177,7 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
     ...(tabsEnabled ? [
       { value: 'history', icon: 'history', label: 'History' },
       { value: 'hooks', icon: 'hooks', label: 'Hooks' },
-      { value: 'covers', icon: 'covers', label: 'Cover Art' },
+      { value: 'covers', icon: 'coverArt', label: 'Cover Art' },
     ] : []),
     { value: 'trash', icon: 'trash', label: 'Trash' },
   ];
@@ -211,7 +211,7 @@ export function MusicServerLibrary({ sourcesEnabled = false, collaborationEnable
       <div role="group" aria-label="Library collection" className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
         {shelves.map((item) => (
           <button key={item.value} type="button" aria-pressed={collection === item.value} onClick={() => { setCollection(item.value); if (item.value === 'trash' && !library.trashLoaded) library.loadTrash(); }} className={`flex min-h-14 min-w-0 items-center gap-3 rounded-2xl border p-2 pe-4 text-start text-sm font-bold focus-visible:outline-2 focus-visible:outline-vx-accent ${collection === item.value ? 'border-vx-fg bg-vx-panel-raised text-vx-fg' : 'border-vx-border bg-vx-panel text-vx-fg-body hover:border-vx-fg-muted'}`}>
-            <ShelfIcon name={item.icon} size={40} />{item.label}
+            <ShelfIcon name={item.icon} size={40} isSelected={collection === item.value} />{item.label}
           </button>
         ))}
       </div>
