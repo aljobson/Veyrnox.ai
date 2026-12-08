@@ -8,6 +8,7 @@ import { getSharedSong } from '../src/lib/music/sharedListenClient';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { t } from '../src/lib/i18n';
 import { shared, token, deferred } from './fixtures/musicPublication';
+import { forgetAppRoute, rememberAppRoute } from '../src/lib/lastAppRoute';
 const mockReplace = jest.fn(), mockBack = jest.fn(), mockLog = jest.fn(), mockPersist = jest.fn();
 const mockNative = { isLoaded: true, play: jest.fn(), pause: jest.fn(), remove: jest.fn(), seekTo: jest.fn(async () => {}), addListener: jest.fn(() => ({ remove: jest.fn() })) };
 jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn(() => mockNative), setAudioModeAsync: jest.fn(async () => {}) }));
@@ -27,7 +28,7 @@ const buttons = (key: string) => root.container.queryAll(n => n.props.accessibil
 const click = async (key: string) => { await act(async () => buttons(key)[0].props.onClick({ nativeEvent: {} })); };
 const mount = async () => { await act(async () => root.render(<Listen />)); };
 beforeEach(async () => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; resetCacheUser(); await bindCacheUser('listen-a'); jest.clearAllMocks(); mockCanGoBack = false;
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; resetCacheUser(); await bindCacheUser('listen-a'); jest.clearAllMocks(); mockCanGoBack = false; forgetAppRoute();
     state = 'active'; Object.defineProperty(RN.AppState, 'currentState', { configurable: true, get: () => state });
     jest.spyOn(RN.AppState, 'addEventListener').mockImplementation((_type, cb) => { onApp = cb; return { remove: jest.fn() }; });
     jest.mocked(getSharedSong).mockResolvedValue(shared.song); root = createRoot();
@@ -44,6 +45,11 @@ test('anonymous screen loads then plays, pauses and closes natively', async () =
 test('close returns to the screen the link was opened from, with no detour through Home', async () => {
     mockCanGoBack = true; await mount(); await click('music.play'); await click('common.close');
     expect(mockNative.pause).toHaveBeenCalled(); expect(mockBack).toHaveBeenCalledTimes(1); expect(mockReplace).not.toHaveBeenCalled();
+});
+test.each([false, true])('close returns to the app screen shown before the link, not Home (history: %s)', async history => {
+    mockCanGoBack = history; rememberAppRoute('/music/0123456789abcdef01234567'); rememberAppRoute(`/music/listen/${token}`);
+    await mount(); await click('music.play'); await click('common.close');
+    expect(mockNative.pause).toHaveBeenCalled(); expect(mockReplace).toHaveBeenCalledWith('/music/0123456789abcdef01234567', { withAnchor: true }); expect(mockBack).not.toHaveBeenCalled();
 });
 test('not_found is a dead link, never a rollout-off state or sign-in', async () => {
     jest.mocked(getSharedSong).mockRejectedValueOnce(new ApiError(404, 'not_found')); await mount();

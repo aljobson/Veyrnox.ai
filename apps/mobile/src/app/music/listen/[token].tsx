@@ -13,6 +13,7 @@ import { config } from '../../../lib/config';
 import { t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeContentScrollView } from '../../../components/SafeContentScrollView';
+import { listenReturnRoute } from '../../../lib/lastAppRoute';
 // Outside (app): a bearer link needs no identity or sign-in, including on a fresh install.
 export default function ListenScreen() {
     const params = useLocalSearchParams<{ token: string }>(), token = typeof params.token === 'string' ? params.token : '';
@@ -39,7 +40,7 @@ export default function ListenScreen() {
         return () => { live = false; request.abort(); player.dispose(); off(); ref.current = null; };
     }, [token, round]));
     return <SafeContentScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg} includeTopInset>
-        <Button variant="tertiary" icon="close" label={t('common.close')} onPress={() => { ref.current?.pause(); if (router.canGoBack()) router.back(); else router.replace('/'); }} />
+        <Button variant="tertiary" icon="close" label={t('common.close')} onPress={() => { ref.current?.pause(); const back = listenReturnRoute(); if (back) router.replace(back as never, { withAnchor: true }); else if (router.canGoBack()) router.back(); else router.replace('/'); }} />
         <Text variant="title1">{song?.title ?? t('musicPublication.listen')}</Text>
         {!song && !error ? <Text>{t('music.loading')}</Text> : null}
         {error ? <Text accessibilityRole="alert">{t(error === 'gone' ? 'musicPublication.linkGone' : 'music.loadError')}</Text> : null}

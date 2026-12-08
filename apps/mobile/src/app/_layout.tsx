@@ -19,6 +19,7 @@ import { setIssueReporter } from '../lib/requestGuard';
 import { getAppearance, takeThemeReturnPath } from '../theme';
 import { useAppearance } from '../components/ui/AppearanceContext';
 import { restoreReturnRoute } from '../lib/restoreReturnRoute';
+import { rememberAppRoute } from '../lib/lastAppRoute';
 
 holdLaunchSplash();
 
@@ -61,6 +62,7 @@ function PublicLaunchSplash() {
 function ThemeRouteRestorer() {
     const router = useRouter();
     const pathname = usePathname();
+    useEffect(() => { rememberAppRoute(pathname); }, [pathname]);
     const pending = useRef<string | null>(null);
     const taking = useRef<Promise<void> | null>(null);
     useEffect(() => {
