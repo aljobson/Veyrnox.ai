@@ -100,6 +100,9 @@ REVOKE ALL ON FUNCTION private.music_supplier_track_titles_song() FROM PUBLIC, a
 REVOKE ALL ON FUNCTION private.music_song_link_retitles() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.music_title_from_prompt(TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION private.music_song_best_title(UUID) TO service_role;
+GRANT EXECUTE ON FUNCTION private.music_song_title_placeholder() TO service_role;
+GRANT EXECUTE ON FUNCTION private.music_supplier_track_titles_song() TO service_role;
+GRANT EXECUTE ON FUNCTION private.music_song_link_retitles() TO service_role;
 
 -- Rename the songs that already carry the placeholder. Setting the same value fires the trigger above, which
 -- swaps in the best title; songs with nothing better keep 'Music draft'. updated_at is left alone on purpose.
