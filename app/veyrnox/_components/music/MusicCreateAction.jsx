@@ -1,0 +1,50 @@
+'use client';
+import Link from 'next/link';
+import { useI18n } from '../../../../components/I18nProvider';
+import { sunoError } from './musicCreateCopy';
+import { pluralKey } from '../../../../lib/i18n/translate.mjs';
+import { PricedCreateButton } from '../create/PricedCreateButton';
+import { useMusicAutoQuote } from './useMusicAutoQuote';
+import { useMusicCreateSession } from './MusicCreateSession';
+
+export function MusicCreateAction({ request, ready, review, context, custom, missing, hasSharedSlot, statusId = 'music-create-status', onSaveNow }) {
+  const { t, locale } = useI18n();
+  const { quote, busy, pendingConfirmation, accountMatches, abandonConfirmation, signedIn, entitlements } = useMusicCreateSession();
+  const { press, expired, alreadyUsed, notice } = useMusicAutoQuote({ request, ready, review, context, custom });
+  const creditText = quote ? t(pluralKey(t, locale, 'app.music.suno.credits', quote.total_credits), { count: quote.total_credits }) : '';
+  const insufficient = quote && !quote.affordable && !expired && !pendingConfirmation;
+  const statusKind = entitlements && !entitlements.available ? 'paused'
+    : pendingConfirmation ? 'pending'
+    : !hasSharedSlot ? 'slotsFull'
+    : insufficient ? 'insufficient'
+    : alreadyUsed ? 'alreadyCreated'
+    : missing ? 'missing'
+    : notice && quote ? 'notice'
+    : custom ? custom.status === 'saving' ? 'saving' : custom.status === 'saved' ? 'saved'
+      : custom.status === 'error' ? 'autosaveError' : custom.conflict ? 'conflict' : 'changesSave' : '';
+  const status = {
+    paused: t('app.music.suno.paused'),
+    pending: pendingConfirmation ? t(`app.music.suno.${accountMatches ? 'retrySafe' : pendingConfirmation.userEmail ? 'originalAccountNamed' : 'originalAccount'}`, { account: pendingConfirmation.userEmail }) : '',
+    slotsFull: t('app.music.suno.slotsFull'),
+    insufficient: <>{t('app.music.suno.notEnough')} <Link href="/app/credits" className="underline">{t('app.music.suno.creditsLink')}</Link></>,
+    alreadyCreated: t('app.music.suno.alreadyCreated'), missing,
+    notice: notice ? t(`app.music.suno.${notice}`) : '',
+    saving: t('app.music.suno.savingDraft'),
+    saved: t('app.music.suno.savedRevision', { count: custom?.draft.revision }),
+    autosaveError: custom ? sunoError(t, custom.error) : '',
+    conflict: t('app.music.suno.draftConflict'), changesSave: t('app.music.suno.changesSave'),
+  }[statusKind];
+  const showSaveNow = onSaveNow && custom?.dirty && !pendingConfirmation;
+  const disabled = Boolean(busy) || (pendingConfirmation ? !accountMatches : !signedIn || !ready || insufficient || alreadyUsed || !entitlements?.available);
+  const finePrint = quote ? expired && !pendingConfirmation ? t('app.music.suno.priceRefresh') : t('app.music.suno.priceHeld', {
+    balance: new Intl.NumberFormat(locale).format(quote.balance_after),
+    time: new Date(quote.expires_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
+  }) : null;
+  return <div className="space-y-2" data-testid="music-quote">
+    {status || showSaveNow ? <div id={statusId} role="status" aria-live="polite" className="text-xs text-vx-fg-muted">{status}{statusKind === 'autosaveError' ? <button type="button" onClick={custom.retry} className="ms-2 min-h-11 underline">{t('app.music.suno.retry')}</button> : null}{showSaveNow ? <button type="button" onClick={onSaveNow} disabled={custom.status === 'saving' || Boolean(custom.conflict)} className="ms-2 min-h-11 underline disabled:opacity-40">{t('app.music.suno.saveNow')}</button> : null}</div> : null}
+    <PricedCreateButton label={t(`app.music.suno.${pendingConfirmation ? 'retryCreate' : insufficient ? 'notEnough' : 'createSong'}`)}
+      describedBy={status ? statusId : undefined} creditsText={insufficient ? '' : creditText} disabled={disabled} onPress={press}
+      busyText={busy === 'quoting' ? t('app.music.suno.quoting') : busy === 'confirming' ? t('app.music.suno.sending') : ''} finePrint={finePrint} />
+    {pendingConfirmation ? <button type="button" disabled={Boolean(busy)} onClick={() => { if (window.confirm(t('app.music.suno.startOverWarning'))) abandonConfirmation(); }} className="min-h-11 text-sm underline">{t('app.music.suno.startOver')}</button> : null}
+  </div>;
+}

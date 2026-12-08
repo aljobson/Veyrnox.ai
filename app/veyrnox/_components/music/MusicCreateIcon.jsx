@@ -10,5 +10,5 @@ const MUSIC_ICONS = {
 };
 
 export function MusicCreateIcon({ name, className = 'h-5 w-5' }) {
-  return <Icon name={MUSIC_ICONS[name]} size={20} className={className} />;
+  return <Icon name={MUSIC_ICONS[name] || name} size={20} className={className} />;
 }

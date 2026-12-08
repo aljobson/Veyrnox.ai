@@ -111,7 +111,9 @@ function studioHarness(challengeSeed) {
   const custom = { loaded: true, status: 'saved', conflict: null, draft: { model_id: 'ace', title: '', lyrics: '', styles: '', revision: 0 } };
   const compiled = load('app/veyrnox/_components/music/MusicServerStudio.jsx', {
     react: hooks,
-    '../../../lib/authClient': { getStoredUserId: () => null },
+    '../../../lib/authClient': { getStoredUserId: () => null, onSessionChange: () => () => {} },
+    './MusicCreateSession': { MusicCreateSession: { Provider: 'test-provider' } },
+    './MusicSimpleFields': { MusicSimpleFields: 'test-simple-fields' },
     './useMusicServerState': { useMusicServerState: () => server },
     './useMusicDuration': { useMusicDuration: () => [60, () => {}] },
     './useMusicCustomDraft': { useMusicCustomDraft: () => custom },
@@ -147,7 +149,7 @@ function studioHarness(challengeSeed) {
       return tree;
     },
     runTimers() { for (const timer of timers.splice(0)) timer(); },
-    prompt(tree) { return [...elements(tree)].find(element => element.type === 'textarea' && element.props.maxLength === 500)?.props.value; },
+    prompt(tree) { return [...elements(tree)].find(element => element.type === 'test-simple-fields')?.props.description; },
     stored: () => store.get('veyrnox.music.public-draft.v1'),
     restore() { globalThis.window = previous.window; globalThis.sessionStorage = previous.sessionStorage; },
   };
