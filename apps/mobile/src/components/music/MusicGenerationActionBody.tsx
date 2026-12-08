@@ -10,7 +10,7 @@ import { MusicReplaceTakeControls, MusicReplaceTakeNotices } from './MusicReplac
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { Stack } from 'expo-router';
 import { TextInput, View } from 'react-native';
-import { Button, Card, Text, themedStyles, useThemedStyles } from '../ui';
+import { Button, Card, StepperRow, Text, themedStyles, useThemedStyles } from '../ui';
 import { MusicNotice } from './MusicNotice';
 import { MusicActionQuoteCard } from './MusicActionQuoteCard';
 import { MusicCandidateCard } from './MusicCandidateCard';
@@ -60,13 +60,11 @@ export function MusicGenerationActionBody({ id, kind }: { id: string; kind: Gene
                         <Text>{t('musicGenerationActions.prompt')}</Text>
                         <TextInput accessibilityLabel={t('musicGenerationActions.prompt')} multiline maxLength={MUSIC_COVER_PROMPT_MAX}
                             editable={!locked} value={prompt} onChangeText={value => edit({ prompt: value })} style={s.input} />
-                        {kind === 'cover' ? <View style={s.stepper}>
-                            <Text accessibilityLiveRegion="polite">{t('musicGenerationActions.influence', { value: influence })}</Text>
-                            <Button variant="secondary" label={t('musicGenerationActions.less')} disabled={locked || influence <= 10}
-                                onPress={() => edit({ source_influence: Math.max(10, influence - 5) })} />
-                            <Button variant="secondary" label={t('musicGenerationActions.more')} disabled={locked || influence >= 90}
-                                onPress={() => edit({ source_influence: Math.min(90, influence + 5) })} />
-                        </View> : null}
+                        {kind === 'cover' ? <StepperRow value={t('musicGenerationActions.influence', { value: influence })}
+                            lessLabel={t('musicGenerationActions.less')} lessDisabled={locked || influence <= 10}
+                            onLess={() => edit({ source_influence: Math.max(10, influence - 5) })}
+                            moreLabel={t('musicGenerationActions.more')} moreDisabled={locked || influence >= 90}
+                            onMore={() => edit({ source_influence: Math.min(90, influence + 5) })} /> : null}
                         </>}
                         <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: state.input.rights_confirmed }}
                             label={t('musicGenerationActions.rights')} disabled={locked}
@@ -105,5 +103,4 @@ export function MusicGenerationActionBody({ id, kind }: { id: string; kind: Gene
     </SafeKeyboardFormScrollView>;
 }
 const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.md },
-    input: { color: p.textPrimary, borderColor: p.borderSubtle, borderWidth: 1, borderRadius: 12, padding: ds.space.md, minHeight: 100, textAlignVertical: 'top' },
-    stepper: { gap: ds.space.sm } }));
+    input: { color: p.textPrimary, borderColor: p.borderSubtle, borderWidth: 1, borderRadius: 12, padding: ds.space.md, minHeight: 100, textAlignVertical: 'top' } }));

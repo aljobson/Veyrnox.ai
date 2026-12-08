@@ -35,11 +35,11 @@ export default function PlaylistDetail() {
                 {playlist.songs.map((song, index) => <View key={song.id} style={s.song}>
                     <Text variant="bodyStrong">{song.title}</Text>
                     <View style={s.controls}>
-                        <Button variant="secondary" label={t('musicPlaylists.up', { title: song.title })} disabled={disabled || index === 0}
+                        <Button variant="secondary" size="md" icon="arrowUp" iconOnly accessibilityLabel={t('musicPlaylists.up', { title: song.title })} label={t('musicPlaylists.up', { title: song.title })} disabled={disabled || index === 0}
                             onPress={() => void flow.edit(playlistReplace(playlist, movePlaylistSong(ids, song.id, -1)))} />
-                        <Button variant="secondary" label={t('musicPlaylists.down', { title: song.title })} disabled={disabled || index === ids.length - 1}
+                        <Button variant="secondary" size="md" icon="arrowDown" iconOnly accessibilityLabel={t('musicPlaylists.down', { title: song.title })} label={t('musicPlaylists.down', { title: song.title })} disabled={disabled || index === ids.length - 1}
                             onPress={() => void flow.edit(playlistReplace(playlist, movePlaylistSong(ids, song.id, 1)))} />
-                        <Button variant="tertiary" label={t('musicPlaylists.remove', { title: song.title })} disabled={disabled}
+                        <Button variant="tertiary" size="md" icon="trash" iconOnly accessibilityLabel={t('musicPlaylists.remove', { title: song.title })} label={t('musicPlaylists.remove', { title: song.title })} disabled={disabled}
                             onPress={() => void flow.edit(playlistReplace(playlist, removePlaylistSong(ids, song.id)))} />
                     </View>
                 </View>)}
