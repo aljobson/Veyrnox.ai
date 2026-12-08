@@ -20,6 +20,7 @@ import { ASPECTS, videoAgentBalanceState, approvePlan, briefProblem, MAX_NARRATI
 import { useBalance } from '../../../lib/useBalance';
 import { useAgentResume } from '../../../lib/useAgentResume';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
+import { clearVideoAgentDraft, readVideoAgentDraft, saveVideoAgentDraft } from '../../../lib/videoAgentDraft';
 import { Text, TextField, Button, Card, Chip, themedStyles, useThemedStyles } from '../../../components/ui';
 import { ds } from '../../../theme';
 
@@ -34,16 +35,19 @@ export default function Agent() {
     const balance = useBalance();
     const resume = useAgentResume(api);
     const [sheet, setSheet] = useState<string | null>(null);
-    const [brief, setBrief] = useState('');
-    const [narration, setNarration] = useState('');
-    const [aspect, setAspect] = useState<Aspect>('9:16');
-    const [plan, setPlan] = useState<Plan | null>(null);
+    const [draft] = useState(readVideoAgentDraft);
+    const [brief, setBrief] = useState(draft?.brief ?? '');
+    const [narration, setNarration] = useState(draft?.narration ?? '');
+    const [aspect, setAspect] = useState<Aspect>(draft?.aspect ?? '9:16');
+    const [plan, setPlan] = useState<Plan | null>(draft?.plan ?? null);
     const [busy, setBusy] = useState<'planning' | 'approving' | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [now, setNow] = useState(Date.now());
     const [showLibrary, setShowLibrary] = useState(false);
     const [retrying, setRetrying] = useState(false);
     useAnnouncement(resume.job && busy !== 'approving' ? t('agentResume.title') : null);
+
+    useEffect(() => { saveVideoAgentDraft({ brief, narration, aspect, plan }); }, [brief, narration, aspect, plan]);
 
     useEffect(() => {
         if (!plan) return;
@@ -113,6 +117,7 @@ export default function Agent() {
         try {
             const jobId = await approvePlan(api, plan, brief);
             markSpend();
+            clearVideoAgentDraft();
             router.replace({ pathname: '/job/[id]', params: { id: jobId } });
         } catch (err) {
             setError(planMessage(err));
