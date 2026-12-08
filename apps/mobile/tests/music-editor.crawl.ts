@@ -72,7 +72,7 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   await expect(screen.getByRole('button', 'Start creating')).toBeVisible({ timeout: 15_000 });
   await touch('first-run-start', () => screen.getByRole('button', 'Start creating').tap());
   // "Make a Song" opens the song form; the Music editor lives on the Audio hub.
-  await expect(screen.getByText('Create music').first()).toBeVisible({ timeout: 30_000 });
+  await expect(screen.getByRole('heading', 'Create music')).toBeVisible({ timeout: 30_000 });
   await snap('first-run-song-form');
   await device.openLink('ai.veyrnox.app://audio');
   await expect(screen.getByRole('button', 'Music editor')).toBeVisible({ timeout: 30_000 });
