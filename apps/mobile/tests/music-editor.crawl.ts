@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { openFirstRun } from './helpers.js';
+import { openFirstRun, tapUntil } from './helpers.js';
 
 const proxyPort = process.env.E2E_PROXY_PORT ?? '8803';
 const MOCK = process.env.E2E_FAULT_CONTROL ?? `http://localhost:${proxyPort}`;
@@ -66,11 +66,22 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   try {
   await openFirstRun(app, device, screen, snap);
   await snap('first-run');
-  await touch('first-run-audio', () => screen.getByRole('radio', 'Make a Song').tap());
-  await touch('first-run-private', () => screen.getByRole('radio', 'Just for me').tap());
-  await touch('first-run-pro', () => screen.getByRole('radio', 'Creative pro').tap());
-  await expect(screen.getByRole('button', 'Start creating')).toBeVisible({ timeout: 15_000 });
-  await touch('first-run-start', () => screen.getByRole('button', 'Start creating').tap());
+  // A tap during a transition is lost, so each answer is tapped until the next question shows.
+  await tapUntil(screen.getByRole('button', 'Personalise my studio'), screen.getByText('Which sounds most like you?'));
+  await snap('first-run-role');
+  await tapUntil(screen.getByRole('button', 'Creative pro'), screen.getByText('What do you want to make first?'));
+  await snap('first-run-goal');
+  await tapUntil(screen.getByRole('button', 'Make a Song'), screen.getByText('Where will your work live?'));
+  await snap('first-run-destination');
+  const recap = screen.getByText('Veyrnox is ready for you.');
+  await tapUntil(screen.getByRole('button', 'YouTube'), recap);
+  await expect(recap).toBeVisible({ timeout: 15_000 });
+  await snap('first-run-recap');
+  const save = screen.getByRole('button', 'Save my setup and continue');
+  for (let page = 0; page < 4 && !(await save.isVisible()); page += 1) {
+    await screen.swipe({ from: { x: 200, y: 740 }, to: { x: 200, y: 180 }, duration: 450 });
+  }
+  await touch('first-run-save', () => save.tap());
   // "Make a Song" opens the song form; the Music editor lives on the Audio hub.
   await expect(screen.getByRole('heading', 'Create music')).toBeVisible({ timeout: 30_000 });
   await snap('first-run-song-form');
