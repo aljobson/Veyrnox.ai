@@ -6756,6 +6756,7 @@ export default {
   "music.linkRevoked": "Widerrufen",
   "music.revoke": "Link widerrufen",
   "music.revokeNamed": "Am {date} erstellten Link widerrufen",
+  "music.revokeConfirm": "Wer diesen Link hat, kann nicht mehr zuhören. Das lässt sich nicht rückgängig machen.",
   "music.trash": "In den Papierkorb verschieben",
   "music.trashConfirm": "Diesen Song in den Papierkorb verschieben? Du kannst ihn später wiederherstellen.",
   "music.trashed": "Song in den Papierkorb verschoben.",

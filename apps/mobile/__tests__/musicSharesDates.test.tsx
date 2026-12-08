@@ -19,3 +19,21 @@ test('a share link shows its creation date in a readable form, not as a raw time
     const revoke = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('music.revokeNamed', { date: readable }));
     expect(revoke.length).toBeGreaterThan(0);
 });
+test('revoking a share link asks first and only revokes after confirming', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await act(async () => root.render(<MusicShares song={song as never} />));
+    const button = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('music.revokeNamed', { date: dateText(link.created_at) }))[0];
+    const press = button.props.onPress ?? button.props.onClick;
+    const before = mockApi.request.mock.calls.length;
+    await act(async () => press());
+    expect(alert).toHaveBeenCalledWith(t('music.revoke'), t('music.revokeConfirm'), expect.any(Array));
+    expect(mockApi.request.mock.calls.length).toBe(before);
+    const [cancel, confirm] = alert.mock.calls[0][2] as { style?: string; onPress?: () => void }[];
+    expect(cancel.style).toBe('cancel');
+    expect(confirm.style).toBe('destructive');
+    mockApi.request.mockResolvedValue({ links: [] });
+    await act(async () => confirm.onPress?.());
+    expect(mockApi.request.mock.calls.length).toBeGreaterThan(before);
+    alert.mockRestore();
+});

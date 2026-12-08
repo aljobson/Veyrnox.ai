@@ -6670,6 +6670,7 @@ export default {
   "music.linkRevoked": "無効",
   "music.revoke": "リンクを無効にする",
   "music.revokeNamed": "{date}に作成されたリンクを無効にする",
+  "music.revokeConfirm": "このリンクを持っている人は聴けなくなります。この操作は元に戻せません。",
   "music.trash": "ゴミ箱に移動",
   "music.trashConfirm": "この曲をゴミ箱に移動しますか？後で復元できます。",
   "music.trashed": "曲をゴミ箱に移動しました。",
