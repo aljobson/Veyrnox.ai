@@ -36,10 +36,10 @@ test('Video Agent expired plan cannot dispatch and editing the brief discards it
   // An expired plan offers no approve button, only an enabled Re-plan, and nothing is dispatched.
   await expect(page.getByTestId('agent-approve')).toHaveCount(0);
   await expect(page.getByTestId('agent-plan')).toBeEnabled();
-  expect(fixture.generations).toHaveLength(0);
+  expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
   await page.getByTestId('agent-brief').fill('Changed synthetic brief');
   await expect(page.getByTestId('agent-approve')).toHaveCount(0);
-  expect(fixture.generations).toHaveLength(0);
+  expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
 });
 
 test('Video Agent returning focus refreshes the balance without submitting and blocks a now-unaffordable plan', async ({ page }) => {
