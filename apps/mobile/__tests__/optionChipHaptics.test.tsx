@@ -1,11 +1,9 @@
-import * as RN from 'react-native';
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import { ComposerIconButton, OptionChip } from '../src/components/create/OptionChip';
 
 const mockSelection = jest.fn(async () => {});
 jest.mock('../src/lib/haptics', () => ({ playSelection: () => mockSelection() }));
-void RN.Pressable;
 
 let root: Root;
 beforeEach(() => { mockSelection.mockClear(); root = createRoot(); });
