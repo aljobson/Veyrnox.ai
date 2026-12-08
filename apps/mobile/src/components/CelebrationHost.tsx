@@ -15,6 +15,8 @@ import type { ApiClient } from '../lib/api';
 
 // The routine Ready toast sits just above the tab bar (49 pt), clear of every screen's title.
 const TOAST_ABOVE_TAB_BAR = 49 + ds.space.md;
+// The mascot's centre, measured down from the top of the Ready card.
+const READY_MASCOT_OFFSET = 44;
 
 // Owner, 2026-10-30: 2.6 s felt too fast; the celebration holds for 5 s (tap to dismiss early).
 export const CELEBRATION_MS = 5000;
@@ -66,6 +68,10 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
     const [event, setEvent] = useState<CelebrationEvent | null>(null);
     const [motion, setMotion] = useState(false);
     const [queued, setQueued] = useState(0);
+    // Where the Ready card sits on screen, so its confetti bursts from the card rather than from a point the card's own
+    // small box would place below the screen.
+    // Measured once per Ready card and then held, so a later change in the card's height cannot move a burst in flight.
+    const [cardTop, setCardTop] = useState<{ jobId: string; top: number } | null>(null);
     const active = useRef<CelebrationEvent | null>(null);
     const queue = useRef<CelebrationEvent[]>([]);
     const acknowledged = useRef<CelebrationEvent | null>(null);
@@ -197,10 +203,24 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
     useEffect(() => { if (event) acknowledge(); }, [event, acknowledge]);
     if (!event) return null;
     if (event.kind === 'success' && event.ready) return (
-        <View pointerEvents="box-none" style={[styles.success, { bottom: insets.bottom + TOAST_ABOVE_TAB_BAR }]}>
-            {motion ? <Confetti key={event.ready.jobId} durationMs={READY_MOTION_MS} pieceCount={40} originY={0.45} /> : null}
-            <ReadyCard api={api} ready={event.ready} queued={queued} motion={motion} onDismiss={dismiss} onAction={act} />
-        </View>
+        <>
+            {motion && cardTop?.jobId === event.ready.jobId ? (
+                <View pointerEvents="none" style={styles.confettiLayer}>
+                    <Confetti key={event.ready.jobId} durationMs={READY_MOTION_MS} pieceCount={40} originTop={cardTop.top + READY_MASCOT_OFFSET} />
+                </View>
+            ) : null}
+            <View
+                pointerEvents="box-none"
+                style={[styles.success, { bottom: insets.bottom + TOAST_ABOVE_TAB_BAR }]}
+                onLayout={(e) => {
+                    const { jobId } = event.ready!;
+                    const { y } = e.nativeEvent.layout;
+                    setCardTop((held) => (held?.jobId === jobId ? held : { jobId, top: y }));
+                }}
+            >
+                <ReadyCard api={api} ready={event.ready} queued={queued} motion={motion} onDismiss={dismiss} onAction={act} />
+            </View>
+        </>
     );
     if (event.kind === 'winsMilestone') return (
         <Modal transparent visible animationType="none" onRequestClose={dismiss} onShow={acknowledge}>
@@ -231,7 +251,9 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
         </Modal>
     );
 }
-export const Confetti = memo(function Confetti({ durationMs = CELEBRATION_MS, pieceCount = CONFETTI_COUNT, originY = 0.42 }: { durationMs?: number; pieceCount?: number; originY?: number }) {
+// originTop places the burst in the layer's own coordinates (points from its top); otherwise originY is a share of the
+// window height.
+export const Confetti = memo(function Confetti({ durationMs = CELEBRATION_MS, pieceCount = CONFETTI_COUNT, originY = 0.42, originTop }: { durationMs?: number; pieceCount?: number; originY?: number; originTop?: number }) {
     const { width, height } = useWindowDimensions();
     const { settings, scheme } = useAppearance();
     const p = tokensForScheme(scheme, settings);
@@ -260,7 +282,7 @@ export const Confetti = memo(function Confetti({ durationMs = CELEBRATION_MS, pi
                             confetti.piece,
                             {
                                 left: width / 2 - piece.width / 2,
-                                top: height * originY,
+                                top: originTop ?? height * originY,
                                 width: piece.width,
                                 height: piece.height,
                                 borderRadius: piece.round ? piece.width / 2 : 2,
@@ -295,6 +317,7 @@ export const Confetti = memo(function Confetti({ durationMs = CELEBRATION_MS, pi
 const confetti = StyleSheet.create({ piece: { position: 'absolute' } });
 const sheets = themedStyles((p) => ({
     success: { position: 'absolute', alignSelf: 'center', width: '100%', paddingHorizontal: ds.space.gutter, zIndex: 100 },
+    confettiLayer: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, zIndex: 101 },
     overlay: { flex: 1, backgroundColor: p.scrim, alignItems: 'center', justifyContent: 'center' },
     message: { alignItems: 'center', gap: ds.space.lg, padding: ds.space.xxl, borderRadius: ds.radius.xl, backgroundColor: p.bgElevated1, margin: ds.space.gutter },
     winsButton: { minHeight: 44, minWidth: 160, justifyContent: 'center', alignItems: 'center', padding: ds.space.md, borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderSubtle },
