@@ -20,7 +20,8 @@ test('shows the value between two icon buttons that keep their full spoken label
 test('a disabled side does not call its handler', async () => {
     const onLess = jest.fn();
     await act(async () => root.render(<StepperRow value="0 s" lessLabel="Less" moreLabel="More" lessDisabled onLess={onLess} onMore={jest.fn()} />));
-    const less = pressable('Less');
-    if (less) await act(async () => less.props.onClick({ nativeEvent: {} }));
+    const less = root.container.queryAll(node => node.props.accessibilityLabel === 'Less' && node.props.accessibilityState?.disabled === true)[0];
+    expect(less).toBeDefined();
+    if (typeof less.props.onClick === 'function') await act(async () => less.props.onClick({ nativeEvent: {} }));
     expect(onLess).not.toHaveBeenCalled();
 });

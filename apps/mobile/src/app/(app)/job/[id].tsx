@@ -423,7 +423,8 @@ export default function JobScreen() {
                         </>
                     ) : null}
                     {videoOf ? <Button variant="secondary" label={t('app.music.video.library.open')} onPress={() => router.push({ pathname: '/music/videos/[id]', params: { id: videoOf } })} /> : null}
-                    <Text variant="title3" tone="primary" style={styles.nextTitle} accessibilityRole="header">{t('job.next.title')}</Text>
+                    {next.edit || next.publish || next.makeAnother || next.reuse
+                        ? <Text variant="title3" tone="primary" style={styles.nextTitle} accessibilityRole="header">{t('job.next.title')}</Text> : null}
                     <ToolGrid items={[
                         ...(canSave ? [{ key: 'save', icon: 'download' as const, disabled: !!acting, onPress: () => run('save'), label: acting === 'save' ? t('social.saving') : t('job.savePhotos') }] : []),
                         { key: 'share', icon: 'export' as const, disabled: !!acting, onPress: () => run('share'), label: acting === 'share' ? t('cinema.share.preparing') : t('cinema.share.share') },
