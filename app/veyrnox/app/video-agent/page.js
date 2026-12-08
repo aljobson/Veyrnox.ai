@@ -227,7 +227,7 @@ export default function VideoAgent() {
         )}
 
 
-          {plan && !stalePlan
+          {plan && !stalePlan && !expired
             ? <PricedCreateButton testId="agent-approve" label={t('app.videoAgent.approveShort')} creditsText={expired ? undefined : t(pluralKey(t, locale, 'app.create.credits', plan.credits), { count: number(plan.credits) })} busy={busy} disabled={busy || expired || cannotAfford || stalePlan || !narration.ok} onPress={onApprove} />
             : <PricedCreateButton testId="agent-plan" label={hasPlanned ? t('app.videoAgent.replan') : t('app.videoAgent.makePlan')} busyText={busy ? t('app.videoAgent.planning') : undefined} busy={busy} disabled={!briefOk || !narration.ok || busy || generating} onPress={onPlan} />}
         </CreatePageLayout>

@@ -142,10 +142,8 @@ for (const [reason, initialPlan, message] of [
     }
     assert.match(text(tree), message);
     assert.doesNotMatch(text(tree), /refunded|refund/i);
-    if (reason === 'expired') {
-      assert.equal(approve(tree).props.disabled, true);
-      assert.equal(approve(tree).props.creditsText, undefined);
-    } else {
+    {
+      // An expired or mismatched plan cannot be approved; the plan button offers a new plan straight away.
       assert.equal(approve(tree), null);
       assert.ok(find(tree, node => node.props.testId === 'agent-plan'));
     }
