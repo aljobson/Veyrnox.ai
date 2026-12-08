@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ test('web Create submits React state to preserve a template CRLF prompt despite 
   assert.ok(prompt.includes('\r\n'), 'real captured CRLF fixture');
   const textareaValue = prompt.replace(/\r\n/g, '\n');
   assert.notEqual(textareaValue, prompt, 'reading the textarea value would lose captured CR bytes');
-  const web = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const web = readCreateSource();
   const body = web.match(/function finalPrompt\(\) \{([\s\S]*?)\n  \}/)[1];
   const prepare = new Function('prompt', 'templateData', 'model', 'characterOn', 'takesCamera', 'cinemaOn', 'recoveredPrompt', body);
   assert.deepEqual(Buffer.from(prepare(prompt, { prompt }, {}, false, false, false)), Buffer.from(prompt));
@@ -63,9 +64,11 @@ test('template preview is reference-only and source requirements stay explicit',
 });
 
 test('the linked template summary targets the existing Create controls instead of duplicating them', () => {
-  const create = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
-  assert.match(create, /settings=\{\{[\s\S]*prompt,[\s\S]*model: model\?\.name,[\s\S]*aspect:[\s\S]*duration:[\s\S]*cost: generationCostLabel\(cost\)/);
+  const create = readCreateSource();
+  assert.match(create, /settings=\{\{[\s\S]*prompt,[\s\S]*model: model\?\.name,[\s\S]*aspect:[\s\S]*duration:[\s\S]*sourceRequired:/);
   assert.match(create, /onEdit=\{focusCreateControl\}/);
+  assert.doesNotMatch(create.slice(create.indexOf('<TemplateHandoffCard'), create.indexOf('onEdit={focusCreateControl}')), /cost:/);
+  assert.match(create, /price=\{[^\n]*generationCostLabel\(cost\)/);
   assert.match(create, /const CREATE_CONTROL_TARGETS = Object\.freeze\(\{/);
   for (const target of ['prompt', 'models', 'duration', 'aspect', 'upload', 'cost']) {
     assert.match(create, new RegExp(`${target}: '\\\[data-assistant-target="create\\.${target}"\\\]'`));
@@ -77,7 +80,7 @@ test('the linked template summary targets the existing Create controls instead o
 });
 
 test('a matching Create goal filter keeps the linked template and its exact model', () => {
-  const create = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const create = readCreateSource();
   assert.match(create, /if \(activeTemplate && model && \(nextGoal === 'all' \|\| model\.kind === nextGoal\)\) return;/);
   assert.ok(
     create.indexOf("if (activeTemplate && model && (nextGoal === 'all' || model.kind === nextGoal)) return;") < create.indexOf('setPresetParam(null);', create.indexOf('function pickGoal')),
@@ -112,7 +115,7 @@ test('real whitespace-bearing templates survive web Create, Film Studio, chat dr
   const { fixture } = await import('./helpers/publicSiteRender.mjs');
   const store = new Map();
   const storage = { getItem: key => store.get(key), setItem: (key,value) => store.set(key,value), removeItem: key => store.delete(key) };
-  const web = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const web = readCreateSource();
   const mobile = readFileSync(new URL('../apps/mobile/src/app/(app)/create/[modelId].tsx', import.meta.url), 'utf8');
   // Execute the production preparation expressions, so a reintroduced trim fails.
   const body = web.match(/function finalPrompt\(\) \{([\s\S]*?)\n  \}/)[1];

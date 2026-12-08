@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -128,7 +129,7 @@ test('an Auto Short is known by its capability from the catalog row, and the fal
 });
 
 test('the create page sends the Topic box as the topic, and waits for one', () => {
-    const page = read('../app/veyrnox/app/create/page.js');
+    const page = readCreateSource();
     assert.match(page, /const prompt = promptText\(typed, model[,)]/);
     assert.match(page, /const missingPrompt = promptIsMissing\(model, prompt\);/);
     assert.match(page, /const inputs = isShort \? \{ topic: prompt\.trim\(\) \} :/);

@@ -1,18 +1,19 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 // Untracked files count, so a new page is held to this before its first commit.
 const SOURCES = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'app', 'components'], { encoding: 'utf8' }).split('\n')
-    .filter((f) => /\.(js|jsx)$/.test(f));
+    .filter((f) => /\.(js|jsx)$/.test(f) && existsSync(f));
 const MAIN = 'app/veyrnox/_components/Main.js';
 
 test('one component holds the only <main>, and every page renders it', () => {
     // The element is written in one file, so no page can nest a second by hand.
-    assert.deepEqual(SOURCES.filter((f) => /<main[\s>]/.test(read(f))), [MAIN]);
+    assert.deepEqual(SOURCES.filter((f) => /<main[\s>]/.test((f === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(f)))), [MAIN]);
     assert.match(read(MAIN), /<main id="main" tabIndex=\{-1\}/);
     // Not the root layout: it wrapped the nav and the footer, so "Skip to
     // content" skipped nothing and neither could be a landmark.
@@ -97,7 +98,7 @@ test('a form field outline reaches 3:1 on its fill and on the card, in all three
     for (const f of ['components/AuthGate.jsx', 'app/veyrnox/_components/PriceSlip.js', 'app/veyrnox/_components/GenerationSettings.js',
         'app/veyrnox/_components/EditSheet.js', 'app/veyrnox/_components/CameraPanel.js', 'app/veyrnox/_components/CharacterPanel.js',
         'app/veyrnox/_components/VoiceDescription.js', 'app/veyrnox/app/create/page.js']) {
-        const src = read(f);
+        const src = (f === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(f));
         assert.match(src, /border-vx-field/, f);
         const tags = [...src.matchAll(/<(input|textarea|select)\b[\s\S]*?className=(?:"([^"]*)"|\{`([^`]*)`\})/g)];
         for (const [, tag, plain, template] of tags) {
@@ -159,7 +160,7 @@ test('every vx colour class has a token behind it', async () => {
             const path = `${dir}/${entry.name}`;
             if (entry.isDirectory()) { if (entry.name !== 'node_modules') walk(path); continue; }
             if (!/\.(js|jsx)$/.test(entry.name)) continue;
-            const source = read(path);
+            const source = (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(path));
             for (const m of source.matchAll(/(?<![\w-])(?:bg|text|border|ring|outline|fill|stroke|from|to|via|decoration|divide|placeholder|caret|shadow)-vx-(?=([a-z]+(?:-[a-z]+)*))\1(?!-?\$\{)/g)) {
                 if (!tokens.has(m[1])) missing.add(`${m[0]} (${path})`);
             }

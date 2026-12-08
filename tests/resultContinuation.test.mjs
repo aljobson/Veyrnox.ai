@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -32,7 +33,7 @@ test('the generated-sound continuation is consumed once', () => {
 });
 
 test('Create verifies the recipe, result model, duration and renewed consent path', () => {
-  const create = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const create = readCreateSource();
   assert.match(create, /recipeId === 'faceless-reel'/);
   assert.match(create, /job\?\.model_id === 'wan-2\.5-kie'/);
   assert.match(create, /Number\(job\.duration_seconds\) <= 8/);

@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -129,7 +130,7 @@ test('Library, Create and Clip Editor wire all media errors to recovery and expo
         assert.equal((source.match(/onError=\{asset.onError\}/g) || []).length, count);
         assert.match(source, /<AssetLoadStatus asset=\{asset\}/);
     }
-    assert.match(read('../app/veyrnox/app/create/page.js'), /<JobAssetPreview job=\{job\}/);
+    assert.match(readCreateSource(), /<JobAssetPreview job=\{job\}/);
     const hook = read('../app/veyrnox/_lib/useAssetUrl.js');
     assert.match(hook, /gatewayFetch\(`\/jobs\/\$\{encodeURIComponent\(id\)\}\/asset`\)/);
     assert.match(hook, /refresher.dispose\(\)/);

@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -213,7 +214,7 @@ test('L4/L6/L12: role coverage, one-time effects and benefits remain stable', as
     for (const id of ['multitrack', 'local', 'cloud', 'no_card']) assert.ok(messages[`app.editor.credits.benefit.${id}`]);
   }
   for (const file of ['app/veyrnox/app/create/page.js', base + 'OddlingStudio.js', base + 'TopUpPacks.js', base + 'CreditSubscriptions.js']) {
-    const source = readFileSync(file, 'utf8');
+    const source = (file === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(file, 'utf8'));
     assert.ok(source.includes('translation.current'));
     assert.doesNotMatch(source, /\[account, recovery, recover, t\]|\[signedIn, t\]|\}, \[t\]\);/);
   }

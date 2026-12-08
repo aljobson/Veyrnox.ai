@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -6,9 +7,12 @@ import { fixture } from './helpers/publicSiteRender.mjs';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('mobile Studio has a compact model picker and a visible cost action', () => {
-  const src = read('app/veyrnox/app/create/page.js');
-  assert.match(src, /<select[\s\S]*id="studio-model"[\s\S]*onChange=\{\(event\) => chooseModel\(event\.target\.value\)\}/);
-  assert.match(src, /creditLabel\(item\.credits\)/);
+  const src = readCreateSource();
+  assert.match(src, /<CreateControlMenu assistantTarget="create.models"/);
+  assert.match(src, /'data-testid': 'create-model-chip'/);
+  assert.match(src, /onClick=\{\(\) => chooseModel\(m.id\)\}/);
+  assert.match(src, /number\(m.credits\)/);
+  assert.match(src, /fixed inset-x-0 bottom-0 max-h-\[80svh\]/);
   assert.match(src, /sticky bottom-3[\s\S]*lg:static/);
 });
 

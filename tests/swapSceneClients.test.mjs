@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ function load(path, imports = {}) {
 const mobileSources = load('apps/mobile/src/lib/sources.ts', { './i18n': { t: k => k } });
 const mobileScenes = load('apps/mobile/src/lib/swapScenes.ts');
 // Execute the actual page initializer without adding names to its submit harness.
-const initializer = read('app/veyrnox/app/create/page.js').match(/    const run = (.*);/)[1];
+const initializer = readCreateSource().match(/    const run = (.*);/)[1];
 const continuationForScene = (previous, identity, count, makeKey, unit, swap) => new Function('continuation', 'formIdentity', 'n', 'makeIdempotencyKey', 'unitCost', 'model', 'createBatch', `return ${initializer}`)({ current: previous }, identity, count, makeKey, unit, { swap }, createBatch);
 
 test('both clients expose photo-only slots, exact scene count, and one catalog unit', () => {
@@ -71,7 +72,7 @@ test('mobile wire request carries swap and omits a duration for the scene handof
   assert.equal(wire.swap, scenes[0].id); assert.equal(wire.inputs.duration_seconds, undefined);
 });
 test('Create wiring binds route changes, readiness and pending request identity to the scene', () => {
-  const web = read('app/veyrnox/app/create/page.js'), phone = read('apps/mobile/src/app/(app)/create/[modelId].tsx');
+  const web = readCreateSource(), phone = read('apps/mobile/src/app/(app)/create/[modelId].tsx');
   assert.match(web, /const formIdentity = useMemo\([^\n]+\[swapId,/);
   assert.match(web, /swap: run.swap/); assert.match(web, /templateImageCount !== swap.scene.people/);
   assert.match(web, /duration_seconds: !model.swap/); assert.match(web, /<SwapSceneEntry onChange=\{setSwap\} accountEpoch=\{accountEpoch\}/);

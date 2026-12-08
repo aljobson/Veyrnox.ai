@@ -1,8 +1,9 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+const page = readCreateSource();
 
 test('inline prompt-help links are visually distinct without requiring hover', () => {
   for (const href of ['/app/chat?skill=prompt-writer', '/app/chat?skill=fix-my-prompt', '/app/chat']) {

@@ -30,12 +30,32 @@ function controlFor(id, options) {
   return root;
 }
 
+// A hidden panel is revealable only through enabled chips and a visible outer trigger.
+export function canShowCreateTarget(element) {
+  let anchor = element;
+  for (let node = element; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (style.visibility === 'hidden' || style.visibility === 'collapse') return false;
+    if ((node.hidden || style.display === 'none') && !node.matches('[data-create-chip-panel]')) return false;
+    if (node.matches('[data-create-chip]')) {
+      const trigger = node.querySelector(':scope > button[aria-haspopup="dialog"]');
+      if (!trigger || trigger.disabled) return false;
+      anchor = trigger;
+    }
+  }
+  if (!anchor) return false;
+  const rect = anchor.getBoundingClientRect();
+  const style = getComputedStyle(anchor);
+  return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.visibility !== 'collapse';
+}
+
 export default function useVeyPointer({ reduceMotion, moveMascot, setFacing, activateTarget, clearAction, manualPosition }) {
   const [target, setTarget] = useState(null);
   const [geometry, setGeometry] = useState(null);
   const last = useRef('');
   const clear = useCallback(() => { setTarget(null); setGeometry(null); last.current = ''; }, []);
   const locate = useCallback((id, options = {}) => {
+    const place = () => {
     const element = controlFor(id, options);
     if (!element) return false;
     clearAction();
@@ -46,6 +66,14 @@ export default function useVeyPointer({ reduceMotion, moveMascot, setFacing, act
     if (options.focus && element instanceof HTMLElement) element.focus({ preventScroll: true });
     if (options.activate && HELP_TARGETS[id].canActivate) activateTarget(element, id);
     return true;
+    };
+    if (id.startsWith('create.')) {
+      if (!HELP_TARGETS[id] || ![...document.querySelectorAll(HELP_TARGETS[id].selector)].some(canShowCreateTarget)) return false;
+      window.dispatchEvent(new CustomEvent('vx:open-create-target', { detail: { target: id } }));
+      requestAnimationFrame(place);
+      return true;
+    }
+    return place();
   }, [activateTarget, clearAction, reduceMotion]);
 
   useEffect(() => {

@@ -5,8 +5,7 @@ import { signedIn } from './session.mjs';
 const MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]*$/;
 const IDEMPOTENCY_RE = /^[A-Za-z0-9._-]{8,128}$/;
 
-// Switches to every model the create page lists (all goals: image, video and
-// audio) and presses Generate on each. The POST is answered here with
+// Switches to every model the Create image and video goals list and presses Generate on each. The POST is answered here with
 // insufficient_balance, so no credits are debited and no provider is called.
 // Fails on: a page error, a same-origin 5xx, a model button that does not become
 // selected, or a request whose model_id is not the one the picker has selected.
@@ -40,31 +39,32 @@ test('every listed model can be selected and sends its own request', async ({ pa
     expect((await catalog).status(), 'live catalog read').toBe(200);
     expect((await account).status(), 'signed-in account read').toBe(200);
 
-    // The page opens on the image goal; "all" lists every model.
-    const allGoal = page.getByTestId('create-goal-all');
-    await allGoal.click();
-    await expect(allGoal).toHaveAttribute('aria-pressed', 'true');
-
-    const models = page.locator('[data-assistant-target="create.models"] button[aria-pressed]');
-    const picker = page.locator('#studio-model');
-    await expect(models.first()).toBeVisible();
-    // The hidden <select> renders the same list from the same catalog: it is the source of each model's id.
-    await expect.poll(async () => (await picker.locator('option').count()) === (await models.count()), { message: 'button list and select list settle to the same size' }).toBe(true);
-    const ids = await picker.locator('option').evaluateAll((options) => options.map((o) => o.value));
-    expect(ids.length, 'the create page lists models').toBeGreaterThan(0);
+    const picker = page.getByTestId('create-model-chip');
+    const models = page.locator('[data-assistant-target="create.models"] button[data-model-id][aria-pressed]');
 
     const generate = page.locator('[data-assistant-target="create.generate"]');
     const prompt = page.locator('[data-assistant-target="create.prompt"]');
     await expect(prompt).toHaveAttribute('data-client-ready', 'true');
     const seen = new Map();
     const skipped = [];
-    for (let i = 0; i < ids.length; i += 1) {
-        const id = ids[i];
-        const button = models.nth(i);
+    for (const goal of ['image', 'video']) {
+      const segment = page.getByTestId(`create-goal-${goal}`);
+      await segment.click();
+      await expect(segment).toHaveAttribute('aria-pressed', 'true');
+      await picker.click();
+      await expect(models.first()).toBeVisible();
+      const ids = await models.evaluateAll(buttons => buttons.map(button => button.dataset.modelId));
+      expect(ids.length, `${goal} lists models`).toBeGreaterThan(0);
+      await page.keyboard.press('Escape');
+      for (const id of ids) {
+        await picker.click();
+        const button = models.and(page.locator(`[data-model-id="${id}"]`));
         const label = (await button.locator('span.truncate').first().innerText()).trim();
+        if (await button.isDisabled()) { skipped.push(`${label} (${id}): model unavailable`); await page.keyboard.press('Escape'); continue; }
         await button.click();
+        await expect(picker).toHaveAttribute('aria-expanded', 'false');
         await expect(button, `${label} becomes selected`).toHaveAttribute('aria-pressed', 'true');
-        await expect(picker, `${label} is the selected model`).toHaveValue(id);
+        await expect(picker, `${label} is the selected model`).toHaveAttribute('data-model-id', id);
 
         await prompt.fill('QA bot: a lighthouse at dusk');
         // Gated, source-required and consent-gated models leave Generate disabled: note them, do not fail.
@@ -79,6 +79,7 @@ test('every listed model can be selected and sends its own request', async ({ pa
         expect(sent.idempotency_key, `${label} idempotency_key`).toMatch(IDEMPOTENCY_RE);
         expect(seen.has(id), `${label} sent a model_id already sent by ${seen.get(id)}`).toBe(false);
         seen.set(id, label);
+      }
     }
 
     test.info().annotations.push({ type: 'models', description: `${seen.size} sent, ${skipped.length} skipped: ${skipped.join('; ')}` });

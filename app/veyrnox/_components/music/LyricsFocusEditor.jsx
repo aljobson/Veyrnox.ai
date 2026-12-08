@@ -70,10 +70,10 @@ export function LyricsFocusEditor({ value, onChange, maxLength, onSelectionAssis
               <button type="button" onClick={close} className="min-h-11 rounded-full border border-vx-border px-5 font-bold">Done</button>
             </header>
             <div className="mt-5 flex flex-wrap gap-2" aria-label="Song structure labels">
-              {MUSIC_STRUCTURE_LABELS.map((label) => <button key={label} type="button" onClick={() => insert(label)} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-border-boost">{label}</button>)}
+              {MUSIC_STRUCTURE_LABELS.map((label) => <button key={label} type="button" onClick={() => insert(label)} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-border-boost">{label}</button>)}
             </div>
             <div className="mt-3">
-              <button type="button" onClick={findReferences} className="min-h-10 rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-border-boost">Find rhyme &amp; line references</button>
+              <button type="button" onClick={findReferences} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold hover:border-vx-border-boost">Find rhyme &amp; line references</button>
             </div>
             {references ? (
               <aside aria-label="Writing references" className="mt-4 rounded-2xl border border-vx-border bg-vx-panel p-4 text-sm">
@@ -91,7 +91,7 @@ export function LyricsFocusEditor({ value, onChange, maxLength, onSelectionAssis
               <p className="mt-1 text-sm text-vx-fg-muted">Select text below, describe the change, then review a replacement in Music. Surrounding lyrics cannot change.</p>
               <label className="mt-3 block text-sm font-bold">Change request<textarea value={selectionRequest} onChange={(event) => setSelectionRequest(event.target.value)} maxLength={MUSIC_LYRIC_ASSISTANT_REQUEST_MAX} rows={2} className="mt-1 w-full rounded-xl border border-vx-border bg-vx-base px-3 py-2 font-normal" /></label>
               {selectionError ? <p role="alert" className="mt-2 text-sm text-vx-danger">{selectionError}</p> : null}
-              <button type="button" onClick={editSelection} disabled={!selectionRequest.trim() || assistantBusy} className="mt-3 min-h-10 rounded-full border border-vx-accent px-4 text-sm font-bold disabled:opacity-40">{assistantBusy ? 'Preparing Chat draft…' : 'Edit selected lines in Chat'}</button>
+              <button type="button" onClick={editSelection} disabled={!selectionRequest.trim() || assistantBusy} className="mt-3 min-h-11 rounded-full border border-vx-accent px-4 text-sm font-bold disabled:opacity-40">{assistantBusy ? 'Preparing Chat draft…' : 'Edit selected lines in Chat'}</button>
             </section>
             <label className="mt-5 flex min-h-[55dvh] flex-1 flex-col">
               <span className="flex items-center justify-between gap-4 text-sm font-bold"><span>Original lyrics or structure</span><span className="font-vx-mono text-xs text-vx-fg-faint">{value.length}/{maxLength}</span></span>

@@ -1,10 +1,11 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import { previousTemplateSurfaceLayout } from './helpers/templateSurfaceLayout.mjs';
 import { presetStep } from '../lib/i18n/presetSteps.mjs';
 import { translator } from '../lib/i18n/translate.mjs';
 import { duplicateKeeperId } from '../app/veyrnox/_lib/duplicateTemplateIds.js';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as React from 'react';
 import ts from 'typescript';
@@ -36,7 +37,7 @@ test('repository source routing uses the shared route; only catalog readers may 
     'app/veyrnox/_lib/templates.js', 'app/veyrnox/_lib/templateCardOffer.js',
   ]); // Catalog metadata, display labels, search facets and descriptive Film drafts only.
   // git, not ripgrep: the test must not depend on a tool that is missing from CI or a developer shell.
-  const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', '*.js', '*.jsx', '*.mjs', '*.ts', '*.tsx'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim().split('\n').filter(f => f && !f.startsWith('node_modules/') && !f.includes('/node_modules/'));
+  const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', '*.js', '*.jsx', '*.mjs', '*.ts', '*.tsx'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim().split('\n').filter(f => f && existsSync(f) && !f.startsWith('node_modules/') && !f.includes('/node_modules/'));
   const offenders = [];
   for (const file of files) {
     if (/(^|\/)(tests|__tests__|fixtures)\/|\.(test|spec)\./.test(file) || allow.has(file)) continue;
@@ -55,7 +56,7 @@ test('repository source routing uses the shared route; only catalog readers may 
 
 test('Create arrival restores an edited bound-model draft without a model URL parameter', () => {
   const preset = PRESETS.find(p => templateContract(p.id)?.class === 'bound' && templateContract(p.id).modelId === 'kling-3.0-i2v' && p.model === 'Kling 3.0 · I2V');
-  const source = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+  const source = readCreateSource();
   const requestedExpression = source.match(/const requested = (.*);/)[1];
   const params = new URLSearchParams({ preset: preset.id });
   const requested = new Function('params', 'preset', 'templateModelId', 'internalModelId', 'replay', `return ${requestedExpression}`)(params, preset, templateModelId, internalModelId, null);

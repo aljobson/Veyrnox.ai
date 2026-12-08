@@ -89,7 +89,7 @@ test('Create keeps model ids stable and formats live credit labels in all four r
     const messages = await appMessagesFor(locale);
     const html = renderScenario({ area: 'create', name: 'default', catalog }, locale, messages);
     assert.ok(html.includes('data-model-kind="image"'));
-    assert.ok(html.includes('value="flux-2-pro"'));
+    assert.ok(html.includes('data-model-id="flux-2-pro"'));
     assert.ok(html.includes(locale === 'en' ? '1234' : (1234).toLocaleString(localeTag(locale))));
     assert.doesNotMatch(html, /app\.create\.|NaN|\{count\}/);
   }

@@ -1,3 +1,5 @@
+import { loadCreateFlow } from './helpers/createRuntime.mjs';
+import { readCreateSource } from './helpers/createSource.mjs';
 import * as ownerProofOverlay from '../lib/ownerProofOverlay.mjs';
 import * as imageBatch from '../app/veyrnox/_lib/imageBatch.js';
 import * as generationSlots from '../lib/generationSourceSlots.mjs';
@@ -73,15 +75,10 @@ function harness(initialJobs, selected = audio, overrides = {}, balance = null) 
     '../../_lib/createErrors': { ERROR_COPY: {}, failedJobCopy: () => 'Failed' },
   };
   Object.assign(stubs, overrides);
-  const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8')
-    .replace('const [balance, setBalance] = useState(null);', `const [balance, setBalance] = useState(${JSON.stringify(balance)});`);
-  const output = { exports: {} };
-  const code = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
-  new Function('require', 'module', 'exports', code)(id => {
-    if (stubs[id]) return stubs[id];
-    if (id === 'react/jsx-runtime') return require(id);
-    return new Proxy({}, { get: () => () => null });
-  }, output, output.exports);
+  const seedBalance = (file, text) => file.endsWith('/useCreateState.js')
+    ? text.replace('const [balance, setBalance] = useState(null);', `const [balance, setBalance] = useState(${JSON.stringify(balance)});`)
+    : text;
+  const output = { exports: loadCreateFlow(id => stubs[id] || new Proxy({}, { get: () => () => null }), seedBalance) };
   return {
     // Gate behavior is covered by templateSwapRender; keep this harness focused on the legacy job UI.
     render() { cursor = 0; memoCursor = 0; const entry = output.exports.default(); return entry.props.children.type(entry.props.children.props); },
@@ -181,7 +178,7 @@ test('a model changed while the job runs still settles on the no-charge reset, n
 });
 
 test('the running clock starts at the click, not when the server answers after the uploads', () => {
-  const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const source = readCreateSource();
   const submit = source.slice(source.indexOf('async function onSubmit()'), source.indexOf('function cancel()'));
   assert.ok(submit.indexOf('const clickedAt = Date.now()') > 0);
   assert.ok(submit.indexOf('const clickedAt = Date.now()') < submit.indexOf('await mediaGenerationSources'));
@@ -198,13 +195,12 @@ test('the untouched box offers the sample under the picture only while first run
 });
 
 test('every accepted job snapshots submitted presentation before any upload or request', () => {
-  const source = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const source = readCreateSource();
   const submit = source.slice(source.indexOf('async function onSubmit()'), source.indexOf('function cancel()'));
   assert.match(submit, /const submittedPresentation = \{\s*model_name: model\.name,\s*duration_seconds: model\.kind === 'video' \? Number\(duration\.replace\('s', ''\)\) : undefined,\s*\.\.\.\(isShort \? \{ aspect_ratio: '9:16' \} : aspectOptions\.length \? \{ aspect_ratio: aspect \} : \{\}\),\s*\};/);
   assert.ok(submit.indexOf('const submittedPresentation') < submit.indexOf('await mediaGenerationSources'));
   assert.match(submit, /model_id: modelId, \.\.\.submittedPresentation/);
 });
-
 for (const prompt of ['', '   ', 'a'.repeat(21)]) {
   test(`Create submit reports the right prompt error for ${JSON.stringify(prompt)}`, async () => {
     const page = harness([], { ...image, promptMax: 20 }, {

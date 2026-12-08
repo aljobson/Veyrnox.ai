@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import { englishAppImports } from './helpers/appI18nStub.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +14,7 @@ import * as pickedCheck from '../lib/pickedFileCheck.mjs';
 import { mediaGenerationSources } from '../app/veyrnox/_lib/chatMedia.js';
 
 const require = createRequire(import.meta.url);
-const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const read = path => (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const module = { exports: {} };
 const compiled = ts.transpileModule(read('app/veyrnox/_components/SourcePickers.js'), {
   compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
@@ -59,7 +60,7 @@ test('reference video hints show duration and per-side bounds while existing slo
 
 test('Studio and Chat route every Library slot through the shared kind and MIME facts', () => {
   for (const path of ['app/veyrnox/app/create/page.js', 'app/veyrnox/_components/chat/MediaComposer.js']) {
-    const source = read(path);
+    const source = (path === 'app/veyrnox/app/create/page.js' ? readCreateSource() : read(path));
     assert.match(source, /<LibraryPicker\s+kind=\{generationSlotKind\(libraryFor\)\}\s+mimeTypes=\{generationMimeTypes\(generationSlotKind\(libraryFor\)\)\}/, path);
   }
 });
@@ -79,7 +80,7 @@ test('Studio preserves mixed upload and Library slot roles with consent and batc
   });
   assert.deepEqual(calls, ['start.png', 'mix.wav']);
   await assert.rejects(mediaGenerationSources(model, { image: { file: { name: 'start.png' } }, undeclared: { assetId: 'must-not-be-dropped' } }, () => assert.fail('unsupported source must stop before uploading'), { strict: true }), error => error.code === 'source_type_unsupported');
-  const page = read('app/veyrnox/app/create/page.js');
+  const page = readCreateSource();
   const submit = page.slice(page.indexOf('async function onSubmit()'), page.indexOf('function cancel()'));
   assert.match(submit, /run\.sources \?\?= await mediaGenerationSources\(model, sources, uploadSource, \{ strict: strictOwnerProofSources \}\);/);
   assert.match(submit, /const \{ references, source_keys, source_assets \} = run\.sources;/);

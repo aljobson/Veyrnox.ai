@@ -290,3 +290,13 @@ The owner turned the mobile first run on. `apps/mobile/eas.json` sets `EXPO_PUBL
 inherits them, and the local Release build reads the same profile. The `development` profile stays off. It takes effect
 only in a phone build made after this change: builds already installed keep the old onboarding. Accounts created
 before 2026-12-06 keep today's optional prompts (phase 6). The web `firstRun` key is unchanged (off).
+
+
+### 2026-12-07 — One-screen Create price
+
+Image / Video Create now prints its total once, on the primary generation button,
+using the existing catalog-backed allocation quote. This applies in both receipt
+layout experiment states, including template arrivals; the handoff card carries
+no cost setting. The receipt experiment still controls its other behaviour,
+including selected-model price hiding. A changed batch price retains its explicit
+safety re-confirmation, and no credits move until the person presses an action.

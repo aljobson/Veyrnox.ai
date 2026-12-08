@@ -426,7 +426,7 @@ test('F02-H3 paid model selection produces the ACE-Step 1.5 live-catalog quote',
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
   await showMusicControl(page, 'Model');
   const paidModel = page.getByRole('group', { name: 'Model', exact: true }).getByRole('button', { name: 'ACE-Step 1.5' });
   await paidModel.click();
@@ -712,7 +712,7 @@ test('F02-H4 two track requests remain visible and poll independently', async ({
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
   const prompt = page.getByRole('textbox', { name: /song brief/i });
   await showMusicControl(page, 'Style');
   const title = page.getByRole('textbox', { name: /title/i });
@@ -736,7 +736,7 @@ test('F02-H4 two track requests remain visible and poll independently', async ({
   await expect(page.getByTestId(`music-generation-${GENERATION_ID_2}`)).toBeVisible();
   await expect(page.getByTestId(`music-generation-${GENERATION_ID}`)).toBeVisible();
   await expect(page.locator('[data-testid^="music-generation-"]')).toHaveCount(2);
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('13 cr');
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '13');
   expect(generationBodies).toHaveLength(2);
   expect(generationBodies.map((body) => body.quote_id)).toEqual([QUOTE_ID, QUOTE_ID_2]);
   expect(new Set(generationBodies.map((body) => body.idempotency_key)).size).toBe(2);
@@ -763,7 +763,7 @@ test('F02-E7 expired confirmation returns to a fresh quote instead of trapping t
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
   await closeMusicControl(page);
   await page.getByRole('textbox', { name: /song brief/i }).fill('Expired harbour quote');
   await closeMusicControl(page);
@@ -808,7 +808,7 @@ test('F02-E8 a transient status failure clears after polling recovers with a ref
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
   await closeMusicControl(page);
   await page.getByRole('textbox', { name: /song brief/i }).fill('Recover this status request');
   await closeMusicControl(page);
@@ -847,7 +847,7 @@ test('F02-N2 policy refusal happens before spend and editing invalidates an old 
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
   const direction = page.getByRole('textbox', { name: /song brief/i });
   await direction.fill('an erotic song about an underage child');
   await closeMusicControl(page);
@@ -954,7 +954,7 @@ test('F02-E9 an ambiguous network failure retries the same confirmation key once
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
   await closeMusicControl(page);
   await page.getByRole('textbox', { name: /song brief/i }).fill('Retry safely after lost acknowledgement');
   await closeMusicControl(page);
@@ -3648,7 +3648,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
       expect(confirmations).toBe(1);
       if (viewport.width < 1280) await expect(page.getByRole('button', { name: 'Your songs (1)' })).toHaveAttribute('aria-expanded', 'true');
       await assertInsideViewport();
-      await expect(page.getByTestId('music-credits')).toHaveText('7,065 cr');
+      await expect(page.getByTestId('song-workbench')).toHaveAttribute('data-balance', '7065');
       expect(await page.locator('[data-testid="song-workbench"] form [class*="border-dashed"]').count()).toBe(0);
     });
   }

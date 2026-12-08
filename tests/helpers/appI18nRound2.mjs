@@ -22,7 +22,7 @@ export const scenarios = [
   { area: 'generation', name: 'GenerationPanel', props: { voiceover: true }, states: ['separation'], key: 'app.editor.generation.separationPolicy' },
   { area: 'oddlings', name: 'default', key: 'app.oddlings.startFresh' },
   { area: 'editor', name: 'Editor', key: 'app.editor.legacy.policy' },
-  { area: 'create', name: 'default', key: 'app.create.totalCost' },
+  { area: 'create', name: 'default', key: 'app.create.modelHeading' },
 ];
 import { visibleText } from './visibleText.mjs';
 export { visibleText };

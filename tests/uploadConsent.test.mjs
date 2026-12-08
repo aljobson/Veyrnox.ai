@@ -1,10 +1,11 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const route = read('../app/api/v1/generations/route.js');
-const page = read('../app/veyrnox/app/create/page.js');
+const page = readCreateSource();
 const terms = read('../lib/i18n/messages/legal/en/terms.mjs');
 const errors = read('../app/veyrnox/_lib/createErrors.js');
 const aup = read('../lib/i18n/messages/legal/en/aup.mjs');

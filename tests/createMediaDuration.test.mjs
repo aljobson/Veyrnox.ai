@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import { resolveI18nSource } from '../scripts/lib/vey-knowledge-i18n.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -68,7 +69,7 @@ test('Create sends the selected ACE-Step duration but keeps ACE-Step 1.5 visibly
   const fixed = publicCapabilities(capabilityFor('fal-ai/ace-step-1.5'));
   assert.deepEqual(fixed.presentation, { fixedDurationLabel: '60s' });
 
-  const page = resolveI18nSource(read('app/veyrnox/app/create/page.js'));
+  const page = resolveI18nSource(readCreateSource());
   const catalog = read('app/veyrnox/_lib/useCatalog.js');
   const gateway = read('lib/generationInputValidation.js');
   assert.match(catalog, /durationInput: m\.capabilities\?\.inputs\?\.duration \|\| null/);
@@ -79,7 +80,7 @@ test('Create sends the selected ACE-Step duration but keeps ACE-Step 1.5 visibly
 });
 
 test('Create and compact Chat label fixed video output duration without multiplying the priced unit', () => {
-  const page = resolveI18nSource(read('app/veyrnox/app/create/page.js'));
+  const page = resolveI18nSource(readCreateSource());
   const composer = read('app/veyrnox/_components/chat/MediaComposer.js');
   assert.match(page, /model\?\.presentation\?\.fixedDurationLabel/);
   assert.match(page, /FIXED OUTPUT/);

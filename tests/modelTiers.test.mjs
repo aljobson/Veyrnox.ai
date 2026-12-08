@@ -1,9 +1,10 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tierById, filterByTier } from '../app/veyrnox/_lib/modelTiers.js';
 
-const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+const page = readCreateSource();
 
 const models = [
   { id: 'a', credits: 1 },
