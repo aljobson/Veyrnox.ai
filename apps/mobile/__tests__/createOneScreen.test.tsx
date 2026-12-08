@@ -190,3 +190,10 @@ test('a blocking reason outranks the notices on the status line', async () => {
     const line = status.queryAll(() => true).flatMap(n => n.children.filter((c): c is string => typeof c === 'string'));
     expect(line).toEqual([t('public.TemplateRecipe.promptTooLong', { count: 801, max: 800 })]);
 });
+
+test('the chip row wraps onto a new line instead of hiding chips past the screen edge', async () => {
+    await open('clip');
+    const [row] = byTestID('create-option-chips');
+    expect(row.props.horizontal).toBeUndefined();
+    expect(RN.StyleSheet.flatten(row.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+});
