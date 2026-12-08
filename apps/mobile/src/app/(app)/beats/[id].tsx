@@ -939,7 +939,7 @@ export default function BeatEditor() {
                         disabledReason={patternLocked ? libraryDisabledReason : undefined} placement={songPlacement}
                         onCommit={commitImportedAudio} onClose={closeBottomTools} onAdded={closeBottomTools} />
                     : bottomTool === 'ai' ? <BeatAiPanel doc={doc} apply={apply} disabled={aiLocked} visible compact={compactViewport}
-                        composerFirst={compactViewport && keyboardEditing} onClose={closeBottomTools} />
+                        composerFirst={keyboardEditing} onClose={closeBottomTools} />
                     : bottomTool === 'save' ? <View testID="beat-compact-save-tray" style={s.compactSaveTray}>
                         <Button ref={compactSaveBackTrigger} testID="beat-compact-save-back" size="md" variant="tertiary" icon="arrowLeft" iconOnly
                             label={t('beat.back')} onPress={closeBottomTools} containerStyle={s.compactSaveBack} style={s.compactQuickButton} />

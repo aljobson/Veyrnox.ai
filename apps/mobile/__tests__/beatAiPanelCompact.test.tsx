@@ -2,6 +2,7 @@ import { act, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import * as RN from 'react-native';
 import { BeatAiPanelLayout } from '../src/components/beats/ai/BeatAiPanel';
+import { MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, musicTransportLayout } from '../src/lib/beatNative/editorLayout';
 
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({}) }));
 jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
@@ -71,4 +72,22 @@ test('compact keyboard transition keeps the same focused AI prompt and draft', a
     expect(root.container.queryAll(node => node.props.testID === 'ai-magic')).toHaveLength(1);
     expect(mounts).toBe(1);
     expect(unmounts).toBe(0);
+});
+
+test('on a 402x874 iPhone with the keyboard up, the AI prompt leads the tray that fits above the keyboard', async () => {
+    const IPHONE = { width: 402, height: 874 };
+    const EDITOR_HEADER = 106, KEYBOARD = 336;
+    const ROW = 44, ROW_GAP = 8, COMPOSER_PADDING = 16;
+    const viewport = IPHONE.height - EDITOR_HEADER - KEYBOARD;
+    const { trayMaxHeight, compactViewport } = musicTransportLayout(IPHONE.width, viewport, 0, MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, true, 0);
+    expect(compactViewport).toBe(false);
+    // Chrome row + action row + gap fill the tray before a prompt row would show; the prompt row alone fits.
+    expect(trayMaxHeight).toBeLessThan(ROW + ROW_GAP + ROW + ROW);
+    expect(trayMaxHeight).toBeGreaterThanOrEqual(ROW + COMPOSER_PADDING);
+
+    await act(async () => root.render(<BeatAiPanelLayout compact={compactViewport} composerFirst
+        chrome={<RN.View testID="ai-chrome" />} context={<RN.View testID="ai-context" />}
+        composer={<DraftPrompt />} magicBar={<RN.View testID="ai-magic" />} />));
+    const slots = root.container.queryAll(node => ['music-ai-chrome-slot', 'music-ai-context-slot', 'music-ai-composer-slot', 'music-ai-magic-slot'].includes(node.props.testID));
+    expect(slots.map(node => node.props.testID)).toEqual(['music-ai-composer-slot', 'music-ai-chrome-slot', 'music-ai-context-slot', 'music-ai-magic-slot']);
 });
