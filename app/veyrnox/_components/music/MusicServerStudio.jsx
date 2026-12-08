@@ -164,7 +164,7 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
       {error && !pendingConfirmation && !signedOut && errorCode !== 'quote_already_used' ? <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={reload} className="min-h-9 rounded-full border border-current px-3 font-bold">{t('app.music.suno.retry')}</button></div> : null}
 
       <div className="grid gap-3 xl:grid-cols-12">
-        <form onSubmit={event => { event.preventDefault(); event.currentTarget.querySelector('[data-priced-create-press]')?.click(); }} className="min-w-0 self-start rounded-2xl border border-vx-border bg-vx-panel p-3 xl:col-span-5 sm:p-4">
+        <form onSubmit={event => event.preventDefault()} className="min-w-0 self-start rounded-2xl border border-vx-border bg-vx-panel p-3 xl:col-span-5 sm:p-4">
           <div className="space-y-3">
             {mode === 'simple' ? (sunoActive
               ? <SunoSimpleFields {...{ describeRestored, setDescribeRestored, entitlements, model, modelId, setModelId, setDescription, instrumental: sunoInstrumental, setInstrumental: setSunoInstrumental, clearQuote, reviewQuote, canQuote, hasSharedSlot, title, setTitle, activeTemplate }} description={sunoField} sampleSeed={activeSeed} sampleMix={activeMix} onRemoveSample={removeSample} onRemoveTemplate={removeTemplate} />

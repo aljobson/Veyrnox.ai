@@ -153,3 +153,10 @@ test('R3: Modal defaults to restoring focus and the opt-in dismissal can suppres
     }
   } finally { globalThis.document = previousDocument; globalThis.MutationObserver = previousObserver; }
 });
+
+test('Enter in a form field never presses the priced Create button', () => {
+  const studio = readFileSync(new URL('../app/veyrnox/_components/music/MusicServerStudio.jsx', import.meta.url), 'utf8');
+  // Implicit form submission must not confirm a held quote: credits move only on an explicit press.
+  assert.match(studio, /<form onSubmit=\{event => event\.preventDefault\(\)\}/);
+  assert.doesNotMatch(studio, /onSubmit=[^\n]*data-priced-create-press/);
+});
