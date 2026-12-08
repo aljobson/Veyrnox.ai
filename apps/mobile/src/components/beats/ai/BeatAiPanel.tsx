@@ -46,7 +46,7 @@ export function BeatAiPanelLayout({ compact, composerFirst = false, magicExpande
         accessibilityElementsHidden={magicHidden} importantForAccessibility={magicHidden ? 'no-hide-descendants' : 'auto'}>{magicBar}</View>;
     return <ScrollView testID="music-ai-editor" style={s.viewport} contentContainerStyle={s.panel}
         nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        {compact && composerFirst
+        {composerFirst
             ? [composerSlot, chromeSlot, contextSlot, magicSlot]
             : [chromeSlot, contextSlot, composerSlot, magicSlot]}
     </ScrollView>;

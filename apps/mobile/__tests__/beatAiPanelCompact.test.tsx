@@ -2,6 +2,7 @@ import { act, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import * as RN from 'react-native';
 import { BeatAiPanelLayout } from '../src/components/beats/ai/BeatAiPanel';
+import { MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, musicTransportLayout } from '../src/lib/beatNative/editorLayout';
 
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({}) }));
 jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
@@ -71,4 +72,19 @@ test('compact keyboard transition keeps the same focused AI prompt and draft', a
     expect(root.container.queryAll(node => node.props.testID === 'ai-magic')).toHaveLength(1);
     expect(mounts).toBe(1);
     expect(unmounts).toBe(0);
+});
+
+test('on a 402x874 iPhone with the keyboard up, the AI prompt leads the tray that fits above the keyboard', async () => {
+    // Viewport left above a 336pt keyboard under the editor header; not compact, so the tray is the regular one.
+    const viewport = 874 - 106 - 336;
+    expect(viewport).toBeGreaterThanOrEqual(220);
+    const { trayMaxHeight, compactViewport } = musicTransportLayout(402, viewport, 0, MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, true, 0);
+    expect(compactViewport).toBe(false);
+    // The chrome row, the action row and the gap between them would fill the tray before the prompt.
+    expect(trayMaxHeight).toBeLessThan(44 + 44 + 8 + 44);
+    expect(trayMaxHeight).toBeGreaterThanOrEqual(44 + 16);
+
+    await act(async () => root.render(panel(false, true)));
+    const slots = root.container.queryAll(node => ['music-ai-chrome-slot', 'music-ai-context-slot', 'music-ai-composer-slot', 'music-ai-magic-slot'].includes(node.props.testID));
+    expect(slots[0].props.testID).toBe('music-ai-composer-slot');
 });
