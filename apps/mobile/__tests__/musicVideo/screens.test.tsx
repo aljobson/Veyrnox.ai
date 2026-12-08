@@ -11,7 +11,7 @@ import { bindCacheUser, resetCacheUser } from '../../src/lib/appCache';
 import { resetVideosState } from '../../src/lib/music/video/videosState';
 import { buildProductionLook } from '../../src/lib/music/video/shared';
 import { t } from '../../src/lib/i18n';
-import { credits } from '../../src/lib/music/video/text';
+import { credits, shotName } from '../../src/lib/music/video/text';
 import { ID, accepted, joinRefunded, quote, shot, video } from '../fixtures/musicVideo';
 
 const mockRequest = jest.fn(), mockPush = jest.fn(), mockReplace = jest.fn();
@@ -308,6 +308,16 @@ describe('making one', () => {
         await fill(); await click(t('app.music.video.receipt.review')); await openSheet(SHEET.shots);
         const marked = fields().filter(f => f.props.accessibilityLabel.includes(t('app.music.video.problem.refused')));
         expect(marked.map(f => f.props.testID)).toEqual([detail.field === 'look' ? 'video-look' : 'video-shot-2']);
+    });
+    test('a refused shot is named on the form, with a way to its box', async () => {
+        route = songRoute(path => { if (path.endsWith('/quote')) throw new ApiError(422, 'text_refused', { error: 'text_refused', field: 'shot', ordinal: 2 }); return undefined; });
+        await render(<NewMusicVideo />);
+        await fill(); await click(t('app.music.video.receipt.review'));
+        expect(text()).toContain(`${shotName(2)}: ${t('app.music.video.problem.refused')}`);
+        const go = nodes(p => p.testID === 'create-status')[0].queryAll(x => x.props.accessibilityRole === 'button' && x.props.accessibilityLabel === SHEET.shots)[0];
+        await act(async () => go.props.onClick({ nativeEvent: {} })); await flush();
+        expect(nodes(p => p.presentationStyle === 'pageSheet' && p.visible === true)).toHaveLength(1);
+        expect(text()).toContain(shotName(2));
     });
     test('not enough Credits offers Credits, and no press', async () => {
         route = songRoute(path => path.endsWith('/quote') ? quote({ affordable: false, balance: 3 }) : undefined);

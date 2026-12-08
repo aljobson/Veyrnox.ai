@@ -201,6 +201,8 @@ export default function MusicCreate() {
                             {advancedToggle}
                         </>}
                         {restoredNotice}
+                        {/* The server quote: what the daily allowance covers, the balance after and when it expires. */}
+                        {pending && !ambiguous ? <MusicQuoteCard quote={pending.quote} /> : null}
                         <ComposerStatus messages={[
                             error ? { text: error, danger: true, action: input.mode === 'custom' && !state.draft ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void flow.loadDraft()} /> : null } : null,
                             pending && blockers.length ? { text: t(`music.create.${messageKey(blockers[0])}`) } : null,

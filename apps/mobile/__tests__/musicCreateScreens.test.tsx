@@ -145,12 +145,12 @@ test.each([new ApiError(404, 'music_unavailable'), { ...entitlements, available:
 test('price and balance after appear before confirm and only confirm spends', async () => {
     await mount(); expect(button(t('music.create.confirm', { credits: 10 }))).toBeUndefined();
     await edit('prompt', 'Quiet piano'); await click(t('music.create.review'));
-    // The quote card is gone from the one-screen form: the server total rides on the pinned footer button instead.
+    // The server total rides on the pinned footer button; the quote card keeps the per-song price and the balance after.
     const confirm = button(t('music.create.confirm', { credits: 10 }));
     expect(confirm.props.accessibilityState.disabled).toBe(false);
     expect(inScroll(confirm)).toBe(false);
-    expect(text(t('music.create.balance', { balance: 100, after: 90 }))).toHaveLength(0);
-    expect(text(t('music.create.price', { each: 5, count: 2, total: 10 }))).toHaveLength(0);
+    expect(text(t('music.create.balance', { balance: 100, after: 90 })).length).toBeGreaterThan(0);
+    expect(text(t('music.create.price', { each: 5, count: 2, total: 10 })).length).toBeGreaterThan(0);
     expect(root.container.queryAll(n => n.props.testID === 'create-status')).toHaveLength(0);
     expect(mockApi.request.mock.calls.some(([p]) => p.endsWith('/generations'))).toBe(false);
     await click(t('music.create.confirm', { credits: 10 })); expect(mockApi.request.mock.calls.filter(([p]) => p.endsWith('/generations'))).toHaveLength(1);
