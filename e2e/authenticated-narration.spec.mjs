@@ -16,7 +16,7 @@ test('exact narration is fully previewed and one approval carries the same scrip
   await draft(page); await page.getByTestId('agent-plan').click();
   await expect(page.getByTestId('agent-narration-preview')).toContainText(SCRIPT);
   const approve = page.getByTestId('agent-approve');
-  await expect(approve).toHaveAccessibleName('Approve and make it · 165 cr');
+  await expect(approve).toHaveAccessibleName('Approve and make it · 165 credits');
   await expect(approve).toBeEnabled(); await approve.dblclick();
   await expect.poll(() => fixture.generations.length).toBe(1);
   expect(fixture.plans[0].narration_text).toBe(SCRIPT);

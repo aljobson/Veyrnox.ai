@@ -153,6 +153,27 @@ const repriceKnowledge = text => text
     .replace('The 10 credits granted on sign-up', 'The 50 credits granted on sign-up')
     .replace('New accounts receive 10 free credits.', 'New accounts receive 50 free credits.');
 
+// The frozen one-screen work order explicitly retires these decorative/help surfaces.
+const retiredOneScreenKnowledge = {
+    '/app/text-to-speech': {
+        headings: new Set(['Give the script a voice.', 'Script', 'See the result before you start']),
+        descriptions: new Set(['TEXT TO SPEECH STUDIO', '17 stock voices · 17 named languages plus auto-detect · no cloning', 'PRICE PINNED · STOCK VOICES · REFUND ON FAILURE']),
+    },
+    '/app/video-agent': {
+        headings: new Set(['Before you start', 'Money', 'What happens after you approve', 'Writing a good brief']),
+        controls: new Set(['How Video Agent works', 'Approve and make it · {credits} cr']),
+        descriptions: new Set([
+            'Describe the video you want. The agent plans it, shows you the price, and only makes it after you approve.',
+            'Making a video can take several minutes. It keeps running if you leave this page, and your finished video appears on this page when it is ready.',
+            "The price on the plan is the price you pay. Nothing is charged until you approve, and if the video can't be made the Credits are returned automatically.",
+        ]),
+    },
+    '/app/music/[[...path]]': {
+        controls: new Set(['Fine-tune scenes +', 'Output details']),
+        descriptions: new Set(['Choose a song, describe the world, then review the exact price before creating.', 'Private by default. A finished video appears in AI Social Streaming only if you choose to post it afterwards.']),
+    },
+};
+
 test('phase B retains every app route knowledge item from origin/main', async () => {
     const baseline = JSON.parse(await readFile(path.join(root, 'tests/fixtures/app-knowledge-main.json'), 'utf8'));
     assert.equal(baseline.routes.length, 31);
@@ -183,6 +204,7 @@ test('phase B retains every app route knowledge item from origin/main', async ()
                 if (entry.route === '/app/chat' && retiredChatKnowledge[field]?.has(value)) continue;
                 if (entry.route === '/app/create' && retiredCreateKnowledge[field]?.has(value)) continue;
                 if (entry.route === '/app/editor' && retiredEditorKnowledge[field]?.has(value)) continue;
+                if (retiredOneScreenKnowledge[entry.route]?.[field]?.has(value)) continue;
                 if (retiredLegalKnowledge[entry.route]?.has(value)) continue;
                 if (retiredFloatingChromeKnowledge[field]?.has(value)) continue;
                 assert.ok(actual.has(normal(repriceKnowledge(value))), `${entry.route} ${field}: ${value}`);
@@ -195,6 +217,17 @@ test('generated Vey knowledge matches the current product source', async () => {
     const artifact = await buildVeyKnowledgeArtifact(root);
     const generated = await readFile(path.join(root, 'lib/generatedProductInventory.js'), 'utf8');
     assert.equal(generated, renderVeyKnowledgeModule(artifact), 'run npm run sync:vey-knowledge');
+});
+
+test('aligned popovers preserve their trigger and close labels in product knowledge', () => {
+    for (const [route, labels] of [
+        ['/app/music/[[...path]]', ['Song', 'Length', 'Shape', 'More', 'Close']],
+        ['/app/text-to-speech', ['Generation model', 'Voice', 'More', 'Close']],
+        ['/app/video-agent', ['Aspect ratio', 'More', 'Close']],
+    ]) {
+        const controls = AUTO_PRODUCT_INVENTORY.find(entry => entry.route === route)?.controls;
+        for (const label of labels) assert.ok(controls?.includes(label), `${route}: ${label}`);
+    }
 });
 
 test('automatic knowledge inventories product routes and approved documentation', () => {
@@ -278,6 +311,7 @@ test('all main route knowledge survives localization except the retired unknown-
                 if (route === '/app/chat' && retiredChatKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/create' && retiredCreateKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/editor' && retiredEditorKnowledge[field]?.has(expected)) continue;
+                if (retiredOneScreenKnowledge[route]?.[field]?.has(expected)) continue;
                 if (retiredLegalKnowledge[route]?.has(expected)) continue;
                 if (field === 'links' && expected === '/app/library' && retiredReadyCardLibraryLink.has(route)) continue;
                 if (['/app', '/presets'].includes(route) && field === 'descriptions' && retiredTemplateCountKnowledge.has(expected)) continue;
@@ -296,6 +330,14 @@ test('all main route knowledge survives localization except the retired unknown-
     }
     const series = await readFile(path.join(root, 'app/veyrnox/social-cinema/series/[slug]/page.js'), 'utf8');
     assert.match(series, /if \(!series\) notFound\(\)/);
+});
+
+test('shared CreateShell titles remain route headings in generated knowledge', () => {
+    for (const [route, title] of [['/app/text-to-speech', 'Text to Speech'], ['/app/video-agent', 'Make a video from a brief']]) {
+        const entry = AUTO_PRODUCT_INVENTORY.find(row => row.route === route);
+        assert.equal(entry.title, title);
+        assert.ok(entry.headings.includes(title));
+    }
 });
 
 test('assistant targets never contain unevaluated selector interpolation', () => {

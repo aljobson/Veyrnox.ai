@@ -28,7 +28,7 @@ export function musicHookHarness() {
         }
         return [slots[i].value, slots[i].set];
       },
-      useRef: value => memo(() => ({ current: value }), []), useMemo: memo,
+      useRef: value => memo(() => ({ current: value }), []), useMemo: memo, useId: () => memo(() => ':r0:', []),
       useCallback: (value, deps) => memo(() => value, deps),
       useEffect(effect, deps) {
         const i = cursor++, old = slots[i];

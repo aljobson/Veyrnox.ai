@@ -87,16 +87,21 @@ function agent(balance, loading = false) {
   let stateIndex = 0;
   const fakeReact = { ...React, useState: initial => [stateIndex++ === 2 ? 'A lighthouse' : initial === null ? nullStates.shift() : initial === true ? loading : initial, () => {}], useEffect() {}, useCallback: fn => fn, useRef: value => ({ current: value }) };
   const { default: Page } = load('app/veyrnox/app/video-agent/page.js', {
-    react: fakeReact, '../../../components/LegalLink': 'a', '../../../lib/i18n/rich': load('lib/i18n/rich.js', { './translate.mjs': { richParts } }), 'next/link': 'a', '../../_components/NavBar': { AppNav: () => null }, '../../_components/Main': { Main: 'main' },
+    react: fakeReact,
+    '../../_components/create/CreatePageLayout': load('app/veyrnox/_components/create/CreatePageLayout.jsx'),
+    '../../_components/create/ControlPopover': load('app/veyrnox/_components/create/ControlPopover.jsx', { './ControlChip': load('app/veyrnox/_components/create/ControlChip.jsx'), '../Modal': load('app/veyrnox/_components/Modal.js') }),
+    '../../_components/create/ControlSelect': load('app/veyrnox/_components/create/ControlSelect.jsx'),
+    '../../_components/create/PricedCreateButton': load('app/veyrnox/_components/create/PricedCreateButton.jsx'),
+    '../../../components/LegalLink': 'a', '../../../lib/i18n/rich': load('lib/i18n/rich.js', { './translate.mjs': { richParts } }), 'next/link': 'a', '../../_components/NavBar': { AppNav: () => null }, '../../_components/Main': { Main: 'main' },
     '../../_components/JobAssetPreview': { JobAssetPreview: () => null }, '../../_lib/gateway': { GatewayError: Error },
-    '../../_lib/createErrors': { ERROR_COPY: {}, failedJobCopy() {} }, '../../_lib/useVeyErrorMood': { __esModule: true, default() {} }, '../../_lib/jobHistory': {}, '../../_components/PromptBox': { PromptBox: ({ children, enhance, ...rest }) => React.createElement(React.Fragment, null, React.createElement('textarea', rest), children) }, '../../_components/ChipSelect': { ChipSelect: () => null }, '../../_lib/videoAgentResume': {},
+    '../../_lib/createErrors': { ERROR_COPY: {}, failedJobCopy() {} }, '../../_lib/useVeyErrorMood': { __esModule: true, default() {} }, '../../_lib/jobHistory': {}, '../../_components/PromptBox': { PromptBox: ({ children, enhance, autoSize, ...rest }) => React.createElement(React.Fragment, null, React.createElement('textarea', rest), children) }, '../../_components/ChipSelect': { ChipSelect: () => null }, '../../_lib/videoAgentResume': {},
     '../../_lib/useStudioJobs': { useStudioJobs: () => ({ jobs: [], generating: false }) }, '../../_lib/studioStates': {},
     '../../../../lib/montageNarration.js': narration,
   });
   return renderToStaticMarkup(React.createElement(Page));
 }
 test('Video Agent offers a read-only balance retry and never enables paid approval until balance is confirmed', () => {
-  const approval = html => html.match(/<button[^>]*data-testid="agent-approve"[^>]*>[^<]*<\/button>/)?.[0];
+  const approval = html => html.match(/<button[^>]*data-testid="agent-approve"[^>]*>/)?.[0];
   assert.match(approval(agent(null)), /\sdisabled=/);
   assert.match(agent(null), />Retry balance</);
   assert.doesNotMatch(agent(null), /You need 165 more/);

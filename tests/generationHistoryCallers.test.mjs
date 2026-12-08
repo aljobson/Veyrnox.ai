@@ -26,7 +26,7 @@ test('TemplateGenerate forwards idempotent and only its own uncertain submission
 test('Video Agent marks only a retry of its own approved POST as recovery', async () => {
   const { ast, found } = select('app/veyrnox/app/video-agent/page.js', n => ts.isFunctionDeclaration(n) && n.name?.text === 'onApprove');
   const recorded = [], posts = []; let fail = true;
-  const context = { inFlight: { current: false }, approvalAttempt: { current: null }, plan: { plan_id: 'p', idempotency_key: 'k', draftVersion: 0, brief: 'Film', aspect: '9:16', credits: 4 },
+  const context = { GatewayError: class extends Error {}, inFlight: { current: false }, approvalAttempt: { current: null }, plan: { plan_id: 'p', idempotency_key: 'k', draftVersion: 0, brief: 'Film', aspect: '9:16', credits: 4 },
     expired: false, cannotAfford: false, stalePlan: false, narration: { ok: true }, draftVersion: { current: 0 }, MODEL_ID: 'video-agent',
     setBusy() {}, setApproving() {}, setError() {}, setPlan() {}, startJobs() {}, setBalance() {}, notifyBalanceChanged() {}, errorFor: e => e,
     pushJobHistory: entry => recorded.push(entry), resizeJobHistoryBatch: () => {}, writeGenerationReplay: () => true, gatewayFetch: async (_path, init) => {

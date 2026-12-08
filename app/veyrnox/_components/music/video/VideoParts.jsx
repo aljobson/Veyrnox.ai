@@ -1,12 +1,13 @@
 'use client';
 
+import { PromptBox } from '../../PromptBox';
 import { useI18n } from '../../../../../components/I18nProvider';
 import { localeTag } from '../../../../../lib/i18n/locales.mjs';
 import { pluralKey } from '../../../../../lib/i18n/translate.mjs';
 import { errorKey } from '../../../_lib/music/video/errors.mjs';
 
 export const PRIMARY = 'vx-press inline-flex min-h-11 items-center justify-center rounded-xl bg-vx-accent px-4 font-extrabold text-vx-accent-ink hover:bg-vx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:cursor-not-allowed disabled:opacity-40';
-export const SECONDARY = 'vx-press inline-flex min-h-10 items-center justify-center rounded-xl border border-vx-border-boost px-3 font-bold text-vx-fg hover:border-vx-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-40';
+export const SECONDARY = 'vx-press inline-flex min-h-11 items-center justify-center rounded-xl border border-vx-border-boost px-3 font-bold text-vx-fg hover:border-vx-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent disabled:opacity-40';
 export const CARD = 'rounded-2xl border border-vx-border bg-vx-panel';
 export const FIELD = 'w-full rounded-xl border border-vx-field bg-vx-base px-4 py-3 text-vx-fg placeholder:text-vx-fg-faint focus-visible:outline-2 focus-visible:outline-vx-accent aria-invalid:border-vx-danger';
 
@@ -50,17 +51,20 @@ export function VideoSignIn() {
 }
 
 /** A text box with its limit, and the problem said beside it. */
-export function VideoTextField({ id, label, help, value, max, rows = 3, onChange, onBlur, problem, placeholder, disabled }) {
+export function VideoTextField({ id, label, help, value, max, rows = 3, onChange, onBlur, problem, placeholder, disabled, prompt = false }) {
   const { number } = useVideoText();
   return (
     <div>
       <label htmlFor={id} className="flex flex-wrap items-baseline justify-between gap-3 text-sm font-bold text-vx-fg-body">
         <span>{label}</span>
-        <span id={`${id}-count`} className="font-vx-mono text-xs font-normal text-vx-fg-muted">{number([...value].length)}/{number(max)}</span>
+        {!prompt && <span id={`${id}-count`} className="font-vx-mono text-xs font-normal text-vx-fg-muted">{number([...value].length)}/{number(max)}</span>}
       </label>
-      <textarea id={id} value={value} rows={rows} placeholder={placeholder} disabled={disabled} aria-invalid={problem ? true : undefined}
+      {prompt ? <PromptBox id={id} value={value} rows={rows} autoSize placeholder={placeholder} disabled={disabled} aria-invalid={problem ? true : undefined}
+        aria-describedby={`${id}-count${problem ? ` ${id}-problem` : ''}`} onChange={event => onChange([...event.target.value].slice(0, max).join(''))} onBlur={onBlur}>
+        <span id={`${id}-count`} className="ms-auto font-vx-mono text-xs text-vx-fg-muted">{number([...value].length)}/{number(max)}</span>
+      </PromptBox> : <textarea id={id} value={value} rows={rows} placeholder={placeholder} disabled={disabled} aria-invalid={problem ? true : undefined}
         aria-describedby={`${id}-count${help ? ` ${id}-help` : ''}${problem ? ` ${id}-problem` : ''}`}
-        onChange={(event) => onChange([...event.target.value].slice(0, max).join(''))} onBlur={onBlur} className={`${FIELD} mt-2 field-sizing-content max-h-96 resize-y`} style={{ minHeight: `${rows * 1.5 + 1.5}rem` }} />
+        onChange={(event) => onChange([...event.target.value].slice(0, max).join(''))} onBlur={onBlur} className={`${FIELD} mt-2 field-sizing-content max-h-96 resize-y`} style={{ minHeight: `${rows * 1.5 + 1.5}rem` }} />}
       {help ? <p id={`${id}-help`} className="mt-2 text-xs text-vx-fg-muted">{help}</p> : null}
       {problem ? <p id={`${id}-problem`} role="alert" className="mt-2 text-sm text-vx-danger">{problem}</p> : null}
     </div>

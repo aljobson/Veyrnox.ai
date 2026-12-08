@@ -19,13 +19,13 @@ function events() {
     count() { return [...listeners.values()].reduce((sum, callbacks) => sum + callbacks.size, 0); },
   };
 }
-function harness() {
+function harness(initialPlan = plan) {
   const values = [], refs = [], callbacks = [], effects = [], reads = [];
   let stateIndex = 0, refIndex = 0, callbackIndex = 0, firstRender = true;
   const fakeReact = {
     useState(initial) {
       const index = stateIndex++;
-      if (!(index in values)) values[index] = index === 4 ? plan : index === 2 ? plan.brief : initial;
+      if (!(index in values)) values[index] = index === 4 ? initialPlan : index === 2 ? plan.brief : typeof initial === 'function' ? initial() : initial;
       return [values[index], next => { values[index] = typeof next === 'function' ? next(values[index]) : next; }];
     },
     useRef(initial) { const index = refIndex++; if (!refs[index]) refs[index] = { current: initial }; return refs[index]; },
@@ -66,7 +66,7 @@ function harness() {
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function find(node, predicate) {
-  if (Array.isArray(node)) return node.map(child => find(child, predicate)).find(Boolean);
+  if (Array.isArray(node)) return node.map(child => find(child, predicate)).find(Boolean) || null;
   if (!node || typeof node !== 'object') return null;
   return predicate(node) ? node : find(node.props?.children, predicate);
 }
@@ -74,7 +74,7 @@ function text(node) {
   if (Array.isArray(node)) return node.map(text).join(' ');
   return !node || typeof node === 'boolean' ? '' : typeof node === 'object' ? text(node.props?.children) : String(node);
 }
-const approve = tree => find(tree, node => node.props['data-testid'] === 'agent-approve');
+const approve = tree => find(tree, node => node.props.testId === 'agent-approve');
 
 test('Video Agent refreshes on focus and visible return, blocking approval until the fresh balance arrives', async () => {
   const page = harness();
@@ -126,5 +126,28 @@ test('latest refresh failure fails closed and cleanup removes events and ignores
     assert.equal(page.reads.length, 3);
     page.reads[2].resolve({ balance: 900 }); await tick();
     assert.equal(page.balance(), null, 'unmounted requests cannot publish stale balance state');
+  } finally { page.restore(); }
+});
+
+for (const [reason, initialPlan, message] of [
+  ['expired', { ...plan, expires_at: 1 }, /expired/i],
+  ['mismatched', { ...plan, brief: 'Obsolete brief' }, /changed/i],
+]) test(`an ${reason} plan hides financial details and cannot approve`, async () => {
+  const page = harness(initialPlan);
+  try {
+    page.reads[0].resolve({ balance: 100 }); await tick();
+    const tree = page.render();
+    for (const id of ['agent-balance', 'agent-shortfall', 'agent-balance-status', 'agent-retry-balance']) {
+      assert.equal(find(tree, node => node.props['data-testid'] === id), null, id);
+    }
+    assert.match(text(tree), message);
+    assert.doesNotMatch(text(tree), /refunded|refund/i);
+    if (reason === 'expired') {
+      assert.equal(approve(tree).props.disabled, true);
+      assert.equal(approve(tree).props.creditsText, undefined);
+    } else {
+      assert.equal(approve(tree), null);
+      assert.ok(find(tree, node => node.props.testId === 'agent-plan'));
+    }
   } finally { page.restore(); }
 });

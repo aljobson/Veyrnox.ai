@@ -159,9 +159,10 @@ function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) 
   const targets = [];
   const links = [];
 
-  // Shared Create shells receive their visible heading through a translated title slot.
-  for (const match of combined.matchAll(/<CreateShell\b[^>]*\btitle=['"]([^'"]+)['"]/g)) {
-    headings.push(match[1]); primaryHeadings.push(match[1]);
+  // CreateShell and CreatePageLayout render their title as the route's h1 inside the shared component.
+  for (const match of combined.matchAll(/<(?:CreateShell|CreatePageLayout)\b[^>]*?\btitle\s*=\s*(['"])(.*?)\1/g)) {
+    const value = normalText(match[2]);
+    if (value.length >= 2 && value.length <= 160) { headings.push(value); primaryHeadings.push(value); }
   }
   for (const match of combined.matchAll(/<h([1-3])\b[^>]*>([\s\S]*?)<\/h\1>/gi)) {
     const value = jsxText(match[2]);
@@ -174,7 +175,14 @@ function extractRouteKnowledge(root, pageFile, modules, knowledgeCache, labels) 
     const value = jsxText(match[1]);
     if (value.length >= 2 && value.length <= 120) controls.push(value);
   }
+  for (const match of combined.matchAll(/<(?:ControlChip|ControlPopover|ControlSelect|PricedCreateButton|VideoTextField)\b[^>]*?\blabel\s*=\s*(['"])(.*?)\1/g)) {
+    const value = normalText(match[2]);
+    if (value.length >= 2 && value.length <= 120) controls.push(value);
+  }
   for (const match of combined.matchAll(/\b(?:aria-label|placeholder|title)\s*=\s*(['"])(.*?)\1/gi)) {
+    if (match[2].length >= 2 && match[2].length <= 160) controls.push(match[2]);
+  }
+  for (const match of combined.matchAll(/<ControlPopover\b[^>]*?\bcloseLabel\s*=\s*(['"])(.*?)\1/g)) {
     if (match[2].length >= 2 && match[2].length <= 160) controls.push(match[2]);
   }
   for (const match of combined.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)) {
@@ -262,8 +270,8 @@ export async function buildVeyKnowledgeArtifact(root) {
       const layout = await resolveImport('./layout', path.join(directory, 'page.js'), productRoot);
       if (!layout) continue;
       if (!layoutModules.has(layout)) layoutModules.set(layout, await collectRouteSources(layout, productRoot, sourceCache));
-      for (const module of layoutModules.get(layout)) {
-        if (!included.has(module.file)) { included.add(module.file); modules.push(module); }
+      for (const routeModule of layoutModules.get(layout)) {
+        if (!included.has(routeModule.file)) { included.add(routeModule.file); modules.push(routeModule); }
       }
     }
     routes.push(extractRouteKnowledge(root, page, modules, knowledgeCache, labels));

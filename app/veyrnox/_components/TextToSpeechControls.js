@@ -31,7 +31,8 @@ const pressable = 'transition-[border-color,background-color,color,scale] durati
 const selectClass = 'min-h-11 rounded-xl border border-vx-border bg-vx-panel px-3 text-sm font-semibold text-vx-fg outline-hidden transition-[border-color,box-shadow] focus:border-vx-accent focus:shadow-[0_0_0_3px_rgba(102,232,207,0.12)]';
 const pillClass = `${pressable} min-h-10 rounded-full border border-vx-border bg-vx-panel px-3 py-2 text-[11px] font-bold text-vx-fg-muted hover:border-vx-accent hover:text-vx-fg`;
 
-function SpeakerIcon({ className = 'h-5 w-5' }) {
+function SpeakerIcon({ className = 'h-5 w-5', oneScreen }) {
+  if (oneScreen) return <Icon name="microphone" size={20} />;
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
       <path d="M11 5 6 9H3v6h3l5 4V5Z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18 6a8.5 8.5 0 0 1 0 12" />
@@ -39,7 +40,8 @@ function SpeakerIcon({ className = 'h-5 w-5' }) {
   );
 }
 
-function Chevron({ open }) {
+function Chevron({ open, oneScreen }) {
+  if (oneScreen) return <Icon name="chevronDown" size={20} className={open ? 'rotate-180' : ''} />;
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 transition-transform duration-150 group-open:rotate-180 ${open ? 'rotate-180' : ''}`} aria-hidden="true">
       <path d="m6 8 4 4 4-4" />
@@ -61,6 +63,7 @@ function Range({ label, value, min, max, step, onChange, suffix = '' }) {
 
 export function TextToSpeechControls({
   recipeId,
+  oneScreen = false,
   script,
   settings = DEFAULT_TTS_SETTINGS,
   onSettings,
@@ -148,7 +151,7 @@ export function TextToSpeechControls({
     <section className="mt-4 overflow-hidden rounded-2xl border border-vx-border bg-vx-panel shadow-[0_18px_48px_rgba(0,0,0,0.16)]" aria-labelledby="speech-controls-title">
       <div className="border-b border-vx-border px-4 py-5 sm:px-5">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-vx-accent/[0.1] text-vx-accent"><SpeakerIcon /></span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-vx-accent/[0.1] text-vx-accent"><SpeakerIcon oneScreen={oneScreen} /></span>
           <div>
             <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">Voice &amp; delivery</p>
             <h2 id="speech-controls-title" className="mt-1 text-lg font-black text-balance">Shape the performance</h2>
@@ -165,29 +168,29 @@ export function TextToSpeechControls({
             <span className="mt-0.5 block text-sm font-extrabold text-pretty break-words text-vx-fg">{selectedVoice.label}</span>
             <span className="mt-0.5 block text-xs text-vx-fg-muted">{genderLabel(selectedVoice)} · {selectedVoice.tone} · {settings.language === 'auto' ? 'Auto-detect language' : settings.language}</span>
           </span>
-          <span className="flex shrink-0 items-center gap-2 text-xs font-bold text-vx-accent"><span className="hidden sm:inline">Browse voices</span><Chevron open={voiceOpen} /></span>
+          <span className="flex shrink-0 items-center gap-2 text-xs font-bold text-vx-accent"><span className="hidden sm:inline">Browse voices</span><Chevron oneScreen={oneScreen} open={voiceOpen} /></span>
         </button>
 
         {voiceOpen && (
           <div className="mt-3 rounded-2xl border border-vx-border bg-vx-base p-3 sm:p-4" aria-label="Stock voice library">
-            <div className="flex flex-col gap-2 lg:flex-row">
+            <div className={`flex flex-col gap-2 ${oneScreen ? '@lg:flex-row' : 'lg:flex-row'}`}>
               <label className="relative min-w-0 flex-1">
                 <span className="sr-only">Search stock voices</span>
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-vx-fg-faint" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13 13 4 4" /></svg>
+                {oneScreen ? <Icon name="search" size={20} className="pointer-events-none absolute left-3 top-3 text-vx-fg-faint" /> : <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-vx-fg-faint" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13 13 4 4" /></svg>}
                 <input aria-label="Search stock voices" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search voice or tone" className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel pl-10 pr-3 text-sm text-vx-fg outline-hidden transition-[border-color,box-shadow] placeholder:text-vx-fg-faint focus:border-vx-accent focus:shadow-[0_0_0_3px_rgba(102,232,207,0.12)]" />
               </label>
-              <select aria-label="Voice presentation" value={gender} onChange={(event) => setGender(event.target.value)} className={`${selectClass} lg:w-40`}>
+              <select aria-label="Voice presentation" value={gender} onChange={(event) => setGender(event.target.value)} className={`${selectClass} ${oneScreen ? '@lg:w-40' : 'lg:w-40'}`}>
                 <option value="all">All voices</option>
                 {voiceGenderOptions().map((option) => <option key={option} value={option}>{t(`app.audio.voice.gender.${option}`)}</option>)}
               </select>
-              <select aria-label="Voice age" value={age} onChange={(event) => setAge(event.target.value)} className={`${selectClass} lg:w-40`}>
+              <select aria-label="Voice age" value={age} onChange={(event) => setAge(event.target.value)} className={`${selectClass} ${oneScreen ? '@lg:w-40' : 'lg:w-40'}`}>
                 <option value="all">All ages</option><option value="young">Young</option><option value="middle">Middle-aged</option><option value="older">Older</option>
               </select>
             </div>
             <div className="mt-3 flex items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-bold text-vx-fg-muted"><span className="vx-num text-vx-fg">{voices.length}</span> stock voices</p>
-                <button type="button" aria-pressed={favouriteOnly} onClick={() => setFavouriteOnly((value) => !value)} className={`${pillClass} min-h-8 py-1 aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/[0.08] aria-pressed:text-vx-accent`}><Icon name="star" size={14} className="me-1 inline-block align-[-2px]" />Favourites <span className="vx-num">{favourites.length}</span></button>
+                <button type="button" aria-pressed={favouriteOnly} onClick={() => setFavouriteOnly((value) => !value)} className={`${pillClass} min-h-8 py-1 aria-pressed:border-vx-accent aria-pressed:bg-vx-accent/[0.08] aria-pressed:text-vx-accent`}><Icon name="star" size={oneScreen ? 20 : 14} className="me-1 inline-block align-[-2px]" />Favourites <span className="vx-num">{favourites.length}</span></button>
               </div>
               {(query || gender !== 'all' || age !== 'all' || favouriteOnly) && <button type="button" onClick={() => { setQuery(''); setGender('all'); setAge('all'); setFavouriteOnly(false); }} className={`${pressable} min-h-10 px-2 text-xs font-bold text-vx-accent`}>Clear filters</button>}
             </div>
@@ -203,7 +206,7 @@ export function TextToSpeechControls({
                     <div className={`grid w-14 shrink-0 border-l border-vx-border ${onAuditionVoices ? 'grid-rows-3' : 'grid-rows-2'}`}>
                       <button type="button" aria-label={`Prepare ${voice.label} audition`} onClick={() => prepareAudition(voice.id)} className={`${pressable} border-b border-vx-border text-[10px] font-black text-vx-fg-faint hover:text-vx-accent`}>TEST</button>
                       {onAuditionVoices && <button type="button" aria-pressed={auditionVoices.includes(voice.id)} disabled={auditionVoices.length >= MAX_AUDITION_VOICES && !auditionVoices.includes(voice.id)} aria-label={auditionVoices.includes(voice.id) ? `Remove ${voice.label} from Audition Board` : `Add ${voice.label} to Audition Board`} onClick={() => toggleAudition(voice.id)} className={`${pressable} border-b border-vx-border text-[9px] font-black text-vx-fg-faint hover:text-vx-accent aria-pressed:bg-vx-accent/[0.08] aria-pressed:text-vx-accent disabled:cursor-not-allowed disabled:opacity-30`}>BOARD</button>}
-                      <button type="button" aria-pressed={favourites.includes(voice.id)} aria-label={favourites.includes(voice.id) ? `Remove ${voice.label} from favourite voices` : `Add ${voice.label} to favourite voices`} onClick={() => toggleFavourite(voice.id)} className={`${pressable} text-lg text-vx-fg-faint hover:text-vx-accent aria-pressed:text-vx-accent`}><Icon name={favourites.includes(voice.id) ? 'starFill' : 'star'} size={18} /></button>
+                      <button type="button" aria-pressed={favourites.includes(voice.id)} aria-label={favourites.includes(voice.id) ? `Remove ${voice.label} from favourite voices` : `Add ${voice.label} to favourite voices`} onClick={() => toggleFavourite(voice.id)} className={`${pressable} text-lg text-vx-fg-faint hover:text-vx-accent aria-pressed:text-vx-accent`}><Icon name={favourites.includes(voice.id) ? 'starFill' : 'star'} size={oneScreen ? 20 : 18} /></button>
                     </div>
                   </div>
                 ))}
@@ -227,7 +230,7 @@ export function TextToSpeechControls({
               <div className="mt-3 flex flex-wrap gap-2">
                 {auditionVoices.map((voiceId) => {
                   const voice = TTS_VOICES.find((item) => item.id === voiceId);
-                  return <button key={voiceId} type="button" aria-label={`Remove ${voice?.label || 'voice'} from Audition Board`} onClick={() => toggleAudition(voiceId)} className={`${pillClass} border-vx-accent/40 bg-vx-accent/[0.06] text-vx-accent`}>{voice?.label || 'Stock voice'} <span aria-hidden="true">×</span></button>;
+                  return <button key={voiceId} type="button" aria-label={`Remove ${voice?.label || 'voice'} from Audition Board`} onClick={() => toggleAudition(voiceId)} className={`${pillClass} border-vx-accent/40 bg-vx-accent/[0.06] text-vx-accent`}>{voice?.label || 'Stock voice'} {oneScreen ? <Icon name="close" size={20} className="inline-block" /> : <span aria-hidden="true">×</span>}</button>;
                 })}
               </div>
             ) : <p className="mt-3 text-xs leading-5 text-vx-fg-muted">Open the voice library and add two or three stock voices to compare.</p>}
@@ -238,7 +241,7 @@ export function TextToSpeechControls({
         <details className="group mt-3 rounded-xl border border-vx-border bg-vx-base/70 p-4">
           <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 text-xs font-extrabold">
             <span>Voice Palettes <span className="vx-num ml-1 text-vx-fg-muted">{BUILTIN_VOICE_PALETTES.length + personalPalettes.length}</span></span>
-            <Chevron open={false} />
+            <Chevron oneScreen={oneScreen} open={false} />
           </summary>
           <p className="mt-1 max-w-2xl text-[11px] leading-4 text-vx-fg-muted">Start from a Veyrnox.ai delivery recipe or save your current stock voice, language and performance controls as a personal palette.</p>
           <label className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-extrabold text-vx-fg">Template language
@@ -252,7 +255,7 @@ export function TextToSpeechControls({
                 <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.1em] text-vx-fg-faint">{category}</p>
                 <button type="button" onClick={() => applySampleLine(category)} className={`${pressable} min-h-8 rounded-lg border border-vx-border px-2.5 text-[10px] font-extrabold text-vx-accent hover:border-vx-accent`}>Use {templateLanguage} sample line</button>
               </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className={`mt-2 grid gap-2 ${oneScreen ? '@md:grid-cols-2' : 'sm:grid-cols-2'}`}>
                 {BUILTIN_VOICE_PALETTES.filter((palette) => palette.category === category).map((palette) => {
                   const voice = TTS_VOICES.find((item) => item.id === palette.settings.voice);
                   return (
@@ -270,7 +273,7 @@ export function TextToSpeechControls({
           ))}
           {personalPalettes.length > 0 && <div className="mt-4">
             <p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.1em] text-vx-fg-faint">Personal</p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div className={`mt-2 grid gap-2 ${oneScreen ? '@md:grid-cols-2' : 'sm:grid-cols-2'}`}>
               {personalPalettes.map((palette) => {
                 const voice = TTS_VOICES.find((item) => item.id === palette.settings.voice);
                 return (
@@ -280,13 +283,13 @@ export function TextToSpeechControls({
                       <span className="mt-1 block text-[11px] leading-4 text-vx-fg-muted">{`${voice?.label || 'Stock voice'} · ${palette.settings.emotion} · ${palette.settings.speed}×`}</span>
                       <span className="mt-1.5 block font-vx-mono text-[9px] font-bold uppercase tracking-[0.08em] text-vx-accent">Personal · Apply</span>
                     </button>
-                    <button type="button" aria-label={`Delete ${palette.name} voice palette`} onClick={() => setPersonalPalettes(removeVoicePalette(window.localStorage, palette.id).filter(item => recipeModelId(item.settings) === 'minimax-speech-2.6-hd'))} className={`${pressable} w-11 shrink-0 border-l border-vx-border text-lg text-vx-fg-faint hover:text-red-300`}>×</button>
+                    <button type="button" aria-label={`Delete ${palette.name} voice palette`} onClick={() => setPersonalPalettes(removeVoicePalette(window.localStorage, palette.id).filter(item => recipeModelId(item.settings) === 'minimax-speech-2.6-hd'))} className={`${pressable} w-11 shrink-0 border-l border-vx-border text-lg text-vx-fg-faint hover:text-red-300`}>{oneScreen ? <Icon name="close" size={20} /> : '×'}</button>
                   </div>
                 );
               })}
             </div>
           </div>}
-          <form onSubmit={saveCurrentPalette} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <form onSubmit={saveCurrentPalette} className={`mt-3 flex flex-col gap-2 ${oneScreen ? '@md:flex-row' : 'sm:flex-row'}`}>
             <label className="min-w-0 flex-1">
               <span className="sr-only">Personal voice palette name</span>
               <input aria-label="Personal voice palette name" value={paletteName} maxLength={40} onChange={(event) => setPaletteName(event.target.value)} placeholder="Name this delivery, e.g. Weekly update" className="min-h-11 w-full rounded-xl border border-vx-border bg-vx-panel px-3 text-sm text-vx-fg outline-hidden transition-[border-color,box-shadow] placeholder:text-vx-fg-faint focus:border-vx-accent focus:shadow-[0_0_0_3px_rgba(102,232,207,0.12)]" />
@@ -296,13 +299,13 @@ export function TextToSpeechControls({
           <p className="mt-2 text-[10px] leading-4 text-vx-fg-faint">Personal palettes stay in this browser and contain settings only—never your script, audio, or a cloned identity.</p>
         </details>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className={`mt-4 grid gap-3 ${oneScreen ? '@md:grid-cols-2' : 'sm:grid-cols-2'}`}>
           <Range label="Speed" value={settings.speed} min={0.5} max={2} step={0.1} onChange={(value) => patchSetting('speed', value)} suffix="×" />
           <Range label="Volume" value={settings.volume} min={0} max={10} step={1} onChange={(value) => patchSetting('volume', value)} />
           <Range label="Pitch" value={settings.pitch} min={-12} max={12} step={1} onChange={(value) => patchSetting('pitch', value)} />
         </div>
 
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <div className={`mt-4 grid gap-3 ${oneScreen ? '@lg:grid-cols-2' : 'lg:grid-cols-2'}`}>
           <div className="rounded-xl border border-vx-border bg-vx-base/70 p-4">
             <div className="flex items-center justify-between gap-3"><p className="text-xs font-extrabold">Insert a pause</p><span className="font-vx-mono text-[9px] uppercase tracking-[0.1em] text-vx-fg-faint">At script end</span></div>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -315,7 +318,7 @@ export function TextToSpeechControls({
             </div>
           </div>
           <details className="group rounded-xl border border-vx-border bg-vx-base/70 p-4">
-            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 text-xs font-extrabold"><span>Insert an interjection <span className="vx-num ml-1 text-vx-fg-muted">{TTS_INTERJECTIONS.length}</span></span><Chevron open={false} /></summary>
+            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 text-xs font-extrabold"><span>Insert an interjection <span className="vx-num ml-1 text-vx-fg-muted">{TTS_INTERJECTIONS.length}</span></span><Chevron oneScreen={oneScreen} open={false} /></summary>
             <p className="mt-1 text-[11px] leading-4 text-vx-fg-muted">Add a natural vocal cue at the end of the script.</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {TTS_INTERJECTIONS.map(([label, cue]) => <button key={label} type="button" onClick={() => insert(cue)} className={pillClass}>{label}</button>)}
@@ -325,7 +328,7 @@ export function TextToSpeechControls({
 
         {showExamples && <div className="mt-5 border-t border-vx-border pt-5">
           <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-extrabold">Example scripts</p><p className="mt-1 text-[11px] text-vx-fg-muted">Replace the current script with an original starting point.</p></div><span className="font-vx-mono text-[9px] uppercase tracking-[0.12em] text-vx-fg-faint">Optional</span></div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <div className={`mt-3 grid gap-2 ${oneScreen ? '@lg:grid-cols-3' : 'sm:grid-cols-3'}`}>
             {TTS_EXAMPLES.map((example, index) => (
               <button key={example.title} type="button" onClick={() => onScript(example.text)} className={`${pressable} group rounded-xl border border-vx-border bg-vx-base/70 p-3 text-left hover:border-vx-accent`}>
                 <span className="font-vx-mono text-[9px] font-bold text-vx-accent">0{index + 1}</span><span className="mt-2 block text-xs font-extrabold text-vx-fg">{example.title}</span><span className="mt-1 line-clamp-2 block text-[11px] leading-4 text-vx-fg-muted">{example.text}</span>
@@ -333,7 +336,7 @@ export function TextToSpeechControls({
             ))}
           </div>
         </div>}
-        <p className="mt-4 flex items-center gap-2 rounded-xl bg-vx-accent/[0.06] px-3 py-2.5 text-[11px] leading-5 text-vx-fg-muted"><Icon name="check" size={14} className="text-vx-accent" />Stock voices only. This workflow does not copy or clone a real person&apos;s voice.</p>
+        <div className="mt-4 flex items-center gap-2 rounded-xl bg-vx-accent/[0.06] px-3 py-2.5 text-[11px] leading-5 text-vx-fg-muted"><Icon name="check" size={oneScreen ? 20 : 14} className="text-vx-accent" /><p>Stock voices only. This workflow does not copy or clone a real person&apos;s voice.</p></div>
       </div>
     </section>
   );
