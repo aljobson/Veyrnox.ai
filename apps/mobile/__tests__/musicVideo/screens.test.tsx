@@ -119,6 +119,12 @@ const chooseSong = async () => {
 };
 describe('making one', () => {
     const fill = async () => { await chooseSong(); await openSheet(SHEET.look); await click(t('app.music.video.look.neon.name')); };
+    test('the empty look box shows an example look, so the user knows what to write', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        const look = fields().find(f => f.props.testID === 'video-look');
+        expect(look?.props.placeholder).toBe(t('app.music.video.look.cinematic.text'));
+    });
     test('song, look, storyboard, receipt, one press; the look is not in the shots and the amounts are the server’s', async () => {
         route = songRoute((path) => path.endsWith('/quote') ? quote() : path.endsWith('/submit') ? accepted : undefined);
         await render(<NewMusicVideo />);
