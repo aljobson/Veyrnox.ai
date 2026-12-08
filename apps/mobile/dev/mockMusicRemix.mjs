@@ -59,14 +59,11 @@ function quote(songId, body, balance) {
 
 export function mockMusicRemix(req, res, url, body, state) {
     const path = url.pathname;
-    if (req.method === 'GET' && path === '/api/v1/music/songs') {
-        send(res, 200, { songs: songs.map((song) => ({ ...song, audio_url: `/api/v1/jobs/${song.job_id}/asset` })) });
-        return true;
-    }
     const songMatch = path.match(/^\/api\/v1\/music\/songs\/([0-9a-f-]+)$/i);
     if (songMatch && req.method === 'GET') {
         const detail = songDetail(songMatch[1]);
-        send(res, detail ? 200 : 404, detail ?? { error: 'not_found' });
+        if (!detail) return false;
+        send(res, 200, detail);
         return true;
     }
     if (songMatch && req.method === 'POST' && body?.phase === 'quote') {
@@ -154,3 +151,4 @@ export function mockMusicRemix(req, res, url, body, state) {
 }
 
 export const mockMusicRemixSongId = PRIMARY_SONG_ID;
+export const mockMusicRemixSongs = songs.map((song) => ({ ...song, audio_url: `/api/v1/jobs/${song.job_id}/asset` }));
