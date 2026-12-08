@@ -10,7 +10,7 @@ jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi })
 let root: Root;
 const text = (value: string) => root.container.queryAll(n => n.children.includes(value));
 beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); mockApi.request.mockResolvedValue({ links: [link] }); });
-afterEach(async () => { await act(async () => root.unmount()); });
+afterEach(async () => { jest.restoreAllMocks(); await act(async () => root.unmount()); });
 test('a share link shows its creation date in a readable form, not as a raw timestamp', async () => {
     await act(async () => root.render(<MusicShares song={song as never} />));
     const readable = dateText(link.created_at);
@@ -35,5 +35,4 @@ test('revoking a share link asks first and only revokes after confirming', async
     mockApi.request.mockResolvedValue({ links: [] });
     await act(async () => confirm.onPress?.());
     expect(mockApi.request.mock.calls.length).toBeGreaterThan(before);
-    alert.mockRestore();
 });
