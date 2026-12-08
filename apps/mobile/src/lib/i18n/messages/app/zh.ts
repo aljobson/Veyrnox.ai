@@ -1762,7 +1762,7 @@ export default {
   "create.firstGoal.title": "你想先创作什么？",
   "create.firstGoal.image": "生成图片",
   "create.firstGoal.video": "生成视频",
-  "create.firstGoal.audio": "生成音频",
+  "create.firstGoal.audio": "制作歌曲",
   "create.firstGoal.edit": "编辑视频或音乐",
   "create.firstGoal.editVideo": "编辑视频",
   "create.firstGoal.editMusic": "编辑音乐",

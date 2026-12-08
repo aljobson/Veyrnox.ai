@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
 import { useOptionalPromptsHeld } from '../_lib/optionalPrompts';
-import { addSeen, findVisible, isBlocked, parseSeen, seenKey, tourForPath, TOUR_REPLAY_EVENT } from '../../../lib/featureTours.js';
+import { addSeen, findVisible, isBlocked, parseSeen, seenKey, tourCardDock, tourForPath, TOUR_REPLAY_EVENT } from '../../../lib/featureTours.js';
 
 const FIND_ATTEMPTS = 25;
 const FIND_INTERVAL_MS = 200;
@@ -119,6 +119,23 @@ function useTargetBox(step) {
   return box;
 }
 
+// Keep the card clear of the highlighted control and the page's priced Create button (re-checked as the ring moves).
+function useCardDock(cardRef, box) {
+  const [dock, setDock] = useState('bottom');
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const card = cardRef.current;
+      if (!card) return;
+      const createButtons = [...document.querySelectorAll('[data-priced-create-press]')]
+        .filter((el) => el.getClientRects().length > 0)
+        .map((el) => { const r = el.getBoundingClientRect(); return { top: r.top, height: r.height }; });
+      setDock(tourCardDock({ viewportHeight: window.innerHeight, cardHeight: card.getBoundingClientRect().height, target: box, createButtons }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [cardRef, box]);
+  return dock;
+}
+
 function useEscapeToFinish(active, finish) {
   useEffect(() => {
     if (!active) return undefined;
@@ -138,6 +155,7 @@ export default function FeatureTour() {
   const [run, setRun] = useState(/** @type {TourRun | null} */ (null));
   const [index, setIndex] = useState(0);
   const nextRef = useRef(null);
+  const cardRef = useRef(null);
   const reset = useCallback(() => { setRun(null); setIndex(0); }, []);
   // ADR-0380: a tour does not start on its own before a new account's first result. Asking for it still works.
   const held = useOptionalPromptsHeld() && replay === 0;
@@ -145,6 +163,7 @@ export default function FeatureTour() {
   const step = run?.steps[index];
   const paused = useTourGuard(run, index, setRun, setIndex);
   const box = useTargetBox(paused ? null : step);
+  const dock = useCardDock(cardRef, box);
   const finish = useCallback(() => {
     if (run && userId) writeSeen(userId, run.tour.id);
     setRun(null);
@@ -158,7 +177,7 @@ export default function FeatureTour() {
   const { title, message } = step;
   return <>
     {box && <div aria-hidden="true" data-feature-tour-ring className="pointer-events-none fixed z-[70] rounded-xl border-2 border-vx-accent shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" style={box} />}
-    <section role="dialog" aria-modal="false" aria-label={t('app.tours.label')} data-feature-tour className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-[71] rounded-xl border border-vx-accent/40 bg-vx-panel p-4 shadow-2xl sm:inset-x-auto sm:end-4 sm:bottom-4 sm:w-[340px]">
+    <section role="dialog" aria-modal="false" aria-label={t('app.tours.label')} ref={cardRef} data-feature-tour data-dock={dock} className={`fixed inset-x-3 z-[71] rounded-xl border border-vx-accent/40 bg-vx-panel p-4 shadow-2xl sm:inset-x-auto sm:end-4 sm:w-[340px] ${dock === 'top' ? 'top-[max(12px,env(safe-area-inset-top))] sm:top-4' : 'bottom-[max(12px,env(safe-area-inset-bottom))] sm:bottom-4'}`}>
       <p className="font-vx-mono text-[10px] font-bold uppercase tracking-wide text-vx-accent">{t('app.tours.progress', { name: run.tour.name, n: index + 1, total: run.steps.length })}</p>
       <h3 className="mt-1 text-base font-bold">{title}</h3>
       <p role="status" className="mt-2 text-sm leading-6 text-vx-fg-body">{message}</p>

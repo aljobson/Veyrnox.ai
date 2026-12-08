@@ -1792,7 +1792,7 @@ export default {
   "create.firstGoal.title": "आप सबसे पहले क्या बनाना चाहते हैं?",
   "create.firstGoal.image": "एक छवि बनाएँ",
   "create.firstGoal.video": "एक वीडियो बनाएँ",
-  "create.firstGoal.audio": "ऑडियो बनाएँ",
+  "create.firstGoal.audio": "गाना बनाएँ",
   "create.firstGoal.edit": "वीडियो या संगीत एडिट करें",
   "create.firstGoal.editVideo": "वीडियो एडिट करें",
   "create.firstGoal.editMusic": "संगीत एडिट करें",

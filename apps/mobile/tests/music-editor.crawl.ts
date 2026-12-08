@@ -66,7 +66,7 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   try {
   await openFirstRun(app, device, screen, snap);
   await snap('first-run');
-  await touch('first-run-audio', () => screen.getByRole('radio', 'Make audio').tap());
+  await touch('first-run-audio', () => screen.getByRole('radio', 'Make a Song').tap());
   await touch('first-run-private', () => screen.getByRole('radio', 'Just for me').tap());
   await touch('first-run-pro', () => screen.getByRole('radio', 'Creative pro').tap());
   await expect(screen.getByRole('button', 'Start creating')).toBeVisible({ timeout: 15_000 });

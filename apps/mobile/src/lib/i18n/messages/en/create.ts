@@ -18,7 +18,7 @@ export default {
     'create.firstGoal.title': 'What do you want to make first?',
     'create.firstGoal.image': 'Make an image',
     'create.firstGoal.video': 'Make a video',
-    'create.firstGoal.audio': 'Make audio',
+    'create.firstGoal.audio': 'Make a Song',
     'create.firstGoal.edit': 'Edit video or music',
     'create.firstGoal.editVideo': 'Edit a video',
     'create.firstGoal.editMusic': 'Edit music',

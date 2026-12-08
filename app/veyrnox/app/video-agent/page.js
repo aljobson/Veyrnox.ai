@@ -209,10 +209,6 @@ export default function VideoAgent() {
             </section>}
             {expired ? <p className="text-xs text-vx-danger">{tOr(t, 'app.create.error.plan_expired', ERROR_COPY.plan_expired)}</p>
               : stalePlan ? <p className="text-xs text-vx-danger">{tOr(t, 'app.create.error.plan_mismatch', ERROR_COPY.plan_mismatch)}</p> : <>
-              <div className="flex items-center justify-between">
-                <span data-testid="agent-balance" className="font-vx-mono text-[12px] text-vx-money vx-num">{t('app.videoAgent.balance', { credits: number(plan.credits), balance: balance == null ? '—' : number(balance) })}</span>
-
-              </div>
               {balanceState === 'unavailable' && <div className="text-xs text-vx-fg-muted">
                 <p data-testid="agent-balance-status" role="status">{balanceLoading ? t("app.videoAgent.checkingBalance") : t("app.videoAgent.balanceUnavailable")}</p>
                 <button type="button" disabled={balanceLoading || busy} data-testid="agent-retry-balance" onClick={refreshBalance} className="min-h-11 text-vx-accent underline focus-visible:outline-2 focus-visible:outline-vx-accent disabled:opacity-40">{t("app.videoAgent.retryBalance")}</button>

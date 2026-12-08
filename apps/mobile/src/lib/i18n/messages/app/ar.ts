@@ -1907,7 +1907,7 @@ export default {
   "create.firstGoal.title": "ماذا تريد أن تصنع أولاً؟",
   "create.firstGoal.image": "أنشئ صورة",
   "create.firstGoal.video": "أنشئ فيديو",
-  "create.firstGoal.audio": "أنشئ صوتاً",
+  "create.firstGoal.audio": "إنشاء أغنية",
   "create.firstGoal.edit": "حرّر فيديو أو موسيقى",
   "create.firstGoal.editVideo": "حرّر فيديو",
   "create.firstGoal.editMusic": "حرّر موسيقى",
