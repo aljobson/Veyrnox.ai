@@ -91,8 +91,8 @@ export default function MusicLibrary() {
                 {videosOn ? <ShelfTile icon="video" title={t('app.music.video.home.title')} onPress={() => router.push('/music/videos' as never)} /> : null}
                 {albumsOn ? <ShelfTile icon="vinylRecord" title={t('musicAlbums.title')} onPress={() => router.push('/music/albums' as never)} /> : null}
                 {voicesOn ? <ShelfTile icon="microphone" title={t('musicVoices.title')} onPress={() => router.push('/music/voices' as never)} /> : null}
-                <ShelfTile icon="usersThree" title={t('musicPublic.explore')} onPress={() => router.push('/music/explore' as never)} />
-                <ShelfTile icon="compass" title={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
+                <ShelfTile icon="globe" title={t('musicPublic.explore')} onPress={() => router.push('/music/explore' as never)} />
+                <ShelfTile icon="waveform" title={t('musicDiscover.title')} onPress={() => router.push('/music/discover' as never)} />
             </View>
             {sourcesOn ? <MusicOwnedSourcesCard api={api} /> : null}
         </> : null}
