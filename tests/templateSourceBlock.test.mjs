@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -26,7 +27,7 @@ test('the recipe, the template page and Create all stop generation for it', () =
   assert.match(recipe, /templateSourceUnsupported\(preset\)/);
   assert.match(recipe, /generationBlocked=\{sourceUnsupported \|\| undefined\}/);
   assert.match(recipe, /public\.TemplateRecipe\.sourceVideoUnsupported/);
-  const create = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const create = readCreateSource();
   assert.match(create, /const sourceBlocked = !!activeTemplate && templateSourceUnsupported\(activeTemplate\) && prompt === activeTemplate\.prompt;/);
   assert.match(create, /if \(catalogStatus !== 'live' \|\| sourceBlocked\) return;/, 'onSubmit refuses');
   assert.match(create, /\(\(!hasJobs \|\| editedAfterResult\) && \(catalogStatus !== 'live' \|\| sourceBlocked/, 'the button is disabled');

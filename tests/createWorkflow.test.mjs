@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -47,17 +48,20 @@ test('AI Social Streaming is the canonical product label on web and mobile', () 
 });
 
 test('Create presents the complete media workflow with separate destinations', () => {
-  const page = read('app/veyrnox/app/create/page.js');
-  const workflow = read('app/veyrnox/_components/CreateWorkflow.js');
+  const page = readCreateSource();
+  const workflow = read('app/veyrnox/_components/CreateGoalPicker.js');
   const catalog = read('lib/i18n/messages/app/en/create.mjs');
-  assert.match(page, /<CreateWorkflow onGoal=/);
-  for (const testid of ['create-workflow-image', 'create-workflow-video', 'create-workflow-music-video', 'create-workflow-song']) {
-    assert.match(workflow, new RegExp(`testid="${testid}"`), testid);
-  }
-  assert.equal((workflow.match(/testid="create-workflow-/g) || []).length, 4);
-  for (const [key, label] of [['image', 'Make an Image'], ['video', 'Make a Video'], ['musicVideo', 'Make an AI Music Video'], ['song', 'Make a Song']]) {
-    assert.match(workflow, new RegExp(`app\\.create\\.workflow\\.${key}\\.label`));
-    assert.match(catalog, new RegExp(`"app\\.create\\.workflow\\.${key}\\.label": "${label}"`));
+  assert.match(page, /<CreateGoalPicker goal=\{goal\} onChange=\{pickGoal\}/);
+  assert.match(workflow, /data-testid={`create-goal-\$\{option.id\}`}/);
+  assert.match(workflow, /data-testid={`create-workflow-\$\{option.id\}`}/);
+  for (const id of ['music-video', 'song']) assert.match(workflow, new RegExp(`data-testid="create-workflow-${id}"`));
+  const goals = read('app/veyrnox/_lib/starterModels.js').match(/export const CREATE_GOALS = \[([\s\S]*?)\];/)[1];
+  for (const id of ['image', 'video']) assert.match(goals, new RegExp(`id: '${id}'`));
+  assert.equal((goals.match(/id:/g) || []).length + (workflow.match(/<Link/g) || []).length, 4);
+  assert.match(workflow, /t\(`public.library.\$\{option.id\}`\)/);
+  for (const [key, label] of [['musicVideo', 'Make an AI Music Video'], ['song', 'Make a Song']]) {
+    assert.ok(workflow.includes(`app.create.workflow.${key}.label`));
+    assert.ok(catalog.includes(`"app.create.workflow.${key}.label": "${label}"`));
   }
   for (const href of ['/app/music/videos/new', '/app/music/create']) assert.match(workflow, new RegExp(`href="${href}"`), href);
   assert.doesNotMatch(workflow, /create-workflow-(?:image|video|audio)-tools|create-workflow-instruments/);

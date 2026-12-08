@@ -27,10 +27,10 @@ const noSubscribe = () => () => {};
 // One question, once per browser, skippable, and skipped when a home start option already answered it. Creation goals stay here and filter the models; Edit and Publish route to
 // their own area. "Not sure" lists one example per area. After a creation goal the card offers one example prompt, like the "Surprise me" chip competitors use.
 export function FirstGoalCard(props) {
-  return useFirstRunEnabled() ? null : <LegacyFirstGoalCard {...props} />;
+  return useFirstRunEnabled() ? (props.fallback ?? null) : <LegacyFirstGoalCard {...props} />;
 }
 
-function LegacyFirstGoalCard({ hidden, onPick, onExample }) {
+function LegacyFirstGoalCard({ hidden, onPick, onExample, neutral = false, fallback = null }) {
   const { t } = useI18n();
   const router = useRouter();
   // Server and first client render say 'checking' (nothing shown); the browser then reads its own stored answer.
@@ -55,7 +55,8 @@ function LegacyFirstGoalCard({ hidden, onPick, onExample }) {
   // Someone who said they are a creator, business or pro (first-run flow, ADR-0339) gets the work examples.
   const example = (goal) => t(exampleSetFor(readDeviceAnswers().role) === 'work' ? `app.create.firstRun.example.work.${goal}` : `app.create.firstGoal.example.${goal}`);
 
-  if (hidden || state === 'checking' || state === 'done') return null;
+  if (hidden || state === 'checking' || state === 'done') return fallback;
+  const cardClass = neutral ? 'rounded-2xl border border-vx-border bg-vx-panel p-5' : 'rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-5';
 
   function choose(goal) {
     store(goal);
@@ -68,7 +69,7 @@ function LegacyFirstGoalCard({ hidden, onPick, onExample }) {
 
   if (state === 'examples') {
     return (
-      <div data-testid="first-goal-examples" className="rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-5">
+      <div data-testid="first-goal-examples" className={cardClass}>
         <h2 className="text-lg font-extrabold text-vx-fg">{t('app.create.firstGoal.title')}</h2>
         <div className="mt-3 flex flex-col gap-2">
           {CREATE_FIRST_GOAL_EXAMPLES.map((goal) => (
@@ -93,7 +94,7 @@ function LegacyFirstGoalCard({ hidden, onPick, onExample }) {
 
   if (state === 'example') {
     return (
-      <div data-testid="first-goal-example" className="rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-5">
+      <div data-testid="first-goal-example" className={cardClass}>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -112,7 +113,7 @@ function LegacyFirstGoalCard({ hidden, onPick, onExample }) {
   }
 
   return (
-    <div data-testid="first-goal-card" className="rounded-2xl border border-vx-accent/40 bg-vx-accent/[0.06] p-5">
+    <div data-testid="first-goal-card" className={cardClass}>
       <h2 className="text-lg font-extrabold text-vx-fg">{t('app.create.firstGoal.title')}</h2>
       <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label={t('app.create.firstGoal.title')}>
         {CREATE_FIRST_GOALS.map((option) => (

@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -37,9 +38,12 @@ test('private capability exposure covers carried images and remains model/accoun
     assert.deepEqual(await mediaGenerationSources({id:'other',media:{}},sources,()=>assert.fail('no upload'),{strict:hasOwnerProofExposure(exposed,'other',1)}),{references:[],source_keys:[],source_assets:[]});
 });
 test('orphaned private source blocks submission but never the New generation reset',()=>{
-    const source=read('app/veyrnox/app/create/page.js');const ast=ts.createSourceFile('page.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX);let expression;
-    function visit(node){if(ts.isJsxOpeningElement(node)&&node.attributes.properties.some(attr=>attr.name?.text==='data-assistant-target'&&attr.initializer?.text==='create.generate')) expression=node.attributes.properties.find(attr=>attr.name?.text==='disabled').initializer.expression.getText(ast);ts.forEachChild(node,visit);}visit(ast);
+    const source=readCreateSource();const ast=ts.createSourceFile('page.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JSX);let expression;
+    function visit(node){if((ts.isJsxOpeningElement(node)||ts.isJsxSelfClosingElement(node))&&node.attributes.properties.some(attr=>attr.name?.text==='assistantTarget'&&attr.initializer?.text==='create.generate')) expression=node.attributes.properties.find(attr=>attr.name?.text==='disabled').initializer.expression.getText(ast);ts.forEachChild(node,visit);}visit(ast);
+    assert.ok(expression, 'find the actual Generate disabled expression');
     const context={draftRecovery:{},sending:false,attachConverting:false,sourcesConverting:false,hasJobs:true,editedAfterResult:false,activeBatch:null,unsupportedSource:true};
     assert.equal(new Function(...Object.keys(context),`return !!(${expression})`)(...Object.values(context)),false);
+    const activeContext={...context,activeBatch:{},balance:100,payable:0};
+    assert.equal(new Function(...Object.keys(activeContext),`return !!(${expression})`)(...Object.values(activeContext)),true);
     assert.match(source,/onClick=\{\(\) => pickSource\('image', null\)\}[^\n]*sources.image.remove/);
 });

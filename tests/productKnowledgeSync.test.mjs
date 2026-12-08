@@ -36,7 +36,14 @@ const retiredChatKnowledge = {
 // The source-rights tick on Create was removed: the statement now lives in the Terms of Service and
 // Acceptable Use Policy, so its help line, its Acceptable Use link and its assistant target are retired.
 const retiredCreateKnowledge = {
-    descriptions: new Set(['This confirmation applies only to this tab and these sources. Replacing a source or opening another draft requires a new confirmation.']),
+    descriptions: new Set([
+        'This confirmation applies only to this tab and these sources. Replacing a source or opening another draft requires a new confirmation.',
+        // One-screen Create: goal help and the secondary credit-comparison paragraph are deliberately removed.
+        'Free to use — this only narrows the model list and picks its lowest-cost open option.',
+        'Compare a monthly plan with a one-off pack before leaving the Studio.',
+    ]),
+    controls: new Set(['Generation model']), // The native select is replaced by the Model chip.
+
     links: new Set(['/legal/aup']),
     targets: new Set(['create.consent']),
 };
@@ -289,4 +296,10 @@ test('all main route knowledge survives localization except the retired unknown-
     }
     const series = await readFile(path.join(root, 'app/veyrnox/social-cinema/series/[slug]/page.js'), 'utf8');
     assert.match(series, /if \(!series\) notFound\(\)/);
+});
+
+test('assistant targets never contain unevaluated selector interpolation', () => {
+    for (const entry of AUTO_PRODUCT_INVENTORY) for (const target of entry.targets) {
+        assert.ok(!target.includes('${'), `${entry.route}: ${target}`);
+    }
 });

@@ -115,7 +115,7 @@ export function SourcePickers({ media, sources, onPick, onDraw, onLibrary, onReo
         {picked && kind === 'image' && picked.previewUrl ? (
           <img src={picked.previewUrl} alt={slot === 'endImage' ? t("app.create.sources.endAlt") : t("app.create.sources.startAlt")} className="w-16 h-16 rounded-sm object-cover bg-black shrink-0" style={frame ? { width: 'auto', aspectRatio: frame.replace(':', ' / ') } : undefined} />
         ) : (
-          <div className="w-16 h-16 rounded-sm border border-dashed border-vx-border shrink-0 flex items-center justify-center text-vx-fg-faint" aria-hidden="true">
+          <div className="w-16 h-16 rounded-sm border border-vx-border shrink-0 flex items-center justify-center text-vx-fg-faint" aria-hidden="true">
             {picked ? <Icon name="check" size={20} /> : null}
           </div>
         )}

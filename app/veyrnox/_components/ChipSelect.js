@@ -1,9 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
+import { useI18n } from '../../../components/I18nProvider';
+import { CreateControlMenu } from './create/CreateControlMenu';
 
 // One compact chip that shows the current choice and opens a small menu of the others.
 // The group name is passed as aria-label so Vey's knowledge scan reads it. Used in the prompt box toolbar so ratio, size, length and count live beside the prompt.
-export function ChipSelect({ 'aria-label': label, options, value, onChange, formatOption = (option) => option, formatValue, assistantTarget, disabled = false }) {
+function UpwardChipSelect({ 'aria-label': label, options, value, onChange, formatOption = (option) => option, formatValue, assistantTarget, disabled = false, icon }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   useEffect(() => {
@@ -19,8 +22,9 @@ export function ChipSelect({ 'aria-label': label, options, value, onChange, form
     <div ref={root} role="group" aria-label={label} data-assistant-target={assistantTarget} className="relative shrink-0 scroll-mt-24">
       <button type="button" disabled={disabled} aria-haspopup="true" aria-expanded={open} aria-label={`${label}: ${shown}`} onClick={() => setOpen((v) => !v)}
         className="inline-flex h-9 items-center gap-1.5 rounded-full border border-vx-border bg-vx-base px-3 font-vx-mono text-[11px] font-bold text-vx-fg transition-colors hover:border-vx-accent disabled:opacity-50 pointer-coarse:h-11">
+        {icon && <Icon name={icon} size={20} />}
         <span className="max-w-32 truncate">{shown}</span>
-        <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m3 4.5 3 3 3-3" /></svg>
+        <Icon name="chevronDown" size={10} />
       </button>
       {open && (
         <div className="vx-menu-in origin-bottom-left rtl:origin-bottom-right absolute bottom-full start-0 z-40 mb-2 flex max-h-72 min-w-44 flex-col gap-1 overflow-y-auto rounded-2xl border border-vx-border bg-vx-panel p-2 shadow-2xl">
@@ -34,4 +38,18 @@ export function ChipSelect({ 'aria-label': label, options, value, onChange, form
       )}
     </div>
   );
+}
+
+export function ChipSelect({ 'aria-label': label, options, value, onChange, formatOption = option => option, formatValue, assistantTarget, disabled = false, placement = 'up', icon }) {
+  const { t } = useI18n();
+  if (placement === 'up') return <UpwardChipSelect aria-label={label} options={options} value={value} onChange={onChange} formatOption={formatOption} formatValue={formatValue} assistantTarget={assistantTarget} disabled={disabled} icon={icon} />;
+  const shown = (formatValue || formatOption)(value);
+  return <CreateControlMenu label={label} value={shown} icon={icon} assistantTarget={assistantTarget} disabled={disabled} closeLabel={t('app.templates.close')}>
+    <div role="group" aria-label={label} className="flex flex-col gap-1">
+      {options.map(option => <button key={option} type="button" data-chip-option aria-pressed={value === option} onClick={() => onChange(option)}
+        className={`min-h-11 rounded-xl px-3 py-2 text-start text-xs font-bold focus-visible:outline-2 focus-visible:outline-vx-accent ${value === option ? 'text-vx-accent' : 'text-vx-fg-muted hover:text-vx-fg'}`}>
+        {formatOption(option)}
+      </button>)}
+    </div>
+  </CreateControlMenu>;
 }

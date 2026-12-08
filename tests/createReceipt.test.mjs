@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
@@ -46,13 +47,16 @@ test('neither new component computes a price', () => {
   }
 });
 
-test('the studio shows the receipt, or exactly the earlier card when the switch is off', () => {
-  const page = source('app/veyrnox/app/create/page.js');
+test('the studio shows the catalog price once on the button in either experiment state', () => {
+  const page = readCreateSource();
   assert.match(page, /const receiptLayout = useReceiptLayout\(\);/);
-  assert.match(page, /receiptLayout \? <CreateReceipt assistantTarget="create\.cost"[\s\S]{0,400}price=\{model && catalogStatus === 'live' \? generationCostLabel\(cost\) : null\}[\s\S]{0,80}refund=\{!model\?\.gated && cost > 0\} \/> : <>/s);
+  assert.equal((page.match(/<PricedGenerateButton\b/g) || []).length, 1);
+  assert.match(page, /price=\{offerNew \? null : model && catalogStatus === 'live' \? generationCostLabel\(cost\) : null\}/);
+  assert.doesNotMatch(page, /<CreateReceipt|app\.create\.totalCost/);
   assert.match(page, /const showArtwork = receiptLayout && !jobs\.length && !job && /, 'never over a job');
-  assert.match(page, /!offerNew && !receiptLayout && <span/, 'after a result the button shows no cost; the Ready card holds the receipt');
-  assert.match(page, /aria-label=\{sending \? undefined[\s\S]{0,400}generatePaid/, 'the accessible name keeps the price');
+  assert.match(page, /model\?\.gated \? t\("app.create.premiumClosed"\) : t\("mobile.refund"\)/);
+  assert.doesNotMatch(page, /app\.create\.noCharge|newNoCharge/, 'after a result the button shows no cost');
+  assert.match(page, /ariaLabel=\{[^\n]*sending \? undefined[\s\S]{0,400}generatePaid/, 'the accessible name keeps the price');
   assert.match(source('app/veyrnox/_lib/useReceiptLayout.js'), /useReceiptLayout = useFirstRunEnabled/);
 });
 

@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import { resolveI18nSource } from '../scripts/lib/vey-knowledge-i18n.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +26,7 @@ test('Oddling Studio presents a Sims-style catalog and a price-forward action', 
 });
 
 test('Create keeps an Oddling handoff focused on the selected pipeline', async () => {
-  const create = resolveI18nSource(await readFile(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8'));
+  const create = resolveI18nSource(await readCreateSource());
   assert.match(create, /storedDraft\?\.oddlingPicks/);
   assert.match(create, /setCharacter\(imported\)/);
   assert.match(create, /ODDLING LOADED/);

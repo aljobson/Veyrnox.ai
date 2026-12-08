@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPromptModelAvailable } from '../app/veyrnox/_lib/templateDraft.js';
@@ -5,7 +6,7 @@ import { fromApi } from '../app/veyrnox/_lib/useCatalog.js';
 import { readFileSync } from 'node:fs';
 
 // JSX page, so this reads the source, like createDeepLink.test.mjs.
-const page = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+const page = readCreateSource();
 const catalog = readFileSync(new URL('../app/veyrnox/_lib/useCatalog.js', import.meta.url), 'utf8');
 const errors = readFileSync(new URL('../app/veyrnox/_lib/createErrors.js', import.meta.url), 'utf8');
 

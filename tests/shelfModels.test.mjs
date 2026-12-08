@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPromptModelAvailable } from '../app/veyrnox/_lib/templateDraft.js';
@@ -46,7 +47,7 @@ test('the bundled fallback list carries no capabilities and still renders', () =
 
 const landing = readFileSync(new URL('../app/veyrnox/page.js', import.meta.url), 'utf8');
 const search = readFileSync(new URL('../app/veyrnox/_components/SiteSearch.js', import.meta.url), 'utf8');
-const create = readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+const create = readCreateSource();
 const pricing = readFileSync(new URL('../app/veyrnox/pricing/page.js', import.meta.url), 'utf8');
 const modelPages = readFileSync(new URL('../app/veyrnox/_lib/modelPages.js', import.meta.url), 'utf8');
 const modelList = readFileSync(new URL('../app/veyrnox/_lib/modelList.js', import.meta.url), 'utf8');

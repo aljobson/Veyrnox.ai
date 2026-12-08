@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import { resolveI18nSource } from '../scripts/lib/vey-knowledge-i18n.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +9,7 @@ import { sendInOrder, inputsForIndex } from '../app/veyrnox/_lib/imageBatch.js';
 
 // JSX page and a React hook, so this reads the source, like uploadConsent.test.mjs.
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const page = resolveI18nSource(read('../app/veyrnox/app/create/page.js'));
+const page = resolveI18nSource(readCreateSource());
 const hook = read('../app/veyrnox/_lib/useStudioJobs.js');
 const grid = read('../app/veyrnox/_components/StudioJobGrid.js');
 const errors = read('../app/veyrnox/_lib/createErrors.js');
@@ -30,7 +31,7 @@ test('the total drives the price, the balance guard and the button', () => {
     // A continuation (jobs already started) still pre-checks the balance for the remaining items.
     assert.match(page, /\(!!activeBatch && \(balance == null \|\| payable > balance\)\)/);
     assert.match(page, /balance == null \|\| payable > balance \|\| missingSource/);
-    assert.match(page, />\{generationCostLabel\(cost\)\}<\/div>/);
+    assert.match(page, /price=\{[^\n]*generationCostLabel\(cost\)/);
     assert.match(page, /cost===0\?'app.create.generateFree':'app.create.generatePaid',\{credits:creditLabel\(cost\)\}/);
 });
 
@@ -41,7 +42,7 @@ test('each source is uploaded once, before any request, and reused by all', asyn
     assert.equal(sendOne.includes('uploadSource('), false);
 
     // Execute the actual page's request object, not a duplicate of its field names.
-    const ast = ts.createSourceFile('page.js', read('../app/veyrnox/app/create/page.js'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+    const ast = ts.createSourceFile('page.js', readCreateSource(), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
     let requestObject;
     function visit(node) {
         if (ts.isCallExpression(node) && node.expression.getText(ast) === 'JSON.stringify') {
@@ -108,7 +109,7 @@ test('one interval polls every in-flight job and keeps the give-up', () => {
 
 test('one job keeps the single canvas; more get the grid', () => {
     assert.match(page, /const job = jobs\.length === 1 \? jobs\[0\] : null;/);
-    assert.match(page, /\{jobs\.length > 1 \? <StudioJobGrid jobs=\{jobs\} aspect=\{resultAspect\} \/> : \(/);
+    assert.match(page, /\{jobs\.length > 1 \? <div[^\n]*<StudioJobGrid jobs=\{jobs\} aspect=\{resultAspect\} \/><\/div> : \(/);
     assert.match(grid, /grid grid-cols-2/);
     assert.match(grid, /const ui = jobStateUi\(job\);/);
     assert.match(grid, /<JobAssetPreview job=\{job\} \/>/);
@@ -126,7 +127,7 @@ test('a new click replaces the last click\'s jobs instead of piling onto them', 
     assert.match(page, /onClick=\{offerNew \? cancel : onSubmit\}/);
     assert.match(page, /const offerNew = hasJobs && !activeBatch && !editedAfterResult;/);
     assert.equal((page.match(/\baddJob\(/g) || []).length, 0, 'addJob is never called unconditionally');
-    assert.equal((page.match(/startJobs/g) || []).length, 2, 'destructured once, used once');
+    assert.equal((submit.match(/startJobs/g) || []).length, 1, 'used once in the submit path');
     assert.ok(sendOne.indexOf('(i === 0 ? startJobs : addJob)(') !== -1);
 });
 
@@ -145,18 +146,18 @@ test('price recovery refreshes allowance and freezes the server quote before exp
     assert.match(submit, /max_charge_credits: quote.ceilings\[i\]/);
     assert.match(submit, /}, run, makeIdempotencyKey\);/);
     assert.match(page, /disabled=\{[^\n]*\|\| !!activeBatch\?\.confirm\}/);
-    assert.match(read('../app/veyrnox/app/create/page.js'), /t\('app.create.confirmPrice', \{ credits: number\(cost\) \}\)/);
+    assert.match(readCreateSource(), /t\('app.create.confirmPrice', \{ credits: number\(cost\) \}\)/);
     assert.match(page, /const activeBatch = batchView\?\.identity === formIdentity/);
 });
 
 for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web confirmation for ${modelId} retains keys and sends ceilings; the server chooses enforcement`, async () => {
     const { createBatch, allocationSnapshot } = await import('../app/veyrnox/_lib/imageBatch.js');
-    const ast = ts.createSourceFile('page.js', read('../app/veyrnox/app/create/page.js'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+    const ast = ts.createSourceFile('page.js', readCreateSource(), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
     let handler, confirmControl, generateDisabled;
     function visit(node) {
         if (ts.isFunctionDeclaration(node) && node.name?.text === 'onSubmit') handler = node.getText(ast);
         if (ts.isJsxExpression(node) && node.expression?.getText(ast).startsWith('activeBatch?.confirm &&')) confirmControl = node.expression.getText(ast);
-        if (ts.isJsxOpeningElement(node) && node.attributes.properties.some(attr => attr.name?.text === 'data-assistant-target' && attr.initializer?.text === 'create.generate')) {
+        if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.attributes.properties.some(attr => attr.name?.text === 'assistantTarget' && attr.initializer?.text === 'create.generate')) {
             generateDisabled = node.attributes.properties.find(attr => attr.name?.text === 'disabled').initializer.expression.getText(ast);
         }
         ts.forEachChild(node, visit);
@@ -228,7 +229,7 @@ for (const modelId of ['flux-2-pro-1k-kie', 'flux-2-pro']) test(`actual web conf
 // Run the actual submit handler with deterministic requests and a rerendered quote.
 async function retryHandlerHarness(count, replies) {
     const helpers = await import('../app/veyrnox/_lib/imageBatch.js');
-    const ast = ts.createSourceFile('page.js', read('../app/veyrnox/app/create/page.js'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+    const ast = ts.createSourceFile('page.js', readCreateSource(), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
     let handler;
     function visit(node) {
         if (ts.isFunctionDeclaration(node) && node.name?.text === 'onSubmit') handler = node.getText(ast);

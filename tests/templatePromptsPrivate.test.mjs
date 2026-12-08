@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
@@ -324,7 +325,7 @@ test('web: text without a placeholder is never fetched, and a template says whet
 });
 
 test('web: Create, the template page and the prompt panel hydrate through Edit prompt, and every submit path is untouched', () => {
-    const page = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
+    const page = readCreateSource();
     const recipe = readFileSync('app/veyrnox/_components/TemplateRecipe.js', 'utf8');
     const display = readFileSync('app/veyrnox/_lib/templatePromptDisplay.js', 'utf8');
     assert.match(page, /useTemplatePromptDisplay\(activeTemplate \|\| keptTemplate, prompt, undefined, \{ onHydrate: hydrateTemplate \}\)/);

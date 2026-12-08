@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import { resolveI18nSource } from '../scripts/lib/vey-knowledge-i18n.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -91,7 +92,7 @@ test('the shipped fallback gives a new creator an image within the 10-credit sig
 });
 
 test('bare Create starts from the cheapest image model while deep links remain authoritative', () => {
-  const page = read('app/veyrnox/app/create/page.js');
+  const page = resolveI18nSource(readCreateSource());
   assert.match(page, /useState\(\(\) => starterModel\(catalogModels, 'image'\)\?\.id \|\| ''\)/);
   // A2: a template's route is its effective model (templateModelId), not the legacy catalog label.
   assert.match(page, /const requested = internalModelId\(params\.get\('model'\)\) \|\| replay\?\.model_id \|\| \(preset && templateModelId\(preset\)\);/);
@@ -113,23 +114,23 @@ test('bare Create starts from the cheapest image model while deep links remain a
 });
 
 test('goal picker is free, filters the shortlist and selects its cheapest starter', () => {
-  const page = read('app/veyrnox/app/create/page.js');
+  const page = resolveI18nSource(readCreateSource());
   const picker = read('app/veyrnox/_components/CreateGoalPicker.js');
   assert.match(page, /<CreateGoalPicker goal=\{goal\} onChange=\{pickGoal\} \/>/);
   assert.match(page, /const goalModels = modelsForGoal\(models, goal\);/);
   assert.match(page, /const next = starterModel\(models, nextGoal\);/);
-  assert.match(picker, /Free to use/);
+  assert.doesNotMatch(picker, /gatewayFetch|onSubmit|goal.help/, 'the browsing switch has no charge action or help paragraph');
   assert.doesNotMatch(page, /chat\?skill=model-picker/);
 });
 
 test('Create workflow shortcuts navigate on demand without background route prefetches', () => {
-  const workflow = read('app/veyrnox/_components/CreateWorkflow.js');
-  assert.match(workflow, /<Link href=\{href\} prefetch=\{false\}/);
+  const workflow = read('app/veyrnox/_components/CreateGoalPicker.js');
+  assert.match(workflow, /<Link href="\/app\/music\/videos\/new" prefetch=\{false\}/);
   assert.match(workflow, /href="\/app\/music\/videos\/new"/);
 });
 
 test('catalog quote state is tri-state and stale prices cannot submit', () => {
-  const page = read('app/veyrnox/app/create/page.js');
+  const page = resolveI18nSource(readCreateSource());
   const submit = page.slice(page.indexOf('async function onSubmit()'), page.indexOf('function cancel()'));
   assert.match(page, /const catalogStatus = catalogLoading \? 'loading' : catalogLive \? 'live' : 'unavailable';/);
   assert.match(submit, /catalogStatus !== 'live'/);
@@ -138,8 +139,8 @@ test('catalog quote state is tri-state and stale prices cannot submit', () => {
 });
 
 test('Create explains commercial-rights uncertainty and links the Terms', () => {
-  const page = read('app/veyrnox/app/create/page.js');
+  const page = resolveI18nSource(readCreateSource());
   assert.match(page, /Commercial use depends on the selected model and provider terms/);
-  assert.match(readFileSync(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8'), /terms:<LegalLink element="Link" href="\/legal\/terms"/);
+  assert.match(readCreateSource(), /terms:<LegalLink element="Link" href="\/legal\/terms"/);
   assert.match(page, /Check the Terms before publishing/);
 });

@@ -1,3 +1,4 @@
+import { readCreateSource } from './helpers/createSource.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -160,6 +161,6 @@ test('words typed before the profile settled are not replaced', async t => {
 });
 
 test('Create gives the hook its draft recovery and the typed words', async () => {
-  const create = await readFile(new URL('../app/veyrnox/app/create/page.js', import.meta.url), 'utf8');
+  const create = await readCreateSource();
   assert.match(create, /useFirstRunCreate\(\{[^\n]*recovery: draftRecovery[^\n]*typed/);
 });
