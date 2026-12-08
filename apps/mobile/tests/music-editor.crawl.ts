@@ -73,7 +73,7 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   await snap('first-run-goal');
   await tapUntil(screen.getByRole('button', 'Make a Song'), screen.getByText('Where will your work live?'));
   await snap('first-run-destination');
-  const recap = screen.getByText('Veyrnox is ready for you.');
+  const recap = screen.getByText('Veyrnox.ai is ready for you.');
   await tapUntil(screen.getByRole('button', 'YouTube'), recap);
   await expect(recap).toBeVisible({ timeout: 15_000 });
   await snap('first-run-recap');
