@@ -394,7 +394,7 @@ export default function CreateWithModel() {
                     </View>
     </>;
     return <SmartCutShapeSession key={owner}>
-        <CreateComposer scrollRef={scrollRef} footer={footer} onTemplates={!template && !results ? () => router.push('/create/presets') : undefined}
+        <CreateComposer scrollRef={scrollRef} footer={footer} attachOpen={sheet === 'attach'} onTemplates={!template && !results ? () => router.push('/create/presets') : undefined}
             attach={<AttachSheet visible={sheet === 'attach'} selected={sourceSlot} onClose={() => setSheet(null)} items={sourceItems}>
                 <UploadLimitNote model={model} />
                 {!swapScene && !boundCount && <AttachMore hasSlots={slots.length > 0} api={api} current={model} carry={attachCarry} settings={{ opts, cameraOn, cinema, characterOn, character, frame: frame.value }} references={references} previous={handedSources ?? undefined} blocked={waiting} onBusy={setAttaching} onPlaced={placeAttached} />}

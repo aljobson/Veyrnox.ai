@@ -13,8 +13,9 @@ jest.setTimeout(20000);
 
 // The one-screen Create layout (PLAN.md): header chip balance, prompt box, chip row, one status line, pinned price button.
 let mockParams: Record<string, string>;
+const mockScreenOptions: Record<string, any>[] = [];
 const mockRequest = jest.fn();
-jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => effect(), [effect]); }, Stack: { Screen: () => null }, useRouter: () => ({ replace: jest.fn(), push: jest.fn() }), useLocalSearchParams: () => mockParams }));
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => effect(), [effect]); }, Stack: { Screen: (props: { options: Record<string, any> }) => { mockScreenOptions.push(props.options); return null; } }, useRouter: () => ({ replace: jest.fn(), push: jest.fn() }), useLocalSearchParams: () => mockParams }));
 jest.mock('../src/auth/AuthProvider', () => { const api = { request: (...args: unknown[]) => mockRequest(...args) }; const task = { user: 'A', current: () => true }; return { useAuth: () => ({ generation: 1, beginSessionTask: () => task, api }) }; });
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 1000 }));
@@ -170,4 +171,22 @@ test('a template that hides its prompt still offers attaching: a References chip
     expect(refsChip()).toHaveLength(1);
     await press(refsChip()[0]);
     expect(byTestID('create-attach-panel')[0].props.accessibilityViewIsModal).toBe(true);
+});
+
+test('while the attach panel is open the header offers nothing to press', async () => {
+    await open('edit');
+    const screens = mockScreenOptions;
+    expect(screens.at(-1)?.headerRight).toEqual(expect.any(Function));
+    await press(button(label => label === t('create.workspace.references')));
+    expect(screens.at(-1)).toMatchObject({ headerBackVisible: false, gestureEnabled: false });
+    expect(screens.at(-1)?.headerRight?.()).toBeNull();
+    await press(byTestID('create-attach-panel')[0].queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('common.close'))[0]);
+    expect(screens.at(-1)).toMatchObject({ headerBackVisible: true, gestureEnabled: true });
+});
+
+test('a blocking reason outranks the notices on the status line', async () => {
+    await open('nano-banana', 'x'.repeat(801));
+    const [status] = byTestID('create-status');
+    const line = status.queryAll(() => true).flatMap(n => n.children.filter((c): c is string => typeof c === 'string'));
+    expect(line).toEqual([t('public.TemplateRecipe.promptTooLong', { count: 801, max: 800 })]);
 });
