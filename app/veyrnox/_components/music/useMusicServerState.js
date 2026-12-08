@@ -34,6 +34,7 @@ export function musicServerError(error) {
     pair_acceptance_unknown: 'We could not confirm the result. Retry safely with the same request key.',
     receipt_unknown: 'We could not verify the result. Retry safely with the same request key.',
     network_error: 'The network is unavailable. Your quote has not been confirmed.',
+    storage_unavailable: 'This browser could not keep a safe retry record, so nothing was charged. Allow site storage and try again.',
     rate_limited: 'Music is receiving too many requests. Wait a moment and try again.',
     concurrency_limit: 'Four shared Music requests are already active. Let one finish before confirming another.',
   };
@@ -55,7 +56,7 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
   const updatePending = useCallback((value) => {
     pendingRef.current = value;
     setPendingConfirmation(value);
-    if (guardConfirmation) savePendingConfirmation(globalThis.sessionStorage, value);
+    return guardConfirmation ? savePendingConfirmation(globalThis.sessionStorage, value) : true;
   }, [guardConfirmation]);
   // After a reload, an unresolved confirmation comes back with its quote and key so the retry is the same request.
   useEffect(() => {
@@ -208,8 +209,15 @@ export function useMusicServerState({ active = true, guardConfirmation = false }
     if (confirmKey.current?.quoteId !== quote.quote_id) {
       confirmKey.current = { quoteId: quote.quote_id, key: makeIdempotencyKey() };
     }
-    if (guardConfirmation && !pendingRef.current) {
-      updatePending({ quoteId: quote.quote_id, key: confirmKey.current.key, credits: quote.total_credits, quote, userId: getStoredUserId(), userEmail: getStoredSession?.()?.user?.email || null });
+    // The key must survive a reload before any credits can move; without that, send nothing.
+    if (guardConfirmation && !pendingRef.current
+      && !updatePending({ quoteId: quote.quote_id, key: confirmKey.current.key, credits: quote.total_credits, quote, userId: getStoredUserId(), userEmail: getStoredSession?.()?.user?.email || null })) {
+      updatePending(null);
+      confirming.current = false;
+      setBusy('');
+      setErrorCode('storage_unavailable');
+      setError(musicServerError({ code: 'storage_unavailable' }));
+      return null;
     }
     try {
       const result = await gatewayFetch('/music/generations', {

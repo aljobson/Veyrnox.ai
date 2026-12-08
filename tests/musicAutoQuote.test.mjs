@@ -236,3 +236,25 @@ test('a malformed saved confirmation is ignored', () => {
   assert.equal(confirmation.loadPendingConfirmation(storage), null);
   assert.equal(confirmation.loadPendingConfirmation({ getItem: () => 'not json' }), null);
 });
+test('if the retry record cannot be saved, no paid request is sent', async () => {
+  const previous = globalThis.sessionStorage;
+  globalThis.sessionStorage = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem() {} };
+  try {
+    const h = serverHarness(true, { keepStorage: true });
+    await h.render().reviewQuote({ mode: 'simple' });
+    h.setOutcome({ generation_id: 'never', balance_after: 82, state: 'queued' });
+    assert.equal(await h.render().confirmQuote(), null);
+    assert.equal(h.posts.filter(p => p.path === '/music/generations').length, 0, 'nothing is charged without a durable key');
+    assert.equal(h.render().errorCode, 'storage_unavailable');
+    assert.equal(h.render().pendingConfirmation, null);
+    assert.match(h.render().error, /nothing was charged/);
+  } finally { globalThis.sessionStorage = previous; }
+});
+test('savePendingConfirmation reports whether the record was kept', () => {
+  const store = new Map();
+  const ok = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
+  assert.equal(confirmation.savePendingConfirmation(ok, { key: 'k' }), true);
+  assert.equal(confirmation.savePendingConfirmation({ setItem() { throw new Error('full'); } }, { key: 'k' }), false);
+  assert.equal(confirmation.savePendingConfirmation({ setItem() {}, getItem: () => null }, { key: 'k' }), false);
+  assert.equal(confirmation.savePendingConfirmation(undefined, { key: 'k' }), false);
+});

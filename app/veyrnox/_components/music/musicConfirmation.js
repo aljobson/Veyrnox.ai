@@ -21,11 +21,17 @@ export function canRetryMusicConfirmation(pending, userId) {
 // has to reuse the same quote and idempotency key, or a second song is charged.
 export const MUSIC_PENDING_KEY = 'veyrnox.music.pendingConfirmation';
 
+/** Returns false when the record could not be kept, so no paid request may be sent. */
 export function savePendingConfirmation(storage, pending) {
   try {
-    if (pending) storage?.setItem(MUSIC_PENDING_KEY, JSON.stringify(pending));
-    else storage?.removeItem(MUSIC_PENDING_KEY);
-  } catch { /* storage unavailable: the in-memory record still guards this tab */ }
+    if (!storage) return false;
+    if (pending) {
+      storage.setItem(MUSIC_PENDING_KEY, JSON.stringify(pending));
+      return storage.getItem(MUSIC_PENDING_KEY) !== null;
+    }
+    storage.removeItem(MUSIC_PENDING_KEY);
+    return true;
+  } catch { return false; }
 }
 
 export function loadPendingConfirmation(storage) {
