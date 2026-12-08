@@ -134,13 +134,14 @@ test('default desktop popovers unmount and remove aria-controls after Escape', c
   assert.equal(view.document.activeElement, view.trigger);
 });
 
-test('the shell owns one heading and one balance, with results after the form', () => {
+test('the shell owns one heading, shows no second balance (the app top bar has it), with results after the form', () => {
   const { CreateShell } = load('create/CreateShell.jsx');
   const output = html(CreateShell, { title: 'Speech', balance: 203, children: 'Form', results: 'Results' });
   assert.equal((output.match(/<h1/g) || []).length, 1);
-  assert.match(output, /aria-label="Balance: 203 cr"/);
+  assert.match(output, /data-balance="203"/);
+  assert.doesNotMatch(output, /203 cr|Balance:/);
   assert.ok(output.indexOf('Form') < output.indexOf('Results'));
-  assert.match(html(CreateShell, { title: 'Speech', balance: null }), /—/);
+  assert.doesNotMatch(html(CreateShell, { title: 'Speech', balance: null }), /data-balance/);
   assert.doesNotMatch(output, /<main|<nav/);
 });
 
