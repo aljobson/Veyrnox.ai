@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Button, Checkbox, Text, TextField, themedStyles, useThemedStyles } from '../../ui';
 import { BeatModal } from '../BeatModal';
@@ -12,11 +12,16 @@ import type { BeatAiClient } from '../../../lib/beatAi/client';
 import type { AiDoc, AudioRegion, Op, Pending, Selection, Song } from '../../../lib/beatAi/types';
 import { promptDrafts } from '../../../lib/beatAi/drafts';
 import { RequestControls } from './RequestControls';
+import { aiConsent } from '../../../lib/aiConsentStore';
+import { useConsentOnEntry } from '../../../lib/consentOnEntry';
+import { consentFirst } from '../../../lib/generationSubmit';
 export function BeatAiSheet({ request, client, doc, op, onClose, embedded = false, disabled = false }: { request: ReceiptRequest<Pending>; client: BeatAiClient; doc: AiDoc; op: Op; onClose(): void; embedded?: boolean; disabled?: boolean }) {
     const view = useBeatAiRequest(request), s = useThemedStyles(styles);
     const drafts = useMemo(() => promptDrafts(), []);
     const [draftReady, setDraftReady] = useState(!!view.record), [draftError, setDraftError] = useState(false);
     const [prompt, setPrompt] = useState(view.record?.prompt ?? '');
+    const asking = useRef(false), [consentError, setConsentError] = useState('');
+    useConsentOnEntry(aiConsent, asking, setConsentError);
     useEffect(() => {
         let live = true;
         if (!view.record) void drafts.read(request.options.owner, doc.id, op).then(value => {
@@ -53,9 +58,13 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
     const price = () => {
         const captured = built;
         if (!captured) return;
-        void request.price(() => client.quote(op, captured.draft.source?.songId, captured.body), (quote, id) => {
+        void consentFirst(aiConsent, asking, setConsentError).then(agreed => {
+            if (!agreed || !request.current()) return;
+            setConsentError('');
+            return request.price(() => client.quote(op, captured.draft.source?.songId, captured.body), (quote, id) => {
             const key = `beat-ai.${id}`;
             return { ...captured.draft, owner: request.options.owner, beatId: doc.id, key, quoteId: quote.quote_id, quote, state: 'pending', createdAt: Date.now(), placementIds: placementIds(key) };
+            });
         });
     };
     const content = <>
@@ -76,6 +85,7 @@ export function BeatAiSheet({ request, client, doc, op, onClose, embedded = fals
             {!embedded && !view.quote ? <Button label={t('beatAi.price')} disabled={locked || view.offline || !!reason || !built} onPress={price} /> : null}
         </> : <Text>{view.record.prompt}</Text>}
         {draftError ? <Text>{t('beatAi.error')}</Text> : null}
+        {consentError ? <Text accessibilityRole="alert">{consentError}</Text> : null}
         <RequestControls request={request} view={view} elapsed={view.elapsed} offline={view.offline} disabled={disabled} />
         {!embedded ? <Button label={t('beatAi.close')} disabled={view.busy} onPress={onClose} /> : null}
     </>;
