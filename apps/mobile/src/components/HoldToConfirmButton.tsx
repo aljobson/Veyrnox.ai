@@ -72,7 +72,7 @@ export function HoldToConfirmButton({ label, hint, icon, disabled, onConfirm, on
             <Animated.View pointerEvents="none" style={[s.fill, { width }]} />
             <View pointerEvents="none" style={s.labelRow}>
                 {icon ? <Icon name={icon} size={20} tint={s.ink.color} /> : null}
-                <Text variant="bodyStrong" style={s.ink}>{label}</Text>
+                <Text variant="bodyStrong" style={[s.ink, s.label]}>{label}</Text>
             </View>
         </Pressable>
     );
@@ -83,5 +83,7 @@ const sheets = themedStyles((p) => ({
     fill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: p.danger, opacity: 0.24 },
     labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ds.space.sm, paddingHorizontal: ds.space.lg },
     ink: { color: p.danger },
+    // Beside the icon the label shrinks and wraps, so a long translation stays inside the border.
+    label: { flexShrink: 1, textAlign: 'center' },
     disabled: { opacity: 0.5 },
 }));
