@@ -1,6 +1,6 @@
 import { TextInput, View } from 'react-native';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
-import { t } from '../../lib/i18n';
+import { plural, t } from '../../lib/i18n';
 import { ds } from '../../theme';
 import { SECTION_POSITIONS, SECTION_DURATIONS } from '../../lib/music/sectionActionTypes';
 import type { SectionActionKind } from '../../lib/music/sectionActionTypes';
@@ -36,7 +36,7 @@ export function MusicSectionForm({ kind, parameters: p, edit, locked, duration }
         {(['start', 'end'] as const).map(edge => {
             const key = `${edge}_half`, value = Number(p[key]);
             return <View key={edge}>
-                <Text accessibilityLiveRegion="polite">{t(`musicSectionActions.${edge}`, { seconds: value / 2 })}</Text>
+                <Text accessibilityLiveRegion="polite">{t(`musicSectionActions.${edge}`, { seconds: plural('form.seconds', value / 2) })}</Text>
                 <Button variant="secondary" label={t(`musicSectionActions.${edge}Less`)} disabled={locked || value <= 0} onPress={() => edit({ [key]: Math.max(0, value - 1) })} />
                 <Button variant="secondary" label={t(`musicSectionActions.${edge}More`)} disabled={locked || value >= bound} onPress={() => edit({ [key]: Math.min(bound, value + 1) })} />
             </View>;
