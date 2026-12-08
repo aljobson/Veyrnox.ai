@@ -160,3 +160,13 @@ test('Enter in a form field never presses the priced Create button', () => {
   assert.match(studio, /<form onSubmit=\{event => event\.preventDefault\(\)\}/);
   assert.doesNotMatch(studio, /onSubmit=[^\n]*data-priced-create-press/);
 });
+
+test('the balance shows once (app top bar) and every Make a Song control is at least 44 px', () => {
+  const read = file => readFileSync(new URL(`../app/veyrnox/_components/${file}`, import.meta.url), 'utf8');
+  const studio = read('music/MusicServerStudio.jsx');
+  assert.doesNotMatch(studio, /data-testid="music-credits"/, 'no second balance on the page');
+  assert.match(studio, /data-testid="song-workbench" data-balance=\{entitlements\?\.balance \?\? undefined\}/);
+  for (const file of ['create/ControlChip.jsx', 'create/ControlPopover.jsx', 'music/MusicCreationModeTabs.jsx', 'music/CustomDraftFields.jsx']) {
+    assert.doesNotMatch(read(file), /\bmin-h-(?:[0-9]|10)\b|\bh-(?:[6-9]|10) w-(?:[6-9]|10)\b/, `${file} has no control under 44 px`);
+  }
+});

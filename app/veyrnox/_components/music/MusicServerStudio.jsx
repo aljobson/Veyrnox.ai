@@ -28,12 +28,11 @@ import { CustomDraftFields } from './CustomDraftFields';
 import { MusicSimpleFields } from './MusicSimpleFields';
 import { MusicCreateResults } from './MusicCreateResults';
 import { MusicCreateSession } from './MusicCreateSession';
-import { MusicCreateIcon } from './MusicCreateIcon';
 // Being signed out is not a failure: these codes get a neutral notice with Sign in instead of the error banner.
 const SIGN_IN_CODES = new Set(['no_token', 'unauthenticated']);
 
 export function MusicServerStudio({ sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const challengePrompt = challengeSeed ? t(challengeSeed.prompt_key) : '';
   const challengeTitle = challengeSeed ? t(challengeSeed.title_key) : '';
   const { entitlements, quote, generations, busy, error, errorCode, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote, refreshGeneration, reload, pendingConfirmation, abandonConfirmation, reconciled } = useMusicServerState({ guardConfirmation: true });
@@ -154,11 +153,10 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   const session = { quote, busy, pendingConfirmation, abandonConfirmation, reconciled, reviewQuote, confirmQuote, quoteRevisionNow, entitlements,
     signedIn: Boolean(userId) && !signedOut, accountMatches: Boolean(userId) && userId === pendingConfirmation?.userId };
   return <MusicCreateSession.Provider value={session}>
-    <div data-testid="song-workbench" className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4">
+    <div data-testid="song-workbench" data-balance={entitlements?.balance ?? undefined} className="mx-auto max-w-[1480px] px-3 py-3 sm:px-5 sm:py-4">
       <header className="mb-3 flex flex-wrap items-center gap-3">
         <h1 className="font-vx text-2xl font-bold">Make a Song</h1>
         <div className="order-3 w-full sm:order-none sm:w-auto"><MusicCreationModeTabs mode={mode} onChange={selectMode} disabled={Boolean(pendingConfirmation)} /></div>
-        {entitlements ? <div className="ms-auto flex items-center gap-2 rounded-full border border-vx-border bg-vx-panel px-3 py-2 text-vx-money"><MusicCreateIcon name="coins" /><strong data-testid="music-credits" className="font-vx-mono text-sm">{new Intl.NumberFormat(locale).format(entitlements.balance)} cr</strong></div> : null}
       </header>
       {signedOut ? <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-border bg-vx-panel px-4 py-3 text-sm text-vx-fg-body"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={() => window.dispatchEvent(new CustomEvent('veyrnox:auth-required', { detail: { mode: 'sign_in' } }))} className="vx-press min-h-11 rounded-full bg-vx-accent px-4 font-bold text-vx-accent-ink hover:bg-vx-accent-hover">{t('oauth.signIn')}</button></div> : null}
       {error && !pendingConfirmation && !signedOut && errorCode !== 'quote_already_used' ? <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-vx-danger/50 bg-vx-danger/10 px-4 py-3 text-sm text-vx-danger"><span>{tOr(t, `app.music.suno.err.${errorCode}`, error)}</span><button type="button" onClick={reload} className="min-h-9 rounded-full border border-current px-3 font-bold">{t('app.music.suno.retry')}</button></div> : null}
