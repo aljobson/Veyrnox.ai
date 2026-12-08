@@ -61,3 +61,26 @@ test('the Create entry hook asks on mount once, before any Generate press', asyn
     expect(ensure).toHaveBeenCalledTimes(1);
     await act(async () => root.unmount());
 });
+
+test('a cold entry asks once the sign-in and sheet host become ready', async () => {
+    jest.useFakeTimers();
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const ensure = jest.fn().mockResolvedValue(undefined);
+    let ready = false;
+    const consent = { ...gate(false, ensure), canAsk: () => ready };
+    function Harness() {
+        const asking = useRef(false);
+        useConsentOnEntry(consent, asking, jest.fn());
+        return null;
+    }
+    const root: Root = createRoot();
+    await act(async () => root.render(<Harness />));
+    expect(ensure).not.toHaveBeenCalled();
+    ready = true;
+    await act(async () => { jest.advanceTimersByTime(300); });
+    expect(ensure).toHaveBeenCalledTimes(1);
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    expect(ensure).toHaveBeenCalledTimes(1);
+    await act(async () => root.unmount());
+    jest.useRealTimers();
+});
