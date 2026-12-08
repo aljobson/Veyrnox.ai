@@ -3,7 +3,7 @@ import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
-import { Button, Card, Icon, ListRow, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Button, Icon, ListRow, SegmentedControl, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
 import type { MenuIcon } from '../../../lib/menuIcons';
 import { EmptyState } from '../../../components/EmptyState';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
@@ -90,7 +90,7 @@ export default function MusicLibrary() {
         <Stack.Screen options={{ title: t('music.title') }} />
         {results.songs?.state === 'on' ? <>
             <Button label={t('music.create.title')} onPress={() => router.push('/music/create' as never)} />
-            <View style={s.shelves}>
+            <View>
                 <ShelfTile icon="pianoKeys" title={t('beat.title')} onPress={() => router.push('/beats' as never)} />
                 <ShelfTile icon="playlist" title={t('musicPlaylists.title')} onPress={() => router.push('/music/playlists' as never)} />
                 {videosOn ? <ShelfTile icon="video" title={t('app.music.video.home.title')} onPress={() => router.push('/music/videos' as never)} /> : null}
@@ -130,12 +130,7 @@ export default function MusicLibrary() {
     </SafeKeyboardFormScrollView>;
 }
 function ShelfTile({ icon, title, onPress }: { icon: MenuIcon; title: string; onPress: () => void }) {
-    const s = useThemedStyles(sheets);
-    return <Card style={s.shelf} onPress={onPress} accessibilityLabel={title}>
-        <Icon name={icon} size={24} />
-        <Text variant="bodyStrong">{title}</Text>
-    </Card>;
+    return <ListRow title={title} accessibilityLabel={title} leading={<Icon name={icon} size={20} />} onPress={onPress} />;
 }
 const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.lg }, search: { gap: ds.space.sm }, toggle: { flexDirection: 'row' },
-    shelves: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm }, shelf: { flexBasis: '47%', flexGrow: 1, gap: ds.space.sm },
     tape: { width: 72, height: 72, borderRadius: ds.radius.sm, overflow: 'hidden' } }));

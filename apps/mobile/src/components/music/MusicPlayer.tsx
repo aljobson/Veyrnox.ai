@@ -34,13 +34,15 @@ export function MusicPlayer({ input, onDuration, autoPlay = false, name }: { inp
             // Before the length is known and nothing has played, a bare "0 seconds" says nothing: show no line.
             if (duration <= 0 && position === 0 && (state.state === 'idle' || state.state === 'loading')) return null;
             return <Text variant="footnote" tone="secondary">{duration > 0 ? t('music.progress', { position, duration }) : t('music.progressUnknown', { position })}</Text>; })()}
-        <Button icon={state.state === 'playing' ? 'pauseFill' : state.state === 'error' || state.state === 'held' ? undefined : 'playFill'} label={t(state.state === 'playing' ? 'music.pause' : state.state === 'error' || state.state === 'held' ? 'music.retry' : 'music.play')} accessibilityLabel={named(toggle)}
-            disabled={state.state === 'loading'} onPress={() => state.state === 'playing' ? player.pause() : void player.play(input)} />
         <View style={s.controls}>
-            <Button variant="secondary" icon="seekBack" label={t('music.back10')} accessibilityLabel={named(t('music.back10'))} onPress={() => void player.seek(state.position - 10)} disabled={state.state === 'idle' || state.state === 'loading'} />
-            <Button variant="secondary" icon="seekForward" label={t('music.forward10')} accessibilityLabel={named(t('music.forward10'))} onPress={() => void player.seek(state.position + 10)} disabled={state.state === 'idle' || state.state === 'loading'} />
+            <Button variant="secondary" icon="seekBack" iconOnly label={t('music.back10')} accessibilityLabel={named(t('music.back10'))} onPress={() => void player.seek(state.position - 10)} disabled={state.state === 'idle' || state.state === 'loading'} />
+            <View style={s.play}>
+                <Button icon={state.state === 'playing' ? 'pauseFill' : state.state === 'error' || state.state === 'held' ? undefined : 'playFill'} label={t(state.state === 'playing' ? 'music.pause' : state.state === 'error' || state.state === 'held' ? 'music.retry' : 'music.play')} accessibilityLabel={named(toggle)}
+                    disabled={state.state === 'loading'} onPress={() => state.state === 'playing' ? player.pause() : void player.play(input)} />
+            </View>
+            <Button variant="secondary" icon="seekForward" iconOnly label={t('music.forward10')} accessibilityLabel={named(t('music.forward10'))} onPress={() => void player.seek(state.position + 10)} disabled={state.state === 'idle' || state.state === 'loading'} />
         </View>
         <Text variant="footnote" tone="secondary">{t('music.foreground')}</Text>
     </View>;
 }
-const sheets = themedStyles(() => ({ box: { gap: ds.space.md }, controls: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm } }));
+const sheets = themedStyles(() => ({ box: { gap: ds.space.md }, controls: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm }, play: { flex: 1 } }));
