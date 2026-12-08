@@ -20,7 +20,7 @@ export function MusicSecondTake({ song }: { song: MusicSongDetail }) {
         <Text variant="title3" accessibilityRole="header">{t('music.secondTake.title')}</Text>
         <Text variant="footnote" tone="secondary">{t('music.secondTake.body')}</Text>
         {open ? <MusicPlayer input={input} autoPlay name={t('music.secondTake.title')} />
-            : <Button variant="secondary" icon="play" label={t('music.secondTake.listen')} onPress={() => setOpen(true)} />}
+            : <Button variant="secondary" icon="playFill" label={t('music.secondTake.listen')} onPress={() => setOpen(true)} />}
     </View>;
 }
 const sheets = themedStyles(() => ({ box: { gap: ds.space.sm } }));

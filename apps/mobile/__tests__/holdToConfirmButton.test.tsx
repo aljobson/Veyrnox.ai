@@ -66,3 +66,12 @@ test('a disabled button never confirms', async () => {
     expect(onConfirm).not.toHaveBeenCalled();
     expect(onAccessibilityActivate).not.toHaveBeenCalled();
 });
+
+test('an icon is drawn beside the label, and none when not asked for', async () => {
+    const icons = () => root.container.queryAll(node => node.props.testID === 'icon:trash');
+    await mount();
+    expect(icons()).toHaveLength(0);
+    await act(async () => root.render(<HoldToConfirmButton icon="trash" label="Hold to delete" hint="Press and hold"
+        onConfirm={onConfirm} onTap={onTap} onAccessibilityActivate={onAccessibilityActivate} />));
+    expect(icons()).toHaveLength(1);
+});

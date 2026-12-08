@@ -43,3 +43,5 @@ Music Editor instrument additions: guitar and keyboard use Phosphor regular 2.1.
 Library delete: trash.png is Phosphor regular 2.1.1 (same render steps; it replaced an earlier hand-drawn icon).
 
 Icon consistency pass: record (MIDI record button; vinyl-record stays for Albums), check-square and square (checkboxes), Phosphor regular 2.1.1, same render steps.
+
+Result-screen icons: play-fill and pause-fill (Phosphor fill weight 2.1.1) for the round play buttons, so the glyph carries no ring of its own inside a round button; download-simple (regular) for "Save to photos". Same white 96 × 96 render with rsvg-convert.

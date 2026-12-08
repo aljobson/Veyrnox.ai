@@ -47,6 +47,14 @@ test('audio shows its own play control that plays and pauses the player, with no
     expect(mockPlayer.pause).toHaveBeenCalledTimes(1);
 });
 
+test('the play control draws one filled glyph, play then pause, with no ring of its own', async () => {
+    await act(async () => root.render(<InlineMedia audio url="https://song" label="Play audio" />));
+    const glyphs = () => root.container.queryAll(n => typeof n.props.testID === 'string' && /^icon:(play|pause)/.test(n.props.testID)).map(n => n.props.testID);
+    expect(glyphs()).toEqual(['icon:playFill']);
+    await emit('playingChange', { isPlaying: true });
+    expect(glyphs()).toEqual(['icon:pauseFill']);
+});
+
 test('audio position follows the player, can be scrubbed and stepped, and restarts after the end', async () => {
     await act(async () => root.render(<InlineMedia audio url="https://song" label="Play audio" />));
     await emit('sourceLoad', { duration: 90 });

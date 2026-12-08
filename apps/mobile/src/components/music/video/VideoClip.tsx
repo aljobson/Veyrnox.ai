@@ -93,12 +93,12 @@ export function VideoClip({ who, jobId, label, canDelete = false, onDeleted }: {
         <GeneratedChip />
         {asset.expiresAt ? <Text variant="caption" tone="tertiary">{t('library.expires', { date: new Date(asset.expiresAt).toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) })}</Text> : null}
         <View style={s.row}>
-            <Button variant="secondary" size="md" disabled={!!acting} loading={acting === 'save'} label={t('job.savePhotos')} accessibilityLabel={named(t('job.savePhotos'))} onPress={() => void use('save')} />
-            <Button variant="secondary" size="md" disabled={!!acting} loading={acting === 'share'} label={t('cinema.share.share')} accessibilityLabel={named(t('cinema.share.share'))} onPress={() => void use('share')} />
+            <Button variant="secondary" size="md" disabled={!!acting} loading={acting === 'save'} icon="download" label={t('job.savePhotos')} accessibilityLabel={named(t('job.savePhotos'))} onPress={() => void use('save')} />
+            <Button variant="secondary" size="md" disabled={!!acting} loading={acting === 'share'} icon="export" label={t('cinema.share.share')} accessibilityLabel={named(t('cinema.share.share'))} onPress={() => void use('share')} />
             <Link href={{ pathname: '/report', params: { kind: 'job', id: jobId } }} asChild>
-                <Button variant="tertiary" size="md" label={t('job.report')} accessibilityLabel={named(t('job.report'))} />
+                <Button variant="tertiary" size="md" icon="flag" label={t('job.report')} accessibilityLabel={named(t('job.report'))} />
             </Link>
-            {canDelete ? <Button variant="tertiary" tone="danger" size="md" disabled={!!acting} loading={acting === 'delete'} label={t('app.music.video.clip.delete')}
+            {canDelete ? <Button variant="tertiary" tone="danger" size="md" disabled={!!acting} loading={acting === 'delete'} icon="trash" label={t('app.music.video.clip.delete')}
                 accessibilityLabel={t('app.music.video.clip.deleteLabel', { name: label })} onPress={() => void askDelete()} /> : null}
         </View>
         <View style={s.group}>

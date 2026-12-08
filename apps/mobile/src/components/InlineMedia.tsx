@@ -82,7 +82,7 @@ export function InlineMedia({ url, label, audio = false, onReady, autoplay = fal
             {poster && resting && !playing ? (
                 <Pressable testID="inline-media-poster" accessibilityRole="button" accessibilityLabel={rawText(label)} onPress={() => { if (player.currentTime >= player.duration - 0.05) player.currentTime = 0; player.play(); }} style={styles.poster}>
                     <Image source={poster} contentFit="contain" style={styles.fill} />
-                    <View style={styles.play}><Icon name="play" /></View>
+                    <View style={styles.play}><Icon name="playFill" tone="primary" /></View>
                 </Pressable>
             ) : null}
             </View>
@@ -116,7 +116,7 @@ function AudioControls({ player, playing, label }: { player: VideoPlayer; playin
         <View style={styles.controls}>
             <Pressable testID="inline-audio-toggle" accessibilityRole="button" accessibilityLabel={t(playing ? 'editor.pause' : 'editor.play')} accessibilityHint={rawText(label)}
                 accessibilityState={{ selected: playing }} onPress={toggle} style={styles.toggle}>
-                {playing ? <View style={styles.pauseGlyph}><View style={styles.pauseBar} /><View style={styles.pauseBar} /></View> : <Icon name="play" />}
+                <Icon name={playing ? 'pauseFill' : 'playFill'} tone="primary" />
             </Pressable>
             <AudioSeekBar position={position} duration={duration} label={label} onSeek={seek} />
         </View>
@@ -133,8 +133,6 @@ const sheets = themedStyles(p => ({
     hidden: { position: 'absolute', width: 1, height: 1, opacity: 0 },
     controls: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, minHeight: 56 + ds.space.md * 2, gap: ds.space.md, padding: ds.space.md, borderRadius: ds.radius.md, backgroundColor: p.bgElevated1 },
     toggle: { width: 56, height: 56, borderRadius: ds.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bgElevated2, borderWidth: 1, borderColor: p.borderStrong },
-    pauseGlyph: { flexDirection: 'row', gap: ds.space.xs },
-    pauseBar: { width: 4, height: 16, borderRadius: ds.radius.pill, backgroundColor: p.textSecondary },
     deck: { gap: ds.space.md },
     songTile: { alignSelf: 'center', width: 160, height: 160, borderRadius: ds.radius.md, overflow: 'hidden' },
 }));
