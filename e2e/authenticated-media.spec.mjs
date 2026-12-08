@@ -32,9 +32,14 @@ test('Video Agent expired plan cannot dispatch and editing the brief discards it
     ? json({ plan_id: 'expired-synthetic', idempotency_key: 'expired-synthetic-key', credits: 165, expires_at: 1, plan: { summary: 'Expired synthetic plan' } }) : false });
   await fixture.open('/app/video-agent'); await page.getByTestId('agent-brief').fill('Synthetic brief');
   await page.getByTestId('agent-plan').click();
-  await expect(page.getByTestId('agent-approve')).toBeDisabled();
+  await expect(page.getByText('Expired synthetic plan')).toBeVisible();
+  // An expired plan offers no approve button, only an enabled Re-plan, and nothing is dispatched.
+  await expect(page.getByTestId('agent-approve')).toHaveCount(0);
+  await expect(page.getByTestId('agent-plan')).toBeEnabled();
+  expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
   await page.getByTestId('agent-brief').fill('Changed synthetic brief');
   await expect(page.getByTestId('agent-approve')).toHaveCount(0);
+  expect(fixture.requests.filter(row => row.path === '/api/v1/generations')).toEqual([]);
 });
 
 test('Video Agent returning focus refreshes the balance without submitting and blocks a now-unaffordable plan', async ({ page }) => {
