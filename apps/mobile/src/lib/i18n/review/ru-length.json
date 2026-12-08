@@ -5298,6 +5298,18 @@
     "ratio": 1.83
   },
   {
+    "id": "app.music.songTool.trackAdd",
+    "english": "Add part",
+    "translation": "Добавить партию",
+    "ratio": 1.88
+  },
+  {
+    "id": "app.music.songTool.crop",
+    "english": "Trim",
+    "translation": "Обрезать",
+    "ratio": 2
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Добавить",

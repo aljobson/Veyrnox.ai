@@ -9169,5 +9169,18 @@ export default {
   "credits.hardPaywall.titleAudio": "Dein erster Track ist nur einen Tarif entfernt",
   "onboarding.notifications.previewTitleImage": "Dein Bild ist fertig",
   "onboarding.notifications.previewTitleVideo": "Dein Video ist fertig",
-  "onboarding.notifications.previewTitleAudio": "Dein Audio ist fertig"
+  "onboarding.notifications.previewTitleAudio": "Dein Audio ist fertig",
+  "app.music.songTool.video": "Video",
+  "app.music.songTool.render": "Master",
+  "app.music.songTool.export": "Download",
+  "app.music.songTool.trackAdd": "Spur hinzufügen",
+  "app.music.songTool.addSection": "Abschnitt hinzufügen",
+  "app.music.songTool.replaceSection": "Ersetzen",
+  "app.music.songTool.stems": "Stems",
+  "app.music.songTool.crop": "Kürzen",
+  "app.music.songTool.targetStems": "Isolieren",
+  "app.music.songTool.extend": "Verlängern",
+  "app.music.songTool.cover": "Cover",
+  "app.music.songTool.mashup": "Mashup",
+  "app.music.songTool.sample": "Sample"
 } as const;

@@ -9050,5 +9050,18 @@ export default {
   "credits.hardPaywall.titleAudio": "选择一个套餐，即可生成你的第一首曲目",
   "onboarding.notifications.previewTitleImage": "你的图片已就绪",
   "onboarding.notifications.previewTitleVideo": "你的视频已就绪",
-  "onboarding.notifications.previewTitleAudio": "你的音频已就绪"
+  "onboarding.notifications.previewTitleAudio": "你的音频已就绪",
+  "app.music.songTool.video": "视频",
+  "app.music.songTool.render": "母带",
+  "app.music.songTool.export": "下载",
+  "app.music.songTool.trackAdd": "添加声部",
+  "app.music.songTool.addSection": "添加段落",
+  "app.music.songTool.replaceSection": "替换",
+  "app.music.songTool.stems": "分轨",
+  "app.music.songTool.crop": "裁剪",
+  "app.music.songTool.targetStems": "分离",
+  "app.music.songTool.extend": "延长",
+  "app.music.songTool.cover": "翻唱",
+  "app.music.songTool.mashup": "混搭",
+  "app.music.songTool.sample": "采样"
 } as const;

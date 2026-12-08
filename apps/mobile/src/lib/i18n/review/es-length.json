@@ -5214,6 +5214,12 @@
     "ratio": 1.71
   },
   {
+    "id": "app.music.songTool.crop",
+    "english": "Trim",
+    "translation": "Recortar",
+    "ratio": 2
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Añadir",

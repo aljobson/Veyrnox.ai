@@ -284,5 +284,6 @@
   "whenPicker.yYYYMMDD": "Technical notation, units or placeholder display, unchanged in Spanish: YYYY-MM-DD.",
   "musicLicensed.meta": "Placeholder-only label, identical in every language.",
   "music.about.instrumental": "Established music term, unchanged: Instrumental.",
-  "music.about.bpm": "Standard tempo unit, unchanged: BPM."
+  "music.about.bpm": "Standard tempo unit, unchanged: BPM.",
+  "app.music.songTool.mashup": "Established music term, same as English: Mashup."
 }

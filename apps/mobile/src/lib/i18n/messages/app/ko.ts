@@ -9050,5 +9050,18 @@ export default {
   "credits.hardPaywall.titleAudio": "플랜만 선택하면 첫 트랙을 만들 수 있어요",
   "onboarding.notifications.previewTitleImage": "이미지가 준비되었어요",
   "onboarding.notifications.previewTitleVideo": "동영상이 준비되었어요",
-  "onboarding.notifications.previewTitleAudio": "오디오가 준비되었어요"
+  "onboarding.notifications.previewTitleAudio": "오디오가 준비되었어요",
+  "app.music.songTool.video": "비디오",
+  "app.music.songTool.render": "마스터",
+  "app.music.songTool.export": "다운로드",
+  "app.music.songTool.trackAdd": "파트 추가",
+  "app.music.songTool.addSection": "구간 추가",
+  "app.music.songTool.replaceSection": "교체",
+  "app.music.songTool.stems": "스템",
+  "app.music.songTool.crop": "자르기",
+  "app.music.songTool.targetStems": "분리",
+  "app.music.songTool.extend": "연장",
+  "app.music.songTool.cover": "커버",
+  "app.music.songTool.mashup": "매시업",
+  "app.music.songTool.sample": "샘플"
 } as const;

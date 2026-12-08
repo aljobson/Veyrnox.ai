@@ -9288,5 +9288,18 @@ export default {
   "credits.hardPaywall.titleAudio": "Tu primera pista está a un plan de distancia",
   "onboarding.notifications.previewTitleImage": "Tu imagen está lista",
   "onboarding.notifications.previewTitleVideo": "Tu vídeo está listo",
-  "onboarding.notifications.previewTitleAudio": "Tu audio está listo"
+  "onboarding.notifications.previewTitleAudio": "Tu audio está listo",
+  "app.music.songTool.video": "Vídeo",
+  "app.music.songTool.render": "Máster",
+  "app.music.songTool.export": "Descargar",
+  "app.music.songTool.trackAdd": "Añadir pista",
+  "app.music.songTool.addSection": "Añadir sección",
+  "app.music.songTool.replaceSection": "Reemplazar",
+  "app.music.songTool.stems": "Pistas",
+  "app.music.songTool.crop": "Recortar",
+  "app.music.songTool.targetStems": "Aislar",
+  "app.music.songTool.extend": "Extender",
+  "app.music.songTool.cover": "Versión",
+  "app.music.songTool.mashup": "Mashup",
+  "app.music.songTool.sample": "Muestra"
 } as const;

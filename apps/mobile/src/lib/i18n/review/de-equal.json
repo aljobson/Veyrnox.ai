@@ -375,5 +375,12 @@
   "tryCreate.kind.video": "Established word in this language, spelled as in English: Video.",
   "musicLicensed.meta": "Placeholder-only label, identical in every language.",
   "music.about.instrumental": "Established music term, unchanged: Instrumental.",
-  "music.about.bpm": "Standard tempo unit, unchanged: BPM."
+  "music.about.bpm": "Standard tempo unit, unchanged: BPM.",
+  "app.music.songTool.video": "Established term, same as English: Video.",
+  "app.music.songTool.render": "Established audio term, same as English: Master.",
+  "app.music.songTool.export": "Established term in German UI: Download.",
+  "app.music.songTool.stems": "Established audio production term: Stems.",
+  "app.music.songTool.cover": "Established music term, same as English: Cover.",
+  "app.music.songTool.mashup": "Established music term, same as English: Mashup.",
+  "app.music.songTool.sample": "Established music term, same as English: Sample."
 }

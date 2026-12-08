@@ -392,5 +392,9 @@
   "tryCreate.kind.image": "Established word in this language, spelled as in English: Image.",
   "musicLicensed.meta": "Placeholder-only label, identical in every language.",
   "music.about.instrumental": "Established music term, unchanged: Instrumental.",
-  "music.about.bpm": "Standard tempo unit, unchanged: BPM."
+  "music.about.bpm": "Standard tempo unit, unchanged: BPM.",
+  "app.music.songTool.render": "Established audio term, same as English: Master.",
+  "app.music.songTool.stems": "Established audio production term: Stems.",
+  "app.music.songTool.mashup": "Established music term, same as English: Mashup.",
+  "app.music.songTool.sample": "Established music term, same as English: Sample."
 }
