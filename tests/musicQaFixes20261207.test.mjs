@@ -6,15 +6,19 @@ import * as sunoForm from '../app/veyrnox/_components/music/musicSunoForm.js';
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const studio = read('app/veyrnox/_components/music/MusicServerStudio.jsx');
-const simple = studio.slice(studio.indexOf('function SunoSimpleFields'), studio.indexOf('function SunoCustomDraftFields'));
-const custom = studio.slice(studio.indexOf('function SunoCustomDraftFields'), studio.indexOf('function CustomDraftFields'));
+const simple = read('app/veyrnox/_components/music/SunoSimpleFields.jsx');
+const custom = read('app/veyrnox/_components/music/SunoCustomDraftFields.jsx');
 
 test('Suno Describe starts with vocals unless the model requires instrumental', () => {
   assert.equal(sunoForm.initialSunoInstrumental({}), false);
   assert.equal(sunoForm.initialSunoInstrumental({ instrumental_only: true }), true);
   assert.equal(sunoForm.initialSunoInstrumental(undefined), false);
   assert.match(studio, /\[sunoInstrumental, setSunoInstrumental\] = useState\(\(\) => initialSunoInstrumental\(model\)\)/);
-  assert.match(studio, /<SunoSimpleFields[^\n]*instrumental=\{sunoInstrumental\} setInstrumental=\{setSunoInstrumental\}/);
+  // Entitlements load after the first render and the model can change: the voice default follows the chosen model.
+  assert.match(studio, /if \(voiceModelId\.current !== model\?\.id\) \{ voiceModelId\.current = model\?\.id; setSunoInstrumental\(instrumentalOnly\); \}/);
+  // A refresh of the same model keeps the person's choice unless the model can no longer sing.
+  assert.match(studio, /else if \(instrumentalOnly\) setSunoInstrumental\(true\);\n  \}, \[model\?\.id, instrumentalOnly\]\);/);
+  assert.match(studio, /<SunoSimpleFields[^\n]*instrumental: sunoInstrumental, setInstrumental: setSunoInstrumental/);
   assert.match(studio, /\[instrumental, setInstrumental\] = useState\(true\)/, 'non-Suno default stays unchanged');
 });
 
@@ -36,7 +40,7 @@ test('Lyrics Start fresh has no undefined direction setter and waits for conflic
   assert.match(reset, /setControls\(SUNO_CONTROL_DEFAULTS\)/);
   assert.match(reset, /clearQuote\(\)/);
   assert.doesNotMatch(reset, /\bsetDirection\(/);
-  assert.match(custom, /onClick=\{startFresh\} disabled=\{Boolean\(custom\.conflict\)\}/);
+  assert.match(custom, /onStartFresh=\{startFresh\} disabled=\{Boolean\(custom\.conflict\)\}/);
 });
 
 test('Music uses the app navigation account balance without an empty Credits chip', () => {

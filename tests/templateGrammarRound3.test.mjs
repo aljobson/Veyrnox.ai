@@ -14,7 +14,7 @@ for (const [source, slots] of [
 test('ambiguous capital references prevent a partial binding', () => {
   assert.equal(bind('Image 1: clothes. Use the face from Image 2.', 1).error, 'unmapped-image-reference');
 });
-test('renumbered slots show original surrounding source text on every web photo control', () => {
+test('renumbered source hints stay available to non-web consumers while web slots show ordered guidance', () => {
   const source = 'The silver car belongs to @image2, parked beside the tree. The red bicycle is @image1, under the lamp.';
   const binding = bind(source, 2);
   const contract = { class: 'bound', sourcePrompt: source, tokenMap: binding.map, slotCount: 2 };
@@ -24,7 +24,8 @@ test('renumbered slots show original surrounding source text on every web photo 
   assert.match(hints[1], /red bicycle.*@image1/);
   const f = fixture('en', '/app/create');
   const html = f.render(React.createElement(f.load('app/veyrnox/_components/TemplatePhotoSlots.js').TemplatePhotoSlots, { count: 2, hints, files: [], onChange() {}, onBusy() {} }));
-  for (const hint of hints) assert.ok(html.includes(hint));
+  for (const hint of hints) assert.equal(html.includes(hint), false);
+  for (const number of [1, 2]) assert.ok(html.includes(`Photo ${number}: a different person or reference`));
   assert.deepEqual(templatePhotoHints({ ...contract, sourcePrompt: '@image1 @image2', tokenMap: bind('@image1 @image2', 2).map }), ['@image1 @image2', '@image1 @image2']);
 });
 test('every real bound contract supplies a nonempty hint for every slot', () => {
@@ -38,7 +39,7 @@ test('every real bound contract supplies a nonempty hint for every slot', () => 
   }
   assert.ok(count > 0);
 });
-test('canonical slots show their role hints on web within the original excerpt limit', () => {
+test('canonical source hints retain their limit but web slots never display excerpts', () => {
   const source = 'The silver car is @image1. The red bicycle is @image2.';
   const hints = templatePhotoHints({ class: 'bound', slotCount: 2, sourcePrompt: source, tokenMap: bind(source, 2).map });
   assert.equal(hints.length, 2);
@@ -46,7 +47,8 @@ test('canonical slots show their role hints on web within the original excerpt l
   assert.match(hints[1], /red bicycle/);
   const f = fixture('en', '/app/create');
   const html = f.render(React.createElement(f.load('app/veyrnox/_components/TemplatePhotoSlots.js').TemplatePhotoSlots, { count: 2, hints, files: [], onChange() {}, onBusy() {} }));
-  for (const hint of hints) { assert.ok(html.includes(hint)); assert.ok(hint.length <= 87); }
+  for (const hint of hints) { assert.equal(html.includes(hint), false); assert.ok(hint.length <= 87); }
+  for (const number of [1, 2]) assert.ok(html.includes(`Photo ${number}: a different person or reference`));
 });
 test('a photo hint is cut on whole words and marks the cut (QA 2026-12-06: "…Use it s")', () => {
   const text = 'A rainy neon street, atmospheric 35mm film look. REFERENCE@image1 — the ONLY identity reference. Use it strictly for the face and nothing else at all.';

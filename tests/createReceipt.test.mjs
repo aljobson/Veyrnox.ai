@@ -51,10 +51,11 @@ test('the studio shows the catalog price once on the button in either experiment
   const page = readCreateSource();
   assert.match(page, /const receiptLayout = useReceiptLayout\(\);/);
   assert.equal((page.match(/<PricedGenerateButton\b/g) || []).length, 1);
-  assert.match(page, /price=\{offerNew \? t\("app.create.noCharge"\) : model && catalogStatus === 'live' \? generationCostLabel\(cost\) : null\}/);
+  assert.match(page, /price=\{offerNew \? null : model && catalogStatus === 'live' \? generationCostLabel\(cost\) : null\}/);
   assert.doesNotMatch(page, /<CreateReceipt|app\.create\.totalCost/);
   assert.match(page, /const showArtwork = receiptLayout && !jobs\.length && !job && /, 'never over a job');
   assert.match(page, /model\?\.gated \? t\("app.create.premiumClosed"\) : t\("mobile.refund"\)/);
+  assert.doesNotMatch(page, /app\.create\.noCharge|newNoCharge/, 'after a result the button shows no cost');
   assert.match(page, /ariaLabel=\{[^\n]*sending \? undefined[\s\S]{0,400}generatePaid/, 'the accessible name keeps the price');
   assert.match(source('app/veyrnox/_lib/useReceiptLayout.js'), /useReceiptLayout = useFirstRunEnabled/);
 });

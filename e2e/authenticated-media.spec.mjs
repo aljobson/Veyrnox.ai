@@ -136,7 +136,7 @@ test('Create keeps the submitted image label and frame while its next draft swit
   expect(calls[0].body.inputs.aspect_ratio).toBe('9:16');
 });
 
-test('Create completion cannot turn the no-charge New generation action into a second paid request', async ({ page }) => {
+test('Create completion cannot turn the Make another action into a second paid request', async ({ page }) => {
   const job = '00000000-0000-4000-8000-000000000033';
   let settled = false;
   const fixture = await installProductFixtures(page, { routes: async ({ route, url, method, json, origin }) => {
@@ -155,7 +155,7 @@ test('Create completion cannot turn the no-charge New generation action into a s
   await page.locator('[data-assistant-target="create.generate"]').click();
   const reset = page.locator('[data-assistant-target="create.generate"]');
   await expect(reset).toBeVisible();
-  await expect(reset).toHaveAttribute('aria-label', 'New generation — no charge');
+  await expect(reset).toHaveAttribute('aria-label', 'Make another');
   await page.getByTestId('create-goal-video').click();
   settled = true;
   await expect(page.locator('[data-assistant-target="create.result"]').getByTestId('generated-result-image')).toBeVisible();

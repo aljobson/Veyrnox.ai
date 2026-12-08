@@ -172,6 +172,7 @@ export function useCreateState() {
   // fallback after a failed read) resolves the selected model's real capabilities.
   const incomingAspect = useRef('');
   const arrivalApplied = useRef(false);
+  const [readyArrival, setReadyArrival] = useState(null);
   const [templateEntry] = useState(() => typeof window !== 'undefined' && Boolean(new URLSearchParams(window.location.search).get('preset')));
   // Ordinary studio entries must not restart (or cancel media loads) when the catalog arrives.
   const arrivalModels = templateEntry ? catalogModels : null;
@@ -186,7 +187,7 @@ export function useCreateState() {
   const { draftRecovery } = useCreateArrival({
     swap, sourceEpoch, setModelId, setGoal, setDuration, setPrompt, setPresetParam, setTemplateData, setConsent,
     setAnimationPortrait, setCinemaOn, setCharacterOn, setSeed, setNegative, setSources, incomingDraft, arrivalApplied,
-    arrivalLoading, arrivalModels, catalogModels, urlModel, setAttachNotice, translation, setPlannedFollowup, incomingAspect,
+    arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel, setAttachNotice, translation, setPlannedFollowup, incomingAspect,
     setCharacter, setOddlingTransfer, setPortraitStatus, models, modelId, sources, goal, typed, duration, aspect, count, seed,
     negative, voice, audioDurations, cinemaOn, cinema, characterOn, character, setRecoveredPrompt, chooseModel, setAspect,
     setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, clearJobs, setError, attachSeq,
@@ -406,6 +407,21 @@ export function useCreateState() {
     negative, voice, audioDuration, loop, uploadSource, strictOwnerProofSources, presetParam, startJobs, addJob,
     activeTemplate, keptTemplate, reloadCatalog, setBatchView, clearJobs, setContinuationError, job, router
   });
+  // The Ready card's Make another reopens this form with that result's recipe, without a page load.
+  const cancelRef = useRef(cancel);
+  useEffect(() => { cancelRef.current = cancel; });
+  useEffect(() => {
+    const makeAnother = (event) => {
+      const search = event.detail?.search;
+      if (typeof search !== 'string' || !search.startsWith('?')) return;
+      cancelRef.current();
+      arrivalApplied.current = false;
+      setReadyArrival({ search, at: Date.now() });
+    };
+    window.addEventListener('veyrnox:ready-make-another', makeAnother);
+    return () => window.removeEventListener('veyrnox:ready-make-another', makeAnother);
+  }, []);
+
   function pickGoal(nextGoal) {
     const next = starterModel(models, nextGoal);
     setGoal(nextGoal);

@@ -142,6 +142,13 @@ test('restart restores only local unexpired evidence; list is bounded and pruned
     expect(c.celebrateOutput('69', 'video/mp4', false).big).toBe(false);
     expect(JSON.parse(mockStore.get(c.SUBMISSIONS_SLOT)!)).toEqual([]);
 });
+test('submission persistence truncates prompts and stays within the SecureStore budget', () => {
+    c.noteLocalSubmission('large', { prompt: 'x'.repeat(50_000), modelId: 'model' });
+    const stored = mockStore.get(c.SUBMISSIONS_SLOT)!;
+    const row = JSON.parse(stored).find((entry: { jobId: string }) => entry.jobId === 'large');
+    expect(row.prompt).toHaveLength(512);
+    expect(Buffer.byteLength(stored, 'utf8')).toBeLessThanOrEqual(16 * 1024);
+});
 test('account changes and sign-out discard local submissions, while milestones stay per phone', () => {
     c.noteLocalSubmission('one');
     mockOwner = 'b';

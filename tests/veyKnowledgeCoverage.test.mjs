@@ -51,6 +51,14 @@ const EXACT_ONLY = new Set(['/', '/app']);
 const hasArticle = (route) => [...reviewedRoutes].some((covered) => route === covered || (!EXACT_ONLY.has(covered) && route.startsWith(`${covered}/`)));
 const inventoryRoutes = AUTO_PRODUCT_INVENTORY.map((item) => item.route);
 
+test('template details retain swap consent, price and legal links in generated knowledge', () => {
+    const route = AUTO_PRODUCT_INVENTORY.find(item => item.route === '/presets/[id]');
+    assert.ok(route.headings.includes('Put yourself in this template'));
+    assert.ok(route.descriptions.some(copy => /consent/i.test(copy) && /Acceptable Use Policy/.test(copy)));
+    assert.ok(route.descriptions.includes('Cost: {credits} credits'));
+    for (const href of ['/legal/terms', '/legal/aup']) assert.ok(route.links.includes(href), href);
+});
+
 test('every page route has a reviewed Vey article or a named reason it has none', () => {
     const missing = inventoryRoutes.filter((route) => !hasArticle(route) && !excluded.has(route));
     assert.deepEqual(missing, [], `Add a reviewed article in lib/productKnowledge.js, or list the route in NO_ARTICLE with a reason:\n${missing.join('\n')}`);

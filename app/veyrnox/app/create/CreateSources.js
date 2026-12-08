@@ -1,5 +1,5 @@
 'use client';
-import { templatePhotoHints } from '../../../../lib/templateClientContract';
+import { templatePhotoExampleKind } from '../../../../lib/templatePhotoGuidance.mjs';
 import { sourceList, moveSlotSource } from '../../../../lib/generationSourceSlots.mjs';
 import { takesFrame } from '../../../../lib/aspectFrame.mjs';
 import { TemplatePhotoSlots } from '../../_components/TemplatePhotoSlots';
@@ -7,12 +7,12 @@ import { SourcePickers } from '../../_components/SourcePickers';
 import { SourceDurationCard } from '../../_components/SourceDurationCard';
 
 export function CreateSources({
-    media, photosUnavailable, boundCount, sourceTemplateId, modelId, accountEpoch, fidelity, sources, sending,
+    media, photosUnavailable, boundCount, sourceTemplateId, modelId, accountEpoch, sources, sending,
     attachConverting, setTemplateSlotsBusy, setSources, setConsent, frame, prompt, pickSource, setSourcesConverting,
-    sourceEpoch, model, setDrawing, setLibraryFor, sourceDurationMax
+    sourceEpoch, model, setDrawing, setLibraryFor, sourceDurationMax, activeTemplate
 }) {
   return (<>          <div className="scroll-mt-24" data-assistant-target={Object.keys(media).length ? 'create.upload' : undefined}>
-            {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} hints={templatePhotoHints(fidelity)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
+            {photosUnavailable ? null : boundCount ? <TemplatePhotoSlots key={`${sourceTemplateId}|${modelId}|${accountEpoch}`} count={boundCount} exampleKind={templatePhotoExampleKind(activeTemplate)} files={sourceList(sources.image).map(source => source.file || (source.assetId || source.sourceKey ? { name: source.label } : null))} locked={sending || attachConverting} onBusy={(index, busy) => setTemplateSlotsBusy(previous => ({ ...previous, [index]: busy }))} onChange={(index, file) => {
               setSources(previous => ({ image: Array.from({ length: boundCount }, (_, i) => {
                 const old = sourceList(previous.image)[i];
                 if (i !== index) return old || {};

@@ -10,7 +10,8 @@ import { createBatch, sendInOrder, inputsForIndex, submitErrorCode, allocationSn
 import { settingsInputs } from '../../_lib/generationSettings';
 import { mediaGenerationSources } from '../../_lib/chatMedia';
 import { templateStartIdFor } from '../../../../lib/templateStartCheck';
-import { pushJobHistory } from '../../_lib/jobHistory';
+import { pushJobHistory, resizeJobHistoryBatch } from '../../_lib/jobHistory';
+import { writeGenerationReplay } from '../../_lib/generationReplay.mjs';
 import { jobHistoryLabels } from '../../_lib/templatePromptVisibility';
 import { freeLeftFor } from '../../_lib/freeAllowance';
 import { writeVideoSoundContinuation } from '../../_lib/resultContinuation';
@@ -116,6 +117,8 @@ export function useCreateSubmit({
       ...(isShort ? { aspect_ratio: '9:16' } : aspectOptions.length ? { aspect_ratio: aspect } : {}),
     };
     const run = (continuation.current?.identity === formIdentity ? continuation.current : null) ?? { ...createBatch(n, () => makeIdempotencyKey()), identity: formIdentity, unit: unitCost, swap: model.swap };
+    // A batch id groups the Ready card; it is not an idempotency key and is never sent to the server.
+    run.batchId ??= n > 1 ? `batch-${crypto.randomUUID()}` : null;
     continuation.current = run;
     run.quote = quote;
     run.confirm = false;
@@ -161,13 +164,18 @@ export function useCreateSubmit({
           idempotent: submitted.idempotent, recovering: run.unknown.has(i), job_id: submitted.job_id, submitted_at: clickedAt,
           model_id: modelId,
           credits: jobCredits,
+          ...(run.batchId ? { batch_id: run.batchId, batch_size: n, batch_index: i } : {}),
           ...jobHistoryLabels(activeTemplate || keptTemplate, prompt),
         });
+        // Replay is optional UX metadata. History is already durable before this best-effort write.
+        writeGenerationReplay({ job_id: submitted.job_id, model_id: modelId,
+          ...(activeTemplate && prompt === activeTemplate.prompt ? { preset: activeTemplate.id } : { prompt }) });
         if (submitted.balance_after != null) setBalance(submitted.balance_after);
         return submitted;
       }, run, makeIdempotencyKey);
       if (started > 0) notifyBalanceChanged();
       if (failure) {
+        if (run.batchId && started > 0 && started < n) resizeJobHistoryBatch(run.batchId, started);
         const err = errorFor(failure);
         const code = submitErrorCode(err.code);
         failureCode = code;

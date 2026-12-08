@@ -1,3 +1,4 @@
+import { AI_CONSENT_TEXT, createConsentGate, ConsentDeclinedError } from '../src/lib/aiConsent';
 import { act } from 'react';
 import { Alert, AccessibilityInfo, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -10,8 +11,10 @@ import { resetNetworkState, markOffline } from '../src/lib/networkState';
 import { OFFLINE_PAID_MESSAGE } from '../src/lib/network';
 void [AccessibilityInfo, ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View];
 const projectId = '11111111-1111-4111-8111-111111111111', jobId = '33333333-3333-4333-8333-333333333333';
+const mockEnsure = jest.fn();
+jest.mock('../src/lib/aiConsentStore', () => ({ aiConsent: { ensure: (...args: unknown[]) => mockEnsure(...args) } }));
 const mockRequest = jest.fn(), mockApi = { request: mockRequest }, mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn() };
-var mockListeners: Set<() => void>;
+let mockListeners: Set<() => void>;
 let mockRefuse = false;
 let mockSession: ReturnType<typeof useFullEditorSession>, mockOwner = 'owner';
 jest.mock('../src/lib/editorFlag', () => ({
@@ -62,6 +65,7 @@ const sendLabel = (mode: string) => mode === 'ai' ? t('editorAi.send', { price: 
 const posts = () => mockRequest.mock.calls.filter(([, init]) => init?.method === 'POST');
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; jest.useFakeTimers(); jest.clearAllMocks(); resetNetworkState();
+    mockEnsure.mockReset().mockResolvedValue(undefined);
     mockRefuse = false; price = 7; unavailable = false; resultError = null; mockOwner = 'owner'; head = { revision: 4, document: { schema_version: 3, project_id: projectId, timeline: seed() } };
     mockRequest.mockReset().mockImplementation(async (path: string, init?: RequestInit) => {
         if (path.endsWith('/quote')) { if (unavailable) throw new ApiError(501, 'unavailable'); return { credits: price, max_seconds: 60, languages: ['en'], max_commands: 20, max_instruction_chars: 500 }; }
@@ -158,4 +162,46 @@ for (const mode of ['ai', 'speech'] as const) test(`${mode}: refused document ne
     await act(async () => jest.advanceTimersByTimeAsync(15000)); expect(posts()).toHaveLength(1);
     await press(t('editorAi.discard')); expect(nodes(t('editorAi.apply'))).toHaveLength(0);
 
+});
+
+function sheetConsent() {
+    const gate = createConsentGate({ get: async () => null, set: async () => undefined, remove: async () => undefined });
+    gate.setUser('owner');
+    let outcome: unknown;
+    mockEnsure.mockImplementation((path, method, prompt) => {
+        const pending = gate.ensure(path, method, prompt);
+        void pending.then(() => { outcome = 'agreed'; }, error => { outcome = error; });
+        return pending;
+    });
+    return () => outcome;
+}
+test('speech asks inside its sheet before queueing or creating a key; Agree sends once', async () => {
+    sheetConsent();
+    const uuid = jest.spyOn(require('expo-crypto'), 'randomUUID');
+    await render(); await open('speech'); uuid.mockClear();
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await press(t('editorSpeech.start'));
+    expect(visible(AI_CONSENT_TEXT.title)).toBe(true);
+    expect(posts()).toHaveLength(0); expect(uuid).not.toHaveBeenCalled();
+    expect(announce).not.toHaveBeenCalledWith(t('editorSpeech.queued'));
+    expect(nodes(AI_CONSENT_TEXT.agree)).toHaveLength(1);
+    expect(nodes(AI_CONSENT_TEXT.privacyLabel)).toHaveLength(1);
+    await press(AI_CONSENT_TEXT.agree);
+    expect(posts()).toHaveLength(1);
+    expect(mockEnsure).toHaveBeenCalledWith('/api/v1/editor/speech-analyses', 'POST', expect.any(Function));
+});
+test('speech Not now declines without a POST and explains consent', async () => {
+    const outcome = sheetConsent();
+    await render(); await open('speech'); await press(t('editorSpeech.start'));
+    await press(AI_CONSENT_TEXT.decline);
+    expect(outcome()).toBeInstanceOf(ConsentDeclinedError);
+    expect(posts()).toHaveLength(0); expect(visible(t('editorAi.consent'))).toBe(true);
+});
+test('unmounting the open speech consent resolves it as declined', async () => {
+    const outcome = sheetConsent();
+    await render(); await open('speech'); await press(t('editorSpeech.start'));
+    expect(visible(AI_CONSENT_TEXT.title)).toBe(true);
+    await act(async () => root.unmount()); root = createRoot();
+    expect(outcome()).toBeInstanceOf(ConsentDeclinedError);
+    expect(posts()).toHaveLength(0);
 });

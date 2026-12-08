@@ -16,9 +16,9 @@ export function CreateAction({
       <PricedGenerateButton assistantTarget="create.generate" describedBy="vx-generate-why"
         onClick={offerNew ? cancel : onSubmit}
         disabled={draftRecovery.restoring || draftRecovery.blocked || sending || attachConverting || sourcesConverting || ((!hasJobs || editedAfterResult) && (catalogStatus !== 'live' || sourceBlocked || templateBlocked || !model || model.gated || animationMismatch || missingPrompt || promptTooLong || missingVoice || invalidAudioDuration || balance == null || payable > balance || missingSource || sourceFit.blocked || missingConsent)) || (!!activeBatch && (balance == null || payable > balance)) || (unsupportedSource && (!hasJobs || !!activeBatch)) || !!activeBatch?.confirm}
-        ariaLabel={catalogStatus !== 'live' && !offerNew ? undefined : sending ? undefined : offerNew ? t("app.create.newNoCharge") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
+        ariaLabel={catalogStatus !== 'live' && !offerNew ? undefined : sending ? undefined : offerNew ? t("app.create.newGeneration") : model?.gated ? undefined : n > 1 ? t(pluralKey(t,locale,cost===0?'app.create.generateImagesFree':'app.create.generateImagesPaid',n),{count:number(n),credits:creditLabel(cost)}) : t(cost===0?'app.create.generateFree':'app.create.generatePaid',{credits:creditLabel(cost)})}
         label={sending ? t("app.publish.inbox.sending") : offerNew ? t("app.create.newGeneration") : model?.gated ? t("app.create.premiumGated") : n > 1 ? t('app.create.generateCount',{count:number(n)}) : t("label.Generate")}
-        price={offerNew ? t("app.create.noCharge") : model && catalogStatus === 'live' ? generationCostLabel(cost) : null} />
+        price={offerNew ? null : model && catalogStatus === 'live' ? generationCostLabel(cost) : null} />
     </div>
     <div className="mt-2 text-center text-[11px] text-vx-fg-muted">
       {model?.gated ? t("app.create.premiumClosed") : t("mobile.refund")}{' '}

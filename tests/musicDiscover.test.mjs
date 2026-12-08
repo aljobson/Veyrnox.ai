@@ -73,12 +73,14 @@ test('create resolves only known sample ids and keeps the new direction separate
   assert.match(page, /normalizeMusicSampleMix/);
   assert.match(page, /sampleMix=\{sampleMix\}/);
   assert.match(page, /sampleSeed=\{sampleSeed\}/);
-  assert.match(create, /MusicSampleSeedCard seed=\{activeSeed\} mix=\{activeMix\}/);
+  const simple = await readFile(new URL('../app/veyrnox/_components/music/MusicSimpleFields.jsx', import.meta.url), 'utf8');
+  const suno = await readFile(new URL('../app/veyrnox/_components/music/SunoSimpleFields.jsx', import.meta.url), 'utf8');
+  assert.match(simple, /MusicSampleSeedCard seed=\{activeSeed\} mix=\{activeMix\}/);
   assert.match(create, /<SunoSimpleFields[^>]*sampleSeed=\{activeSeed\} sampleMix=\{activeMix\} onRemoveSample=/);
-  assert.match(create, /<MusicSampleSeedCard seed=\{sampleSeed\} mix=\{sampleMix\} onRemove=\{onRemoveSample\}/);
+  assert.match(suno, /<MusicSampleSeedCard seed=\{sampleSeed\} mix=\{sampleMix\} onRemove=\{onRemoveSample\}/);
   assert.match(create, /buildMusicSamplePrompt\(activeSeed, description, activeMix\)/);
-  assert.match(create, /Add a new direction/);
-  assert.match(create, /Review exact quote/);
+  assert.match(simple, /<MusicPromptBox value=\{description\}/);
+  assert.match(simple, /<MusicCreateAction request=\{request\}/);
 });
 
 test('Music navigation keeps Discover out of the primary creation workflow', async () => {

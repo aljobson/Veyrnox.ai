@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { translator } from '../lib/i18n/translate.mjs';
 import { swapImageCounts, swapFullBody } from '../app/veyrnox/_lib/templateSwapClient.mjs';
 import * as templateSwapOffer from '../app/veyrnox/_lib/templateSwapOffer.js';
+import * as offeredDurations from '../app/veyrnox/_lib/templateOfferedDurations.js';
 const t = translator('en');
 let available = false;
 const offer = { id:'test',model:'kling-o1-reference',credits:73,durationSeconds:5,images:2,role:'the dancer' };
@@ -42,6 +43,7 @@ const recipe=load('app/veyrnox/_components/TemplateRecipe.js',{
   '../_lib/templatePromptDisplay': { useTemplatePromptDisplay: () => ({ hidden: false, revealed: false, unedited: false, reveal() {} }) }, './TemplatePromptReady': { TemplatePromptReady: () => null }, '../_lib/useSwapSceneAvailable':{useSwapSceneAvailable:()=>true},'../_lib/useTemplateClipAvailable':{useTemplateClipAvailable:()=>null},
   '../_lib/templateDraft':{TEMPLATE_PROMPT_MAX:2000},'../_lib/templateSourceBlock':{templateSourceUnsupported:()=>true},
   '../../../lib/templatePromptPlaceholder.js':{isTemplatePromptPlaceholder:()=>false},'../_lib/privateTemplatePrompt.js':{ownPromptOf:()=>''},
+  '../_lib/templateOfferedDurations.js':offeredDurations,'../_lib/filmStudioSwitch':{FILM_STUDIO_ENABLED:false},'../_lib/tokens':{MODELS:catalogModels,templateModelId:()=>model.id},
   './UseTemplate':{UseTemplate:({templateSwap})=>templateSwap?React.createElement(composer.SwapComposer,{offer:templateSwap}):React.createElement('span',null,'Legacy composer')},
 });
 const noop=()=>null;
@@ -55,7 +57,7 @@ const page=load('app/veyrnox/presets/[id]/page.js',{
   '../../_components/NavBar':{MarketingNav:noop},'../../_components/Main':{Main:({children})=>React.createElement('main',null,children)},
   '../../_components/TemplateRecipe':recipe,'../../_components/FilmPlayer':{FilmPlayer:noop},'../../_components/ClipBadge':{ClipBadge:noop},
   '../../_lib/showcase':{SHOWCASE_CLIPS:{}},'../../_lib/tokens':{presetTitle:x=>x,templateModelId:()=> 'legacy',MODELS:[{id:'legacy',name:'Legacy runs-on'}]},'../../_lib/templateCardOffer.js':{templateModelName:()=>'Legacy runs-on'},
-  '../../_lib/templateIds.js':{publicTemplateId:x=>x},'../../_lib/templates':{ALL_TEMPLATES:[preset],templateById:()=>preset},
+  '../../_lib/templateOfferedDurations.js':offeredDurations,'../../_lib/templateIds.js':{publicTemplateId:x=>x},'../../_lib/templates':{ALL_TEMPLATES:[preset],templateById:()=>preset},
   '../../_lib/duplicateTemplateIds.js':{duplicateKeeperId:()=>null},'../../_lib/imageTemplates.js':{IMAGE_TEMPLATES:[]},'../../_lib/templateRecipe.js':{templateRecipe:x=>x},
   '../../_components/TemplateImage':{TemplateImage:noop},'../../_lib/templateRecreate.js':{templateRecreateEnabled:()=>false},'../../../seo':{},
 });

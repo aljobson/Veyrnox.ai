@@ -16,11 +16,12 @@ import useCreateDraftRecovery from '../../_lib/useCreateDraftRecovery';
 import { DEFAULT_CINEMA } from '../../_lib/cinema';
 import { starterModel } from '../../_lib/starterModels';
 import { imageTemplateNeedsPhoto } from '../../_lib/imageTemplateModels.js';
+import { readGenerationReplay } from '../../_lib/generationReplay.mjs';
 
 export function useCreateArrival({
     swap, sourceEpoch: sourceEpochRef, setModelId, setGoal, setDuration, setPrompt, setPresetParam, setTemplateData, setConsent,
     setAnimationPortrait, setCinemaOn, setCharacterOn, setSeed, setNegative, setSources, incomingDraft: incomingDraftRef, arrivalApplied: arrivalAppliedRef,
-    arrivalLoading, arrivalModels, catalogModels, urlModel: urlModelRef, setAttachNotice, translation, setPlannedFollowup, incomingAspect: incomingAspectRef,
+    arrivalLoading, arrivalModels, readyArrival, catalogModels, urlModel: urlModelRef, setAttachNotice, translation, setPlannedFollowup, incomingAspect: incomingAspectRef,
     setCharacter, setOddlingTransfer, setPortraitStatus, models, modelId, sources, goal, typed, duration, aspect, count, seed,
     negative, voice, audioDurations, cinemaOn, cinema, characterOn, character, setRecoveredPrompt, chooseModel, setAspect,
     setCount, setVoice, setAudioDurations, setCinema, setTier, setResolution, clearJobs, setError, attachSeq: attachSeqRef,
@@ -48,16 +49,17 @@ export function useCreateArrival({
   // duration effect below drops a length the model does not sell.
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(readyArrival?.search ?? window.location.search);
     if (params.has('swap')) { incomingDraft.current = true; return; }
-    const presetId = params.get('preset');
+    const replay = params.get('again') ? readGenerationReplay(params.get('again')) : null;
+    const presetId = params.get('preset') || replay?.preset || null;
     // Reserve the incoming recipe before waiting so recovery cannot replace it.
     if (presetId) incomingDraft.current = true;
     if ((presetId && arrivalApplied.current) || arrivalLoading) return;
     const controller = new AbortController();
     const start = (preset) => {
       arrivalApplied.current = true;
-      const requested = internalModelId(params.get('model')) || (preset && templateModelId(preset));
+      const requested = internalModelId(params.get('model')) || replay?.model_id || (preset && templateModelId(preset));
       let storedDraft = null;
       try { storedDraft = takeStudioDraft(window.sessionStorage, requested, Date.now(), preset?.id); } catch { /* The URL recipe still works. */ }
       const arrival = preset ? templateArrival(preset, arrivalModels || [], params, storedDraft) : null;
@@ -83,6 +85,7 @@ export function useCreateArrival({
         : null;
       const portrait = oddlingPortrait(params.get('oddlingPhoto'));
       const draft = (arrival ? arrival.draft : resolveTemplateDraft(preset, wanted, storedDraft))
+        || (replay?.prompt ? { prompt: replay.prompt } : null)
         || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null);
       incomingDraft.current = Boolean(draft || videoSoundDraft);
       if (videoSoundDraft) {
@@ -128,7 +131,7 @@ export function useCreateArrival({
     if (presetId) fetchTemplate(presetId).then((preset) => { if (!controller.signal.aborted) start(preset); });
     else start(null);
     return () => controller.abort();
-  }, [arrivalLoading, arrivalModels]);
+  }, [arrivalLoading, arrivalModels, readyArrival]);
 
   // A restored upload placeholder only holds Generate while it sits in a slot the chosen model shows: the person can
   // see it and remove or replace it. Unknown until the catalog lists the model.

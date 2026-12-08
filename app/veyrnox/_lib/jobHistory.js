@@ -14,6 +14,8 @@ function historyKey() {
   return typeof id === 'string' && id ? PREFIX + id : null;
 }
 const MAX = 50;
+export const BATCH_FALLBACK_MS = 5000;
+const batchFallbacks = new Map();
 // Compatibility with draft caches and swap's UI states; history keeps raw job states.
 const historyState = state => state === 'refunded' || state === 'cancelled' ? 'failed' : state;
 
@@ -45,8 +47,14 @@ export function readJobHistory() {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     return Array.isArray(arr) ? arr.filter(r => r && typeof r.job_id === 'string').map(r => {
-      const { job_id, model_id, credits, name, prompt, labels, submitted_at, settled, replay_check } = r;
-      return { job_id, model_id, credits, name, prompt, labels, submitted_at, settled: historyState(settled), replay_check };
+      const { job_id, model_id, credits, name, prompt, labels, submitted_at, settled, replay_check, batch_id, batch_size, batch_index, settled_credits, refunded } = r;
+      return { job_id, model_id, credits, name, prompt, labels, submitted_at, settled: historyState(settled), replay_check,
+        ...(typeof batch_id === 'string' && batch_id ? { batch_id } : {}),
+        ...(Number.isInteger(batch_size) && batch_size > 0 ? { batch_size } : {}),
+        ...(Number.isInteger(batch_index) && batch_index >= 0 ? { batch_index } : {}),
+        ...(Number.isInteger(settled_credits) && settled_credits >= 0 ? { settled_credits } : {}),
+        ...(typeof refunded === 'boolean' ? { refunded } : {}),
+      };
     }) : [];
   } catch {
     return [];
@@ -62,10 +70,15 @@ export function pushJobHistory(entry) {
   const existing = history.find(r => r.job_id === entry.job_id);
   const list = history.filter(r => r.job_id !== entry.job_id);
   // An allowlist keeps signed URLs and arbitrary response fields out of storage.
-  const { job_id, model_id, credits, name, prompt, labels } = entry;
+  const { job_id, model_id, credits, name, prompt, labels, batch_id, batch_size, batch_index } = entry;
   list.unshift({ job_id, model_id, credits, name, prompt, labels,
+    ...(typeof batch_id === 'string' && batch_id ? { batch_id } : {}),
+    ...(Number.isInteger(batch_size) && batch_size > 0 ? { batch_size } : {}),
+    ...(Number.isInteger(batch_index) && batch_index >= 0 ? { batch_index } : {}),
     submitted_at: [existing?.submitted_at, entry.submitted_at].find(value => Number.isFinite(value) && value > 0) ?? Date.now(),
     settled: existing?.settled || historyState(entry.settled),
+    ...(Number.isInteger(existing?.settled_credits) ? { settled_credits: existing.settled_credits } : {}),
+    ...(typeof existing?.refunded === 'boolean' ? { refunded: existing.refunded } : {}),
     // Without local retry evidence or server timestamps, a first terminal read is suppressed; a fast lost-response completion can therefore be missed.
     replay_check: Number.isFinite(existing?.submitted_at) && existing.submitted_at > 0 ? existing.replay_check : !!(entry.idempotent && !entry.recovering),
   });
@@ -84,8 +97,27 @@ export function removeFromJobHistory(job_id) {
   announceChange();
 }
 
+/** Correct an explicit batch after sequential submission stopped before every requested item was accepted. */
+export function resizeJobHistoryBatch(batchId, submittedCount) {
+  if (typeof localStorage === 'undefined' || typeof batchId !== 'string' || !batchId || !Number.isInteger(submittedCount) || submittedCount < 1) return;
+  const key = historyKey();
+  if (!key) return;
+  const list = readJobHistory();
+  let changed = false;
+  const next = list.map(entry => {
+    if (entry.batch_id !== batchId || entry.batch_size === submittedCount) return entry;
+    changed = true;
+    return { ...entry, batch_size: submittedCount };
+  });
+  if (!changed) return;
+  try { localStorage.setItem(key, JSON.stringify(next)); } catch { return; }
+  announceChange();
+}
+
 /** Remove every account cache and the retired unscoped cache on identity changes. */
 export function clearJobHistory() {
+  for (const timer of batchFallbacks.values()) clearTimeout(timer);
+  batchFallbacks.clear();
   if (typeof localStorage === 'undefined') return;
   try {
     const current = historyKey();
@@ -97,6 +129,7 @@ export function clearJobHistory() {
     }
   } catch { /* storage may be unavailable */ }
   announceChange();
+  try { if (typeof window !== 'undefined') window.dispatchEvent(new Event('veyrnox:history-cleared')); } catch { /* no window */ }
 }
 
 // A job older than this with no recorded outcome is left alone rather than
@@ -110,13 +143,52 @@ export function jobsToWatch(history, now = Date.now()) {
 }
 
 // Every completion path uses the same claim; settlement itself never changes money.
-function signalSettled(entry, state, errorCode, credits, refunded = false) {
+function signalSettled(entry, state, errorCode, credits, refunded = false, batch = null) {
   if (state === 'succeeded') {
     signalVeyMood('generation-succeeded');
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(GENERATION_SUCCEEDED_EVENT, {
-      detail: { job_id: entry.job_id, label: entry.name || entry.prompt || '', credits: credits ?? entry.credits },
+      detail: batch || { job_id: entry.job_id, label: entry.name || entry.prompt || '', credits, model_id: entry.model_id,
+        ...(entry.target ? { target: entry.target } : {}), ...(entry.non_job ? { non_job: true } : {}) },
     }));
   } else if (state === 'failed') signalVeyMood(veyErrorSituation(errorCode, { refunded }) || 'generation-failed');
+}
+
+async function presentSettledBatch(batchId, owner, expected, allowPartial = false) {
+  const members = readJobHistory().filter(item => item.batch_id === batchId);
+  const allKnownTerminal = members.length > 0 && members.every(item => ['succeeded', 'failed'].includes(item.settled));
+  const complete = members.length === expected && allKnownTerminal;
+  if (!complete && !(allowPartial && allKnownTerminal)) return false;
+  const timer = batchFallbacks.get(batchId);
+  if (timer) clearTimeout(timer);
+  batchFallbacks.delete(batchId);
+  const succeeded = members.filter(item => item.settled === 'succeeded').sort((a, b) => (a.batch_index ?? 0) - (b.batch_index ?? 0));
+  const receiptKnown = members.every(item => item.settled === 'succeeded'
+    ? Number.isInteger(item.settled_credits)
+    : item.refunded === true || item.settled_credits === 0);
+  const batchWon = await claim({ owner, id: `batch:${batchId}`, submittedAt: Math.min(...members.map(item => item.submitted_at)),
+    currentOwner: () => getSession()?.user?.id, storage: typeof localStorage === 'undefined' ? undefined : localStorage,
+    locks: typeof navigator === 'undefined' ? null : navigator.locks, settle: () => true });
+  if (batchWon && succeeded.length && getSession()?.user?.id === owner) {
+    const first = succeeded[0];
+    signalSettled(first, 'succeeded', undefined, undefined, false, {
+      job_id: first.job_id,
+      job_ids: succeeded.map(item => item.job_id),
+      batch_id: batchId,
+      count: succeeded.length,
+      label: first.name || first.prompt || '',
+      model_id: first.model_id,
+      credits: receiptKnown ? succeeded.reduce((sum, item) => sum + item.settled_credits, 0) : null,
+    });
+  }
+  return true;
+}
+
+function scheduleBatchFallback(batchId, owner, expected) {
+  const old = batchFallbacks.get(batchId);
+  if (old) clearTimeout(old);
+  const timer = setTimeout(() => { void presentSettledBatch(batchId, owner, expected, true); }, BATCH_FALLBACK_MS);
+  timer.unref?.();
+  batchFallbacks.set(batchId, timer);
 }
 
 export async function markJobSettled(job_id, state, errorCode, credits, refunded = false) {
@@ -126,6 +198,7 @@ export async function markJobSettled(job_id, state, errorCode, credits, refunded
   if (!['queued', 'running', 'succeeded', 'failed', 'refunded', 'cancelled'].includes(state)) return false;
   const isRefunded = refunded === true || state === 'refunded';
   const settledState = isRefunded ? 'failed' : historyState(state);
+  const terminalCredits = Number.isInteger(credits) && credits >= 0 ? credits : null;
   let historyChanged = false;
   let storage;
   try { storage = localStorage; } catch { /* memory-only claim */ }
@@ -147,13 +220,16 @@ export async function markJobSettled(job_id, state, errorCode, credits, refunded
         return false;
       }
       try {
-        storage?.setItem(key, JSON.stringify(list.map(r => r.job_id === job_id ? { ...r, settled: settledState } : r)));
+        storage?.setItem(key, JSON.stringify(list.map(r => r.job_id === job_id ? { ...r, settled: settledState,
+          ...(terminalCredits === null ? {} : { settled_credits: terminalCredits }), refunded: isRefunded } : r)));
         historyChanged = true;
       } catch { /* unavailable */ }
       return !current.replay_check;
     },
   });
-  if (won && getSession()?.user?.id === owner) signalSettled(entry, settledState, errorCode, credits, isRefunded);
+  if (entry?.batch_id && entry.batch_size >= 1 && ['succeeded', 'failed'].includes(settledState)) {
+    if (!(await presentSettledBatch(entry.batch_id, owner, entry.batch_size))) scheduleBatchFallback(entry.batch_id, owner, entry.batch_size);
+  } else if (won && getSession()?.user?.id === owner) signalSettled(entry, settledState, errorCode, terminalCredits, isRefunded);
   // A running watcher reads the same state every five seconds. Broadcasting
   // those no-op reads wakes the swap poll immediately and can exhaust its
   // long-running window in seconds. Notify only when the history changed.
@@ -169,5 +245,5 @@ export async function settleGenerationResult(entry, owner) {
     currentOwner: () => getSession()?.user?.id, storage,
     locks: typeof navigator === 'undefined' ? null : navigator.locks, settle: () => !entry.idempotent && !entry.refunded,
   });
-  if (won && getSession()?.user?.id === owner) signalSettled(entry, 'succeeded');
+  if (won && getSession()?.user?.id === owner) signalSettled({ ...entry, non_job: true }, 'succeeded');
 }

@@ -44,6 +44,7 @@ test('each mood moves the arms, but never interrupts walking or pointing', async
   assert.equal(veyPoseFor('listening', 'sleepy'), 'droop');
   assert.equal(veyPoseFor('walking', 'happy'), 'walking');
   assert.equal(veyPoseFor('guiding', 'firm'), 'guiding');
+  assert.equal(veyPoseFor('clap', 'happy'), 'clap');
   assert.equal(veyPoseFor('idle', null), 'idle');
 });
 

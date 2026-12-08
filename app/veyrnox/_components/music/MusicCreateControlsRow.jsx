@@ -1,0 +1,19 @@
+import { useI18n } from '../../../../components/I18nProvider';
+import { ControlChip } from '../create/ControlChip';
+import { ControlPopover } from '../create/ControlPopover';
+export function MusicCreateControlsRow({ instrumental, locked, onInstrumental, duration, durationText, durationDisabled, models, modelText, style }) {
+  const { t } = useI18n();
+  return <div className="flex gap-2 [&>div]:min-w-0 [&>div]:flex-1 [&>button]:min-w-0 [&>button]:flex-1">
+    <ControlChip icon={instrumental || locked ? 'musicNote' : 'microphone'} aria-label={t('app.music.suno.instrumental')} label={t(`app.music.suno.${instrumental || locked ? 'instrumental' : 'vocals'}`)} pressed={Boolean(instrumental || locked)} disabled={locked} onClick={() => onInstrumental(!instrumental)} />
+    {duration && <ControlPopover closeLabel={t('authGate.close')} disabled={durationDisabled} icon="timer" label={t('app.music.suno.duration')} value={durationText}>{duration}</ControlPopover>}
+    {models && <ControlPopover closeLabel={t('authGate.close')} icon="sparkle" label={t('app.music.suno.model')} value={modelText}>{models}</ControlPopover>}
+    <ControlPopover closeLabel={t('authGate.close')} alignEnd icon="sliders" label={t('app.music.suno.style')}><div className="space-y-4">{style}</div></ControlPopover>
+  </div>;
+}
+
+export function MusicModelChoices({ models, selected, onSelect, custom = false }) {
+  const { t } = useI18n();
+  return <div role="group" aria-label={t('app.music.suno.model')} className="space-y-2">{models.map(item => <button key={item.id} type="button" aria-pressed={selected === item.id} disabled={item.available === false || (custom && !item.generation_modes?.includes('custom'))} onClick={() => onSelect(item.id)} className="block min-h-11 w-full rounded-xl border border-vx-border px-3 text-start aria-pressed:border-vx-accent disabled:opacity-40">
+    {item.name}{item.available === false ? <span className="block text-xs">{t('app.music.suno.hint.plan_required')}</span> : null}
+  </button>)}</div>;
+}

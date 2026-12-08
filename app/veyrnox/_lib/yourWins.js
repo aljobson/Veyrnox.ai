@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient.js';
-import { gatewayFetch } from './gateway.js';
+import { gatewayFetch, gatewayFetchFresh } from './gateway.js';
 export const nextMilestone = data => data?.milestones.find(m => !m.reached_at) ?? null;
 export function seenDiff(milestones, seen) {
     const reached = milestones.filter(m => m.reached_at);
@@ -15,6 +15,7 @@ const noSubscription = () => () => {};
 const clientMounted = () => true;
 const serverMounted = () => false;
 const pending = new Map(), cache = new Map();
+const freshGeneration = new Map();
 export const WINS_FRESH_MS = 5 * 60_000;
 export async function fetchYourWins(owner = ownerNow(), onFetched) {
     if (!owner || owner !== ownerNow()) return null;
@@ -32,6 +33,17 @@ export async function fetchYourWins(owner = ownerNow(), onFetched) {
     const data = await request;
     if (ownerNow() !== owner) return null;
     onFetched?.(data);
+    return data;
+}
+export const cachedYourWins = owner => cache.get(owner)?.data ?? null;
+export async function fetchYourWinsFresh(owner = ownerNow()) {
+    if (!owner || owner !== ownerNow()) return null;
+    const generation = (freshGeneration.get(owner) ?? 0) + 1;
+    freshGeneration.set(owner, generation);
+    const data = await gatewayFetchFresh('/wins').then(value => value?.ok === true ? value : null).catch(() => null);
+    if (owner !== ownerNow() || freshGeneration.get(owner) !== generation) return null;
+    cache.set(owner, { at: Date.now(), data });
+    pending.delete(owner);
     return data;
 }
 export function useYourWins() {
@@ -59,7 +71,25 @@ export async function seenStorageKey(owner) {
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(owner));
     return `veyrnox.wins.v1.${Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('')}`;
 }
-export function claimWinsCelebration(owner, milestones) {
+export async function consumeWinsMilestones(owner, milestones) {
+    if (!owner || ownerNow() !== owner) return;
+    const key = await seenStorageKey(owner);
+    if (ownerNow() !== owner) return;
+    const reached = (milestones || []).filter(item => item.reached_at).map(item => item.key);
+    seenMemory.set(key, reached);
+    try { localStorage.setItem(key, JSON.stringify(reached)); } catch {}
+}
+export async function consumeWinsMilestone(owner, milestoneKey) {
+    if (!owner || ownerNow() !== owner || !['first_image', 'first_video'].includes(milestoneKey)) return;
+    const key = await seenStorageKey(owner);
+    if (ownerNow() !== owner) return;
+    let seen = seenMemory.get(key) ?? [];
+    try { const saved = JSON.parse(localStorage.getItem(key)); if (Array.isArray(saved) && saved.every(s => typeof s === 'string')) seen = saved; } catch {}
+    const next = [...new Set([...seen, milestoneKey])];
+    seenMemory.set(key, next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
+}
+export function claimWinsCelebration(owner, milestones, onlyKey = null) {
     const run = async () => {
         if (!owner || ownerNow() !== owner) return null;
         const key = await seenStorageKey(owner);
@@ -67,14 +97,18 @@ export function claimWinsCelebration(owner, milestones) {
         let seen = seenMemory.get(key) ?? null;
         try { const saved = JSON.parse(localStorage.getItem(key)); if (Array.isArray(saved) && saved.every(s => typeof s === 'string')) seen = saved; } catch {}
         const diff = seenDiff(milestones, seen);
+        const selected = onlyKey && seen !== null
+            ? milestones.find(item => item.key === onlyKey && item.reached_at && !seen.includes(item.key)) ?? null
+            : diff.newest;
         const persist = () => {
-            seenMemory.set(key, diff.seen);
-            try { localStorage.setItem(key, JSON.stringify(diff.seen)); } catch {}
+            const next = onlyKey && selected ? [...new Set([...(seen ?? []), selected.key])] : diff.seen;
+            seenMemory.set(key, next);
+            try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
         };
         if (seen === null) { persist(); return null; }
-        if (!diff.newest || celebrated.has(key) || reserved.has(key)) return null;
+        if (!selected || celebrated.has(key) || reserved.has(key)) return null;
         const claim = {
-            milestone: diff.newest,
+            milestone: selected,
             onShown() {
                 if (reserved.get(key) !== claim || ownerNow() !== owner) return;
                 celebrated.add(key); persist(); reserved.delete(key);

@@ -57,7 +57,8 @@ const LABEL: Record<JobState, string> = {
 export default function JobScreen() {
     const styles = useThemedStyles(sheets);
     const reduced = useReducedMotion();
-    const { id, followup, fromCreate } = useLocalSearchParams<{ id: string; followup?: string; fromCreate?: string }>();
+    const { id, followup, fromCreate, autoplay } = useLocalSearchParams<{ id: string; followup?: string; fromCreate?: string; autoplay?: string }>();
+    const autoplayOnce = useRef(autoplay === '1');
     const { api } = useAuth();
     const beginHandoff = useHandoffScope();
     const router = useRouter();
@@ -212,7 +213,11 @@ export default function JobScreen() {
                 setStems(a.output_stems ?? []);
                 await settleFirstMilestones(api, undefined, celebrationAccount);
                 if (controller.signal.aborted) return;
-                const celebration = celebrateOutput(id, a.mime_type, waited, celebrationAccount);
+                const celebration = celebrateOutput(id, a.mime_type, waited, celebrationAccount, {
+                    url: a.url,
+                    credits: Number.isFinite(job?.credits) ? job!.credits : null,
+                    modelId: job?.model_id,
+                });
                 // Keep the original rating eligibility, and wait for the celebration to finish.
                 const asked = await loadReviewAsk();
                 if (controller.signal.aborted || ratingController.signal.aborted || !shouldAskForReview(asked, { waited, hasOutput: true })) return;
@@ -411,7 +416,7 @@ export default function JobScreen() {
                     {inlineOutput && asset ? (
                         <>
                             <View style={styles.outputInline} testID="job-output">
-                                <InlineMedia onReady={outputReady} key={asset.url} url={asset.url} audio={!asset.mime.startsWith('video/')} label={asset.mime.startsWith('video/') ? t('job.playVideo') : t('job.playAudio')} />
+                                <InlineMedia onReady={outputReady} key={asset.url} url={asset.url} autoplay={autoplayOnce.current} audio={!asset.mime.startsWith('video/')} label={asset.mime.startsWith('video/') ? t('job.playVideo') : t('job.playAudio')} />
                                 <GeneratedChip />
                             </View>
                             {retentionFooter}

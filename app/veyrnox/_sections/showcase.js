@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { MediaTile } from '../_components/MediaTile';
+import { ShowcaseTemplateCard } from '../_components/ShowcaseTemplateCard.js';
 import { TemplateRoller } from '../_components/TemplateRoller';
 import { PremiumTag } from '../_components/PremiumTag';
 import { PrintOnView } from '../_components/PrintOnView';
@@ -9,9 +10,6 @@ import { WALL_PRESETS } from '../_lib/templates';
 import {
   LANDING_TEMPLATE_LIMIT,
   LANDING_MODEL_LIMIT,
-  templateHref,
-  presetCredits,
-  presetTitle,
   distinctShelfNames,
   modelWorkspaceHref,
 } from '../_lib/tokens';
@@ -26,7 +24,6 @@ import { localizedHref } from '../../../lib/i18n/locales.mjs';
 // columns the last column held one tile and the third hung 400px low. One
 // frame for all of them (MediaTile `ambient`: the clip whole, a blurred copy
 // of its poster in the bars) gives two even rows.
-const WALL_FRAME = '4 / 5';
 
 export async function PresetWall({ catalog }) {
   const { locale, t } = await getT();
@@ -45,31 +42,7 @@ export async function PresetWall({ catalog }) {
       </div>
       <TemplateRoller presets={rollerPresets} catalog={catalog} className="mb-8" headingLevel={3} />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-8">
-        {presets.map((preset) => {
-          const clip = SHOWCASE_CLIPS[preset.clipKey];
-          return (
-            <MediaTile
-              key={preset.id}
-              href={templateHref(preset)}
-              ariaLabel={t('home.templates.open', { name: presetTitle(preset.name), n: presetCredits(preset, catalog) })}
-              clip={clip && { ...clip, objectFit: 'contain' }}
-              imageSizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw"
-              className="block text-start w-full"
-              mediaClassName="rounded-2xl"
-              ambient
-              mediaStyle={{ background: preset.bg, aspectRatio: WALL_FRAME }}
-              footer={
-                <div className="pt-3 flex items-baseline justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-black tracking-tight text-[15px]">{presetTitle(preset.name)}</div>
-                    <div className="mt-0.5 text-vx-fg-muted truncate text-xs">{preset.model}</div>
-                  </div>
-                  <div className="shrink-0 font-vx-mono font-bold text-vx-money vx-num text-[13px]">{presetCredits(preset, catalog)} cr</div>
-                </div>
-              }
-            />
-          );
-        })}
+        {rollerPresets.map(preset => <ShowcaseTemplateCard key={preset.id} preset={preset} catalog={catalog} />)}
       </div>
     </section>
   );
