@@ -206,7 +206,7 @@ export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> }
         <>
             {motion && cardTop?.jobId === event.ready.jobId ? (
                 <View pointerEvents="none" style={styles.confettiLayer}>
-                    <Confetti key={event.ready.jobId} durationMs={READY_MOTION_MS} pieceCount={40} originTop={cardTop.top + READY_MASCOT_OFFSET} />
+                    <Confetti key={event.ready.jobId} durationMs={READY_MOTION_MS} originTop={cardTop.top + READY_MASCOT_OFFSET} />
                 </View>
             ) : null}
             <View

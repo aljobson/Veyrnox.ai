@@ -12,7 +12,7 @@ import { VeyCharacter } from './VeyCharacter';
 import { t } from '../lib/i18n';
 import { useAnnouncement } from '../lib/useAnnouncement';
 
-export const READY_MOTION_MS = 2800;
+export const READY_MOTION_MS = 4200; // Owner, 2026-12-08: the Ready burst was too quick and sparse.
 
 type Props = {
     ready: ReadyResult;

@@ -70,7 +70,7 @@ test.each([true, false])('routine success is visible, non-blocking and acknowled
         const [card] = root.container.queryAll(n => n.props.pointerEvents === 'box-none' && typeof n.props.onLayout === 'function');
         await act(async () => card.props.onLayout({ nativeEvent: { layout: { x: 0, y: 600, width: 390, height: 150 } } }));
         const pieces = root.container.queryAll(n => n.props.testID === 'confetti-piece');
-        expect(pieces).toHaveLength(reduced ? 0 : 40);
+        expect(pieces).toHaveLength(reduced ? 0 : CONFETTI_COUNT);
         if (!reduced) {
             // The burst lives in a full-screen layer, not inside the card's own box, and starts at the mascot.
             const [layer] = root.container.queryAll(n => n.props.pointerEvents === 'none' && RN.StyleSheet.flatten(n.props.style)?.zIndex === 101);
@@ -86,7 +86,7 @@ test.each([true, false])('routine success is visible, non-blocking and acknowled
         expect(announce).toHaveBeenCalledTimes(1);
         expect(announce).toHaveBeenCalledWith('Ready');
         await act(async () => root.render(<CelebrationHost />));
-        await act(async () => jest.advanceTimersByTime(2799));
+        await act(async () => jest.advanceTimersByTime(READY_MOTION_MS - 1));
         expect(onDone).not.toHaveBeenCalled();
         expect(mockSuccess).toHaveBeenCalledTimes(1);
         await act(async () => jest.advanceTimersByTime(1));
