@@ -95,3 +95,15 @@ test('approving locks the form and its choices until the request settles', async
     await act(async () => finish('job'));
     expect(approvePlan).toHaveBeenCalledTimes(1);
 });
+
+test('the whole plan summary and narration show before a paid approval, never clipped', async () => {
+    plan = { ...plan, summary: 'One. Two. Three. Four. Five. Six.', narrationText: 'Line one\nLine two\nLine three\nLine four\nLine five\nLine six' };
+    await render();
+    await fill();
+    await makePlan();
+    for (const words of [plan.summary, plan.narrationText!]) {
+        const node = root.container.queryAll(n => n.children.includes(words))[0];
+        expect(node).toBeDefined();
+        expect(node.props.numberOfLines).toBeUndefined();
+    }
+});

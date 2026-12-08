@@ -3,6 +3,7 @@ import * as RN from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import Create from '../src/app/(app)/create/[modelId]';
 import { fetchCatalog, type CatalogModel } from '../src/lib/media';
+import { templateParams } from '../src/lib/templateHandoff';
 import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
@@ -157,4 +158,16 @@ test('the attach panel stays mounted when closed, so a picker keeps its state on
     await press(button(label => label === t('create.workspace.references')));
     expect(hidden()).toBe(false);
     expect(byTestID('picker-probe').map(n => n.props.accessibilityLabel)).toEqual(['picks 1']);
+});
+
+test('a template that hides its prompt still offers attaching: a References chip opens the attach panel', async () => {
+    const refsChip = () => byTestID('create-option-chips')[0].queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('create.workspace.references'));
+    await open('clip');
+    expect(refsChip()).toHaveLength(0); // the prompt box has its own paperclip
+    mockParams = { modelId: 'clip', prompt: 'A red kite', tid: 'paper', ...templateParams({ title: 'Paper', needs: null, posterUrl: null }) };
+    await act(async () => root.render(<Create />));
+    expect(all().some(n => n.props.accessibilityLabel === t('mobile.prompt'))).toBe(false);
+    expect(refsChip()).toHaveLength(1);
+    await press(refsChip()[0]);
+    expect(byTestID('create-attach-panel')[0].props.accessibilityViewIsModal).toBe(true);
 });

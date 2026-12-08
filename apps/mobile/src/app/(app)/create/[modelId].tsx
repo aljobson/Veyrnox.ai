@@ -415,6 +415,8 @@ export default function CreateWithModel() {
             {['swap-recast', 'swap-quick'].includes(model.id) ? <Text variant="caption" tone="secondary">{t('app.create.swapConsentNotice')}</Text> : null}
             <OptionChipRow>
                 <OptionChip icon="cpu" setting={t('create.model')} value={modelLabel} onPress={changeModel} />
+                {/* No prompt box (hidden template prompt, or a model without text) means no paperclip: attaching stays one chip away. */}
+                {(!text_ || templatePromptHidden) && !swapScene && !boundCount && sourceItems.length === 0 ? <OptionChip icon="paperclip" setting={t('create.workspace.references')} onPress={() => { setSourceSlot(null); setSheet('attach'); }} /> : null}
                 {options.aspects.length > 0 || frame.node ? <OptionChip icon="crop" setting={t('opt.aspect')} value={opts.aspect || frame.value || t('create.frameOriginal')} onPress={() => setSheet('aspect')} /> : null}
                 {isVideo && model.durations.length > 1 && <OptionChip icon="hourglass" setting={t('chat.make.length')} value={rawText(plural('form.seconds', duration ?? 0))} onPress={() => setSheet('duration')} />}
                 <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />

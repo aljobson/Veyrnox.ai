@@ -138,13 +138,14 @@ export default function Agent() {
         <Stack.Screen options={{ title: t('agent.videoAgent'), headerRight: () => <HeaderCredits /> }} />
         <PromptBox value={brief} onChangeText={changeBrief} placeholder={t('videoAgent.briefPlaceholder')} maxLength={MAX_BRIEF}
             editable={!formDisabled} accessibilityLabel={t('videoAgent.briefLabel')} counter={`${brief.length}/${MAX_BRIEF}`} />
+        {/* The whole plan and narration show before a paid approval; the body scrolls and the button stays pinned. */}
         {plan ? <Card style={styles.card}>
-                        <Text variant="callout" numberOfLines={2} style={styles.summary}>{plan.summary}</Text>
+                        <Text variant="callout" style={styles.summary}>{plan.summary}</Text>
                         <Text variant="caption" style={styles.meta}>{plan.seconds ? t('videoAgent.duration', { seconds: String(plan.seconds), aspect: plan.aspect }) : t('videoAgent.format', { aspect: plan.aspect })}</Text>
                         {plan.narrationText ? (
                             <View style={styles.narrationPreview} accessibilityLabel={t('videoAgent.narrationPreview')}>
                                 <Text variant="callout" style={styles.stepTitle}>{t('videoAgent.narrationPreview')}</Text>
-                                <Text variant="callout" numberOfLines={2} style={styles.narrationWords}>{plan.narrationText}</Text>
+                                <Text variant="callout" style={styles.narrationWords}>{plan.narrationText}</Text>
                                 <Text variant="caption" style={styles.help}>{t('videoAgent.narrationReview')}</Text>
                             </View>
                         ) : null}
