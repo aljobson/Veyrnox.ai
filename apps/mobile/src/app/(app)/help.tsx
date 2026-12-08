@@ -3,7 +3,7 @@ import { Linking, ScrollView, View } from 'react-native';
 import { LEGAL_LINKS, PRIVACY_EMAIL, SUPPORT_EMAIL } from '../../lib/account';
 import { t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
-import { ds, LIST_END_PADDING } from '../../theme';
+import { ds, LIST_END_PADDING, VIVID_HUES, type VividHue } from '../../theme';
 import type { MenuIcon } from '../../lib/menuIcons';
 import { Text, VividCard, themedStyles, useThemedStyles } from '../../components/ui';
 
@@ -16,30 +16,30 @@ export default function Help() {
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
             <Stack.Screen options={{ title: t('help.help') }} />
             <Link href="/guides" asChild>
-                <HelpCard icon="bookmark" label={t('helpGuides.title')} />
+                <HelpCard hue="blue" icon="bookmark" label={t('helpGuides.title')} />
             </Link>
             <Section title={t('help.contactus')}>
-                <HelpCard icon="envelope" label={t('help.emailsupport', { value1: SUPPORT_EMAIL })} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+                <HelpCard hue="teal" icon="envelope" label={t('help.emailsupport', { value1: SUPPORT_EMAIL })} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
                 <Text variant="footnote" tone="secondary">{t('help.foraproblemwithachargeor', { value1: PRIVACY_EMAIL })}</Text>
             </Section>
             <Section title={t('help.topicAskinchat')}>
                 <Link href="/chat" asChild>
-                    <HelpCard icon="chat" label={t('help.openchat')} />
+                    <HelpCard hue="purple" icon="chat" label={t('help.openchat')} />
                 </Link>
                 <Text variant="footnote" tone="secondary">{t('help.topicAskaquestionabouthowtheapp')}</Text>
             </Section>
             <Section title={t('help.contentdecisions')}>
                 <Link href="/appeals" asChild>
-                    <HelpCard icon="flag" label={t('help.contentdecisionsandappeals')} />
+                    <HelpCard hue="pink" icon="flag" label={t('help.contentdecisionsandappeals')} />
                 </Link>
                 <Text variant="footnote" tone="secondary">{t('help.seeanythingrecordedagainstyouraccountand')}</Text>
                 <Link href="/report" asChild>
-                    <HelpCard icon="flag" label={t('help.reportaproblemorcontent')} />
+                    <HelpCard hue="orange" icon="flag" label={t('help.reportaproblemorcontent')} />
                 </Link>
             </Section>
             <Section title={t('help.rulesandpolicies')}>
-                {LEGAL_LINKS.map((link) => (
-                    <HelpCard key={link.route} icon="bookmark" label={link.label} onPress={() => router.push(link.route)} />
+                {LEGAL_LINKS.map((link, index) => (
+                    <HelpCard key={link.route} hue={VIVID_HUES[(index + 2) % VIVID_HUES.length]} icon="bookmark" label={link.label} onPress={() => router.push(link.route)} />
                 ))}
             </Section>
         </ScrollView>
@@ -57,8 +57,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 // Link passes its onPress through this child; direct actions use the same component.
-function HelpCard({ icon, label, onPress }: { icon: MenuIcon; label: string; onPress?: () => void }) {
-    return <VividCard icon={icon} title={label} layout="compact" showChevron accessibilityLabel={rawText(label)} onPress={onPress} />;
+function HelpCard({ hue, icon, label, onPress }: { hue: VividHue; icon: MenuIcon; label: string; onPress?: () => void }) {
+    return <VividCard hue={hue} icon={icon} title={label} layout="compact" showChevron accessibilityLabel={rawText(label)} onPress={onPress} />;
 }
 
 const sheets = themedStyles((p) => ({

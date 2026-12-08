@@ -211,8 +211,6 @@ export type Tokens = ReturnType<typeof tokensForScheme>;
 // A feature colour (icon tiles on Tools, Face filters and Studio skills): the icon's ink and the tile's soft wash and edge.
 // 'amber' is the money colour: kept in the type for older callers, not to be used for a feature.
 export type FeatureHue = 'mint' | 'iris' | 'sky' | 'rose' | 'amber';
-// The colours a feature may wear on its icon or label (never on a card): one per feature, always the same one.
-export type CardInk = Extract<FeatureHue, 'iris' | 'sky' | 'rose'>;
 export function featureHue(hue: FeatureHue, value: Scheme) {
     const ink = hue === 'amber' ? (value === 'light' ? light : dark).warning : accentPairs[hue][value][0];
     return { ink, wash: alpha(ink, value === 'dark' ? 0.16 : 0.1), edge: alpha(ink, value === 'dark' ? 0.28 : 0.2) };
@@ -222,8 +220,7 @@ export function featureHue(hue: FeatureHue, value: Scheme) {
 // a green destination is not a success message, and an orange tool is not a warning.
 // Every fill keeps at least 4.5:1 contrast with white so captions remain readable.
 export type VividHue = 'blue' | 'orange' | 'purple' | 'green' | 'pink' | 'teal';
-// Orange is not cycled: it read as the money colour.
-export const VIVID_HUES: readonly VividHue[] = ['blue', 'purple', 'green', 'pink', 'teal'];
+export const VIVID_HUES: readonly VividHue[] = ['blue', 'orange', 'purple', 'green', 'pink', 'teal'];
 const vividPrimitives: Record<VividHue, { readonly fill: string; readonly glow: string }> = {
     blue: { fill: '#2B6FCB', glow: '#83C5FF' },
     orange: { fill: '#B95612', glow: '#FFBE73' },

@@ -3,7 +3,7 @@ import { useContext, useMemo, useState, useSyncExternalStore } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
-import { ACCENTS, TYPEFACES, TEXT_SIZES, THEME_PREFERENCES, applyAppearance, getAppearance, ds, type ThemePreference, type AppearanceSettings, type Accent, type Typeface } from '../../theme';
+import { ACCENTS, TYPEFACES, TEXT_SIZES, THEME_PREFERENCES, applyAppearance, getAppearance, ds, type ThemePreference, type AppearanceSettings, type Accent, type Typeface, type VividHue } from '../../theme';
 import { AppearanceContext, Button, Card, Chip, SegmentedControl, Swatch, Text, VividCard, themedStyles, useThemedStyles, useAppearance } from '../../components/ui';
 import { previewFonts } from '../../components/ui/FontCatalog';
 import { t } from '../../lib/i18n';
@@ -33,7 +33,13 @@ function useDraft<T>(draft: Draft, select: (settings: AppearanceSettings) => T) 
     return useSyncExternalStore(draft.subscribe, () => select(draft.get()), () => select(draft.get()));
 }
 const themeName = (theme: ThemePreference) => t(theme === 'oled' ? 'appearance.oled' : `acct.appearance.${theme}`);
-const THEME_ICON: Record<ThemePreference, MenuIcon> = { system: 'contrast', light: 'sun', dark: 'moon', oled: 'moonStars' };
+const THEME_CARD: Record<ThemePreference, { readonly hue: VividHue; readonly icon: MenuIcon }> = {
+    system: { hue: 'blue', icon: 'contrast' },
+    light: { hue: 'orange', icon: 'sun' },
+    dark: { hue: 'purple', icon: 'moon' },
+    oled: { hue: 'green', icon: 'moonStars' },
+};
+const TYPEFACE_HUE: Record<Typeface, VividHue> = { studio: 'pink', editorial: 'purple', technical: 'teal' };
 
 export default function AppearanceScreen() {
     const [draft] = useState(() => createDraft(getAppearance()));
@@ -74,7 +80,8 @@ export default function AppearanceScreen() {
 }
 function ThemeOption({ theme, draft }: { theme: ThemePreference; draft: Draft }) {
     const selected = useDraft(draft, (s) => s.theme === theme);
-    return <VividCard icon={THEME_ICON[theme]} title={themeName(theme)} selected={selected} accessibilityRole="radio"
+    const card = THEME_CARD[theme];
+    return <VividCard hue={card.hue} icon={card.icon} title={themeName(theme)} selected={selected} accessibilityRole="radio"
         style={staticStyles.themeOption} onPress={() => draft.change({ theme })} />;
 }
 function AccentOption({ accent, draft }: { accent: Accent; draft: Draft }) {
@@ -87,7 +94,7 @@ function TypefaceOption({ typeface, draft }: { typeface: Typeface; draft: Draft 
     // Only the font differs from the applied settings, including when a dark theme is pending.
     const sample = useMemo(() => ({ ...settings, typeface }), [settings, typeface]);
     return <AppearanceContext.Provider value={sample}>
-        <VividCard icon="textSize" title={t(`appearance.${typeface}`)} detail={t('appearance.sample')}
+        <VividCard hue={TYPEFACE_HUE[typeface]} icon="textSize" title={t(`appearance.${typeface}`)} detail={t('appearance.sample')}
             layout="row" selected={selected} accessibilityRole="radio" accessibilityLabel={t(`appearance.${typeface}`)} onPress={() => draft.change({ typeface })} />
     </AppearanceContext.Provider>;
 }

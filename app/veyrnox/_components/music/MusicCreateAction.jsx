@@ -40,7 +40,8 @@ export function MusicCreateAction({ request, ready, review, context, custom, mis
     balance: new Intl.NumberFormat(locale).format(quote.balance_after),
     time: new Date(quote.expires_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
   }) : null;
-  return <div className="space-y-2" data-testid="music-quote">
+  // On a phone the Create button stays pinned to the bottom edge, so large text never pushes it below the screen.
+  return <div className="space-y-2 max-sm:sticky max-sm:bottom-0 max-sm:z-30 max-sm:-mx-4 max-sm:border-t max-sm:border-vx-border max-sm:bg-vx-base max-sm:px-4 max-sm:pt-3 max-sm:pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]" data-testid="music-quote">
     {status || showSaveNow ? <div id={statusId} role="status" aria-live="polite" className="text-xs text-vx-fg-muted">{status}{statusKind === 'autosaveError' ? <button type="button" onClick={custom.retry} className="ms-2 min-h-11 underline">{t('app.music.suno.retry')}</button> : null}{showSaveNow ? <button type="button" onClick={onSaveNow} disabled={custom.status === 'saving' || Boolean(custom.conflict)} className="ms-2 min-h-11 underline disabled:opacity-40">{t('app.music.suno.saveNow')}</button> : null}</div> : null}
     <PricedCreateButton label={t(`app.music.suno.${pendingConfirmation ? 'retryCreate' : insufficient ? 'notEnough' : 'createSong'}`)}
       describedBy={status ? statusId : undefined} creditsText={insufficient ? '' : creditText} disabled={disabled} onPress={press}

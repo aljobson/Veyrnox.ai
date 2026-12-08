@@ -6,7 +6,7 @@ import { AppearanceContext } from '../src/components/ui';
 import { LEGAL_LINKS, SUPPORT_EMAIL } from '../src/lib/account';
 import { t } from '../src/lib/i18n';
 import { rawText } from '../src/lib/i18n/translate';
-import { DEFAULT_APPEARANCE, tokensForScheme, VIVID_HUES, vividHue } from '../src/theme';
+import { DEFAULT_APPEARANCE, VIVID_HUES, vividHue } from '../src/theme';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -27,12 +27,11 @@ afterEach(async () => { await act(async () => root.unmount()); jest.restoreAllMo
 const control = (label: string) => root.container.queryAll(node => node.props.accessibilityRole === 'button' && node.props.accessibilityLabel === rawText(label))[0];
 const press = async (label: string) => act(async () => control(label).props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
 
-test('Help destinations are neutral cards, never vivid fills', () => {
-    const p = tokensForScheme('dark', { ...DEFAULT_APPEARANCE, theme: 'dark' });
-    const vivid = new Set(VIVID_HUES.map(hue => vividHue(hue, 'dark').fill));
-    const cards = root.container.queryAll(node => node.props.accessibilityRole === 'button' && RN.StyleSheet.flatten(node.props.style)?.backgroundColor === p.bgElevated1);
+test('Help uses the full vivid palette for every destination', () => {
+    const fills = new Set(VIVID_HUES.map(hue => vividHue(hue, 'dark').fill));
+    const cards = root.container.queryAll(node => fills.has(RN.StyleSheet.flatten(node.props.style)?.backgroundColor));
     expect(cards).toHaveLength(5 + LEGAL_LINKS.length);
-    expect(root.container.queryAll(node => vivid.has(RN.StyleSheet.flatten(node.props.style)?.backgroundColor))).toHaveLength(0);
+    expect(new Set(cards.map(node => RN.StyleSheet.flatten(node.props.style).backgroundColor))).toEqual(fills);
 });
 
 test('Help cards retain native routes and the fixed support mail action', async () => {

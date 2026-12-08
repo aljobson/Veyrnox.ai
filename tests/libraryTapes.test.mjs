@@ -69,7 +69,8 @@ test('music shelves: Hooks, Cover Art and the selected shelf each read on their 
   assert.notEqual(glyph('hooks'), glyph('songs'));
   assert.notEqual(glyph('coverArt'), glyph('covers'));
   assert.match(icons, /image: 'covers'/);
-  assert.match(icons, /isSelected \? 'border-vx-accent/);
+  assert.match(icons, /isSelected \? ' ring-2 ring-vx-fg ring-offset-2 ring-offset-vx-panel-raised'/);
+  assert.match(icons, /coverArt: '#/);
   const shelves = read('app/veyrnox/_components/music/MusicServerLibrary.jsx');
   assert.match(shelves, /icon: 'coverArt', label: 'Cover Art'/);
   assert.match(shelves, /isSelected=\{collection === item\.value\}/);
