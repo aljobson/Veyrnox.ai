@@ -78,7 +78,7 @@ export default function SongDetail() {
         <Stack.Screen options={{ title: song?.title ?? t('music.title') }} />
         {!result ? <LoadingSkeleton label={t('music.loading')} variant="dashboard" /> : null}
         {result?.state === 'off' ? <EmptyState title={t('music.off')} body={t('music.offBody')} actionLabel={t('music.back')} href="/music" /> : null}
-        {result?.state === 'error' && !trashed ? <MusicNotice message={t(result.status === 0 ? 'music.offline' : result.code === 'not_found' ? 'music.missing' : 'music.loadError')} retry={() => void load()} /> : null}
+        {result?.state === 'error' && !trashed ? <MusicNotice message={t(result.status === 0 ? 'music.offline' : result.code === 'not_found' || result.code === 'song_id_invalid' ? 'music.missing' : 'music.loadError')} retry={() => void load()} /> : null}
         {message ? <MusicNotice message={message} /> : null}
         {busy ? <VeyLoader label={t('music.saving')} showLabel /> : null}
         {trashed ? <View style={s.group}>
