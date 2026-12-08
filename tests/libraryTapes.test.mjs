@@ -62,3 +62,16 @@ test('the audio result preview uses the song player and grows with it', () => {
   const audioBranch = preview.slice(preview.indexOf("startsWith('audio/')"), preview.indexOf('SongPlayer src'));
   assert.doesNotMatch(audioBranch, /absolute inset-0/);
 });
+
+test('music shelves: Hooks, Cover Art and the selected shelf each read on their own', () => {
+  const icons = read('app/veyrnox/_components/ShelfIcon.jsx');
+  const glyph = (key) => icons.match(new RegExp(`  ${key}: (.*)`))[1];
+  assert.notEqual(glyph('hooks'), glyph('songs'));
+  assert.notEqual(glyph('coverArt'), glyph('covers'));
+  assert.match(icons, /image: 'covers'/);
+  assert.match(icons, /isSelected \? ' ring-2 ring-vx-fg ring-offset-2 ring-offset-vx-panel-raised'/);
+  assert.match(icons, /coverArt: '#/);
+  const shelves = read('app/veyrnox/_components/music/MusicServerLibrary.jsx');
+  assert.match(shelves, /icon: 'coverArt', label: 'Cover Art'/);
+  assert.match(shelves, /isSelected=\{collection === item\.value\}/);
+});
