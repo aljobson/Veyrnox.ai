@@ -65,7 +65,19 @@ test.each([true, false])('routine success is visible, non-blocking and acknowled
         expect(root.container.queryAll(n => n.children.includes('Ready')).length).toBeGreaterThan(0);
         expect(root.container.queryAll(n => n.props.pointerEvents === 'box-none').length).toBeGreaterThan(0);
         expect(root.container.queryAll(n => typeof n.props.onShow === 'function')).toHaveLength(0);
-        expect(root.container.queryAll(n => n.props.testID === 'confetti-piece')).toHaveLength(reduced ? 0 : 40);
+        // Before the card has a position there is nothing to burst from; once laid out, the burst fills the screen.
+        expect(root.container.queryAll(n => n.props.testID === 'confetti-piece')).toHaveLength(0);
+        const [card] = root.container.queryAll(n => n.props.pointerEvents === 'box-none' && typeof n.props.onLayout === 'function');
+        await act(async () => card.props.onLayout({ nativeEvent: { layout: { x: 0, y: 600, width: 390, height: 150 } } }));
+        const pieces = root.container.queryAll(n => n.props.testID === 'confetti-piece');
+        expect(pieces).toHaveLength(reduced ? 0 : 40);
+        if (!reduced) {
+            // The burst lives in a full-screen layer, not inside the card's own box, and starts at the mascot.
+            const [layer] = root.container.queryAll(n => n.props.pointerEvents === 'none' && RN.StyleSheet.flatten(n.props.style)?.zIndex === 101);
+            expect(RN.StyleSheet.flatten(layer.props.style)).toMatchObject({ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 });
+            expect(RN.StyleSheet.flatten(pieces[0].props.style).top).toBeCloseTo(644, 0);
+            expect(card.queryAll(n => n.props.testID === 'confetti-piece')).toHaveLength(0);
+        }
         expect(onShown).toHaveBeenCalledTimes(1);
         expect(mockSuccess).toHaveBeenCalledTimes(1);
         expect(announce).toHaveBeenCalledTimes(1);
