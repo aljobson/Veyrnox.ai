@@ -8,7 +8,7 @@ import {
     MUSIC_LYRICIST_DIRECTION_MAX, MUSIC_LYRICIST_EXAMPLES_MAX, MUSIC_LYRICIST_NAME_MAX, MUSIC_LYRICIST_REQUEST_MAX,
 } from '../../lib/music/lyricistProfile';
 import { ds } from '../../theme';
-import { Button, Card, Text, TextField, themedStyles, useThemedStyles } from '../ui';
+import { Button, Card, Icon, ListRow, Text, TextField, themedStyles, useThemedStyles } from '../ui';
 
 const blank = { name: '', direction: '', examples: '', ownsExamples: false };
 
@@ -152,11 +152,13 @@ function MusicLyricistProfileSession({ api, lyrics, sessionGeneration, onOpenCha
             {errorKey === 'musicLyricist.loadError' ? <Button variant="secondary" label={t('musicLyricist.retry')} onPress={() => void load()} /> : null}
             {loaded && !enabled ? <Text tone="secondary">{t('musicLyricist.unavailable')}</Text> : null}
             {loaded && enabled ? <>
-                <Button variant="secondary" accessibilityRole="radio" accessibilityState={{ selected: !selectedId }}
-                    label={t('musicLyricist.none')} onPress={() => setSelectedId('')} />
+                <ListRow accessibilityRole="radio" accessibilityState={{ selected: !selectedId }} icon="circle" accessibilityLabel={t('musicLyricist.none')}
+                    title={t('musicLyricist.none')} trailing={!selectedId ? <Icon name="check" size={20} /> : <View style={s.checkSlot} />}
+                    onPress={() => setSelectedId('')} />
                 {profiles.map(profile => <View key={profile.id} style={s.profile}>
-                    <Button variant={selectedId === profile.id ? 'primary' : 'secondary'} accessibilityRole="radio"
-                        accessibilityState={{ selected: selectedId === profile.id }} label={musicLyricistLabel(profile)}
+                    <ListRow accessibilityRole="radio" icon="penNib" accessibilityLabel={musicLyricistLabel(profile)}
+                        accessibilityState={{ selected: selectedId === profile.id }} title={musicLyricistLabel(profile)}
+                        trailing={selectedId === profile.id ? <Icon name="check" size={20} /> : <View style={s.checkSlot} />}
                         onPress={() => setSelectedId(profile.id)} />
                     {removingId === profile.id ? <View style={s.row}>
                         <Button variant="destructive" label={t('musicLyricist.confirmDelete')} disabled={busy} onPress={() => void remove(profile)} />
@@ -194,5 +196,6 @@ const sheets = themedStyles(p => ({
     card: { gap: ds.space.md, padding: ds.space.md },
     group: { gap: ds.space.md },
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
+    checkSlot: { width: 20 },
     profile: { gap: ds.space.sm, padding: ds.space.sm, borderWidth: 1, borderColor: p.borderSubtle, borderRadius: ds.radius.md },
 }));

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
-import { Button, Card, Text, themedStyles, useThemedStyles } from '../../../components/ui';
+import { Button, Card, IconChoiceGrid, Text, themedStyles, useThemedStyles } from '../../../components/ui';
+import type { MenuIcon } from '../../../lib/menuIcons';
+import type { TargetStemInstrument } from '../../../lib/music/shared';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicActionQuoteCard } from '../../../components/music/MusicActionQuoteCard';
 import { useSongActionScreen } from '../../../components/music/useSongActionScreen';
@@ -17,6 +18,11 @@ import { t } from '../../../lib/i18n';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { ds } from '../../../theme';
 import { SafeContentScrollView } from '../../../components/SafeContentScrollView';
+
+const INSTRUMENT_ICONS: Record<TargetStemInstrument, MenuIcon> = {
+    vocals: 'microphone', drums: 'drum', bass: 'speakerHifi', guitar: 'guitar', piano: 'pianoKeys',
+    strings: 'waves', synthesizer: 'waveSawtooth', brass: 'megaphone', woodwinds: 'musicNote',
+};
 
 export default function TargetStems() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -55,12 +61,9 @@ export default function TargetStems() {
                     {!state.result ? <>
                         <Text>{t('musicTargetStems.charge')}</Text>
                         <Text variant="title3" accessibilityRole="header">{t('musicTargetStems.choose')}</Text>
-                        <View accessibilityRole="radiogroup" accessibilityLabel={t('musicTargetStems.choose')} style={s.instruments}>
-                            {MUSIC_TARGET_STEM_INSTRUMENTS.map(value => <Button key={value} size="md"
-                                label={t(`musicTargetStems.instrument.${value}`)} variant={selected === value ? 'primary' : 'secondary'}
-                                accessibilityRole="radio" accessibilityState={{ selected: selected === value, checked: selected === value }} disabled={locked}
-                                onPress={() => flow.edit({ parameters: { instrument: value } })} />)}
-                        </View>
+                        <IconChoiceGrid accessibilityLabel={t('musicTargetStems.choose')} value={isTargetStemInstrument(selected) ? selected : undefined}
+                            disabled={locked} onChange={value => flow.edit({ parameters: { instrument: value } })}
+                            options={MUSIC_TARGET_STEM_INSTRUMENTS.map(value => ({ value, icon: INSTRUMENT_ICONS[value], label: t(`musicTargetStems.instrument.${value}`) }))} />
                         <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: state.input.rights_confirmed }}
                             label={t('musicActions.stems.rights')} disabled={locked}
                             onPress={() => flow.edit({ rights_confirmed: !state.input.rights_confirmed })} />
@@ -85,5 +88,4 @@ export default function TargetStems() {
                 </>}
     </SafeContentScrollView>;
 }
-const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.md },
-    instruments: { gap: ds.space.sm } }));
+const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.md } }));

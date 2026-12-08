@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Stack } from 'expo-router';
 import { TextInput, View } from 'react-native';
-import { Button, Card, Text, themedStyles, useThemedStyles } from '../ui';
+import { Button, Card, IconChoiceGrid, Text, themedStyles, useThemedStyles } from '../ui';
 import { MusicNotice } from './MusicNotice';
 import { MusicActionQuoteCard } from './MusicActionQuoteCard';
 import { MusicPlayer } from './MusicPlayer';
@@ -38,11 +38,10 @@ export function MusicTrackAddBody({ id }: { id: string }) {
                     <Text>{state.song?.title}</Text><Text>{t('musicTrackAdd.session')}</Text>
                     {!state.result ? <>
                         <Text>{t('musicTrackAdd.mode')}</Text>
-                        <View accessibilityRole="radiogroup" accessibilityLabel={t('musicTrackAdd.mode')} style={s.choices}>
-                            {([{ mode: 'vocals', label: t('musicTrackAdd.mode.vocals') }, { mode: 'instrumental', label: t('musicTrackAdd.mode.instrumental') }] as const).map(({ mode, label }) => <Button key={mode} variant="secondary" accessibilityRole="radio"
-                                accessibilityState={{ checked: parameters.mode === mode }} disabled={locked} label={label}
-                                onPress={() => flow.edit({ parameters: switchTrackAddMode(parameters, mode) })} />)}
-                        </View>
+                        <IconChoiceGrid accessibilityLabel={t('musicTrackAdd.mode')} disabled={locked} value={parameters.mode}
+                            onChange={mode => flow.edit({ parameters: switchTrackAddMode(parameters, mode) })}
+                            options={[{ value: 'vocals', icon: 'microphone', label: t('musicTrackAdd.mode.vocals') },
+                                { value: 'instrumental', icon: 'guitar', label: t('musicTrackAdd.mode.instrumental') }] as const} />
                         <Text>{t('musicGenerationActions.prompt')}</Text>
                         <TextInput accessibilityLabel={t('musicGenerationActions.prompt')} multiline maxLength={MUSIC_PROMPT_MAX}
                             editable={!locked} value={parameters.prompt} onChangeText={prompt => edit({ prompt })} style={s.input} />
@@ -51,12 +50,11 @@ export function MusicTrackAddBody({ id }: { id: string }) {
                             <TextInput accessibilityLabel={t('musicTrackAdd.lyrics')} multiline maxLength={MUSIC_LYRICS_MAX}
                                 editable={!locked} value={parameters.lyrics} onChangeText={lyrics => edit({ lyrics })} style={s.input} />
                             <Text>{t('musicTrackAdd.gender')}</Text>
-                            <View accessibilityRole="radiogroup" accessibilityLabel={t('musicTrackAdd.gender')} style={s.choices}>
-                                {([{ vocal_gender: 'auto', label: t('musicTrackAdd.gender.auto') }, { vocal_gender: 'female', label: t('musicTrackAdd.gender.female') },
-                                    { vocal_gender: 'male', label: t('musicTrackAdd.gender.male') }] as const).map(({ vocal_gender, label }) => <Button key={vocal_gender} variant="secondary" accessibilityRole="radio"
-                                    accessibilityState={{ checked: (parameters.vocal_gender ?? 'auto') === vocal_gender }} disabled={locked}
-                                    label={label} onPress={() => edit({ vocal_gender })} />)}
-                            </View>
+                            <IconChoiceGrid accessibilityLabel={t('musicTrackAdd.gender')} disabled={locked} value={parameters.vocal_gender ?? 'auto'}
+                                onChange={vocal_gender => edit({ vocal_gender })}
+                                options={[{ value: 'auto', icon: 'sparkle', label: t('musicTrackAdd.gender.auto') },
+                                    { value: 'female', icon: 'microphone', label: t('musicTrackAdd.gender.female') },
+                                    { value: 'male', icon: 'microphone', label: t('musicTrackAdd.gender.male') }] as const} />
                             <Button variant="secondary" accessibilityRole="checkbox" accessibilityState={{ checked: parameters.lyrics_rights_confirmed }}
                                 label={t('musicTrackAdd.lyricsRights')} disabled={locked} onPress={() => edit({ lyrics_rights_confirmed: !parameters.lyrics_rights_confirmed })} />
                         </> : null}
@@ -85,5 +83,4 @@ export function MusicTrackAddBody({ id }: { id: string }) {
     </SafeKeyboardFormScrollView>;
 }
 const sheets = themedStyles(p => ({ screen: { flex: 1, backgroundColor: p.bg }, content: { gap: ds.space.md },
-    input: { color: p.textPrimary, borderColor: p.borderSubtle, borderWidth: 1, borderRadius: 12, padding: ds.space.md, minHeight: 100, textAlignVertical: 'top' },
-    choices: { gap: ds.space.sm } }));
+    input: { color: p.textPrimary, borderColor: p.borderSubtle, borderWidth: 1, borderRadius: 12, padding: ds.space.md, minHeight: 100, textAlignVertical: 'top' } }));

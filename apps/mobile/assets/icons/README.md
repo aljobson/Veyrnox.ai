@@ -45,3 +45,7 @@ Library delete: trash.png is Phosphor regular 2.1.1 (same render steps; it repla
 Icon consistency pass: record (MIDI record button; vinyl-record stays for Albums), check-square and square (checkboxes), Phosphor regular 2.1.1, same render steps.
 
 Result-screen icons: play-fill and pause-fill (Phosphor fill weight 2.1.1) for the round play buttons, so the glyph carries no ring of its own inside a round button; download-simple (regular) for "Save to photos". Same white 96 × 96 render with rsvg-convert.
+
+Instrument picker additions: speaker-hifi, waves, wave-sawtooth, megaphone-simple, music-note-simple (Phosphor regular 2.1.1, same white 96 × 96 render with rsvg-convert, from the locally cached package).
+Smart Cut feedback: thumbs-down (Phosphor regular 2.1.1, same render steps).
+Stepper minus: minus (Phosphor regular 2.1.1, same render steps), so the minus matches the plain plus beside it.

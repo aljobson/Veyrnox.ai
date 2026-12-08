@@ -42,7 +42,7 @@ describe('the screens use them', () => {
         expect(job).toContain('router.push(editHref(id))');
         expect(job).toContain('router.push(publishHref(id))');
         expect(job).toContain('submittedHref(api, id, modelId, current)');
-        expect(job).toContain('onPress={() => void reopen(false)}');
+        expect(job).toContain('onPress: () => void reopen(false)');
         expect(job).toContain('onPress={() => void reopen(true)}');
         expect(job).toContain('router.push(creativeReuseHref(id, reusableKind))');
         expect(job).toContain("accessibilityRole=\"header\">{t('job.next.title')}");
