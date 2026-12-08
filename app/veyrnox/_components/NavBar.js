@@ -347,6 +347,8 @@ export function AppNav({ balance, active, readAccount = true }) {
   const assets = summary?.assets ?? null;
   const shown = balance != null ? balance : summary?.credits ?? null;
   const fmt = shown != null ? new Intl.NumberFormat(localeTag(locale, 'en-US')).format(shown) : '—';
+  // Under 360px the header holds menu, balance and account only when the figure is short.
+  const fmtCompact = shown != null ? new Intl.NumberFormat(localeTag(locale, 'en-US'), { notation: 'compact', maximumFractionDigits: 1 }).format(shown) : '—';
   // The figure rolls only when it replaces one already shown here, never on mount:
   // the nav remounts on every route change and the balance has not changed then.
   const [figure, setFigure] = useState({ last: null, current: fmt });
@@ -395,10 +397,10 @@ export function AppNav({ balance, active, readAccount = true }) {
         <ThemeToggle className="hidden md:inline-flex" />
         {account ? (
           <>
-            {/* Both figures stack inside one block: side by side they need
-                459px of nav and a phone gives 328. The primary credit balance
-                remains visible there; only the secondary asset count yields. */}
-            {readAccount && summaryState !== 'signed-out' && <span className="relative flex min-h-11 flex-col justify-center gap-px rounded-2xl border border-vx-border bg-vx-panel px-1.5 py-0.5 sm:px-2.5" aria-busy={summaryState === 'loading'}>
+            {/* Both figures share one flat block: side by side from sm, stacked
+                below it (side by side they need 459px of nav and a phone gives
+                328). Under 430px only the primary credit balance remains. */}
+            {readAccount && summaryState !== 'signed-out' && <span className="relative flex min-h-9 flex-col justify-center gap-px rounded-xl border border-vx-border px-2 py-0.5 max-[429px]:py-0 sm:flex-row sm:items-center sm:gap-3 sm:rounded-full sm:px-3" aria-busy={summaryState === 'loading'}>
               {summaryState === 'error' && (
                 <button
                   type="button"
@@ -422,18 +424,22 @@ export function AppNav({ balance, active, readAccount = true }) {
                 href="/app/credits"
                 data-testid="app-credit-balance"
                 aria-label={t('app.nav.balance', { count: fmt })}
-                className="flex min-h-6 items-center gap-1.5 py-1 leading-none transition-opacity hover:opacity-80 max-[429px]:pointer-coarse:min-h-11"
+                className="relative flex min-h-6 items-center gap-1.5 leading-none text-vx-fg transition-opacity hover:opacity-80 max-[429px]:pointer-coarse:min-h-9 max-[429px]:pointer-coarse:before:absolute max-[429px]:pointer-coarse:before:-inset-x-2 max-[429px]:pointer-coarse:before:-inset-y-1"
               >
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-vx-money" />
-                <span className="font-vx-mono text-[11px] font-bold text-vx-money vx-num"><span key={fmt} className={ticks ? 'vx-tick' : undefined}>{fmt}</span> cr</span>
+                <SharedIcon name="coins" size={20} />
+                <span className="font-vx-mono text-xs font-semibold text-vx-money vx-num">
+                  <span key={fmt} className={`max-[359px]:hidden ${ticks ? 'vx-tick' : ''}`}>{fmt}</span>
+                  <span aria-hidden="true" className="hidden max-[359px]:inline">{fmtCompact}</span>
+                  {' '}<span className="font-medium text-vx-fg-muted">cr</span>
+                </span>
               </Link>
               <Link
                 href="/app/library"
                 aria-label={t('app.nav.libraryCount', { count: assetFmt, unit: assetWord })}
-                className="flex min-h-6 items-center gap-1.5 py-1 leading-none transition-opacity hover:opacity-80 max-[429px]:hidden"
+                className="flex min-h-6 items-center gap-1.5 leading-none transition-opacity hover:opacity-80 max-[429px]:hidden"
               >
-                {/* Keeps the count's first digit under the balance's. */}
-                <span aria-hidden="true" className="h-1.5 w-1.5" />
+                {/* Stacked (430-639px), keeps the count's first digit under the balance's. */}
+                <span aria-hidden="true" className="w-5 sm:hidden" />
                 <span className="font-vx-mono text-[11px] font-bold text-vx-fg-body vx-num">{assetFmt}</span>
                 <span aria-hidden="true" className="font-vx-mono text-[11px] font-bold text-vx-fg-muted">{assetWord}</span>
               </Link>
