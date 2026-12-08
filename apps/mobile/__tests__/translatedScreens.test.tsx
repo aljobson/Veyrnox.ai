@@ -21,7 +21,7 @@ import webKeys from '../src/lib/i18n/webKeys.json';
 
 declare const require: (id: string) => any;
 const mockApi = { request: jest.fn(async () => ({})), getBalance: async () => ({ balance: 100 }) };
-const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn() };
+const mockRouter = { canGoBack: () => false, push: jest.fn(), back: jest.fn(), replace: jest.fn(), setParams: jest.fn() };
 const mockPackages = (product: string) => [{ identifier: product, product: { identifier: product, title: 'Store product', priceString: '9,99 €' } }];
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ status: 'signedOut', api: mockApi, generation: 0, beginSessionTask: () => {
     const owner = jest.requireActual('../src/lib/appCache').getCacheUser();
@@ -41,9 +41,10 @@ jest.mock('../src/lib/i18n', () => {
     };
 });
 jest.mock('expo', () => ({ ...jest.requireActual('expo'), reloadAppAsync: jest.fn() }));
+jest.mock('../src/lib/crash', () => ({ captureIssue: jest.fn() }));
 jest.mock('expo-router', () => ({
     Link: ({ children }: any) => children, Stack: { Screen: () => null }, Redirect: () => null,
-    useRouter: () => mockRouter, useLocalSearchParams: () => ({}), usePathname: () => '/',
+    useRouter: () => mockRouter, useCanGoBack: () => false, useLocalSearchParams: () => ({}), usePathname: () => '/',
     useFocusEffect: (fn: any) => require('react').useEffect(fn, [fn]),
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }), SafeAreaView: require('react-native').View }));

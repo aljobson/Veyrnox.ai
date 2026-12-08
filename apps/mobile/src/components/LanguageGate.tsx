@@ -1,3 +1,4 @@
+import { useReleaseLaunchSplash } from '../lib/launchSplash';
 import { isListenRoute } from '../lib/secretRoutes';
 import { useGlobalSearchParams, usePathname, useRouter, useSegments } from 'expo-router';
 import { directionReconciler, languageReturnPath, reconcileLanguageDirection } from '../lib/languageDirection';
@@ -22,6 +23,8 @@ export function LanguageGate({ children, active = ACTIVE_LOCALES }: { children: 
     const [splash, setSplash] = useState(true);
     const [fading, setFading] = useState(false);
     const stored = readLanguage();
+    const choosingLanguage = !listening && status === 'signedOut' && needsLanguageChoice(stored, active);
+    useReleaseLaunchSplash(choosingLanguage);
     useEffect(() => {
         // Defer first-launch choice and direction reload until the secret link is left.
         if (listening) return;
@@ -41,7 +44,7 @@ export function LanguageGate({ children, active = ACTIVE_LOCALES }: { children: 
     }, [listening, status, api, generation, beginSessionTask, stored, active, canReloadSession, returnPath, router]);
     // The brand page sits over the language choice and fades away to reveal it, so the choice is mounted from the start and
     // hidden from screen readers until the page has gone.
-    if (!listening && status === 'signedOut' && needsLanguageChoice(stored, active)) {
+    if (choosingLanguage) {
         return (
             <View style={{ flex: 1 }}>
                 <View style={{ flex: 1 }} accessibilityElementsHidden={splash} importantForAccessibility={splash ? 'no-hide-descendants' : 'auto'}>

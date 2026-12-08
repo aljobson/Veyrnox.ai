@@ -11,7 +11,7 @@ const page = readFileSync('app/veyrnox/app/create/page.js', 'utf8');
 const card = readFileSync('app/veyrnox/_components/TemplateHandoffCard.js', 'utf8');
 const ready = readFileSync('app/veyrnox/_components/TemplatePromptReady.js', 'utf8');
 const CODES = ['source_aspect_out_of_range', 'source_too_small', 'source_type_unsupported', 'source_frame_rate_unknown', 'source_frame_rate_out_of_range'];
-const UI = ['app.create.sources.fit.refused', 'app.create.sources.fit.trimmed', 'app.create.templatePrompt.ready', 'app.create.templatePrompt.help', 'app.create.templatePrompt.edit'];
+const UI = ['app.create.sources.fit.refused', 'app.create.sources.fit.trimmed', 'presets.promptReady.ready', 'presets.promptReady.help', 'presets.promptReady.edit', 'presets.promptReady.error'];
 
 test('an unedited template prompt is hidden, and Edit reveals it', () => {
   assert.equal(templatePromptHidden(template, template.prompt, null), true);
@@ -51,7 +51,7 @@ test('the Edit control is a named, keyboard-reachable 44 px button with a focus 
   assert.match(ready, /<button type="button"/);
   assert.match(ready, /min-h-11/);
   assert.match(ready, /focus-visible:outline-2/);
-  assert.match(ready, /app\.create\.templatePrompt\.edit/);
+  assert.match(ready, /presets\.promptReady\.edit/);
   assert.match(ready, /role="status"/);
   assert.match(page, /<TemplatePromptReady assistantTarget="create\.prompt"/);
 });
@@ -97,7 +97,9 @@ test('new copy and every added error exist in all 11 locales', async () => {
     const errors = (await import(`../lib/i18n/messages/app/${locale}/data-errors.mjs`)).default;
     const studio = (await import(`../lib/i18n/messages/app/${locale}/create-sources.mjs`)).default;
     for (const code of CODES) assert.ok(errors[`app.create.error.${code}`], `${locale} ${code}`);
-    for (const key of UI) assert.ok(studio[key], `${locale} ${key}`);
+    const publicMessages = (await import(`../lib/i18n/messages/${locale}.mjs`)).default;
+    for (const key of UI) assert.ok(({ ...publicMessages, ...studio })[key], `${locale} ${key}`);
+    for (const key of ['ready', 'help', 'edit', 'error']) assert.ok(studio[`app.create.templatePrompt.${key}`], `${locale} legacy ${key}`);
     assert.match(studio['app.create.sources.fit.refused'], /\{min\}[\s\S]*\{max\}/, locale);
   }
 });

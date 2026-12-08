@@ -3,8 +3,19 @@
 export type VeyMood = 'idle' | 'hop' | 'cheer' | 'clap' | 'worried' | 'working' | 'wave';
 
 export type CelebrationKind = 'firstCreation' | 'firstVideo' | 'afterOnboarding' | 'success';
+export type ReadyResult = {
+    jobId: string;
+    momentId?: string;
+    mime: string;
+    url?: string;
+    credits?: number | null;
+    modelId?: string;
+    prompt?: string;
+    count?: number;
+    index?: number;
+};
 export type CelebrationEvent = { onShown: () => void; onDone: () => void } & (
-    { kind: CelebrationKind } | { kind: 'winsMilestone'; milestone: import('./yourWins').MilestoneKey }
+    { kind: CelebrationKind; ready?: ReadyResult } | { kind: 'winsMilestone'; milestone: import('./yourWins').MilestoneKey }
 );
 let outstanding = 0;
 const idleListeners = new Set<() => void>();
@@ -35,6 +46,14 @@ export function onCelebrate(listener: (event: CelebrationEvent) => void): () => 
     };
 }
 
+export type ReadyFailure = { momentId: string; count: number; index?: number; jobId: string; receiptKnown: boolean };
+const readyFailures = new Set<(failure: ReadyFailure) => void>();
+export function emitReadyFailure(failure: ReadyFailure): void { readyFailures.forEach(listener => listener(failure)); }
+export function onReadyFailure(listener: (failure: ReadyFailure) => void): () => void {
+    readyFailures.add(listener);
+    return () => { readyFailures.delete(listener); };
+}
+
 const winsCancellations = new Set<() => void>();
 export function onCancelWinsCelebrations(listener: () => void): () => void {
     winsCancellations.add(listener);
@@ -50,4 +69,5 @@ export function resetCelebrationsForTests(): void {
     celebrations.clear();
     idleListeners.clear();
     winsCancellations.clear();
+    readyFailures.clear();
 }

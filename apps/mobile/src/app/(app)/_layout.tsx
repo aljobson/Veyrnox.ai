@@ -32,7 +32,7 @@ export default function AppLayout() {
     // Navigation warns that the value may be stale. The router hook subscribes to the
     // navigation state, so every pushed screen reliably gets either native Back or Home Back.
     const canGoBack = useCanGoBack();
-    const { status, generation } = useAuth();
+    const { status, generation, api } = useAuth();
     // Live theme: the back chevron takes headerTintColor, so a palette read once would leave it dark-on-dark after a switch.
     const { settings, scheme } = useAppearance();
     const palette = paletteForScheme(scheme, settings);
@@ -42,7 +42,7 @@ export default function AppLayout() {
     return (
         <>
             <AiConsentHost />
-            <CelebrationHost />
+            <CelebrationHost api={api} />
             <MfaGate key={generation}>
                 <AgeConfirmationGate>
                 <FirstRunGate />

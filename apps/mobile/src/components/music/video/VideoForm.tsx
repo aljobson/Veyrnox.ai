@@ -80,7 +80,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
     return <View style={s.content}>
         <VideoPending press={press} />
         <Step n={1} title={t('app.music.video.step.song')}>
-            {form.ready ? <VideoSongStep who={who} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong}
+            {form.ready ? <VideoSongStep initialSongList={form.initialSongList} who={who} song={song} part={part} picking={form.picking} error={form.songError} onRetry={form.retrySong}
                 onPick={picked => void form.choose(picked)} onChange={form.changeSong} onPart={form.changePart} /> : <LoadingSkeleton label={t('app.music.video.loading')} variant="rows" />}
         </Step>
         <Step n={2} title={t('app.music.video.step.look')} locked={!song}>

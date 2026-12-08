@@ -142,8 +142,11 @@ test('the wall builds its links and prices through the shared helpers', () => {
     const raw = readFileSync(new URL('../app/veyrnox/_sections/showcase.js', import.meta.url), 'utf8');
     const src = raw.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
     const wall = src.slice(src.indexOf('export async function PresetWall'), src.indexOf('Model shelf'));
-    assert.match(wall, /templateHref\(preset\)/, 'wall must show the matching recipe before the studio');
-    assert.match(wall, /presetCredits\(preset, catalog\)/, 'wall prices must resolve through the catalog');
+    assert.match(wall, /<ShowcaseTemplateCard[^>]*catalog=\{catalog\}/);
+    const card = readFileSync(new URL('../app/veyrnox/_components/ShowcaseTemplateCard.js', import.meta.url), 'utf8');
+    assert.match(card, /templateHref\(preset\)/, 'wall must show the matching recipe before the studio');
+    assert.match(card, /templateCardOffer\(preset, catalog, useTemplateSwapPrices\(\)\)/, 'wall prices must resolve the live offer through the catalog');
+    assert.doesNotMatch(card, /\{preset\.credits\}|sourceRecipe(?:\?\.)?\.name|Higgsfield|CapCut|SYNTX/i);
     assert.ok(!/\{preset\.credits\}/.test(wall), 'must not print the hardcoded preset credits');
     assert.ok(!/sourceRecipe(?:\?\.)?\.name/.test(wall), 'video cards must not expose source brand names');
     assert.doesNotMatch(wall, /Higgsfield|CapCut|SYNTX/i, 'video cards must use brand-neutral labels');

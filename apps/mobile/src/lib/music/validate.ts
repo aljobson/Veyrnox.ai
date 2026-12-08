@@ -123,7 +123,7 @@ const nullableString = (v: unknown): boolean => v === null || str(v);
 export const MUSIC_ASSET_PATH = /^\/api\/v1\/jobs\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/asset$(?![\s\S])/i;
 export const isMusicSongRow = (v: unknown): v is MusicSongRow => isRecord(v)
     && all(v, ['id', 'title'], str)
-    && optional(v, ['job_id', 'version_id', 'lifecycle_status', 'workspace_name'], str)
+    && optional(v, ['job_id', 'version_id', 'lifecycle_status', 'workspace_name', 'created_at'], str)
     && optional(v, ['audio_url'], nullableString) && optional(v, ['revision'], isFiniteNumber);
 export const isMusicVersion = (v: unknown): v is MusicVersion => isRecord(v)
     && all(v, ['id', 'operation', 'created_at'], str) && isFiniteNumber(v.version_number)

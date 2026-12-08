@@ -14,7 +14,7 @@ test('TemplateGenerate forwards idempotent and only its own uncertain submission
   const { ast, found } = select('app/veyrnox/_lib/useTemplateGenerate.js', n => ts.isPropertyAssignment(n) && n.name.getText() === 'onJob');
   const recorded = [], run = { unknown: new Set() };
   const callback = evaluate(found[0].initializer.getText(ast), {
-    run, model: { id: 'm' }, presentation: {}, prompt: 'p', preset: null, jobHistoryLabels: () => ({}), startJobs() {}, setBalance() {}, pushJobHistory: entry => recorded.push(entry),
+    run, model: { id: 'm' }, presentation: {}, prompt: 'p', preset: null, jobHistoryLabels: () => ({}), startJobs() {}, setBalance() {}, pushJobHistory: entry => recorded.push(entry), resizeJobHistoryBatch: () => {}, writeGenerationReplay: () => true,
   });
   callback({ job_id: 'old', idempotent: true }, 5);
   run.unknown.add(0); callback({ job_id: 'own', idempotent: true }, 5);
@@ -29,7 +29,7 @@ test('Video Agent marks only a retry of its own approved POST as recovery', asyn
   const context = { inFlight: { current: false }, approvalAttempt: { current: null }, plan: { plan_id: 'p', idempotency_key: 'k', draftVersion: 0, brief: 'Film', aspect: '9:16', credits: 4 },
     expired: false, cannotAfford: false, stalePlan: false, narration: { ok: true }, draftVersion: { current: 0 }, MODEL_ID: 'video-agent',
     setBusy() {}, setApproving() {}, setError() {}, setPlan() {}, startJobs() {}, setBalance() {}, notifyBalanceChanged() {}, errorFor: e => e,
-    pushJobHistory: entry => recorded.push(entry), gatewayFetch: async (_path, init) => {
+    pushJobHistory: entry => recorded.push(entry), resizeJobHistoryBatch: () => {}, writeGenerationReplay: () => true, gatewayFetch: async (_path, init) => {
       posts.push(JSON.parse(init.body)); if (fail) { fail = false; throw Error('lost response'); } return { job_id: 'j', idempotent: true };
     },
   };
@@ -60,7 +60,7 @@ test('EditSheet forwards server idempotent through its Library callback and Libr
     t: () => 'Edit', pluralKey: () => '', locale: 'en', items: [], number: String });
   const library = select('app/veyrnox/app/library/page.js', n => ts.isFunctionDeclaration(n) && n.name?.text === 'onEditSubmitted');
   const recorded = [];
-  const receive = evaluate(library.found[0].getText(library.ast), { pushJobHistory: entry => recorded.push(entry), setRows() {}, setBalance() {}, notifyBalanceChanged() {}, setSelected() {}, setEditing() {} });
+  const receive = evaluate(library.found[0].getText(library.ast), { pushJobHistory: entry => recorded.push(entry), resizeJobHistoryBatch: () => {}, writeGenerationReplay: () => true, setRows() {}, setBalance() {}, notifyBalanceChanged() {}, setSelected() {}, setEditing() {} });
   receive(outgoing);
   assert.equal(outgoing.idempotent, true); assert.equal(recorded[0].idempotent, true);
 });

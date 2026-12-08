@@ -239,6 +239,19 @@
       ],
       "expo-router",
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo-mark.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "image": "./assets/logo-mark.png",
+            "backgroundColor": "#0a0a0b"
+          }
+        }
+      ],
+      [
         "expo-secure-store",
         {
           "faceIDPermission": false
@@ -300,7 +313,7 @@
       ]
     ],
     "scheme": "ai.veyrnox.app",
-    "runtimeVersion": "1.0.30",
+    "runtimeVersion": "1.0.31",
     "updates": {
       "url": "https://u.expo.dev/92f5cecd-0926-48d7-a292-a8510b43e1d8",
       "checkAutomatically": "ON_LOAD",

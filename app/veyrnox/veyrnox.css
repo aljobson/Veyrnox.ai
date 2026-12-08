@@ -431,8 +431,16 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
 }
 
 /* Below the 64 px header, away from the bottom Generate controls; no layout reservation. */
-.vx-root .vx-generation-notice { pointer-events: none; position: fixed; z-index: 100; top: calc(env(safe-area-inset-top, 0px) + 72px); inset-inline-end: 16px; width: min(384px, calc(100% - 32px)); }
-.vx-root .vx-celebrate-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px; margin: 0; border: 1px solid rgb(var(--vx-accent)); border-radius: 24px; color: rgb(var(--vx-fg)); background: rgb(var(--vx-panel)); animation: vxGenerationArrive 240ms ease-out; }
+.vx-root .vx-generation-notice { pointer-events: none; position: fixed; z-index: 100; top: calc(env(safe-area-inset-top, 0px) + 72px); inset-inline-end: 16px; width: min(460px, calc(100% - 32px)); }
+.vx-root .vx-celebrate-card { pointer-events: auto; position: relative; display: grid; grid-template-columns: 64px 72px minmax(0, 1fr); align-items: center; gap: 12px; width: min(460px, calc(100vw - 32px)); padding: 16px; margin: 0; border: 1px solid rgb(var(--vx-accent)); border-radius: 24px; color: rgb(var(--vx-fg)); background: rgb(var(--vx-panel)); box-shadow: 0 18px 50px rgb(0 0 0 / .35); animation: vxGenerationArrive 240ms ease-out; }
+.vx-root .vx-ready-close { position: absolute; z-index: 2; top: 2px; inset-inline-end: 2px; display: grid; width: 44px; height: 44px; place-items: center; border-radius: 999px; font-size: 24px; }
+.vx-root .vx-ready-copy { min-width: 0; padding-inline-end: 28px; }
+.vx-root .vx-ready-copy h2 { overflow-wrap: anywhere; font-size: 16px; font-weight: 800; }
+.vx-root .vx-ready-copy p { margin-top: 2px; font-size: 12px; }
+.vx-root .vx-ready-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.vx-root .vx-ready-primary, .vx-root .vx-ready-secondary { display: inline-flex; min-height: 44px; flex: 1 1 150px; align-items: center; justify-content: center; border-radius: 12px; padding: 8px 14px; font-weight: 800; }
+.vx-root .vx-ready-primary { color: rgb(var(--vx-accent-ink)); background: rgb(var(--vx-accent)); }
+.vx-root .vx-ready-secondary { border: 1px solid rgb(var(--vx-border)); }
 /* The mascot cheers beside the words; the tick it replaces stays only as a fallback class. */
 .vx-root .vx-celebrate-mascot { flex: none; width: 44px; }
 .vx-root .vx-celebrate-mascot svg { display: block; width: 100%; height: auto; filter: none; }
@@ -454,11 +462,10 @@ html[data-vey-mobile-workspace="true"] [data-create-cost-card] {
 .vx-root .vx-celebrate-card p { min-width: 0; overflow-wrap: anywhere; }
 
 @media (max-width: 639px) {
-  /* One slim row under the header: about 8% of a phone-sized result, clear of its playback controls and Generate. */
   .vx-root .vx-generation-notice { width: auto; max-width: none; inset-inline: 16px; }
-  .vx-root .vx-celebrate-card { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; padding: 4px 12px; border-radius: 16px; }
+  .vx-root .vx-celebrate-card { grid-template-columns: 56px 52px minmax(0, 1fr); gap: 8px; padding: 12px; border-radius: 16px; }
   .vx-root .vx-celebrate-card p { max-width: none; flex: 1 1 auto; font-size: 14px; line-height: 1.25; }
   .vx-root .vx-celebrate-mark { font-size: 20px; }
-  .vx-root .vx-celebrate-mascot { width: 32px; }
+  .vx-root .vx-celebrate-mascot { width: 52px; }
   .vx-root .vx-celebrate-link { flex: none; padding: 0 8px; white-space: nowrap; }
 }

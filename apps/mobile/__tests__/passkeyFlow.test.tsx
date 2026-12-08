@@ -21,7 +21,8 @@ jest.mock('expo-router', () => ({
     Link: ({ children }: { children: React.ReactNode }) => children,
     Redirect: () => null,
     useLocalSearchParams: () => ({}),
-    useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
+    useRouter: () => ({ canGoBack: () => false, back: jest.fn(), replace: jest.fn() }),
+    useCanGoBack: () => false,
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 59, bottom: 21, left: 59 }) }));
 jest.mock('expo-web-browser', () => ({ maybeCompleteAuthSession: jest.fn(), openBrowserAsync: jest.fn() }));

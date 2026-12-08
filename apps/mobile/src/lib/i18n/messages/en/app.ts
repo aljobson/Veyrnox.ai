@@ -1,4 +1,8 @@
 export default {
+  "app.smartCut.warning.keptLittle": "This keeps only {keptSeconds} s of {sourceSeconds} s. Most of the clip may be music or other sound rather than speech. Nothing is cut or rendered until you choose to keep only the speech.",
+  "app.smartCut.confirm.keepSpeech": "Keep only the speech anyway",
+  "app.smartCut.error.speechDropped": "Smart Cut could not keep the speech safely, so no edit was applied or rendered and no render credits were charged. Credits for a finished speech analysis are not returned. Try another pacing or trim by hand.",
+
     "app.create.error.image_generation_unavailable": "Image input is unavailable for this model right now. Nothing was charged. Retry later or use text only.",
     "app.seedance25.edit": "Restyle",
     "app.seedance25.extend": "Extend",

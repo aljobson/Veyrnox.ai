@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { usePathname, router } from 'expo-router';
-import { onCelebrate, onCancelWinsCelebrations, type CelebrationEvent } from '../lib/veyMotion';
+import { onCelebrate, onCancelWinsCelebrations, onReadyFailure, type CelebrationEvent } from '../lib/veyMotion';
 import { subscribeCacheUser } from '../lib/appCache';
 import { playSuccess } from '../lib/haptics';
 import { t } from '../lib/i18n';
@@ -10,6 +10,8 @@ import { Text, useAppearance, themedStyles, useThemedStyles } from './ui';
 import { useReducedMotion } from './ui/useReducedMotion';
 import { VeyCharacter } from './VeyCharacter';
 import { useOptionalSafeAreaInsets } from '../lib/safeArea';
+import { READY_MOTION_MS, ReadyCard } from './ReadyCard';
+import type { ApiClient } from '../lib/api';
 
 // The routine Ready toast sits just above the tab bar (49 pt), clear of every screen's title.
 const TOAST_ABOVE_TAB_BAR = 49 + ds.space.md;
@@ -22,6 +24,7 @@ export const CLAP_MS = 1000;
 // screenshots are stable.
 export const CONFETTI_COUNT = 120;
 export const BURST_END = 0.12;
+export const BATCH_FALLBACK_MS = 5000;
 const seeded = (i: number, salt: number) => {
     const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
     return x - Math.floor(x);
@@ -50,68 +53,133 @@ function joinMoment(target: CelebrationEvent, next: CelebrationEvent, shown: boo
         const acknowledge = target.onShown;
         target.onShown = () => { acknowledge(); next.onShown(); };
     }
+    if ('ready' in target && 'ready' in next && target.ready && next.ready) {
+        const credits = [target.ready.credits, next.ready.credits];
+        target.ready = {
+            ...target.ready,
+            count: Math.max(target.ready.count ?? 1, next.ready.count ?? 1),
+            credits: credits.every(Number.isFinite) ? Number(credits[0]) + Number(credits[1]) : null,
+        };
+    }
 }
-export function CelebrationHost() {
+export function CelebrationHost({ api }: { api?: Pick<ApiClient, 'getBalance'> } = {}) {
     const [event, setEvent] = useState<CelebrationEvent | null>(null);
-    const [clapping, setClapping] = useState(false);
+    const [motion, setMotion] = useState(false);
+    const [queued, setQueued] = useState(0);
     const active = useRef<CelebrationEvent | null>(null);
     const queue = useRef<CelebrationEvent[]>([]);
     const acknowledged = useRef<CelebrationEvent | null>(null);
+    const batches = useRef(new Map<string, { events: CelebrationEvent[]; terminal: Set<string | number>; count: number; receiptKnown: boolean; timer?: ReturnType<typeof setTimeout> }>());
     const reduced = useReducedMotion();
     const insets = useOptionalSafeAreaInsets();
     const styles = useThemedStyles(sheets);
     const pathname = usePathname();
+    const previousPath = useRef(pathname);
+    const skipNextRouteDismiss = useRef(false);
     const dismiss = useCallback(() => {
         const old = active.current;
         active.current = queue.current.shift() ?? null;
+        setQueued(queue.current.length);
         setEvent(active.current);
-        setClapping(false);
+        setMotion(Boolean(active.current));
         old?.onDone();
     }, []);
     const clear = useCallback(() => {
-        const all = [active.current, ...queue.current];
+        const held = [...batches.current.values()].flatMap(batch => {
+            if (batch.timer) clearTimeout(batch.timer);
+            return batch.events;
+        });
+        const all = [active.current, ...queue.current, ...held];
         active.current = null;
         queue.current = [];
+        batches.current.clear();
         setEvent(null);
+        setQueued(0);
         all.forEach((item) => item?.onDone());
     }, []);
+    const act = useCallback(() => {
+        skipNextRouteDismiss.current = true;
+        setTimeout(() => { skipNextRouteDismiss.current = false; }, 2000);
+        dismiss();
+    }, [dismiss]);
     useEffect(() => {
-        const off = onCelebrate((next) => {
+        const present = (next: CelebrationEvent) => {
             const current = active.current;
-            if (current && next.kind === 'success') {
+            const sameBatch = current && current.kind === 'success' && next.kind === 'success'
+                && current.ready?.momentId && current.ready.momentId === next.ready?.momentId;
+            if (sameBatch) {
                 joinMoment(current, next, acknowledged.current === current);
-            } else if (current?.kind === 'success' && acknowledged.current !== current) {
+            } else if (current?.kind === 'success' && next.kind !== 'success' && acknowledged.current !== current) {
                 // A milestone arriving in the same batch replaces the routine notice.
                 joinMoment(next, current, false);
                 active.current = next;
                 setEvent(next);
-            } else if (current) queue.current.push(next);
+            } else if (current) { queue.current.push(next); setQueued(queue.current.length); }
             else {
                 active.current = next;
                 setEvent(next);
-                setClapping(false);
+                setMotion(true);
             }
+        };
+        const flushBatch = (id: string) => {
+            const batch = batches.current.get(id);
+            if (!batch) return;
+            if (batch.timer) clearTimeout(batch.timer);
+            batches.current.delete(id);
+            if (!batch.events.length) return;
+            const merged = batch.events.find(member => member.kind !== 'success') ?? batch.events[0];
+            batch.events.filter(member => member !== merged).forEach((member) => joinMoment(merged, member, false));
+            if (merged.kind !== 'winsMilestone' && merged.ready) merged.ready.count = batch.events.length;
+            if (!batch.receiptKnown && merged.kind !== 'winsMilestone' && merged.ready) merged.ready.credits = null;
+            present(merged);
+        };
+        const finishBatch = (id: string, count: number, key: string | number, next?: CelebrationEvent, receiptKnown = true) => {
+            const batch = batches.current.get(id) ?? { events: [], terminal: new Set<string | number>(), count, receiptKnown: true };
+            batch.count = Math.max(batch.count, count);
+            batch.receiptKnown = batch.receiptKnown && receiptKnown;
+            batch.terminal.add(key);
+            if (next) batch.events.push(next);
+            batches.current.set(id, batch);
+            if (batch.terminal.size >= batch.count) { flushBatch(id); return; }
+            if (batch.timer) clearTimeout(batch.timer);
+            batch.timer = setTimeout(() => flushBatch(id), BATCH_FALLBACK_MS);
+        };
+        const off = onCelebrate((next) => {
+            if (next.kind !== 'winsMilestone' && next.ready?.momentId && (next.ready.count ?? 1) > 1) {
+                finishBatch(next.ready.momentId, next.ready.count ?? 1, next.ready.index ?? next.ready.jobId, next);
+                return;
+            }
+            present(next);
         });
+        const offFailures = onReadyFailure(failure => finishBatch(failure.momentId, failure.count, failure.index ?? failure.jobId, undefined, failure.receiptKnown));
         const offWins = onCancelWinsCelebrations(() => {
             const removed = queue.current.filter(item => item.kind === 'winsMilestone');
             queue.current = queue.current.filter(item => item.kind !== 'winsMilestone');
             if (active.current?.kind === 'winsMilestone') {
                 removed.push(active.current);
                 active.current = queue.current.shift() ?? null;
+                setQueued(queue.current.length);
                 setEvent(active.current);
-                setClapping(false);
+                setMotion(Boolean(active.current));
             }
             removed.forEach(item => item.onDone());
         });
         const offUser = subscribeCacheUser(clear);
         return () => {
             off();
+            offFailures();
             offUser();
             offWins();
             clear();
         };
     }, [clear]);
-    useEffect(() => clear, [pathname, clear]);
+    useEffect(() => {
+        if (previousPath.current !== pathname) {
+            if (skipNextRouteDismiss.current) skipNextRouteDismiss.current = false;
+            else dismiss();
+        }
+        previousPath.current = pathname;
+    }, [pathname, dismiss]);
     const acknowledge = useCallback(() => {
         if (!event || active.current !== event || acknowledged.current === event) return;
         acknowledged.current = event;
@@ -121,18 +189,17 @@ export function CelebrationHost() {
     }, [event]);
     useEffect(() => {
         if (!event || event.kind === 'winsMilestone') return;
-        const clap = event.kind === 'success' ? undefined : setTimeout(() => setClapping(true), CLAP_MS);
-        const finish = setTimeout(dismiss, event.kind === 'success' ? 2800 : CELEBRATION_MS);
-        return () => {
-            clearTimeout(clap);
-            clearTimeout(finish);
-        };
-    }, [event, dismiss]);
-    useEffect(() => { if (event?.kind === 'success') acknowledge(); }, [event, acknowledge]);
+        setMotion(!reduced);
+        if (reduced) return;
+        const finish = setTimeout(() => setMotion(false), READY_MOTION_MS);
+        return () => clearTimeout(finish);
+    }, [event, reduced]);
+    useEffect(() => { if (event) acknowledge(); }, [event, acknowledge]);
     if (!event) return null;
-    if (event.kind === 'success') return (
-        <View pointerEvents="none" style={[styles.success, { bottom: insets.bottom + TOAST_ABOVE_TAB_BAR }]}>
-            <Text variant="title3">{t('library.status.ready')}</Text>
+    if (event.kind === 'success' && event.ready) return (
+        <View pointerEvents="box-none" style={[styles.success, { bottom: insets.bottom + TOAST_ABOVE_TAB_BAR }]}>
+            {motion ? <Confetti key={event.ready.jobId} durationMs={READY_MOTION_MS} pieceCount={40} originY={0.45} /> : null}
+            <ReadyCard api={api} ready={event.ready} queued={queued} motion={motion} onDismiss={dismiss} onAction={act} />
         </View>
     );
     if (event.kind === 'winsMilestone') return (
@@ -154,19 +221,17 @@ export function CelebrationHost() {
     );
     return (
         <Modal transparent visible animationType="none" onRequestClose={dismiss} onShow={acknowledge}>
-            <View style={{ flex: 1 }} onAccessibilityEscape={dismiss}><Pressable style={styles.overlay} accessibilityRole="button" accessibilityLabel={t('appearance.dismissCelebration')} onPress={dismiss}>
-                {!reduced ? <Confetti key={event.kind} /> : null}
-                <View pointerEvents="none" style={styles.message}>
-                    <VeyCharacter width={180} mood={reduced ? 'cheer' : clapping ? 'clap' : 'cheer'} />
-                    <Text variant="title2" accessibilityRole="header" style={styles.title}>
-                        {t(`appearance.${event.kind}`)}
-                    </Text>
-                </View>
-            </Pressable></View>
+            <View style={styles.overlay} accessibilityViewIsModal onAccessibilityEscape={dismiss}>
+                {motion ? <Confetti key={event.kind} durationMs={READY_MOTION_MS} /> : null}
+                {event.ready ? <ReadyCard api={api} modal ready={event.ready} queued={queued} motion={motion} onDismiss={dismiss} onAction={act} /> : <Pressable style={styles.message} accessibilityRole="button" accessibilityLabel={t('appearance.dismissCelebration')} onPress={dismiss}>
+                    <VeyCharacter width={180} mood={motion ? 'clap' : 'cheer'} still={!motion} />
+                    <Text variant="title2" accessibilityRole="header" style={styles.title}>{t(`appearance.${event.kind}`)}</Text>
+                </Pressable>}
+            </View>
         </Modal>
     );
 }
-export const Confetti = memo(function Confetti() {
+export const Confetti = memo(function Confetti({ durationMs = CELEBRATION_MS, pieceCount = CONFETTI_COUNT, originY = 0.42 }: { durationMs?: number; pieceCount?: number; originY?: number }) {
     const { width, height } = useWindowDimensions();
     const { settings, scheme } = useAppearance();
     const p = tokensForScheme(scheme, settings);
@@ -174,15 +239,15 @@ export const Confetti = memo(function Confetti() {
     const [progress] = useState(() => new Animated.Value(0));
     useEffect(() => {
         // One native clock keeps the last launch, final fade and host dismissal aligned.
-        const animation = Animated.timing(progress, { toValue: 1, duration: CELEBRATION_MS, easing: Easing.linear, useNativeDriver: true });
+        const animation = Animated.timing(progress, { toValue: 1, duration: durationMs, easing: Easing.linear, useNativeDriver: true });
         animation.start();
         return () => animation.stop();
-    }, [progress]);
+    }, [progress, durationMs]);
     const reach = Math.hypot(width, height) / 2;
-    const fadeStart = (CELEBRATION_MS - 600) / CELEBRATION_MS;
+    const fadeStart = (durationMs - Math.min(600, durationMs / 3)) / durationMs;
     return (
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-            {PIECES.map((piece, i) => {
+            {PIECES.slice(0, pieceCount).map((piece, i) => {
                 const start = piece.delay;
                 const burst = start + BURST_END;
                 const bx = piece.dx * reach;
@@ -195,7 +260,7 @@ export const Confetti = memo(function Confetti() {
                             confetti.piece,
                             {
                                 left: width / 2 - piece.width / 2,
-                                top: height * 0.42,
+                                top: height * originY,
                                 width: piece.width,
                                 height: piece.height,
                                 borderRadius: piece.round ? piece.width / 2 : 2,
@@ -229,7 +294,7 @@ export const Confetti = memo(function Confetti() {
 });
 const confetti = StyleSheet.create({ piece: { position: 'absolute' } });
 const sheets = themedStyles((p) => ({
-    success: { position: 'absolute', alignSelf: 'center', padding: ds.space.lg, borderRadius: ds.radius.lg, backgroundColor: p.bgElevated1, borderWidth: 1, borderColor: p.accent, zIndex: 100 },
+    success: { position: 'absolute', alignSelf: 'center', width: '100%', paddingHorizontal: ds.space.gutter, zIndex: 100 },
     overlay: { flex: 1, backgroundColor: p.scrim, alignItems: 'center', justifyContent: 'center' },
     message: { alignItems: 'center', gap: ds.space.lg, padding: ds.space.xxl, borderRadius: ds.radius.xl, backgroundColor: p.bgElevated1, margin: ds.space.gutter },
     winsButton: { minHeight: 44, minWidth: 160, justifyContent: 'center', alignItems: 'center', padding: ds.space.md, borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderSubtle },
