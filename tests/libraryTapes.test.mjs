@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -74,4 +74,14 @@ test('music shelves: Hooks, Cover Art and the selected shelf each read on their 
   const shelves = read('app/veyrnox/_components/music/MusicServerLibrary.jsx');
   assert.match(shelves, /icon: 'coverArt', label: 'Cover Art'/);
   assert.match(shelves, /isSelected=\{collection === item\.value\}/);
+});
+
+test('web shelf icons are the Phosphor icons the phone app renders', () => {
+  const icons = read('app/veyrnox/_components/ShelfIcon.jsx');
+  assert.match(icons, /viewBox="0 0 256 256"/);
+  const sources = Object.fromEntries([...icons.matchAll(/^ {2}(\w+): '[^']+', \/\/ ([a-z-]+)$/gm)].map(([, key, file]) => [key, file]));
+  assert.deepEqual(Object.keys(sources).sort(), ['all', 'coverArt', 'covers', 'history', 'hooks', 'liked', 'mixes', 'songs', 'trash', 'uploads', 'video']);
+  for (const key of ['all', 'songs', 'liked', 'mixes', 'hooks', 'covers', 'coverArt', 'trash', 'video']) {
+    assert.ok(existsSync(`apps/mobile/assets/icons/${sources[key]}.png`), `${key}: phone has no ${sources[key]}.png`);
+  }
 });
