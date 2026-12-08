@@ -49,6 +49,8 @@ export default function SongDetail() {
         return () => { current = false; live.current = false; generation.current++; };
     }, [load, api, id, revision]);
     useEffect(() => subscribeSongChanges(() => { void load(); }), [load]);
+    // A missing or malformed song id never loads, so it gets no retry.
+    const missing = result?.state === 'error' && result.status !== 0 && (result.code === 'not_found' || result.code === 'song_id_invalid');
     async function mutate(action: 'trash' | 'restore') {
         if (!lifecycle || lock.current) return;
         lock.current = true; setBusy(true); setMessage('');
@@ -78,7 +80,7 @@ export default function SongDetail() {
         <Stack.Screen options={{ title: song?.title ?? t('music.title') }} />
         {!result ? <LoadingSkeleton label={t('music.loading')} variant="dashboard" /> : null}
         {result?.state === 'off' ? <EmptyState title={t('music.off')} body={t('music.offBody')} actionLabel={t('music.back')} href="/music" /> : null}
-        {result?.state === 'error' && !trashed ? <MusicNotice message={t(result.status === 0 ? 'music.offline' : result.code === 'not_found' || result.code === 'song_id_invalid' ? 'music.missing' : 'music.loadError')} retry={() => void load()} /> : null}
+        {result?.state === 'error' && !trashed ? <MusicNotice message={t(result.status === 0 ? 'music.offline' : missing ? 'music.missing' : 'music.loadError')} retry={missing ? undefined : () => void load()} /> : null}
         {message ? <MusicNotice message={message} /> : null}
         {busy ? <VeyLoader label={t('music.saving')} showLabel /> : null}
         {trashed ? <View style={s.group}>

@@ -97,6 +97,7 @@ test.each([[404, 'not_found'], [400, 'song_id_invalid']])('a %s %s song link sho
     await act(async () => root.render(<SongDetail />));
     expect(text(t('music.missing')).length).toBeGreaterThan(0);
     expect(text(t('music.loadError'))).toHaveLength(0);
+    expect(button(t('music.retry'))).toBeUndefined();
 });
 function Entry() { return <RN.Text>{useMusicAvailable() ? 'available' : 'hidden'}</RN.Text>; }
 test.each([new ApiError(404, 'music_unavailable'), new ApiError(500, 'internal')])('entry stays hidden on %p', async error => {
