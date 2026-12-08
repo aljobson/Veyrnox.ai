@@ -100,7 +100,7 @@ describe('where the welcome shows', () => {
         expect(signIn).toContain('<ConsentRow agreed={agreed}');
         expect(signIn).toMatch(/<AuthProviderButton\s+provider="apple"/);
         expect(signIn).toMatch(/<AuthProviderButton\s+provider="google"/);
-        expect(signIn).toContain('if (!agreed || busy || running.current) return');
+        expect(signIn).toContain('if (!agreed || busy || running.current || leaving.current) return');
         expect(copy).toContain("'signIn.title': 'Start with something real.'");
         expect(copy).toContain('turn an idea, a photo or a video into your first creation');
     });

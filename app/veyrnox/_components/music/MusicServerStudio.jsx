@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getStoredUserId, onSessionChange } from '../../../lib/authClient';
 
 import { useMusicServerState } from './useMusicServerState';
@@ -56,6 +56,14 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   const signedOut = SIGN_IN_CODES.has(errorCode);
   const model = useMemo(() => entitlements?.models?.find((item) => item.id === modelId) || entitlements?.models?.[0], [entitlements, modelId]);
   const [sunoInstrumental, setSunoInstrumental] = useState(() => initialSunoInstrumental(model));
+  // The model is unknown on the first render and can change: each newly chosen model starts from its own voice default.
+  // A refresh that keeps the same model keeps the person's choice, unless that model can no longer sing.
+  const instrumentalOnly = Boolean(model?.instrumental_only);
+  const voiceModelId = useRef(undefined);
+  useEffect(() => {
+    if (voiceModelId.current !== model?.id) { voiceModelId.current = model?.id; setSunoInstrumental(instrumentalOnly); }
+    else if (instrumentalOnly) setSunoInstrumental(true);
+  }, [model?.id, instrumentalOnly]);
   const sunoCustomModel = entitlements?.models?.find((item) => isSunoContract(item) && item.generation_modes?.includes('custom'));
   const sunoActive = Boolean(entitlements?.models?.some(isSunoContract));
   useEffect(() => {

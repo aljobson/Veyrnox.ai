@@ -1,3 +1,4 @@
+jest.mock('../src/lib/crash', () => ({ captureIssue: jest.fn() }));
 import { act } from 'react';
 import * as RN from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -21,7 +22,7 @@ jest.mock('../src/auth/AuthProvider', () => ({
         signUpWithEmail: mockEmail,
     }),
 }));
-jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, Redirect: () => null, useLocalSearchParams: () => ({ from: mockFrom }), useRouter: () => ({ replace: mockReplace, push: mockPush, back: jest.fn() }) }));
+jest.mock('expo-router', () => ({ Link: ({ children }: any) => children, Redirect: () => null, useLocalSearchParams: () => ({ from: mockFrom }), useCanGoBack: () => false, useRouter: () => ({ canGoBack: () => false, replace: mockReplace, push: mockPush, back: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 59, bottom: 21, left: 59 }) }));
 jest.mock('../src/components/Logo', () => ({ Logo: () => null }));
 jest.mock('../src/components/BrandIntro', () => ({ BrandIntro: () => null }));

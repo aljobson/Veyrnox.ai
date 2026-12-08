@@ -5,10 +5,16 @@ import { captureIssue } from '../src/lib/crash';
 import { takeThemeReturnPath } from '../src/theme';
 import { deferred, token } from './fixtures/musicPublication';
 let mockPathname = '/';
+let mockStatus = 'signedOut';
+const mockReleaseSplash = jest.fn();
+jest.mock('../src/lib/launchSplash', () => ({
+    holdLaunchSplash: jest.fn(),
+    useReleaseLaunchSplash: (ready: boolean) => jest.requireActual<typeof import('react')>('react').useEffect(() => { if (ready) mockReleaseSplash(); }, [ready]),
+}));
 const mockRouter = { replace: jest.fn(), push: jest.fn() };
 jest.mock('../src/lib/crash', () => ({ captureIssue: jest.fn(), initCrashReporting: () => false, withCrashReporting: (component: unknown) => component }));
 jest.mock('../src/lib/auth/discardedSession', () => ({ revokeDiscardedSession: async () => {} }));
-jest.mock('../src/auth/AuthProvider', () => ({ AuthProvider: ({ children }: any) => children }));
+jest.mock('../src/auth/AuthProvider', () => ({ AuthProvider: ({ children }: any) => children, useAuth: () => ({ status: mockStatus }) }));
 jest.mock('../src/billing/BillingProvider', () => ({ BillingProvider: ({ children }: any) => children }));
 jest.mock('../src/push/PushProvider', () => ({ PushProvider: ({ children }: any) => children }));
 jest.mock('../src/components/LanguageGate', () => ({ LanguageGate: ({ children }: any) => children }));
@@ -17,11 +23,11 @@ jest.mock('../src/components/ui/FontCatalog', () => ({ typefaceFonts: { inter: {
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 jest.mock('../src/components/ui/AppearanceContext', () => ({ ...jest.requireActual('../src/components/ui/AppearanceContext'), useAppearance: () => ({ settings: { typeface: 'inter' }, scheme: 'dark' }) }));
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
-jest.mock('expo-router', () => ({ Slot: () => 'usable app', usePathname: () => mockPathname, useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({ Slot: () => 'usable app', useSegments: () => mockPathname.split('/').filter(Boolean), usePathname: () => mockPathname, useRouter: () => mockRouter }));
 jest.mock('../src/theme', () => ({ ...jest.requireActual('../src/theme'), getAppearance: () => ({ typeface: 'inter' }), takeThemeReturnPath: jest.fn() }));
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-    mockPathname = '/'; jest.clearAllMocks(); jest.mocked(takeThemeReturnPath).mockReset();
+    mockPathname = '/'; mockStatus = 'signedOut'; jest.clearAllMocks(); jest.mocked(takeThemeReturnPath).mockReset();
 });
 test('a rejected theme return read reports only a fixed issue and leaves the root usable', async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -74,5 +80,24 @@ test.each(['/account', '/sign-in', '/'])('ordinary theme return preserves routin
         if (next === '/account') expect(mockRouter.push).toHaveBeenCalledWith(next, { withAnchor: true });
         else if (next === '/sign-in') expect(mockRouter.replace).toHaveBeenCalledWith(next);
         else { expect(mockRouter.push).not.toHaveBeenCalled(); expect(mockRouter.replace).not.toHaveBeenCalled(); }
+    } finally { await act(async () => root.unmount()); }
+});
+
+
+test.each([
+    ['/music/tracks/track', true], ['/editorial/story', true], ['/listen/secret', true],
+    ['/music/listen/secret', true], ['/review', true], ['/+not-found', true],
+    ['/', false], ['/sign-in', false], ['/onboarding', false], ['/(app)/music/create', false],
+])('root splash release only allows public content: %s', async (pathname, releases) => {
+    mockPathname = pathname;
+    jest.mocked(takeThemeReturnPath).mockResolvedValue(null);
+    const root = createRoot();
+    try {
+        mockStatus = 'loading';
+        await act(async () => root.render(<RootLayout />));
+        expect(mockReleaseSplash).not.toHaveBeenCalled();
+        mockStatus = 'signedOut';
+        await act(async () => root.render(<RootLayout />));
+        expect(mockReleaseSplash).toHaveBeenCalledTimes(releases ? 1 : 0);
     } finally { await act(async () => root.unmount()); }
 });
