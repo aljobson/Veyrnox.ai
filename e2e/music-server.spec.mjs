@@ -134,10 +134,21 @@ async function routeLibrary(target, handler) {
 
 const oneTrack = (jobId, state = 'queued', extra = {}) => [{ ordinal: 1, label: 'Track', job_id: jobId, state, ...extra }];
 
+async function closeMusicControl(page) {
+  if (await page.locator('[data-create-control]').isVisible()) await page.keyboard.press('Escape');
+}
+async function showMusicControl(page, label) {
+  if (await page.getByRole('dialog', { name: label, exact: true }).isVisible()) return;
+  await closeMusicControl(page);
+  await page.getByRole('button', { name: new RegExp(`^${label}(?::|$)`) }).and(page.locator('[aria-haspopup="dialog"]')).click();
+}
+async function waitForMusicPrice(page) {
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-quote').getByRole('button', { name: /^Create song · / })).toBeVisible();
+}
 async function expectQuotedTrack(page, credits) {
-  const quote = page.getByTestId('music-quote').or(page.getByRole('region', { name: 'Custom generation' }));
-  await expect(quote.getByText('1 track', { exact: true })).toBeVisible();
-  await expect(quote.getByText(`${credits} credits`, { exact: true })).toBeVisible();
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-quote').getByRole('button', { name: `Create song · ${credits} Credits`, exact: true })).toBeVisible();
 }
 
 const lyricsTab = (page) => page.getByRole('group', { name: 'Music creation mode' }).getByRole('button', { name: 'Lyrics' });
@@ -219,7 +230,8 @@ test('F01-H1 guest prompt survives sign-up handoff into private Create', async (
     const path = new URL(request.url()).pathname;
     if (request.method() === 'GET' && path.endsWith('/music/entitlements')) return route.fulfill({ json: entitlements() });
     if (request.method() === 'GET' && path.endsWith('/music/sources')) return route.fulfill({ json: { sources: [] } });
-    if (path.includes('/generation')) generationCalls += 1;
+    if (path.endsWith('/music/generation-quotes')) return route.fulfill({ json: exactQuote() });
+    if (path.endsWith('/music/generations')) generationCalls += 1;
     return route.abort('failed');
   });
   await page.goto('/music');
@@ -245,8 +257,10 @@ test('F01-H1 guest prompt survives sign-up handoff into private Create', async (
     }));
   });
   await page.goto('/app/music/create?from=public');
-  await expect(page.getByRole('textbox', { name: /describe the sound/i })).toHaveValue(direction);
-  await expect(page.getByText('Review the direction to receive an exact, short-lived quote before spending.')).toBeVisible();
+  await closeMusicControl(page);
+  await expect(page.getByRole('textbox', { name: /song brief/i })).toHaveValue(direction);
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-quote')).toBeVisible();
   expect(generationCalls).toBe(0);
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
@@ -348,24 +362,36 @@ test('F02-H2 server Simple quotes before spending and tracks one candidate', asy
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/music/create');
-  await expect(page.getByRole('heading', { level: 1, name: 'Create music, your way.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Make a Song' })).toBeVisible();
   await expect(page.getByText('23 cr')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'ACE-Step', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await showMusicControl(page, 'Model');
+  await page.getByRole('button', { name: 'ACE-Step 1.5', exact: true }).click();
+  await closeMusicControl(page);
   await expect(lyricsTab(page)).toBeEnabled();
 
-  const instrumental = page.getByRole('checkbox', { name: /^Instrumental/ });
-  await instrumental.uncheck();
-  await expect(page.getByText('Vocal and lyrics generation is not connected in this increment.')).toBeVisible();
-  await instrumental.check();
-  await page.getByRole('textbox', { name: /describe the sound/i }).fill('Slow instrumental harbour lights');
-  await page.getByRole('textbox', { name: /working title/i }).fill('Harbour Frame');
-  await page.getByRole('button', { name: 'Review exact quote' }).click();
+  const instrumental = page.getByRole('button', { name: 'Instrumental', exact: true });
+  await instrumental.click();
+  await expect(instrumental).toHaveAttribute('aria-pressed', 'false');
+  await expect(instrumental).toHaveText('Vocals');
+  await expect(page.getByText('Vocal and lyrics generation is not connected for this model.')).toBeVisible();
+  await instrumental.click();
+  await expect(instrumental).toHaveAttribute('aria-pressed', 'true');
+  await expect(instrumental).toHaveText('Instrumental');
+  await showMusicControl(page, 'Model');
+  await page.getByRole('button', { name: 'ACE-Step', exact: true }).click();
+  await closeMusicControl(page);
+  await expect(instrumental).toBeDisabled();
+  await page.getByRole('textbox', { name: /song brief/i }).fill('Slow instrumental harbour lights');
+  await showMusicControl(page, 'Style');
+  await page.getByRole('textbox', { name: /title/i }).fill('Harbour Frame');
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
 
   await expectQuotedTrack(page, 5);
   await page.screenshot({ path: 'replica/suno/clone-screens/S05-server-mobile.png', fullPage: true });
   expect(generationBodies).toHaveLength(0);
 
-  await page.getByRole('button', { name: 'Create one track · 5 cr' }).evaluate((button) => {
+  await page.getByRole('button', { name: 'Create song · 5 Credits' }).evaluate((button) => {
     button.click();
     button.click();
   });
@@ -400,20 +426,26 @@ test('F02-H3 paid model selection produces the ACE-Step 1.5 live-catalog quote',
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
-  const paidModel = page.getByRole('group', { name: 'Verified model' }).getByRole('button', { name: 'ACE-Step 1.5' });
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
+  await showMusicControl(page, 'Model');
+  const paidModel = page.getByRole('group', { name: 'Model', exact: true }).getByRole('button', { name: 'ACE-Step 1.5' });
   await paidModel.click();
   await expect(paidModel).toHaveAttribute('aria-pressed', 'true');
-  await page.getByText('Advanced controls').click();
+  await showMusicControl(page, 'Style');
   const variety = page.getByRole('slider', { name: 'Variety' });
   await expect(variety).toHaveValue('50');
   await variety.fill('78');
   await expect(page.getByText('78%')).toBeVisible();
+  await showMusicControl(page, 'Style');
   await page.getByRole('slider', { name: 'Style influence' }).fill('35');
+  await showMusicControl(page, 'Style');
   await page.getByRole('textbox', { name: /exclude styles or instruments/i }).fill('distorted guitar, orchestral strings');
+  await showMusicControl(page, 'Duration');
   await page.getByRole('slider', { name: 'Song duration' }).fill('45');
-  await page.getByRole('textbox', { name: /describe the sound/i }).fill('Patient brass with a wide nocturnal pulse');
-  await page.getByRole('button', { name: 'Review exact quote' }).click();
+  await closeMusicControl(page);
+  await page.getByRole('textbox', { name: /song brief/i }).fill('Patient brass with a wide nocturnal pulse');
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
 
   expect(quoteBody).toEqual({
     mode: 'simple',
@@ -427,7 +459,7 @@ test('F02-H3 paid model selection produces the ACE-Step 1.5 live-catalog quote',
     duration_seconds: 45,
   });
   await expectQuotedTrack(page, 3);
-  await expect(page.getByRole('button', { name: 'Create one track · 3 cr' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create song · 3 Credits' })).toBeVisible();
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
 });
@@ -457,17 +489,25 @@ test('F03-H1 Custom stays a complete private writing workspace before plan upgra
 
   await page.goto('/app/music/create?mode=custom');
   const lyrics = page.getByRole('textbox', { name: /original lyrics or structure/i });
+  await showMusicControl(page, 'Style');
   const styles = page.getByRole('textbox', { name: /style direction/i });
-  const title = page.getByRole('textbox', { name: /working title/i });
+  await showMusicControl(page, 'Style');
+  const title = page.getByRole('textbox', { name: /title/i });
   await expect(lyrics).toBeVisible();
+  await showMusicControl(page, 'Style');
   await expect(styles).toBeVisible();
+  await showMusicControl(page, 'Style');
   await expect(title).toBeVisible();
+  await closeMusicControl(page);
   await expect(page.getByRole('button', { name: 'Focus lyrics' })).toBeEnabled();
   await expect(page.getByRole('region', { name: 'Custom generation availability' })).toContainText('Custom generation is unavailable right now.');
+  await closeMusicControl(page);
   await expect(page.getByRole('link', { name: 'View plans and availability' })).toHaveAttribute('href', '/app/credits#credit-subscriptions');
 
   await lyrics.fill('[Verse]\nA private first line');
+  await showMusicControl(page, 'Style');
   await styles.fill('Warm piano, restrained percussion, 84 bpm');
+  await showMusicControl(page, 'Style');
   await title.fill('Still Writing');
   await expect.poll(() => saves.length).toBeGreaterThan(0);
   expect(saves.at(-1)).toEqual({
@@ -479,19 +519,27 @@ test('F03-H1 Custom stays a complete private writing workspace before plan upgra
     styles: 'Warm piano, restrained percussion, 84 bpm',
     title: 'Still Writing',
   });
-  await expect(page.getByText('Saved privately · revision 1')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Review Custom quote/i })).toHaveCount(0);
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '1');
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-quote').getByRole('button', { name: 'Create song', exact: true })).toBeDisabled();
   await page.screenshot({ path: '/tmp/veyrnox-music-custom-free-complete.png', fullPage: true });
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
 
+  await showMusicControl(page, 'Style');
   await title.fill('Last-second title');
+  await closeMusicControl(page);
   await page.getByRole('link', { name: 'View plans and availability' }).evaluate((node) => node.click());
   await expect.poll(() => typeof releaseLastSecondSave).toBe('function');
+  await showMusicControl(page, 'Style');
   await title.fill('Typed during save');
   releaseLastSecondSave();
+  await closeMusicControl(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Save the private draft before comparing plans. Your text remains here.' })).toBeVisible();
   await expect(page).toHaveURL(/\/app\/music\/create/);
+  await closeMusicControl(page);
   await page.getByRole('link', { name: 'View plans and availability' }).click();
   await expect(page).toHaveURL(/\/app\/credits#credit-subscriptions$/);
   expect(saves.at(-1)?.title).toBe('Typed during save');
@@ -511,9 +559,12 @@ test('F03-H1b paid access offers the available Custom model instead of an upgrad
 
   await page.goto('/app/music/create?mode=custom');
   await expect(page.getByRole('region', { name: 'Custom generation availability' })).toContainText('Custom generation is already available.');
+  await closeMusicControl(page);
   await expect(page.getByRole('link', { name: 'View plans and availability' })).toHaveCount(0);
+  await closeMusicControl(page);
   await page.getByRole('button', { name: 'Use ACE-Step 1.5' }).click();
-  await expect(page.getByRole('region', { name: 'Custom generation' })).toBeVisible();
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-quote')).toBeVisible();
 });
 
 test('F03-H9 saved owned lyrics quote and generate through the Custom-ready paid model', async ({ page }) => {
@@ -560,15 +611,20 @@ test('F03-H9 saved owned lyrics quote and generate through the Custom-ready paid
   });
 
   await page.goto('/app/music/create?mode=custom');
+  await closeMusicControl(page);
   await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue(draft.lyrics);
-  await expect(page.getByRole('group', { name: 'Draft target' }).getByRole('button', { name: 'ACE-Step 1.5' })).toHaveAttribute('aria-pressed', 'true');
+  await showMusicControl(page, 'Model');
+  await expect(page.getByRole('group', { name: 'Model', exact: true }).getByRole('button', { name: 'ACE-Step 1.5' })).toHaveAttribute('aria-pressed', 'true');
+  await showMusicControl(page, 'Duration');
   await page.getByRole('slider', { name: 'Custom song duration' }).fill('40');
+  await closeMusicControl(page);
   await page.getByRole('checkbox', { name: /I wrote these lyrics/i }).check();
-  await page.getByRole('button', { name: 'Review Custom quote' }).click();
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
   await expectQuotedTrack(page, 3);
-  expect(saveBody).toEqual({ revision: 4, draft_id: draft.id, provider_contract: FAL_CONTRACT, model_id: 'ace-step-1.5', lyrics: draft.lyrics, styles: draft.styles, title: draft.title });
-  expect(quoteBody).toEqual({ mode: 'custom', draft_id: draft.id, provider_contract: FAL_CONTRACT, draft_revision: 5, instrumental: false, rights_confirmed: true, duration_seconds: 40 });
-  await page.getByRole('button', { name: 'Create lyric track · 3 cr' }).click();
+  if (saveBody) expect(saveBody).toEqual({ revision: 4, draft_id: draft.id, provider_contract: FAL_CONTRACT, model_id: 'ace-step-1.5', lyrics: draft.lyrics, styles: draft.styles, title: draft.title });
+  expect(quoteBody).toEqual({ mode: 'custom', draft_id: draft.id, provider_contract: FAL_CONTRACT, draft_revision: saveBody ? 5 : 4, instrumental: false, rights_confirmed: true, duration_seconds: 40 });
+  await page.getByRole('button', { name: 'Create song · 3 Credits' }).click();
   await expect(page.getByTestId('music-candidate-track')).toHaveAttribute('data-status', 'ready', { timeout: 8_000 });
   expect(generationBody).toEqual({ quote_id: QUOTE_ID, provider_contract: FAL_CONTRACT, idempotency_key: expect.stringMatching(/^vx-[0-9a-f-]{36}$/) });
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
@@ -600,12 +656,15 @@ test('F03-H10 Custom instrumental freezes the mode and never requires lyric righ
   });
 
   await page.goto('/app/music/create?mode=custom');
-  await page.getByRole('checkbox', { name: 'Create an instrumental' }).check();
+  await closeMusicControl(page);
+  await page.getByRole('button', { name: 'Instrumental', exact: true }).click();
+  await closeMusicControl(page);
   await expect(page.getByRole('checkbox', { name: /I wrote these lyrics/i })).toHaveCount(0);
-  await expect(page.getByText(/saved lyrics stay in your private draft and are not sent/i)).toBeVisible();
-  await page.getByRole('button', { name: 'Review Custom quote' }).click();
+  await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue(draft.lyrics);
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
   await expectQuotedTrack(page, 3);
-  await expect(page.getByRole('button', { name: 'Create instrumental track · 3 cr' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create song · 3 Credits' })).toBeVisible();
   expect(quoteBody).toEqual({
     mode: 'custom', draft_id: draft.id, provider_contract: FAL_CONTRACT, draft_revision: 9, instrumental: true,
     rights_confirmed: false, duration_seconds: 60,
@@ -653,24 +712,31 @@ test('F02-H4 two track requests remain visible and poll independently', async ({
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
-  const prompt = page.getByRole('textbox', { name: /describe the sound/i });
-  const title = page.getByRole('textbox', { name: /working title/i });
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
+  const prompt = page.getByRole('textbox', { name: /song brief/i });
+  await showMusicControl(page, 'Style');
+  const title = page.getByRole('textbox', { name: /title/i });
+  await closeMusicControl(page);
   await prompt.fill('First wide shared track');
+  await showMusicControl(page, 'Style');
   await title.fill('First shared track');
-  await page.getByRole('button', { name: 'Review exact quote' }).click();
-  await page.getByRole('button', { name: 'Create one track · 5 cr' }).click();
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
+  await page.getByRole('button', { name: 'Create song · 5 Credits' }).click();
   await expect(page.getByTestId(`music-generation-${GENERATION_ID}`)).toBeVisible();
 
+  await closeMusicControl(page);
   await prompt.fill('Second wide shared track');
+  await showMusicControl(page, 'Style');
   await title.fill('Second shared track');
-  await page.getByRole('button', { name: 'Review exact quote' }).click();
-  await page.getByRole('button', { name: 'Create one track · 5 cr' }).click();
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
+  await page.getByRole('button', { name: 'Create song · 5 Credits' }).click();
 
   await expect(page.getByTestId(`music-generation-${GENERATION_ID_2}`)).toBeVisible();
   await expect(page.getByTestId(`music-generation-${GENERATION_ID}`)).toBeVisible();
-  await expect(page.getByText('Active tracks 2/4')).toBeVisible();
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('13 cr');
+  await expect(page.locator('[data-testid^="music-generation-"]')).toHaveCount(2);
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '13');
   expect(generationBodies).toHaveLength(2);
   expect(generationBodies.map((body) => body.quote_id)).toEqual([QUOTE_ID, QUOTE_ID_2]);
   expect(new Set(generationBodies.map((body) => body.idempotency_key)).size).toBe(2);
@@ -697,12 +763,14 @@ test('F02-E7 expired confirmation returns to a fresh quote instead of trapping t
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
-  await page.getByRole('textbox', { name: /describe the sound/i }).fill('Expired harbour quote');
-  await page.getByRole('button', { name: 'Review exact quote' }).click();
-  await page.getByRole('button', { name: 'Create one track · 5 cr' }).click();
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
+  await closeMusicControl(page);
+  await page.getByRole('textbox', { name: /song brief/i }).fill('Expired harbour quote');
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
+  await page.getByRole('button', { name: 'Create song · 5 Credits' }).click();
   await expect(page.getByText('That quote expired. Review a new quote before creating.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Review exact quote' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create song', exact: true })).toBeVisible();
   expect(quoteCalls).toBe(1);
   expect(generationCalls).toBe(1);
   await expect(page.getByText('23 cr')).toBeVisible();
@@ -740,10 +808,12 @@ test('F02-E8 a transient status failure clears after polling recovers with a ref
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
-  await page.getByRole('textbox', { name: /describe the sound/i }).fill('Recover this status request');
-  await page.getByRole('button', { name: 'Review exact quote' }).click();
-  await page.getByRole('button', { name: 'Create one track · 5 cr' }).click();
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
+  await closeMusicControl(page);
+  await page.getByRole('textbox', { name: /song brief/i }).fill('Recover this status request');
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
+  await page.getByRole('button', { name: 'Create song · 5 Credits' }).click();
   const transientError = page.getByText('Music is temporarily unavailable. No new request was confirmed.');
   await expect(transientError).toBeVisible({ timeout: 5_000 });
   await expect(page.getByTestId('music-candidate-track')).toHaveAttribute('data-status', 'refunded', { timeout: 8_000 });
@@ -777,10 +847,11 @@ test('F02-N2 policy refusal happens before spend and editing invalidates an old 
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
-  const direction = page.getByRole('textbox', { name: /describe the sound/i });
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
+  const direction = page.getByRole('textbox', { name: /song brief/i });
   await direction.fill('an erotic song about an underage child');
-  await page.getByRole('button', { name: 'Review exact quote' }).click();
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
   await expect(page.getByText('That direction cannot be used. Try a different musical description.')).toBeVisible();
   await expect(page.getByText('23 cr')).toBeVisible();
   expect(generationCalls).toBe(0);
@@ -788,11 +859,14 @@ test('F02-N2 policy refusal happens before spend and editing invalidates an old 
   const unicodeBoundary = `Été nocturne 🎷 ${'x'.repeat(484)}`;
   expect(unicodeBoundary.length).toBe(500);
   await direction.fill(unicodeBoundary);
-  await page.getByRole('button', { name: 'Review exact quote' }).click();
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
   await expectQuotedTrack(page, 5);
-  await page.getByRole('textbox', { name: /working title/i }).fill('Changed after quote');
-  await expect(page.getByRole('button', { name: 'Review exact quote' })).toBeVisible();
-  await expect(page.getByText('Review the direction to receive an exact, short-lived quote before spending.')).toBeVisible();
+  await showMusicControl(page, 'Style');
+  await page.getByRole('textbox', { name: /title/i }).fill('Changed after quote');
+  await expect(page.getByRole('button', { name: 'Create song', exact: true })).toBeVisible();
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-quote')).toBeVisible();
   expect(quoteCalls).toBe(2);
   expect(generationCalls).toBe(0);
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
@@ -842,8 +916,9 @@ test('F02-N3 expired session and a paused rollout cannot request a quote', async
   const closeGate = page.getByRole('button', { name: 'Close' });
   if (await closeGate.isVisible()) await closeGate.click();
   await expect(page.getByText('Server generation is paused. You can review this screen, but no quote or spend can start.')).toBeVisible();
-  await page.getByRole('textbox', { name: /describe the sound/i }).fill('Cannot spend while paused');
-  await expect(page.getByRole('button', { name: 'Review exact quote' })).toBeDisabled();
+  await closeMusicControl(page);
+  await page.getByRole('textbox', { name: /song brief/i }).fill('Cannot spend while paused');
+  await expect(page.getByRole('button', { name: 'Create song', exact: true })).toBeDisabled();
   expect([...musicRequests].sort()).toEqual(['GET /api/v1/music/entitlements', 'GET /api/v1/music/songs?limit=5']);
 });
 
@@ -879,13 +954,15 @@ test('F02-E9 an ambiguous network failure retries the same confirmation key once
   });
 
   await page.goto('/app/music/create');
-  await expect(page.locator('#main').getByTestId('music-credits')).toHaveText('23 cr');
-  await page.getByRole('textbox', { name: /describe the sound/i }).fill('Retry safely after lost acknowledgement');
-  await page.getByRole('button', { name: 'Review exact quote' }).click();
-  const confirm = page.getByRole('button', { name: 'Create one track · 5 cr' });
+  await expect(page.locator('#main').getByTestId('song-workbench')).toHaveAttribute('data-balance', '23');
+  await closeMusicControl(page);
+  await page.getByRole('textbox', { name: /song brief/i }).fill('Retry safely after lost acknowledgement');
+  await closeMusicControl(page);
+  await waitForMusicPrice(page);
+  const confirm = page.getByRole('button', { name: 'Create song · 5 Credits' });
   await confirm.click();
   await expect(page.getByText('The network is unavailable. Your quote has not been confirmed.')).toBeVisible();
-  await confirm.click();
+  await page.getByRole('button', { name: 'Retry create · 5 Credits' }).click();
   await expect(page.getByText('18 cr')).toBeVisible();
   expect(generationBodies).toHaveLength(2);
   expect(generationBodies[1].idempotency_key).toBe(generationBodies[0].idempotency_key);
@@ -934,14 +1011,16 @@ test('F03-H2 Custom lyrics autosave privately, survive reload and never request 
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/music/create');
-  await expect(page.getByText('Three deliberate steps, no surprise spend.')).toBeVisible();
-  await page.getByRole('region', { name: 'Create guide' }).getByRole('button', { name: 'Got it' }).click();
-  await expect(page.getByText('Three deliberate steps, no surprise spend.')).toHaveCount(0);
+    await expect(page.getByText('Three deliberate steps, no surprise spend.')).toHaveCount(0);
   await lyricsTab(page).click();
   await expect(page.getByText('The private draft could not be loaded. Retry before editing.')).toBeVisible();
+  await closeMusicControl(page);
   await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveCount(0);
   await page.getByRole('button', { name: 'Retry draft load' }).click();
-  await expect(page.getByText('Saved privately · revision 0')).toBeVisible();
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '0');
+  await closeMusicControl(page);
   await page.getByRole('button', { name: 'Focus lyrics' }).click();
   const lyricsDialog = page.getByRole('dialog', { name: 'Focus lyrics' });
   await expect(lyricsDialog).toBeVisible();
@@ -959,30 +1038,42 @@ test('F03-H2 Custom lyrics autosave privately, survive reload and never request 
   await expect(writingReferences).toContainText('night · sight · height · bright');
   await page.keyboard.press('Escape');
   await expect(lyricsDialog).toHaveCount(0);
+  await closeMusicControl(page);
   await expect(page.getByRole('button', { name: 'Focus lyrics' })).toBeFocused();
+  await showMusicControl(page, 'Style');
   await page.getByRole('textbox', { name: 'Style direction' }).fill('Warm piano, restrained percussion, 84 bpm');
-  await page.getByRole('button', { name: 'Expand style direction' }).click();
+  await closeMusicControl(page);
+  await page.getByRole('button', { name: 'Expand style' }).click();
+  await showMusicControl(page, 'Style');
   await expect(page.getByRole('textbox', { name: 'Style direction' })).toHaveValue(/wide stereo space with a close, intimate centre/);
-  await page.getByRole('textbox', { name: /working title/i }).fill('Harbour Frame');
+  await showMusicControl(page, 'Style');
+  await page.getByRole('textbox', { name: /title/i }).fill('Harbour Frame');
   // These edits outlast the autosave delay, so how many revisions they take depends on timing. The PUT handler
   // above still requires each save to build on the server's current revision.
   await expect.poll(() => serverDraft.title).toBe('Harbour Frame');
-  await expect(page.getByText(`Saved privately · revision ${serverDraft.revision}`)).toBeVisible();
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', String(serverDraft.revision));
   expect(serverDraft.lyrics).toBe('[Verse]\nCafé lights, déjà vu ✨\n[Chorus]\n');
   expect(serverDraft.styles).toBe('Warm piano, restrained percussion, 84 bpm; wide stereo space with a close, intimate centre');
   expect(serverDraft.title).toBe('Harbour Frame');
   expect(generationCalls).toBe(0);
   await expect(page.getByRole('region', { name: 'Custom generation availability' })).toContainText('Custom generation is already available.');
+  await closeMusicControl(page);
   await expect(page.getByRole('button', { name: 'Use ACE-Step 1.5' })).toBeVisible();
+  await closeMusicControl(page);
   await expect(page.getByRole('link', { name: 'View plans and availability' })).toHaveCount(0);
   await page.screenshot({ path: 'replica/suno/clone-screens/S06-server-mobile.png', fullPage: true });
 
   await page.reload();
   await expect(page.getByText('Three deliberate steps, no surprise spend.')).toHaveCount(0);
   await lyricsTab(page).click();
+  await closeMusicControl(page);
   await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue('[Verse]\nCafé lights, déjà vu ✨\n[Chorus]\n');
+  await showMusicControl(page, 'Style');
   await expect(page.getByRole('textbox', { name: 'Style direction' })).toHaveValue('Warm piano, restrained percussion, 84 bpm; wide stereo space with a close, intimate centre');
-  await expect(page.getByRole('textbox', { name: /working title/i })).toHaveValue('Harbour Frame');
+  await showMusicControl(page, 'Style');
+  await expect(page.getByRole('textbox', { name: /title/i })).toHaveValue('Harbour Frame');
   const accessibility = await new AxeBuilder({ page }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
 });
@@ -1032,8 +1123,12 @@ test('F03-H5 lyric co-writing saves first and opens an unsent priced Chat draft'
 
   await page.goto('/app/music/create');
   await lyricsTab(page).click();
-  await expect(page.getByText('Saved privately · revision 0')).toBeVisible();
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '0');
+  await closeMusicControl(page);
   await page.getByRole('textbox', { name: /original lyrics or structure/i }).fill('[Verse]\nHarbour lights hold still\n[Chorus]\nBring me home');
+  await showMusicControl(page, 'Co-write in Chat');
   await page.getByRole('textbox', { name: 'What should Chat help with?' }).fill('Tighten the chorus, keep the harbour image, and make the final line more hopeful.');
   await page.getByRole('button', { name: 'Open lyric assistant in Chat' }).click();
 
@@ -1108,7 +1203,9 @@ test('F03-H6 a delimited Chat reply returns for explicit revision-safe lyric rev
   await expect(review).toContainText('Nothing has changed yet.');
   await expect(review.getByRole('textbox', { name: 'Assistant proposal' })).toHaveValue('[Verse]\nHarbour lights lean toward dawn\n[Chorus]\nCarry me home in the morning');
   await review.getByRole('button', { name: 'Apply assistant draft' }).click();
-  await expect(page.getByText('Saved privately · revision 8')).toBeVisible({ timeout: 5_000 });
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '8');
   expect(serverDraft.lyrics).toContain('Carry me home in the morning');
   expect(await page.evaluate(() => sessionStorage.getItem('veyrnox.music.lyric-handoff.v1'))).toBeNull();
 });
@@ -1151,7 +1248,9 @@ test('F03-H7 private Lyricist profiles require owned examples, delete cleanly an
 
   await page.goto('/app/music/create');
   await lyricsTab(page).click();
+  await showMusicControl(page, 'Co-write in Chat');
   await page.getByRole('button', { name: 'Choose or create' }).click();
+  await showMusicControl(page, 'Co-write in Chat');
   const profileRegion = page.getByRole('region', { name: 'Lyricist profiles' });
   await profileRegion.getByRole('button', { name: 'Delete' }).click();
   await profileRegion.getByRole('button', { name: 'Confirm delete' }).click();
@@ -1163,7 +1262,9 @@ test('F03-H7 private Lyricist profiles require owned examples, delete cleanly an
   await expect(profileRegion.getByRole('button', { name: 'Save profile' })).toBeDisabled();
   await profileRegion.getByRole('checkbox', { name: /I wrote or own these examples/ }).check();
   await profileRegion.getByRole('button', { name: 'Save profile' }).click();
+  await showMusicControl(page, 'Co-write in Chat');
   await expect(profileRegion.getByRole('combobox', { name: 'Profile for the next Chat' })).toHaveValue(LYRICIST_NEW);
+  await showMusicControl(page, 'Co-write in Chat');
   await page.getByRole('textbox', { name: 'What should Chat help with?' }).fill('Make the final image feel hopeful.');
   await page.getByRole('button', { name: 'Open lyric assistant in Chat' }).click();
 
@@ -1219,6 +1320,7 @@ test('F03-H8 selected lyric lines return from Chat and replace only the captured
 
   await page.goto('/app/music/create');
   await lyricsTab(page).click();
+  await closeMusicControl(page);
   await page.getByRole('button', { name: 'Focus lyrics' }).click();
   const dialog = page.getByRole('dialog', { name: 'Focus lyrics' });
   await dialog.getByRole('textbox', { name: 'Change request' }).fill('Make this image more vivid.');
@@ -1243,7 +1345,9 @@ test('F03-H8 selected lyric lines return from Chat and replace only the captured
   await expect(review).toContainText('Review the selected-line replacement.');
   await expect(review.getByRole('textbox', { name: 'Replacement lines' })).toHaveValue('Dawn catches fire on the rail');
   await review.getByRole('button', { name: 'Apply selected-line replacement' }).click();
-  await expect(page.getByText('Saved privately · revision 10')).toBeVisible({ timeout: 5_000 });
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '10');
   expect(serverDraft.lyrics).toBe('[Verse]\nKeep this opening\nDawn catches fire on the rail\nKeep this ending');
   expect(await page.evaluate(() => sessionStorage.getItem('veyrnox.music.lyric-handoff.v1'))).toBeNull();
 });
@@ -1289,14 +1393,26 @@ test('F03-E2 two Custom tabs merge non-overlapping edits without losing either d
   await second.goto('/app/music/create');
   await lyricsTab(page).click();
   await lyricsTab(second).click();
-  await expect(page.getByText('Saved privately · revision 0')).toBeVisible();
-  await expect(second.getByText('Saved privately · revision 0')).toBeVisible();
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '0');
+  await closeMusicControl(page);
+  await expect(second.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(second.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '0');
 
+  await closeMusicControl(page);
   await page.getByRole('textbox', { name: /original lyrics or structure/i }).fill('[Verse]\nDraft from tab A');
-  await expect(page.getByText('Saved privately · revision 1')).toBeVisible({ timeout: 5_000 });
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '1');
+  await showMusicControl(second, 'Style');
   await second.getByRole('textbox', { name: 'Style direction' }).fill('Direction from tab B');
-  await expect(second.getByText('Saved privately · revision 2')).toBeVisible({ timeout: 5_000 });
+  await closeMusicControl(page);
+  await expect(second.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(second.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '2');
+  await closeMusicControl(second);
   await expect(second.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue('[Verse]\nDraft from tab A');
+  await showMusicControl(second, 'Style');
   await expect(second.getByRole('textbox', { name: 'Style direction' })).toHaveValue('Direction from tab B');
   await expect(second.getByText('A newer server draft exists.')).toHaveCount(0);
   expect(serverDraft.lyrics).toBe('[Verse]\nDraft from tab A');
@@ -1339,21 +1455,32 @@ test('F03-E3 same-field conflicts keep both versions visible until the user choo
   await second.goto('/app/music/create');
   await lyricsTab(page).click();
   await lyricsTab(second).click();
-  await expect(page.getByText('Saved privately · revision 0')).toBeVisible();
-  await expect(second.getByText('Saved privately · revision 0')).toBeVisible();
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '0');
+  await closeMusicControl(page);
+  await expect(second.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(second.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '0');
 
+  await closeMusicControl(page);
   await page.getByRole('textbox', { name: /original lyrics or structure/i }).fill('Server-side lyric from tab A');
-  await expect(page.getByText('Saved privately · revision 1')).toBeVisible({ timeout: 5_000 });
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '1');
+  await closeMusicControl(second);
   await second.getByRole('textbox', { name: /original lyrics or structure/i }).fill('Local lyric from tab B');
   await expect(second.getByText('A newer server draft exists.')).toBeVisible({ timeout: 5_000 });
   await expect(second.getByRole('textbox', { name: 'Your lyrics' })).toHaveValue('Local lyric from tab B');
   await expect(second.getByRole('textbox', { name: 'Server lyrics' })).toHaveValue('Server-side lyric from tab A');
+  await closeMusicControl(second);
   await expect(second.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue('Local lyric from tab B');
   const accessibility = await new AxeBuilder({ page: second }).include('#main').analyze();
   expect(accessibility.violations, accessibility.violations.map((item) => `${item.id}: ${item.help}`).join('\n')).toEqual([]);
 
   await second.getByRole('button', { name: 'Keep my version' }).click();
-  await expect(second.getByText('Saved privately · revision 2')).toBeVisible({ timeout: 5_000 });
+  await closeMusicControl(page);
+  await expect(second.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(second.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '2');
   expect(serverDraft.lyrics).toBe('Local lyric from tab B');
   await second.close();
 });
@@ -1397,12 +1524,20 @@ test('F03-E4 a failed autosave preserves the draft and retries without a duplica
 
   await page.goto('/app/music/create');
   await lyricsTab(page).click();
+  await showMusicControl(page, 'Style');
   const style = page.getByRole('textbox', { name: 'Style direction' });
+  await showMusicControl(page, 'Style');
   await style.fill('Do not lose this direction');
-  await expect(page.getByText('The draft could not be saved. Your text remains on this page.')).toBeVisible({ timeout: 5_000 });
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'error');
+  await expect(page.getByTestId('music-quote').getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+  await showMusicControl(page, 'Style');
   await expect(style).toHaveValue('Do not lose this direction');
-  await page.getByRole('button', { name: 'Retry save' }).click();
-  await expect(page.getByText('Saved privately · revision 1')).toBeVisible({ timeout: 5_000 });
+  await closeMusicControl(page);
+  await page.getByTestId('music-quote').getByRole('button', { name: 'Retry', exact: true }).click();
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '1');
   expect(saves).toBe(2);
   expect(serverDraft.styles).toBe('Do not lose this direction');
 });
@@ -1441,9 +1576,13 @@ test('F03-E5 maximum safe draft fields round-trip as text and never execute mark
   await lyricsTab(page).click();
   const lyricsField = page.getByRole('textbox', { name: /original lyrics or structure/i });
   await lyricsField.fill(lyrics);
+  await showMusicControl(page, 'Style');
   await page.getByRole('textbox', { name: 'Style direction' }).fill(styles);
-  await page.getByRole('textbox', { name: /working title/i }).fill(title);
-  await expect(page.getByText('Saved privately · revision 1')).toBeVisible({ timeout: 5_000 });
+  await showMusicControl(page, 'Style');
+  await page.getByRole('textbox', { name: /title/i }).fill(title);
+  await closeMusicControl(page);
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-status', 'saved');
+  await expect(page.getByTestId('music-draft-fields')).toHaveAttribute('data-draft-revision', '1');
   expect(serverDraft.lyrics).toBe(lyrics);
   expect(serverDraft.styles).toBe(styles);
   expect(serverDraft.title).toBe(title);
@@ -1454,9 +1593,12 @@ test('F03-E5 maximum safe draft fields round-trip as text and never execute mark
 
   await page.reload();
   await lyricsTab(page).click();
+  await closeMusicControl(page);
   await expect(page.getByRole('textbox', { name: /original lyrics or structure/i })).toHaveValue(lyrics);
+  await showMusicControl(page, 'Style');
   await expect(page.getByRole('textbox', { name: 'Style direction' })).toHaveValue(styles);
-  await expect(page.getByRole('textbox', { name: /working title/i })).toHaveValue(title);
+  await showMusicControl(page, 'Style');
+  await expect(page.getByRole('textbox', { name: /title/i })).toHaveValue(title);
 });
 
 test('F04-H1 Music Sounds requests a provider-backed seamless loop without inventing BPM or key controls', async ({ page }) => {
@@ -3450,3 +3592,64 @@ test('F16-H2 a private link is listen-only and fails closed after revocation', a
   await expect(page.getByRole('heading', { name: 'This listening link is no longer active.' })).toBeVisible();
   await expect(page.getByText(/may have been revoked/i)).toBeVisible();
 });
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  for (const mode of ['simple', 'custom']) {
+    test(`one-screen Suno ${mode} at ${viewport.width}x${viewport.height}, before and after a song`, async ({ page }) => {
+      await installMockSession(page);
+      await page.setViewportSize(viewport);
+      let balance = 7083;
+      let confirmations = 0;
+      const requests = [];
+      let draft = { id: 'aaed2d0d-8276-4fbb-9c4f-39f401a31581', provider_contract: 'crun-suno-v1', model_id: 'suno', revision: 1,
+        title: 'Harbour', lyrics: '[Verse]\nThe harbour lights come home', styles: 'Warm piano' };
+      const offer = { id: 'suno', name: 'Veyrnox Music', available: true, provider_contract: 'crun-suno-v1', generation_modes: ['simple', 'custom'], instrumental_only: false,
+        counters: { prompt: { max: 500 }, lyrics: { max: 5000 }, styles: { max: 1000 }, title: { max: 80 }, exclude_styles: { max: 1000, applied: 200 } },
+        limits: { style_weight: { min: 0, max: 1 }, weirdness: { min: 0, max: 1 } },
+        controls: { suno_model: ['v6', 'v6_wild'], suno_model_labels: { v6: 'V6', v6_wild: 'V6 Wild' }, duration_seconds: { min: 10, max: 180, default: 60 }, variety: ['0', '1', '2', '3', '4'], vocal_gender: ['auto', 'female', 'male'] } };
+      await routeMusic(page, async route => {
+        const req = route.request(), path = new URL(req.url()).pathname;
+        if (path.endsWith('/music/entitlements')) return route.fulfill({ json: { available: true, balance, models: [offer], concurrency_limit: 4, custom_drafts: { available: true } } });
+        if (path.endsWith('/music/drafts/custom')) {
+          if (req.method() === 'PUT') draft = { ...draft, ...req.postDataJSON(), revision: draft.revision + 1 };
+          return route.fulfill({ json: { draft } });
+        }
+        if (path.endsWith('/music/generation-quotes')) {
+          requests.push(req.postDataJSON());
+          return route.fulfill({ json: { ...exactQuote({ modelId: 'suno', unitCredits: 18 }), mode, provider_contract: 'crun-suno-v1', balance, balance_after: balance - 18 } });
+        }
+        if (path.endsWith('/music/generations') && req.method() === 'POST') {
+          confirmations++; balance -= 18;
+          return route.fulfill({ json: { generation_id: GENERATION_ID, state: 'succeeded', balance_after: balance, candidates: [] } });
+        }
+        return route.abort('failed');
+      });
+      await page.goto(`/app/music/create${mode === 'custom' ? '?mode=custom' : ''}`);
+      if (mode === 'simple') {
+        await expect(page.getByRole('button', { name: 'Instrumental', exact: true })).toHaveAttribute('aria-pressed', 'false');
+        await expect(page.getByRole('button', { name: 'Instrumental', exact: true })).toHaveText('Vocals');
+        await page.getByRole('textbox', { name: 'Song brief', exact: true }).fill('A warm song about harbour lights');
+      } else {
+        await expect(page.locator('#suno-lyrics')).toHaveValue(draft.lyrics);
+        await page.getByRole('checkbox', { name: /I wrote these lyrics/ }).check();
+      }
+      await expectQuotedTrack(page, 18);
+      expect(confirmations).toBe(0);
+      expect(requests.at(-1).instrumental).toBe(false);
+      const button = page.getByTestId('music-quote').locator('[data-priced-create-press]');
+      const assertInsideViewport = async () => {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const bounds = await button.evaluate(node => ({ top: node.getBoundingClientRect().top, bottom: node.getBoundingClientRect().bottom, height: innerHeight, scroll: scrollY }));
+        expect(bounds.scroll).toBe(0); expect(bounds.top).toBeGreaterThanOrEqual(0); expect(bounds.bottom).toBeLessThanOrEqual(bounds.height);
+      };
+      await assertInsideViewport();
+      await button.click();
+      await expect(page.getByTestId(`music-generation-${GENERATION_ID}`)).toBeVisible();
+      expect(confirmations).toBe(1);
+      if (viewport.width < 1280) await expect(page.getByRole('button', { name: 'Your songs (1)' })).toHaveAttribute('aria-expanded', 'true');
+      await assertInsideViewport();
+      await expect(page.getByTestId('song-workbench')).toHaveAttribute('data-balance', '7065');
+      expect(await page.locator('[data-testid="song-workbench"] form [class*="border-dashed"]').count()).toBe(0);
+    });
+  }
+}

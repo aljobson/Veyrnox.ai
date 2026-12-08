@@ -58,9 +58,9 @@ test('the list belongs to one account: sign-out removes it and another account s
 
 test('the create page lists recent songs', () => {
   const panel = readFileSync('app/veyrnox/_components/music/MusicRecentSongs.jsx', 'utf8');
-  const studio = readFileSync('app/veyrnox/_components/music/MusicServerStudio.jsx', 'utf8');
+  const studio = readFileSync('app/veyrnox/_components/music/MusicCreateResults.jsx', 'utf8');
   assert.match(panel, /gatewayFetch\('\/music\/songs\?limit=5'\)/);
-  assert.match(studio, /<MusicRecentSongs shownJobIds=\{/);
+  assert.match(studio, /<MusicRecentSongs key=\{reconciled\} shownJobIds=\{/);
 });
 
 test('every string the panel uses exists in every locale', async () => {
