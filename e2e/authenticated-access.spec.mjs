@@ -16,7 +16,8 @@ for (const [suffix, heading, endpoint, loaded] of ADMIN_PAGES) {
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     if (endpoint) {
       await expect(page.getByText(loaded, { exact: true })).toBeVisible();
-      expect(fixture.requests.some(r => r.path === `/api/v1${endpoint}`)).toBe(true);
+      // Empty states render before the read returns, so wait for the request rather than checking once.
+      await expect.poll(() => fixture.requests.some(r => r.path === `/api/v1${endpoint}`)).toBe(true);
       const refresh = {
         '/cinema': 'Refresh applications', '/cinema/submissions': 'Refresh queue',
         '/cinema/comments': 'Refresh comments and reports', '/cinema/voting': 'Refresh voting queue',
