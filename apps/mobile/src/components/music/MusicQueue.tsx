@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Text } from '../ui';
 import { t } from '../../lib/i18n';
 import type { TrackedGeneration } from '../../lib/music/queue';
+import { titleFromPrompt } from '../../lib/music/titleFromPrompt';
 import type { PlaybackInput } from '../../lib/music/player';
 import { MusicCandidateCard } from './MusicCandidateCard';
 import { MusicLyricsPanel } from './MusicLyricsPanel';
@@ -15,7 +16,7 @@ export function MusicQueue({ entries, activeCount, limit, api, refresh, afterCan
         <Text variant="title3">{t('music.create.queue', { count: activeCount, limit })}</Text>
         {current && selected ? <MusicPlayer key={`${selected.songId}:${selected.jobId}`} input={selected} /> : null}
         {entries.map(entry => <View key={entry.id} style={{ gap: 12 }}>
-            <Text variant="bodyStrong">{entry.input.title || t('music.create.untitled')}</Text>
+            <Text variant="bodyStrong">{entry.input.title || titleFromPrompt(entry.input.prompt) || t('music.create.untitled')}</Text>
             {entry.missing ? <Text>{t('music.create.missing')}</Text>
                 : entry.view.candidates.map(candidate => <MusicCandidateCard key={candidate.ordinal} candidate={candidate} onPlay={setSelected}
                     cancellation={api && refresh ? { api, refresh: () => refresh(entry.id), afterCancel } : undefined}
