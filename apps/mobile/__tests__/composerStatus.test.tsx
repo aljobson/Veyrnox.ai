@@ -9,14 +9,9 @@ beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = c
 afterEach(async () => { await act(async () => root.unmount()); });
 const lines = () => root.container.queryAll(n => n.children.some(c => typeof c === 'string'));
 
-test('a blocking error is shown even when a notice comes first', async () => {
-    await act(async () => root.render(<ComposerStatus messages={[{ text: 'Draft restored' }, null, { text: 'Not enough Credits', danger: true }]} />));
-    expect(lines().map(n => n.children.join(''))).toEqual(['Not enough Credits']);
-});
-
-test('with no error the first notice is shown', async () => {
-    await act(async () => root.render(<ComposerStatus messages={[false, { text: 'Draft restored' }, { text: 'Takes a minute' }]} />));
-    expect(lines().map(n => n.children.join(''))).toEqual(['Draft restored']);
+test('the first message in the caller\'s order is the one shown', async () => {
+    await act(async () => root.render(<ComposerStatus messages={[false, { text: 'Already running' }, { text: 'Refused', danger: true }]} />));
+    expect(lines().map(n => n.children.join(''))).toEqual(['Already running']);
 });
 
 test('an error is an alert and is not also a polite live region; a notice is polite', async () => {
