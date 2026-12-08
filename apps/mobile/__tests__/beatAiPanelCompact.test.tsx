@@ -75,16 +75,19 @@ test('compact keyboard transition keeps the same focused AI prompt and draft', a
 });
 
 test('on a 402x874 iPhone with the keyboard up, the AI prompt leads the tray that fits above the keyboard', async () => {
-    // Viewport left above a 336pt keyboard under the editor header; not compact, so the tray is the regular one.
-    const viewport = 874 - 106 - 336;
-    expect(viewport).toBeGreaterThanOrEqual(220);
-    const { trayMaxHeight, compactViewport } = musicTransportLayout(402, viewport, 0, MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, true, 0);
+    const IPHONE = { width: 402, height: 874 };
+    const EDITOR_HEADER = 106, KEYBOARD = 336;
+    const ROW = 44, ROW_GAP = 8, COMPOSER_PADDING = 16;
+    const viewport = IPHONE.height - EDITOR_HEADER - KEYBOARD;
+    const { trayMaxHeight, compactViewport } = musicTransportLayout(IPHONE.width, viewport, 0, MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, true, 0);
     expect(compactViewport).toBe(false);
-    // The chrome row, the action row and the gap between them would fill the tray before the prompt.
-    expect(trayMaxHeight).toBeLessThan(44 + 44 + 8 + 44);
-    expect(trayMaxHeight).toBeGreaterThanOrEqual(44 + 16);
+    // Chrome row + action row + gap fill the tray before a prompt row would show; the prompt row alone fits.
+    expect(trayMaxHeight).toBeLessThan(ROW + ROW_GAP + ROW + ROW);
+    expect(trayMaxHeight).toBeGreaterThanOrEqual(ROW + COMPOSER_PADDING);
 
-    await act(async () => root.render(panel(false, true)));
+    await act(async () => root.render(<BeatAiPanelLayout compact={compactViewport} composerFirst
+        chrome={<RN.View testID="ai-chrome" />} context={<RN.View testID="ai-context" />}
+        composer={<DraftPrompt />} magicBar={<RN.View testID="ai-magic" />} />));
     const slots = root.container.queryAll(node => ['music-ai-chrome-slot', 'music-ai-context-slot', 'music-ai-composer-slot', 'music-ai-magic-slot'].includes(node.props.testID));
-    expect(slots[0].props.testID).toBe('music-ai-composer-slot');
+    expect(slots.map(node => node.props.testID)).toEqual(['music-ai-composer-slot', 'music-ai-chrome-slot', 'music-ai-context-slot', 'music-ai-magic-slot']);
 });
