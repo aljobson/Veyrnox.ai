@@ -40,7 +40,7 @@ export default function ListenScreen() {
         return () => { live = false; request.abort(); player.dispose(); off(); ref.current = null; };
     }, [token, round]));
     return <SafeContentScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.lg} includeTopInset>
-        <Button variant="tertiary" icon="close" label={t('common.close')} onPress={() => { ref.current?.pause(); if (router.canGoBack()) router.back(); else router.replace(listenReturnRoute()); }} />
+        <Button variant="tertiary" icon="close" label={t('common.close')} onPress={() => { ref.current?.pause(); const back = listenReturnRoute(); if (back) router.replace(back); else if (router.canGoBack()) router.back(); else router.replace('/'); }} />
         <Text variant="title1">{song?.title ?? t('musicPublication.listen')}</Text>
         {!song && !error ? <Text>{t('music.loading')}</Text> : null}
         {error ? <Text accessibilityRole="alert">{t(error === 'gone' ? 'musicPublication.linkGone' : 'music.loadError')}</Text> : null}
