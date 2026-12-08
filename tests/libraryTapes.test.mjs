@@ -65,7 +65,7 @@ test('the audio result preview uses the song player and grows with it', () => {
 
 test('music shelves: Hooks, Cover Art and the selected shelf each read on their own', () => {
   const icons = read('app/veyrnox/_components/ShelfIcon.jsx');
-  const glyph = (key) => icons.match(new RegExp(`  ${key}: (.*)`))[1];
+  const glyph = (key) => icons.match(new RegExp(`^ {2}${key}: '([^']+)'`, 'm'))[1];
   assert.notEqual(glyph('hooks'), glyph('songs'));
   assert.notEqual(glyph('coverArt'), glyph('covers'));
   assert.match(icons, /image: 'covers'/);
