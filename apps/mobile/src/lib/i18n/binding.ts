@@ -1,5 +1,6 @@
 import en from './messages/en';
 import { fill, type Vars } from './translate';
+import { USER_GUIDE_ENGLISH_KEYS } from './messages/userGuideEnglish';
 
 // ADR-0270: these statements are versioned or form part of purchase/rights consent.
 // This explicit list also exempts them from the catalog translation-equality check.
@@ -18,6 +19,7 @@ export const BINDING_ENGLISH_KEYS = [
     'deleteaccount.thiserasesyouraccountandwhatis',
     'publishUploads.rights',
     'cinemaDrafts.thistitlecontainsnonuditypornographyexplicit',
+    ...(USER_GUIDE_ENGLISH_KEYS as readonly (keyof typeof en)[]),
 ] as const satisfies readonly (keyof typeof en)[];
 
 // Website catalogs stay verbatim. These permission disclosures select English only

@@ -505,6 +505,18 @@ test('options: none chosen keeps the base price and sends no web search', async 
     assert.equal(f.streamCalls[0].maxTokens, 4096);
 });
 
+test('Confirm agent mode keeps the price and adds the approval gate to the provider instructions', async () => {
+    const f = fakes({ model: OPT_MODEL });
+    await (await run(f, { body: body({ options: { agent_mode: 'confirm' } }) })).text();
+    const [, debit] = called(f, 'ledger_debit')[0];
+    assert.equal(debit.p_credits, 4);
+    assert.deepEqual(debit.p_inputs.options, { thinking: false, web: false, agent_mode: 'confirm' });
+    const system = f.streamCalls[0].messages.find((message) => message.role === 'system').content;
+    assert.match(system, /Be brief\./);
+    assert.match(system, /give a concise plan and ask for approval/i);
+    assert.match(system, /If the current message is that approval, carry out the approved plan/);
+});
+
 test('options: an option the model does not offer is refused before any money moves', async () => {
     const f = fakes({ model: MODEL });
     const res = await run(f, { body: body({ options: { web: true } }) });

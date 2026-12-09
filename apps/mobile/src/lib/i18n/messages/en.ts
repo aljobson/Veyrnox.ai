@@ -12,6 +12,7 @@ import area_activity from './en/activity';
 import area_ads from './en/ads';
 import area_agent from './en/agent';
 import area_agentResume from './en/agentResume';
+import area_agentStudios from './en/agentStudios';
 import area_aiConsent from './en/aiConsent';
 import area_analytics from './en/analytics';
 import area_analyticsConsent from './en/analyticsConsent';
@@ -285,6 +286,7 @@ const catalog = {
     ...area_ads,
     ...area_agent,
     ...area_agentResume,
+    ...area_agentStudios,
     ...area_aiConsent,
     ...area_analytics,
     ...area_analyticsConsent,

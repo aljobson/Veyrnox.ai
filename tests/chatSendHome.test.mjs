@@ -17,6 +17,7 @@ import { ask, enter, forget, giveUp, land, leave, newChatView, onScreen, sendHom
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const screen = read('../app/veyrnox/_components/chat/ChatWorkspace.js');
+const controls = read('../app/veyrnox/_components/chat/ComposerControls.js');
 const sender = read('../app/veyrnox/_components/chat/useChatSend.js');
 const send = sender.slice(sender.indexOf('async function send()'), sender.indexOf('\n  return { send,'));
 
@@ -245,7 +246,9 @@ test('the screen says when the chat page is left, so an ending that lands afterw
 
 test('the draft effect stores the box under the chat on screen, and Stop is wired to the send', () => {
     assert.match(screen, /useEffect\(\(\) => \{ saveDraft\(active\?\.id \?\? NEW_CHAT, text\); \}, \[text, active\?\.id\]\);/);
-    assert.match(screen, /<button type="button" onClick=\{stop\} disabled=\{stopping \|\| checking\}/);
+    assert.match(screen, /<AgentComposerBar /);
+    assert.match(screen, /onStop=\{stop\} stopping=\{stopping\} checking=\{checking\}/);
+    assert.match(controls, /<button type="button" onClick=\{onStop\} disabled=\{stopping \|\| checking\}/);
     assert.match(sender, /\n {2}return \{ send, stop: \(\) => abortRef\.current\?\.abort\(\), busy, stopping, checking, progress \};\n/);
 });
 

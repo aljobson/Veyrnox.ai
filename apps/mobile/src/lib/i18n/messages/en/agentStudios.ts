@@ -1,0 +1,16 @@
+export default {
+    'agentStudios.mode': 'Agent',
+    'agentStudios.auto': 'Auto',
+    'agentStudios.confirm': 'Confirm',
+    'agentStudios.executionMode': 'Agent execution mode',
+    'agentStudios.autoOption': 'Auto — plan and prepare automatically',
+    'agentStudios.confirmOption': 'Confirm — show the plan and wait for approval',
+    'agentStudios.skill': 'Skill',
+    'agentStudios.addSubject': 'Add a subject from your Library',
+    'agentStudios.autoPolicy': 'The agent plans and prepares the work automatically.',
+    'agentStudios.confirmPolicy': 'The agent presents a plan and waits for approval.',
+    'agentStudios.skillsTitle': 'Usable skills',
+    'agentStudios.skillsHelp': 'Choose up to {count} specialists for this chat.',
+    'agentStudios.done': 'Done',
+    'agentStudios.freePreview': 'Free preview',
+} as const;

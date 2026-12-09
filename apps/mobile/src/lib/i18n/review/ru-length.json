@@ -5554,5 +5554,23 @@
     "english": "Shots to redo",
     "translation": "Какие кадры переделать",
     "ratio": 1.69
+  },
+  {
+    "id": "tools.guided.kicker",
+    "english": "GUIDED AI TOOLS",
+    "translation": "ИНСТРУМЕНТЫ ИИ С ПОДСКАЗКАМИ",
+    "ratio": 1.87
+  },
+  {
+    "id": "tools.guided.imageColorizer.needs",
+    "english": "a black-and-white image you may edit",
+    "translation": "чёрно-белое изображение, которое вам разрешено редактировать",
+    "ratio": 1.67
+  },
+  {
+    "id": "tools.guided.imageMotion.title",
+    "english": "Image motion",
+    "translation": "Анимация изображения",
+    "ratio": 1.67
   }
 ]

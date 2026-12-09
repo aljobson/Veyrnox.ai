@@ -31,9 +31,11 @@ export interface ChatModelOptions {
 export const imagesExtra = (m: ChatModel): number | null => extraOf(m.options?.images);
 
 // The two per-message choices sent as `options`. Thinking and Web can be on together.
+export type AgentMode = 'auto' | 'confirm';
 export interface ReplyOptions {
     readonly thinking: boolean;
     readonly web: boolean;
+    readonly agent_mode?: AgentMode;
 }
 
 export const NO_OPTIONS: ReplyOptions = { thinking: false, web: false };
@@ -46,7 +48,11 @@ export const webExtra = (m: ChatModel): number | null => extraOf(m.options?.web)
 
 // Drops a choice the model does not offer, so a model change cannot leave a price on a switch that is gone.
 export function cleanOptions(model: ChatModel, options: ReplyOptions): ReplyOptions {
-    return { thinking: options.thinking && thinkingExtra(model) !== null, web: options.web && webExtra(model) !== null };
+    return {
+        thinking: options.thinking && thinkingExtra(model) !== null,
+        web: options.web && webExtra(model) !== null,
+        ...(options.agent_mode === 'confirm' ? { agent_mode: 'confirm' as const } : {}),
+    };
 }
 
 // Credits for one reply: the catalog base plus the catalog extra for each choice made. This only adds what the server
@@ -75,7 +81,7 @@ export async function relistOnPriceChange<M extends { id: string }>(api: { listM
     return code;
 }
 
-export const optionsKey = (o: ReplyOptions): string => `${o.thinking ? 't' : ''}${o.web ? 'w' : ''}`;
+export const optionsKey = (o: ReplyOptions): string => `${o.thinking ? 't' : ''}${o.web ? 'w' : ''}${o.agent_mode === 'confirm' ? 'c' : 'a'}`;
 
 // A retry of the same message with the same choices reuses its key, so the server charges it once. A different text
 // or different choices are a different send and get a new key.
@@ -193,7 +199,7 @@ export const chatApi = (api: ApiClient) => ({
                 text,
                 idempotency_key: idempotencyKey,
                 ...(maxChargeCredits !== undefined ? { max_charge_credits: maxChargeCredits } : {}),
-                options: { thinking: options.thinking, web: options.web },
+                options: { thinking: options.thinking, web: options.web, ...(options.agent_mode === 'confirm' ? { agent_mode: 'confirm' } : {}) },
                 // Present only when there are images, so a text turn keeps the shape it always had.
                 ...(attachments.length ? { attachments } : {}),
             }),

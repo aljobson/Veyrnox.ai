@@ -26,7 +26,7 @@ test('each step has a plain label, and an unknown or malformed step says nothing
 
 test('the workspace prices research alone and sends only research when it is on', () => {
     assert.match(workspace, /const researchOn = opts\.research && !!offer\.research;/);
-    assert.match(workspace, /const chosen = researchOn \? \{ research: true \} : \{ thinking:/);
+    assert.match(workspace, /const chosen = researchOn\s+\? \{ research: true, \.\.\.agentOption \}\s+: \{ thinking:/);
     assert.match(workspace, /\(model\?\.credits_per_reply \?\? 0\) \+ offer\.research\.extra_credits/);
 });
 

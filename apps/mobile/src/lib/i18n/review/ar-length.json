@@ -2974,5 +2974,11 @@
     "english": "Redo shot {n}",
     "translation": "إعادة إنشاء اللقطة {n}",
     "ratio": 1.69
+  },
+  {
+    "id": "tools.guided.aiCharacter.title",
+    "english": "AI character",
+    "translation": "شخصية بالذكاء الاصطناعي",
+    "ratio": 1.92
   }
 ]

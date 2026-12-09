@@ -33,7 +33,8 @@ import { MAX_SELECTED_SKILLS, fittingSkills, fittingSkillsWithRequired, skillByI
 import { canFinishOddlingLaunch, oddlingCanonInstructions, oddlingHandoffName, oddlingThreadPromptMatches, readOddlingChatHandoff, readOddlingThreadContext, removeOddlingChatHandoff, removeOddlingThreadContext, writeOddlingThreadContext } from '../../_lib/oddlingChatHandoff';
 import { ChatText } from './ChatText';
 import { SettingsPanel } from './SettingsPanel';
-import { ComposerControls, ComposerTypeTabs } from './ComposerControls';
+import { AgentComposerBar, ComposerControls, ComposerTypeTabs } from './ComposerControls';
+import { AGENT_MODES, agentMode as normalizeAgentMode } from '../../_lib/chatComposer';
 import { MediaComposer } from './MediaComposer';
 import { MediaCanvas } from './MediaCanvas';
 import { useChatMediaGeneration } from './useChatMediaGeneration';
@@ -242,7 +243,11 @@ export function ChatWorkspace() {
   const offer = model?.options || { thinking: null, web: null, images: null };
   // Deep research is priced alone (ADR-0070): choosing it stands in for Thinking and Web search, and it cannot read images.
   const researchOn = opts.research && !!offer.research;
-  const chosen = researchOn ? { research: true } : { thinking: opts.thinking && !!offer.thinking, web: opts.web && !!offer.web };
+  const agentMode = normalizeAgentMode(opts.agent_mode);
+  const agentOption = agentMode === AGENT_MODES.CONFIRM ? { agent_mode: AGENT_MODES.CONFIRM } : {};
+  const chosen = researchOn
+    ? { research: true, ...agentOption }
+    : { thinking: opts.thinking && !!offer.thinking, web: opts.web && !!offer.web, ...agentOption };
   const hasImages = att.items.length > 0;
   const imagesBlocked = hasImages && (!offer.images || researchOn); // images are chosen but this model or option cannot read them
   // A long message adds the model's catalog extra (ADR-0067 amendment 17); the server prices the turn the same way.
@@ -694,10 +699,13 @@ export function ChatWorkspace() {
                   onLibrary={() => { libraryStamp.current = att.stamp(); setPickingLibrary(true); }} libraryDisabled={att.items.length >= limits.maxAttachments} onSettings={() => setSettingsOpen(true)} settingsOpen={settingsOpen} />
                 {!templateTextHidden && <DictateButton disabled={busy} onText={(spoken) => setText((current) => appendSpoken(current, spoken).slice(0, MAX_TEXT))} />}
                 {!templateTextHidden && <EnhanceButton disabled={busy} text={text} />}
-                {busy
-                  ? <button type="button" onClick={stop} disabled={stopping || checking} className="shrink-0 rounded-full border border-vx-border px-5 py-2.5 text-sm font-semibold disabled:opacity-50">{stopping ? t("app.chat.workspace.stopping") : checking ? t("app.chat.workspace.checking") : t("app.chat.workspace.stop")}</button>
-                  : <button type="button" onClick={send} disabled={!text.trim() || imagesBlocked || oddlingSendPending || longText.tooLong} className="shrink-0 rounded-full bg-vx-accent px-4 py-2.5 text-sm font-semibold text-vx-accent-ink transition-colors hover:bg-vx-accent-hover disabled:opacity-50">{isFree ? t("app.chat.workspace.sendFree") : t('app.chat.workspace.send', { price: credits(t, locale, price) })}</button>}
               </div>
+              <AgentComposerBar agentMode={agentMode} onAgentMode={(value) => setOpts((current) => ({ ...current, agent_mode: normalizeAgentMode(value) }))}
+                skillIds={skillIds} onSkill={pickSkill} skillsDisabled={!!active || oddlingSendPending}
+                onSubject={() => { libraryStamp.current = att.stamp(); setPickingLibrary(true); }} subjectDisabled={!offer.images || att.items.length >= limits.maxAttachments}
+                busy={busy} canSend={!!text.trim() && !imagesBlocked && !oddlingSendPending && !longText.tooLong}
+                onSend={send} onStop={stop} stopping={stopping} checking={checking}
+                sendLabel={isFree ? t("app.chat.workspace.sendFree") : t('app.chat.workspace.send', { price: credits(t, locale, price) })} />
               </> : <MediaComposer kind={composerKind} media={mediaGeneration} prompt={mediaPrompt} onPrompt={setMediaPrompt} />}
             </div>
             {composerKind === COMPOSER_KINDS.CHAT && <p className="mt-1.5 px-1 text-xs text-vx-fg-muted">

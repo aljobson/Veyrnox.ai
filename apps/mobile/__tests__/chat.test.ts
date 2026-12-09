@@ -76,6 +76,10 @@ describe('reply price', () => {
         expect(replyPrice(plain, { thinking: true, web: true })).toBe(3);
         expect(replyPrice(model(undefined), { thinking: true, web: true })).toBe(2);
     });
+    test('Confirm mode survives option cleaning without changing the price', () => {
+        expect(cleanOptions(full, { thinking: false, web: false, agent_mode: 'confirm' })).toEqual({ thinking: false, web: false, agent_mode: 'confirm' });
+        expect(replyPrice(full, { thinking: false, web: false, agent_mode: 'confirm' })).toBe(2);
+    });
     test('a bad extra from the server is not offered', () => {
         expect(replyPrice(model({ thinking: { extra_credits: 0 }, web: { extra_credits: -1 } }), { thinking: true, web: true })).toBe(2);
     });
@@ -92,7 +96,8 @@ describe('send keys', () => {
         const first = sendKeyFor(null, 'hi', NO_OPTIONS, make);
         expect(sendKeyFor(first, 'hello', NO_OPTIONS, make).key).not.toBe(first.key);
         expect(sendKeyFor(first, 'hi', { thinking: true, web: false }, make).key).not.toBe(first.key);
-        expect(optionsKey({ thinking: true, web: true })).toBe('tw');
+        expect(optionsKey({ thinking: true, web: true })).toBe('twa');
+        expect(sendKeyFor(first, 'hi', { thinking: false, web: false, agent_mode: 'confirm' }, make).key).not.toBe(first.key);
     });
 });
 
@@ -101,6 +106,11 @@ describe('sendMessage options', () => {
         const stream = jest.fn().mockResolvedValue(streamOf('event: done\ndata: {"status":"succeeded"}\n\n'));
         await chatApi({ stream } as unknown as ApiClient).sendMessage('t1', 'hi', 'key-12345678', () => {}, undefined, { thinking: true, web: true });
         expect(JSON.parse(stream.mock.calls[0][1].body).options).toEqual({ thinking: true, web: true });
+    });
+    test('sends Confirm mode as a bounded option', async () => {
+        const stream = jest.fn().mockResolvedValue(streamOf('event: done\ndata: {"status":"succeeded"}\n\n'));
+        await chatApi({ stream } as unknown as ApiClient).sendMessage('t1', 'hi', 'key-12345678', () => {}, undefined, { thinking: false, web: false, agent_mode: 'confirm' });
+        expect(JSON.parse(stream.mock.calls[0][1].body).options).toEqual({ thinking: false, web: false, agent_mode: 'confirm' });
     });
 });
 

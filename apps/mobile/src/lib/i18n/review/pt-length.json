@@ -5142,6 +5142,36 @@
     "ratio": 3.33
   },
   {
+    "id": "agentStudios.auto",
+    "english": "Auto",
+    "translation": "Automático",
+    "ratio": 2.5
+  },
+  {
+    "id": "agentStudios.skill",
+    "english": "Skill",
+    "translation": "Competência",
+    "ratio": 2.2
+  },
+  {
+    "id": "agentStudios.skillsTitle",
+    "english": "Usable skills",
+    "translation": "Competências disponíveis",
+    "ratio": 1.85
+  },
+  {
+    "id": "agentStudios.done",
+    "english": "Done",
+    "translation": "Concluído",
+    "ratio": 2.25
+  },
+  {
+    "id": "agentStudios.freePreview",
+    "english": "Free preview",
+    "translation": "Pré-visualização gratuita",
+    "ratio": 2.08
+  },
+  {
     "id": "chrome.privacyPolicy",
     "english": "Privacy Policy",
     "translation": "Política de privacidade",
@@ -5338,5 +5368,11 @@
     "english": "Enter your two-step code to continue.",
     "translation": "Digite seu código de verificação em duas etapas para continuar.",
     "ratio": 1.7
+  },
+  {
+    "id": "tools.guided.kicker",
+    "english": "GUIDED AI TOOLS",
+    "translation": "FERRAMENTAS DE IA GUIADAS",
+    "ratio": 1.67
   }
 ]

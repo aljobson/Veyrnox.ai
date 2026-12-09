@@ -65,6 +65,47 @@ export interface ToolGroup {
     readonly tools: readonly CatalogModel[];
 }
 
+export interface GuidedToolTask {
+    readonly id: string;
+    readonly title: string;
+    readonly blurb: string;
+    readonly modelIds: readonly string[];
+    readonly needs: string;
+    readonly prompt: string;
+}
+
+export const GUIDED_TOOLS: readonly GuidedToolTask[] = [
+    {
+        id: 'professional-headshot', title: t('tools.guided.professionalHeadshot.title'), blurb: t('tools.guided.professionalHeadshot.blurb'),
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('tools.guided.professionalHeadshot.needs'), prompt: t('tools.guided.professionalHeadshot.prompt'),
+    },
+    {
+        id: 'background-changer', title: t('tools.guided.backgroundChanger.title'), blurb: t('tools.guided.backgroundChanger.blurb'),
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('tools.guided.backgroundChanger.needs'), prompt: t('tools.guided.backgroundChanger.prompt'),
+    },
+    {
+        id: 'image-colorizer', title: t('tools.guided.imageColorizer.title'), blurb: t('tools.guided.imageColorizer.blurb'),
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('tools.guided.imageColorizer.needs'), prompt: t('tools.guided.imageColorizer.prompt'),
+    },
+    {
+        id: 'owned-overlay-cleanup', title: t('tools.guided.ownedOverlayCleanup.title'), blurb: t('tools.guided.ownedOverlayCleanup.blurb'),
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('tools.guided.ownedOverlayCleanup.needs'), prompt: t('tools.guided.ownedOverlayCleanup.prompt'),
+    },
+];
+
+export const DIRECT_TOOLS = [
+    { id: 'ai-character', title: t('tools.guided.aiCharacter.title'), blurb: t('tools.guided.aiCharacter.blurb'), needs: t('tools.guided.aiCharacter.needs'), href: '/oddlings', price: t('tools.guided.livePrice') },
+    { id: 'image-motion', title: t('tools.guided.imageMotion.title'), blurb: t('tools.guided.imageMotion.blurb'), needs: t('tools.guided.imageMotion.needs'), href: '/create/tools?source=image&mode=photo', price: t('tools.guided.livePrice') },
+    { id: 'video-enhancer', title: t('tools.guided.videoEnhancer.title'), blurb: t('tools.guided.videoEnhancer.blurb'), needs: t('tools.guided.videoEnhancer.needs'), href: '/edit', price: t('agentStudios.freePreview') },
+] as const;
+
+export function guidedTools(models: readonly CatalogModel[]): readonly (GuidedToolTask & { readonly model: CatalogModel })[] {
+    return GUIDED_TOOLS.flatMap((tool) => {
+        const model = tool.modelIds.map((id) => models.find((item) => item.id === id && !item.gated)).find(Boolean);
+        return model ? [{ ...tool, model }] : [];
+    });
+}
+
 // Non-empty groups in TOOL_TASKS order. A tool the table does not name still shows under "More tools", unless its
 // journey is explicitly owned by Make Video or Audio Performance.
 export function toolGroups(models: readonly CatalogModel[], includeOptional = false): ToolGroup[] {

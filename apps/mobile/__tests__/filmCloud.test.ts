@@ -7,8 +7,9 @@ import { isLocked, promptContext, shotRow } from '../src/lib/filmStudio';
 declare const __dirname: string;
 const { readFileSync } = require('fs');
 const { resolve } = require('path');
-const source = readFileSync(resolve(__dirname, '../../../app/veyrnox/_lib/filmStudio.js'), 'utf8').replace(/^export /gm, '');
-const web = new Function(`${source}\nreturn { emptyFilm, lockAsset, promptContext, testMatrix, STYLE_BOARDS };`)();
+const emptyFilmCanvas = () => ({ version: 1, zoom: 1, nodes: [], edges: [] });
+const source = readFileSync(resolve(__dirname, '../../../app/veyrnox/_lib/filmStudio.js'), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+const web = new Function('emptyFilmCanvas', `${source}\nreturn { emptyFilm, lockAsset, promptContext, testMatrix, STYLE_BOARDS };`)(emptyFilmCanvas);
 const SHOT: Record<string, any> = {
     id: 'S1', location: '@room:v1', time: 'dusk', characters: '@hero:v1', props: 'none', description: 'She opens the door.', dialogue: 'none', seconds: '10', complexity: 'low',
     goal: 'Show arrival', action: 'opens', dramaturgy: 'tension', blocking: 'door left', acting: 'calm', style: 'soft', size: 'medium', movement: 'static', lens: '35mm', angle: 'eye level', cut: 'hard', pace: 'slow', transition: 'cut', oneAction: true,

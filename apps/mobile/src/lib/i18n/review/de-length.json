@@ -5712,6 +5712,30 @@
     "ratio": 3.67
   },
   {
+    "id": "agentStudios.mode",
+    "english": "Agent",
+    "translation": "Agentenmodus",
+    "ratio": 2.4
+  },
+  {
+    "id": "agentStudios.auto",
+    "english": "Auto",
+    "translation": "Automatisch",
+    "ratio": 2.75
+  },
+  {
+    "id": "agentStudios.skill",
+    "english": "Skill",
+    "translation": "Fähigkeit",
+    "ratio": 1.8
+  },
+  {
+    "id": "agentStudios.skillsTitle",
+    "english": "Usable skills",
+    "translation": "Verfügbare Fähigkeiten",
+    "ratio": 1.69
+  },
+  {
     "id": "recovery.retry",
     "english": "Try again",
     "translation": "Erneut versuchen",
@@ -5998,5 +6022,11 @@
     "english": "Enter your two-step code to continue.",
     "translation": "Gib deinen Code für die Bestätigung in zwei Schritten ein, um fortzufahren.",
     "ratio": 2.03
+  },
+  {
+    "id": "tools.guided.ownedOverlayCleanup.blurb",
+    "english": "Remove an overlay from work you own or may alter.",
+    "translation": "Entferne eine Überlagerung aus einem Werk, das dir gehört oder das du ändern darfst.",
+    "ratio": 1.71
   }
 ]
