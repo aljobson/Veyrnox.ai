@@ -5,6 +5,27 @@
 
 export const GUIDES = [
   {
+    id: 'veyrnox-user-guide',
+    updated: '2026-12-09',
+    title: 'Veyrnox.ai User Guide',
+    summary: 'Plan, create, connect, edit and finish your work in one clear flow.',
+    answer: 'Start with the result you want, choose the Veyrnox workspace that fits it, and keep each useful result in your Library. Film Canvas helps you map bigger productions visually, while every paid generation still waits for you to review the live price and press Generate.',
+    promise: 'The Veyrnox rule: plan freely, see the live price before a paid step, and only you decide when to spend Credits.',
+    steps: [
+      { chapter: 'Choose your starting point', title: 'Start with the result', body: 'Use Create for an image or short video, Music for a song or sound, and Film Studio for a multi-shot production when that preview is available to you. If you want a quicker start, choose a template and change it to fit your idea.' },
+      { title: 'Give Veyrnox useful direction', body: 'Describe the subject, action, setting, mood and style. For video, also say what moves and how the camera moves. Add your own cleared image, video or audio only when the chosen model asks for it.' },
+      { chapter: 'Plan on Film Canvas', title: 'Lay out the production visually', body: 'Film Canvas uses simple cards for prompts, references, images, video and audio. Place related cards near one another and connect them to show what should guide the next part of the production.' },
+      { title: 'Branch without losing the good version', body: 'Create another card from a useful idea when you want to try a different look, shot or sound. Keep both paths on the canvas until you know which direction works best.' },
+      { title: 'Prepare a card for Create', body: 'Open a card, refine its instructions and send the prepared idea to Create. Film Canvas organises the plan; it does not spend Credits or generate media by itself.' },
+      { chapter: 'Create and refine', title: 'Review before you generate', body: 'Choose the model and settings, check the exact price shown in the workspace, and confirm you have the right to use any source files. Credits are spent only when you press Generate, and a failed generation is refunded automatically.' },
+      { title: 'Keep the useful results', body: 'Your generation history appears in Library. Filter it, mark favourites, reuse a suitable result and download anything important before the retention date shown on its card.' },
+      { chapter: 'Finish and share', title: 'Turn the pieces into a finished edit', body: 'Open Editors to choose the workspace that fits your media. Arrange the clips, sound and text you own, review the result, then export the finished file.' },
+      { title: 'Publish only when you are ready', body: 'Download the finished file for safekeeping. If Publish is enabled for your workspace, review the destination, caption and timing yourself before anything is scheduled or shared.' },
+      { title: 'Ask Vey when you get stuck', body: 'Use the Help button for guidance on the page you are viewing. Vey can explain the next step and point to a control, but it will not generate, publish, buy Credits or delete work for you.' },
+    ],
+    links: [{ label: 'Open Create', href: '/app/create' }, { label: 'Choose an editor', href: '/editors' }, { label: 'Open your Library', href: '/app/library' }],
+  },
+  {
     id: 'first-generation',
     updated: '2026-11-01',
     title: 'Make your first image or video',

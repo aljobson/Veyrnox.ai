@@ -14,6 +14,7 @@ Prices are not listed in this file because they change. The live price of every 
 
 ## Guides
 
+- [Veyrnox.ai User Guide](https://veyrnox.ai/guides/veyrnox-user-guide)
 - [Make your first image or video](https://veyrnox.ai/guides/first-generation)
 - [Start from a template](https://veyrnox.ai/guides/templates)
 - [Work on your own image or video](https://veyrnox.ai/guides/your-own-files)
