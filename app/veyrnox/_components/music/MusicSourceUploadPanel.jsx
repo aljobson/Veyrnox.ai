@@ -10,6 +10,13 @@ function sourceKey(file) {
   return file ? `${file.name}:${file.type}:${file.size}:${file.lastModified}` : '';
 }
 
+function sourceContentType(file) {
+  if (file?.type === 'audio/mpeg' || file?.type === 'audio/wav') return file.type;
+  if (/\.mp3$/i.test(file?.name || '')) return 'audio/mpeg';
+  if (/\.wav$/i.test(file?.name || '')) return 'audio/wav';
+  return file?.type || '';
+}
+
 function formatDuration(seconds) {
   const value = Math.max(0, Math.round(Number(seconds) || 0));
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, '0')}`;
@@ -123,6 +130,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange 
     setError('');
     setNotice('');
     const fingerprint = sourceKey(file);
+    const contentType = sourceContentType(file);
     const attempt = attemptRef.current?.fingerprint === fingerprint
       ? attemptRef.current
       : { fingerprint, idempotencyKey: `source.${crypto.randomUUID()}` };
@@ -132,7 +140,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange 
         method: 'POST',
         body: JSON.stringify({
           action: 'reserve',
-          content_type: file.type,
+          content_type: contentType,
           filename: file.name,
           idempotency_key: attempt.idempotencyKey,
           rights_confirmed: true,
@@ -143,7 +151,7 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange 
       if (!source) {
         const response = await fetch(reserved.upload_url, {
           method: 'PUT',
-          headers: { ...(reserved.headers || {}), 'Content-Type': reserved.content_type },
+          headers: { ...(reserved.headers || {}), 'Content-Type': reserved.content_type || contentType },
           body: file,
         });
         // A replayed reservation signs the same immutable key. If the first
@@ -199,15 +207,15 @@ export function MusicSourceUploadPanel({ enabled, selectedId, onSelectionChange 
   if (!enabled) return null;
 
   if (!open) return (
-    <section className="rounded-2xl border border-dashed border-vx-border-boost bg-vx-base p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-vx text-lg font-black">Bring owned audio</h3><p className="mt-1 text-xs text-vx-fg-muted">Add a private MP3 or WAV with explicit rights evidence.</p></div><button type="button" onClick={() => { setOpen(true); load({ promptOnAuth: true }); }} className="min-h-11 rounded-full border border-vx-border px-4 text-sm font-bold">Add owned audio</button></div>
+    <section data-testid="music-prompt-attachments" className="rounded-2xl border border-dashed border-vx-border-boost bg-vx-base p-3">
+      <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={() => { setOpen(true); load({ promptOnAuth: true }); }} className="min-h-11 rounded-xl border border-vx-border bg-vx-panel px-4 text-sm font-bold hover:border-vx-accent">{selectedId ? 'Change attached audio' : 'Attach your audio'}</button><p className="min-w-56 flex-1 text-xs leading-5 text-vx-fg-muted">{selectedId ? 'One verified private source is attached to this prompt.' : 'Upload an owned MP3 or WAV, or choose one of your verified sources.'}</p></div>
     </section>
   );
 
   return (
     <section aria-labelledby="owned-source-title" className="rounded-2xl border border-vx-border bg-vx-base p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h3 id="owned-source-title" className="font-vx text-lg font-black">Owned audio source</h3><p className="mt-1 text-xs leading-5 text-vx-fg-muted">MP3 or WAV · up to 20 MB · 8 minutes free or 30 minutes with an active plan.</p></div>
+        <div><h3 id="owned-source-title" className="font-vx text-lg font-black">Attach your own audio</h3><p className="mt-1 text-xs leading-5 text-vx-fg-muted">MP3 or WAV · up to 20 MB · 8 minutes free or 30 minutes with an active plan.</p></div>
         <button type="button" onClick={() => setOpen(false)} className="min-h-10 rounded-full border border-vx-border px-3 text-xs font-bold text-vx-fg-muted">Close sources</button>
       </div>
 

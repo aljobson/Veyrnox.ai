@@ -26,8 +26,27 @@ test('create surfaces use direct smart controls and one-track language', async (
   assert.match(advanced, /max - suffixText\.length - separator\.length/);
   assert.match(web, /Make a Song/);
   assert.match(server, /Make a Song/);
+  assert.match(web, /PromptAssetPicker/);
+  assert.match(web, /Attach your audio/);
+  assert.match(server, /MusicSourceUploadPanel/);
+  assert.match(server, /sourceId/);
   assert.match(web + server, /exact price/i);
   assert.doesNotMatch(web + server, /two versions|2 versions|two candidates/i);
+});
+
+test('song prompt attachments accept extension-only audio and stay beside the prompt', async () => {
+  const [picker, upload, page] = await Promise.all([
+    read('app/veyrnox/_components/PromptAssetPicker.jsx'),
+    read('app/veyrnox/_components/music/MusicSourceUploadPanel.jsx'),
+    read('app/veyrnox/app/music/create/page.js'),
+  ]);
+  assert.match(picker, /data-testid="prompt-asset-picker"/);
+  assert.match(picker, /app\.music\.promptAssets\.remove/);
+  assert.match(picker, /useI18n/);
+  assert.match(upload, /function sourceContentType/);
+  assert.match(upload, /\.mp3\$\/i/);
+  assert.match(upload, /data-testid="music-prompt-attachments"/);
+  assert.match(page, /musicSourcesEnabled/);
 });
 
 test('0620 freezes one debit, candidate and dispatch while preserving replay safety', async () => {

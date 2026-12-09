@@ -22,6 +22,7 @@ import { VideoMoreControls } from './VideoMoreControls';
 import { useVideoBalance } from './useVideoBalance';
 import { songJobId } from '../../../_lib/music/video/lyricTiming.mjs';
 import { templateById } from '../../../_lib/music/video/templates.mjs';
+import { PromptAssetPicker } from '../../PromptAssetPicker';
 
 const FIRST_PART = { startMs: 0, lengthSeconds: 15, aspect: '9:16', resolution: '720p' };
 const NO_BEATS = Object.freeze({ cutsMs: null, captions: null, captionStyle: null });
@@ -178,10 +179,42 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
   const [touched, setTouched] = useState({});
   const asked = useRef(0);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [visualReference, setVisualReference] = useState(null);
+  const [visualReferenceError, setVisualReferenceError] = useState('');
+  const visualReferenceUrl = useRef('');
   const autoQuoted = useRef(new Set());
   const quoteInFlight = useRef(null);
   const quoteAction = useRef(null);
   const press = useVideoPress({ account, onAccepted: (id) => { onStarted(id); return true; } });
+
+  useEffect(() => () => {
+    if (visualReferenceUrl.current) URL.revokeObjectURL(visualReferenceUrl.current);
+  }, []);
+
+  function chooseVisualReference(event) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp)$/i.test(file.name)) {
+      setVisualReferenceError('Choose a JPG, PNG or WebP visual reference.');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setVisualReferenceError('Choose a visual reference no larger than 20 MB.');
+      return;
+    }
+    if (visualReferenceUrl.current) URL.revokeObjectURL(visualReferenceUrl.current);
+    visualReferenceUrl.current = URL.createObjectURL(file);
+    setVisualReference({ file, url: visualReferenceUrl.current });
+    setVisualReferenceError('');
+  }
+
+  function removeVisualReference() {
+    if (visualReferenceUrl.current) URL.revokeObjectURL(visualReferenceUrl.current);
+    visualReferenceUrl.current = '';
+    setVisualReference(null);
+    setVisualReferenceError('');
+  }
 
   const productionLook = buildProductionLook({ mode: mvMode, character, look, singer: song?.singer });
   const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, resolution: part.resolution, look: productionLook, shots: board.shots, ...beatBody(beat) }) : null;
@@ -247,6 +280,17 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
         <div data-testid="music-video-direction">
           <VideoTextField id="video-look" rows={3} prompt label={t('app.music.video.look.label')} placeholder={t('app.music.video.look.help')} value={look} max={LOOK_INPUT_MAX} onChange={form.setLook} onBlur={() => setTouched(x => ({ ...x, look: true }))}
             problem={fresh?.at === 'look' ? t('app.music.video.problem.refused') : problemText(t, touched.look || look ? lookProblem : null)} />
+        </div>
+        <div className="mt-3">
+          <PromptAssetPicker
+            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+            assets={visualReference ? [{ id: 'visual-reference', kind: 'image', label: visualReference.file.name, detail: 'Authorised visual reference', previewUrl: visualReference.url }] : []}
+            hint="Attach an image you own or may use beside the prompt. It stays in this browser draft; paid rendering still uses the written direction and selected Music Library song."
+            label={visualReference ? 'Replace visual reference' : 'Attach your visual'}
+            onChoose={chooseVisualReference}
+            onRemove={removeVisualReference}
+          />
+          {visualReferenceError ? <p role="alert" className="mt-2 text-xs text-vx-danger">{visualReferenceError}</p> : null}
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <ControlPopover closeLabel={t('create.oneScreen.close')} icon="musicNote" label={t('create.oneScreen.song')} value={song?.title}>

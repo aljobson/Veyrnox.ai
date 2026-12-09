@@ -28,10 +28,11 @@ import { CustomDraftFields } from './CustomDraftFields';
 import { MusicSimpleFields } from './MusicSimpleFields';
 import { MusicCreateResults } from './MusicCreateResults';
 import { MusicCreateSession } from './MusicCreateSession';
+import { MusicSourceUploadPanel } from './MusicSourceUploadPanel';
 // Being signed out is not a failure: these codes get a neutral notice with Sign in instead of the error banner.
 const SIGN_IN_CODES = new Set(['no_token', 'unauthenticated']);
 
-export function MusicServerStudio({ sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
+export function MusicServerStudio({ sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   const { t } = useI18n();
   const challengePrompt = challengeSeed ? t(challengeSeed.prompt_key) : '';
   const challengeTitle = challengeSeed ? t(challengeSeed.title_key) : '';
@@ -52,6 +53,7 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   const [instrumental, setInstrumental] = useState(true);
   const [describeRestored, setDescribeRestored] = useState(false);
   const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
+  const [sourceId, setSourceId] = useState(null);
   const signedOut = SIGN_IN_CODES.has(errorCode);
   const model = useMemo(() => entitlements?.models?.find((item) => item.id === modelId) || entitlements?.models?.[0], [entitlements, modelId]);
   const [sunoInstrumental, setSunoInstrumental] = useState(() => initialSunoInstrumental(model));
@@ -82,7 +84,7 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   const hasSharedSlot = activeGenerationCount < concurrencyLimit;
   // An invalid BPM blocks the quote instead of being dropped and priced as Auto.
   const tempoKeyBlocked = Boolean(model?.controls?.tempo_key_meter && tempoKeyInvalid(tempoKey));
-  const canQuote = Boolean((sunoActive ? sunoPrompt : prompt) && (sunoActive || instrumental) && model?.available !== false && entitlements?.available && !busy && hasSharedSlot && !tempoKeyBlocked);
+  const canQuote = Boolean((sunoActive ? sunoPrompt : prompt) && (sunoActive || instrumental) && model?.available !== false && entitlements?.available && !busy && hasSharedSlot && !tempoKeyBlocked && !sourceId);
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('mode') === 'custom') setMode('custom');
@@ -143,10 +145,11 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
   }
   function removeSample() { setActiveSeed(null); setActiveMix(null); clearQuote(); }
   function removeTemplate() { setDescription(''); setActiveTemplate(null); clearQuote(); }
-  function startFresh() { setDescription(''); setTitle(''); setDirection(EMPTY_MUSIC_DIRECTION); setInstrumental(true); setDescribeRestored(false); clearQuote(); }
+  function startFresh() { setDescription(''); setTitle(''); setDirection(EMPTY_MUSIC_DIRECTION); setInstrumental(true); setSourceId(null); setDescribeRestored(false); clearQuote(); }
   function selectMode(nextMode) {
     if (pendingConfirmation) return;
     setMode(nextMode);
+    if (nextMode !== 'simple') setSourceId(null);
     clearQuote();
   }
 
@@ -169,6 +172,8 @@ export function MusicServerStudio({ sampleSeed = null, sampleMix = null, license
               : <MusicSimpleFields {...{ activeSeed, activeMix, activeTemplate, removeSample, removeTemplate, description, setDescription, title, setTitle, direction, updateDirection, entitlements, model, modelId, setModelId, durationSeconds, setDurationSeconds, variety, setVariety, styleInfluence, setStyleInfluence, excludeStyles, setExcludeStyles, tempoKey, setTempoKey, instrumental, setInstrumental, change, clearQuote, request, review, canQuote, hasSharedSlot, describeRestored, startFresh }} />)
               : sunoActive ? <SunoCustomDraftFields {...{ custom, entitlements, quote, busy, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote, hasSharedSlot }} />
               : <CustomDraftFields {...{ custom, entitlements, quote, busy, clearQuote, quoteRevisionNow, reviewQuote, confirmQuote, hasSharedSlot }} />}
+            {mode === 'simple' ? <MusicSourceUploadPanel enabled={sourcesEnabled} selectedId={sourceId} onSelectionChange={(next) => { setSourceId(next); clearQuote(); }} /> : null}
+            {sourceId ? <p role="status" className="rounded-2xl border border-vx-border bg-vx-base px-4 py-3 text-sm text-vx-fg-muted">The owned audio is attached privately. Price review and generation stay disabled until the selected model supports audio conditioning.</p> : null}
           </div>
         </form>
         <MusicCreateResults {...{ mode, custom, customReady, generations, refreshGeneration, reconciled }} />

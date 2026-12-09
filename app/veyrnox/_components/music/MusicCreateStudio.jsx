@@ -1,7 +1,7 @@
 'use client';
 
 import { PromptBox } from '../PromptBox';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { quoteMusicRequest } from '../../_lib/music/previewStore';
 import { MusicCandidateCard } from './MusicCandidateCard';
 import { useMusicPreviewState } from './useMusicPreviewState';
@@ -13,11 +13,13 @@ import { buildMusicSamplePrompt, MUSIC_SAMPLE_DIRECTION_MAX } from '../../../../
 import { useI18n } from '../../../../components/I18nProvider';
 import { MusicCreationModeTabs } from './MusicCreationModeTabs';
 import { buildMusicDirection, EMPTY_MUSIC_DIRECTION, MusicAdvancedDirectionFields } from './MusicAdvancedDirectionFields';
+import { PromptAssetPicker } from '../PromptAssetPicker';
+import { VxAudio } from '../AudioBar';
 
-export function MusicCreateStudio({ serverMode = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
+export function MusicCreateStudio({ serverMode = false, sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   return (
     serverMode
-      ? <MusicServerStudio sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
+      ? <MusicServerStudio sourcesEnabled={sourcesEnabled} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
       : <MusicPreviewCreateStudio sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />
   );
 }
@@ -38,13 +40,19 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
   const [direction, setDirection] = useState(EMPTY_MUSIC_DIRECTION);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [referenceAudio, setReferenceAudio] = useState(null);
   const sendingRef = useRef(false);
+  const referenceUrl = useRef('');
 
   const basePrompt = mode === 'simple'
     ? activeSeed ? buildMusicSamplePrompt(activeSeed, description, activeMix) : description.trim()
     : [lyrics.trim(), styles.trim()].filter(Boolean).join('\n\n');
   const prompt = buildMusicDirection(basePrompt, direction, 500);
   const quote = useMemo(() => state ? quoteMusicRequest({ prompt }, state) : null, [prompt, state]);
+
+  useEffect(() => () => {
+    if (referenceUrl.current) URL.revokeObjectURL(referenceUrl.current);
+  }, []);
 
   function submit(event) {
     event.preventDefault();
@@ -56,7 +64,10 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
     setSending(true);
     setError('');
     try {
-      create({ prompt, title, styles, mode, scenario: 'success' });
+      create({
+        prompt, title, styles, mode, scenario: 'success',
+        ...(referenceAudio ? { referenceAsset: { name: referenceAudio.file.name, type: referenceAudio.file.type, size: referenceAudio.file.size } } : {}),
+      });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The preview request could not start.');
     } finally {
@@ -68,6 +79,30 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
         setSending(false);
       });
     }
+  }
+
+  function chooseReferenceAudio(event) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|flac)$/i.test(file.name)) {
+      setError('Choose an audio file to attach to this song prompt.');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setError('Choose an audio reference no larger than 20 MB.');
+      return;
+    }
+    if (referenceUrl.current) URL.revokeObjectURL(referenceUrl.current);
+    referenceUrl.current = URL.createObjectURL(file);
+    setReferenceAudio({ file, url: referenceUrl.current });
+    setError('');
+  }
+
+  function removeReferenceAudio() {
+    if (referenceUrl.current) URL.revokeObjectURL(referenceUrl.current);
+    referenceUrl.current = '';
+    setReferenceAudio(null);
   }
 
   return (
@@ -116,6 +151,16 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
                 </label>
               </>
             )}
+
+            <PromptAssetPicker
+              accept="audio/mpeg,audio/wav,audio/mp4,audio/x-m4a,audio/flac,.mp3,.wav,.m4a,.flac"
+              label={referenceAudio ? 'Replace audio reference' : 'Attach your audio'}
+              hint="Add an owned recording as a private reference for this prompt. Browser preview files stay on this device."
+              onChoose={chooseReferenceAudio}
+              onRemove={removeReferenceAudio}
+              assets={referenceAudio ? [{ id: 'song-reference', kind: 'audio', label: referenceAudio.file.name, detail: `${(referenceAudio.file.size / 1024 / 1024).toFixed(1)} MB · private reference` }] : []}
+            />
+            {referenceAudio ? <VxAudio preload="metadata" src={referenceAudio.url} aria-label={`Play attached audio ${referenceAudio.file.name}`} className="w-full" /> : null}
 
             <MusicAdvancedDirectionFields value={direction} onChange={setDirection} />
 
