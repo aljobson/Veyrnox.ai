@@ -59,10 +59,11 @@ test('Popular is hidden on failed popular fetch and search uses the new placehol
     expect(controls(t('libraryCreate.popular'))).toHaveLength(0); expect(mockTextField.placeholder).toBe(t('libraryCreate.searchTemplates'));
     await act(async () => mockTextField.onChangeText('Template 50')); expect(mockList.data).toHaveLength(1);
 });
-test('only a deliberately selected preview plays, muted; selecting another pauses the first', async () => {
+test('previews on screen play by themselves, muted; a tap pauses one tile', async () => {
     await act(async () => root.render(<Templates />)); expect(mockPlayers).toHaveLength(0);
-    await click(`${t('music.play')}, Template 0`); expect(mockPlayers[0].muted).toBe(true); expect(mockPlayers[0].play).toHaveBeenCalledTimes(1);
-    await click(`${t('music.play')}, Template 1`); expect(mockPlayers[0].pause).toHaveBeenCalledTimes(1); expect(mockPlayers[1].play).toHaveBeenCalledTimes(1);
+    await act(async () => mockList.onViewableItemsChanged({ viewableItems: [{ item: mockList.data[0] }, { item: mockList.data[1] }] }));
+    expect(mockPlayers).toHaveLength(2); expect(mockPlayers[0].muted).toBe(true); expect(mockPlayers[0].play).toHaveBeenCalledTimes(1); expect(mockPlayers[1].play).toHaveBeenCalledTimes(1);
+    await click(`${t('music.pause')}, Template 0`); expect(mockPlayers[0].pause).toHaveBeenCalledTimes(1); expect(mockPlayers[1].pause).not.toHaveBeenCalled();
 });
 test('template page copies the edited prompt and uses it with the validated template id', async () => {
     await act(async () => root.render(<TemplatePage />));
