@@ -110,7 +110,7 @@ async function collectRouteSources(pageFile, productRoot, sourceCache) {
   // 128, not 96, since the 2026-11-15 template imports: each import batch adds a data module to the catalog's
   // import graph, and at 96 the home page's receipt component fell outside the walk.
   // Create now separates its state and controls into small modules. Keep its complete UI in the bounded scan.
-  const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 192 : 128;
+  const moduleLimit = pageFile.endsWith('/app/create/page.js') ? 256 : 128;
   while (queue.length && visited.size < moduleLimit) {
     const file = queue.shift();
     if (visited.has(file)) continue;

@@ -66,13 +66,21 @@ export default async function GuidePage({ params }) {
         <p className="mt-4 text-lg text-vx-fg-body">{say(`guide.${g.id}.summary`, g.summary)}</p>
         <p className="mt-3 text-[14px] text-vx-fg-muted"><time dateTime={g.updated}>{t('guide.updated', { date: updated })}</time></p>
         {locale === 'en' && g.answer && <p className="mt-6 text-[17px] font-semibold leading-[1.5] text-vx-fg">{g.answer}</p>}
+        {g.promise && (
+          <p className="mt-7 border-y border-vx-accent/45 py-5 text-[15px] font-bold leading-[1.6] text-vx-fg">
+            {say(`guide.${g.id}.promise`, g.promise)}
+          </p>
+        )}
         <ol className="mt-10 space-y-6">
           {g.steps.map((s, i) => (
-            <li key={s.title} className="flex gap-4">
-              <span aria-hidden className="shrink-0 font-vx-mono text-[14px] font-bold text-vx-accent pt-1 w-6">{i + 1}</span>
-              <div>
-                <h2 className="text-lg font-black">{say(`guide.${g.id}.s${i + 1}.title`, s.title)}</h2>
-                <p className="mt-1 text-vx-fg-body leading-[1.55]">{say(`guide.${g.id}.s${i + 1}.body`, s.body)}</p>
+            <li key={s.title} className={s.chapter ? 'pt-5 first:pt-0' : ''}>
+              {s.chapter && <p className="mb-4 font-vx-mono text-[11px] font-bold uppercase tracking-[0.16em] text-vx-accent">{say(`guide.${g.id}.s${i + 1}.chapter`, s.chapter)}</p>}
+              <div className="flex gap-4">
+                <span aria-hidden className="shrink-0 font-vx-mono text-[14px] font-bold text-vx-accent pt-1 w-6">{i + 1}</span>
+                <div>
+                  <h2 className="text-lg font-black">{say(`guide.${g.id}.s${i + 1}.title`, s.title)}</h2>
+                  <p className="mt-1 text-vx-fg-body leading-[1.55]">{say(`guide.${g.id}.s${i + 1}.body`, s.body)}</p>
+                </div>
               </div>
             </li>
           ))}

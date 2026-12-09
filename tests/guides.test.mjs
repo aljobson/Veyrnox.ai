@@ -17,7 +17,16 @@ test('every guide has a slug, steps and links to real pages', () => {
         for (const l of g.links) assert.ok(known.has(l.href), `guide ${g.id} links to ${l.href}, which is not a site page`);
     }
     assert.equal(guideById('credits').id, 'credits');
+    assert.equal(GUIDES[0].id, 'veyrnox-user-guide');
     assert.equal(guideById('nope'), null);
+});
+
+test('the Veyrnox user guide stays plain-language and honest about Film Canvas', () => {
+    const guide = guideById('veyrnox-user-guide');
+    const text = [guide.answer, guide.promise, ...guide.steps.flatMap((step) => [step.title, step.body])].join(' ');
+    assert.match(text, /Film Canvas uses simple cards/);
+    assert.match(text, /does not spend Credits or generate media by itself/);
+    assert.doesNotMatch(text, /\bJSON\b|schema|payload/i);
 });
 
 // The guides repeat a few numbers the app states elsewhere. These fail when
