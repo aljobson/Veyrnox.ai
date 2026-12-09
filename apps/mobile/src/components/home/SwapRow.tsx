@@ -1,25 +1,35 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Pressable, ScrollView, View } from 'react-native';
+import { TemplateVideoLayer } from '../templates/TemplatePreviewControls';
 import { rawText } from '../../lib/i18n/translate';
 import { t } from '../../lib/i18n';
 import { swapRowPoster, useSwapRow } from '../../lib/templateSwap/row';
 import { Text } from '../ui';
 // "Put yourself in": swap templates the server says are live. Renders nothing otherwise, so the home is unchanged with the switch off.
+// The first cards play their preview by themselves (muted, looping) over the poster while the home is on screen; a clip that cannot load keeps the poster.
+const AUTOPLAY_CARDS = 4;
 const ratio = (value: string) => { const m = /^\s*(\d+)\s*[/:]\s*(\d+)\s*$/.exec(value); return m && Number(m[2]) > 0 ? Math.min(16 / 9, Math.max(9 / 16, Number(m[1]) / Number(m[2]))) : 9 / 16; };
 const title = (name: string) => name.toLowerCase().replace(/(^|\s)(\S)/g, (_, space: string, letter: string) => space + letter.toUpperCase());
-export function SwapRow() {
+export function SwapRow({ previews }: { readonly previews?: ReadonlyMap<string, string> }) {
     const cards = useSwapRow(), router = useRouter();
+    const [focused, setFocused] = useState(true), [appActive, setAppActive] = useState(AppState.currentState !== 'background'), [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+    useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
+    useEffect(() => { const sub = AppState.addEventListener('change', state => setAppActive(state === 'active')); return () => sub.remove(); }, []);
     if (!cards.length) return null;
     return <View style={{ gap: 12 }}>
         <Text variant="title2" accessibilityRole="header">{t('presets.swap.title')}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-            {cards.map(card => <Pressable key={card.id} accessibilityRole="button" accessibilityLabel={`${rawText(title(card.name))}, ${t('presets.swap.price', { credits: card.credits })}`}
+            {cards.map((card, index) => { const url = index < AUTOPLAY_CARDS && !failed.has(card.id) ? previews?.get(card.id) : undefined; return <Pressable key={card.id} accessibilityRole="button" accessibilityLabel={`${rawText(title(card.name))}, ${t('presets.swap.price', { credits: card.credits })}`}
                 onPress={() => router.push({ pathname: '/templates/[id]', params: { id: card.id } })} style={{ width: 150, gap: 6 }}>
-                <Image source={{ uri: swapRowPoster(card.poster) }} cachePolicy="memory" contentFit="cover" accessible={false} style={{ width: 150, aspectRatio: ratio(card.aspectRatio), borderRadius: 12 }} />
+                <View style={{ width: 150, aspectRatio: ratio(card.aspectRatio), borderRadius: 12, overflow: 'hidden' }}>
+                    <Image source={{ uri: swapRowPoster(card.poster) }} cachePolicy="memory" contentFit="cover" accessible={false} style={{ width: '100%', height: '100%' }} />
+                    {url && focused && appActive ? <TemplateVideoLayer url={url} onFail={() => setFailed(current => new Set(current).add(card.id))} /> : null}
+                </View>
                 <Text variant="bodyStrong" numberOfLines={2}>{rawText(title(card.name))}</Text>
                 <Text variant="caption" tone="warning">{t('presets.swap.price', { credits: card.credits })}</Text>
-            </Pressable>)}
+            </Pressable>; })}
         </ScrollView>
     </View>;
 }

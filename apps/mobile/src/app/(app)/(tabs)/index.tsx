@@ -145,6 +145,7 @@ export default function Explore() {
         }, [api]),
     );
 
+    const swapPreviews = useMemo(() => new Map((presets ?? []).filter((p) => p.previewUrl).map((p) => [p.id, p.previewUrl as string])), [presets]);
     const typedPresets = useMemo(() => filterPresets(allTemplates ?? [], { type, category: ALL_CATEGORIES, query: '' }), [allTemplates, type]);
     const categories = useMemo(() => templateChips(typedPresets, popularIds), [typedPresets, popularIds]);
     // A chosen category the catalog later removed (its templates are gone) falls back to All instead of an empty list with no chip selected.
@@ -259,7 +260,7 @@ export default function Explore() {
                     <LoadingSkeleton variant="grid" />
                 ) : (
                     <>
-                        <SwapRow />{searchShown ? (
+                        <SwapRow previews={swapPreviews} />{searchShown ? (
                             <TextField
                                 label={t('explore.search')}
                                 accessibilityLabel={t('explore.search')}
