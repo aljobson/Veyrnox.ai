@@ -1,6 +1,6 @@
 import { ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { followUpOptions, type FollowUpQuestion } from '../lib/firstRunChoices';
+import { choiceHue, followUpOptions, type FollowUpQuestion } from '../lib/firstRunChoices';
 import { t } from '../lib/i18n';
 import { rawText } from '../lib/i18n/translate';
 import { useAnnouncement } from '../lib/useAnnouncement';
@@ -34,7 +34,7 @@ export function FirstRunFollowUp({ question, step, total, busy = false, onAnswer
             <Text tone="secondary">{t('create.firstRun.personalise')}</Text>
             <View style={styles.list}>
                 {followUpOptions(question).map((option, index) => <OnboardingChoice key={option.value} label={option.label} icon={option.icon}
-                    index={index} layout="row" role="button" disabled={busy} onPress={() => onAnswer(option.value)} />)}
+                    tone={choiceHue(index)} index={index} layout="row" role="button" disabled={busy} onPress={() => onAnswer(option.value)} />)}
             </View>
             <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => onAnswer('skipped')} />
         </ScrollView>

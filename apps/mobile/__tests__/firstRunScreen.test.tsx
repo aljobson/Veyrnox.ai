@@ -64,8 +64,8 @@ test('asks the goal first (under Vey\'s hello), then where it will go, then the 
     const goalCards = root.container.queryAll(n => n.props.testID === 'onboarding-choice-tile');
     expect(goalCards).toHaveLength(6);
     expect(goalCards.every(card => card.props.accessibilityRole === 'radio' && card.props.accessibilityState.checked === false)).toBe(true);
-    const surfaces = new Set(goalCards.map(card => RN.StyleSheet.flatten(card.props.style).backgroundColor));
-    expect(surfaces.size).toBe(1);
+    const vividSurfaces = new Set(goalCards.map(card => RN.StyleSheet.flatten(card.props.style).backgroundColor));
+    expect(vividSurfaces.size).toBeGreaterThanOrEqual(5);
     for (const card of goalCards) {
         const icon = card.queryAll(n => n.props.testID === 'onboarding-choice-icon')[0];
         const label = card.queryAll(n => n.props.testID === 'onboarding-choice-label')[0];
@@ -130,15 +130,15 @@ test('a goal card keeps its icon when a real template preview is available', asy
     expect(image.queryAll(n => n.props.testID === 'onboarding-choice-icon')).toHaveLength(1);
     expect(image.queryAll(n => n.props.testID === 'onboarding-choice-label')).toHaveLength(1);
     const preview = image.queryAll(n => n.props.testID === 'onboarding-choice-photo')[0];
-    expect(RN.StyleSheet.flatten(preview.props.style).opacity ?? 1).toBe(1);
+    expect(RN.StyleSheet.flatten(preview.props.style).opacity).toBe(0.38);
     const shade = image.queryAll(n => n.props.testID === 'onboarding-choice-shade')[0];
-    expect(RN.StyleSheet.flatten(shade.props.style)).toMatchObject({ ...RN.StyleSheet.absoluteFill, backgroundColor: palette.mediaShade });
+    expect(RN.StyleSheet.flatten(shade.props.style)).toMatchObject({ ...RN.StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.24)' });
     const layers = image.queryAll(n => ['onboarding-choice-photo', 'onboarding-choice-shade', 'onboarding-choice-label'].includes(n.props.testID));
     expect(layers.map(n => n.props.testID)).toEqual(['onboarding-choice-photo', 'onboarding-choice-shade', 'onboarding-choice-label']);
     const label = image.queryAll(n => n.props.testID === 'onboarding-choice-label')[0];
     expect(RN.StyleSheet.flatten(label.props.style).color).toBe(palette.onMedia);
     const badge = image.queryAll(n => n.props.testID === 'onboarding-choice-icon')[0];
-    expect(RN.StyleSheet.flatten(badge.props.style).backgroundColor).toBe(palette.scrim);
+    expect(RN.StyleSheet.flatten(badge.props.style).backgroundColor).toBe('rgba(255,255,255,0.16)');
 });
 
 test('a creation goal opens that kind\'s starter form with the work example for a creator', async () => {
