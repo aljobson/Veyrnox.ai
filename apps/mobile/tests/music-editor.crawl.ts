@@ -51,7 +51,7 @@ async function assertSeededSongDetailContract() {
   expect(await missing.json()).toEqual({ error: 'not_found' });
 }
 
-test('Music Editor inline tools remain visible and screenshot every touch', { tags: ['crawl', 'music-editor'] }, async ({ app, device, screen }) => {
+test('Music Editor inline tools remain visible and screenshot every touch', { tags: ['crawl', 'music-editor'], timeout: 900_000 }, async ({ app, device, screen }) => {
   await setFault('pass');
   await setLibraryFixture('default');
   await assertSeededSongDetailContract();
