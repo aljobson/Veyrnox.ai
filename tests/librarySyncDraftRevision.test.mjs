@@ -7,7 +7,7 @@ register('data:text/javascript,' + encodeURIComponent(
 ));
 Object.assign(process.env, { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'test-role' });
 const route = await import('../app/api/v1/library-sync/draft/route.js');
-const { fetchLibrarySync, fetchLibraryFavourites, pushDraft, clearRemoteDraft, onDraftWriteResult } = await import('../app/veyrnox/_lib/librarySync.js');
+const { fetchLibrarySync, fetchLibraryFavourites, pushDraft, clearRemoteDraft, onDraftWriteResult, resetLibrarySyncOff } = await import('../app/veyrnox/_lib/librarySync.js');
 
 const auth = '11111111-1111-4111-8111-111111111111';
 const R1 = '2026-11-29T10:00:00.123456+00:00';
@@ -18,7 +18,7 @@ const savedFetch = globalThis.fetch;
 const savedFlag = process.env.LIBRARY_SYNC_ENABLED;
 const savedErr = console.error;
 let calls;
-test.beforeEach(() => { calls = []; console.error = () => {}; process.env.LIBRARY_SYNC_ENABLED = 'true'; });
+test.beforeEach(() => { resetLibrarySyncOff(); calls = []; console.error = () => {}; process.env.LIBRARY_SYNC_ENABLED = 'true'; });
 test.afterEach(() => {
     globalThis.fetch = savedFetch; console.error = savedErr;
     if (savedFlag === undefined) delete process.env.LIBRARY_SYNC_ENABLED; else process.env.LIBRARY_SYNC_ENABLED = savedFlag;
