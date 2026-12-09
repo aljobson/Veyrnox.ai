@@ -3,6 +3,7 @@ import { createRoot } from 'test-renderer';
 import { TemplateAutoPreview } from '../src/components/templates/TemplateAutoPreview';
 
 const mockLayer = jest.fn();
+jest.mock('expo-router', () => ({ useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]) }));
 jest.mock('../src/components/templates/TemplatePreviewControls', () => ({
     TemplateVideoLayer: (props: { url: string; onFail(): void }) => { mockLayer(props); return null; },
     TemplatePlayButton: () => null,
