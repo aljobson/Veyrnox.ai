@@ -62,23 +62,23 @@ test('the film shows no gated model, since the price list it prints is the open 
 });
 
 test('the landing page mounts the film and gives it a text summary', () => {
-    assert.match(read('../app/veyrnox/page.js'), /<LandingFilm \/>/);
+    assert.match(read('../app/veyrnox/page.js'), /<ScreeningRoom \/>/);
     const section = read('../app/veyrnox/_sections/film.js');
-    assert.match(section, /<p className="sr-only">\{t\('home\.film\.summary'\)\}<\/p>/);
+    assert.match(section, /productSummary: t\('home\.film\.summary'\)/);
     // A price in the summary would go stale the same way the frames can.
     assert.doesNotMatch(read('../lib/i18n/messages/en.mjs').match(/'home\.film\.summary': '[^\n]*'/)[0], /\d+ (credits|cr)\b/);
 });
 
-test('the promo film sits in the hero with nothing laid over it', () => {
-    const hero = read('../app/veyrnox/_sections/hero.js');
-    assert.match(hero, /<FilmPlayer film=\{BREAKTHROUGH_FILM\}[^>]*controlsBelow \/>/);
-    // No child, scrim or gradient is drawn on top of the picture.
-    assert.doesNotMatch(hero, /<FilmPlayer[^>]*>\s*<(div|Link)/);
-    assert.doesNotMatch(hero, /bg-gradient|from-black|absolute inset/);
-    // The fixed utility rail stays clear of the picture on phones and at lg.
-    assert.match(hero, /max-sm:pe-14[^"]*lg:max-\[1360px\]:pe-14/);
-    assert.doesNotMatch(read('../app/veyrnox/page.js'), /BreakthroughVideo/);
-    assert.doesNotMatch(read('../app/veyrnox/_sections/film.js'), /<h1\b/, 'the film must not steal the page heading');
+test('both films share one keyboard-operable screening stage', () => {
+    const stage = read('../app/veyrnox/_components/ScreeningStage.js');
+    assert.match(stage, /<FilmPlayer film=\{BREAKTHROUGH_FILM\}/);
+    assert.match(stage, /<FilmPlayer film=\{LANDING_FILM\}/);
+    assert.match(stage, /role="tablist"/);
+    assert.match(stage, /ArrowLeft/);
+    assert.match(stage, /ArrowRight/);
+    assert.match(stage, /Home: 'breakthrough'/);
+    assert.match(stage, /End: 'product'/);
+    assert.doesNotMatch(stage, /<h1\b/, 'the films must not steal the page heading');
 });
 
 test('the player has a pause control and never preloads the file', () => {

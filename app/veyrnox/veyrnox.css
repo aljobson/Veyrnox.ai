@@ -367,6 +367,39 @@ html[data-vx-previews-paused] .vx-onboarding-orbit { animation-play-state: pause
 /* A finished result arrives the same way a statement line does, once, when
    its first frame has loaded (JobAssetPreview sets data-in). */
 .vx-arrive[data-in] { animation: vxLine 320ms var(--vx-ease-out) backwards; }
+
+/* Studio atmosphere: soft stage light, elevated consoles and thermal-paper docks. */
+.vx-hero-stage {
+  position: relative;
+  isolation: isolate;
+}
+.vx-hero-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(62% 54% at 78% 18%, rgb(var(--vx-accent) / 0.12), transparent 72%),
+    radial-gradient(48% 44% at 14% 12%, rgb(var(--vx-money) / 0.09), transparent 70%);
+}
+:root[data-theme='light'] .vx-hero-stage::before {
+  background:
+    radial-gradient(62% 54% at 78% 18%, rgb(var(--vx-accent) / 0.08), transparent 72%),
+    radial-gradient(48% 44% at 14% 12%, rgb(var(--vx-money) / 0.07), transparent 70%);
+}
+.vx-surface {
+  background: rgb(var(--vx-panel));
+  border: 1px solid rgb(var(--vx-border));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+:root[data-theme='light'] .vx-surface { box-shadow: 0 1px 2px rgb(21 32 29 / 0.05); }
+.vx-printer-dock {
+  background: linear-gradient(180deg, rgb(var(--vx-panel-raised)) 0%, rgb(var(--vx-panel)) 100%);
+  border: 1px solid rgb(var(--vx-border));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 24px 60px rgb(0 0 0 / 0.38);
+}
+:root[data-theme='light'] .vx-printer-dock { box-shadow: 0 20px 48px rgb(21 32 29 / 0.1); }
 }
 
 /* The mobile helper already has its own reserved dock. A second sticky card

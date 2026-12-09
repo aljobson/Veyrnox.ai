@@ -52,7 +52,7 @@ export function LedgerExample({ catalog, locale = 'en', t }) {
   return (
     <section data-vey-perch className="px-4 sm:px-6 pt-32 sm:pt-44 max-w-[1300px] mx-auto">
       <div className="grid grid-cols-1 lg:grid-cols-[0.8fr_1fr] gap-12 lg:gap-20 items-center">
-        <div className="order-2 lg:order-1 max-w-[460px] w-full mx-auto lg:mx-0">
+        <div className="vx-printer-dock order-2 lg:order-1 max-w-[460px] w-full mx-auto rounded-[2rem] p-4 lg:mx-0">
           <div className="vx-paper-shadow">
             <div className="vx-paper px-6 sm:px-8 pt-9 pb-10">
               {/* Append-only, so the example is drawn that way: each line is
@@ -150,7 +150,7 @@ export function ClosingCTA({ locale = 'en', t }) {
       {/* A panel, not loose type: the last screen of the page reads as the
           place to act. Beside the headline, the slip a new account starts
           with: the page ends on the receipt it opened with. */}
-      <div className="rounded-2xl border border-vx-border bg-vx-panel px-6 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:gap-16">
+      <div className="vx-surface rounded-2xl px-6 py-14 sm:px-12 sm:py-20 lg:px-16 lg:py-24 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:gap-16">
         <div>
           <h2 className="vx-display vx-title-index max-w-[11ch]">
             {t('home.cta.title')}
@@ -166,7 +166,8 @@ export function ClosingCTA({ locale = 'en', t }) {
           <p className="mt-6 text-vx-fg-muted text-[15px]">{t('home.cta.paidNote')}</p>
         </div>
         {/* Decorative: the note above says the same thing in words. */}
-        <div aria-hidden="true" className="hidden lg:block w-72 rotate-2 vx-paper-shadow">
+        <div aria-hidden="true" className="vx-printer-dock hidden lg:block w-80 rotate-2 rounded-[2rem] p-4">
+          <div className="vx-paper-shadow">
           <div className="vx-paper px-6 pt-8 pb-9">
             <PrintOnView>
               <div className="vx-feed-line flex items-baseline gap-2 font-vx-mono text-[13.5px] vx-num" style={{ '--vx-i': 0 }}>
@@ -180,6 +181,7 @@ export function ClosingCTA({ locale = 'en', t }) {
                 <span className="text-vx-money">{EXAMPLE_PACK_CREDITS} cr</span>
               </div>
             </PrintOnView>
+          </div>
           </div>
         </div>
       </div>
