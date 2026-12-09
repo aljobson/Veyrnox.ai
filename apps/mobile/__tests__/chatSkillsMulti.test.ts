@@ -1,8 +1,15 @@
 import { SKILLS as ODDLING_SKILLS } from '../src/lib/oddlingsChat';
-import { catalogLines, estimateInstructionTokens, fittingSkills, MAX_SELECTED_SKILLS, PREAMBLE, selectedSkillIds, skillById, skillInstructions, skillsInstructions, SKILLS } from '../src/lib/studioSkills';
+import { AGENT_COMPOSER_SKILLS, catalogLines, estimateInstructionTokens, fittingSkills, MAX_SELECTED_SKILLS, PREAMBLE, selectedSkillIds, skillById, skillInstructions, skillsInstructions, SKILLS } from '../src/lib/studioSkills';
 import { workflowById, workflowSteps } from '../src/lib/studioWorkflows';
 import type { CatalogModel } from '../src/lib/media';
 const catalog: CatalogModel[] = Array.from({ length: 400 }, (_, i) => ({ id: `model-${i}`, name: 'Model', modality: i % 2 ? 'text-to-video' : 'text-to-image', credits: i + 1, gated: false, durations: [], capabilities: { inputs: { prompt: {} } } }));
+test('the Agent composer exposes exactly the four CRUN-aligned working skills', () => {
+    expect(AGENT_COMPOSER_SKILLS.map(skill => skill.id)).toEqual(['audio-creation', 'image-edit', 'image-to-video', 'media-generation']);
+    for (const skill of AGENT_COMPOSER_SKILLS) {
+        expect(skill.name).toBe(skill.id); expect(skillById(skill.id)).toBe(skill);
+        expect(skillInstructions(skill, catalog)).toContain(skill.body);
+    }
+});
 test('single-skill prompts fitting both bounds retain the exact prior text', () => {
     for (const skill of SKILLS.filter(s => s.group !== 'Film')) {
         const small = catalog.slice(0, 8);

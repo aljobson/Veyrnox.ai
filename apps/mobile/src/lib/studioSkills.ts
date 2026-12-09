@@ -94,6 +94,35 @@ export const SKILLS: readonly Skill[] = [
     ...FILM_SKILLS,
 ];
 
+export const AGENT_COMPOSER_SKILLS: readonly Skill[] = [
+  {
+    id: 'audio-creation', name: 'audio-creation', group: 'Make',
+    blurb: 'Select an available audio model and prepare a production-ready sound prompt.',
+    starter: 'What should the audio sound like?',
+    body: 'Skill: Audio creation. Clarify the intended sound, duration and mood only when essential. Select a listed audio model that fits. Write one production-ready prompt covering the sound source, rhythm or pacing, atmosphere, texture and ending. Never claim to generate audio; prepare one Studio draft for review.',
+  },
+  {
+    id: 'image-edit', name: 'image-edit', group: 'Edit',
+    blurb: 'Perform natural-language editing on an image while preserving everything else.',
+    starter: 'Attach an image and describe the change',
+    body: 'Skill: Image edit. Inspect the attached image when present. Turn the request into one precise edit: what changes, how the result should look and what must remain unchanged. Select a listed image-edit or image-to-image model. Remind the person to choose the source image in Studio, then prepare the first edit as a Studio draft.',
+  },
+  {
+    id: 'image-to-video', name: 'image-to-video', group: 'Make',
+    blurb: 'Create a controlled video plan from a reference image.',
+    starter: 'Attach the image you want to animate',
+    body: 'Skill: Image to video. Inspect the attached image when present. Describe subject motion, camera motion, pace and what must stay stable. Select a listed image-to-video model and keep the action achievable in one short clip. Remind the person to choose the source image in Studio, then prepare one Studio draft.',
+  },
+  {
+    id: 'media-generation', name: 'media-generation', group: 'Plan',
+    blurb: 'Select the right image, video or audio model and prepare the generation.',
+    starter: 'What media do you want to create?',
+    body: 'Skill: Media generation. Determine whether the request should become an image, video or audio job. Select the best-fitting listed model. Write one generation-ready prompt for that medium and prepare one Studio draft. Never generate or spend Credits in chat.',
+  },
+];
+
+const ALL_SKILLS: readonly Skill[] = [...SKILLS, ...AGENT_COMPOSER_SKILLS];
+
 // The starter is already localized on the skill; overview copy stays as translation keys.
 export function skillOverview(skill: Skill) {
     return {
@@ -103,7 +132,7 @@ export function skillOverview(skill: Skill) {
     };
 }
 
-export const skillById = (id: string): Skill | null => SKILLS.find((s) => s.id === id) ?? null;
+export const skillById = (id: string): Skill | null => ALL_SKILLS.find((s) => s.id === id) ?? null;
 
 // A model a draft may name: open, a kind the app can show, and taking text. Library-only editors take no prompt.
 const draftable = (models: readonly CatalogModel[]): CatalogModel[] =>
@@ -164,8 +193,8 @@ export function skillsInstructions(skills: readonly Skill[], models: readonly Ca
 }
 export const skillInstructions = (skill: Skill, models: readonly CatalogModel[]): string => skillsInstructions([skill], models);
 export function selectedSkillIds(prompt: string | null | undefined): string[] {
-    if (!prompt?.startsWith(PREAMBLE)) return parseOddlingInstructions(prompt)?.skillIds.filter(id => SKILLS.some(skill => skill.id === id)) ?? [];
-    return SKILLS.map(skill => ({ id: skill.id, at: prompt.indexOf(skill.body) })).filter(s => s.at >= 0)
+    if (!prompt?.startsWith(PREAMBLE)) return parseOddlingInstructions(prompt)?.skillIds.filter(id => ALL_SKILLS.some(skill => skill.id === id)) ?? [];
+    return ALL_SKILLS.map(skill => ({ id: skill.id, at: prompt.indexOf(skill.body) })).filter(s => s.at >= 0)
         .sort((a, b) => a.at - b.at).slice(0, MAX_SELECTED_SKILLS).map(s => s.id);
 }
 

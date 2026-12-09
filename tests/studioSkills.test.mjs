@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SKILLS, SKILL_GROUPS, MAX_INSTRUCTIONS, MAX_INSTRUCTION_TOKENS, MAX_DRAFTS, MAX_DRAFT_PROMPT, MAX_SKILL_IDEA, MAX_SELECTED_SKILLS, estimateInstructionTokens, fittingSkills, fittingSkillsWithRequired, skillById, skillIdsFromSearch, skillOverview, skillLaunchFromSearch, personalSkillLaunchFromSearch, catalogLines, skillInstructions, skillsInstructions, parseStudioDrafts,
+  AGENT_COMPOSER_SKILLS, AGENT_COMPOSER_SKILL_IDS, SKILLS, SKILL_GROUPS, MAX_INSTRUCTIONS, MAX_INSTRUCTION_TOKENS, MAX_DRAFTS, MAX_DRAFT_PROMPT, MAX_SKILL_IDEA, MAX_SELECTED_SKILLS, estimateInstructionTokens, fittingSkills, fittingSkillsWithRequired, skillById, skillIdsFromSearch, skillOverview, skillLaunchFromSearch, personalSkillLaunchFromSearch, catalogLines, skillInstructions, skillsInstructions, parseStudioDrafts,
 } from '../app/veyrnox/_lib/studioSkills.js';
 import { STUDIO_SKILL_ICONS, studioSkillIcon } from '../app/veyrnox/_lib/studioSkillIcons.js';
 import { STUDIO_WORKFLOWS, workflowById, workflowStartHref, workflowSteps } from '../app/veyrnox/_lib/studioWorkflows.js';
@@ -19,6 +19,17 @@ test('multi-skill launches keep known unique skills in order and stay bounded', 
   assert.deepEqual(skillIdsFromSearch('?skill=prompt-writer&skill=storyboard&skill=prompt-writer'), ['prompt-writer', 'storyboard']);
   assert.deepEqual(skillIdsFromSearch('?skill=prompt-writer,add-sound,not-real'), ['prompt-writer', 'add-sound']);
   assert.equal(skillIdsFromSearch(`?${SKILLS.map((skill) => `skill=${skill.id}`).join('&')}`).length, MAX_SELECTED_SKILLS);
+});
+
+test('the Agent composer exposes exactly the four CRUN-aligned working skills', () => {
+  assert.deepEqual(AGENT_COMPOSER_SKILL_IDS, ['audio-creation', 'image-edit', 'image-to-video', 'media-generation']);
+  assert.equal(AGENT_COMPOSER_SKILLS.length, MAX_SELECTED_SKILLS);
+  for (const skill of AGENT_COMPOSER_SKILLS) {
+    assert.equal(skill.name, skill.id);
+    assert.equal(skillById(skill.id), skill);
+    assert.ok(skill.blurb && skill.starter && skill.body, skill.id);
+    assert.ok(studioSkillIcon(skill.id), `${skill.id} has an icon`);
+  }
 });
 
 test('personal skill links open only the supported manager views', () => {
