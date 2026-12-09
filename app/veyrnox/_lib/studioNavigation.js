@@ -19,6 +19,7 @@ import { FILM_STUDIO_ENABLED } from './filmStudioSwitch.js';
 
 export const STUDIO_DESTINATIONS = [
   { section: 'tools', key: 'create', href: '/app/create', labelKey: 'label.Create', icon: 'image' },
+  { section: 'tools', key: 'canvas', href: '/app/canvas', labelKey: 'app.film.canvas.pageTitle', hintKey: 'app.film.canvas.navHint', icon: 'slate' },
   { section: 'tools', key: 'tools', href: '/app/tools', labelKey: 'label.Tools', icon: 'tools' },
   { section: 'tools', key: 'features', href: '/app/features', labelKey: 'app.create.creativeTools', icon: 'wand' },
   { section: 'tools', key: 'audio', href: '/app/audio', labelKey: 'app.audio.title', icon: 'music' },
@@ -90,7 +91,7 @@ export function studioActiveCandidates(flags) {
 // ADR-0380 phase 7, behind the `sharedNav` runtime key: one main list on web and phone, the rest under More. The rows
 // are the ones above, regrouped, so a destination cannot be in one menu and missing from the other.
 const SHARED_MAIN = ['create', 'tools', 'audio', 'editor', 'library'];
-const SHARED_MORE = ['publish', 'features', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat'];
+const SHARED_MORE = ['canvas', 'publish', 'features', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat'];
 const SHARED_LABELS = {
   audio: { labelKey: 'app.audio.music.title', hintKey: 'app.nav.musicHint' },
   editor: { labelKey: 'app.nav.editor' },
