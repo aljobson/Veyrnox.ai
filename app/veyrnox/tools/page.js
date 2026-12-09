@@ -53,7 +53,7 @@ export default async function Tools() {
           <section aria-labelledby="guided-tools-heading" className="mb-14">
             <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">GUIDED AI TOOLS</p>
             <h2 id="guided-tools-heading" className="mt-1 text-2xl font-black tracking-[-0.03em]">Start with the result you want</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-vx-fg-muted">Each shortcut opens a real Veyrnox workflow. Review the live model and Credit price before generating.</p>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-vx-fg-muted">Each shortcut opens a real Veyrnox.ai workflow. Review the live model and Credit price before generating.</p>
             <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {guided.map((tool) => (
                 <li key={tool.id} className="flex min-h-52 flex-col rounded-3xl border border-vx-border bg-vx-panel-raised p-5 shadow-[0_1px_0_rgb(var(--vx-border)),0_14px_34px_rgb(0_0_0/0.08)]">
