@@ -1,6 +1,7 @@
 'use client';
 import { useI18n } from '../../../../components/I18nProvider';
 import { useRef, useState } from 'react';
+import Link from 'next/link';
 import { Button } from '../Button';
 import { FilmField } from './FilmFields';
 import { FilmPromptOutput } from './FilmPromptOutput';
@@ -40,7 +41,7 @@ function edgePath(source, target, transient) {
   return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
 }
 
-export function FilmCanvas({ film, update, models = [], live }) {
+export function FilmCanvas({ film, update, models = [], live, showHeader = true }) {
   const { t } = useI18n();
   const nodeLabel = type => t(`app.film.canvas.nodeType.${LABEL_KEYS[type]}`);
   const bodyLabel = type => t(`app.film.canvas.bodyLabel.${BODY_LABEL_KEYS[type]}`);
@@ -126,11 +127,11 @@ export function FilmCanvas({ film, update, models = [], live }) {
   };
   const endPan = event => { if (pan.current) event.currentTarget.releasePointerCapture?.(event.pointerId); pan.current = null; };
 
-  return <section aria-labelledby="film-canvas-title" className="space-y-4">
-    <div className="flex flex-wrap items-start justify-between gap-4">
+  return <section {...(showHeader ? { 'aria-labelledby': 'film-canvas-title' } : { 'aria-label': t('app.film.canvas.workspace') })} className="space-y-4">
+    {showHeader && <div className="flex flex-wrap items-start justify-between gap-4">
       <div><p className="font-vx-mono text-[10px] uppercase tracking-[0.16em] text-vx-fg-faint">{t('app.film.canvas.eyebrow')}</p><h2 id="film-canvas-title" className="mt-1 text-xl font-black">{t('app.film.canvas.title')}</h2><p className="mt-1 max-w-2xl text-sm text-vx-fg-muted">{t('app.film.canvas.intro')}</p></div>
       {!canvas.nodes.length && <Button size="sm" onClick={() => { const next = starterFilmCanvas(film, { prompt: t('app.film.canvas.starterTitle.prompt'), reference: t('app.film.canvas.starterTitle.reference'), image: t('app.film.canvas.starterTitle.image'), video: t('app.film.canvas.starterTitle.video') }); commit(next); setSelected(next.nodes[0].id); setNotice(t('app.film.canvas.notice.starter')); }}>{t('app.film.canvas.starter')}</Button>}
-    </div>
+    </div>}
     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-vx-border bg-vx-panel p-2" aria-label={t('app.film.canvas.toolbar')}>
       {FILM_CANVAS_NODE_TYPES.map(type => <Button key={type} variant="ghost" size="sm" onClick={() => add(type)}>+ {nodeLabel(type)}</Button>)}
       <span className="mx-1 hidden h-7 w-px bg-vx-border sm:block" aria-hidden="true"/>
@@ -189,7 +190,7 @@ export function FilmCanvas({ film, update, models = [], live }) {
           </>}
           {canvas.edges.filter(edge => edge.target === selectedNode.id).length > 0 && <section className="rounded-xl border border-vx-border p-3"><h4 className="text-xs font-bold">{t('app.film.canvas.references')}</h4><ul className="mt-2 space-y-2">{canvas.edges.filter(edge => edge.target === selectedNode.id).map(edge => <li key={edge.id} className="flex items-center justify-between gap-3 text-xs"><span className="min-w-0 truncate">{nodesById.get(edge.source)?.title}</span><button type="button" className="font-semibold text-vx-danger" onClick={() => { commit(removeFilmCanvasEdge(canvas, edge.id)); setNotice(t('app.film.canvas.notice.connectionRemoved')); }}>{t('app.film.canvas.remove')}</button></li>)}</ul></section>}
           {(selectedNode.type === 'image' || selectedNode.type === 'video') && handoffPrompt && <FilmPromptOutput title={t('app.film.canvas.handoff')} prompt={handoffPrompt} modelId={selectedNode.model} access={models.some(model => model.id === selectedNode.model) ? 'Studio' : selectedNode.type === 'image' ? film.stack.imageAccess : film.stack.videoAccess} models={models} live={live} aspect={film.stack.aspect} duration={selectedNode.type === 'video' ? film.stack.seconds : undefined}/>}
-          {selectedNode.type === 'audio' && <p className="rounded-xl border border-vx-border p-3 text-xs text-vx-fg-muted">{t('app.film.canvas.audioNote')}</p>}
+          {selectedNode.type === 'audio' && <div className="rounded-xl border border-vx-border p-3 text-xs text-vx-fg-muted"><p>{t('app.film.canvas.audioNote')}</p><Link href="/app/audio" className="mt-3 inline-flex min-h-11 items-center font-bold text-vx-accent">{t('app.film.canvas.openAudio')}</Link></div>}
           <div className="flex flex-wrap gap-2 border-t border-vx-border pt-4"><Button variant="ghost" size="sm" onClick={duplicate}>{t('app.film.canvas.duplicate')}</Button><Button variant="danger" size="sm" onClick={remove}>{deleteArmed === selectedNode.id ? t('app.film.canvas.deleteConfirm') : t('app.film.canvas.delete')}</Button></div>
         </div>}
       </aside>

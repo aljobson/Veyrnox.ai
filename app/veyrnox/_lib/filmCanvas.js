@@ -1,6 +1,6 @@
 export const FILM_CANVAS_NODE_TYPES = ['prompt', 'reference', 'image', 'video', 'audio'];
 export const FILM_CANVAS_GENERATION_TYPES = ['image', 'video', 'audio'];
-export const FILM_CANVAS_WORLD = { width: 2400, height: 1500 };
+export const FILM_CANVAS_WORLD = { width: 6000, height: 4000 };
 
 const NODE_WIDTH = 280;
 const NODE_HEIGHT = 176;
@@ -77,8 +77,8 @@ function clampPosition(value, axis) {
 
 export function addFilmCanvasNode(value, type, input = {}) {
   const canvas = filmCanvas(value);
-  if (!FILM_CANVAS_NODE_TYPES.includes(type)) throw new Error('Choose a valid Film Canvas node type.');
-  if (canvas.nodes.length >= 80) throw new Error('A Film Canvas can contain at most 80 nodes.');
+  if (!FILM_CANVAS_NODE_TYPES.includes(type)) throw new Error('Choose a valid Canvas node type.');
+  if (canvas.nodes.length >= 80) throw new Error('A Canvas can contain at most 80 nodes.');
   const fallback = defaultPosition(canvas);
   const id = nextId(canvas.nodes, type);
   const node = {
@@ -97,7 +97,7 @@ export function addFilmCanvasNode(value, type, input = {}) {
 export function updateFilmCanvasNode(value, id, patch) {
   const canvas = filmCanvas(value);
   const node = canvas.nodes.find(item => item.id === id);
-  if (!node) throw new Error('That Film Canvas node no longer exists.');
+  if (!node) throw new Error('That Canvas node no longer exists.');
   const next = {
     ...node,
     ...(Object.hasOwn(patch, 'title') ? { title: String(patch.title).slice(0, 120) } : {}),
@@ -144,7 +144,7 @@ export function removeFilmCanvasNode(value, id) {
 export function duplicateFilmCanvasBranch(value, id, suffix = '') {
   const canvas = filmCanvas(value);
   const original = canvas.nodes.find(node => node.id === id);
-  if (!original) throw new Error('That Film Canvas node no longer exists.');
+  if (!original) throw new Error('That Canvas node no longer exists.');
   let next = addFilmCanvasNode(canvas, original.type, {
     ...original,
     title: [original.title, suffix].filter(Boolean).join(' '),
@@ -180,6 +180,31 @@ export function starterFilmCanvas(film, titles = {}) {
   canvas = addFilmCanvasNode(canvas, 'video', { title: titles.video || TITLES.video, model: film.stack?.video || '', x: 1020, y: 300 });
   canvas = connectFilmCanvasNodes(canvas, 'prompt-1', 'image-1');
   canvas = connectFilmCanvasNodes(canvas, 'reference-1', 'image-1');
+  canvas = connectFilmCanvasNodes(canvas, 'image-1', 'video-1');
+  return canvas;
+}
+
+export function starterMusicVideoCanvas(film, titles = {}) {
+  let canvas = emptyFilmCanvas();
+  canvas = addFilmCanvasNode(canvas, 'prompt', {
+    title: titles.direction || 'Creative direction', body: titles.directionBody || '', x: 140, y: 160,
+  });
+  canvas = addFilmCanvasNode(canvas, 'reference', {
+    title: titles.song || 'Song or audio', body: titles.songBody || '', x: 140, y: 440,
+  });
+  canvas = addFilmCanvasNode(canvas, 'reference', {
+    title: titles.performer || 'Performer or style', body: titles.performerBody || '', x: 140, y: 720,
+  });
+  canvas = addFilmCanvasNode(canvas, 'image', {
+    title: titles.image || 'Develop the visual look', model: film.stack?.image || '', x: 650, y: 260,
+  });
+  canvas = addFilmCanvasNode(canvas, 'video', {
+    title: titles.video || 'Plan a music-video shot', model: film.stack?.video || '', x: 1160, y: 380,
+  });
+  canvas = connectFilmCanvasNodes(canvas, 'prompt-1', 'image-1');
+  canvas = connectFilmCanvasNodes(canvas, 'reference-2', 'image-1');
+  canvas = connectFilmCanvasNodes(canvas, 'prompt-1', 'video-1');
+  canvas = connectFilmCanvasNodes(canvas, 'reference-1', 'video-1');
   canvas = connectFilmCanvasNodes(canvas, 'image-1', 'video-1');
   return canvas;
 }

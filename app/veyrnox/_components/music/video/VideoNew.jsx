@@ -274,7 +274,10 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
 
 function VideoLibraryLink() {
   const { t } = useVideoText();
-  return <Link href="/app/music/videos" aria-label={t('app.music.video.back')} title={t('app.music.video.back')} className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-fg-muted focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="books" size={20} /></Link>;
+  return <div className="flex gap-2">
+    <Link href="/app/canvas?starter=music-video" aria-label={t('app.film.canvas.openMusicCanvas')} title={t('app.film.canvas.openMusicCanvas')} className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-fg-muted focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="slate" size={20} /></Link>
+    <Link href="/app/music/videos" aria-label={t('app.music.video.back')} title={t('app.music.video.back')} className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-vx-border bg-vx-panel text-vx-fg-muted focus-visible:outline-2 focus-visible:outline-vx-accent"><Icon name="books" size={20} /></Link>
+  </div>;
 }
 
 export function VideoNew({ initialSong = null, beats = false, speech = false }) {
