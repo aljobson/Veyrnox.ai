@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchLibrarySync, pushFavourite, pushDraft, clearRemoteDraft, createDraftFollower, eraseDraft } from '../app/veyrnox/_lib/librarySync.js';
+import { fetchLibrarySync, pushFavourite, pushDraft, clearRemoteDraft, createDraftFollower, eraseDraft, resetLibrarySyncOff } from '../app/veyrnox/_lib/librarySync.js';
 
+test.beforeEach(resetLibrarySyncOff);
 const signedIn = () => ({ user: { id: 'u1' } });
 const signedOut = () => null;
 const J = '22222222-2222-4222-8222-222222222222';
