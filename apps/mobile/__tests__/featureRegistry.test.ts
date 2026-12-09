@@ -83,6 +83,7 @@ describe('mobile feature registry', () => {
         expect(dispositions.get('/music/tracks/[slug]')?.featureId).toBe('musicDiscover');
         expect(dispositions.get('/app/music/workspaces')).toEqual(expect.objectContaining({ status: 'gap', featureId: 'musicWorkspaces' }));
         expect(dispositions.get('/app/publish/plan')).toEqual(expect.objectContaining({ status: 'gap', featureId: 'publishPlan' }));
+        expect(dispositions.get('/app/canvas')).toEqual(expect.objectContaining({ status: 'gap', featureId: 'film', mobileHref: '/film' }));
     });
 
     test('gives every native feature a non-search entry point or a recorded disposition reason', () => {
