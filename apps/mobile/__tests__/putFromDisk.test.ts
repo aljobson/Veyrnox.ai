@@ -10,7 +10,7 @@ test('native background binary PUT from disk, no Content-Length, progress fracti
     const progress = jest.fn(); await run(undefined, progress);
     const [file, , options] = mockTask.mock.calls[0];
     expect(file.uri).toBe('file:///cache/photo');
-    expect(options).toMatchObject({ httpMethod: 'PUT', uploadType: 0, sessionType: 'background', headers: { 'Content-Type': 'image/jpeg', 'If-None-Match': '*' } });
+    expect(options).toMatchObject({ httpMethod: 'PUT', uploadType: 0, sessionType: 'foreground', headers: { 'Content-Type': 'image/jpeg', 'If-None-Match': '*' } });
     expect(Object.keys(options.headers)).toHaveLength(2);
     options.onProgress({ bytesSent: 5, totalBytes: 10 }); expect(progress).toHaveBeenCalledWith(0.5);
     expect(mockRelease).toHaveBeenCalledTimes(1);

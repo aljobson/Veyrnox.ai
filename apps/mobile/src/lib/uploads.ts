@@ -90,13 +90,14 @@ export const putFromDisk: PutFile = async (url, headers, uri, onProgress, signal
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- keep generation imports unchanged
     const { File, UploadTask, UploadType } = require('expo-file-system') as typeof import('expo-file-system');
     const safeHeaders = Object.fromEntries(Object.entries(headers).filter(([key]) => key.toLowerCase() !== 'content-length'));
+    // Foreground on purpose: expo-file-system's background session crashes on iOS 27 (see uploadForegroundSession.test.ts).
     let task: InstanceType<typeof UploadTask> | undefined;
     try {
         if (signal.aborted) throw new ApiError(0, 'upload_cancelled');
         task = new UploadTask(new File(uri), url, {
             httpMethod: 'PUT', uploadType: UploadType.BINARY_CONTENT, headers: safeHeaders,
             onProgress: ({ bytesSent, totalBytes }) => { if (totalBytes > 0) onProgress(bytesSent / totalBytes); },
-            signal, sessionType: 'background',
+            signal, sessionType: 'foreground',
         });
         const result = await task.uploadAsync();
         if (signal.aborted) throw new ApiError(0, 'upload_cancelled');
