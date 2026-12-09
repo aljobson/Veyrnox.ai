@@ -63,6 +63,16 @@ function withPrompt(film: any): any {
 const catalogModel = (over: Partial<CatalogModel> = {}): CatalogModel => ({ id: 'test-video', name: 'Test Video', modality: 'text-to-video', credits: 12, gated: false, durations: [5, 10, 15], capabilities: { inputs: { prompt: { max: 4000 } } }, ...over });
 
 describe('the phone copy of the web rules', () => {
+    test('a film file with a bad canvas is refused, and a good one is kept as it came', () => {
+        const base = JSON.parse(JSON.stringify(emptyFilm()));
+        const parse = (canvas: unknown) => parseFilm(JSON.stringify({ ...base, canvas })).ok;
+        expect(parse({ version: 1, zoom: 1, nodes: [], edges: [] })).toBe(true);
+        expect(parse({ version: 1, zoom: 'x', nodes: [], edges: [] })).toBe(false);
+        expect(parse({ version: 1, zoom: 3, nodes: [], edges: [] })).toBe(false);
+        expect(parse({ zoom: 1, nodes: [], edges: [] })).toBe(false);
+        expect(parse({ version: 1, zoom: 1, nodes: new Array(81).fill({}), edges: [] })).toBe(false);
+        expect(parse({ version: 1, zoom: 1, nodes: [], edges: new Array(321).fill({}) })).toBe(false);
+    });
     test('a new native workspace starts with the exact web schema', () => {
         expect(emptyFilm()).toEqual(web.emptyFilm());
     });

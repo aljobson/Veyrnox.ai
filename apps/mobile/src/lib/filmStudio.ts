@@ -105,7 +105,8 @@ export function parseFilm(raw: string): ParseResult {
             list(a.references, 100, (r) => typeof r === 'string' && r.length <= 2000) &&
             isObj(a.tests) && Object.keys(a.tests).length <= 1000 && Object.values(a.tests).every((t) => strings(t, ['result', 'verdict']) && ['pending', 'pass', 'miss'].includes((t as Obj).verdict as string)) &&
             (!a.lock || strings(a.lock, ['context', 'at']))) &&
-        isObj(f.canvas) && list(f.canvas.nodes, 200, () => true) && list(f.canvas.edges, 400, () => true) &&
+        isObj(f.canvas) && f.canvas.version === 1 && typeof f.canvas.zoom === 'number' && Number.isFinite(f.canvas.zoom) && f.canvas.zoom >= 0.4 && f.canvas.zoom <= 1.8 && list(f.canvas.nodes, 80, () => true) && list(f.canvas.edges, 320, () => true) && // the web's limits (validFilmCanvas); the phone keeps the canvas without editing it
+        
         list(f.prompts, 1000, (p) => strings(p, ['shot', 'content', 'context', 'at']) && Number.isInteger(p.version) && p.version > 0) &&
         list(f.attempts, 1000, (a) => strings(a, ['shot', 'result', 'verdict', 'changed', 'at']) && Number.isInteger(a.version) && a.version > 0 && ['accepted', 'rejected'].includes(a.verdict) &&
             (a.verdict !== 'accepted' || (list(a.checks, 6, (c) => ACCEPTANCE_CHECKS.includes(c)) && ACCEPTANCE_CHECKS.every((c) => a.checks.includes(c)))));
