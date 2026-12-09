@@ -76,5 +76,11 @@ export const STUDIO_SKILL_ICONS = {
 };
 
 export function studioSkillIcon(id) {
-  return STUDIO_SKILL_ICONS[id] || null;
+  const aliases = {
+    'audio-creation': 'add-sound',
+    'image-edit': 'edit-with-words',
+    'image-to-video': 'bring-to-life',
+    'media-generation': 'prompt-writer',
+  };
+  return STUDIO_SKILL_ICONS[id] || STUDIO_SKILL_ICONS[aliases[id]] || null;
 }

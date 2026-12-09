@@ -2,7 +2,7 @@ import { ActionSheetIOS, Alert, Modal, Platform, Pressable, ScrollView, View } f
 import type { AgentMode } from '../../lib/chat';
 import { rawText } from '../../lib/i18n/translate';
 import { t } from '../../lib/i18n';
-import { MAX_SELECTED_SKILLS, SKILLS, type Skill } from '../../lib/studioSkills';
+import { AGENT_COMPOSER_SKILLS, MAX_SELECTED_SKILLS, type Skill } from '../../lib/studioSkills';
 import { ds } from '../../theme';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
 
@@ -38,7 +38,7 @@ export function SkillPickerSheet({ visible, selectedIds, saving, onToggle, onClo
                 <Text variant="title2" accessibilityRole="header">{t('agentStudios.skillsTitle')}</Text>
                 <Text variant="footnote" tone="secondary">{t('agentStudios.skillsHelp', { count: String(MAX_SELECTED_SKILLS) })}</Text>
                 <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-                    {SKILLS.map((skill) => {
+                    {AGENT_COMPOSER_SKILLS.map((skill) => {
                         const selected = selectedIds.includes(skill.id);
                         return <Pressable key={skill.id} accessibilityRole="button" accessibilityLabel={rawText(`${skill.name}. ${skill.blurb}`)} accessibilityState={{ selected }}
                             disabled={saving || (!selected && selectedIds.length >= MAX_SELECTED_SKILLS)}

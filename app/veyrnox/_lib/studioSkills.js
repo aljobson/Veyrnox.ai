@@ -88,8 +88,40 @@ export const SKILLS = [
   ...FILM_ASSISTANTS,
 ];
 
+// The focused set exposed directly from the Agent composer. The broader Skills
+// library remains available from its own page.
+export const AGENT_COMPOSER_SKILLS = [
+  {
+    id: 'audio-creation', name: 'audio-creation', group: 'Make', model: SKILL_MODEL,
+    blurb: 'Select an available audio model and prepare a production-ready sound prompt.',
+    starter: 'What should the audio sound like?',
+    body: 'Skill: Audio creation. Clarify the intended sound, duration and mood only when essential. Select a listed audio model that fits. Write one production-ready prompt covering the sound source, rhythm or pacing, atmosphere, texture and ending. Never claim to generate audio; prepare one Studio draft for review.',
+  },
+  {
+    id: 'image-edit', name: 'image-edit', group: 'Edit', model: SKILL_MODEL,
+    blurb: 'Perform natural-language editing on an image while preserving everything else.',
+    starter: 'Attach an image and describe the change',
+    body: 'Skill: Image edit. Inspect the attached image when present. Turn the request into one precise edit: what changes, how the result should look and what must remain unchanged. Select a listed image-edit or image-to-image model. Remind the person to choose the source image in Studio, then prepare the first edit as a Studio draft.',
+  },
+  {
+    id: 'image-to-video', name: 'image-to-video', group: 'Make', model: SKILL_MODEL,
+    blurb: 'Create a controlled video plan from a reference image.',
+    starter: 'Attach the image you want to animate',
+    body: 'Skill: Image to video. Inspect the attached image when present. Describe subject motion, camera motion, pace and what must stay stable. Select a listed image-to-video model and keep the action achievable in one short clip. Remind the person to choose the source image in Studio, then prepare one Studio draft.',
+  },
+  {
+    id: 'media-generation', name: 'media-generation', group: 'Plan', model: SKILL_MODEL,
+    blurb: 'Select the right image, video or audio model and prepare the generation.',
+    starter: 'What media do you want to create?',
+    body: 'Skill: Media generation. Determine whether the request should become an image, video or audio job. Select the best-fitting listed model, preferring a best-value option when it satisfies the request. Write one generation-ready prompt for that medium and prepare one Studio draft. Never generate or spend Credits in chat.',
+  },
+];
+
+export const AGENT_COMPOSER_SKILL_IDS = AGENT_COMPOSER_SKILLS.map((skill) => skill.id);
+const ALL_SKILLS = [...SKILLS, ...AGENT_COMPOSER_SKILLS];
+
 export function skillById(id) {
-  return SKILLS.find((s) => s.id === id) || null;
+  return ALL_SKILLS.find((s) => s.id === id) || null;
 }
 
 /** Known, unique skill ids from a launch URL. Repeated and comma-separated links both remain shareable. */
