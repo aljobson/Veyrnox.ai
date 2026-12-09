@@ -39,6 +39,11 @@ const composerKinds = [
   { id: COMPOSER_KINDS.AUDIO, labelKey: 'app.library.kind.audio', icon: 'music' },
 ];
 
+const agentModeOptions = [
+  { id: AGENT_MODES.AUTO, labelKey: 'app.chat.agent.auto', descriptionKey: 'app.chat.agent.autoDescription', icon: 'sparkle' },
+  { id: AGENT_MODES.CONFIRM, labelKey: 'app.chat.agent.confirm', descriptionKey: 'app.chat.agent.confirmDescription', icon: 'lock' },
+];
+
 export function ComposerTypeTabs({ value, onChange, disabled = false }) {
   const { t } = useI18n();
   return (
@@ -140,16 +145,14 @@ export function AgentComposerBar({ agentMode, onAgentMode, skillIds, onSkill, sk
         {modeOpen && (
           <div role="menu" aria-label={t('app.chat.agent.executionMode')} className="absolute bottom-[calc(100%+0.5rem)] left-0 z-30 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-vx-border bg-vx-panel-raised p-2 shadow-[0_20px_60px_rgb(0_0_0/0.38)]">
             <p className="border-b border-vx-border px-2 pb-2 pt-1 text-xs font-bold text-vx-fg-muted">{t('app.chat.agent.executionMode')}</p>
-            {[
-              { id: AGENT_MODES.AUTO, label: t('app.chat.agent.auto'), description: t('app.chat.agent.autoDescription').replace(/^[^—]+—\s*/, ''), icon: '⚡' },
-              { id: AGENT_MODES.CONFIRM, label: t('app.chat.agent.confirm'), description: t('app.chat.agent.confirmDescription').replace(/^[^—]+—\s*/, ''), icon: '🛡️' },
-            ].map((mode) => {
+            {agentModeOptions.map((mode) => {
               const active = agentMode === mode.id;
+              const label = t(mode.labelKey);
               return <button key={mode.id} type="button" role="menuitemradio" aria-checked={active} onClick={() => chooseMode(mode.id)}
                 className="mt-1 flex min-h-20 w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-start hover:bg-vx-panel aria-checked:border-vx-accent/55 aria-checked:bg-vx-accent/[0.09]">
-                <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-vx-base text-lg">{mode.icon}</span>
-                <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-vx-fg">{mode.label} Mode</span><span className="mt-0.5 block text-xs leading-5 text-vx-fg-muted">{mode.description}</span></span>
-                {active && <span aria-hidden="true" className="text-lg font-bold text-vx-accent">✓</span>}
+                <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-vx-base text-vx-accent"><Icon name={mode.icon} size={18} /></span>
+                <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-vx-fg">{t('app.chat.agent.modeTitle', { mode: label })}</span><span className="mt-0.5 block text-xs leading-5 text-vx-fg-muted">{t(mode.descriptionKey).replace(/^[^—]+—\s*/, '')}</span></span>
+                {active && <Icon name="check" size={18} className="text-vx-accent" />}
               </button>;
             })}
           </div>
@@ -175,7 +178,7 @@ export function AgentComposerBar({ agentMode, onAgentMode, skillIds, onSkill, sk
                     onClick={() => onSkill(skill.id)}
                     className="flex min-h-14 w-full items-start gap-3 rounded-xl px-3 py-2 text-start hover:bg-vx-panel aria-pressed:bg-vx-accent/[0.09] disabled:opacity-40">
                     <StudioSkillIcon skillId={skill.id} size="chip" />
-                    <span className="min-w-0"><span className="block text-sm font-bold text-vx-fg">{skill.name}</span><span className="mt-0.5 block truncate text-xs text-vx-fg-muted">{skill.blurb}</span></span>
+                    <span className="min-w-0"><span className="block text-sm font-bold text-vx-fg">{skill.name}</span><span className="mt-0.5 block truncate text-xs text-vx-fg-muted">{t(`app.chat.skill.${skill.id}.blurb`)}</span></span>
                   </button>
                 </li>;
               })}
