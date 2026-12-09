@@ -22,16 +22,23 @@ interface ExploreTemplateGridProps {
 }
 
 const AUDIO_PREFIX = 'audio:';
+const AUTOPLAY_TILES = 8;
 
 export function ExploreTemplateGrid({ shown, audio, models, onOpen }: ExploreTemplateGridProps) {
     const styles = useThemedStyles(sheets);
     const [playing, setPlaying] = useState<string | null>(null);
+    // Video previews start by themselves (muted, looping) on the first tiles; a tap pauses or resumes one. Capped so a long
+    // grid never holds dozens of players. Audio samples still wait for a tap.
+    const [paused, setPaused] = useState<ReadonlySet<string>>(new Set()), [focused, setFocused] = useState(true), [appActive, setAppActive] = useState(true);
     const swaps = useSwapPrices();
     const audioById = useMemo(() => new Map(audio.map((a) => [AUDIO_PREFIX + a.id, a])), [audio]);
     const rows = useMemo(() => packFullRows(shown, (preset) => audioById.has(preset.id)), [shown, audioById]);
-    useFocusEffect(useCallback(() => () => setPlaying(null), []));
+    const autoplayIds = useMemo(() => new Set(rows.filter((preset) => !audioById.has(preset.id) && preset.previewUrl).slice(0, AUTOPLAY_TILES).map((preset) => preset.id)), [rows, audioById]);
+    const previewing = (id: string) => focused && appActive && autoplayIds.has(id) && !paused.has(id);
+    const togglePreview = (id: string) => setPaused((current) => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
+    useFocusEffect(useCallback(() => { setFocused(true); return () => { setFocused(false); setPlaying(null); }; }, []));
     useEffect(() => {
-        const sub = AppState.addEventListener('change', (state) => { if (state !== 'active') setPlaying(null); });
+        const sub = AppState.addEventListener('change', (state) => { setAppActive(state === 'active'); if (state !== 'active') setPlaying(null); });
         return () => sub.remove();
     }, []);
     const open = (preset: Preset) => { setPlaying(null); onOpen(preset); };
@@ -49,7 +56,7 @@ export function ExploreTemplateGrid({ shown, audio, models, onOpen }: ExploreTem
                 const swap = withSwapOffer(preset, swaps, models);
                 const price = swap.credits !== null ? presetPrice(swap.preset) : isDirectTemplate(preset.id) ? priceOfDirect(preset, models) : presetPrice(preset);
                 return <PresetCard key={preset.id} preset={swap.preset} price={price} onOpen={() => open(preset)}
-                    playing={playing === preset.id} onPlay={() => toggle(preset.id)} />;
+                    playing={previewing(preset.id)} onPlay={() => togglePreview(preset.id)} />;
             })}
         </View>
     );
