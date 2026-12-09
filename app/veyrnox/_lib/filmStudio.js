@@ -1,3 +1,5 @@
+import { emptyFilmCanvas } from './filmCanvas.js';
+
 export const FILM_STAGES = [
   ['setup', 'Set up your tools'], ['studio-init', 'Create your studio'],
   ['film-breakdown', 'Break down the film'], ['reference-board', 'Approve references'],
@@ -24,7 +26,7 @@ export function assetType(film, key) {
 }
 export function emptyFilm() {
   return { schema: 1, name: '', templateId: '', targetSeconds: 60, stack: { image: '', video: '', imageAccess: 'Studio', videoAccess: 'Studio', seconds: '10', aspect: '16:9' },
-    script: '', shots: [], boards: [], assets: [], prompts: [], attempts: [] };
+    script: '', shots: [], boards: [], assets: [], prompts: [], attempts: [], canvas: emptyFilmCanvas() };
 }
 export function filmFromTemplate(starter, videoModelId = '') {
   const film = emptyFilm();
