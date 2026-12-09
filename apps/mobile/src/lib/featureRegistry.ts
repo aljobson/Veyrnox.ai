@@ -215,4 +215,10 @@ export const WEB_ROUTE_DISPOSITIONS: readonly WebRouteDisposition[] = MOBILE_FEA
         const reason = dispositionReason(feature, status);
         return { webHref, featureId: feature.id, mobileHref: feature.href, status, ...(reason ? { reason } : {}) };
     }),
-);
+).concat({
+    webHref: '/app/canvas',
+    featureId: 'film',
+    mobileHref: '/film',
+    status: 'gap',
+    reason: 'The standalone Infinite Canvas is not implemented natively yet; Film Studio is the safe planning fallback.',
+});
