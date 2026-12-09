@@ -13,6 +13,7 @@ import { percentText } from '../src/lib/publishAnalytics';
 import { ApiError } from '../src/lib/api';
 import { createTranslator } from '../src/lib/i18n/translate';
 import type { LocaleCode } from '../src/lib/i18n/locales';
+import { BINDING_ENGLISH_KEYS } from '../src/lib/i18n/binding';
 
 jest.mock('expo-secure-store', () => ({ getItem: () => null }));
 afterEach(() => { chooseLocale('en'); jest.restoreAllMocks(); resetNumberFormatCache(); });
@@ -96,13 +97,14 @@ test('correct terminology and Arabic credit plural families', () => {
 
 test.each(ACTIVE_LOCALES.filter(c => c !== 'en'))('%s guide buttons match the rendered controls', locale => {
     const c = CATALOGS[locale]!;
+    const binding = new Set<string>(BINDING_ENGLISH_KEYS);
     if (locale === 'hi' || locale === 'ko') expect(c['helpGuides.content.first-generation.s1.body']).toContain(c['oauth.signIn']);
     // These bodies must name the actual buttons, including already translated locales.
     for (const [guide, button] of [
         ['templates.s3', 'libraryCreate.useTemplate'], ['templates.s3', 'slip.generate'],
         ['your-own-files.s3', 'libsrc.choose'],
     ]) expect(c[`helpGuides.content.${guide}.body`]).toContain(c[button]);
-    for (const [key, body] of Object.entries(c)) if (key.startsWith('helpGuides.content.') && key.endsWith('.body')) expect(body).not.toMatch(/Use this template|Generate|From library|Sign in/);
+    for (const [key, body] of Object.entries(c)) if (key.startsWith('helpGuides.content.') && key.endsWith('.body') && !binding.has(key)) expect(body).not.toMatch(/Use this template|Generate|From library|Sign in/);
 });
 
 test.each(ACTIVE_LOCALES)('%s MIDI capture accessibility copy resolves labels and progress without raw keys', locale => {
