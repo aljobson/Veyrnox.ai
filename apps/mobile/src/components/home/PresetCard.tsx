@@ -18,7 +18,7 @@ const FALLBACK: Readonly<Record<Kind, FeatureIcon>> = {
 };
 const OTHER: FeatureIcon = { icon: 'squares', hue: 'mint' };
 
-export function PresetCard({ preset, price, playing = false, onPlay, onOpen }: { preset: Preset; price: string; playing?: boolean; onPlay?: () => void; onOpen: (preset: Preset) => void }) {
+export function PresetCard({ preset, price, playing = false, fill = false, onPlay, onOpen }: { preset: Preset; price: string; playing?: boolean; fill?: boolean; onPlay?: () => void; onOpen: (preset: Preset) => void }) {
     const styles = useThemedStyles(sheets);
     const pressStyle = usePressStyle();
     const { scheme } = useAppearance();
@@ -28,7 +28,7 @@ export function PresetCard({ preset, price, playing = false, onPlay, onOpen }: {
     const wash = featureHue(fallback.hue, scheme).wash;
     const washStyle = useMemo(() => ({ backgroundColor: wash }), [wash]);
     return (
-        <View style={styles.presetCard}>
+        <View style={fill ? styles.presetFill : styles.presetCard}>
         <Pressable accessibilityRole="button" accessibilityLabel={rawText(label)} style={({ pressed }) => [pressed && pressStyle]} onPress={() => onOpen(preset)}>
             <Card style={styles.mediaCard}>
                 <View style={styles.presetMedia}>
@@ -71,6 +71,7 @@ export function PresetCard({ preset, price, playing = false, onPlay, onOpen }: {
 const sheets = themedStyles((p) => ({
     mediaCard: { padding: 0, overflow: 'hidden' },
     presetCard: { width: '48.4%' },
+    presetFill: { width: '100%' },
     presetMedia: {
         width: '100%',
         aspectRatio: 0.92,

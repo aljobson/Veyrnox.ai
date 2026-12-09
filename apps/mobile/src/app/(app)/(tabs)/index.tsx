@@ -36,6 +36,7 @@ import { StartOption } from '../../../components/home/StartOption';
 import { EntryRow } from '../../../components/home/EntryRow';
 import { ExploreTemplateGrid } from '../../../components/home/ExploreTemplateGrid';
 import { SwapRow } from '../../../components/home/SwapRow';
+import { emitScrollTick, scrollTicker } from '../../../lib/useOnScreen';
 import { OddlingsBanner } from '../../../components/home/OddlingsBanner';
 import { LoadingSkeleton } from '../../../components/LoadingSkeleton';
 
@@ -193,12 +194,13 @@ export default function Explore() {
     // A music video's row is its join, whose price is not the video's.
     const cost = (j: Job) => j.music_video ? t('app.music.video.title') : (j.credits > 0 ? plural('library.cost', j.credits) : t('library.costFree'));
 
+    const scrollTick = useMemo(() => scrollTicker(), []);
     const searchShown = searchOpen || query.length > 0;
 
     return (
         <>
             <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-            <ScrollView automaticallyAdjustKeyboardInsets style={styles.scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+            <ScrollView automaticallyAdjustKeyboardInsets style={styles.scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" scrollEventThrottle={64} onScroll={scrollTick} onMomentumScrollEnd={emitScrollTick}>
                 <View style={styles.intro}>
                     <Text variant="title1" style={styles.pageTitle} accessibilityRole="header">
                         {t('explore.start.title')}
