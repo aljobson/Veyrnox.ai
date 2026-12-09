@@ -41,6 +41,8 @@ test('song prompt attachments accept extension-only audio and stay beside the pr
     read('app/veyrnox/app/music/create/page.js'),
   ]);
   assert.match(picker, /data-testid="prompt-asset-picker"/);
+  assert.match(picker, /app\.music\.promptAssets\.remove/);
+  assert.match(picker, /useI18n/);
   assert.match(upload, /function sourceContentType/);
   assert.match(upload, /\.mp3\$\/i/);
   assert.match(upload, /data-testid="music-prompt-attachments"/);

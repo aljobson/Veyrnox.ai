@@ -146,5 +146,5 @@ test('music video direction accepts a removable owned visual reference', () => {
   assert.match(studio, /Attach your visual/);
   assert.match(studio, /chooseVisualReference/);
   assert.match(studio, /removeVisualReference/);
-  assert.match(picker, /aria-label={`Remove \$\{asset\.label\}`}/);
+  assert.match(picker, /app\.music\.promptAssets\.remove/);
 });

@@ -14,6 +14,7 @@ import { useI18n } from '../../../../components/I18nProvider';
 import { MusicCreationModeTabs } from './MusicCreationModeTabs';
 import { buildMusicDirection, EMPTY_MUSIC_DIRECTION, MusicAdvancedDirectionFields } from './MusicAdvancedDirectionFields';
 import { PromptAssetPicker } from '../PromptAssetPicker';
+import { VxAudio } from '../AudioBar';
 
 export function MusicCreateStudio({ serverMode = false, sourcesEnabled = false, sampleSeed = null, sampleMix = null, licensedTemplate = null, challengeSeed = null }) {
   return (
@@ -159,7 +160,7 @@ function MusicPreviewCreateStudio({ sampleSeed, sampleMix, licensedTemplate, cha
               onRemove={removeReferenceAudio}
               assets={referenceAudio ? [{ id: 'song-reference', kind: 'audio', label: referenceAudio.file.name, detail: `${(referenceAudio.file.size / 1024 / 1024).toFixed(1)} MB · private reference` }] : []}
             />
-            {referenceAudio ? <audio controls preload="metadata" src={referenceAudio.url} aria-label={`Play attached audio ${referenceAudio.file.name}`} className="w-full" /> : null}
+            {referenceAudio ? <VxAudio preload="metadata" src={referenceAudio.url} aria-label={`Play attached audio ${referenceAudio.file.name}`} className="w-full" /> : null}
 
             <MusicAdvancedDirectionFields value={direction} onChange={setDirection} />
 
