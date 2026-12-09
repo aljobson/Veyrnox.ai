@@ -9,6 +9,7 @@ import { getT } from '../../../lib/i18n/server';
 import { pageAlternates, openGraphLocale } from '../../../lib/i18n/metadata.mjs';
 import { localizedHref } from '../../../lib/i18n/locales.mjs';
 import { rich } from '../../../lib/i18n/rich';
+import { Icon } from '../_components/Icon';
 
 // Per request, like /models: the catalog needs the Worker's service-role key
 // and is cached for 5 minutes in lib/publicCatalog.
@@ -51,21 +52,21 @@ export default async function Tools() {
         </p>
         {guided.length > 0 && (
           <section aria-labelledby="guided-tools-heading" className="mb-14">
-            <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">GUIDED AI TOOLS</p>
-            <h2 id="guided-tools-heading" className="mt-1 text-2xl font-black tracking-[-0.03em]">Start with the result you want</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-vx-fg-muted">Each shortcut opens a real Veyrnox.ai workflow. Review the live model and Credit price before generating.</p>
+            <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('tools.guided.kicker')}</p>
+            <h2 id="guided-tools-heading" className="mt-1 text-2xl font-black tracking-[-0.03em]">{t('tools.guided.title')}</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-vx-fg-muted">{t('tools.guided.lead')}</p>
             <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {guided.map((tool) => (
-                <li key={tool.id} className="flex min-h-52 flex-col rounded-3xl border border-vx-border bg-vx-panel-raised p-5 shadow-[0_1px_0_rgb(var(--vx-border)),0_14px_34px_rgb(0_0_0/0.08)]">
+                <li key={tool.id} className="flex min-h-52 flex-col rounded-2xl border border-vx-border bg-vx-panel-raised p-5 shadow-[0_1px_0_rgb(var(--vx-border)),0_14px_34px_rgb(0_0_0/0.08)]">
                   <div className="flex items-start justify-between gap-3">
-                    <span aria-hidden="true" className="grid size-11 place-items-center rounded-2xl border border-vx-accent/35 bg-vx-accent/[0.07] text-lg text-vx-accent">✦</span>
-                    <span className="rounded-full bg-vx-panel px-2.5 py-1 font-vx-mono text-[9px] font-bold tracking-[0.08em] text-vx-fg-muted">{Number.isFinite(tool.credits) ? `${tool.credits} CR BASE` : tool.price.toUpperCase()}</span>
+                    <span className="grid size-11 place-items-center rounded-2xl border border-vx-accent/35 bg-vx-accent/[0.07] text-lg text-vx-accent"><Icon name="sparkle" size={20} /></span>
+                    <span className="rounded-full bg-vx-panel px-2.5 py-1 font-vx-mono text-[9px] font-bold tracking-[0.08em] text-vx-fg-muted">{Number.isFinite(tool.credits) ? t('tools.guided.basePrice', { price: tool.credits }) : t(tool.priceKey)}</span>
                   </div>
-                  <h3 className="mt-4 text-base font-extrabold text-vx-fg">{tool.title}</h3>
-                  <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{tool.blurb}</p>
-                  <p className="mt-3 text-[11px] leading-5 text-vx-fg-faint">Needs {tool.needs}.</p>
+                  <h3 className="mt-4 text-base font-extrabold text-vx-fg">{t(tool.titleKey)}</h3>
+                  <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t(tool.blurbKey)}</p>
+                  <p className="mt-3 text-[11px] leading-5 text-vx-fg-faint">{t('tools.guided.needs', { what: t(tool.needsKey) })}</p>
                   <Link href={localizedHref(locale, tool.href)} className="vx-press mt-auto inline-flex min-h-11 items-center justify-between rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink">
-                    <span>Open tool</span><span aria-hidden="true">→</span>
+                    <span>{t('tools.guided.open')}</span><Icon name="arrowRight" size={15} />
                   </Link>
                 </li>
               ))}

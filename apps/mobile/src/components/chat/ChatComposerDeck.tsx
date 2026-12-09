@@ -97,13 +97,13 @@ export function ChatComposerDeck(props: Props) {
                     {`${longText.count}/${longText.limit}`}{longText.extra > 0 ? ` · ${t('chat.composer.longMessage', { price: plural('chat.sendPriceShort', longText.extra) })}` : ''}{longText.tooLong ? ` · ${t('chat.composer.tooLong')}` : ''}
                 </Text> : null}
                 <View style={styles.actionRow}>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.controlScroll} contentContainerStyle={styles.controlScrollContent}>
+                    <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.controlScroll} contentContainerStyle={styles.controlScrollContent}>
                         <Button variant="secondary" size="md" icon="plus" iconOnly label={t('chat.make.title')} accessibilityRole="button" accessibilityLabel={t('chat.make.title')}
                             disabled={props.sending} containerStyle={styles.plus} onPress={() => { Keyboard.dismiss(); setSheet(true); }} />
-                        <Chip label={`Agent · ${props.agentMode === 'confirm' ? 'Confirm' : 'Auto'}`} trailingIcon="caretDown" selected
+                        <Chip label={`${t('agentStudios.mode')} · ${t(props.agentMode === 'confirm' ? 'agentStudios.confirm' : 'agentStudios.auto')}`} trailingIcon="caretDown" selected
                             disabled={props.sending} onPress={props.onAgentMode} />
-                        <Chip label={props.skillName ?? 'Skill'} disabled={props.sending} onPress={props.onSkills} />
-                        <Pressable accessibilityRole="button" accessibilityLabel="Add a subject from your Library"
+                        <Chip label={props.skillName ?? t('agentStudios.skill')} disabled={props.sending} onPress={props.onSkills} />
+                        <Pressable accessibilityRole="button" accessibilityLabel={t('agentStudios.addSubject')}
                             disabled={props.sending || props.imageExtra === null || props.images.length >= props.maxImages}
                             style={({ pressed }) => [styles.subject, pressed && styles.subjectPressed, (props.sending || props.imageExtra === null || props.images.length >= props.maxImages) && styles.disabled]}
                             onPress={props.onSubject}>
@@ -116,7 +116,8 @@ export function ChatComposerDeck(props: Props) {
                             disabled={props.stopping} containerStyle={styles.action} onPress={props.onStop} />
                     ) : (
                         <View style={styles.sendGroup}>
-                            <Button variant="primary" size="md" label="↑" accessibilityRole="button" containerStyle={styles.sendAction}
+                            <Text variant="footnote" style={styles.sendPrice}>{props.free ? t('chatDepth.free') : plural('chat.sendPriceShort', props.price)}</Text>
+                            <Button variant="primary" size="md" icon="arrowUp" iconOnly label={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} accessibilityRole="button" containerStyle={styles.sendAction}
                                 accessibilityLabel={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} disabled={!props.canSend} onPress={props.onSend} />
                         </View>
                     )}
@@ -125,7 +126,7 @@ export function ChatComposerDeck(props: Props) {
             {props.images.some(image => image.video) ? <Text variant="caption" tone="tertiary">{t('chatDepth.videoFrames')}</Text> : null}
             {typing || props.draft.length > 0 ? null : <Text variant="caption" tone="tertiary" style={styles.policy}>
                 <Text variant="caption" tone="warning">{props.free ? t('chatDepth.free') : plural('chat.perReply', props.price)}</Text>{' '}
-                {props.agentMode === 'confirm' ? 'The agent presents a plan and waits for approval.' : 'The agent plans and prepares the work automatically.'}
+                {t(props.agentMode === 'confirm' ? 'agentStudios.confirmPolicy' : 'agentStudios.autoPolicy')}
             </Text>}
             <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
                 <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel={t('chat.make.close')} onPress={() => setSheet(false)} />
@@ -159,9 +160,10 @@ const sheets = themedStyles((p) => ({
     plus: { minWidth: 44, minHeight: 44 },
     subject: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bg },
     subjectPressed: { borderColor: p.accent },
-    subjectText: { color: p.accent, fontSize: 18, fontWeight: '800' },
+    subjectText: { color: p.accent, fontSize: 18, fontWeight: '700' },
     disabled: { opacity: 0.4 },
     sendGroup: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
+    sendPrice: { color: p.warning, fontVariant: ['tabular-nums'] },
     backdrop: { flex: 1, backgroundColor: p.scrim },
     sheet: { backgroundColor: p.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: 16, gap: 12 },
     types: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

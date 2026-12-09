@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_CREATE_EXCLUDED_IDS, DIRECT_TOOLS, GUIDED_TOOLS, TOOL_DIRECTORY_EXCLUDED_IDS, TOOL_TASKS, guidedToolById, guidedTools, isTool, toolNeeds, toolGroups } from '../app/veyrnox/_lib/tools.js';
+import ENGLISH from '../lib/i18n/messages/en.mjs';
 
 const m = (id, media) => ({ id, capabilities: { media } });
 const MODELS = [
@@ -65,8 +66,10 @@ test('guided edit prompts are bounded and restore through Create arrival', () =>
     const arrival = readFileSync(new URL('../app/veyrnox/app/create/useCreateArrival.js', import.meta.url), 'utf8');
     assert.match(arrival, /guidedToolById\(params\.get\('tool'\)\)/);
     assert.match(arrival, /guidedTool\.modelIds\.includes\(wanted\)/);
+    assert.match(arrival, /translation\.current\(guidedTool\.promptKey\)/);
     for (const tool of GUIDED_TOOLS) {
-        assert.ok(tool.prompt.length > 80 && tool.prompt.length < 700, tool.id);
+        const prompt = ENGLISH[tool.promptKey];
+        assert.ok(prompt.length > 80 && prompt.length < 700, tool.id);
         assert.ok(tool.modelIds.length > 0, tool.id);
     }
 });

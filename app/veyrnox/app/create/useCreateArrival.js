@@ -86,7 +86,7 @@ export function useCreateArrival({
         : null;
       const portrait = oddlingPortrait(params.get('oddlingPhoto'));
       const guidedTool = !preset ? guidedToolById(params.get('tool')) : null;
-      const guidedDraft = guidedTool && guidedTool.modelIds.includes(wanted) ? { prompt: guidedTool.prompt } : null;
+      const guidedDraft = guidedTool && guidedTool.modelIds.includes(wanted) ? { prompt: translation.current(guidedTool.promptKey) } : null;
       const draft = (arrival ? arrival.draft : resolveTemplateDraft(preset, wanted, storedDraft))
         || (replay?.prompt ? { prompt: replay.prompt } : null)
         || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null)

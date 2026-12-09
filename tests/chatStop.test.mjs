@@ -11,6 +11,7 @@ import { KEPT_READ_LIMIT_MS, keptTurnVerdict } from '../app/veyrnox/_lib/chatWar
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const screen = read('../app/veyrnox/_components/chat/ChatWorkspace.js');
+const controls = read('../app/veyrnox/_components/chat/ComposerControls.js');
 // send() and its endings moved out of ChatWorkspace.js into the useChatSend hook, unchanged and at the same indentation, to
 // keep the screen file under 500 lines. The patterns that pin send() read the hook; the ones that pin markup read the screen.
 const sender = read('../app/veyrnox/_components/chat/useChatSend.js');
@@ -370,7 +371,9 @@ test('a reply that is still being saved shows no price, and the button says it i
     // One line under the text serves both look-ups (Stop here, a dropped connection in tests/chatBrokenStream.test.mjs).
     assert.match(resolveI18nSource(screen), /m\.status === 'lost'\) && m\.content && <p role="status"[^>]*>\{m\.status === 'saving' \? "Stopped\. Saving this reply\." : /);
     // The button is also disabled, and reads "Checking", while a turn cut off by a dropped connection is looked for.
-    assert.match(resolveI18nSource(screen), /disabled=\{stopping \|\| checking\}[^\n]*\{stopping \? "Stopping" : /);
+    assert.match(resolveI18nSource(controls), /disabled=\{stopping \|\| checking\}[^\n]*\{stopping \? "Stopping" : /);
+    assert.match(screen, /<AgentComposerBar /);
+    assert.match(screen, /onStop=\{stop\} stopping=\{stopping\} checking=\{checking\}/);
     // Its own state, cleared when the send ends. A bubble an earlier Stop left as 'saving' must not disable the button
     // on the next reply, so the button does not read the messages.
     assert.match(stopBranch(), /setStopping\(true\);/);

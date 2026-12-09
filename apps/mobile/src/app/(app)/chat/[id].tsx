@@ -10,11 +10,12 @@ import { useChatAutoScroll } from '../../../lib/useChatAutoScroll';
 import * as Crypto from 'expo-crypto';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, AppState, FlatList, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { ActionSheetIOS, ActivityIndicator, Alert, AppState, FlatList, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useChatThreadLoad } from '../../../lib/useChatThreadLoad';
 import { ChatComposerDeck } from '../../../components/chat/ChatComposerDeck';
+import { showAgentModePicker, SkillPickerSheet } from '../../../components/chat/AgentStudioControls';
 import { ChatMessageRow } from '../../../components/chat/ChatMessageRow';
 import { useChatDeltas } from '../../../lib/useChatDeltas';
 import { ConversationEmpty } from '../../../components/chat/ConversationEmpty';
@@ -321,9 +322,7 @@ export default function Conversation() {
         try {
             await saveSettings({ model_id: modelId });
             setError(null);
-        } catch {
-            setError(t('chat.model.failed'));
-        }
+        } catch { setError(t('chat.model.failed')); }
     }
 
     async function togglePin() {
@@ -331,10 +330,7 @@ export default function Conversation() {
         setPinned(next);
         try {
             await chatApi(api).updateThread(id, { pinned: next });
-        } catch {
-            setPinned(!next);
-            setError(t('chat.updateFailed'));
-        }
+        } catch { setPinned(!next); setError(t('chat.updateFailed')); }
     }
 
     async function saveRename() {
@@ -350,29 +346,9 @@ export default function Conversation() {
         }
     }
 
-    function openMake(kind: Kind) {
-        setMakeKind(kind);
-        setMakeOpen(true);
-    }
+    function openMake(kind: Kind) { setMakeKind(kind); setMakeOpen(true); }
 
-    function showAgentMode() {
-        const options = ['Auto — plan and prepare automatically', 'Confirm — show the plan and wait for approval', t('chat.renameCancel')];
-        if (Platform.OS === 'ios') {
-            ActionSheetIOS.showActionSheetWithOptions({ title: 'Agent execution mode', options, cancelButtonIndex: 2 }, (index) => {
-                if (index === 0) setAgentMode('auto');
-                else if (index === 1) setAgentMode('confirm');
-            });
-            return;
-        }
-        Alert.alert('Agent execution mode', undefined, [
-            { text: options[0], onPress: () => setAgentMode('auto') },
-            { text: options[1], onPress: () => setAgentMode('confirm') },
-            { text: options[2], style: 'cancel' },
-        ]);
-    }
-
-    // The web keeps thread management in the chat rail. On a phone the rail is the previous screen, so these less-frequent
-    // actions live behind one compact menu instead of taking a full row above every conversation.
+    // Less-frequent thread actions live behind one compact menu on a phone.
     function showManage() {
         const rename = () => setRenaming(title === t('chat.chatFallback') ? '' : title);
         const move = () => router.push({ pathname: '/chat/move', params: { threadId: String(id) } });
@@ -483,25 +459,7 @@ export default function Conversation() {
             {thread && settingsOpen ? <ChatSettings visible instructionsLocked={instructionsLocked} thread={thread} models={allModels} onSave={saveSettings} onClose={() => setSettingsOpen(false)} /> : null}
             <MakePanel visible={makeOpen} initialKind={makeKind} initialPrompt={draft.trim()} onClose={() => setMakeOpen(false)} />
             <LibraryImagePicker visible={pickerOpen} chosen={images} max={maxImages} onClose={() => setPickerOpen(false)} onPick={(img) => setImages((cur) => (cur.length < maxImages && !cur.some((c) => c.assetId === img.assetId) ? [...cur, img] : cur))} />
-            <Modal visible={skillsOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSkillsOpen(false)}>
-                <View style={styles.skillSheet}>
-                    <Text variant="title2" accessibilityRole="header">Usable skills</Text>
-                    <Text variant="footnote" tone="secondary">Choose up to {MAX_SELECTED_SKILLS} specialists for this chat.</Text>
-                    <ScrollView contentContainerStyle={styles.skillSheetList}>
-                        {SKILLS.map((skill) => {
-                            const selected = selectedIds.includes(skill.id);
-                            return <Pressable key={skill.id} accessibilityRole="button" accessibilityLabel={rawText(`${skill.name}. ${skill.blurb}`)} accessibilityState={{ selected }}
-                                disabled={savingSkills || (!selected && selectedIds.length >= MAX_SELECTED_SKILLS)}
-                                style={({ pressed }) => [styles.skillSheetRow, selected && styles.skillSheetRowSelected, pressed && styles.skillSheetRowPressed]}
-                                onPress={() => { void toggleSkill(skill); }}>
-                                <Text variant="bodyStrong">{skill.name}</Text>
-                                <Text variant="footnote" tone="secondary">{skill.blurb}</Text>
-                            </Pressable>;
-                        })}
-                    </ScrollView>
-                    <Button variant="secondary" label="Done" onPress={() => setSkillsOpen(false)} />
-                </View>
-            </Modal>
+            <SkillPickerSheet visible={skillsOpen} selectedIds={selectedIds} saving={savingSkills} onToggle={(skill) => { void toggleSkill(skill); }} onClose={() => setSkillsOpen(false)} />
             {model && price !== null ? (
                 <View style={[styles.composerDock, { paddingBottom: typing ? 8 : Math.max(insets.bottom, 8) }]}>
                     <ChatComposerDeck
@@ -526,7 +484,7 @@ export default function Conversation() {
                         onPhotos={() => { flushDraft(); void addImages(pickPhotos); }}
                         onFiles={() => { flushDraft(); void addImages(pickFiles); }}
                         onRemoveImage={(rid) => setImages((cur) => cur.filter((x) => x.id !== rid))}
-                        onAgentMode={showAgentMode}
+                        onAgentMode={() => showAgentModePicker(setAgentMode)}
                         onSkills={() => setSkillsOpen(true)}
                         onSubject={() => { flushDraft(); setPickerOpen(true); }}
                         onMake={openMake}

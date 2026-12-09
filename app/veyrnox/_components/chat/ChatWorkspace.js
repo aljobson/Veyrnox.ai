@@ -113,7 +113,6 @@ export function ChatWorkspace() {
   const [stars, setStars] = useState([]);
   const [starredOnly, setStarredOnly] = useState(false);
   const [opts, setOpts] = useState({ thinking: false, web: false, research: false });
-  const [agentMode, setAgentMode] = useState(AGENT_MODES.AUTO);
   const [limits, setLimits] = useState({ maxAttachments: 4, maxEdge: 2048 });
   const att = useAttachments(limits.maxAttachments);
   const [pickingLibrary, setPickingLibrary] = useState(false);
@@ -244,6 +243,7 @@ export function ChatWorkspace() {
   const offer = model?.options || { thinking: null, web: null, images: null };
   // Deep research is priced alone (ADR-0070): choosing it stands in for Thinking and Web search, and it cannot read images.
   const researchOn = opts.research && !!offer.research;
+  const agentMode = normalizeAgentMode(opts.agent_mode);
   const agentOption = agentMode === AGENT_MODES.CONFIRM ? { agent_mode: AGENT_MODES.CONFIRM } : {};
   const chosen = researchOn
     ? { research: true, ...agentOption }
@@ -700,7 +700,7 @@ export function ChatWorkspace() {
                 {!templateTextHidden && <DictateButton disabled={busy} onText={(spoken) => setText((current) => appendSpoken(current, spoken).slice(0, MAX_TEXT))} />}
                 {!templateTextHidden && <EnhanceButton disabled={busy} text={text} />}
               </div>
-              <AgentComposerBar agentMode={agentMode} onAgentMode={(value) => setAgentMode(normalizeAgentMode(value))}
+              <AgentComposerBar agentMode={agentMode} onAgentMode={(value) => setOpts((current) => ({ ...current, agent_mode: normalizeAgentMode(value) }))}
                 skillIds={skillIds} onSkill={pickSkill} skillsDisabled={!!active || oddlingSendPending}
                 onSubject={() => { libraryStamp.current = att.stamp(); setPickingLibrary(true); }} subjectDisabled={!offer.images || att.items.length >= limits.maxAttachments}
                 busy={busy} canSend={!!text.trim() && !imagesBlocked && !oddlingSendPending && !longText.tooLong}

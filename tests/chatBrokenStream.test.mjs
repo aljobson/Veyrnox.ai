@@ -12,6 +12,7 @@ import { lostNotice } from '../app/veyrnox/_lib/chatStop.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const screen = read('../app/veyrnox/_components/chat/ChatWorkspace.js');
+const controls = read('../app/veyrnox/_components/chat/ComposerControls.js');
 // send() and its endings moved out of ChatWorkspace.js into the useChatSend hook, unchanged and at the same indentation, to
 // keep the screen file under 500 lines. The patterns that pin send() read the hook; the ones that pin markup read the screen.
 const sender = read('../app/veyrnox/_components/chat/useChatSend.js');
@@ -174,7 +175,9 @@ test('while the turn is looked for the bubble says the connection was lost, and 
     assert.match(resolveI18nSource(screen), /\(m\.status === 'saving' \|\| m\.status === 'lost'\) && m\.content && <p role="status"[^>]*>\{m\.status === 'saving' \? [^:]+ : "Connection lost before this reply finished\."\}<\/p>/);
     assert.match(resolveI18nSource(screen), /m\.status === 'lost' \? "Connection lost\. Checking what was saved\." : /);
     // Its own state, cleared when the send ends, as for Stop.
-    assert.match(resolveI18nSource(screen), /disabled=\{stopping \|\| checking\}[^\n]*\{stopping \? "Stopping" : checking \? "Checking" : "Stop"\}/);
+    assert.match(resolveI18nSource(controls), /disabled=\{stopping \|\| checking\}[^\n]*\{stopping \? "Stopping" : checking \? "Checking" : "Stop"\}/);
+    assert.match(screen, /<AgentComposerBar /);
+    assert.match(screen, /onStop=\{stop\} stopping=\{stopping\} checking=\{checking\}/);
     assert.match(sender, /\} finally \{ setBusy\(false\); setProgress\(null\); setStopping\(false\); setChecking\(false\);/);
 });
 

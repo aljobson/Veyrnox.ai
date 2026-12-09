@@ -113,32 +113,37 @@ export function ComposerControls({ models, model, offer, opts, busy, onSelectMod
 }
 
 export function AgentComposerBar({ agentMode, onAgentMode, skillIds, onSkill, skillsDisabled = false, onSubject, subjectDisabled, busy, canSend, onSend, onStop, stopping, checking, sendLabel }) {
+  const { t } = useI18n();
   const [skillsOpen, setSkillsOpen] = useState(false);
   const selected = skillIds.map(skillById).filter(Boolean);
-  const skillLabel = selected.length === 0 ? 'Skill' : selected.length === 1 ? selected[0].name : `${selected.length} skills`;
+  const skillLabel = selected.length === 0
+    ? t('app.chat.agent.skill')
+    : selected.length === 1
+      ? t(`app.chat.skill.${selected[0].id}.name`)
+      : t('app.chat.agent.skillCount', { count: selected.length });
   return (
     <div className="relative flex min-w-0 items-center gap-2 border-t border-vx-border/60 px-3 pb-3 pt-2">
       <label className="relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-vx-accent/45 bg-vx-accent/[0.07] px-3 text-xs font-bold text-vx-fg focus-within:outline-2 focus-within:outline-vx-accent">
         <Icon name="sparkle" size={15} />
-        <span className="hidden text-vx-fg-muted sm:inline">Agent mode ·</span>
-        <span className="text-vx-accent">{agentMode === AGENT_MODES.CONFIRM ? 'Confirm' : 'Auto'}</span>
+        <span className="hidden text-vx-fg-muted sm:inline">{t('app.chat.agent.mode')} ·</span>
+        <span className="text-vx-accent">{agentMode === AGENT_MODES.CONFIRM ? t('app.chat.agent.confirm') : t('app.chat.agent.auto')}</span>
         <Chevron />
-        <select aria-label="Agent execution mode" value={agentMode} disabled={busy} onChange={(event) => onAgentMode(event.target.value)} className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-not-allowed">
-          <option value={AGENT_MODES.AUTO}>Auto — plan and prepare automatically</option>
-          <option value={AGENT_MODES.CONFIRM}>Confirm — show the plan and wait for approval</option>
+        <select aria-label={t('app.chat.agent.executionMode')} value={agentMode} disabled={busy} onChange={(event) => onAgentMode(event.target.value)} className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-not-allowed">
+          <option value={AGENT_MODES.AUTO}>{t('app.chat.agent.autoDescription')}</option>
+          <option value={AGENT_MODES.CONFIRM}>{t('app.chat.agent.confirmDescription')}</option>
         </select>
       </label>
 
       <div className="relative shrink-0">
         <button type="button" aria-expanded={skillsOpen} disabled={busy || skillsDisabled} onClick={() => setSkillsOpen((open) => !open)}
           className="vx-press inline-flex min-h-11 max-w-44 items-center gap-1.5 rounded-full border border-vx-border bg-vx-base px-3 text-xs font-bold text-vx-fg hover:border-vx-accent disabled:opacity-50">
-          <span aria-hidden="true">✣</span><span className="truncate">{skillLabel}</span>
+          <Icon name="sparkle" size={15} /><span className="truncate">{skillLabel}</span>
         </button>
         {skillsOpen && (
           <div className="absolute bottom-[calc(100%+0.5rem)] left-0 z-30 w-[min(23rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-vx-border bg-vx-panel-raised shadow-[0_20px_60px_rgb(0_0_0/0.38)]">
             <div className="border-b border-vx-border px-4 py-3">
-              <p className="font-vx-mono text-[9px] font-bold tracking-[0.13em] text-vx-accent">USABLE SKILLS</p>
-              <p className="mt-1 text-xs text-vx-fg-muted">Choose up to {MAX_SELECTED_SKILLS} specialists for this chat.</p>
+              <p className="font-vx-mono text-[9px] font-bold tracking-[0.13em] text-vx-accent">{t('app.chat.agent.usableSkills')}</p>
+              <p className="mt-1 text-xs text-vx-fg-muted">{t('app.chat.agent.skillsHelp', { count: MAX_SELECTED_SKILLS })}</p>
             </div>
             <ul className="max-h-72 overflow-y-auto p-2">
               {SKILLS.map((skill) => {
@@ -148,7 +153,7 @@ export function AgentComposerBar({ agentMode, onAgentMode, skillIds, onSkill, sk
                     onClick={() => onSkill(skill.id)}
                     className="flex min-h-14 w-full items-start gap-3 rounded-xl px-3 py-2 text-start hover:bg-vx-panel aria-pressed:bg-vx-accent/[0.09] disabled:opacity-40">
                     <StudioSkillIcon skillId={skill.id} size="chip" />
-                    <span className="min-w-0"><span className="block text-sm font-bold text-vx-fg">{skill.name}</span><span className="mt-0.5 block truncate text-xs text-vx-fg-muted">{skill.blurb}</span></span>
+                    <span className="min-w-0"><span className="block text-sm font-bold text-vx-fg">{t(`app.chat.skill.${skill.id}.name`)}</span><span className="mt-0.5 block truncate text-xs text-vx-fg-muted">{t(`app.chat.skill.${skill.id}.blurb`)}</span></span>
                   </button>
                 </li>;
               })}
@@ -157,11 +162,11 @@ export function AgentComposerBar({ agentMode, onAgentMode, skillIds, onSkill, sk
         )}
       </div>
 
-      <button type="button" aria-label="Add a subject from your Library" title="Add a subject from your Library" disabled={busy || subjectDisabled} onClick={onSubject}
+      <button type="button" aria-label={t('app.chat.agent.addSubject')} title={t('app.chat.agent.addSubject')} disabled={busy || subjectDisabled} onClick={onSubject}
         className="vx-press grid size-11 shrink-0 place-items-center rounded-full border border-vx-border bg-vx-base text-base font-extrabold text-vx-accent hover:border-vx-accent disabled:opacity-40">@</button>
       <span className="min-w-0 flex-1" />
       {busy
-        ? <button type="button" onClick={onStop} disabled={stopping || checking} className="vx-press min-h-11 shrink-0 rounded-full border border-vx-border px-4 text-sm font-semibold disabled:opacity-50">{stopping ? 'Stopping' : checking ? 'Checking' : 'Stop'}</button>
+        ? <button type="button" onClick={onStop} disabled={stopping || checking} className="vx-press min-h-11 shrink-0 rounded-full border border-vx-border px-4 text-sm font-semibold disabled:opacity-50">{stopping ? t('app.chat.workspace.stopping') : checking ? t('app.chat.workspace.checking') : t('app.chat.workspace.stop')}</button>
         : <button type="button" onClick={onSend} disabled={!canSend} aria-label={sendLabel} title={sendLabel}
           className="vx-press grid size-12 shrink-0 place-items-center rounded-full bg-vx-accent text-vx-accent-ink hover:bg-vx-accent-hover disabled:opacity-35">
           <svg viewBox="0 0 20 20" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 15V4M5.5 8.5 10 4l4.5 4.5" /></svg>
