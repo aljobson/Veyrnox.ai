@@ -30,22 +30,25 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
         const notify = (phase: BestCutPhase, index = 0, fraction = 0, prices?: BestCutPrice[]) => report({ phase, index, fraction, prices, refunded: [...refunds.values()].reduce((a, b) => a + b, 0) });
         const prices: BestCutPrice[] = [];
         const inputs: BestCutInput[] = [], silent: string[] = [];
-        // One clip at a time: upload, price, then analyse it before the next clip starts.
+        // Uploads are cheap and never billed, so they finish first: a failed upload can never come after a clip was charged.
+        for (const [index, clip] of clips.entries()) {
+            const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`;
+            live(signal); if (identities.has(id)) continue;
+            let source = clip.source || sources.get(clip.media.id);
+            if (!source) {
+                if (!clip.file) throw new ApiError(400, 'source_unsupported');
+                // The default gate never claims local speech recognition happened.
+                await bestCutSpeechGate().check(clip.file.file); live(signal);
+                notify('uploading', index);
+                const key = await uploadSource(api, { uri: clip.file.file, size: clip.file.size }, clip.file.type, f => notify('uploading', index, f), signal, putFromDisk);
+                live(signal); source = { type: 'upload', key };
+            }
+            sources.set(clip.media.id, source); identities.set(id, { source });
+        }
+        // Then one clip at a time: price it and analyse it before the next clip starts.
         for (const [index, clip] of clips.entries()) {
             const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`;
             live(signal);
-            if (!identities.has(id)) {
-                let source = clip.source || sources.get(clip.media.id);
-                if (!source) {
-                    if (!clip.file) throw new ApiError(400, 'source_unsupported');
-                    // The default gate never claims local speech recognition happened.
-                    await bestCutSpeechGate().check(clip.file.file); live(signal);
-                    notify('uploading', index, 0, prices);
-                    const key = await uploadSource(api, { uri: clip.file.file, size: clip.file.size }, clip.file.type, f => notify('uploading', index, f, prices), signal, putFromDisk);
-                    live(signal); source = { type: 'upload', key };
-                }
-                sources.set(clip.media.id, source); identities.set(id, { source });
-            }
             const identity = identities.get(id)!;
             let price: BestCutPrice | undefined;
             if (identity.key) {
