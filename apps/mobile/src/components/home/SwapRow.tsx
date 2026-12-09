@@ -14,9 +14,9 @@ const ratio = (value: string) => { const m = /^\s*(\d+)\s*[/:]\s*(\d+)\s*$/.exec
 const title = (name: string) => name.toLowerCase().replace(/(^|\s)(\S)/g, (_, space: string, letter: string) => space + letter.toUpperCase());
 export function SwapRow({ previews }: { readonly previews?: ReadonlyMap<string, string> }) {
     const cards = useSwapRow(), router = useRouter();
-    const [focused, setFocused] = useState(true), [appActive, setAppActive] = useState(AppState.currentState !== 'background'), [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
+    const [focused, setFocused] = useState(true), [appActive, setAppActive] = useState(AppState.currentState === 'active'), [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
     useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false); }, []));
-    useEffect(() => { const sub = AppState.addEventListener('change', state => setAppActive(state === 'active')); return () => sub.remove(); }, []);
+    useEffect(() => { setAppActive(AppState.currentState === 'active'); const sub = AppState.addEventListener('change', state => setAppActive(state === 'active')); return () => sub.remove(); }, []);
     if (!cards.length) return null;
     return <View style={{ gap: 12 }}>
         <Text variant="title2" accessibilityRole="header">{t('presets.swap.title')}</Text>
