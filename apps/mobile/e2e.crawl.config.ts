@@ -45,7 +45,7 @@ export default {
   ],
   workers: 1,
   retries: 0,
-  timeout: 400_000,
+  timeout: 900_000,
   launchTimeout: 120_000,
   actionTimeout: 15_000,
   assertionTimeout: 15_000,

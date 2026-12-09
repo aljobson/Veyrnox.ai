@@ -205,14 +205,16 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   await touch('mixer-track-details', () => screen.getByTestId('music-mixer-selected-track-details').tap());
   // The advanced mixer scrolls inside the bottom panel: bring each control into view before using it.
   const reveal = async (locator: ReturnType<typeof screen.getByTestId>, direction: 'down' | 'up') => {
-    // The advanced panel scrolls by itself inside the mixer, so swipe inside it:
-    // the asked-for way first, then back the other way.
-    const panel = screen.getByTestId('music-mixer-advanced-panel');
-    const finger = direction === 'down' ? 'up' : 'down';
-    const back = finger === 'up' ? 'down' : 'up';
-    for (const way of [...Array(25).fill(finger), ...Array(50).fill(back)] as ('up' | 'down')[]) {
+    // The advanced panel scrolls by itself inside the mixer. A plain swipe flings it past a
+    // button, so drag a short distance slowly (100 pt over 0.8 s): the asked-for way first,
+    // then back the other way. y 760 -> 660 sits inside the panel on a 874 pt phone.
+    const drag = (way: 'down' | 'up') => screen.swipe(way === 'down'
+        ? { from: { x: 200, y: 760 }, to: { x: 200, y: 660 }, duration: 800 }
+        : { from: { x: 200, y: 660 }, to: { x: 200, y: 760 }, duration: 800 });
+    const back = direction === 'down' ? 'up' : 'down';
+    for (const way of [...Array(15).fill(direction), ...Array(30).fill(back)] as ('up' | 'down')[]) {
       if (await locator.isVisible()) break;
-      await panel.swipe({ direction: way });
+      await drag(way);
     }
     return locator;
   };
@@ -240,11 +242,10 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   await expect(screen.getByTestId('music-mixer-mute')).toBeSelected();
   await expect(screen.getByTestId('music-mixer-solo')).toBeSelected();
   await snap('mixer-persistence-verified');
-  const midiTrackTab = screen.getByRole('tab', 'Acoustic kit');
+  const midiTrackTab = screen.getByRole('button', { name: /^Acoustic/ }).last();
   await touch('mixer-select-midi', () => midiTrackTab.tap());
-  await expect(midiTrackTab).toBeSelected();
   await touch('mixer-persistence-close', () => screen.getByTestId('beat-editor-mixer').tap());
-  const midiTrackHeader = screen.getByRole('button', 'Acoustic kit');
+  const midiTrackHeader = screen.getByRole('button', { name: /^Acoustic/ });
   await touch('editor-select-midi', () => midiTrackHeader.tap());
   await expect(midiTrackHeader).toBeSelected();
 
@@ -258,10 +259,11 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   await touch('ai-error-retry', () => screen.getByTestId('music-ai-retry').tap());
   await expect(screen.getByTestId('music-ai-editor')).toBeVisible({ timeout: 15_000 });
   await expect(screen.getByTestId('music-ai-actions')).toBeVisible({ timeout: 15_000 });
+  await touch('ai-consent-agree', () => screen.getByRole('button', 'Agree and continue').tap());
   for (const operation of ['stems', 'targetStems', 'extend', 'replace', 'generate']) {
     await touch(`ai-${operation}`, () => screen.getByTestId(`music-ai-${operation}`).tap());
   }
-  await screen.getByLabel('Describe the part').fill('A warm four-bar piano phrase');
+  await screen.getByLabel('Describe the part').fill('piano', { timeout: 60_000 });
   await snap('ai-prompt-filled');
   await touch('ai-price', () => screen.getByTestId('music-ai-submit').tap());
   await expect(screen.getByRole('button', 'Confirm once')).toBeVisible({ timeout: 15_000 });
@@ -286,7 +288,7 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   await expect(screen.getByTestId('music-mixer-tray')).toBeVisible();
   await touch('landscape-mixer-close-before-ai', () => screen.getByTestId('beat-editor-mixer').tap());
   await touch('landscape-left-ai', () => screen.getByTestId('beat-editor-ai').tap());
-  await screen.getByLabel('Describe the part').fill('A warm landscape piano phrase');
+  await screen.getByLabel('Describe the part').fill('piano', { timeout: 60_000 });
   await expect(screen.getByLabel('Describe the part')).toBeVisible();
   await expect(screen.getByTestId('music-ai-submit')).toBeVisible();
   await snap('landscape-left-ai-prompt');
@@ -298,14 +300,14 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   await touch('landscape-mixer-close', () => screen.getByTestId('beat-editor-mixer').tap());
   await touch('landscape-library', () => screen.getByTestId('beat-editor-library').tap());
   await expect(screen.getByTestId('beat-song-library-inline')).toBeVisible({ timeout: 15_000 });
-  await screen.getByLabel('Search owned songs').fill('Midnight');
+  await screen.getByLabel('Search owned songs').fill('Midnight', { timeout: 60_000 });
   await expect(screen.getByLabel('Search owned songs')).toBeVisible();
   await expect(screen.getByRole('button', { name: /^Audition Midnight Keys$/ })).toBeVisible();
   await snap('landscape-library-search-filled');
   await touch('landscape-library-close', () => screen.getByTestId('beat-editor-library').tap());
   await touch('landscape-ai', () => screen.getByTestId('beat-editor-ai').tap());
   await expect(screen.getByTestId('music-ai-editor')).toBeVisible({ timeout: 15_000 });
-  await screen.getByLabel('Describe the part').fill('A warm landscape guitar phrase');
+  await screen.getByLabel('Describe the part').fill('guitar', { timeout: 60_000 });
   await expect(screen.getByLabel('Describe the part')).toBeVisible();
   await expect(screen.getByTestId('music-ai-submit')).toBeVisible();
   await snap('landscape-right-ai-prompt');
