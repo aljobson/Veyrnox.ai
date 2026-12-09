@@ -47,7 +47,7 @@ export function CanvasWorkspace({ requestedStarter = 'blank' }) {
     let stored = true;
     try {
       const storage = browserStorage();
-      if (!storage) throw new Error('storage unavailable');
+      if (!storage) throw new Error();
       storage.setItem(canvasStorageKey(account), serializeCanvasWorkspace(next));
       setNotice(t('app.film.canvas.saved'));
     } catch {
