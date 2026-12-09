@@ -96,7 +96,7 @@ export const putFromDisk: PutFile = async (url, headers, uri, onProgress, signal
         task = new UploadTask(new File(uri), url, {
             httpMethod: 'PUT', uploadType: UploadType.BINARY_CONTENT, headers: safeHeaders,
             onProgress: ({ bytesSent, totalBytes }) => { if (totalBytes > 0) onProgress(bytesSent / totalBytes); },
-            signal, sessionType: 'background',
+            signal, sessionType: 'foreground',
         });
         const result = await task.uploadAsync();
         if (signal.aborted) throw new ApiError(0, 'upload_cancelled');

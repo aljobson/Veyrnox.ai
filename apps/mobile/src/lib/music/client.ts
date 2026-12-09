@@ -125,7 +125,7 @@ const putOwnedMusicSource: PutOwnedMusicSource = async (reservation, file, onPro
     let task: InstanceType<typeof UploadTask> | undefined;
     try {
         task = new UploadTask(new File(file.uri), reservation.upload_url, { httpMethod: 'PUT', uploadType: UploadType.BINARY_CONTENT,
-            headers: { ...reservation.headers, 'Content-Type': reservation.content_type }, signal, sessionType: 'background',
+            headers: { ...reservation.headers, 'Content-Type': reservation.content_type }, signal, sessionType: 'foreground',
             onProgress: ({ bytesSent, totalBytes }) => { if (totalBytes > 0) onProgress(bytesSent / totalBytes); } });
         return (await task.uploadAsync()).status;
     } finally { task?.release(); }
