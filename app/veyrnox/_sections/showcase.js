@@ -4,6 +4,7 @@ import { ShowcaseTemplateCard } from '../_components/ShowcaseTemplateCard.js';
 import { TemplateRoller } from '../_components/TemplateRoller';
 import { PremiumTag } from '../_components/PremiumTag';
 import { PrintOnView } from '../_components/PrintOnView';
+import { CreditYieldBar } from '../_components/CreditYieldBar';
 import { SHOWCASE_CLIPS, MODEL_SHOWCASE_KEYS } from '../_lib/showcase';
 import { modelPriceUnit } from '../_lib/modelPricing';
 import { WALL_PRESETS } from '../_lib/templates';
@@ -82,7 +83,7 @@ export async function ModelShelf({ catalog }) {
             .sort((a, b) => Number(Boolean(a.gated)) - Number(Boolean(b.gated)) || a.credits - b.credits)
             .slice(0, LANDING_MODEL_LIMIT);
           return (
-            <div key={g.kind}>
+            <div key={g.kind} className="vx-surface rounded-2xl p-4 sm:p-5">
               <MediaTile
                 href={localizedHref(locale, '/models')}
                 ariaLabel={t('home.models.explore', { kind: t(GROUP_KEYS[g.kind].label) })}
@@ -123,6 +124,11 @@ export async function ModelShelf({ catalog }) {
           );
         })}
       </div>
+      <CreditYieldBar
+        catalog={catalog}
+        heading={t('home.models.title')}
+        description={t(priceCopyKey('home.models.lead'), { total })}
+      />
       <p className="mt-10 text-[14px] text-vx-fg-muted">
         {rich(t('home.models.refund'), {
           packs: <Link href={localizedHref(locale, '/pricing')} className="font-bold text-vx-fg-body underline underline-offset-4 hover:text-vx-fg">{t('home.models.packs')}</Link>,

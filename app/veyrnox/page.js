@@ -4,7 +4,7 @@ import { FAQ, MODELS as MODELS_FALLBACK, kindOf, isShelfModel } from './_lib/tok
 import { readPublicCatalog } from '../../lib/publicCatalog.js';
 import { SITE_URL, JsonLd } from '../seo';
 import { Hero, FeaturedHeroCards } from './_sections/hero';
-import { LandingFilm } from './_sections/film';
+import { ScreeningRoom } from './_sections/film';
 import { PresetWall, ModelShelf } from './_sections/showcase';
 import { LedgerExample, FAQBlock, ClosingCTA, FooterForest } from './_sections/footer';
 import { MarketingNav } from './_components/NavBar';
@@ -108,7 +108,7 @@ export default async function VeyrnoxLanding() {
       {/* Output first: on a phone the hero is a headline and a form, so the
           clips are the first pictures a visitor sees. The film follows. */}
       <FeaturedHeroCards catalog={catalog} />
-      <LandingFilm />
+      <ScreeningRoom />
       <PresetWall catalog={catalog} />
       <ModelShelf catalog={catalog} />
       <LedgerExample catalog={catalog} locale={locale} t={t} />
@@ -116,8 +116,8 @@ export default async function VeyrnoxLanding() {
           content column: it used to touch the statement section's last line
           and overhang the text by the page gutter on both sides. */}
       <section data-vey-perch id="publish" aria-labelledby="publish-title" className="max-w-[1300px] mx-auto px-4 sm:px-6 mt-28 sm:mt-36">
-        <div className="vx-perf" aria-hidden="true" />
-        <div className="pt-16 grid grid-cols-1 lg:grid-cols-[0.8fr_1fr] gap-8 lg:gap-20">
+        <div className="vx-surface rounded-2xl px-6 py-10 sm:px-10 sm:py-14 lg:px-14">
+        <div className="grid grid-cols-1 lg:grid-cols-[0.8fr_1fr] gap-8 lg:gap-20">
         <h2 id="publish-title" className="vx-display text-[36px] sm:text-[48px]">{t('home.publish.title')}</h2>
         <div>
         <p className="max-w-[68ch] text-vx-fg-body text-[16px] leading-[1.7]">
@@ -132,6 +132,7 @@ export default async function VeyrnoxLanding() {
         <p className="mt-6">
           <a href="/publish" className="font-bold underline underline-offset-4 hover:text-vx-accent">{t('home.publish.more')} <Icon name="arrowRight" size={14} className="inline-block rtl:-scale-x-100" /></a>
         </p>
+        </div>
         </div>
         </div>
       </section>

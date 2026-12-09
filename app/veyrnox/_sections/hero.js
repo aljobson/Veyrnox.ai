@@ -4,35 +4,32 @@ import { SHOWCASE_CLIPS } from '../_lib/showcase';
 import { FEATURE_CARDS, shelfName } from '../_lib/tokens';
 import { internalModelId } from '../../../lib/publicModelIds.js';
 import { GALLERY_PRESETS } from '../_lib/templates';
-import { FilmPlayer } from '../_components/FilmPlayer';
-import { BREAKTHROUGH_FILM } from '../_lib/film';
 import { PriceSlip } from '../_components/PriceSlip';
 import { getT } from '../../../lib/i18n/server';
 import { localizedHref } from '../../../lib/i18n/locales.mjs';
 
-/* ─── Hero: the promise, and the receipt that keeps it, side by side with the promo film ─── */
+/* ─── Hero: a creator console, with the live receipt as its instrument panel ─── */
 
 export async function Hero({ models }) {
   const { locale, t } = await getT();
   return (
-    <section className="relative">
-      {/* The headline says the price is on the receipt, so the receipt is
-          under it, printing in the first screen. The slip's Generate button
-          is the page's one primary action, which is why there is no second
-          "Start creating" pill beside it. The film sits in its own column,
-          never under text, buttons or a scrim: the picture is whole and the
-          Play control is beneath it. On a phone the headline and the slip
-          come first and the film follows. */}
-      <div className="px-4 sm:px-6 max-w-[1300px] mx-auto grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-x-16 gap-y-12 lg:items-start pt-8 sm:pt-10 pb-16 lg:pb-24">
+    <section className="vx-hero-stage relative overflow-hidden">
+      <div className="px-4 sm:px-6 max-w-[1300px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,0.92fr)_minmax(420px,0.78fr)] gap-x-14 gap-y-12 lg:items-start pt-10 sm:pt-14 pb-14 lg:pb-20">
         <div className="min-w-0">
+          <p className="font-vx-mono text-[12px] font-bold uppercase tracking-[0.14em] text-vx-money vx-num">
+            {models.length} · {t('home.models.every')}
+          </p>
           <h1 className="vx-display vx-title-index">
             {t('home.hero.title')}
           </h1>
           <p className="mt-5 text-lg sm:text-xl text-vx-fg-body max-w-[52ch] leading-[1.5] text-pretty">
             {t('home.hero.lead')}
           </p>
-          <div className="mt-8 sm:mt-10 max-w-[620px]">
-            <PriceSlip models={models} />
+          <div className="mt-8 grid grid-cols-2 gap-2 sm:max-w-[620px]">
+            <WorkspaceLink href={localizedHref(locale, '/app/create?model=wan-2.5-a1')}>{t('label.Video Generator')}</WorkspaceLink>
+            <WorkspaceLink href={localizedHref(locale, '/app/create?model=nano-banana-a1')}>{t('label.Image Generator')}</WorkspaceLink>
+            <WorkspaceLink href={localizedHref(locale, '/app/music/create')}>{t('audioTemplates.cat.MUSIC')}</WorkspaceLink>
+            <WorkspaceLink href={localizedHref(locale, '/app/text-to-speech')}>{t('label.Text to Speech')}</WorkspaceLink>
           </div>
           <div className="mt-7 flex max-w-[620px] flex-wrap items-baseline gap-x-6 gap-y-2 text-[14px] text-vx-fg-body">
             <Link href={localizedHref(locale, '/pricing')} className="text-[15px] font-medium text-vx-fg-body underline decoration-vx-fg-faint decoration-2 underline-offset-[6px] hover:text-vx-fg hover:decoration-vx-accent">
@@ -41,13 +38,16 @@ export async function Hero({ models }) {
             <span>{t('home.cta.paidNote')}</span>
           </div>
         </div>
-        {/* The fixed Contact / back-to-top rail (SiteChrome) is 44px wide, 8px from
-            the right edge and scrolls over the page. Where the film could reach
-            it (phones, and the two-column layout until the container stops
-            at 1300px) the column keeps 3.5rem clear on that side. */}
-        <div className="mx-auto w-full max-w-[420px] max-sm:pe-14 lg:max-w-[460px] lg:max-[1360px]:pe-14">
-          <p className="sr-only">{t('home.breakthrough.film')}</p>
-          <FilmPlayer film={BREAKTHROUGH_FILM} label={t('public.film.robot')} aspectRatio="9 / 16" controlsBelow />
+        <div className="vx-printer-dock mx-auto w-full max-w-[580px] rounded-[2rem] p-4 sm:p-6 lg:mt-1">
+          <div className="mb-4 flex items-center justify-between gap-3 px-1 font-vx-mono text-[11px] font-bold uppercase tracking-[0.12em] text-vx-fg-muted">
+            <Link
+              href={localizedHref(locale, '/app/create?model=nano-banana-a1')}
+              className="underline decoration-vx-border decoration-2 underline-offset-4 hover:text-vx-fg hover:decoration-vx-accent"
+            >
+              {t('home.hero.start')}
+            </Link>
+          </div>
+          <PriceSlip models={models} />
         </div>
       </div>
     </section>
@@ -66,11 +66,17 @@ const modelOf = (href) => new URL(href, 'https://x').searchParams.get('model');
 const PORTRAIT_FRAME = '9 / 16';
 
 export async function FeaturedHeroCards({ catalog }) {
-  const { t } = await getT();
+  const { locale, t } = await getT();
   const rowOf = (id) => catalog.find((m) => m.id === internalModelId(id));
   return (
-    <section id="explore" data-vey-perch className="px-4 sm:px-6 max-w-[1300px] mx-auto">
-      <h2 id="featured-title" className="sr-only">{t('home.cards.heading')}</h2>
+    <section id="explore" data-vey-perch className="px-4 sm:px-6 max-w-[1300px] mx-auto pt-6 pb-14 lg:pb-20">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <h2 id="featured-title" className="sr-only">{t('home.cards.heading')}</h2>
+        <p aria-hidden="true" className="vx-display text-[30px] sm:text-[40px]">{t('home.cards.heading')}</p>
+        <Link href={localizedHref(locale, '/presets')} className="text-[14px] font-bold text-vx-fg-body underline decoration-vx-border decoration-2 underline-offset-[6px] hover:text-vx-fg hover:decoration-vx-accent">
+          {t('home.templates.all')}
+        </Link>
+      </div>
       <p id="featured-scroll-hint" className="sr-only">{t('home.cards.hint')}</p>
       {/* Below sm the five tiles are one swipe row, not a stack. It runs to
           the screen edge so the next tile shows there is more; the vertical
@@ -109,5 +115,13 @@ export async function FeaturedHeroCards({ catalog }) {
         })}
       </div>
     </section>
+  );
+}
+
+function WorkspaceLink({ href, children }) {
+  return (
+    <Link href={href} className="vx-press vx-surface group rounded-2xl p-4 hover:border-vx-fg-muted">
+      <span className="block text-[14px] font-black text-vx-fg group-hover:text-vx-accent">{children}</span>
+    </Link>
   );
 }

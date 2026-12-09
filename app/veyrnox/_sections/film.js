@@ -1,6 +1,6 @@
-import { FilmPlayer } from '../_components/FilmPlayer';
-import { LANDING_FILM } from '../_lib/film';
+import { ScreeningStage } from '../_components/ScreeningStage';
 import { getT } from '../../../lib/i18n/server';
+import { localizedHref } from '../../../lib/i18n/locales.mjs';
 
 /* ─── The film: the hero's promise, played out in fifteen seconds ─── */
 
@@ -8,12 +8,21 @@ import { getT } from '../../../lib/i18n/server';
 // what it shows, for anyone who cannot watch it. No prices there, so a catalog
 // change never makes it wrong.
 export async function LandingFilm() {
-  const { t } = await getT();
+  return <ScreeningRoom />;
+}
+
+export async function ScreeningRoom() {
+  const { locale, t } = await getT();
   return (
-    <section data-vey-perch aria-labelledby="film-title" className="px-4 sm:px-6 max-w-[1300px] mx-auto pb-16 lg:pb-24">
-      <h2 id="film-title" className="sr-only">{t('home.film.title')}</h2>
-      <p className="sr-only">{t('home.film.summary')}</p>
-      <FilmPlayer film={LANDING_FILM} />
+    <section id="breakthrough" data-vey-perch aria-labelledby="screening-title" className="scroll-mt-20 px-4 sm:px-6 max-w-[1300px] mx-auto pb-14 lg:pb-20">
+      <ScreeningStage copy={{
+        breakthroughTitle: t('home.breakthrough.title'),
+        breakthroughSummary: t('home.breakthrough.film'),
+        productTitle: t('home.film.title'),
+        productSummary: t('home.film.summary'),
+        exploreModels: t('home.models.every'),
+        modelsHref: localizedHref(locale, '/models'),
+      }} />
     </section>
   );
 }
