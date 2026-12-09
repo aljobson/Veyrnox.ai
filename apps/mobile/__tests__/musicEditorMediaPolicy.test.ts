@@ -1,6 +1,6 @@
 import { regionTimelineMarks } from '../src/components/beats/BeatRegionView';
 import { secureRemoteSongUrl } from '../src/lib/beatNative/remoteSong';
-import { MUSIC_EDITOR_COMPACT_DOCK_HEIGHT, MUSIC_EDITOR_COMPACT_TIMELINE_HEIGHT, MUSIC_EDITOR_MIN_ARRANGEMENT_HEIGHT, MUSIC_EDITOR_SHORT_LANDSCAPE_BOTTOM_INSET_BUDGET, MUSIC_EDITOR_TRANSPORT_DIVIDER_HEIGHT, musicEditorCompactsTimeline, musicTransportLayout, musicTrayMaxHeight } from '../src/lib/beatNative/editorLayout';
+import { MUSIC_EDITOR_COMPACT_DOCK_HEIGHT, MUSIC_EDITOR_COMPACT_TIMELINE_HEIGHT, MUSIC_EDITOR_MIN_ARRANGEMENT_HEIGHT, MUSIC_EDITOR_SHORT_LANDSCAPE_BOTTOM_INSET_BUDGET, MUSIC_EDITOR_TRANSPORT_DIVIDER_HEIGHT, musicEditorCompactsTimeline, musicTransportLayout, musicTrayMaxHeight, MUSIC_EDITOR_DOCK_CONTROL_HEIGHT, MUSIC_EDITOR_DOCK_PADDING, MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, MUSIC_EDITOR_EDITING_TIMELINE_HEIGHT } from '../src/lib/beatNative/editorLayout';
 
 test('timeline texture is deterministic, region-specific and aligned to musical subdivisions', () => {
     const first = regionTimelineMarks('region-a', 1920);
@@ -59,4 +59,26 @@ test('remote song URLs stay HTTPS except for exact development loopback hosts', 
         expect(secureRemoteSongUrl('http://localhost:8799/audio.wav')).toBe('http://localhost:8799/audio.wav');
         expect(secureRemoteSongUrl('http://127.0.0.1:8799/audio.wav')).toBe('http://127.0.0.1:8799/audio.wav');
     }
+});
+
+test('an expanded Advanced mixer gets about 60% of a portrait phone, the keyboard and landscape keep their caps', () => {
+    const normal = musicTransportLayout(402, 874, 0, undefined, true, 34);
+    const expanded = musicTransportLayout(402, 874, 0, undefined, true, 34, false, true);
+    expect(normal.trayMaxHeight).toBeLessThan(300);
+    expect(expanded.trayMaxHeight).toBeGreaterThanOrEqual(430);
+    expect(expanded.trayMaxHeight).toBeLessThanOrEqual(520);
+    // On every real portrait phone the expanded tray stays inside the free space and leaves the timeline strip.
+    const dockChrome = MUSIC_EDITOR_DOCK_CONTROL_HEIGHT + MUSIC_EDITOR_DOCK_PADDING + MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT
+        + MUSIC_EDITOR_TRANSPORT_DIVIDER_HEIGHT;
+    for (const [width, height, inset] of [[320, 568, 0], [375, 667, 0], [390, 844, 34], [402, 874, 34], [430, 932, 34]]) {
+        const grown = musicTransportLayout(width, height, 0, undefined, true, inset, false, true).trayMaxHeight;
+        const base = musicTransportLayout(width, height, 0, undefined, true, inset).trayMaxHeight;
+        expect(grown).toBeGreaterThanOrEqual(base);
+        expect(grown).toBeLessThanOrEqual(height - inset - dockChrome - MUSIC_EDITOR_EDITING_TIMELINE_HEIGHT);
+    }
+    // Short landscape never grows, expanded or not.
+    expect(musicTransportLayout(874, 193, 0, undefined, true, 0, false, true))
+        .toEqual(musicTransportLayout(874, 193, 0, undefined, true));
+    expect(musicTransportLayout(874, 402, 0, undefined, true, 21, false, true))
+        .toEqual(musicTransportLayout(874, 402, 0, undefined, true, 21));
 });
