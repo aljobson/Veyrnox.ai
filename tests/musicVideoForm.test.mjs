@@ -138,3 +138,13 @@ test('derived beat data does not overwrite a preselected draft until the person 
   assert.equal(page.saves.length, 1);
   assert.deepEqual(page.saves[0][1].cutsMs, [2000]);
 });
+
+test('music video direction accepts a removable owned visual reference', () => {
+  const studio = readFileSync(new URL('../app/veyrnox/_components/music/video/VideoNew.jsx', import.meta.url), 'utf8');
+  const picker = readFileSync(new URL('../app/veyrnox/_components/PromptAssetPicker.jsx', import.meta.url), 'utf8');
+  assert.match(studio, /PromptAssetPicker/);
+  assert.match(studio, /Attach your visual/);
+  assert.match(studio, /chooseVisualReference/);
+  assert.match(studio, /removeVisualReference/);
+  assert.match(picker, /aria-label={`Remove \$\{asset\.label\}`}/);
+});

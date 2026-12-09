@@ -1,6 +1,6 @@
 import { MusicCreateStudio } from '../../../_components/music/MusicCreateStudio';
 import { getT } from '../../../../../lib/i18n/server';
-import { musicUiEnabled } from '../../../../../lib/musicBackend.js';
+import { musicSourcesEnabled, musicUiEnabled } from '../../../../../lib/musicBackend.js';
 import { getMusicDiscoverSeed, normalizeMusicSampleMix } from '../../../../../lib/musicDiscover.js';
 import { licensedTemplateFor } from '../../../../../lib/licensedTrackTemplates.js';
 import { musicRuntimeFlag } from '../../../../../lib/musicRuntime.js';
@@ -28,5 +28,5 @@ export default async function MusicCreatePage({ searchParams }) {
     bass: params?.bass,
     melody: params?.melody,
   }) : null;
-  return <MusicCreateStudio serverMode={serverMode} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />;
+  return <MusicCreateStudio serverMode={serverMode} sourcesEnabled={serverMode && musicSourcesEnabled()} sampleSeed={sampleSeed} sampleMix={sampleMix} licensedTemplate={licensedTemplate} challengeSeed={challengeSeed} />;
 }
