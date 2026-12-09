@@ -5274,6 +5274,30 @@
     "ratio": 3.67
   },
   {
+    "id": "agentStudios.auto",
+    "english": "Auto",
+    "translation": "Automático",
+    "ratio": 2.5
+  },
+  {
+    "id": "agentStudios.skill",
+    "english": "Skill",
+    "translation": "Habilidad",
+    "ratio": 1.8
+  },
+  {
+    "id": "agentStudios.skillsTitle",
+    "english": "Usable skills",
+    "translation": "Habilidades disponibles",
+    "ratio": 1.77
+  },
+  {
+    "id": "agentStudios.freePreview",
+    "english": "Free preview",
+    "translation": "Vista previa gratuita",
+    "ratio": 1.75
+  },
+  {
     "id": "oauth.signIn",
     "english": "Sign in",
     "translation": "Iniciar sesión",
@@ -5482,5 +5506,23 @@
     "english": "Enter your two-step code to continue.",
     "translation": "Introduce tu código de verificación en dos pasos para continuar.",
     "ratio": 1.73
+  },
+  {
+    "id": "tools.guided.kicker",
+    "english": "GUIDED AI TOOLS",
+    "translation": "HERRAMIENTAS DE IA GUIADAS",
+    "ratio": 1.73
+  },
+  {
+    "id": "tools.guided.professionalHeadshot.needs",
+    "english": "a permitted adult portrait",
+    "translation": "un retrato permitido de una persona adulta",
+    "ratio": 1.62
+  },
+  {
+    "id": "tools.guided.imageMotion.title",
+    "english": "Image motion",
+    "translation": "Movimiento de imagen",
+    "ratio": 1.67
   }
 ]

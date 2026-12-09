@@ -76,27 +76,27 @@ export interface GuidedToolTask {
 
 export const GUIDED_TOOLS: readonly GuidedToolTask[] = [
     {
-        id: 'professional-headshot', title: t('agentStudios.professionalHeadshot.title'), blurb: t('agentStudios.professionalHeadshot.blurb'),
-        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('agentStudios.professionalHeadshot.needs'), prompt: t('agentStudios.professionalHeadshot.prompt'),
+        id: 'professional-headshot', title: t('tools.guided.professionalHeadshot.title'), blurb: t('tools.guided.professionalHeadshot.blurb'),
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('tools.guided.professionalHeadshot.needs'), prompt: t('tools.guided.professionalHeadshot.prompt'),
     },
     {
-        id: 'background-changer', title: t('agentStudios.backgroundChanger.title'), blurb: t('agentStudios.backgroundChanger.blurb'),
-        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('agentStudios.backgroundChanger.needs'), prompt: t('agentStudios.backgroundChanger.prompt'),
+        id: 'background-changer', title: t('tools.guided.backgroundChanger.title'), blurb: t('tools.guided.backgroundChanger.blurb'),
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('tools.guided.backgroundChanger.needs'), prompt: t('tools.guided.backgroundChanger.prompt'),
     },
     {
-        id: 'image-colorizer', title: t('agentStudios.imageColorizer.title'), blurb: t('agentStudios.imageColorizer.blurb'),
-        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('agentStudios.imageColorizer.needs'), prompt: t('agentStudios.imageColorizer.prompt'),
+        id: 'image-colorizer', title: t('tools.guided.imageColorizer.title'), blurb: t('tools.guided.imageColorizer.blurb'),
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('tools.guided.imageColorizer.needs'), prompt: t('tools.guided.imageColorizer.prompt'),
     },
     {
-        id: 'owned-overlay-cleanup', title: t('agentStudios.ownedOverlayCleanup.title'), blurb: t('agentStudios.ownedOverlayCleanup.blurb'),
-        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('agentStudios.ownedOverlayCleanup.needs'), prompt: t('agentStudios.ownedOverlayCleanup.prompt'),
+        id: 'owned-overlay-cleanup', title: t('tools.guided.ownedOverlayCleanup.title'), blurb: t('tools.guided.ownedOverlayCleanup.blurb'),
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: t('tools.guided.ownedOverlayCleanup.needs'), prompt: t('tools.guided.ownedOverlayCleanup.prompt'),
     },
 ];
 
 export const DIRECT_TOOLS = [
-    { id: 'ai-character', title: t('agentStudios.aiCharacter.title'), blurb: t('agentStudios.aiCharacter.blurb'), needs: t('agentStudios.aiCharacter.needs'), href: '/oddlings', price: t('agentStudios.livePrice') },
-    { id: 'image-motion', title: t('agentStudios.imageMotion.title'), blurb: t('agentStudios.imageMotion.blurb'), needs: t('agentStudios.imageMotion.needs'), href: '/create/tools?source=image&mode=photo', price: t('agentStudios.livePrice') },
-    { id: 'video-enhancer', title: t('agentStudios.videoEnhancer.title'), blurb: t('agentStudios.videoEnhancer.blurb'), needs: t('agentStudios.videoEnhancer.needs'), href: '/edit', price: t('agentStudios.freePreview') },
+    { id: 'ai-character', title: t('tools.guided.aiCharacter.title'), blurb: t('tools.guided.aiCharacter.blurb'), needs: t('tools.guided.aiCharacter.needs'), href: '/oddlings', price: t('tools.guided.livePrice') },
+    { id: 'image-motion', title: t('tools.guided.imageMotion.title'), blurb: t('tools.guided.imageMotion.blurb'), needs: t('tools.guided.imageMotion.needs'), href: '/create/tools?source=image&mode=photo', price: t('tools.guided.livePrice') },
+    { id: 'video-enhancer', title: t('tools.guided.videoEnhancer.title'), blurb: t('tools.guided.videoEnhancer.blurb'), needs: t('tools.guided.videoEnhancer.needs'), href: '/edit', price: t('agentStudios.freePreview') },
 ] as const;
 
 export function guidedTools(models: readonly CatalogModel[]): readonly (GuidedToolTask & { readonly model: CatalogModel })[] {

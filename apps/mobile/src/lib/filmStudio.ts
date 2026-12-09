@@ -39,6 +39,9 @@ export interface Board { id: string; name: string; type: string; decision: strin
 export interface Asset { tag: string; version: number; type: string; descriptor: string; references: string[]; tests: Record<string, { result: string; verdict: string }>; lock?: { context: string; at: string } }
 export interface Prompt { shot: string; version: number; content: string; context: string; at: string }
 export interface Attempt { shot: string; version: number; result: string; changed: string; verdict: string; checks?: string[]; at: string }
+export interface FilmCanvasNode { id: string; type: string; title: string; body: string; model: string; result: string; x: number; y: number }
+export interface FilmCanvasEdge { id: string; source: string; target: string }
+export interface FilmCanvas { version: 1; zoom: number; nodes: FilmCanvasNode[]; edges: FilmCanvasEdge[] }
 export interface Film {
     schema: 1;
     name: string;
@@ -51,13 +54,64 @@ export interface Film {
     assets: Asset[];
     prompts: Prompt[];
     attempts: Attempt[];
+    canvas: FilmCanvas;
+}
+
+export function emptyFilmCanvas(): FilmCanvas {
+    return { version: 1, zoom: 1, nodes: [], edges: [] };
+}
+
+function validFilmCanvas(value: unknown): value is FilmCanvas {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    const canvas = value as Record<string, unknown>;
+    if (canvas.version !== 1 || typeof canvas.zoom !== 'number' || !Number.isFinite(canvas.zoom) || canvas.zoom < 0.4 || canvas.zoom > 1.8
+        || !Array.isArray(canvas.nodes) || canvas.nodes.length > 80 || !Array.isArray(canvas.edges) || canvas.edges.length > 320) return false;
+    const nodeIds = new Set<string>();
+    for (const candidate of canvas.nodes) {
+        if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return false;
+        const node = candidate as Record<string, unknown>;
+        if (typeof node.id !== 'string' || !/^[a-z][a-z0-9-]{0,79}$/.test(node.id) || nodeIds.has(node.id)
+            || typeof node.type !== 'string' || !['prompt', 'reference', 'image', 'video', 'audio'].includes(node.type)
+            || typeof node.title !== 'string' || node.title.length > 120 || typeof node.body !== 'string' || node.body.length > 12_000
+            || typeof node.model !== 'string' || node.model.length > 240 || typeof node.result !== 'string' || node.result.length > 2_000
+            || typeof node.x !== 'number' || !Number.isFinite(node.x) || node.x < 0 || node.x > 50_000
+            || typeof node.y !== 'number' || !Number.isFinite(node.y) || node.y < 0 || node.y > 50_000) return false;
+        nodeIds.add(node.id);
+    }
+    const edgeIds = new Set<string>();
+    const pairs = new Set<string>();
+    const graph = new Map<string, string[]>();
+    for (const candidate of canvas.edges) {
+        if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return false;
+        const edge = candidate as Record<string, unknown>;
+        if (typeof edge.id !== 'string' || !/^[a-z][a-z0-9-]{0,79}$/.test(edge.id) || edgeIds.has(edge.id)
+            || typeof edge.source !== 'string' || typeof edge.target !== 'string' || edge.source === edge.target
+            || !nodeIds.has(edge.source) || !nodeIds.has(edge.target)) return false;
+        const target = (canvas.nodes as Record<string, unknown>[]).find((node) => node.id === edge.target);
+        if (!target || !['image', 'video', 'audio'].includes(String(target.type))) return false;
+        const pair = `${edge.source}>${edge.target}`;
+        if (pairs.has(pair)) return false;
+        edgeIds.add(edge.id); pairs.add(pair);
+        graph.set(edge.source, [...(graph.get(edge.source) ?? []), edge.target]);
+    }
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const cyclic = (id: string): boolean => {
+        if (visiting.has(id)) return true;
+        if (visited.has(id)) return false;
+        visiting.add(id);
+        if ((graph.get(id) ?? []).some(cyclic)) return true;
+        visiting.delete(id); visited.add(id);
+        return false;
+    };
+    return ![...nodeIds].some(cyclic);
 }
 
 export function emptyFilm(): Film {
     return {
         schema: 1, name: '', templateId: '', targetSeconds: 60,
         stack: { image: '', video: '', imageAccess: 'Studio', videoAccess: 'Studio', seconds: '10', aspect: '16:9' },
-        script: '', shots: [], boards: [], assets: [], prompts: [], attempts: [],
+        script: '', shots: [], boards: [], assets: [], prompts: [], attempts: [], canvas: emptyFilmCanvas(),
     };
 }
 
@@ -91,6 +145,7 @@ export function parseFilm(raw: string): ParseResult {
     }
     if (isObj(f) && f.targetSeconds === undefined) f = { ...f, targetSeconds: 60 };
     if (isObj(f) && f.templateId === undefined) f = { ...f, templateId: '' };
+    if (isObj(f) && f.canvas === undefined) f = { ...f, canvas: emptyFilmCanvas() };
     const bad = { ok: false, error: t('filmStudio.thisisnotavalidFilmStudio') } as const;
     if (!isObj(f) || f.schema !== 1 || !strings(f, ['name', 'script', 'templateId']) || !/^(?:|[a-z0-9][a-z0-9-]{0,99})$/.test(f.templateId as string)) return bad;
     if (![30, 60, 90, 120].includes(f.targetSeconds as number) || !strings(f.stack, STACK_KEYS) || !['16:9', '9:16', '1:1'].includes((f.stack as Obj).aspect as string)) return bad;
@@ -105,7 +160,7 @@ export function parseFilm(raw: string): ParseResult {
         list(f.prompts, 1000, (p) => strings(p, ['shot', 'content', 'context', 'at']) && Number.isInteger(p.version) && p.version > 0) &&
         list(f.attempts, 1000, (a) => strings(a, ['shot', 'result', 'verdict', 'changed', 'at']) && Number.isInteger(a.version) && a.version > 0 && ['accepted', 'rejected'].includes(a.verdict) &&
             (a.verdict !== 'accepted' || (list(a.checks, 6, (c) => ACCEPTANCE_CHECKS.includes(c)) && ACCEPTANCE_CHECKS.every((c) => a.checks.includes(c)))));
-    if (!valid) return bad;
+    if (!valid || !validFilmCanvas(f.canvas)) return bad;
     const film = f as unknown as Film;
     const unique = (items: unknown[]) => new Set(items).size === items.length;
     if (!unique(film.shots.map((s) => s.id)) || !unique(film.boards.map((b) => b.id)) || !unique(film.assets.map((a) => assetKey(a))) || !unique(film.prompts.map((p) => `${p.shot}:${p.version}`)) || !unique(film.attempts.map((a) => `${a.shot}:${a.version}`))) {

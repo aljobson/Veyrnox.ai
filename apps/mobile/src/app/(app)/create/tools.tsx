@@ -50,29 +50,29 @@ export default function CreateTools() {
             <Text variant="body" tone="secondary">{lead}</Text>
             {(source === null || source === 'image') && (guided.length > 0 || source === null) ? (
                 <View style={styles.guidedSection}>
-                    <Text variant="caption" style={styles.eyebrow}>{t('agentStudios.toolsKicker')}</Text>
-                    <Text variant="title2" accessibilityRole="header">{t('agentStudios.toolsTitle')}</Text>
-                    <Text variant="footnote" tone="secondary">{t('agentStudios.toolsLead')}</Text>
+                    <Text variant="caption" style={styles.eyebrow}>{t('tools.guided.kicker')}</Text>
+                    <Text variant="title2" accessibilityRole="header">{t('tools.guided.title')}</Text>
+                    <Text variant="footnote" tone="secondary">{t('tools.guided.lead')}</Text>
                     {guided.map((tool) => (
                         <Pressable key={tool.id} accessibilityRole="button"
-                            accessibilityLabel={rawText(`${tool.title}. ${t('agentStudios.needs', { what: tool.needs })}. ${plural('library.cost', tool.model.credits)}`)}
+                            accessibilityLabel={rawText(`${tool.title}. ${t('tools.guided.needs', { what: tool.needs })} ${plural('library.cost', tool.model.credits)}`)}
                             style={({ pressed }) => [styles.guidedCard, pressed && styles.pressed]}
                             onPress={() => router.push({ pathname: '/create/[modelId]', params: { modelId: tool.model.id, prompt: tool.prompt } })}>
                             <View style={styles.toolText}>
                                 <View style={styles.guidedTitle}><Icon name="sparkle" size={16} /><Text variant="callout" tone="primary">{tool.title}</Text></View>
                                 <Text variant="footnote" tone="secondary">{tool.blurb}</Text>
-                                <Text variant="footnote" tone="secondary">{t('agentStudios.needs', { what: tool.needs })}</Text>
+                                <Text variant="footnote" tone="secondary">{t('tools.guided.needs', { what: tool.needs })}</Text>
                             </View>
                             <View style={styles.guidedPrice}><Text variant="footnote" style={styles.guidePrice}>{plural('library.cost', tool.model.credits)}</Text><Icon name="caretRight" size={16} /></View>
                         </Pressable>
                     ))}
                     {source === null ? DIRECT_TOOLS.map((tool) => (
-                        <Pressable key={tool.id} accessibilityRole="button" accessibilityLabel={rawText(`${tool.title}. ${t('agentStudios.needs', { what: tool.needs })}. ${tool.price}`)}
+                        <Pressable key={tool.id} accessibilityRole="button" accessibilityLabel={rawText(`${tool.title}. ${t('tools.guided.needs', { what: tool.needs })} ${tool.price}`)}
                             style={({ pressed }) => [styles.guidedCard, pressed && styles.pressed]} onPress={() => router.push(tool.href as never)}>
                             <View style={styles.toolText}>
                                 <View style={styles.guidedTitle}><Icon name="sparkle" size={16} /><Text variant="callout" tone="primary">{tool.title}</Text></View>
                                 <Text variant="footnote" tone="secondary">{tool.blurb}</Text>
-                                <Text variant="footnote" tone="secondary">{t('agentStudios.needs', { what: tool.needs })}</Text>
+                                <Text variant="footnote" tone="secondary">{t('tools.guided.needs', { what: tool.needs })}</Text>
                             </View>
                             <View style={styles.guidedPrice}><Text variant="footnote" style={styles.guidePrice}>{tool.price}</Text><Icon name="caretRight" size={16} /></View>
                         </Pressable>

@@ -1,35 +1,6 @@
-import arWeb from './ar';
-import deWeb from './de';
-import esWeb from './es';
-import frWeb from './fr';
-import hiWeb from './hi';
-import jaWeb from './ja';
-import koWeb from './ko';
-import ptWeb from './pt';
-import ruWeb from './ru';
-import zhWeb from './zh';
-
-const web = { es: esWeb, zh: zhWeb, hi: hiWeb, ar: arWeb, fr: frWeb, pt: ptWeb, ru: ruWeb, ja: jaWeb, de: deWeb, ko: koWeb };
-type Locale = keyof typeof web;
-type Messages = Record<string, string>;
-
-const toolKeys = {
-    toolsKicker: 'tools.guided.kicker', toolsTitle: 'tools.guided.title', toolsLead: 'tools.guided.lead', needs: 'tools.guided.needs',
-    'professionalHeadshot.title': 'tools.guided.professionalHeadshot.title', 'professionalHeadshot.blurb': 'tools.guided.professionalHeadshot.blurb',
-    'professionalHeadshot.needs': 'tools.guided.professionalHeadshot.needs', 'professionalHeadshot.prompt': 'tools.guided.professionalHeadshot.prompt',
-    'backgroundChanger.title': 'tools.guided.backgroundChanger.title', 'backgroundChanger.blurb': 'tools.guided.backgroundChanger.blurb',
-    'backgroundChanger.needs': 'tools.guided.backgroundChanger.needs', 'backgroundChanger.prompt': 'tools.guided.backgroundChanger.prompt',
-    'imageColorizer.title': 'tools.guided.imageColorizer.title', 'imageColorizer.blurb': 'tools.guided.imageColorizer.blurb',
-    'imageColorizer.needs': 'tools.guided.imageColorizer.needs', 'imageColorizer.prompt': 'tools.guided.imageColorizer.prompt',
-    'ownedOverlayCleanup.title': 'tools.guided.ownedOverlayCleanup.title', 'ownedOverlayCleanup.blurb': 'tools.guided.ownedOverlayCleanup.blurb',
-    'ownedOverlayCleanup.needs': 'tools.guided.ownedOverlayCleanup.needs', 'ownedOverlayCleanup.prompt': 'tools.guided.ownedOverlayCleanup.prompt',
-    'aiCharacter.title': 'tools.guided.aiCharacter.title', 'aiCharacter.blurb': 'tools.guided.aiCharacter.blurb', 'aiCharacter.needs': 'tools.guided.aiCharacter.needs',
-    'imageMotion.title': 'tools.guided.imageMotion.title', 'imageMotion.blurb': 'tools.guided.imageMotion.blurb', 'imageMotion.needs': 'tools.guided.imageMotion.needs',
-    'videoEnhancer.title': 'tools.guided.videoEnhancer.title', 'videoEnhancer.blurb': 'tools.guided.videoEnhancer.blurb',
-    'videoEnhancer.needs': 'tools.guided.videoEnhancer.needs', livePrice: 'tools.guided.livePrice',
-} as const;
-
-const local: Record<Locale, Messages> = {
+// App-only Agent controls. Guided tool copy uses the public site's `tools.guided.*`
+// keys directly, so those strings stay generated and byte-for-byte identical.
+const local = {
     es: {
         mode: 'Agente', auto: 'Automático', confirm: 'Confirmar', executionMode: 'Modo de ejecución del agente',
         autoOption: 'Automático — planifica y prepara automáticamente', confirmOption: 'Confirmar — muestra el plan y espera la aprobación',
@@ -95,16 +66,10 @@ const local: Record<Locale, Messages> = {
         autoPolicy: '에이전트가 작업을 자동으로 계획하고 준비합니다.', confirmPolicy: '에이전트가 계획을 제시하고 승인을 기다립니다.',
         skillsTitle: '사용 가능한 스킬', skillsHelp: '이 채팅에 최대 {count}명의 전문가를 선택하세요.', done: '완료', freePreview: '무료 미리보기',
     },
-};
+} as const;
 
-function toolCopy(locale: Locale): Messages {
-    const catalog = web[locale] as Messages;
-    return Object.fromEntries(Object.entries(toolKeys).map(([mobileKey, webKey]) => [`agentStudios.${mobileKey}`, catalog[webKey]]));
-}
-
-const agentStudiosByLocale = Object.fromEntries((Object.keys(local) as Locale[]).map(locale => [locale, {
-    ...toolCopy(locale),
-    ...Object.fromEntries(Object.entries(local[locale]).map(([key, value]) => [`agentStudios.${key}`, value])),
-}])) as Record<Locale, Messages>;
+const agentStudiosByLocale = Object.fromEntries(Object.entries(local).map(([locale, messages]) => [locale, {
+    ...Object.fromEntries(Object.entries(messages).map(([key, value]) => [`agentStudios.${key}`, value])),
+}]));
 
 export default agentStudiosByLocale;

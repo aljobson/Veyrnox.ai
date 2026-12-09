@@ -7,6 +7,7 @@ export const HELP_GUIDES = [
         "summary": "helpGuides.content.veyrnox-user-guide.summary",
         "steps": [
             {
+                "chapter": "helpGuides.content.veyrnox-user-guide.s1.chapter",
                 "title": "helpGuides.content.veyrnox-user-guide.s1.title",
                 "body": "helpGuides.content.veyrnox-user-guide.s1.body"
             },
@@ -15,6 +16,7 @@ export const HELP_GUIDES = [
                 "body": "helpGuides.content.veyrnox-user-guide.s2.body"
             },
             {
+                "chapter": "helpGuides.content.veyrnox-user-guide.s3.chapter",
                 "title": "helpGuides.content.veyrnox-user-guide.s3.title",
                 "body": "helpGuides.content.veyrnox-user-guide.s3.body"
             },
@@ -27,6 +29,7 @@ export const HELP_GUIDES = [
                 "body": "helpGuides.content.veyrnox-user-guide.s5.body"
             },
             {
+                "chapter": "helpGuides.content.veyrnox-user-guide.s6.chapter",
                 "title": "helpGuides.content.veyrnox-user-guide.s6.title",
                 "body": "helpGuides.content.veyrnox-user-guide.s6.body"
             },
@@ -35,6 +38,7 @@ export const HELP_GUIDES = [
                 "body": "helpGuides.content.veyrnox-user-guide.s7.body"
             },
             {
+                "chapter": "helpGuides.content.veyrnox-user-guide.s8.chapter",
                 "title": "helpGuides.content.veyrnox-user-guide.s8.title",
                 "body": "helpGuides.content.veyrnox-user-guide.s8.body"
             },
