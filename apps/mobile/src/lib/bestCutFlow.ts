@@ -28,61 +28,58 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
             || clips.reduce((total, clip) => total + clip.duration, 0) > BEST_CUT_MAX_SECONDS) throw new ApiError(400, 'source_too_long');
         live(signal); await aiConsent.ensure(SPEECH_PATH, 'POST', askConsent); live(signal);
         const notify = (phase: BestCutPhase, index = 0, fraction = 0, prices?: BestCutPrice[]) => report({ phase, index, fraction, prices, refunded: [...refunds.values()].reduce((a, b) => a + b, 0) });
-        for (const [index, clip] of clips.entries()) {
-            const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`;
-            live(signal); if (identities.has(id)) continue;
-            let source = clip.source || sources.get(clip.media.id);
-            if (!source) {
-                if (!clip.file) throw new ApiError(400, 'source_unsupported');
-                // The default gate never claims local speech recognition happened.
-                await bestCutSpeechGate().check(clip.file.file); live(signal);
-                notify('uploading', index);
-                const key = await uploadSource(api, { uri: clip.file.file, size: clip.file.size }, clip.file.type, f => notify('uploading', index, f), signal, putFromDisk);
-                live(signal); source = { type: 'upload', key };
-            }
-            sources.set(clip.media.id, source); identities.set(id, { source });
-        }
-        notify('preflight');
         const prices: BestCutPrice[] = [];
+        const inputs: BestCutInput[] = [], silent: string[] = [];
+        // One clip at a time: upload, price, then analyse it before the next clip starts.
         for (const [index, clip] of clips.entries()) {
             const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`;
+            live(signal);
+            if (!identities.has(id)) {
+                let source = clip.source || sources.get(clip.media.id);
+                if (!source) {
+                    if (!clip.file) throw new ApiError(400, 'source_unsupported');
+                    // The default gate never claims local speech recognition happened.
+                    await bestCutSpeechGate().check(clip.file.file); live(signal);
+                    notify('uploading', index, 0, prices);
+                    const key = await uploadSource(api, { uri: clip.file.file, size: clip.file.size }, clip.file.type, f => notify('uploading', index, f, prices), signal, putFromDisk);
+                    live(signal); source = { type: 'upload', key };
+                }
+                sources.set(clip.media.id, source); identities.set(id, { source });
+            }
             const identity = identities.get(id)!;
+            let price: BestCutPrice | undefined;
             if (identity.key) {
                 try {
                     let recovered = await recoverSpeech(api, identity.key, account, signal);
-                    if (recovered.status === 'queued') recovered = await pollSpeech(api, identity.key, account, signal, () => notify('transcribing', index));
+                    if (recovered.status === 'queued') recovered = await pollSpeech(api, identity.key, account, signal, () => notify('transcribing', index, 0, prices));
                     live(signal); identity.outcome = recovered;
                     // Shown price is what THIS tap still charges: an attempt already started was charged (and deducted from the live balance) earlier.
-                    prices.push({ cached: true, credits: 0 }); continue;
+                    price = { cached: true, credits: 0 };
                 } catch (error) {
                     if (!(error instanceof ApiError) || error.code !== 'request_not_found') throw error;
                 }
             }
-            const response = await api.request<{ clips: BestCutPrice[] }>(`${SPEECH_PATH}/preflight`, {
-                method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: [identity.source], durations: [clip.duration], ...(language === 'auto' ? {} : { language }) }),
-            }, { owner: account, timeoutMs: 90000 });
-            live(signal);
-            if (!Array.isArray(response.clips) || response.clips.length !== 1) throw new ApiError(200, 'bad_response');
-            const quoted = response.clips[0];
-            // Preflights are intentionally non-reserving. If several uncached clips
-            // all observe the same first-free entitlement, only the first consumes it;
-            // the remainder use the paid fallback returned in the same quote.
-            if (quoted.free && prices.some(price => price.free)) prices.push({ cached: false, credits: quoted.paidCredits ?? -1 });
-            else prices.push(quoted);
-        }
-        live(signal);
-        if (!Array.isArray(prices) || prices.length !== clips.length || prices.some(p => typeof p.cached !== 'boolean' || (p.free !== undefined && typeof p.free !== 'boolean')
-            || (p.paidCredits !== undefined && (!Number.isSafeInteger(p.paidCredits) || p.paidCredits < 1))
-            || !Number.isSafeInteger(p.credits) || p.credits < 0 || ((p.cached || p.free) && p.credits !== 0))) throw new ApiError(200, 'bad_response');
-        notify('preflight', 0, 0, prices);
-        // The server probes the uploaded media and owns the final duration and
-        // price. Binding each start to its returned preflight credits avoids a
-        // false price change at billing boundaries (for example 60.1 seconds
-        // reported by the device but 59.9 seconds measured by the server).
-        const inputs: BestCutInput[] = [], silent: string[] = [];
-        for (const [index, clip] of clips.entries()) {
-            const id = language === 'auto' ? clip.media.id : `${clip.media.id}:language=${language}`;
-            live(signal); const identity = identities.get(id)!, price = prices[index];
+            if (!price) {
+                notify('preflight', index, 0, prices);
+                const response = await api.request<{ clips: BestCutPrice[] }>(`${SPEECH_PATH}/preflight`, {
+                    method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: [identity.source], durations: [clip.duration], ...(language === 'auto' ? {} : { language }) }),
+                }, { owner: account, timeoutMs: 90000 });
+                live(signal);
+                if (!Array.isArray(response.clips) || response.clips.length !== 1) throw new ApiError(200, 'bad_response');
+                const quoted = response.clips[0];
+                // Preflights are intentionally non-reserving. If several uncached clips
+                // all observe the same first-free entitlement, only the first consumes it;
+                // the remainder use the paid fallback returned in the same quote.
+                price = quoted.free && prices.some(p => p.free) ? { cached: false, credits: quoted.paidCredits ?? -1 } : quoted;
+            }
+            if (typeof price.cached !== 'boolean' || (price.free !== undefined && typeof price.free !== 'boolean')
+                || (price.paidCredits !== undefined && (!Number.isSafeInteger(price.paidCredits) || price.paidCredits < 1))
+                || !Number.isSafeInteger(price.credits) || price.credits < 0 || ((price.cached || price.free) && price.credits !== 0)) throw new ApiError(200, 'bad_response');
+            prices.push(price);
+            // The server probes the uploaded media and owns the final duration and
+            // price. Binding each start to its returned preflight credits avoids a
+            // false price change at billing boundaries (for example 60.1 seconds
+            // reported by the device but 59.9 seconds measured by the server).
             identity.key ||= speechKeyFor(account, `best-cut:${clip.media.id}`, clip.duration, makeKey, language);
             notify('transcribing', index, 0, prices);
             let result = identity.outcome;
@@ -110,6 +107,7 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
                 notify('ready', index, 0, prices); throw error;
             }
         }
+        live(signal);
         notify(inputs.length ? 'complete' : 'no-speech', clips.length, 1, prices);
         return { inputs, silent, refunded: [...refunds.values()].reduce((a, b) => a + b, 0) };
     }
