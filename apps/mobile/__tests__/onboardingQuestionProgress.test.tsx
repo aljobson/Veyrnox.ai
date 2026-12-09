@@ -84,34 +84,28 @@ test('the pre-sign-in goal question is step 1 of the same three', () => {
     expect(src).toMatch(/<FirstRunQuestion[^>]*progress=\{\{ step: 1, total: TOTAL \}\}/);
 });
 
-test.each(['light', 'dark', 'oled'] as const)('all five goal rows use one neutral surface and distinct icons in %s', async theme => {
+test.each(['light', 'dark', 'oled'] as const)('all five goal rows keep their own colour and distinct icons in %s', async theme => {
     const settings = { ...DEFAULT_APPEARANCE, theme };
-    const palette = tokensForScheme(theme === 'light' ? 'light' : 'dark', settings);
     await act(async () => root.render(<AppearanceContext.Provider value={settings}><FirstRunQuestion onAnswer={() => undefined} /></AppearanceContext.Provider>));
     const cards = root.container.queryAll(n => n.props.testID === 'onboarding-choice-row');
     expect(cards).toHaveLength(5);
     const styles = cards.map(card => StyleSheet.flatten(card.props.style));
-    expect(new Set(styles.map(style => style.backgroundColor))).toEqual(new Set([palette.bgElevated1]));
-    expect(new Set(styles.map(style => style.borderColor))).toEqual(new Set([palette.borderSubtle]));
-    expect(styles.every(style => style.borderWidth === StyleSheet.hairlineWidth && style.borderRadius === ds.radius.lg)).toBe(true);
+    expect(new Set(styles.map(style => style.backgroundColor)).size).toBe(5);
+    expect(styles.every(style => style.borderRadius === ds.radius.lg)).toBe(true);
     expect(new Set(Object.values(GOAL_CHOICE_ICON)).size).toBe(5);
     expect(GOAL_CHOICE_ICON['edit-video']).toBe('film');
     expect(GOAL_CHOICE_ICON['edit-music']).toBe('waveform');
     expect(GOAL_CHOICE_ICON['edit-video']).not.toBe(GOAL_CHOICE_ICON['edit-music']);
 });
 
-test.each(['row', 'tile'] as const)('a selected %s keeps its neutral surface and checked state with a two-point accent border', async layout => {
+test.each(['row', 'tile'] as const)('a selected %s keeps its colour and checked state with a heavy border', async layout => {
     const settings = { ...DEFAULT_APPEARANCE, theme: 'light' as const };
     const palette = tokensForScheme('light', settings);
     await act(async () => root.render(<AppearanceContext.Provider value={settings}>
-        <OnboardingChoice label="Video" icon="video" layout={layout} index={0} selected onPress={() => undefined} />
+        <OnboardingChoice label="Video" icon="video" tone="iris" layout={layout} index={0} selected onPress={() => undefined} />
     </AppearanceContext.Provider>));
     const card = root.container.queryAll(n => n.props.testID === `onboarding-choice-${layout}`)[0];
     expect(card.props.accessibilityState.checked).toBe(true);
-    expect(StyleSheet.flatten(card.props.style)).toMatchObject({ backgroundColor: palette.bgElevated1, borderWidth: 2, borderColor: palette.accent });
-    const badge = card.queryAll(n => n.props.testID === 'onboarding-choice-icon')[0];
-    expect(StyleSheet.flatten(badge.props.style)).toMatchObject({ backgroundColor: palette.surface, borderRadius: ds.radius.md });
-    expect(StyleSheet.flatten(badge.props.style).borderWidth ?? 0).toBe(0);
-    const label = card.queryAll(n => n.props.testID === 'onboarding-choice-label')[0];
-    expect(StyleSheet.flatten(label.props.style).color).toBe(palette.textPrimary);
+    expect(StyleSheet.flatten(card.props.style)).toMatchObject({ borderWidth: 3, borderColor: palette.textPrimary });
+    expect(StyleSheet.flatten(card.props.style).backgroundColor).not.toBe(palette.bgElevated1);
 });

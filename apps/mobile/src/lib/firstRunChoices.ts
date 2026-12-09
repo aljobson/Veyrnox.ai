@@ -1,6 +1,10 @@
+import type { FeatureHue } from '../theme';
 import type { MenuIcon } from './menuIcons';
 import { FIRST_DESTINATIONS, FIRST_ROLES, type FirstDestination, type FirstRole } from './firstProfile';
 import { t } from './i18n';
+
+const HUES: readonly FeatureHue[] = ['mint', 'iris', 'sky', 'rose', 'amber'];
+export const choiceHue = (index: number): FeatureHue => HUES[index % HUES.length];
 
 // The fixed answers to the two follow-up first-run questions: who the person is and where their work will be posted.
 export const ROLE_LABEL: Record<FirstRole, () => string> = {

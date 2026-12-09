@@ -16,6 +16,7 @@ const LABEL: Record<OneQuestionChoice, () => string> = {
     image: () => t('create.firstGoal.image'), video: () => t('create.firstGoal.video'), audio: () => t('create.firstGoal.audio'),
     'edit-video': () => t('create.firstGoal.editVideo'), 'edit-music': () => t('create.firstGoal.editMusic'),
 };
+const HUE = { image: 'rose', video: 'iris', audio: 'sky', 'edit-video': 'mint', 'edit-music': 'amber' } as const;
 export const GOAL_CHOICE_ICON = { image: 'image', video: 'video', audio: 'audio', 'edit-video': 'film', 'edit-music': 'waveform' } as const satisfies Record<OneQuestionChoice, MenuIcon>;
 const STEP = { make: () => t('create.firstRun.journey.make'), edit: () => t('create.firstRun.journey.edit'), share: () => t('create.firstRun.journey.share') };
 
@@ -44,7 +45,7 @@ export function FirstRunQuestion({ loading = false, busy = false, progress, onAn
                 </View>
             </View>
             <View style={styles.list}>
-                {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} index={index}
+                {ONE_QUESTION_CHOICES.map((choice, index) => <OnboardingChoice key={choice.id} label={LABEL[choice.id]()} icon={GOAL_CHOICE_ICON[choice.id]} tone={HUE[choice.id]} index={index}
                     layout="row" role="button" disabled={busy} onPress={() => onAnswer(choice.goal, choice.id)} />)}
             </View>
             <Button variant="tertiary" label={t('create.firstGoal.skip')} disabled={busy} onPress={() => onAnswer('skipped')} />
