@@ -5,8 +5,10 @@ import { swapRowPoster } from '../src/lib/templateSwap/row';
 let mockCards: any[] = [];
 const mockPush = jest.fn();
 jest.mock('../src/lib/templateSwap/row', () => ({ ...jest.requireActual('../src/lib/templateSwap/row'), useSwapRow: () => mockCards }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
-jest.mock('react-native', () => ({ Pressable: 'Pressable', ScrollView: 'ScrollView', View: 'View' }));
+const mockLayer = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]) }));
+jest.mock('react-native', () => ({ Pressable: 'Pressable', ScrollView: 'ScrollView', View: 'View', AppState: { currentState: 'active', addEventListener: () => ({ remove: () => undefined }) } }));
+jest.mock('../src/components/templates/TemplatePreviewControls', () => ({ TemplateVideoLayer: (props: { url: string }) => { mockLayer(props); return null; } }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('../src/lib/i18n', () => ({ t: (key: string, v?: any) => `${key}${v?.credits ? ':' + v.credits : ''}` }));
 jest.mock('../src/components/ui', () => ({ Text: 'Text' }));
@@ -28,5 +30,13 @@ test('cards show the poster from the API origin, a title-cased name and the pric
         const button = root.container.queryAll(n => typeof n.props.onPress === 'function')[0];
         await act(async () => button.props.onPress());
         expect(mockPush).toHaveBeenCalledWith({ pathname: '/templates/[id]', params: { id: 'basketball-3' } });
+    } finally { await act(async () => root.unmount()); }
+});
+test('the first cards play their preview by themselves; a card with no preview keeps the poster', async () => {
+    mockCards = [card, { ...card, id: 'no-preview' }]; mockLayer.mockClear(); const root = createRoot();
+    try {
+        await act(async () => root.render(<SwapRow previews={new Map([['basketball-3', 'https://x/p.mp4']])} />));
+        expect(mockLayer).toHaveBeenCalledTimes(1);
+        expect(mockLayer).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://x/p.mp4' }));
     } finally { await act(async () => root.unmount()); }
 });
