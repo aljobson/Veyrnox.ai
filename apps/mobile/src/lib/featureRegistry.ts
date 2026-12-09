@@ -50,7 +50,7 @@ const MOBILE_FEATURE_DEFINITIONS = [
     { id: 'chat', titleKey: 'menu.chat', href: '/chat', icon: 'chat', keywords: 'assistant talk ai personas', menu: { section: 'assets', order: 3, labelKey: 'menu.chat' }, webRoutes: ['/app/chat'] },
     { id: 'help', titleKey: 'srch.s.help', href: '/help', icon: 'help', keywords: 'support contact question', menu: { section: 'footer', order: 0, labelKey: 'menu.help' } },
 
-    { id: 'film', titleKey: 'srch.s.film', href: '/film', icon: 'film', keywords: 'film studio shots script references assets prompts movie', availability: 'film-build', webRoutes: ['/app/film-studio'] },
+    { id: 'film', titleKey: 'srch.s.film', href: '/film', icon: 'film', keywords: 'film studio shots script references assets prompts movie', availability: 'film-build', webRoutes: ['/app/film-studio', '/app/canvas'] },
     { id: 'mcp', titleKey: 'srch.s.mcp', href: '/mcp', icon: 'cpu', keywords: 'connector assistant oauth endpoint integrations', webRoutes: ['/mcp'] },
     { id: 'oddlings', titleKey: 'srch.s.oddlings', href: '/oddlings', icon: 'smiley', keywords: 'characters creator mascot animate', webRoutes: ['/app/oddlings', '/oddlings', '/oddlings/[id]'] },
     { id: 'templates', titleKey: 'srch.s.templates', href: '/create/presets', icon: 'squares', keywords: 'presets gallery', webRoutes: ['/app/templates', '/presets', '/presets/[id]'] },
