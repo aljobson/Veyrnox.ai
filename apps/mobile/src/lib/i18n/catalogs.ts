@@ -1,5 +1,6 @@
 import en from './messages/en';
 import composerByLocale from './messages/composer';
+import agentStudiosByLocale from './messages/agentStudios';
 import musicAlbumsByLocale from './messages/musicAlbums';
 import musicDailyChallengeByLocale from './messages/musicDailyChallenge';
 import musicVoicesByLocale from './messages/musicVoices';
@@ -44,6 +45,6 @@ export function loadCatalog(locale: LocaleCode): Messages {
 // Listing keys does not load a catalog; reading a value does.
 for (const locale of Object.keys(CATALOG_LOADERS) as TranslatedLocale[]) {
     Object.defineProperty(WEB_CATALOGS, locale, { enumerable: true, get: CATALOG_LOADERS[locale].web });
-    Object.defineProperty(APP_CATALOGS, locale, { enumerable: true, get: CATALOG_LOADERS[locale].app });
+    Object.defineProperty(APP_CATALOGS, locale, { enumerable: true, get: () => ({ ...CATALOG_LOADERS[locale].app(), ...agentStudiosByLocale[locale] }) });
     Object.defineProperty(CATALOGS, locale, { enumerable: true, get: () => loadCatalog(locale) });
 }

@@ -107,7 +107,7 @@ export function ChatComposerDeck(props: Props) {
                             disabled={props.sending || props.imageExtra === null || props.images.length >= props.maxImages}
                             style={({ pressed }) => [styles.subject, pressed && styles.subjectPressed, (props.sending || props.imageExtra === null || props.images.length >= props.maxImages) && styles.disabled]}
                             onPress={props.onSubject}>
-                            <Text style={styles.subjectText}>@</Text>
+                            <Text variant="title3" style={styles.subjectText}>@</Text>
                         </Pressable>
                     </ScrollView>
                     {props.sending ? (
@@ -160,7 +160,7 @@ const sheets = themedStyles((p) => ({
     plus: { minWidth: 44, minHeight: 44 },
     subject: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bg },
     subjectPressed: { borderColor: p.accent },
-    subjectText: { color: p.accent, fontSize: 18, fontWeight: '700' },
+    subjectText: { color: p.accent },
     disabled: { opacity: 0.4 },
     sendGroup: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
     sendPrice: { color: p.warning, fontVariant: ['tabular-nums'] },

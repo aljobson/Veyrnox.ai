@@ -19,7 +19,7 @@ describe('generated guide content stays identical to the web source', () => {
         const web = new Function(`${source}\nreturn GUIDES;`)().map((g: any) => ({
             id: g.id, title: g.title, summary: g.summary, steps: g.steps, links: g.links,
         }));
-        expect(web).toHaveLength(5);
+        expect(web).toHaveLength(6);
         expect(HELP_GUIDES.map(g => ({
             id: g.id, title: say(g.title), summary: say(g.summary),
             steps: g.steps.map(s => ({ title: say(s.title), body: say(s.body) })),
