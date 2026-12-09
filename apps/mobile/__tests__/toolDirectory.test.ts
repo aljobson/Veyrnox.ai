@@ -1,4 +1,4 @@
-import { DEFAULT_CREATE_EXCLUDED_IDS, PHONE_ONLY, TOOL_DIRECTORY_EXCLUDED_IDS, TOOL_TASKS, isTool, requiresSource, toolGroups, toolNeeds, toolQualifiers } from '../src/lib/toolDirectory';
+import { DEFAULT_CREATE_EXCLUDED_IDS, DIRECT_TOOLS, GUIDED_TOOLS, PHONE_ONLY, TOOL_DIRECTORY_EXCLUDED_IDS, TOOL_TASKS, guidedTools, isTool, requiresSource, toolGroups, toolNeeds, toolQualifiers } from '../src/lib/toolDirectory';
 import type { CatalogModel } from '../src/lib/media';
 
 declare const require: (id: string) => any;
@@ -75,6 +75,20 @@ describe('tool groups', () => {
     test('a face model is in no Tools group, and without a catalog row there is no Video Upscale', () => {
         expect(toolGroups([model('face-relight', media, 7)]).map((x) => x.key)).not.toContain('face-filters');
         expect(toolGroups([model('topaz-upscale', media, 5)]).map((x) => x.key)).toEqual(['upscale']);
+    });
+});
+
+describe('guided tools', () => {
+    test('task-led edit shortcuts use only an available live edit model', () => {
+        expect(guidedTools([model('nano-banana-pro-edit-grsai', { image: { required: true } }, 7)]))
+            .toEqual(GUIDED_TOOLS.map((tool) => expect.objectContaining({ id: tool.id, model: expect.objectContaining({ id: 'nano-banana-pro-edit-grsai', credits: 7 }) })));
+        expect(guidedTools([model('nano-banana-pro-edit-grsai', { image: { required: true } }, 7), { ...model('nano-banana-pro-edit'), gated: true }])).toHaveLength(GUIDED_TOOLS.length);
+        expect(guidedTools([])).toEqual([]);
+    });
+
+    test('direct shortcuts cover character, image motion and video enhancement', () => {
+        expect(DIRECT_TOOLS.map((tool) => tool.id)).toEqual(['ai-character', 'image-motion', 'video-enhancer']);
+        expect(DIRECT_TOOLS.map((tool) => tool.href)).toEqual(['/oddlings', '/create/tools?source=image&mode=photo', '/edit']);
     });
 });
 

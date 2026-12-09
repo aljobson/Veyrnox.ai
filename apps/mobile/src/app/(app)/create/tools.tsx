@@ -6,7 +6,7 @@ import { Icon, IconBadge, Text, themedStyles, useThemedStyles } from '../../../c
 import { toolIcon } from '../../../lib/featureIcons';
 import { plural, t } from '../../../lib/i18n';
 import { fetchCatalogCached, type CatalogModel } from '../../../lib/media';
-import { inputTools, toolGroups, toolNeeds, toolQualifiers } from '../../../lib/toolDirectory';
+import { DIRECT_TOOLS, guidedTools, inputTools, toolGroups, toolNeeds, toolQualifiers } from '../../../lib/toolDirectory';
 import { ds, LIST_END_PADDING } from '../../../theme';
 
 // The web's /tools page on the phone: one card per job, in the web's order, with the job's models under it. A model
@@ -25,6 +25,7 @@ export default function CreateTools() {
     // Opened from the menu there is no source and every tool shows; a tab narrows it. A reference hand-off (mode) has no tabs.
     const source = params.source === 'image' || params.source === 'video' || params.source === 'audio' ? params.source : null;
     const groups = useMemo(() => toolGroups(inputTools(models ?? [], source, params.mode), params.mode === 'reference'), [models, source, params.mode]);
+    const guided = useMemo(() => guidedTools(models ?? []), [models]);
     const lead = params.mode === 'reference'
         ? t('tools.choosewhatyourreferenceshouldguideYou')
         : source === 'image'
@@ -47,6 +48,37 @@ export default function CreateTools() {
                 </View>
             )}
             <Text variant="body" tone="secondary">{lead}</Text>
+            {(source === null || source === 'image') && (guided.length > 0 || source === null) ? (
+                <View style={styles.guidedSection}>
+                    <Text variant="caption" style={styles.eyebrow}>GUIDED AI TOOLS</Text>
+                    <Text variant="title2" accessibilityRole="header">Start with the result you want</Text>
+                    <Text variant="footnote" tone="secondary">Each shortcut opens a real mobile workflow. Review the live model and Credit price before generating.</Text>
+                    {guided.map((tool) => (
+                        <Pressable key={tool.id} accessibilityRole="button"
+                            accessibilityLabel={rawText(`${tool.title}. Needs ${tool.needs}. ${plural('library.cost', tool.model.credits)}`)}
+                            style={({ pressed }) => [styles.guidedCard, pressed && styles.pressed]}
+                            onPress={() => router.push({ pathname: '/create/[modelId]', params: { modelId: tool.model.id, prompt: tool.prompt } })}>
+                            <View style={styles.toolText}>
+                                <Text variant="callout" tone="primary">✦ {tool.title}</Text>
+                                <Text variant="footnote" tone="secondary">{tool.blurb}</Text>
+                                <Text variant="footnote" tone="secondary">Needs {tool.needs}</Text>
+                            </View>
+                            <Text variant="footnote" style={styles.guidePrice}>{plural('library.cost', tool.model.credits)} →</Text>
+                        </Pressable>
+                    ))}
+                    {source === null ? DIRECT_TOOLS.map((tool) => (
+                        <Pressable key={tool.id} accessibilityRole="button" accessibilityLabel={rawText(`${tool.title}. Needs ${tool.needs}. ${tool.price}`)}
+                            style={({ pressed }) => [styles.guidedCard, pressed && styles.pressed]} onPress={() => router.push(tool.href as never)}>
+                            <View style={styles.toolText}>
+                                <Text variant="callout" tone="primary">✦ {tool.title}</Text>
+                                <Text variant="footnote" tone="secondary">{tool.blurb}</Text>
+                                <Text variant="footnote" tone="secondary">Needs {tool.needs}</Text>
+                            </View>
+                            <Text variant="footnote" style={styles.guidePrice}>{tool.price} →</Text>
+                        </Pressable>
+                    )) : null}
+                </View>
+            ) : null}
             {failed && !models ? (
                 <Text variant="body" tone="danger">{t('create.loadError')}</Text>
             ) : models === null ? (
@@ -86,6 +118,10 @@ const sheets = themedStyles((p) => ({
     accentInk: { color: p.accent },
     screen: { flex: 1, backgroundColor: p.bg },
     body: { padding: ds.space.lg, gap: ds.space.md, paddingBottom: LIST_END_PADDING },
+    guidedSection: { gap: ds.space.sm, paddingBottom: ds.space.xs },
+    eyebrow: { color: p.accent, fontWeight: '900', letterSpacing: 1.4 },
+    guidedCard: { minHeight: 92, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.md, padding: ds.space.md, borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
+    guidePrice: { maxWidth: 112, color: p.warning, fontWeight: '800', textAlign: 'right' },
     card: { borderRadius: ds.radius.lg, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, paddingHorizontal: ds.space.md, paddingVertical: ds.space.sm },
     pressed: { opacity: 0.7 },
     tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },

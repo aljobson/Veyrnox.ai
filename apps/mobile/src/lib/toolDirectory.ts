@@ -65,6 +65,51 @@ export interface ToolGroup {
     readonly tools: readonly CatalogModel[];
 }
 
+export interface GuidedToolTask {
+    readonly id: string;
+    readonly title: string;
+    readonly blurb: string;
+    readonly modelIds: readonly string[];
+    readonly needs: string;
+    readonly prompt: string;
+}
+
+export const GUIDED_TOOLS: readonly GuidedToolTask[] = [
+    {
+        id: 'professional-headshot', title: 'Professional headshot', blurb: 'Polish a permitted adult portrait while preserving identity.',
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: 'a permitted adult portrait',
+        prompt: 'Create a polished professional headshot from this permitted adult portrait. Preserve the person’s identity, facial proportions, skin texture, hair, and age. Use natural studio lighting, a clean neutral background, realistic wardrobe, and an honest photographic finish.',
+    },
+    {
+        id: 'background-changer', title: 'Background changer', blurb: 'Replace the setting without changing the subject.',
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: 'an image and a new setting',
+        prompt: 'Replace the background with a setting I describe. Preserve the main subject, identity, pose, product details, framing, and edge quality. Match lighting direction, colour spill, depth of field, shadows, and perspective so the edit remains believable.',
+    },
+    {
+        id: 'image-colorizer', title: 'Image colorizer', blurb: 'Add restrained, plausible colour to a black-and-white image.',
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: 'a black-and-white image you may edit',
+        prompt: 'Colorize this black-and-white image with restrained, historically and physically plausible colour. Preserve every person, object, texture, mark, crop, and tonal relationship. Do not beautify faces, replace details, or invent text.',
+    },
+    {
+        id: 'owned-overlay-cleanup', title: 'Owned overlay cleanup', blurb: 'Remove an overlay from work you own or may alter.',
+        modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'], needs: 'an image you own or have permission to alter',
+        prompt: 'Remove only the visible overlay or watermark that I own or have explicit permission to alter. Reconstruct the covered area consistently with the surrounding image. Preserve all other content, people, products, framing, and text exactly.',
+    },
+];
+
+export const DIRECT_TOOLS = [
+    { id: 'ai-character', title: 'AI character', blurb: 'Create an original character and keep its look consistent.', needs: 'an original character brief', href: '/oddlings', price: 'Live price inside' },
+    { id: 'image-motion', title: 'Image motion', blurb: 'Choose a live image-to-video model for an owned still.', needs: 'an image and motion direction', href: '/create/tools?source=image&mode=photo', price: 'Live price inside' },
+    { id: 'video-enhancer', title: 'Video enhancer', blurb: 'Preview and refine a short clip in the mobile editor.', needs: 'a short video', href: '/edit', price: 'Free preview' },
+] as const;
+
+export function guidedTools(models: readonly CatalogModel[]): readonly (GuidedToolTask & { readonly model: CatalogModel })[] {
+    return GUIDED_TOOLS.flatMap((tool) => {
+        const model = tool.modelIds.map((id) => models.find((item) => item.id === id && !item.gated)).find(Boolean);
+        return model ? [{ ...tool, model }] : [];
+    });
+}
+
 // Non-empty groups in TOOL_TASKS order. A tool the table does not name still shows under "More tools", unless its
 // journey is explicitly owned by Make Video or Audio Performance.
 export function toolGroups(models: readonly CatalogModel[], includeOptional = false): ToolGroup[] {

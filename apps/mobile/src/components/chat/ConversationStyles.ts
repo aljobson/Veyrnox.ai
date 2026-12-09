@@ -22,4 +22,9 @@ export const conversationStyles = themedStyles((p) => ({
     notice: { color: p.textSecondary, paddingHorizontal: 16, paddingBottom: 4 },
     again: { alignSelf: 'flex-start', minHeight: MIN_TARGET, justifyContent: 'center' },
     composerDock: { paddingHorizontal: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: p.borderSubtle, backgroundColor: p.bg },
+    skillSheet: { flex: 1, gap: 12, backgroundColor: p.bg, paddingHorizontal: 16, paddingTop: 28, paddingBottom: 16 },
+    skillSheetList: { gap: 8, paddingBottom: 16 },
+    skillSheetRow: { minHeight: 76, gap: 4, borderRadius: 16, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1, padding: 13 },
+    skillSheetRowSelected: { borderColor: p.accent, backgroundColor: p.accentSubtle },
+    skillSheetRowPressed: { opacity: 0.75 },
 }));

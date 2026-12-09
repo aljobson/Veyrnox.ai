@@ -17,6 +17,12 @@ test('a turn without research keeps exactly the shape it always had (no research
     assert.ok(!('research' in turnOptions({ research: 'yes' })), 'only the boolean true counts');
 });
 
+test('Confirm mode reaches the request while Auto keeps the legacy shape', () => {
+    assert.deepEqual(turnOptions({ thinking: false, web: false, agent_mode: 'confirm' }), { thinking: false, web: false, agent_mode: 'confirm' });
+    assert.deepEqual(turnOptions({ thinking: false, web: false, agent_mode: 'auto' }), { thinking: false, web: false });
+    assert.ok(!('agent_mode' in turnOptions({ agent_mode: 'unsafe' })));
+});
+
 test('sendTurn builds its body from turnOptions, not from its own thinking/web pair', () => {
     const src = readFileSync(new URL('../app/veyrnox/_lib/chatApi.js', import.meta.url), 'utf8');
     assert.match(src, /options: turnOptions\(options\)/);

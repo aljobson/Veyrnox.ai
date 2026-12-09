@@ -4,6 +4,15 @@ export const REPLY_MODES = Object.freeze({
   RESEARCH: 'research',
 });
 
+export const AGENT_MODES = Object.freeze({
+  AUTO: 'auto',
+  CONFIRM: 'confirm',
+});
+
+export function agentMode(value) {
+  return value === AGENT_MODES.CONFIRM ? AGENT_MODES.CONFIRM : AGENT_MODES.AUTO;
+}
+
 export function replyMode(opts = {}) {
   if (opts.research === true) return REPLY_MODES.RESEARCH;
   if (opts.thinking === true) return REPLY_MODES.THINKING;

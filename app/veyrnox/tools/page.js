@@ -3,7 +3,7 @@ import { MarketingNav } from '../_components/NavBar';
 import { Main } from '../_components/Main';
 import { FooterForest } from '../_sections/footer';
 import { listModelsForDetails } from '../_lib/modelPages';
-import { toolGroups, toolNeeds } from '../_lib/tools';
+import { guidedTools, toolGroups, toolNeeds } from '../_lib/tools';
 import { OPEN_GRAPH_BASE } from '../../seo';
 import { getT } from '../../../lib/i18n/server';
 import { pageAlternates, openGraphLocale } from '../../../lib/i18n/metadata.mjs';
@@ -32,8 +32,11 @@ export default async function Tools() {
   const say = (key, fallback) => t.messages[key] ?? fallback;
   // The catalog being unreachable must leave a page, not a 500.
   let groups = [];
+  let guided = guidedTools([]);
   try {
-    groups = toolGroups(await listModelsForDetails());
+    const models = await listModelsForDetails();
+    groups = toolGroups(models);
+    guided = guidedTools(models);
   } catch (err) {
     console.error('[tools] catalog unavailable:', err && err.message);
   }
@@ -46,6 +49,29 @@ export default async function Tools() {
         <p className="mt-6 mb-12 text-lg sm:text-xl text-vx-fg-body max-w-[46ch] leading-[1.5] text-pretty">
           {t('tools.lead')}
         </p>
+        {guided.length > 0 && (
+          <section aria-labelledby="guided-tools-heading" className="mb-14">
+            <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">GUIDED AI TOOLS</p>
+            <h2 id="guided-tools-heading" className="mt-1 text-2xl font-black tracking-[-0.03em]">Start with the result you want</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-vx-fg-muted">Each shortcut opens a real Veyrnox workflow. Review the live model and Credit price before generating.</p>
+            <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {guided.map((tool) => (
+                <li key={tool.id} className="flex min-h-52 flex-col rounded-3xl border border-vx-border bg-vx-panel-raised p-5 shadow-[0_1px_0_rgb(var(--vx-border)),0_14px_34px_rgb(0_0_0/0.08)]">
+                  <div className="flex items-start justify-between gap-3">
+                    <span aria-hidden="true" className="grid size-11 place-items-center rounded-2xl border border-vx-accent/35 bg-vx-accent/[0.07] text-lg text-vx-accent">✦</span>
+                    <span className="rounded-full bg-vx-panel px-2.5 py-1 font-vx-mono text-[9px] font-bold tracking-[0.08em] text-vx-fg-muted">{Number.isFinite(tool.credits) ? `${tool.credits} CR BASE` : tool.price.toUpperCase()}</span>
+                  </div>
+                  <h3 className="mt-4 text-base font-extrabold text-vx-fg">{tool.title}</h3>
+                  <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{tool.blurb}</p>
+                  <p className="mt-3 text-[11px] leading-5 text-vx-fg-faint">Needs {tool.needs}.</p>
+                  <Link href={localizedHref(locale, tool.href)} className="vx-press mt-auto inline-flex min-h-11 items-center justify-between rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink">
+                    <span>Open tool</span><span aria-hidden="true">→</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {groups.length === 0 && (
           <p className="text-vx-fg-body">{rich(t('tools.empty'), { studio: <Link href="/app/create" className="font-bold underline underline-offset-4">{t('tools.studio')}</Link> })}</p>
         )}

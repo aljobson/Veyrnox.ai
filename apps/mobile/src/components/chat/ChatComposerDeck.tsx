@@ -2,7 +2,7 @@ import { rawText } from '../../lib/i18n/translate';
 import { useState } from 'react';
 import { useKeyboardOpen } from '../../lib/useKeyboardOpen';
 import { Keyboard, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import { cleanOptions, thinkingExtra, webExtra, type ChatModel, type ReplyOptions } from '../../lib/chat';
+import { cleanOptions, thinkingExtra, webExtra, type AgentMode, type ChatModel, type ReplyOptions } from '../../lib/chat';
 import { CHAT_USER_TEXT_MAX, longTextState } from '../../lib/chatLongText';
 import type { ChatImage } from '../../lib/chatAttach';
 import { plural, t } from '../../lib/i18n';
@@ -27,6 +27,8 @@ interface Props {
     readonly imageExtra: number | null;
     readonly maxImages: number;
     readonly placeholder: string;
+    readonly agentMode?: AgentMode;
+    readonly skillName?: string | null;
     readonly onDraft: (value: string) => void;
     readonly onModel: () => void;
     readonly onOptions: (value: ReplyOptions) => void;
@@ -34,6 +36,9 @@ interface Props {
     readonly onPhotos: () => void;
     readonly onFiles?: () => void;
     readonly onRemoveImage: (id: string) => void;
+    readonly onAgentMode?: () => void;
+    readonly onSkills?: () => void;
+    readonly onSubject?: () => void;
     readonly onMake: (kind: Kind) => void;
     readonly onSend: () => void;
     readonly onStop: () => void;
@@ -92,16 +97,26 @@ export function ChatComposerDeck(props: Props) {
                     {`${longText.count}/${longText.limit}`}{longText.extra > 0 ? ` · ${t('chat.composer.longMessage', { price: plural('chat.sendPriceShort', longText.extra) })}` : ''}{longText.tooLong ? ` · ${t('chat.composer.tooLong')}` : ''}
                 </Text> : null}
                 <View style={styles.actionRow}>
-                    <Button variant="secondary" size="md" icon="plus" iconOnly label={t('chat.make.title')} accessibilityRole="button" accessibilityLabel={t('chat.make.title')}
-                        disabled={props.sending} containerStyle={styles.plus} onPress={() => { Keyboard.dismiss(); setSheet(true); }} />
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.controlScroll} contentContainerStyle={styles.controlScrollContent}>
+                        <Button variant="secondary" size="md" icon="plus" iconOnly label={t('chat.make.title')} accessibilityRole="button" accessibilityLabel={t('chat.make.title')}
+                            disabled={props.sending} containerStyle={styles.plus} onPress={() => { Keyboard.dismiss(); setSheet(true); }} />
+                        <Chip label={`Agent · ${props.agentMode === 'confirm' ? 'Confirm' : 'Auto'}`} trailingIcon="caretDown" selected
+                            disabled={props.sending} onPress={props.onAgentMode} />
+                        <Chip label={props.skillName ?? 'Skill'} disabled={props.sending} onPress={props.onSkills} />
+                        <Pressable accessibilityRole="button" accessibilityLabel="Add a subject from your Library"
+                            disabled={props.sending || props.imageExtra === null || props.images.length >= props.maxImages}
+                            style={({ pressed }) => [styles.subject, pressed && styles.subjectPressed, (props.sending || props.imageExtra === null || props.images.length >= props.maxImages) && styles.disabled]}
+                            onPress={props.onSubject}>
+                            <Text style={styles.subjectText}>@</Text>
+                        </Pressable>
+                    </ScrollView>
                     {props.sending ? (
                         <Button variant="secondary" size="md" label={props.stopping ? '…' : t('chat.stop')}
                             accessibilityRole="button" accessibilityLabel={rawText(props.stopping ? t('chat.stopping') : t('chat.stopLabel'))}
                             disabled={props.stopping} containerStyle={styles.action} onPress={props.onStop} />
                     ) : (
                         <View style={styles.sendGroup}>
-                            <Text variant="caption" tone="warning" style={styles.sendPrice}>{props.free ? t('chatDepth.free') : plural('chat.sendPriceShort', props.price)}</Text>
-                            <Button variant="primary" size="md" label={t('chat.send')} accessibilityRole="button" containerStyle={styles.action}
+                            <Button variant="primary" size="md" label="↑" accessibilityRole="button" containerStyle={styles.sendAction}
                                 accessibilityLabel={rawText(props.free ? t('chatDepth.sendFree') : plural('chat.sendPrice', props.price))} disabled={!props.canSend} onPress={props.onSend} />
                         </View>
                     )}
@@ -109,7 +124,8 @@ export function ChatComposerDeck(props: Props) {
             </View>
             {props.images.some(image => image.video) ? <Text variant="caption" tone="tertiary">{t('chatDepth.videoFrames')}</Text> : null}
             {typing || props.draft.length > 0 ? null : <Text variant="caption" tone="tertiary" style={styles.policy}>
-                <Text variant="caption" tone="warning">{props.free ? t('chatDepth.free') : plural('chat.perReply', props.price)}</Text> {t('chat.composer.policy')}
+                <Text variant="caption" tone="warning">{props.free ? t('chatDepth.free') : plural('chat.perReply', props.price)}</Text>{' '}
+                {props.agentMode === 'confirm' ? 'The agent presents a plan and waits for approval.' : 'The agent plans and prepares the work automatically.'}
             </Text>}
             <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
                 <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel={t('chat.make.close')} onPress={() => setSheet(false)} />
@@ -137,14 +153,20 @@ const sheets = themedStyles((p) => ({
     setupRow: { minHeight: 48, gap: 6, alignItems: 'center', paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: p.borderSubtle },
     field: { paddingHorizontal: ds.space.sm, paddingTop: ds.space.sm },
     input: { fontSize: COMPOSER_FONT_SIZE, lineHeight: COMPOSER_LINE_HEIGHT, minHeight: COMPOSER_MIN_HEIGHT, alignSelf: 'stretch' },
-    actionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.sm, paddingHorizontal: ds.space.sm, paddingVertical: ds.space.sm },
+    actionRow: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm, paddingHorizontal: ds.space.sm, paddingVertical: ds.space.sm },
+    controlScroll: { flex: 1 },
+    controlScrollContent: { alignItems: 'center', gap: ds.space.sm, paddingEnd: ds.space.xs },
     plus: { minWidth: 44, minHeight: 44 },
+    subject: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bg },
+    subjectPressed: { borderColor: p.accent },
+    subjectText: { color: p.accent, fontSize: 18, fontWeight: '800' },
+    disabled: { opacity: 0.4 },
     sendGroup: { flexDirection: 'row', alignItems: 'center', gap: ds.space.sm },
     backdrop: { flex: 1, backgroundColor: p.scrim },
     sheet: { backgroundColor: p.bg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: 16, gap: 12 },
     types: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     action: { minHeight: 44, maxWidth: 150 },
-    sendPrice: { textAlign: 'right', flexShrink: 1 },
+    sendAction: { minWidth: 44, minHeight: 44, maxWidth: 52 },
     counter: { textAlign: 'right', paddingHorizontal: ds.space.md, paddingTop: ds.space.xs },
     policy: { paddingHorizontal: 5, paddingTop: 5 },
 }));
