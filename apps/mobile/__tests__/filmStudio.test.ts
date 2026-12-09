@@ -11,8 +11,9 @@ const { readFileSync } = require('fs') as { readFileSync: (path: string, encodin
 const join = (...parts: string[]): string => (require('path') as { join: (...p: string[]) => string }).join(...parts);
 
 // The web's own rules, loaded from its source, so a change there that the phone copy misses fails here.
-const webSource = readFileSync(join(__dirname, '..', '..', '..', 'app', 'veyrnox', '_lib', 'filmStudio.js'), 'utf8').replace(/^export /gm, '');
-const web = new Function(`${webSource}\nreturn { emptyFilm, stageIssues, isLocked, lockAsset, promptContext, buildShotPrompt, nextPromptVersion, logFilmAttempt, shotAssets, assetKey, PROMPT_DETAILS, STYLE_BOARDS, FILM_STAGES, SHOT_LANES, ACCEPTANCE_CHECKS };`)();
+const emptyFilmCanvas = () => ({ version: 1, zoom: 1, nodes: [], edges: [] });
+const webSource = readFileSync(join(__dirname, '..', '..', '..', 'app', 'veyrnox', '_lib', 'filmStudio.js'), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+const web = new Function('emptyFilmCanvas', `${webSource}\nreturn { emptyFilm, stageIssues, isLocked, lockAsset, promptContext, buildShotPrompt, nextPromptVersion, logFilmAttempt, shotAssets, assetKey, PROMPT_DETAILS, STYLE_BOARDS, FILM_STAGES, SHOT_LANES, ACCEPTANCE_CHECKS };`)(emptyFilmCanvas);
 
 const SHOT: Record<string, any> = {
     id: 'S1', location: '@room:v1', time: 'dusk', characters: '@hero:v1', props: 'none', description: 'She opens the door.', dialogue: 'none', seconds: '10', complexity: 'low',
@@ -46,8 +47,8 @@ function passing(film: any): any {
     });
     return filled;
 }
-const matrixSource = readFileSync(join(__dirname, '..', '..', '..', 'app', 'veyrnox', '_lib', 'filmStudio.js'), 'utf8').replace(/^export /gm, '');
-(globalThis as any).__matrix = new Function(`${matrixSource}\nreturn testMatrix;`)();
+const matrixSource = readFileSync(join(__dirname, '..', '..', '..', 'app', 'veyrnox', '_lib', 'filmStudio.js'), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+(globalThis as any).__matrix = new Function('emptyFilmCanvas', `${matrixSource}\nreturn testMatrix;`)(emptyFilmCanvas);
 
 function lockedFilm(): any {
     let film = passing(baseFilm());
@@ -200,7 +201,7 @@ describe('the saved copy', () => {
 });
 
 test('accessible stages agree with the web at each completed boundary', () => {
-    const webAccessible = new Function(`${webSource}\nreturn accessibleStage;`)();
+    const webAccessible = new Function('emptyFilmCanvas', `${webSource}\nreturn accessibleStage;`)(emptyFilmCanvas);
     for (const film of [emptyFilm(), baseFilm(), passing(baseFilm()), lockedFilm(), withPrompt(lockedFilm())]) {
         expect(accessibleStage(film)).toBe(webAccessible(film));
     }

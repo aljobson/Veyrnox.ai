@@ -53,7 +53,7 @@ export function renderScenario(scenario, locale, messages, sourceOverrides = {})
       './ColourControls': { ColourControls: () => null }, './MaskControls': { MaskControls: () => null },
       './ModelPicker': { ModelPicker: () => null, Dots: () => null, CostFilter: () => null },
       './PersonaPicker': { PersonaPicker: () => null }, './ThreadList': { ThreadList: () => null },
-      './StudioDraftCards': { StudioDraftCards: () => null }, './ComposerControls': { ComposerControls: () => null, ComposerTypeTabs: () => null },
+      './StudioDraftCards': { StudioDraftCards: () => null }, './ComposerControls': { AgentComposerBar: ({ sendLabel }) => React.createElement('button', null, sendLabel), ComposerControls: () => null, ComposerTypeTabs: () => null },
       './AttachBar': { AttachButton: () => null, AttachChips: () => null, useAttachments: () => ({ items: [], notice: '', clear: noop }) },
       '../SourcePickers': { SourcePickers: () => null }, './CompletionFlags': { useEditorCompletionFlags: () => ({ localInference: false }) },
       '../../_lib/useVideoEnhancePreview': { useVideoEnhancePreview: () => false },

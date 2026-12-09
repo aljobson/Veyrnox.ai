@@ -19,10 +19,13 @@ describe('generated guide content stays identical to the web source', () => {
         const web = new Function(`${source}\nreturn GUIDES;`)().map((g: any) => ({
             id: g.id, title: g.title, summary: g.summary, steps: g.steps, links: g.links,
         }));
-        expect(web).toHaveLength(5);
+        expect(web).toHaveLength(6);
         expect(HELP_GUIDES.map(g => ({
             id: g.id, title: say(g.title), summary: say(g.summary),
-            steps: g.steps.map(s => ({ title: say(s.title), body: say(s.body) })),
+            steps: g.steps.map(s => ({
+                ...('chapter' in s ? { chapter: say(s.chapter) } : {}),
+                title: say(s.title), body: say(s.body),
+            })),
             links: g.links.map(l => ({ label: say(l.label), href: l.href })),
         }))).toEqual(web.map(({ id, title, summary, steps, links }: Record<string, unknown>) => ({ id, title, summary, steps, links }))); // web-only fields (FAQ `answer`, `explainer`) are not carried to the phone
     });

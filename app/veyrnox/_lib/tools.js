@@ -17,6 +17,49 @@ export const TOOL_TASKS = [
   { key: 'video-upscale', label: 'Upscale video', blurb: 'Make a short clip larger and sharper.', ids: ['topaz-upscale-video'] },
 ];
 
+// Task-led shortcuts inspired by Agent Studios. Every edit shortcut is backed by a live catalog model; unavailable
+// models remove the shortcut instead of showing stale pricing or a dead route.
+export const GUIDED_TOOLS = Object.freeze([
+  {
+    id: 'professional-headshot', modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'],
+    titleKey: 'tools.guided.professionalHeadshot.title', blurbKey: 'tools.guided.professionalHeadshot.blurb',
+    needsKey: 'tools.guided.professionalHeadshot.needs', promptKey: 'tools.guided.professionalHeadshot.prompt',
+  },
+  {
+    id: 'background-changer', modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'],
+    titleKey: 'tools.guided.backgroundChanger.title', blurbKey: 'tools.guided.backgroundChanger.blurb',
+    needsKey: 'tools.guided.backgroundChanger.needs', promptKey: 'tools.guided.backgroundChanger.prompt',
+  },
+  {
+    id: 'image-colorizer', modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'],
+    titleKey: 'tools.guided.imageColorizer.title', blurbKey: 'tools.guided.imageColorizer.blurb',
+    needsKey: 'tools.guided.imageColorizer.needs', promptKey: 'tools.guided.imageColorizer.prompt',
+  },
+  {
+    id: 'owned-overlay-cleanup', modelIds: ['nano-banana-pro-edit-grsai', 'nano-banana-pro-edit'],
+    titleKey: 'tools.guided.ownedOverlayCleanup.title', blurbKey: 'tools.guided.ownedOverlayCleanup.blurb',
+    needsKey: 'tools.guided.ownedOverlayCleanup.needs', promptKey: 'tools.guided.ownedOverlayCleanup.prompt',
+  },
+]);
+
+export const DIRECT_TOOLS = Object.freeze([
+  { id: 'ai-character', titleKey: 'tools.guided.aiCharacter.title', blurbKey: 'tools.guided.aiCharacter.blurb', needsKey: 'tools.guided.aiCharacter.needs', href: '/app/oddlings', priceKey: 'tools.guided.livePrice' },
+  { id: 'image-motion', titleKey: 'tools.guided.imageMotion.title', blurbKey: 'tools.guided.imageMotion.blurb', needsKey: 'tools.guided.imageMotion.needs', href: '/app/features/product-video-generator', priceKey: 'tools.guided.livePrice' },
+  { id: 'video-enhancer', titleKey: 'tools.guided.videoEnhancer.title', blurbKey: 'tools.guided.videoEnhancer.blurb', needsKey: 'tools.guided.videoEnhancer.needs', href: '/app/editor', priceKey: 'tools.guided.openEditor' },
+]);
+
+export function guidedToolById(id) {
+  return GUIDED_TOOLS.find((tool) => tool.id === id) || null;
+}
+
+export function guidedTools(models) {
+  const available = GUIDED_TOOLS.flatMap((tool) => {
+    const model = tool.modelIds.map((id) => models.find((item) => item.id === id && !item.gated)).find(Boolean);
+    return model ? [{ ...tool, modelId: model.id, credits: model.credits, href: `/app/create?model=${encodeURIComponent(model.id)}&tool=${encodeURIComponent(tool.id)}` }] : [];
+  });
+  return [...available, ...DIRECT_TOOLS];
+}
+
 // One workflow, one owner. These models require uploads, but they must not fall
 // through into "More tools": photo animation belongs to Make Video; avatar and
 // lip sync belong to Audio Performance (and lip sync is also built into Music Video).

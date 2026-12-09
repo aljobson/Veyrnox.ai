@@ -2946,6 +2946,12 @@
     "ratio": 2
   },
   {
+    "id": "agentStudios.auto",
+    "english": "Auto",
+    "translation": "स्वचालित",
+    "ratio": 2
+  },
+  {
     "id": "oauth.signIn",
     "english": "Sign in",
     "translation": "साइन इन करें",

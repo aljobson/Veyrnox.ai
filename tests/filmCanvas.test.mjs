@@ -10,6 +10,7 @@ import {
   removeFilmCanvasNode,
   setFilmCanvasZoom,
   starterFilmCanvas,
+  starterMusicVideoCanvas,
   updateFilmCanvasNode,
   validFilmCanvas,
 } from '../app/veyrnox/_lib/filmCanvas.js';
@@ -43,6 +44,16 @@ test('duplicating a branch preserves its incoming references and deletion remove
   canvas = removeFilmCanvasNode(canvas, branch.id);
   assert.equal(canvas.nodes.some(node => node.id === branch.id), false);
   assert.equal(canvas.edges.some(edge => edge.source === branch.id || edge.target === branch.id), false);
+});
+
+test('music-video starter connects song, performer and direction to visual generation nodes', () => {
+  const canvas = starterMusicVideoCanvas(emptyFilm(), {
+    direction: 'Direction', directionBody: 'A neon performance that grows more intimate.', song: 'Song', performer: 'Performer', image: 'Look', video: 'Shot',
+  });
+  assert.deepEqual(canvas.nodes.map(node => node.type), ['prompt', 'reference', 'reference', 'image', 'video']);
+  assert.equal(canvas.edges.length, 5);
+  assert.equal(filmCanvasGenerationPrompt(canvas, 'image-1'), 'A neon performance that grows more intimate.');
+  assert.equal(filmCanvasGenerationPrompt(canvas, 'video-1'), 'A neon performance that grows more intimate.');
 });
 
 test('Film Canvas bounds zoom and validates stored graph data', () => {

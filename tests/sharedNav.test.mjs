@@ -22,11 +22,13 @@ const flagsFor = (i) => ({ projects: !!(i & 1), publish: !!(i & 2), editor: !!(i
 const combos = [...Array(8).keys()].map((i) => [i, flagsFor(i)]);
 const all = flagsFor(7);
 
-test('off: the sidebar, the phone menu and the active lookup are exactly the menus before this phase', () => {
+test('off: Canvas is added and every earlier sidebar, phone-menu and active row stays unchanged', () => {
   for (const [i, f] of combos) {
-    assert.deepEqual(nav.studioSidebarSections(t, f).map((s) => ({ id: s.id, label: s.label, items: s.items.map((x) => [x.key, x.href, x.label, x.icon, x.hint ?? null]) })), OFF[i].sidebar);
-    assert.deepEqual(nav.studioMenuItems(t, f).map((x) => [x.href, x.label]), OFF[i].menu);
-    assert.deepEqual(nav.studioActiveCandidates(f).map((x) => [x.key, x.href]), OFF[i].active);
+    const sidebar = nav.studioSidebarSections(t, f);
+    assert.equal(sidebar.flatMap(section => section.items).filter(item => item.href === '/app/canvas').length, 1);
+    assert.deepEqual(sidebar.map((s) => ({ id: s.id, label: s.label, items: s.items.filter(x => x.href !== '/app/canvas').map((x) => [x.key, x.href, x.label, x.icon, x.hint ?? null]) })), OFF[i].sidebar);
+    assert.deepEqual(nav.studioMenuItems(t, f).filter(x => x.href !== '/app/canvas').map((x) => [x.href, x.label]), OFF[i].menu);
+    assert.deepEqual(nav.studioActiveCandidates(f).filter(x => x.href !== '/app/canvas').map((x) => [x.key, x.href]), OFF[i].active);
   }
 });
 
@@ -43,7 +45,7 @@ test('on: the main list is Create, Music, Editor, Library after Home, and the re
     ['Create', '/app/create'], ['Tools', '/app/tools'], ['Music', '/app/audio'], ['Editor', '/app/editor'], ['Library', '/app/library'],
   ]);
   assert.equal(main.fixed, true, 'the main list has no heading, so it cannot be collapsed');
-  assert.deepEqual(more.items.map((x) => x.key), ['publish', 'features', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat']);
+  assert.deepEqual(more.items.map((x) => x.key), ['canvas', 'publish', 'features', 'smartCut', 'cinema', 'templates', 'brandKit', 'credits', 'chat']);
   assert.equal(more.label, 'More');
   assert.ok(!['tools', 'assets'].includes(more.id), 'a saved collapse of the old groups cannot hide anything here');
 });
@@ -52,7 +54,7 @@ test('on: every destination either menu has today is still there, in every flag 
   for (const [i, f] of combos) {
     const side = new Set(['/app', ...nav.sharedSidebarSections(t, f).flatMap((s) => s.items.map((x) => x.href))]);
     for (const row of OFF[i].sidebar.flatMap((s) => s.items)) assert.ok(side.has(row[1]), `sidebar ${i} keeps ${row[1]}`);
-    assert.equal(side.size, 1 + OFF[i].sidebar.flatMap((s) => s.items).length, 'and nothing is added or repeated');
+    assert.equal(side.size, 2 + OFF[i].sidebar.flatMap((s) => s.items).length, 'Canvas is the only added destination and nothing is repeated');
     const browse = NAV_CATEGORIES.filter((item) => !item.href.startsWith('/app/') && !item.studioHref);
     const menu = nav.sharedMenuItems(t, f, browse).map((x) => x.href);
     for (const [href] of OFF[i].menu) assert.ok(menu.includes(href), `menu ${i} keeps ${href}`);
@@ -159,7 +161,7 @@ function renderNav(value, pathname = '/app/music/create') {
 
 test('rendered on: one heading, More; Music is current on a Music page; the phone menu is grouped', () => {
   const { aside, menu, hrefs, current } = renderNav({ enabled: true, music: true });
-  assert.deepEqual(hrefs, ['/app', '/app/create', '/app/tools', '/app/audio', '/app/editor', '/app/library', '/app/publish', '/app/features', '/app/library#smart-cut',
+  assert.deepEqual(hrefs, ['/app', '/app/create', '/app/tools', '/app/audio', '/app/editor', '/app/library', '/app/canvas', '/app/publish', '/app/features', '/app/library#smart-cut',
     '/social-cinema', '/app/templates', '/app/brand-kit', '/app/credits', '/app/chat']);
   assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['more']);
   assert.deepEqual(current, ['/app/audio']);
@@ -171,10 +173,11 @@ test('rendered on: one heading, More; Music is current on a Music page; the phon
 test('rendered off: the old groups, in the old order, with nothing current and a flat phone menu', () => {
   for (const value of [{ enabled: false, music: true }, { enabled: 'true', music: true }, {}]) {
     const { aside, menu, hrefs, current } = renderNav(value);
-    assert.deepEqual(hrefs, ['/app', ...OFF[7].sidebar.flatMap((s) => s.items.map((x) => x[1]))]);
+    assert.deepEqual(hrefs.filter(href => href !== '/app/canvas'), ['/app', ...OFF[7].sidebar.flatMap((s) => s.items.map((x) => x[1]))]);
+    assert.ok(hrefs.includes('/app/canvas'));
     assert.deepEqual([...aside.matchAll(/aria-controls="vx-side-(\w+)"/g)].map((m) => m[1]), ['tools', 'assets']);
     assert.deepEqual(current, []);
     assert.equal(menu.grouped, false);
-    assert.deepEqual(menu.items.slice(0, OFF[7].menu.length).map((x) => [x.href, t.label(x.label)]), OFF[7].menu);
+    assert.deepEqual(menu.items.filter(x => x.href !== '/app/canvas').slice(0, OFF[7].menu.length).map((x) => [x.href, t.label(x.label)]), OFF[7].menu);
   }
 });

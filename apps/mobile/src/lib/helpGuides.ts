@@ -20,7 +20,10 @@ export function presentGuide(guide: Guide, say: Say) {
         id: guide.id,
         title: say(guide.title),
         summary: say(guide.summary),
-        steps: guide.steps.map(step => ({ title: say(step.title), body: say(MOBILE_COPY[step.body] ?? step.body) })),
+        steps: guide.steps.map(step => ({
+            ...('chapter' in step ? { chapter: say(step.chapter) } : {}),
+            title: say(step.title), body: say(MOBILE_COPY[step.body] ?? step.body),
+        })),
         links: guide.links.filter(link => guideDestination(link.href) !== null).map(link => ({ label: say(link.label), href: link.href })),
     };
 }

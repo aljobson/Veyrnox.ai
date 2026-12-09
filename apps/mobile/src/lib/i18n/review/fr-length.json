@@ -8022,6 +8022,36 @@
     "ratio": 3
   },
   {
+    "id": "agentStudios.mode",
+    "english": "Agent",
+    "translation": "Mode Agent",
+    "ratio": 2
+  },
+  {
+    "id": "agentStudios.auto",
+    "english": "Auto",
+    "translation": "Automatique",
+    "ratio": 2.75
+  },
+  {
+    "id": "agentStudios.skill",
+    "english": "Skill",
+    "translation": "Compétence",
+    "ratio": 2
+  },
+  {
+    "id": "agentStudios.skillsTitle",
+    "english": "Usable skills",
+    "translation": "Compétences disponibles",
+    "ratio": 1.77
+  },
+  {
+    "id": "agentStudios.done",
+    "english": "Done",
+    "translation": "Terminé",
+    "ratio": 1.75
+  },
+  {
     "id": "label.Terms",
     "english": "Terms",
     "translation": "Conditions",
@@ -8349,6 +8379,18 @@
     "id": "app.music.video.err.mfa_required",
     "english": "Enter your two-step code to continue.",
     "translation": "Saisissez votre code de validation en deux étapes pour continuer.",
+    "ratio": 1.76
+  },
+  {
+    "id": "tools.guided.ownedOverlayCleanup.title",
+    "english": "Owned overlay cleanup",
+    "translation": "Nettoyage d’une surimpression autorisée",
+    "ratio": 1.86
+  },
+  {
+    "id": "tools.guided.ownedOverlayCleanup.blurb",
+    "english": "Remove an overlay from work you own or may alter.",
+    "translation": "Retirez une surimpression d’une œuvre qui vous appartient ou que vous pouvez modifier.",
     "ratio": 1.76
   }
 ]

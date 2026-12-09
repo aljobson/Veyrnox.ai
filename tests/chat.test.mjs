@@ -1,7 +1,7 @@
 // ADR-0067: validation and prompt assembly.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateTokens, trimHistoryToTokens, MAX_USER_TEXT_TOKENS, MAX_SYSTEM_PROMPT_TOKENS, MAX_HISTORY_TOKENS, selectChatModels, SEARCH_CONTEXT_MAX_CHARS, searchApiKey, searchContextBlock, sourcesFromResults, webEngine, rowOptions, MAX_HISTORY_CHARS, MAX_REPLY_TOKENS, PLATFORM_INSTRUCTION, SEARCH_STANDING_INSTRUCTION, buildMessages, chatEnabled, sseFrame, makerOf, validateFolderName, validateThreadPatch, validateTurn } from '../lib/chat.js';
+import { agentModeInstruction, estimateTokens, trimHistoryToTokens, MAX_USER_TEXT_TOKENS, MAX_SYSTEM_PROMPT_TOKENS, MAX_HISTORY_TOKENS, selectChatModels, SEARCH_CONTEXT_MAX_CHARS, searchApiKey, searchContextBlock, sourcesFromResults, webEngine, rowOptions, MAX_HISTORY_CHARS, MAX_REPLY_TOKENS, PLATFORM_INSTRUCTION, SEARCH_STANDING_INSTRUCTION, buildMessages, chatEnabled, sseFrame, makerOf, validateFolderName, validateThreadPatch, validateTurn } from '../lib/chat.js';
 
 test('the caps the flat price depends on', () => {
     assert.equal(MAX_REPLY_TOKENS, 1024); assert.equal(MAX_HISTORY_CHARS, 24000);
@@ -58,6 +58,18 @@ test('validateTurn', () => {
         [{ text: 'hi', idempotency_key: 'has space in it' }, 'idempotency_key_required'], [{ text: 'hi', idempotency_key: 'x'.repeat(129) }, 'idempotency_key_required'],
     ]) assert.deepEqual(validateTurn(b), { ok: false, error }, JSON.stringify(b));
     assert.equal(validateTurn({ text: 'x'.repeat(30000), idempotency_key: SEND_ID }).ok, true, '30,000 is allowed');
+});
+
+test('agent execution mode accepts Auto or Confirm and Confirm has a bounded plan-first instruction', () => {
+    assert.deepEqual(validateTurn({ text: 'Make a campaign', idempotency_key: SEND_ID, options: { thinking: false, web: false, agent_mode: 'auto' } }).options,
+        { thinking: false, web: false });
+    assert.deepEqual(validateTurn({ text: 'Make a campaign', idempotency_key: SEND_ID, options: { thinking: false, web: false, agent_mode: 'confirm' } }).options,
+        { thinking: false, web: false, agent_mode: 'confirm' });
+    assert.deepEqual(validateTurn({ text: 'Make a campaign', idempotency_key: SEND_ID, options: { thinking: false, web: false, agent_mode: 'unsafe' } }),
+        { ok: false, error: 'invalid_options' });
+    assert.equal(agentModeInstruction('auto'), '');
+    assert.match(agentModeInstruction('confirm'), /give a concise plan and ask for approval/i);
+    assert.match(agentModeInstruction('confirm'), /Do not generate media/);
 });
 
 test('validateThreadPatch accepts known keys, refuses unknown ones and bad values', () => {

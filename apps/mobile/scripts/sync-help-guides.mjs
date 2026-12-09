@@ -17,6 +17,7 @@ const guides = GUIDES.map(g => ({
     title: key(`${g.id}.title`, g.title),
     summary: key(`${g.id}.summary`, g.summary),
     steps: g.steps.map((s, i) => ({
+        ...(s.chapter ? { chapter: key(`${g.id}.s${i + 1}.chapter`, s.chapter) } : {}),
         title: key(`${g.id}.s${i + 1}.title`, s.title),
         body: key(`${g.id}.s${i + 1}.body`, s.body),
     })),

@@ -2,6 +2,71 @@
 // Do not edit. Copy lives in the helpGuides English area; mobile overrides are separate.
 export const HELP_GUIDES = [
     {
+        "id": "veyrnox-user-guide",
+        "title": "helpGuides.content.veyrnox-user-guide.title",
+        "summary": "helpGuides.content.veyrnox-user-guide.summary",
+        "steps": [
+            {
+                "chapter": "helpGuides.content.veyrnox-user-guide.s1.chapter",
+                "title": "helpGuides.content.veyrnox-user-guide.s1.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s1.body"
+            },
+            {
+                "title": "helpGuides.content.veyrnox-user-guide.s2.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s2.body"
+            },
+            {
+                "chapter": "helpGuides.content.veyrnox-user-guide.s3.chapter",
+                "title": "helpGuides.content.veyrnox-user-guide.s3.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s3.body"
+            },
+            {
+                "title": "helpGuides.content.veyrnox-user-guide.s4.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s4.body"
+            },
+            {
+                "title": "helpGuides.content.veyrnox-user-guide.s5.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s5.body"
+            },
+            {
+                "chapter": "helpGuides.content.veyrnox-user-guide.s6.chapter",
+                "title": "helpGuides.content.veyrnox-user-guide.s6.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s6.body"
+            },
+            {
+                "title": "helpGuides.content.veyrnox-user-guide.s7.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s7.body"
+            },
+            {
+                "chapter": "helpGuides.content.veyrnox-user-guide.s8.chapter",
+                "title": "helpGuides.content.veyrnox-user-guide.s8.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s8.body"
+            },
+            {
+                "title": "helpGuides.content.veyrnox-user-guide.s9.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s9.body"
+            },
+            {
+                "title": "helpGuides.content.veyrnox-user-guide.s10.title",
+                "body": "helpGuides.content.veyrnox-user-guide.s10.body"
+            }
+        ],
+        "links": [
+            {
+                "label": "helpGuides.content.veyrnox-user-guide.l1",
+                "href": "/app/create"
+            },
+            {
+                "label": "helpGuides.content.veyrnox-user-guide.l2",
+                "href": "/editors"
+            },
+            {
+                "label": "helpGuides.content.veyrnox-user-guide.l3",
+                "href": "/app/library"
+            }
+        ]
+    },
+    {
         "id": "first-generation",
         "title": "helpGuides.content.first-generation.title",
         "summary": "helpGuides.content.first-generation.summary",

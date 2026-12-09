@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useChatThreadLoad } from '../../../lib/useChatThreadLoad';
 import { ChatComposerDeck } from '../../../components/chat/ChatComposerDeck';
+import { showAgentModePicker, SkillPickerSheet } from '../../../components/chat/AgentStudioControls';
 import { ChatMessageRow } from '../../../components/chat/ChatMessageRow';
 import { useChatDeltas } from '../../../lib/useChatDeltas';
 import { ConversationEmpty } from '../../../components/chat/ConversationEmpty';
@@ -23,7 +24,7 @@ import { ModelPicker } from '../../../components/chat/ModelPicker';
 import { MakePanel } from '../../../components/chat/MakePanel';
 import { LibraryImagePicker } from '../../../components/chat/LibraryImagePicker';
 import { ApiError } from '../../../lib/api';
-import { chatApi, cleanOptions, cleanTitle, imagesExtra, retryRefusalIsUnsettled, isLongText, isModelSwitch, longTextState, NO_OPTIONS, replyPrice, relistOnPriceChange, sendCeiling, sendKeyFor, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
+import { chatApi, cleanOptions, cleanTitle, imagesExtra, retryRefusalIsUnsettled, isLongText, isModelSwitch, longTextState, NO_OPTIONS, replyPrice, relistOnPriceChange, sendCeiling, sendKeyFor, type AgentMode, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
 import { imagesBlocked, MAX_ATTACHMENTS, photoNoticeKey, refsForSend, roomFor, type AttachmentRef, type ChatImage, type SentRefs } from '../../../lib/chatAttach';
 import { pickFiles, pickPhotos, pickVideoFrames, uploadChatImages } from '../../../lib/chatPhotos';
 import { createVideoAttach } from '../../../lib/chatVideoAttempt';
@@ -68,6 +69,7 @@ export default function Conversation() {
     const pendingRefs = useRef<SentRefs | null>(null); // storage keys sent with pendingKey (refsForSend)
     const [model, setModel] = useState<ChatModel | null>(null);
     const [options, setOptions] = useState<ReplyOptions>(NO_OPTIONS);
+    const [agentMode, setAgentMode] = useState<AgentMode>('auto');
     const [images, setImages] = useState<ChatImage[]>([]);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -79,6 +81,7 @@ export default function Conversation() {
     const [maxImages, setMaxImages] = useState(MAX_ATTACHMENTS);
     const [catalog, setCatalog] = useState<CatalogModel[] | null>(null);
     const [savingSkills, setSavingSkills] = useState(false);
+    const [skillsOpen, setSkillsOpen] = useState(false);
     const skillBusy = useRef(false);
     const oddLocked = !!parseOddlingInstructions(thread?.system_prompt);
     const instructionsLocked = oddLocked || !!musicSeed;
@@ -169,7 +172,7 @@ export default function Conversation() {
             if (imagesBlocked(images.length, imagesExtra(model))) return; // ATT-04: never drop chosen images and send the text alone
             const sendCapture = captureChat(id);
             busy.current = true; setRound(r => r + 1);
-            const chosen = cleanOptions(model, options);
+            const chosen = cleanOptions(model, { ...options, agent_mode: agentMode });
             setError(null);
             setLowBalance(false);
             setNotice(null);
@@ -291,7 +294,7 @@ export default function Conversation() {
             setSending(false);
             busy.current = false; setRound(r => r + 1);
         },
-        [api, draft, id, images, messages, model, options, deltas, setDraft, mounted, setStarredOnly, left, loadedFor, round, setServerMessages],
+        [agentMode, api, draft, id, images, messages, model, options, deltas, setDraft, mounted, setStarredOnly, left, loadedFor, round, setServerMessages],
     );
 
     // Switching the model changes what the next reply costs; the choices the new model does not offer are dropped.
@@ -319,9 +322,7 @@ export default function Conversation() {
         try {
             await saveSettings({ model_id: modelId });
             setError(null);
-        } catch {
-            setError(t('chat.model.failed'));
-        }
+        } catch { setError(t('chat.model.failed')); }
     }
 
     async function togglePin() {
@@ -329,10 +330,7 @@ export default function Conversation() {
         setPinned(next);
         try {
             await chatApi(api).updateThread(id, { pinned: next });
-        } catch {
-            setPinned(!next);
-            setError(t('chat.updateFailed'));
-        }
+        } catch { setPinned(!next); setError(t('chat.updateFailed')); }
     }
 
     async function saveRename() {
@@ -348,13 +346,9 @@ export default function Conversation() {
         }
     }
 
-    function openMake(kind: Kind) {
-        setMakeKind(kind);
-        setMakeOpen(true);
-    }
+    function openMake(kind: Kind) { setMakeKind(kind); setMakeOpen(true); }
 
-    // The web keeps thread management in the chat rail. On a phone the rail is the previous screen, so these less-frequent
-    // actions live behind one compact menu instead of taking a full row above every conversation.
+    // Less-frequent thread actions live behind one compact menu on a phone.
     function showManage() {
         const rename = () => setRenaming(title === t('chat.chatFallback') ? '' : title);
         const move = () => router.push({ pathname: '/chat/move', params: { threadId: String(id) } });
@@ -465,6 +459,7 @@ export default function Conversation() {
             {thread && settingsOpen ? <ChatSettings visible instructionsLocked={instructionsLocked} thread={thread} models={allModels} onSave={saveSettings} onClose={() => setSettingsOpen(false)} /> : null}
             <MakePanel visible={makeOpen} initialKind={makeKind} initialPrompt={draft.trim()} onClose={() => setMakeOpen(false)} />
             <LibraryImagePicker visible={pickerOpen} chosen={images} max={maxImages} onClose={() => setPickerOpen(false)} onPick={(img) => setImages((cur) => (cur.length < maxImages && !cur.some((c) => c.assetId === img.assetId) ? [...cur, img] : cur))} />
+            <SkillPickerSheet visible={skillsOpen} selectedIds={selectedIds} saving={savingSkills} onToggle={(skill) => { void toggleSkill(skill); }} onClose={() => setSkillsOpen(false)} />
             {model && price !== null ? (
                 <View style={[styles.composerDock, { paddingBottom: typing ? 8 : Math.max(insets.bottom, 8) }]}>
                     <ChatComposerDeck
@@ -480,6 +475,8 @@ export default function Conversation() {
                         imageExtra={imageExtra}
                         maxImages={maxImages}
                         placeholder={skillById(selectedIds[0])?.starter || (typeof starter === 'string' && starter ? starter.slice(0, 200) : t('chat.composer.ask'))}
+                        agentMode={agentMode}
+                        skillName={skillById(selectedIds[0])?.name ?? null}
                         onDraft={setDraft}
                         onModel={() => setPickerModelsOpen(true)}
                         onOptions={setOptions}
@@ -487,6 +484,9 @@ export default function Conversation() {
                         onPhotos={() => { flushDraft(); void addImages(pickPhotos); }}
                         onFiles={() => { flushDraft(); void addImages(pickFiles); }}
                         onRemoveImage={(rid) => setImages((cur) => cur.filter((x) => x.id !== rid))}
+                        onAgentMode={() => showAgentModePicker(setAgentMode)}
+                        onSkills={() => setSkillsOpen(true)}
+                        onSubject={() => { flushDraft(); setPickerOpen(true); }}
                         onMake={openMake}
                         onSend={() => void send()}
                         onStop={() => abort.current?.abort()}

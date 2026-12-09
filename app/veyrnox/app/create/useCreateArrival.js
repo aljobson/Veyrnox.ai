@@ -17,6 +17,7 @@ import { DEFAULT_CINEMA } from '../../_lib/cinema';
 import { starterModel } from '../../_lib/starterModels';
 import { imageTemplateNeedsPhoto } from '../../_lib/imageTemplateModels.js';
 import { readGenerationReplay } from '../../_lib/generationReplay.mjs';
+import { guidedToolById } from '../../_lib/tools';
 
 export function useCreateArrival({
     swap, sourceEpoch: sourceEpochRef, setModelId, setGoal, setDuration, setPrompt, setPresetParam, setTemplateData, setConsent,
@@ -84,9 +85,12 @@ export function useCreateArrival({
         ? takeVideoSoundContinuation(window.sessionStorage)
         : null;
       const portrait = oddlingPortrait(params.get('oddlingPhoto'));
+      const guidedTool = !preset ? guidedToolById(params.get('tool')) : null;
+      const guidedDraft = guidedTool && guidedTool.modelIds.includes(wanted) ? { prompt: translation.current(guidedTool.promptKey) } : null;
       const draft = (arrival ? arrival.draft : resolveTemplateDraft(preset, wanted, storedDraft))
         || (replay?.prompt ? { prompt: replay.prompt } : null)
-        || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null);
+        || (portrait ? { prompt: buildOddlingAnimationPrompt(portrait.id, params.get('motion')), durationSeconds: 5 } : null)
+        || guidedDraft;
       incomingDraft.current = Boolean(draft || videoSoundDraft);
       if (videoSoundDraft) {
         setPrompt(videoSoundDraft.prompt);
