@@ -32,7 +32,7 @@ const autoAllowed = () => playbackMode({
 }) !== 'off';
 
 // A template card's muted loop over its still. Sits inside the card's relative, clipped media box.
-export function TemplatePreview({ src, poster, name }) {
+export function TemplatePreview({ src, poster, name, showControl = true }) {
   const { t } = useI18n();
   const root = useRef(null);
   const video = useRef(null);
@@ -93,14 +93,14 @@ export function TemplatePreview({ src, poster, name }) {
           {t('app.templates.videoFallback')}
         </video>
       )}
-      <button type="button" onClick={toggle} aria-label={failed ? undefined : t(play ? 'public.film.pause' : 'public.film.play', { title: name })}
+      {showControl && <button type="button" onClick={toggle} aria-label={failed ? undefined : t(play ? 'public.film.pause' : 'public.film.play', { title: name })}
         className="vx-press absolute bottom-3 end-3 z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-white/25 bg-black/70 px-3 text-sm font-extrabold text-white backdrop-blur-sm">
         {failed ? t('app.templates.retryPreview') : (
           <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3 fill-current">
             {play ? <path d="M2 1h3v10H2zM7 1h3v10H7z" /> : <path d="M2.5 1 11 6l-8.5 5z" />}
           </svg>
         )}
-      </button>
+      </button>}
     </div>
   );
 }

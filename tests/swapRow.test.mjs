@@ -13,7 +13,7 @@ import { templateDetail } from '../lib/clientTemplates.js';
 import { loadTemplateSwapRow } from '../lib/templateSwapClipGate.js';
 import { catalog, manifest, id as fixtureId, registry as fixtureRegistry } from './fixtures/templateSwapClips.mjs';
 
-test('the curated row: 11 unique ids, no multi-person scenes, all swap clips, none withdrawn, data equals the template data, posters on disk', () => {
+test('the curated row: 11 unique ids, no multi-person scenes, all swap clips, none withdrawn, data equals the template data, previews on disk', () => {
   const ids = TEMPLATE_SWAP_ROW.map(row => row.id);
   assert.equal(ids.length, 11); assert.equal(new Set(ids).size, 11);
   for (const out of ['community-storefront-hero-swap', 'community-garden-path-tea']) assert.equal(ids.includes(out), false, out);
@@ -22,7 +22,8 @@ test('the curated row: 11 unique ids, no multi-person scenes, all swap clips, no
     assert.ok(TEMPLATE_SWAP_CLIPS.includes(row.id), row.id);
     assert.ok(!Object.hasOwn(DUPLICATE_TEMPLATE_KEEPERS, row.id), row.id);
     const detail = templateDetail(row.id);
-    assert.deepEqual({ name: detail.name, poster: detail.clip.poster, aspectRatio: detail.clip.aspectRatio }, { name: row.name, poster: row.poster, aspectRatio: row.aspectRatio }, row.id);
+    assert.deepEqual({ name: detail.name, video: detail.clip.video, poster: detail.clip.poster, aspectRatio: detail.clip.aspectRatio }, { name: row.name, video: row.video, poster: row.poster, aspectRatio: row.aspectRatio }, row.id);
+    assert.ok(existsSync(new URL('../public' + row.video, import.meta.url)), row.video);
     assert.ok(existsSync(new URL('../public' + row.poster, import.meta.url)), row.poster);
     assert.doesNotMatch(row.name + row.id, /\b(car|truck|vehicle)\b|supercar|duo|trio|dual|duel/i);
   }
@@ -56,16 +57,18 @@ function loadComponent(cards) {
   const file = 'app/veyrnox/_components/SwapRow.js', mod = { exports: {} };
   const out = ts.transpileModule(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), { fileName: file, compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   const mocks = { react: { ...React, useState: () => [cards, () => {}], useEffect: () => {} }, 'react/jsx-runtime': jsx, 'next/link': { default: 'a', __esModule: true },
-    '../../../components/I18nProvider.jsx': { useI18n: () => ({ t: (k, v) => `${k}:${v?.credits ?? ''}` }) }, '../_lib/swapRowClient.mjs': { fetchSwapRow: async () => [], swapRowRatio: v => v }, '../_lib/tokens': { presetTitle: x => x } };
+    '../../../components/I18nProvider.jsx': { useI18n: () => ({ t: (k, v) => `${k}:${v?.credits ?? ''}` }) }, '../_lib/swapRowClient.mjs': { fetchSwapRow: async () => [], swapRowRatio: v => v }, '../_lib/tokens': { presetTitle: x => x },
+    './TemplatePreview.js': { TemplatePreview: ({ src, poster }) => React.createElement('video', { src, poster }) } };
   new Function('require', 'module', 'exports', out)(name => { if (name in mocks) return mocks[name]; throw Error('missing mock ' + name); }, mod, mod.exports);
   return mod.exports.SwapRow;
 }
-test('switch off: the row renders no bytes at all; on: cards link to the composer with poster, name and price', () => {
+test('switch off: the row renders no bytes at all; on: cards link to the composer with moving preview, name and price', () => {
   assert.equal(renderToStaticMarkup(React.createElement(loadComponent([]))), '');
   const html = renderToStaticMarkup(React.createElement(loadComponent([{ ...TEMPLATE_SWAP_ROW[0], credits: 47 }, { ...TEMPLATE_SWAP_ROW[1], credits: 47 }])));
   assert.match(html, /presets\.swap\.title/);
   assert.ok(html.includes(`href="/app/create?preset=${TEMPLATE_SWAP_ROW[0].id}"`));
-  assert.ok(html.includes(`src="${TEMPLATE_SWAP_ROW[0].poster}"`));
+  assert.ok(html.includes(`poster="${TEMPLATE_SWAP_ROW[0].poster}"`));
+  assert.ok(html.includes(`src="${TEMPLATE_SWAP_ROW[0].video}"`));
   assert.match(html, /presets\.swap\.price:47/);
   assert.equal(html.match(/<li /g).length, 2);
 });
