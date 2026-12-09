@@ -92,14 +92,14 @@ describe('the gate', () => {
         await expect(gate.ensure('/api/v1/generations', 'POST')).rejects.toMatchObject({ code: 'consent_declined' });
     });
 
-    test('a storage failure re-asks instead of sending silently', async () => {
+    test('a storage failure keeps this session\'s answer and never asks twice', async () => {
         const gate = createConsentGate({ get: async () => { throw new Error('x'); }, set: async () => { throw new Error('x'); }, remove: async () => { throw new Error('x'); } });
         const ask = jest.fn(async () => true);
         gate.setUser('u');
         gate.setPrompter(ask);
         await gate.ensure('/api/v1/generations', 'POST');
         await gate.ensure('/api/v1/generations', 'POST');
-        expect(ask).toHaveBeenCalledTimes(2);
+        expect(ask).toHaveBeenCalledTimes(1);
     });
 });
 
