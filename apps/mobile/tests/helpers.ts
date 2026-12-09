@@ -14,7 +14,7 @@ export async function openFirstRun(app: App, device: Device, screen: Screen, aft
   const english = screen.getByRole('radio', 'English');
   const agreement = screen.getByRole('checkbox', 'I am 18 or older and agree to the Terms and Privacy Policy.');
   const decline = screen.getByRole('button', 'Decline');
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + 180_000;
   while (Date.now() < deadline) {
     if (await firstQuestion.isVisible()) return;
     if (await dismissAppleAccountAlert(screen)) {

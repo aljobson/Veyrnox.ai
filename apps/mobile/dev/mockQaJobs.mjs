@@ -1,13 +1,37 @@
-// Development fixtures only. A small PCM WAV lets the native audio player exercise real audio.
+// Development fixtures only. A PCM WAV lets the native audio player exercise real audio.
 import { createHash } from 'node:crypto';
+// About eight seconds of music (a C, Am, F, G loop with bass, kick and hi-hat at 92 BPM), built here so there is
+// no licensed file; long enough that a preview is still playing when a test looks for Stop.
 export function audioFixture() {
-    const rate = 8000, samples = rate;
+    const rate = 22050, bpm = 92, beat = 60 / bpm, bars = 3, samples = Math.round(rate * beat * 4 * bars);
+    const mix = new Float32Array(samples);
+    const add = (start, length, voice) => {
+        const from = Math.round(start * rate), to = Math.min(samples, from + Math.round(length * rate));
+        for (let i = from; i < to; i++) mix[i] += voice((i - from) / rate);
+    };
+    const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+    const keys = f => t => Math.exp(-2.2 * t) * (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(4 * Math.PI * f * t) + 0.12 * Math.sin(6 * Math.PI * f * t));
+    const bass = f => t => Math.min(1, t * 80) * Math.exp(-1.4 * t) * Math.sin(2 * Math.PI * f * t);
+    const kick = t => Math.exp(-14 * t) * Math.sin(2 * Math.PI * (48 + 110 * Math.exp(-30 * t)) * t);
+    let seed = 7; const noise = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 1073741824) - 1;
+    const hat = t => Math.exp(-60 * t) * noise();
+    const chords = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]];
+    for (let bar = 0; bar * 4 * beat * rate < samples; bar++) {
+        const chord = chords[bar % chords.length], start = bar * 4 * beat;
+        for (const [n, note] of chord.entries()) add(start + n * 0.02, 4 * beat, t => 0.16 * keys(hz(note))(t));
+        add(start + 2 * beat, 2 * beat, t => 0.1 * keys(hz(chord[2] + 12))(t));
+        add(start, 2 * beat, t => 0.32 * bass(hz(chord[0] - 24))(t));
+        add(start + 2 * beat, 2 * beat, t => 0.28 * bass(hz(chord[0] - 24))(t));
+        for (const k of [0, 2, 2.5]) add(start + k * beat, 0.4, t => 0.55 * kick(t));
+        for (let h = 0; h < 8; h++) add(start + h * beat / 2, 0.08, t => 0.07 * hat(t));
+    }
+    const peak = mix.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || 1;
     const wav = Buffer.alloc(44 + samples * 2);
     wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8);
     wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
     wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
     wav.write('data', 36); wav.writeUInt32LE(samples * 2, 40);
-    for (let i = 0; i < samples; i++) wav.writeInt16LE(Math.round(2400 * Math.sin(2 * Math.PI * 440 * i / rate)), 44 + i * 2);
+    for (let i = 0; i < samples; i++) wav.writeInt16LE(Math.round(26000 * mix[i] / peak), 44 + i * 2);
     return wav;
 }
 const audio = audioFixture();
