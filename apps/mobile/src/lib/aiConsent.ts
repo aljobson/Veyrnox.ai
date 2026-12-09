@@ -80,7 +80,10 @@ export function createConsentGate(storage: ConsentStorage, version = AI_CONSENT_
     let pendingFor: string | null = null;
 
     const keyFor = (id: string) => `veyrnox.consent.${version}.${id}`;
-    const agreed = async (id: string) => (await storage.get(keyFor(id)).catch(() => null)) === 'agreed';
+    // An answer given this session holds even when the keychain refuses to save it, so a failed save never asks twice
+    // (the second ask would open under a sheet and wait forever).
+    const heldThisSession = new Set<string>();
+    const agreed = async (id: string) => heldThisSession.has(id) || (await storage.get(keyFor(id)).catch(() => null)) === 'agreed';
 
     return {
         setUser: (id) => {
@@ -94,6 +97,7 @@ export function createConsentGate(storage: ConsentStorage, version = AI_CONSENT_
         async forget() {
             const id = userId;
             userId = null;
+            if (id) heldThisSession.delete(id);
             if (id) await storage.remove(keyFor(id)).catch(() => undefined);
         },
         async ensure(path, method, prompt) {
@@ -108,6 +112,7 @@ export function createConsentGate(storage: ConsentStorage, version = AI_CONSENT_
             pendingFor = id;
             pending ??= asker()
                 .then(async (ok) => {
+                    if (ok && userId === id) heldThisSession.add(id);
                     if (ok && userId === id) await storage.set(keyFor(id), 'agreed').catch(() => undefined);
                     return ok;
                 })
