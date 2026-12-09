@@ -60,3 +60,19 @@ test('remote song URLs stay HTTPS except for exact development loopback hosts', 
         expect(secureRemoteSongUrl('http://127.0.0.1:8799/audio.wav')).toBe('http://127.0.0.1:8799/audio.wav');
     }
 });
+
+test('an expanded Advanced mixer gets about 60% of a portrait phone, the keyboard and landscape keep their caps', () => {
+    const normal = musicTransportLayout(402, 874, 0, undefined, true, 34);
+    const expanded = musicTransportLayout(402, 874, 0, undefined, true, 34, false, true);
+    expect(normal.trayMaxHeight).toBeLessThan(300);
+    expect(expanded.trayMaxHeight).toBeGreaterThanOrEqual(430);
+    expect(expanded.trayMaxHeight).toBeLessThanOrEqual(520);
+    // A small phone still leaves the 44 pt timeline strip.
+    const small = musicTransportLayout(375, 667, 0, undefined, true, 0, false, true);
+    expect(small.trayMaxHeight).toBeLessThanOrEqual(667 - 101 - 44);
+    // Short landscape never grows, expanded or not.
+    expect(musicTransportLayout(874, 193, 0, undefined, true, 0, false, true))
+        .toEqual(musicTransportLayout(874, 193, 0, undefined, true));
+    expect(musicTransportLayout(874, 402, 0, undefined, true, 21, false, true))
+        .toEqual(musicTransportLayout(874, 402, 0, undefined, true, 21));
+});

@@ -82,7 +82,7 @@ export function BeatEditorTransport({ playing, starting, locked, availableHeight
     const keyboardInset = Math.max(0, keyboardHeight);
     const measuredViewport = availableHeight && availableHeight > 0 ? availableHeight : null;
     const transportLayout = musicTransportLayout(width, measuredViewport ?? height, measuredViewport ? 0 : keyboardInset,
-        MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, keyboardHeight > 0 || subMenuEditing, keyboardHeight > 0 ? 0 : (insets?.bottom ?? 0), !!subMenu);
+        MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, keyboardHeight > 0 || subMenuEditing, keyboardHeight > 0 ? 0 : (insets?.bottom ?? 0), !!subMenu, subMenuEditing && keyboardHeight <= 0);
     const { trayMaxHeight } = transportLayout;
     // The route owns compactness because it also controls the arrangement and
     // tray variants. Standalone consumers can still use the measured fallback.

@@ -17,7 +17,7 @@ export type MusicTransportLayout = { trayMaxHeight: number; compactViewport: boo
 
 export const musicEditorCompactsTimeline = (width: number, height: number, toolOpen: boolean) => toolOpen && width > height && height < 500;
 
-export function musicTransportLayout(width: number, height: number, keyboardInset = 0, headingHeight = MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, editing = false, bottomInset = 0, compactTimeline = false): MusicTransportLayout {
+export function musicTransportLayout(width: number, height: number, keyboardInset = 0, headingHeight = MUSIC_EDITOR_SUBMENU_HEADING_HEIGHT, editing = false, bottomInset = 0, compactTimeline = false, expanded = false): MusicTransportLayout {
     const shortLandscape = width > height && height < 500;
     const rawUsableHeight = Math.max(0, height - Math.max(0, keyboardInset));
     if (shortLandscape && rawUsableHeight < MUSIC_EDITOR_CONSTRAINED_VIEWPORT) {
@@ -32,14 +32,16 @@ export function musicTransportLayout(width: number, height: number, keyboardInse
     const dockChrome = MUSIC_EDITOR_DOCK_CONTROL_HEIGHT + (shortLandscape ? MUSIC_EDITOR_DOCK_SHORT_PADDING : MUSIC_EDITOR_DOCK_PADDING)
         + headingHeight + MUSIC_EDITOR_TRANSPORT_DIVIDER_HEIGHT;
     const available = Math.max(MUSIC_TRAY_MIN_HEIGHT, usableHeight - dockChrome);
-    const preferred = Math.round(available * (shortLandscape ? 0.42 : 0.38));
+    // A deep tool (the Advanced mixer) trades timeline room for working room on a portrait phone.
+    const grow = expanded && !shortLandscape;
+    const preferred = Math.round(available * (shortLandscape ? 0.42 : grow ? 0.6 : 0.38));
     const timelineReserve = editing ? MUSIC_EDITOR_EDITING_TIMELINE_HEIGHT
         : shortLandscape && compactTimeline ? MUSIC_EDITOR_COMPACT_TIMELINE_HEIGHT : MUSIC_EDITOR_MIN_ARRANGEMENT_HEIGHT;
     const timelineSafeMaximum = Math.max(MUSIC_TRAY_MIN_HEIGHT, available - timelineReserve);
     const trayMinimum = shortLandscape && compactTimeline ? 120 : MUSIC_TRAY_MIN_HEIGHT;
     return {
         trayMaxHeight: Math.max(MUSIC_TRAY_MIN_HEIGHT,
-            Math.min(shortLandscape ? 184 : 360, Math.max(trayMinimum, preferred), timelineSafeMaximum)),
+            Math.min(shortLandscape ? 184 : grow ? 520 : 360, Math.max(trayMinimum, preferred), timelineSafeMaximum)),
         compactViewport: false,
     };
 }
