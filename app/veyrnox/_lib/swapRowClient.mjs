@@ -6,7 +6,7 @@ import { TEMPLATE_SWAP_ROW } from './templateSwapRow.js';
  * @param {typeof fetch} [fetcher]
  * @param {string} [origin]
  * @param {AbortSignal} [signal]
- * @returns {Promise<Array<{ id: string, name: string, poster: string, aspectRatio: string, credits: number }>>}
+ * @returns {Promise<Array<{ id: string, name: string, video: string, poster: string, aspectRatio: string, credits: number }>>}
  */
 export async function fetchSwapRow(fetcher = fetch, origin = '', signal) {
   try {
