@@ -4,10 +4,11 @@ import { bindCacheUser, resetCacheUser, wipeCache } from '../src/lib/appCache';
 import { POLICIES, createCache, createMemoryStorage } from '../src/lib/cache';
 import { loadStudio, saveStudio } from '../src/lib/filmStudioStore';
 import { isLocked, promptContext, shotRow } from '../src/lib/filmStudio';
+import { webFilmStudioSource } from './webFilmSource';
 declare const __dirname: string;
 const { readFileSync } = require('fs');
 const { resolve } = require('path');
-const source = readFileSync(resolve(__dirname, '../../../app/veyrnox/_lib/filmStudio.js'), 'utf8').replace(/^export /gm, '');
+const source = webFilmStudioSource();
 const web = new Function(`${source}\nreturn { emptyFilm, lockAsset, promptContext, testMatrix, STYLE_BOARDS };`)();
 const SHOT: Record<string, any> = {
     id: 'S1', location: '@room:v1', time: 'dusk', characters: '@hero:v1', props: 'none', description: 'She opens the door.', dialogue: 'none', seconds: '10', complexity: 'low',

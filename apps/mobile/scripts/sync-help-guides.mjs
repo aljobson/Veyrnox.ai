@@ -12,7 +12,9 @@ function key(name, value) {
     strings[full] = value;
     return full;
 }
-const guides = GUIDES.map(g => ({
+// Guides written for the website only: the phone has its own Help, and a guide it carries needs every language translated.
+export const WEB_ONLY_GUIDES = ['veyrnox-user-guide'];
+const guides = GUIDES.filter(g => !WEB_ONLY_GUIDES.includes(g.id)).map(g => ({
     id: g.id,
     title: key(`${g.id}.title`, g.title),
     summary: key(`${g.id}.summary`, g.summary),

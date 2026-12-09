@@ -51,13 +51,15 @@ export interface Film {
     assets: Asset[];
     prompts: Prompt[];
     attempts: Attempt[];
+    // The web Film Canvas. The phone does not edit it; it keeps what the web saved so a round trip never drops it.
+    canvas: { version: number; zoom: number; nodes: unknown[]; edges: unknown[] };
 }
 
 export function emptyFilm(): Film {
     return {
         schema: 1, name: '', templateId: '', targetSeconds: 60,
         stack: { image: '', video: '', imageAccess: 'Studio', videoAccess: 'Studio', seconds: '10', aspect: '16:9' },
-        script: '', shots: [], boards: [], assets: [], prompts: [], attempts: [],
+        script: '', shots: [], boards: [], assets: [], prompts: [], attempts: [], canvas: { version: 1, zoom: 1, nodes: [], edges: [] },
     };
 }
 
@@ -91,6 +93,7 @@ export function parseFilm(raw: string): ParseResult {
     }
     if (isObj(f) && f.targetSeconds === undefined) f = { ...f, targetSeconds: 60 };
     if (isObj(f) && f.templateId === undefined) f = { ...f, templateId: '' };
+    if (isObj(f) && f.canvas === undefined) f = { ...f, canvas: { version: 1, zoom: 1, nodes: [], edges: [] } };
     const bad = { ok: false, error: t('filmStudio.thisisnotavalidFilmStudio') } as const;
     if (!isObj(f) || f.schema !== 1 || !strings(f, ['name', 'script', 'templateId']) || !/^(?:|[a-z0-9][a-z0-9-]{0,99})$/.test(f.templateId as string)) return bad;
     if (![30, 60, 90, 120].includes(f.targetSeconds as number) || !strings(f.stack, STACK_KEYS) || !['16:9', '9:16', '1:1'].includes((f.stack as Obj).aspect as string)) return bad;
@@ -102,6 +105,7 @@ export function parseFilm(raw: string): ParseResult {
             list(a.references, 100, (r) => typeof r === 'string' && r.length <= 2000) &&
             isObj(a.tests) && Object.keys(a.tests).length <= 1000 && Object.values(a.tests).every((t) => strings(t, ['result', 'verdict']) && ['pending', 'pass', 'miss'].includes((t as Obj).verdict as string)) &&
             (!a.lock || strings(a.lock, ['context', 'at']))) &&
+        isObj(f.canvas) && list(f.canvas.nodes, 200, () => true) && list(f.canvas.edges, 400, () => true) &&
         list(f.prompts, 1000, (p) => strings(p, ['shot', 'content', 'context', 'at']) && Number.isInteger(p.version) && p.version > 0) &&
         list(f.attempts, 1000, (a) => strings(a, ['shot', 'result', 'verdict', 'changed', 'at']) && Number.isInteger(a.version) && a.version > 0 && ['accepted', 'rejected'].includes(a.verdict) &&
             (a.verdict !== 'accepted' || (list(a.checks, 6, (c) => ACCEPTANCE_CHECKS.includes(c)) && ACCEPTANCE_CHECKS.every((c) => a.checks.includes(c)))));

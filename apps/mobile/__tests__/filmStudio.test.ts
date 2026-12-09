@@ -3,6 +3,7 @@ import { accessibleStage, failedAttempts, buildShotPrompt, emptyFilm, FILM_STAGE
 import { loadStudio, saveStudio } from '../src/lib/filmStudioStore';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import type { CatalogModel } from '../src/lib/media';
+import { webFilmStudioSource } from './webFilmSource';
 
 // The app has no Node type definitions, so the two Node pieces this file needs are declared here.
 declare const require: (id: string) => any;
@@ -11,7 +12,7 @@ const { readFileSync } = require('fs') as { readFileSync: (path: string, encodin
 const join = (...parts: string[]): string => (require('path') as { join: (...p: string[]) => string }).join(...parts);
 
 // The web's own rules, loaded from its source, so a change there that the phone copy misses fails here.
-const webSource = readFileSync(join(__dirname, '..', '..', '..', 'app', 'veyrnox', '_lib', 'filmStudio.js'), 'utf8').replace(/^export /gm, '');
+const webSource = webFilmStudioSource();
 const web = new Function(`${webSource}\nreturn { emptyFilm, stageIssues, isLocked, lockAsset, promptContext, buildShotPrompt, nextPromptVersion, logFilmAttempt, shotAssets, assetKey, PROMPT_DETAILS, STYLE_BOARDS, FILM_STAGES, SHOT_LANES, ACCEPTANCE_CHECKS };`)();
 
 const SHOT: Record<string, any> = {
@@ -46,7 +47,7 @@ function passing(film: any): any {
     });
     return filled;
 }
-const matrixSource = readFileSync(join(__dirname, '..', '..', '..', 'app', 'veyrnox', '_lib', 'filmStudio.js'), 'utf8').replace(/^export /gm, '');
+const matrixSource = webFilmStudioSource();
 (globalThis as any).__matrix = new Function(`${matrixSource}\nreturn testMatrix;`)();
 
 function lockedFilm(): any {

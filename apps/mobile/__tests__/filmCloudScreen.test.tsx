@@ -8,9 +8,10 @@ import { appCache, bindCacheUser, resetCacheUser, wipeCache } from '../src/lib/a
 import { getActiveCloudLink, getOpenedFilm, openCloudFilm, prepareKeepOnPhone, type Prepared, saveActiveStudioToCloud, SAVE_SETTLE_MS } from '../src/lib/filmCloud';
 import { loadStudio, saveStudio } from '../src/lib/filmStudioStore';
 import { plural, t } from '../src/lib/i18n';
+import { webFilmStudioSource } from './webFilmSource';
 declare const __dirname: string;
 const { readFileSync } = require('fs'); const { resolve } = require('path');
-const source = readFileSync(resolve(__dirname, '../../../app/veyrnox/_lib/filmStudio.js'), 'utf8').replace(/^export /gm, '');
+const source = webFilmStudioSource();
 const emptyFilm = new Function(`${source}\nreturn emptyFilm;`)();
 const mockRequest = jest.fn(); const mockApi = { request: mockRequest };
 const mockDismiss = jest.fn(); const mockReplace = jest.fn();
