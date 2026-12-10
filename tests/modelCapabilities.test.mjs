@@ -53,13 +53,14 @@ const CATALOG = [
     // MAGI-2 text to video, staged inactive by migration 0668.
     'crun:sandai/magi-2-t2v',
     // Crun text-to-image, added with the image adapter (ADR-0256).
-    'crun:google/nano-banana', 'crun:bytedance/seedream-4',
+    'crun:google/nano-banana', 'crun:google/nano-banana-pro', 'crun:google/nano-banana-pro-edit',
+    'crun:qwen3-tts/voice-design', 'crun:bytedance/seedream-4',
     // Crun Kling, staged standby (2026-11-03).
     'crun:kling/v3', 'crun:kling/v3-std', 'crun:kling/v2-6', 'crun:kling/o1-r2v', 'crun:kling/o1-r2v-1080', 'crun:kling/o1-r2v-ref', 'crun:image-background-remove', 'crun:image-upscale', 'crun:image-upscale-pro',
     // Private dispatch rows for the customer-facing template catalogue (0622).
     'crun:kling/template', 'crun:bytedance/template', 'crun:vidu/template',
     // Crun first for FLUX.2 Pro and Kling Avatar (0581).
-    'crun:flux-2-pro', 'crun:kling/avatar',
+    'crun:flux-2-pro', 'crun:flux-2-pro-no-seed', 'crun:kling/avatar',
     // Staged on no route until a paid audio-on proof (ADR-0256 amendment 2026-11-22).
     'crun:bytedance/seedance2-0-r2v',
     'higgsfield:kling-video/v3.0/pro/image-to-video', 'higgsfield:kling-video/v2.6/pro/text-to-video',
@@ -294,6 +295,39 @@ test('Nano Banana Pro pins every billed parameter, and Edit sends its source as 
     assert.equal(checkInputs(edit, { prompt: 'p' }).ok, false, 'a source image is required');
     assert.deepEqual(shapePayload(edit, { prompt: 'p', image_url: 'https://r2/a.png' }),
         { prompt: 'p', image_urls: ['https://r2/a.png'], ...pins });
+});
+
+test('CRUN Nano Banana Pro preserves the 2K contract and separates text from edit', () => {
+    const pins = { model: 'google/nano-banana-pro', resolution: '2K', output_format: 'png' };
+    const text = capabilityFor('crun:google/nano-banana-pro');
+    assert.deepEqual(shapePayload(text, { prompt: 'p', aspect_ratio: '16:9' }),
+        { prompt: 'p', aspect_ratio: '16:9', ...pins });
+    assert.equal(checkInputs(text, { prompt: 'p', image_url: 'https://r2/a.png' }).ok, false,
+        'the text-only alias refuses a source before debit');
+    const edit = capabilityFor('crun:google/nano-banana-pro-edit');
+    assert.deepEqual(shapePayload(edit, { prompt: 'p', image_url: 'https://r2/a.png' }),
+        { prompt: 'p', img_urls: ['https://r2/a.png'], ...pins });
+    assert.equal(checkInputs(edit, { prompt: 'p' }).ok, false, 'edit requires a source');
+});
+
+test('the CRUN FLUX 1K alias preserves the existing no-seed product contract', () => {
+    const r = capabilityFor('crun:flux-2-pro-no-seed');
+    assert.deepEqual(shapePayload(r, { prompt: 'p', aspect_ratio: '4:3' }), {
+        prompt: 'p', aspect_ratio: '4:3', model: 'flux-2-pro', resolution: '1K', output_format: 'png',
+    });
+    assert.deepEqual(declaredInputs(r, { prompt: 'p', seed: 7 }), { prompt: 'p' });
+    assert.equal(publicCapabilities(r).inputs.seed, undefined);
+});
+
+test('CRUN Qwen Voice Design uses the documented 600-character contract and no recording', () => {
+    const r = capabilityFor('crun:qwen3-tts/voice-design');
+    assert.deepEqual(shapePayload(r, { prompt: 'Hello.', voice_description: 'A calm older man' }), {
+        text: 'Hello.', voice_prompt: 'A calm older man', model: 'qwen3-tts/voice-design', language_type: 'Auto',
+    });
+    assert.deepEqual(checkInputs(r, { prompt: 'x'.repeat(600), voice_description: 'v'.repeat(500) }), { ok: true });
+    assert.equal(checkInputs(r, { prompt: 'x'.repeat(601), voice_description: 'v' }).ok, false);
+    assert.equal(checkInputs(r, { prompt: 'x', voice_description: 'v'.repeat(501) }).ok, false);
+    assert.deepEqual(r.media, {});
 });
 
 test('speech text is capped at the 1000 characters its price covers', () => {
