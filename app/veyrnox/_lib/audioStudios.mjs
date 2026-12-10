@@ -6,10 +6,10 @@ export function visibleStudios(studios, models, live) {
 }
 
 // With the shared menu (ADR-0380 phase 7) the hub is what Music opens, so while the Music pages are closed it leaves out
-// the two cards that would lead to a closed page.
+// the cards that would lead to a closed page.
 export function visibleHubStudios(studios, models, live, { enabled, music }) {
   const shown = visibleStudios(studios, models, live);
-  return enabled && !music ? shown.filter((studio) => studio.id !== 'music' && studio.id !== 'sounds') : shown;
+  return enabled && !music ? shown.filter((studio) => !['studio', 'music', 'sounds'].includes(studio.id)) : shown;
 }
 
 // The voice options in the Music creation switch. Music Video owns lip sync privately.
