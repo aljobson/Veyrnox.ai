@@ -32,6 +32,13 @@ test('cards show the poster from the API origin, a title-cased name and the pric
         expect(mockPush).toHaveBeenCalledWith({ pathname: '/templates/[id]', params: { id: 'basketball-3' } });
     } finally { await act(async () => root.unmount()); }
 });
+test('a card with its own video plays it without a presets entry', async () => {
+    mockCards = [{ ...card, video: '/showcase/viral-basketball-3.mp4' }]; mockLayer.mockClear(); const root = createRoot();
+    try {
+        await act(async () => root.render(<SwapRow />));
+        expect(mockLayer).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringMatching(/\/showcase\/viral-basketball-3\.mp4$/) }));
+    } finally { await act(async () => root.unmount()); }
+});
 test('the first cards play their preview by themselves; a card with no preview keeps the poster', async () => {
     mockCards = [card, { ...card, id: 'no-preview' }]; mockLayer.mockClear(); const root = createRoot();
     try {
