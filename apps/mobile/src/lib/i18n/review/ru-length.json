@@ -3948,12 +3948,6 @@
     "ratio": 1.67
   },
   {
-    "id": "beat.title",
-    "english": "Music Studio",
-    "translation": "Music Studio",
-    "ratio": 1.67
-  },
-  {
     "id": "beat.home.new",
     "english": "New music edit",
     "translation": "Новый музыкальный монтаж",
