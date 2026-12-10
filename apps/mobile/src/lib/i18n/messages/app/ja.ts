@@ -7071,7 +7071,7 @@ export default {
   "musicPublic.position.other": "{count}秒",
   "musicPublic.removeTimestamp.other": "時刻を削除（{count}秒）",
   "musicPublic.rate.other": "{count}秒待ってから同じリクエストを再試行してください。",
-    "beat.title": "音楽エディター",
+    "beat.title": "Music Studio",
     "beat.home.new": "新しい音楽編集",
     "beat.home.untitled": "音楽編集 {n}",
     "beat.home.empty": "音楽編集はまだありません",

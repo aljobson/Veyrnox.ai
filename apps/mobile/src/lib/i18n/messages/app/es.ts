@@ -7254,7 +7254,7 @@ export default {
   "musicPublic.rate.one": "Espera {count} segundo y vuelve a intentar la misma solicitud.",
   "musicPublic.rate.many": "Espera {count} segundos y vuelve a intentar la misma solicitud.",
   "musicPublic.rate.other": "Espera {count} segundos y vuelve a intentar la misma solicitud.",
-    "beat.title": "Editor de música",
+    "beat.title": "Music Studio",
     "beat.home.new": "Nueva edición musical",
     "beat.home.untitled": "Edición musical {n}",
     "beat.home.empty": "Aún no hay ediciones musicales",

@@ -130,7 +130,8 @@ describe('destination-aware catalog prices', () => {
 
 const source = (path: string) => readFileSync(resolve(__dirname, '..', path), 'utf8');
 
-test('Audio exposes the native Music Editor as a first-class studio', () => {
+test('Audio exposes the native editor as Music Studio', () => {
+    expect(t(mobileFeature('beats').titleKey as Parameters<typeof t>[0])).toBe('Music Studio');
     const audio = source('src/app/(app)/audio.tsx');
     expect(audio).toContain("const studios: readonly AudioRowId[] = musicAvailable ? ['yourMusic', 'musicEditor', 'beatTemplates', 'licensed', 'instruments', ...AUDIO_STUDIOS]");
     expect(audio).toContain("pathname: '/beats', params: { templates: '1' }");

@@ -7254,7 +7254,7 @@ export default {
   "musicPublic.rate.one": "Attendez {count} seconde, puis réessayez la même demande.",
   "musicPublic.rate.many": "Attendez {count} secondes, puis réessayez la même demande.",
   "musicPublic.rate.other": "Attendez {count} secondes, puis réessayez la même demande.",
-    "beat.title": "Éditeur de musique",
+    "beat.title": "Music Studio",
     "beat.home.new": "Nouveau montage musical",
     "beat.home.untitled": "Montage musical {n}",
     "beat.home.empty": "Aucun montage musical pour l’instant",

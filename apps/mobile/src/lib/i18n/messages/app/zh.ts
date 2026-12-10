@@ -7071,7 +7071,7 @@ export default {
   "musicPublic.position.other": "{count}秒",
   "musicPublic.removeTimestamp.other": "移除时间戳（{count}秒）",
   "musicPublic.rate.other": "请等待{count}秒后重试相同请求。",
-    "beat.title": "音乐编辑器",
+    "beat.title": "Music Studio",
     "beat.home.new": "新建音乐编辑",
     "beat.home.untitled": "音乐编辑 {n}",
     "beat.home.empty": "还没有音乐编辑",

@@ -21,15 +21,17 @@ test('workspace management is consolidated into Music Library', async () => {
   assert.match(legacyRoute, /permanentRedirect\('\/app\/music\/library'\)/);
 });
 
-test('Music keeps Song, AI Video, Music Editor and Library in its primary surfaces', async () => {
-  const [shell, create, videoNew, creationTypes] = await Promise.all([
+test('Music keeps Song, AI Video, Music Studio and Library in its primary surfaces', async () => {
+  const [shell, create, videoNew, creationTypes, labels] = await Promise.all([
     source('app/veyrnox/_components/music/MusicPreviewShell.jsx'),
     source('app/veyrnox/_components/music/MusicCreateStudio.jsx'),
     source('app/veyrnox/_components/music/video/VideoNew.jsx'),
     source('app/veyrnox/_components/music/MusicCreationTypeNav.jsx'),
+    source('lib/i18n/messages/app/en/music-beat-polish.mjs'),
   ]);
 
   for (const key of ['app.create.workflow.song.label', 'app.music.video.new.title', 'app.music.beat.shell.editor', 'app.music.beat.ui.library']) assert.ok(shell.includes(`labelKey: '${key}'`));
+  assert.match(labels, /"app\.music\.beat\.shell\.editor": "Music Studio"/);
   for (const label of ['Discover', 'Instruments', 'Playlists', 'Albums', 'Beats', 'Labs', 'Studio']) assert.doesNotMatch(shell, new RegExp(`label: '${label}'`));
   assert.match(shell, /if \(link\.videos\) return videosMode/);
   assert.match(shell, /if \(link\.editor\) return editorMode/);

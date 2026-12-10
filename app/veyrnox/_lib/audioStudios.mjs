@@ -2,7 +2,7 @@
 // lists offers the server may have retired. A `liveOnly` card waits for the server's own list.
 export function visibleStudios(studios, models, live) {
   const ids = new Set(models.map((model) => model.id));
-  return studios.filter((studio) => (live || !studio.liveOnly) && studio.modelIds.some((id) => ids.has(id)));
+  return studios.filter((studio) => studio.always || ((live || !studio.liveOnly) && studio.modelIds.some((id) => ids.has(id))));
 }
 
 // With the shared menu (ADR-0380 phase 7) the hub is what Music opens, so while the Music pages are closed it leaves out

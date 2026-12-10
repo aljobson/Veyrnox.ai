@@ -7071,7 +7071,7 @@ export default {
   "musicPublic.position.other": "{count}초",
   "musicPublic.removeTimestamp.other": "시간 표시 삭제({count}초)",
   "musicPublic.rate.other": "{count}초 후 동일한 요청을 다시 시도하세요.",
-    "beat.title": "음악 편집기",
+    "beat.title": "Music Studio",
     "beat.home.new": "새 음악 편집",
     "beat.home.untitled": "음악 편집 {n}",
     "beat.home.empty": "아직 음악 편집이 없습니다",

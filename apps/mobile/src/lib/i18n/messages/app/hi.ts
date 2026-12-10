@@ -7162,7 +7162,7 @@ export default {
   "musicPublic.removeTimestamp.other": "टाइमस्टैम्प हटाएँ ({count} सेकंड)",
   "musicPublic.rate.one": "{count} सेकंड रुकें, फिर वही अनुरोध दोबारा भेजें।",
   "musicPublic.rate.other": "{count} सेकंड रुकें, फिर वही अनुरोध दोबारा भेजें।",
-    "beat.title": "संगीत संपादक",
+    "beat.title": "Music Studio",
     "beat.home.new": "नया म्यूज़िक एडिट",
     "beat.home.untitled": "म्यूज़िक एडिट {n}",
     "beat.home.empty": "अभी कोई म्यूज़िक एडिट नहीं",

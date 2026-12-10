@@ -4,10 +4,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { LOCALES } from '../lib/i18n/locales.mjs';
 
 const page = readFileSync('app/veyrnox/app/audio/page.js', 'utf8');
-const studios = [...page.matchAll(/\{ id: '(\w+)', href: '([^']+)', modelIds:/g)].map((m) => ({ id: m[1], href: m[2] }));
+const studios = [...page.matchAll(/\{ id: '(\w+)', href: '([^']+)', (?:always|modelIds):/g)].map((m) => ({ id: m[1], href: m[2] }));
 
-test('the Audio hub lists only studios backed by a live catalog model', () => {
-  assert.deepEqual(studios.map((s) => s.id), ['music', 'sounds', 'speech']);
+test('the Audio hub lists Music Studio plus creation studios backed by a live catalog model', () => {
+  assert.deepEqual(studios.map((s) => s.id), ['studio', 'music', 'sounds', 'speech']);
+  assert.match(page, /id: 'studio', href: '\/app\/music\/beats', always: true/);
   assert.doesNotMatch(page, /href: '\/app\/lip-sync'/);
   assert.doesNotMatch(page, /id: 'dialogue'/);
   // Songs sell on `ace-step` (relisted by 0621); the card hides again if the catalog drops it.
