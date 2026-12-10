@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 import * as Device from 'expo-device';
+import type { ComponentType } from 'react';
 import { APP_ENV } from './config';
 import { crashEnvironment } from './crashEnvironment';
 import { renderErrorReport, safeErrorName } from './renderErrorReport';
@@ -25,7 +26,13 @@ export function initCrashReporting(): boolean {
     return true;
 }
 
-export const withCrashReporting = Sentry.wrap;
+// Sentry's wrapper mounts its app-start profiler immediately. In development, or in a build
+// without a DSN, initCrashReporting intentionally does not start a client; wrapping anyway makes
+// the SDK emit a React Native warning banner over the app's first controls. Only install the
+// wrapper after the client has actually started.
+export function withCrashReporting<P extends Record<string, unknown>>(component: ComponentType<P>): ComponentType<P> {
+    return started ? Sentry.wrap(component) : component;
+}
 
 // A named warning from our own guards (a request loop was stopped), with only the tags given: nothing about the person.
 export function captureIssue(message: string, tags: Record<string, string>): void {

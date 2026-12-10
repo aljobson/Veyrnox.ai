@@ -5,7 +5,7 @@ import { canRemoveTrack, emptyExtraTracks, removeTrack, type Timeline } from '..
 
 /** Remove-empty-track actions for the pro editor: a track-name tap and a toolbar command, both undoable via `apply`. */
 /** `latest` reads the live document so a confirmation never applies a stale snapshot over an import that landed meanwhile. */
-export function useEditorTrackActions(timeline: Timeline, latest: () => Timeline, apply: (next: Timeline) => void) {
+export function createEditorTrackActions(timeline: Timeline, latest: () => Timeline, apply: (next: Timeline) => void) {
     const empty = emptyExtraTracks(timeline);
     const confirm = (title: string, run: () => void) => Alert.alert(title, t('editor.removetrackbody'), [
         { text: t('projects.cancel'), style: 'cancel' }, { text: t('editor.removetrack'), style: 'destructive', onPress: run },
@@ -28,3 +28,5 @@ export function useEditorTrackActions(timeline: Timeline, latest: () => Timeline
         },
     };
 }
+
+export const useEditorTrackActions = createEditorTrackActions;

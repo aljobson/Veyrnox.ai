@@ -6,7 +6,7 @@ module.exports = defineConfig([
     expoConfig,
     {
         // Node tooling (mock servers, build scripts) and generated output are not app code.
-        ignores: ['dist/*', '.expo/*', 'dev/**', 'scripts/**'],
+        ignores: ['dist/*', '.expo/*', 'dev/**', 'scripts/**', 'src/lib/wobnimoEngine.generated.js'],
     },
     {
         // New with eslint-plugin-react-hooks 6 (React Compiler rules). They flag long-standing patterns across the
