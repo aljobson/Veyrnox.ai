@@ -10,8 +10,10 @@
 --   the documented 600-character / textual-voice contract, but activation remains a separate paid proof decision.
 --
 -- Costs use the owner's actual top-up rate of 206 CRUN credits per US dollar (not the advertised largest tier):
--- Nano Banana Pro 8 / 206 = $0.0388; Qwen Voice Design 52 / 206 = $0.2524. The live 9-credit Nano Pro offers and
--- inactive 28-credit voice offer have room at the ADR-0037 floor. No catalog price or active flag changes here.
+-- Nano Banana Pro and Qwen Voice Design each billed 8 / 206 = $0.0388 in the paid 2026-12-10 proofs. That cost
+-- requires 12 Veyrnox credits at the current 3,245-microusd ADR-0037 floor, so the activation migration must reprice
+-- the live 9-credit Nano Pro offers to 12. The inactive Voice Design offer is already 28 credits and stays there.
+-- No catalog price or active flag changes here.
 --
 -- Deploy the Worker adapter and capability records before applying. Idempotent. Rollback: a forward migration that
 -- reorders FLUX 1K to kie first and disables the three standby candidates.
@@ -78,7 +80,7 @@ SELECT v.model_id, 'crun', v.endpoint, v.cost, 'per_generation', NULL,
   FROM (VALUES
         ('nano-banana-pro-grsai', 'crun:google/nano-banana-pro', 0.0388::numeric),
         ('nano-banana-pro-edit-grsai', 'crun:google/nano-banana-pro-edit', 0.0388::numeric),
-        ('qwen-3-tts-voice-design', 'crun:qwen3-tts/voice-design', 0.2524::numeric)
+        ('qwen-3-tts-voice-design', 'crun:qwen3-tts/voice-design', 0.0388::numeric)
        ) AS v(model_id, endpoint, cost)
   JOIN public.model_catalog c ON c.id = v.model_id
 ON CONFLICT (model_id, supplier, endpoint) DO NOTHING;
@@ -92,7 +94,7 @@ BEGIN
        AND provenance = 'licensed_reseller' AND cost_unit = 'per_generation' AND billing_seconds IS NULL
        AND ((model_id = 'nano-banana-pro-grsai' AND endpoint = 'crun:google/nano-banana-pro' AND cost_per_unit = 0.0388)
          OR (model_id = 'nano-banana-pro-edit-grsai' AND endpoint = 'crun:google/nano-banana-pro-edit' AND cost_per_unit = 0.0388)
-         OR (model_id = 'qwen-3-tts-voice-design' AND endpoint = 'crun:qwen3-tts/voice-design' AND cost_per_unit = 0.2524));
+         OR (model_id = 'qwen-3-tts-voice-design' AND endpoint = 'crun:qwen3-tts/voice-design' AND cost_per_unit = 0.0388));
     IF affected <> 3 THEN
         RAISE EXCEPTION 'Expected three unproved CRUN image/audio standby candidates, found %', affected;
     END IF;
