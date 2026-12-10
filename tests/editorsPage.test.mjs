@@ -19,7 +19,7 @@ test('the page documents real editor boundaries and launches the existing tools'
   const page = read('app/veyrnox/editors/page.js');
   const copy = read('lib/i18n/editorsEnglish.mjs');
 
-  for (const heading of ['Video Editor', 'Audio Editor', 'Smart Cut']) assert.match(copy, new RegExp(heading));
+  for (const heading of ['Video Editor', 'Music Studio', 'Smart Cut']) assert.match(copy, new RegExp(heading));
   assert.match(copy, /up to 10 clips and 60 seconds/);
   assert.match(copy, /deterministic local preview/);
   assert.match(copy, /does not claim to detect mistakes, repeated lines, picture quality, or the best performance/);
