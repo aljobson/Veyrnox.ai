@@ -26,3 +26,14 @@ test('a tile past the autoplay cap starts when its play button is tapped, and th
         expect(last('t0').playing).toBe(false);
     } finally { await act(async () => root.unmount()); }
 });
+test('a tile the user started goes back to its default when the list changes', async () => {
+    const root = createRoot(); const grid = (shown: any[]) => <ExploreTemplateGrid shown={shown} audio={[]} models={new Map()} onOpen={() => undefined} />;
+    try {
+        await act(async () => root.render(grid(tiles)));
+        await act(async () => last('t9').onPlay());
+        expect(last('t9').playing).toBe(true);
+        await act(async () => root.render(grid([tiles[9], ...tiles.slice(0, 9)])));
+        expect(last('t9').playing).toBe(true);
+        expect(last('t0').playing).toBe(true);
+    } finally { await act(async () => root.unmount()); }
+});

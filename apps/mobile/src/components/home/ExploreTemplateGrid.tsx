@@ -36,6 +36,8 @@ export function ExploreTemplateGrid({ shown, audio, models, onOpen }: ExploreTem
     const autoplayIds = useMemo(() => new Set(rows.filter((preset) => !audioById.has(preset.id) && preset.previewUrl).slice(0, AUTOPLAY_TILES).map((preset) => preset.id)), [rows, audioById]);
     // `paused` holds the tiles the user flipped: an autoplaying tile they paused, or a tile past the autoplay cap they started.
     const previewing = (id: string) => focused && appActive && autoplayIds.has(id) !== paused.has(id);
+    // A flip is measured against the default, so a new default (filter, search, reload) starts the flips again.
+    useEffect(() => { setPaused(new Set()); }, [autoplayIds]);
     const togglePreview = (id: string) => setPaused((current) => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
     useFocusEffect(useCallback(() => { setFocused(true); return () => { setFocused(false); setPlaying(null); }; }, []));
     useEffect(() => {
