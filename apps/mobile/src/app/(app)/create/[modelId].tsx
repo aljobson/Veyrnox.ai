@@ -242,7 +242,7 @@ export default function CreateWithModel() {
         return () => { live = false; };
     }, [startId, takesStartImage]);
     const modelSwitch = useModelSwitch(flushDraft, useCallback(() => setError(t('form.modelLoad')), []));
-    const discardDraft = useCallback(() => {
+    const discardDraft = () => {
         editDraft(() => setPrompt(''));
         setOpts((o) => ({ ...o, seed: '', negative: '', count: 1, voice: '', audioSeconds: '' }));
         setCameraOn(false);
@@ -252,7 +252,7 @@ export default function CreateWithModel() {
         const session = sceneServices.current.beginSessionTask();
         const decision = captureSignupDecision();
         clearDraft(undefined, session.user ?? undefined, sceneServices.current.api, () => session.current() && decision(), draftForm.current).catch(() => undefined);
-    }, [editDraft, draftForm]);
+    };
     const { contract: loadedContract, loading: contractLoading, retry: retryContract } = useTemplateContract(swapScene ? null : template?.id);
     if (!model || (swap !== undefined && swapScene?.id !== swap)) return <ModelUnavailable error={error} fromTemplate={!!template || !!tpl} />;
     const isVideo = kindOf(model.modality) === 'video';

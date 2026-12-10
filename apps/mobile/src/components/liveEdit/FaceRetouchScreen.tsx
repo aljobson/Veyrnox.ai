@@ -60,7 +60,9 @@ export function FaceRetouchScreen({ owner }: { owner: string }) {
         if (!sourceRef.current || !live() || !sameFrame(sourceRef.current, value)) return;
         setInference(value); setStatus(value.count === 1 ? 'ready' : value.count > 1 ? 'multiple' : 'noFace');
     };
-    const fail = () => { if (live()) { setInference(null); setStatus('failed'); setRenderReady(false); } };
+    const onError = useCallback(() => {
+        if (mounted.current && getCacheUser() === owner) { setInference(null); setStatus('failed'); setRenderReady(false); }
+    }, [owner]);
     const changeStrength = (next: number) => { setStrength(next); setStatus(source ? 'ready' : 'empty'); setRenderReady(false); };
     async function save() {
         if (!rights || !source || inference?.count !== 1 || !renderReady || strength <= 0 || busy) return;
@@ -77,7 +79,7 @@ export function FaceRetouchScreen({ owner }: { owner: string }) {
         invalid: t('liveEdit.invalid'), unsupportedFormat: t('liveEdit.unsupportedFormat'), tooLarge: t('liveEdit.tooLarge'), saved: t('faceFilters.look.saved'), denied: t('faceFilters.look.denied'),
     };
     const stack = compare ? DEFAULT_STACK : normalizeStack({ smoothing: strength });
-    const onReady = useCallback(() => setRenderReady(true), []), onError = useCallback(fail, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const onReady = useCallback(() => setRenderReady(true), []);
     return <View style={s.screen}>
         <RouteStack.Screen options={{ title: t('liveEdit.tool.retouch') }} />
         <View style={s.top}>

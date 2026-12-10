@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { Button, Text } from '../ui';
 import { t } from '../../lib/i18n';
 import type { BeatDoc, BeatTrackDoc, Edit } from '../../lib/beatNative/doc';
-import { deleteLane, flattenGroup, setCrossfade, useWholeTake } from '../../lib/beatNative/takeShared';
+import { deleteLane, flattenGroup, setCrossfade, useWholeTake as selectWholeTake } from '../../lib/beatNative/takeShared';
 import { BeatTakeWaveform } from './BeatTakeWaveform';
 export function BeatTakeLanes({ doc, track, apply, locked }: { doc: BeatDoc; track: BeatTrackDoc; apply(edit: Edit, label?: string): boolean; locked: boolean }) {
     return <View>{track.takeGroups?.map((group, index) => <View key={group.id}>
@@ -13,7 +13,7 @@ export function BeatTakeLanes({ doc, track, apply, locked }: { doc: BeatDoc; tra
             return <View key={id}>
                 <Text>{name}</Text>
                 <BeatTakeWaveform id={asset.ref} name={name} seconds={asset.durationSec} />
-                <Button label={t('beatTakes.choose', { name })} disabled={locked} accessibilityState={{ selected: group.comp.length === 1 && group.comp[0][1] === lane }} onPress={() => apply(d => useWholeTake(d, track.id, group.id, lane))} />
+                <Button label={t('beatTakes.choose', { name })} disabled={locked} accessibilityState={{ selected: group.comp.length === 1 && group.comp[0][1] === lane }} onPress={() => apply(d => selectWholeTake(d, track.id, group.id, lane))} />
                 <Button label={t('beatTakes.delete', { name })} disabled={locked || group.lanes.length === 1} onPress={() => apply(d => deleteLane(d, track.id, group.id, lane))} />
             </View>;
         })}

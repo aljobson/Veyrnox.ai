@@ -62,12 +62,12 @@
     "@types/react": "~19.3.3",
     "e2e": "^0.22.0",
     "esbuild": "0.28.2",
-    "eslint": "^10.16.0",
+    "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.15",
-    "typescript": "~7.0.2",
-    "typescript-legacy": "npm:typescript@6.0.3",
+    "@typescript/native": "npm:typescript@~7.0.2",
+    "typescript": "npm:@typescript/typescript6@~6.0.2",
     "wobnimo": "0.2.0"
   },
   "scripts": {
@@ -80,7 +80,7 @@
     "test:e2e": "e2e run",
     "test:e2e:crawl": "e2e run --config e2e.crawl.config.ts",
     "test:e2e:hard-paywall": "e2e run --config e2e.hard-paywall.config.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node node_modules/@typescript/native/bin/tsc --noEmit",
     "update:preview": "eas update --channel preview",
     "update:production": "eas update --channel production",
     "lint": "expo lint",
@@ -93,7 +93,7 @@
   "private": true,
   "overrides": {
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.9"
+      "minimatch": "11.0.12"
     },
     "@posthog/core": "1.63.1",
     "@posthog/types": "1.419.0",
@@ -108,7 +108,7 @@
     },
     "@expo/fingerprint": {
       "glob": "14.0.6",
-      "minimatch": "11.0.9"
+      "minimatch": "11.0.12"
     },
     "@expo/metro-config": {
       "glob": "14.0.6"
@@ -130,7 +130,7 @@
     },
     "test-exclude": {
       "glob": "14.0.6",
-      "minimatch": "11.0.9"
+      "minimatch": "11.0.12"
     }
   }
 }
