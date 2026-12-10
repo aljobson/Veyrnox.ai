@@ -104,12 +104,12 @@ test('the switch is the sharedNav runtime key alone: first run neither turns it 
   assert.doesNotMatch(read('wrangler.jsonc'), /sharedNav/, 'this phase turns nothing on');
 });
 
-test('the hub drops the songs and sounds cards only with the switch on and Music off', () => {
-  const studios = ['music', 'sounds', 'speech', 'dub'].map((id) => ({ id, modelIds: [id] }));
+test('the hub drops every Music page card only with the switch on and Music off', () => {
+  const studios = ['studio', 'music', 'sounds', 'speech', 'dub'].map((id) => ({ id, modelIds: [id] }));
   const models = studios.map(({ id }) => ({ id }));
   const ids = (nav_) => visibleHubStudios(studios, models, true, nav_).map((s) => s.id);
-  assert.deepEqual(ids({ enabled: false, music: false }), ['music', 'sounds', 'speech', 'dub']);
-  assert.deepEqual(ids({ enabled: true, music: true }), ['music', 'sounds', 'speech', 'dub']);
+  assert.deepEqual(ids({ enabled: false, music: false }), ['studio', 'music', 'sounds', 'speech', 'dub']);
+  assert.deepEqual(ids({ enabled: true, music: true }), ['studio', 'music', 'sounds', 'speech', 'dub']);
   assert.deepEqual(ids({ enabled: true, music: false }), ['speech', 'dub']);
 });
 

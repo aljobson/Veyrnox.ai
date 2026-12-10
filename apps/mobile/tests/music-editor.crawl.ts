@@ -97,8 +97,8 @@ test('Music Editor inline tools remain visible and screenshot every touch', { ta
   await pause();
   const openPrompt = screen.getByRole('button', 'Open', { exact: true });
   if (await openPrompt.isVisible()) await openPrompt.tap();
-  await expect(screen.getByRole('button', 'Music editor')).toBeVisible({ timeout: 30_000 });
-  await touch('first-run-music-editor', () => screen.getByRole('button', 'Music editor').tap());
+  await expect(screen.getByRole('button', 'Music Studio')).toBeVisible({ timeout: 30_000 });
+  await touch('first-run-music-editor', () => screen.getByRole('button', 'Music Studio').tap());
   await expect(screen.getByTestId('beat-editor-shell')).toBeVisible({ timeout: 30_000 });
   await snap('opened');
   const libraryOpenSince = Date.now();

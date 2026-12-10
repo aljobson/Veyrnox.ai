@@ -7521,7 +7521,7 @@ export default {
   "musicPublic.rate.few": "انتظر {count} ثوانٍ ثم أعد المحاولة بالطلب نفسه.",
   "musicPublic.rate.many": "انتظر {count} ثانية ثم أعد المحاولة بالطلب نفسه.",
   "musicPublic.rate.other": "انتظر {count} ثانية ثم أعد المحاولة بالطلب نفسه.",
-    "beat.title": "محرر الموسيقى",
+    "beat.title": "Music Studio",
     "beat.home.new": "تحرير موسيقي جديد",
     "beat.home.untitled": "تحرير موسيقي {n}",
     "beat.home.empty": "لا توجد تعديلات موسيقية بعد",

@@ -1,5 +1,5 @@
 export default {
-    'beat.title': 'Music editor',
+    'beat.title': 'Music Studio',
     'beat.home.new': 'New music edit',
     'beat.home.untitled': 'Music edit {n}',
     'beat.home.empty': 'No music edits yet',

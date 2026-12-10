@@ -10,6 +10,7 @@ import { visibleHubStudios } from '../../_lib/audioStudios.mjs';
 
 // The Audio pillar. Each card opens a studio that already exists; the hub owns no generation logic.
 export const AUDIO_STUDIOS = [
+  { id: 'studio', href: '/app/music/beats', always: true },
   { id: 'music', href: '/app/music/create', modelIds: ['ace-step', 'ace-step-1.5'], liveOnly: true },
   { id: 'sounds', href: '/app/music/sounds', modelIds: ['suno-sounds'] },
   { id: 'speech', href: '/app/text-to-speech', modelIds: ['qwen3-tts'] },

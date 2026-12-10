@@ -7341,7 +7341,7 @@ export default {
   "musicPublic.rate.few": "Подождите {count} сек. и повторите тот же запрос.",
   "musicPublic.rate.many": "Подождите {count} сек. и повторите тот же запрос.",
   "musicPublic.rate.other": "Подождите {count} сек. и повторите тот же запрос.",
-    "beat.title": "Музыкальный редактор",
+    "beat.title": "Music Studio",
     "beat.home.new": "Новый музыкальный монтаж",
     "beat.home.untitled": "Музыкальный монтаж {n}",
     "beat.home.empty": "Пока нет музыкальных монтажей",

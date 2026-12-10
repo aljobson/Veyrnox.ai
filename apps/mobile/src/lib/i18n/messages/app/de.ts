@@ -7163,7 +7163,7 @@ export default {
   "musicPublic.removeTimestamp.other": "Zeitmarke entfernen ({count} Sekunden)",
   "musicPublic.rate.one": "Warte {count} Sekunde und wiederhole dieselbe Anfrage.",
   "musicPublic.rate.other": "Warte {count} Sekunden und wiederhole dieselbe Anfrage.",
-    "beat.title": "Musikeditor",
+    "beat.title": "Music Studio",
     "beat.home.new": "Neue Musikbearbeitung",
     "beat.home.untitled": "Musikbearbeitung {n}",
     "beat.home.empty": "Noch keine Musikbearbeitungen",
