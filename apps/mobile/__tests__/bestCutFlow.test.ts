@@ -140,6 +140,21 @@ test('a clip already admitted under a prior attempt is recovered by key and neve
     expect(seen.flat().filter(Boolean)).toEqual(expect.arrayContaining([{ cached: true, credits: 0 }]));
 });
 
+test('an ambiguous paid start stays in recovery until the same key appears, without a second POST', async () => {
+    jest.useFakeTimers();
+    const request = jest.fn()
+        .mockResolvedValueOnce({ clips: [{ cached: false, credits: 3 }] })
+        .mockRejectedValueOnce(new ApiError(0, 'network'))
+        .mockRejectedValueOnce(new ApiError(404, 'request_not_found'))
+        .mockRejectedValueOnce(new ApiError(404, 'request_not_found'))
+        .mockResolvedValueOnce({ id: 'x', status: 'completed', analysis: analysis('x'), credits: 3 });
+    const pending = createBestCutFlow(api(request), 'acct', key).run([clip(1)], quote, new AbortController().signal, () => {});
+    await jest.advanceTimersByTimeAsync(3000);
+    await expect(pending).resolves.toMatchObject({ inputs: [expect.objectContaining({ mediaId: 'l-1' })] });
+    expect(request.mock.calls.filter(call => call[0] === SPEECH_PATH && call[1]?.method === 'POST')).toHaveLength(1);
+    expect(request.mock.calls.filter(call => call[0].includes('/by-key/'))).toHaveLength(3);
+});
+
 test('the AI-sharing consent is asked through the prompt the sheet supplies', async () => {
     const { aiConsent } = jest.requireMock('../src/lib/aiConsentStore');
     const ask = jest.fn(async () => true);

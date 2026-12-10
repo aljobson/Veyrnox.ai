@@ -88,7 +88,14 @@ export function createBestCutFlow(api: ApiClient, account: string, makeKey: () =
             let result = identity.outcome;
             try {
                 if (!result) {
-                    result = await startSpeech(api, { account, source: identity.source, duration: clip.duration, key: identity.key, credits: price.credits, cacheOnly: price.cached, bestCut: true, language }, signal);
+                    try {
+                        result = await startSpeech(api, { account, source: identity.source, duration: clip.duration, key: identity.key, credits: price.credits, cacheOnly: price.cached, bestCut: true, language }, signal);
+                    } catch (error) {
+                        if (!(error instanceof ApiError) || error.code !== 'outcome_pending') throw error;
+                        // The paid POST may time out while the server is still admitting a large upload. Keep checking the
+                        // same idempotency key, including the brief not-found window, instead of sending the user back to retry.
+                        result = await pollSpeech(api, identity.key, account, signal, () => notify('transcribing', index, 0, prices), { retryMissing: true });
+                    }
                     identity.paid ??= result.credits ?? price.credits;
                     if (result.status === 'queued') result = await pollSpeech(api, identity.key, account, signal, () => notify('transcribing', index, 0, prices));
                     live(signal); identity.outcome = result;

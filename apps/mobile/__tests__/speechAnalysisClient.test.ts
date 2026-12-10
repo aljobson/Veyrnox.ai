@@ -111,6 +111,22 @@ test('polling automatically retries transient reads with the same key and never 
     ]);
     expect(jest.getTimerCount()).toBe(0);
 });
+test('ambiguous paid admission can keep polling through a brief not-found window', async () => {
+    jest.useFakeTimers();
+    const analysis = { version: 1, assetId: args().jobId, duration: 12, provider: 'fal-scribe-v2', transcript: 'hello', language: 'en', timingQuality: 'word', chunks: [{ start: 1, end: 2, text: 'hello' }] };
+    const request = jest.fn()
+        .mockRejectedValueOnce(new ApiError(404, 'request_not_found'))
+        .mockResolvedValueOnce({ id: 'job', status: 'queued', progress: 'transcribing' })
+        .mockResolvedValueOnce({ id: 'job', status: 'completed', analysis });
+    const progress = jest.fn();
+    const pending = pollSpeech(api(request), 'same-key', 'owner', new AbortController().signal, progress, { retryMissing: true });
+    await jest.advanceTimersByTimeAsync(3000);
+    await expect(pending).resolves.toMatchObject({ status: 'completed', analysis });
+    expect(progress).toHaveBeenNthCalledWith(1, 'retrying');
+    expect(progress).toHaveBeenNthCalledWith(2, 'transcribing');
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(jest.getTimerCount()).toBe(0);
+});
 test.each(['unmount', 'account'])('%s aborts an in-flight read and clears timers', async reason => {
     jest.useFakeTimers(); const request = jest.fn((_path: string, _init: RequestInit) => new Promise(() => {})), controller = new AbortController();
     const pending = pollSpeech(api(request), 'key', 'owner', controller.signal, jest.fn()); const check = expect(pending).rejects.toMatchObject({ code: 'cancelled' });
