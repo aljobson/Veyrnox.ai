@@ -59,3 +59,13 @@ test('every card with a clip has a play button: it starts a card past the first 
         expect(mockLayer.mock.calls.some(c => String(c[0].url).endsWith('/showcase/c5.mp4'))).toBe(true);
     } finally { await act(async () => root.unmount()); }
 });
+test('a card whose clip failed to load loses its play button', async () => {
+    mockCards = [{ ...card, video: '/showcase/c0.mp4' }]; mockLayer.mockClear(); mockPlay.mockClear(); const root = createRoot();
+    try {
+        await act(async () => root.render(<SwapRow />));
+        expect(mockPlay).toHaveBeenCalled();
+        await act(async () => mockLayer.mock.calls[0][0].onFail());
+        mockPlay.mockClear(); await act(async () => root.render(<SwapRow />));
+        expect(mockPlay).not.toHaveBeenCalled();
+    } finally { await act(async () => root.unmount()); }
+});

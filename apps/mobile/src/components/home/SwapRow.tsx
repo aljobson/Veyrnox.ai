@@ -36,7 +36,7 @@ export function SwapRow({ previews }: { readonly previews?: ReadonlyMap<string, 
                         <Text variant="bodyStrong" numberOfLines={2}>{rawText(title(card.name))}</Text>
                         <Text variant="caption" tone="warning">{t('presets.swap.price', { credits: card.credits })}</Text>
                     </Pressable>
-                    {src ? <TemplatePlayButton title={title(card.name)} playing={playing} onPress={flip} /> : null}
+                    {src && !failed.has(card.id) ? <TemplatePlayButton title={title(card.name)} playing={playing} onPress={flip} /> : null}
                 </View>;
             })}
         </ScrollView>
