@@ -51,11 +51,9 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
     // A picture that fails to load falls back to the icon badge.
     const [failed, setFailed] = useState(false);
     const photo = layout === 'tile' && !!imageUri && !failed;
-    const quietSurface = { mint: s.mint, iris: s.iris, sky: s.sky, rose: s.rose, amber: s.amber }[tone];
     const vividSurface = { mint: s.mintVivid, iris: s.irisVivid, sky: s.skyVivid, rose: s.roseVivid, amber: s.amberVivid }[tone];
     const vividAccent = { mint: s.mintAccent, iris: s.irisAccent, sky: s.skyAccent, rose: s.roseAccent, amber: s.amberAccent }[tone];
-    const quietInk = { mint: s.mintInk, iris: s.irisInk, sky: s.skyInk, rose: s.roseInk, amber: s.amberInk }[tone].color;
-    const ink = layout === 'tile' ? s.vividInk.color : quietInk;
+    const ink = s.vividInk.color;
     return (
         <Animated.View style={[layout === 'tile' ? s.tileWrap : s.rowWrap, { opacity: enter, transform: [{ translateY: lift }, { scale: press }] }]}>
             <Pressable
@@ -67,7 +65,7 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
                 onPressIn={() => dip(ds.motion.pressScale)}
                 onPressOut={() => dip(1)}
                 testID={`onboarding-choice-${layout}`}
-                style={[touchTarget, layout === 'tile' ? s.tile : s.row, layout === 'tile' ? vividSurface : quietSurface, selected && s.on]}
+                style={[touchTarget, layout === 'tile' ? s.tile : s.row, vividSurface, selected && s.on]}
             >
                 {photo ? (
                     <>
@@ -83,8 +81,8 @@ export function OnboardingChoice({ label, icon, tone, layout, selected = false, 
                         {layout === 'tile' ? <>
                             <View pointerEvents="none" accessible={false} importantForAccessibility="no" style={[s.tileAccent, vividAccent]} />
                             <View pointerEvents="none" accessible={false} importantForAccessibility="no" style={[s.tileAccentSecondary, vividAccent]} />
-                        </> : null}
-                        <View testID="onboarding-choice-icon" style={[s.badge, { borderColor: ink }, layout === 'tile' && s.badgeBig]}>
+                        </> : <View pointerEvents="none" accessible={false} importantForAccessibility="no" style={[s.rowAccent, vividAccent]} />}
+                        <View testID="onboarding-choice-icon" style={[s.badge, s.badgeOnVivid, layout === 'tile' && s.badgeBig]}>
                             <Icon name={icon} size={layout === 'tile' ? 40 : 24} tint={ink} />
                         </View>
                         <Text testID="onboarding-choice-label" variant="bodyStrong" tone="primary" style={layout === 'tile' ? s.tileLabel : s.rowLabel}>{label}</Text>
@@ -110,7 +108,10 @@ const sheets = themedStyles((p, _ramp, scheme) => ({
     tileAccent: { position: 'absolute', width: 150, height: 150, borderRadius: 75, top: -76, left: -46, opacity: 0.48 },
     tileAccentSecondary: { position: 'absolute', width: 128, height: 128, borderRadius: 64, top: -62, right: -52, opacity: 0.28 },
     tileLabel: { marginTop: 'auto', alignSelf: 'flex-start', color: p.onMedia },
-    rowLabel: { flex: 1 },
+    // The same vivid fill, white ink and glow circle as the Home cards.
+    rowLabel: { flex: 1, color: p.onMedia },
+    rowAccent: { position: 'absolute', width: 120, height: 120, borderRadius: 60, top: -56, right: -36, opacity: 0.4 },
+    badgeOnVivid: { borderColor: 'rgba(255,255,255,0.72)', backgroundColor: 'rgba(255,255,255,0.16)' },
     // Let the assigned card hue remain visible through a real template preview.
     photo: { ...StyleSheet.absoluteFill, opacity: 0.38 },
     scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.24)' },

@@ -6,9 +6,10 @@ let mockCards: any[] = [];
 const mockPush = jest.fn();
 jest.mock('../src/lib/templateSwap/row', () => ({ ...jest.requireActual('../src/lib/templateSwap/row'), useSwapRow: () => mockCards }));
 const mockLayer = jest.fn();
+const mockPlay = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useFocusEffect: (cb: any) => require('react').useEffect(cb, [cb]) }));
 jest.mock('react-native', () => ({ Pressable: 'Pressable', ScrollView: 'ScrollView', View: 'View', AppState: { currentState: 'active', addEventListener: () => ({ remove: () => undefined }) } }));
-jest.mock('../src/components/templates/TemplatePreviewControls', () => ({ TemplateVideoLayer: (props: { url: string }) => { mockLayer(props); return null; } }));
+jest.mock('../src/components/templates/TemplatePreviewControls', () => ({ TemplateVideoLayer: (props: { url: string }) => { mockLayer(props); return null; }, TemplatePlayButton: (props: any) => { mockPlay(props); return null; } }));
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('../src/lib/i18n', () => ({ t: (key: string, v?: any) => `${key}${v?.credits ? ':' + v.credits : ''}` }));
 jest.mock('../src/components/ui', () => ({ Text: 'Text' }));
@@ -45,5 +46,16 @@ test('the first cards play their preview by themselves; a card with no preview k
         await act(async () => root.render(<SwapRow previews={new Map([['basketball-3', 'https://x/p.mp4']])} />));
         expect(mockLayer).toHaveBeenCalledTimes(1);
         expect(mockLayer).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://x/p.mp4' }));
+    } finally { await act(async () => root.unmount()); }
+});
+test('every card with a clip has a play button: it starts a card past the first four and pauses one that autoplays', async () => {
+    mockCards = Array.from({ length: 6 }, (_, i) => ({ ...card, id: `c${i}`, video: `/showcase/c${i}.mp4` })); mockLayer.mockClear(); mockPlay.mockClear(); const root = createRoot();
+    try {
+        await act(async () => root.render(<SwapRow />));
+        expect(mockLayer).toHaveBeenCalledTimes(4);
+        expect(mockPlay).toHaveBeenCalledTimes(6);
+        const lastPlay = () => mockPlay.mock.calls.map(c => c[0]);
+        await act(async () => lastPlay()[5].onPress());
+        expect(mockLayer.mock.calls.some(c => String(c[0].url).endsWith('/showcase/c5.mp4'))).toBe(true);
     } finally { await act(async () => root.unmount()); }
 });
