@@ -100,14 +100,16 @@ describe('CRUN template pricing (0637)', { skip: !process.env.DATABASE_URL }, ()
         const sql = (await readFile(new URL('./schema/supabase/0641_credit_unit_reprice.sql', import.meta.url), 'utf8'));
         const transactional = sql.replace(/^BEGIN;$/m, '').replace(/^COMMIT;$/m, '');
         const client = await pool.connect();
-        // 0641 counts the base Music offer among its 61 active rows; 0656 unlists it. List it
-        // for the replay. Keep the old migration inside a rollback so it cannot overwrite
-        // newer hard-paywall functions in the shared acceptance database.
+        // 0641 counts the base Music offer among its 61 active rows; 0656 unlists it. It also
+        // predates 0673's proved CRUN reprice of the FLUX 1K alias. Restore both inputs for
+        // the replay. Keep the old migration inside a rollback so it cannot overwrite newer
+        // catalog values or hard-paywall functions in the shared acceptance database.
         try {
             for (let replay = 0; replay < 2; replay += 1) {
                 await client.query('BEGIN');
                 try {
                     await client.query("UPDATE public.model_catalog SET active=true WHERE id='ace-step'");
+                    await client.query("UPDATE public.model_catalog SET provider_cost_per_unit=0.0250 WHERE id='flux-2-pro-1k-kie'");
                     await client.query(transactional);
                 } finally {
                     await client.query('ROLLBACK');
