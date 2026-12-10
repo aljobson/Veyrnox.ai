@@ -47,6 +47,9 @@ test('positive generation capabilities use 30,000 or an explicit verified provid
     ['crun:suno/music-generate', 500], // Our Suno simple-brief cap (Suno allows 3000; ADR-0376).
     ['crun:suno/sounds-generate', 500], // Dedicated CRUN sound-effects prompt bound (docs read 2026-11-24).
     ['crun:flux-2-pro', 5000], // Crun's documented limit (0581).
+    ['crun:flux-2-pro-no-seed', 5000], // Same proved Crun model; the alias only removes seed.
+    ['crun:google/nano-banana-pro', 10000], // Preserves the existing Nano Pro product contract; Crun permits 20,000.
+    ['crun:google/nano-banana-pro-edit', 10000], // Same text contract with documented reference images.
     ['crun:kling/avatar', 2500], // Crun's documented limit (0581).
     ['higgsfield:kling-video/v3.0/pro/image-to-video', 2500],
     ['higgsfield:kling-video/v2.6/pro/text-to-video', 2500],
