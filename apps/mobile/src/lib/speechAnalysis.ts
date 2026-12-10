@@ -67,6 +67,9 @@ export async function pollSpeech(api: ApiClient, key: string, account: string, s
             try {
                 value = await Promise.race([recoverSpeech(api, key, account, combined), stopped, abort]);
             } catch (error) {
+                // The deadline aborts only this internal read controller. Preserve the timeout
+                // before interpreting external/account aborts as an explicit cancellation.
+                if (error instanceof ApiError && error.code === 'poll_timeout') throw error;
                 if (combined.aborted || getCacheUser() !== account) throw new ApiError(0, 'cancelled');
                 // Only retry the free owner-only status read. The paid POST is never repeated.
                 const retryable = error instanceof ApiError
