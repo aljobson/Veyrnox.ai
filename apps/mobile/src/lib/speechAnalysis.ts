@@ -50,7 +50,8 @@ export async function startSpeech(api: ApiClient, input: { account: string; jobI
         try { return await recoverSpeech(api, input.key, input.account, signal); } catch { throw new ApiError(503, 'outcome_pending'); }
     }
 }
-export async function pollSpeech(api: ApiClient, key: string, account: string, signal: AbortSignal, progress: (value: 'queued' | 'transcribing' | 'retrying') => void): Promise<SpeechOutcome> {
+export async function pollSpeech(api: ApiClient, key: string, account: string, signal: AbortSignal, progress: (value: 'queued' | 'transcribing' | 'retrying') => void,
+    options: { retryMissing?: boolean } = {}): Promise<SpeechOutcome> {
     const controller = new AbortController(), combined = AbortSignal.any([signal, controller.signal]);
     active.add(controller);
     let timer: ReturnType<typeof setTimeout>;
@@ -66,9 +67,14 @@ export async function pollSpeech(api: ApiClient, key: string, account: string, s
             try {
                 value = await Promise.race([recoverSpeech(api, key, account, combined), stopped, abort]);
             } catch (error) {
+                // The deadline aborts only this internal read controller. Preserve the timeout
+                // before interpreting external/account aborts as an explicit cancellation.
+                if (error instanceof ApiError && error.code === 'poll_timeout') throw error;
                 if (combined.aborted || getCacheUser() !== account) throw new ApiError(0, 'cancelled');
                 // Only retry the free owner-only status read. The paid POST is never repeated.
-                if (!(error instanceof ApiError) || !(error.status === 0 || error.status >= 500)) throw error;
+                const retryable = error instanceof ApiError
+                    && (error.status === 0 || error.status >= 500 || (options.retryMissing === true && error.code === 'request_not_found'));
+                if (!retryable) throw error;
                 progress('retrying');
                 let retryTimer: ReturnType<typeof setTimeout> | undefined;
                 try { await Promise.race([new Promise(resolve => { retryTimer = setTimeout(resolve, delay); }), stopped, abort]); }
