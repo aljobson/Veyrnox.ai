@@ -6,7 +6,7 @@ import { ApiError } from './api';
 // provider for the first time, it asks, once per wording version and account. Declining sends nothing. The gate sits
 // in the API client, so no screen can reach a provider without it. The server's own `consent: true` on uploaded
 // sources (ADR-0094, aup-2026-09-26) is separate and unchanged.
-// Thrown before a call leaves the phone when the person answered "Not now". Screens map it to one specific message.
+// Thrown before a call leaves the phone when the person answered "Cancel". Screens map it to one specific message.
 export class ConsentDeclinedError extends ApiError {
     constructor() {
         super(400, 'consent_declined');
@@ -16,7 +16,7 @@ export class ConsentDeclinedError extends ApiError {
 
 export const CONSENT_DECLINED_MESSAGE = t('aiConsent.youneedtoaccepttouseAI');
 
-export const AI_CONSENT_VERSION = 'ai-share-2026-10-18';
+export const AI_CONSENT_VERSION = 'ai-share-2026-12-10';
 
 export const AI_CONSENT_TEXT = {
     title: t('aiConsent.beforeyoucreate'),
@@ -63,7 +63,7 @@ export interface ConsentGate {
     setUser(userId: string | null): void;
     setPrompter(ask: (() => Promise<boolean>) | null): void;
     canAsk(): boolean;
-    // Resolves when the call may go on; throws ApiError(400, 'consent_declined') when the person says Not now.
+    // Resolves when the call may go on; throws ApiError(400, 'consent_declined') when the person says Cancel.
     // `prompt` asks instead of the app-wide prompter: a screen already presented as a sheet must ask inside it,
     // because iOS shows one sheet at a time and the app-wide one would open hidden underneath.
     ensure(path: string, method: string, prompt?: () => Promise<boolean>): Promise<void>;

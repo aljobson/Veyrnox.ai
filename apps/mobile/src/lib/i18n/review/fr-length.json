@@ -744,12 +744,6 @@
     "ratio": 3.33
   },
   {
-    "id": "aiConsent.notnow",
-    "english": "Not now",
-    "translation": "Pas maintenant",
-    "ratio": 2
-  },
-  {
     "id": "analytics.post",
     "english": "Post",
     "translation": "Publication",

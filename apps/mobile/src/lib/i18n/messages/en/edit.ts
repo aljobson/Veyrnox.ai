@@ -39,7 +39,7 @@ export default {
     'edit.problem.nothing_to_do': 'Trim a video, join two, or add captions.',
     'edit.err.busy': 'Too many edits are running. Try again in a moment.',
     'edit.err.captionsOff': 'Captions are not available right now. Nothing was charged.',
-    'edit.err.consent': 'You need to accept to use AI features. Nothing was sent and you were not charged.',
+    'edit.err.consent': 'Accept AI sharing to continue. Nothing was sent or charged.',
     'edit.err.clipRange': 'One of the trim times is not valid. Nothing was charged.',
     'edit.err.credits': 'You do not have enough credits for this edit.',
     'edit.err.gone': 'One of those videos is no longer available.',

@@ -52,7 +52,7 @@ describe('the gate', () => {
         expect(ask).toHaveBeenCalledTimes(2);
     });
 
-    test('Not now stops the call and is asked again next time', async () => {
+    test('Cancel stops the call and is asked again next time', async () => {
         const gate = createConsentGate(memory());
         const ask = jest.fn(async () => false);
         gate.setUser('u');
@@ -103,9 +103,9 @@ describe('the gate', () => {
     });
 });
 
-test('the wording names third-party AI providers and offers Not now', () => {
+test('the wording names third-party AI providers and offers Cancel', () => {
     expect(AI_CONSENT_TEXT.body).toMatch(/third-party AI providers/);
-    expect(AI_CONSENT_TEXT.decline).toBe('Not now');
+    expect(AI_CONSENT_TEXT.decline).toBe('Cancel');
 });
 
 test('declining throws the typed error with the specific message', async () => {
@@ -115,7 +115,7 @@ test('declining throws the typed error with the specific message', async () => {
     const err = await gate.ensure('/api/v1/generations', 'POST').catch((e) => e);
     expect(err).toBeInstanceOf(ConsentDeclinedError);
     expect(err).toBeInstanceOf(ApiError);
-    expect(CONSENT_DECLINED_MESSAGE).toMatch(/You need to accept to use AI features/);
+    expect(CONSENT_DECLINED_MESSAGE).toMatch(/Accept AI sharing to continue/);
 });
 
 test('sign-out forgets the agreement: the same account is asked again next time', async () => {
