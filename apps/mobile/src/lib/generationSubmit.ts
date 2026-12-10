@@ -111,7 +111,7 @@ export function createGenerationSubmit() {
 }
 
 // Ask for the AI agreement before a screen shows its spinner, so the sheet never opens over a press that already looks
-// under way (QA 2026-12-06). False, with the message handed on, when the person says Not now: nothing sent or charged.
+// under way (QA 2026-12-06). False, with the message handed on, when the person says Cancel: nothing sent or charged.
 // The gate is passed in so this module stays free of the phone's secure storage (root tests load it).
 export async function consentFirst(gate: { ensure(path: string, method: string): Promise<void> }, asking: { current: boolean }, onRefused: (message: string) => void): Promise<boolean> {
     if (asking.current) return false;

@@ -46,7 +46,7 @@ function modalEscape() {
     return handlers[0].props.onAccessibilityEscape;
 }
 
-test('AI consent escape declines just like Not now, but leaving privacy does not resolve consent', async () => {
+test('AI consent escape declines just like Cancel, but leaving privacy does not resolve consent', async () => {
     await act(async () => root.render(<AiConsentHost />));
     let result!: Promise<boolean>;
     await act(async () => { result = mockAsk!(); });
@@ -61,7 +61,7 @@ test('AI consent escape declines just like Not now, but leaving privacy does not
     await act(async () => modalEscape()());
     await expect(result).resolves.toBe(false);
     await act(async () => { result = mockAsk!(); });
-    await press('Not now');
+    await press('Cancel');
     await expect(result).resolves.toBe(false);
 });
 

@@ -89,7 +89,7 @@ test('consent is asked before the spinner starts and before anything is sent', a
     await act(async () => answer());
 });
 
-test('Not now keeps the form idle with the no-charge message', async () => {
+test('Cancel keeps the form idle with the no-charge message', async () => {
     mockEnsure.mockRejectedValue(new ConsentDeclinedError());
     await open('sana-v1.5');
     await press();

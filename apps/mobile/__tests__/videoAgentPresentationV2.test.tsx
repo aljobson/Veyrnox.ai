@@ -111,7 +111,7 @@ test('the whole plan summary and narration show before a paid approval, never cl
     }
 });
 
-test('Not now on the consent sheet says nothing was sent and never shows the planning spinner', async () => {
+test('Cancel on the consent sheet says nothing was sent and never shows the planning spinner', async () => {
     const { ConsentDeclinedError } = jest.requireActual('../src/lib/aiConsent');
     let decline!: () => void;
     mockEnsure.mockImplementation(() => new Promise<void>((_, reject) => { decline = () => reject(new ConsentDeclinedError()); }));

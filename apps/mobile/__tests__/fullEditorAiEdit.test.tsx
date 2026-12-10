@@ -190,7 +190,7 @@ test('speech asks inside its sheet before queueing or creating a key; Agree send
     expect(posts()).toHaveLength(1);
     expect(mockEnsure).toHaveBeenCalledWith('/api/v1/editor/speech-analyses', 'POST', expect.any(Function));
 });
-test('speech Not now declines without a POST and explains consent', async () => {
+test('speech Cancel declines without a POST and explains consent', async () => {
     const outcome = sheetConsent();
     await render(); await open('speech'); await press(t('editorSpeech.start'));
     await press(AI_CONSENT_TEXT.decline);
