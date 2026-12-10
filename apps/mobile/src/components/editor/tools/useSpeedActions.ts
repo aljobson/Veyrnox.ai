@@ -3,7 +3,7 @@ import { clipAt, pruneEmptiedExtraTracks, removeSelections, type Clip, type Sele
 import { freezeInsert, speedCurve, speedRate, speedReverse, type SpeedPoint, type SpeedResult } from '../../../lib/editorSpeedEdit';
 import { trimItem } from '../../../lib/editorTimeline';
 import type { FrameStore } from '../editorFrameStore';
-export function useSpeedActions({ timeline, selection, applyTimeline, setProblem, setSelection, setSelections, frameStore }: {
+export function createSpeedActions({ timeline, selection, applyTimeline, setProblem, setSelection, setSelections, frameStore }: {
     timeline: Timeline; selection: Selection | null; applyTimeline(next: Timeline): boolean;
     setProblem(message: string | null): void; setSelection(next: Selection | null): void; setSelections(next: Selection[]): void; frameStore: FrameStore;
 }) {
@@ -49,4 +49,5 @@ export function useSpeedActions({ timeline, selection, applyTimeline, setProblem
         },
     };
 }
-export type SpeedActions = ReturnType<typeof useSpeedActions>;
+export const useSpeedActions = createSpeedActions;
+export type SpeedActions = ReturnType<typeof createSpeedActions>;

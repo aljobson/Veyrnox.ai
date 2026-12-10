@@ -3,7 +3,7 @@ import { MotionPanel } from './tools/MotionPanel'; import { MaskPanel } from './
 import { useMotionActions } from './tools/useMotionActions'; import { useMaskActions } from './tools/useMaskActions';
 import { useLookActions } from './tools/useLookActions'; import { useAudioSettingsActions } from './tools/useAudioSettingsActions';
 import { useOriginalAudio } from './tools/useOriginalAudio'; import { useCaptionActions } from './tools/useCaptionActions';
-import { useTextActions } from './tools/useTextActions'; import { useSpeedActions } from './tools/useSpeedActions';
+import { useTextActions } from './tools/useTextActions'; import { createSpeedActions } from './tools/useSpeedActions';
 import type { VoiceoverProps } from './useVoiceoverRecorder';
 import { ToolRail } from './tools/ToolRail'; import type { Tool } from './tools/editorTools';
 import type { ToolPanelProps } from './tools/types';
@@ -35,7 +35,7 @@ import { EditorStemSheet } from './EditorStemSheet';
 import { useEditorGenerationReturns, type InsertResult } from './useEditorGenerationReturns';
 import { Text as StatusText } from '../ui/Text';
 import { Command, Action, Choice, WorkflowPanel } from './EditorControls';
-import { useEditorTrackActions } from './useEditorTrackActions';
+import { createEditorTrackActions } from './useEditorTrackActions';
 import { PlaybackPreview, PlaybackTimeline, PlaybackTransport } from './EditorPlayback';
 import { EditorSafeAreaOverlay } from './EditorSafeAreaOverlay';
 import { EditorCoverSheet, type EditorCover } from './EditorCoverSheet';
@@ -343,7 +343,7 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
         if (first) { const nextSelection = { track: 'video' as const, id: first.id }; setSelection(nextSelection); setSelections([nextSelection]); setFrame(first.start); }
         setPlaying(false); setClipPreview(null); setClipAnnouncement(plural('editorClips.applied', added.length)); clips.clear();
     };
-    const trackActions = useEditorTrackActions(timeline, () => timelineOf(currentDocument()?.timeline ?? document.timeline), applyTimeline);
+    const trackActions = createEditorTrackActions(timeline, () => timelineOf(currentDocument()?.timeline ?? document.timeline), applyTimeline);
     const toggleTrackMute = (trackId: string) => applyTimeline({ ...timeline, tracks: timeline.tracks.map(track => track.id === trackId ? { ...track, muted: !track.muted } : track) });
     const clipThumb = (mediaId: string) => {
         const media = timeline.media[mediaId];
@@ -395,7 +395,7 @@ export function FullEditorScreen({ projectId, jobId, cuts, startAdvanced = false
         } };
     const adjustLength = (delta: number) => { if (selection) { const next = trimItem(timeline, selection, 'out', delta, false, frameStore.get(), advanced ? ripple : 'lane'); if (next)
         applyTimeline(next); } };
-    const speedActions = useSpeedActions({ timeline, selection, applyTimeline, setProblem, frameStore, setSelection, setSelections });
+    const speedActions = createSpeedActions({ timeline, selection, applyTimeline, setProblem, frameStore, setSelection, setSelections });
     const splitSelection = () => { if (!selection) return;
         if (selectedTrack?.locked) { setProblem(t('editor.unlockoraddatrackfirst', { value1: selection.track })); return; }
         const next = splitClip(timeline, selection, frameStore.get());

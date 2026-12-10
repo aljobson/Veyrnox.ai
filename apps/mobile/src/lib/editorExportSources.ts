@@ -213,7 +213,7 @@ function failure(error: unknown, request: EditorExportSourceRequest, mediaId?: s
  * this call; remote bytes are owned by one run directory which is removed in `finally`.
  */
 export async function withEditorExportSources<T>(request: EditorExportSourceRequest,
-    use: (sources: Readonly<Record<string, string>>) => Promise<T>, provided: Partial<EditorExportSourceDependencies> = {}): Promise<EditorExportSourceResult<T>> {
+    consume: (sources: Readonly<Record<string, string>>) => Promise<T>, provided: Partial<EditorExportSourceDependencies> = {}): Promise<EditorExportSourceResult<T>> {
     const deps = { ...dependencies, ...provided };
     if (!UUID.test(request.account) || request.task.user !== request.account || !UUID.test(request.projectId)) return fail('stale');
     try { stopped(request); } catch (error) { return failure(error, request); }
@@ -249,7 +249,7 @@ export async function withEditorExportSources<T>(request: EditorExportSourceRequ
         }
         stopped(request);
         invoking = true;
-        return { ok: true, value: await use(Object.freeze({ ...sources })) };
+        return { ok: true, value: await consume(Object.freeze({ ...sources })) };
     } catch (error) { if (invoking) throw error; return failure(error, request, ids.find(id => !sources[id])); }
     finally { safeDelete(run); }
 }
