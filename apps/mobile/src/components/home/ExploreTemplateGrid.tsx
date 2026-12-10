@@ -34,7 +34,8 @@ export function ExploreTemplateGrid({ shown, audio, models, onOpen }: ExploreTem
     const audioById = useMemo(() => new Map(audio.map((a) => [AUDIO_PREFIX + a.id, a])), [audio]);
     const rows = useMemo(() => packFullRows(shown, (preset) => audioById.has(preset.id)), [shown, audioById]);
     const autoplayIds = useMemo(() => new Set(rows.filter((preset) => !audioById.has(preset.id) && preset.previewUrl).slice(0, AUTOPLAY_TILES).map((preset) => preset.id)), [rows, audioById]);
-    const previewing = (id: string) => focused && appActive && autoplayIds.has(id) && !paused.has(id);
+    // `paused` holds the tiles the user flipped: an autoplaying tile they paused, or a tile past the autoplay cap they started.
+    const previewing = (id: string) => focused && appActive && autoplayIds.has(id) !== paused.has(id);
     const togglePreview = (id: string) => setPaused((current) => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
     useFocusEffect(useCallback(() => { setFocused(true); return () => { setFocused(false); setPlaying(null); }; }, []));
     useEffect(() => {
