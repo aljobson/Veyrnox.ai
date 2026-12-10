@@ -6,6 +6,11 @@ if(!url || !['localhost','127.0.0.1','postgres'].includes(new URL(url).hostname)
 const c=new pg.Client({connectionString:url});await c.connect();
 try {
  await c.query('BEGIN');
+ // This replays 0131's GrsAI-conditional health contract after 0674 moved the
+ // last active GrsAI catalog rows to CRUN. Restore one historical row inside
+ // this rollback-only fixture so a stale GrsAI worker is still exercised.
+ await c.query(`UPDATE public.model_catalog SET provider='grsai',provider_endpoint='grsai:nano-banana-pro',
+  provider_cost_per_unit=0.0271,credits_5s=9 WHERE id='nano-banana-pro-grsai'`);
  const migration=await readFile(new URL('../packages/db/schema/supabase/0131_recovery_health.sql',import.meta.url),'utf8');
  await c.query(migration);await c.query(migration);
  const read=async()=> (await c.query('SELECT public.recovery_status() AS health')).rows[0].health;

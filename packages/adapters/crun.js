@@ -74,15 +74,28 @@ const KLING_MODELS = {
 // One image per request, no reference images: the offers they back take a prompt and an aspect ratio only.
 // `fixed` is sent as-is. Seedream's resolution is pinned to 2K (the fal row it would back renders 2048 x 2048)
 // and its aspect set is the square only, because that row has no aspect input.
+const NANO_BANANA_PRO_MODEL = 'google/nano-banana-pro';
+const NANO_BANANA_PRO_EDIT_MODEL = 'google/nano-banana-pro-edit';
+const NANO_BANANA_PRO_ASPECTS = new Set(['auto', '21:9', '16:9', '3:2', '4:3', '5:4', '1:1', '4:5', '3:4', '2:3', '9:16']);
+const QWEN_VOICE_DESIGN_MODEL = 'qwen3-tts/voice-design';
+const FLUX_2_PRO_MODEL = 'flux-2-pro';
+const FLUX_2_PRO_NO_SEED_MODEL = 'flux-2-pro-no-seed';
 const IMAGE_MODELS = {
     'google/nano-banana': { kind: 'image', aspects: new Set(['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9']), fixed: { output_format: 'png' } },
     // Docs read 2026-10-26: resolution 1K | 2K | 4K, default 1K; the 3-credit price on Crun's page is the 1K row.
     'google/nano-banana-2-1': { kind: 'image', aspects: new Set(['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9']), fixed: { resolution: '1K' } },
+    // Docs read 2026-12-10: one 2K PNG, with zero references for text-to-image or one-to-eight references for edit.
+    // The edit endpoint is ours; both send Crun's documented google/nano-banana-pro model id.
+    [NANO_BANANA_PRO_MODEL]: { kind: 'image', apiModel: NANO_BANANA_PRO_MODEL, aspects: NANO_BANANA_PRO_ASPECTS,
+        defaultAspect: 'auto', promptMax: 10000, fixed: { resolution: '2K', output_format: 'png' } },
+    [NANO_BANANA_PRO_EDIT_MODEL]: { kind: 'image', apiModel: NANO_BANANA_PRO_MODEL, aspects: NANO_BANANA_PRO_ASPECTS,
+        defaultAspect: 'auto', promptMax: 10000, imageMin: 1, imageMax: 8, fixed: { resolution: '2K', output_format: 'png' } },
     'bytedance/seedream-4': { kind: 'image', aspects: new Set(['1:1']), fixed: { resolution: '2K', num_outputs: 1 } },
     // Built by buildFluxRequest: unlike the rows above it takes a seed and has a 4:3 default.
-    'flux-2-pro': { kind: 'image', aspects: new Set(CRUN_FLUX_2_PRO_ASPECTS), fixed: { resolution: '1K', output_format: 'png' } },
+    [FLUX_2_PRO_MODEL]: { kind: 'image', aspects: new Set(CRUN_FLUX_2_PRO_ASPECTS), fixed: { resolution: '1K', output_format: 'png' } },
+    // Same paid model and unit, but a separate endpoint keeps the existing kie alias's no-seed public contract exact.
+    [FLUX_2_PRO_NO_SEED_MODEL]: { kind: 'image', apiModel: FLUX_2_PRO_MODEL, aspects: new Set(CRUN_FLUX_2_PRO_ASPECTS), fixed: { resolution: '1K', output_format: 'png' } },
 };
-const FLUX_2_PRO_MODEL = 'flux-2-pro';
 const KLING_AVATAR_MODEL = 'kling/avatar';
 // Music Video's finishing pass (ADR-0381 amendment): the owned assembly plus the exact song cut, both as signed links.
 export const VIDU_LIP_SYNC_MODEL = 'vidu/lip-sync';
@@ -94,7 +107,7 @@ const KLING_O1_SWAP_TIERS = Object.freeze({ [KLING_O1_SWAP_MODEL]: '720p', 'klin
 const isKlingO1Swap = model => Object.hasOwn(KLING_O1_SWAP_TIERS, model);
 // These requests carry signed links to a person's photo or voice, so Crun's own refusal text is never kept.
 const isVeoI2v = model => /^google\/veo3-1-(?:lite-|fast-)?i2v$/.test(model);
-const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || isKlingO1Swap(model) || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model);
+const redactsRefusal = model => isVeoI2v(model) || !!seedance25Task(model) || TEMPLATE_MODELS.has(model) || model === QWEN_ENDPOINT || model === QWEN_VOICE_DESIGN_MODEL || model === NANO_BANANA_PRO_EDIT_MODEL || isKlingO1Swap(model) || model === KLING_AVATAR_MODEL || model === VIDU_LIP_SYNC_MODEL || model === SEEDANCE_R2V_MODEL || model === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(model);
 const ENDPOINT_RE = /^crun:([a-z0-9][a-z0-9./_-]{1,80})$/i;
 const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 
@@ -102,13 +115,13 @@ const TASK_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
 export function parseEndpoint(endpoint) {
     if (typeof endpoint === 'string' && endpoint.startsWith('crun:') && seedance25Task(endpoint.slice(5))) return { model: endpoint.slice(5) };
     const m = ENDPOINT_RE.exec(String(endpoint || ''));
-    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || m[1] === SUNO_SEPARATION_MODEL || isKlingO1Swap(m[1])) ? { model: m[1] } : null;
+    return m && !m[1].includes('..') && (m[1] === QWEN_ENDPOINT || m[1] === QWEN_VOICE_DESIGN_MODEL || MODELS[m[1]] || IMAGE_MODELS[m[1]] || KLING_MODELS[m[1]] || TEMPLATE_MODELS.has(m[1]) || m[1] === WAN_ANIMATE_MODEL || m[1] === KLING_AVATAR_MODEL || m[1] === VIDU_LIP_SYNC_MODEL || m[1] === SEEDANCE_R2V_MODEL || m[1] === CRUN_KLING_O1_REFERENCE_ENDPOINT_MODEL || CRUN_IMAGE_TOOL_MODELS.includes(m[1]) || m[1] === SUNO_MODEL || m[1] === SUNO_SOUNDS_MODEL || m[1] === SUNO_SEPARATION_MODEL || isKlingO1Swap(m[1])) ? { model: m[1] } : null;
 }
 
 /** 'video', 'image', 'audio' (music), 'stems' (vocal split) or 'speech' for a Crun endpoint this adapter owns, else null. */
 export function endpointKind(endpoint) {
     const target = parseEndpoint(endpoint);
-    return target ? ([SUNO_MODEL, SUNO_SOUNDS_MODEL].includes(target.model) ? 'audio' : target.model === SUNO_SEPARATION_MODEL ? 'stems' : target.model === QWEN_ENDPOINT ? 'speech' : IMAGE_MODELS[target.model] || CRUN_IMAGE_TOOL_MODELS.includes(target.model) ? 'image' : 'video') : null;
+    return target ? ([SUNO_MODEL, SUNO_SOUNDS_MODEL].includes(target.model) ? 'audio' : target.model === SUNO_SEPARATION_MODEL ? 'stems' : [QWEN_ENDPOINT, QWEN_VOICE_DESIGN_MODEL].includes(target.model) ? 'speech' : IMAGE_MODELS[target.model] || CRUN_IMAGE_TOOL_MODELS.includes(target.model) ? 'image' : 'video') : null;
 }
 
 /**
@@ -119,13 +132,14 @@ export function endpointKind(endpoint) {
 export function buildRequest(target, inputs) {
     if (TEMPLATE_MODELS.has(target.model)) return buildTemplateRequest(target.model, inputs);
     if (target.model === QWEN_ENDPOINT) return buildQwenRequest(inputs);
+    if (target.model === QWEN_VOICE_DESIGN_MODEL) return buildQwenVoiceDesignRequest(inputs);
     if (seedance25Task(target.model)) return buildSeedance25Request(seedance25Task(target.model), inputs);
     if (target.model === SUNO_MODEL) return buildSunoRequest(inputs);
     if (target.model === SUNO_SOUNDS_MODEL) return buildSunoSoundsRequest(inputs);
     if (target.model === SUNO_SEPARATION_MODEL) return buildSunoSeparationRequest(inputs);
     if (target.model === WAN_ANIMATE_MODEL) return buildWanAnimateRequest(inputs);
     if (isKlingO1Swap(target.model)) return buildKlingO1SwapRequest(inputs, KLING_O1_SWAP_TIERS[target.model]);
-    if (target.model === FLUX_2_PRO_MODEL) return buildFluxRequest(inputs);
+    if (target.model === FLUX_2_PRO_MODEL || target.model === FLUX_2_PRO_NO_SEED_MODEL) return buildFluxRequest(inputs, target.model === FLUX_2_PRO_MODEL);
     if (target.model === KLING_AVATAR_MODEL) return buildKlingAvatarRequest(inputs);
     if (target.model === VIDU_LIP_SYNC_MODEL) return buildViduLipSyncRequest(inputs);
     if (target.model === SEEDANCE_R2V_MODEL) return buildSeedanceReferenceRequest(inputs);
@@ -409,8 +423,8 @@ function refuseOtherKeys(inputs, allowed) {
     return inputs.duration_seconds === undefined || inputs.duration_seconds === null || inputs.duration_seconds === 5 ? null : { ok: false, error: 'duration_not_supported' };
 }
 
-function buildFluxRequest(inputs) {
-    const refused = refuseOtherKeys(inputs, new Set(['prompt', 'seed', 'aspect_ratio', 'duration_seconds']));
+function buildFluxRequest(inputs, allowSeed = true) {
+    const refused = refuseOtherKeys(inputs, new Set(['prompt', ...(allowSeed ? ['seed'] : []), 'aspect_ratio', 'duration_seconds']));
     if (refused) return refused;
     const prompt = typeof inputs.prompt === 'string' ? inputs.prompt.trim() : '';
     if (!prompt || prompt.length > CRUN_FLUX_2_PRO_PROMPT_MAX) return { ok: false, error: 'inputs_invalid:prompt' };
@@ -445,12 +459,23 @@ function buildKlingAvatarRequest(inputs) {
 }
 
 function buildImageRequest(target, spec, inputs) {
+    if (spec.apiModel) {
+        const refused = refuseOtherKeys(inputs, new Set(['prompt', 'aspect_ratio', ...(spec.imageMax === undefined ? [] : ['image_url'])]));
+        if (refused) return refused;
+    }
     const prompt = typeof inputs.prompt === 'string' ? inputs.prompt.trim() : '';
     if (!prompt) return { ok: false, error: 'prompt_required' };
-    const aspect = inputs.aspect_ratio === undefined ? '1:1' : inputs.aspect_ratio;
+    if (spec.promptMax && [...prompt].length > spec.promptMax) return { ok: false, error: 'inputs_invalid:prompt' };
+    const aspect = inputs.aspect_ratio === undefined ? (spec.defaultAspect || '1:1') : inputs.aspect_ratio;
     if (!spec.aspects.has(aspect)) return { ok: false, error: 'aspect_ratio_unsupported' };
-    if (inputs.image_url || inputs.reference_urls || inputs.img_urls) return { ok: false, error: 'input_media_unsupported' };
-    return { ok: true, body: { model: target.model, input: { prompt, aspect_ratio: aspect, ...spec.fixed } } };
+    if (inputs.reference_urls || inputs.img_urls) return { ok: false, error: 'input_media_unsupported' };
+    const images = inputs.image_url === undefined ? [] : (Array.isArray(inputs.image_url) ? inputs.image_url : [inputs.image_url]);
+    if (spec.imageMax === undefined && images.length) return { ok: false, error: 'input_media_unsupported' };
+    if (spec.imageMax !== undefined && (images.length < spec.imageMin || images.length > spec.imageMax)) return { ok: false, error: 'source_count_exceeded' };
+    if (!images.every(isHttpsUrl)) return { ok: false, error: 'inputs_invalid:image_url' };
+    return { ok: true, body: { model: spec.apiModel || target.model, input: {
+        prompt, ...(images.length ? { img_urls: images } : {}), aspect_ratio: aspect, ...spec.fixed,
+    } } };
 }
 
 /**
@@ -614,4 +639,17 @@ function buildQwenRequest(inputs) {
     if (!QWEN_INPUT_RULES.tts_voice.values.includes(voice)) return { ok: false, error: 'inputs_invalid:tts_voice' };
     if (!QWEN_INPUT_RULES.tts_language.values.includes(language)) return { ok: false, error: 'inputs_invalid:tts_language' };
     return { ok: true, body: { model: QWEN_ENDPOINT, input: { text, voice, language_type: language === 'auto' ? 'Auto' : language } } };
+}
+
+function buildQwenVoiceDesignRequest(inputs) {
+    const refused = refuseOtherKeys(inputs, new Set(['prompt', 'voice_description', 'duration_seconds']));
+    if (refused) return refused;
+    const text = typeof inputs.prompt === 'string' ? inputs.prompt : '';
+    const voicePrompt = typeof inputs.voice_description === 'string' ? inputs.voice_description : '';
+    if (!text.trim()) return { ok: false, error: 'prompt_required' };
+    if ([...text].length > 600) return { ok: false, error: 'inputs_invalid:prompt' };
+    if (!voicePrompt.trim() || [...voicePrompt].length > 500) return { ok: false, error: 'inputs_invalid:voice_description' };
+    return { ok: true, body: { model: QWEN_VOICE_DESIGN_MODEL, input: {
+        text, language_type: 'Auto', voice_prompt: voicePrompt,
+    } } };
 }

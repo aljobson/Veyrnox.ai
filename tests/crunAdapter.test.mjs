@@ -289,6 +289,46 @@ test('Nano Banana 2.1 sends a 1K picture, the row Crun prices at 3 credits, and 
   assert.equal(buildRequest({ model: 'google/nano-banana-2-1' }, { prompt: 'x', img_urls: ['https://a/b.png'] }).error, 'input_media_unsupported');
 });
 
+test('Nano Banana Pro keeps text and edit contracts separate on the same CRUN model', () => {
+  const text = parseEndpoint('crun:google/nano-banana-pro');
+  assert.deepEqual(buildRequest(text, { prompt: 'a fox', aspect_ratio: '16:9' }), { ok: true, body: {
+    model: 'google/nano-banana-pro', input: { prompt: 'a fox', aspect_ratio: '16:9', resolution: '2K', output_format: 'png' },
+  } });
+  assert.equal(buildRequest(text, { prompt: 'a fox', image_url: 'https://owned.test/source.png' }).error, 'inputs_key_not_allowed:image_url');
+
+  const edit = parseEndpoint('crun:google/nano-banana-pro-edit');
+  assert.deepEqual(buildRequest(edit, { prompt: 'make it blue', image_url: 'https://owned.test/source.png' }), { ok: true, body: {
+    model: 'google/nano-banana-pro', input: { prompt: 'make it blue', img_urls: ['https://owned.test/source.png'],
+      aspect_ratio: 'auto', resolution: '2K', output_format: 'png' },
+  } });
+  assert.equal(buildRequest(edit, { prompt: 'x' }).error, 'source_count_exceeded');
+  assert.equal(buildRequest(edit, { prompt: 'x', image_url: Array(9).fill('https://owned.test/a.png') }).error, 'source_count_exceeded');
+  assert.equal(buildRequest(edit, { prompt: 'x', image_url: 'http://owned.test/a.png' }).error, 'inputs_invalid:image_url');
+  assert.equal(endpointKind('crun:google/nano-banana-pro'), 'image');
+  assert.equal(endpointKind('crun:google/nano-banana-pro-edit'), 'image');
+});
+
+test('the FLUX 1K alias uses the proved model without exposing a seed', () => {
+  const target = parseEndpoint('crun:flux-2-pro-no-seed');
+  assert.deepEqual(buildRequest(target, { prompt: 'a fox', aspect_ratio: '4:3' }), { ok: true, body: {
+    model: 'flux-2-pro', input: { prompt: 'a fox', aspect_ratio: '4:3', resolution: '1K', output_format: 'png' },
+  } });
+  assert.equal(buildRequest(target, { prompt: 'a fox', seed: 7 }).error, 'inputs_key_not_allowed:seed');
+  assert.equal(endpointKind('crun:flux-2-pro-no-seed'), 'image');
+});
+
+test('Qwen Voice Design maps the public text fields and pins automatic language detection', () => {
+  const target = parseEndpoint('crun:qwen3-tts/voice-design');
+  assert.deepEqual(buildRequest(target, { prompt: 'Welcome aboard.', voice_description: 'A warm, unhurried woman' }), { ok: true, body: {
+    model: 'qwen3-tts/voice-design', input: { text: 'Welcome aboard.', language_type: 'Auto', voice_prompt: 'A warm, unhurried woman' },
+  } });
+  assert.equal(endpointKind('crun:qwen3-tts/voice-design'), 'speech');
+  assert.equal(buildRequest(target, { prompt: 'x'.repeat(601), voice_description: 'v' }).error, 'inputs_invalid:prompt');
+  assert.equal(buildRequest(target, { prompt: 'x', voice_description: '' }).error, 'inputs_invalid:voice_description');
+  assert.equal(buildRequest(target, { prompt: 'x', voice_description: 'v', audio_url: 'https://owned.test/a.wav' }).error,
+    'inputs_key_not_allowed:audio_url');
+});
+
 test('Kling 3.0 is image-to-video in pro mode with audio off and one required start frame', () => {
   const t = { model: 'kling/v3' };
   assert.deepEqual(parseEndpoint('crun:kling/v3'), t);
