@@ -27,7 +27,7 @@ export function DeveloperLogs() {
     }, [api, status, q]);
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
         // Typing searches when the person submits, not on every key.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [api, status]);

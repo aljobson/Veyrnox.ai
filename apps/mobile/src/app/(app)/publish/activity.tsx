@@ -30,8 +30,7 @@ export default function ActivityScreen() {
     }, [api]);
 
     useEffect(() => {
-        setEvents(null);
-        load();
+        void Promise.resolve().then(() => { setEvents(null); load(); });
     }, [load]);
 
     async function loadMore() {

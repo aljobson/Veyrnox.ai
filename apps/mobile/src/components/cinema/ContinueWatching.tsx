@@ -64,7 +64,7 @@ export function ContinueWatching() {
                     <View style={styles.card}>
                         <Pressable accessibilityRole="button" accessibilityLabel={t('cinema.progress.resume', { title: item.title })}
                             onPress={() => router.push({ pathname: '/cinema/watch/[id]', params: { id: item.contentId, title: item.title, position: String(item.position) } })}>
-                            <Image source={{ uri: posterUrl(item.contentId) }} style={styles.poster} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors />
+                            <Image source={{ uri: posterUrl(item.contentId) }} style={styles.poster} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors alt="" />
                             <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
                             <Text style={styles.creator} numberOfLines={1}>{item.creator}</Text>
                             <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel={t('cinema.progress.watched')}

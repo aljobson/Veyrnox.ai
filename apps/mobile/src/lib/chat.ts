@@ -21,14 +21,20 @@ export interface ChatModelOptions {
     readonly thinking?: ChatOptionOffer | null;
     readonly web?: ChatOptionOffer | null;
     readonly images?: ChatOptionOffer | null;
+    readonly research?: ChatOptionOffer | null;
 }
 
 export const imagesExtra = (m: ChatModel): number | null => extraOf(m.options?.images);
+export const researchExtra = (m: ChatModel): number | null => extraOf(m.options?.research);
+
+export type AgentMode = 'auto' | 'confirm';
 
 // The two per-message choices sent as `options`. Thinking and Web can be on together.
 export interface ReplyOptions {
     readonly thinking: boolean;
     readonly web: boolean;
+    readonly research?: boolean;
+    readonly agentMode?: AgentMode;
 }
 
 export const NO_OPTIONS: ReplyOptions = { thinking: false, web: false };
@@ -41,19 +47,24 @@ export const webExtra = (m: ChatModel): number | null => extraOf(m.options?.web)
 
 // Drops a choice the model does not offer, so a model change cannot leave a price on a switch that is gone.
 export function cleanOptions(model: ChatModel, options: ReplyOptions): ReplyOptions {
-    return { thinking: options.thinking && thinkingExtra(model) !== null, web: options.web && webExtra(model) !== null };
+    const agent = options.agentMode ? { agentMode: options.agentMode } : {};
+    if (options.research && researchExtra(model) !== null) {
+        return { thinking: false, web: false, research: true, ...agent };
+    }
+    return { thinking: options.thinking && thinkingExtra(model) !== null, web: options.web && webExtra(model) !== null, ...agent };
 }
 
 // Credits for one reply: the catalog base plus the catalog extra for each choice made. This only adds what the server
 // listed; the server prices the turn itself (lib/chat.js replyPrice) and charges that.
 export function replyPrice(model: ChatModel, options: ReplyOptions, imageCount = 0): number {
     const o = cleanOptions(model, options);
+    if (o.research) return model.credits_per_reply + (researchExtra(model) ?? 0);
     // Any attached image adds the model's image extra once, however many there are (lib/chatTurn.js).
     const images = imageCount > 0 ? (imagesExtra(model) ?? 0) : 0;
     return model.credits_per_reply + (o.thinking ? (thinkingExtra(model) ?? 0) : 0) + (o.web ? (webExtra(model) ?? 0) : 0) + images;
 }
 
-export const optionsKey = (o: ReplyOptions): string => `${o.thinking ? 't' : ''}${o.web ? 'w' : ''}`;
+export const optionsKey = (o: ReplyOptions): string => `${o.thinking ? 't' : ''}${o.web ? 'w' : ''}${o.research ? 'r' : ''}${o.agentMode ? `:${o.agentMode}` : ''}`;
 
 // A retry of the same message with the same choices reuses its key, so the server charges it once. A different text
 // or different choices are a different send and get a new key.
@@ -168,7 +179,12 @@ export const chatApi = (api: ApiClient) => ({
             body: JSON.stringify({
                 text,
                 idempotency_key: idempotencyKey,
-                options: { thinking: options.thinking, web: options.web },
+                options: {
+                    thinking: options.thinking,
+                    web: options.web,
+                    ...(options.research ? { research: true } : {}),
+                    ...(options.agentMode ? { agent_mode: options.agentMode } : {}),
+                },
                 // Present only when there are images, so a text turn keeps the shape it always had.
                 ...(attachments.length ? { attachments } : {}),
             }),

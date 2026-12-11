@@ -46,7 +46,7 @@ export default function BrandKit() {
     }, [api]);
 
     useEffect(() => {
-        if (spaceId) void load(spaceId);
+        if (spaceId) void Promise.resolve().then(() => void load(spaceId));
     }, [spaceId, load]);
 
     return (

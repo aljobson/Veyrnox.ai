@@ -12,7 +12,7 @@ import { MakePanel } from '../../../components/chat/MakePanel';
 import { LibraryImagePicker } from '../../../components/chat/LibraryImagePicker';
 import { ApiError } from '../../../lib/api';
 import { MIN_TARGET } from '../../../lib/a11y';
-import { chatApi, cleanOptions, cleanTitle, imagesExtra, isModelSwitch, NO_OPTIONS, replyPrice, sendKeyFor, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
+import { chatApi, cleanOptions, cleanTitle, imagesExtra, isModelSwitch, NO_OPTIONS, replyPrice, sendKeyFor, type AgentMode, type ChatMessage, type ChatModel, type PendingSend, type ReplyOptions } from '../../../lib/chat';
 import { attachmentRefs, MAX_ATTACHMENTS, roomFor, type ChatImage } from '../../../lib/chatAttach';
 import { pickPhotos, uploadChatImages } from '../../../lib/chatPhotos';
 import { fetchCatalog, type CatalogModel, type Kind } from '../../../lib/media';
@@ -48,6 +48,7 @@ export default function Conversation() {
     const pendingKey = useRef<PendingSend | null>(null);
     const [model, setModel] = useState<ChatModel | null>(null);
     const [options, setOptions] = useState<ReplyOptions>(NO_OPTIONS);
+    const [agentMode, setAgentMode] = useState<AgentMode>('auto');
     const [images, setImages] = useState<ChatImage[]>([]);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -59,6 +60,7 @@ export default function Conversation() {
     const [maxImages, setMaxImages] = useState(MAX_ATTACHMENTS);
     const [catalog, setCatalog] = useState<CatalogModel[] | null>(null);
     const [skillNote, setSkillNote] = useState<string | null>(null);
+    const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
     const abort = useRef<AbortController | null>(null);
     // The send in flight, for the return from the background (ADR-0181): when the app comes back and the reply has gone quiet,
     // the turn is looked for by its job, because the server finishes it either way.
@@ -73,6 +75,7 @@ export default function Conversation() {
             await chatApi(api).updateThread(id, { system_prompt: skillInstructions(skill, list) });
             setThread((th) => (th ? { ...th, system_prompt: skillInstructions(skill, list) } : th));
             setSkillNote(skill.name);
+            setSelectedSkillId(skill.id);
             setDraft((d) => d || '');
         } catch {
             setError(t('chat.skills.failed'));
@@ -133,7 +136,7 @@ export default function Conversation() {
         async (again?: string) => {
             const text = (again ?? draft).trim();
             if (!text || busy.current || !messages || !model) return;
-            const chosen = cleanOptions(model, options);
+            const chosen = cleanOptions(model, { ...options, agentMode });
             setError(null);
             setNotice(null);
             try {
@@ -142,7 +145,7 @@ export default function Conversation() {
                 if (err instanceof OfflineError) return setError(OFFLINE_PAID_MESSAGE);
                 throw err;
             }
-            const attached = model && imagesExtra(model) !== null ? images : [];
+            const attached = model && imagesExtra(model) !== null && !chosen.research ? images : [];
             const pending = sendKeyFor(pendingKey.current, text, chosen, () => makeSendKey(Crypto.randomUUID()), attached.map((i) => i.id).join(','));
             pendingKey.current = pending;
             busy.current = true;
@@ -243,7 +246,7 @@ export default function Conversation() {
             setSending(false);
             busy.current = false;
         },
-        [api, draft, id, images, messages, model, options],
+        [agentMode, api, draft, id, images, messages, model, options],
     );
 
     // Switching the model changes what the next reply costs; the choices the new model does not offer are dropped.
@@ -330,7 +333,25 @@ export default function Conversation() {
         if (r.images.length) setImages((cur) => [...cur, ...r.images]);
         if (r.problem === 'resize_unavailable') setNotice(t('chat.attach.needsUpdate'));
     }
-    const canSend = !sending && !!draft.trim() && price !== null;
+    const researchBlocksImages = options.research === true && images.length > 0;
+    const canSend = !sending && !!draft.trim() && price !== null && !researchBlocksImages;
+
+    async function chooseSkill(skillId: string | null) {
+        if (!thread || sending) return;
+        if (!skillId) {
+            try {
+                await chatApi(api).updateThread(id, { system_prompt: '' });
+                setThread((current) => current ? { ...current, system_prompt: '' } : current);
+                setSelectedSkillId(null);
+                setSkillNote(null);
+            } catch {
+                setError(t('chat.skills.failed'));
+            }
+            return;
+        }
+        const skill = SKILLS.find((item) => item.id === skillId);
+        if (skill) await applyStarter(skill);
+    }
     const last = messages && messages.length >= 2 ? messages[messages.length - 1] : null;
     const lastUser = last?.role === 'assistant' && last.content ? messages![messages!.length - 2] : null;
 
@@ -439,6 +460,8 @@ export default function Conversation() {
                     <ChatComposerDeck
                         model={model}
                         options={cleanOptions(model, options)}
+                        agentMode={agentMode}
+                        skillId={selectedSkillId}
                         draft={draft}
                         price={price}
                         canSend={canSend}
@@ -451,9 +474,12 @@ export default function Conversation() {
                         onDraft={setDraft}
                         onModel={() => setPickerModelsOpen(true)}
                         onOptions={setOptions}
+                        onAgentMode={setAgentMode}
+                        onSkill={(skillId) => void chooseSkill(skillId)}
                         onLibrary={() => setPickerOpen(true)}
                         onPhotos={() => void addPhotos()}
                         onRemoveImage={(rid) => setImages((cur) => cur.filter((x) => x.id !== rid))}
+                        onTemplates={() => router.push('/create/presets')}
                         onMake={openMake}
                         onSend={() => void send()}
                         onStop={() => abort.current?.abort()}

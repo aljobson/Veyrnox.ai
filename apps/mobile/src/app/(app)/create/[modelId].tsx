@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import * as Clipboard from 'expo-clipboard';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,18 +11,17 @@ import { createGenerationSubmit, generationMessage } from '../../../lib/generati
 import { CameraPanel } from '../../../components/CameraPanel';
 import { CharacterPanel } from '../../../components/CharacterPanel';
 import { CreateOptions, type OptionValues } from '../../../components/CreateOptions';
-import { SourcePicker } from '../../../components/SourcePicker';
+import { SourcePicker, type SourcePickerHandle } from '../../../components/SourcePicker';
 import { TemplateBanner } from '../../../components/TemplateBanner';
 import { DEFAULT_CINEMA, buildCinemaPrompt, sanitizeCinema, type Cinema } from '../../../lib/cinemaCamera';
 import { clearDraft, loadDraft, saveDraft } from '../../../lib/createDraftStore';
-import { SAVED_DRAFT_VERSION, type CreateDraft, audioLengthInvalid, batchCost, freeLeftFor, hasAnyOption, imageCount, limitPrompt, optionsFor, resolveAudio, resolveResolution, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
+import { SAVED_DRAFT_VERSION, type CreateDraft, audioLengthInvalid, hasAnyOption, imageCount, limitPrompt, optionsFor, resolveAudio, resolveResolution, seedIsInvalid, settingsInputs, takesImageCount, voiceIsMissing } from '../../../lib/createOptions';
 import { loadVibe } from '../../../lib/creatorProfileStore';
 import { defaultAspect } from '../../../lib/creatorTaste';
 import { nearestAspect, readTemplate } from '../../../lib/templateHandoff';
 import { buildCharacterPrompt, sanitizePicks, type Picks } from '../../../lib/oddlingsBuilder';
 import { useBalance } from '../../../lib/useBalance';
 import { shortfall } from '../../../lib/lowBalance';
-import { useFreeLeft } from '../../../lib/useFreeLeft';
 import { estimateCredits, fetchCatalog, kindOf, promptRequired, textInput, type CatalogModel } from '../../../lib/media';
 import { MIN_TARGET, selectedState } from '../../../lib/a11y';
 import { toSourceAssets } from '../../../lib/librarySource';
@@ -33,8 +33,6 @@ import { colors, fonts, radius } from '../../../theme';
 import { plural, t } from '../../../lib/i18n';
 import { GENERATION_PROMPT_MAX } from '../../../lib/promptLimits';
 
-const PLACEHOLDER: Record<string, string> = { topic: 'form.topicPlaceholder' };
-
 // The host part of an address, or '' when it is not one.
 function hostOf(url: string): string {
     try {
@@ -45,7 +43,7 @@ function hostOf(url: string): string {
 }
 
 export default function CreateWithModel() {
-    const { modelId, prompt: presetPrompt, duration: presetDuration, startOddling, tpl, tneeds, tratio, tposter } = useLocalSearchParams<{ modelId: string; prompt?: string; duration?: string; startOddling?: string; tpl?: string; tneeds?: string; tratio?: string; tposter?: string }>();
+    const { modelId, prompt: presetPrompt, duration: presetDuration, startOddling, tpl, tneeds, tratio, tposter, musicVideo } = useLocalSearchParams<{ modelId: string; prompt?: string; duration?: string; startOddling?: string; tpl?: string; tneeds?: string; tratio?: string; tposter?: string; musicVideo?: string }>();
     // A template also brings its name, picture, shape and what it needs; each is checked before it is used.
     const template = useMemo(() => readTemplate({ tpl, tneeds, tratio, tposter }, ['veyrnox.ai', hostOf(API_BASE)]), [tpl, tneeds, tratio, tposter]);
     const { api } = useAuth();
@@ -72,13 +70,15 @@ export default function CreateWithModel() {
     const startId = startOddlingId(startOddling);
     const [startFile, setStartFile] = useState<PickedFile | null>(null);
     const [startProblem, setStartProblem] = useState<string | null>(null);
-    const freeMap = useFreeLeft();
     const balance = useBalance();
     // The newest unsaved draft, so leaving the screen (to buy credits, say) never loses the last words typed.
     const unsaved = useRef<CreateDraft | null>(null);
     // The same request keeps its keys (one per image), so a retry after a dropped connection is charged once.
     const pending = useRef(createGenerationSubmit());
     const draftReady = useRef(false);
+    const firstSource = useRef<SourcePickerHandle>(null);
+    const isMusicVideo = musicVideo === '1';
+    const screenTitle = isMusicVideo ? t('create.goal.musicVideo') : t('label.Create');
 
     useEffect(() => {
         fetchCatalog()
@@ -132,7 +132,7 @@ export default function CreateWithModel() {
     useEffect(() => {
         if (!startId || !takesStartImage) return;
         let live = true;
-        setStartProblem(null);
+        void Promise.resolve().then(() => setStartProblem(null));
         portraitAsPickedFile(startId).then(
             (file) => { if (!live) return; if (file) setStartFile(file); else setStartProblem(t('oddlings.animate.loadFailed')); },
             () => { if (live) setStartProblem(t('oddlings.animate.loadFailed')); },
@@ -181,9 +181,7 @@ export default function CreateWithModel() {
     const n = imageCount(model, opts.count);
     const resolution = resolveResolution(model, options, opts.resolution);
     const audio = resolveAudio(model, options, opts.audio);
-    const freeLeft = freeLeftFor(freeMap, model.id);
-    // The first `freeLeft` images of a batch are free today; the server decides, this words the button.
-    const price = batchCost(unit, n, freeLeft);
+    const price = unit * n;
     // The camera words go into the prompt for image and video models; the price and the model do not change.
     const text_ = textInput(model);
     const takesCharacter = kindOf(model.modality) === 'image' && text_?.key === 'prompt';
@@ -225,17 +223,29 @@ export default function CreateWithModel() {
     }
 
     const missing = shortfall(balance, price);
-    const generateLabel = `${n > 1 ? t('opt.generateCount', { count: String(n) }) : t('slip.generate')}. ${costLine(price, n, freeLeft, unit)}`;
+    const generateLabel = `${n > 1 ? t('opt.generateCount', { count: String(n) }) : t('slip.generate')}. ${costLine(price, n, unit)}`;
+
+    async function pastePrompt() {
+        const pasted = (await Clipboard.getStringAsync()).trim();
+        if (!pasted) {
+            setNote(t('create.workspace.clipboardEmpty'));
+            return;
+        }
+        const separator = prompt.trim() ? '\n' : '';
+        const bounded = limitPrompt(`${prompt.trimEnd()}${separator}${pasted}`, text_?.max ?? GENERATION_PROMPT_MAX);
+        setPrompt(bounded.prompt);
+        setNote(bounded.truncated ? t('create.workspace.clipboardShortened') : t('create.workspace.clipboardAdded'));
+    }
 
     return (
         <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
-            <Stack.Screen options={{ title: t('label.Create') }} />
+            <Stack.Screen options={{ title: screenTitle }} />
             <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
                 <View style={styles.hero}>
                     <View style={styles.heroTop}>
                         <View style={styles.heroCopy}>
-                            <Text style={styles.eyebrow}>{t('create.workspace.eyebrow')}</Text>
-                            <Text style={styles.title} accessibilityRole="header">{t('label.Create')}</Text>
+                            <Text style={styles.eyebrow}>{isMusicVideo ? t('create.workspace.musicVideoEyebrow') : t('create.workspace.eyebrow')}</Text>
+                            <Text style={styles.title} accessibilityRole="header">{screenTitle}</Text>
                         </View>
                         <View style={styles.savedPill} accessibilityLabel={t('create.workspace.savedHelp')}>
                             <View style={styles.savedDot} />
@@ -251,7 +261,7 @@ export default function CreateWithModel() {
 
                 <View style={styles.stage} accessibilityLabel={stageLine}>
                     <View style={styles.stageIconBox}>
-                        <Image source={MENU_ICONS.play} style={styles.stageIcon} tintColor={colors.accent} contentFit="contain" accessibilityElementsHidden />
+                        <Image source={MENU_ICONS.play} style={styles.stageIcon} tintColor={colors.accent} contentFit="contain" accessibilityElementsHidden alt="" />
                     </View>
                     <Text style={styles.stageTitle}>{stageLine}</Text>
                     <Text style={styles.stageBody}>{t('create.workspace.stageHelp')}</Text>
@@ -259,51 +269,83 @@ export default function CreateWithModel() {
 
                 {template ? <TemplateBanner template={template} aspect={options.aspects.length ? opts.aspect : null} /> : null}
                 {startId && takesStartImage ? <Text style={styles.consent} accessibilityLiveRegion="polite">{startProblem ?? t('oddlings.animate.startNote')}</Text> : null}
-                {slots.length ? (
-                    <View style={styles.section}>
-                        <View style={styles.sectionTop}>
-                            <Text style={styles.sectionLabel}>{t('create.workspace.references')}</Text>
-                            <Text style={styles.sectionMeta}>{t('create.workspace.referencesMeta')}</Text>
-                        </View>
-                        {slots.map((s) => (
-                            <SourcePicker
-                                key={s.slot}
-                                slot={s}
-                                drawable={canDraw(model) && s.slot === 'image'}
-                                api={api}
-                                onChange={(key) => setUploaded((u) => ({ ...u, [s.slot]: key }))}
-                                onLibrary={(jobId) => setFromLibrary((l) => ({ ...l, [s.slot]: jobId }))}
-                                onBusy={(b) => setSending((x) => ({ ...x, [s.slot]: b }))}
-                                initial={s.slot === 'image' ? startFile : null}
-                                hint={s.slot === 'image' && template?.needs ? t('create.template.needs', { what: template.needs }) : undefined}
-                            />
-                        ))}
-                    </View>
-                ) : null}
                 {text_ ? (
                     <View style={styles.section}>
                         <View style={styles.sectionTop}>
                             <Text style={styles.sectionLabel}>{text_.key === 'topic' ? t('form.topic').toUpperCase() : t('create.workspace.prompt')}</Text>
                             <Text style={styles.sectionMeta}>{prompt.length}/{text_.max}</Text>
                         </View>
-                        <TextInput
-                            style={[styles.prompt, text_.key === 'topic' && styles.topic]}
-                            value={prompt}
-                            onChangeText={setPrompt}
-                            placeholder={t(PLACEHOLDER[text_.key] ?? (promptRequired(model) ? 'form.describeCreate' : 'form.describeChange'))}
-                            placeholderTextColor={colors.muted}
-                            accessibilityLabel={text_.key === 'topic' ? t('form.topic') : t('mobile.prompt')}
-                            multiline
-                            maxLength={text_.max}
-                        />
-                        <View style={styles.skillsRow}>
-                            <Text style={styles.skillsIntro}>{t('create.workspace.skills')}</Text>
-                            <Pressable accessibilityRole="link" style={styles.skillLink} onPress={() => router.push('/chat/skills')}>
-                                <Text style={styles.skillLinkText}>{t('create.workspace.promptWriter')}</Text>
-                            </Pressable>
-                            <Pressable accessibilityRole="link" style={styles.skillLink} onPress={() => router.push('/chat/skills')}>
-                                <Text style={styles.skillLinkText}>{t('create.workspace.fixPrompt')}</Text>
-                            </Pressable>
+                        <View style={styles.promptBox}>
+                            <View style={styles.promptMain}>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t('create.workspace.uploadReference')}
+                                    style={[styles.addReference, !slots.length && styles.promptActionOff]}
+                                    onPress={() => slots.length ? firstSource.current?.pick() : setNote(t('create.workspace.noReference'))}
+                                >
+                                    <Text style={styles.addReferenceGlyph}>＋</Text>
+                                </Pressable>
+                                <TextInput
+                                    style={[styles.prompt, text_.key === 'topic' && styles.topic]}
+                                    value={prompt}
+                                    onChangeText={setPrompt}
+                                    placeholder={t('create.workspace.composerPlaceholder')}
+                                    placeholderTextColor={colors.muted}
+                                    accessibilityLabel={text_.key === 'topic' ? t('form.topic') : t('mobile.prompt')}
+                                    multiline
+                                    maxLength={text_.max}
+                                />
+                            </View>
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.promptActions} keyboardShouldPersistTaps="handled">
+                                <Pressable accessibilityRole="button" accessibilityLabel={t('create.workspace.templates')} style={styles.promptAction} onPress={() => router.push('/create/presets')}>
+                                    <Image source={MENU_ICONS.squares} style={styles.promptActionIcon} tintColor={colors.text} contentFit="contain" accessibilityElementsHidden alt="" />
+                                    <Text style={styles.promptActionText}>{t('create.workspace.templates')}</Text>
+                                </Pressable>
+                                <Pressable accessibilityRole="button" accessibilityLabel={t('create.workspace.promptTools')} style={styles.promptAction} onPress={() => router.push('/chat/skills')}>
+                                    <Image source={MENU_ICONS.sparkle} style={styles.promptActionIcon} tintColor={colors.text} contentFit="contain" accessibilityElementsHidden alt="" />
+                                    <Text style={styles.promptActionText}>{t('create.workspace.skill')}</Text>
+                                </Pressable>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel={t('create.workspace.addFromLibrary')}
+                                    style={[styles.promptAction, !slots.length && styles.promptActionOff]}
+                                    onPress={() => slots.length ? firstSource.current?.openLibrary() : setNote(t('create.workspace.noReference'))}
+                                >
+                                    <Text style={styles.atGlyph}>@</Text>
+                                </Pressable>
+                                <Pressable accessibilityRole="button" accessibilityLabel={t('create.workspace.paste')} style={styles.promptAction} onPress={() => void pastePrompt()}>
+                                    <Text style={styles.pasteGlyph}>▣</Text>
+                                    <Text style={styles.promptActionText}>{t('create.workspace.paste')}</Text>
+                                </Pressable>
+                            </ScrollView>
+                            {slots.length ? (
+                                <View style={styles.compactSources} accessibilityLabel={t('create.workspace.references')}>
+                                    {slots.map((s, index) => {
+                                        const slot = isMusicVideo
+                                            ? { ...s, label: s.slot === 'image' ? t('create.workspace.performerImage') : s.slot === 'audio' ? t('create.workspace.songAudio') : s.label }
+                                            : s;
+                                        return (
+                                        <SourcePicker
+                                            key={slot.slot}
+                                            ref={index === 0 ? firstSource : undefined}
+                                            compact={index === 0 && !isMusicVideo}
+                                            slot={slot}
+                                            drawable={canDraw(model) && slot.slot === 'image'}
+                                            api={api}
+                                            onChange={(key) => setUploaded((u) => ({ ...u, [slot.slot]: key }))}
+                                            onLibrary={(jobId) => setFromLibrary((l) => ({ ...l, [slot.slot]: jobId }))}
+                                            onBusy={(b) => setSending((x) => ({ ...x, [slot.slot]: b }))}
+                                            initial={slot.slot === 'image' ? startFile : null}
+                                            hint={isMusicVideo && slot.slot === 'image'
+                                                ? t('create.workspace.performerImageHint')
+                                                : isMusicVideo && slot.slot === 'audio'
+                                                    ? t('create.workspace.songAudioHint')
+                                                    : slot.slot === 'image' && template?.needs ? t('create.template.needs', { what: template.needs }) : undefined}
+                                        />
+                                        );
+                                    })}
+                                </View>
+                            ) : null}
                         </View>
                     </View>
                 ) : null}
@@ -350,12 +392,12 @@ export default function CreateWithModel() {
                     <View style={styles.costTop}>
                         <View>
                             <Text style={styles.sectionLabel}>{t('create.workspace.total')}</Text>
-                            <Text style={styles.cost} accessibilityLiveRegion="polite">{price === 0 ? t('opt.costFree') : t('create.workspace.cost', { credits: String(price) })}</Text>
+                            <Text style={styles.cost} accessibilityLiveRegion="polite">{t('create.workspace.cost', { credits: String(price) })}</Text>
                         </View>
                         <Text style={styles.balance}>{t('create.workspace.balance', { credits: balance === null ? '—' : String(balance) })}</Text>
                     </View>
                     <Pressable accessibilityRole="button" accessibilityLabel={generateLabel} accessibilityState={{ busy, disabled: !ready || busy || missing > 0 }} disabled={!ready || busy || missing > 0} style={[styles.button, (!ready || busy || missing > 0) && styles.off]} onPress={generate}>
-                        {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{price === 0 ? t('create.workspace.generateFree') : t('create.workspace.generate', { credits: String(price) })}</Text>}
+                        {busy ? <ActivityIndicator color={colors.accentInk} /> : <Text style={styles.buttonText}>{t('create.workspace.generate', { credits: String(price) })}</Text>}
                     </Pressable>
                     <Text style={styles.refund}>{t('create.workspace.refund')}</Text>
                     <Text style={styles.terms}>
@@ -368,10 +410,8 @@ export default function CreateWithModel() {
     );
 }
 
-// What Generate will cost, said before it is pressed. Free runs left today are applied first.
-function costLine(price: number, n: number, freeLeft: number, unit: number): string {
-    if (price === 0) return t('opt.costFree');
-    if (n > 1 && freeLeft > 0) return plural('opt.costsPartial', price, { free: String(Math.min(freeLeft, n)), images: String(n) });
+// What Generate will cost, said before it is pressed.
+function costLine(price: number, n: number, unit: number): string {
     if (n > 1) return plural('opt.costsBatch', price, { images: String(n) });
     return plural('form.costs', unit);
 }
@@ -402,11 +442,19 @@ const styles = StyleSheet.create({
     sectionLabel: { color: colors.muted, fontSize: 10, lineHeight: 15, fontWeight: '800', letterSpacing: 1.35 },
     sectionMeta: { color: colors.muted, fontSize: 11, lineHeight: 16 },
     topic: { minHeight: 90 },
-    prompt: { color: colors.text, backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: 1, borderRadius: radius.lg, padding: 14, fontSize: 16, lineHeight: 23, minHeight: 126, textAlignVertical: 'top' },
-    skillsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
-    skillsIntro: { color: colors.muted, fontSize: 12, lineHeight: 18 },
-    skillLink: { minHeight: MIN_TARGET, justifyContent: 'center', paddingHorizontal: 7 },
-    skillLinkText: { color: colors.accent, fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' },
+    promptBox: { overflow: 'hidden', borderColor: colors.borderStrong, borderWidth: 1, borderRadius: radius.lg, backgroundColor: colors.surface },
+    promptMain: { minHeight: 148, flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12 },
+    addReference: { width: 54, height: 72, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.accent, backgroundColor: colors.accentSoft },
+    addReferenceGlyph: { color: colors.accent, fontSize: 30, lineHeight: 34, fontWeight: '400' },
+    prompt: { flex: 1, color: colors.text, paddingHorizontal: 2, paddingTop: 5, paddingBottom: 10, fontSize: 16, lineHeight: 23, minHeight: 120, textAlignVertical: 'top' },
+    promptActions: { minHeight: 58, alignItems: 'center', gap: 6, paddingHorizontal: 9, borderTopWidth: 1, borderTopColor: colors.border },
+    promptAction: { minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background, paddingHorizontal: 12 },
+    promptActionOff: { opacity: 0.45 },
+    promptActionText: { color: colors.text, fontSize: 12, fontWeight: '700' },
+    promptActionIcon: { width: 17, height: 17 },
+    atGlyph: { color: colors.accent, fontSize: 19, lineHeight: 22, fontWeight: '800' },
+    pasteGlyph: { color: colors.text, fontSize: 15, lineHeight: 18 },
+    compactSources: { gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
     chips: { flexDirection: 'row', gap: 8 },
     chip: { minHeight: MIN_TARGET, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
     chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },

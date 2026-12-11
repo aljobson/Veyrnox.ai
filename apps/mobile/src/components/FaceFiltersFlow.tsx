@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError, type ApiClient } from '../lib/api';
 import { getCacheUser, subscribeCacheUser } from '../lib/appCache';
@@ -35,29 +35,30 @@ export function FaceFiltersFlow({ api, owner }: { api: ApiClient; owner: string 
     const local = useRef<PickedFile | null>(null);
     const working = useRef(false);
     const controller = useRef(new AbortController());
-    const current = () => !controller.current.signal.aborted && getCacheUser() === owner;
+    const current = useCallback(() => !controller.current.signal.aborted && getCacheUser() === owner, [owner]);
 
     // Delete only the picker's temporary copy, never a user's original photo.
     function discardFile(file: PickedFile | null) {
         discardCacheCopy(file?.uri);
     }
-    function discardPhoto() { discardFile(local.current); local.current = null; }
+    const discardPhoto = useCallback(() => { discardFile(local.current); local.current = null; }, []);
     useEffect(() => {
+        const submitter = submit.current;
         controller.current = new AbortController();
         const off = subscribeCacheUser(() => {
             if (getCacheUser() !== owner) {
-                controller.current.abort(); discardPhoto(); source.current = null; submit.current.reset();
+                controller.current.abort(); discardPhoto(); source.current = null; submitter.reset();
                 setPhoto(null); setChecked(false); setJob(null);
             }
         });
-        return () => { off(); controller.current.abort(); discardPhoto(); submit.current.reset(); };
-    }, [owner]);
+        return () => { off(); controller.current.abort(); discardPhoto(); submitter.reset(); };
+    }, [owner, discardPhoto]);
 
-    function load() {
+    const load = useCallback(() => {
         setError(null);
         fetchCatalog().then(all => { if (current()) setModels(faceFilters(all)); }).catch(() => { if (current()) setError(t('create.loadError')); });
-    }
-    useEffect(load, []);
+    }, [current]);
+    useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
     function reset(next: CatalogModel | null = null) {
         discardPhoto(); source.current = null; submit.current.reset();
@@ -129,7 +130,7 @@ export function FaceFiltersFlow({ api, owner }: { api: ApiClient; owner: string 
             </> : <>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('faceFilters.change')} disabled={busy} style={styles.card} onPress={() => reset()}><Text style={styles.text}>{t('faceFilters.change')}</Text></Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={t('faceFilters.pick')} disabled={busy} accessibilityState={{ disabled: busy }} style={styles.card} onPress={pick}><Text style={styles.text}>{t('faceFilters.pick')}</Text></Pressable>
-                {photo ? <Image source={{ uri: photo.uri }} cachePolicy="none" transition={0} style={styles.photo} contentFit="contain" accessibilityLabel={t('faceFilters.before')} /> : null}
+                {photo ? <Image source={{ uri: photo.uri }} cachePolicy="none" transition={0} style={styles.photo} contentFit="contain" accessibilityLabel={t('faceFilters.before')} alt={t('faceFilters.before')} /> : null}
                 {selectors?.enums.map(({ key, values: choices }) => <View key={key} style={styles.group}>
                     <Text style={styles.heading} accessibilityRole="header">{t(`faceFilters.${key}`)}</Text>
                     {choices.map(value => <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(`faceFilters.${value}`)} accessibilityState={{ checked: values[key] === value, disabled: busy }} disabled={busy} style={[styles.card, values[key] === value && styles.selected]} onPress={() => { setValues(v => ({ ...v, [key]: value })); setChecked(false); }}><Text style={styles.text}>{t(`faceFilters.${value}`)}</Text></Pressable>)}

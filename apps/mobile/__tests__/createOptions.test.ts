@@ -1,9 +1,8 @@
-import { hasAnyOption, resolveAudio, resolveResolution, audioLengthInvalid, voiceIsMissing, SAVED_DRAFT_VERSION, batchCost, draftIsEmpty, filterByTier, freeLeftFor, imageCount, inputsForIndex, limitPrompt, modelsForGoal, optionsFor, parseDraft, seedIsInvalid, settingsInputs, takesImageCount, tierById } from '../src/lib/createOptions';
+import { GOALS, hasAnyOption, resolveAudio, resolveResolution, audioLengthInvalid, voiceIsMissing, SAVED_DRAFT_VERSION, draftIsEmpty, filterByTier, imageCount, inputsForIndex, limitPrompt, modelsForGoal, optionsFor, parseDraft, seedIsInvalid, settingsInputs, takesImageCount, tierById } from '../src/lib/createOptions';
 import { GENERATION_PROMPT_MAX } from '../src/lib/promptLimits';
 import { DEFAULT_CINEMA } from '../src/lib/cinemaCamera';
 import { loadDraft, saveDraft, clearDraft } from '../src/lib/createDraftStore';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
-import { freeLines } from '../src/lib/freeAllowance';
 import { estimateCredits, mediaApi, type CatalogModel } from '../src/lib/media';
 import type { ApiClient } from '../src/lib/api';
 
@@ -19,10 +18,11 @@ const rich = model({
 
 describe('goals and tiers', () => {
     const list = [model({ id: 'a', credits: 1 }), model({ id: 'b', credits: 2, modality: 'text-to-video' }), model({ id: 'c', credits: 3 }), model({ id: 'd', credits: 9, modality: 'text-to-speech' })];
-    test('goal filters by kind and All keeps everything', () => {
+    test('Create exposes image and video goals and excludes audio from its combined list', () => {
+        expect(GOALS.map(({ goal }) => goal)).toEqual(['image', 'video', 'all']);
         expect(modelsForGoal(list, 'image').map((m) => m.id)).toEqual(['a', 'c']);
         expect(modelsForGoal(list, 'audio').map((m) => m.id)).toEqual(['d']);
-        expect(modelsForGoal(list, 'all')).toHaveLength(4);
+        expect(modelsForGoal(list, 'all').map((m) => m.id)).toEqual(['a', 'b', 'c']);
     });
     test('tiers are thirds of the distinct prices, equal prices share a tier', () => {
         const six = [1, 1, 2, 3, 4, 5].map((c, i) => model({ id: `x${i}`, credits: c }));
@@ -72,24 +72,6 @@ describe('model options from the catalog', () => {
         expect(inputsForIndex(same, 1, 3)).toBe(same);
         const one = { seed: 5 };
         expect(inputsForIndex(one, 0, 1)).toBe(one);
-    });
-});
-
-describe('price including count and free runs', () => {
-    test('count multiplies the unit price', () => expect(batchCost(3, 4, 0)).toBe(12));
-    test('the first free runs of a batch cost nothing', () => {
-        expect(batchCost(3, 4, 1)).toBe(9);
-        expect(batchCost(3, 2, 5)).toBe(0);
-        expect(batchCost(3, 1, 0)).toBe(3);
-    });
-    test('reads free runs left defensively', () => {
-        expect(freeLeftFor({ a: 2 }, 'a')).toBe(2);
-        expect(freeLeftFor({ a: 0 }, 'a')).toBe(0);
-        expect(freeLeftFor({ a: 1.5 }, 'a')).toBe(0);
-        expect(freeLeftFor({}, 'a')).toBe(0);
-    });
-    test('free lines still skip models the catalog does not list', () => {
-        expect(freeLines({ a: 1, z: 3 }, [{ id: 'a', name: 'A' }])).toEqual(['A: 1 free run left today']);
     });
 });
 

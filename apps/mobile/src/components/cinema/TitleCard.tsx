@@ -26,7 +26,7 @@ export function TitleCard({ item, height, playing, onPlay, onOpen, onReport }: P
                 <CinemaPlayer contentId={item.id} />
             ) : (
                 <>
-                    <Image source={{ uri: posterUrl(item.id) }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors />
+                    <Image source={{ uri: posterUrl(item.id) }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors alt="" />
                     <View style={styles.shade} />
                 </>
             )}
@@ -43,7 +43,7 @@ export function TitleCard({ item, height, playing, onPlay, onOpen, onReport }: P
                         </Pressable>
                     ) : null}
                     <Pressable accessibilityRole="button" accessibilityLabel={`Report ${item.title}`} style={styles.report} onPress={onReport}>
-                        <Image source={MENU_ICONS.flag} style={styles.reportIcon} tintColor={ON_POSTER_SOFT} contentFit="contain" accessibilityElementsHidden />
+                        <Image source={MENU_ICONS.flag} style={styles.reportIcon} tintColor={ON_POSTER_SOFT} contentFit="contain" accessibilityElementsHidden alt="" />
                     </Pressable>
                 </View>
             </View>

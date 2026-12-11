@@ -147,15 +147,15 @@ export default function Publish() {
                         <Text style={styles.brandName} numberOfLines={1}>{brandName}</Text>
                         {data ? <Text style={styles.brandRole}>{t('publishHome.role', { role: roleLabel(data.brandRole) })}</Text> : null}
                     </View>
-                    <Image source={MENU_ICONS.caretRight} style={styles.caret} tintColor={colors.muted} contentFit="contain" accessibilityElementsHidden />
+                    <Image source={MENU_ICONS.caretRight} style={styles.caret} tintColor={colors.muted} contentFit="contain" accessibilityElementsHidden alt="" />
                 </Pressable>
                 {data ? <View style={styles.heroActions}>
                     <Pressable accessibilityRole="button" style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed]} onPress={() => router.push(primaryPath)}>
-                        <Image source={MENU_ICONS[primaryIcon]} style={styles.buttonIcon} tintColor={colors.accentInk} contentFit="contain" accessibilityElementsHidden />
+                        <Image source={MENU_ICONS[primaryIcon]} style={styles.buttonIcon} tintColor={colors.accentInk} contentFit="contain" accessibilityElementsHidden alt="" />
                         <Text style={styles.primaryText}>{primaryLabel}</Text>
                     </Pressable>
                     <Pressable accessibilityRole="button" style={({ pressed }) => [styles.secondary, pressed && styles.pressed]} onPress={() => router.push('/library')}>
-                        <Image source={MENU_ICONS.image} style={styles.buttonIcon} tintColor={colors.text} contentFit="contain" accessibilityElementsHidden />
+                        <Image source={MENU_ICONS.image} style={styles.buttonIcon} tintColor={colors.text} contentFit="contain" accessibilityElementsHidden alt="" />
                         <Text style={styles.secondaryText}>{t('publishHome.library')}</Text>
                     </Pressable>
                 </View> : null}
@@ -178,13 +178,13 @@ export default function Publish() {
                     </View>
 
                     <Pressable accessibilityRole="button" style={({ pressed }) => [styles.nextCard, pressed && styles.pressed]} onPress={() => router.push(summary.nextScheduled ? '/publish/calendar' : canCreate && summary.connected ? '/publish/compose' : '/publish/posts')}>
-                        <View style={styles.nextIcon}><Image source={MENU_ICONS.squares} style={styles.toolIcon} tintColor={colors.accent} contentFit="contain" accessibilityElementsHidden /></View>
+                        <View style={styles.nextIcon}><Image source={MENU_ICONS.squares} style={styles.toolIcon} tintColor={colors.accent} contentFit="contain" accessibilityElementsHidden alt="" /></View>
                         <View style={styles.nextCopy}>
                             <Text style={styles.sectionKicker}>{summary.nextScheduled ? t('publishHome.nextUp') : t('publishHome.schedule')}</Text>
                             <Text style={styles.nextTitle} numberOfLines={1}>{summary.nextScheduled?.text || t('publishHome.nothingScheduled')}</Text>
                             <Text style={styles.muted} numberOfLines={1}>{summary.nextScheduled ? when(summary.nextScheduled.scheduledAt) : t('publishHome.scheduleHint')}</Text>
                         </View>
-                        <Image source={MENU_ICONS.caretRight} style={styles.caret} tintColor={colors.muted} contentFit="contain" accessibilityElementsHidden />
+                        <Image source={MENU_ICONS.caretRight} style={styles.caret} tintColor={colors.muted} contentFit="contain" accessibilityElementsHidden alt="" />
                     </Pressable>
 
                     {!paid && data.plansEnabled ? (
@@ -248,8 +248,8 @@ function ToolCard({ destination, onPress }: { readonly destination: Destination;
     return (
         <Pressable accessibilityRole="button" accessibilityLabel={t(destination.title)} accessibilityHint={t(destination.body)} style={({ pressed }) => [styles.tool, pressed && styles.toolPressed]} onPress={onPress}>
             <View style={styles.toolTop}>
-                <View style={styles.toolIconBox}><Image source={MENU_ICONS[destination.icon]} style={styles.toolIcon} tintColor={colors.accent} contentFit="contain" accessibilityElementsHidden /></View>
-                <Image source={MENU_ICONS.caretRight} style={styles.smallCaret} tintColor={colors.muted} contentFit="contain" accessibilityElementsHidden />
+                <View style={styles.toolIconBox}><Image source={MENU_ICONS[destination.icon]} style={styles.toolIcon} tintColor={colors.accent} contentFit="contain" accessibilityElementsHidden alt="" /></View>
+                <Image source={MENU_ICONS.caretRight} style={styles.smallCaret} tintColor={colors.muted} contentFit="contain" accessibilityElementsHidden alt="" />
             </View>
             <Text style={styles.toolTitle}>{t(destination.title)}</Text>
             <Text style={styles.toolBody} numberOfLines={2}>{t(destination.body)}</Text>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { CANVAS, heightFor, pivotStyle } from '../lib/veyCharacter';
 import type { VeyMood } from '../lib/veyMotion';
@@ -31,13 +31,13 @@ function swing(value: Animated.Value, duration: number) {
 // on, Vey stands still. The picture is decoration: whatever holds it carries the label.
 export function VeyCharacter({ width = 72, mood = 'idle' }: { width?: number; mood?: VeyMood }) {
     const k = width / CANVAS.width;
-    const sway = useRef(new Animated.Value(0.5)).current;
-    const wave = useRef(new Animated.Value(0.5)).current;
-    const hop = useRef(new Animated.Value(0)).current;
-    const cheer = useRef(new Animated.Value(0)).current;
-    const tilt = useRef(new Animated.Value(0.5)).current;
-    const blink = useRef(new Animated.Value(1)).current;
-    const droop = useRef(new Animated.Value(0)).current;
+    const [sway] = useState(() => new Animated.Value(0.5));
+    const [wave] = useState(() => new Animated.Value(0.5));
+    const [hop] = useState(() => new Animated.Value(0));
+    const [cheer] = useState(() => new Animated.Value(0));
+    const [tilt] = useState(() => new Animated.Value(0.5));
+    const [blink] = useState(() => new Animated.Value(1));
+    const [droop] = useState(() => new Animated.Value(0));
     const [still, setStill] = useState(false);
 
     useEffect(() => {

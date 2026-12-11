@@ -1,3 +1,5 @@
+import { mixedShapes, shapeValue, type ShapeItem } from './videoShape';
+export { sameShape, SAME_SHAPE_TOLERANCE, mixedShapes } from './videoShape';
 import { ApiError, type ApiClient } from './api';
 import { ensureOnline } from './network';
 
@@ -20,13 +22,14 @@ export const CAPTION_PRESETS = [
 ] as const;
 export const DEFAULT_CAPTION_PRESET = 'simple';
 
-export interface Clip {
+export interface Clip extends ShapeItem {
     readonly jobId: string;
     readonly label: string;
     // The video's real length in seconds, read from the video itself; null when it could not be read.
     readonly length: number | null;
     readonly start: number;
     readonly end: number;
+    readonly aspect?: number | null;
 }
 
 // A sound laid under the video: one of the person's own audio creations, starting `offset` seconds in (ADR-0157).
@@ -67,6 +70,15 @@ export async function fetchClipLength(api: ApiClient, jobId: string): Promise<nu
     }
 }
 
+export async function fetchClipDimensions(api: ApiClient, jobId: string): Promise<{ width: number; height: number } | null> {
+    try {
+        const res = await api.request<{ width: number; height: number } | null>(`/api/v1/jobs/${encodeURIComponent(jobId)}/media-info`);
+        return res && shapeValue(res.width, res.height) ? { width: res.width, height: res.height } : null;
+    } catch {
+        return null;
+    }
+}
+
 export function stepStart(c: Clip, delta: number): Clip {
     return { ...c, start: round2(clamp(c.start + delta, 0, Math.max(0, c.end - MIN_CLIP_S))) };
 }
@@ -88,7 +100,7 @@ export function moveClip(clips: readonly Clip[], index: number, dir: -1 | 1): Cl
 export const clipSeconds = (c: Clip): number => Math.max(0, round2(c.end - c.start));
 export const totalSeconds = (clips: readonly Clip[]): number => round2(clips.reduce((n, c) => n + clipSeconds(c), 0));
 
-export type EditProblem = 'audio_offset' | 'no_clips' | 'too_many' | 'unknown_length' | 'bad_range' | 'too_long' | 'nothing_to_do';
+export type EditProblem = 'audio_offset' | 'no_clips' | 'too_many' | 'unknown_length' | 'bad_range' | 'too_long' | 'mixed_shape' | 'nothing_to_do';
 
 export function validateEdit(clips: readonly Clip[], captions: string | null, audio: AudioTrack | null = null): EditProblem | null {
     if (clips.length === 0) return 'no_clips';
@@ -99,6 +111,7 @@ export function validateEdit(clips: readonly Clip[], captions: string | null, au
     }
     if (totalSeconds(clips) > MAX_OUTPUT_S + EPSILON) return 'too_long';
     if (audio && !(audio.offset >= 0 && audio.offset < totalSeconds(clips))) return 'audio_offset';
+    if (mixedShapes(clips)) return 'mixed_shape';
     const only = clips[0] as Clip;
     if (clips.length === 1 && !captions && !audio && only.start === 0 && (only.length as number) - only.end < 0.15) return 'nothing_to_do';
     return null;

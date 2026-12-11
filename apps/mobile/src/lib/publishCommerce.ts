@@ -57,7 +57,6 @@ export function parseProducts(body: unknown): Product[] {
             imageUrl: https(raw.image_url),
             host: hostOf(raw.product_url),
             variants: Array.isArray(raw.variants) ? raw.variants.length : 0,
-            // eslint-disable-next-line no-control-regex
             syncError: sync ? sync.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200) : null,
         });
     }

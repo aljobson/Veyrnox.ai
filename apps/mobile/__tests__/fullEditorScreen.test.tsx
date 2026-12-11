@@ -9,7 +9,7 @@ void [ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInp
 const projectId = '11111111-1111-1111-1111-111111111111';
 const document = { schema_version: 1 as const, project_id: projectId, brief: 'Opening scene', canvas: { aspect_ratio: '16:9', frame_rate: 30 } };
 let serverDocument: any = document;
-const mockRouter = { back: jest.fn() };
+const mockRouter = { back: jest.fn(), push: jest.fn() };
 const mockRequest = jest.fn();
 const mockApi = { request: mockRequest };
 
@@ -62,7 +62,7 @@ test('opens a native project workspace without loading a website', async () => {
     expect(visible('TIMELINE')).toBe(true);
     expect(root.container.queryAll((node) => node.type === 'WebView')).toHaveLength(0);
     for (const label of ['Media', 'Audio', 'Generate', 'Templates', 'Elements', 'Text', 'Captions', 'Transcript', 'Scenes', 'Clips', 'Assistant', 'Effects', 'Transitions', 'Filters', 'Animation', 'Plugins', 'Brand kit', 'Review', 'Adjust']) expect(root.container.queryAll((node) => node.props.accessibilityLabel === label).length).toBeGreaterThan(0);
-    for (const label of ['Undo', 'Redo', 'Select multiple', 'Duplicate', 'Split', 'Copy', 'Paste at playhead', 'Delete', 'Group', 'Ungroup', 'Add video track', 'Add audio track', 'Add text track', 'Add marker', 'Add text', 'Export', 'Credits']) expect(root.container.queryAll((node) => node.props.accessibilityLabel === label).length).toBeGreaterThan(0);
+    for (const label of ['Undo', 'Redo', 'Select multiple', 'Duplicate', 'Split', 'Copy', 'Paste at playhead', 'Delete', 'Group', 'Ungroup', 'Add video track', 'Add audio track', 'Add text track', 'Add marker', 'Add text', 'Finish', 'Credits']) expect(root.container.queryAll((node) => node.props.accessibilityLabel === label).length).toBeGreaterThan(0);
 });
 
 test('adds a native text layer and autosaves it to the shared project document', async () => {
@@ -163,4 +163,40 @@ test('keeps the Library item selected while a new project opens in the full nati
     const saved = JSON.parse(puts().at(-1)![1].body).document.timeline;
     expect(saved.media['j-33333333-3333-3333-3333-333333333333']).toBeDefined();
     expect(saved.video).toEqual([expect.objectContaining({ mediaId: 'j-33333333-3333-3333-3333-333333333333' })]);
+});
+
+test('opens and closes the simple Finish step without navigating away', async () => {
+    await render();
+    await press('Finish');
+    expect(visible('Your work is saved in Veyrnox.')).toBe(true);
+    expect(visible('Saved in Veyrnox')).toBe(true);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await press('Keep editing');
+    expect(visible('Your work is saved in Veyrnox.')).toBe(false);
+});
+
+test('keeps Finish open when saving fails', async () => {
+    mockRequest.mockImplementation(async (path: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') throw new Error('offline');
+        if (path.endsWith('/document')) return { revision: 4, document: serverDocument };
+        return { project: { id: projectId, name: 'Native cut' } };
+    });
+    await render();
+    await press('Add text');
+    await press('Finish');
+    await press('Finish edit');
+    expect(visible('Not saved yet, will retry')).toBe(true);
+    expect(visible('Your work is saved in Veyrnox.')).toBe(true);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
+test('returns to projects after the simple Finish step saves', async () => {
+    await render();
+    await press('Add text');
+    await press('Finish');
+    await press('Finish edit');
+    expect(puts()).toHaveLength(1);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).not.toHaveBeenCalled();
 });

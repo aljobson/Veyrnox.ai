@@ -17,7 +17,7 @@ export default function CreatorIndex() {
 function Titles() {
     const { api } = useAuth(), scope = useCreatorScope();
     const [titles, setTitles] = useState<CreatorTitle[] | null>(null), [note, setNote] = useState('');
-    const [waiting, setWaiting] = useState(false), generation = useRef(0), focused = useRef(false);
+    const [waiting, setWaiting] = useState(false), [retry, setRetry] = useState(0), generation = useRef(0), focused = useRef(false);
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const load = useCallback(async () => {
         const n = ++generation.current;
@@ -31,14 +31,15 @@ function Titles() {
             setNote(creatorMessage(e));
             if (e instanceof ApiError && e.status === 429) {
                 setWaiting(true);
-                timer.current = setTimeout(() => { if (focused.current && scope.live()) void load(); }, 60000);
+                timer.current = setTimeout(() => { if (focused.current && scope.live()) setRetry(value => value + 1); }, 60000);
             } else setWaiting(false);
         }
-    }, [api, scope.ticket]);
+    }, [api, scope]);
     useFocusEffect(useCallback(() => {
+        void retry;
         focused.current = true; void load();
         return () => { focused.current = false; generation.current++; clearTimeout(timer.current); };
-    }, [load]));
+    }, [load, retry]));
     if (['cinemaUpload.role', 'cinemaUpload.closed'].includes(note)) return <CreatorClosed message={note} />;
     return <ScrollView contentContainerStyle={ui.page}>
         <Text accessibilityRole="header" style={ui.heading}>{t('cinemaUpload.titles')}</Text>

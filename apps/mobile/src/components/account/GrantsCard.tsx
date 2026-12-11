@@ -25,7 +25,7 @@ export function GrantsCard() {
     }, [getAccessToken]);
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
     }, [load]);
 
     const nameOf = (g: Grant) => g.name ?? t('acct.oauth.assistant');

@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { touchTarget } from '../lib/a11y';
 import { ApiError, type ApiClient } from '../lib/api';
@@ -16,9 +16,14 @@ type Props = {
     api: ApiClient; enabled: boolean; selectedUploadId: string | null;
     onSelect: (pick: UploadPick | null) => void; onBusyChange: (busy: boolean) => void;
 };
+function PanelButton({ labelKey, action, disabled = false, selected, label = t(labelKey) }: { labelKey: string; action: () => void; disabled?: boolean; selected?: boolean; label?: string }) {
+    return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, ...(selected === undefined ? {} : { selected }) }} disabled={disabled} onPress={action} style={[styles.button, touchTarget]}>
+        <Text style={styles.text}>{t(labelKey)}</Text>
+    </Pressable>;
+}
 export function PublishUploadPanel(props: Props) {
     const { api, enabled, selectedUploadId } = props;
-    const callbacks = useRef(props); callbacks.current = props;
+    const callbacks = useRef(props);
     const mounted = useRef(false);
     const accountGen = useRef(0);
     const controller = useRef<AbortController | null>(null);
@@ -32,6 +37,7 @@ export function PublishUploadPanel(props: Props) {
     const [loadFailed, setLoadFailed] = useState(false);
     const [hidden, setHidden] = useState(false);
     const hiddenRef = useRef(false);
+    useEffect(() => { callbacks.current = props; }, [props]);
     function showMessage(text: string | null, error = false) { setMessage(text ? { text, error } : null); }
     const fence = () => {
         const owner = getCacheUser(), gen = accountGen.current;
@@ -60,6 +66,7 @@ export function PublishUploadPanel(props: Props) {
             else setLoadFailed(true);
         }
     }
+    const loadFromEffect = useEffectEvent(load);
     useEffect(() => {
         mounted.current = true;
         const off = subscribeCacheUser(() => {
@@ -67,7 +74,7 @@ export function PublishUploadPanel(props: Props) {
             controller.current?.abort(); discard();
             setRows([]); setChecked(false); showMessage(null); setProgress(null); setLoadFailed(false);
             setBusy(false); callbacks.current.onBusyChange(false); callbacks.current.onSelect(null);
-            hiddenRef.current = false; setHidden(false); void load();
+            hiddenRef.current = false; setHidden(false); void loadFromEffect();
         });
         return () => {
             mounted.current = false; off(); controller.current?.abort(); discard();
@@ -75,9 +82,9 @@ export function PublishUploadPanel(props: Props) {
         };
     }, []);
     useEffect(() => {
-        if (enabled) void load();
+        if (enabled) void loadFromEffect();
         else {
-            controller.current?.abort(); discard(); setRows([]); setChecked(false); showMessage(null);
+            controller.current?.abort(); discard(); void Promise.resolve().then(() => { setRows([]); setChecked(false); showMessage(null); });
             if (callbacks.current.selectedUploadId) callbacks.current.onSelect(null);
         }
     }, [enabled]); // A route closure lasts until the account changes.
@@ -139,11 +146,6 @@ export function PublishUploadPanel(props: Props) {
         } catch (err) { if (mounted.current && live() && callbacks.current.enabled) showError(err); }
     }
     if (!enabled || hidden) return null;
-    const button = (key: string, action: () => void, disabled = false, selected?: boolean, label = t(key)) => (
-        <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled, ...(selected === undefined ? {} : { selected }) }} disabled={disabled} onPress={action} style={[styles.button, touchTarget]}>
-            <Text style={styles.text}>{t(key)}</Text>
-        </Pressable>
-    );
     const rowLabel = (action: 'select' | 'remove', row: UploadRow) =>
         t(`publishUploads.${action}${row.mime_type.startsWith('video/') ? 'Video' : 'Image'}`, { size: (row.size_bytes / 1048576).toFixed(1) });
     return <View style={styles.panel}>
@@ -152,20 +154,20 @@ export function PublishUploadPanel(props: Props) {
         <Pressable accessibilityRole="checkbox" accessibilityLabel={t('publishUploads.rights')} accessibilityState={{ checked, disabled: busy }} disabled={busy} onPress={() => setChecked(v => !v)} style={touchTarget}>
             <Text style={styles.text}>{checked ? '☑ ' : '☐ '}{t('publishUploads.rights')}</Text>
         </Pressable>
-        {button('publishUploads.library', () => void pick('library'), !checked || busy)}
-        {button('publishUploads.files', () => void pick('files'), !checked || busy)}
-        {button('publishUploads.camera', () => void pick('camera'), !checked || busy)}
+        <PanelButton labelKey="publishUploads.library" action={() => void pick('library')} disabled={!checked || busy} />
+        <PanelButton labelKey="publishUploads.files" action={() => void pick('files')} disabled={!checked || busy} />
+        <PanelButton labelKey="publishUploads.camera" action={() => void pick('camera')} disabled={!checked || busy} />
         {progress !== null ? <Text style={styles.text} accessibilityRole="progressbar" accessibilityLabel={t('publishUploads.progress')} accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}>
             {progress >= 1 ? t('publishUploads.checking') : t('publishUploads.uploading', { percent: Math.round(progress * 100) })}
         </Text> : null}
-        {busy ? button('publishUploads.cancel', () => controller.current?.abort()) : null}
+        {busy ? <PanelButton labelKey="publishUploads.cancel" action={() => controller.current?.abort()} /> : null}
         {message ? <Text accessibilityRole={message.error ? "alert" : "status"} accessibilityLiveRegion="polite" style={styles.text}>{message.text}</Text> : null}
-        {loadFailed ? <View><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.text}>{t('publishUploads.loadFailed')}</Text>{button('publishUploads.retry', () => void load(), busy)}</View> : null}
+        {loadFailed ? <View><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.text}>{t('publishUploads.loadFailed')}</Text><PanelButton labelKey="publishUploads.retry" action={() => void load()} disabled={busy} /></View> : null}
         {rows.map(row => <View key={row.id} style={styles.row}>
-            {row.mime_type.startsWith('image/') ? <Image source={{ uri: row.url }} cachePolicy="none" transition={0} style={styles.preview} /> : null}
+            {row.mime_type.startsWith('image/') ? <Image source={{ uri: row.url }} cachePolicy="none" transition={0} style={styles.preview} alt="" /> : null}
             <Text style={styles.text}>{t(row.mime_type.startsWith('video/') ? 'publishUploads.video' : 'publishUploads.image')} · {t('publishUploads.size', { size: (row.size_bytes / 1048576).toFixed(1) })}</Text>
-            {button('publishUploads.select', () => { if (!working.current) { callbacks.current.onSelect({ uploadId: row.id, mediaType: row.mime_type.startsWith('video/') ? 'video' : 'image' }); showMessage(t('publishUploads.selectedNotice')); } }, busy, selectedUploadId === row.id, rowLabel('select', row))}
-            {button('publishUploads.remove', () => void remove(row), busy, undefined, rowLabel('remove', row))}
+            <PanelButton labelKey="publishUploads.select" action={() => { if (!working.current) { callbacks.current.onSelect({ uploadId: row.id, mediaType: row.mime_type.startsWith('video/') ? 'video' : 'image' }); showMessage(t('publishUploads.selectedNotice')); } }} disabled={busy} selected={selectedUploadId === row.id} label={rowLabel('select', row)} />
+            <PanelButton labelKey="publishUploads.remove" action={() => void remove(row)} disabled={busy} label={rowLabel('remove', row)} />
         </View>)}
     </View>;
 }

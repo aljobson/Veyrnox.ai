@@ -89,4 +89,15 @@ describe('EditorMediaPreview', () => {
         await act(async () => root.render(<EditorMediaPreview api={api} clip={{ ...clip, mediaId: media.id }} media={{ ...media }} frame={46} fps={30} playing />));
         expect(request).toHaveBeenCalledTimes(1);
     });
+
+    test('does not promise that reopening online will restore missing media', async () => {
+        const media: Media = { id: `j-${jobId}`, kind: 'image', name: 'Missing image', frames: 90 };
+        const api = { request: jest.fn().mockRejectedValue(new Error('missing')) };
+        await act(async () => root.render(<EditorMediaPreview api={api} clip={{ ...clip, mediaId: media.id }} media={media} frame={0} fps={30} playing={false} />));
+        await act(async () => Promise.resolve());
+        const message = root.container.queryAll((node) => typeof node.props.children === 'string')
+            .map((node) => node.props.children).join(' ');
+        expect(message).toContain('Check your connection or re-add the media.');
+        expect(message).not.toContain('Try reopening it when you are online.');
+    });
 });

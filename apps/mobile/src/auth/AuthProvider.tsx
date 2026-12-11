@@ -8,6 +8,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { createApiClient, API_BASE, type ApiClient } from '../lib/api';
+import type { SessionTask } from './sessionTask';
 import { AUTH_REDIRECT_URL, OAUTH_BRIDGE_URL } from '../lib/config';
 import { apiTokenSource, isTransientRefreshFailure } from '../lib/auth/apiToken';
 import { createAppleNonce, createPkce } from '../lib/auth/pkce';
@@ -36,10 +37,33 @@ WebBrowser.maybeCompleteAuthSession();
 const REFRESH_SKEW_MS = 60_000;
 let exportFilesCleared = false;
 
+class MutableFlag {
+    #value = false;
+    get() { return this.#value; }
+    set(value: boolean) { this.#value = value; }
+}
+
+class AuthApiBridge {
+    #getAccessToken: (forceRefresh?: boolean) => Promise<string | null> = async () => null;
+    #onSessionLost: () => void = () => undefined;
+    bind(getAccessToken: (forceRefresh?: boolean) => Promise<string | null>, onSessionLost: () => void) {
+        this.#getAccessToken = getAccessToken;
+        this.#onSessionLost = onSessionLost;
+    }
+    readonly getAccessToken = (forceRefresh?: boolean) => this.#getAccessToken(forceRefresh);
+    readonly onSessionLost = () => this.#onSessionLost();
+}
+
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
 interface AuthContextValue {
     readonly status: Status;
+    readonly generation: number;
+    sessionGeneration(): number;
+    beginSessionTask(): SessionTask;
+    // Session subject decoded locally only for account-scoped device storage.
+    // The server independently verifies the Bearer signature before authorizing a request.
+    readonly userId: string | null;
     readonly api: ApiClient;
     // Shared by account-bound transports: clear local auth without remote revocation.
     readonly onSessionLost: () => void;
@@ -66,18 +90,31 @@ export function useAuth(): AuthContextValue {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+    const generationRef = useRef(0);
+    const [generation, setGeneration] = useState(0);
+    const sessionGeneration = useCallback(() => generationRef.current, []);
     const [status, setStatus] = useState<Status>('loading');
+    const [userId, setUserId] = useState<string | null>(null);
     const [appleNativeAvailable, setAppleNativeAvailable] = useState(false);
     const sessionRef = useRef<Session | null>(null);
-    const transientFailure = useRef(false);
+    // A stable non-rendering cell is read by the API client's deferred token callback.
+    const [transientFailure] = useState(() => new MutableFlag());
+    const [apiBridge] = useState(() => new AuthApiBridge());
     const dropped = useRef(false);
     const refreshInFlight = useRef<Promise<Session | null> | null>(null);
 
     const adopt = useCallback(async (session: Session) => {
+        const previousUser = sessionRef.current ? userIdFromToken(sessionRef.current.accessToken) : null;
+        const nextUser = userIdFromToken(session.accessToken);
+        if (previousUser !== nextUser) {
+            generationRef.current += 1;
+            setGeneration(generationRef.current);
+        }
         sessionRef.current = session;
         dropped.current = false;
-        transientFailure.current = false;
+        transientFailure.set(false);
         const userId = userIdFromToken(session.accessToken);
+        setUserId(userId);
         cinemaProgressIdentity.setUser(userId);
         aiConsent.setUser(userId);
         await bindCacheUser(userId);
@@ -85,14 +122,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await claimLegacyOddlings(userId).catch(() => undefined);
         await writeRefreshToken(session.refreshToken);
         setStatus('signedIn');
-    }, []);
+    }, [transientFailure]);
 
     const drop = useCallback(async () => {
         // A refresh rejection and the request's session-loss callback can both arrive.
         if (dropped.current) return;
         dropped.current = true;
+        generationRef.current += 1;
+        setGeneration(generationRef.current);
         sessionRef.current = null;
-        transientFailure.current = false;
+        setUserId(null);
+        transientFailure.set(false);
         cinemaProgressIdentity.setUser(null);
         forgetMfaCleared();
         await aiConsent.forget();
@@ -100,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await setCinemaUploadOwner(null).catch(() => undefined);
         await clearRefreshToken();
         setStatus('signedOut');
-    }, []);
+    }, [transientFailure]);
 
     // One refresh at a time: Supabase rotates refresh tokens, so two parallel
     // refreshes would make the second fail and sign the user out.
@@ -108,13 +148,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (refreshInFlight.current) return refreshInFlight.current;
         const run = (async () => {
             const stored = sessionRef.current?.refreshToken ?? (await readRefreshToken());
-            if (!stored) { transientFailure.current = false; return null; }
+            if (!stored) { transientFailure.set(false); return null; }
             try {
                 const next = await refreshSession(stored);
                 await adopt(next);
                 return next;
             } catch (err) {
-                transientFailure.current = isTransientRefreshFailure(err);
+                transientFailure.set(isTransientRefreshFailure(err));
                 // A rejected token is final; a network error keeps the stored token for next launch.
                 if (err instanceof Error && 'status' in err && (err as { status: number }).status !== 0) await drop();
                 return null;
@@ -124,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         refreshInFlight.current = run;
         return run;
-    }, [adopt, drop]);
+    }, [adopt, drop, transientFailure]);
 
     const getAccessToken = useCallback(
         async (forceRefresh = false): Promise<string | null> => {
@@ -138,16 +178,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const onSessionLost = useCallback(() => void drop(), [drop]);
 
-    const api = useMemo(
-        () => createApiClient({
-                baseUrl: API_BASE,
-                getAccessToken: apiTokenSource(getAccessToken, () => transientFailure.current),
-                onSessionLost,
-                streamFetch: expoFetch as unknown as typeof fetch,
-                beforeSend: aiConsent.ensure,
-            }),
-        [getAccessToken, onSessionLost],
-    );
+    const beginSessionTask = useCallback((): SessionTask => {
+        const gen = generationRef.current;
+        const user = sessionRef.current ? userIdFromToken(sessionRef.current.accessToken) : null;
+        return {
+            gen,
+            user,
+            current: () => generationRef.current === gen && (sessionRef.current ? userIdFromToken(sessionRef.current.accessToken) : null) === user,
+            tokens: getAccessToken,
+        };
+    }, [getAccessToken]);
+
+    useEffect(() => apiBridge.bind(getAccessToken, onSessionLost), [apiBridge, getAccessToken, onSessionLost]);
+    const [api] = useState(() => createApiClient({
+        baseUrl: API_BASE,
+        beginSessionTask,
+        getAccessToken: apiTokenSource(apiBridge.getAccessToken, () => transientFailure.get()),
+        onSessionLost: apiBridge.onSessionLost,
+        streamFetch: expoFetch as unknown as typeof fetch,
+        beforeSend: aiConsent.ensure,
+    }));
 
     useEffect(() => {
         if (!exportFilesCleared) { clearExportFiles(); exportFilesCleared = true; }
@@ -228,8 +278,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [drop]);
 
     const value = useMemo<AuthContextValue>(
-        () => ({ status, api, onSessionLost, getAccessToken, adoptSession: adopt, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, signUpWithEmail, signInWithPasskey, signOut }),
-        [status, api, onSessionLost, getAccessToken, adopt, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, signUpWithEmail, signInWithPasskey, signOut],
+        () => ({ status, generation, sessionGeneration, beginSessionTask, userId, api, onSessionLost, getAccessToken, adoptSession: adopt, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, signUpWithEmail, signInWithPasskey, signOut }),
+        [status, generation, sessionGeneration, beginSessionTask, userId, api, onSessionLost, getAccessToken, adopt, appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, signUpWithEmail, signInWithPasskey, signOut],
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

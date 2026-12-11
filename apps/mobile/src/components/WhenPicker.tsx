@@ -25,7 +25,7 @@ export function WhenPicker({ date, time, onChange }: { date: string; time: strin
                 <TextInput accessibilityLabel="Date, year-month-day" style={[styles.input, styles.date]} value={date} onChangeText={(v) => onChange(v, time)} placeholder="YYYY-MM-DD" placeholderTextColor={colors.muted} autoCapitalize="none" keyboardType="numbers-and-punctuation" />
                 <TextInput accessibilityLabel="Time, hour:minute" style={[styles.input, styles.time]} value={time} onChangeText={(v) => onChange(date, v)} placeholder="HH:MM" placeholderTextColor={colors.muted} autoCapitalize="none" keyboardType="numbers-and-punctuation" />
             </View>
-            <Text style={styles.muted}>Times are in this phone's time zone.</Text>
+            <Text style={styles.muted}>{"Times are in this phone's time zone."}</Text>
         </View>
     );
 }

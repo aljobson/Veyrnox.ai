@@ -25,6 +25,9 @@ export interface CatalogModel {
 export type JobState = 'queued' | 'running' | 'succeeded' | 'failed';
 
 export interface Job {
+    readonly video_width?: number;
+    readonly video_height?: number;
+    readonly shape_ambiguous?: boolean;
     readonly job_id: string;
     readonly state: JobState;
     readonly refunded?: boolean;
@@ -103,6 +106,20 @@ export function fetchCatalogCached(onData?: (models: CatalogModel[], meta: Cache
 }
 
 export async function fetchCatalog(): Promise<CatalogModel[]> {
+    return (await fetchAllCatalog()).filter(isSupported);
+}
+
+let catalogInFlight: Promise<CatalogModel[]> | null = null;
+
+export function fetchAllCatalog(): Promise<CatalogModel[]> {
+    if (!catalogInFlight) {
+        const request = requestCatalog().finally(() => { if (catalogInFlight === request) catalogInFlight = null; });
+        catalogInFlight = request;
+    }
+    return catalogInFlight;
+}
+
+async function requestCatalog(): Promise<CatalogModel[]> {
     let res: Response;
     try {
         res = await fetch(`${API_BASE}/api/catalog`);
@@ -111,7 +128,7 @@ export async function fetchCatalog(): Promise<CatalogModel[]> {
     }
     if (!res.ok) throw new ApiError(res.status, 'catalog_unavailable');
     const body = (await res.json()) as { models?: CatalogModel[] };
-    return (body.models ?? []).filter(isSupported);
+    return (body.models ?? []).filter((model) => kindOf(model.modality) !== null);
 }
 
 export interface GenerationRequest {

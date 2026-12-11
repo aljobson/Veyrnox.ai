@@ -3,7 +3,8 @@
     "name": "Veyrnox.ai",
     "slug": "veyrnoxai",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "newArchEnabled": true,
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -11,7 +12,9 @@
       "bundleIdentifier": "ai.veyrnox.app",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSMicrophoneUsageDescription": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.",
+        "NSSpeechRecognitionUsageDescription": "Veyrnox creates editable captions from audio on this device."
       },
       "associatedDomains": [
         "applinks:veyrnox.ai",
@@ -175,6 +178,7 @@
       ]
     },
     "plugins": [
+      "./modules/veyrnox-vision/app.plugin.js",
       "expo-router",
       [
         "expo-secure-store",
@@ -185,14 +189,21 @@
       "expo-apple-authentication",
       "expo-web-browser",
       "expo-notifications",
-      "@sentry/react-native",
+      [
+        "@sentry/react-native",
+        {
+          "url": "https://de.sentry.io/",
+          "organization": "veyrnox-d3",
+          "project": "veyrnoxai"
+        }
+      ],
       "expo-sharing",
       [
         "expo-image-picker",
         {
           "photosPermission": "Veyrnox.ai reads the photo or video you choose, to use as a starting point for a creation or to post with Publish.",
           "cameraPermission": "Veyrnox.ai uses the camera when you take a photo to post with Publish.",
-          "microphonePermission": false
+          "microphonePermission": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions."
         }
       ],
       [
@@ -202,9 +213,42 @@
           "isAccessMediaLocationEnabled": false
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.",
+          "recordAudioAndroid": false,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "react-native-audio-api",
+        {
+          "iosBackgroundMode": false,
+          "iosMicrophonePermission": "Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.",
+          "androidPermissions": [
+            "android.permission.MODIFY_AUDIO_SETTINGS",
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+          ],
+          "androidForegroundService": true,
+          "androidFSTypes": [
+            "mediaPlayback"
+          ]
+        }
+      ]
     ],
     "scheme": "ai.veyrnox.app",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/92f5cecd-0926-48d7-a292-a8510b43e1d8",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "experiments": {
       "typedRoutes": true
     },

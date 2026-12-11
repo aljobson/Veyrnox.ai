@@ -13,15 +13,21 @@ describe('the native Explore dashboard mirrors the signed-in website', () => {
         expect(explore).toContain("<StatusBar style={isDark ? 'light' : 'dark'}");
         expect(tabs).toContain('const palette = colors');
         expect(tabs).toContain('headerStyle: { backgroundColor: palette.background }');
-        expect(tabs).toContain('<Logo size={20} palette={palette} />');
+        expect(tabs).toContain('<Logo size={23} wordmark={false} palette={palette} />');
         expect(tabs).toContain('tabBarStyle: { backgroundColor: palette.background');
     });
 
     test('keeps the creator-first website hierarchy and price-forward preset cards', () => {
         expect(explore).toContain("t('explore.start.title')");
+        expect(explore).toContain('<YourWinsCard />');
         expect(explore).toContain('<StartOption href="/create"');
         expect(explore).toContain('<StartOption href="/chat"');
-        expect(explore).toContain('<StartOption href="/film"');
+        expect(explore).toContain('<StartOption href="/cinema"');
+        expect(explore).toContain('<StartOption href="/publish"');
+        expect(explore).toContain('<StartOption href="/smart-cut"');
+        expect(explore).toContain('<StartOption href="/beats"');
+        for (const hue of ['green', 'blue', 'violet', 'rose', 'orange', 'teal']) expect(explore).toContain(`hue="${hue}"`);
+        expect(explore).toContain('styles.startGlow');
         expect(explore).toContain('oddling-body-chaos.webp');
         expect(explore).toContain("t('explore.heroTitle')");
         expect(explore.indexOf('<StartOption href="/chat"')).toBeLessThan(explore.indexOf('oddling-body-chaos.webp'));
@@ -41,12 +47,15 @@ describe('the native Create dashboard mirrors the website Studio', () => {
         expect(tabs).toContain('const palette = colors');
     });
 
-    test('orders sources, goal, price tier and live-priced models before navigation', () => {
-        expect(create).toContain("t('create.startFrom')");
-        expect(create).toContain("t('create.what')");
-        expect(create).toContain("t('create.livePrices')");
-        expect(create).toContain("t('create.priceExplainer')");
-        expect(create).toContain("plural('create.from', item.credits)");
+    test('keeps the colourful creation launcher and direct working destinations', () => {
+        expect(create).toContain("t('create.goal.image')");
+        expect(create).toContain("t('create.goal.video')");
+        expect(create).toContain("t('create.goal.musicVideo')");
+        expect(create).toContain("t('create.goal.song')");
+        expect(create).toContain("t('create.licensedMusic')");
+        expect(create).toContain("t('create.more')");
+        expect(create).toContain("t('menu.musicEditor')");
+        for (const hue of ['blue', 'violet', 'coral', 'amber', 'green', 'teal', 'indigo']) expect(create).toContain(`hue=\"${hue}\"`);
         expect(create).toContain("pathname: '/create/[modelId]'");
     });
 });

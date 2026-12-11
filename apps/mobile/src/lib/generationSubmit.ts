@@ -6,7 +6,26 @@ import { inputsForIndex } from './createOptions';
 import { mediaApi, type GenerationRequest } from './media';
 import { t } from './i18n';
 
-export type SubmitRequest = Omit<GenerationRequest, 'idempotencyKey'>;
+export type SubmitRequest = Omit<GenerationRequest, 'idempotencyKey'> & { readonly analyticsKind?: string };
+
+// Ask for the AI agreement before a screen begins its visible submission state.
+export async function consentFirst(
+    gate: { ensure(path: string, method: string): Promise<void> },
+    asking: { current: boolean },
+    onRefused: (message: string) => void,
+): Promise<boolean> {
+    if (asking.current) return false;
+    asking.current = true;
+    try {
+        await gate.ensure('/api/v1/generations', 'POST');
+        return true;
+    } catch (err) {
+        onRefused(generationMessage(err));
+        return false;
+    } finally {
+        asking.current = false;
+    }
+}
 
 // One lifecycle per mounted form. An ambiguous response retains every key, including
 // earlier successful batch items. A successful run or an explicit reset starts afresh.

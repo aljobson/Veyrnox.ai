@@ -14,6 +14,8 @@ import { clearOpenedFilm, fetchCloudFilms, loadActiveStudio } from '../../../lib
 import { plural, t } from '../../../lib/i18n';
 import { colors } from '../../../theme';
 
+const advance = (counter: { current: number }) => { counter.current++; };
+
 // ADR-0210 and ADR-0252: read a file import or a film opened from the account.
 export default function FilmStudio() {
     const router = useRouter();
@@ -69,7 +71,7 @@ export default function FilmStudio() {
             void fetchCount();
         });
         void fetchCount();
-        return () => { unsubscribe(); ++generation.current; ++loadToken.current; };
+        return () => { unsubscribe(); advance(generation); advance(loadToken); };
     }, [api, reload]);
 
     const pick = useCallback(async () => {

@@ -36,7 +36,7 @@ export function MfaCard() {
     }, [getAccessToken]);
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
     }, [load]);
 
     async function run(action: () => Promise<void>, errKey: (e: unknown) => string) {

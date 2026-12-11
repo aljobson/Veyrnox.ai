@@ -75,7 +75,6 @@ const DETAIL_MAX = 160;
 export function detailText(v: unknown): string | null {
     if (v === null || v === undefined) return null;
     const raw = typeof v === 'string' ? v : JSON.stringify(v);
-    // eslint-disable-next-line no-control-regex
     const clean = (raw ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
     if (!clean || clean === '{}' || clean === 'null') return null;
     return clean.length > DETAIL_MAX ? `${clean.slice(0, DETAIL_MAX)}…` : clean;

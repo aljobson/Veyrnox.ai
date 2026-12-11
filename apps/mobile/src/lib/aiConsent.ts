@@ -12,26 +12,27 @@ export class ConsentDeclinedError extends ApiError {
     }
 }
 
-export const CONSENT_DECLINED_MESSAGE = 'You need to accept to use AI features. Nothing was sent and you were not charged.';
+export const CONSENT_DECLINED_MESSAGE = 'Accept AI sharing to continue. Nothing was sent or charged.';
 
-export const AI_CONSENT_VERSION = 'ai-share-2026-10-18';
+export const AI_CONSENT_VERSION = 'ai-share-2026-12-10';
 
 export const AI_CONSENT_TEXT = {
     title: 'Before you create',
-    body:
-        'To make your creations and answer your chats, Veyrnox.ai sends what you type, and any photos, video or audio you add, to the third-party AI providers that run the models. ' +
-        'They use it only to produce your result. Your content leaves our servers when you do this.',
+    body: 'Veyrnox sends what you type and any selected photos, video or audio to third-party AI providers to create your result.',
     privacyLabel: 'Read the Privacy Policy',
     agree: 'Agree and continue',
-    decline: 'Not now',
+    decline: 'Cancel',
 } as const;
 
 // Calls that carry the person's own content toward a provider. Reads, balance and account calls do not.
 const CONTENT_POSTS: readonly RegExp[] = [
     /^\/api\/v1\/generations(\?|$)/,
+    /^\/api\/v1\/music\/generation-quotes(\?|$)/,
+    /^\/api\/v1\/music\/generations(\?|$)/,
     /^\/api\/v1\/uploads(\/|\?|$)/,
     /^\/api\/v1\/montage\/plan(\?|$)/,
     /^\/api\/v1\/chat\/threads\/[^/?]+\/messages(\?|$)/,
+    /^\/api\/v1\/editor\/speech-analyses(\?|$)/,
 ];
 
 export function sendsContent(path: string, method: string): boolean {
@@ -48,19 +49,19 @@ export interface ConsentGate {
     setUser(userId: string | null): void;
     setPrompter(ask: (() => Promise<boolean>) | null): void;
     // Resolves when the call may go on; throws ApiError(400, 'consent_declined') when the person says Not now.
-    ensure(path: string, method: string): Promise<void>;
+    ensure(path: string, method: string, prompt?: () => Promise<boolean>): Promise<void>;
     // Whether this account has agreed under the current wording (false while signed out).
     hasAgreed(): Promise<boolean>;
     // Sign-out and account deletion: deletes this account's stored agreement and forgets the account.
     forget(): Promise<void>;
 }
 
-export function createConsentGate(storage: ConsentStorage): ConsentGate {
+export function createConsentGate(storage: ConsentStorage, version = AI_CONSENT_VERSION): ConsentGate {
     let userId: string | null = null;
     let ask: (() => Promise<boolean>) | null = null;
     let pending: Promise<boolean> | null = null;
 
-    const keyFor = (id: string) => `veyrnox.consent.${AI_CONSENT_VERSION}.${id}`;
+    const keyFor = (id: string) => `veyrnox.consent.${version}.${id}`;
     const agreed = async (id: string) => (await storage.get(keyFor(id)).catch(() => null)) === 'agreed';
 
     return {
@@ -76,14 +77,15 @@ export function createConsentGate(storage: ConsentStorage): ConsentGate {
             userId = null;
             if (id) await storage.remove(keyFor(id)).catch(() => undefined);
         },
-        async ensure(path, method) {
+        async ensure(path, method, prompt) {
             if (!sendsContent(path, method)) return;
             const id = userId;
             // No known account or no screen to ask on: refuse rather than send without asking.
-            if (!id || !ask) throw new ConsentDeclinedError();
+            const askNow = prompt ?? ask;
+            if (!id || !askNow) throw new ConsentDeclinedError();
             if (await agreed(id)) return;
             // Two sends at once share one question, and the answer is stored before either goes on.
-            pending ??= ask()
+            pending ??= askNow()
                 .then(async (ok) => {
                     if (ok) await storage.set(keyFor(id), 'agreed').catch(() => undefined);
                     return ok;

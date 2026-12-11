@@ -36,7 +36,7 @@ jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscri
 jest.mock('../src/components/LibraryChooser', () => ({ LibraryChooser: () => null }));
 jest.mock('react-native-webview', () => {
     const React = jest.requireActual('react');
-    return { WebView: React.forwardRef((props: any, ref: any) => {
+    return { WebView: React.forwardRef(function MockWebView(props: any, ref: any) {
         mockProps = props;
         React.useEffect(() => { mockMounts++; }, []);
         React.useImperativeHandle(ref, () => ({ postMessage: (raw: string) => {

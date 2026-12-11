@@ -38,7 +38,7 @@ export default {
     'library.refundedFree': 'Failed. It was free, so nothing was charged.',
     'library.cost.one': '{count} credit',
     'library.cost.other': '{count} credits',
-    'library.costFree': 'Free',
+    'library.costFree': 'No charge',
     'library.schedule': 'Schedule this',
     'library.scheduleLabel': 'Schedule {name} for posting',
     'library.older': 'Show older creations',

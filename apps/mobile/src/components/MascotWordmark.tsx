@@ -46,15 +46,15 @@ export function MascotWordmark({ fontSize = 36 }: { fontSize?: number }) {
         return mascotPath(layout, mascotHeight, fontSize);
     }, [boxes, capTop, stemTop, mascotHeight, fontSize]);
 
-    const tilt = useRef(new Animated.Value(0)).current; // 0 upright, 1 leaning into the run
-    const squash = useRef(new Animated.Value(0)).current; // 0 neutral to 1 squashed
-    const shrink = useRef(new Animated.Value(0)).current; // 0 running size to 1 dot size
-    const shown = useRef(new Animated.Value(0)).current;
-    const stride = useRef(new Animated.Value(0)).current; // one left-right step, 0 to 1 on a loop while it runs
-    const along = useRef(new Animated.Value(0)).current; // 0 at the start of the run, 1 on the a: everything on the run follows this
-    const jumpX = useRef(new Animated.Value(0)).current; // the last jump, from the a onto the i, relative to the a
-    const jumpY = useRef(new Animated.Value(0)).current;
-    const release = useRef(new Animated.Value(1)).current; // 1 while the a carries the weight, 0 once it has jumped off
+    const [tilt] = useState(() => new Animated.Value(0)); // 0 upright, 1 leaning into the run
+    const [squash] = useState(() => new Animated.Value(0)); // 0 neutral to 1 squashed
+    const [shrink] = useState(() => new Animated.Value(0)); // 0 running size to 1 dot size
+    const [shown] = useState(() => new Animated.Value(0));
+    const [stride] = useState(() => new Animated.Value(0)); // one left-right step, 0 to 1 on a loop while it runs
+    const [along] = useState(() => new Animated.Value(0)); // 0 at the start of the run, 1 on the a: everything on the run follows this
+    const [jumpX] = useState(() => new Animated.Value(0)); // the last jump, from the a onto the i, relative to the a
+    const [jumpY] = useState(() => new Animated.Value(0));
+    const [release] = useState(() => new Animated.Value(1)); // 1 while the a carries the weight, 0 once it has jumped off
     const started = useRef(false);
 
     // One continuous run: where it is, how high its feet are and how hard each letter is pressed are all read off `along`
@@ -147,7 +147,7 @@ export function MascotWordmark({ fontSize = 36 }: { fontSize?: number }) {
 
     const word = [styles.word, { fontSize, lineHeight: fontSize * 1.2 }];
     const sink = fontSize * SINK_RATIO;
-    const zero = useRef(new Animated.Value(0).interpolate({ inputRange: [0, 1], outputRange: [0, 1] })).current; // a letter nobody stands on
+    const [zero] = useState(() => new Animated.Value(0).interpolate({ inputRange: [0, 1], outputRange: [0, 1] })); // a letter nobody stands on
     // The mascot's bottom-centre is its anchor: scaling and squashing keep its feet on the letters.
     const mascotStyle = path && track
         ? {
@@ -163,7 +163,7 @@ export function MascotWordmark({ fontSize = 36 }: { fontSize?: number }) {
 
     return (
         <View accessible accessibilityRole="header" accessibilityLabel="Veyrnox.ai" style={[styles.row, { marginTop: mascotHeight * 1.8 }]}>
-            <Image source={require('../../assets/logo-mark.png')} style={{ width: fontSize * 1.37, height: fontSize * 1.37 * 0.94 }} contentFit="contain" />
+            <Image source={require('../../assets/logo-mark.png')} style={{ width: fontSize * 1.37, height: fontSize * 1.37 * 0.94 }} contentFit="contain" alt="" accessibilityElementsHidden />
             <View style={styles.letters}>
                 {WORD.map((ch, i) => (
                     <Animated.View

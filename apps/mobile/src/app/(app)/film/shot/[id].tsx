@@ -10,6 +10,8 @@ import { fetchCatalogCached, type CatalogModel } from '../../../../lib/media';
 import { colors } from '../../../../theme';
 import { API_BASE } from '../../../../lib/api';
 
+const advance = (counter: { current: number }) => { counter.current++; };
+
 // One shot of an imported studio: its card, assets, prompt and attempts, and a way to take a current prompt to Create.
 // The price is shown before anything is opened. Nothing is charged here: Create asks again and charges only on its own
 // Generate button.
@@ -37,7 +39,7 @@ export default function FilmShot() {
         fetchCatalogCached((models) => live && setCatalog(models)).catch(() => live && setCatalog([]));
         return () => {
             live = false;
-            ++generation.current;
+            advance(generation);
             unsubscribe();
         };
     }, []);

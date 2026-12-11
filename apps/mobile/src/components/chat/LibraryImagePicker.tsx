@@ -25,7 +25,7 @@ export function LibraryImagePicker({ visible, chosen, max, onPick, onClose }: Pr
 
     useEffect(() => {
         if (!visible || jobs) return;
-        setFailed(false);
+        void Promise.resolve().then(() => setFailed(false));
         Promise.all([mediaApi(api).listJobs(), fetchCatalog()])
             .then(([page, catalog]) => setJobs(libraryImageJobs(page.jobs, catalog)))
             .catch(() => setFailed(true));
@@ -70,7 +70,7 @@ function Tile({ job, disabled, onPick }: { job: Job; disabled: boolean; onPick: 
             style={[styles.tile, disabled && styles.off]}
             onPress={() => uri && onPick({ id: `a-${job.job_id}`, assetId: job.job_id, preview: uri })}
         >
-            {uri ? <Image source={{ uri }} style={styles.img} /> : null}
+            {uri ? <Image source={{ uri }} style={styles.img} alt="" /> : null}
         </Pressable>
     );
 }

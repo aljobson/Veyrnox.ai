@@ -30,4 +30,11 @@ describe('the native Create workspace mirrors the website contract', () => {
         expect(screen).toContain('saveDraft(draft)');
         expect(screen).toContain('minHeight: MIN_TARGET');
     });
+
+    test('labels the dedicated music-video image and audio sources', () => {
+        expect(screen).toContain("musicVideo === '1'");
+        expect(screen).toContain("t('create.workspace.performerImage')");
+        expect(screen).toContain("t('create.workspace.songAudio')");
+        expect(screen).toContain('<SourcePicker');
+    });
 });

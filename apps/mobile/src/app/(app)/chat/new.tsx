@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { ApiError } from '../../../lib/api';
@@ -16,6 +16,7 @@ export default function NewChat() {
     const [creating, setCreating] = useState(false);
     const [personas, setPersonas] = useState<Persona[]>([]);
     const autoStart = useRef(false);
+    const pickFromEffect = useEffectEvent((model: ChatModel) => { void pick(model); });
 
     useEffect(() => {
         chatApi(api)
@@ -29,7 +30,7 @@ export default function NewChat() {
                 const model = open.find((m) => m.id === SKILL_MODEL) ?? open[0];
                 if (model) {
                     autoStart.current = true;
-                    void pick(model);
+                    pickFromEffect(model);
                 }
             })
             .catch(() => setError('Could not load models.'));

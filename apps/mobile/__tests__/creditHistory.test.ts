@@ -33,7 +33,7 @@ describe('wording', () => {
     test('notes the free part only when there is one', () => {
         const base = { id: ID, delta: -5, freeDelta: 0, kind: 'generation', createdAt: '2026-10-18T09:30:00Z' };
         expect(freeNote(base)).toBeNull();
-        expect(freeNote({ ...base, freeDelta: -2 })).toBe('2 credits of this was free credits');
+        expect(freeNote({ ...base, freeDelta: -2 })).toBe('2 credits of this was promotional credits');
     });
 });
 

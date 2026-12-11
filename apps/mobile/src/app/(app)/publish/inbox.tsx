@@ -36,7 +36,7 @@ export default function Inbox() {
         }
     }, [api, state, kind]);
 
-    useFocusEffect(useCallback(() => { void load(); }, [load, reload]));
+    useFocusEffect(useCallback(() => { void reload; void load(); }, [load, reload]));
 
     return (
         <View style={styles.screen}>

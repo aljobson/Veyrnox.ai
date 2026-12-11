@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { Tabs } from 'expo-router';
-import { Text, type ColorValue } from 'react-native';
+import { StyleSheet, Text, type ColorValue } from 'react-native';
 import { HeaderRight } from '../../../components/HeaderChips';
 import { Logo } from '../../../components/Logo';
 import { MenuButton } from '../../../components/MenuDrawer';
@@ -23,7 +23,7 @@ function tabLabel(key: string) {
 // One icon per tab, tinted by the tab bar (accent when selected, muted otherwise); the label stays for screen readers.
 function tabIcon(name: MenuIcon) {
     return function TabIcon({ color }: { color: ColorValue }) {
-        return <Image source={MENU_ICONS[name]} style={{ width: 24, height: 24 }} tintColor={typeof color === 'string' ? color : colors.muted} contentFit="contain" alt="" accessibilityElementsHidden />;
+        return <Image source={MENU_ICONS[name]} style={{ width: 22, height: 22 }} tintColor={typeof color === 'string' ? color : colors.muted} contentFit="contain" alt="" accessibilityElementsHidden />;
     };
 }
 
@@ -32,20 +32,25 @@ function tabIcon(name: MenuIcon) {
 export default function TabsLayout() {
     return (
         <Tabs
+            backBehavior="initialRoute"
             screenOptions={({ route }) => {
                 const palette = colors;
                 return {
                     headerStyle: { backgroundColor: palette.background },
                     headerTintColor: palette.text,
-                    // Keep the complete VEYRNOX.ai wordmark clear of the three fixed-width actions on compact phones.
-                    headerTitle: () => <Logo size={20} palette={palette} />,
+                    headerShadowVisible: false,
+                    // The compact mark gives the credits and account controls room on smaller phones. The full
+                    // wordmark remains in the drawer, where it can breathe without crowding navigation.
+                    headerTitleAlign: 'left',
+                    headerTitle: () => <Logo size={23} wordmark={false} palette={palette} />,
                     headerLeft: () => <MenuButton palette={palette} />,
                     headerRight: () => <HeaderRight palette={palette} />,
                     sceneStyle: { backgroundColor: palette.background },
-                    tabBarStyle: { backgroundColor: palette.background, borderTopColor: palette.border },
+                    tabBarStyle: { backgroundColor: palette.background, borderTopColor: palette.border, borderTopWidth: StyleSheet.hairlineWidth },
                     tabBarActiveTintColor: palette.accent,
                     tabBarInactiveTintColor: palette.muted,
                     tabBarItemStyle: { minHeight: MIN_TARGET, justifyContent: 'center' },
+                    tabBarHideOnKeyboard: true,
                 };
             }}
         >

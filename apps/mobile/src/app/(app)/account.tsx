@@ -238,9 +238,9 @@ const Row = ({ label, icon, onPress, disabled, danger, ...rest }: RowProps) => (
         style={[styles.row, styles.rowLine, disabled && styles.off]}
         onPress={onPress}
     >
-        {icon ? <Image source={MENU_ICONS[icon]} style={styles.rowIcon} tintColor={danger ? colors.danger : colors.accent} contentFit="contain" accessibilityElementsHidden /> : null}
+        {icon ? <Image source={MENU_ICONS[icon]} style={styles.rowIcon} tintColor={danger ? colors.danger : colors.accent} contentFit="contain" accessibilityElementsHidden alt="" /> : null}
         <Text style={[styles.rowText, styles.rowLabel, danger && styles.danger]}>{label}</Text>
-        <Image source={MENU_ICONS.caretRight} style={styles.rowCaret} tintColor={colors.muted} contentFit="contain" accessibilityElementsHidden />
+        <Image source={MENU_ICONS.caretRight} style={styles.rowCaret} tintColor={colors.muted} contentFit="contain" accessibilityElementsHidden alt="" />
     </Pressable>
 );
 

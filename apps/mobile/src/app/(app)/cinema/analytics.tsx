@@ -21,7 +21,7 @@ export default function CreatorAnalytics() {
         setResult(null);
         setResult(await readOf(() => fetchAnalytics(api, id)));
     }, [api, id]);
-    useEffect(() => { void load(); }, [load]);
+    useEffect(() => { void Promise.resolve().then(() => void load()); }, [load]);
 
     return (
         <View style={styles.screen}>

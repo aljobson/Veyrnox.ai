@@ -19,7 +19,7 @@ export function CinemaProfile() {
         setProfile(null);
         setProfile(await readOf(() => fetchProfile(api)));
     }, [api]);
-    useEffect(() => { void load(); }, [load]);
+    useEffect(() => { void Promise.resolve().then(() => void load()); }, [load]);
 
     if (!profile) return <View style={styles.center}><ActivityIndicator color={colors.accent} /></View>;
     if (profile.kind === 'closed') return <View style={styles.center}><Text style={styles.muted}>{t('cinemaCreator.closed.profile')}</Text></View>;
@@ -95,7 +95,7 @@ function Apply() {
     const [note, setNote] = useState<string | null>(null);
     const key = useRef<{ text: string; key: string } | null>(null);
     const load = useCallback(async () => setApp(await readOf(() => fetchApplication(api))), [api]);
-    useEffect(() => { void load(); }, [load]);
+    useEffect(() => { void Promise.resolve().then(() => void load()); }, [load]);
 
     async function submit() {
         const text = statement.trim();

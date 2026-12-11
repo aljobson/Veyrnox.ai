@@ -27,7 +27,7 @@ export function DeveloperWebhooks() {
     }, [api]);
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
     }, [load]);
     useEffect(() => () => setSecret(null), []);
 

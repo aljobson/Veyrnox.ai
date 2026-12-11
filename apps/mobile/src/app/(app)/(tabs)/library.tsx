@@ -1,5 +1,5 @@
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { LibraryItem } from '../../../components/LibraryItem';
@@ -21,13 +21,15 @@ export default function Library() {
     const onScroll = useVeyScroll();
     const { api } = useAuth();
     const router = useRouter();
+    const params = useLocalSearchParams<{ kind?: string }>();
+    const requestedKind: KindFilter = KIND_FILTERS.includes(params.kind as KindFilter) ? params.kind as KindFilter : 'all';
     const [jobs, setJobs] = useState<Job[] | null>(null);
     const [next, setNext] = useState<JobPage['next']>(null);
     const [failed, setFailed] = useState(false);
     const [saved, setSaved] = useState<CacheMeta | null>(null);
     const loadingMore = useRef(false);
     const [stateFilter, setStateFilter] = useState<StateFilter>('all');
-    const [kindFilter, setKindFilter] = useState<KindFilter>('all');
+    const [kindFilter, setKindFilter] = useState<KindFilter>(requestedKind);
     const [favOnly, setFavOnly] = useState(false);
     const [view, setView] = useState<LayoutView>('list');
     const [favourites, setFavourites] = useState<string[]>([]);
@@ -35,6 +37,8 @@ export default function Library() {
     const kinds = useMemo(() => kindMap(models), [models]);
     const names = useMemo(() => new Map(models.map((m) => [m.id, m.name])), [models]);
     const shown = useMemo(() => filterJobs(jobs ?? [], { state: stateFilter, kind: kindFilter, favourites: favOnly ? favourites : null }, kinds), [jobs, stateFilter, kindFilter, favOnly, favourites, kinds]);
+
+    useEffect(() => { void Promise.resolve().then(() => setKindFilter(requestedKind)); }, [requestedKind]);
 
     function star(jobId: string) {
         const nextList = toggled(favourites, jobId);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -23,9 +23,10 @@ export function CreatorClosed({ message = 'cinemaUpload.closed' }: { message?: s
 }
 export const useCreatorOwner = () => useSyncExternalStore(subscribeCacheUser, getCacheUser, () => undefined);
 export function useCreatorScope() {
-    const mounted = useRef(true), ticket = useRef(cinemaUploadStore.ticket()).current;
+    const mounted = useRef(true), [ticket] = useState(() => cinemaUploadStore.ticket());
+    const [scope] = useState(() => ({ ticket, live: () => mounted.current && cinemaUploadStore.live(ticket) }));
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-    return { ticket, live: () => mounted.current && cinemaUploadStore.live(ticket) };
+    return scope;
 }
 export function RulesLinks() {
     return <View style={ui.card}>

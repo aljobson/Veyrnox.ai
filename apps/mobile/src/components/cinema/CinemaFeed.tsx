@@ -31,7 +31,7 @@ export function CinemaFeed({ category = null }: { readonly category?: string | n
         } catch {
             setFailed(true);
         }
-    }, []);
+    }, [category]);
 
     // Leaving the feed (a title page, the report form) stops playback; coming back shows posters.
     useFocusEffect(

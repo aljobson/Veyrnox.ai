@@ -34,8 +34,7 @@ export default function TeamScreen() {
     }, [api]);
 
     useEffect(() => {
-        setTeam(null);
-        load();
+        void Promise.resolve().then(() => { setTeam(null); load(); });
     }, [load]);
 
     // Each change is one request; the list is read again afterwards so it shows what the server now holds.

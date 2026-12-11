@@ -79,6 +79,12 @@ describe('reply price', () => {
     test('a bad extra from the server is not offered', () => {
         expect(replyPrice(model({ thinking: { extra_credits: 0 }, web: { extra_credits: -1 } }), { thinking: true, web: true })).toBe(2);
     });
+    test('deep research is priced alone and turns off thinking, web and image extras', () => {
+        const research = model({ thinking: { extra_credits: 1 }, web: { extra_credits: 1 }, images: { extra_credits: 1 }, research: { extra_credits: 6 } });
+        const chosen = cleanOptions(research, { thinking: true, web: true, research: true, agentMode: 'confirm' });
+        expect(chosen).toEqual({ thinking: false, web: false, research: true, agentMode: 'confirm' });
+        expect(replyPrice(research, chosen, 2)).toBe(8);
+    });
 });
 
 describe('send keys', () => {
@@ -93,6 +99,7 @@ describe('send keys', () => {
         expect(sendKeyFor(first, 'hello', NO_OPTIONS, make).key).not.toBe(first.key);
         expect(sendKeyFor(first, 'hi', { thinking: true, web: false }, make).key).not.toBe(first.key);
         expect(optionsKey({ thinking: true, web: true })).toBe('tw');
+        expect(optionsKey({ thinking: false, web: false, research: true, agentMode: 'confirm' })).toBe('r:confirm');
     });
 });
 
@@ -101,6 +108,11 @@ describe('sendMessage options', () => {
         const stream = jest.fn().mockResolvedValue(streamOf('event: done\ndata: {"status":"succeeded"}\n\n'));
         await chatApi({ stream } as unknown as ApiClient).sendMessage('t1', 'hi', 'key-12345678', () => {}, undefined, { thinking: true, web: true });
         expect(JSON.parse(stream.mock.calls[0][1].body).options).toEqual({ thinking: true, web: true });
+    });
+    test('sends deep research and agent mode using the web API contract', async () => {
+        const stream = jest.fn().mockResolvedValue(streamOf('event: done\ndata: {"status":"succeeded"}\n\n'));
+        await chatApi({ stream } as unknown as ApiClient).sendMessage('t1', 'research this', 'key-12345678', () => {}, undefined, { thinking: false, web: false, research: true, agentMode: 'confirm' });
+        expect(JSON.parse(stream.mock.calls[0][1].body).options).toEqual({ thinking: false, web: false, research: true, agent_mode: 'confirm' });
     });
 });
 

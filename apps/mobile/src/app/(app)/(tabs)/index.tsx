@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../../../auth/AuthProvider';
 import { VEY_CLEARANCE } from '../../../components/VeyMascot';
+import { IconAction } from '../../../components/IconAction';
+import { YourWinsCard } from '../../../components/wins/YourWinsCard';
 import { selectedState, touchTarget } from '../../../lib/a11y';
 import { celebrateFinished } from '../../../lib/celebrate';
 import { ALL_CATEGORIES, ALL_TYPES, categoriesFor, filterPresets, firstModelFor, pickUp, promptHref, recentCreations, type TypeFilter } from '../../../lib/explore';
@@ -17,6 +19,7 @@ import type { CreatorAnswers } from '../../../lib/creatorAnswers';
 import { rankPresets } from '../../../lib/creatorTaste';
 import { cheapestCredits, isLowBalance } from '../../../lib/lowBalance';
 import { MENU_ICONS, type MenuIcon } from '../../../lib/menuIcons';
+import { playSelection } from '../../../lib/haptics';
 import { useBalance } from '../../../lib/useBalance';
 import { fetchPresets, presetHref, presetPrice, type Preset } from '../../../lib/presets';
 import { colors, fonts, isDark } from '../../../theme';
@@ -27,6 +30,17 @@ const SHOWN = 24;
 // The type chips are always all four, so an empty type can say it is coming soon instead of vanishing.
 const TYPES: readonly TypeFilter[] = [ALL_TYPES, 'image', 'video', 'audio'];
 const RECENT = 6;
+
+type StartHue = 'green' | 'blue' | 'violet' | 'rose' | 'orange' | 'teal';
+
+const START_HUES: Record<StartHue, string> = {
+    green: '#168A3E',
+    blue: '#2F7FD5',
+    violet: '#7457E8',
+    rose: '#C9456B',
+    orange: '#C86518',
+    teal: '#147F91',
+};
 
 const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
@@ -57,7 +71,7 @@ export default function Explore() {
         setPresetsFailed(false);
         fetchPresets().then(setPresets).catch(() => setPresetsFailed(true));
     }, []);
-    useEffect(loadPresets, [loadPresets]);
+    useEffect(() => { void Promise.resolve().then(loadPresets); }, [loadPresets]);
 
     // The vibe check answers on this phone steer the order of templates. A choice the server has not seen yet is sent now.
     const [vibe, setVibe] = useState<CreatorAnswers | null>(null);
@@ -106,6 +120,7 @@ export default function Explore() {
         const model = firstModelFor(catalog, kind);
         if (!model) return setNote(t('explore.noModel'));
         setNote(null);
+        void playSelection();
         router.push(promptHref(model.id, prompt));
     }
 
@@ -123,31 +138,40 @@ export default function Explore() {
                 <Text style={styles.pageIntro}>{t('explore.start.body')}</Text>
             </View>
 
-            <View style={styles.startGroup} accessibilityLabel={t('explore.start.title')}>
-                <StartOption href="/create" icon="sparkle" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} />
-                <StartOption href="/chat" icon="chat" title={t('menu.chat')} body={t('explore.start.chat.body')} hint={t('explore.chat.hint')} divided />
-                <StartOption href="/film" icon="slate" title={t('menu.film')} body={t('explore.start.film.body')} hint={t('explore.start.film.hint')} divided />
-            </View>
+            <YourWinsCard />
 
             <View style={styles.composer}>
-                <Text style={styles.composerTitle}>{t('explore.ideaTitle')}</Text>
-                <TextInput
-                    accessibilityLabel={t('explore.promptLabel')}
-                    placeholder={t('explore.promptPlaceholder')}
-                    placeholderTextColor={colors.muted}
-                    style={styles.prompt}
-                    multiline
-                    value={prompt}
-                    onChangeText={setPrompt}
-                />
-                <View style={styles.actions}>
-                    <Pressable accessibilityRole="button" accessibilityState={{ disabled: empty }} disabled={empty} style={[styles.makeGhost, empty && styles.off]} onPress={() => make('video')}>
-                        <Text style={styles.makeGhostText}>{t('explore.makeVideo')}</Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" accessibilityState={{ disabled: empty }} disabled={empty} style={[styles.make, empty && styles.off]} onPress={() => make('image')}>
-                        <Text style={styles.makeText}>{t('explore.makeImage')}</Text>
-                    </Pressable>
+                <View style={styles.composerAccent} accessibilityElementsHidden />
+                <View style={styles.composerHeader}>
+                    <View style={styles.composerMark}>
+                        <Image source={MENU_ICONS.sparkle} style={styles.composerMarkImage} tintColor={colors.accent} contentFit="contain" alt="" accessibilityElementsHidden />
+                    </View>
+                    <Text style={styles.composerTitle}>{t('explore.ideaTitle')}</Text>
                 </View>
+                <View style={styles.promptWell}>
+                    <TextInput
+                        accessibilityLabel={t('explore.promptLabel')}
+                        placeholder={t('explore.promptPlaceholder')}
+                        placeholderTextColor={colors.muted}
+                        style={styles.prompt}
+                        multiline
+                        value={prompt}
+                        onChangeText={setPrompt}
+                    />
+                </View>
+                <View style={styles.actions}>
+                    <IconAction icon="video" label={t('explore.makeVideo')} disabled={empty} style={styles.makeAction} onPress={() => make('video')} />
+                    <IconAction icon="image" label={t('explore.makeImage')} tone="primary" disabled={empty} style={styles.makeAction} onPress={() => make('image')} />
+                </View>
+            </View>
+
+            <View style={styles.startGroup} accessibilityLabel={t('explore.start.title')}>
+                <StartOption href="/create" icon="sparkle" hue="green" title={t('menu.create')} body={t('explore.start.create.body')} hint={t('explore.start.create.hint')} />
+                <StartOption href="/chat" icon="chat" hue="blue" title={t('menu.chat')} body={t('explore.start.chat.body')} hint={t('explore.chat.hint')} />
+                <StartOption href="/cinema" icon="slate" hue="violet" title={t('menu.cinema')} body={t('explore.start.cinema.body')} hint={t('explore.start.cinema.hint')} />
+                <StartOption href="/publish" icon="send" hue="rose" title={t('menu.publish')} body={t('explore.start.publish.body')} hint={t('explore.start.publish.hint')} />
+                <StartOption href="/smart-cut" icon="film" hue="orange" title={t('menu.videoEditor')} body={t('explore.start.editor.body')} hint={t('menu.smartCutHint')} />
+                <StartOption href="/beats" icon="audio" hue="teal" title={t('menu.musicEditor')} body="Instruments, MIDI, beats and mixing." hint="Opens Music Studio." />
             </View>
 
             <Link href="/oddlings" asChild>
@@ -294,20 +318,20 @@ function PresetCard({ preset, onOpen }: { preset: Preset; onOpen: () => void }) 
     );
 }
 
-function StartOption({ href, icon, title, body, hint, divided = false }: { href: Href; icon: MenuIcon; title: string; body: string; hint: string; divided?: boolean }) {
+function StartOption({ href, icon, hue, title, body, hint }: { href: Href; icon: MenuIcon; hue: StartHue; title: string; body: string; hint: string }) {
+    const router = useRouter();
     return (
-        <Link href={href} asChild>
-            <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint} style={({ pressed }) => [styles.startOption, divided && styles.startOptionDivided, pressed && styles.startOptionPressed]}>
-                <View style={styles.startIcon}>
-                    <Image source={MENU_ICONS[icon]} style={styles.startIconImage} tintColor={colors.accent} contentFit="contain" alt="" accessibilityElementsHidden />
-                </View>
-                <View style={styles.startText}>
-                    <Text style={styles.startTitle}>{title}</Text>
-                    <Text style={styles.startBody}>{body}</Text>
-                </View>
-                <Image source={MENU_ICONS.caretRight} style={styles.startChevron} tintColor={colors.muted} contentFit="contain" alt="" accessibilityElementsHidden />
-            </Pressable>
-        </Link>
+        <Pressable accessibilityRole="link" accessibilityLabel={title} accessibilityHint={hint} style={({ pressed }) => [styles.startOption, { backgroundColor: START_HUES[hue] }, pressed && styles.startOptionPressed]} onPress={() => router.push(href)}>
+            <View style={styles.startGlow} accessibilityElementsHidden />
+            <View style={styles.startIcon}>
+                <Image source={MENU_ICONS[icon]} style={styles.startIconImage} tintColor="#FFFFFF" contentFit="contain" alt="" accessibilityElementsHidden />
+            </View>
+            <View style={styles.startText}>
+                <Text style={styles.startTitle}>{title}</Text>
+                <Text style={styles.startBody}>{body}</Text>
+            </View>
+            <Image source={MENU_ICONS.caretRight} style={styles.startChevron} tintColor="rgba(255,255,255,0.90)" contentFit="contain" alt="" accessibilityElementsHidden />
+        </Pressable>
     );
 }
 
@@ -329,21 +353,21 @@ function EntryRow({ href, title, body, hint }: { href: Href; title: string; body
 
 const styles = StyleSheet.create({
     scroll: { flex: 1, backgroundColor: colors.background },
-    screen: { padding: 16, paddingTop: 24, paddingBottom: VEY_CLEARANCE, gap: 16 },
-    intro: { gap: 8, marginBottom: 4 },
-    pageTitle: { color: colors.text, fontFamily: fonts.displayHeavy, fontSize: 40, lineHeight: 42, letterSpacing: -1.3 },
-    pageIntro: { color: colors.body, fontSize: 16, lineHeight: 25, maxWidth: 520 },
-    startGroup: { overflow: 'hidden', borderRadius: 18, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
-    startOption: { minHeight: 80, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
-    startOptionDivided: { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-    startOptionPressed: { backgroundColor: colors.accentSoft },
-    startIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
-    startIconImage: { width: 22, height: 22 },
-    startText: { flex: 1, gap: 3 },
-    startTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-    startBody: { color: colors.body, fontSize: 14, lineHeight: 20 },
+    screen: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: VEY_CLEARANCE, gap: 20 },
+    intro: { gap: 7, marginBottom: 2 },
+    pageTitle: { color: colors.text, fontFamily: fonts.displayHeavy, fontSize: 36, lineHeight: 39, letterSpacing: -1.15 },
+    pageIntro: { color: colors.body, fontSize: 16, lineHeight: 24, maxWidth: 560 },
+    startGroup: { gap: 10 },
+    startOption: { position: 'relative', overflow: 'hidden', width: '100%', minHeight: 96, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 14, borderRadius: 20 },
+    startOptionPressed: { opacity: 0.84, transform: [{ scale: 0.992 }] },
+    startGlow: { position: 'absolute', width: 150, height: 150, borderRadius: 75, right: -68, top: -48, backgroundColor: 'rgba(255,255,255,0.13)' },
+    startIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.15)' },
+    startIconImage: { width: 24, height: 24 },
+    startText: { flex: 1, minWidth: 0, gap: 2 },
+    startTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
+    startBody: { color: 'rgba(255,255,255,0.88)', fontSize: 14, lineHeight: 20 },
     startChevron: { width: 18, height: 18 },
-    heroCard: { overflow: 'hidden', borderRadius: 18, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
+    heroCard: { overflow: 'hidden', borderRadius: 20, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
     heroMedia: { height: 205, backgroundColor: colors.border },
     heroShade: { position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.20)' },
     heroLabel: { position: 'absolute', left: 14, bottom: 14, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.24)', backgroundColor: 'rgba(0,0,0,0.48)', paddingHorizontal: 11, paddingVertical: 6 },
@@ -353,16 +377,17 @@ const styles = StyleSheet.create({
     heroTitle: { color: colors.text, fontFamily: fonts.displayHeavy, fontSize: 31, lineHeight: 33, letterSpacing: -0.8 },
     heroBody: { color: colors.body, fontSize: 15, lineHeight: 22 },
     heroAction: { color: colors.accent, fontSize: 15, fontWeight: '800', marginTop: 2 },
-    pressed: { opacity: 0.86, transform: [{ scale: 0.992 }] },
-    composer: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
-    composerTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-    prompt: { minHeight: 62, textAlignVertical: 'top', color: colors.text, fontSize: 16, paddingHorizontal: 0, paddingTop: 2 },
-    actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
-    make: { minHeight: 44, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.accent, borderRadius: 12, paddingHorizontal: 18 },
-    makeText: { color: colors.accentInk, fontWeight: '700', fontSize: 16 },
-    makeGhost: { minHeight: 44, justifyContent: 'center', alignItems: 'center', borderColor: colors.borderStrong, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16 },
-    makeGhostText: { color: colors.text, fontWeight: '600', fontSize: 16 },
-    off: { opacity: 0.4 },
+    pressed: { opacity: 0.9, transform: [{ scale: 0.992 }] },
+    composer: { position: 'relative', overflow: 'hidden', backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: StyleSheet.hairlineWidth, borderRadius: 22, padding: 16, gap: 14 },
+    composerAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: colors.accent },
+    composerHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    composerMark: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft },
+    composerMarkImage: { width: 18, height: 18 },
+    composerTitle: { flex: 1, minWidth: 0, color: colors.text, fontSize: 18, fontWeight: '700', letterSpacing: -0.2 },
+    promptWell: { minHeight: 112, backgroundColor: colors.background, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth, borderRadius: 15, paddingHorizontal: 13, paddingVertical: 10 },
+    prompt: { minHeight: 88, textAlignVertical: 'top', color: colors.text, fontSize: 17, lineHeight: 24, paddingHorizontal: 0, paddingVertical: 0 },
+    actions: { flexDirection: 'row', gap: 14 },
+    makeAction: { flex: 1 },
     entry: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
     entryText: { flex: 1, gap: 2 },
     entryName: { color: colors.text, fontSize: 16, fontWeight: '600' },
@@ -371,10 +396,10 @@ const styles = StyleSheet.create({
     note: { color: colors.body },
     recentResume: { borderColor: colors.accent, maxWidth: 280 },
     resumeText: { color: colors.text, fontWeight: '600' },
-    headerRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 12 },
-    templateHeading: { flex: 1, gap: 4 },
+    headerRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 8 },
+    templateHeading: { flex: 1, minWidth: 0, gap: 4 },
     headerLinks: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    heading: { color: colors.text, fontFamily: fonts.displayHeavy, fontSize: 30, letterSpacing: -0.8 },
+    heading: { color: colors.text, fontFamily: fonts.displayHeavy, fontSize: 28, lineHeight: 32, letterSpacing: -0.7 },
     count: { color: colors.muted, fontSize: 13 },
     subheading: { color: colors.muted, fontSize: 15, fontWeight: '600', marginTop: 8 },
     link: { color: colors.body, fontSize: 15, fontWeight: '600' },
@@ -389,7 +414,7 @@ const styles = StyleSheet.create({
     search: { minHeight: 44, color: colors.text, fontSize: 16, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14 },
     empty: { color: colors.muted, paddingVertical: 12 },
     grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
-    presetCard: { width: '48.4%', overflow: 'hidden', borderRadius: 15, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
+    presetCard: { width: '48.4%', overflow: 'hidden', borderRadius: 16, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
     presetMedia: { width: '100%', aspectRatio: 0.92, backgroundColor: colors.border },
     posterEmpty: { flex: 1, backgroundColor: colors.border },
     newBadge: { position: 'absolute', left: 8, top: 8, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: colors.accent },

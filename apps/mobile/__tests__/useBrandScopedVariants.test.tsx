@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import { brandStore } from '../src/lib/publishBrand';
 import { useBrandScopedVariants } from '../src/lib/useBrandScopedVariants';
@@ -7,7 +7,11 @@ const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 let root: Root;
 let latest: ReturnType<typeof useBrandScopedVariants>;
-function Probe() { latest = useBrandScopedVariants(); return null; }
+function Probe() {
+    const value = useBrandScopedVariants();
+    useEffect(() => { latest = value; }, [value]);
+    return null;
+}
 beforeEach(async () => {
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     brandStore.set(A);

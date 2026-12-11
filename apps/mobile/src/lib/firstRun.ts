@@ -34,10 +34,7 @@ export function resetWelcomeRedirect(): void {
     welcomeRedirectSent = false;
 }
 
-// The credits card quotes the free credits the server says this account holds (GET /api/v1/balance, free_credits). When
-// there are none, or the number is unreadable, it explains credits without a number rather than promising one.
-export function creditsCardKeys(free: number | null | undefined): { title: string; body: string; count: number | null } {
-    const title = 'welcome.credits.title';
-    if (typeof free === 'number' && Number.isFinite(free) && free > 0) return { title, body: 'welcome.credits.free', count: Math.floor(free) };
-    return { title, body: 'welcome.credits.generic', count: null };
+// The welcome never promises an entitlement from an account balance: new accounts start at zero.
+export function creditsCardKeys(_free: number | null | undefined): { title: string; body: string; count: number | null } {
+    return { title: 'welcome.credits.title', body: 'welcome.credits.generic', count: null };
 }

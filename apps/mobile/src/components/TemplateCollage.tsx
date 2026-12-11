@@ -20,7 +20,7 @@ export function TemplateCollage({ presets, isTall, onOpen }: Props) {
     // The row's own width, so the middle is the middle of the row wherever the page puts it.
     const [rowWidth, setRowWidth] = useState(0);
     const width = rowWidth || screenWidth;
-    const scrollX = useRef(new Animated.Value(0)).current;
+    const [scrollX] = useState(() => new Animated.Value(0));
     const [centred, setCentred] = useState(0);
     const [still, setStill] = useState(false);
     const pad = Math.max(0, (width - STEP) / 2);
@@ -103,7 +103,7 @@ function Tile({ preset, index, tall, scrollX, still, onOpen }: { preset: Preset;
         <View style={styles.slot}>
             <Animated.View style={[styles.tile, { width: shape.width, height: shape.height, top: shape.top, left: (STEP - shape.width) / 2 }, motion]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.press} onPress={() => onOpen(preset)}>
-                    {preset.posterUrl ? <Image source={{ uri: preset.posterUrl }} style={[styles.poster, { opacity: posterOpacity(preset.available) }]} contentFit="cover" accessibilityIgnoresInvertColors /> : <View style={[styles.poster, { opacity: posterOpacity(preset.available) }]} />}
+                    {preset.posterUrl ? <Image source={{ uri: preset.posterUrl }} style={[styles.poster, { opacity: posterOpacity(preset.available) }]} contentFit="cover" accessibilityIgnoresInvertColors alt="" /> : <View style={[styles.poster, { opacity: posterOpacity(preset.available) }]} />}
                     {preset.isNew ? (
                         <View style={styles.badge}>
                             <Text style={styles.badgeText}>{t('explore.new')}</Text>

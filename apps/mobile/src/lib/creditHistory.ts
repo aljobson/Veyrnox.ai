@@ -33,7 +33,7 @@ export interface Usage {
 const KIND_LABEL: Record<string, string> = {
     signup_grant: 'Welcome credits',
     checkin_reward: 'Daily check-in reward',
-    free_credit_expiry: 'Free credits expired',
+    free_credit_expiry: 'Promotional credits expired',
     generation_refund: 'Refund for a creation that did not finish',
     generation: 'Creation',
     top_up: 'Credits bought',
@@ -62,9 +62,9 @@ export function entryDate(iso: string): string {
     return Number.isNaN(at.getTime()) ? '' : at.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-// The part of an entry that came from free credits, when there is one.
+// The historical promotional part of an entry, when there is one.
 export function freeNote(entry: LedgerEntry): string | null {
-    return entry.freeDelta !== 0 ? `${creditsCount(Math.abs(entry.freeDelta))} of this was free credits` : null;
+    return entry.freeDelta !== 0 ? `${creditsCount(Math.abs(entry.freeDelta))} of this was promotional credits` : null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

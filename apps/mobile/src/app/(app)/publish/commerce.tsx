@@ -37,7 +37,7 @@ export default function Commerce() {
         }
     }, [api]);
 
-    useFocusEffect(useCallback(() => { void load(); }, [load, reload]));
+    useFocusEffect(useCallback(() => { void reload; void load(); }, [load, reload]));
 
     function confirmArchive(p: ProductDetail) {
         Alert.alert(t('commerce.archiveTitle', { name: p.title }), t('commerce.archiveBody'), [
@@ -84,7 +84,7 @@ export default function Commerce() {
                     }
                     renderItem={({ item }) => (
                         <View style={styles.card} accessible={!(canEdit && item.status !== 'archived')} accessibilityLabel={`${item.title}, ${money(item.priceCents, item.currency)}, ${t('commerce.stock', { count: item.inventory })}`}>
-                            {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.pic} contentFit="cover" accessibilityIgnoresInvertColors /> : <View style={styles.pic} />}
+                            {item.imageUrl ? <Image source={{ uri: item.imageUrl }} style={styles.pic} contentFit="cover" accessibilityIgnoresInvertColors alt="" /> : <View style={styles.pic} />}
                             <View style={styles.text}>
                                 <Text style={styles.name} numberOfLines={2}>{item.title}</Text>
                                 <Text style={styles.price}>{money(item.priceCents, item.currency)}{item.compareAtCents && item.compareAtCents > item.priceCents ? `  ${t('commerce.was', { price: money(item.compareAtCents, item.currency) })}` : ''}</Text>

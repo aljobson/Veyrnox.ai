@@ -42,7 +42,7 @@ export default function History() {
     }, [api]);
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
     }, [load]);
 
     async function more() {

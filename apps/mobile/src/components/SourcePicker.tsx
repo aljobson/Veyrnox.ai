@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { subscribeCacheUser } from '../lib/appCache';
 import { claimDrawFile, deleteDrawFile, isDrawFile, releaseDrawFile } from '../lib/drawFiles';
@@ -29,11 +29,19 @@ interface SourcePickerProps {
     readonly drawable?: boolean;
     // A line under the slot's name saying what it is for (the photo a template needs).
     readonly hint?: string;
+    // The Create composer supplies its own + and @ controls. Compact mode keeps only attachment state and errors here.
+    readonly compact?: boolean;
+}
+
+export interface SourcePickerHandle {
+    pick: () => void;
+    openLibrary: () => void;
 }
 
 type Status = { readonly step: 'empty' } | { readonly step: 'uploading'; readonly fraction: number } | { readonly step: 'ready' };
 
 const NOUN = { image: 'image', video: 'video', audio: 'audio file' } as const;
+const advanceEpoch = (epoch: { current: number }) => { epoch.current++; };
 
 async function choose(kind: Slot['kind']): Promise<PickedFile | null> {
     if (kind === 'audio') {
@@ -52,7 +60,7 @@ async function choose(kind: Slot['kind']): Promise<PickedFile | null> {
     return { uri: a.uri, mimeType: a.mimeType, size: a.fileSize, durationSeconds: typeof a.duration === 'number' ? a.duration / 1000 : undefined };
 }
 
-export function SourcePicker({ slot, api, onChange, onLibrary, onBusy, initial, drawable = false, hint }: SourcePickerProps) {
+export const SourcePicker = forwardRef<SourcePickerHandle, SourcePickerProps>(function SourcePicker({ slot, api, onChange, onLibrary, onBusy, initial, drawable = false, hint, compact = false }, ref) {
     const [status, setStatus] = useState<Status>({ step: 'empty' });
     const [preview, setPreview] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -70,7 +78,7 @@ export function SourcePicker({ slot, api, onChange, onLibrary, onBusy, initial, 
             mounted.current = true;
             return () => {
                 mounted.current = false;
-                drawEpoch.current++;
+                advanceEpoch(drawEpoch);
                 releaseOwned();
                 controller.current?.abort();
                 onBusy(false);
@@ -140,6 +148,11 @@ export function SourcePicker({ slot, api, onChange, onLibrary, onBusy, initial, 
         }
     }
 
+    useImperativeHandle(ref, () => ({
+        pick: () => { void pick(); },
+        openLibrary: () => setChoosing(true),
+    }));
+
     // The given file is sent once; choosing or removing something afterwards is the person's own call.
     const sentInitial = useRef<string | null>(null);
     useEffect(() => {
@@ -178,19 +191,23 @@ export function SourcePicker({ slot, api, onChange, onLibrary, onBusy, initial, 
     }
 
     return (
-        <View style={styles.box}>
-            <Text style={styles.label}>
-                {slot.label}
-                {slot.required ? '' : ' (optional)'}
-            </Text>
-            {hint ? <Text style={styles.slotHint}>{hint}</Text> : null}
+        <View style={[styles.box, compact && styles.compactBox]}>
+            {!compact || status.step !== 'empty' ? (
+                <Text style={[styles.label, compact && styles.compactLabel]}>
+                    {slot.label}
+                    {slot.required ? '' : ' (optional)'}
+                </Text>
+            ) : null}
+            {hint && (!compact || status.step !== 'empty') ? <Text style={styles.slotHint}>{hint}</Text> : null}
             {status.step === 'empty' ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Choose ${NOUN[slot.kind]} for ${slot.label}`} style={styles.pick} onPress={pick}>
-                    <Text style={styles.pickText}>Choose {NOUN[slot.kind]}</Text>
-                </Pressable>
+                compact ? null : (
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Choose ${NOUN[slot.kind]} for ${slot.label}`} style={styles.pick} onPress={pick}>
+                        <Text style={styles.pickText}>Choose {NOUN[slot.kind]}</Text>
+                    </Pressable>
+                )
             ) : (
                 <View style={styles.row}>
-                    {preview ? <Image source={{ uri: preview }} style={styles.thumb} contentFit="cover" /> : <View style={[styles.thumb, styles.thumbPlain]} />}
+                    {preview ? <Image source={{ uri: preview }} style={styles.thumb} contentFit="cover" alt="" /> : <View style={[styles.thumb, styles.thumbPlain]} />}
                     <View style={styles.grow}>
                         {status.step === 'uploading' ? (
                             <View style={styles.status}>
@@ -206,7 +223,7 @@ export function SourcePicker({ slot, api, onChange, onLibrary, onBusy, initial, 
                     </Pressable>
                 </View>
             )}
-            {status.step === 'empty' && onLibrary ? (
+            {status.step === 'empty' && onLibrary && !compact ? (
                 <Pressable accessibilityRole="button" accessibilityLabel={t('libsrc.chooseLabel', { kind: NOUN[slot.kind], slot: slot.label })} style={styles.library} onPress={() => setChoosing(true)}>
                     <Text style={styles.pickText}>{t('libsrc.choose')}</Text>
                 </Pressable>
@@ -216,21 +233,23 @@ export function SourcePicker({ slot, api, onChange, onLibrary, onBusy, initial, 
                     <Text style={styles.pickText}>{t('draw.open')}</Text>
                 </Pressable>
             ) : null}
-            {drawing !== null && DrawScreen && preview ? <DrawScreen uri={preview} maxPixels={slot.maxPixels} onCancel={() => { drawEpoch.current++; setDrawing(null); }} onDone={file => {
+            {drawing !== null && DrawScreen && preview ? createElement(DrawScreen, { uri: preview, maxPixels: slot.maxPixels, onCancel: () => { drawEpoch.current++; setDrawing(null); }, onDone: file => {
                 if (!mounted.current || drawing !== drawEpoch.current) { deleteDrawFile(file.uri); return; }
                 drawEpoch.current++;
                 setDrawing(null);
                 void accept(file);
-            }} /> : null}
+            } }) : null}
             {choosing ? <LibraryChooser api={api} kind={slot.kind} onPick={chooseFromLibrary} onClose={() => setChoosing(false)} /> : null}
             {slot.maxSeconds ? <Text style={styles.hint}>Up to {slot.maxSeconds} seconds.</Text> : null}
             {error ? <Text style={styles.error}>{error}</Text> : null}
         </View>
     );
-}
+});
 
 const styles = StyleSheet.create({
     box: { gap: 8 },
+    compactBox: { gap: 5 },
+    compactLabel: { color: colors.muted, fontSize: 12 },
     label: { color: colors.text, fontWeight: '600' },
     slotHint: { color: colors.muted, fontSize: 13 },
     pick: { borderColor: colors.border, borderWidth: 1, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 22, alignItems: 'center', backgroundColor: colors.surface },

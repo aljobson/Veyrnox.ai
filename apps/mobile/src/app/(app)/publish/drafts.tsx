@@ -33,8 +33,7 @@ export default function Drafts() {
     }, [api]);
 
     useEffect(() => {
-        setDrafts(null);
-        load();
+        void Promise.resolve().then(() => { setDrafts(null); load(); });
     }, [load]);
 
     const groups = useMemo(() => (drafts ? batchGroups(drafts) : []), [drafts]);

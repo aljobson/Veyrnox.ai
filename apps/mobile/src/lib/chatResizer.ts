@@ -23,7 +23,6 @@ export const JPEG_QUALITY = 0.9;
 // unavailable" (the photo is refused with the same words) instead of crashing.
 export function loadManipulator(): ManipulatorLib {
     try {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded lazily; see above
         return require('expo-image-manipulator') as ManipulatorLib;
     } catch {
         throw new Error(RESIZE_UNAVAILABLE);

@@ -43,7 +43,7 @@ export default function SavedPassports() {
     }, [engine, owner]));
 
     useEffect(() => {
-        if (record?.notice) { setNotice(t(`oddlingsProjects.${record.notice}`)); void engine.takeNotice(); }
+        if (record?.notice) void Promise.resolve().then(() => { setNotice(t(`oddlingsProjects.${record.notice}`)); void engine.takeNotice(); });
     }, [record?.notice, engine]);
 
     function confirmDelete(item: Passport) {

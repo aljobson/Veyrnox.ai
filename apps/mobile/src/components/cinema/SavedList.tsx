@@ -22,7 +22,7 @@ export function SavedList({ kind }: { readonly kind: FollowKind }) {
     useEffect(() => {
         const scope = createRetentionLifecycle(api, status);
         lifecycle.current = scope;
-        setRemoving(false);
+        void Promise.resolve().then(() => setRemoving(false));
         const current = scope.start(() => createRetentionList(api, kind, (next) => { setView(next); setNote(null); }));
         list.current = current ?? null;
         void current?.reload();

@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { fetchProfile, type Profile } from '../lib/auth/accountCalls';
 import { HEADER_MAX_FONT_SCALE, MIN_TARGET } from '../lib/a11y';
 import { t } from '../lib/i18n';
-import { HOME_ICON, MENU_SECTIONS, activeItemKey } from '../lib/menu';
+import { HOME_ICON, MENU_FOOTER, MENU_SECTIONS, activeItemKey } from '../lib/menu';
 import { MENU_ICONS, type MenuIcon } from '../lib/menuIcons';
 import { colors, type Palette } from '../theme';
 import { Logo } from './Logo';
@@ -34,7 +34,7 @@ export function MenuButton({ palette = colors }: { palette?: Palette }) {
 }
 
 function Icon({ name, color, size = 22 }: { name: MenuIcon; color: string; size?: number }) {
-    return <Image source={MENU_ICONS[name]} style={{ width: size, height: size }} tintColor={color} contentFit="contain" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
+    return <Image source={MENU_ICONS[name]} style={{ width: size, height: size }} tintColor={color} contentFit="contain" alt="" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
 }
 
 function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -44,7 +44,7 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
     const { getAccessToken } = useAuth();
     const { width } = useWindowDimensions();
     const drawerWidth = Math.min(DRAWER_MAX, Math.round(width * 0.84));
-    const slide = useRef(new Animated.Value(0)).current;
+    const [slide] = useState(() => new Animated.Value(0));
     const [closed, setClosed] = useState<Record<string, boolean>>({});
     const [mounted, setMounted] = useState(open);
     const [still, setStill] = useState(false);
@@ -61,7 +61,7 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
 
     useEffect(() => {
         if (open) {
-            setMounted(true);
+            void Promise.resolve().then(() => setMounted(true));
             Animated.timing(slide, { toValue: 1, duration: still ? 0 : 220, useNativeDriver: true }).start();
         } else if (mounted) {
             Animated.timing(slide, { toValue: 0, duration: still ? 0 : 180, useNativeDriver: true }).start(() => setMounted(false));
@@ -131,13 +131,18 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                                     {collapsed ? null : (
                                         <View style={section.id === 'tools' ? styles.grid : undefined}>
                                             {section.items.map((item) => (
-                                                <Row key={item.key} label={t(item.label)} icon={item.icon} active={active === item.key} half={section.id === 'tools'} onPress={() => go(item.href)} />
+                                                <Row key={item.key} label={t(item.label)} hint={item.hint ? t(item.hint) : undefined} icon={item.icon} active={active === item.key} half={section.id === 'tools'} onPress={() => go(item.href)} />
                                             ))}
                                         </View>
                                     )}
                                 </View>
                             );
                         })}
+                        <View style={styles.footer}>
+                            {MENU_FOOTER.map((item) => (
+                                <Row key={item.key} label={t(item.label)} icon={item.icon} active={active === item.key} onPress={() => go(item.href)} />
+                            ))}
+                        </View>
                     </ScrollView>
                 </Animated.View>
             </View>
@@ -145,7 +150,7 @@ function MenuDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
     );
 }
 
-function Row({ label, icon, active, half, onPress }: { label: string; icon: MenuIcon; active: boolean; half?: boolean; onPress: () => void }) {
+function Row({ label, hint, icon, active, half, onPress }: { label: string; hint?: string; icon: MenuIcon; active: boolean; half?: boolean; onPress: () => void }) {
     return (
         <Pressable
             accessibilityRole="link"
@@ -155,7 +160,10 @@ function Row({ label, icon, active, half, onPress }: { label: string; icon: Menu
             onPress={onPress}
         >
             <Icon name={icon} color={active ? colors.accent : colors.muted} />
-            <Text style={[styles.rowText, active && styles.rowTextActive]} numberOfLines={1}>{label}</Text>
+            <View style={styles.rowBody}>
+                <Text style={[styles.rowText, active && styles.rowTextActive]} numberOfLines={half ? 2 : 1}>{label}</Text>
+                {hint ? <Text style={styles.rowHint} numberOfLines={2}>{hint}</Text> : null}
+            </View>
         </Pressable>
     );
 }
@@ -165,7 +173,7 @@ const styles = StyleSheet.create({
     scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.6)' },
     drawer: { backgroundColor: colors.background, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.border },
     top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 4, minHeight: 52 },
-    pill: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginTop: 8, marginBottom: 4, minHeight: 56, paddingVertical: 8, paddingLeft: 10, paddingRight: 14, borderRadius: 999, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
+    pill: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginTop: 8, marginBottom: 4, minHeight: 56, paddingVertical: 8, paddingLeft: 10, paddingRight: 14, borderRadius: 16, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
     avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
     avatarText: { color: colors.accentInk, fontSize: 17, fontWeight: '700' },
     pillText: { flex: 1, color: colors.text, fontSize: 16, fontWeight: '600' },
@@ -176,10 +184,13 @@ const styles = StyleSheet.create({
     heading: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: MIN_TARGET, paddingHorizontal: 12, marginTop: 8 },
     headingText: { color: colors.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1.6 },
     grid: { flexDirection: 'row', flexWrap: 'wrap' },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TARGET, paddingHorizontal: 12, borderRadius: 14 },
+    footer: { marginTop: 16, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TARGET, paddingHorizontal: 12, borderLeftWidth: 2, borderLeftColor: 'transparent' },
     half: { width: '50%' },
-    rowActive: { backgroundColor: colors.accentSoft },
+    rowActive: { borderLeftColor: colors.accent, backgroundColor: colors.accentSoft },
     pressed: { backgroundColor: colors.surface },
+    rowBody: { flex: 1, minWidth: 0 },
     rowText: { flexShrink: 1, color: colors.body, fontSize: 16, fontWeight: '600' },
+    rowHint: { color: colors.muted, fontSize: 11, lineHeight: 15 },
     rowTextActive: { color: colors.accent },
 });

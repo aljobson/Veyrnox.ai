@@ -29,7 +29,7 @@ export default function Accounts() {
     }, [api]);
 
     useEffect(() => {
-        load();
+        void Promise.resolve().then(load);
     }, [load]);
 
     function confirmDisconnect(a: PublishAccount) {
@@ -75,7 +75,7 @@ export default function Accounts() {
                     }
                     renderItem={({ item }) => (
                         <View style={styles.row}>
-                            {item.avatarUrl ? <Image source={{ uri: item.avatarUrl }} style={styles.avatar} contentFit="cover" /> : <View style={styles.avatar} />}
+                            {item.avatarUrl ? <Image source={{ uri: item.avatarUrl }} style={styles.avatar} contentFit="cover" alt="" /> : <View style={styles.avatar} />}
                             <View style={styles.text} accessible accessibilityLabel={`${item.displayName}, ${item.network}, ${accountStatusLabel(item.status)}`}>
                                 <Text style={styles.name}>{item.displayName}</Text>
                                 <Text style={styles.muted}>{item.network}</Text>

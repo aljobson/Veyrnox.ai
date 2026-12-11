@@ -41,9 +41,17 @@ export interface PickedFile {
     readonly mimeType?: string;
     readonly size?: number;
     readonly durationSeconds?: number;
+    readonly width?: number;
+    readonly height?: number;
 }
 
 export type PickedCheck = { readonly ok: true; readonly contentType: string } | { readonly ok: false; readonly error: 'type' | 'too_large' | 'size_unknown' | 'too_long' };
+
+export function kindOfMime(mimeType: string | undefined): SlotKind | null {
+    const raw = (mimeType ?? '').trim().toLowerCase();
+    const type = ALIASES[raw] ?? raw;
+    return Object.hasOwn(ALLOWED, type) ? ALLOWED[type].kind : null;
+}
 
 const DEFAULT_LABEL: Record<SlotName, string> = { image: 'Image', endImage: 'Last frame', video: 'Video', audio: 'Audio' };
 

@@ -38,7 +38,7 @@ export function CinemaHome() {
                     const on = section === s.key;
                     return (
                         <Pressable key={s.key} accessibilityRole="tab" accessibilityLabel={t(s.label)} accessibilityState={{ selected: on }} style={[styles.tab, on && styles.tabOn]} onPress={() => setSection(s.key)}>
-                            <Image source={MENU_ICONS[s.icon]} style={styles.tabIcon} tintColor={on ? colors.accent : colors.muted} contentFit="contain" accessibilityElementsHidden />
+                            <Image source={MENU_ICONS[s.icon]} style={styles.tabIcon} tintColor={on ? colors.accent : colors.muted} contentFit="contain" accessibilityElementsHidden alt="" />
                             {on ? <Text style={styles.tabTextOn} numberOfLines={1}>{t(s.label)}</Text> : null}
                         </Pressable>
                     );

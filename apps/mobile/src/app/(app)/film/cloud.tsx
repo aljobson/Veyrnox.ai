@@ -10,6 +10,7 @@ import { colors } from '../../../theme';
 
 type State = 'loading' | 'list' | 'unavailable' | 'offline' | 'busy' | 'error';
 const failureText = (reason: string) => t(reason === 'offline' ? 'net.offline' : reason === 'error' ? 'common.error' : `filmCloud.${reason}`);
+const advance = (counter: { current: number }) => { counter.current++; };
 
 export default function CloudFilms() {
     const { api } = useAuth();
@@ -50,8 +51,8 @@ export default function CloudFilms() {
             setProblem(null);
             void reload();
         });
-        void reload();
-        return () => { unsubscribe(); ++generation.current; ++operation.current; controller.current?.abort(); };
+        void Promise.resolve().then(() => void reload());
+        return () => { unsubscribe(); advance(generation); advance(operation); controller.current?.abort(); };
     }, [reload]);
 
     async function choose(row: CloudFilm) {

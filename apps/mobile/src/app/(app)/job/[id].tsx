@@ -53,8 +53,7 @@ export default function JobScreen() {
     const statusVersion = useRef(0);
 
     useEffect(() => {
-        setError(false);
-        setCancelStatus(null);
+        void Promise.resolve().then(() => { setError(false); setCancelStatus(null); });
         const controller = new AbortController();
         const media = mediaApi(api);
         // Only a creation you waited for gets the buzz; opening a finished one from the library does not.
@@ -194,7 +193,7 @@ export default function JobScreen() {
                 </ScrollView>
             ) : asset ? (
                 asset.mime.startsWith('image/') ? (
-                    <Image source={{ uri: asset.url }} style={styles.image} contentFit="contain" accessibilityLabel={t('job.title')} accessibilityIgnoresInvertColors />
+                    <Image source={{ uri: asset.url }} style={styles.image} contentFit="contain" accessibilityLabel={t('job.title')} alt={t('job.title')} accessibilityIgnoresInvertColors />
                 ) : (
                     <Pressable accessibilityRole="button" style={styles.button} onPress={() => WebBrowser.openBrowserAsync(asset.url)}>
                         <Text style={styles.buttonText}>{asset.mime.startsWith('video/') ? t('job.playVideo') : t('job.playAudio')}</Text>

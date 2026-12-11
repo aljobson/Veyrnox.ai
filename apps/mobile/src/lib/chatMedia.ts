@@ -1,9 +1,8 @@
 import { estimateCredits, kindOf, promptRequired, textInput, type CatalogModel, type Kind } from './media';
 import { GENERATION_PROMPT_MAX } from './promptLimits';
 
-// Making an image, video or sound from inside a chat (ADR-0180). A compact version of Create: choose the kind, a model and
-// the words, see the price, and the creation starts. Models that need a file (editors, image-to-video) stay in Create, where
-// the file is chosen; so do batches, camera and character controls.
+// Making an image, video or sound from inside a chat (ADR-0180). The model filter below is kept for prompt-only clients;
+// the current mobile chat composer also offers file-based models and their model-specific options.
 export const MEDIA_KINDS: readonly Kind[] = ['image', 'video', 'audio'];
 export const MAX_MEDIA_PROMPT = GENERATION_PROMPT_MAX;
 

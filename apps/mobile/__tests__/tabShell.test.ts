@@ -66,4 +66,9 @@ describe('tab shell', () => {
     test('the stack hides its own header over the tabs', () => {
         expect(read(path.join(APP, '(app)', '_layout.tsx'))).toMatch(/name="\(tabs\)" options=\{\{ headerShown: false \}\}/);
     });
+
+    test('back navigation returns to the initial Explore tab', () => {
+        const layout = read(path.join(TABS, '_layout.tsx'));
+        expect(layout).toContain('backBehavior="initialRoute"');
+    });
 });

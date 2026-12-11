@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import { usePreventRemove } from 'expo-router';
 import { useEditorLeaveGuard } from '../src/components/editor/useEditorLeaveGuard';
@@ -7,7 +7,11 @@ let root: Root, disable: jest.Mock, leave: jest.Mock, back: jest.Mock;
 let guard: ReturnType<typeof useEditorLeaveGuard>;
 const prevented = () => jest.mocked(usePreventRemove).mock.calls.at(-1)![0];
 const callback = () => jest.mocked(usePreventRemove).mock.calls.at(-1)![1]!;
-function Harness() { guard = useEditorLeaveGuard(leave, back); return null; }
+function Harness() {
+    const value = useEditorLeaveGuard(leave, back);
+    useEffect(() => { guard = value; }, [value]);
+    return null;
+}
 beforeEach(async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     jest.clearAllMocks(); root = createRoot(); disable = jest.fn(); back = jest.fn(); leave = jest.fn(async () => true);

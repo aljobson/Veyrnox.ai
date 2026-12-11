@@ -50,7 +50,7 @@ describe('AuthProvider refresh through the real ApiClient', () => {
     const statuses: string[] = [];
     function Probe() { auth = useAuth(); statuses.push(auth.status); return null; }
     async function mount() {
-        await act(async () => root.render(createElement(AuthProvider, { children: createElement(Probe) })));
+        await act(async () => root.render(createElement(AuthProvider, null, createElement(Probe))));
         expect(auth.status).toBe('signedIn');
     }
     beforeEach(() => {

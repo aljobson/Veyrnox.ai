@@ -1,4 +1,4 @@
-import { TOOL_TASKS, isTool, requiresSource, toolGroups, toolNeeds } from '../src/lib/toolDirectory';
+import { DIRECT_TOOLS, GUIDED_TOOLS, TOOL_TASKS, guidedTools, isTool, requiresSource, toolGroups, toolNeeds } from '../src/lib/toolDirectory';
 import type { CatalogModel } from '../src/lib/media';
 
 declare const require: (id: string) => any;
@@ -50,4 +50,18 @@ describe('tool groups', () => {
         expect(g[0].tools[0].id).toBe('brand-new-tool');
     });
     test('nothing in the catalog is no groups', () => expect(toolGroups([])).toEqual([]));
+});
+
+describe('guided tools', () => {
+    test('task-led edit shortcuts use only an available live edit model', () => {
+        expect(guidedTools([model('nano-banana-pro-edit-grsai', { image: { required: true } }, 7)]))
+            .toEqual(GUIDED_TOOLS.map((tool) => expect.objectContaining({ id: tool.id, model: expect.objectContaining({ id: 'nano-banana-pro-edit-grsai', credits: 7 }) })));
+        expect(guidedTools([model('nano-banana-pro-edit-grsai', { image: { required: true } }, 7), { ...model('nano-banana-pro-edit'), gated: true }])).toHaveLength(GUIDED_TOOLS.length);
+        expect(guidedTools([])).toEqual([]);
+    });
+
+    test('direct shortcuts cover character, image motion and video enhancement', () => {
+        expect(DIRECT_TOOLS.map((tool) => tool.id)).toEqual(['ai-character', 'image-motion', 'video-enhancer']);
+        expect(DIRECT_TOOLS.every((tool) => tool.href.startsWith('/'))).toBe(true);
+    });
 });

@@ -17,7 +17,6 @@ export const KINDS = ['message', 'comment', 'review'] as const;
 export type InboxKind = (typeof KINDS)[number];
 
 const bounded = (v: unknown, max: number): string => {
-    // eslint-disable-next-line no-control-regex
     const s = typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '') : '';
     return s.length > max ? `${s.slice(0, max)}…` : s;
 };

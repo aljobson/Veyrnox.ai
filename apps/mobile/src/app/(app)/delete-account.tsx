@@ -27,7 +27,7 @@ export default function DeleteAccount() {
     }, [api]);
 
     useEffect(() => {
-        void prepare();
+        void Promise.resolve().then(() => void prepare());
     }, [prepare]);
 
     async function erase(token: string) {

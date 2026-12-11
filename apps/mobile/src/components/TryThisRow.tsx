@@ -28,7 +28,7 @@ export function TryThisRow({ presets, onOpen }: Props) {
                               style={({ pressed }) => [styles.card, pressed && styles.pressed]}
                               onPress={() => onOpen(p)}
                           >
-                              {p.posterUrl ? <Image source={{ uri: p.posterUrl }} style={styles.poster} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
+                              {p.posterUrl ? <Image source={{ uri: p.posterUrl }} style={styles.poster} contentFit="cover" accessibilityIgnoresInvertColors alt="" /> : null}
                               <View style={styles.caption}>
                                   <Text style={styles.cardName} numberOfLines={2}>{p.title}</Text>
                                   <Text style={styles.go}>{t(needsPhoto(p) ? 'explore.tryPhoto' : 'explore.tryIt')} ›</Text>

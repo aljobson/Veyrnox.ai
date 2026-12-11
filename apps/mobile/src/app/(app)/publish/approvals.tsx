@@ -28,8 +28,7 @@ export default function Approvals() {
     }, [api]);
 
     useEffect(() => {
-        setRequests(null);
-        load();
+        void Promise.resolve().then(() => { setRequests(null); load(); });
     }, [load]);
 
     return (

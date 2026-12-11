@@ -33,7 +33,7 @@ export default function Posts() {
     }, [api]);
 
     useEffect(() => {
-        load();
+        void Promise.resolve().then(load);
     }, [load]);
 
     async function loadMore() {

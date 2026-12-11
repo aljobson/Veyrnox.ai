@@ -12,32 +12,38 @@ interface Props {
     readonly max?: number;
     readonly disabled?: boolean;
     readonly embedded?: boolean;
+    readonly showActions?: boolean;
     readonly onLibrary: () => void;
     readonly onPhotos: () => void;
     readonly onRemove: (id: string) => void;
 }
 
 // The images for the next reply, and how to add more. The extra credits are shown here, before anything is sent.
-export function AttachStrip({ items, extra, max = MAX_ATTACHMENTS, disabled, embedded = false, onLibrary, onPhotos, onRemove }: Props) {
+export function AttachStrip({ items, extra, max = MAX_ATTACHMENTS, disabled, embedded = false, showActions = true, onLibrary, onPhotos, onRemove }: Props) {
     const full = roomFor(items.length, max) === 0;
+    const cannotAdd = disabled || full;
     return (
         <View style={[styles.wrap, embedded && styles.embedded]}>
             <View style={styles.row}>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('chat.attach.libraryLabel')} disabled={disabled || full} style={[styles.btn, (disabled || full) && styles.off]} onPress={onLibrary}>
-                    <Image source={MENU_ICONS.image} style={styles.btnIcon} tintColor={colors.text} contentFit="contain" accessibilityElementsHidden />
-                    <Text style={styles.btnText}>{t('chat.attach.library')}</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('chat.attach.photosLabel')} disabled={disabled || full} style={[styles.btn, (disabled || full) && styles.off]} onPress={onPhotos}>
-                    <Image source={MENU_ICONS.paperclip} style={styles.btnIcon} tintColor={colors.text} contentFit="contain" accessibilityElementsHidden />
-                    <Text style={styles.btnText}>{t('chat.attach.photos')}</Text>
-                </Pressable>
+                {showActions ? (
+                    <>
+                        <Pressable accessibilityRole="button" accessibilityLabel={t('chat.attach.libraryLabel')} disabled={cannotAdd} style={[styles.btn, cannotAdd && styles.off]} onPress={onLibrary}>
+                            <Image source={MENU_ICONS.image} style={styles.btnIcon} tintColor={colors.text} contentFit="contain" accessibilityElementsHidden alt="" />
+                            <Text style={styles.btnText}>{t('chat.attach.library')}</Text>
+                        </Pressable>
+                        <Pressable accessibilityRole="button" accessibilityLabel={t('chat.attach.photosLabel')} disabled={cannotAdd} style={[styles.btn, cannotAdd && styles.off]} onPress={onPhotos}>
+                            <Image source={MENU_ICONS.paperclip} style={styles.btnIcon} tintColor={colors.text} contentFit="contain" accessibilityElementsHidden alt="" />
+                            <Text style={styles.btnText}>{t('chat.attach.photos')}</Text>
+                        </Pressable>
+                    </>
+                ) : null}
                 <Text style={styles.note}>{items.length > 0 ? `${plural('chat.attach.extra', extra)} · ${items.length}/${max}` : plural('chat.attach.hint', extra)}</Text>
             </View>
             {items.length > 0 ? (
                 <ScrollView horizontal contentContainerStyle={styles.thumbs}>
                     {items.map((it, i) => (
                         <View key={it.id} style={styles.thumb}>
-                            <Image source={it.preview ? { uri: it.preview } : undefined} style={styles.img} accessibilityLabel={t('chat.attach.imageN', { n: String(i + 1) })} />
+                            <Image source={it.preview ? { uri: it.preview } : undefined} style={styles.img} accessibilityLabel={t('chat.attach.imageN', { n: String(i + 1) })} alt={t('chat.attach.imageN', { n: String(i + 1) })} />
                             <Pressable accessibilityRole="button" accessibilityLabel={t('chat.attach.removeN', { n: String(i + 1) })} disabled={disabled} style={styles.x} onPress={() => onRemove(it.id)}>
                                 <Text style={styles.xText}>×</Text>
                             </Pressable>

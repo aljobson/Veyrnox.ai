@@ -10,7 +10,7 @@ export default {
     'faceFilters.pick': 'Choose one photo',
     'faceFilters.price': '{credits} credits per run',
     'faceFilters.privacy': 'Uploaded source files are swept after 24 hours, or minutes after a finished job.',
-    'faceFilters.rights': "I own this file, or I have the permission of everyone identifiable in it. No real person's face, body or voice is used without their consent, and I hold the rights to any brand, artwork or recording in it (Acceptable Use). This statement is recorded against the generation and your account.",
+    'faceFilters.rights': 'I have permission to use this file, consent from every identifiable person, and rights to its brands, artwork and recordings (Acceptable Use).',
     'faceFilters.policy': 'Read Acceptable Use',
     'faceFilters.consentRequired': 'Confirm your rights to this photo for this run.',
     'faceFilters.uploadPaused': 'Uploads are paused while safety checks are set up. Nothing was charged.',

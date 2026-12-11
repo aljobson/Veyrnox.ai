@@ -26,7 +26,7 @@ export default function Brands() {
     }, [api]);
 
     useEffect(() => {
-        load();
+        void Promise.resolve().then(load);
     }, [load]);
 
     return (

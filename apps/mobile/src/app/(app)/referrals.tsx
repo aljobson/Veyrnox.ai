@@ -74,7 +74,7 @@ export default function Referrals() {
 
                 {info?.enabled ? (
                     <View style={styles.attach}>
-                        <Text style={styles.label}>Have a friend's code?</Text>
+                        <Text style={styles.label}>{"Have a friend's code?"}</Text>
                         <TextInput
                             style={styles.input}
                             value={typed}

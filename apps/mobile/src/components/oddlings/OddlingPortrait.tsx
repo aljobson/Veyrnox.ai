@@ -59,7 +59,7 @@ export function OddlingPortrait({ id, name }: { id: string; name: string }) {
     }, [id]);
 
     useEffect(() => {
-        if (mount && data === null && phase === 'idle') void prepare();
+        if (mount && data === null && phase === 'idle') void Promise.resolve().then(() => void prepare());
     }, [mount, data, phase, prepare]);
 
     const start = useCallback(() => {
@@ -68,7 +68,7 @@ export function OddlingPortrait({ id, name }: { id: string; name: string }) {
         if (call) ref.current?.injectJavaScript(call);
     }, [data, id, playing]);
     const startRef = useRef(start);
-    startRef.current = start;
+    useEffect(() => { startRef.current = start; }, [start]);
 
     useEffect(() => { start(); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps -- a new picture restarts; play changes below only toggle
     useEffect(() => {
@@ -79,7 +79,7 @@ export function OddlingPortrait({ id, name }: { id: string; name: string }) {
     return (
         <View>
             <View style={styles.frame}>
-                <Image source={{ uri: portraitUrl(id) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityLabel={t('oddlings.portrait', { name })} accessibilityIgnoresInvertColors />
+                <Image source={{ uri: portraitUrl(id) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityLabel={t('oddlings.portrait', { name })} alt={t('oddlings.portrait', { name })} accessibilityIgnoresInvertColors />
                 {mount && data ? (
                     <View style={[StyleSheet.absoluteFill, phase === 'ready' ? null : styles.hidden]} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
                         <Web

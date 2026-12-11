@@ -74,7 +74,6 @@ export function uploadMessage(err: unknown): string {
 
 // Publish uploads stream from disk; the existing generation upload path above is unchanged.
 export const putFromDisk: PutFile = async (url, headers, uri, onProgress, signal) => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- keep generation imports unchanged
     const { File, UploadTask, UploadType } = require('expo-file-system') as typeof import('expo-file-system');
     const safeHeaders = Object.fromEntries(Object.entries(headers).filter(([key]) => key.toLowerCase() !== 'content-length'));
     let task: InstanceType<typeof UploadTask> | undefined;

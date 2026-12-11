@@ -14,7 +14,7 @@ export function CatalogList({ render }: { render: (g: Group) => React.ReactNode 
 
     useEffect(() => {
         let live = true;
-        setFailed(false);
+        void Promise.resolve().then(() => setFailed(false));
         fetchCatalog().then(
             (m) => live && setGroups(groupModels(m)),
             () => live && setFailed(true),

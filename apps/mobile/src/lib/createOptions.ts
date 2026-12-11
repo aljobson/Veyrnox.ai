@@ -5,7 +5,7 @@ import { GENERATION_PROMPT_MAX } from './promptLimits';
 
 // ADR-0153: the web Create page's option set, as pure helpers. The catalog (`capabilities.inputs`) says which
 // options a model takes; the server checks each value again against the same record, so this is a form, not a guard.
-// Mirrors app/veyrnox/_lib/{generationSettings,imageBatch,freeAllowance,modelTiers,starterModels}.js.
+// Mirrors app/veyrnox/_lib/{generationSettings,imageBatch,modelTiers,starterModels}.js.
 
 export const SEED_MAX = 2147483647;
 export const NEGATIVE_MAX = 2000;
@@ -20,12 +20,32 @@ export type Goal = Kind | 'all';
 export const GOALS: readonly { readonly goal: Goal; readonly label: string }[] = [
     { goal: 'image', label: 'create.goal.image' },
     { goal: 'video', label: 'create.goal.video' },
-    { goal: 'audio', label: 'create.goal.audio' },
     { goal: 'all', label: 'create.goal.all' },
 ];
 
 export function modelsForGoal(models: readonly CatalogModel[], goal: Goal): CatalogModel[] {
-    return models.filter((m) => goal === 'all' || kindOf(m.modality) === goal);
+    return models.filter((m) => {
+        const kind = kindOf(m.modality);
+        return goal === 'all' ? kind === 'image' || kind === 'video' : kind === goal;
+    });
+}
+
+const needsUpload = (model: CatalogModel): boolean => Object.values(model.capabilities?.media ?? {}).some((slot) => slot?.required);
+const cheapestFirst = (a: CatalogModel, b: CatalogModel): number => a.credits - b.credits || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+
+export function starterModel(models: readonly CatalogModel[], kind: Kind): CatalogModel | null {
+    const candidates = models.filter((model) => !model.gated && kindOf(model.modality) === kind && !needsUpload(model) && Number.isFinite(model.credits) && model.credits >= 0);
+    return [...candidates].sort(cheapestFirst)[0] ?? null;
+}
+
+export type AudioFamily = 'speech' | 'clone' | 'stems' | 'effects' | 'music';
+export function audioFamily(model: CatalogModel): AudioFamily {
+    const text = `${model.id} ${model.name} ${model.modality}`.toLowerCase();
+    if (/clone|cloning/.test(text)) return 'clone';
+    if (/stem|demucs|separat|isolat/.test(text)) return 'stems';
+    if (/speech|voice|tts|narrat/.test(text)) return 'speech';
+    if (/sfx|sound[- ]?effect|foley|video-to-audio|mmaudio/.test(text)) return 'effects';
+    return 'music';
 }
 
 export type Tier = 'low' | 'medium' | 'high';
@@ -172,18 +192,6 @@ export function inputsForIndex<T extends Record<string, unknown>>(inputs: T, i: 
     if (count <= 1 || typeof inputs.seed !== 'number') return inputs;
     return { ...inputs, seed: (inputs.seed + i) % (SEED_MAX + 1) };
 }
-
-// Credits for a batch once today's free runs are applied: the first `left` images are free, the rest are priced
-// from the catalog. The server decides what is really free; this only words the button.
-export function batchCost(unit: number, count: number, freeLeft: number): number {
-    const free = Math.min(Math.max(0, Math.floor(freeLeft) || 0), count);
-    return unit * Math.max(0, count - free);
-}
-
-export const freeLeftFor = (left: Readonly<Record<string, number>>, modelId: string): number => {
-    const n = left[modelId];
-    return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : 0;
-};
 
 // The words of a Create form, kept per account so a closed app does not lose them (cache prefix: wiped on sign-out).
 export const SAVED_DRAFT_VERSION = 1;

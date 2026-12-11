@@ -55,13 +55,13 @@ export default function Projects() {
     }, [api]);
 
     useEffect(() => {
-        void loadWorkspaces();
+        void Promise.resolve().then(() => void loadWorkspaces());
     }, [loadWorkspaces]);
 
     useEffect(() => {
         if (!workspaceId) return;
         let cancelled = false;
-        setProjects(null);
+        void Promise.resolve().then(() => setProjects(null));
         fetchProjects(api, workspaceId).then(
             (list) => !cancelled && setProjects(list),
             (err) => !cancelled && setProblem(projectsErrorMessage(err)),

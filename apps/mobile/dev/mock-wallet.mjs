@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Wallet-side fixtures (M12): credit history, usage, free allowance, help and appeals. Kept apart from
+// Wallet-side fixtures (M12): credit history, usage, help and appeals. Kept apart from
 // mock-server.mjs. `node dev/mock-wallet.mjs` listens on 8798, answers these routes itself and forwards every
 // other request (sign-in, balance, ...) to the main mock on 8799, so point EXPO_PUBLIC_DEV_API_BASE at 8798.
 import { createServer, request as httpRequest } from 'node:http';

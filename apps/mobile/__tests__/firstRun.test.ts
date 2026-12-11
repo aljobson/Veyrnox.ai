@@ -35,19 +35,22 @@ describe('the cards', () => {
         expect(WELCOME_CARDS).toEqual(['hello', 'credits', 'start']);
     });
 
-    test('the credits card names the real free amount when the server gave one', () => {
-        expect(creditsCardKeys(10)).toEqual({ title: 'welcome.credits.title', body: 'welcome.credits.free', count: 10 });
-        expect(creditsCardKeys(1).count).toBe(1);
-    });
-
-    test('with no free credits, or an unreadable amount, it explains credits without a number', () => {
-        for (const n of [0, -3, Number.NaN, null, undefined]) {
+    test('the credits card always explains the paid requirement without promising a grant', () => {
+        for (const n of [10, 1, 0, -3, Number.NaN, null, undefined]) {
             expect(creditsCardKeys(n as number | null | undefined)).toEqual({ title: 'welcome.credits.title', body: 'welcome.credits.generic', count: null });
         }
     });
 });
 
 describe('where the welcome shows', () => {
+    test('Create keeps songs and music video beside the other creation starts', () => {
+        const create = read('app', '(app)', '(tabs)', 'create.tsx');
+        expect(create).toContain('icon="audio"');
+        expect(create).toContain("label={t('create.goal.song')}");
+        expect(create).toContain("label={t('create.goal.musicVideo')}");
+        expect(create).toContain("open('/music')");
+    });
+
     test('the colorful creation promise begins on sign-in and continues through first run', () => {
         const signIn = read('app', 'sign-in.tsx');
         const copy = read('lib', 'i18n', 'messages', 'en', 'signIn.ts');
@@ -56,6 +59,8 @@ describe('where the welcome shows', () => {
         expect(signIn).toContain('styles.promiseIdea');
         expect(signIn).toContain('agreed && styles.agreeOn');
         expect(copy).toContain("'signIn.title': 'Start with something real.'");
+        expect(copy).toContain("'signIn.photo': 'AI images'");
+        expect(copy).toContain("'signIn.video': 'AI videos'");
         expect(copy).toContain('photo, video, reference or idea');
     });
 
@@ -87,11 +92,17 @@ describe('where the welcome shows', () => {
         expect(screen).toContain("t('welcome.skip')");
     });
 
+    test('first run separates image and video creation from songs', () => {
+        const copy = read('lib', 'i18n', 'messages', 'en', 'welcome.ts');
+        expect(copy).toContain('Make images and AI videos from a few words. Songs start in Music.');
+        expect(copy).not.toContain('Make images, video and audio from a few words.');
+    });
+
     test('welcome opens the Mobbin-inspired, input-first creation screen instead of the preference quiz', () => {
         const welcome = read('app', '(app)', 'welcome.tsx');
         const start = read('app', '(app)', 'start.tsx');
         expect(welcome).toContain("router.replace('/start')");
-        for (const label of ['My photo', 'My video', 'A reference', 'Just an idea']) {
+        for (const label of ['My photo', 'My video', 'A reference', 'AI video']) {
             expect(start).toContain(`label: '${label}'`);
         }
         expect(start).toContain('on && styles.sourceOn');

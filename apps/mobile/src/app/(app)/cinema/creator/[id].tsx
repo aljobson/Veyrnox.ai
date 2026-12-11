@@ -22,7 +22,7 @@ function Detail({ id }: { id: string }) {
             const result = await listTitles(api); if (!scope.live()) return;
             const found = result.content.find(c => c.id === id); setTitle(found ?? null); setNote(found ? '' : 'cinemaUpload.closed');
         } catch (e) { if (scope.live()) setNote(creatorMessage(e)); }
-    }, [api, id, scope.ticket]);
+    }, [api, id, scope]);
     useFocusEffect(useCallback(() => { void load(); }, [load]));
     if (['cinemaUpload.closed', 'cinemaUpload.role'].includes(note)) return <CreatorClosed message={note} />;
     const editable = title?.lifecycle_status === 'DRAFT' && DRAFT_TYPES.some(x => x === title.content_type);

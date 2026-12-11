@@ -1,35 +1,23 @@
-// The grouped menu (Agents / Tools / Assets / Inspire), the same shape as the web app's left sidebar. Every href is an
-// existing route; the drawer only navigates, it owns no screens.
+// Build 83's drawer: Home, Tools, Assets, then Help. Creative tools remains a first-class destination in Tools.
 import type { MenuIcon } from './menuIcons';
 
-export type MenuItem = { key: string; label: string; href: string; icon: MenuIcon };
-export type MenuSection = { id: 'agents' | 'tools' | 'assets' | 'inspire'; label: string; items: MenuItem[] };
+export type MenuItem = { key: string; label: string; href: string; icon: MenuIcon; hint?: string };
+export type MenuSection = { id: 'tools' | 'assets'; label: string; items: MenuItem[] };
 
 export const HOME_ICON: MenuIcon = 'house';
 
 export const MENU_SECTIONS: MenuSection[] = [
-    {
-        id: 'agents',
-        label: 'menu.agents',
-        items: [
-            { key: 'chat', label: 'menu.chat', href: '/chat', icon: 'chat' },
-            { key: 'skills', label: 'chat.skills.title', href: '/chat/skills', icon: 'sparkle' },
-            { key: 'videoAgent', label: 'menu.videoAgent', href: '/create/agent', icon: 'sparkle' },
-        ],
-    },
     {
         id: 'tools',
         label: 'menu.tools',
         items: [
             { key: 'create', label: 'menu.create', href: '/create', icon: 'image' },
             { key: 'tools', label: 'menu.toolDirectory', href: '/create/tools', icon: 'wrench' },
-            { key: 'faceFilters', label: 'faceFilters.title', href: '/face-filters', icon: 'smiley' },
-            { key: 'editor', label: 'tabs.editor', href: '/editor', icon: 'slate' },
-            { key: 'quickEdit', label: 'edit.title', href: '/edit', icon: 'film' },
-            { key: 'film', label: 'menu.film', href: '/film', icon: 'film' },
-            { key: 'oddlings', label: 'menu.oddlings', href: '/oddlings', icon: 'user' },
-            { key: 'mcp', label: 'menu.mcp', href: '/mcp', icon: 'wrench' },
+            { key: 'features', label: 'menu.features', href: '/features', icon: 'sparkle' },
+            { key: 'videoEditor', label: 'menu.videoEditor', href: '/smart-cut', icon: 'film', hint: 'menu.smartCutHint' },
+            { key: 'musicEditor', label: 'menu.musicEditor', href: '/beats', icon: 'audio' },
             { key: 'publish', label: 'menu.publish', href: '/publish', icon: 'send' },
+            { key: 'cinema', label: 'menu.cinema', href: '/cinema', icon: 'slate' },
         ],
     },
     {
@@ -37,29 +25,25 @@ export const MENU_SECTIONS: MenuSection[] = [
         label: 'menu.assets',
         items: [
             { key: 'library', label: 'menu.library', href: '/library', icon: 'play' },
-            { key: 'projects', label: 'menu.projects', href: '/projects', icon: 'folder' },
             { key: 'brandKit', label: 'menu.brandKit', href: '/brand-kit', icon: 'palette' },
             { key: 'credits', label: 'menu.credits', href: '/credits', icon: 'coins' },
+            { key: 'chat', label: 'menu.chat', href: '/chat', icon: 'chat' },
         ],
     },
-    {
-        id: 'inspire',
-        label: 'menu.inspire',
-        items: [
-            { key: 'templates', label: 'menu.templates', href: '/create/presets', icon: 'squares' },
-            { key: 'models', label: 'menu.models', href: '/models', icon: 'cube' },
-            { key: 'cinema', label: 'menu.cinema', href: '/cinema', icon: 'slate' },
-            { key: 'help', label: 'menu.help', href: '/help', icon: 'help' },
-        ],
-    },
+];
+
+export const MENU_FOOTER: MenuItem[] = [
+    { key: 'help', label: 'menu.help', href: '/help', icon: 'help' },
 ];
 
 // The item whose screen you are on: the longest menu href that is the current path or a parent of it, so Create is not
 // lit while you are in the Video agent. Home is lit only on the home screen.
 export function activeItemKey(pathname: string): string | null {
     if (pathname === '/' || pathname === '') return 'home';
+    if (pathname === '/edit' || pathname.startsWith('/edit/')) return 'videoEditor';
     let best: { key: string; length: number } | null = null;
-    for (const item of MENU_SECTIONS.flatMap((s) => s.items)) {
+    if (['/music-tab', '/audio', '/instruments'].some((p) => pathname === p || pathname.startsWith(`${p}/`))) return 'create';
+    for (const item of [...MENU_SECTIONS.flatMap((s) => s.items), ...MENU_FOOTER]) {
         if ((pathname === item.href || pathname.startsWith(`${item.href}/`)) && (!best || item.href.length > best.length)) best = { key: item.key, length: item.href.length };
     }
     return best?.key ?? null;

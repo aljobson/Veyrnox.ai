@@ -23,10 +23,7 @@ export function SaveFollow({ contentId }: { readonly contentId: string }) {
     useEffect(() => {
         const scope = createRetentionLifecycle(api, status);
         lifecycle.current = scope;
-        setState(null);
-        setNote(null);
-        setBusy(null);
-        setClosed(false);
+        void Promise.resolve().then(() => { setState(null); setNote(null); setBusy(null); setClosed(false); });
         const off = scope.start(() => observeRetentionState(api, contentId, (result) => {
             if (result.kind === 'ok') { setState(result.value); setNote(null); }
             else if (result.kind === 'closed') { setClosed(true); setNote(null); }

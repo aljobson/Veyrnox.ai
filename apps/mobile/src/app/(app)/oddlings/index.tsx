@@ -44,7 +44,7 @@ export default function OddlingGallery() {
                                 if (!hero) return null;
                                 return (
                                     <Pressable key={id} accessibilityRole="button" accessibilityLabel={t('oddlings.featuredCard', { name: hero.name })} style={styles.hero} onPress={() => router.push({ pathname: '/oddlings/[id]', params: { id } })}>
-                                        <Image source={{ uri: portraitUrl(id) }} style={styles.heroImage} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+                                        <Image source={{ uri: portraitUrl(id) }} style={styles.heroImage} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors alt="" />
                                         <Text style={styles.heroName} numberOfLines={1}>{hero.name}</Text>
                                     </Pressable>
                                 );
@@ -57,7 +57,7 @@ export default function OddlingGallery() {
                 ListEmptyComponent={<Text style={styles.empty}>{t('oddlings.empty')}</Text>}
                 renderItem={({ item }) => (
                     <Pressable accessibilityRole="button" accessibilityLabel={t('oddlings.card', { name: item.name })} style={styles.card} onPress={() => router.push({ pathname: '/oddlings/[id]', params: { id: item.id } })}>
-                        <Image source={{ uri: portraitUrl(item.id) }} style={styles.portrait} contentFit="cover" cachePolicy="disk" recyclingKey={item.id} accessibilityIgnoresInvertColors />
+                        <Image source={{ uri: portraitUrl(item.id) }} style={styles.portrait} contentFit="cover" cachePolicy="disk" recyclingKey={item.id} accessibilityIgnoresInvertColors alt="" />
                         <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
                         <Text style={styles.accent} numberOfLines={1}>{item.accent}</Text>
                     </Pressable>

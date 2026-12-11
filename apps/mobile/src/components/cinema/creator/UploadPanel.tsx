@@ -23,14 +23,26 @@ export async function stagedValid(ticket: ReturnType<typeof store.ticket>, recor
     return valid;
 }
 
+class UploadEffectBridge {
+    #initialize: (mounted: () => boolean) => Promise<void> = async () => undefined;
+    #handleAppState: (state: string) => void = () => undefined;
+    bind(initialize: (mounted: () => boolean) => Promise<void>, handleAppState: (state: string) => void) {
+        this.#initialize = initialize;
+        this.#handleAppState = handleAppState;
+    }
+    readonly initialize = (mounted: () => boolean) => this.#initialize(mounted);
+    readonly handleAppState = (state: string) => this.#handleAppState(state);
+}
+
 export function UploadPanel({ contentId, editable, onChange }: { contentId: string; editable: boolean; onChange(): void }) {
     const { api } = useAuth(), scope = useCreatorScope();
     const [reply, setReply] = useState<UploadReply | null>(null), [record, setRecord] = useState<UploadRecord | null>(null);
     const [busy, setBusy] = useState(false), [preparing, setPreparing] = useState(false), [checking, setChecking] = useState(true);
+    const [isRunning, setIsRunning] = useState(false);
     const [missing, setMissing] = useState(false), [note, setNote] = useState(''), [closed, setClosed] = useState(false);
     const current = useRef<UploadRecord | null>(null), running = useRef(false), stop = useRef(false), paused = useRef(false);
     const cancel = useRef(false), resumeOnActive = useRef(false), active = useRef(AppState.currentState !== 'background');
-    const handle = useRef<FileHandle | null>(null), announced = useRef(-1), keys = useRef(bodyKeys()).current;
+    const handle = useRef<FileHandle | null>(null), announced = useRef(-1), [keys] = useState(bodyKeys);
     const removalKeys = useRef(new Map<string, string>()), runningTitle = useSyncExternalStore(store.subscribe, store.running, () => null);
     const closeHandle = () => { handle.current?.close(); handle.current = null; };
     const updateRecord = (value: UploadRecord | null) => { current.current = value; if (scope.live()) setRecord(value); };
@@ -68,7 +80,7 @@ export function UploadPanel({ contentId, editable, onChange }: { contentId: stri
         const saved = current.current;
         if (!scope.live() || !saved || running.current || !editable || !active.current) return;
         const release = store.acquire(scope.ticket, contentId); if (!release) { setNote('cinemaUpload.another'); return; }
-        running.current = true; stop.current = false; paused.current = false; cancel.current = false;
+        running.current = true; setIsRunning(true); stop.current = false; paused.current = false; cancel.current = false;
         resumeOnActive.current = false; setBusy(true); setNote('');
         try {
             setChecking(true);
@@ -94,36 +106,40 @@ export function UploadPanel({ contentId, editable, onChange }: { contentId: stri
         finally {
             closeHandle();
             if (cancel.current && store.live(scope.ticket)) await clear();
-            running.current = false; release();
+            running.current = false; setIsRunning(false); release();
             if (scope.live()) {
                 setBusy(false); setChecking(false);
                 if (resumeOnActive.current && active.current && !paused.current && current.current) void begin();
             }
         }
     };
+    const initialize = async (mounted: () => boolean) => {
+        try {
+            const saved = await store.read(scope.ticket, contentId); if (!mounted() || !scope.live()) return;
+            updateRecord(saved); paused.current = saved?.pausedByUser ?? false;
+            if (saved) {
+                const valid = await stagedValid(scope.ticket, saved); if (!mounted() || !scope.live()) return;
+                setMissing(!valid); if (!valid) setNote('cinemaUpload.sameVideo');
+            }
+            const data = await readUpload(api, contentId); if (!mounted() || !scope.live()) return;
+            await acceptReply(data);
+        } catch (e) { if (mounted()) showError(e); }
+        finally { if (mounted() && scope.live()) setChecking(false); }
+    };
+    const handleAppState = (state: string) => {
+        active.current = state === 'active';
+        if (state === 'background') { if (running.current) resumeOnActive.current = true; stop.current = true; }
+        if (state === 'active' && resumeOnActive.current && !running.current && !paused.current && scope.live()) void begin();
+    };
+    const [effectBridge] = useState(() => new UploadEffectBridge());
+    useEffect(() => effectBridge.bind(initialize, handleAppState));
     useEffect(() => {
         let mounted = true;
-        void (async () => {
-            try {
-                const saved = await store.read(scope.ticket, contentId); if (!mounted || !scope.live()) return;
-                updateRecord(saved); paused.current = saved?.pausedByUser ?? false;
-                if (saved) {
-                    const valid = await stagedValid(scope.ticket, saved); if (!mounted || !scope.live()) return;
-                    setMissing(!valid); if (!valid) setNote('cinemaUpload.sameVideo');
-                }
-                const data = await readUpload(api, contentId); if (!mounted || !scope.live()) return;
-                await acceptReply(data);
-            } catch (e) { if (mounted) showError(e); }
-            finally { if (mounted && scope.live()) setChecking(false); }
-        })();
-        const subscription = AppState.addEventListener('change', state => {
-            active.current = state === 'active';
-            if (state === 'background') { if (running.current) resumeOnActive.current = true; stop.current = true; }
-            if (state === 'active' && resumeOnActive.current && !running.current && !paused.current && scope.live()) void begin();
-        });
+        void Promise.resolve().then(() => { void effectBridge.initialize(() => mounted); });
+        const subscription = AppState.addEventListener('change', effectBridge.handleAppState);
         const unsubscribe = store.subscribe(() => { if (!store.live(scope.ticket)) stop.current = true; });
         return () => { mounted = false; stop.current = true; resumeOnActive.current = false; subscription.remove(); unsubscribe(); };
-    }, [contentId]);
+    }, [contentId, scope.ticket, effectBridge]);
     const choosing = useRef(false);
     const choose = async () => {
         if (choosing.current || !scope.live()) return;
@@ -165,9 +181,20 @@ export function UploadPanel({ contentId, editable, onChange }: { contentId: stri
     const confirm = (label: string, message: string, action: () => void) => Alert.alert(t(label), t(message), [
         { text: t('cinemaUpload.keep'), style: 'cancel' }, { text: t(label), style: 'destructive', onPress: action },
     ]);
+    const handleChoose = () => { void choose(); };
+    const handleBegin = () => { void begin(); };
+    const handlePause = () => { void pause().catch(showError); };
+    const handleCancel = () => confirm('cinemaUpload.cancel', 'cinemaUpload.cancelConfirm', () => discard('cancel_confirmed'));
+    const handleDiscard = () => confirm('cinemaUpload.discard', 'cinemaUpload.discardConfirm', () => discard('discard_confirmed'));
+    const handleRefresh = () => {
+        if (!scope.live()) return;
+        setBusy(true);
+        void refresh().catch(showError).finally(() => { if (scope.live()) setBusy(false); });
+    };
+    const handleRemove = () => confirm('cinemaUpload.remove', 'cinemaUpload.removeConfirm', () => { void remove(); });
     if (closed) return <CreatorClosed message={note || 'cinemaUpload.closed'} />;
-    const upload = reply?.upload, other = runningTitle && !running.current;
-    const leasedElsewhere = runningTitle === contentId && !running.current;
+    const upload = reply?.upload, other = runningTitle && !isRunning;
+    const leasedElsewhere = runningTitle === contentId && !isRunning;
     const canChoose = editable && !closed && reply?.proxy_uploads_enabled && (!upload || upload.state === 'uploading');
     return <View style={ui.card}>
         <Text style={ui.text}>{t(checking ? 'cinemaUpload.checking' : preparing ? 'cinemaUpload.preparing' : `cinemaUpload.upload.${upload?.state ?? 'none'}`)}</Text>
@@ -178,14 +205,14 @@ export function UploadPanel({ contentId, editable, onChange }: { contentId: stri
         {record && <View accessibilityRole="progressbar" accessibilityLabel={t('cinemaUpload.progressLabel')} accessibilityValue={{ min: 0, max: 100, now: Math.floor(record.offset / record.size * 100) }}>
             <Text style={ui.text}>{t('cinemaUpload.progress', { percent: Math.floor(record.offset / record.size * 100), sent: (record.offset / 1000000).toFixed(1), total: (record.size / 1000000).toFixed(1) })}</Text>
         </View>}
-        {canChoose && (!record || missing) && <Action label={t('cinemaUpload.files')} disabled={busy || preparing || checking || leasedElsewhere} onPress={() => void choose()} />}
-        {canChoose && record && !missing && <Action label={t('cinemaUpload.resume')} disabled={busy || preparing || checking || !!other} onPress={() => void begin()} />}
-        {busy && running.current && <Action label={t('cinemaUpload.pause')} onPress={() => void pause().catch(showError)} />}
-        {record && <Action label={t('cinemaUpload.cancel')} disabled={leasedElsewhere} onPress={() => confirm('cinemaUpload.cancel', 'cinemaUpload.cancelConfirm', () => discard('cancel_confirmed'))} />}
-        {note === 'cinemaUpload.different' && <Action label={t('cinemaUpload.discard')} disabled={busy || leasedElsewhere} onPress={() => confirm('cinemaUpload.discard', 'cinemaUpload.discardConfirm', () => discard('discard_confirmed'))} />}
+        {canChoose && (!record || missing) && <Action label={t('cinemaUpload.files')} disabled={busy || preparing || checking || leasedElsewhere} onPress={handleChoose} />}
+        {canChoose && record && !missing && <Action label={t('cinemaUpload.resume')} disabled={busy || preparing || checking || !!other} onPress={handleBegin} />}
+        {busy && isRunning && <Action label={t('cinemaUpload.pause')} onPress={handlePause} />}
+        {record && <Action label={t('cinemaUpload.cancel')} disabled={leasedElsewhere} onPress={handleCancel} />}
+        {note === 'cinemaUpload.different' && <Action label={t('cinemaUpload.discard')} disabled={busy || leasedElsewhere} onPress={handleDiscard} />}
         {note === 'cinemaUpload.support' && <Pressable accessibilityRole="link" accessibilityLabel={t('cinemaUpload.supportLink')} style={ui.button} onPress={() => void Linking.openURL(SUPPORT_MAIL_URL)}><Text style={ui.link}>{t('cinemaUpload.supportLink')}</Text></Pressable>}
-        {!closed && <Action label={t('cinemaUpload.refresh')} disabled={busy || preparing || checking || leasedElsewhere} onPress={() => { if (scope.live()) { setBusy(true); void refresh().catch(showError).finally(() => { if (scope.live()) setBusy(false); }); } }} />}
-        {!closed && upload && !['provisioning', 'deleting'].includes(upload.state) && <Action label={t('cinemaUpload.remove')} disabled={busy || preparing || checking || leasedElsewhere} onPress={() => confirm('cinemaUpload.remove', 'cinemaUpload.removeConfirm', () => void remove())} />}
+        {!closed && <Action label={t('cinemaUpload.refresh')} disabled={busy || preparing || checking || leasedElsewhere} onPress={handleRefresh} />}
+        {!closed && upload && !['provisioning', 'deleting'].includes(upload.state) && <Action label={t('cinemaUpload.remove')} disabled={busy || preparing || checking || leasedElsewhere} onPress={handleRemove} />}
         <WebLink />
     </View>;
 }

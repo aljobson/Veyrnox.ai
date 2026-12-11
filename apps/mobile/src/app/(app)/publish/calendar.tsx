@@ -52,8 +52,7 @@ export default function Calendar() {
     }, [api, week]);
 
     useEffect(() => {
-        setPosts(null);
-        load();
+        void Promise.resolve().then(() => { setPosts(null); load(); });
     }, [load, reloadKey]);
 
     function switchView(next: 'week' | 'month') {

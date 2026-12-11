@@ -24,7 +24,7 @@ export default function Agent() {
     const [plan, setPlan] = useState<Plan | null>(null);
     const [busy, setBusy] = useState<'planning' | 'approving' | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [now, setNow] = useState(Date.now());
+    const [now, setNow] = useState(Date.now);
     const [showLibrary, setShowLibrary] = useState(false);
 
     useEffect(() => {

@@ -152,7 +152,6 @@ export const accountStatusLabel = (s: string): string =>
 
 // Provider text shown as plain text in a bounded box: control characters removed, cut at 300.
 export function boundedError(text: string | null): string | null {
-    // eslint-disable-next-line no-control-regex
     const clean = (text ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
     if (!clean) return null;
     return clean.length > 300 ? `${clean.slice(0, 300)}…` : clean;

@@ -27,8 +27,7 @@ export default function SmartlinkScreen() {
     }, [api]);
 
     useEffect(() => {
-        setLink(null);
-        void load();
+        void Promise.resolve().then(() => { setLink(null); void load(); });
     }, [load]);
 
     const set = (patch: Partial<SmartLink>) => setLink((l) => (l ? { ...l, ...patch } : l));

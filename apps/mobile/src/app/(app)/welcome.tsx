@@ -1,12 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useAuth } from '../../auth/AuthProvider';
 import { VeyCharacter } from '../../components/VeyCharacter';
 import { touchTarget } from '../../lib/a11y';
 import { FIRST_RUN_SLOT, WELCOME_CARDS, creditsCardKeys, serializeSeen } from '../../lib/firstRun';
-import { plural, t } from '../../lib/i18n';
+import { t } from '../../lib/i18n';
 import { colors, fonts } from '../../theme';
 
 // Records that the welcome was shown (or skipped). A failure to save only means it may show once more.
@@ -18,26 +17,14 @@ export async function markWelcomeSeen(): Promise<void> {
     }
 }
 
-// Three cards, shown once and skippable on every one. Vey waves on the first and last; the second quotes the real free credits.
+// Three cards, shown once and skippable on every one. Vey waves on the first and last; the second explains paid credits.
 export default function Welcome() {
     const router = useRouter();
-    const { api } = useAuth();
     const [index, setIndex] = useState(0);
-    const [free, setFree] = useState<number | null>(null);
-
-    useEffect(() => {
-        let alive = true;
-        api.getBalance()
-            .then((b) => alive && setFree(b.free_credits))
-            .catch(() => {});
-        return () => {
-            alive = false;
-        };
-    }, [api]);
 
     const card = WELCOME_CARDS[index] ?? 'hello';
     const last = index === WELCOME_CARDS.length - 1;
-    const credits = creditsCardKeys(free);
+    const credits = creditsCardKeys(null);
 
     async function done() {
         await markWelcomeSeen();
@@ -61,7 +48,7 @@ export default function Welcome() {
                 {card === 'credits' ? (
                     <View style={styles.card}>
                         <Text style={styles.title} accessibilityRole="header">{t(credits.title)}</Text>
-                        <Text style={styles.text}>{credits.count === null ? t(credits.body) : plural(credits.body, credits.count)}</Text>
+                        <Text style={styles.text}>{t(credits.body)}</Text>
                         <Text style={styles.text}>{t('welcome.credits.price')}</Text>
                     </View>
                 ) : null}

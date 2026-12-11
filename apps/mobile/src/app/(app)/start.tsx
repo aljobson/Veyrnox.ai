@@ -20,7 +20,7 @@ const SOURCES: readonly {
     { key: 'photo', emoji: '📸', label: 'My photo', detail: 'Animate or transform it', color: '#FFE0F0', selected: '#FF9DCC', border: '#DC3988' },
     { key: 'video', emoji: '🎬', label: 'My video', detail: 'Add sound, sync or enhance', color: '#DDF5FF', selected: '#82D8FF', border: '#168BC0' },
     { key: 'reference', emoji: '🎨', label: 'A reference', detail: 'Guide a style or character', color: '#FFF2C7', selected: '#FFD65A', border: '#E4A900' },
-    { key: 'prompt', emoji: '✨', label: 'Just an idea', detail: 'Describe the video in words', color: '#DDF9F1', selected: '#80E3CA', border: '#168E73' },
+    { key: 'prompt', emoji: '✨', label: 'AI video', detail: 'Describe it in words', color: '#DDF9F1', selected: '#80E3CA', border: '#168E73' },
 ] as const;
 
 const TEMPLATE_IDEAS = [
@@ -114,7 +114,7 @@ export default function Start() {
                                 style={({ pressed }) => [styles.template, pressed && styles.templatePressed]}
                                 onPress={() => router.replace(presetHref(template))}
                             >
-                                <Image source={{ uri: template.posterUrl! }} style={styles.poster} contentFit="cover" />
+                                <Image source={{ uri: template.posterUrl! }} style={styles.poster} contentFit="cover" alt="" />
                                 <Text style={styles.templateName} numberOfLines={1}>{template.title}</Text>
                                 <View style={styles.tryButton}><Text style={styles.tryText}>Try this</Text></View>
                             </Pressable>

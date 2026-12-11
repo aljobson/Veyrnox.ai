@@ -36,7 +36,7 @@ export default function EmailAuth() {
     // The check never reported in: the page or Cloudflare did not load.
     useEffect(() => {
         captchaReadyRef.current = false;
-        setCaptchaError(false);
+        void Promise.resolve().then(() => setCaptchaError(false));
         const t = setTimeout(() => setCaptchaError((e) => e || !captchaReadyRef.current), 15000);
         return () => clearTimeout(t);
     }, [resetKey]);
@@ -100,7 +100,7 @@ export default function EmailAuth() {
         }
     }
 
-    async function useProvider(provider: 'apple' | 'google') {
+    async function continueWithProvider(provider: 'apple' | 'google') {
         if (busy || providerBusy) return;
         void playSelection();
         setProviderBusy(provider);
@@ -182,7 +182,7 @@ export default function EmailAuth() {
                         accessibilityState={{ busy: providerBusy === 'apple', disabled: authBusy }}
                         disabled={authBusy}
                         style={({ pressed }) => [styles.providerButton, styles.providerApple, authBusy && providerBusy !== 'apple' && styles.off, pressed && !authBusy && styles.pressed]}
-                        onPress={() => void useProvider('apple')}
+                        onPress={() => void continueWithProvider('apple')}
                     >
                         {providerBusy === 'apple' ? (
                             <ActivityIndicator color="#FFFFFF" />
@@ -199,7 +199,7 @@ export default function EmailAuth() {
                         accessibilityState={{ busy: providerBusy === 'google', disabled: authBusy }}
                         disabled={authBusy}
                         style={({ pressed }) => [styles.providerButton, styles.providerGoogle, authBusy && providerBusy !== 'google' && styles.off, pressed && !authBusy && styles.pressed]}
-                        onPress={() => void useProvider('google')}
+                        onPress={() => void continueWithProvider('google')}
                     >
                         {providerBusy === 'google' ? (
                             <ActivityIndicator color="#2367CF" />

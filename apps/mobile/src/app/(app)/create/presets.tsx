@@ -63,7 +63,7 @@ export default function Templates() {
                             style={styles.row}
                             onPress={() => open(item)}
                         >
-                            {item.posterUrl ? <Image source={{ uri: item.posterUrl }} style={styles.poster} contentFit="cover" /> : <View style={styles.poster} />}
+                            {item.posterUrl ? <Image source={{ uri: item.posterUrl }} style={styles.poster} contentFit="cover" alt="" /> : <View style={styles.poster} />}
                             <View style={styles.text}>
                                 <Text style={styles.name}>
                                     {item.title}

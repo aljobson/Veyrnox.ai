@@ -65,7 +65,7 @@ export default function QuickEdit() {
     const keyRef = useRef<{ signature: string; key: string } | null>(null);
 
     const captions = captionsOn ? preset : null;
-    const names = useRef(new Map<string, string>());
+    const [names, setNames] = useState(() => new Map<string, string>());
 
     useEffect(() => {
         let cancelled = false;
@@ -74,10 +74,11 @@ export default function QuickEdit() {
                 if (cancelled) return;
                 const byId = new Map<string, CatalogModel>(catalog.map((m) => [m.id, m]));
                 const list = page.jobs.filter((j) => j.state === 'succeeded' && j.has_asset && kindOf(byId.get(j.model_id)?.modality ?? '') === 'video');
-                for (const j of list) names.current.set(j.job_id, j.label || byId.get(j.model_id)?.name || t('edit.untitled'));
-                setVideos(list);
                 const heard = page.jobs.filter((j) => j.state === 'succeeded' && j.has_asset && kindOf(byId.get(j.model_id)?.modality ?? '') === 'audio');
-                for (const j of heard) names.current.set(j.job_id, j.label || byId.get(j.model_id)?.name || t('edit.untitled'));
+                const nextNames = new Map<string, string>();
+                for (const j of [...list, ...heard]) nextNames.set(j.job_id, j.label || byId.get(j.model_id)?.name || t('edit.untitled'));
+                setNames(nextNames);
+                setVideos(list);
                 setSounds(heard);
             })
             .catch(() => !cancelled && setProblem(t('common.error')));
@@ -88,8 +89,8 @@ export default function QuickEdit() {
 
     const onLength = useCallback((job: Job, length: number) => {
         setPending((p) => p.filter((x) => x.job.job_id !== job.job_id));
-        setClips((c) => [...c, newClip({ jobId: job.job_id, label: names.current.get(job.job_id) ?? t('edit.untitled') }, length)]);
-    }, []);
+        setClips((c) => [...c, newClip({ jobId: job.job_id, label: names.get(job.job_id) ?? t('edit.untitled') }, length)]);
+    }, [names]);
     const onFail = useCallback((job: Job) => {
         setPending((p) => p.filter((x) => x.job.job_id !== job.job_id));
         setProblem(t('edit.unreadable'));
@@ -115,8 +116,7 @@ export default function QuickEdit() {
         const job = preloadJob(videos, startWith);
         if (!job) return;
         startedRef.current = true;
-        if (!names.current.has(job.job_id)) names.current.set(job.job_id, job.label || t('edit.untitled'));
-        void add(job);
+        void Promise.resolve().then(() => void add(job));
         // add reads the current clips, and the guard above makes this run once.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [videos, startWith]);
@@ -226,7 +226,7 @@ export default function QuickEdit() {
                     ) : (
                         library.slice(0, 30).map((j) => (
                             <Pressable key={j.job_id} accessibilityRole="button" style={styles.row} onPress={() => add(j)}>
-                                <Text style={styles.name}>{names.current.get(j.job_id)}</Text>
+                                <Text style={styles.name}>{names.get(j.job_id)}</Text>
                                 <Text style={styles.muted}>{new Date(j.created_at).toLocaleDateString()}</Text>
                             </Pressable>
                         ))
@@ -250,8 +250,8 @@ export default function QuickEdit() {
                         <Text style={styles.muted}>{t('edit.audio.none')}</Text>
                     ) : (
                         sounds.slice(0, 30).map((j) => (
-                            <Pressable key={j.job_id} accessibilityRole="button" style={styles.row} onPress={() => { setAudio(newAudio({ jobId: j.job_id, label: names.current.get(j.job_id) ?? t('edit.untitled') })); setPickingSound(false); }}>
-                                <Text style={styles.name}>{names.current.get(j.job_id)}</Text>
+                            <Pressable key={j.job_id} accessibilityRole="button" style={styles.row} onPress={() => { setAudio(newAudio({ jobId: j.job_id, label: names.get(j.job_id) ?? t('edit.untitled') })); setPickingSound(false); }}>
+                                <Text style={styles.name}>{names.get(j.job_id)}</Text>
                                 <Text style={styles.muted}>{new Date(j.created_at).toLocaleDateString()}</Text>
                             </Pressable>
                         ))

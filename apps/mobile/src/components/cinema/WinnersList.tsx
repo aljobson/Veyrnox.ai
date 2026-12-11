@@ -14,7 +14,7 @@ export function WinnersList() {
         setResult(null);
         setResult(await readOf(() => fetchWinners()));
     }, []);
-    useEffect(() => { void load(); }, [load]);
+    useEffect(() => { void Promise.resolve().then(() => void load()); }, [load]);
 
     if (!result) return <View style={styles.center}><ActivityIndicator color={colors.accent} /></View>;
     if (result.kind === 'closed') return <View style={styles.center}><Text style={styles.muted}>{t('cinemaSocial.closed.winners')}</Text></View>;

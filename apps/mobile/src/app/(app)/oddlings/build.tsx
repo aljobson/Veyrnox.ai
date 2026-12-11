@@ -41,7 +41,7 @@ export default function OddlingBuilder() {
     const [ready, setReady] = useState(false);
     const lastSeen = useRef<string>('');
 
-    latest.current = picks;
+    useEffect(() => { latest.current = picks; }, [picks]);
     useEffect(() => subscribeCacheUser(() => {
         setOwner(getCacheUser()); setPicks(START); setLoadedId(null); setNotice(null); setReady(false);
         setScene(SCENES[0]); setMotionId(MOTIONS[0].id); setCategoryId(CATEGORIES[0].id);

@@ -50,7 +50,7 @@ export function DiscoveryList({ mode, category }: Props) {
 
     useEffect(() => {
         live.current = true;
-        void load(null);
+        void Promise.resolve().then(() => void load(null));
         return () => { live.current = false; };
     }, [load]);
 
@@ -84,7 +84,7 @@ function EditorialRow({ series, onOpen }: { series: EditorialSeries; onOpen: () 
     const categories = phoneCategories(series.categories);
     return (
         <Pressable accessibilityRole="button" accessibilityLabel={`${series.title}. ${meta}`} style={styles.row} onPress={onOpen}>
-            <Image source={{ uri: series.posterUrl }} style={styles.poster} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors />
+            <Image source={{ uri: series.posterUrl }} style={styles.poster} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors alt="" />
             <View style={styles.body}>
                 <Text style={styles.name} numberOfLines={2}>{series.title}</Text>
                 <Text style={styles.muted} numberOfLines={1}>{meta}</Text>
@@ -102,7 +102,7 @@ function Row({ item, mode, onOpen }: { item: DiscoveryTitle; mode: BrowseMode; o
     const comp = mode === 'voting' ? item.competitions[0] : undefined;
     return (
         <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}. ${meta}`} style={styles.row} onPress={onOpen}>
-            <Image source={{ uri: posterUrl(item.id) }} style={styles.poster} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors />
+            <Image source={{ uri: posterUrl(item.id) }} style={styles.poster} contentFit="cover" accessible={false} accessibilityIgnoresInvertColors alt="" />
             <View style={styles.body}>
                 <Text style={styles.name} numberOfLines={2}>{item.title}</Text>
                 <Text style={styles.muted} numberOfLines={1}>{meta}</Text>

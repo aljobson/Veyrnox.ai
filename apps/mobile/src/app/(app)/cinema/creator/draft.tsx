@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, TextInput } from 'react-native';
 import { useAuth } from '../../../../auth/AuthProvider';
@@ -18,7 +18,7 @@ function DraftEditor({ id }: { id?: string }) {
     const [form, setForm] = useState<DraftInput>(emptyDraft), [original, setOriginal] = useState<CreatorTitle | null>(null);
     const [loading, setLoading] = useState(!!id), [busy, setBusy] = useState(false), [note, setNote] = useState('');
     const keys = useRef(bodyKeys()).current, sending = useRef(false);
-    const load = async () => {
+    const load = useCallback(async () => {
         if (!id) return;
         setLoading(true);
         try {
@@ -28,8 +28,8 @@ function DraftEditor({ id }: { id?: string }) {
             setOriginal(title); setForm({ ...title, categories: title.categories ?? [], ai_disclosures: title.ai_disclosures ?? [] }); setNote('');
         } catch (e) { if (scope.live()) setNote(creatorMessage(e)); }
         finally { if (scope.live()) setLoading(false); }
-    };
-    useEffect(() => { void load(); }, []); // The route key remounts on id/account changes.
+    }, [api, id, scope]);
+    useEffect(() => { void Promise.resolve().then(() => void load()); }, [load]); // The route key remounts on id/account changes.
     const save = async () => {
         if (sending.current || !scope.live() || (id && !original)) return;
         sending.current = true; setBusy(true); setNote('');

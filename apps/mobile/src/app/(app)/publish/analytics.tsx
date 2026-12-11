@@ -48,11 +48,7 @@ export default function AnalyticsScreen() {
     useEffect(() => {
         if (!accountId) return;
         let cancelled = false;
-        setData(null);
-        setPrev(null);
-        setError(null);
-        setLocked(false);
-        setCompareFailed(false);
+        void Promise.resolve().then(() => { setData(null); setPrev(null); setError(null); setLocked(false); setCompareFailed(false); });
         const now = rangeBounds(range);
         fetchAnalytics(api, accountId, now.from, now.to)
             .then((r) => {

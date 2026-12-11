@@ -12,6 +12,7 @@ import ja from './messages/ja';
 import de from './messages/de';
 import ko from './messages/ko';
 import { deviceLanguageTags, readDeviceSources, resolveActive } from './device';
+import { currencyText, numberText } from './numbers';
 
 // Every language ships the web's translations of the strings the app shares with the site (generated, see
 // scripts/sync-web-i18n.mjs); a key a language lacks reads English, never a bare key. Which languages are switched on is
@@ -46,6 +47,9 @@ export function chooseLocale(code: string): boolean {
 }
 
 export const getLocale = (): LocaleCode => current.locale;
+export const formatNumber = (value: number, decimals?: number): string => numberText(current.locale, value, decimals);
+export const formatCurrency = (value: number, currency: string): string => currencyText(current.locale, value, currency);
+export const formatLocale = (english?: string): string | undefined => current.locale === 'en' ? english : current.locale;
 export const isRtlLocale = (): boolean => isRtl(current.locale);
 export const t = (key: string, vars?: Vars): string => current.t(key, vars);
 export const plural = (key: string, count: number, vars?: Vars): string => current.plural(key, count, vars);
@@ -53,3 +57,4 @@ export const plural = (key: string, count: number, vars?: Vars): string => curre
 export * from './locales';
 export { deviceLanguageTags, resolveActive, splitSlots, type SlotPiece } from './device';
 export { createTranslator, fill } from './translate';
+export { rawText } from './translate';

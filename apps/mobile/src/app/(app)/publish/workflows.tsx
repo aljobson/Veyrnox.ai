@@ -54,6 +54,7 @@ export default function Workflows() {
         ]);
 
     useFocusEffect(useCallback(() => {
+        void reload;
         // Drop old-brand results on focus/refresh, and ignore requests completed after blur or a brand change.
         let active = true;
         setWorkflows(null);

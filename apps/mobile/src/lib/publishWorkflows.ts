@@ -11,7 +11,6 @@ const boolean = (v: unknown): boolean | null => typeof v === 'boolean' ? v : nul
 const date = (v: unknown): string | null =>
     typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v)) ? v : null;
 const bounded = (v: unknown, max: number): string => {
-    // eslint-disable-next-line no-control-regex
     const s = typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '') : '';
     return s.length > max ? `${s.slice(0, max)}…` : s;
 };

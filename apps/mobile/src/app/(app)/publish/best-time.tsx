@@ -21,8 +21,7 @@ export default function BestTime() {
 
     useEffect(() => {
         let cancelled = false;
-        setAccounts(null);
-        setAccountId(null);
+        void Promise.resolve().then(() => { setAccounts(null); setAccountId(null); });
         fetchAccounts(api)
             .then(({ accounts: list }) => {
                 if (cancelled) return;
@@ -39,8 +38,7 @@ export default function BestTime() {
     useEffect(() => {
         if (!accountId) return;
         let cancelled = false;
-        setInsights(undefined);
-        setError(null);
+        void Promise.resolve().then(() => { setInsights(undefined); setError(null); });
         fetchInsights(api, accountId)
             .then((i) => !cancelled && setInsights(i))
             .catch((err) => !cancelled && setError(t(insightsErrorKey(err))));

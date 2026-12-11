@@ -34,15 +34,36 @@ describe('the native LLM chat mirrors the website workspace', () => {
         expect(deck).toContain("{ id: 'image'");
         expect(deck).toContain("{ id: 'video'");
         expect(deck).toContain("{ id: 'audio'");
+        expect(deck).toContain("{ id: 'templates'");
+        expect(deck).toContain('props.onTemplates()');
         expect(deck).toContain('props.onMake(item.id)');
         expect(deck).toContain('<AttachStrip');
         expect(deck).toContain('embedded');
-        expect(deck).toContain("plural('chat.sendPriceShort', props.price)");
+        expect(deck).toContain("plural('chat.sendPrice', props.price)");
         expect(deck).toContain('minHeight: MIN_TARGET');
+        expect(deck).toContain('<Text style={styles.attachGlyph}>@</Text>');
+        expect(deck).toContain('MENU_ICONS.paperclip');
+        expect(deck).toContain("accessibilityLabel={t('chat.attach.libraryLabel')}");
+        expect(deck).toContain("accessibilityLabel={t('chat.attach.photosLabel')}");
+        expect(deck).not.toContain('<ScrollView horizontal');
+        expect(deck).toContain("flexWrap: 'wrap'");
         expect(attachments).toContain('MENU_ICONS.image');
         expect(attachments).toContain("accessibilityLabel={t('chat.attach.libraryLabel')}");
         expect(attachments).toContain('MENU_ICONS.paperclip');
         expect(attachments).toContain("accessibilityLabel={t('chat.attach.photosLabel')}");
+    });
+
+    test('wires the website agent, skill and research choices into the native request', () => {
+        const chat = read('lib', 'chat.ts');
+        expect(deck).toContain("setPicker('agent')");
+        expect(deck).toContain("setPicker('skill')");
+        expect(deck).toContain("props.onOptions({ ...chosen, thinking: false, web: false, research: true })");
+        expect(deck).toContain("props.onAgentMode('auto')");
+        expect(deck).toContain('props.onSkill(item.id)');
+        expect(conversation).toContain('agentMode={agentMode}');
+        expect(conversation).toContain('onSkill={(skillId) => void chooseSkill(skillId)}');
+        expect(chat).toContain("...(options.research ? { research: true } : {})");
+        expect(chat).toContain("...(options.agentMode ? { agent_mode: options.agentMode } : {})");
     });
 
     test('opens the matching Create mode from each media tab', () => {

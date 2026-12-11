@@ -44,7 +44,7 @@ export function EditorSpikeHarness() {
     const [showLog, setShowLog] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
     const trackerRef = useRef(tracker);
-    trackerRef.current = tracker;
+    useEffect(() => { trackerRef.current = tracker; }, [tracker]);
 
     const note = useCallback((kind: LogKind, detail?: string) => {
         setLog((prev) => appendEvent(prev, { at: Date.now(), kind, detail }));

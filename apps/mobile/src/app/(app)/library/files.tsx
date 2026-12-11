@@ -32,7 +32,7 @@ export default function LibraryFiles() {
     }, [api, kind]);
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
     }, [load]);
 
     // The download link lasts about 15 minutes, so it is fetched when the person acts and never kept.

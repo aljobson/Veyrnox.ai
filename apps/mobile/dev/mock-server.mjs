@@ -10,10 +10,21 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.MOCK_PORT || 8799);
+const SHOWCASE_DIR = new URL('../../../public/showcase/', import.meta.url);
+const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const SHOWCASE_BLOBS = {
+    'creator-community-nightlife-dj-set.jpg': '7589ee38ecc634cde739cb5db6397ca7d517542b',
+    'creator-community-nightlife-dj-set.mp4': '7b92668ac27f7ed9312cd1bd4e8b1709440b6dc6',
+    'creator-edit-the-sky.jpg': 'c8051b7ae6e12d3052e816c1c01826754381bc6e',
+    'creator-edit-the-sky.mp4': '5afd143cceafcff7573bd4f30187a5ec9320d262',
+    'creator-community-music-video-duo.jpg': 'ffed51599c7340934c3bfecc5da2d9fe2b50ceca',
+    'creator-community-music-video-duo.mp4': '2913fcf4c7f06d4e6d4781506e1df076403d39d5',
+};
 const state = {
-    balance: 240, free: 10,
+    balance: 240, free: 0,
     threads: [{ id: randomUUID(), model_id: 'claude-sonnet', title: 'Launch plan for the spring drop', pinned: false, updated_at: new Date().toISOString() }],
     messages: new Map(),
     personas: [{ id: randomUUID(), name: 'Editor', instructions: 'Be concise. Tighten every sentence and keep the brand voice.', model_id: 'claude-sonnet', thinking: false, web: false }],
@@ -102,10 +113,14 @@ function ensureClip() {
 
 const CATALOG = [
     { id: 'video-agent', name: 'Video Agent', modality: 'brief-to-video', credits: 165, gated: false, durations: [], capabilities: { inputs: { brief: { type: 'string' } }, media: {} } },
-    { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 4, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'seedream-4', name: 'Seedream 4', modality: 'text-to-image', credits: 3, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'veo-fast', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 12, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
-    { id: 'kling-3', name: 'Kling 3', modality: 'text-to-video', credits: 9, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
+    { id: 'nano-banana', name: 'Nano Banana', modality: 'text-to-image', credits: 4, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { label: 'Reference image' } } } },
+    { id: 'nano-banana-pro-edit-grsai', name: 'Nano Banana Pro Edit', modality: 'image-to-image', credits: 7, gated: false, durations: [], capabilities: { inputs: { prompt: { type: 'string', max: 30000 } }, media: { image: { required: true, label: 'Reference image' } } } },
+    { id: 'seedream-4', name: 'Seedream 4', modality: 'text-to-image', credits: 3, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { label: 'Reference image' } } } },
+    { id: 'veo-fast', name: 'Veo 3.1 Fast', modality: 'text-to-video', credits: 12, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { label: 'Start image' } } } },
+    { id: 'kling-3', name: 'Kling 3', modality: 'text-to-video', credits: 9, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string' } }, media: { image: { label: 'Start image' } } } },
+    { id: 'kling-avatar-v2', name: 'Kling AI Avatar v2', modality: 'image-to-video', credits: 35, gated: false, durations: [], capabilities: { inputs: { prompt: { type: 'string', max: 30000 } }, media: { image: { required: true, label: 'Performer / face image' }, audio: { required: true, label: 'Song / audio', maxSeconds: 10 } } } },
+    { id: 'kling-3.0-i2v-kie', name: 'Kling 3.0 Image to Video', modality: 'image-to-video', credits: 20, gated: false, durations: [5, 10], capabilities: { inputs: { prompt: { type: 'string', max: 30000 } }, media: { image: { required: true, label: 'Start image' } } } },
+    { id: 'zonos2-voice-clone', name: 'Zonos Voice Clone', modality: 'audio-to-audio', credits: 8, gated: false, durations: [], capabilities: { inputs: { prompt: { type: 'string', max: 30000 } }, media: { audio: { required: true, label: 'Voice sample' } } } },
     { id: 'sfx-v2', name: 'ElevenLabs Sound Effects', modality: 'text-to-audio', credits: 2, gated: false, durations: [5], capabilities: { inputs: { prompt: { type: 'string' } }, media: {} } },
 ];
 const CHAT_MODELS = [
@@ -146,6 +161,29 @@ createServer(async (req, res) => {
     let m;
     const url = new URL(req.url, `http://localhost:${PORT}`);
     const path = url.pathname;
+    const showcase = path.match(/^\/showcase\/((?:viral-(?:modern-montage|flash-comic|rap-takeover|monster-disco-party)|creator-(?:community-nightlife-dj-set|edit-the-sky|community-music-video-duo))\.(?:jpg|mp4))$/);
+    if (req.method === 'GET' && showcase) {
+        const source = new URL(showcase[1], SHOWCASE_DIR);
+        const blob = SHOWCASE_BLOBS[showcase[1]];
+        const restored = blob ? spawnSync('git', ['cat-file', 'blob', blob], { cwd: REPO_ROOT, maxBuffer: 64 * 1024 * 1024 }) : null;
+        const file = existsSync(source) ? readFileSync(source) : restored?.status === 0 ? restored.stdout : null;
+        if (!file) { res.writeHead(404); return res.end(); }
+        const headers = {
+            'content-type': showcase[1].endsWith('.mp4') ? 'video/mp4' : 'image/jpeg',
+            'cache-control': 'no-store',
+            'accept-ranges': 'bytes',
+        };
+        const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+        if (range) {
+            const start = range[1] ? Math.min(Number(range[1]), file.length - 1) : 0;
+            const end = range[2] ? Math.min(Number(range[2]), file.length - 1) : file.length - 1;
+            const body = file.subarray(start, Math.max(start, end) + 1);
+            res.writeHead(206, { ...headers, 'content-length': body.length, 'content-range': `bytes ${start}-${start + body.length - 1}/${file.length}` });
+            return res.end(body);
+        }
+        res.writeHead(200, { ...headers, 'content-length': file.length });
+        return res.end(file);
+    }
     if (await mockSocialUploads(req, res, `http://${req.headers.host || `localhost:${PORT}`}`, state.socialPosts)) return;
     const body = req.method === 'POST' || req.method === 'PATCH' || req.method === 'PUT' || req.method === 'DELETE' ? await readBody(req) : {};
     console.log(req.method, path);
@@ -164,6 +202,20 @@ createServer(async (req, res) => {
     if (path === '/auth/v1/passkeys' && req.method === 'GET') return send(res, 200, { passkeys: [] });
     if (path === '/auth/v1/user/oauth/grants' && req.method === 'GET') return send(res, 200, { grants: [] });
     if (path === '/auth/v1/user/oauth/grants' && req.method === 'DELETE') return send(res, 200, { revoked: true });
+    if (path === '/api/v1/music/entitlements' && req.method === 'GET') return send(res, 200, {
+        available: true,
+        balance: state.balance,
+        output_count: 2,
+        models: [{
+            id: 'suno-v4.5',
+            name: 'Suno v4.5',
+            credits_per_candidate: 10,
+            total_credits: 20,
+            available: true,
+            requires_paid_plan: false,
+            controls: { duration_seconds: { min: 30, max: 240, default: 60 } },
+        }],
+    });
     if (path === '/clip.mp4') {
         const file = ensureClip();
         if (!file) { res.writeHead(404); return res.end(); }
@@ -420,6 +472,7 @@ createServer(async (req, res) => {
         { id: 'c1111111-1111-4111-8111-111111111111', workspace_id: 'a1111111-1111-4111-8111-111111111111', owner_id: 'u1', name: 'Spring launch reel', version: 54, created_at: '2026-10-01T10:00:00Z', updated_at: '2026-10-18T09:00:00Z' },
         { id: 'c2222222-2222-4222-8222-222222222222', workspace_id: 'a1111111-1111-4111-8111-111111111111', owner_id: 'u1', name: 'Product teaser', version: 3, created_at: '2026-10-10T10:00:00Z', updated_at: '2026-10-12T09:00:00Z' },
     ]);
+    const PROJECT_DOCUMENTS = (globalThis.__MOCK_PROJECT_DOCUMENTS ??= new Map());
     const WORKSPACES = [
         { id: 'a1111111-1111-4111-8111-111111111111', organisation_id: 'o1', name: 'Studio', is_default: true },
         { id: 'a2222222-2222-4222-8222-222222222222', organisation_id: 'o1', name: 'Client work', is_default: false },
@@ -453,13 +506,35 @@ createServer(async (req, res) => {
         return send(res, 201, { project: made, idempotent: false });
     }
     m = path.match(/^\/api\/v1\/projects\/([^/]+)\/document$/);
+    if (m && req.method === 'GET') {
+        const p = PROJECTS.find((x) => x.id === m[1]);
+        if (!p) return send(res, 404, { error: { code: 'NOT_FOUND', message: 'The resource was not found.', requestId: 'mock' } });
+        const document = PROJECT_DOCUMENTS.get(p.id) ?? {
+            schema_version: 3,
+            project_id: p.id,
+            timeline: {
+                schemaVersion: 3, fps: 30, seq: 0, aspect: '16:9', background: '#000000',
+                media: {}, video: [], audio: [], text: [], markers: [],
+                tracks: [
+                    { id: 'video-0', kind: 'video', name: 'Video 1', locked: false, muted: false, hidden: false },
+                    { id: 'audio-0', kind: 'audio', name: 'Audio 1', locked: false, muted: false, hidden: false },
+                    { id: 'text-0', kind: 'text', name: 'Text 1', locked: false, muted: false, hidden: false },
+                ],
+            },
+        };
+        PROJECT_DOCUMENTS.set(p.id, document);
+        return send(res, 200, { revision: p.version, document });
+    }
     if (m && req.method === 'PUT') {
         const p = PROJECTS.find((x) => x.id === m[1]);
         if (!p) return send(res, 404, { error: { code: 'NOT_FOUND', message: 'The resource was not found.', requestId: 'mock' } });
         if (body.expected_revision !== p.version) return send(res, 409, { error: { code: 'REVISION_CONFLICT', message: 'The project changed.', requestId: 'mock' } });
+        if (body.document && typeof body.document === 'object') PROJECT_DOCUMENTS.set(p.id, body.document);
         p.version += 1; p.updated_at = new Date().toISOString();
         return send(res, 200, { revision: p.version, restored_from: body.restore_revision });
     }
+    m = path.match(/^\/api\/v1\/projects\/([^/]+)\/assets$/);
+    if (m && req.method === 'GET') return send(res, 200, { assets: [] });
     m = path.match(/^\/api\/v1\/projects\/([^/]+)(\/history)?$/);
     if (m && !m[2] && (req.method === 'PATCH' || req.method === 'DELETE')) {
         const i = PROJECTS.findIndex((x) => x.id === m[1]);
@@ -519,10 +594,17 @@ createServer(async (req, res) => {
         return send(res, result.status, result.body);
     }
     if (path === '/api/v1/balance') return send(res, 200, { balance: state.balance, free_credits: state.free, free_expires_at: null });
+    if (path === '/api/v1/wins' && req.method === 'GET') return send(res, 200, {
+        ok: true,
+        week_start: '2026-12-07',
+        week: { creations: { total: 8, by_type: { image: 3, video: 3, audio: 2, other: 0 } }, video_seconds: 42, credits_used: 37, posts: 0 },
+        all: { creations: { total: 138, by_type: { image: 59, video: 48, audio: 31, other: 0 } }, video_seconds: 1840, credits_used: 716, posts: 0 },
+        milestones: [{ key: 'first_post', reached_at: null, progress: 0, target: 1 }],
+    });
     if (path === '/api/v1/ledger' && req.method === 'GET') return send(res, 200, {
         entries: [
             { id: '77777777-7777-4777-8777-777777777771', delta: -9, free_delta: 0, kind: 'generation', created_at: '2026-10-22T19:10:00Z' },
-            { id: '77777777-7777-4777-8777-777777777772', delta: 250, free_delta: 10, kind: 'signup_grant', created_at: '2026-10-18T09:00:00Z' },
+            { id: '77777777-7777-4777-8777-777777777772', delta: 250, free_delta: 0, kind: 'top_up', created_at: '2026-10-18T09:00:00Z' },
         ],
         next: null,
     });

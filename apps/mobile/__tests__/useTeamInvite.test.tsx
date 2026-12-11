@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import { ApiError } from '../src/lib/api';
 import { brandStore } from '../src/lib/publishBrand';
@@ -21,8 +21,8 @@ let request: jest.Mock;
 let reads: jest.Mock;
 let originalFetch: typeof fetch;
 function Probe({ token }: { token: string }) {
-    latest = useTeamInvite({ request }, token);
-    renders.push(latest);
+    const value = useTeamInvite({ request }, token);
+    useEffect(() => { latest = value; renders.push(value); }, [value]);
     return null;
 }
 async function render(token: string) {

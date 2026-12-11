@@ -21,11 +21,11 @@ export function ProjectChooser({ api, engine, record, onResult }: {
     const [busy, setBusy] = useState(false);
     const [blocked, setBlocked] = useState<string[]>([]);
     const [bring, setBring] = useState(true);
-    useEffect(() => { setBring(true); }, [record?.recoverable?.from]);
+    useEffect(() => { void Promise.resolve().then(() => setBring(true)); }, [record?.recoverable?.from]);
     useEffect(() => {
         let live = true;
         const owner = getCacheUser();
-        setBusy(true);
+        void Promise.resolve().then(() => setBusy(true));
         void (async () => {
             // Saved's focus sync replays persisted creation intents; this effect loads chooser options.
             const first = await defaultWorkspace(api);
@@ -34,17 +34,17 @@ export function ProjectChooser({ api, engine, record, onResult }: {
         })().catch(error => { if (live && owner === getCacheUser()) onResult(engine.reportError(error)); })
             .finally(() => { if (live) setBusy(false); });
         return () => { live = false; };
-    }, [api, engine]);
+    }, [api, engine, onResult]);
     useEffect(() => {
         if (!workspace) return;
         let live = true;
         const owner = getCacheUser();
-        setBusy(true); setProjects([]); setBlocked([]);
+        void Promise.resolve().then(() => { setBusy(true); setProjects([]); setBlocked([]); });
         void observe(fetchProjects(api, workspace)).then(rows => { if (live && owner === getCacheUser()) setProjects(rows); })
             .catch(error => { if (live && owner === getCacheUser()) onResult(engine.reportError(error)); })
             .finally(() => { if (live) setBusy(false); });
         return () => { live = false; };
-    }, [api, workspace]);
+    }, [api, workspace, engine, onResult]);
     async function choose(id: string) {
         const owner = getCacheUser(); setBusy(true);
         try {

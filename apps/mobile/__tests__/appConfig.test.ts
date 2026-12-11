@@ -40,13 +40,17 @@ describe('iOS privacy manifest', () => {
 describe('permissions', () => {
     const plugin = (name: string) => (expo.plugins as unknown[]).find((p) => p === name || (Array.isArray(p) && p[0] === name));
 
-    test('Publish camera and photo wording is explicit; microphone and Face ID remain off', () => {
-        expect(plugin('expo-image-picker')).toEqual(['expo-image-picker', { cameraPermission: 'Veyrnox.ai uses the camera when you take a photo to post with Publish.', photosPermission: 'Veyrnox.ai reads the photo or video you choose, to use as a starting point for a creation or to post with Publish.', microphonePermission: false }]);
+    test('Publish camera, photo and opt-in audio wording is explicit; Face ID remains off', () => {
+        expect(plugin('expo-image-picker')).toEqual(['expo-image-picker', { cameraPermission: 'Veyrnox.ai uses the camera when you take a photo to post with Publish.', photosPermission: 'Veyrnox.ai reads the photo or video you choose, to use as a starting point for a creation or to post with Publish.', microphonePermission: 'Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.' }]);
         expect(plugin('expo-secure-store')).toEqual(['expo-secure-store', { faceIDPermission: false }]);
     });
 
-    test('no other usage strings are set by hand', () => {
-        expect(Object.keys(expo.ios.infoPlist)).toEqual(['ITSAppUsesNonExemptEncryption']);
+    test('audio usage strings describe only user-initiated recording and captions', () => {
+        expect(expo.ios.infoPlist).toEqual({
+            ITSAppUsesNonExemptEncryption: false,
+            NSMicrophoneUsageDescription: 'Veyrnox uses the microphone only when you choose to record a voiceover, a beat take, or audio for editable captions.',
+            NSSpeechRecognitionUsageDescription: 'Veyrnox creates editable captions from audio on this device.',
+        });
     });
 });
 

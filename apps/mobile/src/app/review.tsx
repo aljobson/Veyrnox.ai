@@ -55,7 +55,7 @@ export default function ReviewLink() {
             {review ? (
                 <Card title={review.brandName || t('share.review.title')}>
                     {review.networks.length ? <Text style={shared.help}>{review.networks.join(' · ')}</Text> : null}
-                    {review.previewUrl && review.mediaType !== 'video' ? <Image source={{ uri: review.previewUrl }} style={styles.media} contentFit="contain" accessibilityLabel={t('share.review.preview')} /> : null}
+                    {review.previewUrl && review.mediaType !== 'video' ? <Image source={{ uri: review.previewUrl }} style={styles.media} contentFit="contain" accessibilityLabel={t('share.review.preview')} alt={t('share.review.preview')} /> : null}
                     {review.previewUrl && review.mediaType === 'video' ? <Action label={t('share.review.watch')} onPress={() => void WebBrowser.openBrowserAsync(review.previewUrl as string)} /> : null}
                     {review.targets.length ? (
                         review.targets.map((target) => (

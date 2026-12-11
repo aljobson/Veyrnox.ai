@@ -27,7 +27,7 @@ export function DeveloperKeys() {
     }, [api]);
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
     }, [load]);
 
     // A key shown once must not outlive the screen.

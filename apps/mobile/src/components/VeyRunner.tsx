@@ -40,25 +40,25 @@ export function VeyRunner({ stride, scale }: { stride: Animated.Value; scale: nu
     return (
         <View style={{ width: w, height: h }}>
             <Animated.View style={[StyleSheet.absoluteFill, { opacity: shadowOpacity, transform: [{ scaleX: shadowScale }] }]}>
-                <Image source={art.shadow} style={StyleSheet.absoluteFill} contentFit="contain" />
+                <Image source={art.shadow} style={StyleSheet.absoluteFill} contentFit="contain" alt="" />
             </Animated.View>
             <Animated.View style={[StyleSheet.absoluteFill, leftHip, { transform: [{ translateY: leftFootY }, { rotate: leftLeg }] }]}>
-                <Image source={art.leftFoot} style={StyleSheet.absoluteFill} contentFit="contain" />
+                <Image source={art.leftFoot} style={StyleSheet.absoluteFill} contentFit="contain" alt="" />
             </Animated.View>
             <Animated.View style={[StyleSheet.absoluteFill, rightHip, { transform: [{ translateY: rightFootY }, { rotate: rightLeg }] }]}>
-                <Image source={art.rightFoot} style={StyleSheet.absoluteFill} contentFit="contain" />
+                <Image source={art.rightFoot} style={StyleSheet.absoluteFill} contentFit="contain" alt="" />
             </Animated.View>
             <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: bob }, { rotate: bodyRoll }] }]}>
                 <Animated.View style={[StyleSheet.absoluteFill, pivotStyle('leftArm', w), { transform: [{ rotate: leftArm }] }]}>
-                    <Image source={art.leftArm} style={StyleSheet.absoluteFill} contentFit="contain" />
+                    <Image source={art.leftArm} style={StyleSheet.absoluteFill} contentFit="contain" alt="" />
                 </Animated.View>
                 <Animated.View style={[StyleSheet.absoluteFill, pivotStyle('rightArm', w), { transform: [{ rotate: rightArm }] }]}>
-                    <Image source={art.rightArm} style={StyleSheet.absoluteFill} contentFit="contain" />
+                    <Image source={art.rightArm} style={StyleSheet.absoluteFill} contentFit="contain" alt="" />
                 </Animated.View>
-                <Image source={art.body} style={StyleSheet.absoluteFill} contentFit="contain" />
-                <Image source={art.core} style={StyleSheet.absoluteFill} contentFit="contain" />
-                <Image source={art.head} style={StyleSheet.absoluteFill} contentFit="contain" />
-                <Image source={art.eyes} style={StyleSheet.absoluteFill} contentFit="contain" />
+                <Image source={art.body} style={StyleSheet.absoluteFill} contentFit="contain" alt="" />
+                <Image source={art.core} style={StyleSheet.absoluteFill} contentFit="contain" alt="" />
+                <Image source={art.head} style={StyleSheet.absoluteFill} contentFit="contain" alt="" />
+                <Image source={art.eyes} style={StyleSheet.absoluteFill} contentFit="contain" alt="" />
             </Animated.View>
         </View>
     );

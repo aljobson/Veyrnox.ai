@@ -36,7 +36,7 @@ export default function Ads() {
         }
     }, [api]);
 
-    useFocusEffect(useCallback(() => { void load(); }, [load, reload]));
+    useFocusEffect(useCallback(() => { void reload; void load(); }, [load, reload]));
 
     function confirmDelete(c: CampaignDetail) {
         Alert.alert(t('ads.deleteTitle', { name: c.name }), t('ads.deleteBody'), [

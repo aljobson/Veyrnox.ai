@@ -32,7 +32,7 @@ export function FaceFilterResult({ api, owner, id, original, onAnother }: { api:
         const media = mediaApi(api);
         const current = () => !controller.signal.aborted && live.current && getCacheUser() === owner;
         const off = subscribeCacheUser(() => { if (getCacheUser() !== owner) controller.abort(); });
-        setError(null); setSettled(false);
+        void Promise.resolve().then(() => { setError(null); setSettled(false); });
         waitForJob(media, id, next => { if (current()) setState(next); }, controller.signal)
             .then(async final => {
                 if (!current()) return;
@@ -69,7 +69,7 @@ export function FaceFilterResult({ api, owner, id, original, onAnother }: { api:
         {!settled && !asset ? <ActivityIndicator /> : null}
         {asset ? <>
             <View style={styles.toggle}>{(['before', 'after'] as const).map(choice => <Pressable key={choice} accessibilityRole="button" accessibilityLabel={t(`faceFilters.${choice}`)} accessibilityState={{ selected: view === choice }} style={[styles.button, view === choice && styles.selected]} onPress={() => setView(choice)}><Text style={styles.text}>{t(`faceFilters.${choice}`)}</Text></Pressable>)}</View>
-            <Image source={{ uri: comparisonUri(view, original, asset.url) }} accessibilityLabel={t(`faceFilters.${view}`)} cachePolicy="none" transition={0} contentFit="contain" style={styles.photo} />
+            <Image source={{ uri: comparisonUri(view, original, asset.url) }} accessibilityLabel={t(`faceFilters.${view}`)} alt={t(`faceFilters.${view}`)} cachePolicy="none" transition={0} contentFit="contain" style={styles.photo} />
             <Text style={styles.text}>{t('faceFilters.saved')}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={t('faceFilters.openLibrary')} style={styles.button} onPress={() => router.push('/library')}><Text style={styles.text}>{t('faceFilters.openLibrary')}</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel={t('job.savePhotos')} accessibilityState={{ disabled: acting }} disabled={acting} style={styles.button} onPress={() => output('save')}><Text style={styles.text}>{t('job.savePhotos')}</Text></Pressable>

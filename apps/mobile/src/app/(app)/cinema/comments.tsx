@@ -44,7 +44,7 @@ export default function Comments() {
     }, [api, id]);
 
     useEffect(() => {
-        load();
+        void Promise.resolve().then(load);
     }, [load]);
 
     // Withdrawing takes the person's own comment down; it cannot be put back, so ask first.

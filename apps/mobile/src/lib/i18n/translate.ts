@@ -6,6 +6,9 @@ export type Vars = Readonly<Record<string, string | number>>;
 
 const SLOT = /\{([a-zA-Z0-9_]+)\}/g;
 
+// Accessibility labels need the visible text without directional isolation markers.
+export const rawText = <T extends string | undefined>(value: T): T => value?.replace(/[\u2068\u2069]/g, '') as T;
+
 // Fills {slot} placeholders. A slot with no value is left as written.
 export function fill(text: string, vars?: Vars): string {
     if (!vars) return text;

@@ -9,7 +9,7 @@ import { colors } from '../theme';
 export function TemplateBanner({ template, aspect }: { template: TemplateInfo; aspect: string | null }) {
     return (
         <View style={styles.row} accessible accessibilityLabel={`${t('create.template.label')}: ${template.title}${aspect ? `. ${t('create.template.format', { aspect })}` : ''}`}>
-            {template.poster ? <Image source={{ uri: template.poster }} style={styles.poster} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
+            {template.poster ? <Image source={{ uri: template.poster }} style={styles.poster} contentFit="cover" accessibilityIgnoresInvertColors alt="" /> : null}
             <View style={styles.text}>
                 <Text style={styles.label}>{t('create.template.label')}</Text>
                 <Text style={styles.name} numberOfLines={2}>{template.title}</Text>

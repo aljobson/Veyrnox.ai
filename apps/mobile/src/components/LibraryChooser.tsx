@@ -38,7 +38,7 @@ export function LibraryChooser({ api, kind, onPick, onClose }: Props) {
     }
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
         fetchCatalogCached((list) => setModels(list)).catch(() => setFailed(true));
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when opened
     }, []);

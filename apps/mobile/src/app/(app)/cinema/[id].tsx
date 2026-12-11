@@ -74,9 +74,9 @@ export default function CinemaTitlePage() {
     useEffect(() => {
         // Preserve the existing film/short eligibility and Play behavior.
         if (!detail || detail.title.contentType === 'SERIES') return;
-        if (detail.watchable) { setLock(null); return; }
+        if (detail.watchable) { void Promise.resolve().then(() => setLock(null)); return; }
         let live = true;
-        setLock('checking');
+        void Promise.resolve().then(() => setLock('checking'));
         fetchEntitlement(api, detail.title.id).then(e => {
             if (!live) return;
             if (e.kind === 'open') { setEntOpen(true); setLock(null); } else setLock(e.reason);
@@ -132,7 +132,7 @@ export default function CinemaTitlePage() {
     return (
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
             <Stack.Screen options={{ title: title.title }} />
-            <Image source={{ uri: posterUrl(title.id) }} style={styles.poster} contentFit="cover" accessibilityLabel={`Poster for ${title.title}`} accessibilityIgnoresInvertColors />
+            <Image source={{ uri: posterUrl(title.id) }} style={styles.poster} contentFit="cover" accessibilityLabel={`Poster for ${title.title}`} alt={`Poster for ${title.title}`} accessibilityIgnoresInvertColors />
             <Text style={styles.title} accessibilityRole="header">{title.title}</Text>
             {title.creator ? <Text style={styles.muted}>{title.creator}</Text> : null}
             {title.categories.length ? <Text style={styles.muted}>{title.categories.map((c) => t(categoryKey(c))).join(' · ')}</Text> : null}

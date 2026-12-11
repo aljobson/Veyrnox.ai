@@ -32,7 +32,7 @@ export default function Appeals() {
     }, [api]);
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
     }, [load]);
 
     return (

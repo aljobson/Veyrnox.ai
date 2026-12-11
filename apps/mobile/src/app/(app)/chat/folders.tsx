@@ -23,7 +23,7 @@ export default function Folders() {
     }, [api]);
 
     useEffect(() => {
-        void load();
+        void Promise.resolve().then(() => void load());
     }, [load]);
 
     async function save() {

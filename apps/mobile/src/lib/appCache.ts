@@ -69,16 +69,16 @@ export function userIdFromToken(accessToken: string): string | null {
 }
 
 let activeUser: string | null = null;
-const userListeners = new Set<() => void>();
+const userListeners = new Set<(user?: string) => void>();
 // Face filters holds sensitive local photo state outside the cache. Notify it before
 // switching accounts so that it can abort work and discard that state immediately.
-export function subscribeCacheUser(listener: () => void): () => void {
+export function subscribeCacheUser(listener: (user?: string) => void): () => void {
     userListeners.add(listener);
     return () => { userListeners.delete(listener); };
 }
 function setCacheUser(userId: string | null) {
     activeUser = userId;
-    userListeners.forEach(listener => listener());
+    userListeners.forEach(listener => listener(userId ?? undefined));
 }
 
 export const getCacheUser = (): string | undefined => activeUser ?? undefined;
