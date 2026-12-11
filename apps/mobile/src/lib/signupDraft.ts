@@ -32,8 +32,13 @@ export const SIGNUP_DRAFT_SLOT = 'veyrnox.signupDraft.v1';
 export const SIGNUP_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/;
 
-// Off unless EXPO_PUBLIC_FIRST_RUN_ENABLED is exactly "true". Off means no signed-out Create and no handover.
-export const firstRunEnabled = (value: string | undefined = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED): boolean => value === 'true';
+// The owner-accepted first-run experience is part of every release build. An explicit "false" remains an emergency
+// kill switch, while development and tests stay opt-in. This also protects direct Xcode archives, which do not load
+// the EAS profile environment and previously shipped the legacy first run when the variable was absent.
+const releaseFirstRunDefault = (): boolean => typeof __DEV__ !== 'undefined' && __DEV__ === false;
+export const firstRunEnabled = (
+    value: string | undefined = process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED,
+): boolean => value === 'true' || (value === undefined && releaseFirstRunDefault());
 
 export type SignupKind = 'image' | 'video';
 export interface SignupDraft {

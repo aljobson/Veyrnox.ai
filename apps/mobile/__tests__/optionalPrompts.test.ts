@@ -58,6 +58,21 @@ test('the wait needs the switch and a usable date', () => {
     expect(firstRunSince(SINCE, false)).toBeNull();
 });
 
+test('a direct Xcode release uses the same first-run date as production EAS', () => {
+    delete process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
+    delete process.env.EXPO_PUBLIC_FIRST_RUN_SINCE;
+    const prior = (globalThis as { __DEV__?: boolean }).__DEV__;
+    try {
+        (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+        expect(firstRunSince()).toBe('2026-12-06');
+        expect(firstRunSince('')).toBeNull();
+        process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = 'false';
+        expect(firstRunSince()).toBeNull();
+    } finally {
+        (globalThis as { __DEV__?: boolean }).__DEV__ = prior;
+    }
+});
+
 test.each([
     [{ created_at: NEW, assets: 0 }, 'held'], [{ created_at: NEW, assets: 1 }, 'made'],
     [{ created_at: '2026-12-09T23:59:59Z', assets: 0 }, 'older'], [{ created_at: '2026-12-09T23:59:59Z', assets: null }, 'older'],
