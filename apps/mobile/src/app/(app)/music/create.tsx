@@ -23,7 +23,7 @@ import { effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quote
 import { formatLocale, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
-import { resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
+import { handoffTitle, resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
 import { consumeMusicLyricReview, MUSIC_LYRIC_REQUEST_MAX, stageMusicLyricHandoff } from '../../../lib/music/lyricAssistantHandoff';
 import type { MusicInspirationSource } from '../../../lib/music';
 const KNOWN = new Set(['empty_prompt', 'lyrics_required', 'style_required', 'over_length', 'bpm_invalid', 'locked_plan', 'unavailable', 'rights', 'no_slot', 'not_affordable', 'quote_expired', 'quote_stale', 'daily_allowance_stale', 'contract_stale', 'draft_stale', 'quote_already_used', 'conflict', 'prompt_not_allowed', 'model_unavailable', 'plan_unavailable']);
@@ -56,7 +56,7 @@ export default function MusicCreate() {
         const handoff = resolveMusicCreateHandoff({ sampleId: sample, challengeId: challenge, templatePrompt, templateTitle, entitlements: state.entitlements,
             input: state.input, rights: state.rights, touched: touched.current === flow, pending: Boolean(pending), translate: t });
         if (handoff) flow.edit(handoff);
-        else if (templatePrompt?.trim() && !sample && !challenge) setOffer({ prompt: templatePrompt.trim().slice(0, 500), title: templateTitle?.trim().slice(0, 80) ?? '' });
+        else if (templatePrompt?.trim() && !sample && !challenge) setOffer({ prompt: templatePrompt.trim().slice(0, 500), title: handoffTitle(templateTitle) });
     }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending]);
     const lock = useRef(false);
     const [direction, setDirection] = useState<MusicSmartDirection>(EMPTY_MUSIC_SMART_DIRECTION);
