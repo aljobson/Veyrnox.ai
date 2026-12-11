@@ -203,9 +203,6 @@ export default function Explore() {
                     <Text variant="title1" style={styles.pageTitle} accessibilityRole="header">
                         {t('explore.start.title')}
                     </Text>
-                    <Text variant="body" style={styles.pageIntro}>
-                        {t('explore.start.body')}
-                    </Text>
                 </View>
 
                 <YourWinsCard />
@@ -366,7 +363,6 @@ const sheets = themedStyles((p, ramp) => ({
     },
     intro: { gap: 8, marginBottom: 4 },
     pageTitle: { color: p.textPrimary },
-    pageIntro: { color: p.textSecondary, maxWidth: 520 },
     startGroup: { gap: ds.space.sm },
     startOption: { minHeight: 80 },
     headerRow: {

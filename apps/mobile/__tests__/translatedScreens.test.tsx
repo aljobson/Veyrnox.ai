@@ -73,7 +73,7 @@ for (const screenLocale of Object.keys(APP_CATALOGS) as (keyof typeof APP_CATALO
         ['language choice', () => <LanguageChoice returnPath="/sign-in" />, 'vibe.language.title'],
         ['sign-in', () => <SignIn />, 'signIn.subtitle'],
         ['Home', () => <Home />, 'explore.start.title'],
-        ['Create', () => <Create />, 'create.intro'],
+        ['Create', () => <Create />, 'create.startFrom'],
         ['Credits', () => <Credits />, 'credits.title'],
     ] as const)(`${screenLocale} %s renders translated app copy with no missing key or English fallback`, async (_name, screen, headline) => {
         setLocaleFromDevice([screenLocale]);

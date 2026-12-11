@@ -19,7 +19,6 @@ export function FilmSetup({ film, update, models }) {
     ? (selectedVideo?.durations || [10]).filter(seconds => seconds >= 10 && seconds <= 15)
     : Array.from({length:6},(_,i)=>i+10);
   return <div className="space-y-5">
-    <p className="text-sm text-vx-fg-muted">{t("app.film.setup.tools")}</p>
     {['image','video'].map(kind => <section key={kind} className="space-y-4 rounded-xl border border-vx-border p-4">
       <FilmSelect data-testid={`film-${kind}-workflow`} label={kind === 'image' ? t('app.film.setup.imageWorkflow') : t('app.film.setup.videoWorkflow')} value={film.stack[kind + ACCESS_SUFFIX]} onChange={v => stack(kind + ACCESS_SUFFIX,v)} options={access}/>
       {film.stack[kind + ACCESS_SUFFIX] === 'Studio' ? <FilmSelect data-testid={`film-${kind}-model`} label={kind === 'image' ? t('app.film.setup.imageModel') : t('app.film.setup.videoModel')} value={film.stack[kind]} onChange={v=>stack(kind,v)} options={[
@@ -36,7 +35,6 @@ export function FilmInit({ film, update }) {
   const number = value => locale === 'en' ? String(value) : new Intl.NumberFormat(localeTag(locale)).format(value);
   return <div className="space-y-5"><FilmField label={t("app.projects.name")} value={film.name} onChange={name=>update({...film,name})} maxLength={100}/>
     <FilmSelect label={t("app.film.setup.target")} value={String(film.targetSeconds)} onChange={value=>update({...film,targetSeconds:Number(value)})} options={[30,60,90,120].map(seconds=>[String(seconds),t(pluralKey(t, locale, 'app.film.setup.seconds', seconds), {count: number(seconds)})])}/>
-    <p className="text-sm text-vx-fg-muted">{t("app.film.setup.export")}</p>
     <pre className="overflow-auto rounded-xl bg-vx-panel p-4 text-xs leading-6">{STUDIO_FOLDERS.map(s=>`${s}/`).join('\n')}</pre>
     <ul className="list-disc space-y-2 ps-5 text-sm"><li>{t("app.film.setup.selects")}</li><li>{t("app.film.setup.generations")}</li><li>{t("app.film.setup.files")}</li></ul>
   </div>;

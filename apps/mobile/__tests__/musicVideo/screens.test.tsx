@@ -468,7 +468,6 @@ describe('one video', () => {
     test('the shot canvas: Redo this shot quotes only that shot and opens its box focused', async () => {
         const stored = video({ status: 'stored', shots: [shot(1), shot(2), shot(3)], join: { job_id: ID(8), state: 'succeeded', refunded: false }, can_redo: true, can_cancel: false });
         await show(stored, path => path.endsWith('/redo-quote') ? quote({ reused: [1, 3] }) : undefined);
-        expect(text()).toContain(t('app.music.video.canvas.help'));
         const redo = (i: number) => nodes(p => p.testID === `redo-shot-${i}` && p.accessibilityRole === 'button')[0];
         expect([1, 2, 3].map(i => redo(i).props.accessibilityLabel)).toEqual(Array(3).fill(t('app.music.video.canvas.redo')));
         await act(async () => redo(2).props.onClick({ nativeEvent: {} })); await flush();

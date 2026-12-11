@@ -95,7 +95,6 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
             <span className="rounded-full bg-vx-fg/[0.06] px-2 py-0.5 font-vx-mono text-[8px] tracking-[0.12em] text-vx-fg-muted">{t("app.create.character.fictional")}</span>
           </div>
           <h2 className="mt-1 text-lg font-extrabold">{t("app.create.character.title")}</h2>
-          <p className="mt-1 max-w-[38ch] text-xs leading-relaxed text-vx-fg-muted">{t("app.create.character.intro")}</p>
           <Link href="/app/oddlings" className="mt-2 inline-block font-vx-mono text-[9px] font-bold tracking-[0.1em] text-vx-accent hover:underline">{t("app.create.character.open")}</Link>
         </div>
         <button id="vx-character-switch" aria-labelledby="vx-character-title vx-character-switch" onClick={() => onToggle(!enabled)} aria-pressed={enabled} className={pill(enabled)}>
@@ -185,7 +184,6 @@ export function CharacterPanel({ enabled, onToggle, picks, onChange, handoffPick
                 <button onClick={mutateOne} className={pill(false)}>{t("app.create.character.remix")}</button>
                 <button onClick={() => { onChange({}); setNotice(t("app.create.character.clean")); }} className={pill(false)}>{t("app.enhance.reset")}</button>
               </div>
-              <p className="mt-2 text-[10px] leading-relaxed text-vx-fg-faint">{t("app.create.character.remixHelp")}</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {CHARACTER_GROUPS.filter((group) => group.tab === tab).map((group) => (
                   <label key={group.id} className="flex flex-col gap-1">

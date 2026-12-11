@@ -50,7 +50,6 @@ export function PersonaManager({ personas, models, onChange, onClose }) {
           <h2 id="persona-title" className="text-lg font-bold">{editing ? (editing === 'new' ? t("app.chat.personas.new") : t("app.chat.personas.edit")) : t('app.chat.personas.title')}</h2>
           <button ref={closeRef} type="button" onClick={onClose} className="rounded-full border border-vx-border px-3 py-1 text-sm">{t("app.editor.workspace.close")}</button>
         </div>
-        <p className="mt-1 text-sm text-vx-fg-muted">{t("app.chat.personas.intro")}</p>
         {error && <p role="alert" className="mt-3 rounded-lg border border-vx-danger/40 bg-vx-danger/[0.07] px-3 py-2 text-sm text-vx-danger">{error}</p>}
 
         {!editing && (

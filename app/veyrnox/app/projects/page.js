@@ -130,7 +130,7 @@ export default function Projects() {
       <div className="mb-8 flex flex-wrap items-end justify-between gap-5">
         <div><p className="mb-2 font-vx-mono text-xs uppercase tracking-widest text-vx-accent">{t("app.projects.yourWorkspace")}</p>
           <h1 className="text-3xl font-black sm:text-4xl">{t("label.Projects")}</h1>
-          <p className="mt-3 max-w-lg text-sm text-vx-fg-muted">{t("app.projects.intro")}</p></div>
+          </div>
         {enabled && <Button data-testid="project-new" disabled={loading || !!error || !workspace} onClick={() => { setNotice(''); setDialog({ mode: 'create' }); }}>{t("cinema.creator.newProject")}</Button>}
       </div>
       {!enabled ? <section className="rounded-2xl border border-vx-border p-8"><h2 className="text-lg font-bold">{t("app.projects.preview")}</h2><p className="mt-2 text-vx-fg-muted">{t("app.projects.notAvailable")}</p><Link className="mt-5 inline-block text-vx-accent underline" href="/app">{t("app.projects.backExplore")}</Link></section> : <>

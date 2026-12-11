@@ -272,14 +272,13 @@ export function TemplateCatalog({ kling, seedance, suno }) {
       {CRUN_PROVIDERS.includes(provider) && (
         <>
           <div className="mb-4 mt-8 flex items-end justify-between gap-3">
-            <div><h3 className="text-xl font-black">{t('app.templates.readyCount', { count: visibleLocal.length })}</h3><p className="mt-1 text-xs text-vx-fg-muted">{t('app.templates.readyHelp')}</p></div>
+            <div><h3 className="text-xl font-black">{t('app.templates.readyCount', { count: visibleLocal.length })}</h3></div>
           </div>
           {visibleLocal.length ? <><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{shownLocal.map(item => <ReadyCard key={item.id} item={item} badge={t('app.templates.ready')} offer={templateReadyCardOffer(item, modelPrices, swaps, catalog)} t={t} />)}</ul>{moreReady}</>
             : needle ? <Empty query={query} t={t} />
               : <p className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.noLocal')}</p>}
           <div className="mb-4 mt-12">
             <h3 className="text-xl font-black">{remote[provider] ? t('app.templates.liveIndexCount', { count: remote[provider].total }) : t('app.templates.liveIndex')}</h3>
-            <p className="mt-1 max-w-3xl text-xs leading-5 text-vx-fg-muted">{t('app.templates.liveHelp')}</p>
           </div>
           {error[provider] && <div role="status" className="mb-4 rounded-xl border border-vx-money/40 bg-vx-money/5 px-4 py-3 text-sm text-vx-fg-body">{error[provider]} <button type="button" className="ms-2 min-h-11 font-bold text-vx-accent underline" onClick={() => loadRemote(provider, 1)}>{t('app.templates.retry')}</button></div>}
           {!remote[provider] && loading === provider ? <p role="status" className="rounded-2xl border border-dashed border-vx-border p-8 text-center text-sm text-vx-fg-muted">{t('app.templates.loadingIndex', { provider: t(info.labelKey) })}</p>

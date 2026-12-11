@@ -92,7 +92,7 @@ export default function Queues() {
                     data={queues}
                     keyExtractor={(q) => q.id}
                     refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.accent} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-                    ListHeaderComponent={<View><Text style={styles.muted}>{t('queues.intro')}</Text>{notice ? <StatusText variant="inherit" style={styles.notice} accessibilityLiveRegion="polite">{notice}</StatusText> : null}</View>}
+                    ListHeaderComponent={<View>{notice ? <StatusText variant="inherit" style={styles.notice} accessibilityLiveRegion="polite">{notice}</StatusText> : null}</View>}
                     ListEmptyComponent={<Text style={styles.muted}>{t('queues.none')}</Text>}
                     ListFooterComponent={canWrite ?
                         <Pressable accessibilityRole="button" style={[styles.add, touchTarget]} onPress={() => router.push('/publish/queue-edit')}>

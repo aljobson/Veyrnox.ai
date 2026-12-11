@@ -27,7 +27,6 @@ export function WorkflowsPanel() {
         <div>
           <p className="font-vx-mono text-[10px] font-bold tracking-[0.14em] text-vx-accent">{t('app.chat.workflows.kicker')}</p>
           <h2 id="studio-workflows-title" className="vx-display mt-2 text-3xl leading-none sm:text-4xl">{t('app.chat.workflows.title')}</h2>
-          <p className="mt-2 max-w-2xl text-sm text-vx-fg-muted">{t('app.chat.workflows.help')}</p>
         </div>
         <span className="rounded-full border border-vx-border px-3 py-1.5 font-vx-mono text-[10px] uppercase text-vx-fg-muted">{t('app.chat.workflows.control')}</span>
       </div>

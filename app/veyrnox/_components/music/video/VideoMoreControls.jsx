@@ -27,7 +27,6 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
     {beats ? <VideoBeatPanel key={`${song.versionId}:${part.startMs}:${part.lengthSeconds}`} oneScreen song={song} part={part} speech={speech} value={form.beat} onChange={form.setBeat} choice={beatChoice} onChoice={form.edit(setBeatChoice)} onShorten={(lengthSeconds) => form.changePart({ lengthSeconds })} /> : null}
     <div data-testid="music-video-templates" className="mb-4 rounded-2xl border border-vx-border bg-vx-base/45 p-4">
       <p className="text-sm font-bold text-vx-fg">{t('app.music.video.templates.title')}</p>
-      <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.templates.help')}</p>
       <div role="group" aria-label={t('app.music.video.templates.title')} className="mt-3 grid gap-2 @lg:grid-cols-2">
         {MUSIC_VIDEO_TEMPLATES.map((tpl) => (
           <button key={tpl.id} type="button" aria-pressed={form.templateId === tpl.id} onClick={() => applyTemplate(tpl)}
@@ -40,7 +39,6 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
     </div>
     <div className="rounded-2xl border border-vx-border bg-vx-base/45 p-4">
       <p className="text-sm font-bold text-vx-fg">{t('app.music.video.ideas.title')}</p>
-      <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t('app.music.video.ideas.help')}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         {MUSIC_VIDEO_IDEAS.map((idea) => (
           <button key={idea.id} type="button" onClick={() => form.chooseIdea(idea)} className="vx-press min-h-11 rounded-xl border border-vx-border px-3 text-xs font-bold text-vx-fg-body hover:border-vx-accent hover:text-vx-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent">{t(`app.music.video.idea.${idea.id}`)}</button>
@@ -59,7 +57,6 @@ export function VideoMoreControls({ form, beats, speech, beatChoice, setBeatChoi
         problem={fresh?.at === 'character' ? t('app.music.video.problem.refused') : problemText(t, touched.character || character ? characterProblem : null)} />
     </div>
 
-              <p className="text-sm leading-6 text-vx-fg-body">{t('app.music.video.storyboard.help')}</p>
               <div role="group" aria-label={t('app.music.video.step.storyboard')} className="mt-4 grid gap-5 @lg:grid-cols-2">
     {(board?.shots || []).map((text, i) => (
       <VideoTextField key={i} id={`video-shot-${i + 1}`} rows={5} label={t('app.music.video.shot', { n: number(i + 1) })} value={text} max={SHOT_MAX} onChange={(value) => form.editShot(i, value)}

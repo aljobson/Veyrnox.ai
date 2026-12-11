@@ -307,7 +307,6 @@ export function Composer({ accounts, onScheduled, initialJobId = null, initialUp
             {variantsEnabled && selectedNetworks.length > 0 && <section aria-label={t("app.publish.composer.platformCaptions")} className="rounded-xl border border-vx-border p-4 space-y-3">
                 <div>
                     <h3 className="text-sm font-bold">{t("app.publish.composer.customize")}</h3>
-                    <p className="text-xs text-vx-fg-muted">{t("app.publish.composer.customizeIntro")}</p>
                 </div>
                 <div role="tablist" aria-label={t("app.publish.composer.platformPreview")} className="flex flex-wrap gap-2">
                     {selectedNetworks.map((network) => <button key={network} type="button" role="tab" aria-selected={activePreviewNetwork === network}

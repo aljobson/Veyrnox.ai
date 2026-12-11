@@ -60,7 +60,6 @@ export function ContentPresets({ accounts, caption, selectedAccountIds, onApply 
     return <section aria-label={t("app.publish.composer.presets")} className="rounded-xl border border-vx-border p-3 space-y-3">
         <div>
             <h3 className="text-sm font-bold">{t("app.publish.composer.presetsHeading")}</h3>
-            <p className="text-xs text-vx-fg-muted">{t("app.publish.composer.presetsIntro")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
             <select aria-label={t("app.publish.composer.preset")} value={selectedId} disabled={busy || presets === null} onChange={(e) => { const id=e.target.value; setSelectedId(id); setName((presets || []).find((item)=>item.id===id)?.name || ''); setError(''); setMessage(''); }} className="min-w-48 rounded-lg border border-vx-border bg-transparent px-3 py-2 text-sm">

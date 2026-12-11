@@ -432,8 +432,9 @@ export default function CreateWithModel() {
                 fidelityBlocked(contract, template ? text : '') ? { text: t('public.TemplateRecipe.sourceVideoUnsupported'), danger: true } : null,
                 // Why the model changed outranks the general template notices.
                 note ? { text: note } : null,
-                template && !templatePreset ? { text: t('presets.fidelity.modelSwitch') } : null,
-                template && !fidelityBlocked(contract, text) && !request.templateId ? { text: t('presets.fidelity.previewNotice') } : null,
+                // One template notice at most: a changed model already says the result will differ.
+                template && !templatePreset ? { text: t('presets.fidelity.modelSwitch') }
+                    : template && !fidelityBlocked(contract, text) && !request.templateId ? { text: t('presets.fidelity.previewNotice') } : null,
                 contract && !boundCount ? { text: t(contract.photoGuidance) } : null,
                 startId && takesStartImage ? { text: startProblem ?? t('oddlings.animate.startNote') } : null,
                 restored ? { text: t('opt.draftRestored'), action: <Button variant="tertiary" label={t('opt.draftClear')} onPress={discardDraft} /> } : null,
