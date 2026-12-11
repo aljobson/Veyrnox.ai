@@ -8,7 +8,7 @@ import { t } from '../../../lib/i18n';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
 import { asVideoError, askVideoQuote } from '../../../lib/music/video/client';
 import { boughtWith, pressedWith } from '../../../lib/music/video/drafts';
-import { CHARACTER_MAX, LOOKS, LOOK_INPUT_MAX, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, SHOT_MAX, buildProductionLook, textProblem } from '../../../lib/music/video/shared';
+import { CHARACTER_MAX, LOOKS, LOOK_INPUT_MAX, LOOK_MAX, MUSIC_VIDEO_IDEAS, MUSIC_VIDEO_MODES, MUSIC_VIDEO_TEMPLATES, RESOLUTIONS, SHOT_MAX, buildProductionLook, textProblem } from '../../../lib/music/video/shared';
 import { number, plainT, shotName, credits, videoErrorText } from '../../../lib/music/video/text';
 import type { VideoError, VideoQuote } from '../../../lib/music/video/types';
 import type { VideoAccount } from '../../../lib/music/video/useVideoAccount';
@@ -31,7 +31,7 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
     const router = useRouter();
     const { account, gateway } = who;
     const form = useVideoForm(who, initialSong, asDraftSong);
-    const { song, part, lookId, look, mvMode, character, lyricGuide, board } = form;
+    const { song, part, lookId, look, mvMode, character, lyricGuide, board, templateId, resolution } = form;
     const [quoted, setQuoted] = useState<{ body: string; quote: VideoQuote } | null>(null);
     const [quoting, setQuoting] = useState(false);
     const [quoteError, setQuoteError] = useState<VideoError | null>(null);
@@ -42,7 +42,8 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
     const press = useVideoPress(who, id => { router.replace({ pathname: '/music/videos/[id]', params: { id } }); });
 
     const productionLook = buildProductionLook({ mode: mvMode, character, look, singer: song?.singer ?? null });
-    const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look: productionLook, shots: board.shots }) : null;
+    // Never cuts_ms, captions or caption_style from a phone (ADR-0381), and never a price: the server sets it.
+    const body = song && board ? JSON.stringify({ version_id: song.versionId, start_ms: part.startMs, length_seconds: part.lengthSeconds, aspect: part.aspect, look: productionLook, shots: board.shots, resolution }) : null;
     // A quote belongs to exactly the form it was asked for.
     const quote = quoted && quoted.body === body ? quoted.quote : null;
     useAnnouncement(quoting ? t('app.music.video.receipt.quoting') : quote ? `${t('app.music.video.receipt.ready')}: ${credits(quote.total_credits)}` : null, { everywhere: true });
@@ -142,12 +143,22 @@ export function VideoForm({ who, initialSong }: { who: VideoAccount; initialSong
             <Button variant="secondary" disabled={!board?.edited.some(Boolean)} label={t('app.music.video.storyboard.reset')} onPress={form.resetBoard} />
         </OptionSheet>
         <OptionSheet title={t('create.composer.more')} visible={sheet === 'more'} onClose={() => setSheet(null)}>
+            <Text variant="bodyStrong">{t('app.music.video.templates.title')}</Text>
+            <Text variant="footnote" tone="secondary">{t('app.music.video.templates.help')}</Text>
+            <View style={s.row} accessibilityLabel={t('app.music.video.templates.title')}>
+                {MUSIC_VIDEO_TEMPLATES.map(tpl => <Chip key={tpl.id} selected={templateId === tpl.id} disabled={!song} label={t(`app.music.video.template.${tpl.id}.name`)}
+                    accessibilityHint={t(`app.music.video.template.${tpl.id}.blurb`)} onPress={() => form.applyTemplate(tpl)} />)}
+            </View>
+            <Text variant="bodyStrong">{t('app.music.video.output.quality')}</Text>
+            <View style={s.row} accessibilityRole="radiogroup" accessibilityLabel={t('app.music.video.output.quality')}>
+                {RESOLUTIONS.map(value => <Chip key={value} accessibilityRole="radio" accessibilityState={{ checked: resolution === value }} selected={resolution === value} label={value} onPress={() => form.setResolution(value)} />)}
+            </View>
             <View style={s.switchRow}>
                 <View style={s.grow}><Text variant="bodyStrong">{t('app.music.video.lyrics.title')}</Text><Text variant="footnote" tone="secondary">{t('app.music.video.lyrics.help')}</Text></View>
                 <Switch accessibilityLabel={t('app.music.video.lyrics.title')} value={lyricGuide} onValueChange={form.changeLyricGuide} />
             </View>
             <View style={s.row} accessibilityLabel={t('app.music.video.output.title')}>
-                <Text variant="caption" tone="tertiary">{t('app.music.video.output.quality')}</Text><Text variant="caption" tone="tertiary">{part.aspect}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noWatermark')}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noText')}</Text>
+                <Text variant="caption" tone="tertiary">{part.aspect}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noWatermark')}</Text><Text variant="caption" tone="tertiary">{t('app.music.video.output.noText')}</Text>
             </View>
             <Text variant="footnote" tone="secondary">{t('app.music.video.private')}</Text>
             <Text tone="secondary">{t('app.music.video.receipt.rules')}</Text>
