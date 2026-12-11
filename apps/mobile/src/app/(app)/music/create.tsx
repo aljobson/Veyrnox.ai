@@ -12,7 +12,7 @@ import { MusicQueue } from '../../../components/music/MusicQueue';
 import { MusicLyricsPanel } from '../../../components/music/MusicLyricsPanel';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicAdvancedControls } from '../../../components/music/MusicAdvancedControls';
-import { MusicSunoControls, MusicSunoDuration } from '../../../components/music/MusicSunoControls';
+import { MusicSunoControls, MusicSunoDuration, capMusicText } from '../../../components/music/MusicSunoControls';
 import { MusicInspirationCard } from '../../../components/music/MusicInspirationCard';
 import { MusicLyricistProfiles } from '../../../components/music/MusicLyricistProfiles';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -319,9 +319,9 @@ export default function MusicCreate() {
                         </View> : null}
                         {directionError ? <MusicNotice message={directionError} /> : null}
                         {describe.title && model ? <TextField label={t('music.create.songTitle')} value={input.title}
-                            maxLength={modelCounterLimit(model, 'title') ?? 80} onChangeText={title => edit({ title })} /> : null}
+                            onChangeText={title => edit({ title: capMusicText(title, modelCounterLimit(model, 'title') ?? 80) })} /> : null}
                         {!suno ? <>
-                            <TextField label={t('music.create.songTitle')} value={input.title} maxLength={Math.min(80, e.custom_drafts.title_max)} onChangeText={title => edit({ title })} />
+                            <TextField label={t('music.create.songTitle')} value={input.title} onChangeText={title => edit({ title: capMusicText(title, Math.min(80, e.custom_drafts.title_max)) })} />
                             {input.mode === 'simple' && model ? <MusicAdvancedControls input={input} controls={model.controls} onChange={edit} /> : null}
                         </> : null}
                         </OptionSheet>
