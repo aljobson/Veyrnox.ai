@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { rawText } from '../lib/i18n/translate';
@@ -15,10 +16,18 @@ function ExampleStill({ uri, title }: { uri: string; title: string }) {
     return <Image source={{ uri }} style={styles.exampleMedia} contentFit="contain" accessibilityLabel={rawText(t('features.example', { value1: title }))} accessibilityIgnoresInvertColors />;
 }
 // The example starts on its own, muted and looping like the web preview, so it is visibly a moving result; the native
-// controls still unmute or pause it. A clip that cannot load falls back to its first-frame still.
+// controls still unmute or pause it. Pages stay mounted under the one on top, so a covered example pauses: otherwise every
+// unmuted one would keep talking. A clip that cannot load falls back to its first-frame still.
 function ExampleVideo({ url, poster, title }: { url: string; poster?: string; title: string }) {
     const [failed, setFailed] = useState(false);
     const player = useVideoPlayer(url, (instance) => { instance.loop = true; instance.muted = true; instance.play(); });
+    const focused = useIsFocused();
+    const resumes = useRef(false);
+    useEffect(() => {
+        if (focused) { if (resumes.current) player.play(); return; }
+        resumes.current = player.playing;
+        player.pause();
+    }, [focused, player]);
     useEffect(() => {
         const subscription = player.addListener('statusChange', (event) => { if (event.status === 'error') setFailed(true); });
         return () => subscription.remove();
