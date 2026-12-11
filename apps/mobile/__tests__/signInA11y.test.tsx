@@ -72,16 +72,16 @@ describe('sign-in screen', () => {
     });
     const textNode = (key: string) => root.container.queryAll((n) => n.type === 'Text' && n.children.includes(t(key)))[0];
 
-    test('the title is the header and repeated sales copy stays off the login screen', async () => {
+    test('the title is the header and the creative direction tiles stay readable', async () => {
         await act(async () => root.render(<SignIn />));
         expect(textNode('signIn.title').props.accessibilityRole).toBe('header');
-        for (const key of ['signIn.kicker', 'signIn.photo', 'signIn.video', 'signIn.idea']) expect(textNode(key)).toBeUndefined();
+        for (const key of ['signIn.kicker', 'signIn.photo', 'signIn.video', 'signIn.idea']) expect(textNode(key)).toBeDefined();
     });
 
     test('ticking the box announces the status line once', async () => {
         const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
         await act(async () => root.render(<SignIn />));
-        expect(textNode('signIn.tickFirst')).toBeUndefined();
+        expect(textNode('signIn.tickFirst')).toBeDefined();
         expect(announce).not.toHaveBeenCalled();
         await act(async () => root.container.queryAll((n) => n.props.testID === 'consent')[0].props.onChange(true));
         expect(textNode('signIn.ready')).toBeDefined();
