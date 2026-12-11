@@ -154,7 +154,6 @@ export default function Publish() {
             <View style={styles.hero}>
                 <Text variant="caption" style={styles.eyebrow}>{t('publishHome.eyebrow')}</Text>
                 <Text variant="display" style={styles.title} accessibilityRole="header">{t('publishHome.title')}</Text>
-                <Text variant="body" style={styles.lead}>{t('publishHome.lead')}</Text>
                 <Card accessibilityRole="button" accessibilityLabel={rawText(t('publishHome.changeBrand', { brand: brandName }))} style={[styles.brand]} onPress={() => router.push('/publish/brands')}>
                     <View style={styles.brandMark}><Text variant="bodyStrong" style={styles.brandInitial}>{brandName.slice(0, 1).toUpperCase()}</Text></View>
                     <View style={styles.brandCopy}>
@@ -282,7 +281,6 @@ const sheets = themedStyles((p) => ({
     hero: { gap: ds.space.sm, paddingTop: 4 },
     eyebrow: { color: p.textSecondary },
     title: { color: p.textPrimary },
-    lead: { color: p.textSecondary, maxWidth: 520 },
     brand: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.surface, borderRadius: ds.radius.md, padding: 12, marginTop: 4 },
     brandMark: { width: 42, height: 42, borderRadius: ds.radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentSubtle, borderWidth: 1, borderColor: p.accent },
     brandInitial: { color: p.accent },

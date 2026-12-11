@@ -79,7 +79,6 @@ export function VideoDetailBody({ who, id, enabled }: { who: VideoAccount; id: s
             <VideoLedger video={video} balance={balance} />
         </Card>
         <Text variant="title3" accessibilityRole="header">{t('app.music.video.detail.shots')}</Text>
-        {redoable ? <Text tone="secondary">{t('app.music.video.canvas.help')}</Text> : null}
         {video.shots.map(shot => <Shot key={shot.ordinal} who={who} shot={shot} canDelete={!d.live} onDeleted={deleted} onRedo={redoable ? redoShot : undefined} />)}
         {redoable ? <Card testID="video-redo" style={s.group}>
             <Text variant="title3">{t(d.phase === 'stored' ? 'app.music.video.redo.titleStored' : 'app.music.video.redo.title')}</Text>

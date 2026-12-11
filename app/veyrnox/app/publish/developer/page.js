@@ -27,8 +27,7 @@ export default function Developer(){
   const account=useSyncExternalStore(onSessionChange,currentAccount,noAccount);
   return <><AppNav/><Main className="mx-auto max-w-[900px] px-4 py-10 sm:px-8">
     <Link href="/app/publish" className="text-sm text-vx-accent underline"><BrandName>Veyrnox.ai Publish</BrandName></Link>
-    <h1 data-testid="publish-developer-title" className="mt-3 text-3xl font-black">{t("app.publish.developer.title")}</h1>
-    <p className="mt-2 mb-4 text-sm text-vx-fg-muted">{t("app.publish.developer.intro")}</p>
+    <h1 data-testid="publish-developer-title" className="mb-4 mt-3 text-3xl font-black">{t("app.publish.developer.title")}</h1>
     {account&&<BrandSwitcher/>}
     {account?<div className="space-y-10"><ApiKeys key={`keys-${account}`}/><ApiLogs key={`logs-${account}`}/><Webhooks key={`webhooks-${account}`}/></div>:<p className="text-sm">{t("app.publish.developer.signIn")}{' '}<button type="button" className={button} onClick={()=>window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</button></p>}
   </Main></>;
@@ -44,7 +43,7 @@ function ApiLogs(){
   if(logs===null)return <p className="text-sm text-vx-fg-muted">{t("app.publish.developer.loadingLogs")}</p>;
   if(logs===false)return null;
   return <section className="space-y-4 border-t border-vx-border pt-8">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-black">{t("app.publish.developer.logs")}</h2><p className="mt-1 text-sm text-vx-fg-muted">{t("app.publish.developer.logsIntro")}</p></div><div className="flex gap-2"><button type="button" className={button} onClick={()=>void load()}>{t("app.publish.developer.refresh")}</button><button type="button" className={button} disabled={!logs.length} onClick={exportCsv}>{t("app.publish.analytics.exportCsv")}</button></div></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-black">{t("app.publish.developer.logs")}</h2></div><div className="flex gap-2"><button type="button" className={button} onClick={()=>void load()}>{t("app.publish.developer.refresh")}</button><button type="button" className={button} disabled={!logs.length} onClick={exportCsv}>{t("app.publish.analytics.exportCsv")}</button></div></div>
     {error&&<p role="alert" className="text-sm text-vx-danger">{error}</p>}
     <form onSubmit={search} className="grid gap-3 rounded-2xl border border-vx-border p-4 sm:grid-cols-[1fr_auto_auto_auto]">
       <label className="text-sm font-bold">{t("ui.search")}<input className={`${input} mt-1 block w-full`} value={query} maxLength={80} data-testid="publish-api-log-query" placeholder={t("app.publish.developer.searchPlaceholder")} onChange={(event)=>setQuery(event.target.value)}/></label>

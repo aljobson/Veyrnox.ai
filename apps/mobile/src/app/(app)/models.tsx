@@ -15,7 +15,6 @@ export default function Models() {
     return (
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
             <Stack.Screen options={{ title: t('mdl.title') }} />
-            <Text variant="footnote" tone="secondary">{t('mdl.intro')}</Text>
             <CatalogList includeGated render={group => <>
                 <Text variant="title3" accessibilityRole="header">{t(kindTitleKey(group.kind))}</Text>
                 {group.models.map(model => {

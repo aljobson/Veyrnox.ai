@@ -29,7 +29,6 @@ export default function Pricing() {
     const retryOffers = () => { retryPackCatalog(); billing.retryOfferings(); void billing.refreshSales(); };
     return <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <Stack.Screen options={{ title: t('prc.title') }} />
-        <Text variant="body" tone="secondary">{t('prc.intro')}</Text>
         {billing.status === 'loading' || (billing.status === 'ready' && packCatalogStatus === 'loading') ? <PurchaseState kind="loading" text={t('common.loading')} /> : null}
         {offersUnavailable ? <PurchaseState kind="unavailable" text={`${t('credits.subscriptions.unavailable')} ${t('credits.unavailable')}`}>
             <Button variant="secondary" label={t('credits.hardPaywall.retry')} onPress={retryOffers} />

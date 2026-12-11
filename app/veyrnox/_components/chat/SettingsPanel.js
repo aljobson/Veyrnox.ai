@@ -53,7 +53,6 @@ export function SettingsPanel({ models, model, busy, onSelectModel, tiers, onTie
       )}
 
       <Section id="filter" title={t("app.chat.settings.filter")} open={open.filter} onToggle={toggle}>
-        <p className="text-vx-fg-muted">{t("app.chat.settings.filterHelp")}</p>
         <CostFilter tiers={tiers} onTiers={onTiers} />
       </Section>
 

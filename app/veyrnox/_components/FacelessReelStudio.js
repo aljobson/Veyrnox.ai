@@ -93,7 +93,6 @@ export default function FacelessReelStudio() {
                 <ChipSelect aria-label={t('app.facelessReel.pacingLabel')} options={pacingOptions.map((item) => item.id)} value={pacing} onChange={setPacing} formatOption={(id) => pacingOptions.find((o) => o.id === id)?.label} />
               </PromptBox>
               <label className="mt-4 block text-xs font-bold text-vx-fg-body">{t('app.facelessReel.hookLabel')}<input aria-label={t('app.facelessReel.hookAria')} value={hook} maxLength={160} onChange={(event) => setHook(event.target.value)} placeholder={t('app.facelessReel.hookPlaceholder')} className={`${field} mt-2 font-normal`} /></label>
-              <p className="mt-2 text-[11px] leading-4 text-vx-fg-faint">{t('app.facelessReel.hookHelp')}</p>
             </section>
 
             <section className={`${card} space-y-6 p-4 sm:p-5`}>

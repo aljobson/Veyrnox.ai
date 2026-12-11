@@ -32,7 +32,7 @@
   {
     "area": "queues",
     "name": "Queues",
-    "text": "← PublishPosting queuesSet recurring weekly times, then send finished posts to the next open slot.Your queuesUser queue unchanged1 weekly slot · UTC · Active"
+    "text": "← PublishPosting queuesYour queuesUser queue unchanged1 weekly slot · UTC · Active"
   },
   {
     "area": "film",
@@ -117,7 +117,7 @@
   {
     "area": "inbox",
     "name": "default",
-    "text": "Inbox analyticsMessage volume and team response performance across this inbox.Period7 days30 days90 daysConversations1234Received12Sent10Failed2Marked read9Median response2mDaily activity Received ·  SentPlatformsInstagram12 received · 10 sent · 2 failedArrival heatmap (UTC)"
+    "text": "Inbox analyticsPeriod7 days30 days90 daysConversations1234Received12Sent10Failed2Marked read9Median response2mDaily activity Received ·  SentPlatformsInstagram12 received · 10 sent · 2 failedArrival heatmap (UTC)"
   },
   {
     "area": "animation",
@@ -142,11 +142,11 @@
   {
     "area": "personas",
     "name": "PersonaManager",
-    "text": "PersonasCloseA persona is saved instructions, a default model and options. It starts a new chat and never changes one you already have. It costs nothing to keep.User persona unchangedEditDeleteNew personaDelete this persona?&quot;User persona unchanged&quot; will be deleted. Chats you started from it keep the instructions they were given.Delete"
+    "text": "PersonasCloseUser persona unchangedEditDeleteNew personaDelete this persona?&quot;User persona unchanged&quot; will be deleted. Chats you started from it keep the instructions they were given.Delete"
   },
   {
     "area": "personas",
     "name": "PersonaManager",
-    "text": "Edit personaCloseA persona is saved instructions, a default model and options. It starts a new chat and never changes one you already have. It costs nothing to keep.NameInstructionsUser instructions unchanged27/4000Default modelMy own pick each timeModel name unchanged Start with Thinking on Start with Web search onThinking and Web search cost extra Credits on a model that offers them, as in any chat. You see the price before you send.SavingBack"
+    "text": "Edit personaCloseNameInstructionsUser instructions unchanged27/4000Default modelMy own pick each timeModel name unchanged Start with Thinking on Start with Web search onThinking and Web search cost extra Credits on a model that offers them, as in any chat. You see the price before you send.SavingBack"
   }
 ]

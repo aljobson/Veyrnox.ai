@@ -137,7 +137,6 @@ export default function EditorHome() {
                         <View style={styles.intro}>
                             <Text variant="caption" style={styles.eyebrow}>{t('editor.home.eyebrow')}</Text>
                             <Text variant="display" style={styles.heading} accessibilityRole="header">{t('editor.title')}</Text>
-                            <Text variant="body" style={styles.summary}>{t('editor.home.summary')}</Text>
                         </View>
                         {EDITOR_ENABLED ? <BestCutEntry /> : null}
                         {EDITOR_ENABLED ? <Button label={t('editor.new')} variant="primary"
@@ -228,7 +227,6 @@ const sheets = themedStyles((p) => ({
     intro: { gap: ds.space.sm },
     eyebrow: { color: p.textSecondary },
     heading: { color: p.textPrimary },
-    summary: { color: p.textSecondary, maxWidth: 520 },
     primary: { minHeight: 82, paddingVertical: ds.space.md },
     primaryIconBox: { width: 44, height: 44, borderRadius: ds.radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: p.accentPressed },
     primaryIcon: { width: 24, height: 24 },

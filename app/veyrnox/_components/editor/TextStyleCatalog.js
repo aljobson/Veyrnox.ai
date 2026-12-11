@@ -23,7 +23,7 @@ export function TextStyleCatalog({ disabled, frame, apply, onSelect }) {
     const [query, setQuery] = useState('');
     const styles = TITLE_STYLES.filter(preset => preset.name.toLowerCase().includes(query.trim().toLowerCase()));
     return <div className="space-y-3">
-        <div><h2 className="text-sm font-bold">{t("app.editor.workspace.text")}</h2><p className="mt-1 text-xs text-vx-fg-muted">{t("app.editor.textStyles.help")}</p></div>
+        <div><h2 className="text-sm font-bold">{t("app.editor.workspace.text")}</h2></div>
         <input aria-label={t("app.editor.textStyles.search")} placeholder={t("ui.search")} className="w-full rounded-lg border border-vx-border bg-vx-base p-2 text-xs outline-none focus:border-vx-accent" value={query} onChange={event => setQuery(event.target.value)} />
         {!styles.length && <p role="status" className="rounded-lg border border-dashed border-vx-border p-4 text-center text-xs text-vx-fg-muted">{t("app.editor.textStyles.empty",{query})}</p>}
         <div className="grid grid-cols-2 gap-2">{styles.map(preset => <button key={preset.name} aria-label={preset.name} type="button" disabled={disabled} className="group min-h-24 overflow-hidden rounded-xl border border-vx-border bg-vx-base p-1.5 text-start text-xs transition-[translate,border-color,box-shadow,opacity] motion-safe:enabled:hover:-translate-y-0.5 hover:border-vx-accent hover:shadow-lg hover:shadow-black/10 disabled:translate-y-0 disabled:opacity-40" onClick={() => { const next = apply(timeline => insertTitlePreset(timeline, preset.name, frame)); if (next) onSelect({ track: 'text', id: `t${next.seq}` }); }}>

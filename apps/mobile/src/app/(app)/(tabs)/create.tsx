@@ -130,7 +130,6 @@ export default function Create() {
                 <ScrollView contentContainerStyle={styles.list}>
                     <View style={styles.intro}>
                         <Text variant="title1" tone="primary" style={styles.heading} accessibilityRole="header">{t('label.Create')}</Text>
-                        <Text variant="body" tone="secondary" style={styles.introText}>{t('create.intro')}</Text>
                     </View>
 
                     {!oneQuestion && asked === 'ask' ? <FirstGoalCard onChoose={chooseFirstGoal} onSkip={skipFirstGoal} /> : null}
@@ -161,7 +160,6 @@ const sheets = themedStyles((p) => ({
     list: { paddingHorizontal: ds.space.gutter, paddingTop: ds.space.xl, paddingBottom: LIST_END_PADDING, gap: ds.space.md },
     intro: { gap: ds.space.sm },
     heading: { color: p.textPrimary },
-    introText: { color: p.textSecondary, maxWidth: 520 },
     sectionTop: { marginTop: ds.space.md },
     entries: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: ds.space.sm },
     entry: { minHeight: 64 },

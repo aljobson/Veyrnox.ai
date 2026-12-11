@@ -25,7 +25,6 @@ export default function Developer() {
     return (
         <KeyboardScreen style={styles.screen}><KeyboardFormScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <Stack.Screen options={{ title: t('dev.title') }} />
-            <Text style={shared.help}>{t('dev.intro')}</Text>
             {role === null ? <ActivityIndicator color={colors.accent} /> : role !== 'owner' && role !== 'manager' ? <Text style={shared.help}>{roleNotice}</Text> : <>
             <View style={styles.tabs} accessibilityRole="tablist">
                 {(['keys', 'hooks', 'logs'] as const).map((k) => (

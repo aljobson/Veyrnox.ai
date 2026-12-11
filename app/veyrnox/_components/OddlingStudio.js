@@ -459,7 +459,6 @@ export default function OddlingStudio() {
             ) : (
               <div className="mt-8 rounded-2xl border border-dashed border-vx-border p-12 text-center">
                 <h3 className="text-xl font-extrabold">{t("app.oddlings.noPassports")}</h3>
-                <p className="mt-2 text-sm text-vx-fg-muted">{t("app.oddlings.saveHelp")}</p>
               </div>
             )}
           </div>

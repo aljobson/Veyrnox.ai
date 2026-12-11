@@ -116,7 +116,6 @@ export default function Workflows() {
                 ListHeaderComponent={
                     <View style={styles.section}>
                         <Text accessibilityRole="header" style={styles.heading}>{t('publishWorkflows.title')}</Text>
-                        <Text style={styles.muted}>{t('publishWorkflows.intro')}</Text>
                         <Pressable accessibilityRole="button" style={[styles.action, touchTarget]} onPress={() => setReload((n) => n + 1)}>
                             <Text style={styles.link}>{t('publishWorkflows.refresh')}</Text>
                         </Pressable>
