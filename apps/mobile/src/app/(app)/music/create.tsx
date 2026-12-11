@@ -107,11 +107,14 @@ export default function MusicCreate() {
         }
     }, [e, input.instrumental, input.lyrics, input.mode, lyricReview, model, state.draft]);
 
-    function openLyricAssistant() {
-        if (!state.draft || !lyricLimit) return;
-        const token = stageMusicLyricHandoff({ sourceLyrics: input.lyrics, lyricLimit, request: lyricRequest,
-            draftId: state.draft.id, draftRevision: state.draft.revision });
-        if (!token) { setLyricNotice(t(Array.from(input.lyrics).length > lyricLimit
+    async function openLyricAssistant() {
+        // Save pending words first, so a late autosave cannot make the returning proposal look stale.
+        await flow.flushAutosave();
+        const current = flow.snapshot();
+        if (!current.draft || !lyricLimit) return;
+        const token = stageMusicLyricHandoff({ sourceLyrics: current.input.lyrics, lyricLimit, request: lyricRequest,
+            draftId: current.draft.id, draftRevision: current.draft.revision });
+        if (!token) { setLyricNotice(t(Array.from(current.input.lyrics).length > lyricLimit
             ? 'music.lyricAssistant.overLength' : 'music.lyricAssistant.requestRequired')); return; }
         setLyricNotice(null);
         setLyricReview(null);
@@ -292,7 +295,7 @@ export default function MusicCreate() {
                             <View style={s.row}>
                                 <Button variant="secondary" label={t('music.lyricAssistant.manageProfiles')} onPress={() => router.push('/chat/personas')} />
                                 <Button variant="secondary" label={t('music.lyricAssistant.work')} disabled={!lyricRequest.trim()}
-                                    onPress={openLyricAssistant} />
+                                    onPress={() => void openLyricAssistant()} />
                             </View>
                         </View> : null}
                         {lyricNotice ? <MusicNotice message={lyricNotice} /> : null}

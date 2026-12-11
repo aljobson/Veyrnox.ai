@@ -9,7 +9,7 @@ import { ApiError, type ApiClient } from '../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { getMusicCreateSession } from '../src/lib/music/createSession';
 import { t } from '../src/lib/i18n';
-import { bindMusicLyricThread, MUSIC_LYRIC_BEGIN, MUSIC_LYRIC_END, selectMusicLyricPersona, stageMusicLyricHandoff, stageMusicLyricProposal } from '../src/lib/music/lyricAssistantHandoff';
+import { bindMusicLyricThread, consumeMusicLyricReview, MUSIC_LYRIC_BEGIN, MUSIC_LYRIC_END, selectMusicLyricPersona, stageMusicLyricHandoff, stageMusicLyricProposal } from '../src/lib/music/lyricAssistantHandoff';
 import { entitlements, draft, quote, generation, view, custom, crunEntitlements, crunDraft } from './fixtures/musicCreate';
 import { JOB } from './fixtures/music';
 const mockApi = { request: jest.fn() }, mockPush = jest.fn(), mockSetParams = jest.fn();
@@ -246,6 +246,21 @@ test('custom vocal creation stages only an opaque Lyricist handoff and does not 
     expect(route.params.lyricHandoff).toMatch(/^lyrics-/);
     expect(JSON.stringify(route)).not.toContain('chorus');
     expect(mockApi.request.mock.calls.some(([path]) => String(path).includes('generation'))).toBe(false);
+});
+test('Work with Lyricist saves pending words first, so the returned proposal still matches the draft', async () => {
+    await mount(); await customVocal(); await edit('lyrics', 'Fresh words');
+    await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make it brighter.'));
+    mockApi.request.mockClear();
+    await click(t('music.lyricAssistant.work'));
+    const puts = mockApi.request.mock.calls.filter(([path, init]) => String(path).endsWith('/drafts/custom') && init?.method === 'PUT');
+    expect(puts).toHaveLength(1);
+    expect(JSON.parse(puts[0][1].body)).toMatchObject({ lyrics: 'Fresh words' });
+    const token = mockPush.mock.calls.at(-1)?.[0].params.lyricHandoff as string;
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient), current = flow.snapshot();
+    selectMusicLyricPersona(token, 'p'); bindMusicLyricThread(token, 'p', 't');
+    expect(stageMusicLyricProposal(token, 't', 'a', `${MUSIC_LYRIC_BEGIN}\nBrighter words\n${MUSIC_LYRIC_END}`)).toBe(true);
+    expect(consumeMusicLyricReview(token, { sourceLyrics: current.input.lyrics, lyricLimit: 3000,
+        draftId: current.draft!.id, draftRevision: current.draft!.revision })).toEqual({ ok: true, lyrics: 'Brighter words' });
 });
 test('the Lyricist section is also available for the Suno custom-vocal contract', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? crunEntitlements
