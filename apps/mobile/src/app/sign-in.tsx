@@ -4,12 +4,12 @@ import { ActivityIndicator, BackHandler, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Link, useCanGoBack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../auth/AuthProvider';
-import { BrandIntro } from '../components/BrandIntro';
+import { MascotWordmark } from '../components/MascotWordmark';
 import { SignedInRedirect } from '../components/SignedInRedirect';
-import { Button, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
+import { Button, Icon, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
 import { ConsentRow } from '../components/ui/ConsentRow';
 import { DEV_MOCK } from '../lib/config';
-import { ds, colors } from '../theme';
+import { ds, colors, vividHue } from '../theme';
 import { t } from '../lib/i18n';
 import { playSelection } from '../lib/haptics';
 import { captureEvent } from '../lib/analytics/events';
@@ -103,7 +103,7 @@ export default function SignIn() {
             <ScrollView
                 style={styles.scroll}
                 contentContainerStyle={[styles.screen, {
-                    paddingTop: ds.space.xxl,
+                    paddingTop: ds.space.lg,
                     paddingRight: insets.right + ds.space.gutter,
                     paddingBottom: insets.bottom + ds.space.xxl,
                     paddingLeft: insets.left + ds.space.gutter,
@@ -112,40 +112,61 @@ export default function SignIn() {
                 showsVerticalScrollIndicator={false}
             >
                 <View style={styles.hero}>
-                    <BrandIntro fontSize={32} />
-                    <Text variant="display">{creating ? t('tryCreate.signUpTitle') : personalised ? t('onboarding.signIn.title') : t('signIn.title')}</Text>
-                    <Text tone="secondary">{creating ? t('tryCreate.signUpBody') : personalised ? t('onboarding.signIn.body') : t('signIn.subtitle')}</Text>
+                    {!creating ? <Text variant="caption" tone="accent">{t('signIn.kicker')}</Text> : null}
+                    <MascotWordmark fontSize={32} />
+                    <Text variant="display">{creating ? t('tryCreate.signUpTitle') : t('signIn.title')}</Text>
+                    <Text tone="secondary">{creating ? t('tryCreate.signUpBody') : t('signIn.subtitle')}</Text>
+                    {!creating ? (
+                        <View style={styles.promiseRow} accessibilityLabel={t('signIn.promiseLabel')}>
+                            <View accessible accessibilityLabel={t('signIn.photo')} style={[styles.promiseTile, styles.promisePhoto]}>
+                                <View pointerEvents="none" style={[styles.promiseGlow, styles.promisePhotoGlow]} />
+                                <Icon name="camera" size={24} tint={styles.promiseInk.color} />
+                                <Text variant="bodyStrong" tone="onMedia">{t('signIn.photo')}</Text>
+                            </View>
+                            <View accessible accessibilityLabel={t('signIn.video')} style={[styles.promiseTile, styles.promiseVideo]}>
+                                <View pointerEvents="none" style={[styles.promiseGlow, styles.promiseVideoGlow]} />
+                                <Icon name="video" size={24} tint={styles.promiseInk.color} />
+                                <Text variant="bodyStrong" tone="onMedia">{t('signIn.video')}</Text>
+                            </View>
+                            <View accessible accessibilityLabel={t('signIn.idea')} style={[styles.promiseTile, styles.promiseIdea]}>
+                                <View pointerEvents="none" style={[styles.promiseGlow, styles.promiseIdeaGlow]} />
+                                <Icon name="sparkle" size={24} tint={styles.promiseInk.color} />
+                                <Text variant="bodyStrong" tone="onMedia">{t('signIn.idea')}</Text>
+                            </View>
+                        </View>
+                    ) : null}
                 </View>
                 {!compact ? (
                     <Link href="/preview" asChild>
                         <Button variant="secondary" label={t('preview.browse')} accessibilityRole="link" accessibilityHint={t('preview.browseHint')} />
                     </Link>
                 ) : null}
-                <ConsentRow agreed={agreed} onChange={setAgreed} />
-                {!compact && agreed ? (
-                    <Text variant="footnote" tone="tertiary">
-                        {t('signIn.ready')}
+                <View style={styles.authCard}>
+                    <Text variant="title2">{t('signIn.choose')}</Text>
+                    <ConsentRow agreed={agreed} onChange={setAgreed} />
+                    <Text variant="footnote" tone={agreed ? 'accent' : 'tertiary'}>
+                        {t(agreed ? 'signIn.ready' : 'signIn.tickFirst')}
                     </Text>
-                ) : null}
-                <Button variant="tertiary" icon="key" label={t('passkey.signIn')} disabled={blocked} onPress={() => router.push('/passkey')} />
-                <AuthProviderButton
-                    provider="apple"
-                    consent={agreed}
-                    busy={busy}
-                    nativeAvailable={appleNativeAvailable}
-                    onPress={() => void run(appleNativeAvailable ? signInWithApple : () => signInWithOAuth('apple'))}
-                />
-                <AuthProviderButton provider="google" consent={agreed} busy={busy} onPress={() => void run(() => signInWithOAuth('google'))} />
-                <AuthProviderButton
-                    provider="email"
-                    consent={agreed}
-                    busy={busy}
-                    onPress={() => {
-                        if (blocked) return;
-                        // Coming from Generate, the person is signing up, so email opens on that tab.
-                        router.push(creating ? { pathname: '/email', params: { mode: 'signUp' } } : '/email');
-                    }}
-                />
+                    <Button variant="tertiary" icon="key" label={t('passkey.signIn')} disabled={blocked} onPress={() => router.push('/passkey')} />
+                    <AuthProviderButton
+                        provider="apple"
+                        consent={agreed}
+                        busy={busy}
+                        nativeAvailable={appleNativeAvailable}
+                        onPress={() => void run(appleNativeAvailable ? signInWithApple : () => signInWithOAuth('apple'))}
+                    />
+                    <AuthProviderButton provider="google" consent={agreed} busy={busy} onPress={() => void run(() => signInWithOAuth('google'))} />
+                    <AuthProviderButton
+                        provider="email"
+                        consent={agreed}
+                        busy={busy}
+                        onPress={() => {
+                            if (blocked) return;
+                            // Coming from Generate, the person is signing up, so email opens on that tab.
+                            router.push(creating ? { pathname: '/email', params: { mode: 'signUp' } } : '/email');
+                        }}
+                    />
+                </View>
                 {!compact && DEV_MOCK ? (
                     <Button
                         variant="tertiary"
@@ -165,10 +186,21 @@ export default function SignIn() {
     );
 }
 
-const sheets = themedStyles((p) => ({
+const sheets = themedStyles((p, _ramp, scheme) => ({
     frame: { flex: 1, backgroundColor: p.bg },
     scroll: { flex: 1 },
     backButton: { alignSelf: 'flex-start' },
-    screen: { flexGrow: 1, gap: ds.space.md },
-    hero: { gap: ds.space.md, marginBottom: ds.space.sm },
+    screen: { flexGrow: 1, gap: ds.space.lg },
+    hero: { gap: ds.space.sm },
+    promiseRow: { flexDirection: 'row', gap: ds.space.sm, marginTop: ds.space.sm },
+    promiseTile: { flex: 1, minWidth: 0, minHeight: 96, overflow: 'hidden', justifyContent: 'space-between', padding: ds.space.sm, borderRadius: ds.radius.lg, borderWidth: 1 },
+    promisePhoto: { backgroundColor: vividHue('pink', scheme).fill, borderColor: vividHue('pink', scheme).edge },
+    promiseVideo: { backgroundColor: vividHue('purple', scheme).fill, borderColor: vividHue('purple', scheme).edge },
+    promiseIdea: { backgroundColor: vividHue('blue', scheme).fill, borderColor: vividHue('blue', scheme).edge },
+    promiseGlow: { position: 'absolute', width: 72, height: 72, borderRadius: 36, top: -34, right: -30, opacity: 0.38 },
+    promisePhotoGlow: { backgroundColor: vividHue('pink', scheme).glow },
+    promiseVideoGlow: { backgroundColor: vividHue('purple', scheme).glow },
+    promiseIdeaGlow: { backgroundColor: vividHue('blue', scheme).glow },
+    promiseInk: { color: p.onMedia },
+    authCard: { gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.xl, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
 }));
