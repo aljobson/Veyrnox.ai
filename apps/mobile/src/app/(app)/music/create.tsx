@@ -205,7 +205,9 @@ export default function MusicCreate() {
                         {pending && !ambiguous ? <MusicQuoteCard quote={pending.quote} /> : null}
                         <ComposerStatus messages={[
                             error ? { text: error, danger: true, action: input.mode === 'custom' && !state.draft ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void flow.loadDraft()} /> : null } : null,
-                            pending && blockers.length ? { text: t(`music.create.${messageKey(blockers[0])}`) } : null,
+                            pending && blockers.length ? { text: t(`music.create.${messageKey(blockers[0])}`),
+                                // Opens the in-app store screen. The form lives in the session, so it is still here on return.
+                                action: blockers[0] === 'not_affordable' ? <Button variant="tertiary" label={t('lowBalance.buy')} onPress={() => router.push('/credits')} /> : null } : null,
                             flow.tracker.activeCount() >= e.concurrency_limit ? { text: t('music.create.no_slot') } : null,
                             directionError ? { text: directionError, danger: true } : null,
                             lyricNotice ? { text: lyricNotice } : null,
