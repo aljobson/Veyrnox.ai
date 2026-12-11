@@ -17,7 +17,7 @@ export default function StudioExampleCard({ slug, title, poster }) {
         <h2 className="mt-1 text-xl font-black">{t('app.features.exampleTitle')}</h2>
       </div>
       {example.kind === 'video'
-        ? <video controls playsInline preload="metadata" poster={poster} src={example.url} className="aspect-video max-h-[520px] w-full bg-black object-contain" aria-label={aria} />
+        ? <video controls autoPlay muted loop playsInline preload="auto" poster={poster} src={example.url} className="aspect-video max-h-[520px] w-full bg-black object-contain" aria-label={aria} />
         : <img loading="lazy" src={example.url} alt={aria} className="max-h-[520px] w-full bg-black object-contain" />}
     </section>
   );
