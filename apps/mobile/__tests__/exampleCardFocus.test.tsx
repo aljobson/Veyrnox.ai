@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { Example } from '../src/components/ExampleCard';
 
 const mockPlayer = {
-    muted: false, loop: false, playing: false,
+    muted: false, loop: false, playing: false, status: 'readyToPlay',
     play: jest.fn(() => { mockPlayer.playing = true; }),
     pause: jest.fn(() => { mockPlayer.playing = false; }),
     addListener: jest.fn(() => ({ remove: jest.fn() })),
@@ -27,6 +27,7 @@ const show = (focused: boolean) => { mockFocused = focused; act(() => root.rende
 beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     mockPlayer.playing = false;
+    mockPlayer.status = 'readyToPlay';
     root = createRoot();
 });
 afterEach(() => act(() => root.unmount()));
@@ -46,4 +47,13 @@ test('an example the person paused stays paused on return', () => {
     show(false);
     show(true);
     expect(mockPlayer.playing).toBe(false);
+});
+
+test('an example left while it was still loading plays on return', () => {
+    show(true);
+    Object.assign(mockPlayer, { playing: false, status: 'loading' });
+    show(false);
+    mockPlayer.status = 'readyToPlay';
+    show(true);
+    expect(mockPlayer.playing).toBe(true);
 });

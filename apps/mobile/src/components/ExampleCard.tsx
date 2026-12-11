@@ -25,7 +25,8 @@ function ExampleVideo({ url, poster, title }: { url: string; poster?: string; ti
     const resumes = useRef(false);
     useEffect(() => {
         if (focused) { if (resumes.current) player.play(); return; }
-        resumes.current = player.playing;
+        // Not playing yet because it is still loading is not the person's pause.
+        resumes.current = player.playing || player.status === 'loading';
         player.pause();
     }, [focused, player]);
     useEffect(() => {
