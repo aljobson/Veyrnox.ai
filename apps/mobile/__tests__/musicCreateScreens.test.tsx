@@ -450,6 +450,17 @@ test('Simple Instrumental switch sits below the prompt box, not inside it, so ta
     expect(field(t('music.create.prompt')).parent!.queryAll(isSwitch)).toHaveLength(0);
 });
 
+test('a fal song title is capped at 80 UTF-16 units without splitting an emoji', async () => {
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    const emoji = (n: number) => '🎵'.repeat(n);
+    expect(field(t('music.create.songTitle'))!.props.maxLength).toBeUndefined();
+    await edit('songTitle', emoji(41));
+    expect(flow.snapshot().input.title).toBe(emoji(40));
+    await edit('songTitle', `${emoji(39)}a🎵`);
+    expect(flow.snapshot().input.title).toBe(`${emoji(39)}a`);
+});
+
 test('Suno Describe title counts emoji as one character and an 80-emoji title stays editable', async () => {
     const pro = { ...crunEntitlements, models: [crunEntitlements.models[1]] };
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? pro : baseResponse(path, init));

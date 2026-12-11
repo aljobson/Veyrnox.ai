@@ -8,6 +8,15 @@ export function modelState(model: MusicModel | undefined, entitlements: MusicEnt
     return 'usable';
 }
 export const isSunoModel = (model: MusicModel | undefined): boolean => model?.provider_contract === 'crun-suno-v1';
+/** Song title length in the backend's unit: Suno counts characters, the fal path counts UTF-16 units (lib/musicBackend.js). */
+export const musicTitleLength = (title: string, suno: boolean): number => suno ? Array.from(title).length : title.length;
+/** Caps a song title in the backend's unit without ever splitting a surrogate pair (an emoji). */
+export function capMusicTitle(title: string, max: number, suno: boolean): string {
+    if (suno) return Array.from(title).slice(0, max).join('');
+    let out = '';
+    for (const ch of title) { if (out.length + ch.length > max) break; out += ch; }
+    return out;
+}
 export function modelCounterLimit(model: MusicModel, field: 'prompt' | 'title' | 'lyrics' | 'styles' | 'exclude_styles'): number | null {
     const value = model.counters?.[field]?.max ?? model.limits?.[field];
     return Number.isSafeInteger(value) && Number(value) > 0 ? Number(value) : null;
@@ -82,7 +91,7 @@ export function quoteBlockers(o: {
     const lyricsMax = model ? effectiveLyricsLimit(model, e) : Math.min(3000, e.custom_drafts.lyrics_max);
     const stylesMax = model && suno ? modelCounterLimit(model, 'styles') : Math.min(500, e.custom_drafts.styles_max);
     const excludeMax = model && suno ? modelCounterLimit(model, 'exclude_styles') : MUSIC_EXCLUDE_STYLES_MAX;
-    if (((input.mode === 'custom' || !suno || sunoDescribeControls(input, model).title) && titleMax !== null && Array.from(input.title).length > titleMax)
+    if (((input.mode === 'custom' || !suno || sunoDescribeControls(input, model).title) && titleMax !== null && musicTitleLength(input.title, suno) > titleMax)
         || (input.mode === 'simple' && promptMax !== null && Array.from(input.prompt.trim()).length > promptMax)
         || (input.mode === 'simple' && !!model?.controls.exclude_styles && excludeMax !== null && Array.from(input.excludeStyles).length > excludeMax)
         || (input.mode === 'custom' && ((lyricsMax !== null && Array.from(input.lyrics).length > lyricsMax)

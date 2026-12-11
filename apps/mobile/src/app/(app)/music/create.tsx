@@ -12,14 +12,14 @@ import { MusicQueue } from '../../../components/music/MusicQueue';
 import { MusicLyricsPanel } from '../../../components/music/MusicLyricsPanel';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicAdvancedControls } from '../../../components/music/MusicAdvancedControls';
-import { MusicSunoControls, MusicSunoDuration, capMusicText } from '../../../components/music/MusicSunoControls';
+import { MusicSunoControls, MusicSunoDuration } from '../../../components/music/MusicSunoControls';
 import { MusicInspirationCard } from '../../../components/music/MusicInspirationCard';
 import { MusicLyricistProfiles } from '../../../components/music/MusicLyricistProfiles';
 import { useAuth } from '../../../auth/AuthProvider';
 import { canMergeSmartDirectionText, EMPTY_MUSIC_SMART_DIRECTION, mergeSmartDirectionText, MusicSmartDirectionControls, type MusicSmartDirection } from '../../../components/music/MusicSmartDirectionControls';
 import { terminalGeneration } from '../../../lib/music/queue';
 import { useMusicCreate } from '../../../lib/music/useMusicCreate';
-import { effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quoteBlockers, sunoDescribeControls } from '../../../lib/music/createForm';
+import { capMusicTitle, effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quoteBlockers, sunoDescribeControls } from '../../../lib/music/createForm';
 import { formatLocale, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
@@ -319,9 +319,9 @@ export default function MusicCreate() {
                         </View> : null}
                         {directionError ? <MusicNotice message={directionError} /> : null}
                         {describe.title && model ? <TextField label={t('music.create.songTitle')} value={input.title}
-                            onChangeText={title => edit({ title: capMusicText(title, modelCounterLimit(model, 'title') ?? 80) })} /> : null}
+                            onChangeText={title => edit({ title: capMusicTitle(title, modelCounterLimit(model, 'title') ?? 80, true) })} /> : null}
                         {!suno ? <>
-                            <TextField label={t('music.create.songTitle')} value={input.title} onChangeText={title => edit({ title: capMusicText(title, Math.min(80, e.custom_drafts.title_max)) })} />
+                            <TextField label={t('music.create.songTitle')} value={input.title} onChangeText={title => edit({ title: capMusicTitle(title, Math.min(80, e.custom_drafts.title_max), false) })} />
                             {input.mode === 'simple' && model ? <MusicAdvancedControls input={input} controls={model.controls} onChange={edit} /> : null}
                         </> : null}
                         </OptionSheet>
