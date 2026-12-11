@@ -40,12 +40,17 @@ export function normalizeInput(input: MusicInputSnapshot, model: MusicModel): Mu
         weirdness: clampUnit(input.weirdness, 0.5),
         instrumental: (!isSunoModel(model) && input.mode === 'simple') || model.controls.instrumental === 'required' || !model.controls.lyrics || input.instrumental });
 }
+/** Suno Describe takes a title and length only for instrumentals; a sung song stays on the provider's brief path, as on the web. */
+export function sunoDescribeControls(input: MusicInputSnapshot, model: MusicModel | undefined): { title: boolean; duration: boolean } {
+    const open = !!model && isSunoModel(model) && input.mode === 'simple' && normalizeInput(input, model).instrumental;
+    return { title: open && !!model.controls.title, duration: open && !!model.controls.duration_seconds };
+}
 export function effectiveInput(input: MusicInputSnapshot, model: MusicModel): MusicInputSnapshot {
     const normalized = normalizeInput(input, model), controls = model.controls;
     if (normalized.mode === 'custom' && !isSunoModel(model)) return Object.freeze({ ...normalized,
         variety: 50, styleInfluence: 0, excludeStyles: '', bpm: '', keyScale: '', timeSignature: '' });
     if (isSunoModel(model)) return Object.freeze({ ...normalized, bpm: '', keyScale: '', timeSignature: '',
-        ...(normalized.mode === 'simple' ? { title: '', variety: 50, styleInfluence: 0, weirdness: 0.5,
+        ...(normalized.mode === 'simple' ? { title: sunoDescribeControls(normalized, model).title ? normalized.title : '', variety: 50, styleInfluence: 0, weirdness: 0.5,
             excludeStyles: '', sunoModel: 'v6' as const, vocalGender: 'auto' as const } : {}) });
     return Object.freeze({ ...normalized,
         variety: controls.variety === true ? normalized.variety : 50,
@@ -77,7 +82,7 @@ export function quoteBlockers(o: {
     const lyricsMax = model ? effectiveLyricsLimit(model, e) : Math.min(3000, e.custom_drafts.lyrics_max);
     const stylesMax = model && suno ? modelCounterLimit(model, 'styles') : Math.min(500, e.custom_drafts.styles_max);
     const excludeMax = model && suno ? modelCounterLimit(model, 'exclude_styles') : MUSIC_EXCLUDE_STYLES_MAX;
-    if (((input.mode === 'custom' || !suno) && titleMax !== null && Array.from(input.title).length > titleMax)
+    if (((input.mode === 'custom' || !suno || sunoDescribeControls(input, model).title) && titleMax !== null && Array.from(input.title).length > titleMax)
         || (input.mode === 'simple' && promptMax !== null && Array.from(input.prompt.trim()).length > promptMax)
         || (input.mode === 'simple' && !!model?.controls.exclude_styles && excludeMax !== null && Array.from(input.excludeStyles).length > excludeMax)
         || (input.mode === 'custom' && ((lyricsMax !== null && Array.from(input.lyrics).length > lyricsMax)
@@ -107,9 +112,15 @@ export function buildSimpleQuote(input: MusicInputSnapshot, e: MusicEntitlements
     if (input.mode !== 'simple') throw new Error('unavailable');
     const v = checked(input, e, false);
     const model = e.models.find(m => m.id === v.model_id)!;
-    if (isSunoModel(model)) return { mode: 'simple', provider_contract: 'crun-suno-v1', prompt: v.prompt.trim(),
-        instrumental: v.instrumental, model_id: v.model_id, suno_model: pickSunoModel(model),
-        ...(e.daily_allowance?.enabled ? { daily_allowance_capable: true } : {}) };
+    if (isSunoModel(model)) {
+        const describe = sunoDescribeControls(v, model), title = v.title.trim();
+        return { mode: 'simple', provider_contract: 'crun-suno-v1', prompt: v.prompt.trim(),
+            instrumental: v.instrumental, model_id: v.model_id, suno_model: pickSunoModel(model),
+            ...(describe.title && title ? { title } : {}),
+            // Null variety keeps the provider default but marks the length as chosen: a bare 60 reads as "not set" on the server.
+            ...(describe.duration ? { duration_seconds: v.duration, variety: null } : {}),
+            ...(e.daily_allowance?.enabled ? { daily_allowance_capable: true } : {}) };
+    }
     const tempo = model.controls.tempo_key_meter ? parseMusicTempoControls(tempoValues(v))
         : { ok: true as const, bpm: null, keyScale: null, timeSignature: null, used: false };
     if (!tempo.ok) throw new Error(tempo.error);

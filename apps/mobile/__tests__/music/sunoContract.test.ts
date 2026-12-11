@@ -209,3 +209,35 @@ test('successful confirmation refreshes the daily allowance projection without b
     expect(entitlementReads).toBe(2);
     flow.dispose();
 });
+
+describe('Suno Describe title and length', () => {
+    const describeInput = { ...crunCustom, mode: 'simple' as const, prompt: 'warm synths', title: '  Evening  ', duration: 90, instrumental: true };
+
+    test.each([90, 60])('an instrumental sends the chosen title and %p seconds, and the server keeps both', duration => {
+        const payload = buildSimpleQuote({ ...describeInput, duration }, crunEntitlements);
+        expect(payload).toEqual({ mode: 'simple', provider_contract: 'crun-suno-v1', model_id: 'ace-step-1.5', prompt: 'warm synths',
+            instrumental: true, suno_model: 'v6', title: 'Evening', duration_seconds: duration, variety: null });
+        // providerMode custom is what makes the server pass the length on; a bare 60 would fall back to "not set".
+        expect(parseCrunMusicQuote(payload)).toMatchObject({ ok: true, providerMode: 'custom', title: 'Evening', durationSeconds: duration });
+    });
+
+    test('a blank title is left out and an out-of-range length is clamped to the model', () => {
+        const payload = buildSimpleQuote({ ...describeInput, title: '   ', duration: 999 }, crunEntitlements);
+        expect(payload).not.toHaveProperty('title');
+        expect(payload.duration_seconds).toBe(135);
+    });
+
+    test('a sung song and a model without these controls send neither', () => {
+        for (const input of [{ ...describeInput, instrumental: false }, { ...describeInput, model_id: 'ace-step' }]) {
+            const payload = buildSimpleQuote(input, crunEntitlements);
+            for (const key of ['title', 'duration_seconds', 'variety']) expect(payload).not.toHaveProperty(key);
+            expect(parseCrunMusicQuote(payload)).toMatchObject({ ok: true, providerMode: 'simple' });
+        }
+    });
+
+    test('an over-long title blocks only when it would be sent', () => {
+        const title = 'x'.repeat(81);
+        expect(quoteBlockers({ input: { ...describeInput, title }, entitlements: crunEntitlements, rights: false })).toContain('over_length');
+        expect(quoteBlockers({ input: { ...describeInput, title, instrumental: false }, entitlements: crunEntitlements, rights: false })).not.toContain('over_length');
+    });
+});

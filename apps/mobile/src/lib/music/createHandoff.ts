@@ -26,7 +26,7 @@ export function resolveMusicCreateHandoff(options: {
     if (options.touched || options.pending || input.mode !== 'simple' || input.prompt || input.title
         || input.lyrics || input.styles || options.rights) return null;
     if (sample) return { prompt: buildSamplePrompt(sample), title: sample.title };
-    if (templatePrompt) return { prompt: templatePrompt.slice(0, 500), title: options.templateTitle?.trim().slice(0, 120) ?? '' };
+    if (templatePrompt) return { prompt: templatePrompt.slice(0, 500), title: options.templateTitle?.trim().slice(0, 80) ?? '' };
     const daily = options.entitlements?.features.dailyChallenge ? options.entitlements.daily_challenge : undefined;
     if (!daily || daily.id !== options.challengeId || !isCurrentMusicDailyChallenge(daily, options.now)) return null;
     return { prompt: options.translate(daily.prompt_key), title: options.translate(daily.title_key) };

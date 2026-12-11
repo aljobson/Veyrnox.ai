@@ -449,3 +449,26 @@ test('Simple Instrumental switch sits below the prompt box, not inside it, so ta
     expect(root.container.queryAll(isSwitch).length).toBeGreaterThan(0);
     expect(field(t('music.create.prompt')).parent!.queryAll(isSwitch)).toHaveLength(0);
 });
+
+test('Suno Describe offers title and length for an instrumental only, and sends what was chosen', async () => {
+    const pro = { ...crunEntitlements, models: [crunEntitlements.models[1]] };
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? pro : baseResponse(path, init));
+    const slider = () => root.container.queryAll(n => n.props.accessibilityRole === 'adjustable' && n.props.accessibilityLabel === SHEET.duration)[0];
+    const lengthChip = () => root.container.queryAll(n => String(n.props.accessibilityLabel ?? '').startsWith(`${SHEET.duration}: `));
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    // Suno sings by default: neither control applies.
+    expect(field(t('music.create.songTitle'))).toBeUndefined();
+    expect(lengthChip()).toHaveLength(0);
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    await act(async () => flow.edit({ instrumental: true }));
+    await edit('songTitle', 'Evening');
+    expect(lengthChip().length).toBeGreaterThan(0);
+    await openSheet(SHEET.duration);
+    const before = flow.snapshot().input.duration;
+    await act(async () => slider().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    const chosen = flow.snapshot().input.duration;
+    expect(chosen).toBeGreaterThan(before);
+    await click(t('music.create.review'));
+    const call = mockApi.request.mock.calls.find(([path]) => path.endsWith('/generation-quotes'))!;
+    expect(JSON.parse(call[1].body)).toMatchObject({ title: 'Evening', duration_seconds: chosen, variety: null, instrumental: true });
+});
