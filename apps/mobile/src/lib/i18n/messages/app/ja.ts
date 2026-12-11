@@ -6694,6 +6694,8 @@ export default {
     "music.create.moreOptions.hide": "歌詞と詳細カスタマイズを隠す",
     "music.create.draftRestored": "保存した歌詞の下書きを復元しました。",
     "music.create.startFresh": "最初から始める",
+    "music.draft.saving": "保存中…",
+    "music.draft.saved": "保存しました",
     "music.create.track": "トラック",
     "music.create.lyrics": "歌詞",
     "music.create.smart.title": "スマート設定",

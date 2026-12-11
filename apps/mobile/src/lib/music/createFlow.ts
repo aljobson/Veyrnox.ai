@@ -5,6 +5,7 @@ import { createGenerationTracker } from './queue';
 import { buildCustomQuote, buildSimpleQuote, clampDuration, effectiveInput, normalizeInput, quoteBlockers } from './createForm';
 import { createQuoteGate } from './shared';
 import { isMusicOff, probeMusic } from './probe';
+import { isOffline } from '../networkState';
 import type { MusicDraft, MusicEntitlements, MusicInputSnapshot } from './types';
 const empty: MusicInputSnapshot = { mode: 'simple', model_id: '', prompt: '', title: '', lyrics: '', styles: '', instrumental: true, duration: 60,
     variety: 50, styleInfluence: 0, excludeStyles: '', sunoModel: 'v6', vocalGender: 'auto', weirdness: 0.5,
@@ -15,11 +16,19 @@ type State = Readonly<{
     busy: boolean; error: string | null; previousText: Pick<MusicInputSnapshot, 'title' | 'lyrics' | 'styles'> | null;
     // True while the form shows words that came from the saved server draft, so the screen can say so and offer Start fresh.
     restored: boolean;
+    // Background save of the custom draft (gap 5): 'saving' while a save runs, 'saved' after one succeeds.
+    saveStatus: 'idle' | 'saving' | 'saved';
 }>;
+/** Same pause as web (useMusicCustomDraft.js): the custom draft is saved this long after the last edit. */
+export const MUSIC_AUTOSAVE_DELAY_MS = 650;
+const AUTOSAVE_FIELDS = ['title', 'lyrics', 'styles', 'model_id'] as const;
 export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof createGenerationTracker>, mintKey?: () => string) {
     const attempts = createGenerationAttempts(api, mintKey), gate = createQuoteGate();
-    let state: State = { status: 'loading', entitlements: null, input: empty, rights: false, draft: null, conflict: null, busy: false, error: null, previousText: null, restored: false };
+    let state: State = { status: 'loading', entitlements: null, input: empty, rights: false, draft: null, conflict: null, busy: false, error: null, previousText: null, restored: false, saveStatus: 'idle' };
     let disposed = false, loading = false, confirming = false, refreshing = false;
+    // Autosave: one save in flight at most; edits made meanwhile are saved by the next run.
+    let autosaveTimer: ReturnType<typeof setTimeout> | null = null, autosaveDirty = false, autosaveFailed = false;
+    let autosaveRun: Promise<void> | null = null, contractRefreshed = false, reviewSaving = false;
     const listeners = new Set<() => void>();
     const emit = () => listeners.forEach(fn => fn());
     const update = (patch: Partial<State>) => { if (!disposed) { state = { ...state, ...patch }; emit(); } };
@@ -50,6 +59,57 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
             }
         }
         update({ input, rights, busy: false, error: null, conflict: null, ...(patch.mode === 'simple' ? { restored: false } : {}) });
+        if (AUTOSAVE_FIELDS.some(key => key in patch)) { autosaveDirty = true; autosaveFailed = false; scheduleAutosave(); }
+    }
+    const canAutosave = () => !disposed && state.status === 'on' && state.input.mode === 'custom' && !!state.draft
+        && !!state.entitlements?.custom_drafts.available && !state.conflict;
+    function clearAutosaveTimer() { if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null; } }
+    function scheduleAutosave() {
+        clearAutosaveTimer();
+        if (!canAutosave()) return;
+        autosaveTimer = setTimeout(() => { autosaveTimer = null; void runAutosave(); }, MUSIC_AUTOSAVE_DELAY_MS);
+    }
+    function runAutosave(): Promise<void> {
+        clearAutosaveTimer();
+        if (autosaveRun || reviewSaving || !autosaveDirty || !canAutosave() || isOffline()) return autosaveRun ?? Promise.resolve();
+        autosaveDirty = false; autosaveFailed = false;
+        const draft = state.draft!, input = state.input;
+        update({ saveStatus: 'saving' });
+        autosaveRun = (async () => {
+            try {
+                const saved = await saveCustomDraft(api, { provider_contract: draft.provider_contract, draft_id: draft.id,
+                    revision: draft.revision, model_id: input.model_id, lyrics: input.lyrics, styles: input.styles, title: input.title });
+                if (disposed) return;
+                contractRefreshed = false;
+                // Never let an older save's result overwrite newer local text; keep the highest revision seen.
+                const current = state.draft ?? draft;
+                update({ draft: { ...saved, revision: Math.max(current.revision, saved.revision) }, saveStatus: autosaveDirty ? 'saving' : 'saved' });
+            } catch (error) {
+                if (disposed) return;
+                if (isMusicOff(error)) { off(); return; }
+                if (conflictDraft(error)) { autosaveDirty = true; fail(error); update({ saveStatus: 'idle' }); return; }
+                if (isContractStale(error) && !contractRefreshed) {
+                    // As review() does: take the fresh draft identity and keep the words on screen.
+                    contractRefreshed = true; autosaveDirty = true;
+                    try { const fresh = await getCustomDraft(api); if (!disposed) update({ draft: fresh }); }
+                    catch { autosaveFailed = true; }
+                    update({ saveStatus: 'idle' }); return;
+                }
+                // Network and other errors are silent; the next edit or flush retries.
+                autosaveDirty = true; autosaveFailed = true; update({ saveStatus: 'idle' });
+            } finally {
+                autosaveRun = null;
+                if (autosaveDirty && !autosaveFailed) scheduleAutosave();
+            }
+        })();
+        return autosaveRun;
+    }
+    /** Saves pending edits now (screen closed or app sent to background). */
+    async function flushAutosave() {
+        clearAutosaveTimer();
+        if (autosaveRun) await autosaveRun;
+        autosaveFailed = false;
+        await runAutosave();
     }
     async function loadDraft() {
         if (disposed || state.status !== 'on' || state.draft || state.input.mode !== 'custom' || !state.entitlements?.custom_drafts.available) return;
@@ -88,7 +148,7 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                     model_id: model.id, duration: model.controls.duration_seconds?.default
                     ?? model.limits?.duration_seconds.default ?? empty.duration }, model) : empty });
         },
-        edit, loadDraft,
+        edit, loadDraft, flushAutosave,
         /** Clears the restored draft's words from the form; the next review saves the new words over it. */
         startFresh() { edit({ title: '', lyrics: '', styles: '' }); update({ restored: false }); },
         async refreshEntitlements() {
@@ -113,6 +173,8 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
         },
         async review() {
             if (disposed || state.status !== 'on' || !state.entitlements || confirming || attempts.snapshot()?.phase === 'AMBIGUOUS') return;
+            // Review saves the words itself; an autosave in flight finishes first so the two never race.
+            if (autosaveRun) { await autosaveRun; if (disposed || state.status !== 'on' || !state.entitlements) return; }
             const e = state.entitlements, input = state.input, rights = state.rights;
             const blockers = quoteBlockers({ input, entitlements: e, rights, activeCount: tracker.activeCount() });
             if (blockers.length) { update({ error: blockers[0] }); return; }
@@ -150,6 +212,8 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                 if (input.mode === 'custom') {
                     if (!state.draft) throw new Error('draft_required');
                     let draft: MusicDraft | undefined;
+                    // This save covers every pending autosave; edits made while it runs autosave afterwards.
+                    clearAutosaveTimer(); autosaveDirty = false; reviewSaving = true;
                     try {
                         draft = await saveCustomDraft(api, { provider_contract: state.draft.provider_contract, draft_id: state.draft.id,
                             revision: state.draft.revision, model_id: input.model_id, lyrics: input.lyrics,
@@ -157,6 +221,9 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
                     } catch (error) {
                         if (!isContractStale(error)) throw error;
                         payload = await refreshedPayload();
+                    } finally {
+                        reviewSaving = false;
+                        if (autosaveDirty) scheduleAutosave();
                     }
                     if (disposed) return;
                     // A stale save still advanced the server revision; preserve newer local text.
@@ -219,18 +286,21 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
         useServer() {
             const draft = state.conflict; if (!draft) return;
             edit({ title: draft.title, lyrics: draft.lyrics, styles: draft.styles, model_id: draft.model_id });
-            update({ draft });
+            // The saved words are already on the server; nothing to autosave.
+            clearAutosaveTimer(); autosaveDirty = false;
+            update({ draft, saveStatus: 'saved' });
         },
         keepMine() {
             const draft = state.conflict; if (!draft) return;
             gate.invalidate(); attempts.invalidate(); update({ draft, conflict: null, error: null });
+            autosaveDirty = true; scheduleAutosave();
         },
         copyPreviousText() {
             if (!state.previousText) return;
             edit(state.previousText);
             update({ previousText: null });
         },
-        dispose() { disposed = true; gate.invalidate(); attempts.reset(); tracker.dispose(); stopTracker(); listeners.clear(); },
+        dispose() { disposed = true; clearAutosaveTimer(); gate.invalidate(); attempts.reset(); tracker.dispose(); stopTracker(); listeners.clear(); },
     };
 }
 

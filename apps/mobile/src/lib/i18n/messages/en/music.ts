@@ -118,6 +118,8 @@ export default {
     "music.create.moreOptions.hide": "Hide lyrics and advanced customisation",
     "music.create.draftRestored": "Restored your saved lyrics draft.",
     "music.create.startFresh": "Start fresh",
+    "music.draft.saving": "Saving…",
+    "music.draft.saved": "Saved",
     "music.create.track": "Track",
     "music.create.lyrics": "Lyrics",
     "music.create.smart.title": "Smart direction",

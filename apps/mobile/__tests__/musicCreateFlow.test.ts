@@ -1,4 +1,5 @@
 import { ApiError, type ApiClient } from '../src/lib/api';
+import { markOffline, markOnline, resetNetworkState } from '../src/lib/networkState';
 import { createMusicCreateFlow } from '../src/lib/music/createFlow';
 import { createGenerationTracker } from '../src/lib/music/queue';
 import { createGenerationAttempts } from '../src/lib/music/attempts';
@@ -342,4 +343,123 @@ test('a Suno model starts with vocals; a model without a voice stays instrumenta
     const required = makeFlow(); await required.load();
     expect(required.snapshot().input.instrumental).toBe(true); required.dispose();
     expect(flow.snapshot().input.instrumental).toBe(true);
+});
+
+describe('custom draft autosave (gap 5)', () => {
+    const puts = () => request.mock.calls.filter(([path, init]) => path.endsWith('/drafts/custom') && init?.method === 'PUT');
+    const body = (n: number) => JSON.parse(puts()[n][1].body);
+    const wait = async (ms: number) => { await jest.advanceTimersByTimeAsync(ms); };
+    const holdNextPut = () => {
+        const base = request.getMockImplementation()!, held = deferred(); let first = true;
+        request.mockImplementation(async (path: string, init?: RequestInit) => {
+            if (first && init?.method === 'PUT') { first = false; await held.promise; }
+            return base(path, init);
+        });
+        return held;
+    };
+    beforeEach(async () => { await customFlow(); jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] }); request.mockClear(); });
+    afterEach(() => { resetNetworkState(); jest.useRealTimers(); });
+
+    test('saves once, 650 ms after the last edit, and never while typing continues', async () => {
+        for (const lyrics of ['a', 'ab', 'abc']) { flow.edit({ lyrics }); await wait(400); }
+        expect(puts()).toHaveLength(0);
+        await wait(249); expect(puts()).toHaveLength(0);
+        await wait(1); expect(puts()).toHaveLength(1);
+        expect(body(0)).toMatchObject({ lyrics: 'abc', styles: custom.styles, title: custom.title, revision: draft.revision });
+        expect(flow.snapshot().saveStatus).toBe('saved');
+        expect(flow.snapshot().draft!.revision).toBe(draft.revision + 1);
+        await wait(5000); expect(puts()).toHaveLength(1);
+    });
+
+    test('one save at a time; words typed during a save are kept and saved next with the new revision', async () => {
+        const held = holdNextPut();
+        flow.edit({ lyrics: 'one' }); await wait(650);
+        expect(flow.snapshot().saveStatus).toBe('saving');
+        flow.edit({ lyrics: 'two' }); await wait(650);
+        expect(puts()).toHaveLength(1);
+        held.resolve(undefined); await wait(0);
+        expect(flow.snapshot().input.lyrics).toBe('two');
+        await wait(650);
+        expect(puts()).toHaveLength(2);
+        expect(body(1)).toMatchObject({ lyrics: 'two', revision: draft.revision + 1 });
+        expect(flow.snapshot().saveStatus).toBe('saved');
+    });
+
+    test('a revision conflict shows the existing choice and pauses autosave until Keep mine', async () => {
+        const server = { ...draft, revision: 9, lyrics: 'server words' };
+        request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: server }));
+        flow.edit({ lyrics: 'mine' }); await wait(650);
+        expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: server, saveStatus: 'idle' });
+        await wait(5000); expect(puts()).toHaveLength(1);
+        flow.keepMine(); await wait(650);
+        expect(puts()).toHaveLength(2);
+        expect(body(1)).toMatchObject({ lyrics: 'mine', revision: 9 });
+    });
+
+    test('Use saved takes the server words without saving them again', async () => {
+        const server = { ...draft, revision: 9, lyrics: 'server words' };
+        request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: server }));
+        flow.edit({ lyrics: 'mine' }); await wait(650);
+        flow.useServer(); await wait(5000);
+        expect(flow.snapshot().input.lyrics).toBe('server words');
+        expect(puts()).toHaveLength(1);
+    });
+
+    test('a stale contract refreshes the draft and keeps the words on screen', async () => {
+        request.mockRejectedValueOnce(new ApiError(409, 'contract_stale'));
+        request.mockResolvedValueOnce({ draft: { ...draft, revision: 5, lyrics: 'old' } });
+        flow.edit({ lyrics: 'kept' }); await wait(650); await wait(650);
+        expect(flow.snapshot().input.lyrics).toBe('kept');
+        expect(puts()).toHaveLength(2);
+        expect(body(1)).toMatchObject({ lyrics: 'kept', revision: 5 });
+    });
+
+    test('network errors are silent and retried by the next edit or a flush', async () => {
+        request.mockRejectedValueOnce(new ApiError(0, 'network'));
+        flow.edit({ lyrics: 'x' }); await wait(650);
+        expect(flow.snapshot()).toMatchObject({ error: null, saveStatus: 'idle' });
+        await wait(5000); expect(puts()).toHaveLength(1);
+        await flow.flushAutosave();
+        expect(puts()).toHaveLength(2); expect(body(1)).toMatchObject({ lyrics: 'x' });
+    });
+
+    test('offline: nothing is sent; the next edit online saves', async () => {
+        markOffline();
+        flow.edit({ lyrics: 'offline words' }); await wait(2000);
+        expect(puts()).toHaveLength(0);
+        markOnline();
+        flow.edit({ lyrics: 'online words' }); await wait(650);
+        expect(puts()).toHaveLength(1); expect(body(0)).toMatchObject({ lyrics: 'online words' });
+    });
+
+    test('simple mode never autosaves', async () => {
+        flow.edit({ mode: 'simple' }); flow.edit({ prompt: 'piano', title: 'Night' }); await wait(5000);
+        expect(puts()).toHaveLength(0);
+    });
+
+    test('review after edits sends exactly one save before the quote', async () => {
+        flow.edit({ lyrics: 'review me' });
+        await flow.review(); await wait(5000);
+        expect(puts()).toHaveLength(1);
+        const order = request.mock.calls.map(([path]) => path.split('/').pop());
+        expect(order.indexOf('custom')).toBeLessThan(order.indexOf('generation-quotes'));
+        expect(flow.snapshot().conflict).toBeNull();
+    });
+
+    test('review waits for an autosave in flight, then saves with the newer revision', async () => {
+        const held = holdNextPut();
+        flow.edit({ lyrics: 'first' }); await wait(650);
+        const review = flow.review(); held.resolve(undefined); await review;
+        expect(puts()).toHaveLength(2);
+        expect(body(1)).toMatchObject({ revision: draft.revision + 1 });
+        expect(flow.snapshot().conflict).toBeNull();
+        expect(flow.attempts.snapshot()?.phase).toBe('UNSUBMITTED');
+    });
+
+    test('flush saves pending edits immediately', async () => {
+        flow.edit({ lyrics: 'closing' });
+        await flow.flushAutosave();
+        expect(puts()).toHaveLength(1); expect(body(0)).toMatchObject({ lyrics: 'closing' });
+        await wait(5000); expect(puts()).toHaveLength(1);
+    });
 });

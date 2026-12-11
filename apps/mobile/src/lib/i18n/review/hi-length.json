@@ -2088,6 +2088,18 @@
     "ratio": 1.82
   },
   {
+    "id": "music.draft.saving",
+    "english": "Saving…",
+    "translation": "सहेजा जा रहा है…",
+    "ratio": 2.29
+  },
+  {
+    "id": "music.draft.saved",
+    "english": "Saved",
+    "translation": "सहेजा गया",
+    "ratio": 1.8
+  },
+  {
     "id": "music.create.lyrics",
     "english": "Lyrics",
     "translation": "गीत के बोल",

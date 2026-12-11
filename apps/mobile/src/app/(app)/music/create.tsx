@@ -200,6 +200,8 @@ export default function MusicCreate() {
                             <PromptBox><MusicLyricsPanel value={input.lyrics} max={Math.min(3000, e.custom_drafts.lyrics_max)} onChange={lyrics => edit({ lyrics })} /></PromptBox>
                             {advancedToggle}
                         </>}
+                        {input.mode === 'custom' && state.draft && state.saveStatus !== 'idle'
+                            ? <Text accessibilityLiveRegion="polite">{t(state.saveStatus === 'saving' ? 'music.draft.saving' : 'music.draft.saved')}</Text> : null}
                         {restoredNotice}
                         {/* The server quote: what the daily allowance covers, the balance after and when it expires. */}
                         {pending && !ambiguous ? <MusicQuoteCard quote={pending.quote} /> : null}

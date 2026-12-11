@@ -83,9 +83,10 @@ test.each([undefined, 30, 60])('duration price hint is shown only for a 60-secon
     } else expect(text(hint)).toHaveLength(0);
 });
 test.each(['foreground', 'focus'])('%s refreshes entitlements for an already-loaded session without losing the form', async trigger => {
-    let appStateChanged!: (state: RN.AppStateStatus) => void;
+    const listeners: ((state: RN.AppStateStatus) => void)[] = [];
+    const appStateChanged = (state: RN.AppStateStatus) => listeners.forEach(fn => fn(state));
     jest.spyOn(RN.AppState, 'addEventListener').mockImplementation((_event, callback) => {
-        appStateChanged = callback; return { remove: jest.fn() };
+        listeners.push(callback); return { remove: jest.fn() };
     });
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? longEntitlements : baseResponse(path, init));
     await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more); await edit('songTitle', 'Evening');
@@ -448,4 +449,43 @@ test('Simple Instrumental switch sits below the prompt box, not inside it, so ta
     const isSwitch = (n: { type: unknown; props: Record<string, unknown> }) => n.props.accessibilityLabel === t('music.create.instrumental') && n.props.accessibilityRole === 'switch';
     expect(root.container.queryAll(isSwitch).length).toBeGreaterThan(0);
     expect(field(t('music.create.prompt')).parent!.queryAll(isSwitch)).toHaveLength(0);
+});
+
+describe('lyrics autosave (gap 5)', () => {
+    const puts = () => mockApi.request.mock.calls.filter(([path, init]) => String(path).endsWith('/drafts/custom') && init?.method === 'PUT');
+    const lyrics = (value: string) => act(async () => field(t('music.create.lyrics')).props.onChangeText(value));
+    test('the caption shows Saving… then Saved, politely announced', async () => {
+        await mount(); await customVocal();
+        let release!: () => void;
+        mockApi.request.mockImplementation(async (path: string, init?: RequestInit) => {
+            if (init?.method === 'PUT') await new Promise<void>(resolve => { release = resolve; });
+            return baseResponse(path, init);
+        });
+        jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask'] });
+        await lyrics('[Verse]\nfirst line');
+        expect(text(t('music.draft.saving'))).toHaveLength(0);
+        await act(async () => { await jest.advanceTimersByTimeAsync(650); });
+        const saving = text(t('music.draft.saving'));
+        expect(saving).toHaveLength(1);
+        expect(saving[0].props.accessibilityLiveRegion).toBe('polite');
+        await act(async () => { release(); await jest.advanceTimersByTimeAsync(0); });
+        expect(text(t('music.draft.saving'))).toHaveLength(0);
+        expect(text(t('music.draft.saved'))).toHaveLength(1);
+        expect(puts()).toHaveLength(1);
+    });
+    test('pending words are saved at once when the app goes to background and when the screen closes', async () => {
+        const listeners: ((state: RN.AppStateStatus) => void)[] = [];
+        jest.spyOn(RN.AppState, 'addEventListener').mockImplementation((_event, callback) => { listeners.push(callback); return { remove: jest.fn() }; });
+        await mount(); await customVocal();
+        await lyrics('background words');
+        expect(puts()).toHaveLength(0);
+        await act(async () => { listeners.forEach(fn => fn('background')); });
+        expect(puts()).toHaveLength(1);
+        expect(JSON.parse(puts()[0][1].body as string)).toMatchObject({ lyrics: 'background words' });
+        await lyrics('closing words');
+        await act(async () => { root.unmount(); });
+        expect(puts()).toHaveLength(2);
+        expect(JSON.parse(puts()[1][1].body as string)).toMatchObject({ lyrics: 'closing words' });
+        root = createRoot();
+    });
 });

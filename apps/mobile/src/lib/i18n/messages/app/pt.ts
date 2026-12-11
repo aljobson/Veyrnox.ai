@@ -6863,6 +6863,8 @@ export default {
     "music.create.moreOptions.hide": "Ocultar letra e personalização avançada",
     "music.create.draftRestored": "Seu rascunho de letra salvo foi restaurado.",
     "music.create.startFresh": "Começar do zero",
+    "music.draft.saving": "Salvando…",
+    "music.draft.saved": "Salvo",
     "music.create.track": "Faixa",
     "music.create.lyrics": "Letra",
     "music.create.smart.title": "Direção inteligente",
