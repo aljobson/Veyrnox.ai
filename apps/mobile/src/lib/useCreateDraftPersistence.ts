@@ -35,7 +35,7 @@ export function useCreateDraftPersistence({ model, prompt, duration, opts, camer
     // Words and settings are kept as they change, so a closed app or a call does not lose them.
     useEffect(() => {
         if (!model || !draftReady.current || !draftRecovery.current?.current()) return;
-        const draft: CreateDraft = { v: SAVED_DRAFT_VERSION, modelId: model.id, prompt, duration, aspect: opts.aspect, count: opts.count, seed: opts.seed, negative: opts.negative, voice: opts.voice, audioSeconds: opts.audioSeconds, cinemaOn: cameraOn, cinema, characterOn, character };
+        const draft: CreateDraft = { v: SAVED_DRAFT_VERSION, modelId: model.id, prompt, duration, aspect: opts.aspect, count: opts.count, seed: opts.seed, negative: opts.negative, voice: opts.voice, audioSeconds: opts.audioSeconds, loop: opts.loop === true, cinemaOn: cameraOn, cinema, characterOn, character };
         const owner = getCacheUser(), ownerCurrent = captureHandoffOwner();
         const session = sceneServices.current.beginSessionTask();
         const decision = captureSignupDecision();

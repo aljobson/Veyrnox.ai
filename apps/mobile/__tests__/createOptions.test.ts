@@ -1,4 +1,4 @@
-import { audioFamily, GOALS, hasAnyOption, resolveTier, resolveAudio, resolveResolution, audioLengthInvalid, voiceIsMissing, SAVED_DRAFT_VERSION, batchCost, draftIsEmpty, filterByTier, freeLeftFor, imageCount, inputsForIndex, modelsForGoal, optionsFor, pickerModels, modelChoices, starterModel, parseDraft, seedIsInvalid, settingsInputs, takesImageCount, tierById } from '../src/lib/createOptions';
+import { audioFamily, GOALS, hasAnyOption, hasSettings, resolveTier, resolveAudio, resolveResolution, audioLengthInvalid, voiceIsMissing, SAVED_DRAFT_VERSION, batchCost, draftIsEmpty, filterByTier, freeLeftFor, imageCount, inputsForIndex, modelsForGoal, optionsFor, pickerModels, modelChoices, starterModel, parseDraft, seedIsInvalid, settingsInputs, takesImageCount, tierById } from '../src/lib/createOptions';
 import { DEFAULT_CINEMA } from '../src/lib/cinemaCamera';
 import { loadDraft, saveDraft, clearDraft } from '../src/lib/createDraftStore';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
@@ -45,8 +45,8 @@ describe('goals and tiers', () => {
 
 describe('model options from the catalog', () => {
     test('reads seed, negative prompt limit and aspect ratios', () => {
-        expect(optionsFor(rich)).toEqual({ seed: true, negativeMax: 500, aspects: ['16:9', '1:1'], voice: false, audioLength: null, resolutions: [], audioChoice: false, tiers: [], tierBase: null });
-        expect(optionsFor(model())).toEqual({ seed: false, negativeMax: null, aspects: [], voice: false, audioLength: null, resolutions: [], audioChoice: false, tiers: [], tierBase: null });
+        expect(optionsFor(rich)).toEqual({ seed: true, negativeMax: 500, aspects: ['16:9', '1:1'], voice: false, audioLength: null, resolutions: [], audioChoice: false, tiers: [], tierBase: null, loop: false });
+        expect(optionsFor(model())).toEqual({ seed: false, negativeMax: null, aspects: [], voice: false, audioLength: null, resolutions: [], audioChoice: false, tiers: [], tierBase: null, loop: false });
     });
     test('negative prompt defaults to the 2000 character limit', () => {
         expect(optionsFor(model({ capabilities: { inputs: { negative_prompt: {} }, media: {} } })).negativeMax).toBe(2000);
@@ -102,9 +102,9 @@ describe('price including count and free runs', () => {
 });
 
 describe('draft', () => {
-    const draft = { v: SAVED_DRAFT_VERSION, modelId: 'm', prompt: 'a cat', duration: null, aspect: '1:1', count: 2, seed: '7', negative: 'blur', voice: '', audioSeconds: '', cinemaOn: false, cinema: DEFAULT_CINEMA, characterOn: false, character: {} } as const;
+    const draft = { v: SAVED_DRAFT_VERSION, modelId: 'm', prompt: 'a cat', duration: null, aspect: '1:1', count: 2, seed: '7', negative: 'blur', voice: '', audioSeconds: '', cinemaOn: false, cinema: DEFAULT_CINEMA, characterOn: false, character: {}, loop: false } as const;
     test('a draft saved before the camera and voice reads back with their defaults', () => {
-        const { voice, audioSeconds, cinemaOn, cinema, characterOn, character, ...old } = draft;
+        const { voice, audioSeconds, cinemaOn, cinema, characterOn, character, loop, ...old } = draft;
         expect(parseDraft(old, 'm')).toEqual(draft);
     });
     test('reads back only a well formed draft for the same model', () => {
@@ -259,5 +259,29 @@ describe('starter and picker models', () => {
         expect(audioFamily(list[4])).toBe('stems');
         expect(audioFamily(list[5])).toBe('effects');
         expect(modelChoices(list, list[2]).map(m => m.id)).toEqual(['eleven-tts']);
+    });
+});
+
+describe('seamless loop (m3c)', () => {
+    const looping = model({ modality: 'text-to-audio', capabilities: { inputs: { prompt: { max: 800 }, loop: { type: 'bool' } } } as CatalogModel['capabilities'] });
+    test('a model that declares a loop bool offers the switch; others do not', () => {
+        expect(optionsFor(looping).loop).toBe(true);
+        expect(optionsFor(model()).loop).toBe(false);
+        expect(optionsFor(model({ capabilities: { inputs: { prompt: { max: 800 }, loop: { type: 'int' } } } as CatalogModel['capabilities'] })).loop).toBe(false);
+        expect(hasSettings(optionsFor(looping))).toBe(true);
+        expect(hasSettings(optionsFor(model()))).toBe(false);
+    });
+    test('loop is sent as true or false only when the model takes it', () => {
+        const base = { seed: '', negative: '', aspect: null };
+        expect(settingsInputs(optionsFor(looping), { ...base, loop: true })).toEqual({ loop: true });
+        expect(settingsInputs(optionsFor(looping), { ...base, loop: false })).toEqual({ loop: false });
+        expect(settingsInputs(optionsFor(looping), base)).toEqual({ loop: false });
+        expect(settingsInputs(optionsFor(model()), { ...base, loop: true })).toEqual({});
+    });
+    test('a saved draft keeps loop, and an older draft reads back as off', () => {
+        const saved = { v: SAVED_DRAFT_VERSION, modelId: 'm', prompt: 'p', duration: null, aspect: null, count: 1, seed: '', negative: '' };
+        expect(parseDraft({ ...saved, loop: true }, 'm')?.loop).toBe(true);
+        expect(parseDraft(saved, 'm')?.loop).toBe(false);
+        expect(parseDraft({ ...saved, loop: 'yes' }, 'm')?.loop).toBe(false);
     });
 });

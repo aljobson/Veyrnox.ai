@@ -101,6 +101,14 @@ test.each([{ duration:'5', hand:true, sound:true, follow:true },{ duration:'10',
     if (c.follow) expect(mockReplace).toHaveBeenCalledWith({ pathname:'/job/[id]',params:{id:'job',followup:'faceless-sound'} });
     else expect(mockReplace).not.toHaveBeenCalled();
 });
+// m3c AC14: a Faceless Reel that wants generated sound says up front when the clip is longer than the sound step takes.
+test.each([{ duration: '10', hand: true, sound: true, note: true }, { duration: '5', hand: true, sound: true, note: false }, { duration: '10', hand: true, sound: false, note: false }, { duration: '10', hand: false, sound: true, note: false }])('the sound-pass length note shows only for a long generated-sound reel: %s', async c => {
+    mockParams.duration = c.duration;
+    if (c.hand) handoff(c.sound ? { followup: 'generated-sound' } : {});
+    await render();
+    const note = root.container.queryAll(n => n.props.children === t('facelessReel.soundPassDuration'));
+    if (c.note) expect(note.length).toBeGreaterThan(0); else expect(note).toHaveLength(0);
+});
 test.each([['9:16', '9:16'], ['unsupported', '16:9']])('Film Studio aspect %s opens as %s', async (aspect, expected) => {
     jest.mocked(fetchCatalog).mockResolvedValue([{ ...video, capabilities: { inputs: { prompt: { max: 800 }, aspect_ratio: { values: ['9:16', '16:9'] } } } }]);
     mockParams.aspect = aspect; await render();

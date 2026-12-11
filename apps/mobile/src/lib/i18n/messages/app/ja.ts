@@ -9064,5 +9064,8 @@ export default {
   "app.music.songTool.extend": "延長",
   "app.music.songTool.cover": "カバー",
   "app.music.songTool.mashup": "マッシュアップ",
-  "app.music.songTool.sample": "サンプル"
+  "app.music.songTool.sample": "サンプル",
+  "opt.loop": "シームレスループ",
+  "opt.loopHelp": "終わりを始まりに自然につなげ、繰り返し再生できるようにします。BPMとキーは文章の説明の一部であり、確実に反映される設定ではありません。",
+  "facelessReel.soundPassDuration": "生成サウンドは8秒までの動画に対応しています。5秒のリールを作成するか、長いダウンロードは別途完了してください。"
 } as const;

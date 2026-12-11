@@ -9653,5 +9653,8 @@ export default {
   "app.music.songTool.extend": "تمديد",
   "app.music.songTool.cover": "نسخة",
   "app.music.songTool.mashup": "مزج",
-  "app.music.songTool.sample": "عينة"
+  "app.music.songTool.sample": "عينة",
+  "opt.loop": "تكرار سلس",
+  "opt.loopHelp": "يدمج النهاية مع البداية لتشغيل متكرر. تبقى سرعة الإيقاع (BPM) والمقام الموسيقي جزءًا من الوصف المكتوب، وليست عناصر تحكم مضمونة.",
+  "facelessReel.soundPassDuration": "يقبل الصوت المُنشأ مقاطع فيديو حتى 8 ثوانٍ. أنشئ مقطعًا مدته 5 ثوانٍ أو أكمل التنزيل الأطول بشكل منفصل."
 } as const;

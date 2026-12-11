@@ -9182,5 +9182,8 @@ export default {
   "app.music.songTool.extend": "बढ़ाएँ",
   "app.music.songTool.cover": "कवर",
   "app.music.songTool.mashup": "मैशअप",
-  "app.music.songTool.sample": "सैंपल"
+  "app.music.songTool.sample": "सैंपल",
+  "opt.loop": "सहज लूप",
+  "opt.loopHelp": "बार-बार चलाने के लिए अंत को शुरुआत में मिलाएं। BPM और म्यूज़िकल की लिखित विवरण का हिस्सा रहते हैं, ये पक्की सेटिंग नहीं हैं।",
+  "facelessReel.soundPassDuration": "जनरेट की गई आवाज़ 8 सेकंड तक का वीडियो लेती है। 5 सेकंड की रील बनाएं या लंबा डाउनलोड अलग से पूरा करें।"
 } as const;
