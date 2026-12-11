@@ -46,20 +46,20 @@ test('a signed Meta event is normalized and passed to the idempotent inbox RPC',
     const calls = [];
     globalThis.fetch = async (url, init) => {
         calls.push({ url: String(url), body: JSON.parse(init.body) });
-        return Response.json({ ok: true });
+        return Response.json({ ok: true, results: [{ ok: true, idempotent: false, thread_id: 't', message_id: 'm' }] });
     };
     const response = await POST(signedRequest());
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { received: true, accepted: 1 });
     assert.equal(calls.length, 1);
-    assert.match(calls[0].url, /\/rpc\/ingest_social_inbox_event$/);
-    assert.deepEqual(calls[0].body, {
-        p_network: 'instagram', p_external_account_id: 'ig-account', p_provider_thread_id: 'comment-1',
-        p_kind: 'comment', p_provider_message_id: 'comment-1', p_direction: 'inbound', p_body: 'Great post',
-        p_media: [], p_participant_external_id: 'visitor', p_participant_name: 'reader', p_participant_avatar_url: null,
-        p_subject: 'Instagram comment', p_provider_url: null, p_can_reply: true,
-        p_sent_at: new Date(1791970000 * 1000).toISOString(),
-    });
+    assert.match(calls[0].url, /\/rpc\/ingest_social_inbox_events$/);
+    assert.deepEqual(calls[0].body, { p_events: [{
+        network: 'instagram', external_account_id: 'ig-account', provider_thread_id: 'comment-1',
+        kind: 'comment', provider_message_id: 'comment-1', direction: 'inbound', body: 'Great post',
+        media: [], participant_external_id: 'visitor', participant_name: 'reader', participant_avatar_url: null,
+        subject: 'Instagram comment', provider_url: null, can_reply: true,
+        sent_at: new Date(1791970000 * 1000).toISOString(),
+    }] });
 });
 
 test('an enabled workflow evaluates a newly stored inbound event without sending anything', async () => {
@@ -67,13 +67,13 @@ test('an enabled workflow evaluates a newly stored inbound event without sending
     const calls = [];
     globalThis.fetch = async (url, init) => {
         const name = new URL(url).pathname.split('/').pop(); calls.push({ name, body: JSON.parse(init.body) });
-        return Response.json(name === 'ingest_social_inbox_event'
-            ? { ok: true, idempotent: false, thread_id: '11111111-1111-4111-8111-111111111111', message_id: '22222222-2222-4222-8222-222222222222' }
-            : { ok: true, matched: 1 });
+        return Response.json(name === 'ingest_social_inbox_events'
+            ? { ok: true, results: [{ ok: true, idempotent: false, thread_id: '11111111-1111-4111-8111-111111111111', message_id: '22222222-2222-4222-8222-222222222222' }] }
+            : { ok: true, results: [{ ok: true, matched: 1 }] });
     };
     try {
         const response = await POST(signedRequest()); assert.equal(response.status, 200);
-        assert.deepEqual(calls.map((call) => call.name), ['ingest_social_inbox_event', 'evaluate_social_inbox_workflows']);
-        assert.deepEqual(calls[1].body, { p_thread_id: '11111111-1111-4111-8111-111111111111', p_message_id: '22222222-2222-4222-8222-222222222222' });
+        assert.deepEqual(calls.map((call) => call.name), ['ingest_social_inbox_events', 'evaluate_social_inbox_workflows_many']);
+        assert.deepEqual(calls[1].body, { p_items: [{ thread_id: '11111111-1111-4111-8111-111111111111', message_id: '22222222-2222-4222-8222-222222222222' }] });
     } finally { process.env.PUBLISH_RUNTIME_FLAGS = '{"inbox":"true"}'; }
 });

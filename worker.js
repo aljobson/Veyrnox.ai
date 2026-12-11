@@ -24,6 +24,7 @@ import { cleanupProjectAssets } from './lib/projectAssetCleanup.js';
 import { drainContentScans } from './lib/contentScan.js';
 import { observeRecovery } from './lib/recoveryHealth.js';
 import { limitRequestBody } from './lib/requestBodyLimit.js';
+import { noteMetaEdgeRefusal } from './lib/social/metaInboxEdge.js';
 import { adminEdgeRateLimit } from './lib/adminEdgeRateLimit.js';
 import { apiEdgeRateLimit } from './lib/apiEdgeRateLimit.js';
 import { turnstileReportRateLimit } from './lib/turnstileFailureReport.js';
@@ -97,6 +98,7 @@ export default {
         if (limited) return limited;
         const telemetryStarted = beginTelemetry();
         const bounded = await limitRequestBody(request);
+        if (bounded.refusedSignature) noteMetaEdgeRefusal({ ctx, env }); // ADR-0400 N1-e2: log + rate-limited row, never awaited
         const switchRefresh = !bounded.response && prepareRuntimeAdmission(bounded.request, env, ctx);
         if (switchRefresh) await switchRefresh;
         const response = bounded.response || await cinemaRuntimeGate(request, env) || await withOutageShape(
