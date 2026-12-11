@@ -15,22 +15,16 @@ Recreate from this checkout with `python3 scripts/create-still-examples.py`. Thi
 
 Web URLs are `/examples/<slug>.webp`; mobile URLs are `https://veyrnox.ai/examples/<slug>.webp`. **Deploy the web assets before shipping a mobile build that uses these URLs.** Nothing is deployed by this work order.
 
-The shared example note is localized as an illustrative-example disclaimer, rather than attributing every example to Veyrnox: the 13 deferred entries below still use their original external URLs. Both registries and all their existing posters are unchanged for these entries:
+The shared example note is localized as an illustrative-example disclaimer, rather than attributing every example to Veyrnox: the 7 deferred entries below still use their original external URLs. Both registries and all their existing posters are unchanged for these entries:
 
-- `talking-avatar`
 - `ai-human-generator`
 - `ai-influencer-generator`
 - (`lip-sync` is already local since PR #2584 and is not deferred.)
 - `ai-talking-photo-generator`
-- `singing-photo` (separate session)
-- `avatar-dialogue`
 - `video-dubbing`
 - `talking-cartoon`
-- `talking-animals`
 - `ai-baby-podcast`
-- `ai-ad-clone`
 - `product-avatar`
-- `product-video-generator`
 
 These entries are exceptions, not covered by the original-media rights statement above. The web and mobile media allowlist tests explicitly enumerate them; shrink those lists as subsequent stages land. Keep the existing CSP origin until the remaining external media has been replaced.
 
@@ -47,3 +41,9 @@ are byte-identical (`tests/createReceipt.test.mjs`). The caption on screen names
 
 The video frame is early on purpose: later in the clip a background sign shows a readable brand name. Do not use a
 later frame or the clip itself.
+
+## Original example videos (2026-12-11)
+
+Six former WebM exceptions (`talking-avatar`, `singing-photo`, `avatar-dialogue`, `talking-animals`, `ai-ad-clone`, `product-video-generator`) are now original Veyrnox clips: `public/examples/<slug>.mp4` with a `<slug>.jpg` poster. The old WebM files could not play on iOS.
+
+Made with the owner's approval to spend credits: text-to-video on Veo 3.1 Lite (`veo-3.1-lite-a1`, 23 credits each), original prompts, fictional adults and a fictional cat, unbranded products, no source media and no third-party media. 11 generations in total, 253 credits: a trial product clip, one clip per example, retries for dialogue, talking animals and singing, and a third singing take. Only the best of each is shipped. Re-encoded locally with ffmpeg (H.264, AAC, `+faststart`, 1280x720); the product clip is trimmed to 6 s. Each clip was checked frame by frame and for audio. These are illustrative results, not output of the live Kling avatar workflow. Web URLs are `/examples/<slug>.mp4`; mobile URLs are `https://veyrnox.ai/examples/<slug>.mp4`. **Deploy the web assets before shipping a mobile build that uses these URLs.**

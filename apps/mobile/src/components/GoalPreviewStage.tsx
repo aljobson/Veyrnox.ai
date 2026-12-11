@@ -12,8 +12,9 @@ import { useReducedMotion } from './ui/useReducedMotion';
 
 type PreviewGoal = OneQuestionChoice;
 
-// The same showcase clips the web first-run question plays (app/veyrnox/_components/FirstRunQuestion.js).
-// They stream from the site, so the app download does not grow.
+// Owner-accepted first-run showcase. Do not remap these clips or change ORDER without explicit owner approval.
+// They match the web question (app/veyrnox/_components/FirstRunQuestion.js) and stream from the site, so the app
+// download does not grow.
 const CLIPS: Record<PreviewGoal, string> = {
     image: 'viral-flash-comic',
     video: 'viral-modern-montage',

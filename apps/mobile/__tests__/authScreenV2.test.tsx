@@ -262,6 +262,27 @@ test('cooldown announces its start and zero, not every second', async () => {
 });
 
 const texts = () => root.container.queryAll((n) => n.type === 'Text' || n.type === 'RCTText').map((n) => n.props.children).flat(Infinity);
+test('the standard sign-in keeps the accepted creative promise tiles and create sign-up stays compact', async () => {
+    const { t } = require('../src/lib/i18n');
+    const { vividHue } = require('../src/theme');
+    await act(async () => root.render(<SignIn />));
+    expect(texts()).toContain(t('signIn.title'));
+    const promises = [
+        [t('signIn.photo'), vividHue('pink', 'dark').fill],
+        [t('signIn.video'), vividHue('purple', 'dark').fill],
+        [t('signIn.idea'), vividHue('blue', 'dark').fill],
+    ] as const;
+    for (const [label, fill] of promises) {
+        const tile = root.container.queryAll(n => n.props.accessibilityLabel === label)[0];
+        expect(tile).toBeDefined();
+        expect(RN.StyleSheet.flatten(tile.props.style).backgroundColor).toBe(fill);
+    }
+
+    mockFrom = 'create';
+    await act(async () => root.render(<SignIn />));
+    expect(texts()).toContain(t('tryCreate.signUpTitle'));
+    for (const [label] of promises) expect(root.container.queryAll(n => n.props.accessibilityLabel === label)).toHaveLength(0);
+});
 test('the sign-in screen makes no free-credit offer', async () => {
     await act(async () => root.render(<SignIn />));
     expect(texts().join(' ')).not.toMatch(/free credits?|50 credits?/i);

@@ -62,7 +62,13 @@ test('each goal streams the same showcase clip and poster as the web first-run q
         expect(web).toContain(`src: '${clip}'`);
         expect(web).toContain(`poster: '${poster}'`);
     }
-    expect(goalPreviewMedia('video', 'https://veyrnox.ai').video).toBe('https://veyrnox.ai/showcase/viral-modern-montage.mp4');
+    expect(Object.fromEntries((['video', 'image', 'audio', 'edit-video', 'edit-music'] as const).map(goal => [goal, goalPreviewMedia(goal, 'https://veyrnox.ai').video]))).toEqual({
+        video: 'https://veyrnox.ai/showcase/viral-modern-montage.mp4',
+        image: 'https://veyrnox.ai/showcase/viral-flash-comic.mp4',
+        audio: 'https://veyrnox.ai/showcase/creator-community-nightlife-dj-set.mp4',
+        'edit-video': 'https://veyrnox.ai/showcase/creator-edit-the-sky.mp4',
+        'edit-music': 'https://veyrnox.ai/showcase/creator-community-music-video-duo.mp4',
+    });
 });
 
 test('the preview rotates video, image, audio, edit-video, edit-music and back', () => {
