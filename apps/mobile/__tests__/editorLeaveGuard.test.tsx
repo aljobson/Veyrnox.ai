@@ -47,12 +47,17 @@ test('Done shares the flow; teardown disables prevention without prompting', asy
 // QA 2026-12-06: the editor needed two taps on Back. The router publishes the released block in a render after this
 // commit's effects, so Back must release it itself and navigate only after that render.
 test('one tap on Back releases the block first and leaves after the router has rendered it', async () => {
-    const order: string[] = [];
-    disable.mockImplementation(() => order.push('release'));
-    back.mockImplementation(() => order.push('back'));
-    await act(async () => guard.done());
-    expect(back).not.toHaveBeenCalled();
-    await tick();
-    expect(order).toEqual(['release', 'back']);
-    expect(leave).toHaveBeenCalledTimes(1);
+    jest.useFakeTimers();
+    try {
+        const order: string[] = [];
+        disable.mockImplementation(() => order.push('release'));
+        back.mockImplementation(() => order.push('back'));
+        await act(async () => guard.done());
+        expect(order).toEqual(['release']);
+        await act(async () => jest.runOnlyPendingTimers());
+        expect(order).toEqual(['release', 'back']);
+        expect(leave).toHaveBeenCalledTimes(1);
+    } finally {
+        jest.useRealTimers();
+    }
 });
