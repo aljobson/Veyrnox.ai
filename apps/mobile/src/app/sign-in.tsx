@@ -6,7 +6,7 @@ import { Link, useCanGoBack, useLocalSearchParams, useRouter } from 'expo-router
 import { useAuth } from '../auth/AuthProvider';
 import { MascotWordmark } from '../components/MascotWordmark';
 import { SignedInRedirect } from '../components/SignedInRedirect';
-import { Button, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
+import { Button, Icon, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
 import { ConsentRow } from '../components/ui/ConsentRow';
 import { DEV_MOCK } from '../lib/config';
 import { ds, colors, vividHue } from '../theme';
@@ -120,18 +120,18 @@ export default function SignIn() {
                         <View style={styles.promiseRow} accessibilityLabel={t('signIn.promiseLabel')}>
                             <View accessible accessibilityLabel={t('signIn.photo')} style={[styles.promiseTile, styles.promisePhoto]}>
                                 <View pointerEvents="none" style={[styles.promiseGlow, styles.promisePhotoGlow]} />
-                                <Text style={styles.promiseEmoji} accessibilityElementsHidden importantForAccessibility="no">📸</Text>
-                                <Text variant="footnote" style={styles.promiseText}>{t('signIn.photo')}</Text>
+                                <Icon name="camera" size={24} tint={styles.promiseInk.color} />
+                                <Text variant="bodyStrong" tone="onMedia">{t('signIn.photo')}</Text>
                             </View>
                             <View accessible accessibilityLabel={t('signIn.video')} style={[styles.promiseTile, styles.promiseVideo]}>
                                 <View pointerEvents="none" style={[styles.promiseGlow, styles.promiseVideoGlow]} />
-                                <Text style={styles.promiseEmoji} accessibilityElementsHidden importantForAccessibility="no">🎬</Text>
-                                <Text variant="footnote" style={styles.promiseText}>{t('signIn.video')}</Text>
+                                <Icon name="video" size={24} tint={styles.promiseInk.color} />
+                                <Text variant="bodyStrong" tone="onMedia">{t('signIn.video')}</Text>
                             </View>
                             <View accessible accessibilityLabel={t('signIn.idea')} style={[styles.promiseTile, styles.promiseIdea]}>
                                 <View pointerEvents="none" style={[styles.promiseGlow, styles.promiseIdeaGlow]} />
-                                <Text style={styles.promiseEmoji} accessibilityElementsHidden importantForAccessibility="no">✨</Text>
-                                <Text variant="footnote" style={styles.promiseText}>{t('signIn.idea')}</Text>
+                                <Icon name="sparkle" size={24} tint={styles.promiseInk.color} />
+                                <Text variant="bodyStrong" tone="onMedia">{t('signIn.idea')}</Text>
                             </View>
                         </View>
                     ) : null}
@@ -201,7 +201,6 @@ const sheets = themedStyles((p, _ramp, scheme) => ({
     promisePhotoGlow: { backgroundColor: vividHue('pink', scheme).glow },
     promiseVideoGlow: { backgroundColor: vividHue('purple', scheme).glow },
     promiseIdeaGlow: { backgroundColor: vividHue('blue', scheme).glow },
-    promiseEmoji: { fontSize: 22, lineHeight: 28 },
-    promiseText: { color: '#FFFFFF', fontWeight: '800' },
+    promiseInk: { color: p.onMedia },
     authCard: { gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.xl, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
 }));
