@@ -97,10 +97,13 @@ describe('example clips the phone can play', () => {
         expect(examplePlaysOn(video('https://cdn.lipsync.video/x/clip.webm'), 'android')).toBe(true);
         expect(examplePlaysOn({ ...video('https://cdn.lipsync.video/x/still.webp'), kind: 'image' }, 'ios')).toBe(false);
     });
-    test('every video example that iOS cannot play has a still to show instead', () => {
-        const unplayable = CREATIVE_FEATURES.filter((f) => f.example.kind === 'video' && !examplePlaysOn(f.example, 'ios'));
-        expect(unplayable.length).toBeGreaterThan(0);
-        expect(unplayable.filter((f) => !f.example.posterUrl).map((f) => f.slug)).toEqual([]);
+    test('every video example plays on iOS and Android and has a still to fall back to', () => {
+        const videos = CREATIVE_FEATURES.filter((f) => f.example.kind === 'video');
+        expect(videos.length).toBeGreaterThan(0);
+        for (const os of ['ios', 'android']) {
+            expect(videos.filter((f) => !examplePlaysOn(f.example, os)).map((f) => f.slug)).toEqual([]);
+        }
+        expect(videos.filter((f) => !f.example.posterUrl).map((f) => f.slug)).toEqual([]);
     });
 });
 

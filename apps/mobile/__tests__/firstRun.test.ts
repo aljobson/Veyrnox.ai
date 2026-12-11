@@ -73,6 +73,15 @@ describe('the credits card under the hard paywall', () => {
 });
 
 describe('where the welcome shows', () => {
+    test('production builds cannot silently lose the accepted first-run experience', () => {
+        const eas = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'eas.json'), 'utf8')) as {
+            build: Record<string, { extends?: string; env?: Record<string, string> }>;
+        };
+        expect(eas.build.production.env?.EXPO_PUBLIC_FIRST_RUN_ENABLED).toBe('true');
+        expect(eas.build.production.env?.EXPO_PUBLIC_FIRST_RUN_SINCE).toBe('2026-12-06');
+        expect(eas.build['production-simulator'].extends).toBe('production');
+    });
+
     test('welcome separates visual Create from Music and Audio', () => {
         const copy = read('lib', 'i18n', 'messages', 'en', 'welcome.ts');
         const explore = read('lib', 'i18n', 'messages', 'en', 'explore.ts');
@@ -100,9 +109,18 @@ describe('where the welcome shows', () => {
         expect(signIn).toContain('<ConsentRow agreed={agreed}');
         expect(signIn).toMatch(/<AuthProviderButton\s+provider="apple"/);
         expect(signIn).toMatch(/<AuthProviderButton\s+provider="google"/);
+        expect(signIn).toMatch(/<AuthProviderButton[\s\S]{0,240}?provider="email"/);
         expect(signIn).toContain('if (!agreed || busy || running.current || leaving.current) return');
+        expect(signIn).toContain('!creating ? (');
+        expect(signIn).toContain('styles.promiseRow');
+        expect(signIn).toContain("vividHue('pink', scheme)");
+        expect(signIn).toContain("vividHue('purple', scheme)");
+        expect(signIn).toContain("vividHue('blue', scheme)");
         expect(copy).toContain("'signIn.title': 'Start with something real.'");
         expect(copy).toContain('turn an idea, a photo or a video into your first creation');
+        expect(copy).toContain("'signIn.photo': 'Photos that move'");
+        expect(copy).toContain("'signIn.video': 'Videos that transform'");
+        expect(copy).toContain("'signIn.idea': 'Ideas into scenes'");
     });
 
     test('email authentication keeps the same visual momentum', () => {

@@ -1,5 +1,6 @@
 'use client';
 import { PromptBox } from './PromptBox';
+import { useReducedMotion } from '../_lib/useReducedMotion';
 import { sourceList, publicSlotMax, editSlotSource, moveSlotSource, generationSlotKind, generationMimeTypes } from '../../../lib/generationSourceSlots.mjs';
 
 import Link from 'next/link';
@@ -22,6 +23,7 @@ const card = 'rounded-2xl border border-vx-border bg-vx-panel';
 export default function CreativeFeatureStudio({ feature }) {
   const router = useRouter();
   const { t, locale } = useI18n();
+  const reducedMotion = useReducedMotion();
   const copy = translatedCreativeFeature(feature, t);
   const example = creativeFeatureExample(feature.slug);
   const exampleAsset = creativeFeatureExampleAssetPath(feature.slug);
@@ -169,7 +171,7 @@ export default function CreativeFeatureStudio({ feature }) {
             <div><p className="font-vx-mono text-[10px] font-bold uppercase tracking-[0.14em] text-vx-accent">{t('app.features.example')}</p><h2 className="mt-1 text-xl font-black">{t('app.features.exampleTitle')}</h2></div>
           </div>
           {example.kind === 'video'
-            ? <video controls playsInline preload="metadata" referrerPolicy="no-referrer" src={exampleAsset} className="aspect-video w-full bg-black object-contain" aria-label={t('app.features.exampleAria', { title: copy.title })} />
+            ? <video controls autoPlay={!reducedMotion} muted loop={!reducedMotion} playsInline preload="metadata" poster={example.posterUrl} referrerPolicy="no-referrer" src={exampleAsset} className="aspect-video w-full bg-black object-contain" aria-label={t('app.features.exampleAria', { title: copy.title })} />
             : <img loading="lazy" referrerPolicy="no-referrer" src={exampleAsset} alt={t('app.features.exampleAria', { title: copy.title })} className="max-h-[520px] w-full bg-black object-contain" />}
           {!exampleAsset.startsWith('/') && <p className="px-5 py-3 text-[11px] leading-4 text-vx-fg-faint sm:px-6">{t('app.features.exampleNote')}</p>}
         </section>}

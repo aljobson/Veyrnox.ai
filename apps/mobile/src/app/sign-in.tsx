@@ -116,6 +116,7 @@ export default function SignIn() {
                     <MascotWordmark fontSize={32} />
                     <Text variant="display">{creating ? t('tryCreate.signUpTitle') : t('signIn.title')}</Text>
                     <Text tone="secondary">{creating ? t('tryCreate.signUpBody') : t('signIn.subtitle')}</Text>
+                    {/* Owner-accepted standard login hero. Keep the three creative tiles unless the owner approves a change. */}
                     {!creating ? (
                         <View style={styles.promiseRow} accessibilityLabel={t('signIn.promiseLabel')}>
                             <View accessible accessibilityLabel={t('signIn.photo')} style={[styles.promiseTile, styles.promisePhoto]}>
