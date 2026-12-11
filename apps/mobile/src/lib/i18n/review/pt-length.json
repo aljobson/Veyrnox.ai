@@ -5064,12 +5064,6 @@
     "ratio": 2
   },
   {
-    "id": "app.music.video.output.quality",
-    "english": "Render quality",
-    "translation": "Qualidade de renderização",
-    "ratio": 1.79
-  },
-  {
     "id": "cinemaBrowse.stream.songs",
     "english": "AI Songs",
     "translation": "Músicas com IA",
@@ -5362,6 +5356,12 @@
     "english": "Cinematic",
     "translation": "Cinematográfico",
     "ratio": 1.67
+  },
+  {
+    "id": "app.music.video.output.quality",
+    "english": "Render quality",
+    "translation": "Qualidade de renderização",
+    "ratio": 1.79
   },
   {
     "id": "app.music.video.template.cel-sunset.name",

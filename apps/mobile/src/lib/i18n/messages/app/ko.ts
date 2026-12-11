@@ -9029,7 +9029,6 @@ export default {
   "app.music.video.lyrics.title": "가사로 장면 구성",
   "app.music.video.lyrics.help": "가사가 스토리보드 분위기를 이끕니다. 글자는 영상에 삽입되지 않습니다.",
   "app.music.video.output.title": "출력 세부 정보",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "워터마크 없음",
   "app.music.video.output.noText": "삽입 텍스트 없음",
   "app.music.video.private": "기본값은 비공개입니다. 완성된 영상은 나중에 게시를 선택한 경우에만 AI Social Streaming에 표시됩니다.",

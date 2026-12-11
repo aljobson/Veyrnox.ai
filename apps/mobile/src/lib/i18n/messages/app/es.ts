@@ -9267,7 +9267,6 @@ export default {
   "app.music.video.lyrics.title": "Guía las escenas con la letra",
   "app.music.video.lyrics.help": "La letra define el ambiente del guion gráfico. Las palabras no aparecen grabadas en el vídeo.",
   "app.music.video.output.title": "Detalles de salida",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "Sin marca de agua",
   "app.music.video.output.noText": "Sin texto incrustado",
   "app.music.video.private": "Privado de forma predeterminada. El vídeo terminado solo aparece en AI Social Streaming si eliges publicarlo después.",

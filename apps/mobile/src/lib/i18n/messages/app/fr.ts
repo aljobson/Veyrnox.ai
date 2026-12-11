@@ -9267,7 +9267,6 @@ export default {
   "app.music.video.lyrics.title": "Guider les scènes avec les paroles",
   "app.music.video.lyrics.help": "Les paroles guident l’ambiance du storyboard. Les mots ne sont pas incrustés dans la vidéo.",
   "app.music.video.output.title": "Détails de sortie",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "Sans filigrane",
   "app.music.video.output.noText": "Sans texte incrusté",
   "app.music.video.private": "Privé par défaut. Une vidéo terminée apparaît dans AI Social Streaming uniquement si vous choisissez de la publier ensuite.",

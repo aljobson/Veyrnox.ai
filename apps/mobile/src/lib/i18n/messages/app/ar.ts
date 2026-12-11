@@ -9618,7 +9618,6 @@ export default {
   "app.music.video.lyrics.title": "وجّه المشاهد بكلمات الأغنية",
   "app.music.video.lyrics.help": "توجّه الكلمات أجواء لوحة القصة، ولا تُدمج الكلمات في الفيديو.",
   "app.music.video.output.title": "تفاصيل الناتج",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "بلا علامة مائية",
   "app.music.video.output.noText": "بلا نص مدمج",
   "app.music.video.private": "خاص افتراضياً. لا يظهر الفيديو المكتمل في AI Social Streaming إلا إذا اخترت نشره بعد ذلك.",
