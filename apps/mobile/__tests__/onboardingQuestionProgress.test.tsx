@@ -3,7 +3,7 @@ import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { FirstRunQuestion, GOAL_CHOICE_ICON } from '../src/components/FirstRunQuestion';
 import { t } from '../src/lib/i18n';
-import { ds, DEFAULT_APPEARANCE, tokensForScheme } from '../src/theme';
+import { ds, DEFAULT_APPEARANCE, tokensForScheme, vividHue } from '../src/theme';
 import { AppearanceContext } from '../src/components/ui/AppearanceContext';
 import { OnboardingChoice } from '../src/components/OnboardingChoice';
 import { FirstRunFollowUp } from '../src/components/FirstRunFollowUp';
@@ -90,7 +90,10 @@ test.each(['light', 'dark', 'oled'] as const)('all five goal rows keep their own
     const cards = root.container.queryAll(n => n.props.testID === 'onboarding-choice-row');
     expect(cards).toHaveLength(5);
     const styles = cards.map(card => StyleSheet.flatten(card.props.style));
-    expect(new Set(styles.map(style => style.backgroundColor)).size).toBe(5);
+    const scheme = theme === 'light' ? 'light' : 'dark';
+    expect(styles.map(style => style.backgroundColor)).toEqual(
+        ['pink', 'purple', 'blue', 'green', 'orange'].map(hue => vividHue(hue as 'pink' | 'purple' | 'blue' | 'green' | 'orange', scheme).fill),
+    );
     expect(styles.every(style => style.borderRadius === ds.radius.lg)).toBe(true);
     expect(new Set(Object.values(GOAL_CHOICE_ICON)).size).toBe(5);
     expect(GOAL_CHOICE_ICON['edit-video']).toBe('film');

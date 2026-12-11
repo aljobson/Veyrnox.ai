@@ -34,11 +34,20 @@ beforeEach(async () => {
 });
 afterAll(() => { process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED = previous; });
 
-test('the switch is off unless it is exactly "true"', () => {
+test('development stays opt-in, while release defaults the owner-accepted first run on', () => {
     for (const value of ['', '1', 'TRUE', 'false']) expect(firstRunEnabled(value)).toBe(false);
     delete process.env.EXPO_PUBLIC_FIRST_RUN_ENABLED;
-    expect(firstRunEnabled()).toBe(false);
-    expect(firstRunEnabled('true')).toBe(true);
+    const prior = (globalThis as { __DEV__?: boolean }).__DEV__;
+    try {
+        (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+        expect(firstRunEnabled()).toBe(false);
+        (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+        expect(firstRunEnabled()).toBe(true);
+        expect(firstRunEnabled('false')).toBe(false);
+        expect(firstRunEnabled('true')).toBe(true);
+    } finally {
+        (globalThis as { __DEV__?: boolean }).__DEV__ = prior;
+    }
 });
 
 test('keeps only the kind, model id, prompt and the time it was written', async () => {
