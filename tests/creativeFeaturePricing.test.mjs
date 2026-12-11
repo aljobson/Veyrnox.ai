@@ -28,6 +28,7 @@ function render(catalog, locale = 'en', messages = english) {
     '../../../lib/i18n/locales.mjs': locales,
     '../_lib/creativeFeatures': features,
     '../_lib/useCatalog': { useCatalog: () => catalog },
+    '../_lib/useReducedMotion': { useReducedMotion: () => false },
     './PromptBox': { PromptBox: () => null },
     './SourcePickers': { SourcePickers: () => null },
     './LibraryPicker': { LibraryPicker: () => null },
