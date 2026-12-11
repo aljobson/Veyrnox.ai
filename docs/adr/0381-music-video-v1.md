@@ -534,3 +534,15 @@ reached Crun because the finishing pass waits for the assembly.
   `music_video_assembly_failed`), so the request is `failed` with both refunds in one commit. Refunds stay one
   compensating row per debit; the sweep remains the backstop for a row it could not lock (`SKIP LOCKED`).
 - **Rollback.** Restore 0658's body of `private.music_video_job_settled`: the sweep refunds as before.
+
+## Amendment: the quote route enforces the beat and caption switches (2026-12-11)
+
+Until now only the web hid cuts and captions when `musicVideoBeats` or `musicVideoCaptions` was off; a direct call
+could still send them. The quote route enforces musicVideoBeats for cuts_ms and musicVideoCaptions for captions (400 feature_unavailable). Submit and redo-quote are not gated: a quote made while a switch was on can be submitted until it expires, and redo keeps the cuts and captions of the request it redoes, including requests made before this check existed.
+
+The check runs after the `musicVideo` gate (404 `music_video_unavailable`) and the body parse (400
+`invalid_request`), and before the configuration check, the rate slot, the song read and text screening, so a
+refused body spends nothing. A missing or malformed `APP_RUNTIME_FLAGS` counts as off. `caption_style` alone is
+not refused: without captions the quote ignores it. The web now also drops a restored draft's captions and caption
+style when `musicVideoCaptions` is off, so it never sends what the server refuses; `feature_unavailable` shows the
+generic error text. No schema, price or flag change.
