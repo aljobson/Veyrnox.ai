@@ -3,7 +3,6 @@
  * One paid image probe for the four image models that probe-crun.mjs does not cover.
  * REAL MONEY on the provider key you type: each run spends about the price shown.
  *
- *   node scripts/probe-image-models.mjs sana             # fal   FAL_KEY        about $0.01
  *   node scripts/probe-image-models.mjs flux-2-pro       # fal   FAL_KEY        about $0.03
  *   node scripts/probe-image-models.mjs flux-2-pro-1k    # kie   KIE_API_KEY    about $0.025
  *   node scripts/probe-image-models.mjs nano-banana-pro  # grsai GRSAI_API_KEY  about $0.027
@@ -25,7 +24,6 @@ const POLL_MS = 4000;
 const TIMEOUT_MS = 5 * 60 * 1000;
 
 export const PROBES = {
-    sana: { via: 'fal', endpoint: 'fal-ai/sana/v1.5/4.8b', env: 'FAL_KEY', usd: 0.01, inputs: { prompt: PROMPT } },
     'flux-2-pro': { via: 'fal', endpoint: 'fal-ai/flux-2-pro', env: 'FAL_KEY', usd: 0.03, inputs: { prompt: PROMPT } },
     'flux-2-pro-1k': { via: 'kie', endpoint: 'market:flux-2/pro-text-to-image', env: 'KIE_API_KEY', usd: 0.025, inputs: { prompt: PROMPT } },
     'nano-banana-pro-kie': { via: 'kie', endpoint: 'market:nano-banana-pro', env: 'KIE_API_KEY', usd: 0.09, inputs: { prompt: PROMPT } },

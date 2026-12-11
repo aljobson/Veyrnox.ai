@@ -26,7 +26,6 @@ const CATALOG = [
     // ADR-0342 candidates staged inactive by migration 0520.
     'market:kling-3.0/video-std', 'market:bytedance/seedance-2-mini',
     'market:wan/2-6-flash-image-to-video', 'market:seedream/5-flash-text-to-image',
-    'fal-ai/sana/v1.5/4.8b',
     'fal-ai/ace-step', 'fal-ai/ace-step-1.5', 'crun:suno/music-generate', 'crun:suno/sounds-generate',
     'fal-ai/elevenlabs/sound-effects/v2', 'fal-ai/inworld-tts',
     'fal-ai/flux-2-pro', 'fal-ai/bytedance/seedream/v4/text-to-image', 'fal-ai/nano-banana',
@@ -77,7 +76,7 @@ const CATALOG = [
 
 // Endpoints the pre-registry snapshot does not cover: corrected on purpose
 // (Kling 3.0), or added after the old builder was deleted.
-const CORRECTED = new Set(['fal-ai/kling-video/v3/standard/image-to-video', 'fal-ai/minimax-h3-max-recast', 'bytedance/seedance-2.0/reference-to-video', 'fal-ai/kling-video/o1/video-to-video/reference', 'fal-ai/sana/v1.5/4.8b', 'fal-ai/flux-2-pro', 'fal-ai/kling-video/v3/pro/image-to-video', 'fal-ai/nano-banana-pro', 'fal-ai/nano-banana-pro/edit',
+const CORRECTED = new Set(['fal-ai/kling-video/v3/standard/image-to-video', 'fal-ai/minimax-h3-max-recast', 'bytedance/seedance-2.0/reference-to-video', 'fal-ai/kling-video/o1/video-to-video/reference', 'fal-ai/flux-2-pro', 'fal-ai/kling-video/v3/pro/image-to-video', 'fal-ai/nano-banana-pro', 'fal-ai/nano-banana-pro/edit',
     'fal-ai/ace-step', 'fal-ai/elevenlabs/tts/turbo-v2.5', 'fal-ai/minimax/speech-2.6-hd', 'fal-ai/mmaudio-v2/text-to-audio', 'fal-ai/bria/background/remove',
     'fal-ai/topaz/upscale/image', 'fal-ai/bria/expand', 'fal-ai/latentsync', 'fal-ai/kling-video/ai-avatar/v2/standard',
     'fal-ai/mmaudio-v2', 'fal-ai/topaz/upscale/video',

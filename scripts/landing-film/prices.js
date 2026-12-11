@@ -13,7 +13,7 @@
     ]],
     ['Image', [
       row('nano-banana-kie', 'Nano Banana', 5), row('nano-banana-pro-grsai', 'Nano Banana Pro', 9),
-      row('flux-2-pro', 'Flux.2 [pro]', 8), row('seedream-4', 'Seedream v4', 5), row('sana-1.5-4.8b', 'Sana v1.5 4.8B', 4),
+      row('flux-2-pro', 'Flux.2 [pro]', 8), row('seedream-4', 'Seedream v4', 5),
     ]],
     ['Audio', [
       row('ace-step', 'ACE-Step', 18), row('ace-step-1.5', 'ACE-Step 1.5', 18),

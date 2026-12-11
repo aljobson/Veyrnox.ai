@@ -17,7 +17,6 @@ const SUMMARY = {
   'nano-banana-pro-grsai': 'Detailed image generation for fast iteration.',
   'nano-banana-pro-edit': 'Edit an existing image with written instructions.',
   'nano-banana-kie': 'Fast, low-cost image generation.',
-  'sana-1.5-4.8b': 'Lowest-cost image exploration.',
   'flux-2-pro': 'Detailed, prompt-led image generation.',
   'seedream-4': 'High-resolution image concepts and artwork.',
   'topaz-upscale': 'Upscale an existing image by 2×.',

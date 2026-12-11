@@ -5,9 +5,6 @@ import { readFileSync } from 'node:fs';
 import { checkRecord, inputSchemaOf } from '../scripts/lib/capability-check.mjs';
 import { REGISTRY } from '../lib/modelCapabilities.js';
 
-// fal's live schema for Sana, captured 2026-10-09 and cut down to the input
-// schema and the ImageSize it refers to.
-const SANA_DOC = JSON.parse(readFileSync(new URL('./fixtures/fal-sana-openapi.json', import.meta.url), 'utf8'));
 // fal's public schema for MiniMax speech, captured 2026-11-19 (input schema plus VoiceSetting).
 const MINIMAX_DOC = JSON.parse(readFileSync(new URL('./fixtures/fal-minimax-speech-input.json', import.meta.url), 'utf8'));
 
@@ -19,17 +16,12 @@ test('MiniMax derived speech fields match the live provider input contract', () 
 const SIZE_PRESETS = ['square_hd', 'square', 'portrait_4_3', 'portrait_16_9', 'landscape_4_3', 'landscape_16_9'];
 const IMAGE_SIZE = { width: { type: 'integer', exclusiveMinimum: 0, maximum: 14142 }, height: { type: 'integer', exclusiveMinimum: 0, maximum: 14142 } };
 const SCHEMAS = { ImageSize: { type: 'object', properties: IMAGE_SIZE } };
-// The shape fal gives image_size on Sana, FLUX 2 Pro and Seedream 4.
+// The shape fal gives image_size on FLUX 2 Pro and Seedream 4.
 const SIZE_FIELD = { anyOf: [{ $ref: '#/components/schemas/ImageSize' }, { type: 'string', enum: SIZE_PRESETS }] };
 
 const record = (over = {}) => ({ provider: 'fal', inputs: {}, rename: {}, media: {}, lengths: null, fixed: {}, assumes: {}, ...over });
 const schema = (properties, required = []) => ({ properties, required });
 const pinned = (value, field = SIZE_FIELD, schemas = SCHEMAS) => checkRecord(record({ fixed: { image_size: value } }), schema({ image_size: field }), schemas);
-
-test('Sana matches the schema fal serves for it', () => {
-    const live = inputSchemaOf(SANA_DOC);
-    assert.deepEqual(checkRecord(REGISTRY['fal-ai/sana/v1.5/4.8b'], live.schema, live.schemas), []);
-});
 
 test('a document with no input schema is reported as missing, not as a match', () => {
     assert.equal(inputSchemaOf(null), null);

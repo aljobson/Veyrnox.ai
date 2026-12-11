@@ -32,7 +32,6 @@ export const MODELS = [
   { id: 'nano-banana-pro-grsai', name: 'Nano Banana Pro',    credits: 9,   tag: 'NEW',                            kind: 'image', durations: [5] },
   { id: 'nano-banana-pro-edit', name: 'Nano Banana Pro Edit', credits: 47,                                      kind: 'image', durations: [5] },
   { id: 'nano-banana-kie',    name: 'Nano Banana',         credits: 5,                                         kind: 'image', durations: [5] },
-  { id: 'sana-1.5-4.8b',     name: 'Sana v1.5 4.8B',      credits: 4,   tag: 'NEW',                            kind: 'image', durations: [5] },
   { id: 'flux-2-pro',         name: 'Flux.2 [pro]',        credits: 8,                                          kind: 'image', durations: [5] },
   { id: 'seedream-4',         name: 'Seedream 4',          credits: 5,                                          kind: 'image', durations: [5] },
   { id: 'topaz-upscale',      name: 'Topaz Upscale 2x',    credits: 25,                                          kind: 'image', durations: [5] },
