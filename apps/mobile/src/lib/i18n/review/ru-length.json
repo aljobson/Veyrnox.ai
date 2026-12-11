@@ -3768,6 +3768,12 @@
     "ratio": 1.8
   },
   {
+    "id": "music.lyricTools.focus",
+    "english": "Focus lyrics",
+    "translation": "Сосредоточиться на тексте",
+    "ratio": 2.08
+  },
+  {
     "id": "music.create.lyrics",
     "english": "Lyrics",
     "translation": "Текст песни",

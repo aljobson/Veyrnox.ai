@@ -9,7 +9,7 @@ import { Keyboard, Switch, View } from 'react-native';
 import { Button, Chip, Text, TextField, themedStyles, useThemedStyles } from '../../../components/ui';
 import { MusicQuoteCard } from '../../../components/music/MusicQuoteCard';
 import { MusicQueue } from '../../../components/music/MusicQueue';
-import { MusicLyricsPanel } from '../../../components/music/MusicLyricsPanel';
+import { MusicLyricsPanel, type MusicLyricTools } from '../../../components/music/MusicLyricsPanel';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicAdvancedControls } from '../../../components/music/MusicAdvancedControls';
 import { MusicSunoControls } from '../../../components/music/MusicSunoControls';
@@ -24,7 +24,8 @@ import { formatLocale, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
 import { resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
-import { consumeMusicLyricReview, MUSIC_LYRIC_REQUEST_MAX, stageMusicLyricHandoff } from '../../../lib/music/lyricAssistantHandoff';
+import { consumeMusicLyricReview, MUSIC_LYRIC_REQUEST_MAX, stageMusicLyricHandoff, type MusicLyricSelection } from '../../../lib/music/lyricAssistantHandoff';
+import { augmentMusicStyle } from '../../../lib/music/musicWriting';
 import type { MusicInspirationSource } from '../../../lib/music';
 const KNOWN = new Set(['empty_prompt', 'lyrics_required', 'style_required', 'over_length', 'bpm_invalid', 'locked_plan', 'unavailable', 'rights', 'no_slot', 'not_affordable', 'quote_expired', 'quote_stale', 'daily_allowance_stale', 'contract_stale', 'draft_stale', 'quote_already_used', 'conflict', 'prompt_not_allowed', 'model_unavailable', 'plan_unavailable']);
 const messageKey = (code: string) => code === 'rights' ? 'rights_required' : KNOWN.has(code) ? code : 'error';
@@ -107,12 +108,13 @@ export default function MusicCreate() {
         }
     }, [e, input.instrumental, input.lyrics, input.mode, lyricReview, model, state.draft]);
 
-    async function openLyricAssistant() {
+    async function openLyricAssistant(request = lyricRequest, selection?: MusicLyricSelection) {
         // Save pending words first, so a late autosave cannot make the returning proposal look stale.
         await flow.flushAutosave();
         const current = flow.snapshot();
         if (!current.draft || !lyricLimit) return;
-        const token = stageMusicLyricHandoff({ sourceLyrics: current.input.lyrics, lyricLimit, request: lyricRequest,
+        // Only stages a Chat draft. Nothing is sent or charged until the person presses Send in Chat.
+        const token = stageMusicLyricHandoff({ sourceLyrics: current.input.lyrics, lyricLimit, request, selection,
             draftId: current.draft.id, draftRevision: current.draft.revision });
         if (!token) { setLyricNotice(t(Array.from(current.input.lyrics).length > lyricLimit
             ? 'music.lyricAssistant.overLength' : 'music.lyricAssistant.requestRequired')); return; }
@@ -184,6 +186,8 @@ export default function MusicCreate() {
                 void flow.confirm().finally(() => { lock.current = false; });
             }} /> : null}
     </View> : null;
+    const lyricTools: MusicLyricTools | undefined = input.mode === 'custom' && !input.instrumental && state.draft && lyricLimit
+        ? { onEditSelection: (selection, request) => void openLyricAssistant(request, selection) } : undefined;
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={actions}>
         <Stack.Screen options={{ title: t('music.create.title'), headerRight: () => <HeaderCredits /> }} />
         {state.status === 'off' ? <MusicNotice message={t('music.off')} />
@@ -197,10 +201,14 @@ export default function MusicCreate() {
                                 maxLength={suno && model ? modelCounterLimit(model, 'prompt') ?? undefined : 500} onChangeText={prompt => edit({ prompt })} />
                             {advancedToggle}
                         </> : suno && model ? <>
-                            <PromptBox><MusicLyricsPanel value={input.lyrics} max={modelCounterLimit(model, 'lyrics') ?? undefined} onChange={lyrics => edit({ lyrics })} /></PromptBox>
+                            <PromptBox><MusicLyricsPanel value={input.lyrics} max={modelCounterLimit(model, 'lyrics') ?? undefined} onChange={lyrics => edit({ lyrics })} tools={lyricTools} /></PromptBox>
                             {advancedToggle}
                         </> : <>
-                            <PromptBox><MusicLyricsPanel value={input.lyrics} max={Math.min(3000, e.custom_drafts.lyrics_max)} onChange={lyrics => edit({ lyrics })} /></PromptBox>
+                            <PromptBox><MusicLyricsPanel value={input.lyrics} max={Math.min(3000, e.custom_drafts.lyrics_max)} onChange={lyrics => edit({ lyrics })}
+                                tools={{ ...lyricTools, onExpandStyle: () => {
+                                    const styles = augmentMusicStyle(input.styles, Math.min(500, e.custom_drafts.styles_max));
+                                    if (styles !== input.styles) edit({ styles });
+                                } }} /></PromptBox>
                             {advancedToggle}
                         </>}
                         {input.mode === 'custom' && state.draft && state.saveStatus !== 'idle'
@@ -295,7 +303,7 @@ export default function MusicCreate() {
                             <View style={s.row}>
                                 <Button variant="secondary" label={t('music.lyricAssistant.manageProfiles')} onPress={() => router.push('/chat/personas')} />
                                 <Button variant="secondary" label={t('music.lyricAssistant.work')} disabled={!lyricRequest.trim()}
-                                    onPress={() => void openLyricAssistant()} />
+                                    onPress={() => void openLyricAssistant(lyricRequest)} />
                             </View>
                         </View> : null}
                         {lyricNotice ? <MusicNotice message={lyricNotice} /> : null}

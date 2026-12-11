@@ -3672,6 +3672,12 @@
     "ratio": 2.17
   },
   {
+    "id": "music.lyricTools.done",
+    "english": "Done",
+    "translation": "Concluído",
+    "ratio": 2.25
+  },
+  {
     "id": "music.create.smart.tempo",
     "english": "Tempo",
     "translation": "Andamento",

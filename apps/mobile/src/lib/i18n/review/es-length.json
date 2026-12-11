@@ -3588,6 +3588,12 @@
     "ratio": 2
   },
   {
+    "id": "music.lyricTools.focus",
+    "english": "Focus lyrics",
+    "translation": "Centrarse en la letra",
+    "ratio": 1.75
+  },
+  {
     "id": "music.create.smart.structure",
     "english": "Song structure",
     "translation": "Estructura de la canción",

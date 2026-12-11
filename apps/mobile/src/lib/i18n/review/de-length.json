@@ -3834,6 +3834,18 @@
     "ratio": 2.2
   },
   {
+    "id": "music.lyricTools.focus",
+    "english": "Focus lyrics",
+    "translation": "Auf Songtext konzentrieren",
+    "ratio": 2.17
+  },
+  {
+    "id": "music.lyricTools.focusHelp",
+    "english": "Edits use the same revision-safe private autosave as Custom.",
+    "translation": "Änderungen werden wie im Modus „Benutzerdefiniert“ privat und revisionssicher automatisch gespeichert.",
+    "ratio": 1.7
+  },
+  {
     "id": "music.create.track",
     "english": "Track",
     "translation": "Musikstück",

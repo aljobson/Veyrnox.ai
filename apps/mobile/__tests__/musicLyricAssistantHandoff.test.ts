@@ -10,12 +10,14 @@ import {
     MUSIC_LYRIC_HANDOFF_TTL_MS,
     musicLyricChatSeed,
     musicLyricProposalLimit,
+    musicLyricProposalMode,
     parseMusicLyricProposal,
     resetMusicLyricHandoffsForTest,
     selectMusicLyricPersona,
     stageMusicLyricHandoff,
     stageMusicLyricProposal,
 } from '../src/lib/music/lyricAssistantHandoff';
+import { buildMusicLyricSelectionPrompt, MUSIC_REPLACEMENT_END, MUSIC_REPLACEMENT_START } from '../src/lib/music/musicWriting';
 
 const NOW = 1_800_000_000_000;
 const draft = { draftId: 'draft-one', draftRevision: 3, sourceLyrics: '[Verse]\nOld line', lyricLimit: 3000 };
@@ -123,4 +125,61 @@ test('missing or already-consumed tokens cannot return a second proposal', () =>
     stageMusicLyricProposal(token, 'thread-one', 'a1', `${MUSIC_LYRIC_BEGIN}\nNew\n${MUSIC_LYRIC_END}`, NOW);
     expect(consumeMusicLyricReview(token, draft, NOW)).toEqual({ ok: true, lyrics: 'New' });
     expect(consumeMusicLyricReview(token, draft, NOW)).toEqual({ ok: false, reason: 'missing' });
+});
+
+describe('selected-lines mode (gap 4)', () => {
+    const source = '[Verse]\nOld line\nKeep this line';
+    const selection = { start: 8, end: 16 }; // "Old line"
+    const reply = (body: string) => `Sure.\n${MUSIC_REPLACEMENT_START}\n${body}\n${MUSIC_REPLACEMENT_END}\nThanks.`;
+    function stagedSelection() {
+        const token = stageMusicLyricHandoff({ ...draft, sourceLyrics: source, request: 'Brighter', selection }, NOW)!;
+        expect(token).toBeTruthy();
+        expect(selectMusicLyricPersona(token, 'p', NOW)).toBe(true);
+        expect(bindMusicLyricThread(token, 'p', 'thread', NOW)).toBe(true);
+        return token;
+    }
+    test('Chat gets the web selection prompt as an unsent draft and only the selected range is replaced', () => {
+        const token = stagedSelection();
+        expect(musicLyricChatSeed(token, 'thread', NOW)).toBe(buildMusicLyricSelectionPrompt({ lyrics: source, selectionStart: 8, selectionEnd: 16, request: 'Brighter' }));
+        expect(musicLyricProposalMode(token, 'thread', NOW)).toBe('selection');
+        expect(stageMusicLyricProposal(token, 'thread', 'm1', reply('Bright new line'), NOW)).toBe(true);
+        expect(consumeMusicLyricReview(token, { ...draft, sourceLyrics: source }, NOW))
+            .toEqual({ ok: true, lyrics: '[Verse]\nBright new line\nKeep this line' });
+    });
+    test('a reply with no block, two blocks or whole-lyrics markers is not offered', () => {
+        const token = stagedSelection();
+        expect(stageMusicLyricProposal(token, 'thread', 'm1', 'No markers here', NOW)).toBe(false);
+        expect(stageMusicLyricProposal(token, 'thread', 'm1', `${reply('One')}\n${reply('Two')}`, NOW)).toBe(false);
+        expect(stageMusicLyricProposal(token, 'thread', 'm1', `${MUSIC_LYRIC_BEGIN}\nWhole\n${MUSIC_LYRIC_END}`, NOW)).toBe(false);
+        const messages = [{ id: 'm1', role: 'assistant', content: reply('Line'), status: 'complete' as const }];
+        expect(latestServerMusicLyricProposal(messages, false, 3000, new Set(['m1']), 'selection')).toEqual({ messageId: 'm1', lyrics: 'Line' });
+        expect(latestServerMusicLyricProposal(messages, false, 3000, new Set(['m1']))).toBeNull();
+    });
+    test('changed lyrics or a moved draft revision are refused', () => {
+        const changed = stagedSelection();
+        stageMusicLyricProposal(changed, 'thread', 'm1', reply('New'), NOW);
+        expect(consumeMusicLyricReview(changed, { ...draft, sourceLyrics: `${source}!` }, NOW)).toEqual({ ok: false, reason: 'stale' });
+        const moved = stagedSelection();
+        stageMusicLyricProposal(moved, 'thread', 'm1', reply('New'), NOW);
+        expect(consumeMusicLyricReview(moved, { ...draft, sourceLyrics: source, draftRevision: 4 }, NOW)).toEqual({ ok: false, reason: 'stale' });
+        const long = stagedSelection();
+        stageMusicLyricProposal(long, 'thread', 'm1', reply('x'.repeat(40)), NOW);
+        expect(consumeMusicLyricReview(long, { ...draft, sourceLyrics: source, lyricLimit: 30 }, NOW)).toEqual({ ok: false, reason: 'over_length' });
+    });
+    test('an empty, blank or out-of-range selection, or replacement markers in the lyrics, cannot be staged', () => {
+        for (const bad of [{ start: 3, end: 3 }, { start: 7, end: 8 }, { start: 0, end: 99 }, { start: -1, end: 2 }, { start: 1.5, end: 4 }]) {
+            expect(stageMusicLyricHandoff({ ...draft, sourceLyrics: source, request: 'x', selection: bad }, NOW)).toBeNull();
+        }
+        expect(stageMusicLyricHandoff({ ...draft, sourceLyrics: `${MUSIC_REPLACEMENT_START}\nOld`, request: 'x', selection: { start: 0, end: 5 } }, NOW)).toBeNull();
+        expect(stageMusicLyricHandoff({ ...draft, request: `x\n${MUSIC_REPLACEMENT_END}` }, NOW)).toBeNull();
+    });
+    test('whole-lyrics mode is unchanged', () => {
+        const token = staged();
+        selectMusicLyricPersona(token, 'p', NOW); bindMusicLyricThread(token, 'p', 't', NOW);
+        expect(musicLyricProposalMode(token, 't', NOW)).toBe('lyrics');
+        expect(musicLyricChatSeed(token, 't', NOW)).toContain('Return the complete proposed lyrics');
+        expect(parseMusicLyricProposal(reply('Line'), 3000)).toBe('');
+        expect(stageMusicLyricProposal(token, 't', 'm', `${MUSIC_LYRIC_BEGIN}\nAll new\n${MUSIC_LYRIC_END}`, NOW)).toBe(true);
+        expect(consumeMusicLyricReview(token, draft, NOW)).toEqual({ ok: true, lyrics: 'All new' });
+    });
 });
