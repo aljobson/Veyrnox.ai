@@ -52,18 +52,24 @@ export function SpeechStudio({ reopen, retired = false }: { reopen?: string | st
     const [script, setScript] = useState('');
     const [settings, setSettings] = useState<SpeechSettings>({ ...DEFAULT_TTS_SETTINGS });
     const [voices, setVoices] = useState<string[]>([]);
+    const [movedTo, setMovedTo] = useState<string | null>(null);
     const { pending, sending, busy, result, visibleJobs, complete, error, setError, priceFor, resetAttempt, editAttempt, generate, settled } = useSpeechSubmission(api, () => {
-        setScript(''); setSettings(defaultSpeechSettings(modelId)); setVoices([]);
+        setMovedTo(null); setScript(''); setSettings(defaultSpeechSettings(modelId)); setVoices([]);
     });
     const restored = useStudioReopen(reopen, request => {
+        const now = speechModel(catalog ?? []);
+        // The job says its model is no longer sold (not just missing today): keep only the words, on today's default model with its own voice.
+        // The old voice, voice sample and controls never come along. A text over the new limit stays whole; the form says so.
+        if (retired && now && !catalog?.some(m => m.id === request?.modelId)) {
+            if (typeof request?.prompt !== 'string' || !request.prompt.trim()) return false;
+            setModelId(now.id); setScript(request.prompt); setSettings(defaultSpeechSettings(now.id)); setVoices([]); setMovedTo(now.name); return true;
+        }
         const saved = restoreSpeech(request);
         if (!saved) return false;
-        // The job says its model is no longer sold (not just missing today): keep the words, on the model this screen opened with.
-        if (retired && !catalog?.some(m => m.id === request.modelId) && speechModel(catalog ?? [])) { setScript(saved.script); setSettings(defaultSpeechSettings(modelId)); setVoices([]); return true; }
         if (!speechModel(catalog ?? [], request.modelId)) return false;
         setModelId(request.modelId);
         setScript(saved.script); setSettings(saved.settings); setVoices([]); return true;
-    }, () => { resetAttempt(); setScript(''); setSettings(defaultSpeechSettings(modelId)); setVoices([]); }, jobId => pending.current.markDelivered(jobId), catalog !== null);
+    }, () => { resetAttempt(); setMovedTo(null); setScript(''); setSettings(defaultSpeechSettings(modelId)); setVoices([]); }, jobId => pending.current.markDelivered(jobId), catalog !== null);
     useAnnouncement(error ?? (busy ? t('speech.submitting') : result || complete ? t('speech.accepted') : null));
     useEffect(() => {
         let live = true;
@@ -111,7 +117,7 @@ export function SpeechStudio({ reopen, retired = false }: { reopen?: string | st
         <Stack.Screen options={{ title: t('speech.title'), headerRight: () => <HeaderCredits /> }} />
         {result || complete ? <><Text accessibilityLiveRegion="polite">{t('speech.accepted')}</Text>{result ? <CreateResult api={api} batch={result} catalog={catalog ?? []} onTerminal={settled} /> : <AuditionResults api={api} jobs={jobs} modelId={model.id} catalog={catalog ?? []} onTerminal={settled} />}
             <Button label={t('speech.adjust')} disabled={busy} onPress={resetAttempt} /></> : <>
-            <PromptBox accessibilityLabel={t('speech.script')} value={script} onChangeText={editScript} maxLength={contract.scriptLimit}
+            <PromptBox accessibilityLabel={t('speech.script')} value={script} onChangeText={editScript} maxLength={Math.max(contract.scriptLimit, script.length)}
                 editable={!busy && !restored.loading} counter={t('speech.counter', { count: script.length, max: contract.scriptLimit })}
                 enhanceLabel={t('speech.examples')} onEnhance={() => setSheet('examples')} />
             <OptionChipRow>
@@ -123,7 +129,7 @@ export function SpeechStudio({ reopen, retired = false }: { reopen?: string | st
                 error ? { text: error, danger: true } : null,
                 validation && script.length > 0 ? { text: t(validation, { limit: contract.scriptLimit }), danger: true } : null,
                 missing > 0 ? { text: plural('speech.shortfall', missing), action: <Button variant="tertiary" label={t('speech.addCredits')} onPress={() => router.push('/credits')} /> } : null,
-                restored.unavailable ? { text: t('dialogue.restoreUnavailable') } : null,
+                restored.unavailable ? { text: t('dialogue.restoreUnavailable') } : movedTo ? { text: t('handoff.retiredModel', { model: movedTo }) } : null,
             ]} />
             <OptionSheet title={t('chat.model.title')} visible={sheet === 'model'} onClose={() => setSheet(null)}>
                 <View style={speechLayout.chips}>{availableModels.map(item => <Chip key={item.id} label={item.name} selected={modelId === item.id} disabled={busy || restored.loading} onPress={() => {

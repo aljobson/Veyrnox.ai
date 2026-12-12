@@ -324,6 +324,52 @@ test('a script from a retired speech model keeps its words on the current model,
     await render(); expect(mockRequest).not.toHaveBeenCalled(); await click(generate());
     expect(JSON.parse(mockRequest.mock.calls[0][1].body)).toMatchObject({ model_id: mockModel.id, inputs: { prompt: 'Words to keep', tts_voice: 'Wise_Woman', tts_language: 'auto' } });
 });
+// What each old form saved. None of it may reach the new request except the words.
+const retiredVoices = [
+    ['minimax-speech-2.6-hd', { extraInputs: { tts_voice: 'Friendly_Person', tts_language: 'English', tts_emotion: 'happy', tts_speed: 1.2, tts_volume: 2, tts_pitch: 3 } }],
+    ['elevenlabs-tts-turbo', { voice: 'old-voice', extraInputs: { voice: 'old-voice', stability: 0.2 } }],
+    ['elevenlabs-dialogue', { prompt: 'Ana: Hello\nBen: Hi there', extraInputs: { dialogue_voice_1: 'Rachel', dialogue_voice_2: 'Adam' } }],
+    ['inworld-tts', { extraInputs: { voice: 'old-voice' } }],
+    ['zonos2-voice-clone', { references: [{ slot: 'audio', origin: 'asset', asset_id: 'my-voice-sample' }], sourceRights: true }],
+    ['verified-voice-tts', { extraInputs: { voice_id: 'my-verified-voice' } }],
+] as const;
+describe.each(retiredVoices)('a saved %s request, no longer sold', (id, saved) => {
+    const words = 'prompt' in saved ? saved.prompt : 'Words to keep';
+    const script = () => root.container.queryAll(node => node.props.accessibilityLabel === t('speech.script') && typeof node.props.onChangeText === 'function')[0].props;
+    beforeEach(() => {
+        // MiniMax is itself on the list, so its own row opens on the other model on sale.
+        mockCatalog = id === mockModel.id ? [qwenModel] : [mockModel, qwenModel];
+        mockReopen = 'retired-voice'; mockRetired = '1';
+        mockSavedList.mockResolvedValue([{ id: mockReopen, request: { modelId: id, prompt: words, durationSeconds: null, confirmedCredits: 9, ...saved } }]);
+    });
+    test('its words open on today\'s default voice model and its own voice, with the reason, and nothing is sent before the press', async () => {
+        await render();
+        expect(script().value).toBe(words);
+        expect(statusText()).toContain(t('handoff.retiredModel', { model: mockCatalog[0].name }));
+        expect(statusText()).not.toContain(t('dialogue.restoreUnavailable'));
+        expect(mockRequest).not.toHaveBeenCalled();
+        await click(id === mockModel.id ? qwenGenerate() : generate());
+        const body = JSON.parse(mockRequest.mock.calls[0][1].body);
+        expect(body).toMatchObject({ model_id: mockCatalog[0].id, inputs: { prompt: words, tts_voice: id === mockModel.id ? 'Cherry' : 'Wise_Woman', tts_language: 'auto' } });
+        expect(JSON.stringify(body)).not.toMatch(/old-voice|my-voice-sample|my-verified-voice|Friendly_Person|dialogue_voice|stability/);
+    });
+    test('a longer text is kept whole, with the usual limit message, and cannot be sent', async () => {
+        const long = 'x'.repeat(601);
+        mockSavedList.mockResolvedValue([{ id: mockReopen, request: { modelId: id, durationSeconds: null, confirmedCredits: 9, ...saved, prompt: long } }]);
+        await render();
+        expect(script().value).toBe(long);
+        // Android cuts a value longer than maxLength, so the box must allow the text it already holds.
+        expect(script().maxLength).toBeGreaterThanOrEqual(long.length);
+        expect(statusText()).toContain(id === mockModel.id ? t('speech.qwen.tooLong', { limit: 600 }) : t('speech.tooLong'));
+        await click(id === mockModel.id ? qwenGenerate() : generate()); expect(mockRequest).not.toHaveBeenCalled();
+        await write('Short now'); expect(script().maxLength).toBe(id === mockModel.id ? 600 : TTS_SCRIPT_LIMIT);
+    });
+    test.each([['no saved request', []], ['words that cannot be read', [{ id: 'retired-voice', request: { modelId: id, ...saved, prompt: null } }]]])('%s shows the honest note', async (_, list) => {
+        mockSavedList.mockResolvedValue(list); await render();
+        expect(script().value).toBe(''); expect(statusText()).toContain(t('dialogue.restoreUnavailable'));
+        expect(statusText()).not.toContain(t('handoff.retiredModel', { model: mockCatalog[0].name }));
+    });
+});
 test('unavailable saved Qwen opens safely without applying its voice to MiniMax', async () => {
     mockReopen = 'qwen-unavailable';
     mockSavedList.mockResolvedValue([{ id: mockReopen, request: { modelId: qwenModel.id, prompt: 'Private Qwen words', extraInputs: { tts_voice: 'Serena', tts_language: 'French' } } }]);
