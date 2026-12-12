@@ -1,7 +1,7 @@
 import { rawText } from '../../lib/i18n/translate';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useKeyboardOpen } from '../../lib/useKeyboardOpen';
-import { Keyboard, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { cleanOptions, thinkingExtra, webExtra, type AgentMode, type ChatModel, type ReplyOptions } from '../../lib/chat';
 import { CHAT_USER_TEXT_MAX, longTextState } from '../../lib/chatLongText';
 import type { ChatImage } from '../../lib/chatAttach';
@@ -51,6 +51,8 @@ const TYPES = [
     { id: 'audio', key: 'chat.make.kind.audio' },
 ] as const;
 
+type PhonePicker = 'onPhotos' | 'onFiles' | 'onVideo';
+
 // The message box spans the deck's full width and shows four lines of 17 pt text before any typing.
 // It grows with the text to 40% of the screen, then scrolls inside. With the keyboard up the
 // setup chips hide and the box stops at 25%, so the newest message stays visible above it.
@@ -74,6 +76,19 @@ export function ChatComposerDeck(props: Props) {
     // Long messages (ADR-0067 amendment 17): the count and the model's extra show next to Send once the text is long.
     const longText = longTextState(props.model, props.draft.trim());
     const pick = (action: () => void) => () => { setSheet(false); action(); };
+    // Photos, Files and video open a screen of the phone itself. An iPhone drops such a screen while this sheet is still
+    // closing, so there it waits for onDismiss. Android never sends onDismiss and opens the screen at once.
+    const waiting = useRef<PhonePicker | null>(null);
+    const pickFromPhone = (picker: PhonePicker) => () => {
+        setSheet(false);
+        if (Platform.OS === 'ios') waiting.current ??= picker;
+        else props[picker]?.();
+    };
+    const openWaiting = () => {
+        const picker = waiting.current;
+        waiting.current = null;
+        if (picker) props[picker]?.();
+    };
     return (
         <View>
             <View style={styles.deck} accessibilityLabel={t('chat.composer.label')}>
@@ -99,7 +114,7 @@ export function ChatComposerDeck(props: Props) {
                 <View style={styles.actionRow}>
                     <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} style={styles.controlScroll} contentContainerStyle={styles.controlScrollContent}>
                         <Button variant="secondary" size="md" icon="plus" iconOnly label={t('chat.make.title')} accessibilityRole="button" accessibilityLabel={t('chat.make.title')}
-                            disabled={props.sending} containerStyle={styles.plus} onPress={() => { Keyboard.dismiss(); setSheet(true); }} />
+                            disabled={props.sending} containerStyle={styles.plus} onPress={() => { Keyboard.dismiss(); waiting.current = null; setSheet(true); }} />
                         <Chip label={`${t('agentStudios.mode')} · ${t(props.agentMode === 'confirm' ? 'agentStudios.confirm' : 'agentStudios.auto')}`} trailingIcon="caretDown" selected
                             disabled={props.sending} onPress={props.onAgentMode} />
                         <Chip label={props.skillName ?? t('agentStudios.skill')} disabled={props.sending} onPress={props.onSkills} />
@@ -128,7 +143,7 @@ export function ChatComposerDeck(props: Props) {
                 <Text variant="caption" tone="warning">{props.free ? t('chatDepth.free') : plural('chat.perReply', props.price)}</Text>{' '}
                 {t(props.agentMode === 'confirm' ? 'agentStudios.confirmPolicy' : 'agentStudios.autoPolicy')}
             </Text>}
-            <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
+            <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)} onDismiss={openWaiting}>
                 <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel={t('chat.make.close')} onPress={() => setSheet(false)} />
                 <View style={[styles.sheet, { paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: insets.bottom + 16 }]} onAccessibilityEscape={() => setSheet(false)}>
                     <Text variant="title3" accessibilityRole="header">{t('chat.make.title')}</Text>
@@ -140,7 +155,7 @@ export function ChatComposerDeck(props: Props) {
                     </View>
                     {props.imageExtra !== null ? (
                         <AttachStrip hideThumbs items={props.images} extra={props.imageExtra} max={props.maxImages} disabled={props.sending}
-                            onLibrary={pick(props.onLibrary)} onPhotos={pick(props.onPhotos)} onFiles={props.onFiles ? pick(props.onFiles) : undefined} onVideo={props.onVideo ? pick(props.onVideo) : undefined} onRemove={props.onRemoveImage} />
+                            onLibrary={pick(props.onLibrary)} onPhotos={pickFromPhone('onPhotos')} onFiles={props.onFiles ? pickFromPhone('onFiles') : undefined} onVideo={props.onVideo ? pickFromPhone('onVideo') : undefined} onRemove={props.onRemoveImage} />
                     ) : null}
                     <Button variant="tertiary" size="md" label={t('chat.make.close')} onPress={() => setSheet(false)} />
                 </View>
