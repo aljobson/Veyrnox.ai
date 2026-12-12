@@ -7,6 +7,23 @@ const writes = fixture => fixture.requests.filter(row => !['GET', 'HEAD', 'OPTIO
 const lookupReads = fixture => fixture.requests.filter(row => row.path === '/api/v1/admin/users/lookup');
 const form = page => page.getByRole('form', { name: 'Find a user', exact: true });
 
+// React reports each commit to this hook before it runs that commit's passive effects. Submitting here is the
+// earliest click the page can receive; a real click lands in the same gap only when the timing is unlucky.
+const submitFindAtFirstCommit = page => page.addInitScript(() => {
+  window.__findSubmitted = false;
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+    supportsFiber: true, inject: () => 1, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {},
+    onCommitFiberRoot() {
+      if (window.__findSubmitted) return;
+      const find = [...document.querySelectorAll('form[aria-label="Find a user"]')]
+        .find(node => Object.keys(node).some(key => key.startsWith('__reactProps$')));
+      if (!find) return;
+      window.__findSubmitted = true;
+      find.requestSubmit();
+    },
+  };
+});
+
 test('Appeal Open account carries its exact user into an inert ledger lookup', async ({ page }) => {
   const fixture = await installAdminFixtures(page);
   await fixture.open('/app/admin/appeals');
@@ -89,7 +106,52 @@ test('Violations scoped record rerender preserves exactly one account card and C
   } finally { release(); }
 });
 
+for (const superseded of ['Clear', 'a newer Find', 'a changed signed-in account']) {
+  test(`Violations discards a late lookup result after ${superseded}`, async ({ page }) => {
+    let release, started = false;
+    const gate = new Promise(resolve => { release = resolve; });
+    const lookup = adminReadFixtures()['/admin/users/lookup'];
+    const fixture = await installAdminFixtures(page, { routes: async args => {
+      if (args.url.pathname !== '/api/v1/admin/users/lookup') return false;
+      if (args.url.searchParams.get('email') === SECOND_SYNTHETIC_USER.email) return args.json({ ...lookup, user: { ...lookup.user, ...SECOND_SYNTHETIC_USER } });
+      started = true; await gate;
+      return args.json(lookup);
+    } });
+    try {
+      await fixture.open(`/app/admin/violations?user=${SYNTHETIC_USER.id}`);
+      const finished = page.waitForResponse(response => response.url().includes(`/admin/users/lookup?user_id=${SYNTHETIC_USER.id}`));
+      await form(page).getByRole('button', { name: 'Find', exact: true }).click();
+      await expect.poll(() => started).toBe(true);
+      if (superseded === 'Clear') await form(page).getByRole('button', { name: 'Clear', exact: true }).click();
+      if (superseded === 'a changed signed-in account') await fixture.switchUser(SECOND_SYNTHETIC_USER);
+      if (superseded === 'a newer Find') {
+        await form(page).getByRole('textbox').fill(SECOND_SYNTHETIC_USER.email);
+        await form(page).getByRole('button', { name: 'Find', exact: true }).click();
+        await expect(page.getByRole('heading', { name: SECOND_SYNTHETIC_USER.email, exact: true })).toBeVisible();
+      }
+      release(); await (await finished).finished();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect(page.getByRole('heading', { name: SYNTHETIC_USER.email, exact: true })).toHaveCount(0);
+      if (superseded === 'a newer Find') await expect(page.getByRole('heading', { name: SECOND_SYNTHETIC_USER.email, exact: true })).toHaveCount(1);
+      expect(writes(fixture)).toEqual([]);
+    } finally { release(); }
+  });
+}
+
 for (const kind of ['users', 'violations']) {
+  test(`${kind} keeps the result of a Find made before the page's mount effects run`, async ({ page }) => {
+    const fixture = await installAdminFixtures(page);
+    await submitFindAtFirstCommit(page);
+    await fixture.open(`/app/admin/${kind}?user=${SYNTHETIC_USER.id}`);
+    await expect.poll(() => page.evaluate(() => window.__findSubmitted)).toBe(true);
+    await expect.poll(() => lookupReads(fixture).length).toBe(1);
+    await expect(page.getByRole('heading', { name: SYNTHETIC_USER.email, exact: true })).toBeVisible();
+    await expect(form(page).getByRole('button', { name: 'Find', exact: true })).toBeEnabled();
+    await expect(page.getByRole('heading', { name: kind === 'users' ? 'Ledger, newest first' : 'Record for this account', exact: true })).toBeVisible();
+    expect(lookupReads(fixture)).toHaveLength(1);
+    expect(writes(fixture)).toEqual([]);
+  });
+
   test(`${kind} malformed and duplicate handoffs stay empty with no implicit lookup or write`, async ({ page }) => {
     const fixture = await installAdminFixtures(page);
     for (const query of ['user=', 'user=%3Cscript%3E', `user=${SYNTHETIC_USER.id}&user=${SYNTHETIC_USER.id}`, `user=${'x'.repeat(255)}`]) {
