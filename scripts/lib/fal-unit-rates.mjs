@@ -75,6 +75,5 @@ export const BASE_PRICES = {
     'fal-ai/mmaudio-v2': { price: 0.001, unit: 'seconds' },
     'fal-ai/mmaudio-v2/text-to-audio': { price: 0.001, unit: 'seconds' },
     'fal-ai/nano-banana-pro/edit': { price: 0.15, unit: 'images' },
-    'fal-ai/sana/v1.5/4.8b': { price: 0.01, unit: 'megapixels' },
     'fal-ai/topaz/upscale/image': { price: 0.01, unit: 'megapixels' },
 };
