@@ -2,6 +2,8 @@ import { BASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, E2E_EMAIL, E2E_PASSWORD } fr
 
 // Same key and shape as app/lib/authClient.js.
 const STORAGE_KEY = 'veyrnox_supabase_session';
+const ESSENTIAL_NOTICE_KEY = 'veyrnox_storage_notice';
+const ESSENTIAL_NOTICE_ACK = 'ack-2026-10-referral';
 
 
 // Password grant against staging Auth, outside the browser: staging has no
@@ -27,7 +29,15 @@ export async function signedIn(page) {
     const session = await signIn();
     await page.context().addCookies([{ name: '__Host-veyrnox_refresh', value: session.refresh_token,
         url: BASE_URL, httpOnly: true, secure: true, sameSite: 'Strict' }]);
-    await page.addInitScript(([key, value]) => {
-        try { localStorage.setItem(key, value); } catch { /* storage blocked: the test will fail on its own assertions */ }
-    }, [STORAGE_KEY, JSON.stringify({ cookie_session: true, expires_at: session.expires_at, user: session.user })]);
+    await page.addInitScript(([sessionKey, sessionValue, noticeKey, noticeValue]) => {
+        try {
+            localStorage.setItem(sessionKey, sessionValue);
+            localStorage.setItem(noticeKey, noticeValue);
+        } catch { /* storage blocked: the test will fail on its own assertions */ }
+    }, [
+        STORAGE_KEY,
+        JSON.stringify({ cookie_session: true, expires_at: session.expires_at, user: session.user }),
+        ESSENTIAL_NOTICE_KEY,
+        ESSENTIAL_NOTICE_ACK,
+    ]);
 }
