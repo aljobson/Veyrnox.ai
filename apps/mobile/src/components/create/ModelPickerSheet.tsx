@@ -1,8 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { Icon, Text, themedStyles, useThemedStyles } from '../ui';
+import { Chip, Icon, Text, themedStyles, useThemedStyles } from '../ui';
 import { rawText } from '../../lib/i18n/translate';
 import { plural, t } from '../../lib/i18n';
-import { freeLeftFor } from '../../lib/createOptions';
+import { TIERS, filterByTier, freeLeftFor, type Tier } from '../../lib/createOptions';
 import type { FreeLeft } from '../../lib/freeAllowance';
 import { estimateCredits, type CatalogModel } from '../../lib/media';
 import { MIN_TARGET, selectedState } from '../../lib/a11y';
@@ -22,6 +23,12 @@ interface ModelPickerSheetProps {
 // The form's Generate button still shows the exact cost for the chosen length and settings.
 export function ModelPickerSheet({ visible, models, currentId, freeLeft, onPick, onClose }: ModelPickerSheetProps) {
     const styles = useThemedStyles(sheets);
+    // Price range chips, like the web picker: thirds of the catalog prices, shown only when there are three prices to split.
+    const [tier, setTier] = useState<Tier | null>(null);
+    useEffect(() => { if (visible) setTier(null); }, [visible]);
+    const showTiers = new Set(models.map((m) => m.credits)).size >= 3;
+    const inTier = new Set(filterByTier(models, showTiers ? tier : null).map((m) => m.id));
+    const shown = models.filter((m) => inTier.has(m.id) || m.id === currentId);
     return (
         <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
             <View style={styles.sheet}>
@@ -31,8 +38,18 @@ export function ModelPickerSheet({ visible, models, currentId, freeLeft, onPick,
                         <Icon name="close" size={20} />
                     </Pressable>
                 </View>
+                {showTiers ? (
+                    <View style={styles.tiers} accessibilityLabel={t('create.tierLabel')}>
+                        <Text variant="footnote" tone="secondary">{t('create.tierLabel')}</Text>
+                        <View style={styles.chips}>
+                            {([null, ...TIERS] as const).map((id) => (
+                                <Chip key={id ?? 'all'} label={t(`create.tier.${id ?? 'all'}`)} selected={tier === id} accessibilityRole="button" accessibilityState={selectedState(tier === id)} onPress={() => setTier(id)} />
+                            ))}
+                        </View>
+                    </View>
+                ) : null}
                 <ScrollView contentContainerStyle={styles.list}>
-                    {models.map((m) => {
+                    {shown.map((m) => {
                         const current = m.id === currentId;
                         const free = freeLeftFor(freeLeft, m.id);
                         const from = plural('create.from', estimateCredits(m, m.durations[0] ?? null));
@@ -62,6 +79,8 @@ const sheets = themedStyles((p) => ({
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ds.space.md, paddingHorizontal: ds.space.lg, paddingTop: ds.space.lg, paddingBottom: ds.space.sm },
     title: { flex: 1, color: p.textPrimary },
     close: { width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center', borderRadius: MIN_TARGET / 2, backgroundColor: p.bgElevated1 },
+    tiers: { gap: ds.space.xs, paddingHorizontal: ds.space.lg },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: ds.space.sm },
     list: { padding: ds.space.lg, paddingTop: ds.space.sm, gap: ds.space.sm },
     row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: ds.space.md, paddingHorizontal: ds.space.md, paddingVertical: ds.space.sm, borderRadius: ds.radius.md, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
     rowCurrent: { borderColor: p.accent },

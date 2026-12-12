@@ -37,7 +37,7 @@ export async function recoverCreateDraft(model: CatalogModel, base: OptionValues
     form.setOpts({
         aspect: handedAspect ?? (draft.aspect && options.aspects.includes(draft.aspect) ? draft.aspect : base.aspect),
         count: imageCount(model, draft.count), seed: draft.seed, negative: draft.negative,
-        voice: draft.voice ?? '', audioSeconds: draft.audioSeconds ?? '',
+        voice: draft.voice ?? '', audioSeconds: draft.audioSeconds ?? '', loop: options.loop && draft.loop === true,
     });
     form.setCameraOn(draft.cinemaOn === true);
     form.setCinema(sanitizeCinema(draft.cinema));

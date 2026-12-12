@@ -27,7 +27,8 @@ let mockParams: Record<string,string>;
 jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => { const React = jest.requireActual('react'); React.useEffect(() => mockFocused ? effect() : undefined, [effect, mockFocused]); }, Stack: { Screen: ({ options }: any) => options?.headerRight?.() ?? null }, useRouter: () => ({ replace: mockReplace, push: mockPush }), useLocalSearchParams: () => mockParams }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ beginSessionTask: () => ({ user: 'A', current: () => true }), api: mockApi }) }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: jest.fn() }));
-jest.mock('../src/lib/useBalance', () => ({ useBalance: () => 1000 }));
+let mockBalance = 1000;
+jest.mock('../src/lib/useBalance', () => ({ useBalance: () => mockBalance }));
 jest.mock('../src/lib/useFreeLeft', () => ({ useFreeLeft: () => ({}), useFreeLeftState: () => ({ left: {}, loading: false }) }));
 jest.mock('../src/lib/creatorProfileStore', () => ({ loadVibe: jest.fn().mockResolvedValue(null) }));
 jest.mock('../src/lib/createDraftStore', () => ({ restoreSignupDraft: jest.fn().mockResolvedValue(null), loadDraft: jest.fn().mockResolvedValue(null), saveDraft: jest.fn().mockResolvedValue(undefined), clearDraft: jest.fn().mockResolvedValue(undefined) }));
@@ -43,7 +44,7 @@ const event = { nativeEvent: {}, currentTarget: 1, target: 1 };
 const video: CatalogModel = { id: 'wan-2.5-kie', name: 'Wan', modality: 'text-to-video', credits: 2, gated: false, durations: [5,10], capabilities: { inputs: { prompt: { max: 800 }, aspect: { values: ['9:16','16:9'] } } } };
 const input = () => root.container.queryAll(n => n.props.accessibilityLabel === t('mobile.prompt'))[0];
 beforeEach(async () => {
-    mockApi = {}; mockFetchScene.mockReset();
+    mockApi = {}; mockFetchScene.mockReset(); mockBalance = 1000;
     resetCacheUser(); const storage = createMemoryStorage(); await bindCacheUser('create-owner', createCache(storage), storage, createMemoryStorage()); mockFocused = true;
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; root = createRoot(); mockReplace.mockClear(); mockPush.mockClear(); mockRun.mockReset().mockImplementation(async (_api: unknown, _request: unknown, _count: number, onStarted?: (n: number) => void, onJob?: (id: string, index: number) => void) => { onStarted?.(1); onJob?.('job', 0); return 'job'; }); jest.mocked(CharacterPanel).mockClear();
     mockParams = { modelId: video.id, prompt: 'A quiet original scene', duration: '5' };
@@ -100,6 +101,29 @@ test.each([{ duration:'5', hand:true, sound:true, follow:true },{ duration:'10',
     // Results stay on Create (library-create-a); only the qualified Faceless Reel clip opens its job page for the sound step.
     if (c.follow) expect(mockReplace).toHaveBeenCalledWith({ pathname:'/job/[id]',params:{id:'job',followup:'faceless-sound'} });
     else expect(mockReplace).not.toHaveBeenCalled();
+});
+// m3c AC14: a Faceless Reel that wants generated sound says up front when the clip is longer than the sound step takes.
+test.each([{ duration: '10', hand: true, sound: true, note: true }, { duration: '5', hand: true, sound: true, note: false }, { duration: '10', hand: true, sound: false, note: false }, { duration: '10', hand: false, sound: true, note: false }])('the sound-pass length note shows only for a long generated-sound reel: %s', async c => {
+    mockParams.duration = c.duration;
+    if (c.hand) handoff(c.sound ? { followup: 'generated-sound' } : {});
+    await render();
+    const note = root.container.queryAll(n => n.props.children === t('facelessReel.soundPassDuration'));
+    if (c.note) expect(note.length).toBeGreaterThan(0); else expect(note).toHaveLength(0);
+});
+// m3c F1: the note never hides what blocks Generate, such as Buy credits or a too-long prompt.
+test.each([{ blocker: 'balance' }, { blocker: 'prompt' }])('the sound-pass note ranks below a blocking reason: %s', async c => {
+    mockParams.duration = '10'; handoff({ followup: 'generated-sound' });
+    if (c.blocker === 'balance') mockBalance = 0; else mockParams.prompt = 'x'.repeat(801);
+    await render();
+    const generate = root.container.queryAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(t('slip.generate')+'.'))[0];
+    expect(generate.props.accessibilityState.disabled).toBe(true);
+    expect(root.container.queryAll(n => n.props.children === t('facelessReel.soundPassDuration'))).toHaveLength(0);
+    if (c.blocker === 'balance') {
+        expect(root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('lowBalance.buy')).length).toBeGreaterThan(0);
+    } else {
+        const reasons = ['topicTooLong', 'promptTooLong', 'productPromptTooLong'].map(key => t(`public.TemplateRecipe.${key}`, { count: 801, max: 800 }));
+        expect(root.container.queryAll(n => reasons.includes(n.props.children)).length).toBeGreaterThan(0);
+    }
 });
 test.each([['9:16', '9:16'], ['unsupported', '16:9']])('Film Studio aspect %s opens as %s', async (aspect, expected) => {
     jest.mocked(fetchCatalog).mockResolvedValue([{ ...video, capabilities: { inputs: { prompt: { max: 800 }, aspect_ratio: { values: ['9:16', '16:9'] } } } }]);

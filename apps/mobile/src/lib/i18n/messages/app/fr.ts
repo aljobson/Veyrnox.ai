@@ -9302,5 +9302,8 @@ export default {
   "app.music.songTool.extend": "Prolonger",
   "app.music.songTool.cover": "Reprise",
   "app.music.songTool.mashup": "Mashup",
-  "app.music.songTool.sample": "Sample"
+  "app.music.songTool.sample": "Sample",
+  "opt.loop": "Boucle fluide",
+  "opt.loopHelp": "Fond la fin dans le début pour une lecture en boucle. Le BPM et la tonalité restent dans la description écrite, ce ne sont pas des réglages garantis.",
+  "facelessReel.soundPassDuration": "Le son généré accepte les vidéos de 8 secondes maximum. Crée un reel de 5 secondes ou termine le téléchargement plus long séparément."
 } as const;

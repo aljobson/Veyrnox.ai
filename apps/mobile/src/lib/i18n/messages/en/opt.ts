@@ -36,4 +36,6 @@ export default {
     'opt.audioOff': 'Audio off',
     'opt.outputPriceSame.one': 'Costs {count} credit at every resolution, with or without audio.',
     'opt.outputPriceSame.other': 'Costs {count} credits at every resolution, with or without audio.',
+    'opt.loop': 'Seamless loop',
+    'opt.loopHelp': 'Blend the ending into the beginning for repeat playback. BPM and musical key remain part of the written brief, not guaranteed controls.',
 } as const;
