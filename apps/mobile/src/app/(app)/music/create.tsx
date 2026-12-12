@@ -310,7 +310,7 @@ export default function MusicCreate() {
                             <View style={s.row}>
                                 <Button variant="secondary" label={t('music.lyricAssistant.manageProfiles')} onPress={() => router.push('/chat/personas')} />
                                 <Button variant="secondary" label={t('music.lyricAssistant.work')} disabled={!lyricRequest.trim()}
-                                    onPress={() => void openLyricAssistant(lyricRequest)} />
+                                    onPress={() => void openLyricAssistant()} />
                             </View>
                         </View> : null}
                         {lyricNotice ? <MusicNotice message={lyricNotice} /> : null}
