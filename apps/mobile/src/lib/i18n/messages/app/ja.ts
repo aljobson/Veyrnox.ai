@@ -9085,5 +9085,22 @@ export default {
   "app.music.songTool.sample": "サンプル",
   "opt.loop": "シームレスループ",
   "opt.loopHelp": "終わりを始まりに自然につなげ、繰り返し再生できるようにします。BPMとキーは文章の説明の一部であり、確実に反映される設定ではありません。",
-  "facelessReel.soundPassDuration": "生成サウンドは8秒までの動画に対応しています。5秒のリールを作成するか、長いダウンロードは別途完了してください。"
+  "facelessReel.soundPassDuration": "生成サウンドは8秒までの動画に対応しています。5秒のリールを作成するか、長いダウンロードは別途完了してください。",
+  "app.smartCut.picture.eyebrow": "映像チェック · このデバイス上",
+  "app.smartCut.picture.title": "シーン切り替えと問題のある区間を検出",
+  "app.smartCut.picture.intro": "クリップをフレームごとに確認し、シーン切り替えや暗い、ぼやけた、停止した区間を検出します。処理はスマートフォン上で行われ、フレームのアップロードもクレジット消費もありません。",
+  "app.smartCut.picture.run": "映像をチェック",
+  "app.smartCut.picture.again": "もう一度チェック",
+  "app.smartCut.picture.stop": "停止",
+  "app.smartCut.picture.running": "チェック中… {percent}%",
+  "app.smartCut.picture.unreadable": "このデバイスではクリップの映像を読み取れなかったため、チェックできませんでした。",
+  "app.smartCut.picture.shots": "検出したシーン切り替え: {count}",
+  "app.smartCut.picture.none": "暗い、ぼやけた、または停止した区間は見つかりませんでした。",
+  "app.smartCut.picture.kind.dark": "暗い",
+  "app.smartCut.picture.kind.blur": "ぼやけ",
+  "app.smartCut.picture.kind.frozen": "停止",
+  "app.smartCut.picture.split": "シーン切り替え位置でもクリップを分割",
+  "app.smartCut.picture.apply.other": "{count}区間を削除",
+  "app.smartCut.picture.applySplit": "シーン切り替え位置で分割",
+  "app.smartCut.picture.limits": "10個を超えるクリップまたは60秒を超える長さになります。一部のカットをオフにして、もう一度お試しください。"
 } as const;

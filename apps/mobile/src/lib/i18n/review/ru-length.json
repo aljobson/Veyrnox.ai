@@ -5316,6 +5316,12 @@
     "ratio": 2
   },
   {
+    "id": "app.smartCut.picture.stop",
+    "english": "Stop",
+    "translation": "Остановить",
+    "ratio": 2.5
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Добавить",

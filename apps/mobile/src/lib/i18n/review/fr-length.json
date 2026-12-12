@@ -7962,6 +7962,24 @@
     "ratio": 1.63
   },
   {
+    "id": "app.smartCut.picture.title",
+    "english": "Find scene changes and bad stretches",
+    "translation": "Repérer les changements de scène et les passages défectueux",
+    "ratio": 1.64
+  },
+  {
+    "id": "app.smartCut.picture.again",
+    "english": "Check again",
+    "translation": "Vérifier à nouveau",
+    "ratio": 1.64
+  },
+  {
+    "id": "app.smartCut.picture.stop",
+    "english": "Stop",
+    "translation": "Arrêter",
+    "ratio": 1.75
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Ajouter",

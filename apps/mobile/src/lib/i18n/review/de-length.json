@@ -5646,6 +5646,18 @@
     "ratio": 1.67
   },
   {
+    "id": "app.smartCut.picture.stop",
+    "english": "Stop",
+    "translation": "Stoppen",
+    "ratio": 1.75
+  },
+  {
+    "id": "app.smartCut.picture.kind.frozen",
+    "english": "Frozen",
+    "translation": "Eingefroren",
+    "ratio": 1.83
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Hinzufügen",
