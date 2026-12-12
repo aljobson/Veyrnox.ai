@@ -17,14 +17,15 @@ import { touchTarget } from '../../../lib/a11y';
 import { appStorage, getCacheUser, subscribeCacheUser } from '../../../lib/appCache';
 import { createDraftKeys, isDefiniteRefusal } from '../../../lib/draftKey';
 import { formatLocale, t } from '../../../lib/i18n';
-import { fetchCatalog, mediaApi, type CatalogModel } from '../../../lib/media';
+import { fetchCatalog, mediaApi } from '../../../lib/media';
 import { fetchAccounts, publishErrorMessage, type PublishAccount } from '../../../lib/publish';
 import { MAX_REVIEWERS, approvalConfirmExtra, approvalCreateErrorKey, variantsUnavailable, createApproval, parseReviewers, signatureOf, validateApproval, type ApprovalDraft, type Created, type Policy } from '../../../lib/publishApprovalCreate';
-import { MAX_TEXT, mediaBlocker, networkLabel, cleanNetworkText, mediaTypeOf, type YoutubeVisibility } from '../../../lib/publishCompose';
+import { MAX_TEXT, mediaBlocker, networkLabel, cleanNetworkText, type YoutubeVisibility } from '../../../lib/publishCompose';
 import { brandStore } from '../../../lib/publishBrand';
 import { useBrandScopedVariants } from '../../../lib/useBrandScopedVariants';
 import { usePublishApi } from '../../../lib/usePublishApi';
 import { PublishUploadPanel } from '../../../components/PublishUploadPanel';
+import { publishPick } from '../../../lib/publishHandoff';
 import { choiceMedia, toggleChoice, type CreationPick, type MediaChoice } from '../../../lib/publishMediaChoice';
 import { colors, LIST_END_PADDING } from '../../../theme';
 
@@ -68,14 +69,7 @@ export default function ApprovalNew() {
         Promise.all([mediaApi(api).listJobs(), fetchCatalog(), fetchAccounts(api)])
             .then(([page, catalog, acc]) => {
                 if (cancelled) return;
-                const byId = new Map<string, CatalogModel>(catalog.map((m) => [m.id, m]));
-                const list: CreationPick[] = [];
-                for (const job of page.jobs) {
-                    const model = byId.get(job.model_id);
-                    const mediaType = model ? mediaTypeOf(model.modality) : null;
-                    if (job.state === 'succeeded' && job.has_asset && model && mediaType) list.push({ kind: 'job', job, mediaType, name: job.label || model.name });
-                }
-                setPicks(list.slice(0, 24));
+                setPicks(page.jobs.flatMap((job) => publishPick(job, catalog) ?? []).slice(0, 24));
                 setAccounts(acc.accounts);
                 setUploadsEnabled(acc.uploadsEnabled);
                 setCarouselEnabled(acc.carouselEnabled === true);

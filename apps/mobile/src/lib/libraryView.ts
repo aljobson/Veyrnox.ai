@@ -2,6 +2,7 @@ import type { AssetLink } from './libraryMedia';
 import { shapeOrientation } from './videoShape';
 import { formatNumber } from './i18n';
 import { POLICIES, type Cache } from './cache';
+import { jobKind } from './jobKind';
 import { publicModelId, publicModelName } from './publicModelIds';
 import { kindOf, type CatalogModel, type Job, type JobState, type Kind } from './media';
 
@@ -15,8 +16,7 @@ export type KindFilter = (typeof KIND_FILTERS)[number];
 export const VIEWS = ['grid', 'list'] as const;
 export type View = (typeof VIEWS)[number];
 
-// What a job made. The list returns no file type, so this is the kind of the model that ran it (the cached catalog).
-// A model the catalog no longer lists has no kind and matches only "All types".
+// The kind of each live model (the cached catalog), for a job whose own type the server did not send.
 export function kindMap(models: readonly CatalogModel[]): Map<string, Kind> {
     const out = new Map<string, Kind>();
     for (const m of models) {
@@ -40,7 +40,7 @@ export function filterJobs(jobs: readonly Job[], f: Filters, kinds: ReadonlyMap<
     return jobs.filter(
         (j) => (f.state === 'all' || (j.state === (f.state as JobState)
             // A video's card that only a shot stands for: one finished or failed shot is not the video's state.
-            && !(j.member_ids && j.music_video?.part === 'shot' && (j.state === 'succeeded' || j.state === 'failed')))) && (f.kind === 'all' || (j.music_video ? 'video' : kinds.get(j.model_id)) === f.kind) && (f.kind !== 'video' || !f.shape || f.shape === 'all' || shapeOrientation(j) === f.shape) && (!f.favourites || (j.member_ids ?? [j.job_id]).some(id => f.favourites!.includes(id))),
+            && !(j.member_ids && j.music_video?.part === 'shot' && (j.state === 'succeeded' || j.state === 'failed')))) && (f.kind === 'all' || jobKind(j, kinds) === f.kind) && (f.kind !== 'video' || !f.shape || f.shape === 'all' || shapeOrientation(j) === f.shape) && (!f.favourites || (j.member_ids ?? [j.job_id]).some(id => f.favourites!.includes(id))),
     );
 }
 
@@ -87,13 +87,13 @@ export function rowStatus(job: Job): RowStatus {
 
 // The composer takes images and videos, so only those can be scheduled, and only once the file exists and is not held.
 export function canSchedule(job: Job, kinds: ReadonlyMap<string, Kind>, now: number = Date.now()): boolean {
-    const k = kinds.get(job.model_id);
+    const k = jobKind(job, kinds);
     return job.state === 'succeeded' && job.has_asset && !job.held && (k === 'image' || k === 'video') && expiryOf(job, now).kind !== 'gone';
 }
 
 // Every media kind can seed at least one guided workflow. The destination still verifies the job on the server.
 export function canReuse(job: Job, kinds: ReadonlyMap<string, Kind>, now: number = Date.now()): boolean {
-    return job.state === 'succeeded' && job.has_asset && !job.held && kinds.has(job.model_id) && expiryOf(job, now).kind !== 'gone';
+    return job.state === 'succeeded' && job.has_asset && !job.held && !!jobKind(job, kinds) && expiryOf(job, now).kind !== 'gone';
 }
 
 export const MAX_FAVOURITES = 200;

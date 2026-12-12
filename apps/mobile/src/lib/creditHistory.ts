@@ -75,11 +75,11 @@ export async function resolveJobNames(
         const q: string = new URLSearchParams({ limit: '24', ...(cursor ? { before: cursor.before, before_id: cursor.before_id } : {}) }).toString();
         const body: { jobs?: unknown; next?: { before?: unknown; before_id?: unknown } | null } = await api.request(`/api/v1/jobs?${q}`);
         for (const j of Array.isArray(body.jobs) ? body.jobs : []) {
-            const job = j as { job_id?: unknown; model_id?: unknown; label?: unknown };
+            const job = j as { job_id?: unknown; model_id?: unknown; label?: unknown; model_name?: unknown };
             if (typeof job.job_id !== 'string' || !wanted.has(job.job_id)) continue;
             const name = typeof job.model_id === 'string' ? modelNames.get(job.model_id) : undefined;
             const label = typeof job.label === 'string' && job.label.trim() ? job.label.trim() : undefined;
-            const found = name ?? label;
+            const found = name ?? (typeof job.model_name === 'string' && job.model_name ? job.model_name : undefined) ?? label;
             if (found) names.set(job.job_id, found);
             wanted.delete(job.job_id);
         }
