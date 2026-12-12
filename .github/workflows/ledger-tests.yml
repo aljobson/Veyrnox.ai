@@ -217,6 +217,7 @@ jobs:
               await c.query('DROP DATABASE IF EXISTS editor_speech_check');
               await c.query('DROP DATABASE IF EXISTS crun_suno_check');
               await c.query('DROP DATABASE IF EXISTS music_video_check');
+              await c.query('DROP DATABASE IF EXISTS subscription_refund_disposable');
               await c.query('CREATE DATABASE rebuild_check');
               await c.end();
             })();
@@ -233,6 +234,7 @@ jobs:
               await c.query('CREATE DATABASE editor_speech_check TEMPLATE rebuild_check');
               await c.query('CREATE DATABASE crun_suno_check TEMPLATE rebuild_check');
               await c.query('CREATE DATABASE music_video_check TEMPLATE rebuild_check');
+              await c.query('CREATE DATABASE subscription_refund_disposable TEMPLATE rebuild_check');
               await c.end();
             })();
           "
@@ -243,6 +245,9 @@ jobs:
           # Crun Suno music (0591-0593) needs a fully replayed database of its own: its concurrency cases commit rows,
           # which must not reach rebuild_check (they would fill the fal capacity the dispatch script below measures).
           DATABASE_URL="${DATABASE_URL%/*}/crun_suno_check" CRUN_SUNO_MUSIC_TEST_DATABASE_URL="${DATABASE_URL%/*}/crun_suno_check" npx tsx --test --test-concurrency=1 packages/db/crun-suno-music.acceptance.test.ts packages/db/crun-suno-consumers.acceptance.test.ts packages/db/crun-suno-quote-controls.acceptance.test.ts packages/db/music-daily-allowance.acceptance.test.ts
+          # The subscription refund check (0683) commits rows from two sessions and needs a fully replayed database of its own.
+          # Without both settings below the test skips itself, so it must not move to the general step.
+          DATABASE_URL="${DATABASE_URL%/*}/subscription_refund_disposable" VEYRNOX_DISPOSABLE_DB=1 npx tsx --test --test-concurrency=1 packages/db/subscription-cooling-off.acceptance.test.ts
           # Music pair depends on the current catalog route and subscription-credit columns,
           # so exercise it against the fully replayed schema rather than the legacy fixture below.
           DATABASE_URL="${DATABASE_URL%/*}/rebuild_check" npx tsx --test --test-concurrency=1 packages/db/music-pair.acceptance.test.ts packages/db/music-long-song.acceptance.test.ts packages/db/music-blocks.acceptance.test.ts packages/db/music-publication-takedown.acceptance.test.ts packages/db/music-content-removal.acceptance.test.ts packages/db/music-freeze-visibility.acceptance.test.ts
@@ -400,5 +405,5 @@ jobs:
       # database, which must not land mid-way through another file's run.
       - name: Run ledger acceptance tests
         run: |
-          mapfile -t acceptance_files < <(find packages/db -maxdepth 1 -name '*.acceptance.test.ts' ! -name 'music-video-admission.acceptance.test.ts' ! -name 'music-video-shots.acceptance.test.ts' ! -name 'music-video-join.acceptance.test.ts' ! -name 'music-video-redo.acceptance.test.ts' ! -name 'music-video-api.acceptance.test.ts' ! -name 'music-video-cuts-captions.acceptance.test.ts' ! -name 'provider-spend-limits.acceptance.test.ts' ! -name 'user-inflight-cap.acceptance.test.ts' ! -name 'editorAiEdit.acceptance.test.ts' ! -name 'speechAnalysis.acceptance.test.ts' ! -name 'crun-suno-music.acceptance.test.ts' ! -name 'crun-suno-consumers.acceptance.test.ts' ! -name 'crun-suno-quote-controls.acceptance.test.ts' ! -name 'music-pair.acceptance.test.ts' ! -name 'music-long-song.acceptance.test.ts' ! -name 'music-blocks.acceptance.test.ts' ! -name 'music-publication-takedown.acceptance.test.ts' ! -name 'music-content-removal.acceptance.test.ts' ! -name 'crun-template-reprice.acceptance.test.ts' ! -name 'crun-image-audio-primary.acceptance.test.ts' ! -name 'credit-unit-reprice.acceptance.test.ts' ! -name 'music-freeze-visibility.acceptance.test.ts' | sort)
+          mapfile -t acceptance_files < <(find packages/db -maxdepth 1 -name '*.acceptance.test.ts' ! -name 'music-video-admission.acceptance.test.ts' ! -name 'music-video-shots.acceptance.test.ts' ! -name 'music-video-join.acceptance.test.ts' ! -name 'music-video-redo.acceptance.test.ts' ! -name 'music-video-api.acceptance.test.ts' ! -name 'music-video-cuts-captions.acceptance.test.ts' ! -name 'provider-spend-limits.acceptance.test.ts' ! -name 'user-inflight-cap.acceptance.test.ts' ! -name 'editorAiEdit.acceptance.test.ts' ! -name 'speechAnalysis.acceptance.test.ts' ! -name 'crun-suno-music.acceptance.test.ts' ! -name 'crun-suno-consumers.acceptance.test.ts' ! -name 'crun-suno-quote-controls.acceptance.test.ts' ! -name 'music-pair.acceptance.test.ts' ! -name 'music-long-song.acceptance.test.ts' ! -name 'music-blocks.acceptance.test.ts' ! -name 'music-publication-takedown.acceptance.test.ts' ! -name 'music-content-removal.acceptance.test.ts' ! -name 'crun-template-reprice.acceptance.test.ts' ! -name 'crun-image-audio-primary.acceptance.test.ts' ! -name 'credit-unit-reprice.acceptance.test.ts' ! -name 'music-freeze-visibility.acceptance.test.ts' ! -name 'subscription-cooling-off.acceptance.test.ts' | sort)
           npx tsx --test --test-concurrency=1 "${acceptance_files[@]}"

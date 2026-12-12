@@ -38,8 +38,8 @@ const apply = (id, sub, status, end = inDays(365)) =>
         [`evt_${hex()}`, 'customer.subscription.updated', id, sub, `cus_${hex()}`, status, end, false, new Date().toISOString()]);
 const paid = (sub, invoice, cents = 20520) =>
     rpc('public.grant_credit_subscription_invoice($1, $2, $3, $4, $5, now())', [sub, invoice, `evt_${hex()}`, cents, inDays(365)]);
-const reverse = (sub, invoice, reason) =>
-    rpc('public.reverse_credit_subscription_invoice($1, $2, $3, $4, $5, now())', [sub, invoice, `evt_${hex()}`, reason, 'ref_1']);
+const reverse = (sub, invoice, reason, event = `evt_${hex()}`) =>
+    rpc('public.reverse_credit_subscription_invoice($1, $2, $3, $4, $5, now())', [sub, invoice, event, reason, 'ref_1']);
 const sweep = () => rpc('public.grant_due_yearly_cycles()');
 const row = (id) => one('SELECT cycles_granted, cycle_anchor, cycle_key_base, status FROM public.credit_subscriptions WHERE id = $1', [id]);
 /** Move a yearly subscription `months` into its year: its anchor and the current cycle's expiry both fall back. */
@@ -127,6 +127,25 @@ try {
     await later(b.id, b.u.id, 1);
     assert.equal((await sweep()).granted, 0, 'an ended subscription is never granted again');
     await reconciles(b.u);
+
+    // ── Renewal stopped, then a full refund by hand in a later month: the running month goes, and no month follows. ──
+    const h = await yearly();
+    assert.equal((await rpc('public.mark_credit_subscription_cancelled($1, $2)', [h.u.auth, h.id])).ok, true);
+    assert.deepEqual(await buckets(h.u), [S + 50, 50, S], 'stopping the renewal takes nothing');
+    await later(h.id, h.u.id, 3);
+    await sweep();
+    assert.equal((await row(h.id)).cycles_granted, 4, 'the paid year goes on until a person decides');
+    assert.equal((await rpc(`public.ledger_debit($1, $2, 100, 'debit:generation', 'seedance-2.0-fast', '{}'::jsonb)`, [h.u.id, randomUUID()])).ok, true);
+    const byHand = `evt_${hex()}`;
+    const hv = await reverse(h.sub, h.invoice, 'refunded', byHand);
+    assert.deepEqual([hv.ok, hv.taken, hv.frozen], [true, S - 100, false]);
+    assert.deepEqual([(await row(h.id)).status, await buckets(h.u)], ['ended', [50, 50, 0]]);
+    assert.equal((await reverse(h.sub, h.invoice, 'refunded', byHand)).idempotent, true);
+    assert.deepEqual([(await row(h.id)).status, await buckets(h.u)], ['ended', [50, 50, 0]], 'the same event twice changes nothing');
+    await later(h.id, h.u.id, 1);
+    assert.equal((await sweep()).granted, 0);
+    assert.deepEqual(await buckets(h.u), [50, 50, 0]);
+    await reconciles(h.u);
 
     // ── A yearly subscription cancelled at period end still gets its months; an ended one does not. ──
     const d = await yearly('lite-yearly');

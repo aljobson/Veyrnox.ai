@@ -66,6 +66,7 @@ import { youtubeConfig } from './packages/adapters/social/youtube.js';
 import { runAnalyticsSweep } from './lib/socialAnalyticsSweep.js';
 import { tokenCryptoConfig } from './lib/social/tokenCrypto.js';
 import { runBrandDrafts } from './lib/social/brandDrafts.js';
+import { retrySubscriptionAlerts } from './lib/subscriptions/alerts.js';
 import { runSocialCustomerWebhookSweep } from './lib/social/customerWebhook.js';
 import { runSocialReportScheduleSweep } from './lib/social/reportSchedule.js';
 import { runSocialAutolistSweep } from './lib/social/autolistSweep.js';
@@ -224,6 +225,11 @@ export default {
             ...(socialRssAutolistsEnabled(env) ? [runSocialAutolistSweep({
                 env, cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },
             }).then((out) => { if (out.claimed || out.ok === false) console.error('[rss-autolists]', JSON.stringify(out)); return out; })] : []),
+            // Operator emails about a subscription that could not be sent when they were raised.
+            // Not a recovery task: worker_task_health (0157) has no name for it.
+            retrySubscriptionAlerts({ env, cfg: { supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY } })
+                .then((out) => { if (out.checked) console.error('[subscription-alerts]', JSON.stringify(out)); return out; })
+                .catch(() => { console.error('[subscription-alerts] failed'); return { ok: false }; }),
             // Weekly brand drafts (ADR-0061 amendment): nothing publishes
             // until the owner approves the batch on /app/publish.
             runBrandDrafts({

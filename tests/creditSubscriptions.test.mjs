@@ -127,18 +127,18 @@ test('checkout uses the RPC snapshot and refuses client prices, absent consent a
   assert.equal((await handler(request(weekly))).status, 400, 'monthly-only launch refuses a weekly checkout before database access');
 });
 
-test('cooling-off credits are removed before money moves; failed eligibility never calls Stripe', async () => {
+test('cooling-off checks the payment, then removes the credits, then moves money; failed eligibility never calls Stripe', async () => {
   env(); const order = [];
   const handler = subscriptionHandler({ action: 'cancel', rpcCall: async (fn) => {
     order.push(fn); if (fn === 'consume_account_read_request') return { ok: true };
     if (fn === 'read_own_credit_subscription_by_id') return { ok: true, subscription: { ...binding, status: 'active' } };
-    return { ok: true, stripe_subscription_id: 'sub_1', invoice_id: 'in_1' };
-  }, refund: async () => { order.push('refund'); return { ok: true, amountCents: 1900 }; } });
+    return { ok: true, stripe_subscription_id: 'sub_1', stripe_customer_id: 'cus_1', invoice_id: 'in_1', state: 'eligible' };
+  }, refundCheck: async () => { order.push('check'); return { ok: true }; }, refund: async () => { order.push('refund'); return { ok: true, amountCents: 1900 }; } });
   assert.equal((await handler(request({ mode: 'cooling_off', subscription_id: ID }))).status, 200);
-  assert.ok(order.indexOf('cancel_credit_subscription_cooling_off') < order.indexOf('refund'));
+  assert.deepEqual(order.slice(2), ['read_credit_subscription_cooling_off', 'check', 'take_credit_subscription_cooling_off', 'refund']);
   const denied = subscriptionHandler({ action: 'cancel', rpcCall: async (fn) => fn === 'consume_account_read_request' ? { ok: true }
     : fn === 'read_own_credit_subscription_by_id' ? { ok: true, subscription: binding } : { ok: false, code: 'CREDITS_SPENT' },
-  refund: async () => { throw new Error('must not refund'); } });
+  refundCheck: async () => { throw new Error('must not read the payment'); }, refund: async () => { throw new Error('must not refund'); } });
   assert.equal((await denied(request({ mode: 'cooling_off', subscription_id: ID }))).status, 409);
 });
 
@@ -208,8 +208,9 @@ test('cancellation addresses the explicit owned row, including an ended row whos
   const handler = subscriptionHandler({ action: 'cancel', rpcCall: async (fn, args) => {
     if (fn === 'read_own_credit_subscription') throw new Error('must not choose newest subscription');
     if (fn === 'read_own_credit_subscription_by_id') { lookedUp = args.p_id; return { ok: true, subscription: { ...binding, status: 'ended', end_reason: 'cancelled_cooling_off' } }; }
-    return { ok: true, stripe_subscription_id: 'sub_1', invoice_id: 'in_1' };
-  }, refund: async () => ({ ok: true, amountCents: 1900 }) });
+    if (fn === 'take_credit_subscription_cooling_off') throw new Error('the credits were already taken');
+    return { ok: true, stripe_subscription_id: 'sub_1', stripe_customer_id: 'cus_1', invoice_id: 'in_1', state: 'already_taken' };
+  }, refundCheck: async () => { throw new Error('a retry only finishes the work'); }, refund: async () => ({ ok: true, amountCents: 1900 }) });
   assert.equal((await handler(request({ subscription_id: ID, mode: 'cooling_off' }))).status, 200);
   assert.equal(lookedUp, ID);
 });

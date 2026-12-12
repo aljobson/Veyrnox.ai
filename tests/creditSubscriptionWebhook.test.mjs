@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { register } from 'node:module';
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s,c,next) { return next(s === 'next/server' ? 'next/server.js' : s,c); }`));
 const { POST } = await import('../app/api/webhook/stripe/route.js');
-const { subscriptionAlert } = await import('../lib/subscriptions/webhook.js');
+const { subscriptionAlert } = await import('../lib/subscriptions/alerts.js');
 const ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
 const SECRET = 'whsec_credit_subscription_test';
 const NOW = Math.floor(Date.now() / 1000);
