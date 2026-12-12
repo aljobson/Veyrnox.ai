@@ -29,6 +29,57 @@ test('samples thumbnail batches locally, reports progress and releases native ob
     expect(released).toEqual(['thumb:0', 'thumb:0.25', 'thumb:0.5', 'thumb:0.75', 'player']);
 });
 
+test('releases thumbnail results that arrive after the native timeout', async () => {
+    jest.useFakeTimers();
+    let finish!: (value: any[]) => void;
+    let settled = false;
+    const lateRelease = jest.fn();
+    const player = {
+        generateThumbnailsAsync: jest.fn(() => new Promise<any[]>(resolve => { finish = resolve; })),
+        release: jest.fn(),
+    };
+    const read = jest.fn(async (_thumbnail, t) => ({ t, luma: new Uint8Array(1), width: 1, height: 1 }));
+    const pending = samplePicture({ url: 'https://example.test/clip.mp4', start: 0, end: 1 }, {
+        load: async () => player as any,
+        read,
+    }).then(() => { settled = true; }, () => { settled = true; });
+
+    await jest.advanceTimersByTimeAsync(14_900);
+    expect(settled).toBe(false);
+    await jest.advanceTimersByTimeAsync(100);
+    await pending;
+    expect(player.release).toHaveBeenCalledTimes(1);
+
+    finish([{ release: lateRelease }]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(read).not.toHaveBeenCalled();
+    expect(lateRelease).toHaveBeenCalledTimes(1);
+});
+
+test('aborting native thumbnail work releases the player and any late result once', async () => {
+    let finish!: (value: any[]) => void;
+    const lateRelease = jest.fn();
+    const player = {
+        generateThumbnailsAsync: jest.fn(() => new Promise<any[]>(resolve => { finish = resolve; })),
+        release: jest.fn(),
+    };
+    const read = jest.fn(async (_thumbnail, t) => ({ t, luma: new Uint8Array(1), width: 1, height: 1 }));
+    const abort = new AbortController();
+    const pending = samplePicture({ url: 'https://example.test/clip.mp4', start: 0, end: 1, signal: abort.signal }, {
+        load: async () => player as any,
+        read,
+    });
+    await Promise.resolve();
+    abort.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(player.release).toHaveBeenCalledTimes(1);
+    finish([{ release: lateRelease }]);
+    await Promise.resolve();
+    expect(read).not.toHaveBeenCalled();
+    expect(lateRelease).toHaveBeenCalledTimes(1);
+});
+
 test('detects bad stretches and applies accepted cuts without changing source metadata', () => {
     const width = 4, height = 4;
     const frames = [0, 0.25, 0.5, 0.75, 1, 1.25].map((t, index) => ({

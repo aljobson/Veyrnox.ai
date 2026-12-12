@@ -17,16 +17,46 @@ function nativeDeps(): FrameDeps {
         return { createPlayer: video.createVideoPlayer, manipulate: source => image.ImageManipulator.manipulate(source) };
     } catch { throw new Error('video_unreadable'); }
 }
-function timeout<T>(work: Promise<T>): Promise<T> {
+function abortError() {
+    const error = new Error('aborted');
+    error.name = 'AbortError';
+    return error;
+}
+function timeout<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
     return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('video_unreadable')), 12000);
-        work.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+        let settled = false;
+        const clear = () => {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', onAbort);
+        };
+        const fail = (error: Error) => {
+            if (settled) return;
+            settled = true;
+            clear();
+            reject(error);
+        };
+        const onAbort = () => fail(abortError());
+        const timer = setTimeout(() => fail(new Error('video_unreadable')), 12000);
+        if (signal?.aborted) onAbort();
+        else signal?.addEventListener('abort', onAbort, { once: true });
+        work.then(value => {
+            if (settled) return;
+            settled = true;
+            clear();
+            resolve(value);
+        }, error => {
+            if (settled) return;
+            settled = true;
+            clear();
+            reject(error);
+        });
     });
 }
-export async function loadVideo(uri: string, deps?: Pick<FrameDeps, 'createPlayer'>) {
+export async function loadVideo(uri: string, deps?: Pick<FrameDeps, 'createPlayer'>, signal?: AbortSignal) {
     let player: ReturnType<FrameDeps['createPlayer']> | undefined;
     const subscriptions: { remove(): void }[] = [];
     try {
+        if (signal?.aborted) throw abortError();
         player = (deps ?? nativeDeps()).createPlayer(uri);
         const p = player;
         await timeout(new Promise<void>((resolve, reject) => {
@@ -37,10 +67,14 @@ export async function loadVideo(uri: string, deps?: Pick<FrameDeps, 'createPlaye
             subscriptions.push(p.addListener('sourceLoad', () => { if (p.duration > 0) resolve(); }));
             subscriptions.push(p.addListener('statusChange', e => { if (e.status === 'error') reject(new Error('video_unreadable')); else check(); }));
             check();
-        }));
+        }), signal);
         subscriptions.splice(0).forEach(s => s.remove());
         return player;
-    } catch { player?.release(); throw new Error('video_unreadable'); }
+    } catch (error) {
+        player?.release();
+        if (error instanceof Error && error.name === 'AbortError') throw error;
+        throw new Error('video_unreadable');
+    }
     finally { subscriptions.forEach(s => s.remove()); }
 }
 export async function extractFrames(uri: string, count: number, deps?: FrameDeps, cancel?: { cancelled: boolean }): Promise<string[]> {

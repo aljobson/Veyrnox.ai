@@ -32,6 +32,7 @@ export function SmartCutPictureCard({ clips, disabled = false, onApply, onBusyCh
     const [splitShots, setSplitShots] = useState(false);
     const [notice, setNotice] = useState('');
     const controller = useRef<AbortController | null>(null);
+    const requestId = useRef(0);
     const signature = useMemo(() => clips.map((clip, index) => `${index}:${clip.jobId}:${clip.start}:${clip.end}`).join('|'), [clips]);
     const findings = stored?.signature === signature ? stored.findings : null;
 
@@ -39,9 +40,14 @@ export function SmartCutPictureCard({ clips, disabled = false, onApply, onBusyCh
         onBusyChange?.(running);
         return () => onBusyChange?.(false);
     }, [onBusyChange, running]);
-    useEffect(() => () => controller.current?.abort(), []);
-    useEffect(() => {
+    useEffect(() => () => {
+        requestId.current += 1;
         controller.current?.abort();
+    }, []);
+    useEffect(() => {
+        requestId.current += 1;
+        controller.current?.abort();
+        controller.current = null;
         setRunning(false);
         setFailed(false);
         setProgress(0);
@@ -51,17 +57,21 @@ export function SmartCutPictureCard({ clips, disabled = false, onApply, onBusyCh
     async function check() {
         if (disabled || running || !clips.length) return;
         controller.current?.abort();
+        const currentRequest = ++requestId.current;
         const abort = new AbortController();
         controller.current = abort;
         setRunning(true);
         setFailed(false);
+        setStored(null);
+        setSkipped(new Set());
         setNotice('');
         setProgress(0);
         const checkedSignature = signature;
+        const isCurrent = () => requestId.current === currentRequest && !abort.signal.aborted;
         try {
             const next: PictureFinding[] = [];
             for (const [clipIndex, clip] of clips.entries()) {
-                if (abort.signal.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+                if (!isCurrent()) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
                 if (!(clip.end - clip.start > 0.5)) { next.push({ clipIndex, shotChanges: [], flagged: [] }); continue; }
                 const asset = await mediaApi(api).getAsset(clip.jobId);
                 if (!asset.mime_type.startsWith('video/')) throw new Error('picture_unreadable');
@@ -70,20 +80,22 @@ export function SmartCutPictureCard({ clips, disabled = false, onApply, onBusyCh
                     start: clip.start,
                     end: clip.end,
                     signal: abort.signal,
-                    onProgress: share => setProgress((clipIndex + share) / clips.length),
+                    onProgress: share => { if (isCurrent()) setProgress((clipIndex + share) / clips.length); },
                 });
                 next.push({ clipIndex, ...analysePicture(sampled.frames, sampled.step, clip.end) });
             }
-            if (!abort.signal.aborted && checkedSignature === signature) {
+            if (isCurrent() && checkedSignature === signature) {
                 setStored({ signature: checkedSignature, findings: next });
                 setSkipped(new Set());
                 setProgress(1);
             }
         } catch (error) {
-            if (!(error instanceof Error && error.name === 'AbortError')) setFailed(true);
+            if (isCurrent() && !(error instanceof Error && error.name === 'AbortError')) setFailed(true);
         } finally {
-            if (controller.current === abort) controller.current = null;
-            setRunning(false);
+            if (requestId.current === currentRequest) {
+                if (controller.current === abort) controller.current = null;
+                setRunning(false);
+            }
         }
     }
 
