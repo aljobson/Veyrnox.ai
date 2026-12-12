@@ -6,6 +6,7 @@ import { fixture } from './helpers/publicSiteRender.mjs';
 import { yearlySaving } from '../app/veyrnox/_lib/subscriptionPlans.js';
 import { createCreditSubscriptionCheckout, creditInvoice } from '../packages/adapters/stripeCreditSubscriptions.js';
 import { subscriptionHandler, SUBSCRIPTION_CONSENT_VERSION, SUBSCRIPTION_CONSENT_VERSION_YEARLY } from '../lib/subscriptions/api.js';
+import { SUBSCRIPTION_CONSENT_VERSION_TRIAL } from '../lib/subscriptions/trial.js';
 
 const ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
 const CALLER_ID = '1b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
@@ -66,6 +67,16 @@ test('plans lists the yearly plans, and checkout needs the yearly consent versio
   assert.equal((await wrong.json()).consent_version, SUBSCRIPTION_CONSENT_VERSION_YEARLY);
   assert.equal((await start(request({ ...body, consent_version: SUBSCRIPTION_CONSENT_VERSION_YEARLY }))).status, 200);
   assert.deepEqual([supplied.interval, supplied.priceUsdCents, supplied.credits], ['year', 20520, 398]);
+});
+
+// The other tests fake the database, so only this one sees a label that Postgres refuses.
+test('every consent version fits the rule the database applies to it', () => {
+  const sql = readFileSync(new URL('../packages/db/schema/supabase/0186_credit_subscriptions.sql', import.meta.url), 'utf8');
+  const rules = [...sql.matchAll(/consent_version !?~ '(\^[^']+\$)'/g)].map((match) => new RegExp(match[1]));
+  assert.equal(rules.length, 2, 'the column check and the start function each carry the rule');
+  for (const [name, version] of Object.entries({ monthly: SUBSCRIPTION_CONSENT_VERSION, yearly: SUBSCRIPTION_CONSENT_VERSION_YEARLY, trial: SUBSCRIPTION_CONSENT_VERSION_TRIAL })) {
+    for (const rule of rules) assert.match(version, rule, `${name} (${version.length} characters)`);
+  }
 });
 
 test('the yearly saving is computed from the plan rows against twelve monthly payments', () => {
