@@ -61,6 +61,7 @@ describe('the native Create dashboard mirrors the website Studio', () => {
         expect(create).toContain("router.push('/music/create')");
         expect(create).toContain("t('create.goal.musicVideo')");
         expect(create).toContain("t('create.goal.song')");
+        expect(create).toContain("label={t('beat.title')} onPress={() => router.push('/beats')}");
         expect(create).not.toContain("router.push('/instruments')");
         expect(create).not.toContain("pathname: '/create/tools'");
     });
