@@ -12,18 +12,18 @@ import { MusicQueue } from '../../../components/music/MusicQueue';
 import { MusicLyricsPanel } from '../../../components/music/MusicLyricsPanel';
 import { MusicNotice } from '../../../components/music/MusicNotice';
 import { MusicAdvancedControls } from '../../../components/music/MusicAdvancedControls';
-import { MusicSunoControls } from '../../../components/music/MusicSunoControls';
+import { MusicSunoControls, MusicSunoDuration } from '../../../components/music/MusicSunoControls';
 import { MusicInspirationCard } from '../../../components/music/MusicInspirationCard';
 import { MusicLyricistProfiles } from '../../../components/music/MusicLyricistProfiles';
 import { useAuth } from '../../../auth/AuthProvider';
 import { canMergeSmartDirectionText, EMPTY_MUSIC_SMART_DIRECTION, mergeSmartDirectionText, MusicSmartDirectionControls, type MusicSmartDirection } from '../../../components/music/MusicSmartDirectionControls';
 import { terminalGeneration } from '../../../lib/music/queue';
 import { useMusicCreate } from '../../../lib/music/useMusicCreate';
-import { effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quoteBlockers } from '../../../lib/music/createForm';
+import { capMusicTitle, effectiveLyricsLimit, isSunoModel, modelCounterLimit, modelState, quoteBlockers, sunoDescribeControls } from '../../../lib/music/createForm';
 import { formatLocale, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
-import { resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
+import { handoffTitle, resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
 import { consumeMusicLyricReview, MUSIC_LYRIC_REQUEST_MAX, stageMusicLyricHandoff } from '../../../lib/music/lyricAssistantHandoff';
 import type { MusicInspirationSource } from '../../../lib/music';
 const KNOWN = new Set(['empty_prompt', 'lyrics_required', 'style_required', 'over_length', 'bpm_invalid', 'locked_plan', 'unavailable', 'rights', 'no_slot', 'not_affordable', 'quote_expired', 'quote_stale', 'daily_allowance_stale', 'contract_stale', 'draft_stale', 'quote_already_used', 'conflict', 'prompt_not_allowed', 'model_unavailable', 'plan_unavailable']);
@@ -56,7 +56,7 @@ export default function MusicCreate() {
         const handoff = resolveMusicCreateHandoff({ sampleId: sample, challengeId: challenge, templatePrompt, templateTitle, entitlements: state.entitlements,
             input: state.input, rights: state.rights, touched: touched.current === flow, pending: Boolean(pending), translate: t });
         if (handoff) flow.edit(handoff);
-        else if (templatePrompt?.trim() && !sample && !challenge) setOffer({ prompt: templatePrompt.trim().slice(0, 500), title: templateTitle?.trim().slice(0, 120) ?? '' });
+        else if (templatePrompt?.trim() && !sample && !challenge) setOffer({ prompt: templatePrompt.trim().slice(0, 500), title: handoffTitle(templateTitle) });
     }, [flow, sample, challenge, templatePrompt, templateTitle, state.status, state.input, state.rights, state.entitlements, pending]);
     const lock = useRef(false);
     const [direction, setDirection] = useState<MusicSmartDirection>(EMPTY_MUSIC_SMART_DIRECTION);
@@ -76,7 +76,7 @@ export default function MusicCreate() {
     const e = state.entitlements, input = state.input;
     const inspirationSources = (e?.inspiration_sources ?? []).filter((source): source is MusicInspirationSource => source === 'audio' || source === 'image');
     const model = e?.models.find(m => m.id === input.model_id);
-    const suno = isSunoModel(model);
+    const suno = isSunoModel(model), describe = sunoDescribeControls(input, model);
     const ambiguous = pending?.phase === 'AMBIGUOUS';
     const blockers = e && pending ? quoteBlockers({ input: pending.input, entitlements: e, rights: !pending.input.instrumental,
         activeCount: flow.tracker.activeCount(), quote: pending.quote, now, ambiguous }) : [];
@@ -154,7 +154,7 @@ export default function MusicCreate() {
     const advancedToggle = <OptionChipRow>
         {e && e.models.filter(m => m.generation_modes.includes(input.mode)).length > 1 && <OptionChip icon="cpu" setting={t('create.model')} value={model?.name ?? t('chat.model.title')} onPress={() => setSheet('model')} />}
         <OptionChip icon="microphone" setting={t('music.about.vocals')} value={t(input.instrumental ? 'music.create.instrumental' : 'music.about.vocals')} onPress={() => setSheet('vocals')} />
-        {!suno && <OptionChip icon="hourglass" setting={t('music.create.suno.duration')} value={t('music.create.duration', { seconds: input.duration })} onPress={() => setSheet('duration')} />}
+        {(!suno || describe.duration) && <OptionChip icon="hourglass" setting={t('music.create.suno.duration')} value={t('music.create.duration', { seconds: input.duration })} onPress={() => setSheet('duration')} />}
         <OptionChip icon="penNib" setting={t('modelPage.fact.mode')} value={t(input.mode === 'custom' ? 'music.create.custom' : 'music.create.simple')} selected={input.mode === 'custom'} onPress={() => setSheet('mode')} />
         <OptionChip icon="sliders" setting={t('create.composer.more')} onPress={() => setSheet('more')} />
     </OptionChipRow>;
@@ -247,13 +247,14 @@ export default function MusicCreate() {
                                 onPress={() => switchMode(input.mode === 'custom' ? 'simple' : 'custom')} />
                         </OptionSheet>
                         <OptionSheet title={t('music.create.suno.duration')} visible={sheet === 'duration'} onClose={() => setSheet(null)}>
-                            <View style={s.switchRow}>
+                            {suno && model?.controls.duration_seconds ? <MusicSunoDuration value={input.duration} bounds={model.controls.duration_seconds}
+                                onChange={duration => edit({ duration })} /> : <View style={s.switchRow}>
                                 <Text style={s.grow}>{t('music.create.duration', { seconds: input.duration })}</Text>
                                 <Chip label="−5" accessibilityLabel={t('music.create.shorter')} disabled={!model?.controls.duration_seconds || input.duration <= model.controls.duration_seconds.min}
                                     accessibilityState={{ disabled: !model?.controls.duration_seconds || input.duration <= model.controls.duration_seconds.min }} onPress={() => edit({ duration: input.duration - 5 })} />
                                 <Chip label="+5" accessibilityLabel={t('music.create.longer')} disabled={!model?.controls.duration_seconds || input.duration >= model.controls.duration_seconds.max}
                                     accessibilityState={{ disabled: !model?.controls.duration_seconds || input.duration >= model.controls.duration_seconds.max }} onPress={() => edit({ duration: input.duration + 5 })} />
-                            </View>
+                            </View>}
                             {model?.controls.duration_price_block_seconds === 60 ? <Text>{t('music.create.durationPriceHint')}</Text> : null}
                             {input.duration > 60 ? <Text>{t('music.create.longerGenerationHint')}</Text> : null}
                         </OptionSheet>
@@ -319,8 +320,10 @@ export default function MusicCreate() {
                             </View>
                         </View> : null}
                         {directionError ? <MusicNotice message={directionError} /> : null}
+                        {describe.title && model ? <TextField label={t('music.create.songTitle')} value={input.title}
+                            onChangeText={title => edit({ title: capMusicTitle(title, modelCounterLimit(model, 'title') ?? 80, true) })} /> : null}
                         {!suno ? <>
-                            <TextField label={t('music.create.songTitle')} value={input.title} maxLength={Math.min(80, e.custom_drafts.title_max)} onChangeText={title => edit({ title })} />
+                            <TextField label={t('music.create.songTitle')} value={input.title} onChangeText={title => edit({ title: capMusicTitle(title, Math.min(80, e.custom_drafts.title_max), false) })} />
                             {input.mode === 'simple' && model ? <MusicAdvancedControls input={input} controls={model.controls} onChange={edit} /> : null}
                         </> : null}
                         </OptionSheet>

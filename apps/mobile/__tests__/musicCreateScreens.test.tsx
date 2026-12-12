@@ -467,3 +467,56 @@ test('Simple Instrumental switch sits below the prompt box, not inside it, so ta
     expect(root.container.queryAll(isSwitch).length).toBeGreaterThan(0);
     expect(field(t('music.create.prompt')).parent!.queryAll(isSwitch)).toHaveLength(0);
 });
+
+test('a fal song title is capped at 80 UTF-16 units without splitting an emoji', async () => {
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    const emoji = (n: number) => '🎵'.repeat(n);
+    expect(field(t('music.create.songTitle'))!.props.maxLength).toBeUndefined();
+    await edit('songTitle', emoji(41));
+    expect(flow.snapshot().input.title).toBe(emoji(40));
+    await edit('songTitle', `${emoji(39)}a🎵`);
+    expect(flow.snapshot().input.title).toBe(`${emoji(39)}a`);
+});
+
+test('Suno Describe title counts emoji as one character and an 80-emoji title stays editable', async () => {
+    const pro = { ...crunEntitlements, models: [crunEntitlements.models[1]] };
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? pro : baseResponse(path, init));
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    await act(async () => flow.edit({ instrumental: true }));
+    // iOS maxLength counts UTF-16 units, so the field must not set one: the cap is applied by code point instead.
+    expect(field(t('music.create.songTitle'))!.props.maxLength).toBeUndefined();
+    const emoji = (n: number) => '🎵'.repeat(n);
+    await edit('songTitle', emoji(80));
+    expect(Array.from(flow.snapshot().input.title)).toHaveLength(80);
+    await edit('songTitle', emoji(81));
+    expect(flow.snapshot().input.title).toBe(emoji(80));
+    // A template title of 80 emoji (160 UTF-16 units) can still be shortened by a backspace.
+    await act(async () => flow.edit({ title: emoji(80) }));
+    await edit('songTitle', emoji(79));
+    expect(flow.snapshot().input.title).toBe(emoji(79));
+});
+
+test('Suno Describe offers title and length for an instrumental only, and sends what was chosen', async () => {
+    const pro = { ...crunEntitlements, models: [crunEntitlements.models[1]] };
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? pro : baseResponse(path, init));
+    const slider = () => root.container.queryAll(n => n.props.accessibilityRole === 'adjustable' && n.props.accessibilityLabel === SHEET.duration)[0];
+    const lengthChip = () => root.container.queryAll(n => String(n.props.accessibilityLabel ?? '').startsWith(`${SHEET.duration}: `));
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    // Suno sings by default: neither control applies.
+    expect(field(t('music.create.songTitle'))).toBeUndefined();
+    expect(lengthChip()).toHaveLength(0);
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    await act(async () => flow.edit({ instrumental: true }));
+    await edit('songTitle', 'Evening');
+    expect(lengthChip().length).toBeGreaterThan(0);
+    await openSheet(SHEET.duration);
+    const before = flow.snapshot().input.duration;
+    await act(async () => slider().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    const chosen = flow.snapshot().input.duration;
+    expect(chosen).toBeGreaterThan(before);
+    await click(t('music.create.review'));
+    const call = mockApi.request.mock.calls.find(([path]) => path.endsWith('/generation-quotes'))!;
+    expect(JSON.parse(call[1].body)).toMatchObject({ title: 'Evening', duration_seconds: chosen, variety: null, instrumental: true });
+});

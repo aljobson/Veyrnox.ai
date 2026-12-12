@@ -51,6 +51,16 @@ function StyleField({ kind, value, max, applied, onChange }: {
     </View>;
 }
 
+export function MusicSunoDuration({ value, bounds, onChange }: {
+    value: number; bounds: { min: number; max: number }; onChange: (value: number) => void;
+}) {
+    const span = Math.max(1, bounds.max - bounds.min);
+    return <StrengthSlider tone="surface" label={t('music.create.suno.duration')} value={(value - bounds.min) / span}
+        displayValue={value} valueText={t('music.create.duration', { seconds: value })}
+        valueRange={{ min: bounds.min, max: bounds.max, now: value }} step={1 / span}
+        onChange={next => onChange(Math.round(bounds.min + next * (bounds.max - bounds.min)))} />;
+}
+
 export function MusicSunoControls({ input, model, rights, onChange, onRights, showVocalGender = true, instrumentalRow, showLyrics = true }: {
     input: MusicInputSnapshot; model: MusicModel; rights: boolean;
     onChange: (patch: Partial<MusicInputSnapshot>) => void; onRights: (value: boolean) => void; showVocalGender?: boolean; showLyrics?: boolean; instrumentalRow?: ReactNode;
@@ -100,12 +110,7 @@ export function MusicSunoControls({ input, model, rights, onChange, onRights, sh
         </View> : null}
         {duration ? <View style={styles.field}>
             <Text variant="bodyStrong">{t('music.create.suno.duration')}</Text>
-            <StrengthSlider tone="surface" label={t('music.create.suno.duration')}
-                value={(input.duration - duration.min) / Math.max(1, duration.max - duration.min)}
-                displayValue={input.duration} valueText={t('music.create.duration', { seconds: input.duration })}
-                valueRange={{ min: duration.min, max: duration.max, now: input.duration }}
-                step={1 / Math.max(1, duration.max - duration.min)}
-                onChange={value => onChange({ duration: Math.round(duration.min + value * (duration.max - duration.min)) })} />
+            <MusicSunoDuration value={input.duration} bounds={duration} onChange={value => onChange({ duration: value })} />
         </View> : null}
         <View style={styles.field}>
             <Text variant="bodyStrong">{t('music.create.suno.variety')}</Text>
