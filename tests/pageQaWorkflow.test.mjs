@@ -12,6 +12,7 @@ const workflow = readFileSync(new URL('../.github/workflows/page-qa.yml', import
 const stateSetup = readFileSync(new URL('../e2e/create-qa-state.mjs', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../e2e/page-coverage.config.mjs', import.meta.url), 'utf8');
 const sweep = readFileSync(new URL('../e2e/page-coverage.spec.mjs', import.meta.url), 'utf8');
+const authenticatedAccount = readFileSync(new URL('../e2e/authenticated-account.mjs', import.meta.url), 'utf8');
 
 test('anonymous coverage and its artifact are independent of authenticated credentials', () => {
   const anonymousRun = workflow.indexOf('name: Sweep every page on anonymous desktop and mobile');
@@ -161,13 +162,18 @@ test('missing authentication fails explicitly without running or overwriting ano
   assert.doesNotMatch(workflow, /path:.*\.scratch\/qa-session/);
 });
 
-test('authenticated setup and sweeps verify the account API explicitly instead of waiting for a page side effect', () => {
-  assert.match(stateSetup, /const account = await page\.request\.get\('\/api\/v1\/account'\)/);
-  assert.doesNotMatch(stateSetup, /waitForResponse/);
+test('authenticated setup and sweeps prove the browser session before a Bearer-authenticated account read', () => {
+  assert.match(stateSetup, /waitForBrowserSessionRefresh\(page, BASE_URL\)/);
+  assert.match(stateSetup, /assertAuthenticatedAccountRead\(page, BASE_URL\)/);
   const assertion = authFunction('assertAuthenticatedPage');
-  assert.match(assertion, /page\.request\.get\(new URL\('\/api\/v1\/account', baseURL\)\.href\)/);
-  assert.doesNotMatch(assertion, /waitForResponse/);
-  assert.match(assertion, /response\.status\(\) !== 200/);
+  assert.match(assertion, /waitForBrowserSessionRefresh\(page, baseURL\)/);
+  assert.match(assertion, /assertAuthenticatedAccountRead\(page, baseURL\)/);
+  assert.match(authenticatedAccount, /fetch\('\/api\/auth\/session'/);
+  assert.match(authenticatedAccount, /'X-Session-Request': '1'/);
+  assert.match(authenticatedAccount, /JSON\.stringify\(\{ action: 'refresh' \}\)/);
+  assert.match(authenticatedAccount, /headers: \{ Authorization: `Bearer \$\{session\.accessToken\}` \}/);
+  assert.match(authenticatedAccount, /page\.request\.get\(new URL\('\/api\/v1\/account', baseURL\)\.href/);
+  assert.doesNotMatch(authenticatedAccount, /console\.|JSON\.stringify\((?:session|data)\)/);
 });
 
 test('each authenticated project sweeps from its own freshly created session, never a shared one', () => {
@@ -257,10 +263,9 @@ test('a dark route is a controlled 200 or 404 and never a tolerated server error
   assert.match(sweep, /expect\(status, label\)\.toBe\(200\);/);
 });
 
-function authPage({ status = 200, controls = true, menu = true, signIn = false } = {}) {
+function authPage({ status = 200, restoreStatus = 200, controls = true, menu = true, signIn = false, accountError = null } = {}) {
   const visited = [];
-  const response = { url: () => 'https://staging.example.invalid/api/v1/account', request: () => ({ method: () => 'GET' }), status: () => status };
-  return { visited, request: { get: async url => { assert.equal(url, response.url()); return response; } },
+  return { visited, accountStatus: status, restoreStatus, accountError,
     goto: async pathname => { visited.push(pathname); return { ok: () => true, status: () => 200 }; },
     getByRole: (role, options) => ({ role, options, visible: role === 'heading' ? controls : typeof options.name !== 'string' ? menu : signIn }),
   };
@@ -269,12 +274,23 @@ test('authenticated checks require protected GET200, private controls, account m
   const check = runInNewContext(`(${authFunction('assertAuthenticatedPage')})`, { URL, expect: locator => ({
     toBeVisible: async () => assert.equal(locator.visible, true),
     toHaveCount: async count => assert.equal(locator.visible ? 1 : 0, count),
-  }) });
+  }),
+  waitForBrowserSessionRefresh: async (page, baseURL) => {
+    assert.equal(baseURL, 'https://staging.example.invalid');
+    return { ok: () => page.restoreStatus === 200, status: () => page.restoreStatus };
+  },
+  assertAuthenticatedAccountRead: async (page, baseURL) => {
+    assert.equal(baseURL, 'https://staging.example.invalid');
+    if (page.accountError) throw page.accountError;
+    if (page.accountStatus !== 200) throw new Error(`Authenticated account read returned ${page.accountStatus}`);
+  },
+  });
   const valid = authPage();
   await check(valid, 'https://staging.example.invalid');
   assert.deepEqual(valid.visited, ['/app/account']);
   for (const options of [{ status: 401 }, { status: 403 }, { status: 502 }, { controls: false }, { menu: false }, { signIn: true }]) await assert.rejects(check(authPage(options), 'https://staging.example.invalid'));
-  await assert.rejects(check({ ...authPage(), request: { get: async () => { throw new Error('account response never arrived'); } } }, 'https://staging.example.invalid'), /never arrived/);
+  await assert.rejects(check(authPage({ restoreStatus: 401 }), 'https://staging.example.invalid'), /restore returned 401/);
+  await assert.rejects(check(authPage({ accountError: new Error('account response never arrived') }), 'https://staging.example.invalid'), /never arrived/);
 });
 test('session loss monitoring belongs to context and catches replacement-page account or session401', () => {
   let listener;

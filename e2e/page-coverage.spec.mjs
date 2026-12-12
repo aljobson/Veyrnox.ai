@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPageManifest, sitemapPaths } from './page-manifest.mjs';
 import { createRefreshPacer } from './refreshPacer.mjs';
+import { assertAuthenticatedAccountRead, waitForBrowserSessionRefresh } from './authenticated-account.mjs';
 
 async function handlePrivacyChoices(page) {
   // Consent hydrates after the document loads; handle it at actionability time,
@@ -23,15 +24,15 @@ async function handlePrivacyChoices(page) {
 }
 
 async function assertAuthenticatedPage(page, baseURL) {
+  const restored = waitForBrowserSessionRefresh(page, baseURL);
   const document = await page.goto('/app/account', { waitUntil: 'load' });
   if (!document?.ok()) throw new Error(`Authenticated account page returned ${document?.status()}`);
-  // Verify the server-backed identity explicitly. The page can render its local
-  // signed-in shell without issuing this request as a side effect.
-  const response = await page.request.get(new URL('/api/v1/account', baseURL).href);
-  if (response.status() !== 200) throw new Error('Authenticated account read did not return 200');
+  const restoreResponse = await restored;
+  if (!restoreResponse.ok()) throw new Error(`Authenticated browser session restore returned ${restoreResponse.status()}`);
   await expect(page.getByRole('heading', { name: 'Set a new password', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Account: / })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
+  await assertAuthenticatedAccountRead(page, baseURL);
 }
 
 function watchAuthentication(context, baseURL) {
