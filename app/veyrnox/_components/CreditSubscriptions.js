@@ -363,12 +363,13 @@ function Billing({ account, recovery, setRecovery }) {
         else if (r.credited) {
           setNotice(translation.current("app.credits.subscription.confirmed"));
           notifyBalanceChanged();
-          setRecovery(null);
         } else
           setNotice(
             translation.current("app.credits.subscription.unconfirmed"),
           );
         await load();
+        // Only after the reload: until then the row still reads as an unpaid checkout.
+        if (r.credited) setRecovery(null);
       } catch (e) {
         setError(message(e.code, translation.current));
       } finally {
@@ -463,8 +464,12 @@ function Billing({ account, recovery, setRecovery }) {
       setBusy(false);
     }
   }
-  const current =
-      sub && ['pending', 'active', 'past_due', 'flagged'].includes(sub.status),
+  // A checkout that was opened but not paid stays pending and is not a plan. Only a payment being confirmed hides the plans.
+  const confirming = sub?.status === 'pending' && Boolean(recovery?.session_id),
+    unfinished = sub?.status === 'pending' && !confirming,
+    current = confirming || ['active', 'past_due', 'flagged'].includes(sub?.status),
+    offering = !current && !closed && catalog?.plans?.length > 0,
+    subName = sub && tOr(t, `app.credits.subscription.plan.${sub.plan_id}`, names[sub.plan_id] || sub.plan_id),
     plan = catalog?.plans.find((p) => p.id === selected),
     activePlan = catalog?.plans?.find((candidate) => candidate.id === sub?.plan_id),
     activeInterval = ownedSubscriptionInterval(sub, activePlan);
@@ -487,7 +492,7 @@ function Billing({ account, recovery, setRecovery }) {
           <PlanSkeleton />
         </>
       )}
-      {loaded && closed && !sub && !recovery && (
+      {loaded && closed && (!sub || unfinished) && !recovery && (
         <p role="status" className="mt-4">
           {t("app.credits.subscription.closed")}{' '}
           <Link href="#credit-packs" className="underline">
@@ -513,7 +518,7 @@ function Billing({ account, recovery, setRecovery }) {
           {notice}
         </p>
       )}
-      {recovery && account && (
+      {recovery?.session_id && account && (
         <button
           className="mt-4 underline"
           disabled={busy}
@@ -531,11 +536,21 @@ function Billing({ account, recovery, setRecovery }) {
       )}
       {sub && (
         <article className="mt-6 rounded-xl border border-vx-border p-5">
-          <h3 className="font-bold">{tOr(t, `app.credits.subscription.plan.${sub.plan_id}`, names[sub.plan_id] || sub.plan_id)}</h3>
-          <p className="mt-2">{t('app.credits.subscription.status', { status: tOr(t, `app.credits.subscription.status.${sub.status}`, sub.status) })}</p>
+          <h3 className="font-bold">{unfinished ? t('app.credits.subscription.unfinished.title') : subName}</h3>
+          <p className="mt-2">{unfinished ? t('app.credits.subscription.unfinished.body', { plan: subName }) : t('app.credits.subscription.status', { status: tOr(t, `app.credits.subscription.status.${sub.status}`, sub.status) })}</p>
           <p className="mt-2">
             {formatUsd(sub.price_usd_cents / 100, locale)} / {tOr(t, `cinema.pass.${activeInterval}`, activeInterval)} · {t(pluralKey(t, locale, 'app.credits.subscription.cycle', sub.credits), { count: number(sub.credits) })}
           </p>
+          {unfinished && (
+            <>
+              {offering && <p className="mt-2">{t('app.credits.subscription.unfinished.restart')}</p>}
+              <p className="mt-2">
+                {t('app.credits.subscription.unfinished.paid')}{' '}
+                <button className="underline" disabled={busy} onClick={load}>
+                  {t('app.credits.subscription.refresh')}</button>
+              </p>
+            </>
+          )}
           {sub.current_period_end && (
             <p className="mt-2">
               {t('app.credits.subscription.periodEnd', { date: new Date(sub.current_period_end).toLocaleString(localeTag(locale)) })}
@@ -606,7 +621,7 @@ function Billing({ account, recovery, setRecovery }) {
           )}
         </article>
       )}
-      {!current && !closed && catalog?.plans?.length > 0 && (
+      {offering && (
         <>
           <p className="mt-4">
             {t("app.credits.subscription.intro")}</p>

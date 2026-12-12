@@ -259,3 +259,17 @@ test('public plan discovery strips private provider fields, rejects invalid pric
   assert.throws(()=>subscriptionHandler({action:'cancel',authed:false}));
   const broken=subscriptionHandler({action:'plans',authed:false,rpcCall:async()=>[{id:'starter-monthly',billing_interval:'month',price_usd_cents:-1,credits:270}]});assert.equal((await broken(request(undefined,null))).status,503);
 });
+
+test('checkout shows a readable plan name, and an unknown plan id stays as it is', async () => {
+  const name = async (planId, interval) => {
+    let fields;
+    await createCreditSubscriptionCheckout({ subscriptionId: ID, planId, interval, priceUsdCents: 1900, credits: 270 }, { ...cfg,
+      fetch: async (_url, req) => { fields = new URLSearchParams(req.body); return Response.json({ object: 'checkout.session', id: 'cs_1', url: 'https://checkout.stripe.com/c/pay/x' }); } });
+    assert.equal(fields.get('metadata[plan_id]') ?? planId, planId, 'the stored plan id does not change');
+    return fields.get('line_items[0][price_data][product_data][name]');
+  };
+  assert.equal(await name('lite-monthly', 'month'), 'Veyrnox Lite, monthly (270 Credits per month)');
+  assert.equal(await name('starter-yearly', 'year'), 'Veyrnox Starter, yearly (270 Credits each month, billed yearly)');
+  assert.equal(await name('plus-weekly', 'week'), 'Veyrnox Plus, weekly (270 Credits per week)');
+  assert.equal(await name('starter', 'month'), 'Veyrnox starter (270 Credits per month)');
+});

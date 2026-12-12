@@ -94,7 +94,7 @@ test('fetchSession accepts the same upper bound as the return route', async () =
 // This verifies the POST guard and URL cleanup, including rejected requests.
 const source = readFileSync(new URL('../app/veyrnox/_components/TopUpPacks.js', import.meta.url), 'utf8');
 const effect = source.match(/useEffect\(\(\) => \{([\s\S]*?)\n  \}, \[\]\);/)[1];
-const runEffect = new Function('window', 'gatewayFetch', 'setTopUpId', 'TOP_UP_ID_RE', 'retryTopUpReturn', 'returnSession', effect);
+const runEffect = new Function('window', 'gatewayFetch', 'setTopUpId', 'TOP_UP_ID_RE', 'retryTopUpReturn', 'returnSession', 'setPhase', effect);
 async function browser({ session = SESSION, fail = false, topUp = ID } = {}) {
     let current = new URL(`https://veyrnox.test/app/credits?top_up=${topUp}&session_id=${encodeURIComponent(session)}&checkout=done#packs`);
     const calls = [];
@@ -144,4 +144,18 @@ test('effect restart retains the in-memory session while cleaning the URL and ca
     assert.equal(calls[0].init.body, calls[1].init.body);
     assert.deepEqual(ref.current, {id:ID,sessionId:SESSION});
     secondCleanup();
+});
+
+test('a cancelled checkout says nothing was charged, looks for no payment and cleans the URL', () => {
+    let current = new URL(`https://veyrnox.test/app/credits?tab=packs&top_up=${ID}&checkout=cancelled&session_id=${SESSION}#packs`);
+    const seen = [];
+    const window = { get location() { return current; }, history: { state: { keep: true },
+        replaceState(state, _title, path) { assert.deepEqual(state, { keep: true }); current = new URL(path, current); } } };
+    const cleanup = runEffect(window, () => { throw new Error('no request expected'); }, () => { throw new Error('no polling expected'); },
+        /^[0-9a-f-]{36}$/, retryTopUpReturn, { current: null }, (phase) => seen.push(phase));
+    assert.equal(cleanup, undefined);
+    assert.deepEqual(seen, ['cancelled']);
+    assert.equal(current.pathname + current.search + current.hash, '/app/credits?tab=packs#packs');
+    assert.match(source, /if \(!topUpId && phase !== 'cancelled'\) return null;/);
+    assert.match(source, /cancelled: t\("cinema\.passPanel\.checkoutCancelledNothingWasCharged"\)/);
 });

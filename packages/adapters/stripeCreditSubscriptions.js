@@ -19,6 +19,9 @@ export async function verifyCreditSubscriptionMetadata(metadata, secret) {
 /** Plain fetch, constant host, bounded lifetime; no Stripe SDK on the SSR graph. */
 export { creditStripeRequest };
 
+/** "lite-monthly" reads as "Lite, monthly" on the Stripe page. Display only: nothing matches on it. */
+const planLabel = (planId) => planId.replace(/^([a-z])([a-z]*)-(weekly|monthly|yearly)$/, (_, first, rest, cadence) => `${first.toUpperCase()}${rest}, ${cadence}`);
+
 export async function createCreditSubscriptionCheckout(input, cfg) {
   if (!UUID.test(input.subscriptionId || '') || !/^[a-z0-9-]{1,32}$/.test(input.planId || '')
       || !['week', 'month', 'year'].includes(input.interval) || !Number.isSafeInteger(input.priceUsdCents) || input.priceUsdCents < 100
@@ -38,8 +41,8 @@ export async function createCreditSubscriptionCheckout(input, cfg) {
     'line_items[0][price_data][recurring][interval]': input.interval,
     'line_items[0][price_data][recurring][interval_count]': 1,
     'line_items[0][price_data][product_data][name]': input.interval === 'year'
-      ? `Veyrnox ${input.planId} (${input.credits} Credits each month, billed yearly)`
-      : `Veyrnox ${input.planId} (${input.credits} Credits per ${input.interval})`,
+      ? `Veyrnox ${planLabel(input.planId)} (${input.credits} Credits each month, billed yearly)`
+      : `Veyrnox ${planLabel(input.planId)} (${input.credits} Credits per ${input.interval})`,
     'line_items[0][price_data][product_data][tax_code]': TAX_CODE,
     'managed_payments[enabled]': 'true',
     allow_promotion_codes: 'false', customer_email: input.email, expires_at: input.expiresAt,

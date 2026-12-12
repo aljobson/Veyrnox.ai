@@ -40,6 +40,14 @@ export function TopUpReturn() {
     const q = new URLSearchParams(window.location.search);
     const id = q.get('top_up');
     if (!id || !TOP_UP_ID_RE.test(id)) return;
+    if (q.get('checkout') === 'cancelled') {
+      // Nothing was paid: say so once, without looking for a payment.
+      const url = new URL(window.location.href);
+      for (const key of ['top_up', 'checkout', 'session_id']) url.searchParams.delete(key);
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      setPhase('cancelled');
+      return;
+    }
     setTopUpId(id);
     const sessionId = q.get('session_id') || (returnSession.current?.id === id ? returnSession.current.sessionId : null);
     const stripSession = () => {
@@ -93,12 +101,13 @@ export function TopUpReturn() {
     return () => { stopped = true; clearTimeout(timer); };
   }, [topUpId]);
 
-  if (!topUpId) return null;
+  if (!topUpId && phase !== 'cancelled') return null;
   const copy = {
     processing: t("app.credits.packs.processing"),
     credited: credits == null ? t('app.credits.packs.creditedUnknown') : t(pluralKey(t, locale, 'app.credits.packs.credited', credits), { count: number.format(credits) }),
     slow: t("app.credits.packs.slow"),
     not_found: t("app.credits.packs.notFound"),
+    cancelled: t("cinema.passPanel.checkoutCancelledNothingWasCharged"),
   }[phase];
   const money = new Intl.NumberFormat(localeTag(locale, 'en-US'), { style: 'currency', currency: 'USD' });
   const printed = phase === 'credited' && credits != null && Number.isInteger(receipt?.priceCents) ? (
