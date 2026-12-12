@@ -1,7 +1,7 @@
 {
   "documents": {
     "terms": {
-      "translationsReviewedAgainstEnglishDated": "3 December 2026",
+      "translationsReviewedAgainstEnglishDated": "12 December 2026",
       "hashes": {
         "title": "4afa55bf7aec7ddc5dfb904271f881be278e7629ce258675bf4b62f460017abb",
         "description": "39ba81dd80f9a2120998c36d18e61a509839d1d1d23fbf5f696b555cc4f5b809",
@@ -23,12 +23,12 @@
         "b017": "36d81c2379c2322571bc5003681665ae185eac59be8415f511b24f61ed6bda64",
         "b016": "d575d7363351f3f6635796a1651a35ccb7ce8057124faf0e89da0efb7c35772c",
         "b018": "38c5fc07ccc23ea473c619eec09a1466c1bb9212243eb3fa36532dc40a4b3585",
-        "b019": "e12b86cfac532c5d3993c5692af9397adbb2f1faac3e79f68f3a839140e6869f",
-        "b020": "8f34a3d4fdf91d226439cf00181c0dc77f043c1bfe9e62045b3a579241c78dd0",
+        "b019": "f7c09edfbbe143a01e34ecb0282805ed561a4efc77bf04056f0ca6190ca8e26a",
+        "b020": "f79348ad1c5aab339072e239d6e893fbc74c4b733fc6c45a9a96e5869fdd6cd4",
         "b022": "094d11c76ac7f96e1241101e056c2a9cff291d9353659857a0c8f4c2a7cba8e5",
         "b021": "208c6c1b18de556f732a11b381652608a79d2ade137d406e144f813ef4fa8f2d",
-        "b023": "5bf8e3e56e40b87204e4bdb88d1661f2e79248a9881e6ce6367183f62cecc4da",
-        "b024": "558a1b35d52ed408a1ca9512a4dc0915fad3faec6fe11e8a3424f3081477c892",
+        "b023": "98535331999486a965c0d8e2b8ba37350aaca6d4739b71b4d73ce76b273011d0",
+        "b024": "cd7c5272e25e381e2665fa24c66d90d75928e77152ed3d446c8935594ab4bd06",
         "b025": "b7d41ceb2bf86ade978b487afc5d6bf987ebaee3d61573a58e9d38f7436de220",
         "b026": "3def0477822bf723bf6c69b2082a48df977f2228cc0baa87dd540925a7fc0ecd",
         "b027": "7647189a62009ea454d14f8efb37f67c232f3106d0aa55d5a8ed3c17d6bc445a",
