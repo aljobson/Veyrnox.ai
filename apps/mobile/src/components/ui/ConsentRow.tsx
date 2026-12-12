@@ -54,7 +54,7 @@ export function ConsentRow({ agreed, onChange }: { agreed: boolean; onChange: (v
                         {splitSlots(word, ['terms', 'privacy']).map((piece, part) => typeof piece === 'string'
                             ? <Text key={part} variant="footnote" style={styles.ink}>{piece}</Text>
                             : (
-                                <Pressable key={part} accessibilityRole="link" accessibilityLabel={rawText(names[piece.slot])} hitSlop={LINK_SLOP} onPress={() => setDocument(DOCS[piece.slot])} style={styles.linkBox}>
+                                <Pressable key={part} accessibilityRole="link" accessibilityLabel={rawText(name(piece.slot))} hitSlop={LINK_SLOP} onPress={() => setDocument(DOCS[piece.slot])} style={styles.linkBox}>
                                     <Text variant="footnote" style={styles.link}>{name(piece.slot)}</Text>
                                 </Pressable>
                             ))}

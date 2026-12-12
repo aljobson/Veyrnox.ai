@@ -173,6 +173,15 @@ describe('consent', () => {
         expect(textOf(checkbox()).replace(/\s/g, '')).toBe(checkbox().props.accessibilityLabel.replace(/\s/g, ''));
         expect(checkbox().props.accessibilityLabel).toContain(locale === 'de' ? 'Jahre alt' : 'ans ou plus');
     });
+
+    // These languages show the English sentence, so a link must be spoken with the English words it shows.
+    test.each(['ar', 'es', 'hi', 'ja', 'ko', 'pt', 'ru', 'zh'])('%s speaks each link with the words it shows', async locale => {
+        setLocaleFromDevice([locale]);
+        await show();
+        const inside = checkbox().queryAll(n => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel);
+        expect(inside.map(n => textOf(n))).toEqual(['Terms', 'Privacy Policy']);
+        expect(inside.map(n => n.props.accessibilityLabel)).toEqual(['Terms', 'Privacy Policy']);
+    });
 });
 
 describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {

@@ -113,7 +113,9 @@ for (const locale of Object.keys(APP_CATALOGS) as (keyof typeof APP_CATALOGS)[])
         expect(checkbox.props.accessibilityLanguage).toBe('en');
         // The words are separate items so the links can sit between them; the spaces are layout gaps.
         expect(textOf(checkbox).replace(/\s/g, '')).toBe(label.replace(/\s/g, ''));
-        expect(root.container.queryAll(n => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel === t('label.Terms')).length).toBeGreaterThan(0);
+        // The link is spoken with the word it shows: translated in French and German, English elsewhere.
+        const terms = locale === 'fr' || locale === 'de' ? t('label.Terms') : english('label.Terms');
+        expect(root.container.queryAll(n => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel === terms).length).toBeGreaterThan(0);
         expect(root.container.queryAll(n => n.props.accessibilityLanguage === 'en' && textOf(n) === english('aiConsent.body')).length).toBeGreaterThan(0);
     });
     test.each([
