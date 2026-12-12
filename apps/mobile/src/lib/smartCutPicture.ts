@@ -34,7 +34,7 @@ export function rgbaToFrame(t: number, pixels: Uint8Array, width: number, height
 
 type PicturePlayer = Pick<VideoPlayer, 'generateThumbnailsAsync' | 'release'>;
 export type PictureSamplerDeps = {
-    readonly load: (uri: string) => Promise<PicturePlayer>;
+    readonly load: (uri: string, signal?: AbortSignal) => Promise<PicturePlayer>;
     readonly read: (thumbnail: VideoThumbnail, t: number, signal?: AbortSignal) => Promise<PictureFrame>;
 };
 
@@ -135,7 +135,7 @@ export async function readNativeThumbnail(thumbnail: VideoThumbnail, t: number, 
 }
 
 function nativeDeps(): PictureSamplerDeps {
-    return { load: uri => loadVideo(uri), read: readNativeThumbnail };
+    return { load: (uri, signal) => loadVideo(uri, undefined, signal), read: readNativeThumbnail };
 }
 
 export async function samplePicture({ url, start, end, signal, onProgress = () => undefined }: {
@@ -154,7 +154,7 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
     const frames: PictureFrame[] = [];
     try {
         if (signal?.aborted) throw abortError();
-        player = await deps.load(url);
+        player = await deps.load(url, signal);
         releasePlayer = once(() => player?.release());
         for (let offset = 0; offset < times.length; offset += BATCH_FRAMES) {
             if (signal?.aborted) throw abortError();
