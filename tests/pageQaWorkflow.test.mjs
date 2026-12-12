@@ -106,7 +106,8 @@ test('replacement pages receive their own privacy locator and callback, never a 
 
 test('privacy handler is installed before navigation and on replacement pages without weakening gallery checks', () => {
   assert.match(sweep, /await handlePrivacyChoices\(page\);/);
-  assert.ok(sweep.indexOf('await handlePrivacyChoices(page);') < sweep.indexOf('await page.goto'));
+  const journey = sweep.slice(sweep.indexOf("test('every page template"));
+  assert.ok(journey.indexOf('await handlePrivacyChoices(page);') < journey.indexOf('await page.goto'));
   assert.match(sweep, /page = await context.newPage\(\);\s+await handlePrivacyChoices\(page\);/);
   assert.doesNotMatch(sweep, /if \(await privacyChoices\.isVisible\(\)\)/);
   assert.match(sweep, /getByRole\('button', \{ name: 'Show more templates' \}\)\.click\(\)/);
@@ -158,6 +159,15 @@ test('missing authentication fails explicitly without running or overwriting ano
   assert.match(workflow, /QA_REPORT_DIR: page-coverage-report\/authenticated/);
   assert.match(workflow, /name: page-qa-authenticated/);
   assert.doesNotMatch(workflow, /path:.*\.scratch\/qa-session/);
+});
+
+test('authenticated setup and sweeps verify the account API explicitly instead of waiting for a page side effect', () => {
+  assert.match(stateSetup, /const account = await page\.request\.get\('\/api\/v1\/account'\)/);
+  assert.doesNotMatch(stateSetup, /waitForResponse/);
+  const assertion = authFunction('assertAuthenticatedPage');
+  assert.match(assertion, /page\.request\.get\(new URL\('\/api\/v1\/account', baseURL\)\.href\)/);
+  assert.doesNotMatch(assertion, /waitForResponse/);
+  assert.match(assertion, /response\.status\(\) !== 200/);
 });
 
 test('each authenticated project sweeps from its own freshly created session, never a shared one', () => {
@@ -250,8 +260,8 @@ test('a dark route is a controlled 200 or 404 and never a tolerated server error
 function authPage({ status = 200, controls = true, menu = true, signIn = false } = {}) {
   const visited = [];
   const response = { url: () => 'https://staging.example.invalid/api/v1/account', request: () => ({ method: () => 'GET' }), status: () => status };
-  return { visited, waitForResponse: async predicate => { assert.equal(predicate(response), true); return response; },
-    goto: async pathname => visited.push(pathname),
+  return { visited, request: { get: async url => { assert.equal(url, response.url()); return response; } },
+    goto: async pathname => { visited.push(pathname); return { ok: () => true, status: () => 200 }; },
     getByRole: (role, options) => ({ role, options, visible: role === 'heading' ? controls : typeof options.name !== 'string' ? menu : signIn }),
   };
 }
@@ -264,7 +274,7 @@ test('authenticated checks require protected GET200, private controls, account m
   await check(valid, 'https://staging.example.invalid');
   assert.deepEqual(valid.visited, ['/app/account']);
   for (const options of [{ status: 401 }, { status: 403 }, { status: 502 }, { controls: false }, { menu: false }, { signIn: true }]) await assert.rejects(check(authPage(options), 'https://staging.example.invalid'));
-  await assert.rejects(check({ ...authPage(), waitForResponse: async () => { throw new Error('account response never arrived'); } }, 'https://staging.example.invalid'), /never arrived/);
+  await assert.rejects(check({ ...authPage(), request: { get: async () => { throw new Error('account response never arrived'); } } }, 'https://staging.example.invalid'), /never arrived/);
 });
 test('session loss monitoring belongs to context and catches replacement-page account or session401', () => {
   let listener;
@@ -289,7 +299,8 @@ test('private state is checked before and after sweep and monitoring cleanup/evi
 test('manual production QA is opt-in and cannot cancel the staging nightly run', () => {
   assert.match(workflow, /target:\s*\n\s+description:.*\n\s+type: choice\n\s+default: staging\n\s+options:\n\s+- staging\n\s+- production/);
   assert.match(workflow, /expected_production_sha:/);
-  assert.match(workflow, /group: page-qa-\$\{\{ inputs.target \|\| 'staging' \}\}/);
+  assert.match(workflow, /group: \$\{\{ inputs.target == 'production' && 'page-qa-production' \|\| 'staging-e2e-account' \}\}/);
+  assert.match(workflow, /cancel-in-progress: false/);
   assert.match(workflow, /all-pages:\n\s+if:.*github.event_name != 'workflow_dispatch'.*inputs.target != 'production'/);
   assert.match(workflow, /production-anonymous:\n\s+if:.*github.event_name == 'workflow_dispatch'.*inputs.target == 'production'/);
 });

@@ -23,12 +23,11 @@ async function handlePrivacyChoices(page) {
 }
 
 async function assertAuthenticatedPage(page, baseURL) {
-  const origin = new URL(baseURL).origin;
-  const accountRead = page.waitForResponse(response => {
-    const url = new URL(response.url());
-    return url.origin === origin && url.pathname === '/api/v1/account' && response.request().method() === 'GET';
-  }, { timeout: 10_000 });
-  const [response] = await Promise.all([accountRead, page.goto('/app/account', { waitUntil: 'load' })]);
+  const document = await page.goto('/app/account', { waitUntil: 'load' });
+  if (!document?.ok()) throw new Error(`Authenticated account page returned ${document?.status()}`);
+  // Verify the server-backed identity explicitly. The page can render its local
+  // signed-in shell without issuing this request as a side effect.
+  const response = await page.request.get(new URL('/api/v1/account', baseURL).href);
   if (response.status() !== 200) throw new Error('Authenticated account read did not return 200');
   await expect(page.getByRole('heading', { name: 'Set a new password', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Account: / })).toBeVisible();

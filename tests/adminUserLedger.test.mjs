@@ -4,6 +4,7 @@
 // form's Idempotency-Key so the RPC can refuse non-admins and replays itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 
 register('data:text/javascript,' + encodeURIComponent(
@@ -15,6 +16,7 @@ const USER = '11111111-1111-4111-8111-111111111111';
 const KEY = 'a1b2c3d4-0000-4000-8000-000000000001';
 const ADMIN = { 'x-veyrnox-auth-mfa-at': String(Math.floor(Date.now()/1000)), 'x-veyrnox-auth-id': 'auth-admin', 'x-veyrnox-auth-aal': 'aal2', 'idempotency-key': KEY };
 const CONFIGURED = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'service-test', ADMIN_REQUIRE_AAL2: 'true', ADMIN_CREDIT_GRANTS_ENABLED: 'true' };
+const adminPage = readFileSync(new URL('../app/veyrnox/app/admin/users/page.js', import.meta.url), 'utf8');
 
 async function withEnv(env, run) {
     const before = {};
@@ -39,6 +41,13 @@ function stubRpc(handler) {
 const realError = console.error;
 test.before(() => { console.error = () => {}; });
 test.after(() => { console.error = realError; });
+
+test('admin reason errors retain the form-specific limit without duplicate object keys', () => {
+    assert.match(adminPage, /function message\(code, reasonMax = 200\)/);
+    assert.match(adminPage, /setResult\(message\(e\.code, 500\)\)/);
+    assert.match(adminPage, /code === 'reason_invalid'.*reasonMax/);
+    assert.doesNotMatch(adminPage, /reason_invalid:\s*['"]/);
+});
 
 test('unauthenticated, aal1 and unconfigured callers are refused before any RPC', async () => {
     const calls = stubRpc(() => { throw new Error('must not reach Supabase'); });

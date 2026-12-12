@@ -297,7 +297,7 @@ function ReleaseEvidence({ actionId }) {
       const r = await gatewayFetch('/admin/reports', { method: 'POST', body: JSON.stringify({ release_action_id: actionId, reason: reason.trim() }) });
       setResult(r.released ? `${r.released} file${r.released === 1 ? '' : 's'} queued for deletion.` : 'Nothing was left on hold.');
     } catch (e) {
-      setResult(message(e.code));
+      setResult(message(e.code, 500));
     } finally {
       setBusy(false);
     }
@@ -316,7 +316,8 @@ function ReleaseEvidence({ actionId }) {
   );
 }
 
-function message(code) {
+function message(code, reasonMax = 200) {
+  if (code === 'reason_invalid') return `Give a reason of 3 to ${reasonMax} characters.`;
   return ({
     no_token: 'Sign in with an administrator account.',
     unauthenticated: 'Sign in with an administrator account.',
@@ -329,11 +330,9 @@ function message(code) {
     lookup_invalid: 'Enter one email, user id or job id.',
     insufficient_pack_credits: 'The amount exceeds the available Pack credits. Refresh the ledger.',
     credits_invalid: 'Credits must be a whole number from 1 to 100,000.',
-    reason_invalid: 'Give a reason of 3 to 200 characters.',
     idempotency_key_reused: 'That attempt key was used for a different grant. Cancel and start again.',
     grant_already_applied: 'The ledger already holds this grant. Refresh and check the ledger before trying again.',
     rate_limited: 'Too many requests. Wait a minute and try again.',
     action_not_found: 'That escalation no longer exists.',
-    reason_invalid: 'Give a reason of 3 to 500 characters.',
   })[code] || 'The account ledger is unavailable right now. Please retry.';
 }
