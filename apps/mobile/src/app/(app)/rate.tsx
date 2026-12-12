@@ -39,7 +39,6 @@ export default function Rate() {
                 </View>
                 <Text style={styles.title} accessibilityRole="header">{t('rate.title')}</Text>
                 <Text style={styles.text}>{t('rate.body')}</Text>
-                <Text style={styles.note}>{t('rate.note')}</Text>
             </View>
             <View style={styles.footer}>
                 <Pressable accessibilityRole="button" style={[touchTarget, styles.primary]} onPress={() => void rate()}>
@@ -59,7 +58,6 @@ const styles = StyleSheet.create({
     card: { width: '100%', maxWidth: 560, alignItems: 'center', gap: 16, padding: 24 },
     title: { color: colors.text, fontFamily: fonts.display, fontSize: 26, textAlign: 'center' },
     text: { color: colors.body, fontSize: 17, lineHeight: 24, textAlign: 'center' },
-    note: { color: colors.muted, fontSize: 14, textAlign: 'center' },
     footer: { width: '100%', maxWidth: 560, padding: 24, gap: 8, alignItems: 'stretch' },
     primary: { backgroundColor: colors.accent, borderRadius: 12, alignItems: 'center', paddingHorizontal: 16 },
     primaryText: { color: colors.accentInk, fontSize: 17, fontWeight: '700' },

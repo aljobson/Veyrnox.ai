@@ -11,7 +11,6 @@ const preview = resolveI18nSource(await readFile(new URL('../app/veyrnox/_compon
 test('Oddling Studio presents a Sims-style catalog and a price-forward action', () => {
   assert.match(source, /<OddlingCatalog picks=\{picks\} onPick=\{setPick\}/);
   assert.match(catalog, /ODDLING CATALOG/);
-  assert.match(catalog, /Every choice updates the real generation prompt/);
   assert.match(catalog, /The final picture is made by AI from these choices/);
   assert.match(source, /Generate portrait/);
   assert.match(source, /Animate character/);

@@ -159,7 +159,7 @@ test('price and balance after appear before confirm and only confirm spends', as
     expect(mockApi.request.mock.calls.some(([p]) => p.endsWith('/generations'))).toBe(false);
     await click(t('music.create.confirm', { credits: 10 })); expect(mockApi.request.mock.calls.filter(([p]) => p.endsWith('/generations'))).toHaveLength(1);
 });
-test('insufficient balance disables confirm without purchase controls', async () => {
+test('insufficient balance hides confirm and offers only the in-app credits screen', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, affordable: false, balance_after: -10 } : baseResponse(path, init));
     await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
     // One primary button: a blocked quote offers Review (re-quote) instead of a disabled Confirm; no spend control is reachable.
@@ -167,7 +167,25 @@ test('insufficient balance disables confirm without purchase controls', async ()
     expect(button(t('music.create.review'))).toBeDefined();
     expect(text(t('music.create.not_affordable')).length).toBeGreaterThan(0);
     expect(mockApi.request.mock.calls.some(([p]) => p.endsWith('/generations'))).toBe(false);
-    expect(root.container.queryAll(n => /purchase|buy|upgrade/i.test(n.props.accessibilityLabel ?? ''))).toHaveLength(0);
+    const purchase = root.container.queryAll(n => n.props.accessibilityRole === 'button' && /purchase|buy|upgrade/i.test(n.props.accessibilityLabel ?? ''));
+    expect(purchase.map(n => n.props.accessibilityLabel)).toEqual([t('lowBalance.buy')]);
+    await click(t('lowBalance.buy'));
+    expect(mockPush.mock.calls).toEqual([['/credits']]);
+    // Back from the store: the words are still there and a new review picks up the new balance.
+    expect(field(t('music.create.prompt')).props.value).toBe('Piano');
+    mockApi.request.mockImplementation(baseResponse);
+    await click(t('music.create.review'));
+    expect(button(t('lowBalance.buy'))).toBeUndefined();
+    expect(button(t('music.create.confirm', { credits: 10 }))).toBeDefined();
+});
+test('an affordable quote and a blocker other than balance show no Buy credits', async () => {
+    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
+    expect(button(t('lowBalance.buy'))).toBeUndefined();
+    await act(async () => root.unmount()); root = createRoot(); resetCacheUser(); await bindCacheUser('music-create-user');
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, expires_at: '2000-01-01T00:00:00Z' } : baseResponse(path, init));
+    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
+    expect(text(t('music.create.quote_expired')).length).toBeGreaterThan(0);
+    expect(button(t('lowBalance.buy'))).toBeUndefined();
 });
 test('locked model is visible, disabled and cannot submit', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? { ...entitlements, models: entitlements.models.map(m => ({ ...m, available: false })) } : baseResponse(path, init));

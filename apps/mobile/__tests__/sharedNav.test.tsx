@@ -67,7 +67,7 @@ test('the switch is its own: first run neither turns it on nor needs it', () => 
 test('on: the drawer lists the main five, then More', () => {
     expect(SHARED_MENU_SECTIONS.map((s) => [s.id, s.items.map((i) => i.key)])).toEqual([
         ['main', ['create', 'editor', 'library']],
-        ['more', ['publish', 'features', 'smartCut', 'cinema', 'brandKit', 'credits', 'chat', 'tools']],
+        ['more', ['publish', 'features', 'beats', 'smartCut', 'cinema', 'brandKit', 'credits', 'chat', 'tools']],
     ]);
     const labels = [...SHARED_MENU_SECTIONS.flatMap((s) => s.items), ...MENU_FOOTER].map((i) => catalog[i.label]);
     expect(labels).toEqual([...SHARED_NAVIGATION_MENU_LABELS]);

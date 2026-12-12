@@ -13,7 +13,7 @@
  * is the append-only account_actions log, newest first.
  */
 
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AppNav } from '../../../_components/NavBar';
@@ -66,7 +66,9 @@ function Violations({ initialQuery }) {
     }
   }, []);
 
-  useEffect(() => {
+  // A layout effect, so this load always claims its generation before the form can be used. As a passive
+  // effect it could run after an early Find and discard that lookup.
+  useLayoutEffect(() => {
     loadRecord(null);
     return invalidate;
   }, [invalidate, loadRecord]);

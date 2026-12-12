@@ -8,7 +8,7 @@ export const sharedNavEnabled = (value: string | undefined = process.env.EXPO_PU
 export type SharedMenuSection = { readonly id: 'main' | 'more'; readonly label: string | null; readonly items: readonly MenuItem[] };
 
 const MAIN: readonly MobileFeatureId[] = ['create', 'editor', 'library'];
-const MORE: readonly MobileFeatureId[] = ['publish', 'features', 'smartCut', 'cinema', 'brandKit', 'credits', 'chat'];
+const MORE: readonly MobileFeatureId[] = ['publish', 'features', 'beats', 'smartCut', 'cinema', 'brandKit', 'credits', 'chat'];
 const ALL: readonly MenuItem[] = MENU_SECTIONS.flatMap((section) => section.items);
 
 const row = (key: string): MenuItem[] => ALL.filter((item) => item.key === key);

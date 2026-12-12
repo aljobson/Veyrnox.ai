@@ -21,7 +21,7 @@ void [RN.ScrollView, RN.Text, RN.Pressable, RN.StyleSheet, RN.View, RN.ActivityI
 const id = '11111111-1111-4111-8111-111111111111';
 const row = { id, name: 'Film B', revision: 1 };
 const raw = (name: string) => JSON.stringify({ ...emptyFilm(), name });
-const intro = 'Build all seven Film Studio stages on your phone, or open an existing studio from your account.';
+const startAction = 'Start a new film';
 let root: Root;
 const has = (text: string) => root.container.queryAll(n => n.children.some(c => typeof c === 'string' && c.includes(text))).length > 0;
 async function press(text: string) {
@@ -47,16 +47,16 @@ test('two saved films add exactly one accessible navigation row', async () => {
     await press('Films saved to your account'); expect(mockPush).toHaveBeenCalledWith('/film/cloud');
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === 'Films saved to your account, 2 films')).toHaveLength(1);
 });
-test.each(['empty', 'malformed', 404, 403, 429, 503, 401, 0])('intro stays neutral and optional row stays absent for %s', async kind => {
+test.each(['empty', 'malformed', 404, 403, 429, 503, 401, 0])('start screen stays neutral and optional row stays absent for %s', async kind => {
     if (typeof kind === 'number') mockRequest.mockRejectedValue(new ApiError(kind, 'unknown'));
     else mockRequest.mockResolvedValue(kind === 'empty' ? { projects: [] } : { projects: 'x' });
-    await mount(); expect(has(intro)).toBe(true); expect(has('not on our servers')).toBe(false);
+    await mount(); expect(has(startAction)).toBe(true); expect(has('not on our servers')).toBe(false);
     expect(has('Films saved to your account')).toBe(false);
     for (const text of ['api_unknown', '404', 'Not available yet.', 'Try again in a moment.']) expect(has(text)).toBe(false);
 });
-test('intro also appears with an active film and a successful list', async () => {
+test('an active film and a successful list make no storage claim', async () => {
     await saveStudio(raw('Imported')); mockRequest.mockResolvedValue({ projects: [row] }); await mount();
-    expect(has(intro)).toBe(true); expect(has('not on our servers')).toBe(false);
+    expect(has('Imported')).toBe(true); expect(has('not on our servers')).toBe(false);
 });
 test('focus after opening B replaces A and Remove clears both sources', async () => {
     await saveStudio(raw('Film A')); await mount(); expect(has('Film A')).toBe(true);
@@ -81,7 +81,7 @@ test('stale list response is ignored after switching accounts', async () => {
     await act(async () => bindCacheUser('bob'));
     await act(async () => resolve({ projects: [row] })); expect(has('Films saved to your account')).toBe(false);
 });
-test('no saved films says so under the intro', async () => {
+test('no saved films says so', async () => {
     await mount();
     expect(has('No films are saved to your account yet.')).toBe(true);
     expect(has('could not be loaded')).toBe(false);
@@ -94,12 +94,12 @@ test('a failed list says the saved films could not be loaded', async () => {
 test.each([[0, 'Check your internet connection'], [403, 'could not confirm your account'], [503, 'problem is on our side']] as const)(
     'failed list (%s) says why and Retry loads the films', async (status, copy) => {
         mockRequest.mockRejectedValueOnce(new ApiError(status, 'unknown')); await mount();
-        expect(has(copy)).toBe(true); expect(has(intro)).toBe(true);
+        expect(has(copy)).toBe(true); expect(has(startAction)).toBe(true);
         mockRequest.mockResolvedValue({ projects: [row] });
         await press('Retry');
         expect(has(copy)).toBe(false); expect(has('Films saved to your account')).toBe(true);
     });
 test('a 404 (account saving switched off on the server) shows no error line', async () => {
     mockRequest.mockRejectedValue(new ApiError(404, 'unknown')); await mount();
-    expect(has('could not be loaded')).toBe(false); expect(has('Retry')).toBe(false); expect(has(intro)).toBe(true);
+    expect(has('could not be loaded')).toBe(false); expect(has('Retry')).toBe(false); expect(has(startAction)).toBe(true);
 });

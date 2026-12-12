@@ -4,7 +4,7 @@ import { createRoot } from 'test-renderer';
 import CreativeFeatureDetail from '../src/app/(app)/features/[slug]';
 import { lipSyncSourceHref, readCreativeReuse } from '../src/lib/creativeReuse';
 const mockParams = lipSyncSourceHref('job_123').params;
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams, useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useIsFocused: () => true, Stack: { Screen: () => null }, useLocalSearchParams: () => mockParams, useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: {} }) }));
 jest.mock('expo-video', () => ({ useVideoPlayer: () => ({ addListener: () => ({ remove: () => undefined }) }), VideoView: () => null }));
 jest.mock('expo-image', () => ({ Image: () => null }));

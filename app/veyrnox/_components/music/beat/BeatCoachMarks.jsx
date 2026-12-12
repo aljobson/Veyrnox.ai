@@ -11,7 +11,9 @@ export default function BeatCoachMarks({ replay = 0 }) {
     const changed = () => setUserId(getStoredUserId());
     changed(); return onSessionChange(changed);
   }, []);
+  // Tips open only from "Replay tips" in the shortcut sheet, never by themselves.
   useEffect(() => {
+    if (replay === 0) return undefined;
     let storage, frame;
     try { storage = window.localStorage; } catch { /* Storage is optional. */ }
     const current = createBeatTipSession({ doc: document, viewport: () => ({ width: innerWidth, height: innerHeight }), storage, userId, replay: replay > 0,

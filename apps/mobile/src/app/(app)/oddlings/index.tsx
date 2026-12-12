@@ -29,7 +29,6 @@ export default function OddlingGallery() {
                 windowSize={5}
                 ListHeaderComponent={
                     <View>
-                        <Text style={styles.intro}>{t('oddlings.intro')}</Text>
                         <View style={styles.entries}>
                             <Pressable accessibilityRole="button" style={[styles.entry, styles.entryMain]} onPress={() => router.push('/oddlings/build')}>
                                 <Text style={styles.entryMainText}>{t('oddlings.build.entry')}</Text>
@@ -72,7 +71,6 @@ const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     list: { paddingBottom: LIST_END_PADDING + 16 },
     column: { gap: 12, paddingHorizontal: 16 },
-    intro: { color: colors.body, fontSize: 15, paddingHorizontal: 16, paddingTop: 12 },
     featuredLabel: { color: colors.muted, fontSize: 12, fontWeight: '700', paddingHorizontal: 16, marginTop: 16, marginBottom: 8 },
     featured: { gap: 12, paddingHorizontal: 16 },
     hero: { width: 120 },

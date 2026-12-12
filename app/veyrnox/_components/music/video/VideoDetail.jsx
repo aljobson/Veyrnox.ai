@@ -98,7 +98,6 @@ export function VideoBody({ account, id, enabled }) {
       </section>
       <section aria-labelledby="video-shots">
         <h2 id="video-shots" className="font-vx text-2xl font-black">{t('app.music.video.detail.shots')}</h2>
-        {redoable ? <p className="mt-2 text-sm text-vx-fg-body">{t('app.music.video.canvas.help')}</p> : null}
         <ol className={`mt-4 grid gap-4 ${video.aspect === '9:16' ? 'grid-cols-2 sm:grid-cols-4' : 'sm:grid-cols-2'}`}>{video.shots.map((shot) => (
           <Shot key={shot.ordinal} shot={shot} aspect={video.aspect} canDelete={!d.live} onDeleted={reload}
             onRedo={redoable ? (n) => { const chosen = redoOneShot(video, n); if (chosen) setPick({ chosen, at: Date.now() }); } : null} />

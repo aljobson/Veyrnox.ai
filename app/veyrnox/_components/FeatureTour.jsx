@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useI18n } from '../../../components/I18nProvider.jsx';
 import { getStoredUserId, onSessionChange } from '../../lib/authClient';
-import { useOptionalPromptsHeld } from '../_lib/optionalPrompts';
 import { addSeen, findVisible, isBlocked, parseSeen, seenKey, tourCardDock, tourForPath, TOUR_REPLAY_EVENT } from '../../../lib/featureTours.js';
 
 const FIND_ATTEMPTS = 25;
@@ -35,19 +34,19 @@ function useSessionUserId() {
 
 // Bumps a counter when something asks to replay this page's tour (clears its seen mark first).
 function useReplayRequest(pathname, userId) {
-  const [replay, setReplay] = useState(0);
+  const [asked, setAsked] = useState({ pathname: '', count: 0 });
   useEffect(() => {
     const again = () => {
       const tour = tourForPath(pathname);
       if (tour && userId) {
         try { localStorage.setItem(seenKey(userId), JSON.stringify(readSeen(userId).filter((id) => id !== tour.id))); } catch { /* ignore */ }
       }
-      setReplay((n) => n + 1);
+      setAsked((last) => ({ pathname, count: last.count + 1 }));
     };
     window.addEventListener(TOUR_REPLAY_EVENT, again);
     return () => window.removeEventListener(TOUR_REPLAY_EVENT, again);
   }, [pathname, userId]);
-  return replay;
+  return asked.pathname === pathname ? asked.count : 0;
 }
 
 // Wait for the page to render its controls, then keep only the steps that exist.
@@ -145,7 +144,8 @@ function useEscapeToFinish(active, finish) {
   }, [active, finish]);
 }
 
-// First-runner tour: points at the controls of the feature just opened, once per person.
+// Feature tour: points at the controls of the page, only when TOUR_REPLAY_EVENT asks for it. It used to open by itself
+// on every page a person had not seen, dimming the screen each time (owner, 2026-12-11: too distracting).
 // It never clicks, types or submits; the highlighted control stays usable.
 export default function FeatureTour() {
   const { t } = useI18n();
@@ -157,9 +157,7 @@ export default function FeatureTour() {
   const nextRef = useRef(null);
   const cardRef = useRef(null);
   const reset = useCallback(() => { setRun(null); setIndex(0); }, []);
-  // ADR-0380: a tour does not start on its own before a new account's first result. Asking for it still works.
-  const held = useOptionalPromptsHeld() && replay === 0;
-  useTourDiscovery(pathname, held ? null : userId, replay, reset, setRun);
+  useTourDiscovery(pathname, replay > 0 ? userId : null, replay, reset, setRun);
   const step = run?.steps[index];
   const paused = useTourGuard(run, index, setRun, setIndex);
   const box = useTargetBox(paused ? null : step);

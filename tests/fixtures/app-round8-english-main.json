@@ -328,7 +328,7 @@
   },
   {
     "area": "canvas",
-    "text": "Create image in ChatChoose a model and the controls it supports below. The displayed price includes the selected length and quantity, and every finished result is saved to your Library.",
+    "text": "Create image in Chat",
     "labels": []
   },
   {
@@ -520,7 +520,7 @@
   },
   {
     "area": "styles",
-    "text": "TextOriginal editable styles for titles, labels and captions.No text styles match “No matching user query”.",
+    "text": "TextNo text styles match “No matching user query”.",
     "labels": [
       "aria-label=\"Search text styles\"",
       "placeholder=\"Search\""
@@ -528,7 +528,7 @@
   },
   {
     "area": "styles",
-    "text": "TextOriginal editable styles for titles, labels and captions.AaClean titleAaLower thirdAaEditorialAaCaption highlightAaSerif quoteAaNeon headingAaTypewriterAaWarm labelAaBold impactAaMinimal subtitleAaRetro popAaDocumentaryAaKinetic blockAaLuxury serifAaBreaking headlineAaOutlined",
+    "text": "TextAaClean titleAaLower thirdAaEditorialAaCaption highlightAaSerif quoteAaNeon headingAaTypewriterAaWarm labelAaBold impactAaMinimal subtitleAaRetro popAaDocumentaryAaKinetic blockAaLuxury serifAaBreaking headlineAaOutlined",
     "labels": [
       "aria-label=\"Search text styles\"",
       "placeholder=\"Search\"",

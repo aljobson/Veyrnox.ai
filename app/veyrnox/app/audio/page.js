@@ -30,7 +30,6 @@ export default function AudioHubPage() {
           {!nav.enabled
             ? <h1 className="vx-display text-[44px] leading-[0.94] sm:text-[68px]">{t('app.audio.title')}</h1>
             : <h1 className="vx-display text-[44px] leading-[0.94] sm:text-[68px]">{t('app.audio.music.title')}</h1>}
-          <p className="mt-5 max-w-2xl text-base leading-7 text-vx-fg-muted">{t('app.audio.intro')}</p>
         </header>
         <ul className="mt-12 grid gap-3 sm:grid-cols-2" data-testid="audio-studios">
           {studios.map(({ id, href }) => (

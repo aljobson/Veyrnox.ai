@@ -130,7 +130,6 @@ export default function Create() {
                 <ScrollView contentContainerStyle={styles.list}>
                     <View style={styles.intro}>
                         <Text variant="title1" tone="primary" style={styles.heading} accessibilityRole="header">{t('label.Create')}</Text>
-                        <Text variant="body" tone="secondary" style={styles.introText}>{t('create.intro')}</Text>
                     </View>
 
                     {!oneQuestion && asked === 'ask' ? <FirstGoalCard onChoose={chooseFirstGoal} onSkip={skipFirstGoal} /> : null}
@@ -142,6 +141,7 @@ export default function Create() {
                     <View style={styles.entries}>
                         {/* One Templates entry: the screen switches Video / Image / Templates inside. Long labels get a full-width row so no word breaks mid-word. */}
                         <EntryTile full hue="green" icon="squares" label={t('label.Templates')} onPress={() => router.push('/create/presets')} />
+                        <EntryTile full hue="purple" icon="waveform" label={t('beat.title')} onPress={() => router.push('/beats')} />
                         <EntryTile full hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
                         {showMore ? <>
                             {models.some(m => m.id === 'wan-2.5-kie' && !m.gated) ? <EntryTile full hue="pink" icon="film" label={t('facelessReel.chip')} onPress={() => router.push('/faceless-reel')} /> : null}
@@ -161,7 +161,6 @@ const sheets = themedStyles((p) => ({
     list: { paddingHorizontal: ds.space.gutter, paddingTop: ds.space.xl, paddingBottom: LIST_END_PADDING, gap: ds.space.md },
     intro: { gap: ds.space.sm },
     heading: { color: p.textPrimary },
-    introText: { color: p.textSecondary, maxWidth: 520 },
     sectionTop: { marginTop: ds.space.md },
     entries: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: ds.space.sm },
     entry: { minHeight: 64 },
