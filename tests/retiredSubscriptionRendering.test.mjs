@@ -6,6 +6,7 @@ import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as plans from '../app/veyrnox/_lib/subscriptionPlans.js';
+import * as ui from '../app/veyrnox/_lib/creditSubscriptionUi.js';
 import * as locales from '../lib/i18n/locales.mjs';
 import * as translate from '../lib/i18n/translate.mjs';
 import { messagesFor } from '../lib/i18n/catalogs.mjs';
@@ -25,7 +26,7 @@ function load(states) {
     '../../../lib/i18n/locales.mjs': locales,
     '../../../lib/i18n/translate.mjs': translate,
     '../../../lib/i18n/rich': { rich: (_t, key) => key },
-    '../_lib/creditSubscriptionUi': { canCheckCoolingOffRefund: () => false },
+    '../_lib/creditSubscriptionUi': { ...ui, canCheckCoolingOffRefund: () => false },
     '../_lib/hardPaywall.mjs': { TRIAL_REMINDER_DAYS: 1 },
     './VeyCardPeek': { VeyCardPeek: () => null },
     './Skeleton': { Bones: () => null },
@@ -60,21 +61,56 @@ test('the real plan cards omit stale Ultra monthly and yearly rows', () => {
   assert.match(html, /Recommended/);
 });
 
-const own = (status) => ({ id: 's1', plan_id: 'lite-monthly', status, price_usd_cents: 1000, credits: 157, billing_interval: 'month' });
-function billing({ status, recovery = null, closed = false }) {
-  const { Billing } = load([closed ? null : { plans: catalog, packs: [] }, status ? own(status) : null, closed, true]);
+// The state after the four shared values, in the order Billing declares it.
+const after = (plansAt, unread) => ['', false, false, '', '', '', false, null, plansAt, unread];
+const own = (status, wait = null) => ({ id: 's1', plan_id: 'lite-monthly', status, price_usd_cents: 1000, credits: 157, billing_interval: 'month', checkout_wait_seconds: wait });
+function billing({ status, wait = 0, recovery = null, closed = false, plansAt = null, unread = false }) {
+  const { Billing } = load([closed ? null : { plans: catalog, packs: [] }, status ? own(status, wait) : null, closed, true, ...after(plansAt, unread)]);
   return renderToStaticMarkup(React.createElement(Billing, { account: 'owner', recovery, setRecovery: () => {} }));
 }
 const OFFER = /Choose an optional monthly subscription/, UNFINISHED = /Unfinished checkout/, RETRY = /Retry checkout confirmation/;
 
-test('an unfinished checkout does not hide the plans and does not read as an owned plan', () => {
+test('plans return when an unfinished checkout can no longer be paid, and it does not read as an owned plan', () => {
   for (const recovery of [null, { subscription_id: 's1', cancelled: true }, { invalid: true }]) {
     const html = billing({ status: 'pending', recovery });
     assert.match(html, OFFER); assert.match(html, /Starter/); assert.match(html, UNFINISHED);
     assert.match(html, /checkout for Lite but did not finish it\. This plan is not active\./);
-    assert.match(html, /Close the old checkout page first/); assert.match(html, /Already paid\? Do not pay again/);
+    assert.match(html, /choose a plan below/); assert.match(html, /Already paid\? Do not pay again/);
     assert.doesNotMatch(html, /Status:/);
   }
+});
+
+test('plans stay hidden while an unfinished checkout can still be paid, with the time they return', () => {
+  const at = new Date(2026, 11, 12, 14, 10).getTime();
+  for (const wait of [7800, 1]) {
+    const html = billing({ status: 'pending', wait, plansAt: at });
+    assert.match(html, UNFINISHED); assert.doesNotMatch(html, OFFER); assert.doesNotMatch(html, /choose a plan below/);
+    assert.match(html, /Plans are available again after 0?2:10/); assert.match(html, /Already paid\? Do not pay again/);
+  }
+});
+
+test('plans stay hidden when the server gives no readable waiting time or the subscription cannot be read', () => {
+  for (const wait of [null, undefined, '0', NaN, -1]) {
+    const { Billing } = load([{ plans: catalog, packs: [] }, { ...own('pending'), checkout_wait_seconds: wait }, false, true, ...after(null, false)]);
+    const html = renderToStaticMarkup(React.createElement(Billing, { account: 'owner', recovery: null, setRecovery: () => {} }));
+    assert.match(html, UNFINISHED); assert.doesNotMatch(html, OFFER, String(wait)); assert.match(html, /Refresh billing to check when plans are available/);
+  }
+  assert.doesNotMatch(billing({ status: null, unread: true }), OFFER);
+});
+
+test('the page rechecks once when the waiting time ends, never more than every 30 seconds', () => {
+  assert.equal(ui.checkoutRecheckDelay({ status: 'pending', checkout_wait_seconds: 600 }), 601_000);
+  assert.equal(ui.checkoutRecheckDelay({ status: 'pending', checkout_wait_seconds: 1 }), 30_000);
+  assert.equal(ui.checkoutRecheckDelay({ status: 'pending', checkout_wait_seconds: 9e9 }), 7_801_000);
+  for (const sub of [null, { status: 'active', checkout_wait_seconds: 600 }, { status: 'pending', checkout_wait_seconds: 0 }, { status: 'pending', checkout_wait_seconds: null }, { status: 'pending' }])
+    assert.equal(ui.checkoutRecheckDelay(sub), null);
+  const source = readFileSync('app/veyrnox/_components/CreditSubscriptions.js', 'utf8');
+  assert.match(source, /setTimeout\(load, delay\)/); assert.match(source, /clearTimeout\(timer\)/); assert.doesNotMatch(source, /setInterval/);
+});
+
+test('a refused repeat drops the old attempt and reloads the plan', () => {
+  const source = readFileSync('app/veyrnox/_components/CreditSubscriptions.js', 'utf8');
+  assert.match(source, /e\.code === 'checkout_expired_attempt'\) \{\s*attempt\.current = null;\s*await load\(\);/);
 });
 
 test('plans stay hidden while a completed payment is confirmed and for a running plan', () => {
@@ -106,7 +142,8 @@ test('every language has the unfinished checkout texts', () => {
   for (const locale of locales.LOCALES) {
     const code = locale.code ?? locale;
     const text = readFileSync(`lib/i18n/messages/app/${code}/credits-subscription.mjs`, 'utf8');
-    for (const key of ['title', 'body', 'restart', 'paid']) assert.match(text, new RegExp(`"app\\.credits\\.subscription\\.unfinished\\.${key}": ".+"`), `${code} ${key}`);
-    assert.match(text, /unfinished\.body": ".*\{plan\}/, code);
+    for (const key of ['title', 'body', 'wait', 'waitUnknown', 'restart', 'paid']) assert.match(text, new RegExp(`"app\\.credits\\.subscription\\.unfinished\\.${key}": ".+"`), `${code} ${key}`);
+    assert.match(text, /unfinished\.body": ".*\{plan\}/, code); assert.match(text, /unfinished\.wait": ".*\{time\}/, code);
+    assert.match(text, /subscription\.error\.checkout_expired_attempt": ".+"/, code);
   }
 });
