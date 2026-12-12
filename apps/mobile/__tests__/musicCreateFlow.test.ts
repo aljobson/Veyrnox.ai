@@ -333,7 +333,7 @@ test('words typed while the draft loads are kept; the draft only supplies its re
     flow.edit({ mode: 'custom', title: '', lyrics: '', styles: '' });
     const loading = flow.loadDraft(); flow.edit({ lyrics: 'my new words' });
     wait.resolve({ draft: saved }); await loading;
-    expect(flow.snapshot()).toMatchObject({ restored: false, input: { lyrics: 'my new words' }, draft: { revision: 4 } });
+    expect(flow.snapshot()).toMatchObject({ restored: false, input: { lyrics: 'my new words' }, draft: { revision: 4 }, conflict: saved });
 });
 test('a Suno model starts with vocals; a model without a voice stays instrumental', async () => {
     request.mockImplementation(async () => ({ ...crunEntitlements, models: [crunEntitlements.models[1]] }));
@@ -407,9 +407,9 @@ describe('custom draft autosave (gap 5)', () => {
 
     test('a stale contract refreshes the draft and keeps the words on screen', async () => {
         request.mockRejectedValueOnce(new ApiError(409, 'contract_stale'));
-        request.mockResolvedValueOnce({ draft: { ...draft, revision: 5, lyrics: 'old' } });
+        request.mockResolvedValueOnce({ draft: { ...draft, revision: 5 } });
         flow.edit({ lyrics: 'kept' }); await wait(650); await wait(650);
-        expect(flow.snapshot().input.lyrics).toBe('kept');
+        expect(flow.snapshot()).toMatchObject({ conflict: null, input: { lyrics: 'kept' } });
         expect(puts()).toHaveLength(2);
         expect(body(1)).toMatchObject({ lyrics: 'kept', revision: 5 });
     });
@@ -516,8 +516,34 @@ describe('custom draft autosave (gap 5)', () => {
         const loading = flow.loadDraft(); flow.edit({ title: custom.title, lyrics: 'early words' }); leave(); flow.edit({ title: 'Simple title' });
         held.resolve(undefined); await loading; await wait(5000); await flow.flushAutosave();
         expect(puts()).toHaveLength(0);
-        enter(); await wait(650);
+        enter(); await flow.loadDraft(); await wait(5000); await flow.flushAutosave();
+        expect(puts()).toHaveLength(0);
+        expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: { lyrics: 'old song' }, input: { lyrics: 'early words', title: custom.title } });
+        flow.keepMine(); await wait(650);
         expect(puts()).toHaveLength(1); expect(body(0)).toMatchObject({ lyrics: 'early words', title: custom.title, revision: 4 });
+    });
+
+    test('words typed while the draft loads are saved once it has loaded, without another edit', async () => {
+        flow.dispose(); flow = makeFlow(); await flow.load(); flow.edit({ mode: 'custom' });
+        const held = deferred(), base = request.getMockImplementation()!;
+        request.mockImplementation(async (path: string, init?: RequestInit) => {
+            if (path.endsWith('/drafts/custom') && !init) { await held.promise; return { draft: { ...draft, revision: 4 } }; }
+            return base(path, init);
+        });
+        const loading = flow.loadDraft(); flow.edit({ lyrics: 'early words' }); await wait(2000);
+        expect(puts()).toHaveLength(0);
+        held.resolve(undefined); await loading; await wait(650);
+        expect(puts()).toHaveLength(1); expect(body(0)).toMatchObject({ lyrics: 'early words', revision: 4 });
+        expect(flow.snapshot().input.lyrics).toBe('early words');
+    });
+
+    test('a stale contract whose refresh fails is refreshed again by the next flush', async () => {
+        request.mockRejectedValueOnce(new ApiError(409, 'contract_stale')).mockRejectedValueOnce(new ApiError(0, 'network'));
+        flow.edit({ lyrics: 'mine' }); await wait(5000);
+        expect(puts()).toHaveLength(1);
+        request.mockRejectedValueOnce(new ApiError(409, 'contract_stale')).mockResolvedValueOnce({ draft: { ...draft, revision: 5 } });
+        await flow.flushAutosave(); await wait(5000);
+        expect(puts()).toHaveLength(3); expect(body(2)).toMatchObject({ lyrics: 'mine', revision: 5 });
     });
 
     // a. A review clears the unsaved mark before its own save, so a failed save must put it back.
@@ -720,6 +746,164 @@ describe('custom draft autosave (gap 5)', () => {
         expect(body(1)).toMatchObject({ revision: draft.revision + 1 });
         expect(flow.snapshot().conflict).toBeNull();
         expect(flow.attempts.snapshot()?.phase).toBe('UNSUBMITTED');
+    });
+
+    // Autosave never replaces saved words unless the person changed them in custom mode or chose Keep mine.
+    describe('saved words are never replaced without a choice', () => {
+        const saved = { ...draft, revision: 4, title: 'Old song', lyrics: 'saved verse', styles: 'folk' };
+        const sent = () => puts().map(([, init]) => { const { title, lyrics, styles, revision } = JSON.parse(init.body); return { title, lyrics, styles, revision }; });
+        const settle = async () => { await wait(5000); await flow.flushAutosave(); await wait(5000); };
+        // A new session with a saved draft on the server.
+        const reopen = async (server: typeof draft = saved) => {
+            const base = request.getMockImplementation()!;
+            request.mockImplementation(async (path: string, init?: RequestInit) => path.endsWith('/drafts/custom') && !init ? { draft: server } : base(path, init));
+            flow.dispose(); flow = makeFlow(); await flow.load(); request.mockClear();
+        };
+        const holdNextGet = () => {
+            const base = request.getMockImplementation()!, held = deferred(); let first = true;
+            request.mockImplementation(async (path: string, init?: RequestInit) => {
+                if (first && path.endsWith('/drafts/custom') && !init) { first = false; await held.promise; }
+                return base(path, init);
+            });
+            return held;
+        };
+        const open = async () => { enter(); await flow.loadDraft(); };
+        const choice = (mine: object) => {
+            expect(sent()).toEqual([]);
+            expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: { title: 'Old song', lyrics: 'saved verse', styles: 'folk' }, input: mine });
+        };
+
+        test('a title from simple mode neither hides nor replaces them', async () => {
+            await reopen(); flow.edit({ title: 'Simple title' }); await open(); await settle();
+            expect(flow.snapshot()).toMatchObject({ restored: true, conflict: null, input: { title: 'Old song', lyrics: 'saved verse', styles: 'folk' } });
+            expect(sent()).toEqual([]);
+            flow.edit({ lyrics: 'saved verse!' }); await wait(650);
+            expect(sent()).toEqual([{ title: 'Old song', lyrics: 'saved verse!', styles: 'folk', revision: 4 }]);
+        });
+
+        test('a title from simple mode stays when the saved song has none', async () => {
+            await reopen({ ...saved, title: '' }); flow.edit({ title: 'Simple title' }); await open(); await settle();
+            expect(flow.snapshot().input).toMatchObject({ title: 'Simple title', lyrics: 'saved verse' }); expect(sent()).toEqual([]);
+        });
+
+        test.each([['title', { title: 'T' }], ['lyrics', { lyrics: 'early' }]])('%s typed during the load asks first, also on a flush', async (_name, patch) => {
+            await reopen(); enter(); const held = holdNextGet(), loading = flow.loadDraft();
+            flow.edit(patch); await flow.flushAutosave(); held.resolve(undefined); await loading; await settle();
+            choice(patch);
+            flow.edit({ styles: 'more' }); await settle(); choice({ ...patch, styles: 'more' });
+            await flow.review(); choice({ ...patch, styles: 'more' });
+            flow.keepMine(); await settle();
+            expect(sent()).toEqual([{ title: '', lyrics: '', ...patch, styles: 'more', revision: 4 }]);
+        });
+
+        test('a setting changed during the load still shows them', async () => {
+            await reopen(); enter(); const held = holdNextGet(), loading = flow.loadDraft();
+            flow.edit({ duration: 20 }); held.resolve(undefined); await loading; await settle();
+            expect(flow.snapshot()).toMatchObject({ restored: true, input: { lyrics: 'saved verse', duration: 20 } }); expect(sent()).toEqual([]);
+        });
+
+        test('leaving during the load, with or without typing, and returning', async () => {
+            await reopen(); enter(); let held = holdNextGet(), loading = flow.loadDraft();
+            leave(); held.resolve(undefined); await loading; await open(); await settle();
+            expect(flow.snapshot()).toMatchObject({ restored: true, input: { lyrics: 'saved verse' } }); expect(sent()).toEqual([]);
+            await reopen(); enter(); held = holdNextGet(); loading = flow.loadDraft();
+            flow.edit({ title: 'Typed' }); leave(); held.resolve(undefined); await loading; await settle(); expect(sent()).toEqual([]);
+            await open(); await settle(); choice({ title: 'Typed' });
+            leave(); await settle(); expect(sent()).toEqual([]); enter(); await settle(); choice({ title: 'Typed' });
+            flow.useServer(); await settle(); expect(sent()).toEqual([]);
+            expect(flow.snapshot()).toMatchObject({ conflict: null, error: null, input: { title: 'Old song', lyrics: 'saved verse' } });
+        });
+
+        test.each([['custom', 9], ['custom', 4], ['custom', 2], ['simple', 9], ['simple', 4], ['simple', 2]] as const)('a stale contract with other words asks first (%s mode, revision %i)', async (mode, revision) => {
+            await reopen(); await open();
+            const fresh = { ...saved, revision, lyrics: 'words of the other contract' };
+            request.mockRejectedValueOnce(new ApiError(409, 'contract_stale')).mockResolvedValueOnce({ draft: fresh });
+            flow.edit({ lyrics: 'mine' }); if (mode === 'simple') leave(); await settle();
+            expect(sent()).toHaveLength(1); // the refused one
+            if (mode === 'simple') { expect(flow.snapshot().conflict).toBeNull(); enter(); await settle(); }
+            expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: fresh, input: { lyrics: 'mine' } });
+            flow.edit({ lyrics: 'mine too' }); leave(); await settle(); enter(); await settle();
+            expect(sent()).toHaveLength(1);
+            flow.keepMine(); await settle();
+            expect(sent().slice(1)).toEqual([{ title: 'Old song', lyrics: 'mine too', styles: 'folk', revision }]);
+        });
+
+        test('words left behind during a save are gone after Use saved, and never sent before Keep mine', async () => {
+            for (const pick of ['useServer', 'keepMine'] as const) {
+                await reopen(); await open();
+                let reject!: (error: unknown) => void;
+                request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+                flow.edit({ lyrics: 'one' }); await wait(650); flow.edit({ lyrics: 'two' }); leave(); enter();
+                reject(new ApiError(409, 'revision_conflict', { draft: { ...saved, revision: 9, lyrics: 'other device' } })); await settle();
+                expect(sent()).toHaveLength(1);
+                flow[pick](); await settle();
+                if (pick === 'useServer') expect(sent()).toHaveLength(1);
+                else expect(sent().slice(1)).toEqual([{ title: 'Old song', lyrics: 'two', styles: 'folk', revision: 9 }]);
+                flow.edit({ title: 'Next' }); await settle();
+                expect(sent().at(-1)).toMatchObject({ title: 'Next', lyrics: pick === 'useServer' ? 'other device' : 'two' });
+            }
+        });
+
+        test.each([['fal', entitlements, {}], ['Suno', crunEntitlements, { id: 'd1', provider_contract: 'crun-suno-v1' }]] as const)(
+            'a simple song in between leaves the custom words in place (%s)', async (_name, projection, identity) => {
+                const base = request.getMockImplementation()!, crun = projection === crunEntitlements;
+                request.mockImplementation(async (path: string, init?: RequestInit) => path.endsWith('/entitlements') ? projection
+                    : path.endsWith('/generation-quotes') && crun ? { ...quote, ...identity, id: undefined, credits_per_candidate: 4, total_credits: 8, balance_after: 92 } : base(path, init));
+                await reopen({ ...draft, ...identity }); await open();
+                flow.edit({ title: 'Mine', lyrics: 'my lyrics', styles: 'folk' }); await wait(650);
+                expect(sent()).toHaveLength(1);
+                leave(); flow.edit({ model_id: input.model_id, prompt: 'ambient music', title: 'Simple title' }); await flow.review();
+                expect(flow.attempts.snapshot()?.phase).toBe('UNSUBMITTED'); await flow.confirm();
+                expect(flow.snapshot().input).toMatchObject({ mode: 'simple', prompt: '' });
+                enter(); await flow.loadDraft(); await settle();
+                expect(flow.snapshot().input).toMatchObject({ title: 'Mine', lyrics: 'my lyrics', styles: 'folk' });
+                expect(sent()).toHaveLength(1);
+                flow.edit({ styles: 'jazz' }); await settle();
+                expect(sent().slice(1)).toEqual([expect.objectContaining({ title: 'Mine', lyrics: 'my lyrics', styles: 'jazz' })]);
+            });
+
+        test('a simple song accepted after the return to custom mode clears nothing there', async () => {
+            await reopen(); await open(); leave(); flow.edit({ model_id: input.model_id, prompt: 'ambient music' }); await flow.review();
+            const held = deferred(); request.mockImplementationOnce(() => held.promise);
+            const confirming = flow.confirm(); enter(); held.resolve(generation); await confirming;
+            flow.edit({ styles: 'jazz' }); await settle();
+            expect(sent()).toEqual([{ title: 'Old song', lyrics: 'saved verse', styles: 'jazz', revision: 4 }]);
+        });
+
+        test.each(['stay', 'leave'])('a field emptied after a custom song is no edit: only what the person types next is saved (%s)', async how => {
+            await reopen(); await open(); flow.edit({ instrumental: false }, true); await flow.review(); await flow.confirm();
+            expect(flow.snapshot().input).toMatchObject({ title: '', lyrics: '', styles: '' });
+            request.mockClear(); if (how === 'leave') { leave(); enter(); }
+            flow.edit({ title: 'Next song' }); await settle();
+            expect(sent()).toEqual([expect.objectContaining({ title: 'Next song', lyrics: 'saved verse', styles: 'folk' })]);
+            flow.edit({ lyrics: 'new' }); flow.edit({ lyrics: '' }); await settle();
+            expect(sent()[1]).toMatchObject({ title: 'Next song', lyrics: '', styles: 'folk' });
+        });
+
+        test('Start fresh and clearing a field are choices', async () => {
+            await reopen(); await open(); flow.edit({ styles: '' }); await settle();
+            expect(sent()[0]).toMatchObject({ lyrics: 'saved verse', styles: '' });
+            flow.startFresh(); await settle();
+            expect(sent()[1]).toMatchObject({ title: '', lyrics: '', styles: '' });
+        });
+
+        test('Start fresh after a custom song saves the empty fields', async () => {
+            await reopen(); await open(); flow.edit({ instrumental: false }, true); await flow.review(); await flow.confirm();
+            request.mockClear(); await settle(); expect(sent()).toEqual([]);
+            flow.startFresh(); await settle();
+            expect(sent()).toEqual([expect.objectContaining({ title: '', lyrics: '', styles: '' })]);
+        });
+
+        test('a conflict found by a review stays visible when a setting changes meanwhile', async () => {
+            await reopen(); await open(); flow.edit({ instrumental: false, lyrics: 'mine' }, true);
+            let reject!: (error: unknown) => void;
+            request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+            const review = flow.review(); await wait(0); flow.edit({ duration: 20 });
+            reject(new ApiError(409, 'revision_conflict', { draft: { ...saved, revision: 9 } })); await review; await settle();
+            expect(sent()).toHaveLength(1); choiceShown();
+            flow.keepMine(); await settle(); expect(sent()[1]).toMatchObject({ lyrics: 'mine', revision: 9 });
+        });
+        const choiceShown = () => expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: { revision: 9 }, input: { lyrics: 'mine' } });
     });
 
     test('flush saves pending edits immediately', async () => {

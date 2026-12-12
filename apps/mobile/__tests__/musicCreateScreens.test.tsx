@@ -424,13 +424,18 @@ test('server concurrency rejection displays the local slot message', async () =>
     await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review')); await click(t('music.create.confirm', { credits: 10 }));
     expect(text(t('music.create.no_slot')).length).toBeGreaterThan(0);
 });
-test('editing while draft loads keeps local text and still obtains its revision', async () => {
+test('editing while a saved draft loads keeps local text and asks which words to keep', async () => {
     let finish!: (value: unknown) => void;
     mockApi.request.mockImplementation((path, init) => path.endsWith('/drafts/custom') && !init ? new Promise(resolve => { finish = resolve; }) : baseResponse(path, init));
     await mount(); await mode('custom'); await edit('lyrics', 'New local words'); await openSheet(SHEET.more); await edit('styles', 'warm piano');
     await act(async () => finish({ draft: { ...draft, lyrics: 'Old server words' } }));
     expect(field(t('music.create.lyrics')).props.value).toBe('New local words');
-    expect(button(t('music.create.review')).props.accessibilityState.disabled).toBe(false);
+    expect(text('Old server words').length).toBeGreaterThan(0); expect(button(t('music.create.useServer'))).toBeDefined();
+    expect(button(t('music.create.review')).props.accessibilityState.disabled).toBe(true);
+    const puts = () => mockApi.request.mock.calls.filter(([, init]) => init?.method === 'PUT'); expect(puts()).toHaveLength(0);
+    await click(t('music.create.keepMine'));
+    expect(JSON.parse(puts()[0][1].body)).toMatchObject({ lyrics: 'New local words', styles: 'warm piano' });
+    expect(text('Old server words')).toHaveLength(0); expect(button(t('music.create.useServer'))).toBeUndefined();
 });
 
 test('F1 Check the result stays enabled when current model or text limits change', async () => {
