@@ -11,6 +11,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 
 const PORT = Number(process.env.SMOKE_PORT || 8797);
 const BASE = `http://127.0.0.1:${PORT}`;
+const SUPABASE_URL = (process.env.SMOKE_SUPABASE_URL || 'http://127.0.0.1:54321').replace(/\/+$/, '');
 const PATHS = ['/', '/pricing', '/publish', '/robots.txt', '/sitemap.xml'];
 const POISON = /loadManifest|Unexpected loadManifest|preview-props/i;
 const STARTUP_MS = 120_000;
@@ -24,7 +25,7 @@ const jwk = keys.publicKey.export({ format: 'jwk' });
 /** A token for the throwaway key. aal2, so no second-factor lookup goes to a database. */
 function callerToken() {
     const now = Math.floor(Date.now() / 1000), part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-    const text = `${part({ alg: 'ES256', kid: 'smoke', typ: 'JWT' })}.${part({ iss: 'http://127.0.0.1:54321/auth/v1', aud: 'authenticated',
+    const text = `${part({ alg: 'ES256', kid: 'smoke', typ: 'JWT' })}.${part({ iss: `${SUPABASE_URL}/auth/v1`, aud: 'authenticated',
         sub: '11111111-1111-4111-8111-111111111111', role: 'authenticated', aal: 'aal2', iat: now, exp: now + 600 })}`;
     return `${text}.${sign('sha256', Buffer.from(text), { key: keys.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
 }
@@ -41,7 +42,7 @@ const ROUTED = [
     ['POST', `${VIDEOS}/%73ubmit`, 404, 'not_found'], ['GET', `${VIDEOS}/%73ong`, 404, 'not_found'], ['GET', `${VIDEOS}/index`, 404, 'not_found'],
     ['POST', `${VIDEOS}/${ID}/%63ancel`, 404, 'not_found'], ['POST', `${VIDEOS}/${ID}/x/cancel`, 404, 'not_found'],
 ];
-writeFileSync('.dev.vars', `SUPABASE_URL=http://127.0.0.1:54321\nSUPABASE_JWKS='${JSON.stringify({ keys: [{ ...jwk, kid: 'smoke', alg: 'ES256', use: 'sig' }] })}'\n`);
+writeFileSync('.dev.vars', `SUPABASE_URL=${SUPABASE_URL}\nSUPABASE_JWKS='${JSON.stringify({ keys: [{ ...jwk, kid: 'smoke', alg: 'ES256', use: 'sig' }] })}'\n`);
 
 const child = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1'], {
     stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
