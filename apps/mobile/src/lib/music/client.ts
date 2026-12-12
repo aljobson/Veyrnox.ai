@@ -244,9 +244,20 @@ export async function getCustomDraft(api: ApiClient): Promise<MusicDraft> {
 }
 export async function saveCustomDraft(api: ApiClient, input: MusicDraftInput): Promise<MusicDraft> {
     const { revision, model_id, lyrics, styles, title, provider_contract, draft_id } = input;
-    const v = await api.request<unknown>(`${BASE}/drafts/custom`, {
-        ...post({ ...(provider_contract ? { provider_contract, draft_id: draft_id ?? null } : {}), revision, model_id, lyrics, styles, title }), method: 'PUT',
-    });
+    let v: unknown;
+    try {
+        v = await api.request<unknown>(`${BASE}/drafts/custom`, {
+            ...post({ ...(provider_contract ? { provider_contract, draft_id: draft_id ?? null } : {}), revision, model_id, lyrics, styles, title }), method: 'PUT',
+        });
+    } catch (error) {
+        // The conflict answer names no contract, and Suno refuses a save without one. The server checks the
+        // contract before the revision, so the draft it sends back belongs to the contract of this save.
+        const server = conflictDraft(error);
+        if (provider_contract && server && !server.provider_contract && error instanceof ApiError) {
+            throw new ApiError(error.status, error.code, { ...error.body, draft: { ...server, provider_contract } });
+        }
+        throw error;
+    }
     if (!isRecord(v) || !isMusicDraft(v.draft)) throw bad();
     const draft = provider_contract && !v.draft.provider_contract ? { ...v.draft, provider_contract } : v.draft;
     if (!isMusicDraft(draft)) throw bad();

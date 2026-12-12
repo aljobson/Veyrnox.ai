@@ -115,6 +115,8 @@ export default function MusicCreate() {
         // An account switch during the save disposes this session: never stage or open the old account's words for the new one.
         if (flow.isDisposed() || !owner || getCacheUser() !== owner) return;
         const current = flow.snapshot();
+        // The save can open the choice card: its answer comes first, and nothing goes to Chat.
+        if (current.conflict || current.busy) { if (current.conflict) setSheet(null); return; }
         if (!current.draft || !lyricLimit) return;
         const token = stageMusicLyricHandoff({ sourceLyrics: current.input.lyrics, lyricLimit, request: lyricRequest,
             draftId: current.draft.id, draftRevision: current.draft.revision });
@@ -171,6 +173,8 @@ export default function MusicCreate() {
         <Button size="sm" variant="secondary" label={t('music.create.startFresh')} disabled={Boolean(pending) || state.busy}
             onPress={() => { flow.startFresh(); setLyricReview(null); }} />
     </View> : null;
+    // No new Lyricist request while a save choice is open or the screen is busy.
+    const lyricistOff = !!state.conflict || state.busy;
     const ready = state.status === 'on' && Boolean(e && e.models.length);
     const showReview = !pending || (!ambiguous && blockers.length > 0);
     const instrumentalRow = (disabled?: boolean) => <View style={s.switchRow}>
@@ -301,7 +305,7 @@ export default function MusicCreate() {
                                 value={lyricRequest} maxLength={MUSIC_LYRIC_REQUEST_MAX} multiline onChangeText={setLyricRequest} />
                             <View style={s.row}>
                                 <Button variant="secondary" label={t('music.lyricAssistant.manageProfiles')} onPress={() => router.push('/chat/personas')} />
-                                <Button variant="secondary" label={t('music.lyricAssistant.work')} disabled={!lyricRequest.trim()}
+                                <Button variant="secondary" label={t('music.lyricAssistant.work')} disabled={!lyricRequest.trim() || lyricistOff}
                                     onPress={() => void openLyricAssistant()} />
                             </View>
                         </View> : null}

@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 import * as RN from 'react-native';
+import { draftConflict } from './fixtures/musicCreate';
 import MusicCreate from '../src/app/(app)/music/create';
 import { MusicQueue } from '../src/components/music/MusicQueue';
 import { MusicCandidateCard, candidatePlayback } from '../src/components/music/MusicCandidateCard';
@@ -244,7 +245,7 @@ test('custom saves draft then quotes saved revision and resolves conflict', asyn
     await mount(); await mode('custom'); await edit('lyrics', 'My lyrics'); await openSheet(SHEET.more); await edit('styles', 'warm piano');
     let conflicted = false;
     mockApi.request.mockImplementation((path, init) => {
-        if (init?.method === 'PUT' && !conflicted) { conflicted = true; throw new ApiError(409, 'revision_conflict', { draft: { ...draft, revision: 9, lyrics: 'server lyrics' } }); }
+        if (init?.method === 'PUT' && !conflicted) { conflicted = true; throw draftConflict({ ...draft, revision: 9, lyrics: 'server lyrics' }); }
         return baseResponse(path, init);
     });
     await click(t('music.create.review')); expect(text('server lyrics').length).toBeGreaterThan(0);
@@ -292,6 +293,48 @@ test('Work with Lyricist saves pending words first, so the returned proposal sti
     expect(stageMusicLyricProposal(token, 't', 'a', `${MUSIC_LYRIC_BEGIN}\nBrighter words\n${MUSIC_LYRIC_END}`)).toBe(true);
     expect(consumeMusicLyricReview(token, { sourceLyrics: current.input.lyrics, lyricLimit: 3000,
         draftId: current.draft!.id, draftRevision: current.draft!.revision })).toEqual({ ok: true, lyrics: 'Brighter words' });
+});
+const off = (label: string) => button(label).props.accessibilityState?.disabled;
+test.each(['the choice card is open', 'a Review save runs'])('Work with Lyricist is off while %s', async when => {
+    await mount(); await customVocal(); await edit('styles', 'warm piano');
+    await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make it brighter.'));
+    expect(off(t('music.lyricAssistant.work'))).toBeFalsy();
+    let release = () => {};
+    mockApi.request.mockImplementation((path, init) => {
+        if (init?.method !== 'PUT') return baseResponse(path, init);
+        if (when === 'the choice card is open') throw draftConflict({ ...draft, revision: 9, lyrics: 'server lyrics' });
+        return new Promise(resolve => { release = () => resolve(baseResponse(path, init)); });
+    });
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    await act(async () => { flow.edit({ lyrics: 'My words' }, true); });
+    let review: Promise<void> | undefined; await act(async () => { review = flow.review(); await Promise.resolve(); });
+    expect(flow.snapshot()).toMatchObject(when === 'the choice card is open' ? { error: 'conflict' } : { busy: true });
+    expect(off(t('music.lyricAssistant.work'))).toBe(true);
+    if (when === 'the choice card is open') await click(t('music.create.useServer')); else await act(async () => { release(); await review; });
+    expect(off(t('music.lyricAssistant.work'))).toBeFalsy();
+});
+test('Work with Lyricist stays on the screen when its own save opens the choice card', async () => {
+    await mount(); await customVocal(); await edit('lyrics', 'My words');
+    await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make it brighter.'));
+    mockApi.request.mockImplementation((path, init) => { if (init?.method === 'PUT') throw draftConflict({ ...draft, revision: 9, lyrics: 'server lyrics' }); return baseResponse(path, init); });
+    mockApi.request.mockClear(); mockPush.mockClear();
+    await click(t('music.lyricAssistant.work'));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockApi.request.mock.calls.map(([path, init]) => `${init?.method ?? 'GET'} ${path}`)).toEqual(['PUT /api/v1/music/drafts/custom']);
+    // The sheet closes, so the choice is in view, with both answers.
+    expect(text('server lyrics').length).toBeGreaterThan(0); expect(field(t('music.lyricAssistant.request'))).toBeUndefined();
+    expect(button(t('music.create.keepMine'))).toBeDefined(); expect(button(t('music.create.useServer'))).toBeDefined();
+});
+test('a draft that does not load keeps its error and Retry while the person types, until it loads', async () => {
+    let fails = true;
+    mockApi.request.mockImplementation((path, init) => { if (fails && path.endsWith('/drafts/custom')) throw new ApiError(0, 'network'); return baseResponse(path, init); });
+    await mount(); await mode('custom');
+    const shown = () => [text(t('music.create.error')).length > 0, !!button(t('recovery.retry'))];
+    expect(shown()).toEqual([true, true]);
+    await edit('lyrics', 'Typed words'); expect(shown()).toEqual([true, true]);
+    fails = false; await click(t('recovery.retry'));
+    expect(shown()).toEqual([false, false]);
+    expect(getMusicCreateSession(mockApi as unknown as ApiClient).snapshot()).toMatchObject({ error: null, input: { lyrics: 'Typed words' } });
 });
 test('the Lyricist section is also available for the Suno custom-vocal contract', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? crunEntitlements
