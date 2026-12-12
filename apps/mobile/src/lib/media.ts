@@ -57,6 +57,9 @@ export interface Job {
     readonly has_asset: boolean;
     readonly output_type?: 'editor-render' | 'clip-edit';
     readonly render_id?: string | null;
+    // What the stored file is, and the name of a model that is no longer sold. Absent on older servers.
+    readonly output_kind?: Kind;
+    readonly model_name?: string;
     // On a moderation hold: the file is not served. Absent on older servers.
     readonly held?: boolean;
     // When the stored file is removed (about 90 days after it was made). Absent or null: unknown.
@@ -232,7 +235,7 @@ export const mediaApi = (api: ApiClient) => ({
         });
     },
     getJob: (id: string) =>
-        api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; output_type?: 'editor-render' | 'clip-edit'; render_id?: string | null }>(`/api/v1/jobs/${encodeURIComponent(id)}`),
+        api.request<{ state: JobState; credits: number; model_id: string; error_code?: string; refunded?: boolean; output_type?: 'editor-render' | 'clip-edit'; render_id?: string | null; output_kind?: Kind; model_name?: string }>(`/api/v1/jobs/${encodeURIComponent(id)}`),
     listJobs: (cursor?: JobPage['next']) => {
         const q = new URLSearchParams({ limit: '24' });
         if (cursor) {
