@@ -182,6 +182,8 @@ describe('selected-lines mode (gap 4)', () => {
         ['with a break and the next line\'s indent', 'One\nTwo\n  Three', 'Two\n  ', 'New', 'One\nNew\n  Three'],
         ['at the end of the lyrics, without one', 'One\nTwo', 'Two', 'New', 'One\nNew'],
         ['at the end of the lyrics, with one', 'One\nTwo\n', 'Two\n', 'New', 'One\nNew\n'],
+        ['that starts with a line break', 'One\nTwo\nThree', '\nTwo', 'New', 'One\nNew\nThree'],
+        ['that starts with a blank line and ends with a break', 'One\n\nTwo\nThree', '\n\nTwo\n', '\nNew', 'One\n\nNew\nThree'],
     ])('a selection %s keeps exactly its own line breaks', (_name, lyrics, selected, body, expected) => {
         expect(replace(lyrics, selected, body)).toEqual({ ok: true, lyrics: expected });
     });
