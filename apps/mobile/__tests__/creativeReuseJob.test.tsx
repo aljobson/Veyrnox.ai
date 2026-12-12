@@ -14,7 +14,8 @@ jest.mock('../src/components/InlineMedia', () => ({ InlineMedia: () => null }));
 jest.mock('../src/lib/output', () => ({ saveOutput: jest.fn(), shareOutput: jest.fn() }));
 const mockApi = { getJob: jest.fn(), getAsset: jest.fn() };
 let mockId = 'held';
-jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), mediaApi: () => mockApi }));
+const mockCatalog = jest.fn();
+jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), mediaApi: () => mockApi, fetchCatalog: () => mockCatalog() }));
 jest.mock('expo-image', () => ({ Image: jest.requireActual('react-native').Image }));
 jest.mock('../src/components/FacelessSoundCard', () => ({ FacelessSoundCard: () => null }));
 jest.mock('../src/lib/storeReview', () => ({ loadReviewAsk: async () => null }));
@@ -50,4 +51,22 @@ test('already expired audio has no shortcut', async () => {
 });
 test('pending lookup has no shortcut', async () => {
     mockApi.getAsset.mockImplementation(() => new Promise(() => {})); await render(); expect(shortcut()).toHaveLength(0);
+});
+
+// The old picture's model is gone, so its own form cannot be opened: the screen hands over the stored name and type.
+test.each([
+    ['a retired model opens the current default', { model_name: 'Sana 1.5 4.8B', output_kind: 'image' }, 'sana-1.5-4.8b', { modelId: 'nano-banana' }],
+    ['a live model opens its own form', {}, 'seedream-4', { modelId: 'seedream-4' }],
+])('Make another on %s and charges nothing', async (_, stored, model_id, params) => {
+    const request = jest.fn();
+    Object.assign(mockClient, { request });
+    mockCatalog.mockResolvedValue(['nano-banana', 'seedream-4'].map(id => ({ id, name: id, modality: 'text-to-image', credits: 5, gated: false, durations: [], capabilities: { inputs: { prompt: {} } } })));
+    mockApi.getJob.mockResolvedValue({ state: 'succeeded', model_id, ...stored });
+    mockApi.getAsset.mockResolvedValue(file);
+    await render();
+    const again = root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t('job.next.makeAnother'))[0];
+    request.mockClear();
+    await act(async () => again.props.onClick({ nativeEvent: {}, currentTarget: 1, target: 1 }));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/create/[modelId]', params: expect.objectContaining(params) });
+    expect(request).not.toHaveBeenCalled();
 });
