@@ -7,6 +7,15 @@ const { join } = require('path');
 test('generated legal data matches the website', () => {
     expect(() => execFileSync('node', ['scripts/sync-web-legal.mjs', '--check'], { cwd: join(__dirname, '..') })).not.toThrow();
 });
+// The app has its own wording for these two blocks (scripts/legal-mobile-overrides-subscriptions.mjs), so the comparison with the website does not cover it.
+const yearly: Record<string, string> = { en: 'yearly', de: 'Jahresplan', es: 'anual', fr: 'annuel', pt: 'anual', ru: 'годовом', zh: '年度', ja: '年額', ko: '연간', hi: 'वार्षिक', ar: 'السنوية' };
+const eachMonth: Record<string, string> = { en: 'each month', de: 'jeden Monat', es: 'cada mes', fr: 'chaque mois', pt: 'cada mês', ru: 'каждый месяц', zh: '每月', ja: '毎月', ko: '매월', hi: 'हर महीने', ar: 'كل شهر' };
+test.each(Object.keys(loaders))('the app describes yearly plans in section 3A in %s', locale => {
+    const { b023, b024 } = legalData('terms', locale).messages;
+    expect(b023).toContain(yearly[locale]);
+    expect(b024).toContain(eachMonth[locale]);
+    expect(b024).toContain('App Store');
+});
 test.each(Object.keys(loaders))('every document and nested slot resolves in %s', locale => {
     for (const doc of legalDocs) {
         const data = legalData(doc, locale);
