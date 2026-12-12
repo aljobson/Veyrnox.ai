@@ -57,7 +57,7 @@ test('numeric parity normalizes grouping and Arabic-Indic/Devanagari digits with
 // 30 November: account deletion removes Music content (b087; ADR-0111 amendment 4).
 // 3 December: music-video briefs are screened before purchase (b088, b089; ADR-0381).
 // 3 December: the signup grant is removed; Terms and Refund now describe paid-only generation.
-// 12 December: section 3A of the Terms also describes yearly plans (b019, b020, b023).
+// 12 December: section 3A of the Terms also describes yearly plans (b019, b020, b023, b024).
 const amendments0317 = {
   terms: { keys: [], previousDate: '17 November 2026', currentDate: '12 December 2026' },
   refund: { keys: [], previousDate: '17 November 2026', currentDate: '3 December 2026' },
@@ -77,6 +77,7 @@ for (const document of LEGAL_DOCUMENTS) {
         b019: 'A Credit Subscription supplies the number of Subscription Credits and charges the monthly USD price displayed when you subscribe, plus any tax shown at checkout. It renews automatically every month until you cancel.',
         b020: 'Subscription Credits are added only after each recurring payment is confirmed. They are used before Free Credits and Credit Pack credits, expire at the end of that paid cycle, and do not roll over. Cancelling renewal does not extend their expiry.',
         b023: 'For the initial paid cycle, you may request a full cooling-off refund within 14 days only while none of that cycle’s Subscription Credits has been used. If any of those Credits has been used, you can still stop the next renewal. The server checks eligibility and the refund status is not complete until it is confirmed.',
+        b024: 'Before checkout you must expressly accept the recurring price and interval, the number of Credits supplied after each confirmed payment, and the no-rollover expiry. The final price including tax is shown before payment.',
       },
       refund: {
         b006: 'Free credits',
@@ -160,13 +161,19 @@ for (const document of LEGAL_DOCUMENTS) for (const { code } of LOCALES.filter(it
   });
 }
 
-// The word each language uses for a yearly plan, in the three blocks of section 3A that describe it.
+// The word each language uses for a yearly plan, in the blocks of section 3A that name it.
 const yearlyWords = { en: /yearly/, de: /jährlich|Jahres/, es: /anual/, fr: /annuel/, pt: /anual/, ru: /годов/, zh: /每年|年度/, ja: /年額/, ko: /연간/, hi: /वार्षिक/, ar: /السنوي/ };
+// b020: Credits last until the end of the monthly period they were added for.
+const monthlyPeriod = { en: 'monthly period', de: 'monatlichen Zeitraums', es: 'período mensual', fr: 'période mensuelle', pt: 'período mensal', ru: 'месячного периода', zh: '月度周期', ja: '月単位の期間', ko: '월간 기간', hi: 'मासिक अवधि', ar: 'الفترة الشهرية' };
+// b024: the number of Credits is given per month.
+const eachMonth = { en: 'each month', de: 'jeden Monat', es: 'cada mes', fr: 'chaque mois', pt: 'cada mês', ru: 'каждый месяц', zh: '每月', ja: '毎月', ko: '매월', hi: 'हर महीने', ar: 'كل شهر' };
 test('terms: section 3A describes monthly and yearly plans in every language', async () => {
   assert.deepEqual(Object.keys(yearlyWords).sort(), LOCALES.map(locale => locale.code).sort());
   for (const { code } of LOCALES) {
     const { messages } = await legalDocument(code, 'terms');
     for (const key of ['b019', 'b020', 'b023']) assert.match(messages[key], yearlyWords[code], `${code}/${key}`);
+    assert.ok(messages.b020.includes(monthlyPeriod[code]), `${code}/b020`);
+    assert.ok(messages.b024.includes(eachMonth[code]), `${code}/b024`);
   }
   const { messages } = await legalDocument('en', 'terms');
   assert.match(messages.b020, /the monthly number of Credits is added at the start of each month of that year/);
