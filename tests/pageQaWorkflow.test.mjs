@@ -299,7 +299,8 @@ test('private state is checked before and after sweep and monitoring cleanup/evi
 test('manual production QA is opt-in and cannot cancel the staging nightly run', () => {
   assert.match(workflow, /target:\s*\n\s+description:.*\n\s+type: choice\n\s+default: staging\n\s+options:\n\s+- staging\n\s+- production/);
   assert.match(workflow, /expected_production_sha:/);
-  assert.match(workflow, /group: page-qa-\$\{\{ inputs.target \|\| 'staging' \}\}/);
+  assert.match(workflow, /group: \$\{\{ inputs.target == 'production' && 'page-qa-production' \|\| 'staging-e2e-account' \}\}/);
+  assert.match(workflow, /cancel-in-progress: false/);
   assert.match(workflow, /all-pages:\n\s+if:.*github.event_name != 'workflow_dispatch'.*inputs.target != 'production'/);
   assert.match(workflow, /production-anonymous:\n\s+if:.*github.event_name == 'workflow_dispatch'.*inputs.target == 'production'/);
 });

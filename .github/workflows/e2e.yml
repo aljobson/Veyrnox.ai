@@ -48,10 +48,11 @@ on:
 permissions: {}
 
 concurrency:
-  group: ${{ inputs.kling_o1_probe && 'e2e-kling-o1-probe' || 'e2e' }}
-  # Never interrupt a paid request after admission. Ordinary read-only smoke
-  # runs retain their previous replace-in-progress behaviour.
-  cancel-in-progress: ${{ !inputs.kling_o1_probe }}
+  # Ordinary smoke and staging Page QA use the same account. Queue them across
+  # workflow files so concurrent password grants cannot rotate each other's
+  # sessions. Paid probes retain their separate lane and are never interrupted.
+  group: ${{ inputs.kling_o1_probe && 'e2e-kling-o1-probe' || 'staging-e2e-account' }}
+  cancel-in-progress: false
 
 jobs:
   smoke:

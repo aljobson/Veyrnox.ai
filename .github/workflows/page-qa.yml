@@ -21,8 +21,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: page-qa-${{ inputs.target || 'staging' }}
-  cancel-in-progress: true
+  # Staging Page QA and the smoke workflow rotate sessions for the same test
+  # account. Queue them across workflow files so one run cannot invalidate the
+  # other's refresh cookie. Production is anonymous and keeps its own lane.
+  group: ${{ inputs.target == 'production' && 'page-qa-production' || 'staging-e2e-account' }}
+  cancel-in-progress: false
 
 jobs:
   all-pages:
