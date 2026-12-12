@@ -166,6 +166,29 @@ describe('selected-lines mode (gap 4)', () => {
         stageMusicLyricProposal(long, 'thread', 'm1', reply('x'.repeat(40)), NOW);
         expect(consumeMusicLyricReview(long, { ...draft, sourceLyrics: source, lyricLimit: 30 }, NOW)).toEqual({ ok: false, reason: 'over_length' });
     });
+    // The reply is trimmed, so the selection's own closing line breaks must come from the source lyrics.
+    const replace = (lyrics: string, selected: string, body: string, lyricLimit = 3000) => {
+        const start = lyrics.indexOf(selected), input = { ...draft, sourceLyrics: lyrics, lyricLimit };
+        const token = stageMusicLyricHandoff({ ...input, lyricLimit: 3000, request: 'x', selection: { start, end: start + selected.length } }, NOW)!;
+        selectMusicLyricPersona(token, 'p', NOW); bindMusicLyricThread(token, 'p', 'thread', NOW);
+        expect(stageMusicLyricProposal(token, 'thread', 'm1', reply(body), NOW)).toBe(true);
+        return consumeMusicLyricReview(token, input, NOW);
+    };
+    test.each([
+        ['without a trailing line break', 'One\nTwo\nThree', 'Two', 'New', 'One\nNew\nThree'],
+        ['with one', 'One\nTwo\nThree', 'Two\n', 'New', 'One\nNew\nThree'],
+        ['with one, when the reply ends with breaks too', 'One\nTwo\nThree', 'Two\n', 'New\n\n', 'One\nNew\nThree'],
+        ['with a blank line before the next verse', 'One\nTwo\n\nThree', 'Two\n\n', 'New\nNewer', 'One\nNew\nNewer\n\nThree'],
+        ['with a break and the next line\'s indent', 'One\nTwo\n  Three', 'Two\n  ', 'New', 'One\nNew\n  Three'],
+        ['at the end of the lyrics, without one', 'One\nTwo', 'Two', 'New', 'One\nNew'],
+        ['at the end of the lyrics, with one', 'One\nTwo\n', 'Two\n', 'New', 'One\nNew\n'],
+    ])('a selection %s keeps exactly its own line breaks', (_name, lyrics, selected, body, expected) => {
+        expect(replace(lyrics, selected, body)).toEqual({ ok: true, lyrics: expected });
+    });
+    test('the kept line break counts towards the length limit', () => {
+        expect(replace('One\nTwo\nSix', 'Two\n', 'Seven', 13)).toEqual({ ok: true, lyrics: 'One\nSeven\nSix' });
+        expect(replace('One\nTwo\nSix', 'Two\n', 'Seven', 12)).toEqual({ ok: false, reason: 'over_length' });
+    });
     test('an empty, blank or out-of-range selection, or replacement markers in the lyrics, cannot be staged', () => {
         for (const bad of [{ start: 3, end: 3 }, { start: 7, end: 8 }, { start: 0, end: 99 }, { start: -1, end: 2 }, { start: 1.5, end: 4 }]) {
             expect(stageMusicLyricHandoff({ ...draft, sourceLyrics: source, request: 'x', selection: bad }, NOW)).toBeNull();

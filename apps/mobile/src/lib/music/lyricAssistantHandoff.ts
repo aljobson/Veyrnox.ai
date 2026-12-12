@@ -191,10 +191,13 @@ export function consumeMusicLyricReview(tokenValue: string, currentDraft: DraftI
     pending.delete(tokenValue);
     if (!value.proposal || value.draftId !== currentDraft.draftId || value.draftRevision !== currentDraft.draftRevision
         || value.sourceLyrics !== currentDraft.sourceLyrics) return { ok: false, reason: 'stale' };
-    // A selection reply replaces only the captured range of the unchanged source lyrics.
-    const lyrics = value.selection
-        ? replaceMusicLyricSelection(value.sourceLyrics, value.selection.start, value.selection.end, value.proposal.lyrics, Number.MAX_SAFE_INTEGER)
-        : value.proposal.lyrics;
+    // A selection reply replaces only the captured range of the unchanged source lyrics. The reply is trimmed,
+    // so the line breaks that close the selection are kept, or the next line would join the new text.
+    const { selection, sourceLyrics, proposal } = value;
+    const lyrics = selection
+        ? replaceMusicLyricSelection(sourceLyrics, selection.start, selection.end,
+            proposal.lyrics + (sourceLyrics.slice(selection.start, selection.end).match(/[\r\n]\s*$/)?.[0] ?? ''), Number.MAX_SAFE_INTEGER)
+        : proposal.lyrics;
     if (!lyrics) return { ok: false, reason: 'stale' };
     if (Array.from(lyrics).length > currentDraft.lyricLimit) return { ok: false, reason: 'over_length' };
     return { ok: true, lyrics };
