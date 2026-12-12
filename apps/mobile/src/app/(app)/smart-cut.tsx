@@ -8,6 +8,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Switch, TextInput, View } f
 import { useAuth } from '../../auth/AuthProvider';
 import { SmartCutPreview } from '../../components/smart-cut/SmartCutPreview';
 import { SmartCutAnalysisCard } from '../../components/smart-cut/SmartCutAnalysisCard';
+import { SmartCutPictureCard } from '../../components/smart-cut/SmartCutPictureCard';
 import { SmartCutFeedback } from '../../components/smart-cut/SmartCutFeedback';
 import { JobThumb, useAssetLinks } from '../../components/JobThumb';
 import { Button, Card, Chip, SegmentedControl, Text, themedStyles, useThemedStyles } from '../../components/ui';
@@ -134,6 +135,7 @@ export default function SmartCutRoute() {
     const [languageOverride, setLanguageOverride] = useState('auto');
     const [analyses, setAnalyses] = useState<ReadonlyMap<string, SpeechAnalysis>>(() => new Map());
     const [analysisBusy, setAnalysisBusy] = useState(false);
+    const [pictureBusy, setPictureBusy] = useState(false);
     const [removeFillers, setRemoveFillers] = useState(false);
     const [skippedFillers, setSkippedFillers] = useState<readonly string[]>([]);
     const [plan, setPlan] = useState<SmartCutPlan | null>(null);
@@ -183,6 +185,7 @@ export default function SmartCutRoute() {
         setLanguageOverride('auto');
         setAnalyses(new Map());
         setAnalysisBusy(false);
+        setPictureBusy(false);
         setRemoveFillers(false);
         setSkippedFillers([]);
         setPlan(null);
@@ -224,6 +227,7 @@ export default function SmartCutRoute() {
         const analysis = analyses.get(source.assetId);
         return validSmartCutAnalysis(analysis, source.assetId, source.duration);
     });
+    const smartCutBusy = analysisBusy || pictureBusy;
     const phraseTimingNames = sources.filter((source) => {
         const analysis = analyses.get(source.assetId);
         return validSmartCutAnalysis(analysis, source.assetId, source.duration) && analysis.timingQuality === 'phrase';
@@ -416,7 +420,7 @@ export default function SmartCutRoute() {
     }
 
     function applyPlan() {
-        if (analysisBusy || (plan?.needsKeptLittleConfirm && !acknowledged)) return;
+        if (smartCutBusy || (plan?.needsKeptLittleConfirm && !acknowledged)) return;
         if (!smartCutPlanWithinLimits(plan) || !smartCutPlanUsesAvailableTakes(plan, sources) || !plan) {
             setProblem(t('app.smartCut.notice.clipsChanged'));
             return;
@@ -429,6 +433,14 @@ export default function SmartCutRoute() {
         }));
         setPlan(null);
         setFeedbackTarget(null);
+        setStage('edit');
+        setProblem(null);
+    }
+
+    function applyPicture(next: Clip[]) {
+        setSnapshot(clips);
+        setClips(next);
+        invalidatePlan();
         setStage('edit');
         setProblem(null);
     }
@@ -545,19 +557,21 @@ export default function SmartCutRoute() {
                                 <VideoShapeBadge item={shape ?? {}} mismatch={shapeMismatch(shape, clips[0])} />
                                 <Text variant="footnote" tone="secondary">{new Date(video.createdAt).toLocaleDateString(formatLocale())}</Text>
                             </View>
-                            <Button label={selected ? t('edit.remove') : pending ? t('edit.reading') : t('editorSimple.add')} accessibilityLabel={selected || pending ? undefined : t('edit.add')} size="md" variant={selected ? 'tertiary' : 'secondary'} loading={pending} disabled={analysisBusy || pending || (!selected && selectedCount >= MAX_CLIPS)} onPress={() => selected ? removeTake(video.jobId) : void addTake(video.jobId, video.name)} />
+                            <Button label={selected ? t('edit.remove') : pending ? t('edit.reading') : t('editorSimple.add')} accessibilityLabel={selected || pending ? undefined : t('edit.add')} size="md" variant={selected ? 'tertiary' : 'secondary'} loading={pending} disabled={smartCutBusy || pending || (!selected && selectedCount >= MAX_CLIPS)} onPress={() => selected ? removeTake(video.jobId) : void addTake(video.jobId, video.name)} />
                         </Card>;
                     })}
-                    {next ? <Button label={t('library.older')} variant="tertiary" loading={loadingMore} disabled={analysisBusy} onPress={() => void loadOlder()} /> : null}
+                    {next ? <Button label={t('library.older')} variant="tertiary" loading={loadingMore} disabled={smartCutBusy} onPress={() => void loadOlder()} /> : null}
 
                 </> : null}
 
                 <View style={stage === 'plan' ? undefined : styles.hidden} accessibilityElementsHidden={stage !== 'plan'} importantForAccessibility={stage === 'plan' ? 'auto' : 'no-hide-descendants'}>
-                    <SmartCutAnalysisCard clips={analysisClips} disabled={mixedShapes(clips)}
+                    <SmartCutAnalysisCard clips={analysisClips} disabled={mixedShapes(clips) || pictureBusy}
                         analyses={analyses} onAnalysed={recordAnalysis} onBusyChange={setAnalysisBusy} />
                 </View>
 
                 {stage === 'plan' ? <>
+                    <SmartCutPictureCard clips={clips} disabled={mixedShapes(clips) || analysisBusy}
+                        onApply={applyPicture} onBusyChange={setPictureBusy} />
                     <SectionHeading title={t('app.smartCut.shape.title')} detail={t('app.smartCut.action.createPreview')} />
                     {analysisReady ? <>
                         <Text variant="caption" tone="accent">{t('app.smartCut.mode.speechReady')}</Text>
@@ -572,7 +586,7 @@ export default function SmartCutRoute() {
                                 : detectedLanguages.length > 1 ? t('app.smartCut.language.autoMixed')
                                     : t('app.smartCut.language.autoDetected', { language: detectedLanguages[0] ? t(`bestCut.language.${detectedLanguages[0]}`) : t('app.smartCut.language.auto') })
                             : t('app.smartCut.language.help')}</Text>
-                        <View style={styles.switchRow}><Text variant="bodyStrong">{t('app.smartCut.fillers.toggle', { count: fillerRows.length })}</Text><Switch accessibilityLabel={rawText(t('app.smartCut.fillers.toggle', { count: fillerRows.length }))} disabled={!fillerRows.length} value={removeFillers} onValueChange={changeRemoveFillers} /></View>
+                        <View style={styles.switchRow}><Text variant="bodyStrong">{t('app.smartCut.fillers.toggle', { count: fillerRows.length })}</Text><Switch accessibilityLabel={rawText(t('app.smartCut.fillers.toggle', { count: fillerRows.length }))} disabled={!fillerRows.length || smartCutBusy} value={removeFillers} onValueChange={changeRemoveFillers} /></View>
                         {removeFillers ? fillerRows.map((row) => <Chip key={row.key} selected={!skippedFillers.includes(row.key)} label={t('app.smartCut.fillers.row', { label: row.label, start: seconds(row.start), end: seconds(row.end) })} onPress={() => toggleFiller(row.key)} />) : null}
                         {phraseTimingNames.length ? <Text variant="footnote" tone="secondary">{t('app.smartCut.native.fillers.wordTimingRequired', { names: phraseTimingNames.join(', ') })}</Text>
                             : !fillerRows.length ? <Text variant="footnote" tone="secondary">{t('app.smartCut.fillers.none')}</Text> : null}
@@ -582,7 +596,7 @@ export default function SmartCutRoute() {
                     <Field label={t('app.smartCut.script')} value={script} placeholder={t('app.smartCut.scriptPlaceholder')} multiline onChange={changeScript} />
                     <Text variant="footnote" tone="secondary">{t('app.smartCut.pacing')}</Text>
                     <View style={styles.chips}>{(Object.keys(SMART_CUT_PACING) as SmartCutPacing[]).map((value) => <Chip key={value} selected={pacing === value} label={t(`app.smartCut.pacing.${value}`)} onPress={() => changePacing(value)} />)}</View>
-                    <Button label={t(analysisReady ? 'app.smartCut.action.removePauses' : 'app.smartCut.action.createPreview')} disabled={!clips.length || pendingIds.length > 0 || analysisBusy || mixedShapes(clips)} onPress={createPlan} />
+                    <Button label={t(analysisReady ? 'app.smartCut.action.removePauses' : 'app.smartCut.action.createPreview')} disabled={!clips.length || pendingIds.length > 0 || smartCutBusy || mixedShapes(clips)} onPress={createPlan} />
 
                     {plan ? <Card style={styles.planCard}>
                         <Text variant="caption" tone="accent">{t(plan.mode === 'transcript-silence' ? 'app.smartCut.mode.speechAware' : 'app.smartCut.mode.localPreview')}</Text>
@@ -614,13 +628,13 @@ export default function SmartCutRoute() {
                             <Text accessibilityRole="alert">{warningText(plan.warningDetails!.find(warning => warning.code === 'kept_little')!)}</Text>
                             <View style={styles.switchRow}>
                                 <Text style={styles.rowCopy}>{t('app.smartCut.confirm.keepSpeech')}</Text>
-                                <Switch accessibilityLabel={rawText(t('app.smartCut.confirm.keepSpeech'))} disabled={analysisBusy} value={acknowledged} onValueChange={value => setAcknowledgedPlan(value ? plan : null)} />
+                                <Switch accessibilityLabel={rawText(t('app.smartCut.confirm.keepSpeech'))} disabled={smartCutBusy} value={acknowledged} onValueChange={value => setAcknowledgedPlan(value ? plan : null)} />
                             </View>
                         </Card>}
                         <View style={styles.actions}>
-                            <Button label={t('app.smartCut.action.apply')} disabled={analysisBusy || Boolean(plan.needsKeptLittleConfirm && !acknowledged)} onPress={applyPlan} />
+                            <Button label={t('app.smartCut.action.apply')} disabled={smartCutBusy || Boolean(plan.needsKeptLittleConfirm && !acknowledged)} onPress={applyPlan} />
                             <Button label={t('app.smartCut.action.restart')} variant="tertiary" onPress={() => { setPlan(null); setFeedbackTarget(null); }} />
-                            {plan.mode === 'transcript-silence' ? <Button label={t('app.smartCut.action.discard')} variant="tertiary" tone="danger" disabled={analysisBusy} onPress={discardAnalysisResult} /> : null}
+                            {plan.mode === 'transcript-silence' ? <Button label={t('app.smartCut.action.discard')} variant="tertiary" tone="danger" disabled={smartCutBusy} onPress={discardAnalysisResult} /> : null}
                         </View>
                     </Card> : null}
                 </> : <>

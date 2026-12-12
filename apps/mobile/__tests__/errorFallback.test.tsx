@@ -3,7 +3,7 @@ import { AccessibilityInfo, Text as NativeText } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { ExpoRoot, Slot } from 'expo-router';
 import { Try } from 'expo-router/build/views/Try';
-import { ErrorFallback, SignedInErrorBoundary } from '../src/components/ErrorFallback';
+import { ErrorFallback, RootErrorBoundary, SignedInErrorBoundary } from '../src/components/ErrorFallback';
 import { captureRenderError } from '../src/lib/crash';
 
 jest.mock('../src/lib/crash', () => ({ captureRenderError: jest.fn() }));
@@ -64,4 +64,18 @@ test('Go home clears the real router boundary and remounts the navigator at home
     expect(visible('Home screen content')).toBe(true);
     expect(visible('Something went wrong')).toBe(false);
     expect(broken).toBe(true); // Navigation recovered without fixing or mocking the broken route.
+});
+test('the root boundary always offers a working home route', async () => {
+    const routes: Record<string, object> = {
+        './_layout.tsx': { default: Slot, ErrorBoundary: RootErrorBoundary },
+        './index.tsx': { default: () => <NativeText>Public home content</NativeText> },
+        './broken.tsx': { default: Child },
+    };
+    const context = Object.assign((key: string) => routes[key], { keys: () => Object.keys(routes), resolve: (key: string) => key, id: 'root-boundary-test' });
+    await act(async () => root.render(<ExpoRoot context={context as any} location="/broken" />));
+    expect(visible('Something went wrong')).toBe(true);
+    await press('Go home');
+    expect(visible('Public home content')).toBe(true);
+    expect(visible('Something went wrong')).toBe(false);
+    expect(broken).toBe(true);
 });

@@ -2,7 +2,7 @@ import { flushInstallResetIssue } from '../lib/installReset';
 import { holdLaunchSplash, useReleaseLaunchSplash } from '../lib/launchSplash';
 import { isListenRoute } from '../lib/secretRoutes';
 import { revokeDiscardedSession } from '../lib/auth/discardedSession';
-export { ErrorFallback as ErrorBoundary } from '../components/ErrorFallback';
+export { RootErrorBoundary as ErrorBoundary } from '../components/ErrorFallback';
 import { AnalyticsHost } from '../components/AnalyticsHost';
 import { FontStatus } from '../components/ui/FontStatus';
 import { typefaceFonts } from '../components/ui/FontCatalog';
