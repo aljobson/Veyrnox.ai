@@ -6,6 +6,7 @@ import { fetchCatalog, type CatalogModel } from '../src/lib/media';
 import { t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
+import { submittedHref, submittedRequests } from '../src/lib/submittedRequests';
 jest.setTimeout(20000);
 const mockRun = jest.fn();
 let mockParams: Record<string, string>;
@@ -72,4 +73,20 @@ test('a model without loop shows no switch and sends no loop', async () => {
     expect(loopSwitch()).toHaveLength(0);
     await act(async () => generate().props.onClick(event));
     expect(sent()[0]).not.toHaveProperty('loop');
+});
+
+test('a submitted job stores the loop choice, and reopening it shows the switch on and sends loop true again', async () => {
+    mockParams = { modelId: looping.id, prompt: 'Waves rolling on a beach' };
+    jest.mocked(fetchCatalog).mockResolvedValue([looping]);
+    await render(); await openMore();
+    await act(async () => loopSwitch()[0].props.onChange({ nativeEvent: { value: true } }));
+    await act(async () => generate().props.onClick(event));
+    expect((await submittedRequests.list()).find(r => r.id === 'job')?.settings.opts.loop).toBe(true);
+    const href = await submittedHref({} as never, 'job', looping.id, () => true);
+    await act(async () => root.unmount()); root = createRoot();
+    mockParams = href!.params as Record<string, string>;
+    await render(); await openMore();
+    expect(loopSwitch()[0].props.value).toBe(true);
+    await act(async () => generate().props.onClick(event));
+    expect(sent()).toEqual([expect.objectContaining({ loop: true }), expect.objectContaining({ loop: true })]);
 });
