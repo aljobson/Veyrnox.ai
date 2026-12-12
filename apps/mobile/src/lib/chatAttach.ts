@@ -1,5 +1,7 @@
 import type { Job } from './media';
-import { kindOf, type CatalogModel } from './media';
+import type { CatalogModel } from './media';
+import { jobKind } from './jobKind';
+import { kindMap } from './libraryView';
 
 // Image attachments for a chat reply (ADR-0068, ADR-0167). Up to four, each from the Library (the id of the job that made
 // it, already in storage) or from the phone (uploaded first, before anything is charged).
@@ -53,10 +55,10 @@ export interface ImageResizer {
 }
 export const RESIZE_UNAVAILABLE = 'resize_unavailable';
 
-// The person's finished images, newest first, from a page of jobs and the catalog (which says what each model makes).
-export function libraryImageJobs(jobs: readonly Job[], catalog: readonly Pick<CatalogModel, 'id' | 'modality'>[]): Job[] {
-    const images = new Set(catalog.filter((m) => kindOf(m.modality) === 'image').map((m) => m.id));
-    return jobs.filter((j) => j.state === 'succeeded' && j.has_asset && images.has(j.model_id));
+// The person's finished images, newest first, from a page of jobs; the catalog answers for a job whose type the server did not send.
+export function libraryImageJobs(jobs: readonly Job[], catalog: readonly CatalogModel[]): Job[] {
+    const kinds = kindMap(catalog);
+    return jobs.filter((j) => j.state === 'succeeded' && j.has_asset && jobKind(j, kinds) === 'image');
 }
 
 // Images are chosen but the model in use cannot read them (no images offer). Sending then would drop them without a word and

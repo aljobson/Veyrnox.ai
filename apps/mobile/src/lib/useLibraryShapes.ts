@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, type ApiClient } from './api';
+import { jobKind } from './jobKind';
 import type { Job, Kind } from './media';
 import { validDimension } from './videoShape';
 
@@ -33,7 +34,7 @@ export function useLibraryShapes(api: ApiClient, jobs: readonly Job[], candidate
             return () => clearTimeout(timer);
         }
         const ids = jobs.filter(job => candidateIds.includes(job.job_id) && job.state === 'succeeded' && !job.held && !job.shape_ambiguous
-            && job.has_asset && (kinds.get(job.model_id) === 'video' || job.output_type === 'editor-render' || !!job.music_video) && !job.video_width && !measured[job.job_id]
+            && job.has_asset && jobKind(job, kinds) === 'video' && !job.video_width && !measured[job.job_id]
             && (!job.asset_expires_at || Date.parse(job.asset_expires_at) > Date.now()) && !state.tried.has(job.job_id)).slice(0, 12).map(job => job.job_id);
         if (!ids.length) return;
         ids.forEach(id => state.tried.add(id));

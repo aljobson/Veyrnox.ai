@@ -14,6 +14,7 @@ import { OfflineError } from '../src/lib/network';
 const mockRouter = { push: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => false), back: jest.fn() };
 const mockTitles: string[] = [];
 let mockReopen: string | undefined;
+let mockRetired: string | undefined;
 const mockSavedList = jest.fn();
 const mockLoadCatalog = jest.fn();
 const mockRequest = jest.fn(), mockRemember = jest.fn(), mockRefresh = jest.fn();
@@ -22,7 +23,7 @@ const mockModel: CatalogModel = { id: 'minimax-speech-2.6-hd', name: 'Speech', m
 let mockCatalog: CatalogModel[], mockBalance: number | null, mockResult: JobResult, mockOwner: string;
 const mockSubscribers = new Set<() => void>();
 jest.mock('../src/auth/AuthProvider', () => ({ useAuth: () => ({ api: mockApi }) }));
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ reopen: mockReopen }), Stack: { Screen: ({ options }: { options: { title: string } }) => { mockTitles.push(options.title); return null; } }, useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ reopen: mockReopen, retired: mockRetired }), Stack: { Screen: ({ options }: { options: { title: string } }) => { mockTitles.push(options.title); return null; } }, useRouter: () => mockRouter }));
 jest.mock('../src/lib/appCache', () => ({ getCacheUser: () => mockOwner, subscribeCacheUser: (fn: () => void) => { mockSubscribers.add(fn); return () => mockSubscribers.delete(fn); } }));
 jest.mock('../src/lib/media', () => ({ ...jest.requireActual('../src/lib/media'), fetchCatalog: () => mockLoadCatalog() }));
 jest.mock('../src/lib/useBalance', () => ({ useBalance: () => mockBalance }));
@@ -69,7 +70,7 @@ beforeEach(() => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     setLocaleFromDevice(['en']); mockTitles.length = 0; mockLoadCatalog.mockReset().mockImplementation(async () => mockCatalog);
     mockRouter.replace.mockClear(); mockRouter.back.mockClear(); mockRouter.canGoBack.mockReturnValue(false);
-    mockOwner = 'a'; mockSubscribers.forEach(fn => fn()); mockReopen = undefined; mockSavedList.mockReset().mockResolvedValue([]); mockCatalog = [mockModel]; mockBalance = 10;
+    mockOwner = 'a'; mockSubscribers.forEach(fn => fn()); mockReopen = mockRetired = undefined; mockSavedList.mockReset().mockResolvedValue([]); mockCatalog = [mockModel]; mockBalance = 10;
     mockResult = { state: 'queued' }; mockRequest.mockReset().mockResolvedValue({ job_id: 'speech-job' });
     mockRemember.mockReset().mockResolvedValue(undefined); mockRefresh.mockReset(); mockRouter.push.mockClear();
     root = createRoot();
@@ -316,6 +317,12 @@ test('a MiniMax saved recipe switches to MiniMax instead of replaying its contro
     } } }]);
     await render(); expect(qwenGenerate()).toBeUndefined(); await click(generate());
     expect(JSON.parse(mockRequest.mock.calls[0][1].body)).toMatchObject({ model_id: mockModel.id, inputs: { prompt: 'Saved MiniMax', tts_voice: 'Friendly_Person' } });
+});
+test('a script from a retired speech model keeps its words on the current model, with that model\'s own voice, and submits nothing', async () => {
+    mockReopen = 'qwen-retired'; mockRetired = '1';
+    mockSavedList.mockResolvedValue([{ id: mockReopen, request: { modelId: qwenModel.id, prompt: 'Words to keep', extraInputs: { tts_voice: 'Serena', tts_language: 'French' } } }]);
+    await render(); expect(mockRequest).not.toHaveBeenCalled(); await click(generate());
+    expect(JSON.parse(mockRequest.mock.calls[0][1].body)).toMatchObject({ model_id: mockModel.id, inputs: { prompt: 'Words to keep', tts_voice: 'Wise_Woman', tts_language: 'auto' } });
 });
 test('unavailable saved Qwen opens safely without applying its voice to MiniMax', async () => {
     mockReopen = 'qwen-unavailable';

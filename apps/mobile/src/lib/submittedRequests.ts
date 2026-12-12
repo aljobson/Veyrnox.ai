@@ -2,7 +2,8 @@ import type { ApiClient } from './api';
 import { accountHandoffStore } from './accountHandoffStore';
 import { createHandoff, type FormSnapshot } from './createHandoff';
 import type { SubmitRequest } from './generationSubmit';
-import { fetchCatalog, mediaApi } from './media';
+import { replacementModel } from './createOptions';
+import { fetchCatalog, mediaApi, type Kind } from './media';
 import type { GenerationReference } from './sources';
 import { makeAnotherHref } from './nextSteps';
 import { normalizeTemplateCarry } from './templateHandoff';
@@ -20,21 +21,36 @@ export function rememberSubmitted(id: string, request: SubmitRequest, carry: Rec
 // ADR-0309 amendment 1: after the provider refuses a real-person reference picture, the same request reopens on the frame model.
 export const SEEDANCE_REFERENCE_MODEL_ID = 'seedance-2.0-reference';
 export const FRAME_MODEL_ID = 'kling-3.0-i2v';
-// `targetModelId` reopens the saved request (prompt, settings, Library pictures) on another model instead of the one it ran on.
-export async function submittedHref(api: ApiClient, jobId: string, modelId: string, current: () => boolean, targetModelId?: string) {
+// A model that is no longer sold, as the job record names it.
+export interface RetiredModel { readonly name: string; readonly kind: Kind }
+const SPOKEN = /speech|voice|tts|dialogue/i;
+// `wantedModelId` reopens the saved request (prompt, settings, Library pictures) on another model instead of the one it ran on. With `retired`,
+// a model the live catalog no longer lists gives way to today's default. Nothing is sent or charged: the form asks first.
+export async function submittedHref(api: ApiClient, jobId: string, modelId: string, current: () => boolean, wantedModelId?: string, retired?: RetiredModel) {
+    let chosen = wantedModelId;
     const saved = (await submittedRequests.list()).find(r => r.id === jobId);
     if (!current()) return null;
-    const missing = () => ({ ...makeAnotherHref(targetModelId ?? modelId), params: { modelId: targetModelId ?? modelId, prompt: '', kind: 'prompt-unavailable' } });
+    const missing = () => ({ ...makeAnotherHref(chosen ?? modelId), params: { modelId: chosen ?? modelId, prompt: '', kind: 'prompt-unavailable' } });
     const sourceModelId = saved?.request?.modelId ?? modelId;
     const studio = sourceModelId === DIALOGUE_MODEL_ID || isSpeechModelId(sourceModelId);
-    if (!saved && !studio) return missing();
+    if (!saved && !studio && !retired) return missing();
     let catalog: Awaited<ReturnType<typeof fetchCatalog>>;
     try { catalog = await fetchCatalog(); }
     catch (error) {
-        if (!saved?.request && studio) return current() ? missing() : null;
+        if (!saved?.request && (studio || retired)) return current() ? missing() : null;
         throw error;
     }
     if (!current()) return null;
+    if (retired && chosen === undefined && !catalog.some(m => m.id === sourceModelId)) {
+        if (retired.kind === 'audio' && SPOKEN.test(retired.name)) {
+            if (speechModel(catalog)) return { pathname: '/speech' as const, params: saved ? { reopen: jobId, retired: '1' } : {} };
+            return { pathname: '/create' as const, params: {} };
+        }
+        const instead = replacementModel(catalog, retired);
+        if (!instead) return { pathname: '/create' as const, params: {} };
+        chosen = instead.id;
+    }
+    const targetModelId = chosen;
     const switching = targetModelId !== undefined && targetModelId !== sourceModelId;
     const hasStudioInputs = Object.keys(saved?.request?.extraInputs ?? {}).some(key => key.startsWith('dialogue_voice_') || key.startsWith('tts_'));
     const restorable = saved?.request && (sourceModelId === DIALOGUE_MODEL_ID ? restoreDialogue(saved.request)

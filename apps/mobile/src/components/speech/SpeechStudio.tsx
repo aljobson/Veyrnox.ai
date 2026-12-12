@@ -37,7 +37,7 @@ import { restoreSpeech } from '../../lib/speech/restore';
 // The owned example still, shown before the first script so the result is visible up front.
 const textToSpeechExample = creativeFeature('text-to-speech');
 
-export function SpeechStudio({ reopen }: { reopen?: string | string[] }) {
+export function SpeechStudio({ reopen, retired = false }: { reopen?: string | string[]; retired?: boolean }) {
     const { api } = useAuth();
     const router = useRouter();
     const styles = useThemedStyles(sheets);
@@ -57,7 +57,10 @@ export function SpeechStudio({ reopen }: { reopen?: string | string[] }) {
     });
     const restored = useStudioReopen(reopen, request => {
         const saved = restoreSpeech(request);
-        if (!saved || !speechModel(catalog ?? [], request.modelId)) return false;
+        if (!saved) return false;
+        // The job says its model is no longer sold (not just missing today): keep the words, on the model this screen opened with.
+        if (retired && !catalog?.some(m => m.id === request.modelId) && speechModel(catalog ?? [])) { setScript(saved.script); setSettings(defaultSpeechSettings(modelId)); setVoices([]); return true; }
+        if (!speechModel(catalog ?? [], request.modelId)) return false;
         setModelId(request.modelId);
         setScript(saved.script); setSettings(saved.settings); setVoices([]); return true;
     }, () => { resetAttempt(); setScript(''); setSettings(defaultSpeechSettings(modelId)); setVoices([]); }, jobId => pending.current.markDelivered(jobId), catalog !== null);

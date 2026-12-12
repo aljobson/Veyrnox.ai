@@ -1,14 +1,14 @@
 import { t } from './i18n';
 import type { ApiClient } from './api';
 import { mediaApi, type CatalogModel, type Job } from './media';
-import { mediaTypeOf } from './publishCompose';
+import { jobKind, jobModelName } from './jobKind';
+import { kindMap } from './libraryView';
 import type { CreationPick } from './publishMediaChoice';
 
 export function publishPick(job: Job, catalog: readonly CatalogModel[]): CreationPick | null {
-    const model = catalog.find(m => m.id === job.model_id);
-    const mediaType = job.output_type === 'editor-render' ? 'video' : model ? mediaTypeOf(model.modality) : null;
-    return job.state === 'succeeded' && job.has_asset && !job.held && mediaType
-        ? { kind: 'job', job, mediaType, name: job.label || model?.name || (job.output_type === 'editor-render' ? t('handoff.editedVideo') : job.job_id) } : null;
+    const mediaType = jobKind(job, kindMap(catalog));
+    return job.state === 'succeeded' && job.has_asset && !job.held && (mediaType === 'image' || mediaType === 'video')
+        ? { kind: 'job', job, mediaType, name: job.label || jobModelName(job, catalog) || (job.output_type === 'editor-render' ? t('handoff.editedVideo') : t('job.title')) } : null;
 }
 
 // The detail response has no has_asset field. Confirm availability through the existing asset endpoint;

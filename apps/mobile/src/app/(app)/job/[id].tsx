@@ -1,6 +1,6 @@
 import { settleFilmJob } from '../../../lib/filmGenerationReturns';
 import { useAnnouncement } from '../../../lib/useAnnouncement';
-import { FRAME_MODEL_ID, SEEDANCE_REFERENCE_MODEL_ID, submittedHref } from '../../../lib/submittedRequests';
+import { FRAME_MODEL_ID, SEEDANCE_REFERENCE_MODEL_ID, submittedHref, type RetiredModel } from '../../../lib/submittedRequests';
 import { useHandoffScope } from '../../../lib/useHandoffScope';
 import { subscribeCacheUser } from '../../../lib/appCache';
 import { GeneratedChip } from '../../../components/library/GeneratedChip';
@@ -85,6 +85,7 @@ export default function JobScreen() {
     // A stem-splitting job has six tracks instead of one file.
     const [stems, setStems] = useState<string[]>([]);
     const [modelId, setModelId] = useState<string | null>(null);
+    const [retired, setRetired] = useState<RetiredModel | undefined>(undefined);
     const [lookup, setLookup] = useState<'pending' | 'file' | 'held' | 'missing' | 'failed'>('pending');
     const [now, setNow] = useState(Date.now);
     useEffect(() => {
@@ -186,6 +187,7 @@ export default function JobScreen() {
                 }
                 if (job) {
                     setModelId(job.model_id);
+                    setRetired(job.model_name && job.output_kind ? { name: job.model_name, kind: job.output_kind } : undefined);
                     if (final === 'failed' && job.error_code !== 'user_cancelled') setFailedJob(job);
                     if (job.error_code === 'user_cancelled' && job.refunded === true) {
                         setCancelledCredits(job.credits);
@@ -340,7 +342,7 @@ export default function JobScreen() {
         if (!modelId) return;
         const current = beginHandoff();
         try {
-            const href = targetModelId ? await submittedHref(api, id, modelId, current, targetModelId) : await submittedHref(api, id, modelId, current);
+            const href = targetModelId ? await submittedHref(api, id, modelId, current, targetModelId) : await submittedHref(api, id, modelId, current, undefined, retired);
             if (href && current()) { if (replace) router.replace(href); else router.push(href); }
         } catch { if (current()) setNote(t('common.error')); }
     }

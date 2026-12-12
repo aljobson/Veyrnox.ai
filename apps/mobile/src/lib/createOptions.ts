@@ -36,6 +36,14 @@ export function starterModel(models: readonly CatalogModel[], kind: Kind): Catal
     return [...candidates].sort(cheapestFirst)[0] ?? null;
 }
 
+// The model to open in place of a retired one: today's default for the same job. Null when nothing live does that job from
+// words alone; the person then chooses.
+export function replacementModel(models: readonly CatalogModel[], retired: { readonly name: string; readonly kind: Kind }): CatalogModel | null {
+    if (retired.kind !== 'audio') return starterModel(models, retired.kind);
+    const family = audioFamily({ id: '', modality: '', name: retired.name } as CatalogModel);
+    return starterModel(models.filter((m) => audioFamily(m) === family), 'audio');
+}
+
 // What "Change model" offers: open models of the same kind that start the same way (from a prompt, or from a file).
 export function pickerModels(models: readonly CatalogModel[], current: CatalogModel): CatalogModel[] {
     const kind = kindOf(current.modality);
