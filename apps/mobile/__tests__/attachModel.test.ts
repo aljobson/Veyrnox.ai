@@ -13,10 +13,19 @@ const cheapGated = model('g', 'image-to-video', 1, { image: { required: true } }
 const frames = model('frames', 'image-to-video', 30, { image: { required: true }, endImage: { required: false } });
 const lipsync = model('lip', 'image-to-video', 40, { image: { required: true }, audio: { required: true } });
 const edit = model('edit', 'image-to-image', 3, { image: { required: false } });
+const backgroundFast: CatalogModel = {
+    ...model('background-remove-fast', 'image-to-image', 1, { image: { required: true } }),
+    capabilities: { inputs: {}, media: { image: { required: true } } },
+};
+const referenceEdit = model('reference-edit', 'image-to-image', 8, { image: { required: true } });
 
 describe('planAttachments', () => {
     it('one picture goes to the same media kind, open, then cheapest', () => {
         expect(planAttachments([text, edit, cheapGated, i2v, frames], text, [item('image', 'a')])?.model.id).toBe('i2v');
+    });
+    it('a picture added to a prompt-led image flow offers a reference editor, not a file-only utility', () => {
+        const textImage = model('text-image', 'text-to-image', 2);
+        expect(planAttachments([textImage, backgroundFast, referenceEdit], textImage, [item('image', 'a')])?.model.id).toBe('reference-edit');
     });
     it('two pictures go to a model with a start and an end frame', () => {
         const plan = planAttachments([text, i2v, frames], text, [item('image', 'a'), item('image', 'b')]);
