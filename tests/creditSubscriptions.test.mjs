@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCreditSubscriptionCheckout, verifyCreditSubscriptionMetadata, creditInvoice } from '../packages/adapters/stripeCreditSubscriptions.js';
-import { subscriptionHandler, SUBSCRIPTION_CONSENT_VERSION } from '../lib/subscriptions/api.js';
+import { subscriptionHandler, subscriptionProjection, SUBSCRIPTION_CONSENT_VERSION } from '../lib/subscriptions/api.js';
 
 const ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
 const AUTH = '1b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
@@ -258,4 +258,77 @@ test('public plan discovery strips private provider fields, rejects invalid pric
   assert.ok(!JSON.stringify(projected).includes('private'));assert.deepEqual(calls,[{fn:'list_credit_subscription_plans',args:{}}]);
   assert.throws(()=>subscriptionHandler({action:'cancel',authed:false}));
   const broken=subscriptionHandler({action:'plans',authed:false,rpcCall:async()=>[{id:'starter-monthly',billing_interval:'month',price_usd_cents:-1,credits:270}]});assert.equal((await broken(request(undefined,null))).status,503);
+});
+
+test('checkout shows a readable plan name, and an unknown plan id stays as it is', async () => {
+  const name = async (planId, interval) => {
+    let fields;
+    await createCreditSubscriptionCheckout({ subscriptionId: ID, planId, interval, priceUsdCents: 1900, credits: 270 }, { ...cfg,
+      fetch: async (_url, req) => { fields = new URLSearchParams(req.body); return Response.json({ object: 'checkout.session', id: 'cs_1', url: 'https://checkout.stripe.com/c/pay/x' }); } });
+    assert.equal(fields.get('metadata[plan_id]') ?? planId, planId, 'the stored plan id does not change');
+    return fields.get('line_items[0][price_data][product_data][name]');
+  };
+  assert.equal(await name('lite-monthly', 'month'), 'Veyrnox Lite, monthly (270 Credits per month)');
+  assert.equal(await name('starter-yearly', 'year'), 'Veyrnox Starter, yearly (270 Credits each month, billed yearly)');
+  assert.equal(await name('plus-weekly', 'week'), 'Veyrnox Plus, weekly (270 Credits per week)');
+  assert.equal(await name('starter', 'month'), 'Veyrnox starter (270 Credits per month)');
+});
+
+const STARTED = Date.parse('2026-12-12T10:00:00.000Z'), MIN = 60_000;
+const pendingRow = (over = {}) => ({ id: ID, plan_id: 'lite-monthly', status: 'pending', price_usd_cents: 1000, credits: 157, created_at: '2026-12-12T10:00:00+00:00', ...over });
+
+test('the server says how long an unfinished checkout can still be paid: before, at and after the limit', () => {
+  const wait = (ms, over) => subscriptionProjection(pendingRow(over), STARTED + ms).checkout_wait_seconds;
+  assert.equal(wait(0), 125 * 60);
+  assert.equal(wait(125 * MIN - 1), 1);
+  assert.equal(wait(125 * MIN), 0);
+  assert.equal(wait(125 * MIN + 1), 0);
+  for (const created_at of [undefined, null, '', 'soon']) assert.equal(wait(500 * MIN, { created_at }), null, `unreadable ${created_at}`);
+  for (const status of ['active', 'past_due', 'flagged', 'ended']) assert.equal(wait(0, { status }), null, status);
+  assert.equal('created_at' in subscriptionProjection(pendingRow(), STARTED), false);
+});
+
+test('a repeated start opens a page only within the clock hour of its own row', async () => {
+  process.env.SUBSCRIPTIONS_ENABLED = 'true';
+  process.env.STRIPE_SECRET_KEY = 'sk_test_x'; process.env.STRIPE_WEBHOOK_SECRET = SECRET; process.env.PUBLIC_HOST = 'https://veyrnox.test';
+  process.env.SUPABASE_URL = 'https://db.test'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'k';
+  const start = async ({ at, idempotent = true, newest = pendingRow() }) => {
+    const opened = [], reads = [];
+    const handler = subscriptionHandler({ action: 'start', now: () => STARTED + at,
+      checkout: async (input, cfg) => { opened.push({ ends: input.expiresAt * 1000, key: cfg.idempotencyKey }); return { ok: true, sessionId: 'cs_1', url: 'https://checkout.stripe.com/c/pay/x' }; },
+      rpcCall: async (fn) => {
+        if (fn === 'start_credit_subscription') return { ok: true, idempotent, subscription_id: ID, plan_id: 'lite-monthly', billing_interval: 'month', price_usd_cents: 1000, credits: 157, status: 'pending' };
+        reads.push(fn); if (newest instanceof Error) throw newest;
+        return { ok: true, subscription: newest };
+      } });
+    const res = await handler(new Request('https://veyrnox.test/api/v1/subscriptions/checkout', { method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-veyrnox-auth-id': AUTH },
+      body: JSON.stringify({ plan_id: 'lite-monthly', idempotency_key: 'same-start-test', consent: true, consent_version: SUBSCRIPTION_CONSENT_VERSION }) }));
+    return { status: res.status, body: await res.json(), opened, reads };
+  };
+  const plansReturn = (created_at) => Date.parse(created_at) + 125 * MIN;
+  // First starts are unchanged, also when the hour turns between the row and its page.
+  const late = '2026-12-12T10:59:59.900+00:00';
+  for (const [at, created_at] of [[0, pendingRow().created_at], [60 * MIN + 100, late]]) {
+    const first = await start({ at, idempotent: false, newest: pendingRow({ created_at }) });
+    assert.equal(first.status, 200); assert.equal(first.opened.length, 1);
+    assert.ok(!first.reads.includes('read_own_credit_subscription'), 'a new checkout needs no extra read');
+    assert.ok(first.opened[0].ends < plansReturn(created_at), 'the page ends before the plans return');
+  }
+  const keys = new Set();
+  for (const at of [0, 5 * MIN, 60 * MIN - 1]) {
+    const again = await start({ at });
+    assert.equal(again.status, 200, `at ${at}`); assert.equal(again.opened.length, 1); keys.add(again.opened[0].key);
+    assert.ok(again.opened[0].ends < plansReturn(pendingRow().created_at), 'the page ends before the plans return');
+  }
+  assert.equal(keys.size, 1, 'the same hour asks Stripe for the same page');
+  const refused = { 'next hour': { at: 60 * MIN }, 'hours later': { at: 240 * MIN }, 'hour turned after the row': { at: 60 * MIN + 100, newest: pendingRow({ created_at: late }) },
+    'another newest row': { at: 0, newest: pendingRow({ id: AUTH }) }, 'missing time': { at: 0, newest: pendingRow({ created_at: null }) },
+    'unreadable time': { at: 0, newest: pendingRow({ created_at: 'soon' }) }, 'no row': { at: 0, newest: null } };
+  for (const [name, input] of Object.entries(refused)) {
+    const r = await start(input);
+    assert.equal(r.status, 409, name); assert.equal(r.body.error, 'checkout_expired_attempt', name); assert.equal(r.opened.length, 0, name);
+  }
+  const down = await start({ at: 0, newest: new Error('down') });
+  assert.equal(down.status, 503); assert.equal(down.opened.length, 0);
 });

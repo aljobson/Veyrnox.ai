@@ -17,7 +17,7 @@ import { getSession, onSessionChange } from '../../lib/authClient';
 import { gatewayFetch, notifyBalanceChanged } from '../_lib/gateway';
 import { TRIAL_REMINDER_DAYS } from '../_lib/hardPaywall.mjs';
 import {
-  subscriptionCheckoutUrl, canCheckCoolingOffRefund,
+  subscriptionCheckoutUrl, canCheckCoolingOffRefund, checkoutRecheckDelay,
   subscriptionReturnFrom,
 } from '../_lib/creditSubscriptionUi';
 import { isRecommendedPlan, subscriptionSavingPercent, yearlySaving, saleablePlans, ownedSubscriptionInterval } from '../_lib/subscriptionPlans';
@@ -306,7 +306,9 @@ function Billing({ account, recovery, setRecovery }) {
     [notice, setNotice] = useState(''),
     [cancellation, setCancellation] = useState(''),
     [confirmed, setConfirmed] = useState(false),
-    [refundRetry, setRefundRetry] = useState(null);
+    [refundRetry, setRefundRetry] = useState(null),
+    [plansAt, setPlansAt] = useState(null),
+    [unread, setUnread] = useState(false);
   const generation = useRef(0),
     attempt = useRef(null);
   const load = useCallback(async () => {
@@ -327,8 +329,13 @@ function Billing({ account, recovery, setRecovery }) {
     setCatalog(plans.status === 'fulfilled'
       ? { ...plans.value, packs: packCatalog.status === 'fulfilled' ? packCatalog.value : null }
       : null);
-    if (own.status === 'fulfilled') setSub(own.value.subscription);
-    else {
+    setUnread(own.status === 'rejected');
+    if (own.status === 'fulfilled') {
+      const next = own.value.subscription, delay = checkoutRecheckDelay(next);
+      setSub(next);
+      // The server decides; the device clock only words the wait. Rounded up to a full minute.
+      setPlansAt(delay === null ? null : Math.ceil((Date.now() + delay) / 60_000) * 60_000);
+    } else {
       setSub(null);
       setError(message(own.reason.code, translation.current));
     }
@@ -347,6 +354,12 @@ function Billing({ account, recovery, setRecovery }) {
       generation.current++;
     };
   }, [load]);
+  useEffect(() => {
+    const delay = checkoutRecheckDelay(sub);
+    if (delay === null) return;
+    const timer = setTimeout(load, delay);
+    return () => clearTimeout(timer);
+  }, [sub, load]);
   const recover = useCallback(
     async (info) => {
       setBusy(true);
@@ -363,12 +376,13 @@ function Billing({ account, recovery, setRecovery }) {
         else if (r.credited) {
           setNotice(translation.current("app.credits.subscription.confirmed"));
           notifyBalanceChanged();
-          setRecovery(null);
         } else
           setNotice(
             translation.current("app.credits.subscription.unconfirmed"),
           );
         await load();
+        // Only after the reload: until then the row still reads as an unpaid checkout.
+        if (r.credited) setRecovery(null);
       } catch (e) {
         setError(message(e.code, translation.current));
       } finally {
@@ -422,6 +436,10 @@ function Billing({ account, recovery, setRecovery }) {
         setBusy(false);
       }
     } catch (e) {
+      if (e.code === 'checkout_expired_attempt') {
+        attempt.current = null;
+        await load();
+      }
       setError(message(e.code, t));
       setBusy(false);
     }
@@ -463,8 +481,14 @@ function Billing({ account, recovery, setRecovery }) {
       setBusy(false);
     }
   }
-  const current =
-      sub && ['pending', 'active', 'past_due', 'flagged'].includes(sub.status),
+  // A checkout that was opened but not paid stays pending and is not a plan. It hides the plans only while its page
+  // can still be paid (the server says so; 0 means over) or while a payment is confirmed.
+  const confirming = sub?.status === 'pending' && Boolean(recovery?.session_id),
+    unfinished = sub?.status === 'pending' && !confirming,
+    current = confirming || ['active', 'past_due', 'flagged'].includes(sub?.status),
+    payable = unfinished && sub.checkout_wait_seconds !== 0,
+    offering = !current && !payable && !unread && !closed && catalog?.plans?.length > 0,
+    subName = sub && tOr(t, `app.credits.subscription.plan.${sub.plan_id}`, names[sub.plan_id] || sub.plan_id),
     plan = catalog?.plans.find((p) => p.id === selected),
     activePlan = catalog?.plans?.find((candidate) => candidate.id === sub?.plan_id),
     activeInterval = ownedSubscriptionInterval(sub, activePlan);
@@ -487,7 +511,7 @@ function Billing({ account, recovery, setRecovery }) {
           <PlanSkeleton />
         </>
       )}
-      {loaded && closed && !sub && !recovery && (
+      {loaded && closed && (!sub || unfinished) && !recovery && (
         <p role="status" className="mt-4">
           {t("app.credits.subscription.closed")}{' '}
           <Link href="#credit-packs" className="underline">
@@ -513,7 +537,7 @@ function Billing({ account, recovery, setRecovery }) {
           {notice}
         </p>
       )}
-      {recovery && account && (
+      {recovery?.session_id && account && (
         <button
           className="mt-4 underline"
           disabled={busy}
@@ -531,11 +555,28 @@ function Billing({ account, recovery, setRecovery }) {
       )}
       {sub && (
         <article className="mt-6 rounded-xl border border-vx-border p-5">
-          <h3 className="font-bold">{tOr(t, `app.credits.subscription.plan.${sub.plan_id}`, names[sub.plan_id] || sub.plan_id)}</h3>
-          <p className="mt-2">{t('app.credits.subscription.status', { status: tOr(t, `app.credits.subscription.status.${sub.status}`, sub.status) })}</p>
+          <h3 className="font-bold">{unfinished ? t('app.credits.subscription.unfinished.title') : subName}</h3>
+          <p className="mt-2">{unfinished ? t('app.credits.subscription.unfinished.body', { plan: subName }) : t('app.credits.subscription.status', { status: tOr(t, `app.credits.subscription.status.${sub.status}`, sub.status) })}</p>
           <p className="mt-2">
             {formatUsd(sub.price_usd_cents / 100, locale)} / {tOr(t, `cinema.pass.${activeInterval}`, activeInterval)} · {t(pluralKey(t, locale, 'app.credits.subscription.cycle', sub.credits), { count: number(sub.credits) })}
           </p>
+          {unfinished && (
+            <>
+              {offering && <p className="mt-2">{t('app.credits.subscription.unfinished.restart')}</p>}
+              {payable && !closed && (
+                <p className="mt-2">
+                  {plansAt
+                    ? t('app.credits.subscription.unfinished.wait', { time: new Date(plansAt).toLocaleTimeString(localeTag(locale), { timeStyle: 'short' }) })
+                    : t('app.credits.subscription.unfinished.waitUnknown')}
+                </p>
+              )}
+              <p className="mt-2">
+                {t('app.credits.subscription.unfinished.paid')}{' '}
+                <button className="underline" disabled={busy} onClick={load}>
+                  {t('app.credits.subscription.refresh')}</button>
+              </p>
+            </>
+          )}
           {sub.current_period_end && (
             <p className="mt-2">
               {t('app.credits.subscription.periodEnd', { date: new Date(sub.current_period_end).toLocaleString(localeTag(locale)) })}
@@ -606,7 +647,7 @@ function Billing({ account, recovery, setRecovery }) {
           )}
         </article>
       )}
-      {!current && !closed && catalog?.plans?.length > 0 && (
+      {offering && (
         <>
           <p className="mt-4">
             {t("app.credits.subscription.intro")}</p>

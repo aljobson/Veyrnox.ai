@@ -40,3 +40,9 @@ export function subscriptionReturnFrom(url) {
 export function canCheckCoolingOffRefund(sub) {
   return sub?.status === 'ended' && sub?.end_reason === 'cancelled_cooling_off';
 }
+
+// When to ask the server again about an unfinished checkout; null when there is nothing to wait for.
+export function checkoutRecheckDelay(sub) {
+  const seconds = sub?.status === 'pending' ? sub.checkout_wait_seconds : null;
+  return Number.isFinite(seconds) && seconds > 0 ? Math.max(30_000, Math.min(seconds, 7800) * 1000 + 1000) : null;
+}
