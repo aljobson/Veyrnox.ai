@@ -6786,6 +6786,7 @@ export default {
     "music.lyricTools.request": "Chat किस काम में मदद करे?",
     "music.lyricTools.noAutoSend": "Chat एक बिना भेजे अनुरोध के साथ खुलता है। भेजने से पहले उसकी कीमत देखें।",
     "music.lyricTools.selectLines": "पहले गीत की एक या अधिक पंक्तियाँ चुनें।",
+    "music.lyricTools.selectionTooFar": "Chat केवल पहले 3,000 वर्णों के भीतर की पंक्तियाँ बदल सकता है। पहले की पंक्तियाँ चुनें।",
     "music.lyricTools.focus": "गीत के बोल पर ध्यान दें",
     "music.lyricTools.focusHelp": "बदलाव कस्टम मोड की तरह ही निजी और सुरक्षित रूप से अपने-आप सहेजे जाते हैं।",
     "music.lyricTools.focusField": "मूल बोल या ढाँचा",

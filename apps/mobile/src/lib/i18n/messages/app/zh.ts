@@ -6701,6 +6701,7 @@ export default {
     "music.lyricTools.request": "希望 Chat 帮你做什么？",
     "music.lyricTools.noAutoSend": "Chat 会打开一条未发送的请求。发送前请先查看价格。",
     "music.lyricTools.selectLines": "请先选择一行或多行歌词。",
+    "music.lyricTools.selectionTooFar": "Chat 只能编辑前 3,000 个字符内的歌词行。请选择更靠前的行。",
     "music.lyricTools.focus": "专注歌词",
     "music.lyricTools.focusHelp": "编辑内容与自定义模式一样，私密且安全地自动保存。",
     "music.lyricTools.focusField": "原创歌词或结构",

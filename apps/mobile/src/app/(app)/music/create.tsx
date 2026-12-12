@@ -25,7 +25,7 @@ import { formatLocale, t } from '../../../lib/i18n';
 import { ds } from '../../../theme';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
 import { handoffTitle, resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
-import { consumeMusicLyricReview, MUSIC_LYRIC_REQUEST_MAX, stageMusicLyricHandoff, type MusicLyricSelection } from '../../../lib/music/lyricAssistantHandoff';
+import { consumeMusicLyricReview, MUSIC_LYRIC_REQUEST_MAX, musicLyricSelectionFits, stageMusicLyricHandoff, type MusicLyricSelection } from '../../../lib/music/lyricAssistantHandoff';
 import { expandMusicStyle } from '../../../lib/music/musicStyleDirection';
 import type { MusicInspirationSource } from '../../../lib/music';
 const KNOWN = new Set(['empty_prompt', 'lyrics_required', 'style_required', 'over_length', 'bpm_invalid', 'locked_plan', 'unavailable', 'rights', 'no_slot', 'not_affordable', 'quote_expired', 'quote_stale', 'daily_allowance_stale', 'contract_stale', 'draft_stale', 'quote_already_used', 'conflict', 'prompt_not_allowed', 'model_unavailable', 'plan_unavailable']);
@@ -122,7 +122,7 @@ export default function MusicCreate() {
         // Only stages a Chat draft. Nothing is sent or charged until the person presses Send in Chat.
         const token = stageMusicLyricHandoff({ sourceLyrics: current.input.lyrics, lyricLimit, request, selection,
             draftId: current.draft.id, draftRevision: current.draft.revision });
-        if (!token) { setLyricNotice(t(Array.from(current.input.lyrics).length > lyricLimit
+        if (!token) { setLyricNotice(t(selection && !musicLyricSelectionFits(current.input.lyrics, selection) ? 'music.lyricTools.selectionTooFar' : Array.from(current.input.lyrics).length > lyricLimit
             ? 'music.lyricAssistant.overLength' : 'music.lyricAssistant.requestRequired')); return; }
         setLyricNotice(null);
         setLyricReview(null);
@@ -195,7 +195,7 @@ export default function MusicCreate() {
             }} /> : null}
     </View> : null;
     const lyricTools: MusicLyricTools | undefined = input.mode === 'custom' && !input.instrumental && state.draft && lyricLimit
-        ? { onEditSelection: (selection, request) => void openLyricAssistant(request, selection) } : undefined;
+        ? { editDisabled: lyricistOff, onEditSelection: (selection, request) => void openLyricAssistant(request, selection) } : undefined;
     return <SafeKeyboardFormScrollView style={s.screen} contentContainerStyle={s.content} gutter={ds.space.gutter} footer={actions}>
         <Stack.Screen options={{ title: t('music.create.title'), headerRight: () => <HeaderCredits /> }} />
         {state.status === 'off' ? <MusicNotice message={t('music.off')} />

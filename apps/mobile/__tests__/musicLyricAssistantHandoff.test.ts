@@ -11,6 +11,7 @@ import {
     musicLyricChatSeed,
     musicLyricProposalLimit,
     musicLyricProposalMode,
+    musicLyricSelectionFits,
     parseMusicLyricProposal,
     resetMusicLyricHandoffsForTest,
     selectMusicLyricPersona,
@@ -186,6 +187,31 @@ describe('selected-lines mode (gap 4)', () => {
         ['that starts with a blank line and ends with a break', 'One\n\nTwo\nThree', '\n\nTwo\n', '\nNew', 'One\n\nNew\nThree'],
     ])('a selection %s keeps exactly its own line breaks', (_name, lyrics, selected, body, expected) => {
         expect(replace(lyrics, selected, body)).toEqual({ ok: true, lyrics: expected });
+    });
+    test.each([
+        ['inside a line, with the spaces around it', 'hello big world', ' big ', 'small', 'hello small world'],
+        ['with the next line\'s indent only', 'One\n  Two', '  Two', 'New', 'One\n  New'],
+        ['with Windows line breaks', 'One\r\nTwo\r\nThree', 'Two\r\n', 'New', 'One\r\nNew\r\nThree'],
+    ])('a selection %s keeps its own edges', (_name, lyrics, selected, body, expected) => {
+        expect(replace(lyrics, selected, body)).toEqual({ ok: true, lyrics: expected });
+    });
+    // Chat gets the first 3,000 characters, counted with plain line breaks; Suno lyrics may be longer.
+    test.each([['plain', '\n'], ['Windows', '\r\n']])('a selection goes to Chat whole or not at all (%s line breaks)', (_name, br) => {
+        const line = 'x'.repeat(98), lines = Array.from({ length: 45 }, (_, i) => `${line}${String.fromCharCode(65 + i % 26)}`);
+        const lyrics = lines.join(br), at = (n: number) => lines.slice(0, n).join(br).length + (n ? br.length : 0);
+        const stage = (start: number, end: number) => stageMusicLyricHandoff({ ...draft, sourceLyrics: lyrics, lyricLimit: 5000, request: 'x', selection: { start, end } }, NOW);
+        const sent = (token: string) => { selectMusicLyricPersona(token, 'p', NOW); bindMusicLyricThread(token, 'p', 'thread', NOW);
+            return musicLyricChatSeed(token, 'thread', NOW)!.split('\nEND SELECTED RANGE')[0].split('SELECTED RANGE\n')[1]; };
+        // Thirty lines of 100 with their line break: the last of them ends exactly at 3,000.
+        const token = stage(at(28), at(30))!;
+        expect(sent(token)).toBe(`${lines[28]}\n${lines[29]}\n`);
+        expect(stageMusicLyricProposal(token, 'thread', 'm1', reply('New'), NOW)).toBe(true);
+        expect(consumeMusicLyricReview(token, { ...draft, sourceLyrics: lyrics, lyricLimit: 5000 }, NOW))
+            .toEqual({ ok: true, lyrics: `${lyrics.slice(0, at(28))}New${br}${lyrics.slice(at(30))}` });
+        expect(musicLyricSelectionFits(lyrics, { start: at(28), end: at(30) })).toBe(true);
+        for (const [start, end] of [[at(28), at(30) + 1], [at(29), at(32)], [at(30), at(31)], [at(40), lyrics.length]]) {
+            expect(stage(start, end)).toBeNull(); expect(musicLyricSelectionFits(lyrics, { start, end })).toBe(false);
+        }
     });
     test('the kept line break counts towards the length limit', () => {
         expect(replace('One\nTwo\nSix', 'Two\n', 'Seven', 13)).toEqual({ ok: true, lyrics: 'One\nSeven\nSix' });

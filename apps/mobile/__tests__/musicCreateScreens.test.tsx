@@ -620,6 +620,41 @@ describe('lyric tools (gap 4)', () => {
         expect(text(t('music.lyricTools.selectLines')).length).toBeGreaterThan(0);
         expect(mockPush).not.toHaveBeenCalled();
     });
+    const suno = (path: string, init?: RequestInit) => path.endsWith('/entitlements') ? crunEntitlements
+        : path.endsWith('/drafts/custom') && !init ? { draft: crunDraft } : baseResponse(path, init);
+    test.each([['crossing', 2990, 3010], ['past', 3100, 3120]])('a selection %s character 3,000 is refused with the reason and sends nothing', async (_name, start, end) => {
+        mockApi.request.mockImplementation((path, init) => suno(path, init) as Promise<unknown>);
+        const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+        await mount(); await customVocal(); await edit('lyrics', 'word '.repeat(700)); await select(start, end);
+        await click(t('music.lyricTools.editLines'));
+        await act(async () => field(t('music.lyricTools.request')).props.onChangeText('Brighter'));
+        mockApi.request.mockClear(); mockPush.mockClear(); announce.mockClear();
+        await click(t('music.lyricTools.editInChat'));
+        expect(text(t('music.lyricTools.selectionTooFar')).length).toBeGreaterThan(0);
+        expect(announce).toHaveBeenCalledWith(t('music.lyricTools.selectionTooFar'));
+        expect(mockPush).not.toHaveBeenCalled(); expect(mockApi.request).not.toHaveBeenCalled();
+        await select(2980, 3000); await click(t('music.lyricTools.editInChat'));
+        expect(text(t('music.lyricTools.selectionTooFar'))).toHaveLength(0);
+        expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/chat/new' }));
+    }, 20000);
+    test('Edit selected lines is off while the choice card is open or a Review save runs, and stays when its own save opens the card', async () => {
+        await mount(); await customVocal(); await edit('styles', 'warm piano'); await edit('lyrics', 'Old line'); await select(0, 8);
+        await click(t('music.lyricTools.editLines'));
+        await act(async () => field(t('music.lyricTools.request')).props.onChangeText('Brighter'));
+        const states = () => [t('music.lyricTools.editLines'), t('music.lyricTools.editInChat')].map(label => !!off(label));
+        expect(states()).toEqual([false, false]);
+        mockApi.request.mockImplementation((path, init) => { if (init?.method === 'PUT') throw draftConflict({ ...draft, revision: 9, lyrics: 'server lyrics' }); return baseResponse(path, init); });
+        mockPush.mockClear(); await click(t('music.lyricTools.editInChat'));
+        expect(mockPush).not.toHaveBeenCalled(); expect(text('server lyrics').length).toBeGreaterThan(0); expect(states()).toEqual([true, true]);
+        let release = () => {};
+        mockApi.request.mockImplementation((path, init) => init?.method === 'PUT' ? new Promise(resolve => { release = () => resolve(baseResponse(path, init)); }) : baseResponse(path, init));
+        const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+        await act(async () => { flow.keepMine(); flow.edit({}, true); });
+        expect(states()).toEqual([false, false]);
+        let review: Promise<void> | undefined; await act(async () => { review = flow.review(); await Promise.resolve(); });
+        expect(states()).toEqual([true, true]);
+        await act(async () => { release(); await review; }); expect(states()).toEqual([false, false]);
+    }, 20000);
     test('Expand style appends the next fixed phrase without any request', async () => {
         await mount(); await customVocal(); await edit('styles', 'warm piano');
         mockApi.request.mockClear();

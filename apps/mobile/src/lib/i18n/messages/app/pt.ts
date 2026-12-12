@@ -6870,6 +6870,7 @@ export default {
     "music.lyricTools.request": "Em que o Chat deve ajudar?",
     "music.lyricTools.noAutoSend": "O Chat abre com um pedido não enviado. Confira o preço antes de enviar.",
     "music.lyricTools.selectLines": "Primeiro selecione uma ou mais linhas da letra.",
+    "music.lyricTools.selectionTooFar": "O Chat só pode editar linhas dentro dos primeiros 3.000 caracteres. Selecione linhas anteriores.",
     "music.lyricTools.focus": "Focar na letra",
     "music.lyricTools.focusHelp": "As edições usam o mesmo salvamento automático privado e seguro do modo Personalizado.",
     "music.lyricTools.focusField": "Letra original ou estrutura",

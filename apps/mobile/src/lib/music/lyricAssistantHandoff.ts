@@ -4,6 +4,8 @@ import { buildMusicLyricSelectionPrompt, MUSIC_REPLACEMENT_END, MUSIC_REPLACEMEN
 export const MUSIC_LYRIC_BEGIN = 'BEGIN REVISED LYRICS';
 export const MUSIC_LYRIC_END = 'END REVISED LYRICS';
 export const MUSIC_LYRIC_REQUEST_MAX = 280;
+/** Where buildMusicLyricSelectionPrompt cuts the lyrics (MAX_LYRICS in musicWriting.ts, shared with web). */
+const MUSIC_LYRIC_SELECTION_END_MAX = 3000;
 export const MUSIC_LYRIC_HANDOFF_TTL_MS = 60 * 60 * 1000;
 
 type ChatMessage = { readonly id: string; readonly role: string; readonly content: string; readonly status?: 'complete' | 'canceled' | 'error' };
@@ -43,9 +45,21 @@ function hasMarkerLine(value: string): boolean {
     return value.replace(/\r\n?/g, '\n').split('\n').some(line => ALL_MARKERS.includes(line));
 }
 
+const normalizeBreaks = (value: string) => value.replace(/\r\n?/g, '\n');
+
+/** The same range in the text with plain line breaks, which is what the prompt and its limit count. */
+function promptRange(source: string, { start, end }: MusicLyricSelection): MusicLyricSelection {
+    return { start: normalizeBreaks(source.slice(0, start)).length, end: normalizeBreaks(source.slice(0, end)).length };
+}
+
+/** Chat gets only the first part of long lyrics. A selection past it would be sent cut, yet replaced whole. */
+export function musicLyricSelectionFits(source: string, selection: MusicLyricSelection): boolean {
+    return promptRange(source, selection).end <= MUSIC_LYRIC_SELECTION_END_MAX;
+}
+
 function validSelection(source: string, selection: MusicLyricSelection | undefined): boolean {
     return !selection || (Number.isInteger(selection.start) && Number.isInteger(selection.end) && selection.start >= 0
-        && selection.end > selection.start && selection.end <= source.length && source.slice(selection.start, selection.end).trim() !== '');
+        && selection.end > selection.start && selection.end <= source.length && source.slice(selection.start, selection.end).trim() !== '' && musicLyricSelectionFits(source, selection));
 }
 
 const modeOf = (value: Pending): MusicLyricProposalMode => value.selection ? 'selection' : 'lyrics';
@@ -113,8 +127,10 @@ export function bindMusicLyricThread(tokenValue: string, personaId: string, thre
 
 function buildPrompt(value: Pending): string {
     // Selected lines use the web prompt byte for byte; the reply may only replace that range.
-    if (value.selection) return buildMusicLyricSelectionPrompt({ lyrics: value.sourceLyrics, selectionStart: value.selection.start,
-        selectionEnd: value.selection.end, request: value.request });
+    if (value.selection) {
+        const range = promptRange(value.sourceLyrics, value.selection);
+        return buildMusicLyricSelectionPrompt({ lyrics: value.sourceLyrics, selectionStart: range.start, selectionEnd: range.end, request: value.request });
+    }
     return [
         'Help me revise these song lyrics. Follow the private Lyricist profile for creative direction.',
         `Request: ${value.request}`,
@@ -192,12 +208,13 @@ export function consumeMusicLyricReview(tokenValue: string, currentDraft: DraftI
     if (!value.proposal || value.draftId !== currentDraft.draftId || value.draftRevision !== currentDraft.draftRevision
         || value.sourceLyrics !== currentDraft.sourceLyrics) return { ok: false, reason: 'stale' };
     // A selection reply replaces only the captured range of the unchanged source lyrics. The reply is trimmed,
-    // so the line breaks that open and close the selection are kept, or its neighbours would join the new text.
+    // so the line breaks or spaces that open and close the selection are kept, or its neighbours would join the new text.
     const { selection, sourceLyrics, proposal } = value;
     const selected = selection ? sourceLyrics.slice(selection.start, selection.end) : '';
+    const edge = (breaks: RegExp, spaces: RegExp) => (selected.match(breaks) ?? selected.match(spaces))?.[0] ?? '';
     const lyrics = selection
         ? replaceMusicLyricSelection(sourceLyrics, selection.start, selection.end,
-            (selected.match(/^\s*[\r\n]/)?.[0] ?? '') + proposal.lyrics + (selected.match(/[\r\n]\s*$/)?.[0] ?? ''), Number.MAX_SAFE_INTEGER)
+            edge(/^\s*[\r\n]/, /^\s+/) + proposal.lyrics + edge(/[\r\n]\s*$/, /\s+$/), Number.MAX_SAFE_INTEGER)
         : proposal.lyrics;
     if (!lyrics) return { ok: false, reason: 'stale' };
     if (Array.from(lyrics).length > currentDraft.lyricLimit) return { ok: false, reason: 'over_length' };

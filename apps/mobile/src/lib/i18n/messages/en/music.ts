@@ -125,6 +125,7 @@ export default {
     "music.lyricTools.request": "What should Chat help with?",
     "music.lyricTools.noAutoSend": "Chat opens with an unsent request. Review its price before sending.",
     "music.lyricTools.selectLines": "Select one or more lyric lines first.",
+    "music.lyricTools.selectionTooFar": "Chat can only edit lines within the first 3,000 characters. Select earlier lines.",
     "music.lyricTools.focus": "Focus lyrics",
     "music.lyricTools.focusHelp": "Edits use the same revision-safe private autosave as Custom.",
     "music.lyricTools.focusField": "Original lyrics or structure",

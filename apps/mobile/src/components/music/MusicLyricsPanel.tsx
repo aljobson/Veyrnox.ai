@@ -3,11 +3,12 @@ import { View } from 'react-native';
 import { setStringAsync } from 'expo-clipboard';
 import { Button, Text, TextField } from '../ui';
 import { t } from '../../lib/i18n';
+import { musicLyricSelectionFits } from '../../lib/music/lyricAssistantHandoff';
 import { MUSIC_LYRIC_ASSISTANT_REQUEST_MAX } from '../../lib/music/musicWriting';
 import { LYRIC_LABELS, insertLyricsLabel, LyricsFocusEditor, type LyricSelection } from './LyricsFocusEditor';
 export { insertLyricsLabel };
 /** Writing tools. Edit selection only stages a Chat draft: nothing is sent or charged until the person presses Send in Chat. */
-export type MusicLyricTools = { onEditSelection?: (selection: LyricSelection, request: string) => void; onExpandStyle?: () => void };
+export type MusicLyricTools = { onEditSelection?: (selection: LyricSelection, request: string) => void; editDisabled?: boolean; onExpandStyle?: () => void };
 export function MusicLyricsPanel({ value, max = 3000, onChange, instrumental = false, tools }: {
     value: string; max?: number; onChange?: (value: string) => void; instrumental?: boolean; tools?: MusicLyricTools;
 }) {
@@ -17,7 +18,7 @@ export function MusicLyricsPanel({ value, max = 3000, onChange, instrumental = f
     const [focusOpen, setFocusOpen] = useState(false);
     const [selectionOpen, setSelectionOpen] = useState(false);
     const [request, setRequest] = useState('');
-    const [selectionError, setSelectionError] = useState(false);
+    const [selectionError, setSelectionError] = useState<'selectLines' | 'selectionTooFar' | null>(null);
     if (!onChange) {
         if (instrumental || !value) return null;
         return <View>
@@ -30,8 +31,9 @@ export function MusicLyricsPanel({ value, max = 3000, onChange, instrumental = f
     const onEditSelection = tools?.onEditSelection;
     function editSelection() {
         if (!onEditSelection) return;
-        if (!selection || selection.end <= selection.start || !value.slice(selection.start, selection.end).trim()) { setSelectionError(true); return; }
-        setSelectionError(false);
+        if (!selection || selection.end <= selection.start || !value.slice(selection.start, selection.end).trim()) { setSelectionError('selectLines'); return; }
+        if (!musicLyricSelectionFits(value, selection)) { setSelectionError('selectionTooFar'); return; }
+        setSelectionError(null);
         onEditSelection(selection, request);
     }
     return <View>
@@ -46,15 +48,15 @@ export function MusicLyricsPanel({ value, max = 3000, onChange, instrumental = f
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Button variant="secondary" label={t('music.lyricTools.focus')} onPress={() => setFocusOpen(true)} />
-            {onEditSelection ? <Button variant="secondary" label={t('music.lyricTools.editLines')} accessibilityState={{ expanded: selectionOpen }}
+            {onEditSelection ? <Button variant="secondary" label={t('music.lyricTools.editLines')} accessibilityState={{ expanded: selectionOpen }} disabled={tools?.editDisabled}
                 onPress={() => setSelectionOpen(!selectionOpen)} /> : null}
             {tools?.onExpandStyle ? <Button variant="secondary" label={t('music.lyricTools.expandStyle')} onPress={tools.onExpandStyle} /> : null}
         </View>
         {onEditSelection && selectionOpen ? <View style={{ gap: 8 }}>
             <Text tone="secondary">{t('music.lyricTools.noAutoSend')}</Text>
             <TextField label={t('music.lyricTools.request')} multiline value={request} maxLength={MUSIC_LYRIC_ASSISTANT_REQUEST_MAX} onChangeText={setRequest} />
-            {selectionError ? <Text tone="danger" accessibilityRole="alert">{t('music.lyricTools.selectLines')}</Text> : null}
-            <Button variant="secondary" label={t('music.lyricTools.editInChat')} disabled={!request.trim()} onPress={editSelection} />
+            {selectionError ? <Text tone="danger" accessibilityRole="alert">{t(selectionError === 'selectLines' ? 'music.lyricTools.selectLines' : 'music.lyricTools.selectionTooFar')}</Text> : null}
+            <Button variant="secondary" label={t('music.lyricTools.editInChat')} disabled={!request.trim() || tools?.editDisabled} onPress={editSelection} />
         </View> : null}
         <LyricsFocusEditor open={focusOpen} onClose={() => setFocusOpen(false)} value={value} max={max} onChange={onChange}
             selection={selection} onSelectionChange={setSelection} />

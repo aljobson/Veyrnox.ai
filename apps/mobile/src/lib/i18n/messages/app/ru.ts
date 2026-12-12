@@ -6953,6 +6953,7 @@ export default {
     "music.lyricTools.request": "В чём должен помочь Chat?",
     "music.lyricTools.noAutoSend": "Chat откроется с неотправленным запросом. Проверьте цену перед отправкой.",
     "music.lyricTools.selectLines": "Сначала выделите одну или несколько строк текста.",
+    "music.lyricTools.selectionTooFar": "В Chat можно изменить только строки в пределах первых 3000 символов. Выберите строки ближе к началу.",
     "music.lyricTools.focus": "Сосредоточиться на тексте",
     "music.lyricTools.focusHelp": "Изменения сохраняются так же, как в режиме «Свой»: автоматически, приватно и без потери версий.",
     "music.lyricTools.focusField": "Свой текст или структура",

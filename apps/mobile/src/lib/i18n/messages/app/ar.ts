@@ -7121,6 +7121,7 @@ export default {
     "music.lyricTools.request": "بماذا تريد المساعدة في الدردشة؟",
     "music.lyricTools.noAutoSend": "تفتح الدردشة مع طلب غير مُرسل. راجع السعر قبل الإرسال.",
     "music.lyricTools.selectLines": "حدد سطرًا أو أكثر من الكلمات أولًا.",
+    "music.lyricTools.selectionTooFar": "يمكن للدردشة تعديل الأسطر ضمن أول 3000 حرف فقط. حدد أسطرًا أسبق.",
     "music.lyricTools.focus": "التركيز على الكلمات",
     "music.lyricTools.focusHelp": "تستخدم التعديلات الحفظ التلقائي الخاص والآمن نفسه المستخدم في الوضع المخصص.",
     "music.lyricTools.focusField": "الكلمات الأصلية أو البنية",

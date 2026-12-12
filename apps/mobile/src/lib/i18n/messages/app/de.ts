@@ -6787,6 +6787,7 @@ export default {
     "music.lyricTools.request": "Wobei soll der Chat helfen?",
     "music.lyricTools.noAutoSend": "Der Chat öffnet eine ungesendete Anfrage. Prüfe vor dem Senden den Preis.",
     "music.lyricTools.selectLines": "Wähle zuerst eine oder mehrere Textzeilen aus.",
+    "music.lyricTools.selectionTooFar": "Chat kann nur Zeilen in den ersten 3.000 Zeichen bearbeiten. Wähle frühere Zeilen aus.",
     "music.lyricTools.focus": "Auf Songtext konzentrieren",
     "music.lyricTools.focusHelp": "Änderungen werden wie im Modus „Benutzerdefiniert“ privat und revisionssicher automatisch gespeichert.",
     "music.lyricTools.focusField": "Eigener Songtext oder Struktur",

@@ -6872,6 +6872,7 @@ export default {
     "music.lyricTools.request": "Comment Chat doit-il vous aider ?",
     "music.lyricTools.noAutoSend": "Chat s’ouvre avec une demande non envoyée. Vérifiez son prix avant l’envoi.",
     "music.lyricTools.selectLines": "Sélectionnez d’abord une ou plusieurs lignes de paroles.",
+    "music.lyricTools.selectionTooFar": "Chat ne peut modifier que les lignes des 3 000 premiers caractères. Sélectionnez des lignes situées plus haut.",
     "music.lyricTools.focus": "Se concentrer sur les paroles",
     "music.lyricTools.focusHelp": "Les modifications utilisent la même sauvegarde automatique privée et sûre que le mode Personnalisé.",
     "music.lyricTools.focusField": "Paroles originales ou structure",

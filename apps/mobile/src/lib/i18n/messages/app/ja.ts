@@ -6701,6 +6701,7 @@ export default {
     "music.lyricTools.request": "Chatに何を手伝ってほしいですか？",
     "music.lyricTools.noAutoSend": "Chatは未送信のリクエストで開きます。送信前に料金を確認してください。",
     "music.lyricTools.selectLines": "まず歌詞を一行以上選択してください。",
+    "music.lyricTools.selectionTooFar": "Chatで編集できるのは最初の3,000文字以内の行だけです。前の方の行を選択してください。",
     "music.lyricTools.focus": "歌詞に集中",
     "music.lyricTools.focusHelp": "編集内容はカスタムと同じ、非公開で安全な自動保存で保存されます。",
     "music.lyricTools.focusField": "オリジナルの歌詞または構成",

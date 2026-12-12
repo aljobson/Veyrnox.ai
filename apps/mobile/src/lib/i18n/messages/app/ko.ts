@@ -6701,6 +6701,7 @@ export default {
     "music.lyricTools.request": "Chat이 무엇을 도와드릴까요?",
     "music.lyricTools.noAutoSend": "Chat은 보내지 않은 요청으로 열립니다. 보내기 전에 가격을 확인하세요.",
     "music.lyricTools.selectLines": "먼저 가사를 한 줄 이상 선택하세요.",
+    "music.lyricTools.selectionTooFar": "Chat에서는 처음 3,000자 안에 있는 줄만 편집할 수 있습니다. 더 앞쪽의 줄을 선택하세요.",
     "music.lyricTools.focus": "가사에 집중",
     "music.lyricTools.focusHelp": "편집 내용은 사용자 지정 모드와 같은 비공개 안전 자동 저장을 사용합니다.",
     "music.lyricTools.focusField": "직접 쓴 가사 또는 구성",
