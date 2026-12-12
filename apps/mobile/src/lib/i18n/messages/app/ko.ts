@@ -9085,5 +9085,22 @@ export default {
   "app.music.songTool.sample": "샘플",
   "opt.loop": "매끄러운 반복",
   "opt.loopHelp": "끝부분을 시작 부분과 자연스럽게 이어 반복 재생할 수 있게 합니다. BPM과 조성은 글로 쓴 설명의 일부일 뿐 보장되는 설정이 아닙니다.",
-  "facelessReel.soundPassDuration": "생성된 사운드는 최대 8초 길이의 동영상만 지원합니다. 5초 릴을 만들거나 더 긴 다운로드는 따로 마무리하세요."
+  "facelessReel.soundPassDuration": "생성된 사운드는 최대 8초 길이의 동영상만 지원합니다. 5초 릴을 만들거나 더 긴 다운로드는 따로 마무리하세요.",
+  "app.smartCut.picture.eyebrow": "화면 검사 · 이 기기에서",
+  "app.smartCut.picture.title": "장면 전환과 문제 구간 찾기",
+  "app.smartCut.picture.intro": "클립을 프레임별로 확인하여 장면 전환과 어둡거나 흐리거나 멈춘 구간을 찾습니다. 휴대전화에서 실행되며 프레임을 업로드하지 않고 크레딧도 들지 않습니다.",
+  "app.smartCut.picture.run": "화면 검사",
+  "app.smartCut.picture.again": "다시 검사",
+  "app.smartCut.picture.stop": "중지",
+  "app.smartCut.picture.running": "검사 중… {percent}%",
+  "app.smartCut.picture.unreadable": "이 기기에서 클립 화면을 읽지 못해 검사할 수 없었습니다.",
+  "app.smartCut.picture.shots": "찾은 장면 전환: {count}",
+  "app.smartCut.picture.none": "어둡거나 흐리거나 멈춘 구간이 없습니다.",
+  "app.smartCut.picture.kind.dark": "어두움",
+  "app.smartCut.picture.kind.blur": "흐림",
+  "app.smartCut.picture.kind.frozen": "멈춤",
+  "app.smartCut.picture.split": "장면 전환 위치에서도 클립 분할",
+  "app.smartCut.picture.apply.other": "{count}개 구간 잘라내기",
+  "app.smartCut.picture.applySplit": "장면 전환 위치에서 분할",
+  "app.smartCut.picture.limits": "클립이 10개를 넘거나 길이가 60초를 넘게 됩니다. 일부 자르기를 끄고 다시 시도하세요."
 } as const;

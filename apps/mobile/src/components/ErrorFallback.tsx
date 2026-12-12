@@ -22,8 +22,8 @@ export function ErrorFallback({ error, retry, onHome }: ErrorBoundaryProps & { o
     return <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <SafeAreaView style={styles.screen}>
             <View style={styles.content}>
-                <Text variant="title1" accessibilityRole="header">{t('recovery.title')}</Text>
-                <Text>{t('recovery.body')}</Text>
+                <Text variant="title1" accessibilityRole="header" style={styles.copy}>{t('recovery.title')}</Text>
+                <Text style={styles.copy}>{t('recovery.body')}</Text>
                 <Button label={t('recovery.retry')} onPress={() => void retry()} />
                 {onHome ? <Button variant="secondary" label={t('recovery.home')} onPress={onHome} /> : null}
             </View>
@@ -46,7 +46,22 @@ export function SignedInErrorBoundary(props: ErrorBoundaryProps) {
     }
     return <ErrorFallback {...props} onHome={goHome} />;
 }
+
+export function RootErrorBoundary(props: ErrorBoundaryProps) {
+    const router = useRouter();
+    const pathname = usePathname();
+    const [goingHome, setGoingHome] = useState(false);
+    useEffect(() => {
+        if (goingHome && pathname === '/') void props.retry();
+    }, [goingHome, pathname, props.retry]);
+    function goHome() {
+        setGoingHome(true);
+        router.replace('/');
+    }
+    return <ErrorFallback {...props} onHome={goHome} />;
+}
 const sheets = themedStyles(p => ({
     screen: { flex: 1, backgroundColor: p.bg },
-    content: { flex: 1, justifyContent: 'center', padding: ds.space.gutter, gap: ds.space.md },
+    content: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: ds.space.gutter, gap: ds.space.md },
+    copy: { textAlign: 'center' },
 }));

@@ -5094,6 +5094,12 @@
     "ratio": 1.88
   },
   {
+    "id": "app.smartCut.picture.again",
+    "english": "Check again",
+    "translation": "Verificar novamente",
+    "ratio": 1.73
+  },
+  {
     "id": "musicAlbums.addTrack",
     "english": "Add",
     "translation": "Adicionar",

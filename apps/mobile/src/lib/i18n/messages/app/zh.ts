@@ -9085,5 +9085,22 @@ export default {
   "app.music.songTool.sample": "采样",
   "opt.loop": "无缝循环",
   "opt.loopHelp": "将结尾与开头自然衔接，便于循环播放。BPM 和调性仍属于文字描述的一部分，并非保证生效的控制项。",
-  "facelessReel.soundPassDuration": "生成音效仅支持 8 秒以内的视频。请创建 5 秒的短片，或单独完成较长的下载。"
+  "facelessReel.soundPassDuration": "生成音效仅支持 8 秒以内的视频。请创建 5 秒的短片，或单独完成较长的下载。",
+  "app.smartCut.picture.eyebrow": "画面检查 · 在此设备上",
+  "app.smartCut.picture.title": "查找场景变化和异常片段",
+  "app.smartCut.picture.intro": "逐帧检查剪辑，查找场景变化以及过暗、模糊或卡住的片段。检查在手机上运行，不上传画面，也不消耗点数。",
+  "app.smartCut.picture.run": "检查画面",
+  "app.smartCut.picture.again": "再次检查",
+  "app.smartCut.picture.stop": "停止",
+  "app.smartCut.picture.running": "正在检查… {percent}%",
+  "app.smartCut.picture.unreadable": "此设备无法读取剪辑画面，因此无法完成检查。",
+  "app.smartCut.picture.shots": "发现的场景变化：{count}",
+  "app.smartCut.picture.none": "未发现过暗、模糊或卡住的片段。",
+  "app.smartCut.picture.kind.dark": "过暗",
+  "app.smartCut.picture.kind.blur": "模糊",
+  "app.smartCut.picture.kind.frozen": "卡住",
+  "app.smartCut.picture.split": "同时在场景变化处拆分剪辑",
+  "app.smartCut.picture.apply.other": "剪掉 {count} 个片段",
+  "app.smartCut.picture.applySplit": "在场景变化处拆分",
+  "app.smartCut.picture.limits": "这样会留下超过 10 个剪辑或超过 60 秒的内容。请关闭部分剪切后重试。"
 } as const;
