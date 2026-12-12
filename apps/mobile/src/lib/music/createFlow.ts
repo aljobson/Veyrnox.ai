@@ -300,6 +300,7 @@ export function createMusicCreateFlow(api: ApiClient, tracker: ReturnType<typeof
             edit(state.previousText);
             update({ previousText: null });
         },
+        isDisposed: () => disposed,
         dispose() { disposed = true; clearAutosaveTimer(); gate.invalidate(); attempts.reset(); tracker.dispose(); stopTracker(); listeners.clear(); },
     };
 }

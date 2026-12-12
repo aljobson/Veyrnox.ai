@@ -248,6 +248,19 @@ test('custom vocal creation stages only an opaque Lyricist handoff and does not 
     expect(JSON.stringify(route)).not.toContain('chorus');
     expect(mockApi.request.mock.calls.some(([path]) => String(path).includes('generation'))).toBe(false);
 });
+test('Work with Lyricist stages nothing when the account switches during its save', async () => {
+    await mount(); await customVocal(); await edit('lyrics', 'Old account words');
+    await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make it brighter.'));
+    let release: (() => void) | undefined;
+    mockApi.request.mockImplementation((path, init) => String(path).endsWith('/drafts/custom') && init?.method === 'PUT'
+        ? new Promise(resolve => { release = () => resolve(baseResponse(path, init)); }) : baseResponse(path, init));
+    mockPush.mockClear();
+    await click(t('music.lyricAssistant.work'));
+    expect(release).toBeDefined();
+    await act(async () => bindCacheUser('another-user'));
+    await act(async () => { release!(); await Promise.resolve(); });
+    expect(mockPush).not.toHaveBeenCalled();
+});
 test('Work with Lyricist saves pending words first, so the returned proposal still matches the draft', async () => {
     await mount(); await customVocal(); await edit('lyrics', 'Fresh words');
     await act(async () => field(t('music.lyricAssistant.request')).props.onChangeText('Make it brighter.'));
