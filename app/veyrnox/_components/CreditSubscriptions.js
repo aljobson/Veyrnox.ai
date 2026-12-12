@@ -89,15 +89,18 @@ async function publicOfferState() {
   }
 }
 const CADENCES = ['month', 'year'];
-export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOnly = false, initialCadence = 'month' }) {
+export function Plans({ plans: catalogPlans, packs, selected, onSelect, publicOnly = false, initialCadence = 'month', intro }) {
   const { t, locale } = useI18n();
   const plans = saleablePlans(catalogPlans);
   const hasYearly = plans.some((p) => p.billing_interval === 'year') && plans.some((p) => p.billing_interval === 'month');
   const [cadence, setCadence] = useState(initialCadence);
   const shown = hasYearly ? plans.filter((p) => p.billing_interval === cadence) : plans;
   const money = (cents) => (publicOnly ? usd.format(cents / 100) : formatUsd(cents / 100, locale));
+  // The sentence above the plans says how the plans on show are paid.
+  const yearlyShown = shown.length > 0 && shown.every((p) => p.billing_interval === 'year');
   return (
     <>
+      {intro?.(yearlyShown)}
       {hasYearly && (
         <div role="group" aria-label={t('public.subscription.cadence.label')} className="mt-6 inline-flex rounded-full border border-vx-border p-1">
           {CADENCES.map((value) => (
@@ -252,10 +255,10 @@ export function CreditSubscriptionOffer() {
       )}
       {offerState.phase === 'open' && catalog?.plans?.length > 0 && (
         <>
-          <p className="mt-4">
-            {t('public.subscription.terms')}
-          </p>
-          <Plans plans={catalog.plans} packs={offerState.packs} publicOnly />
+          <Plans plans={catalog.plans} packs={offerState.packs} publicOnly
+            intro={(yearly) => (yearly
+              ? <p className="mt-4">{t('public.subscription.termsYearly')}</p>
+              : <p className="mt-4">{t('public.subscription.terms')}</p>)} />
           <button className="mt-5 text-sm underline" onClick={load}>
             {t('public.subscription.refresh')}
           </button>
@@ -294,7 +297,7 @@ function Billing({ account, recovery, setRecovery }) {
   const { t, locale } = useI18n();
   const translation = useRef(t);
   translation.current = t;
-  const number = value => locale === 'en' ? String(value) : value.toLocaleString(localeTag(locale));
+  const number = value => value.toLocaleString(localeTag(locale, 'en-US'));
   const [catalog, setCatalog] = useState(null),
     [sub, setSub] = useState(null),
     [closed, setClosed] = useState(false),
@@ -558,7 +561,9 @@ function Billing({ account, recovery, setRecovery }) {
           <h3 className="font-bold">{unfinished ? t('app.credits.subscription.unfinished.title') : subName}</h3>
           <p className="mt-2">{unfinished ? t('app.credits.subscription.unfinished.body', { plan: subName }) : t('app.credits.subscription.status', { status: tOr(t, `app.credits.subscription.status.${sub.status}`, sub.status) })}</p>
           <p className="mt-2">
-            {formatUsd(sub.price_usd_cents / 100, locale)} / {tOr(t, `cinema.pass.${activeInterval}`, activeInterval)} · {t(pluralKey(t, locale, 'app.credits.subscription.cycle', sub.credits), { count: number(sub.credits) })}
+            {formatUsd(sub.price_usd_cents / 100, locale)} / {tOr(t, `cinema.pass.${activeInterval}`, activeInterval)} · {activeInterval === 'year'
+              ? t('app.credits.subscription.yearlyCredits', { count: number(sub.credits) })
+              : t(pluralKey(t, locale, 'app.credits.subscription.cycle', sub.credits), { count: number(sub.credits) })}
           </p>
           {unfinished && (
             <>
@@ -649,9 +654,10 @@ function Billing({ account, recovery, setRecovery }) {
       )}
       {offering && (
         <>
-          <p className="mt-4">
-            {t("app.credits.subscription.intro")}</p>
           <Plans
+            intro={(yearly) => (yearly
+              ? <p className="mt-4">{t('app.credits.subscription.introYearly')}</p>
+              : <p className="mt-4">{t('app.credits.subscription.intro')}</p>)}
             plans={catalog.plans}
             packs={catalog.packs}
             selected={selected}

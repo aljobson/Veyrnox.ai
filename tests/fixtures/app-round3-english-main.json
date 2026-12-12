@@ -77,7 +77,7 @@
   {
     "area": "billing",
     "name": "Billing",
-    "text": "Credit SubscriptionsCredits refresh after each paid month and expire at the end of that billing period. Yearly plans have the lowest price per credit.StarterStatus: active$10 / month · 1200 Credits per paid cyclePaid period ends 10/18/2026, 12:00:00 PMStop renewal at period endCancel unused subscription within 14 daysRequest cancellation and a full refund within fourteen days of the initial paid cycle, only if this cycle’s Credits are unspent. The server checks eligibility; pending refunds are not complete.I confirm this cancellation request.Confirm cancellation Keep subscription"
+    "text": "Credit SubscriptionsCredits refresh after each paid month and expire at the end of that billing period. Yearly plans have the lowest price per credit.StarterStatus: active$10 / month · 1,200 Credits per paid cyclePaid period ends 10/18/2026, 12:00:00 PMStop renewal at period endCancel unused subscription within 14 daysRequest cancellation and a full refund within fourteen days of the initial paid cycle, only if this cycle’s Credits are unspent. The server checks eligibility; pending refunds are not complete.I confirm this cancellation request.Confirm cancellation Keep subscription"
   },
   {
     "area": "video",

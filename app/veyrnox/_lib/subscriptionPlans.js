@@ -16,11 +16,14 @@ export function bestPackUnitPrice(packs) {
   return prices.length ? Math.min(...prices) : null;
 }
 
+/** A saving is never overstated: always rounded down. The small step keeps an exact percentage exact. */
+const wholePercent = (share) => Math.floor(share * 100 + 1e-9);
+
 export function subscriptionSavingPercent(plan, packs) {
   const planPrice = creditUnitPrice(plan);
   const packPrice = bestPackUnitPrice(packs);
   if (planPrice == null || packPrice == null || planPrice >= packPrice) return null;
-  const saving = Math.round((1 - planPrice / packPrice) * 100);
+  const saving = wholePercent(1 - planPrice / packPrice);
   return saving >= 1 ? saving : null;
 }
 
@@ -32,7 +35,7 @@ export function yearlySaving(plan, plans) {
   if (!monthly) return null;
   const full = monthly.price_usd_cents * 12;
   const saved = full - plan.price_usd_cents;
-  return saved > 0 ? { amountCents: saved, pct: Math.round((saved / full) * 100) } : null;
+  return saved > 0 ? { amountCents: saved, pct: wholePercent(saved / full) } : null;
 }
 
 /** The tier we point people to (owner, 2026-11-16): every tier costs about the same per credit, so the middle one is recommended. */
