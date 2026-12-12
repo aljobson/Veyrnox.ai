@@ -4,7 +4,7 @@ import { createMusicCreateFlow } from '../src/lib/music/createFlow';
 import { createGenerationTracker } from '../src/lib/music/queue';
 import { createGenerationAttempts } from '../src/lib/music/attempts';
 import { MUSIC_KEY_SCALES, MUSIC_TIME_SIGNATURES } from '../src/lib/music/shared';
-import { crunEntitlements, custom, draft, entitlements, generation, input, quote, view } from './fixtures/musicCreate';
+import { crunDraft, crunEntitlements, custom, draft, draftConflict, entitlements, generation, input, quote, view } from './fixtures/musicCreate';
 const deferred = () => { let resolve!: (value: any) => void; const promise = new Promise<any>(r => { resolve = r; }); return { promise, resolve }; };
 let request: jest.Mock, flow: ReturnType<typeof createMusicCreateFlow>;
 function makeFlow() {
@@ -141,7 +141,7 @@ test('editing during a save preserves text and uses the saved revision on the ne
     expect(request.mock.calls.filter(([p]) => p.endsWith('/generation-quotes'))).toHaveLength(0);
     request.mockImplementationOnce(async (_path, init) => {
         const saved = JSON.parse(init.body);
-        if (saved.revision !== 1) throw new ApiError(409, 'revision_conflict', { draft: { ...draft, revision: 1 } });
+        if (saved.revision !== 1) throw draftConflict({ ...draft, revision: 1 });
         return { draft: { ...draft, ...saved, revision: 2 } };
     });
     await flow.review();
@@ -176,14 +176,14 @@ test.each(['edit', 'mode', 'newer', 'account'])('delayed quote discarded after %
 });
 test('server conflict is explicit; keep mine saves using server revision', async () => {
     await customFlow(); const server = { ...draft, revision: 7, lyrics: 'server words' };
-    request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: server }));
+    request.mockRejectedValueOnce(draftConflict(server));
     await flow.review(); expect(flow.snapshot().conflict).toEqual(server); expect(flow.attempts.snapshot()).toBeNull();
     flow.keepMine(); await flow.review();
     const puts = request.mock.calls.filter(([, init]) => init?.method === 'PUT');
     expect(JSON.parse(puts[1][1].body)).toMatchObject({ revision: 7, lyrics: custom.lyrics });
 });
 test('use server version replaces editor and requires a new review', async () => {
-    await customFlow(); request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: { ...draft, revision: 8, lyrics: 'server' } }));
+    await customFlow(); request.mockRejectedValueOnce(draftConflict({ ...draft, revision: 8, lyrics: 'server' }));
     await flow.review(); flow.useServer(); expect(flow.snapshot().input.lyrics).toBe('server'); expect(flow.attempts.snapshot()).toBeNull();
 });
 test('locked model blocks both real flow entry points without requests', async () => {
@@ -387,7 +387,7 @@ describe('custom draft autosave (gap 5)', () => {
 
     test('a revision conflict shows the existing choice and pauses autosave until Keep mine', async () => {
         const server = { ...draft, revision: 9, lyrics: 'server words' };
-        request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: server }));
+        request.mockRejectedValueOnce(draftConflict(server));
         flow.edit({ lyrics: 'mine' }); await wait(650);
         expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: server, saveStatus: 'idle' });
         await wait(5000); expect(puts()).toHaveLength(1);
@@ -398,7 +398,7 @@ describe('custom draft autosave (gap 5)', () => {
 
     test('Use saved takes the server words without saving them again', async () => {
         const server = { ...draft, revision: 9, lyrics: 'server words' };
-        request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: server }));
+        request.mockRejectedValueOnce(draftConflict(server));
         flow.edit({ lyrics: 'mine' }); await wait(650);
         flow.useServer(); await wait(5000);
         expect(flow.snapshot().input.lyrics).toBe('server words');
@@ -570,7 +570,7 @@ describe('custom draft autosave (gap 5)', () => {
         let reject!: (error: unknown) => void;
         request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
         const review = flow.review(); await wait(0); if (mode === 'simple') leave();
-        reject(new ApiError(409, 'revision_conflict', { draft: server })); await review;
+        reject(draftConflict(server)); await review;
         await flow.flushAutosave(); await wait(5000);
         expect(puts()).toHaveLength(1);
         if (mode === 'simple') enter();
@@ -668,7 +668,7 @@ describe('custom draft autosave (gap 5)', () => {
 
     test('a conflict found after leaving overwrites nothing, stays out of simple mode, and asks on return', async () => {
         const server = { ...draft, revision: 9, lyrics: 'newer on another phone' };
-        request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: server }));
+        request.mockRejectedValueOnce(draftConflict(server));
         flow.edit({ lyrics: 'mine' }); leave(); await wait(5000); await flow.flushAutosave();
         expect(puts()).toHaveLength(1);
         expect(flow.snapshot()).toMatchObject({ error: null, conflict: null });
@@ -681,7 +681,7 @@ describe('custom draft autosave (gap 5)', () => {
 
     test('leaving with a conflict on screen keeps it for the return', async () => {
         const server = { ...draft, revision: 9, lyrics: 'server words' };
-        request.mockRejectedValueOnce(new ApiError(409, 'revision_conflict', { draft: server }));
+        request.mockRejectedValueOnce(draftConflict(server));
         flow.edit({ lyrics: 'mine' }); await wait(650);
         leave(); await wait(5000); expect(puts()).toHaveLength(1);
         enter(); await wait(5000);
@@ -834,7 +834,7 @@ describe('custom draft autosave (gap 5)', () => {
                 let reject!: (error: unknown) => void;
                 request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
                 flow.edit({ lyrics: 'one' }); await wait(650); flow.edit({ lyrics: 'two' }); leave(); enter();
-                reject(new ApiError(409, 'revision_conflict', { draft: { ...saved, revision: 9, lyrics: 'other device' } })); await settle();
+                reject(draftConflict({ ...saved, revision: 9, lyrics: 'other device' })); await settle();
                 expect(sent()).toHaveLength(1);
                 flow[pick](); await settle();
                 if (pick === 'useServer') expect(sent()).toHaveLength(1);
@@ -899,9 +899,188 @@ describe('custom draft autosave (gap 5)', () => {
             let reject!: (error: unknown) => void;
             request.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
             const review = flow.review(); await wait(0); flow.edit({ duration: 20 });
-            reject(new ApiError(409, 'revision_conflict', { draft: { ...saved, revision: 9 } })); await review; await settle();
+            reject(draftConflict({ ...saved, revision: 9 })); await review; await settle();
             expect(sent()).toHaveLength(1); choiceShown();
             flow.keepMine(); await settle(); expect(sent()[1]).toMatchObject({ lyrics: 'mine', revision: 9 });
+        });
+        // As PUT /drafts/custom answers: the conflict's draft never names its contract, and Suno refuses a save that sends none.
+        describe.each([['fal', entitlements, 'fal-ace-v1'], ['Suno', crunEntitlements, 'crun-suno-v1']] as const)('a conflict answered as the route does (%s)', (_name, projection, first) => {
+            let server: typeof draft, active: string, quoted: string[];
+            const start = async (rights: boolean, title = 'Song') => {
+                const base = request.getMockImplementation()!;
+                server = { ...draft, id: crunDraft.id, revision: 3, title, lyrics: 'first words', styles: 'folk' }; active = first; quoted = [];
+                request.mockImplementation(async (path: string, init?: RequestInit) => {
+                    if (path.endsWith('/entitlements')) return projection;
+                    const sentBody = init?.body ? JSON.parse(init.body as string) : null;
+                    if (path.endsWith('/drafts/custom')) {
+                        if (!sentBody) return { provider_contract: active, draft: server };
+                        if (sentBody.provider_contract ? sentBody.provider_contract !== active : active === 'crun-suno-v1') throw new ApiError(409, 'contract_stale');
+                        if (sentBody.revision !== server.revision) throw draftConflict(server);
+                        server = { ...server, title: sentBody.title, lyrics: sentBody.lyrics, styles: sentBody.styles, revision: server.revision + 1 };
+                        return { draft: server };
+                    }
+                    if (path.endsWith('/generation-quotes')) {
+                        quoted.push(sentBody.mode === 'custom' ? server.lyrics : sentBody.prompt);
+                        return { ...quote, mode: sentBody.mode, model_id: sentBody.model_id ?? (sentBody.mode === 'custom' ? custom.model_id : flow.snapshot().input.model_id),
+                            ...(first === 'crun-suno-v1' ? { provider_contract: first, credits_per_candidate: 4, total_credits: 8, balance_after: 92 } : {}) };
+                    }
+                    return base(path, init);
+                });
+                flow.dispose(); flow = makeFlow(); await flow.load(); enter(); await flow.loadDraft();
+                flow.edit({ instrumental: false }, rights); await settle();
+            };
+            const otherDevice = () => { server = { ...server, lyrics: 'other device', revision: server.revision + 1 }; };
+            const meet = async (by: 'autosave' | 'review' | 'parked autosave' | 'parked review') => {
+                otherDevice(); flow.edit({ lyrics: 'mine' });
+                if (by.endsWith('review')) {
+                    const base = request.getMockImplementation()!, held = deferred(); let once = true;
+                    request.mockImplementation(async (path: string, init?: RequestInit) => { if (once && init?.method === 'PUT') { once = false; await held.promise; } return base(path, init); });
+                    const review = flow.review(); await wait(0); if (by === 'parked review') leave(); held.resolve(undefined); await review;
+                } else if (by === 'parked autosave') leave();
+                await settle();
+                if (by.startsWith('parked')) { expect(flow.snapshot().conflict).toBeNull(); enter(); await settle(); }
+                expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: { lyrics: 'other device' }, input: { lyrics: 'mine' } });
+            };
+            test.each([['autosave', true], ['autosave', false], ['review', true], ['parked autosave', true], ['parked autosave', false], ['parked review', true]] as const)(
+                'Keep mine saves my words after a conflict from %s (rights %s)', async (by, rights) => {
+                    await start(rights); await meet(by);
+                    flow.keepMine(); await settle();
+                    expect(server.lyrics).toBe('mine');
+                    expect(flow.snapshot()).toMatchObject({ conflict: null, error: null, previousText: null, saveStatus: 'saved', input: { lyrics: 'mine' } });
+                    expect(flow.attempts.snapshot()).toBeNull();
+                    if (!rights) return;
+                    await flow.review();
+                    expect(quoted).toEqual(['mine']); expect(flow.attempts.snapshot()?.input.lyrics).toBe('mine');
+                });
+            test.each(['autosave', 'review'] as const)('Keep mine reviewed at once offers Confirm for my words only (%s)', async by => {
+                await start(true); await meet(by);
+                flow.keepMine(); await flow.review();
+                expect(flow.snapshot()).toMatchObject({ conflict: null, previousText: null, input: { lyrics: 'mine' } });
+                expect(quoted).toEqual(['mine']); expect(flow.attempts.snapshot()?.input.lyrics).toBe('mine');
+            });
+            test.each([['keepMine', 'autosave'], ['keepMine', 'parked autosave'], ['keepMine', 'review'], ['useServer', 'autosave'], ['useServer', 'parked autosave'], ['useServer', 'review']] as const)(
+                '%s after another engine took over asks again before its saved words are replaced (%s)', async (pick, by) => {
+                    await start(true); await meet(by);
+                    // The other engine keeps its own words, with the same revision number.
+                    active = active === 'fal-ace-v1' ? 'crun-suno-v1' : 'fal-ace-v1'; server = { ...server, title: 'Other', lyrics: 'words of the other engine' };
+                    flow[pick](); if (pick === 'useServer') flow.edit({ lyrics: 'other device, more' }); await settle();
+                    expect(server).toMatchObject({ title: 'Other', lyrics: 'words of the other engine' });
+                    expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: { lyrics: 'words of the other engine' },
+                        input: { lyrics: pick === 'keepMine' ? 'mine' : 'other device, more' } });
+                    flow.keepMine(); await settle();
+                    expect(server.lyrics).toBe(pick === 'keepMine' ? 'mine' : 'other device, more');
+                });
+            test.each(['autosave', 'review', 'parked autosave', 'parked review'] as const)('Use saved, then typing, saves without a second question (%s)', async by => {
+                await start(true); await meet(by);
+                flow.useServer(); flow.edit({ lyrics: 'other device, more' }); await settle();
+                expect(server.lyrics).toBe('other device, more');
+                expect(flow.snapshot()).toMatchObject({ conflict: null, error: null, input: { lyrics: 'other device, more' } });
+            });
+            // A title first typed in simple mode, then stored by the custom form, is the custom form's own.
+            const simple = async (patch: Partial<typeof input>) => { flow.edit({ model_id: projection.models[0].id, ...patch }); };
+            const simpleSong = async () => { await simple({ prompt: 'ambient music' }); await flow.review(); expect(flow.attempts.snapshot()?.phase).toBe('UNSUBMITTED'); await flow.confirm(); };
+            const titled = async (save: 'autosave' | 'review' | 'leaving' | 'held') => {
+                await start(true, ''); leave(); await simple({ title: 'Mine' }); enter(); flow.edit({ lyrics: 'my words' });
+                if (save === 'autosave') await wait(650);
+                else if (save === 'review') await flow.review();
+                else if (save === 'leaving') { leave(); await settle(); enter(); }
+                else { const held = holdNextPut(); await wait(650); leave(); held.resolve(undefined); await settle(); enter(); }
+                expect(server).toMatchObject({ title: 'Mine', lyrics: 'my words' });
+            };
+            test.each([['autosave', true], ['review', true], ['leaving', true], ['held', true], ['autosave', false]] as const)(
+                'a title from simple mode, stored by %s, is not replaced by a later simple title (song in between: %s)', async (save, song) => {
+                    await titled(save); leave();
+                    if (song) await simpleSong();
+                    for (const title of song ? ['', 'Second'] : ['Second']) {
+                        await simple({ title }); enter(); expect(flow.snapshot().input.title).toBe('Mine');
+                        flow.edit({ lyrics: `my words ${title}` }); await settle();
+                        expect(server).toMatchObject({ title: 'Mine', lyrics: `my words ${title}` }); leave();
+                    }
+                });
+            test('a title changed in simple mode while its save runs is not claimed by that save', async () => {
+                await start(true, ''); leave(); await simple({ title: 'One' }); enter(); flow.edit({ lyrics: 'my words' });
+                const held = holdNextPut(); await wait(650); flow.edit({ title: 'Two' }); held.resolve(undefined); await settle();
+                expect(server.title).toBe('Two');
+                leave(); await simple({ title: 'Later' }); enter(); flow.edit({ lyrics: 'my words, more' }); await settle();
+                expect(server).toMatchObject({ title: 'Two', lyrics: 'my words, more' });
+            });
+            test('Use saved keeps an available engine model when the saved one is gone', async () => {
+                await start(true); otherDevice(); server = { ...server, model_id: 'retired-model' }; flow.edit({ lyrics: 'mine' }); await settle();
+                flow.useServer(); expect(flow.snapshot().input).toMatchObject({ lyrics: 'other device', model_id: custom.model_id });
+            });
+            test('a Review save overtaken by a setting change still counts as saved: an emptied title does not bring the older one back', async () => {
+                await start(true, 'Old title'); await flow.review(); await flow.confirm();
+                expect(flow.snapshot().input).toMatchObject({ title: '', lyrics: '', styles: '' });
+                flow.edit({ title: 'New title', lyrics: 'new words', styles: 'jazz' }, true);
+                const held = holdNextPut(), review = flow.review(); await wait(0); flow.edit({ duration: 20 }); held.resolve(undefined); await review;
+                expect(server).toMatchObject({ title: 'New title', lyrics: 'new words', styles: 'jazz' });
+                expect(flow.snapshot().draft).toMatchObject({ title: 'New title', lyrics: 'new words', styles: 'jazz', revision: server.revision });
+            });
+            describe('the saved draft does not load', () => {
+                const broken = async (words: Partial<typeof draft> = {}) => {
+                    await start(false); Object.assign(server, words); flow.dispose(); flow = makeFlow(); await flow.load(); enter();
+                    const base = request.getMockImplementation()!, held = deferred(); let first = true;
+                    request.mockImplementation(async (path: string, init?: RequestInit) => {
+                        if (first && path.endsWith('/drafts/custom') && !init) { first = false; await held.promise; throw new ApiError(0, 'network'); }
+                        return base(path, init);
+                    });
+                    return { held, loading: flow.loadDraft() };
+                };
+                const empty = { title: '', lyrics: '', styles: '' };
+                test.each([['typed while it loaded', 'same'], ['typed after it failed', 'same'], ['typed while it loaded', 'other'], ['typed after it failed', 'other']])(
+                    'the error stays until Retry works; words %s are kept (%s saved words)', async (when, stored) => {
+                        const { held, loading } = await broken(stored === 'same' ? empty : {});
+                        if (when === 'typed while it loaded') flow.edit({ lyrics: 'typed' });
+                        held.resolve(undefined); await loading;
+                        expect(flow.snapshot()).toMatchObject({ error: 'network', draft: null, busy: false });
+                        flow.edit({ lyrics: 'typed on' }); await settle();
+                        expect(flow.snapshot()).toMatchObject({ error: 'network', input: { lyrics: 'typed on' } });
+                        const before = server.lyrics, retry = flow.loadDraft();
+                        expect(flow.snapshot()).toMatchObject({ error: null, busy: true });
+                        await retry; await settle();
+                        if (stored === 'same') {
+                            expect(flow.snapshot()).toMatchObject({ error: null, conflict: null, saveStatus: 'saved' }); expect(server.lyrics).toBe('typed on');
+                        } else {
+                            expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: { lyrics: before } }); expect(server.lyrics).toBe(before);
+                            flow.keepMine(); await settle(); expect(server.lyrics).toBe('typed on'); expect(flow.snapshot().error).toBeNull();
+                        }
+                        expect(flow.snapshot().input.lyrics).toBe('typed on');
+                    });
+                test('simple mode does not show it, and the return to custom mode loads again', async () => {
+                    const { held, loading } = await broken(); held.resolve(undefined); await loading;
+                    leave(); expect(flow.snapshot().error).toBeNull(); flow.edit({ prompt: 'rain' }); expect(flow.snapshot().error).toBeNull();
+                    enter(); await flow.loadDraft(); expect(flow.snapshot()).toMatchObject({ error: null, input: { lyrics: 'first words' } });
+                });
+                test('a Retry that fails again shows it again', async () => {
+                    const { held, loading } = await broken(); held.resolve(undefined); await loading;
+                    request.mockRejectedValueOnce(new ApiError(500, 'internal')); await flow.loadDraft();
+                    flow.edit({ lyrics: 'typed' }); expect(flow.snapshot()).toMatchObject({ error: 'internal', busy: false });
+                });
+            });
+        });
+
+        test('an engine that changes twice with no save in between never stops autosave', async () => {
+            await reopen(); await open();
+            const stale = () => new ApiError(409, 'contract_stale');
+            // Both engines hold the same words, so no card opens. The second change comes before the retry: a round without a save.
+            flow.edit({ lyrics: 'one' }); await wait(650); request.mockClear();
+            request.mockRejectedValueOnce(stale()).mockResolvedValueOnce({ draft: { ...saved, lyrics: 'two' } }).mockRejectedValueOnce(stale());
+            flow.edit({ lyrics: 'two' }); await wait(5000);
+            expect(sent()).toHaveLength(2); expect(flow.snapshot()).toMatchObject({ conflict: null, saveStatus: 'idle' });
+            request.mockRejectedValueOnce(stale()).mockResolvedValueOnce({ draft: { ...saved, lyrics: 'three' } });
+            flow.edit({ lyrics: 'three' }); await wait(5000);
+            expect(sent()).toHaveLength(4); expect(flow.snapshot()).toMatchObject({ conflict: null, saveStatus: 'saved', input: { lyrics: 'three' } });
+        });
+        test.each(['keepMine', 'useServer'] as const)('two engine changes end in a card; after %s autosave works again', async pick => {
+            await reopen(); await open();
+            const stale = () => new ApiError(409, 'contract_stale');
+            request.mockRejectedValueOnce(stale()).mockResolvedValueOnce({ draft: { ...saved, lyrics: 'other engine' } });
+            flow.edit({ lyrics: 'mine' }); await wait(5000); expect(flow.snapshot().conflict?.lyrics).toBe('other engine');
+            flow[pick](); request.mockRejectedValueOnce(stale()).mockResolvedValueOnce({ draft: { ...saved, title: '', styles: '', lyrics: '' } });
+            if (pick === 'useServer') flow.edit({ lyrics: 'typed on' });
+            await settle();
+            expect(sent().at(-1)).toMatchObject({ lyrics: pick === 'useServer' ? 'typed on' : 'mine' });
+            expect(flow.snapshot()).toMatchObject({ conflict: null, saveStatus: 'saved' });
         });
         const choiceShown = () => expect(flow.snapshot()).toMatchObject({ error: 'conflict', conflict: { revision: 9 }, input: { lyrics: 'mine' } });
     });
