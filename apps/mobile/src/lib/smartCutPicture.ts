@@ -35,7 +35,7 @@ export function rgbaToFrame(t: number, pixels: Uint8Array, width: number, height
 type PicturePlayer = Pick<VideoPlayer, 'generateThumbnailsAsync' | 'release'>;
 export type PictureSamplerDeps = {
     readonly load: (uri: string) => Promise<PicturePlayer>;
-    readonly read: (thumbnail: VideoThumbnail, t: number) => Promise<PictureFrame>;
+    readonly read: (thumbnail: VideoThumbnail, t: number, signal?: AbortSignal) => Promise<PictureFrame>;
 };
 
 function abortError() {
@@ -44,22 +44,76 @@ function abortError() {
     return error;
 }
 
-function timeout<T>(work: Promise<T>, milliseconds = 15_000): Promise<T> {
+function runNative<T>(work: Promise<T>, options: {
+    readonly signal?: AbortSignal;
+    readonly milliseconds?: number;
+    readonly cancel: () => void;
+    readonly releaseLate: (value: T) => void;
+}): Promise<T> {
     return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('picture_unreadable')), milliseconds);
-        work.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+        let settled = false;
+        let cancelled = false;
+        const cancel = () => {
+            if (cancelled) return;
+            cancelled = true;
+            try { options.cancel(); } catch { /* Native release can race an in-flight operation. */ }
+        };
+        const clear = () => {
+            clearTimeout(timer);
+            options.signal?.removeEventListener('abort', onAbort);
+        };
+        const fail = (error: Error) => {
+            if (settled) return;
+            settled = true;
+            clear();
+            cancel();
+            reject(error);
+        };
+        const onAbort = () => fail(abortError());
+        const timer = setTimeout(() => fail(new Error('picture_unreadable')), options.milliseconds ?? 15_000);
+        if (options.signal?.aborted) { onAbort(); return; }
+        options.signal?.addEventListener('abort', onAbort, { once: true });
+        work.then(value => {
+            if (settled) {
+                try { options.releaseLate(value); } catch { /* Late native values must not disrupt the UI. */ }
+                return;
+            }
+            settled = true;
+            clear();
+            resolve(value);
+        }, error => {
+            if (settled) return;
+            settled = true;
+            clear();
+            reject(error);
+        });
     });
 }
 
-async function readNativeThumbnail(thumbnail: VideoThumbnail, t: number): Promise<PictureFrame> {
+function once(action: () => void): () => void {
+    let done = false;
+    return () => { if (!done) { done = true; action(); } };
+}
+
+export async function readNativeThumbnail(thumbnail: VideoThumbnail, t: number, signal?: AbortSignal): Promise<PictureFrame> {
     const image = require('expo-image-manipulator') as typeof import('expo-image-manipulator');
     const skia = require('@shopify/react-native-skia') as typeof import('@shopify/react-native-skia');
     const context = image.ImageManipulator.manipulate(thumbnail);
+    const releaseContext = once(() => context.release());
     let savedUri: string | undefined;
     try {
-        const rendered = await timeout(context.renderAsync());
+        const rendered = await runNative(context.renderAsync(), {
+            signal,
+            cancel: releaseContext,
+            releaseLate: value => value.release(),
+        });
+        const releaseRendered = once(() => rendered.release());
         try {
-            const saved = await timeout(rendered.saveAsync({ format: image.SaveFormat.PNG, base64: true }));
+            const saved = await runNative(rendered.saveAsync({ format: image.SaveFormat.PNG, base64: true }), {
+                signal,
+                cancel: releaseRendered,
+                releaseLate: value => discardCacheCopy(value.uri),
+            });
             savedUri = saved.uri;
             if (!saved.base64) throw new Error('picture_unreadable');
             const data = skia.Skia.Data.fromBase64(saved.base64);
@@ -73,9 +127,9 @@ async function readNativeThumbnail(thumbnail: VideoThumbnail, t: number): Promis
                     return rgbaToFrame(t, pixels, width, height);
                 } finally { decoded.dispose(); }
             } finally { data.dispose(); }
-        } finally { rendered.release(); }
+        } finally { releaseRendered(); }
     } finally {
-        context.release();
+        releaseContext();
         discardCacheCopy(savedUri);
     }
 }
@@ -96,19 +150,25 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
     const count = Math.max(2, Math.floor((end - start) / step));
     const times = Array.from({ length: Math.min(count, MAX_FRAMES) }, (_, index) => Math.min(end - 0.05, start + index * step));
     let player: PicturePlayer | undefined;
+    let releasePlayer: () => void = () => {};
     const frames: PictureFrame[] = [];
     try {
         if (signal?.aborted) throw abortError();
         player = await deps.load(url);
+        releasePlayer = once(() => player?.release());
         for (let offset = 0; offset < times.length; offset += BATCH_FRAMES) {
             if (signal?.aborted) throw abortError();
             const batchTimes = times.slice(offset, offset + BATCH_FRAMES);
-            const thumbnails = await timeout(player.generateThumbnailsAsync(batchTimes, { maxWidth: PICTURE_THUMB_W, maxHeight: PICTURE_THUMB_H }));
+            const thumbnails = await runNative(player.generateThumbnailsAsync(batchTimes, { maxWidth: PICTURE_THUMB_W, maxHeight: PICTURE_THUMB_H }), {
+                signal,
+                cancel: releasePlayer,
+                releaseLate: values => values.forEach(thumbnail => thumbnail.release()),
+            });
             try {
                 if (thumbnails.length !== batchTimes.length) throw new Error('picture_unreadable');
                 for (let index = 0; index < thumbnails.length; index += 1) {
                     if (signal?.aborted) throw abortError();
-                    frames.push(await deps.read(thumbnails[index], batchTimes[index]));
+                    frames.push(await deps.read(thumbnails[index], batchTimes[index], signal));
                     onProgress(frames.length / times.length);
                 }
             } finally { thumbnails.forEach(thumbnail => thumbnail.release()); }
@@ -117,7 +177,7 @@ export async function samplePicture({ url, start, end, signal, onProgress = () =
     } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') throw error;
         throw new Error('picture_unreadable');
-    } finally { player?.release(); }
+    } finally { releasePlayer(); }
 }
 
 export function analysePicture(frames: PictureFrame[], step: number, duration: number): PictureAnalysis {
