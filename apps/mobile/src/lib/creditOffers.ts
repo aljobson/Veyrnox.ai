@@ -2,6 +2,8 @@ import { t } from './i18n';
 import type { DisplayPackage } from './billing';
 import { kindOf, type CatalogModel } from './media';
 
+/** A saving is never overstated: always rounded down. The small step keeps an exact percentage exact. */
+const wholePercent = (share: number) => Math.floor(share * 100 + 1e-9);
 function comparable(items: readonly DisplayPackage[]) {
     const currency = items[0]?.currencyCode;
     return !!currency && items.every(p => p.currencyCode === currency && typeof p.price === 'number' && Number.isFinite(p.price) && p.price > 0);
@@ -19,18 +21,76 @@ export function bestPackId(packs: readonly DisplayPackage[]): string | null {
 export function packSavingPercent(pack: DisplayPackage, packs: readonly DisplayPackage[]): number | null {
     const rates = packRates(packs);
     const rate = rates?.get(pack.id);
-    return rates && rate ? Math.floor((1 - rate / Math.max(...rates.values())) * 100) : null;
+    return rates && rate ? wholePercent(1 - rate / Math.max(...rates.values())) : null;
 }
 export function subscriptionSavingPercent(plan: DisplayPackage, credits: number | undefined, packs: readonly DisplayPackage[]): number | null {
     const rates = packRates(packs);
     if (!rates?.size || !credits || !comparable([plan, ...packs])) return null;
     const allowance = credits * (plan.interval === 'year' ? 12 : 1);
-    return Math.floor((1 - plan.price! / allowance / Math.min(...rates.values())) * 100);
+    return wholePercent(1 - plan.price! / allowance / Math.min(...rates.values()));
 }
 export function yearlySaving(plan: DisplayPackage, plans: readonly DisplayPackage[]): number | null {
     const monthly = plans.find(p => p.generationPlan === plan.generationPlan && p.interval === 'month');
     if (plan.interval !== 'year' || !monthly || !comparable([plan, monthly])) return null;
-    return Math.floor((1 - plan.price! / (monthly.price! * 12)) * 100);
+    return wholePercent(1 - plan.price! / (monthly.price! * 12));
+}
+/** The store cuts a yearly plan's price per month ($15.249 becomes $15.24). This rounds it to the nearest cent, as the
+ *  website does, inside the store's own text, so its currency sign and separators stay. A text that does not match the
+ *  yearly price stays untouched. */
+const DECIMAL_ZEROES = [0x30, 0x660, 0x6f0, 0x966, 0xff10] as const;
+const decimalDigit = (mark: string): { value: number; zero: number } | null => {
+    const point = mark.codePointAt(0);
+    const zero = point === undefined ? undefined : DECIMAL_ZEROES.find(candidate => point >= candidate && point <= candidate + 9);
+    return zero === undefined || point === undefined ? null : { value: point - zero, zero };
+};
+export function storePricePerMonth(plan: DisplayPackage): string | null {
+    const text = plan.pricePerMonthString, year = plan.price;
+    if (!text) return null;
+    const textMarks = [...text];
+    const start = textMarks.findIndex(mark => decimalDigit(mark) !== null);
+    if (start < 0 || !year || !Number.isFinite(year)) return text;
+    const allowed = ".,' \u00a0\u202f\u2019\u066b\u066c";
+    let end = start;
+    while (end < textMarks.length && (decimalDigit(textMarks[end]) !== null || allowed.includes(textMarks[end]))) end += 1;
+    while (end > start && decimalDigit(textMarks[end - 1]) === null) end -= 1;
+    const numberMarks = textMarks.slice(start, end);
+    const digitMarks = numberMarks.map(decimalDigit).filter((mark): mark is { value: number; zero: number } => mark !== null);
+    if (!digitMarks.length) return text;
+    let decimalAt = -1, fractionDigits = 0;
+    for (let i = numberMarks.length - 1; i >= 0; i -= 1) {
+        if (!'.,\u066b'.includes(numberMarks[i])) continue;
+        const tail = numberMarks.slice(i + 1);
+        if (tail.length >= 1 && tail.length <= 2 && tail.every(mark => decimalDigit(mark) !== null)) {
+            decimalAt = i; fractionDigits = tail.length;
+        }
+        break;
+    }
+    const digits = digitMarks.map(mark => mark.value).join('');
+    const unit = 10 ** fractionDigits;
+    const rounded = Math.round(Math.round(year * unit) / 12);
+    if (Math.abs(rounded - Number(digits)) > 1) return text;
+    let left = String(rounded).padStart(digits.length, '0');
+    const zero = digitMarks[0].zero;
+    const localize = (value: string) => [...value].map(mark => String.fromCodePoint(zero + Number(mark))).join('');
+    const filled = [...numberMarks].reverse().map(mark => {
+        if (decimalDigit(mark) === null) return mark;
+        const digit = left.slice(-1);
+        left = left.slice(0, -1);
+        return localize(digit);
+    }).reverse().join('');
+    let replacement = localize(left) + filled;
+    const originalInteger = numberMarks.slice(0, decimalAt < 0 ? numberMarks.length : decimalAt);
+    const replacementMarks = [...replacement];
+    const integerEnd = replacementMarks.length - fractionDigits - (decimalAt < 0 ? 0 : 1);
+    const integer = replacementMarks.slice(0, integerEnd);
+    if (left && integer.length > 3 && originalInteger.every(mark => decimalDigit(mark) !== null)) {
+        const separator = zero === 0x660 || zero === 0x6f0 ? '\u066c' : numberMarks[decimalAt] === ',' ? '.' : ',';
+        const first = integer.length % 3 || 3;
+        replacement = [integer.slice(0, first).join(''), ...Array.from({ length: Math.ceil((integer.length - first) / 3) }, (_, i) => integer.slice(first + i * 3, first + i * 3 + 3).join(''))].join(separator)
+            + replacementMarks.slice(integerEnd).join('');
+    }
+    const number = numberMarks.join('');
+    return text.replace(number, () => replacement);
 }
 export function typicalCosts(models: readonly CatalogModel[]) {
     const median = (kind: 'image' | 'video') => {

@@ -47,7 +47,7 @@ export default {
   "creditsPage.stopSuccess": "Renewal stopped. Credits already granted still expire on their usual date.",
   "creditsPage.refundPending": "Subscription ended. Your refund is pending and not yet complete.",
   "creditsPage.refundConfirmed": "Subscription ended. Your refund was confirmed.",
-  "creditsPage.subscriptions": "Monthly subscriptions",
+  "creditsPage.subscriptions": "Subscriptions",
   "creditsPage.packs": "One-off credit packs",
   "creditsPage.status.past_due": "Past due",
   "creditsPage.status.ended": "Ended",

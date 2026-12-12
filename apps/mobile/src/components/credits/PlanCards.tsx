@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { generationCatalogId, isRecommendedPlan, type DisplayPackage } from '../../lib/billing';
-import { planName, subscriptionSavingPercent, yearlySaving } from '../../lib/creditOffers';
-import { formatLocale, t } from '../../lib/i18n';
+import { planName, storePricePerMonth, subscriptionSavingPercent, yearlySaving } from '../../lib/creditOffers';
+import { formatNumber, t } from '../../lib/i18n';
 import { rawText } from '../../lib/i18n/translate';
 import { ds } from '../../theme';
 import { Card, Chip, Icon, SegmentedControl, Text, themedStyles, useThemedStyles } from '../ui';
@@ -28,9 +28,10 @@ export function PlanCards({ plans, packs, credits, cadence, onCadence, chosenId,
                 const count = credits.get(generationCatalogId(plan.productId) ?? '');
                 const saving = subscriptionSavingPercent(plan, count, packs), yearly = yearlySaving(plan, plans);
                 const recommended = isRecommendedPlan(plan), selected = !readOnly && chosenId === plan.id;
-                const allowance = count ? t('credits.plan.allowance', { count: count.toLocaleString(formatLocale()) }) : t('credits.plan.creationCredits');
+                const allowance = count ? t('credits.plan.allowance', { count: formatNumber(count) }) : t('credits.plan.creationCredits');
                 const price = t(plan.interval === 'year' ? 'creditsPage.perYear' : 'creditsPage.perMonth', { price: plan.priceString });
-                const monthly = plan.interval === 'year' && plan.pricePerMonthString ? t('creditsPage.yearlyMonthly', { amount: plan.pricePerMonthString }) : null;
+                const perMonth = plan.interval === 'year' ? storePricePerMonth(plan) : null;
+                const monthly = perMonth ? t('creditsPage.yearlyMonthly', { amount: perMonth }) : null;
                 const packSaving = saving != null && saving >= 1 ? t('creditsPage.vsPack', { pct: saving }) : null;
                 const annualSaving = yearly != null && yearly >= 1 ? t('creditsPage.yearlySave', { pct: yearly }) : null;
                 const expiry = t(plan.interval === 'year' ? 'creditsPage.yearlyExpiry' : 'creditsPage.monthlyExpiry');
