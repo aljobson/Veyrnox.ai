@@ -2,7 +2,7 @@ import { rawText } from '../../lib/i18n/translate';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { DisplayPackage } from '../../lib/billing';
-import { formatLocale, plural, t } from '../../lib/i18n';
+import { formatLocale, formatNumber, plural, t } from '../../lib/i18n';
 import type { typicalCosts } from '../../lib/creditOffers';
 import { ds } from '../../theme';
 import { Card, Chip, Icon, Text, themedStyles, useThemedStyles } from '../ui';
@@ -13,7 +13,7 @@ export function PackCard({ pack, best, saving, costs, busy, chosen, disabled, re
     busy?: boolean; chosen?: boolean; disabled?: boolean; readOnly?: boolean; onPress?: () => void;
 }) {
     const s = useThemedStyles(sheets);
-    const credits = plural('credits.pack', pack.credits ?? 0);
+    const credits = plural('credits.pack', pack.credits ?? 0, { count: formatNumber(pack.credits ?? 0) });
     const videos = costs?.video ? Math.floor((pack.credits ?? 0) / costs.video).toLocaleString(formatLocale()) : null;
     const images = costs?.image ? Math.floor((pack.credits ?? 0) / costs.image).toLocaleString(formatLocale()) : null;
     const example = videos && images ? t('creditsPage.examples', { videos, images }) : videos ? t('creditsPage.videos', { videos }) : images ? t('creditsPage.images', { images }) : null;

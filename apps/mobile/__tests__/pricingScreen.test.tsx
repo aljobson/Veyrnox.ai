@@ -26,13 +26,13 @@ beforeEach(() => { (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true; setLocal
 afterEach(async () => act(async () => root.unmount()));
 test('shows gated models with a non-pressable Premium chip and read-only offers', async () => {
     await act(async () => root.render(<Pricing />)); const text = textOf(root.container);
-    expect(text).toContain('Premium fixture'); expect(text).toContain('Premium model'); expect(text).toContain('Monthly subscriptions'); expect(text).toContain('One-off credit packs');
+    expect(text).toContain('Premium fixture'); expect(text).toContain('Premium model'); expect(text).toContain('Subscriptions'); expect(text).toContain('One-off credit packs');
     expect(mockAll).toHaveBeenCalledTimes(1); expect(mockSupported).not.toHaveBeenCalled();
     expect(root.container.queryAll(n => n.props.accessibilityRole === 'button' || n.props.accessibilityRole === 'radio')).toHaveLength(0);
 });
 test.each(['off', 'loading', 'unavailable'])('billing %s hides offer sections, leaving catalog visible', async status => {
     mockBilling.status = status; await act(async () => root.render(<Pricing />)); const text = textOf(root.container);
-    expect(text).not.toContain('Monthly subscriptions'); expect(text).not.toContain('One-off credit packs'); expect(text).toContain('Premium model');
+    expect(text).not.toContain('Subscriptions'); expect(text).not.toContain('One-off credit packs'); expect(text).toContain('Premium model');
     expect(root.container.queryAll(n => n.props.testID === `purchase-state-${status}`).length).toBe(status === 'off' ? 0 : 1);
 });
 test('ready with no store products explains the empty state and retries both offerings and sales', async () => {

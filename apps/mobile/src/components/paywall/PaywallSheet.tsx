@@ -10,7 +10,7 @@ import { LEGAL_LINKS } from '../../lib/account';
 import { webParityPacks, parseGenerationCatalog, renewalTerms, toDisplayPackages, type GenerationCatalogPlan } from '../../lib/billing';
 import { bestPackId, packSavingPercent, planName, typicalCosts } from '../../lib/creditOffers';
 import { fetchCatalog } from '../../lib/media';
-import { formatLocale, t } from '../../lib/i18n';
+import { formatLocale, formatNumber, t } from '../../lib/i18n';
 import type { PaywallReason } from '../../lib/paywallPrompt';
 import { ds } from '../../theme';
 import { Button, Text, themedStyles, useThemedStyles } from '../ui';
@@ -85,7 +85,7 @@ export function PaywallSheet({ reason, onClose, onOptions, onLegal }: {
         : `${t('credits.subscriptions.unavailable')} ${t('credits.unavailable')}`;
     const primaryLabel = showingPlans ? t('credits.paywall.buyPlan', { plan: planName(chosenPlan?.generationPlan ?? ''),
         price: chosenPlan?.priceString ?? '', period: t(chosenPlan?.interval === 'year' ? 'credits.paywall.year' : 'credits.paywall.month') })
-        : t('credits.paywall.buyPack', { credits: chosenPack?.credits ?? 0, price: chosenPack?.priceString ?? '' });
+        : t('credits.paywall.buyPack', { credits: formatNumber(chosenPack?.credits ?? 0), price: chosenPack?.priceString ?? '' });
     function start(request: PurchaseRequest) {
         const started = startPurchase(request);
         if (typeof started === 'string') return;
