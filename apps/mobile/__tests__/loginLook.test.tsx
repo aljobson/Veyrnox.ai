@@ -211,7 +211,8 @@ describe.each(['light', 'dark'] as const)('the look in %s mode', scheme => {
             // Only the words are read out.
             expect(button(title).props.accessibilityLabel).toBe(title);
         }
-        const mark = button(t('authGate.continueWithGoogle')).queryAll(n => n.children.includes('G'))[0];
+        // Google's own mark, untinted.
+        const mark = button(t('authGate.continueWithGoogle')).queryAll(n => n.props.testID === 'icon:googleG')[0];
         expect(flat(mark.parent!)).toMatchObject({ width: 24, height: 24, borderRadius: 999 });
         expect(upper(flat(mark.parent!).backgroundColor)).toBe('#FFFFFF');
     });
@@ -244,7 +245,6 @@ test('login words reach 4.5:1 and the link targets 44 points', async () => {
     expect(look).toBeDefined();
     for (const fill of [...Object.values(look.tiles), look.google.fill, look.passkey.fill, look.email.fill] as string[]) expect(contrast(channels(look.ink), channels(fill))).toBeGreaterThanOrEqual(4.5);
     for (const fill of [look.consent.fill, look.consent.onFill]) for (const ink of [look.consent.ink, look.consent.link]) expect(contrast(channels(ink), channels(fill))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(channels(look.google.mark), channels(look.google.markFill))).toBeGreaterThanOrEqual(4.5);
     await show();
     for (const link of links()) {
         const line = Math.max(...[link, ...link.queryAll(() => true)].map(n => flat(n).lineHeight ?? 0));

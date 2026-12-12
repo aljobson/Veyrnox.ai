@@ -288,7 +288,7 @@ export const loginLook = {
     ink: '#17171A',
     tiles: { photo: '#FFE0F0', video: '#DDF5FF', idea: '#DDF9F1' },
     consent: { fill: '#FFF2C7', onFill: '#FFD65A', onEdge: '#E4A900', ink: '#34343A', link: '#725500', box: '#FFFFFF', boxEdge: '#9D7600' },
-    google: { fill: '#E2F4FF', edge: '#8AD4F5', mark: '#2367CF', markFill: '#FFFFFF' },
+    google: { fill: '#E2F4FF', edge: '#8AD4F5', markFill: '#FFFFFF' },
     passkey: { fill: '#E9DEFF', edge: '#C5A8FF' },
     email: { fill: '#DDF9F1', edge: '#93DFC9' },
     // Dimmed enough to read as off, with the words still above 4.5:1 on the card in both modes.
