@@ -19,7 +19,7 @@ export async function listLibraryMedia(fetcher, { limit = 30, concurrency = 6, i
                 const asset = await fetcher(`/jobs/${encodeURIComponent(jobs[i].job_id)}/asset`);
                 const kind = kindOf(asset?.mime_type);
                 if (kind && (kind !== 'image' || includeImages)) {
-                    const item = { jobId: jobs[i].job_id, label: String(jobs[i].label || jobs[i].model_id || 'Generation').slice(0, 80), kind };
+                    const item = { jobId: jobs[i].job_id, label: String(jobs[i].label || jobs[i].model_name || jobs[i].model_id || 'Generation').slice(0, 80), kind };
                     // The short-lived link is only used to draw a thumbnail now; it is never stored (a file is re-requested when added).
                     if (typeof asset.url === 'string' && asset.url.startsWith('https://')) item.previewUrl = asset.url;
                     found[i] = jobs[i].model_id === 'demucs-stems' && kind === 'audio' && JSON.stringify(asset.output_stems) === JSON.stringify(AUDIO_STEMS)

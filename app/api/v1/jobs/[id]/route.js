@@ -2,7 +2,7 @@
  * GET /api/v1/jobs/:id — ownership-checked job state.
  *
  * Response (200):
- *   { state, credits, model_id, error_code? }
+ *   { state, credits, model_id, error_code?, output_kind?, model_name? }
  *   state ∈ ("queued" | "running" | "succeeded" | "failed")
  *
  * DB → UI state mapping (lib/jobState.js, so the UI stays honest with the ledger):
@@ -35,6 +35,7 @@ import { NextResponse } from 'next/server';
 import { jobReadLimitResponse } from '../../../../../lib/jobReadLimit.js';
 import { publicJob } from '../../../../../lib/jobState.js';
 import { clientModelId } from '../../../../../lib/privateModelIds.js';
+import { outputFields, storedOutputKinds } from '../../../../../lib/jobOutputKind.js';
 import { refreshPolledJob } from '../../../../../lib/refreshPolledJob.js';
 import { rpc, envConfig } from '../../../../../packages/db/supabase-client.js';
 
@@ -78,7 +79,9 @@ export async function GET(req, { params }) {
 
     // The mapping lives in lib/jobState.js, shared with the route that answers for a send by its key.
     const job = publicJob(row);
-    return NextResponse.json({ ...job, model_id: clientModelId(job.model_id) }, { headers: { 'Cache-Control': 'no-store' } });
+    const kinds = await storedOutputKinds(job.state === 'succeeded' ? [id.toLowerCase()] : [], cfg);
+    const modelId = clientModelId(job.model_id);
+    return NextResponse.json({ ...job, model_id: modelId, ...outputFields(kinds.get(id.toLowerCase()), modelId) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 const DELETE_REFUSALS = {

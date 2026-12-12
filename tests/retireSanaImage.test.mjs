@@ -19,7 +19,7 @@ test('migration 0675 deactivates exactly the Sana image row', () => {
 });
 
 test('migration 0675 leaves routes, jobs and ledger rows alone', () => {
-  for (const table of ['model_routes', 'jobs', 'job_attempts', 'assets', 'credit_holds', 'credit_ledger', 'credit_balances']) {
+  for (const table of ['model_routes', 'jobs', 'job_attempts', 'assets', 'credit_holds', 'ledger_entries', 'credit_balances']) {
     assert.doesNotMatch(migration, new RegExp(`UPDATE public\\.${table}\\b`, 'i'), table);
   }
 });

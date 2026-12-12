@@ -195,7 +195,7 @@ the button."
 
 | kind | models |
 |---|---|
-| text-to-image | Nano Banana, Nano Banana Pro, Flux.2 [pro], Flux.2 Pro 1K, Seedream v4, Sana v1.5 |
+| text-to-image | Nano Banana, Nano Banana Pro, Flux.2 [pro], Flux.2 Pro 1K, Seedream v4 |
 | image edit | Nano Banana Pro Edit (×2 lanes), Bria Background Removal, Bria Expand, Topaz Upscale 2× |
 | text-to-video | Veo 3.1 Fast, Veo 3.1 Lite, Wan 2.5, Kling 2.6 Pro, MiniMax Hailuo 02, Seedance 2.0 Fast; Veo 3.1 listed but **gated** (402) |
 | image-to-video | Kling 3.0 (×2 lanes), Kling AI Avatar v2 |

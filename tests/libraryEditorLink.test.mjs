@@ -43,7 +43,7 @@ test('the model name is trimmed and cleaned like the editor does, and cannot bre
 test('the Library card shows the link only where the editor is switched on', () => {
     const card = readFileSync(new URL('../app/veyrnox/_components/LibraryJobCard.js', import.meta.url), 'utf8');
     assert.match(card, /useEditorEnabled\(\)/);
-    assert.match(card, /libraryEditorHref\(row, model\?\.name\)/);
+    assert.match(card, /libraryEditorHref\(row, modelName\)/);
     assert.match(card, /editorEnabled && editHref/);
     assert.match(card, /data-testid="library-open-editor"/);
 });
