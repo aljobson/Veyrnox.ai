@@ -13,7 +13,7 @@ test('subscription cooling-off check and take bind the checked invoice to the cu
   { skip: (!databaseUrl || !disposableFlag) && 'requires DATABASE_URL and VEYRNOX_DISPOSABLE_DB=1' }, async () => {
     const host = new URL(databaseUrl!).hostname;
     assert.ok(['localhost', '127.0.0.1', '::1'].includes(host), 'use a loopback database');
-    const pg = await import('pg');
+    const pg = (await import('pg')).default;
     const db = new pg.Client({ connectionString: databaseUrl });
     await db.connect();
     const rows = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows;
