@@ -430,13 +430,14 @@ export default function CreateWithModel() {
             <ComposerStatus messages={[
                 error ? { text: error, danger: true, action: matchingRetry && !disabled ? <Button variant="tertiary" label={t('recovery.retry')} onPress={() => void generate()} /> : null } : null,
                 offline ? { text: t('net.offlineAction'), testID: 'create-offline' } : null,
-                soundPassTooLong ? { text: t('facelessReel.soundPassDuration'), testID: 'create-sound-pass-duration' } : null,
                 promptTooLong && text_ ? { text: t(text_.key === 'topic' ? 'public.TemplateRecipe.topicTooLong' : text_.max < GENERATION_PROMPT_MAX ? 'public.TemplateRecipe.promptTooLong' : 'public.TemplateRecipe.productPromptTooLong', { count: text.length, max: text_.max }), danger: true } : null,
                 missing > 0 ? { text: plural('create.short', missing, { have: String(balance ?? 0), need: String(payable) }), action: <Button variant="tertiary" label={t('lowBalance.buy')} onPress={async () => { await flushDraft(); router.push('/credits'); }} /> } : null,
                 unsupportedProofSource ? { text: t('form.err.sourceMismatch'), danger: true, action: <Button variant="tertiary" label={t('chat.attach.removeN', { n: 1 })} onPress={removeProofImage} /> } : null,
                 photosUnavailable ? { text: t('presets.fidelity.photosUnavailable'), danger: true } : null,
                 contractMissing ? { text: t('presets.couldnotloadtemplatesCheckyourconnection'), action: contractLoading ? <ActivityIndicator /> : <Button variant="tertiary" label={t('recovery.retry')} onPress={retryContract} /> } : null,
                 fidelityBlocked(contract, template ? text : '') ? { text: t('public.TemplateRecipe.sourceVideoUnsupported'), danger: true } : null,
+                // m3c F1: the sound-pass note is a notice, so it sits after everything that blocks Generate.
+                soundPassTooLong ? { text: t('facelessReel.soundPassDuration'), testID: 'create-sound-pass-duration' } : null,
                 // Why the model changed outranks the general template notices.
                 note ? { text: note } : null,
                 template && !templatePreset ? { text: t('presets.fidelity.modelSwitch') } : null,
