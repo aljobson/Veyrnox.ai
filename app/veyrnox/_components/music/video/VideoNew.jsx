@@ -170,8 +170,9 @@ function VideoForm({ account, initialSong, beats, speech, onStarted, headingRef 
     form.chooseTemplate(tpl);
     setBeatChoice((was) => ({ ...was, cutsOn: tpl.cuts, wordsOn: tpl.captions !== null, style: tpl.captions || was.style }));
   };
-  // With musicVideoBeats off nothing new is sent, so the quote is exactly today's.
-  const beat = beats ? form.beat : NO_BEATS;
+  // With musicVideoBeats off nothing new is sent, so the quote is exactly today's. With musicVideoCaptions off a
+  // restored draft's captions are dropped too: the server refuses them (feature_unavailable).
+  const beat = beats ? (speech ? form.beat : { ...form.beat, captions: null, captionStyle: null }) : NO_BEATS;
   const [quoted, setQuoted] = useState(null);
   const [quoting, setQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState(null);
