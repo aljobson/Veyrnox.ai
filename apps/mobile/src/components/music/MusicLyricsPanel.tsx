@@ -53,7 +53,7 @@ export function MusicLyricsPanel({ value, max = 3000, onChange, instrumental = f
         {onEditSelection && selectionOpen ? <View style={{ gap: 8 }}>
             <Text tone="secondary">{t('music.lyricTools.noAutoSend')}</Text>
             <TextField label={t('music.lyricTools.request')} multiline value={request} maxLength={MUSIC_LYRIC_ASSISTANT_REQUEST_MAX} onChangeText={setRequest} />
-            {selectionError ? <Text tone="danger" accessibilityLiveRegion="polite">{t('music.lyricTools.selectLines')}</Text> : null}
+            {selectionError ? <Text tone="danger" accessibilityRole="alert">{t('music.lyricTools.selectLines')}</Text> : null}
             <Button variant="secondary" label={t('music.lyricTools.editInChat')} disabled={!request.trim()} onPress={editSelection} />
         </View> : null}
         <LyricsFocusEditor open={focusOpen} onClose={() => setFocusOpen(false)} value={value} max={max} onChange={onChange}

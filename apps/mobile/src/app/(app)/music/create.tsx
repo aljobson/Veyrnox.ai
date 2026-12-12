@@ -26,7 +26,7 @@ import { ds } from '../../../theme';
 import { SafeKeyboardFormScrollView } from '../../../components/SafeContentScrollView';
 import { resolveMusicCreateHandoff } from '../../../lib/music/createHandoff';
 import { consumeMusicLyricReview, MUSIC_LYRIC_REQUEST_MAX, stageMusicLyricHandoff, type MusicLyricSelection } from '../../../lib/music/lyricAssistantHandoff';
-import { augmentMusicStyle } from '../../../lib/music/musicWriting';
+import { expandMusicStyle } from '../../../lib/music/musicStyleDirection';
 import type { MusicInspirationSource } from '../../../lib/music';
 const KNOWN = new Set(['empty_prompt', 'lyrics_required', 'style_required', 'over_length', 'bpm_invalid', 'locked_plan', 'unavailable', 'rights', 'no_slot', 'not_affordable', 'quote_expired', 'quote_stale', 'daily_allowance_stale', 'contract_stale', 'draft_stale', 'quote_already_used', 'conflict', 'prompt_not_allowed', 'model_unavailable', 'plan_unavailable']);
 const messageKey = (code: string) => code === 'rights' ? 'rights_required' : KNOWN.has(code) ? code : 'error';
@@ -210,7 +210,7 @@ export default function MusicCreate() {
                         </> : <>
                             <PromptBox><MusicLyricsPanel value={input.lyrics} max={Math.min(3000, e.custom_drafts.lyrics_max)} onChange={lyrics => edit({ lyrics })}
                                 tools={{ ...lyricTools, onExpandStyle: () => {
-                                    const styles = augmentMusicStyle(input.styles, Math.min(500, e.custom_drafts.styles_max));
+                                    const styles = expandMusicStyle(input.styles, Math.min(500, e.custom_drafts.styles_max));
                                     if (styles !== input.styles) edit({ styles });
                                 } }} /></PromptBox>
                             {advancedToggle}

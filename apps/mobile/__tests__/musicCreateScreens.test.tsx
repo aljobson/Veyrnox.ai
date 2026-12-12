@@ -563,6 +563,21 @@ describe('lyric tools (gap 4)', () => {
         expect(mockApi.request).not.toHaveBeenCalled();
         expect(t('music.lyricTools.expandStyle')).not.toMatch(/\bAI\b/);
     });
+    test('Expand style changes only the words and keeps the Smart direction block last (QA F1)', async () => {
+        await mount(); await customVocal(); await edit('styles', 'Lo-fi piano\n[Smart direction: Genre: Pop]');
+        await click(t('music.lyricTools.expandStyle'));
+        expect(getMusicCreateSession(mockApi as unknown as ApiClient).snapshot().input.styles)
+            .toBe(`Lo-fi piano; ${MUSIC_STYLE_DETAILS[0]}\n[Smart direction: Genre: Pop]`);
+    });
+    test('the "select lines first" error is announced on iOS (QA F2)', async () => {
+        const announce = jest.spyOn(RN.AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+        await mount(); await customVocal(); await edit('lyrics', 'Some words');
+        await click(t('music.lyricTools.editLines'));
+        await act(async () => field(t('music.lyricTools.request')).props.onChangeText('Brighter'));
+        announce.mockClear();
+        await click(t('music.lyricTools.editInChat'));
+        expect(announce).toHaveBeenCalledWith(t('music.lyricTools.selectLines'));
+    });
     test('Expand style is hidden for the Suno contract, where web hides it too', async () => {
         mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? crunEntitlements
             : path.endsWith('/drafts/custom') && !init ? { draft: crunDraft } : baseResponse(path, init));

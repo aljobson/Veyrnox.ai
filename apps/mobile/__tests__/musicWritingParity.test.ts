@@ -2,7 +2,9 @@ const { execFileSync } = require('child_process');
 const { resolve } = require('path');
 const { pathToFileURL } = require('url');
 import { augmentMusicStyle, buildMusicLyricSelectionPrompt, MUSIC_LYRIC_ASSISTANT_PROMPT_MAX, MUSIC_LYRIC_ASSISTANT_REQUEST_MAX,
-    MUSIC_REPLACEMENT_END, MUSIC_REPLACEMENT_START, musicWritingReferences, replaceMusicLyricSelection } from '../src/lib/music/musicWriting';
+    MUSIC_REPLACEMENT_END, MUSIC_REPLACEMENT_START, MUSIC_STYLE_DETAILS, musicWritingReferences, replaceMusicLyricSelection } from '../src/lib/music/musicWriting';
+import { expandMusicStyle } from '../src/lib/music/musicStyleDirection';
+import { EMPTY_MUSIC_SMART_DIRECTION, mergeSmartDirectionText } from '../src/components/music/MusicSmartDirectionControls';
 // The web modules run in Node so they use their own module resolver; the mobile mirror must give byte-identical output.
 const verse = '[Verse]\nUnder the city lights\nI keep a quiet heart\r\n[Chorus]\nWe run into the night\n';
 const long = `${'Line of words that rhyme with time\n'.repeat(120)}`.slice(0, 3200);
@@ -48,4 +50,30 @@ test('mobile lyric writing helpers match the web modules byte for byte', () => {
     expect(web.prompts[5].length).toBeLessThanOrEqual(MUSIC_LYRIC_ASSISTANT_PROMPT_MAX);
     expect(web.prompts[5]).toContain(long.slice(0, 3000));
     expect(web.replace[0]).toContain('New line');
+});
+test('Expand style between Smart direction chips matches web: one direction block, always last, still clearable', () => {
+    const max = 500, pop = { ...EMPTY_MUSIC_SMART_DIRECTION, genre: 'Pop' }, calm = { ...pop, mood: 'Calm' };
+    const chain = `
+const direction = await import(${JSON.stringify(pathToFileURL(resolve('../../app/veyrnox/_components/music/musicStyleDirection.js')).href)});
+const writing = await import(${JSON.stringify(pathToFileURL(resolve('../../app/veyrnox/_components/music/musicWriting.js')).href)});
+const [max, pop, calm, empty] = JSON.parse(process.argv[1]);
+const expand = s => direction.replaceMusicStyleText(s, writing.augmentMusicStyle(direction.splitMusicStyleDirection(s).text, max), max);
+const steps = []; let s = 'Lo-fi piano';
+for (const step of [s => direction.mergeMusicStyleDirection(s, pop, max), expand, s => direction.mergeMusicStyleDirection(s, calm, max), expand,
+    s => direction.mergeMusicStyleDirection(s, empty, max)]) steps.push(s = step(s));
+process.stdout.write(JSON.stringify(steps));`;
+    const web: string[] = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', chain, JSON.stringify([max, pop, calm, EMPTY_MUSIC_SMART_DIRECTION])],
+        { encoding: 'utf8', env: { ...process.env, NODE_NO_WARNINGS: '1' } }));
+    const mobile: string[] = []; let s = 'Lo-fi piano';
+    for (const step of [(v: string) => mergeSmartDirectionText(v, pop, max), (v: string) => expandMusicStyle(v, max),
+        (v: string) => mergeSmartDirectionText(v, calm, max), (v: string) => expandMusicStyle(v, max),
+        (v: string) => mergeSmartDirectionText(v, EMPTY_MUSIC_SMART_DIRECTION, max)]) mobile.push(s = step(s));
+    expect(mobile).toEqual(web);
+    for (const step of mobile.slice(0, 4)) {
+        expect(step.match(/\[Smart direction:/g)).toHaveLength(1);
+        expect(step).toMatch(/\n\[Smart direction: [^\]]*\]$/);
+    }
+    expect(mobile[3]).toMatch(/\n\[Smart direction: Genre: Pop; Mood: Calm\]$/);
+    expect(mobile[4]).not.toContain('Smart direction');
+    expect(mobile[4]).toBe(`Lo-fi piano; ${MUSIC_STYLE_DETAILS[0]}; ${MUSIC_STYLE_DETAILS[1]}`);
 });
