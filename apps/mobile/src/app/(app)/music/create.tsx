@@ -16,6 +16,7 @@ import { MusicSunoControls } from '../../../components/music/MusicSunoControls';
 import { MusicInspirationCard } from '../../../components/music/MusicInspirationCard';
 import { MusicLyricistProfiles } from '../../../components/music/MusicLyricistProfiles';
 import { useAuth } from '../../../auth/AuthProvider';
+import { getCacheUser } from '../../../lib/appCache';
 import { canMergeSmartDirectionText, EMPTY_MUSIC_SMART_DIRECTION, mergeSmartDirectionText, MusicSmartDirectionControls, type MusicSmartDirection } from '../../../components/music/MusicSmartDirectionControls';
 import { terminalGeneration } from '../../../lib/music/queue';
 import { useMusicCreate } from '../../../lib/music/useMusicCreate';
@@ -109,7 +110,10 @@ export default function MusicCreate() {
 
     async function openLyricAssistant() {
         // Save pending words first, so a late autosave cannot make the returning proposal look stale.
+        const owner = getCacheUser();
         await flow.flushAutosave();
+        // An account switch during the save disposes this session: never stage or open the old account's words for the new one.
+        if (flow.isDisposed() || !owner || getCacheUser() !== owner) return;
         const current = flow.snapshot();
         if (!current.draft || !lyricLimit) return;
         const token = stageMusicLyricHandoff({ sourceLyrics: current.input.lyrics, lyricLimit, request: lyricRequest,
