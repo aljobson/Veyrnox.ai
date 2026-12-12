@@ -95,3 +95,25 @@ test('savedAt round trips, identical saves preserve it, and a later press refres
     expect(startingSong({ songs: [{ version_id: ID(8), audio_url: `/api/v1/jobs/${ID(7)}/asset`, created_at: '2026-12-07T10:00:00.000Z' }], draft: loaded })?.resumeDraft).toBe(true);
     clock.mockRestore();
 });
+// m3b-1: the template and the render quality are part of the form.
+test('the template and the render quality come back after a restart and are part of what was sent', async () => {
+    saveVideoDraft(owner, draft({ templateId: 'night-drive', resolution: '1080p' })); await settle();
+    resetCacheUser(); await bindCacheUser(owner);
+    expect(await loadVideoDraft(owner)).toMatchObject({ templateId: 'night-drive', resolution: '1080p' });
+    await markDraftPressed(owner, draft({ templateId: 'night-drive', resolution: '1080p' }), ID(2));
+    expect(pressedWith(owner, draft({ templateId: 'night-drive', resolution: '1080p' }))).toBe(ID(2));
+    expect(pressedWith(owner, draft({ templateId: 'night-drive', resolution: '720p' }))).toBeNull();
+    expect(pressedWith(owner, draft({ templateId: 'spotlight', resolution: '1080p' }))).toBeNull();
+    expect(pressedWith(owner, draft({ templateId: null, resolution: '1080p' }))).toBeNull();
+});
+test('an older form loads with 720p and no template, and what it was sent with still matches', async () => {
+    const old = draft();
+    await userDocStorage.set(`music-video-draft.${owner}`, JSON.stringify({ owner, draft: { ...old, pressed: ID(2), pressedForm: JSON.stringify([ID(5), 0, 15, '9:16', 'story', '', true, 'mine', ['a', 'b']]) } }));
+    const loaded = await loadVideoDraft(owner);
+    expect(loaded).toMatchObject({ templateId: null, resolution: '720p' });
+    expect(pressedWith(owner, { ...old, templateId: null, resolution: '720p' })).toBe(ID(2));
+});
+test('an unknown template or quality in the file is not trusted', async () => {
+    await userDocStorage.set(`music-video-draft.${owner}`, JSON.stringify({ owner, draft: { ...draft(), templateId: 'made-up', resolution: '4k' } }));
+    expect(await loadVideoDraft(owner)).toMatchObject({ templateId: null, resolution: '720p' });
+});

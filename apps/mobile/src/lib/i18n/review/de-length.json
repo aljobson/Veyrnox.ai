@@ -5964,6 +5964,12 @@
     "ratio": 1.86
   },
   {
+    "id": "app.music.video.template.cel-sunset.name",
+    "english": "Cel sunset",
+    "translation": "Zeichentrick-Sonnenuntergang",
+    "ratio": 2.8
+  },
+  {
     "id": "app.music.video.receipt.reused",
     "english": "Kept, no charge",
     "translation": "Beibehalten, keine Kosten",

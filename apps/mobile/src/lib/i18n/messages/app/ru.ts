@@ -9384,7 +9384,6 @@ export default {
   "app.music.video.lyrics.title": "Направлять сцены текстом песни",
   "app.music.video.lyrics.help": "Текст песни задаёт настроение раскадровки. Слова не встраиваются в видео.",
   "app.music.video.output.title": "Параметры результата",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "Без водяного знака",
   "app.music.video.output.noText": "Без встроенного текста",
   "app.music.video.private": "По умолчанию видео приватное. Оно появится в AI Social Streaming, только если вы решите опубликовать его позже.",

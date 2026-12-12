@@ -9031,7 +9031,6 @@ export default {
   "app.music.video.lyrics.title": "歌詞でシーンを導く",
   "app.music.video.lyrics.help": "歌詞が絵コンテの雰囲気を導きます。文字は動画に焼き付けません。",
   "app.music.video.output.title": "出力の詳細",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "透かしなし",
   "app.music.video.output.noText": "焼き付けテキストなし",
   "app.music.video.private": "初期設定は非公開です。完成した動画は、後から投稿を選んだ場合にのみ AI Social Streaming に表示されます。",

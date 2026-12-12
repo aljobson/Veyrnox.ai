@@ -9031,7 +9031,6 @@ export default {
   "app.music.video.lyrics.title": "用歌词引导场景",
   "app.music.video.lyrics.help": "歌词决定分镜氛围，文字不会烧录进视频。",
   "app.music.video.output.title": "输出详情",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "无水印",
   "app.music.video.output.noText": "无内嵌文字",
   "app.music.video.private": "默认设为私密。只有你之后选择发布，成片才会出现在 AI Social Streaming 中。",

@@ -9150,7 +9150,6 @@ export default {
   "app.music.video.lyrics.title": "Szenen am Songtext ausrichten",
   "app.music.video.lyrics.help": "Der Songtext prägt die Stimmung des Storyboards. Wörter werden nicht ins Video eingebrannt.",
   "app.music.video.output.title": "Ausgabedetails",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "Kein Wasserzeichen",
   "app.music.video.output.noText": "Kein eingebrannter Text",
   "app.music.video.private": "Standardmäßig privat. Ein fertiges Video erscheint nur in AI Social Streaming, wenn du es anschließend veröffentlichst.",

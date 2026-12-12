@@ -5490,6 +5490,18 @@
     "ratio": 1.67
   },
   {
+    "id": "app.music.video.template.night-drive.name",
+    "english": "Night drive",
+    "translation": "Conducción nocturna",
+    "ratio": 1.73
+  },
+  {
+    "id": "app.music.video.template.cel-sunset.name",
+    "english": "Cel sunset",
+    "translation": "Atardecer animado",
+    "ratio": 1.7
+  },
+  {
     "id": "app.music.video.redo.title",
     "english": "Redo",
     "translation": "Rehacer",

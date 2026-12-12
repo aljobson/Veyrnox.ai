@@ -9149,7 +9149,6 @@ export default {
   "app.music.video.lyrics.title": "गीतों से दृश्यों का मार्गदर्शन करें",
   "app.music.video.lyrics.help": "गीत स्टोरीबोर्ड का मूड तय करते हैं। शब्द वीडियो में बर्न नहीं किए जाते।",
   "app.music.video.output.title": "आउटपुट विवरण",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "कोई वॉटरमार्क नहीं",
   "app.music.video.output.noText": "कोई बर्न-इन टेक्स्ट नहीं",
   "app.music.video.private": "डिफ़ॉल्ट रूप से निजी। तैयार वीडियो AI Social Streaming में तभी दिखता है जब आप बाद में उसे पोस्ट करना चुनते हैं।",

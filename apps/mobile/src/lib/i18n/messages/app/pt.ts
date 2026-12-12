@@ -9267,7 +9267,6 @@ export default {
   "app.music.video.lyrics.title": "Guiar cenas pela letra",
   "app.music.video.lyrics.help": "A letra orienta o clima do storyboard. As palavras não são gravadas no vídeo.",
   "app.music.video.output.title": "Detalhes da saída",
-  "app.music.video.output.quality": "720p",
   "app.music.video.output.noWatermark": "Sem marca-d’água",
   "app.music.video.output.noText": "Sem texto gravado",
   "app.music.video.private": "Privado por padrão. Um vídeo pronto só aparece no AI Social Streaming se você optar por publicá-lo depois.",

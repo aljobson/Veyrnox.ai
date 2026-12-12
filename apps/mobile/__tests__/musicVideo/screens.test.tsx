@@ -10,8 +10,10 @@ import { ApiError } from '../../src/lib/api';
 import { bindCacheUser, resetCacheUser } from '../../src/lib/appCache';
 import { resetVideosState } from '../../src/lib/music/video/videosState';
 import { buildProductionLook } from '../../src/lib/music/video/shared';
+import { MUSIC_VIDEO_TEMPLATES } from '../../../../app/veyrnox/_lib/music/video/templates.mjs';
+import { buildStoryboard as webStoryboard } from '../../../../app/veyrnox/_lib/music/video/storyboard.mjs';
 import { t } from '../../src/lib/i18n';
-import { credits, shotName } from '../../src/lib/music/video/text';
+import { credits, plainT, shotName } from '../../src/lib/music/video/text';
 import { ID, accepted, joinRefunded, quote, shot, video } from '../fixtures/musicVideo';
 
 const mockRequest = jest.fn(), mockPush = jest.fn(), mockReplace = jest.fn();
@@ -117,6 +119,7 @@ const chooseSong = async () => {
     expect(button(t('app.music.video.song.change'))).toBeDefined();
     expect(nodes(p => p.testID === 'player')[0].props.input).toMatchObject({ songId: ID(4), jobId: ID(6) });
 };
+const QUOTE_KEYS = ['aspect', 'length_seconds', 'look', 'resolution', 'shots', 'start_ms', 'version_id'];
 describe('making one', () => {
     const fill = async () => { await chooseSong(); await openSheet(SHEET.look); await click(t('app.music.video.look.neon.name')); };
     test('the empty look box shows an example look, so the user knows what to write', async () => {
@@ -133,7 +136,9 @@ describe('making one', () => {
         expect(unnamed()).toEqual([]);
         await click(t('app.music.video.receipt.review'));
         const body = JSON.parse(posts('quote')[0][1].body);
-        expect(body).toMatchObject({ version_id: ID(5), start_ms: 0, length_seconds: 15, aspect: '9:16', look: buildProductionLook({ mode: 'story', character: '', look: t('app.music.video.look.neon.text') }) });
+        expect(body).toMatchObject({ version_id: ID(5), start_ms: 0, length_seconds: 15, aspect: '9:16', look: buildProductionLook({ mode: 'story', character: '', look: t('app.music.video.look.neon.text') }), resolution: '720p' });
+        // Exactly these keys: never a price, never cuts or captions (m3b-1 T2, Security Architect C1; AC3).
+        expect(Object.keys(body).sort()).toEqual(QUOTE_KEYS);
         expect(body.shots).toHaveLength(2);
         for (const prompt of body.shots) expect(prompt).not.toContain(body.look);
         expect(text()).toContain('41 Credits');
@@ -154,6 +159,8 @@ describe('making one', () => {
         ['the shape', async () => { await openSheet(SHEET.shape); await radio(t('app.music.video.part.landscape')); }],
         ['a shot', async () => { await openSheet(SHEET.shots); const f = fields().filter(x => x.props.testID === 'video-shot-2')[0]; await act(async () => f.props.onChangeText('mine')); await flush(); }],
         ['the song', async () => { await openSheet(SHEET.song); await click(t('app.music.video.song.change')); }],
+        ['the render quality', async () => { await openSheet(SHEET.more); await radio('1080p'); }],
+        ['the template', async () => { await openSheet(SHEET.more); await click(t('app.music.video.template.night-drive.name')); }],
     ])('changing %s drops the price', async (_name, change) => {
         route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
         await render(<NewMusicVideo />);
@@ -351,6 +358,52 @@ describe('making one', () => {
         await render(<NewMusicVideo />);
         await fill(); await click(t('app.music.video.receipt.review'));
         expect(text()).toContain(t('aiConsent.youneedtoaccepttouseAI'));
+    });
+    // m3b-1 gap 6: the web's templates, imported, in the same order; a template sets the mode, the look and every shot
+    // exactly as the web's chooseTemplate does. Its cut and caption choices are ignored on the phone (ADR-0381, AC3).
+    test('the More sheet offers the web templates in the web order', async () => {
+        route = songRoute();
+        await render(<NewMusicVideo />);
+        await chooseSong(); await openSheet(SHEET.more);
+        const names = MUSIC_VIDEO_TEMPLATES.map(tpl => t(`app.music.video.template.${tpl.id}.name`));
+        const shown = nodes(p => p.accessibilityRole === 'button' && names.includes(p.accessibilityLabel)).map(node => node.props.accessibilityLabel);
+        expect([...new Set(shown)]).toEqual(names);
+        expect(button(names[0]).props.accessibilityHint).toBe(t(`app.music.video.template.${MUSIC_VIDEO_TEMPLATES[0].id}.blurb`));
+        expect(unnamed()).toEqual([]);
+    });
+    test.each(MUSIC_VIDEO_TEMPLATES.map(tpl => [tpl.id, tpl] as const))('template %s sets mode, look and shots like the web, and sends no cuts or captions', async (id, tpl) => {
+        route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
+        await render(<NewMusicVideo />);
+        await chooseSong();
+        // An edited shot is replaced too: a template is a fresh start.
+        await openSheet(SHEET.shots);
+        await act(async () => fields().filter(x => x.props.testID === 'video-shot-1')[0].props.onChangeText('mine')); await flush();
+        await openSheet(SHEET.more);
+        await click(t(`app.music.video.template.${id}.name`));
+        expect(button(t(`app.music.video.template.${id}.name`)).props.accessibilityState).toMatchObject({ selected: true });
+        await click(t('app.music.video.receipt.review'));
+        const body = JSON.parse(posts('quote')[0][1].body);
+        expect(Object.keys(body).sort()).toEqual(QUOTE_KEYS);
+        expect(body).not.toHaveProperty('cuts_ms'); expect(body).not.toHaveProperty('captions'); expect(body).not.toHaveProperty('caption_style');
+        expect(body.look).toBe(buildProductionLook({ mode: tpl.mode, character: '', look: plainT(`app.music.video.template.${id}.look`) }));
+        expect(body.shots).toEqual(webStoryboard(plainT, { lyrics: 'one\ntwo\nthree\nfour', part: { startMs: 0, lengthSeconds: 15, aspect: '9:16', durationMs: 60_000 }, mode: tpl.mode, templateId: id }));
+        expect(readVideoDraft(`screens-${n}`)).toMatchObject({ templateId: id, mvMode: tpl.mode, lookId: null });
+    });
+    // m3b-1 gap 7: 720p by default, 1080p when chosen; the amount is whatever the server quotes.
+    test('render quality: 720p by default, 1080p when chosen, and kept with the form', async () => {
+        route = songRoute(path => path.endsWith('/quote') ? quote() : undefined);
+        await render(<NewMusicVideo />);
+        await fill(); await openSheet(SHEET.more);
+        expect(nodes(p => p.accessibilityRole === 'radiogroup' && p.accessibilityLabel === t('app.music.video.output.quality'))).toHaveLength(1);
+        expect(nodes(p => p.accessibilityRole === 'radio' && p.accessibilityLabel === '720p')[0].props.accessibilityState).toMatchObject({ checked: true });
+        expect(t('app.music.video.output.quality')).toBe('Render quality');
+        await radio('1080p');
+        expect(nodes(p => p.accessibilityRole === 'radio' && p.accessibilityLabel === '1080p')[0].props.accessibilityState).toMatchObject({ checked: true });
+        await click(t('app.music.video.receipt.review'));
+        const body = JSON.parse(posts('quote')[0][1].body);
+        expect(Object.keys(body).sort()).toEqual(QUOTE_KEYS);
+        expect(body.resolution).toBe('1080p');
+        expect(readVideoDraft(`screens-${n}`)).toMatchObject({ resolution: '1080p' });
     });
     test('opened from a song it starts with that song; with the feature off it shows no form', async () => {
         mockParams = { song: ID(4) };

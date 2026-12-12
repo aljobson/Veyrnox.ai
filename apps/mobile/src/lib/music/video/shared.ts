@@ -4,6 +4,7 @@ import * as pressRules from '../../../../../../app/veyrnox/_lib/music/video/pres
 import * as boardRules from '../../../../../../app/veyrnox/_lib/music/video/storyboard.mjs';
 import * as viewRules from '../../../../../../app/veyrnox/_lib/music/video/view.mjs';
 import * as errorRules from '../../../../../../app/veyrnox/_lib/music/video/errors.mjs';
+import * as templateRules from '../../../../../../app/veyrnox/_lib/music/video/templates.mjs';
 import type { MusicVideo, VideoError, VideoFacts, VideoGateway } from './types';
 import { noteLibraryChanged } from '../../libraryChanges';
 
@@ -55,7 +56,7 @@ const board = boardRules as unknown as {
     textProblem(value: unknown, max: number): 'blank' | 'long' | 'characters' | null;
     validMusicVideoMode(value: unknown): MusicVideoMode;
     buildProductionLook(input: { mode: MusicVideoMode; character: string; look: string; singer?: Singer | null }): string;
-    buildStoryboard(t: Translate, input: { lyrics: string | null; part: Part & { durationMs: number }; mode?: MusicVideoMode }): string[];
+    buildStoryboard(t: Translate, input: { lyrics: string | null; part: Part & { durationMs: number }; mode?: MusicVideoMode; templateId?: string | null }): string[];
     songSinger(about: { style?: unknown; instrumental?: unknown } | null | undefined): Singer | null;
     refitStoryboard(current: Board | null, fresh: string[]): Board;
     partBounds(durationMs: number, startMs: number, lengthSeconds: number): { startMs: number; lengthSeconds: number; maxStartMs: number; maxLength: number } | null;
@@ -75,3 +76,11 @@ const errors = errorRules as unknown as {
     errorKey(error: VideoError): string; needsNewQuote(error?: VideoError | null): boolean; saysNothingOfPress(error?: VideoError | null): boolean;
 };
 export const { errorKey, needsNewQuote, saysNothingOfPress } = errors;
+
+// The site's templates (m3b-1). On the phone a template sets the mode, the look and the shots only: its cut and caption
+// choices are not used, because phones keep even cuts and no captions (ADR-0381, ADR-0388).
+export interface MusicVideoTemplate { readonly id: string; readonly category: string; readonly mode: MusicVideoMode; readonly cuts: boolean; readonly captions: string | null }
+const templates = templateRules as unknown as { MUSIC_VIDEO_TEMPLATES: readonly MusicVideoTemplate[]; templateById(id: unknown): MusicVideoTemplate | null };
+export const { MUSIC_VIDEO_TEMPLATES, templateById } = templates;
+export type VideoResolution = '720p' | '1080p';
+export const RESOLUTIONS: readonly VideoResolution[] = ['720p', '1080p'];

@@ -5358,6 +5358,18 @@
     "ratio": 1.67
   },
   {
+    "id": "app.music.video.output.quality",
+    "english": "Render quality",
+    "translation": "Qualidade de renderização",
+    "ratio": 1.79
+  },
+  {
+    "id": "app.music.video.template.cel-sunset.name",
+    "english": "Cel sunset",
+    "translation": "Pôr do sol animado",
+    "ratio": 1.8
+  },
+  {
     "id": "app.music.video.redo.title",
     "english": "Redo",
     "translation": "Refazer",
