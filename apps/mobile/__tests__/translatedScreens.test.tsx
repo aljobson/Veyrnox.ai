@@ -111,7 +111,8 @@ for (const locale of Object.keys(APP_CATALOGS) as (keyof typeof APP_CATALOGS)[])
         const checkbox = root.container.queryAll(n => n.props.accessibilityRole === 'checkbox')[0];
         expect(checkbox.props.accessibilityLabel).toBe(label);
         expect(checkbox.props.accessibilityLanguage).toBe('en');
-        expect(textOf(root.container)).toContain(label);
+        // The words are separate items so the links can sit between them; the spaces are layout gaps.
+        expect(textOf(checkbox).replace(/\s/g, '')).toBe(label.replace(/\s/g, ''));
         expect(root.container.queryAll(n => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel === t('label.Terms')).length).toBeGreaterThan(0);
         expect(root.container.queryAll(n => n.props.accessibilityLanguage === 'en' && textOf(n) === english('aiConsent.body')).length).toBeGreaterThan(0);
     });

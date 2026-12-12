@@ -4,41 +4,78 @@ import { Pressable, View } from 'react-native';
 import { LegalSheet } from '../legal/LegalSheet';
 import type { LegalDoc } from '../../lib/legal';
 import { MIN_AGE } from '../../lib/account';
-import { getLocale, t } from '../../lib/i18n';
+import { getLocale, splitSlots, t } from '../../lib/i18n';
 import { english } from '../../lib/i18n/binding';
-import { Checkbox } from './Checkbox';
-import { Button } from './Button';
+import { ds, loginLook } from '../../theme';
+import { Icon } from './Icon';
 import { Text } from './Text';
 import { themedStyles, useThemedStyles } from './AppearanceContext';
 
+const DOCS: Record<string, LegalDoc> = { terms: 'terms', privacy: 'privacy' };
+const LINK_SLOP = { top: 14, bottom: 14 };
+
+// The login screen's consent box. The whole box is one checkbox; Terms and Privacy Policy are links inside its sentence.
+// A screen reader reads the box as one item, so it gets the two documents as actions as well.
 export function ConsentRow({ agreed, onChange }: { agreed: boolean; onChange: (value: boolean) => void }) {
     const [document, setDocument] = useState<LegalDoc | null>(null);
     const styles = useThemedStyles(sheets);
     const locale = getLocale();
-    const label = locale === 'fr'
-        ? `J’ai ${MIN_AGE} ans ou plus et j’accepte les ${t('label.Terms')} et la ${t('chrome.privacyPolicy')}.`
+    const names: Record<string, string> = { terms: t('label.Terms'), privacy: t('chrome.privacyPolicy') };
+    const sentence = locale === 'fr'
+        ? `J’ai ${MIN_AGE} ans ou plus et j’accepte les {terms} et la {privacy}.`
         : locale === 'de'
-            ? `Ich bin mindestens ${MIN_AGE} Jahre alt und stimme den ${t('label.Terms')} und der ${t('chrome.privacyPolicy')} zu.`
-            : english('signIn.agree', { age: MIN_AGE, terms: english('label.Terms'), privacy: english('chrome.privacyPolicy') });
+            ? `Ich bin mindestens ${MIN_AGE} Jahre alt und stimme den {terms} und der {privacy} zu.`
+            : english('signIn.agree', { age: MIN_AGE, terms: '{terms}', privacy: '{privacy}' });
+    // The other languages show the English sentence, so its links use the English names too.
+    const name = (slot: string) => (locale === 'fr' || locale === 'de' ? names[slot] : english(slot === 'terms' ? 'label.Terms' : 'chrome.privacyPolicy'));
+    const label = sentence.replace('{terms}', name('terms')).replace('{privacy}', name('privacy'));
     return (<>
-        <View style={styles.row}>
-            <Checkbox checked={agreed} onChange={onChange} accessibilityLabel={rawText(label)} accessibilityLanguage="en" />
-            <View style={styles.copy}>
-                <Pressable onPress={() => onChange(!agreed)} accessibilityRole="button" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.sentence}>
-                    <Text variant="footnote" tone="secondary" accessible={false}>{label}</Text>
-                </Pressable>
-                <View style={styles.links}>
-                    <Button variant="tertiary" size="md" accessibilityRole="link" label={t('label.Terms')} onPress={() => setDocument('terms')} />
-                    <Button variant="tertiary" size="md" accessibilityRole="link" label={t('chrome.privacyPolicy')} onPress={() => setDocument('privacy')} />
-                </View>
+        <Pressable
+            accessibilityRole="checkbox"
+            accessibilityLabel={rawText(label)}
+            accessibilityLanguage="en"
+            accessibilityState={{ checked: agreed }}
+            accessibilityActions={[
+                { name: 'terms', label: rawText(t('signIn.openTerms')) },
+                { name: 'privacy', label: rawText(t('signIn.openPrivacy')) },
+            ]}
+            onAccessibilityAction={event => {
+                const doc = DOCS[event.nativeEvent.actionName];
+                if (doc) setDocument(doc);
+            }}
+            onPress={() => onChange(!agreed)}
+            style={[styles.row, agreed && styles.rowOn]}
+        >
+            <View style={[styles.box, agreed && styles.boxOn]}>{agreed ? <Icon name="check" size={16} tint={styles.tick.color} /> : null}</View>
+            {/* Each word is its own item, so a link is a real button with a 44 point target and still wraps inside the sentence. */}
+            <View style={styles.sentence}>
+                {rawText(sentence).split(' ').map((word, index) => (
+                    <View key={index} style={styles.word}>
+                        {splitSlots(word, ['terms', 'privacy']).map((piece, part) => typeof piece === 'string'
+                            ? <Text key={part} variant="footnote" style={styles.ink}>{piece}</Text>
+                            : (
+                                <Pressable key={part} accessibilityRole="link" accessibilityLabel={rawText(names[piece.slot])} hitSlop={LINK_SLOP} onPress={() => setDocument(DOCS[piece.slot])} style={styles.linkBox}>
+                                    <Text variant="footnote" style={styles.link}>{name(piece.slot)}</Text>
+                                </Pressable>
+                            ))}
+                    </View>
+                ))}
             </View>
-        </View>
+        </Pressable>
         <LegalSheet doc={document} onClose={() => setDocument(null)} />
     </>);
 }
-const sheets = themedStyles(() => ({
-    row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-    copy: { flex: 1 },
-    sentence: { minHeight: 44, justifyContent: 'center' },
-    links: { flexDirection: 'row', flexWrap: 'wrap' },
+const sheets = themedStyles((p) => ({
+    row: { flexDirection: 'row', alignItems: 'center', gap: ds.space.md, minHeight: 44, paddingHorizontal: ds.space.md, borderRadius: ds.radius.md, borderWidth: 2, backgroundColor: loginLook.consent.fill, borderColor: loginLook.consent.fill },
+    rowOn: { backgroundColor: loginLook.consent.onFill, borderColor: loginLook.consent.onEdge },
+    box: { width: 26, height: 26, borderRadius: ds.radius.xs, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: loginLook.consent.box, borderColor: loginLook.consent.boxEdge },
+    boxOn: { backgroundColor: p.accent, borderColor: p.accent },
+    tick: { color: p.onAccent },
+    // A touch area never reaches past its parent, so the space above and below the words belongs to this view.
+    // All three sentences read left to right, also when the app itself is in a right-to-left language.
+    sentence: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: ds.space.xs, paddingVertical: ds.space.md, direction: 'ltr' },
+    word: { flexDirection: 'row', maxWidth: '100%' },
+    linkBox: { flexShrink: 1 },
+    ink: { color: loginLook.consent.ink, writingDirection: 'ltr' },
+    link: { color: loginLook.consent.link, fontWeight: '700', textDecorationLine: 'underline', writingDirection: 'ltr' },
 }));
