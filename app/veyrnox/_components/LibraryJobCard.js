@@ -67,8 +67,10 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   const deltaCls = free || row.state === 'failed' ? 'text-vx-accent' : 'text-vx-fg-muted';
   // Live catalog (tokens.js fallback) so newly added models show their name.
   const model = models.find((m) => m.id === row.model_id);
+  // A retired model is in no catalog: the account list sends its name.
+  const modelName = model?.name || row.model_name;
   // The full editor takes a finished video or audio result straight from the Library, where the editor is switched on.
-  const editHref = libraryEditorHref(row, model?.name);
+  const editHref = libraryEditorHref(row, modelName);
   const shelfPurpose = row.model_id === 'elevenlabs-dialogue'
     ? 'lip-sync-dialogue'
     : ['minimax-speech-2.6-hd', 'qwen3-tts'].includes(row.model_id)
@@ -81,7 +83,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
   const card = useRef(null);
 
   const isAudio = !!row.mime_type?.startsWith('audio/');
-  const title = row.name || row.prompt || model?.name || row.job_id.slice(0, 8);
+  const title = row.name || row.prompt || modelName || row.job_id.slice(0, 8);
   const shape = videoShapeLabel(row, t);
   // How long the file is kept sits in the menu until it is urgent, or there is no file to show.
   const retention = assetRetention(row);
@@ -138,7 +140,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
           <div className="line-clamp-2 whitespace-normal [overflow-wrap:anywhere] text-sm font-bold">{row.music_video ? <span dir="auto">{row.music_video.song_title || t('app.music.video.title')}</span> : title}</div>
           <div className="mt-1 flex items-baseline justify-between gap-2 text-xs text-vx-fg-muted">
             <span className="min-w-0 truncate">
-              {row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : model?.name || row.model_id}
+              {row.music_video ? t(row.music_video.part === 'shot' ? 'app.music.video.shot' : 'app.music.video.title', { n: row.music_video.ordinal }) : modelName || row.model_id}
               {row.submitted_at ? ` · ${formatWhen(row.submitted_at, locale)}` : ''}
             </span>
             <span dir="ltr" className={`shrink-0 font-vx-mono font-bold vx-num ${deltaCls}`}>{delta}{free || !delta ? '' : ' cr'}</span>
@@ -168,7 +170,7 @@ export function LibraryJobCard({ row, models, selectable, selected, onToggle, st
               {row.state === 'succeeded' && row.asset_url && row.mime_type?.startsWith('audio/') && (
                 <SaveToAudioShelfButton
                   jobId={row.job_id}
-                  name={`Library · ${model?.name || 'Owned audio'}`}
+                  name={`Library · ${modelName || 'Owned audio'}`}
                   purpose={shelfPurpose}
                   queueSource={queueSource}
                   className={MENU_ITEM}

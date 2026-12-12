@@ -20,7 +20,7 @@ selling price, provider cost must be at most $0.01796 per charged credit:
 | FLUX.2 Pro (live fal) | $0.0300 | 2 credits | 56.9% |
 | Hailuo 02, 6s (live kie) | $0.1500 | 9 credits | 53.0% |
 | Nano Banana Pro (live GrsAI) | $0.0271 | 2 credits | 60.3% |
-| Sana v1.5 4.8B (active, migration 0126) | $0.0100 | 1 credit | 68.5% |
+| Sana v1.5 4.8B (retired, migration 0675) | $0.0100 | 1 credit | 68.5% |
 
 The revised migration keeps Nano Banana and FLUX at their existing 2 credits,
 reduces Hailuo from 10 to 9 rather than 6, and retains all other model charges.
@@ -43,7 +43,7 @@ pin resolution and inspect actual charges before activation.
 | Sana Sprint | $0.0025 | 86.0% | https://fal.ai/models/fal-ai/sana/sprint |
 
 Sana v1.5 4.8B was integrated and staged inactive as an additional option
-in migration 0122 and is active since migration 0126. The others remain candidates. None is claimed to be a
+in migration 0122, active from migration 0126 and retired by migration 0675. The others remain candidates. None is claimed to be a
 quality-equivalent FLUX replacement. Compare product shots, faces, text, hands and prompt adherence
 before selection. GrsAI Nano Banana Pro is live after migration 0124 and a successful production
 generation. Sana passed isolated signed-callback/storage/debit validation and a

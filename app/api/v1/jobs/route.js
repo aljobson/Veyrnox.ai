@@ -12,7 +12,8 @@
  * Query: ?limit=1..50 (default 24), and ?before=<ISO>&before_id=<uuid> from
  * the previous page's `next`. Response:
  *   { jobs: [{ job_id, state, refunded, credits, model_id, error_code,
- *              created_at, label, has_asset, asset_expires_at }], next: {before, before_id}|null }
+ *              created_at, label, has_asset, asset_expires_at,
+ *              output_kind?, model_name? }], next: {before, before_id}|null }
  */
 
 import { publicShapeFields } from '../../../../lib/jobVideoShapes.js';
@@ -24,6 +25,7 @@ import { jobCursorTimestamp } from '../../../../lib/jobListCursor.js';
 import { clientModelId } from '../../../../lib/privateModelIds.js';
 
 import { isUuidLoose } from '../../../../lib/validate.js';
+import { outputFields, storedOutputKinds } from '../../../../lib/jobOutputKind.js';
 import { publicMusicVideoGroup } from '../../../../lib/musicVideoGroup.js';
 const PUBLIC_ERROR_RE = /^[a-z0-9_]{1,64}$/;
 const DEFAULT_LIMIT = 24;
@@ -103,6 +105,8 @@ export async function GET(req) {
         return NextResponse.json({ error: 'internal' }, { status: 502 });
     }
 
+    // What each file is, so an old creation keeps its type after its model left the catalog.
+    const kinds = await storedOutputKinds(row.jobs.filter((j) => j.has_asset).map((j) => j.job_id), cfg);
     const jobs = row.jobs.map((j) => ({
         job_id: j.job_id,
         ...publicShapeFields(j),
@@ -113,6 +117,7 @@ export async function GET(req) {
         refunded: j.state === 'REFUNDED',
         credits: j.credits,
         model_id: clientModelId(j.model_id),
+        ...outputFields(kinds.get(j.job_id), clientModelId(j.model_id)),
         error_code: publicErrorCode(j.error_code),
         created_at: j.created_at,
         label: j.label || undefined,

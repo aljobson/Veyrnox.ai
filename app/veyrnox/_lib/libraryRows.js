@@ -21,6 +21,7 @@ export function serverRow(j, h) {
   return { ...cached,
     name: cached.name || legacyJobLabel(j.label, 60), prompt: cached.prompt || legacyJobLabel(j.label, 60),
     submitted_at: h.submitted_at || Date.parse(j.created_at) || undefined,
+    ...(j.output_kind ? { output_kind: j.output_kind } : {}), ...(j.model_name ? { model_name: j.model_name } : {}),
     ...(j.music_video ? { music_video: j.music_video } : {}),
     video_width: j.video_width, video_height: j.video_height, shape_ambiguous: j.shape_ambiguous,
     state: j.state, refunded: j.refunded, error_code: j.error_code, has_asset: j.has_asset, held: j.held, ...(j.held ? { asset_url: undefined } : {}), asset_expires_at: j.asset_expires_at };

@@ -43,7 +43,7 @@ test('Library exposes the same validated shelf action for every completed audio 
   const card = read('../app/veyrnox/_components/LibraryJobCard.js');
   assert.match(card, /row\.state === 'succeeded' && row\.asset_url && row\.mime_type\?\.startsWith\('audio\/'\)/);
   assert.match(card, /<SaveToAudioShelfButton/);
-  assert.match(card, /name=\{`Library · \$\{model\?\.name \|\| 'Owned audio'\}`\}/);
+  assert.match(card, /name=\{`Library · \$\{modelName \|\| 'Owned audio'\}`\}/);
   assert.match(card, /row\.model_id === 'elevenlabs-dialogue'[\s\S]*?'lip-sync-dialogue'/);
   assert.match(card, /\['minimax-speech-2\.6-hd', 'qwen3-tts'\]\.includes\(row\.model_id\)\s*\? 'narration-presenter'/);
   assert.match(card, /: 'timing-rhythm'/);

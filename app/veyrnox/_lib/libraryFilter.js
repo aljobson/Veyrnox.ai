@@ -1,3 +1,4 @@
+import { retiredModel } from '../../../lib/retiredModels.js';
 import { shapeOrientation } from '../../../lib/videoShape.mjs';
 // Library filters (app/library): by job state, and by what was made.
 
@@ -9,17 +10,19 @@ export const SHAPE_TABS = ['all', 'portrait', 'landscape', 'square'];
 export const VIEWS = ['grid', 'list'];
 
 /**
- * What a row made: the file's own type once it is known, otherwise the kind
- * of the model that ran it (catalog), so queued and failed jobs filter too.
+ * What a row made: the file's own type once it is known, then the type the
+ * server stored for it, otherwise the kind of the model that ran it (catalog,
+ * or the list of retired models), so queued and failed jobs filter too.
  * @returns {'image'|'video'|'audio'|null}
  */
 export function kindOfRow(row, models) {
   const mime = String(row?.mime_type || '');
   for (const kind of ['image', 'video', 'audio']) if (mime.startsWith(`${kind}/`)) return kind;
+  if (['image', 'video', 'audio'].includes(row?.output_kind)) return row.output_kind;
   // The join and the shots of a music video (ADR-0381) run as models the catalog does not call video here.
   if (row?.music_video) return 'video';
   const model = Array.isArray(models) ? models.find((m) => m.id === row?.model_id) : null;
-  return model?.kind || null;
+  return model?.kind || retiredModel(row?.model_id)?.kind || null;
 }
 
 /**
