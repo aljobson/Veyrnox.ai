@@ -45,7 +45,7 @@ test('rich chips retain spoken text, native states, disabled gates and decorativ
     expect(press).toHaveBeenCalledTimes(1);
 });
 
-test('the plus button opens one sheet; Photos there attaches and closes it, and the typed text stays in the box', async () => {
+test('the plus button opens one sheet; Photos there closes it, and the typed text stays in the box', async () => {
     const onPhotos = jest.fn(), onDraft = jest.fn();
     const props = { model, options: { thinking: false, web: false }, draft: 'My prompt', price: 2, canSend: true,
         sending: false, stopping: false, images: [], imageExtra: 1, maxImages: 4, placeholder: 'Ask',
@@ -55,7 +55,9 @@ test('the plus button opens one sheet; Photos there attaches and closes it, and 
     expect(root.container.queryAll(n => n.props.accessibilityLabel === t('chat.attach.photosLabel'))).toHaveLength(0);
     await act(async () => control(t('chat.make.title')).props.onClick(event));
     await act(async () => control(t('chat.attach.photosLabel')).props.onClick(event));
-    expect(onPhotos).toHaveBeenCalledTimes(1);
+    // The photo picker itself follows once the sheet has closed: chatAttachSheet.test.tsx.
+    expect(root.container.queryAll(n => n.props.accessibilityLabel === t('chat.attach.photosLabel'))).toHaveLength(0);
+    expect(onPhotos).not.toHaveBeenCalled();
     expect(control(t('chat.composer.message')).props.value).toBe('My prompt');
     expect(onDraft).not.toHaveBeenCalled();
 });
