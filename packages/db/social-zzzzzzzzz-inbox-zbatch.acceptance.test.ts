@@ -60,7 +60,7 @@ describe('Meta inbox batch ingest (0676)', { skip: !process.env.DATABASE_URL }, 
         has_function_privilege('service_role',p.oid,'EXECUTE') s FROM pg_proc p WHERE p.proname=$1`, [fn])).rows;
       assert.equal(rows.length, 1, `${fn}: one overload`);
       assert.equal(rows[0].prosecdef, true);
-      assert.ok(rows[0].proconfig.includes('search_path=""') && rows[0].proconfig.includes('lock_timeout=2s'), fn);
+      assert.ok(rows[0].proconfig.includes('search_path=""') && rows[0].proconfig.includes('lock_timeout=250ms'), fn);
       assert.deepEqual([rows[0].a, rows[0].u, rows[0].s], [false, false, true], fn);
     }
     const checks = await one(`SELECT has_table_privilege('service_role','public.social_inbox_workflow_checks','SELECT') s,
@@ -96,9 +96,9 @@ describe('Meta inbox batch ingest (0676)', { skip: !process.env.DATABASE_URL }, 
     try {
       await a.query('BEGIN');
       const fromA = await ingest([raced], a);
-      // B blocks on A's thread and message rows until A commits (well inside the 2 s lock_timeout).
+      // B blocks on A's thread and message rows until A commits (well inside the 250 ms lock_timeout).
       const pendingB = ingest([raced], b);
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 100));
       await a.query('COMMIT');
       const fromB = await pendingB;
       assert.equal(fromA.results[0].ok, true);
@@ -108,6 +108,71 @@ describe('Meta inbox batch ingest (0676)', { skip: !process.env.DATABASE_URL }, 
         WHERE t.provider_thread_id=$1`, [raced.provider_thread_id]);
       assert.equal(rows.n, 1);
     } finally { a.release(); b.release(); }
+  });
+
+  it('a locked thread is BUSY after 250 ms and does not stop the other threads (N4-a)', async () => {
+    const external = await account(await brand());
+    const locked = `locked-${randomUUID()}`; const free = `free-${randomUUID()}`;
+    const on = (thread: string, id: string) => event(external, { provider_thread_id: thread, provider_message_id: `${thread}-${id}` });
+    await ingest([on(locked, '0')]);
+    const a = await pool.connect();
+    try {
+      await a.query('BEGIN');
+      await a.query('SELECT 1 FROM public.social_inbox_threads WHERE provider_thread_id=$1 FOR UPDATE', [locked]);
+      const started = Date.now();
+      const got = await ingest([on(locked, '1'), on(locked, '2'), on(free, '1'), on(free, '2')]);
+      assert.deepEqual(got.results.map((r: { ok: boolean; code?: string }) => r.code ?? r.ok), ['BUSY', 'BUSY', true, true]);
+      assert.ok(Date.now() - started < 1000, 'one lock wait for the whole thread, not one per event');
+    } finally { await a.query('ROLLBACK'); a.release(); }
+    assert.ok((await ingest([on(locked, '1'), on(locked, '2')])).results.every((r: { ok: boolean }) => r.ok), 'the resend saves them');
+  });
+
+  // T8b. The locked threads come first, the worst order: each one can cost a full 250 ms lock wait.
+  for (const count of [1, 10]) it(`${count} locked thread(s) answer BUSY, every other thread is stored, a resend completes (N4-a)`, async () => {
+    const external = await account(await brand());
+    const locked = Array.from({ length: count }, (_, i) => `a-locked-${i}-${external}`);
+    const free = Array.from({ length: 15 }, (_, i) => `b-free-${i}-${external}`);
+    const on = (thread: string, id: number) => event(external, { provider_thread_id: thread, provider_message_id: `${thread}-${id}` });
+    const codes = (r: { results: { ok: boolean; code?: string }[] }) => r.results.map((x) => x.code ?? x.ok);
+    for (const thread of locked) await ingest([on(thread, 0)]);
+    const batch = [...locked, ...free].flatMap((thread) => [on(thread, 1), on(thread, 2)]);
+    const a = await pool.connect();
+    try {
+      await a.query('BEGIN');
+      await a.query('SELECT 1 FROM public.social_inbox_threads WHERE provider_thread_id = ANY($1) FOR UPDATE', [locked]);
+      // As the Worker does: send what came back DEFERRED again, leave BUSY for Meta's resend.
+      let rest = batch; const seen = new Map<string, unknown>(); let calls = 0;
+      while (rest.length && calls < 10) {
+        calls += 1; const started = Date.now(); const got = codes(await ingest(rest));
+        assert.ok(Date.now() - started < 2000, 'a call ends before the Worker gives up on it');
+        rest.forEach((e, i) => seen.set(e.provider_message_id as string, got[i]));
+        const next = rest.filter((_, i) => got[i] === 'DEFERRED');
+        assert.ok(next.length < rest.length, 'every call makes progress'); rest = next;
+      }
+      for (const e of batch) assert.equal(seen.get(e.provider_message_id as string), locked.includes(e.provider_thread_id as string) ? 'BUSY' : true);
+    } finally { await a.query('ROLLBACK'); a.release(); }
+    let left = batch; for (let i = 0; i < 10 && left.length; i += 1) { const got = codes(await ingest(left)); left = left.filter((_, k) => got[k] !== true); }
+    assert.equal(left.length, 0, 'the resend saves the locked threads too');
+    const n = await one(`SELECT count(*)::int n FROM public.social_inbox_messages m JOIN public.social_inbox_threads t ON t.id=m.thread_id
+      WHERE t.provider_thread_id = ANY($1)`, [[...locked, ...free]]);
+    assert.equal(n.n, batch.length + locked.length, 'each message once');
+  });
+
+  it('stops at its time budget, keeps what it saved and goes on at the next call (N4)', async () => {
+    const external = await account(await brand());
+    const events = Array.from({ length: 20 }, (_, i) => event(external, { provider_thread_id: `slow-${external}`, provider_message_id: `slow-${external}-${i}` }));
+    await pool.query(`CREATE FUNCTION public.slow_inbox_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.025); RETURN NEW; END $$;
+      CREATE TRIGGER slow_inbox_test BEFORE INSERT ON public.social_inbox_messages FOR EACH ROW EXECUTE FUNCTION public.slow_inbox_test();`);
+    try {
+      let stored = 0;
+      for (let call = 0; call < 12 && stored < 20; call += 1) {
+        const { results } = (await pool.query('SELECT public.ingest_social_inbox_events($1::jsonb, 100) value', [JSON.stringify(events)])).rows[0].value;
+        const now = results.filter((r: { ok: boolean }) => r.ok).length;
+        assert.ok(now > stored, 'every call adds events'); assert.ok(results.slice(now).every((r: { code: string }) => r.code === 'DEFERRED'));
+        stored = now;
+      }
+      assert.equal(stored, 20);
+    } finally { await pool.query('DROP TRIGGER slow_inbox_test ON public.social_inbox_messages; DROP FUNCTION public.slow_inbox_test();'); }
   });
 
   it('checks reply suggestions once per stored message', async () => {
@@ -120,7 +185,7 @@ describe('Meta inbox batch ingest (0676)', { skip: !process.env.DATABASE_URL }, 
     assert.equal(first.results[0].ok, true);
     assert.equal(second.results[0].checked, true);
     assert.equal((await ingest([event(external, { provider_thread_id: thread })])).results[0].checked, true, 'a resend tells the Worker to skip suggestions');
-    for (const bad of [[], {}, Array.from({ length: 101 }, (_, i) => event(external, { provider_message_id: `b${i}` }))]) {
+    for (const bad of [[], {}, Array.from({ length: 401 }, (_, i) => event(external, { provider_message_id: `b${i}` }))]) {
       assert.equal((await ingest(bad)).code, 'INVALID_BATCH');
     }
   });

@@ -53,7 +53,9 @@ test('a signed Meta event is normalized and passed to the idempotent inbox RPC',
     assert.deepEqual(await response.json(), { received: true, accepted: 1 });
     assert.equal(calls.length, 1);
     assert.match(calls[0].url, /\/rpc\/ingest_social_inbox_events$/);
-    assert.deepEqual(calls[0].body, { p_events: [{
+    const { p_budget_ms: budgetMs, ...saved } = calls[0].body;
+    assert.ok(Number.isInteger(budgetMs) && budgetMs >= 100 && budgetMs <= 1400);
+    assert.deepEqual(saved, { p_events: [{
         network: 'instagram', external_account_id: 'ig-account', provider_thread_id: 'comment-1',
         kind: 'comment', provider_message_id: 'comment-1', direction: 'inbound', body: 'Great post',
         media: [], participant_external_id: 'visitor', participant_name: 'reader', participant_avatar_url: null,
@@ -74,6 +76,7 @@ test('an enabled workflow evaluates a newly stored inbound event without sending
     try {
         const response = await POST(signedRequest()); assert.equal(response.status, 200);
         assert.deepEqual(calls.map((call) => call.name), ['ingest_social_inbox_events', 'evaluate_social_inbox_workflows_many']);
-        assert.deepEqual(calls[1].body, { p_items: [{ thread_id: '11111111-1111-4111-8111-111111111111', message_id: '22222222-2222-4222-8222-222222222222' }] });
+        const { p_budget_ms: budgetMs, ...checked } = calls[1].body; assert.ok(Number.isInteger(budgetMs));
+        assert.deepEqual(checked, { p_items: [{ thread_id: '11111111-1111-4111-8111-111111111111', message_id: '22222222-2222-4222-8222-222222222222' }] });
     } finally { process.env.PUBLISH_RUNTIME_FLAGS = '{"inbox":"true"}'; }
 });

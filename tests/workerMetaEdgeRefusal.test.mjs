@@ -3,6 +3,7 @@
 // is never awaited, and runs exactly once per refusal. The answer stays the edge 401.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 
@@ -61,15 +62,49 @@ test('runtime: a malformed signature logs once, writes one row through this ctx.
     } finally { globalThis.fetch = realFetch; console.error = realError; }
 });
 
-test('runtime: a well-formed signature is not noted at the edge', async () => {
-    let reached = 0;
-    globalThis.__metaEdgeTestApp = () => { reached += 1; return new Response('{}', { status: 200 }); };
+test('source: the arrival time is taken first and the Meta inbox is answered before OpenNext', () => {
+    assert.match(source, /async fetch\(request, env, ctx\) \{\n\s*const arrivedAt = Date\.now\(\);/);
+    const at = source.indexOf('await metaInboxPost(bounded.request, { arrivedAt })');
+    assert.ok(at > source.indexOf('const bounded = await limitRequestBody(request);') && at < source.indexOf('handler.fetch(dropInternalHeaders(req), env, ctx)'));
+});
+
+test('runtime: a well-formed signature is answered by the inbox route, never by the app, and is not noted at the edge', async () => {
+    globalThis.__metaEdgeTestApp = () => assert.fail('a Meta delivery reached OpenNext');
     const realError = console.error; const said = [];
     console.error = (...a) => said.push(a.map(String).join(' '));
+    Object.assign(process.env, { META_WEBHOOK_APP_SECRET: 'meta-webhook-test-secret', SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', PUBLISH_RUNTIME_FLAGS: '{"inbox":"true"}' });
+    const send = (path) => worker.fetch(new Request(new URL(path, PATH), { method: 'POST', body: '{}', headers: { 'x-hub-signature-256': 'sha256=' + 'a'.repeat(64) } }),
+        { ADMIN_EDGE_RATE_LIMITER: allow, API_EDGE_RATE_LIMITER: allow }, { waitUntil() {} });
     try {
-        const req = new Request(PATH, { method: 'POST', body: '{}', headers: { 'x-hub-signature-256': 'sha256=' + 'a'.repeat(64) } });
-        await worker.fetch(req, { ADMIN_EDGE_RATE_LIMITER: allow, API_EDGE_RATE_LIMITER: allow }, { waitUntil() {} });
+        const res = await send(PATH);
+        assert.equal(res.status, 401); assert.deepEqual(await res.json(), { error: 'invalid_signature' });
+        assert.ok(res.headers.get('strict-transport-security') && res.headers.get('content-security-policy'), 'the security headers Next would add');
         assert.equal(said.filter((l) => l.includes('meta_inbox.refused')).length, 0);
-        assert.equal(reached, 1);
+        assert.equal((await send('/api/webhook/social/meta/')).status, 404);
+        process.env.PUBLISH_RUNTIME_FLAGS = '{}'; assert.equal((await send(PATH)).status, 503, 'the inbox switch still applies');
     } finally { console.error = realError; }
+});
+
+// ADR-0400 N5 (T7b): the time the edge rate limit takes counts against the delivery; it does not extend the answer.
+for (const wait of [1000, 3000]) test(`runtime: a rate limiter that takes ${wait / 1000} s still leaves an answer within 4.5 s`, { timeout: 15000 }, async () => {
+    globalThis.__metaEdgeTestApp = () => assert.fail('a Meta delivery reached OpenNext');
+    const realFetch = globalThis.fetch; const realError = console.error; console.error = () => {};
+    const secret = 'meta-webhook-test-secret'; const stored = [];
+    Object.assign(process.env, { META_WEBHOOK_APP_SECRET: secret, SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_ROLE_KEY: 'k', PUBLISH_RUNTIME_FLAGS: '{"inbox":"true"}' });
+    globalThis.fetch = async (_url, init) => {
+        const { p_events: events } = JSON.parse(init.body); stored.push(...events);
+        return Response.json({ ok: true, results: events.map((e) => ({ ok: true, thread_id: 't', message_id: e.provider_message_id, idempotent: false })) });
+    };
+    const body = JSON.stringify({ object: 'page', entry: [{ id: 'page', time: 1791970000, messaging: [{ sender: { id: 'u' }, recipient: { id: 'page' }, timestamp: 1791970000000, message: { mid: 'm', text: 'x' } }] }] });
+    const slow = { limit: async () => { await new Promise((r) => setTimeout(r, wait)); return { success: true }; } };
+    try {
+        const started = Date.now();
+        const res = await worker.fetch(new Request(PATH, { method: 'POST', body, headers: { 'x-hub-signature-256': 'sha256=' + createHmac('sha256', secret).update(body).digest('hex') } }),
+            { ADMIN_EDGE_RATE_LIMITER: allow, API_EDGE_RATE_LIMITER: slow }, { waitUntil() {} });
+        const took = Date.now() - started; const answer = await res.json();
+        assert.ok(took >= wait && took <= 4500, `answered after ${took} ms`);
+        // 1 s leaves time to save. After 3 s the work time is gone: a clean refusal that Meta resends, nothing half done.
+        if (wait === 1000) { assert.equal(res.status, 200); assert.equal(stored.length, 1); }
+        else { assert.deepEqual([res.status, answer.error], [503, 'inbox_partial']); assert.equal(stored.length, 0); }
+    } finally { globalThis.fetch = realFetch; console.error = realError; }
 });

@@ -26,8 +26,10 @@ function sim({ latency = 0, newCost = 0, dupCost = 0, evalCost = 0, onIngest, on
     if (name === 'ingest_social_inbox_events') {
       const forced = onIngest?.(body.p_events, S); if (forced) { await sleep(latency, signal); return typeof forced === 'function' ? forced() : forced; }
       let cost = latency; const results = []; const writes = [];
+      let done = 0;
       for (const e of body.p_events) {
-        const f = item?.(e); if (f) { results.push(f); continue; }
+        if (done && cost - latency >= body.p_budget_ms) { results.push({ ok: false, code: 'DEFERRED' }); continue; }
+        done += 1; const f = item?.(e); if (f) { results.push(f); continue; }
         const key = e.provider_message_id, thread = e.network + '|' + e.external_account_id + '|' + e.kind + '|' + e.provider_thread_id;
         if (S.rows.has(key)) { cost += dupCost; results.push({ ok: true, thread_id: 't-' + thread, message_id: 'm-' + key, idempotent: true, checked: S.checks.has('m-' + key) }); continue; }
         cost += newCost; writes.push([key, thread, e]); results.push({ ok: true, thread_id: 't-' + thread, message_id: 'm-' + key, idempotent: false });
@@ -171,19 +173,20 @@ T('SA-11 hostile error bodies never reach logs or delivery rows', async () => wi
 T('SA-12 bad signature: one content-free row, nothing stored', async () => withLog(async () => { const S = sim(); const r = await POST(req(comments(1), 'sha256=' + '0'.repeat(64))); assert.equal(r.status, 401); assert.equal(S.rows.size, 0); assert.deepEqual(S.deliveries, [{ p_source: 'meta-inbox', p_outcome: 'rejected_signature', p_http_status: 401, p_error: 'invalid_signature' }]); }));
 
 // ---- SA-13 / C6: body size
-T('SA-13 legal 1,000-event batch over 1 MiB is accepted; over 16 MiB is refused 413', async () => {
+T('SA-13 legal 1,000-event batch over 1 MiB is accepted; over 8 MiB is refused 413', async () => {
   const S = sim(); const p = comments(1000, (i) => '😀'.repeat(1000) + i); const raw = JSON.stringify(p);
   const before = process.memoryUsage().heapUsed; const r = await POST(req(raw)); const after = process.memoryUsage().heapUsed;
   RESULTS.push({ size: 'legal 1,000 x 2,000-char comments', bytes: raw.length, status: r.status, heapDeltaMB: ((after - before) / 1048576).toFixed(1) });
   assert.ok(Buffer.byteLength(raw) > 1048576); assert.equal(r.status, 200); assert.equal(S.rows.size, 1000);
-  const big = JSON.stringify(comments(1000, () => 'x'.repeat(17000))); assert.equal((await POST(req(big))).status, 413);
+  const big = JSON.stringify(comments(1000, () => 'x'.repeat(9000))); assert.equal((await POST(req(big))).status, 413);
 });
-T('C6 worst-case escaped body (1,000 x 2,000 chars as \\uXXXX pairs) fits under the cap and parses', async () => {
-  const p = comments(1000, () => '😀'.repeat(1000)); const raw = JSON.stringify(p).replace(/😀/g, '\\ud83d\\ude00');
-  const m0 = process.memoryUsage(); const r = await POST(req(raw)); const m1 = process.memoryUsage();
-  RESULTS.push({ size: 'worst case escaped', bytes: raw.length, status: r.status, heapDeltaMB: ((m1.heapUsed - m0.heapUsed) / 1048576).toFixed(1) });
-  assert.ok(raw.length < 16 * 1048576); assert.equal(r.status, 200);
-});
+T('C6 the 8 MiB cap: 600 fully escaped longest messages fit, 1,000 get 413 with one row and one log line (alert A4)', async () => withLog(async () => {
+  const raw = (n) => JSON.stringify(comments(n, () => '😀'.repeat(1000))).replace(/😀/g, '\\ud83d\\ude00');
+  const fits = raw(600); sim(); assert.ok(fits.length < 8 * 1048576); assert.equal((await POST(req(fits))).status, 200);
+  const S = sim(); logs = []; const over = raw(1000); RESULTS.push({ size: '1,000 x 2,000 escaped', bytes: over.length }); assert.equal((await POST(req(over))).status, 413);
+  assert.deepEqual(S.deliveries, [{ p_source: 'meta-inbox', p_outcome: 'rejected', p_http_status: 413, p_error: 'body_too_large' }]); assert.deepEqual(S.calls, []);
+  assert.deepEqual(logs, ['{"event":"meta_inbox.too_large","declared":null}']);
+}));
 
 // ---- SA-14: new Worker on old database
 T('SA-14 new Worker before 0676 (function missing, PGRST202): 503 inbox_retry, nothing lost', async () => { sim({ onIngest: () => () => err(404, 'PGRST202') }); const r = await body(await POST(req(comments(3)))); assert.equal(r.error, 'inbox_retry'); assert.match(logs.join(), /PGRST202/); });
@@ -228,12 +231,18 @@ T('N1 route reads the body once: Request.arrayBuffer/text/json are never called'
 });
 T('N1 malformed-signature 401 still writes one delivery row in the route (SEC-001 sees route refusals)', async () => withLog(async () => { const S = sim(); const r = await POST(req(comments(1), 'sha256=nothex')); assert.equal(r.status, 401); assert.deepEqual(S.deliveries, [{ p_source: 'meta-inbox', p_outcome: 'rejected_signature', p_http_status: 401, p_error: 'invalid_signature' }]); }));
 
-T('N1 Worker edge passes a well-signed Meta stream through unread; the route is the one reader and still caps it', async () => {
+T('N1 edge hands a well-signed Meta post to the Worker unread; readMetaInboxBody is the one reader and caps it', async () => {
   const w = watched(); const sig = 'sha256=' + 'f'.repeat(64); const out = await LIMIT(rawReq(w.stream, sig));
-  assert.equal(out.response, undefined); assert.ok(w.pulls <= 1, 'pulls ' + w.pulls);
-  const big = new Request('https://x.test/api/webhook/social/meta', { method: 'POST', body: 'x', headers: { 'content-length': String(17 * 1024 * 1024), 'x-hub-signature-256': sig } });
-  assert.equal((await LIMIT(big)).response.status, 413);
-  sim(); const over = watched(17 * 1024 * 1024); const r = await POST(rawReq(over.stream, sig)); assert.equal(r.status, 413);
+  assert.equal(out.response, undefined); assert.equal(out.metaInbox, true); assert.ok(w.pulls <= 1, 'pulls ' + w.pulls);
+  sim(); const big = new Request('https://x.test/api/webhook/social/meta', { method: 'POST', body: 'x', headers: { 'content-length': String(9 * 1024 * 1024), 'x-hub-signature-256': sig } });
+  assert.equal((await POST(big)).status, 413);
+  const over = watched(9 * 1024 * 1024); assert.equal((await POST(rawReq(over.stream, sig))).status, 413);
+});
+T('K5 no other spelling of the Meta path reaches the app with a POST; each is refused unread', async () => {
+  for (const path of ['/api/webhook/social/meta/', '/api/webhook/social/META', '/api/webhook/social/%6Deta', '/api/webhook/social%2Fmeta', '//api/webhook//social/meta', '/api/webhook/social/meta%2F', '/api/webhook/social/meta%09', '/api/webhook\\\\social/meta']) {
+    const w = watched(); const out = await LIMIT(rawReq(w.stream, 'sha256=' + 'f'.repeat(64), path)); assert.equal(out.response?.status, 404, path); assert.ok(w.pulls <= 1, path);
+  }
+  assert.equal((await LIMIT(rawReq(watched(10).stream, undefined, '/api/webhook/social/metadata'))).response, undefined);
 });
 
 // ---- DELTA N2 (2026-12-11): resendable bad-event codes are halved too
@@ -276,7 +285,7 @@ T('N1-e1 edge passes the Meta body through unread only for POST', async () => {
   const p = feed(4 * MiB); const post = await LIMIT(metaReq(p, { length: 4 * MiB })); assert.equal(post.response, undefined); assert.ok(p.pulls <= 1, 'pulls ' + p.pulls);
   for (const method of ['PUT', 'PATCH', 'DELETE']) {
     const small = feed(1000); const out = await LIMIT(metaReq(small, { method, sig: undefined })); assert.equal(out.response, undefined, method); assert.equal((await out.request.arrayBuffer()).byteLength, 1000, method + ' read and rebuilt at the edge');
-    const big = feed(2 * MiB); const over = await LIMIT(metaReq(big, { method })); assert.equal(over.response.status, 413, method + ' gets the normal 1 MiB edge cap, not 16 MiB');
+    const big = feed(2 * MiB); const over = await LIMIT(metaReq(big, { method })); assert.equal(over.response.status, 413, method + ' gets the normal 1 MiB edge cap, not 8 MiB');
   }
 });
 
@@ -314,22 +323,48 @@ T('N1-e2 delivery log off or no ctx: log line only, no row', async () => {
   const k = edgeKit(); k.note({ ctx: k.ctx, env: {} }); k.note({ env: k.env }); assert.equal(k.logs.length, 2); assert.equal(k.waits.length, 0);
 });
 
-const budget = (limit = 40 * MiB) => RB.createByteBudget(limit);
-T('N1-M budget constants: 40 MiB per isolate, bodies at or under 1 MiB skip it', () => { assert.equal(RB.META_INBOX_BUDGET_BYTES, 40 * MiB); assert.equal(RB.META_INBOX_SMALL_BODY, MiB); });
+const budget = (limit = 16 * MiB) => RB.createByteBudget(limit);
+T('N1-M constants: 8 MiB cap, 16 MiB per isolate, bodies at or under 1 MiB skip it', () => { assert.equal(RB.META_INBOX_BODY_LIMIT, 8 * MiB); assert.equal(RB.META_INBOX_BUDGET_BYTES, 16 * MiB); assert.equal(RB.META_INBOX_SMALL_BODY, MiB); });
 T('N1-M reserve: min(Content-Length, cap) is held before the first byte is read; release is idempotent', async () => {
   const b = budget(); const w = feed(5 * MiB); const pending = RB.readMetaInboxBody(metaReq(w, { length: 5 * MiB }), { budget: b });
   assert.equal(b.inFlight(), 5 * MiB); const r = await pending; assert.equal(r.bytes.byteLength, 5 * MiB); assert.equal(b.inFlight(), 5 * MiB); r.release(); r.release(); assert.equal(b.inFlight(), 0);
 });
-T('N1-M missing Content-Length reserves the full 16 MiB cap', async () => {
-  const b = budget(); const p = RB.readMetaInboxBody(metaReq(feed(2 * MiB)), { budget: b }); assert.equal(b.inFlight(), 16 * MiB); const r = await p; assert.equal(r.bytes.byteLength, 2 * MiB); r.release(); assert.equal(b.inFlight(), 0);
+T('K4 no Content-Length: nothing reserved up to 1 MiB, then the full cap and one cap-size buffer', async () => {
+  const b = budget(); const small = await RB.readMetaInboxBody(metaReq(feed(MiB)), { budget: b }); assert.equal(small.bytes.byteLength, MiB); assert.equal(b.inFlight(), 0);
+  const r = await RB.readMetaInboxBody(metaReq(feed(2 * MiB)), { budget: b }); assert.equal(r.bytes.byteLength, 2 * MiB); assert.equal(r.bytes.buffer.byteLength, 8 * MiB); assert.equal(b.inFlight(), 8 * MiB);
+  r.release(); assert.equal(b.inFlight(), 0);
+});
+T('K4 no Content-Length keeps every byte in order across the 1 MiB change of buffer', async () => {
+  let n = 0; const body = new ReadableStream({ pull(c) { if (n >= 3 * MiB) return c.close(); const k = Math.min(70001, 3 * MiB - n); c.enqueue(Uint8Array.from({ length: k }, (_, i) => (n + i) % 251)); n += k; } });
+  const r = await RB.readMetaInboxBody(metaReq({ stream: body }), { budget: budget() }); assert.equal(r.bytes.byteLength, 3 * MiB); assert.ok(r.bytes.every((v, i) => v === i % 251)); r.release();
 });
 T('N1-M at or under 1 MiB skips the budget even when it is full', async () => {
-  const b = budget(); const hog = b.reserve(40 * MiB); const r = await RB.readMetaInboxBody(metaReq(feed(900 * 1024), { length: 900 * 1024 }), { budget: b }); assert.equal(r.bytes.byteLength, 900 * 1024); hog();
+  const b = budget(); const hog = b.reserve(16 * MiB); const r = await RB.readMetaInboxBody(metaReq(feed(900 * 1024), { length: 900 * 1024 }), { budget: b }); assert.equal(r.bytes.byteLength, 900 * 1024);
+  const r2 = await RB.readMetaInboxBody(metaReq(feed(900 * 1024)), { budget: b }); assert.equal(r2.bytes.byteLength, 900 * 1024); hog();
 });
-T('N1-M full budget: 503 inbox_busy, body never read, nothing reserved', async () => {
-  const b = budget(); const hog = b.reserve(30 * MiB); const w = feed(16 * MiB);
-  const r = await RB.readMetaInboxBody(metaReq(w, { length: 16 * MiB }), { budget: b }); assert.equal(r.response.status, 503); assert.equal((await r.response.json()).error, 'inbox_busy');
-  assert.equal(w.pulls, 0); assert.equal(b.inFlight(), 30 * MiB); hog();
+T('N1-M full budget: 503 inbox_busy; a declared body is never read, an undeclared one stops at 1 MiB', async () => {
+  const b = budget(); const hog = b.reserve(12 * MiB); const w = feed(8 * MiB);
+  const r = await RB.readMetaInboxBody(metaReq(w, { length: 8 * MiB }), { budget: b }); assert.equal(r.response.status, 503); assert.equal((await r.response.json()).error, 'inbox_busy');
+  assert.equal(w.pulls, 0); assert.equal(b.inFlight(), 12 * MiB);
+  const u = feed(8 * MiB); assert.equal((await RB.readMetaInboxBody(metaReq(u), { budget: b })).response.status, 503); assert.ok(u.pulls <= 18, String(u.pulls)); assert.equal(b.inFlight(), 12 * MiB); hog();
+});
+const busyLines = () => logs.filter((l) => l.includes('meta_inbox.busy'));
+for (const [name, length] of [['declared over 1 MiB', 8 * MiB], ['no Content-Length, past 1 MiB', undefined]]) {
+  T(`P4 full budget, ${name}: 503 and exactly one busy log line with nothing from the request`, async () => {
+    const b = budget(); const hog = b.reserve(12 * MiB);
+    const r = await RB.readMetaInboxBody(metaReq(feed(8 * MiB), { length }), { budget: b }); hog();
+    assert.equal(r.response.status, 503); assert.deepEqual(logs, ['{"event":"meta_inbox.busy"}']);
+  });
+}
+T('P4 no busy log line for a normal read, nor for 1 MiB or less while the budget is full', async () => {
+  for (const length of [2 * MiB, undefined]) (await RB.readMetaInboxBody(metaReq(feed(2 * MiB), { length }), { budget: budget() })).release();
+  const b = budget(); const hog = b.reserve(16 * MiB);
+  for (const length of [MiB, undefined]) assert.equal((await RB.readMetaInboxBody(metaReq(feed(MiB), { length }), { budget: b })).bytes.byteLength, MiB);
+  hog(); assert.deepEqual(busyLines(), []);
+});
+T('K4 a reservation nobody released (an invocation ended by a disconnect) expires by itself', () => {
+  let t = 0; const b = RB.createByteBudget(16 * MiB, { now: () => t }); const lost = b.reserve(16 * MiB); assert.equal(b.reserve(1), null);
+  t = RB.META_INBOX_LEASE_MS; const next = b.reserve(8 * MiB); assert.ok(next); lost(); assert.equal(b.inFlight(), 8 * MiB); next(); assert.equal(b.inFlight(), 0);
 });
 T('N1-M a declared length is also the read limit: a small declaration cannot carry a large body', async () => {
   const b = budget(); const r = await RB.readMetaInboxBody(metaReq(feed(3 * MiB), { length: 2 * MiB }), { budget: b }); assert.equal(r.response.status, 413); assert.equal(b.inFlight(), 0);
@@ -339,11 +374,30 @@ T('N1-M one pre-sized buffer: the bytes sit in the single buffer of the declared
   const r = await RB.readMetaInboxBody(metaReq(feed(3 * MiB), { length: 3 * MiB }), { budget: budget() }); assert.equal(r.bytes.buffer.byteLength, 3 * MiB); r.release();
 });
 T('N1-M release on 413 (over cap, over declared), 408 timeout and a stream error', async () => {
-  const b = budget();
-  assert.equal((await RB.readMetaInboxBody(metaReq(feed(17 * MiB)), { budget: b })).response.status, 413); assert.equal(b.inFlight(), 0);
-  assert.equal((await RB.readMetaInboxBody(metaReq(feed(10), { length: 17 * MiB }), { budget: b })).response.status, 413); assert.equal(b.inFlight(), 0);
-  assert.equal((await RB.readMetaInboxBody(metaReq(feed(16 * MiB, { stall: true }), { length: 16 * MiB }), { budget: b, timeoutMs: 50 })).response.status, 408); assert.equal(b.inFlight(), 0);
-  assert.equal((await RB.readMetaInboxBody(metaReq(feed(16 * MiB, { failAt: 4 * MiB }), { length: 16 * MiB }), { budget: b })).response.status, 400); assert.equal(b.inFlight(), 0);
+  const b = budget(); const soon = () => ({ budget: b, until: Date.now() + 50 });
+  assert.equal((await RB.readMetaInboxBody(metaReq(feed(9 * MiB)), { budget: b })).response.status, 413); assert.equal(b.inFlight(), 0);
+  assert.equal((await RB.readMetaInboxBody(metaReq(feed(10), { length: 9 * MiB }), { budget: b })).response.status, 413); assert.equal(b.inFlight(), 0);
+  assert.equal((await RB.readMetaInboxBody(metaReq(feed(8 * MiB, { stall: true }), { length: 8 * MiB }), soon())).response.status, 408); assert.equal(b.inFlight(), 0);
+  assert.equal((await RB.readMetaInboxBody(metaReq(feed(8 * MiB, { failAt: 4 * MiB }), { length: 8 * MiB }), { budget: b })).response.status, 400); assert.equal(b.inFlight(), 0);
+});
+const leaving = (w, length) => { const ac = new AbortController(); return { ac, req: new Request(metaReq(w, { length }), { signal: ac.signal }) }; };
+T('P1 a client that leaves during the read: refused at once, nothing held', async () => {
+  const b = budget(); const { ac, req: r } = leaving(feed(8 * MiB, { stall: true }), 8 * MiB); const t = Date.now(); const pending = RB.readMetaInboxBody(r, { budget: b, until: t + 5000 });
+  await sleep(20); assert.equal(b.inFlight(), 8 * MiB); ac.abort(); const out = await pending; assert.equal(out.response.status, 400); assert.ok(Date.now() - t < 1000); assert.equal(b.inFlight(), 0);
+});
+T('P1 a client that leaves after the read: the reservation stays until release()', async () => {
+  const b = budget(); const { ac, req: r } = leaving(feed(5 * MiB), 5 * MiB); const out = await RB.readMetaInboxBody(r, { budget: b }); assert.equal(out.bytes.byteLength, 5 * MiB);
+  ac.abort(); await sleep(20); assert.equal(b.inFlight(), 5 * MiB); assert.equal(out.bytes.byteLength, 5 * MiB); out.release(); assert.equal(b.inFlight(), 0);
+});
+T('P1 a client that left before the read: refused, nothing held', async () => {
+  const b = budget(); const w = feed(8 * MiB, { stall: true }); const { ac, req: r } = leaving(w, 8 * MiB); ac.abort(); const t = Date.now();
+  assert.equal((await RB.readMetaInboxBody(r, { budget: b })).response.status, 400); assert.ok(Date.now() - t < 1000); assert.equal(b.inFlight(), 0);
+});
+T('P1 no Content-Length: a client that leaves after 1 MiB leaves nothing held', async () => {
+  const b = budget(); let sent = 0; const stream = new ReadableStream({ pull(c) { if (sent >= 2 * MiB) return new Promise(() => {}); sent += 65536; c.enqueue(new Uint8Array(65536)); } }, { highWaterMark: 0 });
+  const { ac, req: r } = leaving({ stream }); const pending = RB.readMetaInboxBody(r, { budget: b, until: Date.now() + 5000 });
+  for (let i = 0; i < 200 && sent < 2 * MiB; i += 1) await sleep(5); await sleep(20); assert.equal(b.inFlight(), 8 * MiB);
+  ac.abort(); assert.equal((await pending).response.status, 400); assert.equal(b.inFlight(), 0);
 });
 T('N1-M route: reservation released after 401 (wrong HMAC), 200, 503 and a thrown error', async () => {
   const B = RB.metaInboxBudget; const big = () => comments(1000, (i) => 'x'.repeat(1500) + i);
@@ -356,12 +410,34 @@ T('N1-M route holds the reservation while it works, not only while it reads', as
   const B = RB.metaInboxBudget; let seen = -1; const raw = JSON.stringify(comments(1000, (i) => 'x'.repeat(1500) + i));
   sim({ onIngest: () => { seen = B.inFlight(); return null; } }); assert.equal((await POST(req(raw))).status, 200); assert.ok(seen >= raw.length, String(seen)); assert.equal(B.inFlight(), 0);
 });
-T('N1-M 8 parallel 16 MiB posts with well-formed signatures: at most 2 read, the rest 503 unread, all released', async () => {
-  sim(); const B = RB.metaInboxBudget; const size = 16 * MiB - 1024; const ws = Array.from({ length: 8 }, () => feed(size)); let peak = 0;
+T('N1-M 8 parallel posts at the cap with well-formed signatures: 2 read, the rest 503 unread, all released', async () => {
+  sim(); const B = RB.metaInboxBudget; const size = 8 * MiB; const ws = Array.from({ length: 8 }, () => feed(size)); let peak = 0;
   const watch = setInterval(() => { peak = Math.max(peak, B.inFlight()); }, 1);
-  const res = await Promise.all(ws.map((w) => LIMIT(metaReq(w, { length: size })).then((e) => (e.response ? e.response : POST(e.request)))));
+  const res = await Promise.all(ws.map((w) => POST(metaReq(w, { length: size }))));
   clearInterval(watch); const st = res.map((r) => r.status).sort();
-  assert.deepEqual(st, [401, 401, 503, 503, 503, 503, 503, 503]); assert.equal(ws.filter((w) => w.pulls > 0).length, 2); assert.ok(peak <= 40 * MiB, String(peak)); assert.equal(B.inFlight(), 0);
+  assert.deepEqual(st, [401, 401, 503, 503, 503, 503, 503, 503]); assert.equal(ws.filter((w) => w.pulls > 0).length, 2); assert.ok(peak <= 16 * MiB, String(peak)); assert.equal(B.inFlight(), 0);
 });
+
+// ---- DELTA N4, N4-a, N5 (2026-12-12)
+T('N4 one thread, 1,000 events, 25 ms each: every resend adds events, no call is cancelled, reaches 200', async () => {
+  const S = sim({ latency: 50, newCost: 25, dupCost: 0.2, evalCost: 0.2 }); const raw = JSON.stringify(dms(1000, 1)); let before = -1, status, tries = 0;
+  while (status !== 200 && tries < 20) { const t = Date.now(); status = (await POST(req(raw))).status; tries += 1; assert.ok(Date.now() - t < 4500); assert.ok(S.rows.size > before || status === 200, 'no progress at try ' + tries); before = S.rows.size; }
+  RESULTS.push({ shape: 'N4: 1 thread, 1,000 events, 25 ms', attempts: tries }); assert.equal(status, 200); assert.equal(S.rows.size, 1000); assert.equal([...S.unread.values()][0], 1000);
+}, { timeout: 90000 });
+T('N4 every save call carries a budget that ends at least 600 ms before the Worker gives up', async () => {
+  const seen = []; sim({ latency: 5 }); const inner = globalThis.fetch; globalThis.fetch = (u, init) => { const b = JSON.parse(init.body); if (b.p_budget_ms !== undefined) seen.push(b.p_budget_ms); return inner(u, init); };
+  assert.equal((await POST(req(dms(300, 1)))).status, 200); assert.ok(seen.length > 3 && seen.every((ms) => Number.isInteger(ms) && ms >= 100 && ms <= 1400), seen.join());
+});
+T('N4-a a locked thread is left for the resend; every other event is saved now', async () => {
+  const S = sim({ item: (e) => (e.provider_thread_id === 'u1' ? { ok: false, code: 'BUSY' } : null) });
+  const r = await body(await POST(req(dms(100, 5)))); assert.equal(r.status, 503); assert.equal(r.error, 'inbox_retry'); assert.equal(S.rows.size, 80); assert.match(logs.join(), /"code":"55P03"/);
+  const L = sim({ item: () => ({ ok: false, code: 'BUSY' }) }); assert.equal((await POST(req(dms(1000, 1)))).status, 503); assert.equal(L.calls.length, 1, 'a long locked thread costs one call, not forty');
+});
+T('N4-a a locked suggestion is resent, not given up', async () => { sim({ onEvaluate: (items) => Response.json({ ok: true, results: items.map((_, i) => (i ? { ok: true } : { ok: false, code: 'BUSY' })) }) }); assert.equal((await body(await POST(req(comments(3))))).error, 'suggestion_retry'); });
+T('N5 the clock starts at arrivedAt: a late start leaves less time to read, work and log', async () => withLog(async () => {
+  sim(); let t = Date.now(); let r = await body(await POST(metaReq(feed(10, { stall: true })), { arrivedAt: t - 1500 })); assert.equal(r.status, 408); assert.ok(Date.now() - t < 900);
+  sim({ hang: true, logHang: true }); t = Date.now(); r = await body(await POST(req(comments(2)), { arrivedAt: t - 1500 })); assert.equal(r.status, 503); assert.ok(Date.now() - t < 3000, String(Date.now() - t));
+  sim(); r = await POST(req(comments(2)), { params: Promise.resolve({}) }); assert.equal(r.status, 200, "Next's own second argument is ignored");
+}));
 
 test.after(() => { process.stdout.write('\nRESULTS ' + JSON.stringify(RESULTS) + '\n'); });

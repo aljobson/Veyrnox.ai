@@ -1,11 +1,11 @@
-import { metaSignatureWellFormed, readMetaInboxBody } from '../../../../../lib/requestBodyLimit.js';
+import { HEADERS, metaSignatureWellFormed, readMetaInboxBody } from '../../../../../lib/requestBodyLimit.js';
 import { parseMetaInboxEvents, verifyMetaWebhookSignature } from '../../../../../lib/social/metaInboxWebhook.js';
 import { socialInboxEnabled, socialInboxWorkflowsEnabled } from '../../../../../lib/social/publishFeature.js';
 import { withDeliveryLog } from '../../../../../lib/webhookDelivery.js';
 import { envConfig, rpc } from '../../../../../packages/db/supabase-client.js';
 
-const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' };
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
+/** Same security headers as an edge refusal: the Worker answers this POST without Next's header rules. */
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
 
 export async function GET(req) {
     if (!socialInboxEnabled()) return json({ error: 'not_configured' }, 503);
@@ -17,12 +17,24 @@ export async function GET(req) {
     return new Response(challenge, { status: 200, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain', 'X-Content-Type-Options': 'nosniff' } });
 }
 
-// ADR-0400 time budget: work 2.5 s + delivery log 1.5 s keeps the answer under 4.5 s (Meta allows 5 s).
-const WORK_MS = 2500;
-const CALL_MS = 2000;
+// ADR-0400 time budget, all from one arrival time (Meta allows 5 s): the body is complete by READ_MS, the work
+// ends by WORK_MS, and the delivery log gets what is left up to ANSWER_MS.
+const READ_MS = 2000;
+const WORK_MS = 3000;
+const ANSWER_MS = 4300;
 const LOG_MS = 1500;
+const CALL_MS = 2000;
+// The database stops taking events after its own budget and commits. CALL_MARGIN_MS is left for the event it is
+// on (lock_timeout 250 ms) and the way back, so the Worker does not cancel a call that has saved something (N4).
+const DB_MAX_MS = 1400;
+const DB_MIN_MS = 100;
+const CALL_MARGIN_MS = 600;
 const LANES = 5;
 const SAVE_CHUNK = 100;
+/** First chunk of a thread longer than this. It doubles with every finished call. */
+const THREAD_CHUNK = 25;
+/** Largest chunk, used only while every event was already stored by an earlier try. */
+const DUPLICATE_CHUNK = 400;
 const SUGGEST_CHUNK = 100;
 const INGEST = 'ingest_social_inbox_events';
 const EVALUATE = 'evaluate_social_inbox_workflows_many';
@@ -53,11 +65,15 @@ const row = (e) => ({ network: e.network, external_account_id: e.externalAccount
 const placeholder = (e) => ({ ...row(e), body: null, media: [], participant_name: null, participant_avatar_url: null,
     subject: null, provider_url: null, sent_at: new Date().toISOString() });
 
-/** Same thread stays in one chunk (or one ordered chain of chunks); chunks are in a fixed lock order. */
+const threadKey = (e) => [e.network, e.externalAccountId, e.kind, e.providerThreadId].join('\u0001');
+const budgetError = () => Object.assign(new Error('budget'), { status: 0, budget: true });
+
+/** Queues of events, each saved in order by one lane. A long thread has its own queue; short threads share
+ * queues of up to 100 events. Queues are in a fixed lock order. */
 export function planChains(events) {
     const threads = new Map();
     events.forEach((e, i) => {
-        const key = [e.network, e.externalAccountId, e.kind, e.providerThreadId].join('\u0001');
+        const key = threadKey(e);
         if (!threads.has(key)) threads.set(key, []);
         threads.get(key).push(i);
     });
@@ -66,16 +82,11 @@ export function planChains(events) {
     const chains = [];
     let chunk = [];
     for (const list of ordered) {
-        if (list.length > SAVE_CHUNK) {
-            const chain = [];
-            for (let i = 0; i < list.length; i += SAVE_CHUNK) chain.push(list.slice(i, i + SAVE_CHUNK));
-            chains.push(chain);
-            continue;
-        }
-        if (chunk.length + list.length > SAVE_CHUNK) { chains.push([chunk]); chunk = []; }
+        if (list.length > THREAD_CHUNK) { chains.push({ queue: list, size: THREAD_CHUNK }); continue; }
+        if (chunk.length + list.length > SAVE_CHUNK) { chains.push({ queue: chunk, size: SAVE_CHUNK }); chunk = []; }
         chunk.push(...list);
     }
-    if (chunk.length) chains.push([chunk]);
+    if (chunk.length) chains.push({ queue: chunk, size: SAVE_CHUNK });
     return chains;
 }
 
@@ -86,7 +97,7 @@ async function lanes(items, work) {
     }));
 }
 
-async function handle(req, held) {
+async function handle(req, held, arrivedAt) {
     if (!socialInboxEnabled()) return json({ error: 'not_configured' }, 503);
     // A webhook subscription belongs to one Meta app. Keep its signing secret
     // explicit so credentials for another Instagram/Facebook app cannot be
@@ -97,22 +108,27 @@ async function handle(req, held) {
     // N1: refuse a missing or malformed signature before a byte of the body is read.
     const signature = req.headers.get('x-hub-signature-256');
     if (!metaSignatureWellFormed(signature)) { void req.body?.cancel().catch(() => {}); return json({ error: 'invalid_signature' }, 401); }
-    // N1/N1-M: one read into one pre-sized buffer, under the isolate's in-flight budget. The reservation is
-    // held until this delivery is answered (handler's finally), because the bytes are held until then.
-    const read = await readMetaInboxBody(req); if (read.response) return read.response;
+    // N1/N1-M: one bounded read. The reservation is held until this delivery is answered (handler's finally).
+    const read = await readMetaInboxBody(req, { until: arrivedAt + READ_MS }); if (read.response) return read.response;
     held.release = read.release;
-    const raw = read.bytes;
-    if (!await verifyMetaWebhookSignature(raw, signature, secret)) return json({ error: 'invalid_signature' }, 401);
-    let payload; try { payload = JSON.parse(new TextDecoder().decode(raw)); } catch { return json({ error: 'invalid_body' }, 400); }
+    if (!await verifyMetaWebhookSignature(read.bytes, signature, secret)) return json({ error: 'invalid_signature' }, 401);
+    let payload; try { payload = JSON.parse(new TextDecoder().decode(read.bytes)); } catch { return json({ error: 'invalid_body' }, 400); }
+    read.bytes = null;
 
-    const deadline = Date.now() + WORK_MS;
+    const deadline = arrivedAt + WORK_MS;
     const left = () => deadline - Date.now();
     const call = async (name, args) => {
         const budget = left();
-        if (budget <= 0) throw Object.assign(new Error('budget'), { status: 0, budget: true });
+        if (budget <= 0) throw budgetError();
         const timeoutMs = Math.min(CALL_MS, budget);
         try { return await rpc(name, args, { ...cfg, timeoutMs }); }
         catch (err) { if (!err?.status && left() <= 0) err.budget = true; throw err; }
+    };
+    /** Time the database may spend on one call, so that it answers before the Worker gives up. */
+    const dbBudget = () => {
+        const ms = Math.floor(Math.min(DB_MAX_MS, left() - CALL_MARGIN_MS));
+        if (ms < DB_MIN_MS) throw budgetError();
+        return ms;
     };
 
     const stats = {};
@@ -120,6 +136,8 @@ async function handle(req, held) {
     const outcome = new Array(events.length);
     const saved = new Array(events.length);
     let lastCode = null;
+    /** Threads another transaction holds: their other events wait for the resend, in order (N4-a). */
+    const busy = new Set();
     const fail = (list, err) => { lastCode = codeOf(err); for (const i of list) outcome[i] = err?.budget ? 'partial' : 'retry'; };
     /** done | invalid */
     const apply = (i, r) => {
@@ -129,11 +147,12 @@ async function handle(req, held) {
         } else if (r?.ok === false && r.code === 'ACCOUNT_NOT_FOUND') outcome[i] = 'ignored';
         else if (r?.ok === false && r.code === 'ACCOUNT_INACTIVE') outcome[i] = 'inactive';
         else if (r?.ok === false && r.code === 'INVALID_EVENT') return 'invalid';
+        else if (r?.ok === false && r.code === 'BUSY') { outcome[i] = 'retry'; lastCode = '55P03'; busy.add(threadKey(events[i])); }
         else { outcome[i] = 'retry'; lastCode = 'bad_answer'; }
         return 'done';
     };
     const ingest = async (rows) => {
-        const res = await call(INGEST, { p_events: rows });
+        const res = await call(INGEST, { p_events: rows, p_budget_ms: dbBudget() });
         if (res?.ok !== true || !Array.isArray(res.results) || res.results.length !== rows.length) {
             throw Object.assign(new Error('bad answer'), { status: 502 });
         }
@@ -152,33 +171,47 @@ async function handle(req, held) {
         outcome[i] = 'rejected';
     };
 
-    /** Save a list in one call; a refused batch is halved until the refused event is alone. Returns null or the error that stopped it. */
+    /**
+     * Save a list in one call; a refused batch is halved until the refused event is alone.
+     * Returns { stop: the error that stopped it, or null, rest: events the database did not start, in order }.
+     */
     const saveList = async (list) => {
         let results;
         try { results = await ingest(list.map((i) => row(events[i]))); }
         catch (err) {
             const resendOne = splitRetry(err);
-            if (!permanent(err) && !resendOne) { fail(list, err); return err; }
+            if (!permanent(err) && !resendOne) { fail(list, err); return { stop: err, rest: [] }; }
             lastCode = codeOf(err);
             if (list.length === 1) {
-                // N2: the event alone is resent (503 inbox_retry); the chain goes on with the rest.
+                // N2: the event alone is resent (503 inbox_retry); the queue goes on with the rest.
                 if (resendOne) fail(list, err); else await saveAlone(list[0], 1);
-                return null;
+                return { stop: null, rest: [] };
             }
             const half = Math.ceil(list.length / 2);
-            const stop = await saveList(list.slice(0, half));
-            if (stop) { fail(list.slice(half), stop); return stop; }
+            const first = await saveList(list.slice(0, half));
+            if (first.stop) { fail(list.slice(half), first.stop); return first; }
+            if (first.rest.length) return { stop: null, rest: [...first.rest, ...list.slice(half)] };
             return saveList(list.slice(half));
         }
-        for (const [k, i] of list.entries()) if (apply(i, results[k]) === 'invalid') await saveAlone(i, 1);
-        return null;
+        const rest = [];
+        for (const [k, i] of list.entries()) {
+            if (results[k]?.ok === false && results[k].code === 'DEFERRED') rest.push(i);
+            else if (apply(i, results[k]) === 'invalid') await saveAlone(i, 1);
+        }
+        return { stop: null, rest };
     };
 
-    // Phase 1: save every event, a chain per lane, chunks of up to 100 in thread order.
-    await lanes(planChains(events), async (chain) => {
-        for (const [n, list] of chain.entries()) {
-            const stop = await saveList(list);
-            if (stop) { fail(chain.slice(n + 1).flat(), stop); return; }
+    // Phase 1: save every event. Events the database did not start go back to the front of their queue.
+    await lanes(planChains(events), async ({ queue, size }) => {
+        while (queue.length) {
+            const list = queue.splice(0, size);
+            const { stop, rest } = await saveList(list);
+            if (stop) { fail(queue, stop); return; }
+            queue.unshift(...rest);
+            for (let k = queue.length - 1; busy.size && k >= 0; k -= 1) {
+                if (busy.has(threadKey(events[queue[k]]))) outcome[queue.splice(k, 1)[0]] = 'retry';
+            }
+            if (!rest.length) size = Math.min(list.every((i) => outcome[i] === 'duplicate') ? DUPLICATE_CHUNK : SAVE_CHUNK, size * 2);
         }
     });
 
@@ -187,26 +220,29 @@ async function handle(req, held) {
     const savesComplete = outcome.every((o) => o !== 'retry' && o !== 'partial');
     if (savesComplete && socialInboxWorkflowsEnabled()) {
         // Messages whose suggestions were already checked on an earlier try are skipped, so resends make progress.
-        const items = events.map((e, i) => (e.direction === 'inbound' && saved[i] && !saved[i].checked
+        const queue = events.map((e, i) => (e.direction === 'inbound' && saved[i] && !saved[i].checked
             ? { thread_id: saved[i].thread_id, message_id: saved[i].message_id } : null)).filter(Boolean);
-        const chunks = [];
-        for (let i = 0; i < items.length; i += SUGGEST_CHUNK) chunks.push(items.slice(i, i + SUGGEST_CHUNK));
-        await lanes(chunks, async (chunk) => {
-            let res;
-            try { res = await call(EVALUATE, { p_items: chunk }); }
-            catch (err) {
-                lastCode = codeOf(err);
-                if (err?.budget) suggestion.partial += chunk.length;
-                else if (suggestionResend(err)) suggestion.retry += chunk.length;
-                else suggestion.failed += chunk.length;
-                return;
+        await Promise.all(Array.from({ length: Math.min(LANES, Math.ceil(queue.length / SUGGEST_CHUNK)) }, async () => {
+            while (queue.length) {
+                const chunk = queue.splice(0, SUGGEST_CHUNK);
+                let res;
+                try { res = await call(EVALUATE, { p_items: chunk, p_budget_ms: dbBudget() }); }
+                catch (err) {
+                    lastCode = codeOf(err);
+                    if (err?.budget) { suggestion.partial += chunk.length + queue.splice(0).length; return; }
+                    if (suggestionResend(err)) suggestion.retry += chunk.length;
+                    else suggestion.failed += chunk.length;
+                    continue;
+                }
+                if (res?.ok !== true || !Array.isArray(res.results) || res.results.length !== chunk.length) { suggestion.failed += chunk.length; lastCode = 'bad_answer'; continue; }
+                for (const [k, r] of res.results.entries()) {
+                    if (r?.ok === true) suggestion.done += 1;
+                    else if (r?.code === 'DEFERRED') queue.push(chunk[k]);
+                    else if (r?.code === 'BUSY') { suggestion.retry += 1; lastCode = '55P03'; }
+                    else { suggestion.failed += 1; lastCode = r?.code === 'EVENT_NOT_FOUND' ? 'EVENT_NOT_FOUND' : 'bad_answer'; }
+                }
             }
-            if (res?.ok !== true || !Array.isArray(res.results) || res.results.length !== chunk.length) { suggestion.failed += chunk.length; lastCode = 'bad_answer'; return; }
-            for (const r of res.results) {
-                if (r?.ok === true) suggestion.done += 1;
-                else { suggestion.failed += 1; lastCode = r?.code === 'EVENT_NOT_FOUND' ? 'EVENT_NOT_FOUND' : 'bad_answer'; }
-            }
-        });
+        }));
     }
 
     const count = { stored: 0, duplicate: 0, ignored: 0, inactive: 0, placeholder: 0, rejected: stats.rejected + stats.malformed, retry: 0, partial: 0 };
@@ -230,12 +266,19 @@ async function handle(req, held) {
     return json({ received: true, accepted });
 }
 
-async function handler(req) {
+async function handler(req, { arrivedAt }) {
     const held = { release: () => {} };
-    try { return await handle(req, held); }
+    try { return await handle(req, held, arrivedAt); }
     catch { console.error(JSON.stringify({ event: 'meta_inbox.result', code: 'internal' })); return json({ error: 'internal' }, 503); }
     finally { held.release(); }
 }
 
 // One row per delivery and its answer for /app/admin/webhooks (ADR-0083).
-export const POST = withDeliveryLog('meta-inbox', handler, { timeoutMs: LOG_MS });
+const logged = withDeliveryLog('meta-inbox', handler, {
+    timeoutMs: ({ arrivedAt }) => Math.max(100, Math.min(LOG_MS, arrivedAt + ANSWER_MS - Date.now())),
+});
+
+/** worker.js calls this before OpenNext, with the time the request arrived (ADR-0400 N1, N5). */
+export async function POST(req, context) {
+    return logged(req, { arrivedAt: Number.isFinite(context?.arrivedAt) ? context.arrivedAt : Date.now() });
+}
