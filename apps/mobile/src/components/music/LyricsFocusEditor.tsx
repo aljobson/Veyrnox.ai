@@ -36,12 +36,11 @@ export function LyricsFocusEditor({ open, onClose, value, max, onChange, selecti
             </View>
             <Button variant="secondary" label={t('music.lyricTools.findReferences')}
                 onPress={() => setReferences(musicWritingReferences(value, selection?.start, selection?.end))} />
-            {references ? <View accessibilityLiveRegion="polite" style={{ gap: 6 }}>
-                {references.anchor ? <>
-                    <Text>{t('music.lyricTools.referenceWord', { word: references.anchor })}</Text>
-                    <Text tone="secondary">{references.rhymes.length ? t('music.lyricTools.rhymes', { list: references.rhymes.join(' · ') }) : t('music.lyricTools.noRhymes')}</Text>
-                    {references.lineStarters.map(line => <Text key={line} tone="secondary">{line}</Text>)}
-                </> : <Text tone="secondary">{t('music.lyricTools.noAnchor')}</Text>}
+            <Text accessibilityLiveRegion="polite" tone={references?.anchor ? 'primary' : 'secondary'}>{references
+                ? references.anchor ? t('music.lyricTools.referenceWord', { word: references.anchor }) : t('music.lyricTools.noAnchor') : ''}</Text>
+            {references?.anchor ? <View style={{ gap: 6 }}>
+                <Text tone="secondary">{references.rhymes.length ? t('music.lyricTools.rhymes', { list: references.rhymes.join(' · ') }) : t('music.lyricTools.noRhymes')}</Text>
+                {references.lineStarters.map(line => <Text key={line} tone="secondary">{line}</Text>)}
             </View> : null}
             <TextField label={t('music.lyricTools.focusField')} multiline value={value} maxLength={max} onChangeText={onChange}
                 selection={selection} onSelectionChange={event => onSelectionChange(event.nativeEvent.selection)} style={{ minHeight: 320 }} />
