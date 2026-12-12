@@ -95,3 +95,24 @@ test('savedAt round trips, identical saves preserve it, and a later press refres
     expect(startingSong({ songs: [{ version_id: ID(8), audio_url: `/api/v1/jobs/${ID(7)}/asset`, created_at: '2026-12-07T10:00:00.000Z' }], draft: loaded })?.resumeDraft).toBe(true);
     clock.mockRestore();
 });
+// m3b-1: the template is part of the form.
+test('the template comes back after a restart and is part of what was sent', async () => {
+    saveVideoDraft(owner, draft({ templateId: 'night-drive' })); await settle();
+    resetCacheUser(); await bindCacheUser(owner);
+    expect(await loadVideoDraft(owner)).toMatchObject({ templateId: 'night-drive' });
+    await markDraftPressed(owner, draft({ templateId: 'night-drive' }), ID(2));
+    expect(pressedWith(owner, draft({ templateId: 'night-drive' }))).toBe(ID(2));
+    expect(pressedWith(owner, draft({ templateId: 'spotlight' }))).toBeNull();
+    expect(pressedWith(owner, draft({ templateId: null }))).toBeNull();
+});
+test('an older form loads with no template, and what it was sent with still matches', async () => {
+    const old = draft();
+    await userDocStorage.set(`music-video-draft.${owner}`, JSON.stringify({ owner, draft: { ...old, pressed: ID(2), pressedForm: JSON.stringify([ID(5), 0, 15, '9:16', 'story', '', true, 'mine', ['a', 'b']]) } }));
+    const loaded = await loadVideoDraft(owner);
+    expect(loaded).toMatchObject({ templateId: null });
+    expect(pressedWith(owner, { ...old, templateId: null })).toBe(ID(2));
+});
+test('an unknown template in the file is not trusted', async () => {
+    await userDocStorage.set(`music-video-draft.${owner}`, JSON.stringify({ owner, draft: { ...draft(), templateId: 'made-up' } }));
+    expect(await loadVideoDraft(owner)).toMatchObject({ templateId: null });
+});

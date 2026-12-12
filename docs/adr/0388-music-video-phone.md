@@ -30,3 +30,21 @@ The phone gets the list, the form and the page of music video, and its Library s
 - If the press record on a phone is damaged, whole or in one entry not known to be bought, that phone can buy no music video, and the app has no way to repair it. It is chosen: a damaged record may hide a press that was charged. For support: ask the person to look in their music videos (a bought one is there) and to buy on the website. Signing out or reinstalling does not clear the record on iOS. Do not suggest deleting the account as a repair: it forfeits Credits and removes generated files (ADR-0111), and it only tries to clear the record, when done on that phone (a failed delete is ignored, and a deletion made elsewhere does not touch the phone).
 - Chosen: a failed ordinary editor export that is opened by a notification or link says that it could not check what was refunded when the look-up cannot finish (no answer, 12 seconds, or 500 videos read). The job record alone cannot tell it from a music video's join, where that claim would be wrong.
 - No waveform, and the part is chosen with sliders.
+
+## Amendment: templates on the phone (2026-12-11)
+
+The phone's More sheet gets the site's eight templates. Client only: no server, database, flag or price change.
+
+- **Templates are imported, not copied.** `shared.ts` imports `app/veyrnox/_lib/music/video/templates.mjs`. A template
+  sets the mode, the look and every shot box (edited ones too) through the shared `buildStoryboard(..., templateId)`,
+  as the site's `chooseTemplate` does. Its `cuts` and `captions` fields are **not used**: phones still keep even cuts
+  and no captions (ADR-0381), and a phone never sends `cuts_ms`, `captions` or `caption_style`. A test pins the exact
+  keys of the quote body: `version_id, start_ms, length_seconds, aspect, look, shots`; never a price.
+- **Drafts** keep `templateId` (optional; an older draft loads with no template). It joins the form's fingerprint only
+  when set, so a form an older app sent still matches its quote.
+- **Render quality stays fixed at 720p.** The proposed 1080p choice was removed because final-after-lip-sync 1080p
+  output was not proved on staging. The phone therefore keeps its existing 720p output label and quote contract.
+- **Wording** for templates comes from the site's catalog.
+
+The status line above ("off by default") is out of date for production: `wrangler.jsonc` has had `musicVideo` on
+since 2026-12-03. The live value was not read for this change.
