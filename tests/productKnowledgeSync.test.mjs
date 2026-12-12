@@ -174,6 +174,89 @@ const retiredOneScreenKnowledge = {
     },
 };
 
+// Owner, 2026-12-11: fewer messages on screen. Page and section intros that only described the screen were removed.
+const retiredIntroKnowledge = {
+    "/app/chat": new Set([
+        "A persona is saved instructions, a default model and options. It starts a new chat and never changes one you already have. It costs nothing to keep.",
+        "Pick up to four to work together. They prepare the job; you press Generate in the Studio.",
+        "Show only models at these prices per reply. Pick none to see them all.",
+        "Choose a model and the controls it supports below. The displayed price includes the selected length and quantity, and every finished result is saved to your Library.",
+    ]),
+    "/app/create": new Set([
+        "Local uploads need reattaching after a reload. Saved Library sources restore automatically.",
+        "Explore body shapes, sculptural hair, imaginative costumes and fantasy characters. Build a distinctive personality, visual style and recurring show.",
+        "Remix one changes a styling trait. Choose body shape and arm, leg, hand and foot sizes yourself in Body.",
+    ]),
+    "/app/credits": new Set([
+        "All credit movements on your account, across devices. Charges and refunds appear separately.",
+    ]),
+    "/app/editor": new Set([
+        "Import timed subtitles or write captions. Text and timing remain editable.",
+        "Original editable styles for titles, labels and captions.",
+    ]),
+    "/app/film-studio": new Set([
+        "Choose the tools you already use. Every later stage uses these choices.",
+    ]),
+    "/app/oddlings": new Set([
+        "Save a character on the left and it will appear here on this browser.",
+        "Change anything, anytime, like a character creator. Every choice updates the real generation prompt.",
+    ]),
+    "/app/projects": new Set([
+        "A home for your next idea. Create and manage projects in your workspace.",
+    ]),
+    "/app/projects/[id]": new Set([
+        "Capture the idea, audience, and direction. Your changes save automatically.",
+        "These settings belong to this project. They do not change existing media in your library.",
+        "Each save keeps a snapshot. Restore a previous version whenever you need.",
+    ]),
+    "/app/publish": new Set([
+        "Choose a platform and tailor its caption. Leave it empty to use the main caption.",
+        "Reuse caption text and connected accounts. Media is always chosen separately.",
+    ]),
+    "/app/publish/activity": new Set([
+        "See who changed publishing settings, conversations, approvals and team access for this brand.",
+    ]),
+    "/app/publish/ads": new Set([
+        "Prepare standalone campaigns or boost a published post across supported ad networks.",
+    ]),
+    "/app/publish/analytics": new Set([
+        "Compare formats, find your strongest posts and see which hashtags accompany engagement. Metrics are lifetime totals reported by the platform.",
+    ]),
+    "/app/publish/autolists": new Set([
+        "Turn RSS or Atom feed items into queue-ready posts without copying feed HTML or media.",
+    ]),
+    "/app/publish/calendar": new Set([
+        "Scheduled and completed posts. Cancel an untouched post safely, then restore it when you are ready.",
+    ]),
+    "/app/publish/commerce": new Set([
+        "Build a product catalogue with variants, inventory, collections and discounts for social campaigns.",
+    ]),
+    "/app/publish/contacts": new Set([
+        "People who have messaged or commented across your connected accounts, with shared tags, consent status and private team notes.",
+    ]),
+    "/app/publish/developer": new Set([
+        "Create scoped API keys and signed webhook endpoints for your Publish integrations. Secrets are shown once.",
+        "Inspect recent customer API outcomes without exposing request bodies or credentials.",
+    ]),
+    "/app/publish/inbox": new Set([
+        "Read messages, comments and reviews across connected accounts. Switch to one account whenever you need its own inbox.",
+        "Message volume and team response performance across this inbox.",
+    ]),
+    "/app/publish/queues": new Set([
+        "Set recurring weekly times, then send finished posts to the next open slot.",
+    ]),
+    "/app/publish/reports": new Set([
+        "Save branded analytics views for regular client and team reporting.",
+        "Choose the repeatable view. Running it always uses the latest available provider data.",
+    ]),
+    "/app/publish/smartlink": new Set([
+        "One branded page for every place you want your audience to go, with click totals built in.",
+    ]),
+    "/app/publish/team": new Set([
+        "Invite people to your brand, assign clear roles and keep access under your control.",
+    ]),
+};
+
 test('phase B retains every app route knowledge item from origin/main', async () => {
     const baseline = JSON.parse(await readFile(path.join(root, 'tests/fixtures/app-knowledge-main.json'), 'utf8'));
     assert.equal(baseline.routes.length, 31);
@@ -205,6 +288,7 @@ test('phase B retains every app route knowledge item from origin/main', async ()
                 if (entry.route === '/app/create' && retiredCreateKnowledge[field]?.has(value)) continue;
                 if (entry.route === '/app/editor' && retiredEditorKnowledge[field]?.has(value)) continue;
                 if (retiredOneScreenKnowledge[entry.route]?.[field]?.has(value)) continue;
+                if (field === 'descriptions' && retiredIntroKnowledge[entry.route]?.has(value)) continue;
                 if (retiredLegalKnowledge[entry.route]?.has(value)) continue;
                 if (retiredFloatingChromeKnowledge[field]?.has(value)) continue;
                 assert.ok(actual.has(normal(repriceKnowledge(value))), `${entry.route} ${field}: ${value}`);
@@ -312,6 +396,7 @@ test('all main route knowledge survives localization except the retired unknown-
                 if (route === '/app/create' && retiredCreateKnowledge[field]?.has(expected)) continue;
                 if (route === '/app/editor' && retiredEditorKnowledge[field]?.has(expected)) continue;
                 if (retiredOneScreenKnowledge[route]?.[field]?.has(expected)) continue;
+                if (field === 'descriptions' && retiredIntroKnowledge[route]?.has(expected)) continue;
                 if (retiredLegalKnowledge[route]?.has(expected)) continue;
                 if (field === 'links' && expected === '/app/library' && retiredReadyCardLibraryLink.has(route)) continue;
                 if (['/app', '/presets'].includes(route) && field === 'descriptions' && retiredTemplateCountKnowledge.has(expected)) continue;

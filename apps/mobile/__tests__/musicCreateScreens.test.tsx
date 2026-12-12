@@ -160,7 +160,7 @@ test('price and balance after appear before confirm and only confirm spends', as
     expect(mockApi.request.mock.calls.some(([p]) => p.endsWith('/generations'))).toBe(false);
     await click(t('music.create.confirm', { credits: 10 })); expect(mockApi.request.mock.calls.filter(([p]) => p.endsWith('/generations'))).toHaveLength(1);
 });
-test('insufficient balance disables confirm without purchase controls', async () => {
+test('insufficient balance hides confirm and offers only the in-app credits screen', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, affordable: false, balance_after: -10 } : baseResponse(path, init));
     await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
     // One primary button: a blocked quote offers Review (re-quote) instead of a disabled Confirm; no spend control is reachable.
@@ -168,7 +168,25 @@ test('insufficient balance disables confirm without purchase controls', async ()
     expect(button(t('music.create.review'))).toBeDefined();
     expect(text(t('music.create.not_affordable')).length).toBeGreaterThan(0);
     expect(mockApi.request.mock.calls.some(([p]) => p.endsWith('/generations'))).toBe(false);
-    expect(root.container.queryAll(n => /purchase|buy|upgrade/i.test(n.props.accessibilityLabel ?? ''))).toHaveLength(0);
+    const purchase = root.container.queryAll(n => n.props.accessibilityRole === 'button' && /purchase|buy|upgrade/i.test(n.props.accessibilityLabel ?? ''));
+    expect(purchase.map(n => n.props.accessibilityLabel)).toEqual([t('lowBalance.buy')]);
+    await click(t('lowBalance.buy'));
+    expect(mockPush.mock.calls).toEqual([['/credits']]);
+    // Back from the store: the words are still there and a new review picks up the new balance.
+    expect(field(t('music.create.prompt')).props.value).toBe('Piano');
+    mockApi.request.mockImplementation(baseResponse);
+    await click(t('music.create.review'));
+    expect(button(t('lowBalance.buy'))).toBeUndefined();
+    expect(button(t('music.create.confirm', { credits: 10 }))).toBeDefined();
+});
+test('an affordable quote and a blocker other than balance show no Buy credits', async () => {
+    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
+    expect(button(t('lowBalance.buy'))).toBeUndefined();
+    await act(async () => root.unmount()); root = createRoot(); resetCacheUser(); await bindCacheUser('music-create-user');
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/generation-quotes') ? { ...quote, expires_at: '2000-01-01T00:00:00Z' } : baseResponse(path, init));
+    await mount(); await edit('prompt', 'Piano'); await click(t('music.create.review'));
+    expect(text(t('music.create.quote_expired')).length).toBeGreaterThan(0);
+    expect(button(t('lowBalance.buy'))).toBeUndefined();
 });
 test('locked model is visible, disabled and cannot submit', async () => {
     mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? { ...entitlements, models: entitlements.models.map(m => ({ ...m, available: false })) } : baseResponse(path, init));
@@ -516,4 +534,57 @@ describe('lyrics autosave (gap 5)', () => {
         expect(JSON.parse(puts()[1][1].body as string)).toMatchObject({ lyrics: 'closing words' });
         root = createRoot();
     });
+});
+
+test('a fal song title is capped at 80 UTF-16 units without splitting an emoji', async () => {
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    const emoji = (n: number) => '🎵'.repeat(n);
+    expect(field(t('music.create.songTitle'))!.props.maxLength).toBeUndefined();
+    await edit('songTitle', emoji(41));
+    expect(flow.snapshot().input.title).toBe(emoji(40));
+    await edit('songTitle', `${emoji(39)}a🎵`);
+    expect(flow.snapshot().input.title).toBe(`${emoji(39)}a`);
+});
+
+test('Suno Describe title counts emoji as one character and an 80-emoji title stays editable', async () => {
+    const pro = { ...crunEntitlements, models: [crunEntitlements.models[1]] };
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? pro : baseResponse(path, init));
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    await act(async () => flow.edit({ instrumental: true }));
+    // iOS maxLength counts UTF-16 units, so the field must not set one: the cap is applied by code point instead.
+    expect(field(t('music.create.songTitle'))!.props.maxLength).toBeUndefined();
+    const emoji = (n: number) => '🎵'.repeat(n);
+    await edit('songTitle', emoji(80));
+    expect(Array.from(flow.snapshot().input.title)).toHaveLength(80);
+    await edit('songTitle', emoji(81));
+    expect(flow.snapshot().input.title).toBe(emoji(80));
+    // A template title of 80 emoji (160 UTF-16 units) can still be shortened by a backspace.
+    await act(async () => flow.edit({ title: emoji(80) }));
+    await edit('songTitle', emoji(79));
+    expect(flow.snapshot().input.title).toBe(emoji(79));
+});
+
+test('Suno Describe offers title and length for an instrumental only, and sends what was chosen', async () => {
+    const pro = { ...crunEntitlements, models: [crunEntitlements.models[1]] };
+    mockApi.request.mockImplementation((path, init) => path.endsWith('/entitlements') ? pro : baseResponse(path, init));
+    const slider = () => root.container.queryAll(n => n.props.accessibilityRole === 'adjustable' && n.props.accessibilityLabel === SHEET.duration)[0];
+    const lengthChip = () => root.container.queryAll(n => String(n.props.accessibilityLabel ?? '').startsWith(`${SHEET.duration}: `));
+    await mount(); await edit('prompt', 'Quiet piano'); await openSheet(SHEET.more);
+    // Suno sings by default: neither control applies.
+    expect(field(t('music.create.songTitle'))).toBeUndefined();
+    expect(lengthChip()).toHaveLength(0);
+    const flow = getMusicCreateSession(mockApi as unknown as ApiClient);
+    await act(async () => flow.edit({ instrumental: true }));
+    await edit('songTitle', 'Evening');
+    expect(lengthChip().length).toBeGreaterThan(0);
+    await openSheet(SHEET.duration);
+    const before = flow.snapshot().input.duration;
+    await act(async () => slider().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
+    const chosen = flow.snapshot().input.duration;
+    expect(chosen).toBeGreaterThan(before);
+    await click(t('music.create.review'));
+    const call = mockApi.request.mock.calls.find(([path]) => path.endsWith('/generation-quotes'))!;
+    expect(JSON.parse(call[1].body)).toMatchObject({ title: 'Evening', duration_seconds: chosen, variety: null, instrumental: true });
 });

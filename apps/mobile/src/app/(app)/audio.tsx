@@ -56,7 +56,6 @@ export default function AudioHub({ reloadOnFocus = false }: { reloadOnFocus?: bo
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
             <Stack.Screen options={{ title: hubTitle }} />
             <Text variant="title1" accessibilityRole="header">{hubTitle}</Text>
-            <Text variant="body" tone="secondary">{t('audioHub.intro')}</Text>
             {groups.map((group) => (
                 <View key={group.title} style={styles.group}>
                     <Text variant="bodyStrong" accessibilityRole="header">{group.title}</Text>

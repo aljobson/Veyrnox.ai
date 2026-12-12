@@ -222,10 +222,10 @@ test('pack prompt: held, it neither shows nor spends its one showing; released, 
   assert.ok(writes.includes('veyrnox_paywall_seen_alice'));
 });
 
-test('page tours wait too, and a tour the person asks for does not', async () => {
+test('page tours never open by themselves, only when the person asks', async () => {
   const source = read('app/veyrnox/_components/FeatureTour.jsx');
-  assert.match(source, /const held = useOptionalPromptsHeld\(\) && replay === 0;/);
-  assert.match(source, /useTourDiscovery\(pathname, held \? null : userId, replay, reset, setRun\)/);
+  assert.match(source, /useTourDiscovery\(pathname, replay > 0 \? userId : null, replay, reset, setRun\)/);
+  assert.match(source, /return asked\.pathname === pathname \? asked\.count : 0;/);
 });
 
 test('the screens that must not wait do not read the wait', () => {

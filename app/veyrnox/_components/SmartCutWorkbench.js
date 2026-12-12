@@ -136,7 +136,7 @@ export function SmartCutWorkbench({ showText = true, items, output, showSlow, di
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><p className="text-xs font-extrabold">{t('app.smartCut.workbench.timeline')}</p><p className="mt-1 text-[11px] text-vx-fg-muted">{t('app.smartCut.workbench.timelineHelp')}</p></div>
+            <div><p className="text-xs font-extrabold">{t('app.smartCut.workbench.timeline')}</p></div>
             <div role="group" aria-label={t('app.smartCut.workbench.zoomGroup')} className="flex items-center gap-2 text-[10px] font-bold text-vx-fg-muted"><span>{t('app.smartCut.workbench.zoom')}</span>
               <button type="button" aria-label={t('app.smartCut.workbench.zoomOut')} disabled={disabled || zoom <= 0.75} onClick={() => setZoom((value) => Math.max(0.75, value - 0.25))} className="grid min-h-9 min-w-9 place-items-center rounded-full border border-vx-border disabled:opacity-35">−</button>
               <span className="w-10 text-center font-vx-mono vx-num">{Math.round(zoom * 100)}%</span>

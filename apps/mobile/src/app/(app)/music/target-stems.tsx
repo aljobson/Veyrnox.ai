@@ -79,7 +79,7 @@ export default function TargetStems() {
                         {state.balance !== null ? <Text>{t('musicActions.action.remaining', { balance: state.balance })}</Text> : null}
                         {state.poll?.state === 'waiting' ? <><MusicNotice message={t('musicActions.action.waiting')} />
                             <Button label={t('musicActions.action.refresh')} onPress={() => void flow.refresh()} /></> : null}
-                        {status === 'ready' ? <><Text>{t('musicActions.stems.external')}</Text>
+                        {status === 'ready' ? <>
                             <Button label={t('musicTargetStems.target', { instrument: label })} disabled={opening} onPress={() => void openAsset('target')} />
                             <Button label={t('musicTargetStems.residual', { instrument: label })} disabled={opening} onPress={() => void openAsset('residual')} /></> : null}
                     </Card>}

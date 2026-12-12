@@ -190,7 +190,6 @@ export default function Account() {
                     </View>
                     {pushNote ? <Text variant="footnote" style={styles.note}>{pushNote}</Text> : null}
                     {pushDenied ? <Button variant="tertiary" label={t('account.openSettings')} onPress={() => { void Linking.openSettings(); }} /> : null}
-                    <Text variant="footnote" style={styles.note}>{t('account.notifyNote')}</Text>
                 </Section>
             ) : null}
 
@@ -249,7 +248,6 @@ export default function Account() {
                 <Link href="/blocked" asChild>
                     <Row icon="close" label={t('blocks.title')} />
                 </Link>
-                <Text variant="footnote" style={styles.note}>{t('account.reportNote')}</Text>
             </Section>
 
             <Section title={t('account.aboutSection')}>

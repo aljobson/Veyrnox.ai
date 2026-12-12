@@ -7,7 +7,7 @@
   {
     "area": "developer",
     "name": "ApiLogs",
-    "text": "API request logsInspect recent customer API outcomes without exposing request bodies or credentials.RefreshExport CSVSearchStatusAllSuccessErrorsPendingRouteAllAccountsPostsApplyLiveTimeAPI keyRequestStatusError10/18/2026, 12:00:00 PMUser key name…GET /api/publish/v1/posts429rate_limited"
+    "text": "API request logsRefreshExport CSVSearchStatusAllSuccessErrorsPendingRouteAllAccountsPostsApplyLiveTimeAPI keyRequestStatusError10/18/2026, 12:00:00 PMUser key name…GET /api/publish/v1/posts429rate_limited"
   },
   {
     "area": "developer",

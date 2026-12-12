@@ -81,7 +81,6 @@ export default function FacelessReel() {
                 <View style={styles.row}>{[5, 10].map(duration => <Chip key={duration} label={t('facelessReel.seconds', { n: duration })} selected={values.duration === duration} accessibilityState={{ selected: values.duration === duration }} onPress={() => change({ duration, ...(duration === 10 ? { sound: false } : {}) })} />)}</View>
                 <Text>{t('facelessReel.hookLabel')}</Text>
                 <TextField maxLength={160} value={values.hook} onChangeText={hook => change({ hook })} accessibilityLabel={t('facelessReel.hookAria')} placeholder={t('facelessReel.hookPlaceholder')} />
-                <Text tone="secondary">{t('facelessReel.hookHelp')}</Text>
                 {errorLine}
                 <View style={styles.row}><Button variant="secondary" label={t('facelessReel.back')} onPress={() => setStep(1)} /><Button label={t('facelessReel.next')} onPress={() => setStep(3)} /></View>
             </> : null}

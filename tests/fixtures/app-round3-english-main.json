@@ -12,12 +12,12 @@
   {
     "area": "project",
     "name": "DocumentEditor",
-    "text": "← All projectsProject briefUser project unchangedSaved · version 2Save nowSaved version 3User brief unchanged16:9 · 30 fpsYour draft is still below. Choose which version to keep; previous saved versions remain in history.Use saved versionSave my draft insteadWhat are you creating?Capture the idea, audience, and direction. Your changes save automatically.User brief unchanged20 / 6,000Output canvasAspect ratioLandscape · 16:9Portrait · 9:16Square · 1:1Frame rate24 fps25 fps30 fps60 fpsThese settings belong to this project. They do not change existing media in your library.Version historyEach save keeps a snapshot. Restore a previous version whenever you need.Version 2 · CurrentOct 18, 2026, 12:00 PMRestored from version 1Older versionsVersion 1Oct 18, 2026, 12:00 PM · 16:9 · 30 fpsUser brief unchangedRestoring creates a new version. Your existing history is preserved.CloseRestore as new version"
+    "text": "← All projectsProject briefUser project unchangedSaved · version 2Save nowSaved version 3User brief unchanged16:9 · 30 fpsYour draft is still below. Choose which version to keep; previous saved versions remain in history.Use saved versionSave my draft insteadWhat are you creating?User brief unchanged20 / 6,000Output canvasAspect ratioLandscape · 16:9Portrait · 9:16Square · 1:1Frame rate24 fps25 fps30 fps60 fpsVersion historyVersion 2 · CurrentOct 18, 2026, 12:00 PMRestored from version 1Older versionsVersion 1Oct 18, 2026, 12:00 PM · 16:9 · 30 fpsUser brief unchangedRestoring creates a new version. Your existing history is preserved.CloseRestore as new version"
   },
   {
     "area": "projects",
     "name": "default",
-    "text": "Your workspaceProjectsA home for your next idea. Create and manage projects in your workspace.New projectWorkspaceUser workspace unchangedFind a projectFolderAll projectsUnfiledNew folder1 projectNewest firstUser project unchangedCreated Oct 18, 2026Move toUnfiledRenameDeleteLooking for generated images, video or audio? Open your library"
+    "text": "Your workspaceProjectsNew projectWorkspaceUser workspace unchangedFind a projectFolderAll projectsUnfiledNew folder1 projectNewest firstUser project unchangedCreated Oct 18, 2026Move toUnfiledRenameDeleteLooking for generated images, video or audio? Open your library"
   },
   {
     "area": "projects",
@@ -67,7 +67,7 @@
   {
     "area": "reports",
     "name": "ReportTemplates",
-    "text": "New report templateChoose the repeatable view. Running it always uses the latest available provider data.Template nameReport titleAccountAll supported accountsPeriod7 days30 days90 days12 monthsAccent colorCompare with previous periodInclude content tablesSave templateSaved templatesUser report unchanged30 days · All supported accounts · Previous-period comparison · Content included · Weekly scheduleDelivers PDF to 1 recipientNext run 10/18/2026, 12:00:00 PM · Last run readyRun reportDownload PDFDownload PowerPointEditDelete"
+    "text": "New report templateTemplate nameReport titleAccountAll supported accountsPeriod7 days30 days90 days12 monthsAccent colorCompare with previous periodInclude content tablesSave templateSaved templatesUser report unchanged30 days · All supported accounts · Previous-period comparison · Content included · Weekly scheduleDelivers PDF to 1 recipientNext run 10/18/2026, 12:00:00 PM · Last run readyRun reportDownload PDFDownload PowerPointEditDelete"
   },
   {
     "area": "billing",

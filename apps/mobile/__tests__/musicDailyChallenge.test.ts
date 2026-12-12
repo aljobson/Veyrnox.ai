@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { isCurrentMusicDailyChallenge, isMusicDailyChallenge } from '../src/lib/music/dailyChallenge';
 import { APP_CATALOGS } from '../src/lib/i18n/catalogs';
 import musicDailyChallengeByLocale from '../src/lib/i18n/messages/musicDailyChallenge';
-import { resolveMusicCreateHandoff } from '../src/lib/music/createHandoff';
+import { handoffTitle, resolveMusicCreateHandoff } from '../src/lib/music/createHandoff';
 import { entitlements, input } from './fixtures/musicCreate';
 
 const challenge = {
@@ -78,4 +78,13 @@ test('Explore hides failed challenge reads and deep-links only the stable id', (
     expect(source).toMatch(/next && isCurrentMusicDailyChallenge\(next\) \? next : null/);
     expect(source).toMatch(/mounted\.current && mine === challengeRequest\.current/);
     expect(source).toMatch(/params: \{ challenge: challenge\.id \}/);
+});
+
+test('a long template title is cut at 80 characters without splitting an emoji', () => {
+    const title = `${'a'.repeat(79)}🎵 and more`;
+    expect(handoffTitle(title)).toBe(`${'a'.repeat(79)}🎵`);
+    const empty = { ...input, prompt: '', title: '', lyrics: '', styles: '' };
+    expect(resolveMusicCreateHandoff({ templatePrompt: 'soulful rain', templateTitle: title, entitlements,
+        input: empty, rights: false, touched: false, pending: false, translate: key => key })?.title).toBe(`${'a'.repeat(79)}🎵`);
+    expect(handoffTitle(undefined)).toBe('');
 });

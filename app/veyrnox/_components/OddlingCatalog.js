@@ -32,7 +32,6 @@ export function OddlingCatalog({ picks, onPick, onClear, hiddenGroupIds = [] }) 
             <div className="flex min-w-0 flex-col">
               <span className="font-vx-mono text-[9px] font-bold tracking-[0.14em] text-vx-accent">{t("app.oddlings.catalog.eyebrow")}</span>
               <h2 className="mt-1 text-xl font-extrabold leading-tight">{t("app.oddlings.catalog.heading")}</h2>
-              <p className="mt-1 text-xs leading-relaxed text-vx-fg-muted">{t("app.oddlings.catalog.help")}</p>
               <dl className="mt-2 space-y-1 font-vx-mono text-[9px] text-vx-fg-faint">
                 {summary.map(([name, value, field]) => <div key={name} className="flex gap-2"><dt className="w-10 shrink-0 uppercase">{name}</dt><dd className="truncate text-vx-fg">{value ? characterOptionLabel(field, value) : t("app.create.character.any")}</dd></div>)}
               </dl>

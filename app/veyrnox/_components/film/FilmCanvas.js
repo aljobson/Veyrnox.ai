@@ -180,7 +180,7 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
         </div>
       </div>
       <aside aria-label={t('app.film.canvas.inspector')} className="min-w-0 rounded-2xl border border-vx-border bg-vx-panel p-4 xl:max-h-[68dvh] xl:min-h-[560px] xl:overflow-auto">
-        {!selectedNode ? <div><h3 className="font-bold">{t('app.film.canvas.inspectorTitle')}</h3><p className="mt-2 text-sm text-vx-fg-muted">{t('app.film.canvas.inspectorBody')}</p></div> : <div className="space-y-4">
+        {!selectedNode ? <div><h3 className="font-bold">{t('app.film.canvas.inspectorTitle')}</h3></div> : <div className="space-y-4">
           <div><p className="font-vx-mono text-[9px] uppercase tracking-[0.14em] text-vx-fg-faint">{nodeLabel(selectedNode.type)} {t('app.film.canvas.node')}</p><h3 className="mt-1 text-lg font-black">{t('app.film.canvas.editNode')}</h3></div>
           <FilmField label={t('app.film.canvas.nodeTitle')} value={selectedNode.title} onChange={title => edit({ title })}/>
           <FilmField label={bodyLabel(selectedNode.type)} multiline rows={6} value={selectedNode.body} onChange={body => edit({ body })} hint={selectedNode.type === 'reference' ? t('app.film.canvas.referenceHint') : t('app.film.canvas.promptHint')}/>

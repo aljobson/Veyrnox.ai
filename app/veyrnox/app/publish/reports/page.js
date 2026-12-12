@@ -27,8 +27,7 @@ export default function Reports(){
   const account=useSyncExternalStore(onSessionChange,currentAccount,noAccount);
   return <><AppNav/><Main className="mx-auto max-w-[900px] px-4 py-10 sm:px-8">
     <Link href="/app/publish" className="text-sm text-vx-accent underline"><BrandName>Veyrnox.ai Publish</BrandName></Link>
-    <h1 data-testid="publish-reports-title" className="mt-3 text-3xl font-black">{t("app.publish.nav.reports")}</h1>
-    <p className="mt-2 mb-4 text-sm text-vx-fg-muted">{t("app.publish.reports.intro")}</p>
+    <h1 data-testid="publish-reports-title" className="mb-4 mt-3 text-3xl font-black">{t("app.publish.nav.reports")}</h1>
     {account&&<BrandSwitcher/>}
     {account?<ReportTemplates key={account}/>:<p className="text-sm">{t("app.publish.reports.signIn")}<button type="button" className={button} onClick={()=>window.dispatchEvent(new CustomEvent('veyrnox:auth-required'))}>{t("oauth.signIn")}</button></p>}
   </Main></>;
@@ -59,7 +58,7 @@ function ReportTemplates(){
     {message&&<p role="status" className="text-sm text-vx-accent">{message}</p>}
     {error&&<p role="alert" className="text-sm text-vx-danger">{error}</p>}
     {canEdit&&<form data-testid="publish-reports-form" onSubmit={save} className="space-y-4 rounded-2xl border border-vx-border p-5" aria-labelledby="report-template-form">
-      <div><h2 id="report-template-form" className="text-lg font-black">{form.id?t("app.publish.reports.edit"):t("app.publish.reports.new")}</h2><p className="mt-1 text-sm text-vx-fg-muted">{t("app.publish.reports.viewHelp")}</p></div>
+      <div><h2 id="report-template-form" className="text-lg font-black">{form.id?t("app.publish.reports.edit"):t("app.publish.reports.new")}</h2></div>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-bold">{t("app.publish.reports.templateName")}<input data-testid="publish-report-name" required maxLength={80} className={`${input} mt-1 block w-full`} value={form.name} onChange={(event)=>setForm({...form,name:event.target.value})}/></label>
         <label className="text-sm font-bold">{t("app.publish.reports.title")}<input maxLength={100} placeholder={t("app.publish.reports.titlePlaceholder")} className={`${input} mt-1 block w-full`} value={form.reportTitle} onChange={(event)=>setForm({...form,reportTitle:event.target.value})}/></label>

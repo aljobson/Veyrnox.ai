@@ -85,8 +85,6 @@ test('every catalog family shows a fail-closed Veyrnox Credit price', () => {
 });
 
 test('provider effects show customer prices and a runnable generation action', () => {
-  assert.match(component, /app\.templates\.liveHelp/);
-  assert.match(appEnglish['app.templates.liveHelp'], /generate it directly/);
   assert.match(component, /app\.templates\.customerCredits/);
   assert.match(runDialog, /model_id: 'catalog-template'/);
   assert.match(runDialog, /confirmed_credits: credits/);

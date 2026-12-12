@@ -29,7 +29,6 @@ export function SkillsPanel({ selectedIds = null, selectedId = '', lockedIds = [
   return (
     <section data-assistant-target="chat.skills" aria-label={t("label.Studio skills")} className="mx-auto mt-8 w-full max-w-[760px] text-start">
       <h2 className="font-vx-mono text-[11px] tracking-[0.14em] text-vx-fg-muted">{t("app.chat.skills.title")}</h2>
-      <p className="mt-1 text-sm text-vx-fg-muted">{t("app.chat.skills.help")}</p>
       {!linkToChat && selected.size > 0 && <p className="mt-1 font-vx-mono text-[10px] uppercase text-vx-accent">{t('app.chat.skills.selected', { count: selected.size, max: MAX_SELECTED_SKILLS })}</p>}
       {FILM_STUDIO_ENABLED && <Link href="/app/film-studio" className="mt-3 inline-block text-sm font-semibold text-vx-accent">{t("app.chat.skills.film")}</Link>}
       {SKILL_GROUPS.filter((group) => FILM_STUDIO_ENABLED || group !== 'Film').map((group) => (

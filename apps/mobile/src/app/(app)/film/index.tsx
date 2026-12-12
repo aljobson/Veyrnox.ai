@@ -104,7 +104,6 @@ export default function FilmStudio() {
             <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
                 <Stack.Screen options={{ title: t('film.filmStudio') }} />
                 <Text style={styles.title} accessibilityRole="header">{t('film.startoropenafilm')}</Text>
-                <Text style={styles.body}>{t('filmCloud.intro')}</Text>
                 <Pressable accessibilityRole="button" style={styles.primary} onPress={() => router.push('/film/workspace')}>
                     <Text style={styles.primaryText}>{t('film.startanewfilm')}</Text>
                 </Pressable>
@@ -121,7 +120,6 @@ export default function FilmStudio() {
             <Stack.Screen options={{ title: t('film.filmStudio') }} />
             <Text style={styles.title} accessibilityRole="header">{sum.name}</Text>
             <Text style={styles.muted}>{t('film.ofassetslockedtakesaccepted', { value1: sum.aspect, value2: plural('film.shotCount', sum.shots), value3: '', value4: sum.lockedAssets, value5: sum.assets, value6: sum.acceptedShots })}</Text>
-            <Text style={styles.body}>{t('filmCloud.intro')}</Text>
             <Text style={styles.muted}>{t('film.openedYoucanediteverystageon', { value1: savedAt ? new Date(savedAt).toLocaleDateString(formatLocale()) : t('film.fromAccount') })}</Text>
 
             <Pressable accessibilityRole="button" style={styles.primary} onPress={() => router.push('/film/workspace')}>
@@ -184,7 +182,6 @@ function Links({ router, cloudCount, cloudFailed, onRetry }: { router: ReturnTyp
             ) : null}
             <Pressable accessibilityRole="button" style={[styles.row, touchTarget]} onPress={() => router.push('/chat/new')}>
                 <Text style={styles.name}>{t('film.filmchats')}</Text>
-                <Text style={styles.muted}>{t('film.sevenhelpersforsetupbreakdownreferencespassports')}</Text>
             </Pressable>
 
         </View>
@@ -197,7 +194,6 @@ const styles = StyleSheet.create({
     center: { flex: 1 },
     title: { color: colors.text, fontSize: 22, fontWeight: '700' },
     heading: { color: colors.text, fontSize: 17, fontWeight: '600', marginTop: 16 },
-    body: { color: colors.body, fontSize: 15 },
     muted: { color: colors.muted, fontSize: 13 },
     row: { paddingVertical: 12, borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth, gap: 3 },
     name: { color: colors.text, fontSize: 16 },
