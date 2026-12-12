@@ -155,8 +155,10 @@ test('streamed redirect tag is read the way Next writes it', async () => {
 
 test('missing authentication fails explicitly without running or overwriting anonymous coverage', () => {
   assert.match(stateSetup, /if \(!HAS_ACCOUNT\) throw new Error\('Page QA requires confirmed staging E2E_EMAIL and E2E_PASSWORD'\)/);
-  assert.match(workflow, /id: auth_session/);
-  assert.match(workflow, /if: always\(\) && steps\.auth_session\.outcome == 'success'/);
+  assert.match(workflow, /id: auth_desktop/);
+  assert.match(workflow, /id: auth_mobile/);
+  assert.match(workflow, /if: always\(\) && steps\.auth_desktop\.outcome == 'success'/);
+  assert.match(workflow, /if: always\(\) && steps\.auth_mobile\.outcome == 'success'/);
   assert.match(workflow, /QA_REPORT_DIR: page-coverage-report\/authenticated/);
   assert.match(workflow, /name: page-qa-authenticated/);
   assert.doesNotMatch(workflow, /path:.*\.scratch\/qa-session/);
@@ -177,20 +179,38 @@ test('authenticated setup and sweeps prove the browser session before a Bearer-a
 });
 
 test('each authenticated project sweeps from its own freshly created session, never a shared one', () => {
-  // The refresh cookie rotates on first use: a second project given the same saved state starts signed out.
+  // Password grants and refreshes rotate the account session. Shards must run
+  // one at a time, and each device signs in immediately before its own sweep.
   const staging = workflow.slice(0, workflow.indexOf('  production-anonymous:'));
-  const prepare = staging.slice(staging.indexOf('id: auth_session'), staging.indexOf('name: Sweep every page on authenticated desktop'));
+  const desktopPrepareStart = staging.indexOf('name: Prepare authenticated staging session for desktop');
+  const desktopSweepStart = staging.indexOf('name: Sweep every page on authenticated desktop');
+  const mobilePrepareStart = staging.indexOf('name: Prepare authenticated staging session for mobile');
+  const mobileSweepStart = staging.indexOf('name: Sweep every page on authenticated mobile');
+  const artifactStart = staging.indexOf('name: Retain authenticated page coverage');
+  assert.ok(desktopPrepareStart >= 0 && desktopPrepareStart < desktopSweepStart);
+  assert.ok(desktopSweepStart < mobilePrepareStart && mobilePrepareStart < mobileSweepStart && mobileSweepStart < artifactStart);
+  assert.match(staging, /strategy:\n\s+fail-fast: false\n(?:\s+#.*\n)+\s+max-parallel: 1/);
+  const desktopPrepare = staging.slice(desktopPrepareStart, desktopSweepStart);
+  const mobilePrepare = staging.slice(mobilePrepareStart, mobileSweepStart);
+  assert.match(desktopPrepare, /id: auth_desktop/);
+  assert.match(desktopPrepare, /QA_STORAGE_STATE=\.scratch\/qa-session-desktop\.json node e2e\/create-qa-state\.mjs/);
+  assert.doesNotMatch(desktopPrepare, /qa-session-mobile/);
+  assert.equal((desktopPrepare.match(/node e2e\/create-qa-state\.mjs/g) || []).length, 1);
+  assert.match(mobilePrepare, /id: auth_mobile/);
+  assert.match(mobilePrepare, /QA_STORAGE_STATE=\.scratch\/qa-session-mobile\.json node e2e\/create-qa-state\.mjs/);
+  assert.doesNotMatch(mobilePrepare, /qa-session-desktop/);
+  assert.equal((mobilePrepare.match(/node e2e\/create-qa-state\.mjs/g) || []).length, 1);
   const sweeps = [...staging.matchAll(/QA_STORAGE_STATE: (\S+)\n\s+QA_REPORT_DIR: (\S+)\n\s+run: npx playwright test -c e2e\/page-coverage\.config\.mjs((?: --project \S+)+) --output (\S+)/g)]
     .map(([, state, report, projects, output]) => ({ state, report, projects: projects.trim(), output }));
   assert.deepEqual(sweeps, [
     { state: '.scratch/qa-session-desktop.json', report: 'page-coverage-report/authenticated/desktop', projects: '--project desktop-authenticated', output: 'test-results/page-qa-authenticated/desktop' },
     { state: '.scratch/qa-session-mobile.json', report: 'page-coverage-report/authenticated/mobile', projects: '--project mobile-authenticated', output: 'test-results/page-qa-authenticated/mobile' },
   ]);
-  for (const { state } of sweeps) assert.ok(prepare.includes(`QA_STORAGE_STATE=${state} node e2e/create-qa-state.mjs`), state);
-  assert.equal((prepare.match(/node e2e\/create-qa-state\.mjs/g) || []).length, 2);
-  assert.equal((staging.match(/if: always\(\) && steps\.auth_session\.outcome == 'success'/g) || []).length, 3, 'both sweeps and the artifact wait on the sessions');
+  assert.match(staging.slice(desktopSweepStart, mobilePrepareStart), /if: always\(\) && steps\.auth_desktop\.outcome == 'success'/);
+  assert.match(staging.slice(mobileSweepStart, artifactStart), /if: always\(\) && steps\.auth_mobile\.outcome == 'success'/);
   // The artifact keeps both reports and both outputs, and no path can reach a storage state.
-  const artifact = staging.slice(staging.indexOf('name: Retain authenticated page coverage'));
+  const artifact = staging.slice(artifactStart);
+  assert.match(artifact, /if: always\(\) && \(steps\.auth_desktop\.outcome == 'success' \|\| steps\.auth_mobile\.outcome == 'success'\)/);
   assert.match(artifact, /path: \|\n\s+page-coverage-report\/authenticated\/\n\s+test-results\/page-qa-authenticated\/\n/);
   assert.doesNotMatch(workflow, /include-hidden-files/);
   for (const [, block] of workflow.matchAll(/path: \|\n((?:\s{12}\S.*\n)+)/g)) assert.doesNotMatch(block, /\.scratch|qa-session|\.json/);
