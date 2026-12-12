@@ -1,0 +1,13 @@
+{
+  "about": "The nine prices and what web and app must show for them. Read by tests/subscriptionIntervalWording.test.mjs and apps/mobile/__tests__/planPrices.test.tsx. The yearly price per month is rounded to the nearest cent; a saving is always rounded down.",
+  "plans": [
+    { "family": "lite", "credits": 1050, "creditsText": "1,050", "monthlyCents": 1000, "yearlyCents": 9699, "perMonth": "8.08", "savingOnMonthly": 19, "savingOnBestPack": 19 },
+    { "family": "starter", "credits": 2000, "creditsText": "2,000", "monthlyCents": 1900, "yearlyCents": 18299, "perMonth": "15.25", "savingOnMonthly": 19, "savingOnBestPack": 19 },
+    { "family": "plus", "credits": 6200, "creditsText": "6,200", "monthlyCents": 5900, "yearlyCents": 56900, "perMonth": "47.42", "savingOnMonthly": 19, "savingOnBestPack": 19 }
+  ],
+  "packs": [
+    { "credits": 1050, "creditsText": "1,050", "cents": 999 },
+    { "credits": 2620, "creditsText": "2,620", "cents": 2499 },
+    { "credits": 7870, "creditsText": "7,870", "cents": 7499 }
+  ]
+}
