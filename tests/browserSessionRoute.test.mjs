@@ -112,6 +112,62 @@ test('with a secret key, refresh forwards CF-Connecting-IP to Auth as Sb-Forward
     }
 });
 
+test('an explicitly rejected secret key retries once with the publishable key and no forwarded address', async () => {
+    const calls = [];
+    const handle = createBrowserSessionHandler(forwarding, async (_url, init) => {
+        calls.push(new Headers(init.headers));
+        if (calls.length === 1) return Response.json({ message: 'Invalid API key' }, {
+            status: 401, headers: { 'sb-error-code': 'UNAUTHORIZED_INVALID_API_KEY' },
+        });
+        return Response.json(session);
+    });
+    const res = await handle(request({ action: 'refresh' }, {
+        cookie: '__Host-veyrnox_refresh=old', 'cf-connecting-ip': '203.0.113.9',
+    }));
+    assert.equal(res.status, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].get('apikey'), 'sb_secret_test');
+    assert.equal(calls[0].get('sb-forwarded-for'), '203.0.113.9');
+    assert.equal(calls[1].get('apikey'), 'public-anon');
+    assert.equal(calls[1].get('sb-forwarded-for'), null);
+    assert.match(res.headers.get('set-cookie'), /^__Host-veyrnox_refresh=rotated;/);
+});
+
+test('the secret fallback keeps definitive refresh rejection sanitized and expires the cookie', async () => {
+    let calls = 0;
+    const handle = createBrowserSessionHandler(forwarding, async () => {
+        calls += 1;
+        if (calls === 1) return Response.json({ message: 'Invalid API key' }, {
+            status: 401, headers: { 'sb-error-code': 'UNAUTHORIZED_INVALID_API_KEY' },
+        });
+        return Response.json({ error_code: 'validation_failed', msg: 'private detail' }, { status: 400 });
+    });
+    const res = await handle(request({ action: 'refresh' }, {
+        cookie: '__Host-veyrnox_refresh=old', 'cf-connecting-ip': '203.0.113.9',
+    }));
+    assert.equal(calls, 2);
+    assert.equal(res.status, 400);
+    assert.match(res.headers.get('set-cookie'), /Max-Age=0/);
+    assert.deepEqual(await res.json(), { error: 'invalid_grant' });
+});
+
+test('the publishable-key fallback is not used for user-session or unclassified failures', async () => {
+    for (const [status, body, headers] of [
+        [400, { error_code: 'refresh_token_not_found' }, {}],
+        [401, { error_code: 'unexpected_failure' }, {}],
+    ]) {
+        let calls = 0;
+        const handle = createBrowserSessionHandler(forwarding, async () => {
+            calls += 1;
+            return Response.json(body, { status, headers });
+        });
+        await handle(request({ action: 'refresh' }, {
+            cookie: '__Host-veyrnox_refresh=old', 'cf-connecting-ip': '203.0.113.9',
+        }));
+        assert.equal(calls, 1);
+    }
+});
+
 test('forwarding never uses client-set address headers and falls back without a valid Cloudflare address', async () => {
     const spoofed = { 'x-forwarded-for': '198.51.100.7', forwarded: 'for=198.51.100.7', 'true-client-ip': '198.51.100.7', 'x-real-ip': '198.51.100.7' };
     for (const cf of [undefined, '', 'not-an-ip', '999.1.1.1', '1.2.3.4, 5.6.7.8']) {
