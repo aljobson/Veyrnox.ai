@@ -141,6 +141,7 @@ export default function Create() {
                     <View style={styles.entries}>
                         {/* One Templates entry: the screen switches Video / Image / Templates inside. Long labels get a full-width row so no word breaks mid-word. */}
                         <EntryTile full hue="green" icon="squares" label={t('label.Templates')} onPress={() => router.push('/create/presets')} />
+                        <EntryTile full hue="purple" icon="waveform" label={t('beat.title')} onPress={() => router.push('/beats')} />
                         <EntryTile full hue="teal" icon="vinylRecord" label={t('musicLicensed.entry')} accessibilityLabel={`${t('musicLicensed.entry')}. ${t('musicLicensed.entryBody')}`} onPress={() => router.push('/music/licensed')} />
                         {showMore ? <>
                             {models.some(m => m.id === 'wan-2.5-kie' && !m.gated) ? <EntryTile full hue="pink" icon="film" label={t('facelessReel.chip')} onPress={() => router.push('/faceless-reel')} /> : null}

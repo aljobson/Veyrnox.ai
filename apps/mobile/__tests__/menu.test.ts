@@ -18,7 +18,7 @@ describe('grouped menu', () => {
     test('matches the web sidebar: same groups, same order, Help at the foot', () => {
         expect(MENU_SECTIONS.map((s) => s.id)).toEqual(['tools', 'assets']);
         expect(MENU_SECTIONS.map((s) => [s.id, s.items.map((i) => i.key)])).toEqual([
-            ['tools', ['create', 'tools', 'features', 'smartCut', 'editor', 'publish', 'cinema']],
+            ['tools', ['create', 'tools', 'features', 'beats', 'smartCut', 'editor', 'publish', 'cinema']],
             ['assets', ['library', 'brandKit', 'credits', 'chat']],
         ]);
         expect(MENU_FOOTER.map((i) => i.key)).toEqual(['help']);
@@ -26,14 +26,14 @@ describe('grouped menu', () => {
 
     test('each drawer item opens its mobile screen', () => {
         expect(Object.fromEntries(ALL_ITEMS.map((i) => [i.key, i.href]))).toEqual({
-            create: '/create', tools: '/create/tools', features: '/features', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
+            create: '/create', tools: '/create/tools', features: '/features', beats: '/beats', smartCut: '/smart-cut', editor: '/editor', publish: '/publish', cinema: '/cinema',
             library: '/library', brandKit: '/brand-kit', credits: '/credits', chat: '/chat', help: '/help',
         });
     });
 
     test('keeps the web key order inside each group', () => {
-        // Audio and Instruments are reached from Create on both web and phone, so neither drawer lists them.
-        const web = { tools: ['create', 'tools', 'features', 'smartCut', 'editor', 'publish', 'cinema'], assets: ['library', 'brandKit', 'credits', 'chat'] };
+        // Music Studio has its own phone row; the web sidebar reaches it through Audio, in the same place.
+        const web = { tools: ['create', 'tools', 'features', 'beats', 'smartCut', 'editor', 'publish', 'cinema'], assets: ['library', 'brandKit', 'credits', 'chat'] };
         for (const section of MENU_SECTIONS) {
             const keys = section.items.map((i) => i.key);
             expect(web[section.id as 'tools' | 'assets'].filter((k) => keys.includes(k))).toEqual(keys);
@@ -60,6 +60,13 @@ describe('grouped menu', () => {
         const tools = MENU_SECTIONS.find((section) => section.id === 'tools')?.items ?? [];
         expect(tools).toContainEqual(expect.objectContaining({ key: 'smartCut', href: '/smart-cut', label: 'menu.smartCut', hint: 'menu.smartCutHint' }));
         expect(tools).toContainEqual(expect.objectContaining({ key: 'editor', href: '/editor', label: 'editor.title', icon: 'scissors' }));
+    });
+
+    test('Music Studio is named and directly available from the drawer', () => {
+        expect((en as Record<string, string>)['beat.title']).toBe('Music Studio');
+        expect(MENU_SECTIONS.find((section) => section.id === 'tools')?.items).toContainEqual(
+            expect.objectContaining({ key: 'beats', href: '/beats', label: 'beat.title', icon: 'waveform' }),
+        );
     });
 
     test('every entry opens a screen that exists', () => {
@@ -103,6 +110,7 @@ describe('the current screen in the menu', () => {
         expect(activeItemKey('/create/agent')).toBe('create');
         expect(activeItemKey('/features/ai-avatar-generator')).toBe('features');
         expect(activeItemKey('/editor/p-1')).toBe('editor');
+        expect(activeItemKey('/beats/b-1')).toBe('beats');
         expect(activeItemKey('/publish/compose')).toBe('publish');
         expect(activeItemKey('/library/files')).toBe('library');
         expect(activeItemKey('/brand-kit')).toBe('brandKit');
