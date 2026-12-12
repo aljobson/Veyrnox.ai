@@ -62,12 +62,15 @@ test.each([
     ['1.249,99 €', 14999.94, '1.250,00 €'],
     ['$9.99', 119.94, '$10.00'],
     ['¥1,216', 14600, '¥1,217'],
+    ['¥999', 11999, '¥1,000'],
+    ['٤٧٫٤١ US$', 569, '٤٧٫٤٢ US$'],
+    ['٩٩٩', 11999, '١٬٠٠٠'],
     ['$8.08', 96.99, '$8.08'],
 ])('the store text %s for %d a year becomes %s', (text, price, expected) => {
     expect(storePricePerMonth({ ...plans[0], price, pricePerMonthString: text })).toBe(expected);
 });
 
-test.each([['$3.99', 569], ['٤٧٫٤١ US$', 569], ['', 569], ['$47.41', null], ['$47.41', NaN]])('a store text that cannot be matched to the yearly price is left as it is: %s, %s', (text, price) => {
+test.each([['$3.99', 569], ['', 569], ['$47.41', null], ['$47.41', NaN]])('a store text that cannot be matched to the yearly price is left as it is: %s, %s', (text, price) => {
     expect(storePricePerMonth({ ...plans[0], price, pricePerMonthString: text })).toBe(text || null);
 });
 
