@@ -253,6 +253,21 @@ try {
     assert.deepEqual(await buckets(f.u), [S + G + 50, G, S]);
     await reconciles(f.u);
 
+    // Renewal stopped, then a full refund by hand: what is left of the running month goes, and no month follows.
+    const h = await subscribed();
+    assert.equal((await rpc('public.mark_credit_subscription_cancelled($1, $2)', [h.u.auth, h.id])).ok, true);
+    assert.deepEqual(await buckets(h.u), [S + G, G, S], 'stopping the renewal takes nothing');
+    assert.equal((await debit(h.u, 70)).ok, true);
+    const byHand = `evt_${hex()}`;
+    const hv = await reverse(h.sub, h.invoice, 'refunded', byHand);
+    assert.deepEqual([hv.ok, hv.taken, hv.frozen], [true, S - 70, false]);
+    assert.equal((await reverse(h.sub, h.invoice, 'refunded', byHand)).idempotent, true);
+    assert.deepEqual(await buckets(h.u), [G, G, 0], 'the same event twice changes nothing');
+    assert.equal((await rpc('public.read_own_credit_subscription($1)', [h.u.auth])).subscription.status, 'ended');
+    assert.equal((await paid(h.sub, `in_${hex()}`, { end: inDays(60) })).code, 'SUBSCRIPTION_NOT_LIVE');
+    assert.deepEqual(await buckets(h.u), [G, G, 0]);
+    await reconciles(h.u);
+
     // A refund can beat invoice.paid. It still ends the row, so the late
     // invoice never grants credits for a payment already returned.
     const earlyRefundUser = await user();
