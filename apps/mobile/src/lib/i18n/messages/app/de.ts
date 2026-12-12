@@ -9185,5 +9185,8 @@ export default {
   "app.music.songTool.extend": "Verlängern",
   "app.music.songTool.cover": "Cover",
   "app.music.songTool.mashup": "Mashup",
-  "app.music.songTool.sample": "Sample"
+  "app.music.songTool.sample": "Sample",
+  "opt.loop": "Nahtlose Schleife",
+  "opt.loopHelp": "Lässt das Ende in den Anfang übergehen, für die Wiedergabe in Schleife. BPM und Tonart bleiben Teil der schriftlichen Beschreibung und sind keine garantierten Einstellungen.",
+  "facelessReel.soundPassDuration": "Generierter Sound akzeptiert Videos bis 8 Sekunden. Erstelle ein 5-Sekunden-Reel oder schließe den längeren Download separat ab."
 } as const;

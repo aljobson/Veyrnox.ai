@@ -9066,5 +9066,8 @@ export default {
   "app.music.songTool.extend": "延长",
   "app.music.songTool.cover": "翻唱",
   "app.music.songTool.mashup": "混搭",
-  "app.music.songTool.sample": "采样"
+  "app.music.songTool.sample": "采样",
+  "opt.loop": "无缝循环",
+  "opt.loopHelp": "将结尾与开头自然衔接，便于循环播放。BPM 和调性仍属于文字描述的一部分，并非保证生效的控制项。",
+  "facelessReel.soundPassDuration": "生成音效仅支持 8 秒以内的视频。请创建 5 秒的短片，或单独完成较长的下载。"
 } as const;

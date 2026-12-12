@@ -84,5 +84,6 @@ export default {
     "facelessReel.seconds": "{n} s",
     "facelessReel.badge": "Faceless · {n}S",
     "facelessReel.unavailable": "Faceless reel is not available right now.",
-    "facelessReel.error.promptLong": "Shorten the brief or hook: this model accepts {max} characters in all."
+    "facelessReel.error.promptLong": "Shorten the brief or hook: this model accepts {max} characters in all.",
+    "facelessReel.soundPassDuration": "Generated sound accepts video up to 8 seconds. Create a 5-second reel or finish the longer download separately."
 } as const;

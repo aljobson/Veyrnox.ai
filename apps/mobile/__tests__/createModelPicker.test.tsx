@@ -8,6 +8,7 @@ import { plural, t } from '../src/lib/i18n';
 import { bindCacheUser, resetCacheUser } from '../src/lib/appCache';
 import { createCache, createMemoryStorage } from '../src/lib/cache';
 import { templateParams } from '../src/lib/templateHandoff';
+import { ModelPickerSheet } from '../src/components/create/ModelPickerSheet';
 // The one-screen layout mounts more on first render (attach panel); give a loaded machine the same room as createReceipt.
 jest.setTimeout(20000);
 const mockReplace = jest.fn();
@@ -113,4 +114,38 @@ test('a switch that fails keeps the form and says so', async () => {
     await act(async () => byLabel(`${seedream.name}, ${plural('create.from', 6)}`)[0].props.onClick(event));
     expect(root.container.queryAll(n => n.children.includes(t('form.modelLoad'))).length).toBeGreaterThan(0);
     expect(modelRow()).toHaveLength(1);
+});
+
+describe('price range chips (m3c)', () => {
+    const tierChip = (key: string) => root.container.queryAll(n => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === t(key));
+    const listed = () => [sana, banana, seedream].filter(m => byLabel(`${m.name}, ${plural('create.from', m.credits)}`).length > 0).map(m => m.id);
+    const sheet = (visible: boolean, models: CatalogModel[] = [sana, banana, seedream]) => <ModelPickerSheet visible={visible} models={models} currentId={banana.id} freeLeft={{}} onPick={() => undefined} onClose={() => undefined} />;
+    test('Any price is the default and lists every model, with chips as selectable buttons', async () => {
+        await act(async () => root.render(sheet(true)));
+        for (const key of ['create.tier.all', 'create.tier.low', 'create.tier.medium', 'create.tier.high']) expect(tierChip(key)).toHaveLength(1);
+        expect(tierChip('create.tier.all')[0].props.accessibilityState).toMatchObject({ selected: true });
+        expect(tierChip('create.tier.low')[0].props.accessibilityState).toMatchObject({ selected: false });
+        expect(listed()).toEqual([sana.id, banana.id, seedream.id]);
+    });
+    test('a tier filters the list and always keeps the current model', async () => {
+        await act(async () => root.render(sheet(true)));
+        await act(async () => tierChip('create.tier.high')[0].props.onClick(event));
+        expect(tierChip('create.tier.high')[0].props.accessibilityState).toMatchObject({ selected: true });
+        expect(listed()).toEqual([banana.id, seedream.id]);
+        await act(async () => tierChip('create.tier.low')[0].props.onClick(event));
+        expect(listed()).toEqual([sana.id, banana.id]);
+    });
+    test('reopening the sheet resets the filter to Any price', async () => {
+        await act(async () => root.render(sheet(true)));
+        await act(async () => tierChip('create.tier.high')[0].props.onClick(event));
+        await act(async () => root.render(sheet(false)));
+        await act(async () => root.render(sheet(true)));
+        expect(tierChip('create.tier.all')[0].props.accessibilityState).toMatchObject({ selected: true });
+        expect(listed()).toEqual([sana.id, banana.id, seedream.id]);
+    });
+    test('fewer than three prices hide the chips', async () => {
+        await act(async () => root.render(sheet(true, [sana, banana])));
+        expect(tierChip('create.tier.all')).toHaveLength(0);
+        expect(byLabel(t('create.tierLabel'))).toHaveLength(0);
+    });
 });
