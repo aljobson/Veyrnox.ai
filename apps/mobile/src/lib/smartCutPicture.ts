@@ -71,8 +71,8 @@ function runNative<T>(work: Promise<T>, options: {
         };
         const onAbort = () => fail(abortError());
         const timer = setTimeout(() => fail(new Error('picture_unreadable')), options.milliseconds ?? 15_000);
-        if (options.signal?.aborted) { onAbort(); return; }
-        options.signal?.addEventListener('abort', onAbort, { once: true });
+        if (options.signal?.aborted) onAbort();
+        else options.signal?.addEventListener('abort', onAbort, { once: true });
         work.then(value => {
             if (settled) {
                 try { options.releaseLate(value); } catch { /* Late native values must not disrupt the UI. */ }

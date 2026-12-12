@@ -35,6 +35,24 @@ test('releases a render result that arrives after timeout', async () => {
     expect(renderedRelease).toHaveBeenCalledTimes(1);
 });
 
+test('cleans a render result when the abort signal is already set', async () => {
+    let finish!: (value: any) => void;
+    const contextRelease = jest.fn();
+    const renderedRelease = jest.fn();
+    jest.mocked(ImageManipulator.manipulate).mockReturnValue({
+        renderAsync: () => new Promise(resolve => { finish = resolve; }),
+        release: contextRelease,
+    } as never);
+    const abort = new AbortController();
+    abort.abort();
+
+    await expect(readNativeThumbnail({} as never, 0, abort.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(contextRelease).toHaveBeenCalledTimes(1);
+    finish({ release: renderedRelease });
+    await Promise.resolve();
+    expect(renderedRelease).toHaveBeenCalledTimes(1);
+});
+
 test('releases a save operation on timeout and discards its late cache file', async () => {
     jest.useFakeTimers();
     let finish!: (value: any) => void;
