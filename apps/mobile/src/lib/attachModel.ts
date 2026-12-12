@@ -1,4 +1,4 @@
-import { isSupported, kindOf, type CatalogModel } from './media';
+import { isSupported, kindOf, textInput, type CatalogModel } from './media';
 import { SLOT_ORDER, kindCap, slotsFor, type SlotKind, type SlotName } from './sources';
 
 export interface AttachItem {
@@ -30,9 +30,10 @@ function assign<T extends AttachItem>(model: CatalogModel, items: readonly T[]):
 }
 
 // The model that places the most attached files wins; a tie keeps the current model, then the same
-// media kind, then the cheapest. Gated and unsupported models never qualify.
+// media kind, then the same prompt intent, then the cheapest. Gated and unsupported models never qualify.
 export function planAttachments<T extends AttachItem>(models: readonly CatalogModel[], current: CatalogModel | null, items: readonly T[]): AttachPlan<T> | null {
     const currentKind = current ? kindOf(current.modality) : null;
+    const promptLed = current ? textInput(current) !== null : false;
     const candidates = models
         .filter(isSupported)
         .map((model) => ({ model, assignments: assign(model, items) }))
@@ -41,6 +42,9 @@ export function planAttachments<T extends AttachItem>(models: readonly CatalogMo
             b.assignments.length - a.assignments.length
             || Number(b.model.id === current?.id) - Number(a.model.id === current?.id)
             || Number(kindOf(b.model.modality) === currentKind) - Number(kindOf(a.model.modality) === currentKind)
+            // A prompt plus a reference picture needs an editor that can still use the prompt. File-only
+            // utilities such as background removal and upscaling should win only when explicitly selected.
+            || (promptLed ? Number(textInput(b.model) !== null) - Number(textInput(a.model) !== null) : 0)
             || a.model.credits - b.model.credits);
     const best = candidates[0];
     if (!best) return null;
