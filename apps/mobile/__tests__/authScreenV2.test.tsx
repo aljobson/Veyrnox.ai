@@ -264,13 +264,14 @@ test('cooldown announces its start and zero, not every second', async () => {
 const texts = () => root.container.queryAll((n) => n.type === 'Text' || n.type === 'RCTText').map((n) => n.props.children).flat(Infinity);
 test('the standard sign-in keeps the accepted creative promise tiles and create sign-up stays compact', async () => {
     const { t } = require('../src/lib/i18n');
-    const { vividHue } = require('../src/theme');
+    // The owner chose this screen by picture on 2026-12-12; loginLook.test.tsx checks the rest of it.
+    const { loginLook } = require('../src/theme');
     await act(async () => root.render(<SignIn />));
     expect(texts()).toContain(t('signIn.title'));
     const promises = [
-        [t('signIn.photo'), vividHue('pink', 'dark').fill],
-        [t('signIn.video'), vividHue('purple', 'dark').fill],
-        [t('signIn.idea'), vividHue('blue', 'dark').fill],
+        [t('signIn.photo'), loginLook.tiles.photo],
+        [t('signIn.video'), loginLook.tiles.video],
+        [t('signIn.idea'), loginLook.tiles.idea],
     ] as const;
     for (const [label, fill] of promises) {
         const tile = root.container.queryAll(n => n.props.accessibilityLabel === label)[0];

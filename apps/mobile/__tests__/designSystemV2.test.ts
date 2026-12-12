@@ -97,7 +97,32 @@ const glyphExceptions: Record<string, string[]> = {
     'components/smart-cut/SmartCutLiveActivity.tsx': ['✦', '✦ '],
     'components/developer/DeveloperWebhooks.tsx': [' → '],
     'lib/editorAgentPlan.ts': [' → '],
+    'app/sign-in.tsx': ['✨', '✉️'],
 };
+// The owner chose the login screen by picture on 2026-12-12, with these five emoji. They are allowed in that one file only.
+const LOGIN_EMOJI = ['📸', '🎬', '✨', '✉️', '🔑'];
+// Only these exact five are taken out, each with its own invisible variation mark; anything else left over still fails.
+const withoutOwnerEmoji = (file: string, source: string) =>
+    file === 'app/sign-in.tsx' ? LOGIN_EMOJI.reduce((text, emoji) => text.split(emoji).join(''), source) : source;
+const anyEmoji = /\p{Extended_Pictographic}/u;
+test('the login screen keeps exactly the five emoji the owner chose', () => {
+    const source = fs.readFileSync(path.join(root, 'app/sign-in.tsx'), 'utf8');
+    for (const emoji of LOGIN_EMOJI) expect(source.split(emoji)).toHaveLength(2);
+    expect(migrated).toContain('app/sign-in.tsx');
+});
+test('a sixth emoji on the login screen still fails', () => {
+    const owner = LOGIN_EMOJI.map(emoji => `<Emoji>${emoji}</Emoji>`).join('');
+    expect(withoutOwnerEmoji('app/sign-in.tsx', owner)).not.toMatch(anyEmoji);
+    expect(textIcons(withoutOwnerEmoji('app/sign-in.tsx', owner))).toEqual([]);
+    for (const extra of ['🎵', '✏️', '★', '✉']) {
+        const left = withoutOwnerEmoji('app/sign-in.tsx', `${owner}<Emoji>${extra}</Emoji>`);
+        expect(anyEmoji.test(left) || textIcons(left).length > 0).toBe(true);
+    }
+});
+test.each(LOGIN_EMOJI)('%s in any other file still fails', emoji => {
+    for (const file of migrated.filter(name => name !== 'app/sign-in.tsx')) expect(withoutOwnerEmoji(file, `<Text>${emoji}</Text>`)).toMatch(anyEmoji);
+    expect(Object.entries(glyphExceptions).filter(([, texts]) => texts.includes(emoji)).map(([file]) => file).filter(file => file !== 'app/sign-in.tsx')).toEqual([]);
+});
 function sourceFiles(dir: string, base = ''): string[] {
     return fs.readdirSync(path.join(dir, base)).flatMap(name => {
         const rel = base ? `${base}/${name}` : name;
@@ -120,9 +145,9 @@ test.each(migrated)('%s uses tokens, the ramp and real icons', (file) => {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
     expect(source).not.toMatch(/#[\da-f]{3,8}\b|rgba?\(/i);
     expect(source).not.toMatch(heavyWeight);
-    expect(textIcons(source)).toEqual([]);
+    expect(textIcons(withoutOwnerEmoji(file, source))).toEqual([]);
     expect(source).not.toMatch(/fontSize\s*:\s*\d/);
-    expect(source).not.toMatch(/\p{Extended_Pictographic}/u);
+    expect(withoutOwnerEmoji(file, source)).not.toMatch(anyEmoji);
     expect(source).not.toMatch(/textTransform\s*:\s*['"]uppercase['"]/);
     expect(source.split('\n').length).toBeLessThan(file.includes('components/ui') ? 250 : 500);
 });

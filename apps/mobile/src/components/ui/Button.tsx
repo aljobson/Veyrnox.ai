@@ -24,8 +24,10 @@ export type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
     loading?: boolean;
     style?: StyleProp<ViewStyle>;
     textStyle?: StyleProp<TextStyle>;
+    /** Replaces the standard dimming while the button is off. */
+    disabledStyle?: StyleProp<ViewStyle>;
 };
-export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(function Button({ label, variant = 'primary', size = 'lg', tone = 'primary', icon, loading, disabled, style, textStyle, onPress, children, iconOnly, containerStyle, ...props }, ref) {
+export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(function Button({ label, variant = 'primary', size = 'lg', tone = 'primary', icon, loading, disabled, style, textStyle, onPress, children, iconOnly, containerStyle, disabledStyle, ...props }, ref) {
     const s = useThemedStyles(sheets);
     const translated = getLocale() !== 'en';
     const reduced = useReducedMotion();
@@ -60,7 +62,7 @@ export const Button = forwardRef<ComponentRef<typeof Pressable>, ButtonProps>(fu
                     if (variant === 'primary') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                     onPress?.(event);
                 }}
-                style={({ pressed }) => [s.base, s[size], s[variant], pressed && !blocked && s[`${variant}Pressed`], style, blocked && (variant === 'primary' ? s.disabledPrimary : s.disabled)]}
+                style={({ pressed }) => [s.base, s[size], s[variant], pressed && !blocked && s[`${variant}Pressed`], style, blocked && (variant === 'primary' ? s.disabledPrimary : s.disabled), blocked && disabledStyle]}
             >
                 <ControlLabelContext value>
                     <DisabledTextContext value={!!blocked && variant === 'primary'}>

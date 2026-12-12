@@ -67,16 +67,20 @@ test('sign-in consent survives touch and accessibility legal reading, including 
     await press('Privacy Policy');
     await press('Close');
     expect(checkbox().props.accessibilityState.checked).toBe(true);
-    const sentence = () => root.container.queryAll(n => n.props.importantForAccessibility === 'no-hide-descendants' && n.props.onClick)[0];
-    expect(sentence().props.accessible).toBe(false);
-    expect(sentence().props.accessibilityElementsHidden).toBe(true);
-    expect(sentence().queryAll(n => n.props.accessibilityRole === 'link')).toHaveLength(0);
-    await act(async () => sentence().props.onClick(event));
+    // The sentence is part of the checkbox, with both links inside it; a screen reader gets the documents as actions.
+    expect(checkbox().queryAll(n => n.props.accessibilityRole === 'link' && n.props.accessibilityLabel).map(textOf)).toEqual(expect.arrayContaining(['Terms', 'Privacy Policy']));
+    for (const [actionName, doc] of [['terms', 'terms'], ['privacy', 'privacy']] as const) {
+        await act(async () => checkbox().props.onAccessibilityAction({ nativeEvent: { actionName } }));
+        expect(text()).toContain(legalData(doc, 'en').messages.title);
+        await press('Close');
+        expect(checkbox().props.accessibilityState.checked).toBe(true);
+    }
+    await act(async () => checkbox().props.onClick(event));
     expect(checkbox().props.accessibilityState.checked).toBe(false);
     await press('Terms');
     await press('Close');
     expect(checkbox().props.accessibilityState.checked).toBe(false);
-    await act(async () => sentence().props.onClick(event));
+    await act(async () => checkbox().props.onClick(event));
     expect(checkbox().props.accessibilityState.checked).toBe(true);
 });
 
