@@ -36,7 +36,7 @@ import { plural, t } from '../../../lib/i18n';
 import { ERROR_TEXT } from '../../../lib/chatErrorText';
 import { ensureOnline, OFFLINE_PAID_MESSAGE, OfflineError } from '../../../lib/network';
 import { Text, TextField, Button, Icon, useThemedStyles } from '../../../components/ui';
-import { latestServerMusicLyricProposal, musicLyricChatSeed, musicLyricProposalLimit, stageMusicLyricProposal } from '../../../lib/music/lyricAssistantHandoff';
+import { latestServerMusicLyricProposal, musicLyricChatSeed, musicLyricProposalLimit, musicLyricProposalMode, stageMusicLyricProposal } from '../../../lib/music/lyricAssistantHandoff';
 import { conversationStyles } from '../../../components/chat/ConversationStyles';
 export default function Conversation() {
     const styles = useThemedStyles(conversationStyles);
@@ -92,7 +92,7 @@ export default function Conversation() {
     const resumed = useRef<StopOutcome | null>(null);
     const busy = useRef(false); // synchronous: a second tap must not start a second turn
     const musicLimit = typeof lyricHandoff === 'string' ? musicLyricProposalLimit(lyricHandoff, id) : null;
-    const musicProposal = musicLimit ? latestServerMusicLyricProposal(messages ?? [], sending, musicLimit, serverMessageIds.current) : null;
+    const musicProposal = musicLimit ? latestServerMusicLyricProposal(messages ?? [], sending, musicLimit, serverMessageIds.current, musicLyricProposalMode(lyricHandoff, id)) : null;
     function reviewLyricsInMusic() {
         if (typeof lyricHandoff !== 'string' || !musicProposal
             || !stageMusicLyricProposal(lyricHandoff, id, musicProposal.messageId,

@@ -5748,6 +5748,30 @@
     "ratio": 2
   },
   {
+    "id": "music.lyricTools.editLines",
+    "english": "Edit selected lines",
+    "translation": "Modifier les lignes sélectionnées",
+    "ratio": 1.74
+  },
+  {
+    "id": "music.lyricTools.focus",
+    "english": "Focus lyrics",
+    "translation": "Se concentrer sur les paroles",
+    "ratio": 2.42
+  },
+  {
+    "id": "music.lyricTools.focusHelp",
+    "english": "Edits use the same revision-safe private autosave as Custom.",
+    "translation": "Les modifications utilisent la même sauvegarde automatique privée et sûre que le mode Personnalisé.",
+    "ratio": 1.65
+  },
+  {
+    "id": "music.lyricTools.done",
+    "english": "Done",
+    "translation": "Terminé",
+    "ratio": 1.75
+  },
+  {
     "id": "music.create.smart.controls",
     "english": "Smart music controls",
     "translation": "Commandes musicales intelligentes",

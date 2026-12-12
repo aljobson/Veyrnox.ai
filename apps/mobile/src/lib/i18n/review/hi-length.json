@@ -2100,6 +2100,12 @@
     "ratio": 1.8
   },
   {
+    "id": "music.lyricTools.focus",
+    "english": "Focus lyrics",
+    "translation": "गीत के बोल पर ध्यान दें",
+    "ratio": 1.92
+  },
+  {
     "id": "music.create.lyrics",
     "english": "Lyrics",
     "translation": "गीत के बोल",
