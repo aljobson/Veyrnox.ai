@@ -64,7 +64,7 @@ export default async function Tools() {
                   </div>
                   <h3 className="mt-4 text-base font-extrabold text-vx-fg">{t(tool.titleKey)}</h3>
                   <p className="mt-1 text-xs leading-5 text-vx-fg-muted">{t(tool.blurbKey)}</p>
-                  <p className="mt-3 text-[11px] leading-5 text-vx-fg-faint">{t('tools.guided.needs', { what: t(tool.needsKey) })}</p>
+                  <p className="mt-3 text-[11px] leading-5 text-vx-fg-muted">{t('tools.guided.needs', { what: t(tool.needsKey) })}</p>
                   <Link href={localizedHref(locale, tool.href)} className="vx-press mt-auto inline-flex min-h-11 items-center justify-between rounded-full bg-vx-accent px-4 text-xs font-extrabold text-vx-accent-ink">
                     <span>{t('tools.guided.open')}</span><Icon name="arrowRight" size={15} />
                   </Link>

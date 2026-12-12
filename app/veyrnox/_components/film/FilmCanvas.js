@@ -143,7 +143,7 @@ export function FilmCanvas({ film, update, models = [], live, showHeader = true 
     </div>
     {connecting && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-vx-accent bg-vx-panel px-4 py-3 text-sm"><span>{t('app.film.canvas.connecting', { source: sourceNode?.title })}</span><button type="button" className="font-semibold text-vx-accent" onClick={() => setConnecting('')}>{t('app.film.canvas.cancelConnection')}</button></div>}
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div ref={viewport} className="h-[68dvh] min-h-[560px] overflow-auto rounded-2xl border border-vx-border bg-vx-base" aria-label={t('app.film.canvas.workspace')}>
+      <div ref={viewport} tabIndex={0} className="h-[68dvh] min-h-[560px] overflow-auto rounded-2xl border border-vx-border bg-vx-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vx-accent" aria-label={t('app.film.canvas.workspace')}>
         <div style={{ width: FILM_CANVAS_WORLD.width * canvas.zoom, height: FILM_CANVAS_WORLD.height * canvas.zoom }}>
           <div onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}
             className={`relative touch-none ${panMode ? 'cursor-grab active:cursor-grabbing' : ''}`}
