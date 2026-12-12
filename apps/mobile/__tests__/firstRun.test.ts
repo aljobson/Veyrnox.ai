@@ -113,9 +113,9 @@ describe('where the welcome shows', () => {
         expect(signIn).toContain('if (!agreed || busy || running.current || leaving.current) return');
         expect(signIn).toContain('!creating ? (');
         expect(signIn).toContain('styles.promiseRow');
-        expect(signIn).toContain("vividHue('pink', scheme)");
-        expect(signIn).toContain("vividHue('purple', scheme)");
-        expect(signIn).toContain("vividHue('blue', scheme)");
+        // The owner's picture of 2026-12-12; loginLook.test.tsx checks the rendered colours.
+        for (const tile of ['photo', 'video', 'idea']) expect(signIn).toContain(`loginLook.tiles.${tile}`);
+        expect(signIn).not.toContain('vividHue(');
         expect(copy).toContain("'signIn.title': 'Start with something real.'");
         expect(copy).toContain('turn an idea, a photo or a video into your first creation');
         expect(copy).toContain("'signIn.photo': 'Photos that move'");

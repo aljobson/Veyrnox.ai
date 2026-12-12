@@ -6,16 +6,21 @@ import { Link, useCanGoBack, useLocalSearchParams, useRouter } from 'expo-router
 import { useAuth } from '../auth/AuthProvider';
 import { MascotWordmark } from '../components/MascotWordmark';
 import { SignedInRedirect } from '../components/SignedInRedirect';
-import { Button, Icon, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
+import { Button, Text, AuthProviderButton, themedStyles, useThemedStyles } from '../components/ui';
 import { ConsentRow } from '../components/ui/ConsentRow';
 import { DEV_MOCK } from '../lib/config';
-import { ds, colors, vividHue } from '../theme';
+import { ds, colors, loginLook } from '../theme';
 import { t } from '../lib/i18n';
 import { playSelection } from '../lib/haptics';
 import { captureEvent } from '../lib/analytics/events';
 import { useAnnouncement } from '../lib/useAnnouncement';
 import { reopenPreAuthOnboarding } from '../lib/preAuthOnboarding';
 import { captureIssue } from '../lib/crash';
+
+// Decoration only: the words beside it say the same, so a screen reader skips it. It keeps its size beside large text.
+function Emoji({ children, small }: { children: string; small?: boolean }) {
+    return <Text variant={small ? 'title3' : 'title2'} tone="primary" accessible={false} accessibilityElementsHidden importantForAccessibility="no" accessibilityRole="none" maxFontSizeMultiplier={1.2}>{children}</Text>;
+}
 
 export default function SignIn() {
     const { appleNativeAvailable, signInWithApple, signInWithOAuth, signInWithEmail, status } = useAuth();
@@ -116,23 +121,21 @@ export default function SignIn() {
                     <MascotWordmark fontSize={32} />
                     <Text variant="display">{creating ? t('tryCreate.signUpTitle') : t('signIn.title')}</Text>
                     <Text tone="secondary">{creating ? t('tryCreate.signUpBody') : t('signIn.subtitle')}</Text>
-                    {/* Owner-accepted standard login hero. Keep the three creative tiles unless the owner approves a change. */}
+                    {/* The owner chose this screen by picture on 2026-12-12: pale tiles with emoji, cream consent box, pale buttons.
+                        Keep it unless the owner approves a new picture. loginLook.test.tsx pins it. */}
                     {!creating ? (
                         <View style={styles.promiseRow} accessibilityLabel={t('signIn.promiseLabel')}>
                             <View accessible accessibilityLabel={t('signIn.photo')} style={[styles.promiseTile, styles.promisePhoto]}>
-                                <View pointerEvents="none" style={[styles.promiseGlow, styles.promisePhotoGlow]} />
-                                <Icon name="camera" size={24} tint={styles.promiseInk.color} />
-                                <Text variant="bodyStrong" tone="onMedia">{t('signIn.photo')}</Text>
+                                <Emoji>📸</Emoji>
+                                <Text variant="footnote" maxFontSizeMultiplier={1.2} style={styles.promiseText}>{t('signIn.photo')}</Text>
                             </View>
                             <View accessible accessibilityLabel={t('signIn.video')} style={[styles.promiseTile, styles.promiseVideo]}>
-                                <View pointerEvents="none" style={[styles.promiseGlow, styles.promiseVideoGlow]} />
-                                <Icon name="video" size={24} tint={styles.promiseInk.color} />
-                                <Text variant="bodyStrong" tone="onMedia">{t('signIn.video')}</Text>
+                                <Emoji>🎬</Emoji>
+                                <Text variant="footnote" maxFontSizeMultiplier={1.2} style={styles.promiseText}>{t('signIn.video')}</Text>
                             </View>
                             <View accessible accessibilityLabel={t('signIn.idea')} style={[styles.promiseTile, styles.promiseIdea]}>
-                                <View pointerEvents="none" style={[styles.promiseGlow, styles.promiseIdeaGlow]} />
-                                <Icon name="sparkle" size={24} tint={styles.promiseInk.color} />
-                                <Text variant="bodyStrong" tone="onMedia">{t('signIn.idea')}</Text>
+                                <Emoji>✨</Emoji>
+                                <Text variant="footnote" maxFontSizeMultiplier={1.2} style={styles.promiseText}>{t('signIn.idea')}</Text>
                             </View>
                         </View>
                     ) : null}
@@ -148,17 +151,24 @@ export default function SignIn() {
                     <Text variant="footnote" tone={agreed ? 'accent' : 'tertiary'}>
                         {t(agreed ? 'signIn.ready' : 'signIn.tickFirst')}
                     </Text>
-                    <Button variant="tertiary" icon="key" label={t('passkey.signIn')} disabled={blocked} onPress={() => router.push('/passkey')} />
                     <AuthProviderButton
                         provider="apple"
+                        look="login"
                         consent={agreed}
                         busy={busy}
                         nativeAvailable={appleNativeAvailable}
                         onPress={() => void run(appleNativeAvailable ? signInWithApple : () => signInWithOAuth('apple'))}
                     />
-                    <AuthProviderButton provider="google" consent={agreed} busy={busy} onPress={() => void run(() => signInWithOAuth('google'))} />
+                    <AuthProviderButton provider="google" look="login" consent={agreed} busy={busy} onPress={() => void run(() => signInWithOAuth('google'))} />
+                    <Button variant="secondary" label={t('passkey.signIn')} disabled={blocked} onPress={() => router.push('/passkey')}
+                        accessibilityHint={agreed ? undefined : t('signIn.tickFirst')} style={styles.passkey} disabledStyle={styles.passkeyOff}>
+                        <Emoji small>🔑</Emoji>
+                        <Text variant="bodyStrong" style={styles.passkeyText}>{t('passkey.signIn')}</Text>
+                    </Button>
                     <AuthProviderButton
                         provider="email"
+                        look="login"
+                        mark={<Emoji small>✉️</Emoji>}
                         consent={agreed}
                         busy={busy}
                         onPress={() => {
@@ -187,21 +197,20 @@ export default function SignIn() {
     );
 }
 
-const sheets = themedStyles((p, _ramp, scheme) => ({
+const sheets = themedStyles((p) => ({
     frame: { flex: 1, backgroundColor: p.bg },
     scroll: { flex: 1 },
     backButton: { alignSelf: 'flex-start' },
     screen: { flexGrow: 1, gap: ds.space.lg },
     hero: { gap: ds.space.sm },
     promiseRow: { flexDirection: 'row', gap: ds.space.sm, marginTop: ds.space.sm },
-    promiseTile: { flex: 1, minWidth: 0, minHeight: 96, overflow: 'hidden', justifyContent: 'space-between', padding: ds.space.sm, borderRadius: ds.radius.lg, borderWidth: 1 },
-    promisePhoto: { backgroundColor: vividHue('pink', scheme).fill, borderColor: vividHue('pink', scheme).edge },
-    promiseVideo: { backgroundColor: vividHue('purple', scheme).fill, borderColor: vividHue('purple', scheme).edge },
-    promiseIdea: { backgroundColor: vividHue('blue', scheme).fill, borderColor: vividHue('blue', scheme).edge },
-    promiseGlow: { position: 'absolute', width: 72, height: 72, borderRadius: 36, top: -34, right: -30, opacity: 0.38 },
-    promisePhotoGlow: { backgroundColor: vividHue('pink', scheme).glow },
-    promiseVideoGlow: { backgroundColor: vividHue('purple', scheme).glow },
-    promiseIdeaGlow: { backgroundColor: vividHue('blue', scheme).glow },
-    promiseInk: { color: p.onMedia },
+    promiseTile: { flex: 1, minWidth: 0, minHeight: 92, justifyContent: 'space-between', gap: ds.space.sm, padding: ds.space.sm, borderRadius: ds.radius.lg },
+    promisePhoto: { backgroundColor: loginLook.tiles.photo },
+    promiseVideo: { backgroundColor: loginLook.tiles.video },
+    promiseIdea: { backgroundColor: loginLook.tiles.idea },
+    promiseText: { color: loginLook.ink, fontWeight: '700' },
+    passkey: { borderWidth: 1, backgroundColor: loginLook.passkey.fill, borderColor: loginLook.passkey.edge },
+    passkeyText: { color: loginLook.ink, textAlign: 'center' },
+    passkeyOff: { opacity: loginLook.offOpacity },
     authCard: { gap: ds.space.sm, padding: ds.space.md, borderRadius: ds.radius.xl, borderWidth: 1, borderColor: p.borderSubtle, backgroundColor: p.bgElevated1 },
 }));

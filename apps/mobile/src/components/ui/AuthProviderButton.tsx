@@ -1,12 +1,15 @@
 import { rawText } from '../../lib/i18n/translate';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import * as Apple from 'expo-apple-authentication';
-import { brandColors, ds } from '../../theme';
+import { brandColors, ds, loginLook } from '../../theme';
 import { t } from '../../lib/i18n';
 import { Button } from './Button';
+import { Icon } from './Icon';
+import { Text } from './Text';
 import { themedStyles, useThemedStyles, useAppearance } from './AppearanceContext';
-export type AuthProviderButtonProps = { provider: 'apple' | 'google' | 'email'; consent: boolean; busy: boolean; nativeAvailable?: boolean; onPress: () => void; label?: string };
-export function AuthProviderButton({ provider, consent, busy, nativeAvailable, onPress, label }: AuthProviderButtonProps) {
+export type AuthProviderButtonProps = { provider: 'apple' | 'google' | 'email'; consent: boolean; busy: boolean; nativeAvailable?: boolean; onPress: () => void; label?: string; /** The login screen's pale buttons. Other screens keep the standard ones. */ look?: 'login'; /** Decoration before the words, login look only. */ mark?: ReactNode };
+export function AuthProviderButton({ provider, consent, busy, nativeAvailable, onPress, label, look, mark }: AuthProviderButtonProps) {
     const s = useThemedStyles(sheets);
     const { scheme } = useAppearance();
     const blocked = !consent || busy;
@@ -21,7 +24,7 @@ export function AuthProviderButton({ provider, consent, busy, nativeAvailable, o
         return (
             <View
                 pointerEvents={blocked ? 'none' : 'auto'}
-                style={blocked ? s.disabled : undefined}
+                style={blocked ? (look ? s.loginOff : s.disabled) : undefined}
                 accessible={blocked}
                 accessibilityLabel={rawText(title)}
                 accessibilityHint={hint && rawText(hint)}
@@ -39,6 +42,13 @@ export function AuthProviderButton({ provider, consent, busy, nativeAvailable, o
                 />
             </View>
         );
+    if (look && provider !== 'apple')
+        return (
+            <Button label={title} variant="secondary" disabled={blocked} accessibilityHint={hint} onPress={press} style={[s.login, s[`${provider}Login`]]} disabledStyle={s.loginOff}>
+                {provider === 'google' ? <View style={s.googleMark}><Icon name="googleG" size={16} /></View> : mark}
+                <Text variant="bodyStrong" style={s.loginText}>{title}</Text>
+            </Button>
+        );
     return (
         <Button
             label={provider === 'apple' ? ` ${title}` : title}
@@ -49,6 +59,7 @@ export function AuthProviderButton({ provider, consent, busy, nativeAvailable, o
             onPress={press}
             style={provider === 'email' ? undefined : s[provider]}
             textStyle={provider === 'email' ? undefined : s[`${provider}Text`]}
+            disabledStyle={look ? s.loginOff : undefined}
         />
     );
 }
@@ -59,4 +70,10 @@ const sheets = themedStyles((_, __, scheme) => ({
     appleText: { color: brandColors.apple[scheme].text },
     google: { backgroundColor: brandColors.google[scheme].fill, borderColor: brandColors.google[scheme].border, borderWidth: 1 },
     googleText: { color: brandColors.google[scheme].text },
+    login: { borderWidth: 1 },
+    loginText: { color: loginLook.ink, textAlign: 'center' },
+    loginOff: { opacity: loginLook.offOpacity },
+    googleLogin: { backgroundColor: loginLook.google.fill, borderColor: loginLook.google.edge },
+    emailLogin: { backgroundColor: loginLook.email.fill, borderColor: loginLook.email.edge },
+    googleMark: { width: 24, height: 24, borderRadius: ds.radius.pill, backgroundColor: loginLook.google.markFill, alignItems: 'center', justifyContent: 'center' },
 }));
