@@ -9,11 +9,11 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ baseURL: BASE_URL });
   await signedIn(page);
-  const accountResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/account')
-    .catch(() => null);
   const document = await page.goto('/app/account');
-  const account = await accountResponse;
-  if (!account) throw new Error(`Page QA saw no account read; /app/account answered ${document?.status()}`);
+  if (!document?.ok()) throw new Error(`Page QA account page answered ${document?.status()}`);
+  // The account page no longer happens to fetch this endpoint while mounting.
+  // Read it deliberately so the saved state proves both the protected UI and API.
+  const account = await page.request.get('/api/v1/account');
   if (!account.ok()) throw new Error('Page QA staging account failed its account read');
   const cookies = await page.context().cookies();
   if (!cookies.some(({ name, httpOnly }) => name === '__Host-veyrnox_refresh' && httpOnly)) {
